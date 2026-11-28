@@ -2308,6 +2308,7 @@ class TestServedStrataAgreesWithTheRegistry:
 # `native-label` definition says.
 
 _VARIABLE = re.compile(r"^(\S+) \((.+)\)$")
+_TANZANIA_UPD_WAVES = ("2008-09", "2010-11", "2012-13", "2014-15")
 
 
 def _strata_declarations(block):
@@ -2391,6 +2392,65 @@ def _is_format_id_passthrough(fn):
             and call.args[0].id == args[0])
 
 
+def _nigeria_native_sample_problems(wave, variable):
+    """Nigeria's sample is a script, with one native cover per logical visit."""
+    from pathlib import PurePosixPath
+
+    from lsms_library import local_tools
+
+    build = wave.formatting_functions["sample_for_wave"]
+    folder = wave.wave_folder
+    spec = build.__globals__["ROUND_COVERS"][folder]
+    role = "pp" if wave.year.endswith("Q3") else "ph"
+    source = spec["strata"]
+    if not isinstance(source, str):
+        return ["The script applies a strata lookup rather than serving a bare value"]
+    location = _VARIABLE.fullmatch(variable or "")
+    if not location or location.group(1) != source:
+        return [f"The script reads {source!r}, record names {variable!r}"]
+    suffix = PurePosixPath(location.group(2)).parts
+    if PurePosixPath(spec[role]).parts[-len(suffix):] != suffix:
+        return [f"The {role} script reads {spec[role]!r}, record names {variable!r}"]
+    assert not wave.resources.get("sample")
+
+    # Exercise the real PP/PH script transform, stubbing only native I/O.
+    # The other source field always carries a different label, and the
+    # same invented household has different labels on PP and PH.
+    root = wave.file_path / "Data"
+    operands = {root / spec[k]: k for k in
+                ("pp", "ph", "pp_roster", "ph_roster", "pp_supplement") if k in spec}
+    used = set()
+
+    def read(path, *, convert_categoricals=True, **kwargs):
+        from pathlib import Path
+
+        key = Path(path)
+        k = operands[key]
+        used.add(key)
+        is_pp = k.startswith("pp")
+        label = "Own planting label" if is_pp else "Own harvest label"
+        cols = dict(hhid=["synthetic"], state=[10], lga=[20], ea=[30],
+                    zone=[77], strata=[88], sector=["RURAL"])
+        # A positive EA cannot trigger the same-location repair.
+        for name in (spec["weight"], spec["panel_weight"], spec["pp_result"],
+                     spec["ph_result"], "hhsmlc"):
+            cols[name] = [1]
+        if convert_categoricals:
+            cols.update(zone=["Different zone"], strata=["Different strata"])
+            cols[source] = [label]
+            cols[spec["pp_result"]] = cols[spec["ph_result"]] = ["Completed"]
+        return pd.DataFrame(cols)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(local_tools, "get_dataframe", read)
+        got = build(folder)["strata"]
+    expected = "Own planting label" if role == "pp" else "Own harvest label"
+    assert got.xs(wave.year, level="t").tolist() == [expected]
+    assert set(operands) == used
+    assert got.index.is_unique and len(got) == 2
+    return []
+
+
 def _native_config_problems(country, wave, variable=None):
     """Why the wave's `strata` is not a bare, un-relabelled recorded variable
     (and, given `variable`, not the one the record names).  [] if none."""
@@ -2398,6 +2458,9 @@ def _native_config_problems(country, wave, variable=None):
     import lsms_library as ll
     from pathlib import PurePosixPath
     from lsms_library.yaml_utils import load_yaml
+    if country == "Nigeria":
+        return _nigeria_native_sample_problems(
+            ll.Country(country, preload_panel_ids=False)[wave], variable)
     c = ll.Country(country)
     w = c[wave]
     with open(w.file_path / "_" / "data_info.yml", encoding="utf-8") as fh:
@@ -2452,13 +2515,106 @@ class TestANativeRecordIsWhatTheConfigServes:
 
     @pytest.mark.parametrize("country,wave", _native_records())
     def test_the_variable_is_the_configs_and_nothing_relabels_it(self, country,
-                                                                wave):
+                                                                wave, monkeypatch):
         rec = sampling_records(country)[wave]
+        if country == "Tanzania" and wave in _TANZANIA_UPD_WAVES:
+            self._check_tanzania_upd_source(wave, rec, monkeypatch)
+            return
         assert _native_config_problems(
             country, wave, rec.served_strata["variable"]) == []
 
+    @staticmethod
+    def _check_tanzania_upd_source(wave, rec, monkeypatch):
+        import runpy
+
+        import lsms_library as ll
+        from lsms_library import local_tools
+        from lsms_library.yaml_utils import load_yaml
+
+        w = ll.Country("Tanzania", preload_panel_ids=False)[wave]
+        assert w.wave_folder == "2008-15"
+        yaml_path = w.file_path / "_" / "data_info.yml"
+        if yaml_path.exists():
+            with yaml_path.open(encoding="utf-8") as fh:
+                assert not (load_yaml(fh) or {}).get("sample")
+        assert rec.strata_holds == "native-code"
+        assert rec.served_strata["variable"] == "strataid (upd4_hh_a.dta)"
+        # R3 and R4 reuse an invented HHID. R4 includes a duplicate
+        # tracking line and a blank with a populated, unrelated strataid2.
+        raw = pd.DataFrame({
+            "r_hhid": ["one", "two", "repeat", "repeat", "repeat", "blank"],
+            "round": [1, 2, 3, 4, 4, 4],
+            "clusterid": [811, 822, 833, 844, 844, 855],
+            "weight": [1.0] * 6,
+            "strataid": [1, 2, 3, 4, 4, None],
+            "strataid2": ["Wrong label"] * 6,
+            "urb_rur": ["RURAL"] * 6,
+            "ha_07_1": ["YES", "YES", "YES", "YES", "YES", "NO"],
+        })
+        reads, outputs = [], []
+
+        def read(path):
+            assert str(path) == "../Data/upd4_hh_a.dta"
+            reads.append(path)
+            return raw.copy()
+
+        def write(frame, path):
+            assert path == "sample.parquet"
+            outputs.append(frame)
+
+        monkeypatch.setattr(local_tools, "get_dataframe", read)
+        monkeypatch.setattr(local_tools, "to_parquet", write)
+        runpy.run_path(str(w.file_path / "_" / "sample.py"))
+        assert len(reads) == len(outputs) == 1
+        expected = pd.Series(
+            ["1", "2", "3", "4", pd.NA], name="strata", dtype="string",
+            index=pd.MultiIndex.from_tuples([
+                ("one", "2008-09"), ("two", "2010-11"),
+                ("repeat", "2012-13"), ("repeat", "2014-15"),
+                ("blank", "2014-15"),
+            ], names=["i", "t"]),
+        )
+        pd.testing.assert_series_equal(outputs[0]["strata"].astype("string"), expected)
+
+    def test_tanzania_first_wave_record_has_no_preceding_boundary(self):
+        expected = dict.fromkeys(_TANZANIA_UPD_WAVES, "native-code")
+        expected.update({"2019-20": "native-label", "2020-21": "native-label"})
+        records = sampling_records("Tanzania")
+        assert {wave: rec.strata_holds for wave, rec in records.items()} == expected
+        frame = pd.DataFrame({"t": ["2008-09"], "v": ["invented"]}).set_index("t")
+        S.attach(frame, "Tanzania", known_waves=["2008-09", "2010-11"])
+        assert frame.attrs["sampling_resolution"] == {"Tanzania": "exact"}
+        record = frame.attrs["sampling"]["Tanzania"]["2008-09"]
+        assert record.strata_holds == "native-code"
+        assert record.get("panel") is None
+        assert record.get("design_tag") is None
+
     def test_there_are_native_records_to_check(self):
         assert len(_native_records()) >= 2
+
+    def test_uganda_2015_alternate_cover_serves_own_label_only(self):
+        import lsms_library as ll
+        from lsms_library.yaml_utils import load_yaml
+
+        w = ll.Country("Uganda", preload_panel_ids=False)["2015-16"]
+        with (w.file_path / "_" / "data_info.yml").open(encoding="utf-8") as fh:
+            ag = load_yaml(fh)["sample"]["locating_ag"]
+        assert ag["file"] == "AGSEC1.dta"
+        assert ag["myvars"]["_ag_strata"] == "sregion"
+        assert sampling_records("Uganda")["2015-16"].strata_holds == "native-label"
+
+        frame = pd.DataFrame({
+            "_cover": ["primary", "blank primary", None],
+            "_ag_member": ["primary", "blank primary", "alternate"],
+            "strata": ["Primary subregion", None, None],
+            "_ag_strata": ["Different subregion", "Unused subregion",
+                           "Alternate subregion"],
+        })
+        adopt = w.formatting_functions["_adopt_alternate_cover"]
+        result = adopt(frame)
+        assert result.loc[0, "strata"] == "Primary subregion"
+        assert pd.isna(result.loc[1, "strata"])
+        assert result.loc[2, "strata"] == "Alternate subregion"
 
     @pytest.mark.parametrize("country,wave,why", [
         # The #1573 decode: its `sample` hook relabels the code.
@@ -2475,6 +2631,20 @@ class TestANativeRecordIsWhatTheConfigServes:
                                        "strate (EACIPOIDS.dta)")
         assert _native_config_problems("Mali", "2017-18",
                                        "poids_leger (EACI17_ECHANTILLON.dta)")
+
+    def test_nigeria_records_do_not_describe_the_library_lookup_as_native(self):
+        codes = ("2023Q3", "2024Q1")
+        records = sampling_records("Nigeria")
+        assert len(records) == 10
+        first = records["2010Q3"]
+        assert first.get("panel") is None and first.get("design_tag") is None
+        for wave, record in records.items():
+            if wave in codes:
+                assert record.strata_holds is None
+                problem, = _native_config_problems("Nigeria", wave, "strata (cover.dta)")
+                assert "strata lookup" in problem
+            else:
+                assert record.strata_holds == "native-label"
 
 
 # -- delivered: the tag agrees with the served column ----------------------
