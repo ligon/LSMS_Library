@@ -58,6 +58,9 @@ from .local_tools import (
     _read_managed_parquet_cache,
     _read_open_country_parquet_cache,
     _CountryCacheFooter,
+    _WAVE_HANDOFF_PREFIX,
+    _WAVE_RESULT,
+    _WAVE_RESULT_PARENT,
     source_tier,
     _collect_file_paths_from_block,
 )
@@ -202,6 +205,9 @@ def _script_subprocess_env(*extra_pythonpath: str | Path) -> dict[str, str]:
     # exception as a 'broken' cell, so the job exits 0 and publishes a snapshot
     # in which every script-path cell has flipped to broken.
     env.pop("PYTHONSAFEPATH", None)
+    # A nested compiler must not inherit its caller's output handoff.
+    env.pop(_WAVE_RESULT, None)
+    env.pop(_WAVE_RESULT_PARENT, None)
 
     env.setdefault("PYTHON", sys.executable)
     env["LSMS_DATA_DIR"] = str(data_root())
@@ -6310,15 +6316,21 @@ class Country:
                             return candidate, produced_output(candidate, prior)
                 return None
 
-            def try_script(script: Path) -> tuple[Path, bool] | None:
+            def try_script(script: Path, retained: Path | None = None) -> tuple[Path, bool] | None:
                 if script is None or not script.exists():
                     return None
                 python_bin = sys.executable or "python3"
                 # A selected producer exiting nonzero is a failed build,
                 # never proof that this wave lacks the table (GH #1590).
                 prior = prior_output()
-                subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=build_env())
+                env = build_env()
+                if retained is not None:
+                    env.update({_WAVE_RESULT: str(retained),
+                                _WAVE_RESULT_PARENT: str(os.getpid())})
+                subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=env)
                 logger.info(f"Python fallback executed for {script.parent.name}.{method_name}.")
+                if retained is not None and retained.is_file():
+                    return retained, True
                 for candidate in unique_candidates:
                     if candidate.exists():
                         return candidate, produced_output(candidate, prior)
@@ -6345,29 +6357,42 @@ class Country:
                 # downstream is the safety net.
                 pass
 
+            def read_output(output: tuple[Path, bool]):
+                output_path, output_produced = output
+                if _path_only:
+                    return output_path
+                if output_path.suffix == ".json":
+                    with open(output_path, "r", encoding="utf-8") as json_file:
+                        return result(json.load(json_file), output_produced)
+                df_local = get_dataframe(str(output_path))
+                # GH #868: a wave script's grain report exists only in its stamp.
+                _replay_wave_stamp(output_path, self.name, method_name, wave)
+                return result(map_index(df_local), output_produced)
+
             output: tuple[Path, bool] | None = None
             if makefile_path is not None:
                 output = try_make(makefile_path.parent)
 
             if output is None and script_path is not None:
-                output = try_script(script_path)
+                if (wave is not None and build_root is None and not _path_only
+                        and script_path.parent == base_path / "_"):
+                    # GH #1748: another cold request can evict a hashless
+                    # wave output after this child wrote it but before we
+                    # read it. Keep our own published bytes alive through
+                    # decode and audit replay, without changing eviction.
+                    with tempfile.TemporaryDirectory(
+                            prefix=_WAVE_HANDOFF_PREFIX,
+                            dir=target_path.parent.absolute()) as tmp:
+                        output = try_script(script_path, Path(tmp) / target_path.name)
+                        if output is not None:
+                            return read_output(output)
+                else:
+                    output = try_script(script_path)
 
             if output is None:
                 logger.warning(f"Data file {target_path} still missing after running fallbacks.")
                 return result(None)
-
-            output_path, output_produced = output
-            if _path_only:
-                return output_path
-            if output_path.suffix == ".json":
-                with open(output_path, "r", encoding="utf-8") as json_file:
-                    return result(json.load(json_file), output_produced)
-
-            df_local = get_dataframe(str(output_path))
-            # GH #868: a wave script's grain report exists only in its stamp.
-            _replay_wave_stamp(output_path, self.name, method_name, wave)
-            df_local = map_index(df_local)
-            return result(df_local, output_produced)
+            return read_output(output)
 
         def private_raw_inputs(root, extra_tables=()):
             # The manifest omits sources already covered by wave hashes;
