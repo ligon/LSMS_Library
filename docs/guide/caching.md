@@ -54,8 +54,8 @@ since GH #908) returns the per-country aggregated
 parquet without ever touching the lower tiers. All-warm calls finish
 in ~0.5 s regardless of how many raw files the country has.
 
-When L2-country is cold (e.g. after editing a `data_info.yml` and clearing
-the parquet cache), the library re-runs wave aggregation. For each wave
+When L2-country is cold (e.g. after editing a wave's `data_info.yml`),
+the library re-runs wave aggregation. For each wave
 in turn, `Wave.grab_data()` checks L2-wave first (the read gate
 `Wave._read_l2_wave_cache`, since GH #1040) and reads it directly
 on a hit. On an L2-wave miss the wave script calls `get_dataframe()` for
@@ -108,8 +108,17 @@ covers everything determining its *pre-finalize* contents: the
 script, the build-time `*.org` inputs in `_/` (`food_items.org`,
 `categorical_mapping.org`, … — `CONTENTS.org` excluded), and the **DVC
 sidecar md5** of each declared source file (the `.dta` itself is never
-hashed or downloaded). On read,
-the hash is recomputed from the current sources and compared:
+hashed or downloaded). When the library can compute the expected hash,
+a match passes the freshness check and a mismatch triggers a rebuild.
+For a parquet with no embedded hash, the outcome depends on the reader.
+
+When the expected hash can be computed, the two ordinary hashless read paths
+have different outcomes:
+
+| Hashless parquet | Rows returned on the first read | Hash after the read |
+| --- | --- | --- |
+| Country | Rebuilt | Current |
+| YAML wave | Cached | Current |
 
 - **Matching stored hash.** The parquet is eligible to serve. Coverage and
   degraded-source checks still apply where used.
