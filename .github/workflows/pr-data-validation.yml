@@ -243,8 +243,11 @@ jobs:
         # test file/function locators, then removes the runner-local output/XML.
         # Parameter IDs and traces stay private. Do not upload private artifacts.
         # Plain assertions and warning-summary suppression remain defense in depth.
+        # Release only process telemetry outside the existing private-output
+        # wrapper. %M is a single-process maximum, not the job's combined RSS.
         run: >-
+          /usr/bin/time -f 'pytest_wall_seconds=%e pytest_peak_process_rss_kib=%M'
           python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures --
-          poetry run pytest -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
+          poetry run pytest -n 4 --dist=loadfile --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
           --durations=25 --junitxml={junit}

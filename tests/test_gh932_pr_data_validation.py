@@ -282,7 +282,11 @@ def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate()
     assert full['run'].count(' ' + flag + ' ') == 1
     full['run'] = full['run'].replace(' ' + flag + ' ', ' ', 1)
     # Only the dedicated PR workflow uses bounded, file-grouped workers.
-    parallel = 'poetry run pytest -n 2 --dist=loadfile '
+    # Time the redacting wrapper, so none of pytest's output is exposed.
+    timer = "/usr/bin/time -f 'pytest_wall_seconds=%e pytest_peak_process_rss_kib=%M' "
+    assert full['run'].startswith(timer)
+    full['run'] = full['run'][len(timer):]
+    parallel = 'poetry run pytest -n 4 --dist=loadfile '
     assert full['run'].count(parallel) == 1
     full['run'] = full['run'].replace(parallel, 'poetry run pytest ', 1)
     assert reused == existing['jobs']['data-tests']['steps'][1:]
