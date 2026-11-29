@@ -49,8 +49,8 @@ since GH #908) returns the per-country aggregated
 parquet without ever touching the lower tiers. All-warm calls finish
 in ~0.5 s regardless of how many raw files the country has.
 
-When L2-country is cold (e.g. after editing a `data_info.yml` and clearing
-the parquet cache), the library re-runs wave aggregation. For each wave
+When L2-country is cold (e.g. after editing a wave's `data_info.yml`),
+the library re-runs wave aggregation. For each wave
 in turn, `Wave.grab_data()` checks L2-wave first (the read gate
 `Wave._read_l2_wave_cache`, since GH #1040) and reads it directly
 on a hit. On an L2-wave miss the wave script calls `get_dataframe()` for
@@ -86,31 +86,33 @@ rebuilds (Uganda `cluster_features`: 408 s → 0.02 s per wave).
 
 ## Cross-Session Behavior
 
-As of v0.7.0, the library reads `{data_root}/{Country}/var/{table}.parquet`
-at the top of `load_dataframe_with_dvc` -- via the read gate
-`Country._read_l2_country_cache` since GH #908 -- when the file exists **and its
-embedded content hash is fresh (or unverifiable; a hashless country parquet is
-graded stale since GH #809)** — the v0.8.0 staleness check
-described next; before v0.8.0 this read was unconditional. Every country
-benefits from this; there is no longer a special-case for the seven
-DVC-stage countries.
+By default, `Country._read_l2_country_cache` checks the freshness and wave
+coverage of `{data_root}/{Country}/var/{table}.parquet` before serving it.
+A cache hit returns the requested waves. If the library cannot compute the
+expected hash, the freshness check alone permits reuse.
 
-**Automatic content-hash staleness (v0.8.0).** Each cached parquet
-carries an embedded content hash (in its pyarrow schema metadata) that
-covers everything determining its *pre-finalize* contents: the
+**Automatic content-hash staleness (v0.8.0).** The library records the
+hash in the parquet's PyArrow schema metadata when it stamps a build.
+Inputs to the hash include the
 `LSMS_CACHE_SCHEMA` version, the wave's `data_info.yml`, the country's
 `data_scheme.yml` and `Makefile`, the wave and country modules
 (`{wave_folder}.py`, `{country}.py`, `mapping.py`), any `_/{table}.py`
 script, the build-time `*.org` inputs in `_/` (`food_items.org`,
 `categorical_mapping.org`, … — `CONTENTS.org` excluded), and the **DVC
 sidecar md5** of each declared source file (the `.dta` itself is never
-hashed or downloaded). On read,
-the hash is recomputed from the current sources and compared:
+hashed or downloaded). When the library can compute the expected hash,
+a match passes the freshness check and a mismatch triggers a rebuild.
+For a parquet with no embedded hash, the outcome depends on the reader.
 
-- **match** → the cached parquet is served (fast path preserved);
-- **mismatch** → the cache is treated as stale and rebuilt from source;
-- **no embedded hash** (a parquet built before v0.8.0) → trusted once and
-  re-stamped, so the *next* read is guarded (no rebuild-all on upgrade).
+| Hashless parquet | Rows returned on the first read | Hash after the read |
+| --- | --- | --- |
+| Country | Rebuilt | Current |
+| YAML wave | Cached | Current |
+
+The YAML wave reader stamps the cached rows on first use. Subsequent reads
+check that hash. The script-built wave reader can reuse a hashless parquet
+without stamping it. When a country table rebuilds from its waves, the
+library evicts hashless wave parquets for that table before running the builders.
 
 So editing a `data_info.yml`, a wave/country `_/{table}.py` script, the
 country module, or a source `.dta` (via its sidecar) now invalidates the
@@ -123,16 +125,15 @@ referenced via *dynamically-constructed* paths (not string literals in
 the `_/{table}.py`) are covered only by hashing the script text, not the
 source content — an out-of-band edit to such a source still needs a
 manual `cache clear`. (2) `assume_cache_fresh=True` deliberately skips
-the hash check ("I promise the cache is current"). (3) `LSMS_NO_CACHE=1`
-still forces a full rebuild.
+the hash check ("I promise the cache is current").
 
 You can still invalidate manually:
 
-- Set `LSMS_NO_CACHE=1` for the session to force a rebuild from source. Only
-  `1`, `true` or `yes` (case-insensitive) bypass the cache reads and skip the
-  YAML-path L2-wave write during a rebuild; all other values leave those gates
-  on their ordinary routes. The rebuild rewrites the L2-country parquet in the
-  data root you are pointed at, with the frame an ordinary build would write.
+- Set `LSMS_NO_CACHE=1` for the session to bypass the L2-country read and
+  YAML-path L2-wave reads. The values `1`, `true` and `yes` (case-insensitive)
+  also skip the YAML-path L2-wave write. The script-path wave reader can still
+  reuse a parquet. The default backend writes the rebuilt country parquet
+  under the configured data root.
 - Run `lsms-library cache clear --country {Country}` (optionally with
   `--method {table}`) to evict the affected L2-country and L2-wave
   parquets before the next call.

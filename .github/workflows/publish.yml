@@ -58,6 +58,11 @@ jobs:
             exit 1
           fi
 
+      - name: Verify documentation from the release tag
+        run: |
+          poetry install --no-root --with docs
+          make docs-check
+
       - name: Build sdist + wheel
         run: poetry build
 
