@@ -1464,6 +1464,11 @@ differ only beyond the 6th decimal).  Evidence:
 | 2018-19 | =strata=  | 6 labeled zones               | Matches =zone=              |
 | 2023-24 | =strata=  | 6 numeric codes (1--6)        | Mapped to zone labels       |
 
+The first eight planting and harvest visits serve a label from their own visit's release (#1577).
+This includes the W2 PP agriculture-only cover households and the two W3 PH roster-only households, whose own codes take the matching PH cover labels.
+Each W5 cover instead supplies unlabelled codes, to which the library applies =_W5_STRATA=.
+Keep those two lookup visits untagged under the existing native-record vocabulary. None of these observations establishes cross-visit design strata.
+
 ** Weight variables
 
 | Wave    | Cross-sectional (=weight=) | Panel (=panel_weight=)     | Notes                                           |
@@ -3582,6 +3587,24 @@ the triple is served (it is what W1/W2 serve).  The three disagreements:
 hhid 40015 (=saq13= ='23042016'=, triple 23 Feb 2016) and 50003 / 50005
 (=saq13= ='26030216'=, a year typo in the text; triple 26 Mar 2016).
 
+** 2026-11-25 -- W1--W3 build-time calendar parser (GH #1045)
+
+The six NBS household forms' Q13 (PDF page 2) records day, month, and
+year, with a separate start time. The PH forms' cover pages print February/March
+2011, 2013, and 2016 respectively, the same civil years as the paired catalog
+releases (1002, 1952, 2734, recorded in each wave's =SOURCE.org=). Those
+civil-calendar anchors ground the Gregorian component spec.
+
+The exact cover census leaves all 28,708 previously served dates unchanged.
+Under the existing registered first-day rule it adds two =2015Q3= rows and
+one =2016Q1= row with known year and month and a blank day. All three report
+a completed interview and carry =::interview_date::date-day-imputed=. Day one
+is not a recorded day. Status without a parsed date still does not admit a
+row. The W1/W2 omissions called "blank" above were 193 wholly blank triples
+and 13 impossible days. Of W3 PP's 23 component blanks, 21 were wholly blank
+and two lacked only the day. The W3 PH alternate text remains unused, and W4
+timestamps and W5's absence from this table are unchanged.
+
 ** The 20 post-planting interviews dated March/April 2016 are PH-ONLY households
 
 2015Q3 (PP) is fielded Aug--Nov 2015, yet 20 PP rows are dated 2016-03-04 ..
@@ -3615,6 +3638,11 @@ with a served hour >= 19 (and PH rows >= 18) are local early-morning
 interviews whose DATE is one day early.  *The time of day is KEPT* (no
 =.dt.normalize()=) pending @ligon's time-of-day decision under GH #1045; do
 not normalise it here.
+
+GH #1045 audits the decoded Stata =%tc= series separately for the two logical rounds, preserving the naive clock and millisecond storage.
+The [[https://microdata.nigerianstat.gov.ng/index.php/metadata/export/81/ddi][NBS v03 dictionary]] names the household-cover fields (F98/V3073 and F99/V3097) and distinguishes 39 blank planting dates from 13 blank harvest dates.
+The [[https://microdata.nigerianstat.gov.ng/index.php/catalog/81/download/1026][NBS Basic Information Document]], section 7.1.1, documents Survey Solutions for both visits but does not establish the released clock's time zone or export version.
+The parser therefore audits blanks before the existing date filter and does not set a time zone, apply an offset, or floor to midnight.
 
 ** Households that were NOT interviewed still carry a date
 
