@@ -449,6 +449,39 @@ off the data would conflate the claim with the realization.
   paragraph for that wave is a gap in what the repo holds; it is *not* a claim
   that INSD never wrote one.
 
+** Earlier Enquete Prioritaire instruments (GH #816, 2026-11-25)
+
+The preceding universe search began at 2014; its silence about earlier
+rounds was not a search result.
+The INSD Enquete Prioritaire precedes the current EMC/EHCVM coverage.
+EP-I was fielded in late 1994 and early 1995 (IHSN 2100,
+=BFA_1994_EP_v01_M=), and EP-II in 1998 (IHSN 2106, =BFA_1998_EP_v01_M=).
+The maintainer approved pursuing these two releases on 2026-10-23.
+Neither wave is held or served by the library.
+
+Two INSD methodology notes give a concrete break even within this older
+series: household food spending was asked over the previous 30 days in
+[[https://www.insd.bf/sites/default/files/2021-12/EP_1994-2.pdf][EP-I (section 5)]] and 15 days in
+[[https://www.insd.bf/sites/default/files/2021-12/EP_1998-2.pdf][EP-II (section 4)]].
+Neither is EMC's repeated seven-day food module.
+EP-I's methodology also limits the composition section to permanent
+members, so a future roster cannot inherit the EMC/EHCVM membership rule.
+EP-II's ten economic regions and 1996 census enumeration-area frame
+do not establish a crosswalk to today's administrative regions or to the
+later EMC/EHCVM household identifiers.
+
+Both INSD access statements require advance written approval with a study
+plan. They specify attribution and return of research outputs and
+working material. Public reports and catalog metadata do not grant
+microdata access or permission to redistribute it through a shared cache.
+See the IHSN study and access records for [[https://catalog.ihsn.org/index.php/catalog/2100#data_access][1994]] and
+[[https://catalog.ihsn.org/catalog/2106#data_access][1998]].
+Confirm released file inventory, native keys, weights, instruments and
+permitted uses before declaring any feature.
+Keep source access status, instrument comparability and population
+coverage separate. No wave, population tag or food recall rule changes
+here. Later historical rounds are outside the acquisition ruling.
+
 * Files in Burkina_Faso/_/
 ** TODO food_items.org
 ** TODO nutrition
@@ -1097,9 +1130,11 @@ vague / round variable.  The only per-passage marks are *suffixed* copies of
 household attributes (=hhweight1= / =hhsize1= in p1, =hhweight2= in p2, ...),
 which is not a variable you can key on.  So =visit= must be *stamped per file*.
 
-*Passage 1 is the only one with a quantity grid.*  p1 fields =qachat= /
-=uachat= / =qautocons=; p2-p4 record money only (=achat=, =autocons=,
-=cadeau=).  Row and CFA totals as extracted:
+*Passage 1 is the only retained food extract with quantity and unit columns.*
+P1 contains =qachat= / =uachat= / =qautocons=; the p2-p4 extracts contain
+money (=achat=, =autocons=, =cadeau=) but no quantity or unit columns.
+This is a distinction in the released files, not in the printed forms.
+Row and CFA totals as extracted:
 
 | passage | source rows | canonical rows |  Quantity | Expenditure (CFA) |
 |---------+-------------+----------------+-----------+-------------------|
@@ -1366,11 +1401,10 @@ none"; here the quantity was NOT ASKED:
 10,259; Oignons (gousse, feuille) 7,668 of 7,672; Soumbala 7,138 of 7,190;
 Feuilles 4,821 of 4,821; Gombo 4,682 of 4,683; Pâte d'arachide 3,233 of
 3,236; Haricot 2,540 of 2,542; Beurre de Karité 1,774 of 1,774; Fruits
-1,099 of 1,099.  That is the quantity grid not being administered for those
-items -- a module-coverage fact at item grain, the same kind of fact as
-"only passage 1 fields the grid" at passage grain.  Whether the
-questionnaire skips the quantity question for them (C4) has NOT been
-checked; it is the open question behind the residual 15.9% below.
+1,099 of 1,099.  That concentration is a fact about the extract at item
+grain, not evidence of individual nonresponse.  At this checkpoint the
+printed C04 item layout had not yet been read; see the later #1442 entry
+for its comparison with the recorded quantities.
 
 *=qachat= is never 0 where =achat > 0=* (0 of 140,908 rows), so a served
 purchased 0 beside an expenditure could only be a filled null or a clipped
@@ -3380,8 +3414,9 @@ are visually checked; no as-fielded CAPI, raw/API or row-cause claim follows.
 
 * 2026-11-09 -- GH #851: column-specific declared food exposure
 
-EMC 2014 retains four seven-day expenditure asks (28 days), but only passage1
-asks quantity (7 days). The recall record now carries =Quantity: 1= under
+EMC 2014 retains expenditure from four seven-day passages (28 days), but
+the retained extract supplies quantity only for passage 1 (7 days).
+The recall record now carries =Quantity: 1= under
 =n_asks_by_column=; the module count remains four. This metadata supports only
 explicit derived-table period conversion, not a source/visit/weight change.
 =period=None= preserves the recorded data; prices have no period conversion.
@@ -3467,6 +3502,29 @@ authority, out-of-panel keys and report/status disagreement remain held.
 not a household interview-status denominator.  Declared conversion cannot
 settle the unknown-household mask, and neither ask counts nor interview dates
 supply a new visit or exposure rule.  No normalization or status census ran.
+
+* 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ
+
+The official printed questionnaires for [[https://microdata.worldbank.org/index.php/catalog/2538/download/47101][passage 2 (PDF pp. 27-30)]],
+[[https://microdata.worldbank.org/index.php/catalog/2538/download/47102][passage 3 (pp. 6-9)]] and [[https://microdata.worldbank.org/index.php/catalog/2538/download/47103][passage 4 (pp. 6-9)]] include seven-day quantity and value
+questions for purchase, own production and gifts (C04-C06).
+The four exact, sidecar-verified =conso7jours_16032015.dta= headers all
+contain =achat=, =autocons= and =cadeau=, but only passage 1 contains the
+six quantity and unit columns for the three roles.
+The printed quantities therefore do not establish that answers were
+collected or released for passages 2-4.
+The existing =Quantity: 1= reflects the retained source coverage and
+does not change.
+
+The printed A13 cover in passage 2 assigns code 6 to other.  The printed
+covers in passages 3 and 4 assign code 6 to household lost and code 7 to
+other (PDF p. 1 of each).  This is a passage-4 form dictionary, not an
+authenticated mapping to the unlabelled released =res_entr4=.
+The [[https://microdata.worldbank.org/index.php/catalog/2538/download/47108][passage 4 interviewer manual (PDF p. 11)]] describes the outcome of the
+interview, not completion of each food question.
+The public catalog has no separately named household cover extract.
+The existing conflicts, incomplete carrier coverage and unknown mask
+remain held.  No carrier, denominator or household exposure is selected.
 
 * 2026-11-10 -- GH #1483 own2021 household-input candidate (source-only, inactive)
 
@@ -3630,6 +3688,7 @@ of 59 code-55 lines, so 65 is the =Autre= code; since =s16c= leaves it bare it i
 =s16d='s own value label =Autre (à préciser)=, carried across by the code link (the 24 =s16d=
 code-65 records all sit with =s16c= code-65 lines), with no key, being a source label (41
 rows, red team count).  Every remaining code keeps the harvest file's own label, through =harmonize_food=.
+/Decided 2026-11-25 (GH #1723, "Align all four crop labels"): the four are served in 2018-19's spellings; see "2021-22 crop labels" at the end of this file.  The table's =served= column and the paragraph below describe the 2026-11-13 build./
 *Not decided*: whether 2021-22's =Riz= / =Niébé/Haricot= / =Voandzou (pois
 de terre)= / =Laitue (salade)= should be served in 2018-19's spellings.  As served, cowpea is
 =Niébé= in 2018-19 and =Niébé/Haricot= in 2021-22, and so in 2021-22 0 of 984 =Niébé= and 0 of
@@ -3645,10 +3704,25 @@ four =s16d= dispositions) codes on one list: codes 1-7 are labelled alike but fo
 code -- the harvest field's label first, a bare code as =Unknown [Burkina_Faso 2021-22
 UML=<code>]= -- and served through the read-path =u= table (=ehcvm.served_unit_labels=), so
 =u=, =Unit_sold= and the dispositions share one spelling: =Kilogramme= is =Kg= everywhere, as
-2018-19's is, and code 3 is =Plat Yoruba= everywhere.  An earlier build mapped =Unit_sold=
-through the country table only and served =Kilogramme= beside a =u= of =Kg=.  =Plat Yoruba=
-(2021-22) and =Plat yorouba= (2018-19) remain two spellings of one unit across waves.
+2018-19's is, and code 3 is served as =Plat Yoruba= in 2021-22.  An earlier build mapped
+=Unit_sold= through the country table only and served =Kilogramme= beside a =u= of =Kg=.
 A missing harvest unit is =Unknown=; a missing sold unit stays NA (the 2018-19 contract).
+
+*Section 16 unit code 3 names a reporting category* (GH #1723, 2026-11-27).
+Both 2018-19 household workbooks (=bfa_ehcvm1_qnr_household_excel_vague{1,2}.xls=) print
+=Plat Yoruba= for code 3 on the =S16c_Agri= unit card (cells M11/P11/S11/W11/AE11/AK11).
+The 2018-19 release labels the harvest unit =s16cq12b=
+and sale unit =s16cq16b= =Plat yorouba= (4290 F44 V1537/V1547).  The 2021-22 panel release
+labels harvest-to-date unit =s16cq16b= =Plat Yoruba= (6224 F59 V2670), and labels the
+consumed, given, sold and in-stock units =s16dq02b=, =s16dq03b=, =s16dq05b= and =s16dq13b=
+=Yorouba= (6224 F60 V2680/V2684/V2689/V2703, respectively).  The 2021-22 household forms
+(=bfa_ehcvm2_vague{1,2}.pdf=, PDF pp. 85-87, printed pp. 84-86) and the enumerator manual
+(PDF p. 128, printed p. 125) distinguish local quantity and unit from the separate kg
+estimate in Q16C.16.  These labels identify the Yoruba reporting category.  They do not
+establish a shared capacity, fill practice, conversion or stable analytical unit across
+waves.  The served spellings stay distinct.  This evidence does not apply to Section 7
+food or Section 16B input units.
+
 *"One UML list" is shown for codes 1-7 only* (red team S4).  Each of the five fields carries
 its own Stata value-label set, all five label codes 1-7 alike (but for code 3's spelling), and
 none labels a code above 7, so that a bare code means one unit in every field is an
@@ -3867,3 +3941,84 @@ set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical co
 - *Read time.*  "Aucune stratégie" is a "did nothing" answer (=_/coping.yml=): alone it is the set,
   beside a real strategy it leaves the set and keeps its position.  2014 uses it to fill later slots
   after a strategy (146 rows): those positions are kept as recorded, per the ruling.
+
+* 2026-11-25 -- =plot_inputs= acquisition-unit spelling (GH #1740)
+
+The name-matched read-time =u= table reaches only the used-unit index.
+The two acquisition columns now use that same served vocabulary, after decoding each question against its own labels.
+Do not match the fields by numeric code.
+For example, 2018-19 code 5 means =Charrettée= for use (3,889 applied rows), but =Charrette= for purchase (132) and gift (397).
+Those reported distinctions are not folded.
+
+On the two committed s16b providers the 2018-19 and 2021-22 builders emit 22,877 and 12,223 applied rows.
+Before this change, the shared observed units had the same spellings within each role across waves, but the used index served =Kg= while both acquisition fields served =Kilogramme=.
+The only changed cells are purchase 5,197 and gift 331 in 2018-19, and purchase 1,122 and gift 53 in 2021-22.
+All are affirmative answers with positive quantities.
+Quantities, flags, missing values, 2021 raw operands and the used-unit index are unchanged.
+This does not harmonize carts or sacks, change the 2021 panel-only coverage, or add parcel allocation.
+
+* 2026-11-25 -- 2021-22 crop labels: codes 3, 8, 9 and 27 served in 2018-19's spelling (GH #1723)
+
+*Ruling (@ligon, 2026-11-25): "Align all four crop labels".*  It answers the "Not decided"
+paragraph of the 2026-11-13 section above for the crops, and only for them.  2021-22
+=crop_production= now serves:
+
+| code | =s16c= label (decoded) | served before | served now | =s16d= label / 2018-19 |
+|------+--------------------------+--------------------------+-----------+-----------|
+|    3 | Riz                      | Riz                      | Riz Paddy | Riz Paddy |
+|    8 | Niébé/Haricot            | Niébé/Haricot            | Niébé     | Niébé     |
+|    9 | Voandzou (pois de terre) | Voandzou (pois de terre) | Voandzou  | Voandzou  |
+|   27 | Laitue (salade)          | Laitue (salade)          | Laitue    | Laitue    |
+
+*Where and how.*  =2021-22/_/mapping.py= =CROP_DISPLAY_ALIASES=, applied by
+=_crop_display_aliases= inside =_crop_label_table=: after =derive_crop_code_label= has chosen
+the code's label (the registered selection, unchanged), before =harmonize_food= (which passes
+the four words through, as it does for 2018-19's own labels).  That table is the only place
+a 2021-22 crop label is made: the builder and the four =inputs_= helpers read it through
+=_crop_tables=, so served rows and =derivation_inputs= agree by construction.  The builder
+still matches sales, attaches dispositions and stamps =Derivation= on the CODE and writes the
+label last, so no join, quantity, sale, key or row can move.
+
+*An alias is bound to code AND label.*  It applies only where the code decodes to the
+left-hand word.  The same word on another code is left alone; a code the file does not hold
+is skipped; a code already decoding to the served word is unchanged.  A bound code that
+decodes to any other word, or that =s16d= labels with a third word, is refused
+(=CropAliasError=): passing it through unaliased would split the crop across waves again
+without a signal.  An alias whose served word is the decoded or native label of a different
+code in either file, or that =harmonize_food= would fold onto another code, is refused too,
+so the lookup cannot become many-to-one.  55, 58, 64 and 65 keep their 2026-11-13 handling
+and may not be aliased.
+
+*Not a registered derivation.*  The served word is =s16d='s own value label of the same
+code (the 2026-11-13 table), as code 65's is; no value is computed and the rows carry no new
+key.  =_/derivations.yml= =crop-code-from-roster-text= names the alias in its rule text.
+
+*What it does not touch.*  =plot_inputs= and its seed crops (=harmonize_seed_crop=, GH #1119,
+already =Riz Paddy= and =Niébé=); the raw labelled answers in =derivation_inputs= (=s16cq04=,
+=s16dq01= as read); =u=, =Unit_sold= and code 3's =Plat Yoruba= (below); the #1740 plot-input
+unit spellings; 2018-19 and 2014; =_/categorical_mapping.org= (its =Riz= row of
+=harmonize_food= is a food key shared with =food_acquired=, which is why the alias is not
+there).
+
+*A seed need not have a harvest.*  The alias makes the rice and cowpea seed slots spell
+their crop as the harvest does, which is what a =(t, i, crop)= comparison needs.  It does
+not make every seed row find a harvest row, and that is not a defect to chase: =s16b= is
+household x input with no parcel axis, a household can hold or buy seed for a crop it then
+does not plant or that s16c does not list, 2018-19 itself matches 2,097 of 2,156 cowpea and
+525 of 532 rice seed rows, and the catch-all seed slots (=Autre céréale=, =Autre tubercule=,
+=Autre crop=, rubber/teak) match none in either wave by design.  The 2021-22 counts after
+this change (0 of 984 and 0 of 291 before it) are *not measured here*: no source was read in
+this change.
+
+*Still two spellings, by this ruling's own scope*: unit code 3, =Plat Yoruba= (2021-22) and
+=Plat yorouba= (2018-19).  A cross-wave unit panel still splits on it.  Tracked on #1723's
+unit-only residual.
+
+*Verification state.*  Source-free only: synthetic label sets in
+=tests/test_burkina_faso_2021_crop_production.py= (the four aliases, the binding, the
+refusals, 55/58/64/65 unchanged, one table for every reader).  That the held =s16c= decodes
+3, 8, 9 and 27 to exactly these byte strings rests on the 2026-11-13 measurement above; if
+it does not, the build refuses rather than serving the old word.  No build, row count or
+release check was run.  Cache: =2021-22/_/mapping.py= and the wave script are build inputs,
+so one Burkina re-warm; no other country, no framework fingerprint.  Ledger:
+=.coder/ledger/1723-burkina-crop-display-aliases.md=.
