@@ -3604,7 +3604,40 @@ def _tmp_sibling(fn: Path) -> Path:
     return fn.with_name(f"{fn.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:12]}")
 
 
-def _atomic_write_table(table, fn: str | Path) -> None:
+# Private child-to-parent handoff for an exact direct wave script invocation.
+_WAVE_RESULT = "_LSMS_WAVE_RESULT"
+_WAVE_RESULT_PARENT = "_LSMS_WAVE_RESULT_PARENT"
+_WAVE_HANDOFF_PREFIX = ".lsms-wave-handoff-"
+
+
+def _publish_parquet(tmp: Path, fn: Path) -> None:
+    """Retain the selected producer result before another builder can evict it."""
+    capture = os.getenv(_WAVE_RESULT)
+    if capture and os.getenv(_WAVE_RESULT_PARENT) == str(os.getppid()):
+        retained = Path(capture)
+        if (retained.is_absolute() and retained.name == fn.name
+                and retained.parent.parent == fn.absolute().parent
+                and retained.parent.name.startswith(_WAVE_HANDOFF_PREFIX)):
+            # Hold the exact completed file BEFORE creating the shared name.
+            # Only certify the snapshot once ordinary publication has worked.
+            # The caller owns this nonshared directory for the invocation.
+            pending = _tmp_sibling(retained)
+            try:
+                try:
+                    os.link(tmp, pending)
+                except OSError:
+                    # Some filesystems do not support hard links.
+                    from shutil import copyfile
+                    copyfile(tmp, pending)
+                os.replace(tmp, fn)
+                os.replace(pending, retained)
+            finally:
+                pending.unlink(missing_ok=True)
+            return
+    os.replace(tmp, fn)
+
+
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3612,7 +3645,10 @@ def _atomic_write_table(table, fn: str | Path) -> None:
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        os.replace(tmp, fn)
+        if capture_wave_result:
+            _publish_parquet(tmp, fn)
+        else:
+            os.replace(tmp, fn)
     except BaseException:
         try:
             tmp.unlink()
@@ -4035,12 +4071,13 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
         table = table.replace_schema_metadata(md)
-        _atomic_write_table(table, fn)
+        # A metadata rewrite of an old cache is not a producer handoff.
+        _atomic_write_table(table, fn, capture_wave_result=True)
     else:
         tmp = _tmp_sibling(fn)
         try:
             df.to_parquet(tmp, engine='pyarrow', index=index)
-            os.replace(tmp, fn)
+            _publish_parquet(tmp, fn)
         except BaseException:
             try:
                 tmp.unlink()
