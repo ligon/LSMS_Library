@@ -67,10 +67,12 @@
   },
   "2005-06/_/interview_date.parquet": {
     "columns": [
+      "Derivation",
       "Int_t"
     ],
-    "content_hash": "74c6bdba442651cf4aef26d338f6b69123d83c5228d871f7577c78af9831623d",
+    "content_hash": "78079c5f49262e4d3c7c8d7f099cf05da4168ca8a494e79553b9461bf31765c9",
     "dtypes": {
+      "Derivation": "string",
       "Int_t": "datetime64[us]"
     },
     "index_names": [
@@ -79,7 +81,7 @@
     ],
     "shape": [
       3123,
-      1
+      2
     ]
   },
   "2005-06/_/shocks.parquet": {
@@ -305,10 +307,12 @@
   },
   "2010-11/_/interview_date.parquet": {
     "columns": [
+      "Derivation",
       "Int_t"
     ],
-    "content_hash": "9de8b45ca42ecbda0d5ca7979407ae03c7942d966bd4c6a54bcc38a569af03ca",
+    "content_hash": "caf61a9b55891cba1cb1cb1f9e48bc4c9b38bd4902344e357f40bbca0b6347ae",
     "dtypes": {
+      "Derivation": "string",
       "Int_t": "datetime64[us]"
     },
     "index_names": [
@@ -317,7 +321,7 @@
     ],
     "shape": [
       2716,
-      1
+      2
     ]
   },
   "2010-11/_/shocks.parquet": {
@@ -1348,10 +1352,12 @@
   },
   "var/interview_date.parquet": {
     "columns": [
+      "Derivation",
       "Int_t"
     ],
-    "content_hash": "f60e9b7fd205ecbf352d6f7d1e978867e6790d9719d1b21010cb318f9f9f5166",
+    "content_hash": "54e8674b13b4684a6f9e6af394cc2a62624343fde45400abe7971c9ccec7dddf",
     "dtypes": {
+      "Derivation": "string",
       "Int_t": "datetime64[us]"
     },
     "index_names": [
@@ -1360,7 +1366,7 @@
     ],
     "shape": [
       24362,
-      1
+      2
     ]
   },
   "var/nutrition.parquet": {
