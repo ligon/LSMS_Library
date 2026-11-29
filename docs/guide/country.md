@@ -71,6 +71,55 @@ wave.data_scheme   # tables available for this wave
 df = wave.household_roster()
 ```
 
+### Native survey files
+
+Use `wave.sources` when a replication script names an original file or
+variable. These operations are separate from the harmonized table methods.
+
+```python
+wave.sources.uses(file='GSEC1.DTA', variable='REGION')
+wave.sources.files()
+native = wave.sources.read('Data/HH/gsec1.dta', columns=['REGION'])
+```
+
+The Uganda 2019-20 lookup above finds both `sample` and `cluster_features`.
+Lookup preserves the recorded names and shows the source wave, consuming wave,
+feature, mapped output, and whether the input is an index, column, or file-only
+declaration. It consults configuration only. A missing result means there is
+no matching declaration, not that the variable is absent from the file or
+unused by a Python or Make builder.
+
+`files()` lists tracked holdings and their recorded DVC checksums, including
+unwired files and nested paths. This API searches the wave's `Data/` tree
+only, not sibling roots such as Togo 2018's `Data1/`. A bare filename matches
+at any depth, without
+regard to case. If several files share the basename, use the path from the
+listing, such as `Data/file.dta` for the root file or
+`Data/Panel/Household/file.dta` for a nested one. A read reports ambiguity
+rather than choosing a file. Column selection also accepts a unique
+case-insensitive match and returns the columns under their original names.
+
+`read()` uses the library's ordinary data decoder for tracked tabular files,
+including `.DAT` files with or without companion dictionaries. It returns a
+decoded DataFrame with source names and row order, without feature renaming,
+re-keying, or filtering. It requests categorical codes where the decoder
+supports that option. It does not export the original file.
+
+For byte-verified input to the decoder, record the checksum when preparing a
+replication script and supply that value on replay:
+
+```python
+file = 'Data/HH/gsec1.dta'
+checksum = wave.sources.files().set_index('file').loc[file, 'checksum']
+# Save checksum with the replication script, and reuse it on replay.
+native = wave.sources.read(file, columns=['region'], checksum=checksum)
+```
+
+This mode is available for Stata and CSV only. It checks that the recorded
+checksum is still current and that the bytes match it before decoding. It
+does not fall back to a similarly named public download. Older DVC checksums
+that match only after line-ending normalization cannot verify exact bytes.
+
 ## Harmonization Pipeline
 
 When you call a table method, the library applies these transformations

@@ -1419,6 +1419,13 @@ class Wave:
         return countries_root() / self.folder
 
     @property
+    def sources(self):
+        """Inspect tracked source files and read them without harmonization."""
+        from .source_access import WaveSources
+
+        return WaveSources(self)
+
+    @property
     def resources(self) -> dict[str, Any]:
         """Load the data_info.yml that describes table structure, merges, etc."""
         info_path = self.file_path / "_" / "data_info.yml"
