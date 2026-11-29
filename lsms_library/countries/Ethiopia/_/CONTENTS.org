@@ -5196,9 +5196,10 @@ five =sample.py= are inputs of every Ethiopia hash).
 The idiosyncrasy, for whoever reads =strata= as the design: *it is a cross nobody quoted here
 states*, over a =Rural= whose meaning moves.
 
-- *The basis is a modelling choice.*  "Sampling Design > Strata" above says the strata follow "the
-  ESS sampling documentation".  No sentence quoted in this file states region x urban/rural.  The
-  2026-07-21 sweep's note on the ESS3 BID names regions, not a cross: "two-stage probability
+- *The basis is a modelling choice.*
+  Earlier wording in "Sampling Design > Strata" described these groups as following the ESS sampling documentation.
+  No sentence quoted in this file states region x urban/rural.
+  The 2026-07-21 sweep's note on the ESS3 BID names regions, not a cross: "two-stage probability
   sample, regions as strata, 5 analysis domains in ESS1 (Amhara, Oromiya, SNNP, Tigray, 'all other
   regions') plus Addis Ababa from ESS2 on"
   (=slurm_logs/POPULATION_STATEMENTS_2026-07-21.org=, Ethiopia 2015-16, an extractor's note and not
@@ -5215,12 +5216,11 @@ states*, over a =Rural= whose meaning moves.
   agriculture-only households (6,894 / 4,999, GH #1055); 2013-14 and 2015-16 have no such split on
   record.
 
-Two statements above that do not agree with each other, quoted and left as they are:
-- The strata table's 2011-12 row says 18 strata with the note "No Addis Ababa, Dire Dawa Urban".
-  That wave has 10 regions (GH #832), so 20 cells less Dire Dawa Urban is 19.  One more empty cell
-  is not named.
-- "Not claimed here" (GH #683) says the "small town = under 10,000" threshold "is *not* verified in
-  this repo".  The section "2011-12 (ERSS / ESS1)" quotes BID footnote 8, which states it.
+*ESS1 clarifications (GH #1741).*
+The recorded 2011-12 comparison found 18 served labels across ten observed regions, with no Addis Ababa and no =Urban= cells in Dire Dawa or Harar.
+These are observed library groups, not a reconstruction of the selection strata.
+Footnote 8 of the retrospective ESS3 Basic Information Document (printed p. 13) defines an ESS1 small town as having fewer than 10,000 people using 2007 census estimates.
+That citation is scoped to ESS1 here.
 
 * 2026-11-26 -- Held W2-W5 sale export cards (GH #824)
 
