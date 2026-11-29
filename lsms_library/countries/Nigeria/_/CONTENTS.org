@@ -4493,6 +4493,25 @@ canonical edit moves no cache hash (census: 0 of 531 non-Nigeria tables).
 side's #1035 evidence says a card weight fits a fraction of a container and
 not a count of them -- the quantity-mode split comes first.
 
+** 2026-11-25 -- W3 crop sales call the cans by their own unit (GH #1721)
+
+The exact held W3 A3.i harvest =sa3iq6ii= and A3.ii sale =sa3iiq5b= cards have the same 60 value labels.
+Code 3 is plain =LITRE (L)=, code 4 is =CENTILITRE (CL)=, and codes 190, 191, 192 and 193 name 10, 20, 25 and 50 litre jerry cans, respectively.
+In the current W3 sale file the positive-quantity-or-value counts for codes 190 through 193 are 0, 4, 11 and 0.
+All 15 can records have positive quantity and value and answer YES to =sa3iiq3=.
+Five positive sale records use plain litres and one uses centilitres.
+That is 20 raw records on codes that formerly decoded as litres, not a verification of the previously reported 20 *served* rows.
+The bounded source projection used only the four sale answer columns, without household, plot or crop keys.
+
+W4 harvest =sa3iq6ii= and sale =sa3iiq1c= both name the can simply =190. JERRY CAN/RUBBER= and neither defines 191-193.
+The two W4 cards otherwise differ at code 14 (=TIN= on sale only) and code 40 (=DERICA/TIN= on harvest, =DERICA= on sale).
+Only the W3 sale reader now uses the existing raw-code map for 190-192, solely to label =Unit_sold= as =Jerry Can=.
+The 50 litre code 193 is defined but has no records at all in this W3 sale release and its decoder behavior remains unchanged.
+If a later release uses it, review that code separately rather than extending this fix by inference.
+Sale attachment, raw grouping, quantities, values, factor fields and derivation inputs are unchanged.
+There is no sold-kilogram ruling here: the old litre label falsely admitted can sales to a per-kg price pool, and the new label supplies no substitute factor.
+The full served-row and valuation comparison was not rerun for this evidence.
+
 * 2026-11-08 -- GH #1537: two label-only Aggregate aliases; Pepper remains unqualified (mapped 2026-11-13, below)
 
 Preferred =Groundnuts= now maps to the already existing Aggregate =Groundnuts=,
@@ -5127,3 +5146,70 @@ coverage verdict"): =empty-pending-machinery=.  2011Q1 and 2013Q1 now carry that
 =dropped=, open as future work; 2016Q1 and 2019Q1 stay =correctly-empty=.]  Measured at the integrated tree (job 41283638):
 =shocks= rows by quarter 2011Q1 2,202, 2013Q1 2,882, 2016Q1 2,323, 2019Q1 3,870 (none at post-planting);
 =assets= 2010Q3 38,947, 2012Q3 161,125, 2015Q3 188,229, 2018Q3 44,358 (none at post-harvest).
+
+* 2026-11-25 -- W1 and W2 post-harvest also record coping day counts (GH #587)
+
+The earlier PP-only wording for W1/W2 was wrong.
+The W1 post-harvest household form (PDF p.66) and W2 post-harvest household form (PDF p.71, printed p.70) both ask Section 12 Q1(a-i), the same nine seven-day coping day counts.
+The corresponding W1 and W2 harvest releases carry these answers as =s12q1a..s12q1i=.
+Use the W1 harvest export for =2011Q1= and the W2 harvest export for =2013Q1=.
+These are separate interviews, not carried-forward PP answers.
+The existing =Days= strategy names and treatment of reported zeros and missing answers are unchanged.
+The three PP visits and W3's existing PH build are unchanged.
+This does not extend the coping day-count interface to W4/W5 FIES or resolve other #587 coverage cells.
+
+- [[https://microdata.worldbank.org/index.php/catalog/1002/download/48230][W1 PH household form]] and [[https://microdata.worldbank.org/catalog/1002/data-dictionary/F51][W1 PH release dictionary]].
+- [[https://microdata.worldbank.org/index.php/catalog/1952/download/48241][W2 PH household form]] and [[https://microdata.worldbank.org/catalog/1952/data-dictionary/F90][W2 PH release dictionary]].
+
+* 2026-11-27 -- W2 release-table harvest kilogram estimate (GH #1518)
+
+This supersedes “=w1agnsconversion.csv= / =w2agnsconversion.csv= are unwired”
+above for W2 harvest only. The food-side quantity-mode result there is not
+evidence for the W2 A3 convention.
+
+The maintainer selected “Serve the labeled W2 estimate” for =2013Q1= A3
+(=2012-13/Data/Post Harvest Wave 2/Agriculture/secta3_harvestw2.dta=).
+On an already retained line, =sa3q3= must be Yes (1), =sa3q6a1= must be
+finite and positive, and =sa3q6a2= must name a nonstandard unit on the
+own W2 card. Look up that raw unit code and =cropcode= in the shipped
+=W2= =w2agnsconversion.csv= (by =nscode= and =cropcode=). Only a unique
+finite positive =conversion= with =kg=1= may be multiplied by the recorded
+Q6 amount. Only a finite positive product fills optional =Quantity_kg=.
+The distinct row key =Nigeria::crop_production::w2-release-kg= and its
+=derivation_inputs= recover the exact native answers and rate, on the
+existing line key. The harvest ladder calls the rung =survey_kg=, which
+does not mean the estimate was weighed by an enumerator.
+
+The W2 BID §7.27 describes conversion to a standard unit, but its example
+is a different question (Q8 landowner transfer) and has inconsistent printed
+arithmetic. The respondent's Q6 quantity convention is not independently
+established. A food-side fraction rule, another round's unit codes, and
+public crop or base unit labels do not identify the W2 factor. The 5,269
+matches from the earlier held comparison are native candidates, not a
+promise of new API or yield rows. The 93 unlabelled-basis matches (code 0,
+not established as litres), 68 missing pairs and six off-route kg matches
+from that comparison do not enter this assignment. W1's released lookup
+has no counterpart basis discriminator and is not adopted here.
+
+The new rule adds no lines and writes neither =KgFactor= nor sale fields
+or denominators. Native standard kg/g and litre/centilitre rows keep the
+old rungs. The W2 planting attachment stays keyed by native household,
+plot and crop, and does not set the harvest factor. W3's distinct release
+lookup, other rounds and the choice between PP and PH areas are unchanged.
+
+* 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
+
+The two A3 releases give a plot-crop line, not a transaction.
+=sa3q11a/b= and =sa3q12= are the main buyer's quantity, own unit and Naira value.
+=sa3q16a/b= and =sa3q17= are one combined response for the other buyers, not one response per network code in Q15.
+=sa3q18= is hypothetical whole-harvest value, not a check total for either set of sales.
+The production fields =Quantity_sold=, =Unit_sold= and =Value_sold= still carry only the main buyer.
+
+The [[https://microdata.worldbank.org/catalog/1002/download/48231][W1 printed form]], PDF p. 13, routes Q9 No to Q18.
+The [[https://microdata.worldbank.org/catalog/1002/download/48235][W1 interviewer manual]], PDF p. 118, instead sends it to Q14.
+On the exact held sources, both default public crop reads preserve the recorded main-buyer fields on all 12,985 W1 and 12,948 W2 served lines.
+Other-buyer quantity or value is positive on 145 W1 and 142 W2 lines, all already served for the corresponding crop.
+Among those W1 lines, seven answer No and two are blank at Q14.
+In both rounds together, 11 lines with positive main and other pairs and both units use different original unit codes.
+One of those pairs has the same harmonized label despite different native units.
+Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
