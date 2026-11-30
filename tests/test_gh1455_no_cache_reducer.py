@@ -26,7 +26,7 @@ import pytest
 
 import lsms_library
 import lsms_library.country as C
-from lsms_library.local_tools import cache_freshness
+from lsms_library.local_tools import cache_freshness, read_parquet_cache_hash
 from lsms_library.paths import countries_root, data_root
 
 COUNTRY = 'Fakeland'
@@ -113,6 +113,41 @@ def _same(actual, expected):
     pd.testing.assert_frame_equal(
         actual.sort_index(kind='mergesort'), expected.sort_index(kind='mergesort'),
         check_exact=True)
+
+
+def test_documented_hashless_cache_reads(fakeland, monkeypatch):
+    """Compare the guide's table with public reads of deliberately altered parquets."""
+    monkeypatch.delenv('LSMS_BUILD_BACKEND', raising=False)
+    source = fakeland.read()
+    wave = fakeland.country()[WAVE]
+    observations = []
+    for tier, path, read in [('Country', fakeland.var, fakeland.read),
+                             ('YAML wave', fakeland.wave, wave.food_acquired)]:
+        expected_hash = read_parquet_cache_hash(path)
+        assert expected_hash
+        cached = pd.read_parquet(path)
+        cached['Quantity'] = 999.0
+        cached.to_parquet(path)
+        assert read_parquet_cache_hash(path) is None
+
+        quantities = read()['Quantity']
+        if quantities.eq(999.0).any():
+            pd.testing.assert_series_equal(quantities.sort_index(),
+                                           cached['Quantity'].sort_index())
+            rows = 'Cached'
+        else:
+            pd.testing.assert_series_equal(quantities.sort_index(),
+                                           source['Quantity'].sort_index())
+            rows = 'Rebuilt'
+        stored = read_parquet_cache_hash(path)
+        assert stored in (expected_hash, None), f'{tier} read left an unexpected cache hash'
+        stamp = 'Current' if stored == expected_hash else 'Missing'
+        observations.append(f'| {tier} | {rows} | {stamp} |')
+
+    guide = Path(__file__).resolve().parents[1] / 'docs/guide/caching.md'
+    paragraphs = guide.read_text(encoding='utf-8').split('\n\n')
+    [table] = [p for p in paragraphs if p.startswith('| Hashless parquet |')]
+    assert table.splitlines()[2:] == observations
 
 
 class TestThePredicate:
