@@ -13,7 +13,9 @@ PUBLISH = yaml.load((ROOT / ".github/workflows/publish.yml").read_text(), Loader
 BUILD = PUBLISH["jobs"]["build"]["steps"]
 DOCS = next(s for s in BUILD if s.get("name") == "Verify documentation from the release tag")
 TAG_EXPRESSION = "${{ github.event.release.tag_name || inputs.tag }}"
-RECENT = ("v0.17.0", "cf09ea6b4148719bcc5edf30fc6e31eed7f26d68")
+RECENT = ("v0.18.0", "556837f4fceca6f60b394121dac1c401527ccc1b")
+PREVIOUS = ("v0.17.0", "cf09ea6b4148719bcc5edf30fc6e31eed7f26d68")
+FUTURE = ("v0.19.0", "a" * 40)
 MANUAL_FALLBACK = ("v0.7.4", "d981c91873f9433f4c74c47e950af7071ceb8b6e")
 FIRST = ("0.4.0", "57b76d131b49d8afef0f9fdb32be65ceff558af6")
 RUN_DOCS = ["poetry install --no-root --with docs", "make docs-check"]
@@ -56,7 +58,7 @@ def _run_docs(tmp_path, tag, head, *, poetry_exit=0, make_exit=0, git_exit=0):
     return result, log.read_text().splitlines()
 
 
-@pytest.mark.parametrize("tag,head", [RECENT, MANUAL_FALLBACK, FIRST])
+@pytest.mark.parametrize("tag,head", [RECENT, PREVIOUS, MANUAL_FALLBACK, FIRST])
 def test_exact_legacy_tag_recovers_without_a_docs_target(tmp_path, tag, head):
     result, calls = _run_docs(tmp_path, tag, head, make_exit=2)
     assert result.returncode == 0, result.stderr
@@ -69,7 +71,7 @@ def test_snapshot_contains_only_existing_versioned_legacy_tags(tmp_path):
     expected = {"0.4.0", "v0.5.0", "v0.6.0", "v0.6.1",
                 "v0.7.0", "v0.7.1", "v0.7.2", "v0.7.3", "v0.7.4",
                 "v0.8.0", "v0.9.0", "v0.9.1", "v0.10.0", "v0.10.1", "v0.10.2",
-                "v0.11.0", "v0.11.1", *(f"v0.{minor}.0" for minor in range(12, 18))}
+                "v0.11.0", "v0.11.1", *(f"v0.{minor}.0" for minor in range(12, 19))}
     assert len(rows) == len(expected) and {tag for tag, _ in rows} == expected
     for tag, head in rows:
         result, calls = _run_docs(tmp_path, tag, head, make_exit=2)
@@ -77,10 +79,11 @@ def test_snapshot_contains_only_existing_versioned_legacy_tags(tmp_path):
 
 
 @pytest.mark.parametrize("tag,head", [
-    ("v0.18.0", "a" * 40),
-    ("v0.18.0", RECENT[1]),
-    (RECENT[0], "a" * 40),
-    (RECENT[0], MANUAL_FALLBACK[1]),
+    FUTURE,
+    (FUTURE[0], RECENT[1]),
+    (RECENT[0], FUTURE[1]),
+    (RECENT[0], PREVIOUS[1]),
+    (PREVIOUS[0], MANUAL_FALLBACK[1]),
     ("pin/use_parquet", RECENT[1]),
     (RECENT[0] + "'; printf injected > injected; #", RECENT[1]),
 ])
@@ -92,9 +95,9 @@ def test_missing_docs_target_fails_for_every_nonmatching_pair(tmp_path, tag, hea
 
 
 def test_future_tag_runs_both_checks_and_propagates_docs_install_failure(tmp_path):
-    result, calls = _run_docs(tmp_path, "v0.18.0", "a" * 40)
+    result, calls = _run_docs(tmp_path, *FUTURE)
     assert result.returncode == 0 and calls == RUN_DOCS
-    result, calls = _run_docs(tmp_path, "v0.18.0", "a" * 40, poetry_exit=4)
+    result, calls = _run_docs(tmp_path, *FUTURE, poetry_exit=4)
     assert result.returncode == 4 and calls == RUN_DOCS[:1]
 
 

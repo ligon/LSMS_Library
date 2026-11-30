@@ -90,7 +90,8 @@ jobs:
             v0.14.0:1528fa937bcf87f146b3af9ebfdbe18b8f912750|\
             v0.15.0:cb44e3522a2426ba03431ca9a218cc63fe03f6c9|\
             v0.16.0:097283459f80016b0f00a51b814a0cb964a42789|\
-            v0.17.0:cf09ea6b4148719bcc5edf30fc6e31eed7f26d68)
+            v0.17.0:cf09ea6b4148719bcc5edf30fc6e31eed7f26d68|\
+            v0.18.0:556837f4fceca6f60b394121dac1c401527ccc1b)
               echo "::notice::Skipping documentation preflight for exact pre-policy tag $RELEASE_TAG"
               exit 0
               ;;
