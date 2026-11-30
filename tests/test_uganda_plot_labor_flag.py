@@ -216,6 +216,7 @@ def test_wage_only_hired_rows_are_served(uganda_module):
 # data-gated: every served zero has a "No" or a reported zero behind it
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_s3
 @pytest.mark.parametrize("t", ["2009-10", "2010-11"])
 def test_every_served_zero_is_justified_by_the_source(uganda_module, t):
     if not _aws_creds_available():
@@ -269,6 +270,7 @@ _WAGE_ONLY_ROWS = {"2009-10": 67, "2010-11": 18, "2011-12": 0, "2013-14": 0,
                    "2015-16": 0, "2018-19": 0, "2019-20": 0}
 
 
+@pytest.mark.requires_s3
 @pytest.mark.parametrize("t", sorted(_WAGE_ONLY_ROWS))
 def test_every_reported_hired_wage_is_served(uganda_module, t):
     if not _aws_creds_available():

@@ -261,6 +261,7 @@ class TestTheFoodDispatch:
         assert 'food_prices' in seen
 
 
+@pytest.mark.requires_s3
 def test_senegal_serves_its_residues_na_since_gh1519():
     """Re-pinned for GH #1519 (ruling @ligon 2026-11-12, "Exact-value NA rule").
 

@@ -116,13 +116,6 @@ def _lsms_config():
     return mod
 
 
-requires_s3 = pytest.mark.skipif(
-    not aws_creds_available(),
-    reason="needs S3 credentials to build country data; the unit-tests job is "
-           "deliberately data-free (see the data-tests job for the "
-           "credentialed run)",
-)
-
 class UnmarkedS3TestWarning(UserWarning):
     """A data-dependent test skipped via the run-time net, not a mark.
 
@@ -134,6 +127,13 @@ class UnmarkedS3TestWarning(UserWarning):
 _SKIP_REASON = (
     "needs S3 credentials to build country data; the unit-tests job is "
     "deliberately data-free (see the data-tests job for the credentialed run)"
+)
+
+# Keep the legacy MarkDecorator usable both on functions and as pytestmark.
+# Record its provenance on the same skipif mark so collection can expose the
+# normal selector without guessing from the wording of a skip reason.
+requires_s3 = pytest.mark.skipif(
+    not aws_creds_available(), reason=_SKIP_REASON, lsms_credential_gate=True,
 )
 
 
@@ -192,19 +192,22 @@ def pytest_configure(config):
     )
 
 
-def pytest_collection_modifyitems(config, items):
-    """Skip ``@pytest.mark.requires_s3`` items when there are no credentials.
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Give modern and legacy credential guards the same pytest selector.
 
-    This is the import-free half of the guard.  A test module declares
-    ``pytestmark = pytest.mark.requires_s3`` and needs to import nothing from
-    this file -- which matters because neither spelling of that import works
-    here (see ``aws_creds_available``).
+    Normalize before pytest applies `-m`, retaining the legacy skip predicate.
+    Unrelated skipif marks do not belong to the protected lane on that basis.
     """
-    if aws_creds_available():
-        return
+    has_credentials = aws_creds_available()
     skip = pytest.mark.skip(reason=_SKIP_REASON)
     for item in items:
-        if "requires_s3" in item.keywords:
+        legacy = any(mark.kwargs.get("lsms_credential_gate") is True
+                     for mark in item.iter_markers(name="skipif"))
+        if legacy:
+            if item.get_closest_marker("requires_s3") is None:
+                item.add_marker(pytest.mark.requires_s3)
+        elif not has_credentials and item.get_closest_marker("requires_s3"):
             item.add_marker(skip)
 
 

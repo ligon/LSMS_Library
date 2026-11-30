@@ -85,3 +85,36 @@ def test_real_failures_are_not_hidden(isolated_net, monkeypatch, credentials_pre
     result = isolated_net.runpytest_subprocess("-q")
     result.assert_outcomes(failed=1, warnings=0)
     assert "UnmarkedS3TestWarning" not in result.stdout.str()
+
+
+@pytest.mark.parametrize("credentials_present", [False, True])
+def test_legacy_credential_marks_are_selectable_without_changing_skip_behavior(
+    isolated_net, monkeypatch, credentials_present,
+):
+    if credentials_present:
+        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-only-not-a-real-key")
+        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-only-not-a-real-secret")
+    isolated_net.makepyfile(test_legacy="""
+        from conftest import requires_s3
+        pytestmark = requires_s3
+        def test_probe():
+            pass
+    """, test_modern="""
+        import pytest
+        @pytest.mark.requires_s3
+        def test_modern():
+            pass
+        @pytest.mark.skipif(False, reason="unrelated skip gate")
+        def test_ordinary():
+            pass
+    """, test_legacy_decorator="""
+        from conftest import requires_s3
+        @requires_s3
+        def test_probe():
+            pass
+    """)
+    native = isolated_net.runpytest_subprocess("-q", "-m", "requires_s3")
+    native.assert_outcomes(passed=3 if credentials_present else 0,
+                           skipped=0 if credentials_present else 3, deselected=1)
+    ordinary = isolated_net.runpytest_subprocess("-q", "-m", "not requires_s3")
+    ordinary.assert_outcomes(passed=1, deselected=3)
