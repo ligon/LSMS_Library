@@ -1352,10 +1352,9 @@ lines are now named, next entry; this reading still holds for 2016-17 and 2019-2
 
 The ruling is the smallest step.  Of 2010-11's 328 code-48 G lines, 157 say exactly
 =COWPEAS= in =ag_g0d_os= (=malawi._CROP_TEXT_RECODE=; no other spelling occurs on
-code 48 in that wave), and they are served =crop = 'Cowpea (Khobwe)'=.  Everything
-in the 2010-11 code-48 cohort stayed =Other= under this ruling (171 lines, including
-77 =NSEULA= and 8 =MSEWULA=). See the 2026-11-27 note for =NSEULA= species
-evidence and the 2026-11-13 note for the later-wave ruling.
+code 48 in that wave), and they are served =crop = 'Cowpea (Khobwe)'=.
+The other 171 lines in the 2010-11 code-48 cohort stayed =Other= under this ruling, including 77 =NSEULA= and 8 =MSEWULA=.
+See the 2026-11-27 note for =NSEULA= species evidence and the 2026-11-13 note for the later-wave ruling.
 
 *No crop code is reserved.*  The instrument has none, and the #1228 diagnostic says
 absence from a label table is not absence from the namespace, so only the LABEL
