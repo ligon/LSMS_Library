@@ -49,7 +49,7 @@ PYTEST_ARGS ?= -n $(PYTEST_WORKERS) --dist=loadfile
 
 .PHONY: setup test test-full retest test-ff uganda-invariance build release clean help \
         profile profile-cold profile-cprofile matrix matrix-coverage \
-        api-audit docs-gen
+	api-audit docs-gen docs-check
 
 # Use a stamp file in .make/ rather than .venv/pyvenv.cfg --- Poetry's
 # default ``virtualenvs.in-project = false`` puts the venv under
@@ -218,6 +218,13 @@ api-audit:
 docs-gen:
 	$(POETRY) run python scripts/gen_data_method_docs.py
 
+# Install the optional docs group with `poetry install --no-root --with docs`.
+docs-check: export LSMS_SKIP_AUTH := 1
+docs-check:
+	$(POETRY) run python -m pytest -q tests/test_api_discoverability.py \
+	    tests/test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads
+	$(POETRY) run python -m mkdocs build --strict
+
 clean:
 	rm -rf dist/ build/ *.egg-info
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
@@ -231,6 +238,7 @@ help:
 	@echo "  retest     Re-run only last-failed tests, stop on first failure"
 	@echo "  test-ff    Run last-failed first, stop on first failure"
 	@echo "  build      Build distribution"
+	@echo "  docs-check Verify the generated reference, cache guide, and MkDocs site"
 	@echo "  release  Tag & build a release (make release v=0.6.0)"
 	@echo "  clean    Remove build artifacts"
 	@echo ""
