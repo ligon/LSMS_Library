@@ -323,8 +323,9 @@ def test_git_sidecar_admission_binds_path_and_content(sources, monkeypatch):
         raw.read('Wrong.csv')
 
 
-def test_installed_record_authority_and_unbacked_config(sources, monkeypatch):
-    sources.sidecar('2019/Data/Trusted.csv', b'VALUE\n8\n')
+@pytest.mark.parametrize('name', ['Trusted.csv', 'Trust\u00e9d.csv'])
+def test_installed_record_authority_and_unbacked_config(sources, monkeypatch, name):
+    sources.sidecar(f'2019/Data/{name}', b'VALUE\n8\n')
     sources.sidecar('2019/Data/Local.csv', tracked=False)
     package = sources.root.parent.parent
     monkeypatch.setattr(source_access, '__file__', str(package / 'source_access.py'))
@@ -337,15 +338,15 @@ def test_installed_record_authority_and_unbacked_config(sources, monkeypatch):
     with pytest.raises(RuntimeError, match='No Git index or hashed installed RECORD'):
         raw.files()
 
-    sidecar = sources.root / '2019/Data/Trusted.csv.dvc'
+    sidecar = sources.root / f'2019/Data/{name}.dvc'
     content = sidecar.read_bytes()
     digest = urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b'=').decode('ascii')
     (info / 'RECORD').write_text(
         f'{sidecar.relative_to(sources.tmp).as_posix()},sha256={digest},{len(content)}\n',
         encoding='utf-8',
     )
-    assert raw.files().file.tolist() == ['Data/Trusted.csv']
-    assert raw.read('Trusted.csv')['VALUE'].tolist() == [8]
+    assert raw.files().file.tolist() == [f'Data/{name}']
+    assert raw.read(name)['VALUE'].tolist() == [8]
     sidecar.write_bytes(content + b'\n')
     with pytest.raises(ValueError, match='does not match its wheel record'):
         raw.files()
