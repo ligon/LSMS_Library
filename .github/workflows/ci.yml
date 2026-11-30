@@ -1,530 +1,126 @@
-name: CI
+name: Advisory docs fast lane shadow
+run-name: Advisory docs lane on exact #1888 and #1889
 
 on:
-  # Pushes run CI only on the integration branches.  `branches: ["**"]` ran
-  # every PR twice (one run for the push, one for the pull_request), which is
-  # the doubled `unit-tests` check on every PR before 2026-10-14.  PR branches
-  # are covered by pull_request; merge_group is retained for compatibility.
-  push:
-    branches: [development, master, separate_data]
-    # Notes and ledgers do not need a 30-minute run.  Deliberately NOT applied
-    # to pull_request: a docs-only PR would then have no `unit-tests` check,
-    # and the ruleset that requires it would hold the PR forever.
-    paths-ignore:
-      - 'slurm_logs/**'
-      - '.coder/**'
-      - 'SkunkWorks/**'
-      - 'lectures/**'
-      - '**.org'
-      - '**.md'
-  pull_request:
-  # Compatibility trigger only: this User-owned repository has no merge queue.
-  # Required ready-PR validation lives in pr-data-validation.yml (GH #932).
-  merge_group:
-  schedule:
-    # Weekly DVC remote reachability sweep (GH #750); see the job below.
-    - cron: '17 6 * * 1'
-    # Nightly data-tests on `development` (GH #932).  NOTE: GitHub runs a
-    # scheduled workflow from the DEFAULT branch's copy of this file (master),
-    # so this line takes effect only once it reaches master; the data-tests
-    # job checks out `development` explicitly for this event.
-    - cron: '41 10 * * *'
-  # Manual trigger (GH #941).  `data-tests` otherwise runs only on a push to
-  # master / separate_data, i.e. once per release -- so a failure there
-  # (52 EHCVM failures on the v0.14.0 push, 2026-09-17) could not be
-  # re-exercised against a fix without cutting another release, and every
-  # later `schedule` run reported "data-tests skipped".  Dispatching on a
-  # chosen ref runs the whole workflow, data-tests included (see its `if`).
   workflow_dispatch:
-    inputs:
-      run_windows_script_build:
-        description: Run credentialed Windows conda script builds on this ref
-        type: boolean
-        default: false
 
-# One live run per ref (push) or per PR (pull_request): a new push cancels the
-# run it supersedes instead of queueing beside it.  2026-09-07: fourteen
-# development / PR-branch runs were in flight at once, most of them on heads
-# that had already been replaced, and had to be cancelled by hand.
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
-# The venv carries no editable install of this project (GH #957): `poetry
-# install --no-root` below deliberately does not install it, so nothing puts
-# the repo on sys.path by itself.  Neither invocation style used in this
-# workflow does either -- `poetry run pytest` is a console script
-# (sys.path[0] = <venv>/bin) and the wave scripts under countries/ are script
-# runs (sys.path[0] = the script's own directory).  One workflow-level
-# PYTHONPATH covers every job and every step.
-#
-# PYTHONSAFEPATH is deliberately NOT set here, although the Savio controllers
-# do set it.  It removes the script's own directory from sys.path, and the
-# `poetry run make -j2` step below runs country wave scripts that import a
-# sibling module by bare name (`from uganda import ...`).  Safe-path mode is
-# right for a controller process and wrong for a build subprocess.
-env:
-  PYTHONPATH: ${{ github.workspace }}
+  group: lsms-advisory-docs-fast-lane
+  cancel-in-progress: false
 
 jobs:
-  # Fast tests — no data access needed
-  unit-tests:
+  advisory-docs-fast-lane:
+    name: advisory-docs-fast-lane
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'ligon/LSMS_Library' && github.ref == 'refs/heads/ci/advisory-docs-fast-lane-20261130'
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install dependencies
-        run: poetry install --no-root
-      - name: Run tests
-        env:
-          LSMS_SKIP_AUTH: "1"
-          # One BLAS thread per worker.  OpenBLAS sizes its pool from `nproc`,
-          # NOT from the xdist worker count, so `-n auto` x default threads
-          # oversubscribes the runner and dies in `blas_thread_init:
-          # pthread_create failed` -- which does not look like a test failure.
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-          MKL_NUM_THREADS: "1"
-          # One wave build at a time, per the Makefile recipe (AGENTS.md 3b).
-          LSMS_BUILD_WORKERS: "1"
-        # `--dist=loadfile` keeps one file's tests on one worker: the default
-        # `--dist=load` scatters them, so several workers build the same table
-        # at once (AGENTS.md, scrum-master addendum 3b).
-        #
-        # `--timeout` is the point of the pytest-timeout dependency, which was
-        # declared and then never configured -- so a test that blocked on the
-        # network ran to the 6-hour job limit and was indistinguishable from a
-        # slow suite.  600 s is well above the slowest legitimate test and well
-        # below anything anyone wants to wait for.
-        #
-        # `--durations` because this job took 1 h 58 m on 2026-09-13 and
-        # nothing in its output said where the time went.
-        run: >-
-          poetry run pytest -n auto --dist=loadfile
-          --timeout=600 --timeout-method=thread
-          --durations=25 --junitxml=unit-tests.xml
-      # GH #932: say what this green check does NOT cover.  Every
-      # `requires_s3` test skips here (no credentials), so a pass verifies
-      # code, not data. Separate ready-PR validation and advisory data runs
-      # have distinct contexts; administrator rules control enforcement.
-      - name: State what this check did not verify
-        if: always()
-        run: |
-          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
-          import xml.etree.ElementTree as ET
-          try:
-              suites = ET.parse('unit-tests.xml').getroot()
-              suites = [suites] if suites.tag == 'testsuite' else list(suites)
-              tests = sum(int(x.get('tests', 0)) for x in suites)
-              skipped = sum(int(x.get('skipped', 0)) for x in suites)
-              line = (f"**{skipped:,} of {tests:,} tests were skipped** in this job "
-                      f"({skipped / max(tests, 1):.0%}), almost all `requires_s3` (no credentials).")
-          except Exception as exc:  # the summary must never fail the job
-              line = f"(could not read unit-tests.xml: {exc})"
-          print("### unit-tests does not verify data\n")
-          print(line)
-          print("A green `unit-tests` check verifies the code paths that need no microdata.")
-          print("Ready development PR data validation has its own `pr-data-validation` check;")
-          print("administrator rules control whether that context is required. The existing")
-          print("`data-tests` job remains nightly on development, on release pushes and manual dispatch.")
-          PY
-
-  # Windows reader smoke exercises platform defaults: cp1252 text encoding,
-  # no ``fork`` start method, no process groups, a case-insensitive checkout.
-  # Scope is the READER path (install, load every country's config, parse
-  # every data_info.yml). The credentialed conda job below covers script
-  # builds. No secrets here: nothing in this job reads microdata.
-  windows-smoke:
-    runs-on: windows-latest
-    # A hang (first seen: `import lsms_library; Country('Uganda')` sat for an
-    # hour) must not run to the 6-hour default.
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install dependencies
-        run: poetry install --no-root
-      # Separate from pytest so an import-time failure is attributed to the
-      # import, not lost inside test collection.
-      - name: Import + config smoke
-        env:
-          LSMS_SKIP_AUTH: "1"
-          PYTHONUTF8: "0"
-          PYTHONUNBUFFERED: "1"
-          PYTHONFAULTHANDLER: "1"
-        # dump_traceback_later: if anything blocks, print every thread's
-        # stack after 120 s and exit, so a hang names its own location.
-        run: >-
-          poetry run python -c "import faulthandler, sys; faulthandler.dump_traceback_later(120, exit=True);
-          print(sys.version, sys.getfilesystemencoding(), __import__('locale').getpreferredencoding(), flush=True);
-          import lsms_library as ll; print('imported', ll.__file__, flush=True);
-          c = ll.Country('Uganda'); print('constructed', flush=True);
-          print(c.waves, flush=True); print(len(c.data_scheme), flush=True)"
-      - name: Collect tests
-        env:
-          LSMS_SKIP_AUTH: "1"
-          PYTHONUTF8: "0"
-          PYTHONUNBUFFERED: "1"
-          PYTHONFAULTHANDLER: "1"
-        run: >-
-          poetry run pytest --collect-only -q
-          tests/test_windows_portability.py
-          tests/test_schema_consistency.py
-          tests/test_private_ci_check.py
-      - name: Run portability + config tests
-        env:
-          LSMS_SKIP_AUTH: "1"
-          # Deliberately OFF: UTF-8 mode would mask exactly the cp1252
-          # decoding this job exists to catch.
-          PYTHONUTF8: "0"
-          PYTHONUNBUFFERED: "1"
-          PYTHONFAULTHANDLER: "1"
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-          MKL_NUM_THREADS: "1"
-          LSMS_BUILD_WORKERS: "1"
-        run: >-
-          poetry run pytest -n auto --dist=loadfile
-          --timeout=600 --timeout-method=thread
-          tests/test_windows_portability.py
-          tests/test_schema_consistency.py
-          tests/test_private_ci_check.py
-
-  # Windows script-path builds (GH #964): the conda route documented in
-  # environment-windows.yml -- conda-forge make + m2 tools, the library via
-  # pip.  The runner's own Git / MinGW / chocolatey tools are stripped from
-  # PATH and make/sh/find are asserted to resolve inside the conda env, so
-  # this measures what a user with only that environment gets.  Cold-builds
-  # two Uganda script-path tables and checks them against the Linux build:
-  #   Uganda:shocks rows=14459 waves=8 digest=e5ccef565a6d
-  #   Uganda:assets rows=116808 waves=8 digest=9202ed542a14
-  # Re-measured for the 2026-11-13 ISA batch integration (GH #1562, the coping
-  # stream): shocks keeps its 14,459 rows but gains the HowCopedSet column (10 ->
-  # 11 columns), serves filler codes NA in its positions and a lone first-slot
-  # "Nothing else" (2013-14 / 2015-16) as "Did nothing", so its digest moved
-  # from aac42079f006 to 5121fae9a3a4; assets is unchanged.  Measured on Linux at
-  # the integrated tree, cold, in two separate empty data roots (burst job
-  # 41283671, identical results), with scripts/windows_build_check.py.
-  # GH #1811 restored 565 ranked coping answers in 2005-06 without new rows.
-  # Two cold Linux roots agree on the new shocks digest; assets is unchanged.
-  # GH #1716: re-measured on Linux at development f138a3d61 (v0.17.0), cold,
-  # in two separate empty data roots, with scripts/windows_build_check.py.
-  # Shocks went 14,457 -> 14,459 when #1478 kept the two AGSEC1-only Uganda
-  # 2015-16 shock rows (#1434); assets is unchanged.  The same method at
-  # cbcf85f8f, the last green Windows push, reproduces the old pin
-  # (14457:0ab2ea4c79dd).  --public-pins prints each pin's expected values,
-  # the actual row count and a digest match/mismatch verdict, so a stale pin
-  # is diagnosable from the log.  The actual digest is never printed (it is
-  # additive over rows; see scripts/private_ci_check.py), so a re-pin is
-  # always measured on Linux.  The pin holds for one tree: any change to the
-  # served Uganda shocks or assets columns or rows needs a re-measurement.
-  # GH #805: 2,012 HowCoped cells now decode U+0085 as U+2026; the
-  # aggregate-only proof is in slurm_logs/framework_campaign_2026-10-20/windows/.
-  # Secrets are restricted to integration pushes or an explicit maintainer
-  # dispatch; pull requests (including forks) never execute this job.
-  windows-script-build:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    # This job checks the wheel installed by pip, including its configs.
-    # Override the workflow's checkout path for this job only.
+    timeout-minutes: 15
     env:
-      PYTHONPATH: ""
-    if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.run_windows_script_build)
+      DOC_MERGE: b1117304606cf93137d864a5beed8c2cb4c1e675
+      DOC_BASE: c651a6b6bc4d1a65d17e503f706684adef576d55
+      DOC_HEAD: 916190bc08dcc11bf47f58c78973f84d5c687253
+      DOC_TREE: 20e918300e679b4aca8ef5d125ab49c70ceb532b
+      CACHE_MERGE: 99e5eecc647b4378de4056c5fa85ba369faa567d
+      CACHE_BASE: af14d154c26ab6c03b4f2d4a09dc5b54209ee6b9
+      CACHE_HEAD: ce16e150948b30848cecc40973d402b9cd6487ef
+      CACHE_TREE: 760327414b05f289c3c5b052f5544017d839c206
     steps:
-      - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - name: Checkout pinned advisory helpers
+        uses: actions/checkout@v4
         with:
-          auto-update-conda: false
-          miniforge-version: 26.7.2-1
-          environment-file: environment-windows.yml
-          activate-environment: lsms
-      - name: Install the library
-        shell: cmd /C CALL {0}
-        run: pip install .
-      - name: Configure S3 read credentials
-        shell: cmd /C CALL {0}
-        working-directory: ${{ runner.temp }}
-        env:
-          LSMS_SKIP_AUTH: "1"
-          AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
-        # No '%' anywhere: cmd would expand it as a variable reference.
-        run: >-
-          python -c "import os; from lsms_library.config import s3_creds_path as p;
-          e = os.environ; f = p(); f.parent.mkdir(parents=True, exist_ok=True);
-          f.write_text('[default]\naws_access_key_id = ' + e['AWS_ACCESS_KEY_ID'] + '\naws_secret_access_key = ' + e['AWS_SECRET_ACCESS_KEY'] + '\n', encoding='utf-8');
-          print('wrote', f)"
-      - name: Cold-build and compare with Linux
-        shell: cmd /C CALL {0}
-        working-directory: ${{ runner.temp }}
-        env:
-          PROBE_STRIP: '\Git\,mingw64,chocolatey'
-          REQUIRE_CONDA_TOOLS: "1"
-          REQUIRE_INSTALLED_LIBRARY: "1"
-          EXPECT: "Uganda:shocks=14459:e5ccef565a6d,Uganda:assets=116808:9202ed542a14"
-          LSMS_DATA_DIR: ${{ runner.temp }}\lsmsdata
-          LSMS_BUILD_WORKERS: "1"
-          PYTHONUNBUFFERED: "1"
-        # System Python owns capture; the existing installed-wheel check runs
-        # inside it with the same conda environment and arguments.  The
-        # wrapper still publishes no child text: --public-pins adds only the
-        # EXPECT pins above, each table's parsed row count, and whether its
-        # digest matched.
-        run: >-
-          python "%GITHUB_WORKSPACE%\scripts\private_ci_check.py"
-          --stage windows-script-build --public-pins --
-          python "%GITHUB_WORKSPACE%\scripts\windows_build_check.py" Uganda:shocks Uganda:assets
-
-  # DVC remote reachability (GH #750).  Every .dvc sidecar's blob must be on
-  # the S3 remote; a sidecar that was `dvc add`ed and never `dvc push`ed is
-  # silent until someone needs the file.  scripts/dvc_remote_reachability.py
-  # lists the remote once and set-differences the md5s -- no `dvc` CLI, no
-  # repo lock -- and exits 1 on any miss.  Runs weekly and on pushes to the
-  # integration branches; reader creds only.
-  dvc-remote-reachability:
-    runs-on: ubuntu-latest
-    # Only the WEEKLY cron: the nightly one (GH #932) is for data-tests.
-    if: github.event.schedule == '17 6 * * 1' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/master'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+          ref: ${{ github.sha }}
+          path: shadow-tools
+          persist-credentials: false
+      - name: Checkout archived docs merge
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DOC_MERGE }}
+          path: shadow-docs
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Checkout archived cache merge
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CACHE_MERGE }}
+          path: shadow-cache
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify both exact trees and both routes
+        id: admission
+        shell: bash
+        run: |
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY" = ligon/LSMS_Library
+          test "$GITHUB_REF" = refs/heads/ci/advisory-docs-fast-lane-20261130
+          test "$(git -C shadow-tools rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C shadow-docs rev-parse 'HEAD^{tree}')" = "$DOC_TREE"
+          test "$(git -C shadow-cache rev-parse 'HEAD^{tree}')" = "$CACHE_TREE"
+          tools="$GITHUB_WORKSPACE/shadow-tools/.github/docs_shadow"
+          (cd "$tools" && sha256sum --check --status revision.sha256)
+          git -C shadow-docs show "$DOC_BASE:.github/scripts/pr_data_checkout.py" | cmp - "$tools/pr_data_checkout.py"
+          git -C shadow-cache show "$CACHE_BASE:.github/scripts/pr_data_checkout.py" | cmp - "$tools/pr_data_checkout.py"
+          doc_receipt=$(python3 -I -S -B "$tools/docs_fast_lane.py" "$GITHUB_WORKSPACE/shadow-docs" "$DOC_MERGE" "$DOC_BASE" "$DOC_HEAD")
+          cache_receipt=$(python3 -I -S -B "$tools/docs_fast_lane.py" "$GITHUB_WORKSPACE/shadow-cache" "$CACHE_MERGE" "$CACHE_BASE" "$CACHE_HEAD")
+          jq -e '.mode=="docs" and .reason=="reviewed-narrative-edits"' <<< "$doc_receipt"
+          jq -e '.mode=="full" and .reason=="uncertain-change-set"' <<< "$cache_receipt"
+          printf 'docs_route=%s\ncache_route=%s\n' \
+            "$(jq -r .mode <<< "$doc_receipt")" "$(jq -r .mode <<< "$cache_receipt")" >> "$GITHUB_OUTPUT"
+          printf 'positive_docs_case %s\nnegative_cache_case %s\n' "$doc_receipt" "$cache_receipt"
+          python3 -I -S -B "$tools/test_docs_fast_lane.py"
+          if python3 -I -S -B "$tools/verify_lane_result.py" full success skipped skipped; then exit 1; fi
+          printf 'Full fallback confirmed by classification only. No full suite requested.\n'
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install boto3 + pyyaml (the script needs nothing else)
-        run: pip install boto3 pyyaml
-      # GH #1031: the reader credentials go to the USER-CONFIG path
-      # (`config.s3_creds_path()`), as in the Windows job -- never into the
-      # countries tree, which the script no longer reads.  `config.py` is
-      # loaded BY FILE because this job installs only boto3 + pyyaml, and
-      # importing the package would pull in dvc and pandas.  The script
-      # resolves the path with the same loader and the same interpreter.
-      - name: Configure S3 read credentials
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
+      - name: Install locked docs and test dependencies
+        working-directory: shadow-docs
+        shell: bash
         run: |
-          python - <<'EOF'
-          import importlib.util, os
-          spec = importlib.util.spec_from_file_location("cfg", "lsms_library/config.py")
-          cfg = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(cfg)
-          f, e = cfg.s3_creds_path(), os.environ
-          f.parent.mkdir(parents=True, exist_ok=True)
-          f.write_text("[default]\naws_access_key_id = " + e["AWS_ACCESS_KEY_ID"]
-                       + "\naws_secret_access_key = " + e["AWS_SECRET_ACCESS_KEY"] + "\n")
-          f.chmod(0o600)
-          print("wrote", f)
-          EOF
-          test ! -e lsms_library/countries/.dvc/s3_creds
-      - name: Sweep the remote
-        run: python scripts/dvc_remote_reachability.py --out dvc_remote_missing.tsv
-      - name: Upload the missing-blob report
+          pip install poetry
+          poetry install --no-root --with docs
+      - name: Run credential-free strict documentation recipe
+        id: docs_recipe
+        working-directory: shadow-docs
+        shell: bash
+        run: |
+          umask 077
+          start=$(date +%s)
+          private=$(mktemp -d "$RUNNER_TEMP/docs-gate.XXXXXXXX")
+          mkdir -p "$private"/{home,config,data,cache,tmp}
+          locked_python=$(poetry env info --executable)
+          test -x "$locked_python"
+          env -i HOME="$private/home" TMPDIR="$private/tmp" \
+            PATH="$(dirname "$locked_python"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
+            PYTHONPATH="$PWD" PYTHONDONTWRITEBYTECODE=1 LSMS_SKIP_AUTH=1 \
+            LSMS_CONFIG_DIR="$private/config" LSMS_DATA_DIR="$private/data" \
+            XDG_CACHE_HOME="$private/cache" AWS_EC2_METADATA_DISABLED=true \
+            OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 LSMS_BUILD_WORKERS=1 \
+            LOCKED_PYTHON="$locked_python" DOCS_SITE="$private/site" /bin/bash -euc '
+              "$LOCKED_PYTHON" -c "from pathlib import Path; import lsms_library as ll; assert Path(ll.__file__).resolve() == Path.cwd() / \"lsms_library/__init__.py\""
+              "$LOCKED_PYTHON" -m pytest -q tests/test_api_discoverability.py
+              "$LOCKED_PYTHON" scripts/api_surface_audit.py --strict
+              "$LOCKED_PYTHON" -m mkdocs build --strict --site-dir "$DOCS_SITE"
+              test -f "$DOCS_SITE/index.html"
+              test -f "$DOCS_SITE/guide/feature/index.html"
+              test -f "$DOCS_SITE/api/country/index.html"
+            '
+          test -z "$(git status --porcelain)"
+          printf 'docs_recipe_elapsed_seconds=%s rendered_pages=%s\n' \
+            "$(($(date +%s)-start))" "$(find "$private/site" -type f -name index.html | wc -l)"
+      - name: Verify planned advisory outcome
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dvc-remote-missing
-          path: dvc_remote_missing.tsv
-          if-no-files-found: ignore
-
-  # DVC lockfile freshness — detect stale lockfiles and auto-commit fixes.
-  # Core library changes (country.py, local_tools.py) dirty every country's
-  # lockfile even when outputs are unchanged.  The refresh job uses
-  # `dvc commit` to update dep hashes without re-running pipelines.
-  dvc-lock-check:
-    runs-on: ubuntu-latest
-    # Push only: a manual `workflow_dispatch` on master (GH #941) must re-run
-    # the tests, not feed the lockfile-refresh job below, which commits and
-    # pushes.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    outputs:
-      is_dirty: ${{ steps.check.outputs.is_dirty }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install dependencies
-        run: poetry install --no-root
-      - name: Verify DVC lockfiles
-        id: check
+        shell: bash
         env:
-          LSMS_SKIP_AUTH: "1"
+          VERIFIED: ${{ steps.admission.outcome }}
+          DOC_ROUTE: ${{ steps.admission.outputs.docs_route }}
+          CACHE_ROUTE: ${{ steps.admission.outputs.cache_route }}
+          DOC_RECIPE: ${{ steps.docs_recipe.outcome }}
         run: |
-          if poetry run python -m lsms_library.cli refresh-dvc-locks --all --check; then
-            echo "is_dirty=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_dirty=true" >> "$GITHUB_OUTPUT"
-          fi
-        # Don't fail the job — the refresh job below will fix it
-        continue-on-error: true
-
-  # Auto-refresh stale DVC lockfiles by updating dep hashes (no pipeline re-run).
-  refresh-dvc-locks:
-    runs-on: ubuntu-latest
-    needs: dvc-lock-check
-    if: needs.dvc-lock-check.outputs.is_dirty == 'true'
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Need a token that can push back to the repo
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install dependencies
-        run: poetry install --no-root
-      - name: Refresh lockfile hashes
-        env:
-          LSMS_SKIP_AUTH: "1"
-        run: poetry run python -m lsms_library.cli refresh-dvc-locks --all --commit-only
-      - name: Commit and push updated lockfiles
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add lsms_library/countries/*/dvc.lock
-          if git diff --cached --quiet; then
-            echo "No lockfile changes to commit."
-          else
-            git commit -m "ci: refresh DVC lockfiles (dep hashes only)"
-            git push
-          fi
-
-  # Build and deploy documentation to GitHub Pages
-  docs:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install dependencies
-        run: pip install mkdocs-material 'mkdocstrings[python]'
-      - name: Build docs
-        env:
-          LSMS_SKIP_AUTH: "1"
-        run: mkdocs build --strict
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site/
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v4
-
-  # Full data tests — builds Uganda tables and runs invariance checks
-  data-tests:
-    runs-on: ubuntu-latest
-    # Apply the AGENTS.md 3b limits to both prerequisite builds and tests.
-    # Keep pytest sequential below so session-order failures remain visible.
-    env:
-      LSMS_BUILD_WORKERS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "1"
-      MKL_NUM_THREADS: "1"
-    # Advisory/release/manual data job (GH #932); its PR skip is not a gate.
-    # Ready development PR validation has a unique context in the PR-only
-    # workflow. merge_group remains compatible but is unavailable on this
-    # User-owned repository. Nightly explicitly checks out development.
-    if: >-
-      github.event_name == 'workflow_dispatch'
-      || github.event_name == 'merge_group'
-      || github.event.schedule == '41 10 * * *'
-      || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/separate_data'))
-    # Bound credentialed work rather than using the 6-hour job default.
-    # The job takes ~57-63 min today (2026-10-15 runs).
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # A scheduled run would otherwise test the default branch (master).
-          ref: ${{ github.event_name == 'schedule' && 'development' || '' }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install dependencies
-        run: poetry install --no-root
-      # GH #1031: the USER-CONFIG path (`config.s3_creds_path()`), as in the
-      # Windows job, so this run exercises what a user has: no
-      # `countries/.dvc/s3_creds`.  Resolved under `poetry run`, i.e. by the
-      # interpreter (and platformdirs) the library and the `requires_s3` gate
-      # in tests/conftest.py use.  `config.py` is loaded BY FILE so writing
-      # the file does not run the package's import-time auth flow.
-      - name: Configure S3 read credentials
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
-        run: |
-          poetry run python - <<'EOF'
-          import importlib.util, os
-          spec = importlib.util.spec_from_file_location("cfg", "lsms_library/config.py")
-          cfg = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(cfg)
-          f, e = cfg.s3_creds_path(), os.environ
-          f.parent.mkdir(parents=True, exist_ok=True)
-          f.write_text("[default]\naws_access_key_id = " + e["AWS_ACCESS_KEY_ID"]
-                       + "\naws_secret_access_key = " + e["AWS_SECRET_ACCESS_KEY"] + "\n")
-          f.chmod(0o600)
-          print("wrote", f)
-          EOF
-          test ! -e lsms_library/countries/.dvc/s3_creds
-      # Fail loudly rather than let ~4,250 `requires_s3` tests skip and report
-      # green, which is what a credential the gate cannot see would do.
-      - name: Assert the requires_s3 gate is open
-        run: >-
-          poetry run python -c "import importlib.util as u;
-          s = u.spec_from_file_location('c', 'tests/conftest.py'); m = u.module_from_spec(s);
-          s.loader.exec_module(m);
-          assert m.aws_creds_available(), 'requires_s3 tests would be SKIPPED: no reader credentials'"
-      - name: Build Uganda tables
-        working-directory: lsms_library/countries/Uganda/_
-        run: >-
-          python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
-          --stage data-prebuild -- poetry run make -j2
-        timeout-minutes: 30
-      # The Make shocks compiler writes its reviewed (i,t) + Shock-column
-      # intermediate. Country.shocks() writes the pinned (i,t,Shock) cache that
-      # the invariance test compares. Run that normal path before xdist starts,
-      # so test scheduling cannot decide which of the two stages it reads.
-      - name: Finalize Uganda shocks cache for invariance
-        working-directory: lsms_library/countries/Uganda/_
-        run: >-
-          python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
-          --stage data-prebuild -- poetry run python -c
-          "import lsms_library as ll; ll.Country('Uganda').shocks()"
-        timeout-minutes: 15
-      - name: Run full test suite
-        # Capture both streams before Poetry/pytest starts. Assertion rewriting,
-        # explicit messages, warnings and plugins can all contain row values;
-        # flags alone do not form the public-output boundary. The wrapper emits
-        # a fixed stage/status and numeric JUnit counts only, then removes the
-        # runner-local output/XML. Do not upload those private files as artifacts.
-        # Plain assertions and warning-summary suppression remain defense in depth.
-        run: >-
-          python scripts/private_ci_check.py --stage data-tests --junit results.xml --
-          poetry run pytest --tb=short --assert=plain --disable-warnings
-          --timeout=600 --timeout-method=thread
-          --durations=25 --junitxml={junit}
+          test "$DOC_ROUTE" = docs
+          test "$CACHE_ROUTE" = full
+          tools="$GITHUB_WORKSPACE/shadow-tools/.github/docs_shadow"
+          python3 -I -S -B "$tools/verify_lane_result.py" "$DOC_ROUTE" "$VERIFIED" "$DOC_RECIPE" skipped
+          printf 'Advisory docs recipe passed. Negative case was routed full without executing it.\n'
