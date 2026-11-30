@@ -1,6 +1,5 @@
 """GH #1102: exact read-time roster regressions using invented L2 operands."""
 import warnings
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -69,16 +68,18 @@ def test_scoped_other_through_country_and_feature(monkeypatch, tmp_path, name,
             index=idx,
         )
 
-    # Keep the production call, L2 read gate, coverage selection, v join and
-    # finalizer. Stand in for the hash/footer/decoder and the sample companion.
+    # Exercise the same opened L2 file for coverage and decode. Only the
+    # expected input hash and the sample companion are synthetic.
     monkeypatch.setenv("LSMS_DATA_DIR", str(tmp_path))
     for var in ("LSMS_NO_CACHE", "LSMS_BUILD_BACKEND", "LSMS_CLUSTER_STRICT"):
         monkeypatch.delenv(var, raising=False)
     core.data_root.cache_clear()
     path = core.data_root(name) / "var/household_roster.parquet"
-    exists = Path.exists
-    monkeypatch.setattr(Path, "exists", lambda self: self == path or exists(self))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    local_tools.to_parquet(raw, path, absolute_path=True,
+                           cache_hash="invented-hash", cache_waves=[baseline, control])
     init = Country.__init__
+    read_parquet = pd.read_parquet
     decodes = []
 
     def init_with_companions(self, country, *args, **kwargs):
@@ -87,22 +88,17 @@ def test_scoped_other_through_country_and_feature(monkeypatch, tmp_path, name,
         self._panel_ids_attempted = True  # No re-keying in these four waves.
         self._sample_v_cache = sample_v
 
-    def decode(cache_path, **kwargs):
-        assert cache_path == path
-        decodes.append(cache_path)
-        return raw.copy(), None, None
+    def decode(source, **kwargs):
+        assert source.name == str(path)
+        decodes.append(path)
+        return read_parquet(source, **kwargs)
 
     def no_source(*args, **kwargs):
         pytest.fail("The invented L2 hit must not enter a source or build path")
 
     monkeypatch.setattr(Country, "__init__", init_with_companions)
     monkeypatch.setattr(Country, "_table_cache_hash", lambda *a: "invented-hash")
-    monkeypatch.setattr(core, "cache_freshness", lambda *a: "fresh")
-    monkeypatch.setattr(core, "read_parquet_cache_waves", lambda p: [baseline, control])
-    monkeypatch.setattr(core, "_read_managed_parquet_cache", decode)
-    for attr in ("read_parquet_build_drops", "read_parquet_grain_audit",
-                 "read_parquet_datetime_audit"):
-        monkeypatch.setattr(core, attr, lambda p: None)
+    monkeypatch.setattr(pd, "read_parquet", decode)
     for attr in ("get_dataframe", "to_parquet", "_log_issue"):
         monkeypatch.setattr(core, attr, no_source)
     monkeypatch.setattr(core.Wave, "grab_data", no_source)
