@@ -1,0 +1,23 @@
+{
+  "preserve": [
+    "tests/test_gh1038_ethiopia_interview_date_na.py",
+    "tests/test_gh798_datetime_mixed.py",
+    "tests/test_gh1008_ghanalss_null_keys.py",
+    "tests/test_gh1042_missing_unit_spellings.py",
+    "tests/test_863_transforms.py",
+    "tests/test_867_nitrogen_content.py",
+    "tests/test_gh1001_no_intree_credential_write.py",
+    "tests/test_gh1433_nigeria_crop_lines.py",
+    "tests/test_gh842_uganda_harvest_unit.py",
+    "tests/test_gh843_nigeria_household_crop_sales.py",
+    "tests/test_gh881_nigeria_w4_purchase_window.py",
+    "tests/test_nigeria_sold_unit.py",
+    "tests/test_uganda_323_grain.py",
+    "tests/test_uganda_crop_condition.py",
+    "tests/test_uganda_sold_unit.py"
+  ],
+  "must_pass_warm": [
+    "tests/test_gh1038_ethiopia_interview_date_na.py::test_warm_interview_date_has_no_placeholder",
+    "tests/test_gh798_datetime_mixed.py::test_warm_interview_date_keeps_every_wave"
+  ]
+}
