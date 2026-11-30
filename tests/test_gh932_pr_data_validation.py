@@ -20,7 +20,7 @@ def _inline_source(marker):
     text = WORKFLOW.read_text()
     body = text.split('# BEGIN_' + marker + '\n', 1)[1].split('# END_' + marker, 1)[0]
     lines = textwrap.dedent(body).strip().splitlines()
-    assert lines[0] == "python3 - <<'PY'" and lines[-1] == 'PY'
+    assert lines[0] == "python3 -I -S -B - <<'PY'" and lines[-1] == 'PY'
     return '\n'.join(lines[1:-1]) + '\n'
 
 
@@ -259,17 +259,35 @@ def test_required_job_is_always_run_under_one_static_name():
     assert steps[1]['with'] == {'ref': '${{ github.sha }}', 'fetch-depth': '2',
                               'persist-credentials': 'false'}
     assert 'pr_data_checkout.py' in steps[2]['run']
-    # No step after the guard is conditional: the guard's failure stops them
-    # all, and its success runs them all, so a green required check cannot
-    # come from skipped data steps.
-    assert all('if' not in step for step in steps)
+    assert steps[2]['id'] == 'route' and 'if' not in steps[2]
     assert 'secrets.' not in str(classify_job) and 'secrets.' not in str(steps[:3])
+    assert steps[-1]['if'] == '${{ always() }}'
+    guarded = {step['id']: step['if'] for step in steps[3:-1] if 'if' in step}
+    assert guarded == ({key: "${{ steps.route.outputs.mode == 'docs' }}"
+                        for key in ('docs_dependencies', 'docs_recipe')}
+                       | {key: "${{ steps.route.outputs.mode == 'full' }}"
+                          for key in ('native_dependencies', 'native_credentials', 'native_reader',
+                                      'native_prebuild', 'native_finalize', 'native_recipe')})
+    assert [step.get('id') for step in steps if 'secrets.' in str(step)] == ['native_credentials']
+    assert 'continue-on-error' not in str(validation)
+    assert all('.outcome' in value or value == '${{ steps.route.outputs.mode }}'
+               for value in steps[-1]['env'].values())
+    docs = next(step for step in steps if step.get('id') == 'docs_recipe')
+    assert 'env -i HOME=' in docs['run'] and 'LSMS_SKIP_AUTH=1' in docs['run']
+    assert 'mkdocs build --strict' in docs['run'] and 'test_api_discoverability.py' in docs['run']
 
 
 def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate():
     workflow = _workflow()
     existing = yaml.load((ROOT / '.github/workflows/ci.yml').read_text(), Loader=yaml.BaseLoader)
-    reused = deepcopy(workflow['jobs']['validation']['steps'][3:])
+    tail = workflow['jobs']['validation']['steps'][3:-1]
+    reused = deepcopy([step for step in tail
+                       if step.get('uses') == 'actions/setup-python@v5'
+                       or step.get('name') == 'Install Poetry'
+                       or step.get('id', '').startswith('native_')])
+    for step in reused:
+        step.pop('id', None)
+        step.pop('if', None)
     flag = '--public-test-failures'
     full = next(step for step in reused if step.get('name') == 'Run full test suite')
     assert full['run'].split().count(flag) == 1
@@ -290,6 +308,34 @@ def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate()
     assert workflow['jobs']['validation']['timeout-minutes'] == '360'
     assert int(workflow['jobs']['validation']['timeout-minutes']) >= int(
         existing['jobs']['data-tests']['timeout-minutes'])
+
+
+@pytest.mark.parametrize('mode', ['docs', 'full'])
+def test_exactly_the_selected_route_must_report_all_steps_successful(mode):
+    require = _inline('PR_DATA_ROUTE_VERDICT')['require_route']
+    docs = ('success' if mode == 'docs' else 'skipped',) * 2
+    native = ('success' if mode == 'full' else 'skipped',) * 6
+    assert require('success', 'success', mode, docs, native)
+    for fault in ('failure', 'cancelled', 'skipped', None):
+        with pytest.raises(ValueError):
+            require(fault, 'success', mode, docs, native)
+        with pytest.raises(ValueError):
+            require('success', fault, mode, docs, native)
+        for i in range(2 if mode == 'docs' else 6):
+            invalid = list(docs if mode == 'docs' else native)
+            invalid[i] = fault
+            with pytest.raises(ValueError):
+                require('success', 'success', mode,
+                        tuple(invalid) if mode == 'docs' else docs,
+                        tuple(invalid) if mode == 'full' else native)
+    unchosen = (('success', 'skipped') if mode == 'full' else
+                ('success', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped'))
+    with pytest.raises(ValueError):
+        require('success', 'success', mode,
+                unchosen if mode == 'full' else docs, unchosen if mode == 'docs' else native)
+    for unknown in ('refused', 'unknown', None):
+        with pytest.raises(ValueError):
+            require('success', 'success', unknown, docs, native)
 
 
 def _render_job_field(field, result, mode, run_id, number=17):
