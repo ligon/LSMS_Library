@@ -1,8 +1,10 @@
 """Synthetic native payloads and declarations for the public Wave source API."""
 
+from base64 import urlsafe_b64encode
 import hashlib
 import io
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 
 import pandas as pd
@@ -12,6 +14,7 @@ import yaml
 import lsms_library as ll
 import lsms_library.country as cm
 from lsms_library import local_tools as lt
+from lsms_library import source_access
 
 
 def _md5(payload):
@@ -24,9 +27,15 @@ def _denied(*args, **kwargs):
 
 @pytest.fixture
 def sources(tmp_path, monkeypatch):
-    countries = tmp_path / 'countries'
+    countries = tmp_path / 'lsms_library' / 'countries'
     root = countries / 'Control'
     cache = tmp_path / 'dvc'
+    countries.mkdir(parents=True)
+    subprocess.run(['git', 'init', '-q', str(countries)], check=True)
+    subprocess.run(['git', '-C', str(countries), 'config', 'core.autocrlf', 'false'], check=True)
+
+    def track(path):
+        subprocess.run(['git', '-C', str(countries), 'add', '--', str(root / path)], check=True)
 
     def config(path, value):
         target = root / path
@@ -46,10 +55,13 @@ def sources(tmp_path, monkeypatch):
     monkeypatch.setattr(cm.Wave, 'grab_data', _denied)
     monkeypatch.setattr(cm.Wave, 'formatting_functions', property(_denied))
 
-    def sidecar(path, payload=None, *, cache_blob=True, layout='legacy'):
+    def sidecar(path, payload=None, *, cache_blob=True, layout='legacy',
+                tracked=True, output=None):
         target = root / path
         digest = _md5(payload) if payload is not None else '0' * 32
-        config(path + '.dvc', {'outs': [{'md5': digest, 'path': target.name}]})
+        config(path + '.dvc', {'outs': [{'md5': digest, 'path': output or target.name}]})
+        if tracked:
+            track(path + '.dvc')
         if payload is not None and cache_blob:
             blob_root = cache / 'files' / 'md5' if layout == 'modern' else cache
             blob = blob_root / digest[:2] / digest[2:]
@@ -62,7 +74,7 @@ def sources(tmp_path, monkeypatch):
 
     country = ll.Country('Control')
     return SimpleNamespace(country=country, root=root, cache=cache,
-                           sidecar=sidecar, configure=configure, tmp=tmp_path)
+                           sidecar=sidecar, configure=configure, track=track, tmp=tmp_path)
 
 
 def test_discovery_reuses_file_scope_without_reading_data(sources, monkeypatch):
@@ -287,7 +299,117 @@ def test_invalid_sidecar_digest_is_rejected_before_io(sources, monkeypatch):
     sources.sidecar('2019/Data/Module.csv')
     sidecar = sources.root / '2019/Data/Module.csv.dvc'
     sidecar.write_text('outs: [{md5: invalid, path: Module.csv}]', encoding='utf-8')
+    sources.track('2019/Data/Module.csv.dvc')
     monkeypatch.setattr(lt, 'get_dataframe', _denied)
     raw = sources.country['2019'].sources
     with pytest.raises(ValueError, match='Invalid DVC file checksum'):
         raw.read('Module.csv')
+
+
+def test_git_sidecar_admission_binds_path_and_content(sources, monkeypatch):
+    sources.sidecar('2019/Data/Trusted.csv')
+    sources.sidecar('2019/Data/Local.csv', tracked=False)
+    raw = sources.country['2019'].sources
+    assert raw.files().file.tolist() == ['Data/Trusted.csv']
+    monkeypatch.setattr(lt, 'get_dataframe', _denied)
+    monkeypatch.setattr(lt, '_ensure_dvc_pulled', _denied)
+    with pytest.raises(FileNotFoundError, match='No tracked source'):
+        raw.read('Local.csv')
+    sources.sidecar('2019/Data/Trusted.csv', b'VALUE\n8\n', tracked=False)
+    with pytest.raises(ValueError, match='does not match its git record'):
+        raw.read('Trusted.csv')
+    sources.sidecar('2019/Data/Wrong.csv', output='Other.csv')
+    with pytest.raises(ValueError, match='DVC output does not match source name'):
+        raw.read('Wrong.csv')
+
+
+def test_installed_record_authority_and_unbacked_config(sources, monkeypatch):
+    sources.sidecar('2019/Data/Trusted.csv', b'VALUE\n8\n')
+    sources.sidecar('2019/Data/Local.csv', tracked=False)
+    package = sources.root.parent.parent
+    monkeypatch.setattr(source_access, '__file__', str(package / 'source_access.py'))
+    monkeypatch.setattr(source_access, '_git_manifest', lambda _: None)
+    info = sources.tmp / 'lsms_library-1.0.dist-info'
+    info.mkdir()
+    manifest = source_access.metadata.PathDistribution(info)
+    monkeypatch.setattr(source_access.metadata, 'distribution', lambda _: manifest)
+    raw = sources.country['2019'].sources
+    with pytest.raises(RuntimeError, match='No Git index or hashed installed RECORD'):
+        raw.files()
+
+    sidecar = sources.root / '2019/Data/Trusted.csv.dvc'
+    content = sidecar.read_bytes()
+    digest = urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b'=').decode('ascii')
+    (info / 'RECORD').write_text(
+        f'{sidecar.relative_to(sources.tmp).as_posix()},sha256={digest},{len(content)}\n',
+        encoding='utf-8',
+    )
+    assert raw.files().file.tolist() == ['Data/Trusted.csv']
+    assert raw.read('Trusted.csv')['VALUE'].tolist() == [8]
+    sidecar.write_bytes(content + b'\n')
+    with pytest.raises(ValueError, match='does not match its wheel record'):
+        raw.files()
+
+
+@pytest.mark.parametrize('kind', ['local', 'sidecar', 'symlink', 'tracked-symlink'])
+def test_unadmitted_dat_companion_is_rejected_before_blob_io(sources, monkeypatch, kind):
+    sources.sidecar('2019/Data/Cover.DAT', b'CLUST,POPUL\n1,2\n')
+    path = sources.root / '2019/Data/Cover.DCT'
+    if kind.endswith('symlink'):
+        if kind == 'tracked-symlink':
+            sources.sidecar('2019/Data/Cover.DCT', _DCT)
+        outside = sources.tmp / 'dictionary.dct'
+        outside.write_bytes(_DCT)
+        try:
+            path.symlink_to(outside)
+        except (NotImplementedError, OSError):
+            pytest.skip('symlink creation is unavailable')
+    elif kind == 'sidecar':
+        sources.sidecar('2019/Data/Cover.DCT', _DCT, tracked=False)
+    else:
+        path.write_bytes(_DCT)
+    monkeypatch.setattr(lt, '_ensure_dvc_pulled', _denied)
+    monkeypatch.setattr(lt, 'get_dataframe', _denied)
+    message = 'workspace symlink' if kind.endswith('symlink') else 'Untracked DAT companion'
+    with pytest.raises(ValueError, match=message):
+        sources.country['2019'].sources.read('Cover.DAT')
+
+
+def test_dat_companion_output_and_bytes_must_match(sources, monkeypatch):
+    sources.sidecar('2019/Data/Cover.DAT', b'CLUST,POPUL\n1,2\n')
+    sources.sidecar('2019/Data/Cover.DCT', _DCT, output='Other.DCT')
+    raw = sources.country['2019'].sources
+    monkeypatch.setattr(lt, 'get_dataframe', _denied)
+    with pytest.raises(ValueError, match='DVC output does not match source name'):
+        raw.read('Cover.DAT')
+
+    digest = sources.sidecar('2019/Data/Cover.DCT', _DCT)
+    (sources.cache / digest[:2] / digest[2:]).write_bytes(b'changed dictionary')
+    with pytest.raises(ValueError, match='DVC checksum mismatch.*Cover.DCT'):
+        raw.read('Cover.DAT')
+
+
+def test_git_sidecar_beneath_symlinked_directory_is_refused(sources, monkeypatch):
+    sources.sidecar('2019/Data/Nested/Trusted.csv')
+    path = sources.root / '2019/Data/Nested'
+    retained = sources.tmp / 'retained'
+    path.rename(retained)
+    try:
+        path.symlink_to(retained, target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip('directory symlink creation is unavailable')
+    monkeypatch.setattr(lt, 'get_dataframe', _denied)
+    with pytest.raises(ValueError, match='workspace symlink'):
+        sources.country['2019'].sources.read('Nested/Trusted.csv')
+
+
+def test_dat_preserves_dvc_legacy_line_ending_convention(sources):
+    data = b'CLUST,POPUL\n101,2000\n102,.\n'
+    payload = sources.sidecar('2019/Data/Cover.DAT', data)
+    dictionary = sources.sidecar('2019/Data/Cover.DCT', _DCT)
+    for digest, content in [(payload, data), (dictionary, _DCT)]:
+        (sources.cache / digest[:2] / digest[2:]).write_bytes(content.replace(b'\n', b'\r\n'))
+    raw = sources.country['2019'].sources.read('Cover.DAT')
+    assert raw['CLUST'].tolist() == [101, 102]
+    assert raw['POPUL'].iloc[0] == 2000
+    assert pd.isna(raw['POPUL'].iloc[1])

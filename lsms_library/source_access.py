@@ -1,9 +1,13 @@
 """Opt-in access to the native files behind a wave's harmonized tables."""
 
+from base64 import urlsafe_b64encode
 import hashlib
+from importlib import metadata
 import os
 from pathlib import Path, PurePosixPath
 import re
+from shutil import copyfileobj
+import subprocess
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
@@ -136,13 +140,95 @@ def _select_columns(frame, columns):
     return frame.loc[:, selected]
 
 
-def _read_pinned(path, checksum):
-    """Decode only a private snapshot of the byte-verified DVC blob."""
+def _git_manifest(data_dir):
+    """Map Data-relative sidecars to stage-zero Git blob IDs (ledger §2)."""
+    try:
+        result = subprocess.run(
+            ['git', '-C', str(data_dir), 'ls-files', '--stage', '-z', '--', '.'],
+            capture_output=True, check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    manifest = {}
+    for row in result.stdout.split(b'\0'):
+        if not row:
+            continue
+        fields, name = row.split(b'\t', 1)
+        mode, oid, stage = fields.split()
+        if stage == b'0' and mode in (b'100644', b'100755') and name.endswith(b'.dvc'):
+            manifest[os.fsdecode(name)] = ('git', oid.decode('ascii'))
+    return manifest
+
+
+def _wheel_manifest(data_dir):
+    """Accept hashed RECORD entries only from this installed package root."""
+    package_dir = Path(__file__).resolve().parent
+    try:
+        relative = data_dir.resolve().relative_to(package_dir / 'countries')
+        distribution = metadata.distribution('LSMS_Library')
+    except (ValueError, metadata.PackageNotFoundError):
+        return None
+    if (Path(distribution.locate_file('lsms_library')).resolve() != package_dir
+            or distribution.read_text('RECORD') is None):
+        return None
+    prefix = PurePosixPath('lsms_library/countries') / relative.as_posix()
+    return {item.relative_to(prefix).as_posix(): ('wheel', item.hash.value)
+            for item in distribution.files or ()
+            if item.suffix == '.dvc' and item.is_relative_to(prefix)
+            and item.hash is not None and item.hash.mode == 'sha256'}
+
+
+def _refuse_source_links(root, path):
+    if not path.is_relative_to(root):
+        raise ValueError('Source path is outside its configured root')
+    for parent in (path, *path.parents):
+        if parent == root:
+            break
+        if parent.is_symlink():
+            raise ValueError(f'Refusing a workspace symlink for {parent.name!r}')
+
+
+def _sidecar_record(sidecar, authority):
+    """Validate the bytes and the single declared output, before transport."""
+    content = sidecar.read_bytes()
+    origin, expected = authority
+    if origin == 'git':
+        algorithm = {40: 'sha1', 64: 'sha256'}.get(len(expected))
+        # Git text checkouts can expand CRLF without changing the indexed blob.
+        def blob_id(data):
+            return hashlib.new(algorithm, f'blob {len(data)}\0'.encode('ascii') + data,
+                               usedforsecurity=False).hexdigest()
+        valid = algorithm and (expected == blob_id(content)
+                               or expected == blob_id(content.replace(b'\r\n', b'\n')))
+    else:
+        valid = urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b'=').decode('ascii') == expected
+    if not valid:
+        raise ValueError(f'Source sidecar does not match its {origin} record: {sidecar.name!r}')
+    try:
+        output, = yaml.safe_load(content.decode('utf-8'))['outs']
+        checksum = output['md5']
+    except (KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        raise ValueError(f'No DVC file checksum in {sidecar.name!r}') from exc
+    if output.get('path') != sidecar.stem:
+        raise ValueError(f'DVC output does not match source name for {sidecar.name!r}')
+    if not isinstance(checksum, str) or not re.fullmatch('[0-9a-f]{32}', checksum):
+        raise ValueError(f'Invalid DVC file checksum in {sidecar.name!r}')
+    convention = output.get('hash', 'md5-dos2unix')
+    if convention not in ('md5', 'md5-dos2unix'):
+        raise ValueError(f'Unsupported DVC hash convention for {sidecar.name!r}')
+    return checksum, convention
+
+
+def _open_source_blob(path):
+    """Reuse the ordinary DVC transport without public-download fallback."""
     lt._ensure_dvc_pulled(path)
     blob = lt._dvc_cache_path(path)
-    stream = (blob.open('rb') if blob is not None else
-              lt.DVCFS.open(str(path), mode='rb'))
-    with stream, TemporaryDirectory(prefix='lsms-source-') as directory:
+    return blob.open('rb') if blob is not None else lt.DVCFS.open(str(path), mode='rb')
+
+
+def _read_pinned(path, checksum):
+    """Decode only a private snapshot of the byte-verified DVC blob."""
+    with _open_source_blob(path) as stream, TemporaryDirectory(prefix='lsms-source-') as directory:
         snapshot = Path(directory) / path.name
         digest = hashlib.md5(usedforsecurity=False)
         with snapshot.open('wb') as copy:
@@ -154,41 +240,87 @@ def _read_pinned(path, checksum):
         return lt.get_dataframe(snapshot, convert_categoricals=False)
 
 
+def _read_dat(path, record, companions):
+    """Isolate the ordinary DAT decoder from all ambient dictionaries."""
+    from dvc_data.hashfile.hash import fobj_md5
+
+    with TemporaryDirectory(prefix='lsms-source-') as directory:
+        for source, (checksum, convention) in [(path, record), *companions]:
+            target = Path(directory) / source.name
+            with _open_source_blob(source) as stream, target.open('wb') as out:
+                copyfileobj(stream, out, length=1 << 20)
+            with target.open('rb') as stream:
+                if fobj_md5(stream, name=convention) != checksum:
+                    raise ValueError(f'DVC checksum mismatch for {source.name!r}')
+        return lt.get_dataframe(Path(directory) / path.name, convert_categoricals=False)
+
+
 class WaveSources:
     """The tracked native files and declared feature inputs of one survey wave."""
 
     def __init__(self, wave: 'Wave'):
         self._wave = wave
 
-    def _inventory(self):
+    def _authority(self):
+        from .country import countries_root
+
+        root = Path(os.path.abspath(countries_root()))
         wave_dir = Path(os.path.abspath(self._wave.file_path))
         data_dir = wave_dir / 'Data'
-        if data_dir.is_symlink():
-            return {}
-        paths = {}
-        for sidecar in sorted(data_dir.rglob('*.dvc')):
-            if (sidecar.with_suffix('').suffix.lower() not in _TABULAR_SUFFIXES
-                    or sidecar.is_symlink() or not sidecar.is_file()):
-                continue
-            path = sidecar.with_suffix('').relative_to(wave_dir).as_posix()
-            paths[path] = sidecar
-        return paths
+        _refuse_source_links(root, data_dir)
+        if not data_dir.exists():
+            return data_dir, {}
+        git = _git_manifest(data_dir)
+        if git:
+            return data_dir, git
+        wheel = _wheel_manifest(data_dir)
+        if wheel is not None:
+            return data_dir, wheel
+        if git is not None:
+            return data_dir, git
+        raise RuntimeError('No Git index or hashed installed RECORD for Wave source access')
 
     @staticmethod
-    def _checksum(sidecar):
-        try:
-            output, = yaml.safe_load(sidecar.read_text(encoding='utf-8'))['outs']
-            checksum = output['md5']
-        except (KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
-            raise ValueError(f'No DVC file checksum in {sidecar}') from exc
-        if not isinstance(checksum, str) or not re.fullmatch('[0-9a-f]{32}', checksum):
-            raise ValueError(f'Invalid DVC file checksum in {sidecar}')
-        return checksum
+    def _inventory(manifest):
+        return {f'Data/{name[:-4]}': name for name in sorted(manifest)
+                if PurePosixPath(name[:-4]).suffix.lower() in _TABULAR_SUFFIXES}
+
+    @staticmethod
+    def _record(data_dir, manifest, name):
+        sidecar = data_dir / name
+        _refuse_source_links(data_dir, sidecar)
+        if not sidecar.is_file():
+            raise ValueError(f'Missing regular tracked source sidecar: {sidecar.name!r}')
+        return _sidecar_record(sidecar, manifest[name])
+
+    def _dat_companions(self, data_dir, manifest, path):
+        # Inspect real names, rather than probing both spellings with exists(),
+        # which can alias the same dictionary on a case-insensitive filesystem.
+        wanted = path.with_suffix('.dct').name.casefold()
+        for sibling in path.parent.iterdir():
+            folded = sibling.name.casefold()
+            if folded not in (wanted, wanted + '.dvc'):
+                continue
+            _refuse_source_links(data_dir, sibling)
+            sidecar = (sibling.with_name(sibling.name + '.dvc')
+                       if folded == wanted else sibling)
+            if sidecar.relative_to(data_dir).as_posix() not in manifest:
+                raise ValueError(f'Untracked DAT companion: {sibling.name!r}')
+        _, suffixes = lt._dct_path_for(path)
+        companions = []
+        for suffix in suffixes:
+            companion = path.with_suffix(suffix)
+            name = companion.relative_to(data_dir).as_posix() + '.dvc'
+            if name in manifest:
+                companions.append((companion, self._record(data_dir, manifest, name)))
+        return companions
 
     def files(self) -> pd.DataFrame:
         """List tracked tabular files and DVC checksums without reading data."""
+        data_dir, manifest = self._authority()
         return pd.DataFrame(
-            [(path, self._checksum(sidecar)) for path, sidecar in self._inventory().items()],
+            [(path, self._record(data_dir, manifest, name)[0])
+             for path, name in self._inventory(manifest).items()],
             columns=['file', 'checksum'],
         )
 
@@ -238,21 +370,23 @@ class WaveSources:
         path. A checksum requests byte-verified replay for .dta and .csv only.
         """
         _file_query(file)
-        inventory = self._inventory()
+        data_dir, manifest = self._authority()
+        inventory = self._inventory(manifest)
         matches = _matching_files(inventory, file, exact_path=True)
         if not matches:
             raise FileNotFoundError(f'No tracked source matches {file!r} in {self._wave.name}')
         if len(matches) > 1:
             raise ValueError(f'Ambiguous source filename {file!r}. Use one of {matches}')
-        sidecar = inventory[matches[0]]
-        path = sidecar.with_suffix('')
-        expected = self._checksum(sidecar)
+        name = inventory[matches[0]]
+        path = (data_dir / name).with_suffix('')
+        expected, convention = self._record(data_dir, manifest, name)
+        _refuse_source_links(data_dir, path)
         if checksum is None:
-            # The reader checks the resolved path for a colocated sidecar.
-            # Do not let a workspace symlink steer it to untracked bytes.
-            if path.is_symlink():
-                raise ValueError(f'Refusing a workspace symlink for {matches[0]!r}')
-            frame = lt.get_dataframe(path, convert_categoricals=False)
+            if path.suffix.lower() == '.dat':
+                companions = self._dat_companions(data_dir, manifest, path)
+                frame = _read_dat(path, (expected, convention), companions)
+            else:
+                frame = lt.get_dataframe(path, convert_categoricals=False)
         else:
             if path.suffix.lower() not in _PINNED_SUFFIXES:
                 raise ValueError('Checksum-verified reads support .dta and .csv only')

@@ -83,27 +83,42 @@ native = wave.sources.read('Data/HH/gsec1.dta', columns=['REGION'])
 ```
 
 The Uganda 2019-20 lookup above finds both `sample` and `cluster_features`.
-Lookup preserves the recorded names and shows the source wave, consuming wave,
-feature, mapped output, and whether the input is an index, column, or file-only
-declaration. It consults configuration only. A missing result means there is
-no matching declaration, not that the variable is absent from the file or
-unused by a Python or Make builder.
+Lookup preserves the recorded names and reports the requested Wave as
+`source_wave`, the logical consumer as `feature_wave`, and the feature,
+mapped output and declaration role. Where multiple visits share a folder,
+the source label does not certify the file's collection round. Lookup
+consults configuration only. A missing result means there is no matching
+declaration, not that a file or variable is absent or unused by a Python
+or Make builder.
 
 `files()` lists tracked holdings and their recorded DVC checksums, including
-unwired files and nested paths. This API searches the wave's `Data/` tree
-only, not sibling roots such as Togo 2018's `Data1/`. A bare filename matches
-at any depth, without
-regard to case. If several files share the basename, use the path from the
+unwired files and nested paths. Both `files()` and `read()` require a sidecar
+matching the Git index or a SHA-256 entry in the installed wheel's `RECORD`.
+The sidecar must name the requested file as its sole output. A plain export
+without either authority is not supported for discovery or reads. The
+configuration-only `uses()` does not require either. This API searches the
+wave's `Data/` tree only, not sibling roots such as Togo 2018's `Data1/`.
+A bare filename matches at any depth without regard to case.
+If several files share the basename, use the path from the
 listing, such as `Data/file.dta` for the root file or
 `Data/Panel/Household/file.dta` for a nested one. A read reports ambiguity
 rather than choosing a file. Column selection also accepts a unique
 case-insensitive match and returns the columns under their original names.
+`columns=` selects output from the decoded frame. It does not limit the
+data fetched or loaded into memory.
 
 `read()` uses the library's ordinary data decoder for tracked tabular files,
-including `.DAT` files with or without companion dictionaries. It returns a
-decoded DataFrame with source names and row order, without feature renaming,
+including `.DAT` files with or without companion dictionaries. A DAT
+companion must have its own verified sidecar. A local untracked dictionary
+or a symlink is refused, even when the primary payload is tracked.
+DAT payloads and admitted dictionaries are checked using their recorded
+DVC digest convention and staged privately for decoding. This does not
+modify the ordinary reader's behavior for its other callers.
+The API returns a decoded DataFrame with source names and row order, without feature renaming,
 re-keying, or filtering. It requests categorical codes where the decoder
-supports that option. It does not export the original file.
+supports that option. It does not export the original file, grant provider
+permissions, anonymize records, or certify a producer release. Use a trusted
+checkout or installation, not a source tree being edited concurrently.
 
 For byte-verified input to the decoder, record the checksum when preparing a
 replication script and supply that value on replay:
