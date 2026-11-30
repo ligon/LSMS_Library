@@ -651,6 +651,40 @@ def _augment_numeric_code_keys(rdict: dict) -> dict:
 # ``#+name:`` table in that directory is); it decides only the merge rule.
 _ADDITIVE_CATEGORICAL_TABLES = frozenset({'u', 'u_kg', 'harmonize_assets', 'harmonize_education'})
 
+# GH #1710: the approved warning scope, not a claim about other countries.
+_ASSET_LABEL_COLLISION_COUNTRIES = frozenset({'Burkina_Faso', 'Mali', 'Niger', 'Uganda'})
+
+
+class AssetLabelCollisionWarning(UserWarning):
+    """Preferred asset labels give distinct item keys the same served index key.
+
+    This is a read-time diagnostic, not a grain reduction or a cache audit.
+    """
+
+
+def _asset_label_collision_counts(index: pd.MultiIndex, before: np.ndarray,
+                                  preferred: np.ndarray) -> tuple[int, int]:
+    """Count affected final keys and rows using positional item-code snapshots."""
+    names = index.names
+    canonical = _canonical_index_levels().get('assets')
+    if (not canonical or not set(canonical).issubset(names)
+            or None in names or len(set(names)) != len(names) or index.is_unique):
+        return 0, 0
+    eligible = index.duplicated(keep=False) & (before >= 0) & (preferred >= 0)
+    # A missing key cannot establish row identity. Include any extra index
+    # levels that really survived, rather than pooling across those levels.
+    for codes in index.codes:
+        eligible &= codes >= 0
+    if not eligible.any():
+        return 0, 0
+    keys = index[eligible]
+    # Require a shared label at the rename itself, not merely a duplicate
+    # produced by some later spelling rule. No payload participates.
+    groupers = [*keys.codes, preferred[eligible]]
+    distinct = pd.Series(before[eligible]).groupby(groupers, sort=False).transform('nunique')
+    colliding = keys[distinct.to_numpy() > 1]
+    return len(colliding.unique()), len(colliding)
+
 
 def _categorical_key_column(table: "pd.DataFrame", idxvars: str | None = None,
                             *, exclude=()) -> str | None:
@@ -4454,7 +4488,8 @@ class Country:
 
             # Expand Relationship -> Generation, Distance, Affinity
             if "Relationship" in df.columns:
-                df = _expand_kinship(df)
+                roster_country = self.name if method_name == "household_roster" else None
+                df = _expand_kinship(df, roster_country=roster_country)
 
             # Apply ``harmonize_<method_name>`` mapping to the ``j`` index
             # level when such a categorical_mapping table exists (GH #180,
@@ -4464,6 +4499,7 @@ class Country:
             # above cannot fire.  Generalises the original assets-only hook
             # so future ``harmonize_education``, ``harmonize_housing``, etc.
             # tables auto-apply by convention.
+            asset_item_codes = None
             if (method_name
                     and isinstance(df.index, pd.MultiIndex)
                     and 'j' in df.index.names):
@@ -4472,7 +4508,15 @@ class Country:
                     source = _categorical_key_column(ha_table)
                     if source is not None:
                         rdict = ha_table.set_index(source)['Preferred Label'].to_dict()
+                        observe_assets = (method_name == 'assets'
+                                          and self.name in _ASSET_LABEL_COLLISION_COUNTRIES
+                                          and rdict and df.index.names.count('j') == 1)
+                        if observe_assets:
+                            j_pos = df.index.names.index('j')
+                            before = df.index.codes[j_pos]
                         df = df.rename(index=rdict, level='j')
+                        if observe_assets:
+                            asset_item_codes = (before, df.index.codes[j_pos])
 
             # Normalise variant spellings to canonical forms
             if method_name:
@@ -4511,14 +4555,21 @@ class Country:
             # should escalate above some rate is a judgement for the
             # maintainer, deliberately not made here.
             n_before = len(df)
+            unfiltered = df if asset_item_codes is not None else None
             df = df.dropna(how='all')
             if len(df) < n_before and n_before:
+                if unfiltered is not None:
+                    # dropna preserves order but the relabeled index is not a
+                    # safe join key. Apply its row mask to the snapshots.
+                    kept = unfiltered.notna().any(axis=1).to_numpy()
+                    asset_item_codes = tuple(codes[kept] for codes in asset_item_codes)
                 n_dropped = n_before - len(df)
                 logger.info(
                     "%s/%s: dropna(how='all') removed %d of %d rows (%.1f%%) "
                     "-- every dropped row had NO non-index data at all",
                     self.name, method_name or "?", n_dropped, n_before,
                     100.0 * n_dropped / n_before)
+            del unfiltered
 
             # GH #1562: coping strategies.  Fillers and missing codes are served
             # NA in their HowCoped<n> position, and HowCopedSet is the build's
@@ -4727,6 +4778,15 @@ class Country:
                 check_cluster_identity(
                     audited, country=self.name, table=str(method_name or "?"),
                     waves=self.waves)
+
+            if asset_item_codes is not None and isinstance(df.index, pd.MultiIndex):
+                groups, rows = _asset_label_collision_counts(df.index, *asset_item_codes)
+                if groups:
+                    warnings.warn(
+                        f"Preferred asset labels create duplicate index keys from distinct "
+                        f"item keys ({groups} groups, {rows} affected rows). "
+                        "The relabel does not collapse or remove rows.",
+                        AssetLabelCollisionWarning, stacklevel=2)
 
         return df
 
@@ -8147,6 +8207,19 @@ class Country:
                         transform_kwargs['no_kg'] = self._no_kg_factor_cells()
                     if name == 'food_expenditures' and basis is not None:
                         transform_kwargs['basis'] = basis
+                    coverage = {}
+                    coverage_slot = None
+                    if name == 'food_expenditures' and basis == 'total':
+                        from ._food_expenditure_coverage import (
+                            _attach_coverage, _claim_coverage_handoff,
+                            _count_coverage, _result_coverage, _reviewed_sources,
+                        )
+                        sources = _reviewed_sources(self, waves)
+                        if sources:
+                            coverage_slot = _claim_coverage_handoff(self)
+                            def _observe_valuation(original, valued):
+                                coverage.update(_count_coverage(original, valued, sources))
+                            transform_kwargs['_observe_valuation'] = _observe_valuation
                     if name == 'food_expenditures' and valuation is not None:
                         transform_kwargs['valuation'] = valuation
                         transform_kwargs['geo'] = self._valuation_geo(waves)
@@ -8274,6 +8347,11 @@ class Country:
                                 value = _convert(value, to=numeraire, country=self.name)
                             if _val_attrs:
                                 value.attrs.update(_val_attrs)
+                            if coverage_slot is not None:
+                                # Feature finishes and filters this same call
+                                # (including a period continuation). Passing
+                                # counts separately keeps concat attrs unchanged.
+                                coverage_slot["counts"] = coverage
                             return value
                         if period is not None:
                             # GH #851 Phase II.  Outside the except for the
@@ -8298,7 +8376,12 @@ class Country:
                                     lambda frame=derived, finish=_finish_food_result:
                                         finish(frame))
                                 raise
-                        return _finish_food_result(derived)
+                        result = _finish_food_result(derived)
+                        if coverage and coverage_slot is None:
+                            covered = _result_coverage(result, coverage)
+                            if covered:
+                                _attach_coverage(result, {self.name: covered}, stacklevel=4)
+                        return result
 
                 # Derive household_characteristics from household_roster
                 if (name in self._ROSTER_DERIVED
@@ -8576,6 +8659,44 @@ class Country:
                     "    blank cell, yields ``NA`` with a warning.  See\n"
                     "    :func:`lsms_library.conversion.convert`.\n"
                 )
+            if name == 'food_expenditures':
+                doc_parts.append(
+                    "\nTotal-basis coverage (GH #828)\n"
+                    "------------------------------\n"
+                    "Explicit ``basis='total'`` keeps all available values. For\n"
+                    "the 2018-19 and 2021-22 EHCVM waves of Burkina_Faso, Mali\n"
+                    "and Niger, a gap is a positive physical quantity of own\n"
+                    "production or gifts whose input value was missing and is\n"
+                    "still missing after any requested valuation. If any such\n"
+                    "gap remains in the accepted scopes of a ``Country`` or\n"
+                    "``Feature`` call, it emits one\n"
+                    "``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds\n"
+                    "``attrs['food_expenditure_coverage'][country][wave]``. The\n"
+                    "report includes the accepted, reviewed observations from\n"
+                    "that call, even those with no gap. Without a remaining gap\n"
+                    "the call adds neither the attr nor the warning. Totals and\n"
+                    "pricing are unchanged.\n"
+                    "\n"
+                    "``roles`` entries for ``produced`` and ``inkind`` give the\n"
+                    "reviewed section 7B source and counts of acquisition rows,\n"
+                    "input values present (including explicit zeros), input zeros,\n"
+                    "observed missing inputs, rows imputed (including a separate\n"
+                    "count from input zeros), and rows still unvalued.\n"
+                    "Counts are at harmonized acquisition grain, before zeros and\n"
+                    "nulls are omitted or expenditures are summed. They do not give\n"
+                    "response rates. An absent role is not an unasked question.\n"
+                    "A wave may have counts but ``result='no_expenditure_rows'``;\n"
+                    "this does not mean the wave was period-converted. Failed or\n"
+                    "rejected results are not covered, including when period\n"
+                    "degradation drops the whole country. An acquisition input\n"
+                    "with no identifiable rows does not establish a zero gap.\n"
+                    "\n"
+                    "Default or explicit purchased basis, waves without reviewed\n"
+                    "sources, alternate config trees, unchecked cache mode and\n"
+                    "legacy expenditure builds do not report coverage. Neither\n"
+                    "does the standalone ``food_expenditures_from_acquired``\n"
+                    "transform, which takes a frame without source provenance.\n"
+                )
             method.__doc__ = "".join(doc_parts)
             method.__name__ = name
             method.__qualname__ = f"Country.{name}"
@@ -8738,10 +8859,11 @@ def _load_kinship_map() -> dict[str, tuple[int, int, str]]:
     return {label: tuple(vals) for label, vals in data.items()}
 
 
-def _expand_kinship(df: pd.DataFrame) -> pd.DataFrame:
+def _expand_kinship(df: pd.DataFrame, *, roster_country: str | None = None) -> pd.DataFrame:
     """Expand a Relationship column into Generation, Distance, Affinity.
 
-    Uses the dictionary in ``categorical_mapping/kinship.yml``.
+    Uses the dictionary in ``categorical_mapping/kinship.yml`` except for
+    confirmed roster-specific labels, which require both country and row wave.
     Unrecognised labels produce NA values and a warning listing the
     unknown strings so they can be added to kinship.yml.
 
@@ -8767,6 +8889,18 @@ def _expand_kinship(df: pd.DataFrame) -> pd.DataFrame:
 
     # Try title-case first, fall back to raw stripped (mirrors original logic).
     mapped = titled.map(kinship).fillna(stripped.map(kinship))
+
+    # GH #1102: IHS2 b04 and UNHS h2q5 separately released an explicit
+    # non-relative and this bare residual. The residual determines no component.
+    scope = {
+        "Malawi": ("2004-05", "Other"),
+        "Uganda": ("2005-06", "other"),
+    }.get(roster_country)
+    if scope is not None and "t" in df.index.names:
+        wave, label = scope
+        match = (df.index.get_level_values("t") == wave) & rel_str.eq(label).fillna(False)
+        # Store a matched tuple, not a missing lookup (which would warn).
+        mapped.loc[match] = rel_str.loc[match].map({label: (None, None, None)}).to_numpy()
 
     def _component(series, i):
         return series.map(lambda x: x[i] if isinstance(x, (list, tuple)) else pd.NA)

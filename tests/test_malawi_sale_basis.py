@@ -702,7 +702,14 @@ class TestDelivered:
     @pytest.mark.parametrize('wave', WAVES)
     def test_rows_per_key_per_wave(self, delivered, wave):
         x = delivered.xs(wave, level='t', drop_level=False)
-        assert len(x) == TOTAL_ROWS[wave]
+        literal_49 = ((wave == '2019-20') & (x.index.get_level_values('crop') == '49')
+                      & (x.index.get_level_values('production_obs') == 'reported:G:49'))
+        literal_49 = pd.array(literal_49, dtype='boolean').fillna(False).to_numpy(dtype=bool)
+        restored = 66 if wave == '2019-20' else 0
+        assert int(literal_49.sum()) == restored
+        assert len(x) == TOTAL_ROWS[wave] + restored
+        assert x.loc[literal_49, ['Quantity_sold', 'Value_sold', 'Unit_sold',
+                                  'Condition_sold']].isna().to_numpy().all()
         got = {k: n for k, n in _keys_of(_without(x, OFF_LADDER)).items() if k not in LABEL_KEYS}
         assert {k: got.get(k, 0) for k in KEYS} == ROWS[wave]
         assert set(got) <= set(KEYS)
