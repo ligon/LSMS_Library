@@ -2191,6 +2191,17 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
     return frame, None, identity
 
 
+def _read_open_country_parquet_cache(path, stream):
+    """Managed country payload from the same descriptor as its admission."""
+    identity = os.fstat(stream.fileno())
+    stream.seek(0)
+    frame, error = _read_parquet_with_index_policy(
+        stream, read_errors=(OSError, ArrowInvalid), engine='pyarrow')
+    if error is not None:
+        return None, error, identity
+    return check_read(frame, path), None, identity
+
+
 def _validate_stata_missing_map(option):
     """Validate the explicit source-column -> extended-tag -> label option."""
     if option is None:
@@ -3593,7 +3604,40 @@ def _tmp_sibling(fn: Path) -> Path:
     return fn.with_name(f"{fn.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:12]}")
 
 
-def _atomic_write_table(table, fn: str | Path) -> None:
+# Private child-to-parent handoff for an exact direct wave script invocation.
+_WAVE_RESULT = "_LSMS_WAVE_RESULT"
+_WAVE_RESULT_PARENT = "_LSMS_WAVE_RESULT_PARENT"
+_WAVE_HANDOFF_PREFIX = ".lsms-wave-handoff-"
+
+
+def _publish_parquet(tmp: Path, fn: Path) -> None:
+    """Retain the selected producer result before another builder can evict it."""
+    capture = os.getenv(_WAVE_RESULT)
+    if capture and os.getenv(_WAVE_RESULT_PARENT) == str(os.getppid()):
+        retained = Path(capture)
+        if (retained.is_absolute() and retained.name == fn.name
+                and retained.parent.parent == fn.absolute().parent
+                and retained.parent.name.startswith(_WAVE_HANDOFF_PREFIX)):
+            # Hold the exact completed file BEFORE creating the shared name.
+            # Only certify the snapshot once ordinary publication has worked.
+            # The caller owns this nonshared directory for the invocation.
+            pending = _tmp_sibling(retained)
+            try:
+                try:
+                    os.link(tmp, pending)
+                except OSError:
+                    # Some filesystems do not support hard links.
+                    from shutil import copyfile
+                    copyfile(tmp, pending)
+                os.replace(tmp, fn)
+                os.replace(pending, retained)
+            finally:
+                pending.unlink(missing_ok=True)
+            return
+    os.replace(tmp, fn)
+
+
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3601,13 +3645,70 @@ def _atomic_write_table(table, fn: str | Path) -> None:
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        os.replace(tmp, fn)
+        if capture_wave_result:
+            _publish_parquet(tmp, fn)
+        else:
+            os.replace(tmp, fn)
     except BaseException:
         try:
             tmp.unlink()
         except OSError:
             pass
         raise
+
+
+class _CountryCacheFooter:
+    """Read-only metadata for an already opened L2-country cache (#1748).
+
+    Path-based wave/Make/build readers keep their existing policies. The
+    country API readers instead grade, replay, and decode one descriptor.
+    Use the existing metadata keys and preserve the path readers' handling
+    of an absent footer, bad list/JSON shape, and missing legacy hash.
+    """
+
+    def __init__(self, stream):
+        try:
+            import pyarrow.parquet as pq
+            self.metadata = pq.read_schema(stream).metadata or {}
+        except Exception:
+            self.metadata = {}
+
+    def _country_hash_grade(self, expected_hash):
+        if expected_hash is None:
+            return "unverifiable"
+        stored = self.metadata.get(_CACHE_HASH_KEY)
+        if stored is None:
+            return "legacy"
+        if isinstance(stored, (bytes, bytearray)):
+            stored = stored.decode()
+        return "fresh" if stored == expected_hash else "stale"
+
+    def _country_metadata_list(self, key):
+        raw = self.metadata.get(key)
+        if raw is None:
+            return None
+        # The existing date-audit reader treats invalid UTF-8 as invalid
+        # JSON. For the other keys, UTF-8 errors remain policy failures.
+        if key != _DATETIME_AUDIT_KEY and isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode()
+        try:
+            items = json.loads(raw.decode() if isinstance(raw, (bytes, bytearray)) else raw)
+        except (ValueError, TypeError):
+            return None
+        return items if isinstance(items, list) else None
+
+    def _country_coverage_manifest(self):
+        waves = self._country_metadata_list(_CACHE_WAVES_KEY)
+        return None if waves is None else [str(w) for w in waves]
+
+    def _country_dropped_builds(self):
+        return [d for d in self._country_metadata_list(_BUILD_DROPS_KEY) or () if isinstance(d, dict)] or None
+
+    def _country_grain_stamp(self):
+        return self._country_metadata_list(_GRAIN_AUDIT_KEY)
+
+    def _country_datetime_stamp(self):
+        return self._country_metadata_list(_DATETIME_AUDIT_KEY)
 
 
 def read_parquet_cache_hash(path: str | Path) -> str | None:
@@ -3970,12 +4071,13 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
         table = table.replace_schema_metadata(md)
-        _atomic_write_table(table, fn)
+        # A metadata rewrite of an old cache is not a producer handoff.
+        _atomic_write_table(table, fn, capture_wave_result=True)
     else:
         tmp = _tmp_sibling(fn)
         try:
             df.to_parquet(tmp, engine='pyarrow', index=index)
-            os.replace(tmp, fn)
+            _publish_parquet(tmp, fn)
         except BaseException:
             try:
                 tmp.unlink()

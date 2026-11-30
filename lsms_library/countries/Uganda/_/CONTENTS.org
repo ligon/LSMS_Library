@@ -23,7 +23,9 @@ both agricultural seasons.
 
 ** Strata
 
-The stratification scheme changed across waves:
+The variable served as =strata= changes across waves.
+From 2011-12 onward it is the household's recorded subregion.
+This table does not establish that those subregions were sampling design strata.
 
 | Waves          | Variable  | Strata                                                       | Count |
 |----------------+-----------+--------------------------------------------------------------+-------|
@@ -3101,8 +3103,15 @@ derives that count from the raw file and asserts the served sentinel count
 EQUAL to it.  Slot 2's 22-23 distinct unit codes are all inside
 =harvest_units= (the 2 new distinct =u= per cell are slot-2-only labels).
 
-*Not wired*: 2019-20 season A's =_11= / =_21= "part harvest" slots (#647,
-no verdict), on either side.
+*Not wired*: 2019-20 season A's =_11= / =_21= "part harvest" slots, on either
+side.  /Corrected 2026-11-25 (#647); from 2026-09-24 this line said only that
+#647 had no decision./  The [[https://github.com/ligon/LSMS_Library/issues/647#issuecomment-6639391906][2026-11-04 maintainer ruling]] keeps the ordinary-only default:
+PART / 5A1 stays out of both harvest and sale.  That sets the default and does
+not settle the instrument.  Whether 5A1 Q6 / Q7 / Q8 report additional or
+cumulative amounts, and what the released Yes/No follow-up flag =harvest1=
+records, are unresolved and wait on UBOS / the World Bank; #647 stays open for
+that.  See "2026-10-30 -- PART harvest is separate from condition ..." and
+"2026-11-09 -- Remaining processing-state scope and current holds" below.
 
 ** TODO =KgFactor= is wired for 2018-19 only; every other wave ships one too
 
@@ -4075,11 +4084,12 @@ build step to the invariance module without measuring what that costs.
 
 ** TODO Investigate 2005-06 strata vs later sub-regions
 
-The 2005-06 baseline uses 6 strata (Kampala + 4 regions x
-urban/rural) while 2011-12 onward uses 10--15 sub-regions.
-These are genuinely different stratification schemes.  For
-pooled analysis across waves, analysts may need to aggregate
-the finer sub-regions back to the 4-region level.
+The 2005-06 baseline serves six labels from =stratum=.
+From 2011-12 onward =sample().strata= serves 10--15 labels for the
+household's recorded subregion (#1577, verified 2026-11-25).
+Whether the later labels describe the survey's design strata, or
+whether a common geography would be valid for pooled analysis,
+remains open.
 
 ** TODO Section 15 Part D (=gsec15d=, the 365-day durables flow) and Part E (=gsec15e=) are unwired
 
@@ -4933,6 +4943,14 @@ The ordinary family is consequently not confined to fully harvested crops.
 No =_11= / =_21= or =harvest1= family is present in the exact declared
 2019-20 B or 2018-19 A/B source columns; this is checked coverage, not an
 assumption that sibling forms or releases are identical.
+
+/Dated note, 2026-11-25 (#647): the next sentence is historical, as of 2026-10-30.
+Its "not wired" half still holds.  Its other half was superseded on
+2026-11-04, when the maintainer ruled to keep the ordinary-only default (PART
+excluded from both harvest and sale); the entry it refers to, under #848 above,
+now cites that ruling.  Every measurement and question in this section stands
+as written, and the Q6 / Q7 / Q8 relationship and the Yes/No flag remain
+unresolved./
 
 The earlier "not wired; no verdict" entries remain accurate. Simple append
 is not yet justified: GH1198 can preserve source observations, whereas the
@@ -5850,6 +5868,22 @@ weights/GPS, #647/#1297/#829 WAITING and broader country work remain. See =.code
 and =slurm_logs/isa_recovery_2026-10-29/Uganda/1287-interview-date-public-checkpoint/REPORT.md=.
 
 
+** 2026-11-25 -- Gregorian cover-date parsing (GH #1045)
+
+The eight existing household covers record a civil date, not a time or visit ordinal.
+The original 24,362 records contained 24,264 complete valid dates.
+Four 2005-06 records report only a year, and seven 2010-11 records report a year and month but no day.
+Under the shared policy the former use 1 January and the latter the first of
+the month, with distinct registered =Derivation= keys that identify the
+unobserved components.
+The 15 impossible 2010-11 dates and 72 wholly blank dates remain unserved.
+No original full date, household or wave identity, sample weight, or visit convention changes.
+The 2019-20 date script still uses =Data1/HH/gsec1.dta=.
+Its alternate sample path has the same declared bytes.
+The country compiler keeps dates without a derivation key and carries each
+wave's parse report so the diagnostics are available on warm reads.
+
+
 * Uganda plot_features: qualified fixed-STORAGE compiler/consumer checkpoint
 
 The bounded result is independently and root-qualified accepted; exact public
@@ -6078,6 +6112,47 @@ correction rule for both populations. Labels, units, Aggregate buckets, native
 values, weights and all scientific defaults remain unchanged. Whole #1525 is
 open; no native/header/API/build/cache or new statistical check ran here.
 
+** Printed item lists from two distinct Uganda surveys (2026-11-28)
+
+The PDFs matching the repository's document sidecars for the
+[[https://microdata.worldbank.org/catalog/3795/download/48888#page=11][2018/19 UNPS questionnaire]] (catalogue 3795) and
+[[https://microdata.worldbank.org/catalog/3902/download/50254#page=11][2019/20 UNPS questionnaire]] (catalogue 3902) show the same Section 15B
+item list on PDF p. 11: fresh cassava =107=, dry cassava =108=, and cassava
+flour =108_1=. The grid heads item description and item code separately.
+The [[https://microdata.worldbank.org/catalog/3795/variable/F93/V1680?name=CEB01][2018/19 v02 main recall card]] publishes no =CEB01= category list.
+The [[https://microdata.worldbank.org/catalog/3902/variable/F98/V1763?name=CEB01][2019/20 v03 main recall card]] labels both =108= and =1081= dry cassava,
+and =1082= cassava flour. That is a published export dictionary, not a
+look-up from printed codes or evidence about any household's consumption.
+
+The [[https://microdata.worldbank.org/catalog/3902/download/50259#page=22][training manual matching the 2019/20 document sidecar]] has a 2019/2020
+UNPS cover but 2018/19 running headers on the Section 15B instructions
+(PDF pp. 22--23). These describe names in the first column and codes in the
+second. Interviewers were to ask the seven-day =CEB03= screen for all items,
+then ask the remaining details only for affirmative responses. The manual
+calls the quantity-unit column =CEB05=, where the 2019/20 questionnaire and
+release call it =CEB03C=. The manual supports the item and screen roles,
+not a literal schema match or a deployed cassava roster crosswalk.
+
+The [[https://www.ubos.org/wp-content/uploads/publications/09_2021Uganda-National-Survey-Report-2019-2020.pdf#page=339][2019/20 Uganda National Household Survey report]] identifies a different
+survey (PDF p. 2). Its Section 6 questionnaire (PDF p. 339, printed p. 28)
+lists fresh =107=, dry =108_1= and flour =108_2=, with preparation recorded
+separately in =CEB05A=. In this other survey =108_1= denotes /dry/, not the
+/flour/ printed in both UNPS forms. The resemblance to the UNPS export
+digits is not a basis to remove underscores or import the other survey's
+code list, preparation field, or physical-state meanings. Nearby items also
+fail an underscore rule: the UNHS yams =108_4= and sugarcane =147_3= would
+become codes absent from the UNPS v03 card, which lists those items at
+=1741= and =1742=. Even the own UNPS printed sugarcane =147_2= would
+land on a jam/marmalade label. These controls cannot exclude a producer
+item-specific export mapping.
+
+The open dependency is still the deployed UNPS Section 15B roster/question
+GUID and exact version for each wave, its option-to-release =CEB01= export
+specification, or an attributable producer correction identifying affected
+records and releases. The library's getter, item mapping, quantities, units,
+labels and buckets are unchanged. No native files were read or counts
+remeasured. The public documents do not establish a swap rule.
+
 * 2026-11-09 -- Remaining processing-state scope and current holds (#833 / #647 / #1000)
 
 The six-family Aggregate change above is already merged in PR #1534
@@ -6115,6 +6190,43 @@ derivation/version remain needed. The #967 approval, container-mass caveats,
 This is source/document-only progress. No country table, native source/header,
 getter/provider, Make producer, tests, API/cache operation or new demand fit ran.
 No Preferred/Nutrition/Aggregate cell, FCT source note, value or default changed.
+
+* 2026-11-28 -- Published HarvestPlus Uganda workbook recovered (GH #1000)
+
+The archived [[https://web.archive.org/web/20190822080128/https://www.harvestplus.org/node/562][HarvestPlus product page]] identifies the historical Excel link as
+=sites/default/files/publications/HarvestPlus_Uganda_FCT_0.xls=. The live old
+URL redirects to the [[https://www.harvestplus.org/wp-content/uploads/2012/02/HarvestPlus_Uganda_FCT_0.xls][producer's downloadable workbook]].
+The retrieved compound Excel document has 418,816 bytes and SHA256
+=4a1173f0c00f582c7052c28fa6ec8b650ea03fa0f32d8b28fb018562f195f381=.
+This identifies the currently served artifact, not byte identity to a
+historical release. There is no explicit release-version field in the worksheet.
+
+=Sheet1= has 727 unique food codes and 39 fields. Joined by food code, all
+727 rows and all non-key fields match the first tracked =nutrition.org=
+=fct= table from 2021, the current Org table and =fct_original.csv= after
+trimming outer text whitespace and normalizing equivalent numeric formats.
+Worksheet rows 93 and 98 are 4003 and 4008. They differ only in code and
+the with-skin versus without-skin description. Both explicitly record
+67.4 g water, 10 mcg alpha-carotene, 2,697 mcg beta-carotene and
+225 mcg RAE per 100 g, with the general zero statement and the specific
+Kidmose water and beta-carotene note together. The tension is in the
+producer compilation, not an LSMS_Library transcription difference.
+
+The [[https://cgspace.cgiar.org/server/api/core/bitstreams/28455f21-cca1-43d3-a92d-cca76df0d13c/content#page=9][HarvestPlus monograph, p. 4]] describes local dry-matter and beta-carotene
+adjustments. Rescaling the [[https://fdc.nal.usda.gov/download-datasets/][USDA SR21]] food 11507 by 32.6 / 22.72
+reproduces 20 of 24 tested yellow-row values at the workbook's cell display
+precision, including 7 to 10 mcg alpha-carotene. It does not reproduce
+beta-carotene or vitamin A. This is a plausible alpha-carotene pathway,
+not an authenticated calculation trail. No worksheet formulas were found.
+
+White control 3003 has the same generic statement and zero carotene and
+RAE. Orange control 4103 has the same statement and 10 mcg alpha-carotene,
+but its distinct beta-carotene note cites Bengtsson et al. This does not
+identify the origin of alpha-carotene or establish that the peeled cultivar
+measurements apply to an unpeeled food code. The remaining work is readable
+authorized Kidmose Table 2 and methods and the underlying calculation and
+preparation record if the workbook and paper do not supply it. No served
+values, source wording, crosswalk or previous #1000 and #967 rulings changed.
 
 * 2026-11-12 -- =nutrition.py= imports the transform behind =food_quantities()=; the #967 fixture entry moves (GH #1509)
 
@@ -6232,3 +6344,37 @@ weight.  =sample= has the same index; every column but =ea= and =Derivation= is 
 households, and every stamped row joins them.  Cost: one Uganda re-warm (=uganda.py= and the
 2009-10 =data_info.yml=): 27 of 27 Uganda table hashes and 216 of 216 Uganda wave hashes, no other
 country's, no build fingerprint.  =var/sample= is re-pinned in =tests/fixtures/uganda_baseline.json=.
+
+* shocks: coping fillers and the set (GH #1562, 2026-11-13)
+
+Rulings (=isa-decisions.org=): 2026-11-12 and 2026-11-13 "Coping-strategy ... GH1562".  =HowCoped0..2=
+are the household's ranked answers ("UP TO 3 ANSWERS WITH RANK" in the 2010-11 to 2019-20
+questionnaires; 2005-06 and 2009-10 on their variable labels "first/second/third" and "1st/2nd/3rd").
+Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels in =_/coping.yml=):
+
+- *Code 40 "Nothing else" is a slot terminator* (2013-14, 2015-16): served NA in its position and never
+  in =HowCopedSet=.  It is in the file's value labels but not in the printed code list
+  (=unps_2013_14_household_qx.pdf= p32 prints 1-15 and 96).  1,035 / 1,065 slot cells, 628 / 697 rows
+  with it in a later slot.
+- *Except as the FIRST and only answer* (ruling 2026-11-13, "Coping follow-ups", "Did nothing when
+  alone"): code 40 in =HowCoped0= with nothing else recorded (later slots empty or 40) is the
+  household's "did nothing", 55 / 41 rows.  It is served as Uganda's own "did nothing" label, "Did
+  nothing" (2018-19's), in =HowCoped0= AND in the set, so position and set agree as for every other lone
+  "did nothing" answer; =HowCoped1/2= are NA.  The parquet keeps "Nothing else".  First and followed by a
+  strategy (3 / 3 rows) it stays a filler: =HowCoped0= NA, a recorded gap.  A slot-aware class in
+  =_/coping.yml= (=did_nothing_when_alone_first=).
+- *Unlabelled code 99*, served ='99.0'= (2009-10, 1 cell): a missing code, NA.
+- *Code 96 "Other (specify)" STAYS a strategy* (ruling), although 2010-11 and 2011-12 use it in filler
+  patterns (('k','96','96') on 165 / 131 rows, ('96','96','96') on 129 / 72): the positions keep it, and
+  the set counts it once.
+- *"Did nothing"* (2018-19, 2019-20) is a "did nothing" answer: alone it is the set; beside a strategy
+  (69 / 70 rows) it leaves the set and keeps its position.
+- *Not fixed:* 2005-06's relabel map folds formal and informal borrowing into "Obtained credit" and crop
+  choice and technology into "Changed cropping practices" (14 rows repeat a label the source does not;
+  audit F6).  The set de-duplicates them, which hides the fold rather than repairing it.
+
+- GH #1811 restores both recorded GSEC16 answers that the 2005-06 relabel map omitted.
+  Code 4 (withdrawing children for wage employment) appears in 20 retained ranks and
+  code 15 (self-employment) in 545.  Both remain distinct and in their native ranks.
+  The existing read-time set changes on 564 records, of which 207 had no served
+  strategy before.  Row eligibility and the separately tracked #1734 folds do not change.

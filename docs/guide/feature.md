@@ -77,6 +77,38 @@ instrument's land keys and definitions, without making crop occurrence
 entropy or differently recorded harvest conditions comparable across countries.
 Other transforms have their own documented grouping and joining contracts.
 
+### Reported crop revenue and harvest valuation
+
+`gross_crop_revenue` sums reported `Value_sold` by default. It does not
+estimate harvest prices or call `median_price_valuation`.
+
+`median_price_valuation` uses the same `item_keys` to pool observed sale
+prices and to look up a price for each row being valued. When `condition`
+is one of those keys on `crop_production`, both sides use the row's harvest
+condition, not the separately recorded `Condition_sold`. The transform
+does not fill a missing condition from the other field. A match on
+`unknown_condition` is not evidence that the sale and harvest states agree.
+If there is no usable sale price in the row's item-key group, even the
+national fallback leaves its price missing. On data pooled by `Feature`,
+keep countries separate. The transform adds a carried wave key (`t`) by
+default, but does not automatically add `country`.
+
+### Nigeria's early crop sales cover the main buyer
+
+For Nigeria's 2011Q1 and 2013Q1 crop data, `Quantity_sold`, `Unit_sold`
+and `Value_sold` describe sales to or through the **main buyer** on the
+source plot-crop line. This applies to both `Country.crop_production()`
+and `Feature('crop_production')`. The separate other-buyer answers are
+not served. `gross_crop_revenue` and the sale prices used by
+`median_price_valuation` therefore use main-buyer reports for these rounds,
+not amounts for all buyers. `Value_harvested` is the household's
+hypothetical whole-harvest value, not an observed sale or a substitute for
+the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
+[2013 dictionary][nigeria-a3-w2].
+
+[nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
+[nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
+
 ## Design Decisions
 
 ### Lazy Loading
@@ -107,22 +139,57 @@ countries, and sometimes in different waves of one country. A region, a region
 crossed with urban and rural, a survey's own design code and a district are all
 served as `strata`, because that is what each survey's design or files offer:
 
-| `strata` holds | Where |
-|---|---|
-| Region x milieu, as a label | EHCVM waves of Senegal, Mali, Niger, Burkina Faso; Ethiopia |
-| Region alone | Benin, Togo, Guinea-Bissau, Cote d'Ivoire 2018-19; GhanaLSS 1998-99 onward |
-| The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone) |
-| The file's own stratum, a code | Mali 2017-18, Burkina Faso 2014 |
-| Nothing | Mali 2014-15 |
+| `strata` holds | Where | `served_strata.holds` |
+|---|---|---|
+| Region x milieu, a registered construction | Selected EHCVM waves of Senegal, Mali, Niger, Burkina Faso, Benin, Togo, Cote d'Ivoire and Guinea-Bissau. Both 2018-19 and 2021-22 are tagged in Benin and Guinea-Bissau. | `constructed` |
+| Region x rural/urban, a registered construction | Ethiopia 2011-12 to 2021-22 | `constructed` |
+| Region alone | GhanaLSS 1991-92 onward | not recorded |
+| The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone); Uganda 2005-06 to 2010-11 | `native-label` |
+| The file's own stratum, a code | Mali 2017-18 | `native-code` |
+| The file's own code, decoded by the library to region x milieu labels | Burkina Faso 2014 (GH #1573) | not recorded |
+| Nothing | Mali 2014-15 | `absent` |
 
-This table covers the cases measured for GH #812, not every country. So
+This table covers the cases measured for GH #812 and #1575, not every country. So
 `strata` identifies a stratum within one wave of one country. Do not compare or
 group on it across countries, and check before doing so across waves. Spelling
-differs too: the EHCVM labels end in `Urbain` or `Rural`, as the surveys write
-them, and Ethiopia's in `Urban` or `Rural`. Where the
-label is a construction it is registered: `df.attrs['derivations']` names those
+differs too: EHCVM labels retain local suffixes, including `Urbain` or `Urbano`
+for urban and `Rural` for rural. Ethiopia appends `Urban` or `Rural` to the
+region when the residence category is known. Where the
+label is a registered construction, `df.attrs['derivations']` names those
 countries, and `Country(c).derivations()` gives the rule and its evidence. Each
 country's `_/CONTENTS.org` records what its `strata` holds.
+
+Code can ask, wave by wave (GH #1577):
+
+```python
+rec = Country(c).sampling.get(wave)   # a plain dict: [wave] raises KeyError
+holds = rec.strata_holds if rec is not None else None
+```
+
+`holds` is `native-code`, `native-label`, `constructed` or `absent`, from the
+wave's `served_strata` block in `_/sampling.yml`, which also names the source
+`variable` or the registry `derivation` and carries its own `source_type`,
+`confidence` and `locator`. `Country(c).sampling` holds only the waves a
+country's file records, so use `.get(wave)`: a country with no `sampling.yml`,
+and an uncurated wave of one that has it (Burkina Faso 2014, the Cote d'Ivoire
+CILSS waves), are absent from it. The same records ride on
+`df.attrs['sampling']`, where an uncurated wave of a curated country appears as
+an `unrecorded` placeholder. A `None` from `strata_holds` means nobody has
+recorded what the wave serves, never that it serves nothing. Check the
+wave's own record instead of inferring its tag from the label. For example,
+Burkina Faso 2014's library-decoded labels are not tagged, while the two
+Guinea-Bissau EHCVM waves carry a `constructed` tag and name their registered
+derivation.
+
+When editing `sampling.yml`, add `served_strata` beside the other fields
+inside the existing wave entry. A repeated key is a configuration error,
+including a repeated wave written once as a number and once as a quoted
+string. The loader does not silently replace a `panel` or design record.
+
+Read `strata` with `df.get('strata')` where a wave may serve nothing: for
+Mali 2014-15, whether a one-wave `sample()` frame has the column at all
+depends on what was built before it (absent on a cold call, all NA after an
+all-wave call; identically on the v0.17.0 base).
 
 ### Error Handling
 

@@ -657,9 +657,8 @@ def dummies(df,cols,suffix=False):
 
     v = concat([use_indices(df,idxcols),df[colcols]],axis=1)
 
-    usecols = []
-    for s in idxcols+colcols:
-        usecols.append(v[s].squeeze())
+    # Keep columns iterable even when the roster has only one eligible row.
+    usecols = [v[s] for s in idxcols+colcols]
 
     tuples = pd.Series(list(zip(*usecols)),index=v.index)
 
@@ -4890,7 +4889,9 @@ def _survey_median_factors(df, reported, *, min_reports, sentinel=None):
     unit and condition within the same country-wave, provided at least
     *min_reports* of them reported one; where that group is too thin, fall
     back to the same country-wave's ``u`` alone.  Returns NaN where neither
-    group clears the bar.
+    group clears the bar.  In Mali 2017-18, both groups also distinguish
+    seasonal (7F) from perennial (11F), so the tree roster cannot borrow
+    seasonal reports (GH #1754).
 
     Grouping notes
     --------------
@@ -4921,6 +4922,24 @@ def _survey_median_factors(df, reported, *, min_reports, sentinel=None):
             keys[name] = pd.Series(col).astype(object)
 
     wave = [k for k in ('country', 't') if k in keys]
+    # GH #1754: the factor is elicited only in 7F, and the 11F tree
+    # instrument has a different harvest window. Use the source flag, not
+    # Farm-level (which also holds sales without a matching harvest plot).
+    # A Feature frame has row-level country labels; Country sets attrs.
+    perennial = _level_or_column(df, 'perennial')
+    if perennial is not None and 't' in keys:
+        mali = (keys['country'].eq('Mali') if 'country' in keys
+                else df.attrs.get('country') == 'Mali')
+        target = keys['t'].eq('2017-18') & mali
+        if target.any():
+            flags = pd.Series(perennial, index=target.index)
+            # Unknown flags in the affected wave form their own group; they
+            # must not become donors or recipients of identified rows.
+            seasonal = (target & flags.eq(False)).fillna(False).to_numpy(dtype=bool)
+            tree = (target & flags.eq(True)).fillna(False).to_numpy(dtype=bool)
+            keys['_median_module'] = pd.Series(np.select(
+                [seasonal, tree], ['seasonal', 'perennial'], default='unspecified'))
+            wave += ['_median_module']
     fine = wave + [k for k in ('u', 'condition') if k in keys]
     coarse = wave + [k for k in ('u',) if k in keys]
 
@@ -5493,8 +5512,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     ``survey_median``
         The median reported ``KgFactor`` of the same ``(u, condition)``
         within the same country-wave, where at least *min_reports* rows
-        report one; falling back to ``u`` alone.  The survey's own weights
-        filling the survey's own gaps -- see :func:`_survey_median_factors`.
+        report one; falling back to ``u`` alone.  In Mali 2017-18, both
+        groups also distinguish seasonal and perennial harvests (GH #1754).
+        See :func:`_survey_median_factors`.
     ``metric``
         A factor that is READ, never estimated: the country's DECLARED unit
         mass (``u_kg``, see *unit_kg* below), else :data:`KNOWN_METRIC`, else
@@ -6243,11 +6263,26 @@ def pp_ph_area_t(country):
     """``{post-planting t: post-harvest t}`` for a ``Country``, or a folder map.
 
     For :func:`yield_kg`'s *area_t*, in a country whose one wave folder holds a
-    post-planting and a post-harvest round.  Nigeria measures plots at post
-    planting and records the harvest at post harvest::
+    post-planting and a post-harvest round.  Nigeria records the harvest at post
+    harvest and measures plots at post planting; its W1-W3 post-harvest rounds
+    also serve plot areas of their own (GH #587).  Those are rounds *area_t*
+    moves onto, so the whole frame is refused: pass its post-planting rows, or
+    its post-harvest ones::
 
         c = ll.Country('Nigeria')
-        yield_kg(c.crop_production(), c.plot_features(), area_t=pp_ph_area_t(c))
+        cp, pf = c.crop_production(), c.plot_features()
+        pairs = pp_ph_area_t(c)
+        t = pf.index.get_level_values('t')
+
+        # Post-planting area moved onto the harvest round: W1-W5.
+        moved = yield_kg(cp, pf[t.isin(pairs)], area_t=pairs)
+
+        # W1-W3's own post-harvest area.  W4 and W5 serve none.
+        ph = ['2011Q1', '2013Q1', '2016Q1']
+        direct = yield_kg(cp, pf[t.isin(ph)])
+
+    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1).  Which of the two W1-W3
+    should use is not settled (GH #1701).  Do not sum the two areas.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design
@@ -8838,27 +8873,40 @@ def crop_diversity(crop_production, *, weight='count', value_col='Value_sold'):
     ``tests/test_863_transforms.py::
     test_crop_diversity_count_separates_plots_and_seasons``.
 
-    **A ``Farm-level`` row is not a further occurrence of a crop the household
-    reports on a plot (GH #1469).**  It holds a sale without a unique
-    harvest-row attachment (70 rows in Mali 2021-22 and, with GH #843, 2,303
-    in Nigeria W3-W5, none with a harvest ``Quantity``) or a harvest from a roster off
-    the field grid (Mali's 627 EAC-I tree rows, GH #1476, 534 with a ``Quantity``, none
-    repeating a plotted crop).  Counted as a land unit, the sale rows move 50 of 2,857
-    Mali households (mean 0.6435 against 0.6448) and 1,572 Nigeria households, so the
-    ``'count'`` basis drops one wherever the household has a plot row of that
-    crop in that wave.  It keeps one where it has none, because then the row is
-    the only record of the crop: 10 of Nigeria's, and all 37,280 rows of GhanaLSS
-    1987-88 and 1988-89, which a blanket filter would delete.  The ``'value'``
-    basis keeps every such row: that is where the sale value is.  The Nigeria
-    counts and effects above are the pre-#1433 GH #843 measurements, not current
-    counts.  GH #1433 (2026-11-04) retained every labelled harvest line and
-    changed sale attachment; see ``countries/Nigeria/_/CONTENTS.org``.
+    **How ``Farm-level`` rows count (GH #1469).**  These household-level
+    records are not allocated to an individual plot.  They can carry a sale,
+    a harvest, or both (PR #1644).  The ``'count'`` basis excludes a
+    ``Farm-level`` row when another surviving row records that crop outside
+    ``Farm-level`` for the same household and wave (and country, if supplied).
+    It does not inspect harvest quantities or sale values.  This avoids
+    counting a sale-only duplicate as another plot.  Otherwise a
+    ``Farm-level`` row can count.  This retains harvests from Mali's off-plot
+    EAC-I tree roster (GH #1476) and the household-grain crop records of
+    GhanaLSS 1987-88 and 1988-89, which do not report harvest quantities.
+    A sale-only record can also count when it is the only evidence of the
+    crop.  In Ethiopia W1 (2011-12) that includes some crops from section 11
+    and tree crops from section 12 whose harvests are not served (GH #1570).
+    The ``'value'`` basis does not apply this filter and uses positive sale
+    value.
+
+    The current ``crop_production`` producers with these household-level
+    rows are Benin, Burkina Faso, Cote d'Ivoire, Ethiopia, GhanaLSS, Malawi,
+    Mali, Niger, Nigeria, Tanzania, and Togo (GH #843, #1457, #1697, #1436,
+    #1437, and #1476).
+
+    Earlier measurements are historical, not current row or household
+    counts.  Treating Mali 2021-22's 70 sale rows as another land unit moved
+    50 of 2,857 household scores (mean H 0.6435 vs. 0.6448, GH #1469).
+    The older Nigeria W3-W5 comparison (GH #843, before #1433) reported
+    2,303 sale rows and 1,572 affected households.  A blanket exclusion
+    would have removed all 37,280 GhanaLSS rows in the GH #1469 comparison.
 
     **An ``unknown_plot`` row is not an occurrence (GH #1460).**  Each distinct
     plot counts once, and such a row names no plot: two of them may be one plot
     or two.  The ``'count'`` basis leaves them out, before the ``Farm-level``
-    rule, so only a real plot can make a ``Farm-level`` row redundant.  A
-    household with no other crop row then has no score.  Reported in
+    rule, so they cannot make a ``Farm-level`` row redundant.  A null plot
+    key is not either sentinel.  A household with no other crop row then
+    has no score.  Reported in
     ``result.attrs['unknown_plot_excluded']`` as ``{'rows', 'households_lost'}``:
     Uganda 403 rows, 173 of 16,561 households move and 6 are lost; Malawi 41
     rows, 22 of 36,682 move and 3 are lost.  The ``'value'`` basis keeps them,

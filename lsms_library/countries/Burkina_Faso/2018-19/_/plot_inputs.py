@@ -27,6 +27,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                        get_categorical_mapping)
 from burkina_faso import ehcvm_i
@@ -36,6 +37,10 @@ from burkina_faso import ehcvm_i
 # crop-specific.  A non-null token keeps every reported row through the
 # framework's groupby(level=...).first() de-dup (which drops NaN keys).
 CROP_NA = '(not crop-specific)'
+# A blank used-quantity unit is the corpus missing-unit sentinel `Unknown`
+# (GH #1041 / #1118), never a minted label.  This used to write 'Manquant',
+# which no table maps.
+UNIT_NA = 'Unknown'
 
 
 def _input_maps():
@@ -69,7 +74,7 @@ def _unit_labels(unit_series, unit_map):
 
 
 def _finish_plot_inputs(df, t):
-    """Coerce numerics, fill the CROP_NA / 'Manquant' sentinels so the index
+    """Coerce numerics, fill the CROP_NA / UNIT_NA sentinels so the index
     is fully non-null, drop rows with no input identity, build
     (t, i, input, crop, u)."""
     for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
@@ -89,7 +94,7 @@ def _finish_plot_inputs(df, t):
     if 'crop' not in df.columns:
         df['crop'] = pd.NA
     df['crop'] = df['crop'].astype('string').fillna(CROP_NA)
-    df['u'] = df['u'].astype('string').fillna('Manquant')
+    df['u'] = df['u'].astype('string').fillna(UNIT_NA)
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
             'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
@@ -132,6 +137,12 @@ df = pd.DataFrame({
 })
 
 df = _finish_plot_inputs(df, '2018-19')
+# These payload columns do not meet the read-time table named 'u'. Align
+# their own decoded labels to the served vocabulary without changing the key.
+for column in ('Unit_purchased', 'Unit_received_as_gift'):
+    labels = df[column].dropna().unique()
+    df[column] = df[column].replace(dict(zip(
+        labels, served_unit_labels('Burkina_Faso', labels))))
 
 assert len(df) > 0, 'plot_inputs 2018-19 produced no rows'
 # GH #1123: distinct native input slots must retain distinct declared keys,

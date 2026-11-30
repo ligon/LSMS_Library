@@ -4,9 +4,21 @@ Single source file: s16b_me_ner2018.dta — the household agricultural-input
 roster, one row per input-type the household was asked about.  Columns:
   s16bq01   input type (organic / inorganic fert / phyto / seeds-by-crop)
   s16bq02   USED this input? (Oui / Non) — application gate (all Oui in 2018)
-  s16bq03a / s16bq03b   quantity used + native unit
-  s16bq05   purchased? (Oui / Non)
-  s16bq07a  quantity purchased (native unit)
+  s16bq03a / s16bq03b   quantity used + native unit (`u`)
+  s16bq05 / s16bq07a / s16bq07b   GIFT: "16B.05. Avez-vous obtenu [INTRANT]
+            sous forme de cadeau ou de don?", the quantity received, its unit
+  s16bq08 / s16bq09a / s16bq09b   PURCHASE: "16B.08. Avez-vous acheté
+            [INTRANT]?", the quantity bought, its unit
+
+THE PURCHASE IS s16bq08 (ruling @ligon 2026-11-13, "Extend to all four now
+(Recommended)": Niger 2018-19 and 2021-22 join the "Fix all three now" fix;
+Togo's 408d02a24 is the template).  Until 2026-11-13 this script served the
+GIFT answers (s16bq05 / s16bq07a) under Purchased / Quantity_purchased; they
+now ride in Received_as_gift / Quantity_received_as_gift, and each
+acquisition unit, decoded from its OWN value labels, in Unit_purchased /
+Unit_received_as_gift, served in the vocabulary of `u`
+(ehcvm.served_unit_labels).  `u` still describes the quantity USED.
+s16bq09c (purchase value) is not read.  See _/CONTENTS.org.
 
 We keep s16bq02==1 (applied) rows — in 2018 every row is already an applied
 input, but the gate is kept for parity with 2021 (where most rows are
@@ -22,9 +34,60 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (i as niger_i, _input_maps, _input_labels,
                    _seed_crop_labels, _unit_labels, _finish_plot_inputs)
+
+
+#: The acquisition columns niger._finish_plot_inputs does not keep.  They are
+#: attached here, row for row, so the shared tail in niger.py -- and with it
+#: the hash of every ECVMA wave -- is unchanged.
+ACQUISITION = {'Unit_purchased': 'string', 'Received_as_gift': 'boolean',
+               'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string'}
+
+
+def _served_units(series):
+    """Each acquisition-unit label as the API serves `u` (Kilogramme -> Kg via
+    the global u table); NA stays NA.  Same helper as Togo / Senegal /
+    Cote d'Ivoire."""
+    raw = series.astype('string').str.strip()
+    known = raw.dropna().unique()
+    served = dict(zip(known, served_unit_labels('Niger', known)))
+    return raw.map(served).astype('string')
+
+
+def _finish_with_acquisition(df, t):
+    """niger._finish_plot_inputs, then the acquisition columns in line order.
+
+    The shared tail drops lines with no input identity, so apply the same
+    filter first. Check the surviving rows' order before reattaching the
+    acquisition columns. Coerce gift quantity just as the tail coerces
+    purchase quantity."""
+    df = df[df['input'].astype('string').notna()].reset_index(drop=True)
+    acq = df[list(ACQUISITION)].copy()
+    acq['Quantity_received_as_gift'] = pd.to_numeric(acq['Quantity_received_as_gift'], errors='coerce')
+    # GH #1751: the tail already carries input_obs into the index. Use it
+    # only here to distinguish lines even when normalized keys/payloads match.
+    tail_input = df.drop(columns=list(ACQUISITION))
+    if 'input_obs' in tail_input:
+        raise AssertionError(f'plot_inputs {t}: expected no reported input_obs')
+    positions = pd.RangeIndex(len(df)).astype('string')
+    tail_input['input_obs'] = positions
+    out = _finish_plot_inputs(tail_input, t)
+    if len(out) != len(acq):
+        raise AssertionError(f'plot_inputs {t}: shared tail changed the line count')
+    if not out.index.get_level_values('input_obs').equals(positions):
+        raise AssertionError(f'plot_inputs {t}: shared tail changed the line order')
+    # Restore the original public level without changing any other index
+    # axis or letting the temporary positions become observation identities.
+    public_level = pd.Index(['unresolved_observation'] if len(out) else [], dtype='string')
+    out.index = out.index.set_codes(pd.RangeIndex(len(out)) * 0, level='input_obs')
+    out.index = out.index.set_levels(public_level, level='input_obs')
+    for col, dtype in ACQUISITION.items():
+        out[col] = acq[col].astype(dtype).array
+    return out[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']]
 
 
 src = get_dataframe('../Data/s16b_me_ner2018.dta', convert_categoricals=True)
@@ -40,8 +103,11 @@ srcn = srcn[applied.values]
 hh = src.apply(lambda r: niger_i(pd.Series([r['grappe'], r['menage']],
                                            index=['grappe', 'menage'])), axis=1)
 
-# purchased: s16bq05 Oui/Non (loaded as labels with convert_categoricals)
-purchased = src['s16bq05'].map({'Oui': True, 'Non': False})
+# The purchase is s16bq08 / s16bq09a / s16bq09b; the gift is s16bq05 /
+# s16bq07a / s16bq07b (labels via convert_categoricals; see the docstring).
+yes_no = {'Oui': True, 'Non': False}
+purchased = src['s16bq08'].astype('string').map(yes_no)
+received_as_gift = src['s16bq05'].astype('string').map(yes_no)
 
 df = pd.DataFrame({
     'i':                  hh.values,
@@ -50,10 +116,14 @@ df = pd.DataFrame({
     'u':                  _unit_labels(src['s16bq03b'], unit_map).values,
     'Quantity':           pd.to_numeric(srcn['s16bq03a'], errors='coerce').values,
     'Purchased':          purchased.values,
-    'Quantity_purchased': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
+    'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
+    'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    'Received_as_gift':   received_as_gift.values,
+    'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
+    'Unit_received_as_gift': _served_units(src['s16bq07b']).values,
 })
 
-df = _finish_plot_inputs(df, '2018-19')
+df = _finish_with_acquisition(df, '2018-19')
 
 assert len(df) > 0, 'plot_inputs 2018-19 produced no rows'
 # GH #1123: distinct native input slots must keep distinct declared keys,

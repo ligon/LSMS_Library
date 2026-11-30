@@ -946,7 +946,10 @@ in both vocabularies at all, and =_kg_factor_series= resolves a factor for
 =Kg= (2,300 of 35,060 rows, 6.6%) and =Tonne= (2 rows; a metric factor) only.
 [Corrected 2026-10-23, GH #824: this said "even =Tonne= is unmapped"; on a cold
 development build =harvest_kg_factors= serves =Tonne= as =metric=, 2,302 rows
-in all.]  That list -- "en UML de la colonne suivante" -- is the SOLD quantity's
+in all.]  [Since GH #1749 (2026-11-13) 2017-18's harvest rows carry the
+survey's own kg per unit, =s7fq13d=, as =KgFactor=, so that wave's unsized
+units convert through the =reported= rung: section "crop_production:
+s7fq13d is served as KgFactor".]  That list -- "en UML de la colonne suivante" -- is the SOLD quantity's
 OWN unit column (=s3aq23b=), not the harvest one; 2017-18's sold set
 (=s7gq21b=) differs at the tail: =10=Tonne  11=Autre=.
 
@@ -1213,6 +1216,43 @@ the proxy's meaning.  No runtime, cache, assertion or baseline change was
 made.  Aggregate proof and reproduction scripts are in the release
 =dtype-roundtrip= evidence bundle.  The separate =interview_date= wave/row
 coverage loss under GH #798 is not covered by this scalar-type exception.
+
+** EHCVM 2021–22 printed departure fields, not released roster fields (GH #1565)
+
+Both public WB6275 household forms
+([[https://microdata.worldbank.org/catalog/6275/download/100365#page=5][Vague 1, PDF p.5]] and
+[[https://microdata.worldbank.org/catalog/6275/download/100366#page=5][Vague 2, PDF p.5]])
+match their tracked documentation sidecar digests and sizes. On the
+roster flap (PDF p.4), the printed instruction carries forward the
+2018–19 members of reinterviewed households and appends arrivals. A new
+household instead lists current residents, even if absent at interview.
+On the first page of Section 1, Q1.00a asks if the named person still
+lives in the household. Q1.00b asks why they no longer live there, with 14 printed
+reason codes (including separate COVID-19 and other deaths, and code 14
+Other). Q1.00c asks when they left, in month and year. Q1.00d–f address
+new or previously missed members and are not departure questions.
+The two [[https://phmecv.uemoa.int/nada/index.php/catalog/63/related-materials][UEMOA catalogue 63 workbooks]]
+agree at =S01_Demo=, notably the question stems =F5:H5=, reason card =G8=
+and separate entry stems =J5=, =K5= and =M5=.
+
+The [[https://microdata.worldbank.org/catalog/6275/data-dictionary/F2][public v02 F2 roster dictionary]]
+instead labels =s01q00aa= as still a household member. It lists 28,009
+Yes and 15,463 missing, no observed No, and no =s01q00b= or =s01q00c=.
+The published entry reasons in =s01q00f= cannot substitute. These are
+release-dictionary marginals, not paired records or proof of no departures.
+The [[https://microdata.worldbank.org/catalog/6275/download/100367#page=17][French BID, PDF p.17]]
+describes prior-wave household linkage for the panel. It does not say
+where departed person records, reasons or dates went. Its person-ID
+name =s01q00a= is not listed in F2. The listed =membres__id= and the
+labelled membership question =s01q00aa= are not established aliases.
+
+Establish which Q1.00a–c revision fed each release, whether and how the
+prior-member roster was filtered, and whether a release-linked departures
+register or correction exists. The printed questions alone do not identify
+the deployed revision, actual fielded universe or export decisions. Do not
+promote the public v02 metadata to a byte match with the tracked v01
+source, infer nonmembership from the missing answers, or change the active
+roster. This check read no survey records.
 
 * Warm interview-date loss (GH #798, found 2026-10-15, FIXED 2026-10-17)
 
@@ -2890,7 +2930,8 @@ data, and not created by the derivation.*
 *The window key.*  =harvest-to-date= is an identity on a row with a recorded quantity and an unfinished
 harvest: 2021-22 =s16cq11= =Non=, 287 rows, a median 50% still to harvest; 2018-19 =s16cq10= =Non=, 265 rows,
 a median 30%.  The brief's "=s16cq11= = =Non=" is right for 2021-22 only: the variable numbers flip, and
-2018-19's =s16cq11= is the share left.  Its 86.9% of 2021-22 kg was the share BEFORE the total; it is now
+2018-19's =s16cq11= is the share left.  [2026-11-25, GH #1756: 2017-18 carries the key too, on
+=s7fq10=; no share-left answer is read for it.  Section "2017-18 partial harvests carry harvest-to-date".]  Its 86.9% of 2021-22 kg was the share BEFORE the total; it is now
 227,258 of 6,977,513 kg, 3.3%.  In 2018-19 it stays 12.0% (1,792,088 of 14,881,091).
 
 *How the keys share =Derivation=.*  One registered key per construction, joined in sorted order with
@@ -3668,6 +3709,35 @@ change follows. Closed reports under the 20261103 burst =reports/= are
 =1574-mali-bid-poppler-layout-20261109/= and
 =1574-mali-sampling-header-20261109/=.
 
+* 2026-11-28 -- GH #1574: native design codes and a separate production codebook
+
+In the [[https://microdata.instat.ml/index.php/metadata/export/77/ddi][INSTAT 77 public dictionary]], the sampling file F62/V1788,
+passage-2 livestock F51/V1509, and passage-2 food security F89/V2563 all
+label =strate= as =codestrate=. Each card lists 8,390 valid values, minimum 1,
+maximum 51, mean 26.048 and standard deviation 15.866. None has value
+categories. F51 lists a further 101,410 invalid entries. The matching
+marginals do not establish a rowwise join or supply labels. In the
+[[https://microdata.worldbank.org/catalog/3409/data-dictionary/F50?file_name=EACI17_ECHANTILLON][World Bank]] and [[https://microdata.fao.org/index.php/catalog/1432/data-dictionary/F50?file_name=EACI17_ECHANTILLON][FAO]] catalogues, the exact =strate= field is in F50/V1632
+and likewise lacks categories.
+
+The INSTAT production base F48/V1277 carries a different labelled field,
+=STRATE1=. It has 17 defined region/residence categories, while its observed
+range is 11–72. Its label for 51 is Mopti urban, and 91 is Bamako with
+zero entries on that card. The historical served design audit above
+instead locates native 51 in Bamako. The two fields do not share a
+dictionary. Do not recode the native weight-file key using =STRATE1=,
+the production =CERCLE= fields or an EHCVM region/residence label.
+
+The [[https://www.instat-mali.org/laravel-filemanager/files/shares/eq/rapport-eva-stat-agric_eq.pdf#page=29][INSTAT February 2019 evaluation]], section 3.2.1.4 (printed pp. 15–17),
+describes the general EAC first-stage frame. The SPSS frame aggregates RGPH
+2009 records to households and then enumeration sections, with geography
+and counts of agricultural and other households. The description names
+45 cercles and six Bamako communes treated as analogous. It does not
+enumerate or bind the EAC-I 2017–18 numeric codes. Request the round-specific
+stratum assignment list, including unused codes, with any regrouping or
+export recode and confirmation for =EACI17_ECHANTILLON.dta::strate=.
+No new sample records were examined, and no labels, tags or weights changed.
+
 * 2026-11-09 -- GH #1437: own printed harvest routes; fielded CAPI still unknown
 
 Both own2021/2022 passage forms,
@@ -3904,6 +3974,34 @@ No condition/unit/quantity/default/ID/weight/coverage ruling follows.
 Source/terms/byte custody and exact bounds are recorded in SOURCE.org and
 burst report =1436-mali-p2-manual-restoration-20261110/=.
 
+** 2026-11-28 -- Q7D.26 fertilizer application amount and unit (GH #1482)
+
+The same managed French second-passage enumerator manual (WB3409 resource
+47787, =eaci17_manuel_p2_french.pdf=, SHA256
+=73fe411b153da4df3af02260e88c1b00747c9b37ee47d139345175ee231c9394=) covers the
+own EAC-I 2017–18 agricultural input questions in Part D. On PDF p.27, Q7D.26
+instructs the enumerator to record the quantity used and its corresponding unit
+code for each listed inorganic fertilizer on every parcel where it was used.
+This is use on the parcel, not purchases, quantities per application, or a
+rate. Nearby Q7D.24/Q7D.25 are separate questions about counts and hours. Their
+headings say inorganic while their instruction text says organic. Preserve that
+document discrepancy. Neither question supplies a multiplier for Q7D.26.
+
+The exact [[https://microdata.worldbank.org/catalog/3409/download/47782#page=20][French second-passage form]] and [[https://microdata.worldbank.org/catalog/3409/data-dictionary/F23][v03 dictionary, F23]] distinguish the four
+quantity/unit pairs for urea, DAP, NPK and other inorganic fertilizer. Kg, Tonne,
+Sac and Autre are distinct unit codes. The form instructs recording zero when
+the specific product was not used. The manual's Q7D.26 paragraph does not
+specify decimal-entry precision, validation, unit recoding or an export scale.
+Three displayed decimals in the amount dictionary are not a divisor or a
+storage rule.
+
+The instruction confirms what the field asks, not the accuracy of the
+tonne-coded answers. Keep Site Q report-only and the existing published
+quantities. Any correction needs the deployed Q7D.26 entry/validation and
+editing or export rule, or an attributable producer correction for the exact
+release. No source observations or weights were reread; this is documentary
+evidence, not a new measurement, product grade or nutrient estimate.
+
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
 Source-only trace at =c8e378920968fde414767855186e64f5e36f54bb=; no data,
@@ -4083,3 +4181,374 @@ frame-equal (the block carried no =Expenditure= and no kilogram rung reads it);
 =food_quantities= loses the same 3,356 rows and changes the same one.  Cost: one Mali re-warm
 (=2018-19/_/mapping.py=): 23 of 23 Mali table hashes and the 23 2018-19 wave hashes move, no other
 country's, no build fingerprint.
+
+* 2026-11-13 -- what =strata= holds, per wave, is recorded in =_/sampling.yml= (GH #1577)
+
+Ruling (@ligon, 2026-11-12): "Registry + sampling.yml tag".  Each wave's =served_strata= block
+says what =sample().strata= holds: =absent= (2014-15), =native-code= (2017-18, =strate= of
+=EACI17_ECHANTILLON.dta=), =constructed= (2018-19, 2021-22, =Mali::sample::region-milieu-stratum=).
+=Country('Mali').sampling[w].strata_holds= reads it.  These are the first records of three of the
+four values, so 2014-15 now has an entry; it carries no =panel:= block, because the first wave has no
+boundary.  No served value, weight or default changed; the hash census (base =f138a3d61=) is in the
+#1577 report.
+
+*An idiosyncrasy of the absent wave: its one-wave shape depends on cache state.*  Whether
+=Country('Mali').sample(waves=['2014-15'])= carries a =strata= column at all depends on what was built
+before it, and it does so identically on base =f138a3d61=: a cold one-wave call (the first call in an
+empty data root) has no =strata= and no =Derivation= column, while the same call after
+=sample()= for all waves has both, =strata= NA on all 3,804 rows (red team on GH #1577, burst job
+41276936, =reports/strata-redteam/out/j4/mali-order-{cand,base}.txt=; this branch's job 41275776 saw
+the cold shape).  So =s['strata']= on a 2014-15-only frame can raise =KeyError=; read it with
+=s.get('strata')=.  This is a pre-existing build/read-composition defect, not something the record
+introduces, and CLAUDE.md's rule applies: "a served value that depends on cache state is a defect to
+fix".  Filed as a residual in the #1577 report.  =tests/test_sampling.py::test_the_tag_agrees_with_the_served_strata=
+accepts both shapes, since neither serves a stratum.
+
+* 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
+
+*RULED (@ligon, 2026-11-12, "GH1559 price-implied kg per unit for crops", "Also build a rung").*
+Part (1), the report-only screen =quantity_audit.audit_survey_kg_prices= (described in Niger's
+CONTENTS.org, same date), judges a survey kilogram per unit only in a unit stating no mass.  Mali
+has 70 such rows, all 2021-22 (carts, =Autre=, =Grenier=, ...), and one of them has a price-implied
+mass (survey / implied 0.30).  It names none.  The cold frame is =assert_frame_equal= to development
+=f138a3d61=.  Cost: 41 ms of a 658 ms warm read; cache: none.
+
+*2017-18 ALREADY HOLDS THE INSTRUMENT'S KILOGRAMS PER UNIT (red team F1, 2026-11-13).*  [Updated
+2026-11-13: WIRED the same day, GH #1749, ruling "Okay, let's wire it"; the served numbers are in
+the next section, "crop_production: s7fq13d is served as KgFactor".  The paragraph below is the
+#1559 simulation, kept as written.]
+=eaci17_s7fp2.s7fq13d=, "Equivalent en Kg", is the fourth sub-column of Q7F13, beside the quantity
+(=s7fq13a=) and the unit (=s7fq13c=) this file serves.  Joined row by row to the served 2017-18
+seasonal rows, with keys rebuilt as =2017-18/_/crop_production.py= builds them (burst job 41279383):
+24,449 of 24,449 rows join, the quantity equals =s7fq13a= on all 23,348 positive rows, =s7fq13d= is
+positive on 23,205 of them, and it is 1 on every one of the 1,688 =Kg= rows.  So it is a factor per
+unit, the canonical =KgFactor= slot (the =reported= layer).  =Sac= reads 100 on 95% of millet rows,
+so it looks like a nominal conversion, not a weighing.  Simulated through today's ladder, wiring it
+would serve the wave 32.8M kg against 1.66M now: =reported= 21,039 rows and 25.9M kg, =survey_median=
+2,345 rows and 7.2M kg, =none= 1,535.  The 2,167 rows the reported-factor screen refuses are all above
+the 250 kg ceiling (red team: =Charretée= 1,576, =Autre= 534, =Sac= 31, =Grenier= 21) and none is left
+unserved: =survey_median= re-serves each at the median of the accepted factors for its unit, about
+6.0M kg, where their own factors would give 82.2M, so 1,576 of the 3,729 cart rows are capped at the
+median of other carts.  Whether the ceiling should apply to the survey's own factor is the memo's Q5.
+(The red team's re-join on household, plot and quantity, without the crop map, counts 33.1M kg and
+2,162 refused; the gap is 76 rows that join cannot tell apart.)  Household-crops with kilograms, all
+crops, would go from 7.6% to 94.6%; no other wave moves.  No ruling leaves it unwired; the
+"No ... kg factor ... follows" lines in the 2026-11-09 / -10 entries on the EACI 2017 state bridge
+are about the state, not this column.  2014-15's sibling =s3aq08c= is positive on 9,502 of 9,571
+rows but mixes factors and totals (it equals the quantity on 10% of =Kg= rows, and on those 511
+rows quantity x factor sums to 45.5M kg), so it is not usable as is.  Wiring =s7fq13d= is a ruling
+of its own, asked first in the #1559 rung memo (Q0).  Not done here.  [Answered 2026-11-13 and done
+in GH #1749, next section.]
+
+*For the rung (part (2), a design memo only), Mali's EAC-I waves are the case.*  Measured cold (burst
+jobs 41275992, 41276357, 41276727 and 41279383), nothing served:
+- 2017-18 is mostly unconverted today (23,160 of 24,921 rows on =none=; 1.66M kg served; that is
+  before GH #1749 wired =s7fq13d=, next section).  A
+  price-implied =Sac= (=Mil= 120 kg, =Maïs= 105, =Arachide= 60, =Coton= 100) would serve 9,052 of them
+  and the wave would gain 14.8M kg: a change of coverage (millet, maize and groundnut household-crops
+  with kilograms from about
+  5% to 65-85%), not of level.  Its baselines sit at the floor: the =Arachide=, =Mil= and =Maïs=
+  cells (8,673 rows, 10.9M kg) rest on 5, 5 and 7 =Kg= sales from 5, 5 and 7 households, because the
+  EAC-I sold sacks state no size.  The top 1% of served rows carry 27.3% of the 14.8M kg, and one row
+  whose =Quantity= Site Q already names would carry 857k kg (5.8%).  Against =s7fq13d= on the same
+  9,981 rows the price-implied masses read 1.05 at the median (=Mil= / =Sac= 1.20, =Maïs= 1.05,
+  =Arachide= 0.60, =Coton= 1.00); with =s7fq13d= wired, =reported= would outrank the rung on them.
+- *The instrument's own sold factors agree with prices.*  =KgFactor_sold= (=s3aq23c=, =s7gq21d=,
+  field sales) over the price-implied kilograms per sold unit: median 1.00 in 2014-15 (48 sales with a
+  factor and a positive sold quantity; 39 if the sale must also be priced) and 0.95 in 2017-18 (264;
+  261), 96-98% within 2x; =Sac= 1.00 / 0.95, =Charretée= 0.98 / 1.17.  Without cotton (72 of the 312
+  sales) 0.95; by crop =Maïs= 0.95, =Mil= 0.83, =Sésame= 1.00, and =Arachide= 1.50 (83 sales): a
+  state-blind wave mixes in-shell and shelled groundnut.  For millet the keys disagree in sign: 1.20
+  against =s7fq13d= and 0.81-0.83 against the held-out sack and =KgFactor_sold=.
+- *Stated sacks held out of the baseline*: =Sac (100 Kg)= is inferred at 0.80 of its label, =Sac (50
+  Kg)= at 1.00 (=Sac (25 Kg)= 1.94, on 12 sales).  =Tonne= reads 1.00, but 222 of its 231 sales are
+  cotton at what looks like one fixed price, so it is not evidence.
+- *Carts exceed the reported-factor ceiling*: =Charretée= 2014-15 255 kg and =Cart (donkey)= 2018-19
+  317 kg, above =KG_FACTOR_MAX= (250).
+- *Farm-level rows that carry a quantity are rung recipients* (the red team counts 244, 159 and 221 by
+  wave; the per-wave split was not checked here), and the tree sales (331 rows keyed =tree-sale-window=,
+  a monthly quantity beside a total
+  value) are donors with a window mismatch.  Excluding them changes nothing on the screen; the memo
+  asks whether a rung should.
+
+* 2026-11-13 -- crop_production: s7fq13d is served as KgFactor (GH #1749)
+
+*RULED (@ligon, 2026-11-13, "Mali 2017-18 s7fq13d, GH1749"): "Okay, let's wire it."*  Serve
+=eaci17_s7fp2.s7fq13d=, "Equivalent en Kg", the fourth sub-column of Q7F13, as the 2017-18
+=crop_production.KgFactor=, the =reported= rung of =transformations.harvest_kg_factors=, through
+today's ladder unchanged: the reported-factor screen and its 250 kg ceiling apply, refused rows fall
+to =survey_median=, disclosed.  Whether the ceiling suits carts (rung memo Q5) stays open.  Served as
+recorded, as Uganda serves UNPS q6d: a 0 reads NA, and a reported factor carries no =Derivation= key
+(as Uganda q6d and this wave's =KgFactor_sold=; whether it should carry an identity key, as 2021-22's
+=Quantity_kg= carries =survey-kg-estimate=, is an open question to the user, GH #1749 report Q-D).
+Tree rows (11F) and Farm-level sale rows carry none; the other waves carry none (2014-15's =s3aq08c=
+mixes factors and totals, the EHCVM waves ask a total, =Quantity_kg=).  Red team on GH #1749:
+=reports/mali1749-redteam/VERDICT.md= (CHANGES, no blocker; jobs 41290049-41290283), whose findings
+F1-F8 are folded in below.
+
+*What the column is, by instruction.*  The P2 enumerator manual,
+=2017-18/Documentation/eaci17_manuel_p2_french.pdf=, PDF p. 30, 7F.13 (text extracted with =pypdf= in
+burst job 41288776; no page image was viewed):
+
+#+begin_quote
+Dans la colonne « Equivalent en Kg », on écrit le poids en Kg d’une unité de l’UML reportée.
+Par exemple si le répondant indique que pour la culture dans la parcelle concernée, 97 gerbes ont été
+récoltées, alors il faut écrire 97 dans la colonne « Production en UML », 9 dans la colonne « UML ».
+Ensuite il faut demander le poids d’une gerbe dans la localité. Si le répondant indique que le poids
+d’une gerbe est généralement 2.5 kg, alors on écrira 2.5 dans la colonne « Equivalent en Kg ».
+• Attention : On parle ici de poids brut de l’UML !
+#+end_quote
+
+Translation (supplied here; NOT source text): "In the 'Equivalent en Kg' column, write the weight in kg
+of ONE unit of the reported local unit.  For example, if 97 sheaves were harvested, write 97 under
+'Production en UML' and 9 under 'UML'; then ask the weight of a sheaf in the locality, and if it is
+usually 2.5 kg, write 2.5 under 'Equivalent en Kg'.  Note: this is the GROSS weight of the unit."  So
+it is a factor per unit, asked as the locality's usual weight: a conversion, not a weighing (=Sac= is
+100 on 69% of sack rows), and gross, so the product's state is not in it.  The printed form
+(=eaci17_p2_french.pdf=, PDF p. 29) heads the column "Equivalent en Kg" and says no more.  The same
+instruction governs the 7F.28 / 7F.31 losses and 7G.03-7G.09 dispositions, none of them read.
+
+*What the file holds* (raw =s7f=, 24,457 rows; burst jobs 41288157, 41288449):
+- 1 on every one of the 1,688 =Kilogramme= rows.  A line total would equal the quantity there; that
+  happens on 0 of the 1,677 Kg rows with a quantity other than 1 (on the other 11 the quantity is 1,
+  so factor and quantity agree trivially), where the tree sold-kg fields =s3bq13c= / =s11fq14c= fail
+  it on 26% / 44% of their Kg sales (section "crop_production: the sold unit") and 2014-15's
+  =s3aq08c= on 10% of Kg rows.  Necessary, not decisive: a prefilled 1 would give the same.  The
+  stronger evidence is the red team's sale test (F8, job 41290282): over 572 household-crops with a
+  priced sale and a factor on every harvest row, sold kg exceeds harvest kg on 8 under the per-unit
+  reading and on 402 under the line-total reading (sales with a sold factor above 250 or a 9999
+  quantity excluded; 2 of the 8 span more than one plot).
+- In no unit with 100 or more rows does it rise with the quantity: the slope of log factor on log
+  quantity is -0.24 to 0.07 (=Sac= 0.02 on 15,052 rows, =Charretée= -0.05 on 3,732); a total would be
+  near 1.  =Grenier= (67 rows) is 0.43.
+- Modal factor (share): =Sac= 100 (69%), =Charretée= 250 (37%; 300 on 1,235 rows), =Autre= 1,000
+  (58%), =Gerbe= 25 (65%), =Moude= 2.5 (96%), =Panier= 20, =Bassine= 30, =Calebasse= 15, =Grenier= 100.
+- Missing: NA on 1,248 rows (1,107 with no quantity either, 141 with a positive quantity and no
+  unit); 0 on 3 =Charretée= rows with a quantity, served NA.  No 99 / 999 / 9999 code occurs, so no
+  mask; two =Grenier= rows read 2,000 (the year band), refused by the ceiling anyway.  The labelled and
+  the coded reads agree on every row.  Leger and Lourd households both answer it (positive on 15,232
+  of 15,328 and 7,974 of 8,022 positive-quantity rows).
+- After the crop map (8 rows carry a crop it drops) there is one record per household, plot and crop,
+  so =crop_production_finalize='s exact-agreement fold never meets two factors.
+
+*The idiosyncrasy: a factor equal to the quantity.*  221 non-Kg rows record =s7fq13d= = =s7fq13a= > 1,
+1.13% of the 19,550 non-Kg rows with a positive factor and a quantity above 1 (a count of 21,226
+taken first had the Kg rows in it; red team F1); 154 of them are not at their unit's mode.  They
+split in two:
+- *101 carts, a fill pattern in BOTH columns* (red team F2).  Each is =Charretée= with quantity 100
+  and factor 100.  In their 4 clusters (23 households) every one of the 102 cart rows has factor 100,
+  and 101 of the 102 have quantity 100 (the other 20); across the wave a quantity of 100 is 2.7% of
+  cart rows.  So the quantity is as suspect as the factor, and neither reading has evidence: none of
+  these household-crops has a sale to test it.  Served per unit, each is 10,000 kg: 55
+  household-crops (=Mil= 53 rows, =Haricots secs= 17, =Arachide= 14, =Sorgho= 8) and 1,010,000 kg,
+  3.1% of the wave.  No screen names them: Site Q has no cart-100 offender, and the GH #1559 screen
+  reads =Quantity_kg= only.  Blanking the factor would be worse: =survey_median= would serve 250 x 100
+  = 25,000 kg a row.
+- *120 other rows*: =Sac= 35 (19 at 100 / 100), =Panier= 32, =Gerbe= 30, =Autre= 15, =Bassine= 6,
+  =Calebasse= 1, =Moude= 1.  Where a sale lets them be tested the evidence supports the per-unit
+  reading: of the 221, 8 household-crops have a sale, and the per-unit reading fails on 0 of them, the
+  line-total reading on 6 (red team F8).
+Served as recorded, the 221 carry 1,334,989 kg (the carts 1,010,000); read as line totals they would
+carry 16,551.  The ruling did not reach them and =KgFactor= cannot repair them, so they are disclosed,
+not changed: questions Q-A1 (the 120) and Q-A2 (the carts) in the GH #1749 report.  A second
+signature, factor = quantity x the unit's mode, marks 38 rows; 32 of them are over 250 (=Sac= 24,
+=Charretée= 5, =Autre= 3) and so refused (below).
+
+*What is served* (cold, private roots, default backend; base = integration =cd199d4a3=, candidate
+=1a2bd6bd9=; burst jobs 41288942 and 41289107):
+- =crop_production=: 50,752 rows, every wave, before and after; with =KgFactor= dropped the frame is
+  =assert_frame_equal= to base (=check_exact=), index and =Derivation= included.  =KgFactor= is set on
+  23,206 2017-18 seasonal rows and equals the file's positive =s7fq13d= on all 24,449 (joined on
+  household, plot and crop: 24,449 of 24,449); NA on every tree and Farm-level row and in the other
+  waves.
+- =harvest_kg= 2017-18: 1,656,241 kg on 1,736 plot-crops -> 32,791,070 kg on 23,359; the other three
+  waves are frame-equal.  =KgFactorSource= in 2017-18: base =none= 23,160 and =metric= 1,761 ->
+  =reported= 21,039 (26,169,675 kg), =survey_median= 2,345 (6,601,395 kg), =none= 1,535 (1,527 of them
+  with no unit) and =metric= 2 (20,000 kg).  Transitions: =none= -> =reported= 19,351, =metric= ->
+  =reported= 1,688 (the =Kg= rows, 1 both ways), =none= -> =survey_median= 2,274, =metric= ->
+  =survey_median= 71 (tree =Kg= rows, 1 both ways); no row that had a factor changed it.
+  Household-crops with kilograms: 1,232 of 16,318 (7.6%) -> 15,431 (94.6%).
+- *The memo's figures hold*: 32.8M kg and 2,167 refused rows are this wiring's numbers; the red team's
+  33.1M and 2,162 came from the 76 rows its household-plot-quantity join could not place.  The memo's
+  split "=reported= 25.9M, =survey_median= 7.2M" is the red team's arm (job 41280001: 25,939,205 and
+  7,164,185 kg); served: 26.2M and 6.6M.  Likewise the memo, GH #1749 and the #1559 paragraph above quote
+  the red team's =Charretée= 1,576 refused; served, 1,581, the 5 rows between its 2,162 and 2,167.
+- *The tail is concentrated* (red team F4): 174 rows above 10 t carry 6.96M kg, 21% of the wave (119
+  of them =reported=, 54 =survey_median=).  The largest is one cotton row in carts: quantity 4,000, its
+  own factor of 1,000 refused and re-served at 250, so 1,000,000 kg, 3.0% of the wave on one
+  plot-crop; Site Q names its =Quantity= (=EACI17_173001=, ratio 159).  Next are cotton =Autre= rows
+  of 16,000 and 13,500 at 15 kg: 240,000 and 202,500 kg, quantities that look like kilograms.
+- =reported_vs_survey_median= disagreement (=harvest_kg_factors= attrs): 6,011 of 21,039 reported
+  factors differ from their unit's median by more than 10%; =reported_vs_inferred=: 0 of 1,688.
+- =yield_kg=: =plot_features= covers 2018-19 and 2021-22 only, so 2017-18 has no yield on either side;
+  frame-equal.
+
+*The ceiling, per unit (the rung memo's Q5).*  The screen refuses 2,167 rows, every one above
+=KG_FACTOR_MAX= (none is a =Kg= row off 1), and =survey_median= serves each at the median of its unit's
+accepted factors: 6,068,115 kg, against 82,219,799 at their own factors.  It does three different things:
+
+| unit       | refused | own factor (rows)                         | served at | kg served | at own factor |
+|------------+---------+-------------------------------------------+-----------+-----------+---------------|
+| Charretée  |   1,581 | 300 (1,235), 400 (179), 350 (94), 500 (25) |       250 | 4,667,343 |     8,804,431 |
+| Autre      |     534 | 1,000 (416), 600 (27), 500 (23), 400 (17)  |        15 | 1,042,723 |    69,429,598 |
+| Grenier    |      21 | 260 to 3,000                              |       100 |   312,350 |     1,552,590 |
+| Sac        |      31 | 300 to 9,000                              |       100 |    45,700 |     2,433,180 |
+
+- =Charretée=: carts of 300-400 kg, plausible masses, are trimmed to the accepted median of 250.
+- =Autre=: 416 rows at 1,000 kg a unit read as a tonne (the printed harvest list calls code 10
+  "Autre"; the sale list's code 10 is =Tonne=: "The two 2017-18 unit label sets are not
+  code-compatible", above), and are served at 15 kg, the median of the 183 =Autre= factors at or below
+  250 (85 rows at 15, 32 at 1, 19 at 100): a 67-fold cut.  A reading of the label, not a fact the file
+  states.  *The cut falls on cotton* (red team F3): 378 of the 416 are =Coton=, at a median quantity
+  of 3 (p10 1, p90 10), which fits a tonne, so 3 t of cotton is served as 45 kg.  The 2017-18
+  household-crop median for cotton is 1,125 kg, against 2,500 in 2018-19 and 2,000 in 2021-22, which
+  is consistent with the cut; millet, maize, sorghum, rice and groundnut sit within about 1.5x of the
+  EHCVM waves.
+- =Sac=: 24 of the 31 are exactly quantity x 100, line totals, so the median of 100 a sack serves
+  their total.  The ceiling is right here.
+- =Grenier=: granaries of 260-3,000 kg served at 100.
+
+Unchanged, as ruled; the numbers are for Q5.
+
+*Tree rows borrow the seasonal medians.*  =survey_median= pools by (=u=, =condition=) within the wave,
+and 11F tree rows share those cells with the seasonal rows, so 104 tree rows in a non-Kg unit (of 270)
+now carry 373,151 kg (1.1% of the wave) at the seasonal median: =Charretée= 34 (154,965 kg at 250),
+=Sac= 37 (153,006 at 100), =Panier= 18 (56,740 at 20), =Bassine= 14 (8,220 at 30), =Calebasse= 1;
+mango 46 and cashew 26.  Their own harvest "Equivalent en Kg" (=s11fq11c=) stays unread.  Among them is
+a mango row whose sale Site Q names: a harvest of 240 =Charretée= (a 12-month total), now 60,000 kg;
+two cashew rows whose sales it names get 1,500 and 600.  Site Q's harvest-=Quantity= screen names none
+of the 104 (red team F5).  Today's ladder doing what it does; question Q-B in the GH #1749 report.
+
+*Screens.*  Site Q reads =Quantity= and =Quantity_kg=, not =KgFactor=: the same 14 reports base and
+candidate.  It names the 1,000,000 kg cotton cart row's =Quantity= (above); the four 2017-18 tree rows
+it names are named on the sale side (cashew 210,000 and 125,000 =Sac=, mango 100,000 =Charretée= and
+100,000 =Kg=), and three of them now carry harvest kilograms through =survey_median= (above), one stays
+=none=.  The GH #1559 price screen reads =Quantity_kg= only: 1 row judged, 0 named, both sides; it does
+not judge a reported =KgFactor=.  Cold-read warnings: the same classes and counts.
+
+*Found on the way, not changed* (red team F7; the wave script is a hashed input, so not in this change):
+- Partial harvests.  7F.13 says "Si la récolte est partielle on report seulement la production déjà
+  récolte"; =s7fq10= (Fin de la récolte) is =Non= on 72 rows, 54 of which now carry kilograms.  2017-18
+  has no =harvest-to-date= key, where the EHCVM waves do.  [2026-11-25, GH #1756: it has one now;
+  section "2017-18 partial harvests carry harvest-to-date".  The 72 and 54 are counts of raw answers,
+  not of served keyed rows.]
+- The wave script's variable map says "fully_harvested=s7fq06", but the manual's 7F.06 is "Perte
+  pré-récolte" (=Non= 17,897 / =Oui= 6,560).  The script never reads =s7fq06=, so it is docstring only;
+  fix it with the next Mali re-warm.  [Fixed 2026-11-25, GH #1756: the map now reads
+  =harvest_finished=s7fq10=.]
+
+*Cache.*  The wave script, =mali.py=, =data_scheme.yml= and the country concatenator's docstring: one
+Mali re-warm.  Hash census, base =cd199d4a3= -> =1a2bd6bd9=: =Country._table_cache_hash= 24 of 556,
+all Mali; =Wave._input_hash= 96 of 2,323, all Mali; =build_transforms_fingerprint= 0 of 42,
+=framework_imports_fingerprint= 0 of 38.  Coverage: =bench/matrix.py --countries Mali= at base and
+candidate grades the same 99 cells (71 =sane=, 23 =absent=, 5 =undeclared=); the merged snapshot is
+byte-identical to the committed one.  The red team reproduced the census, the coverage (job 41290283)
+and the tests (1,520 passed over 42 files, job 41290067) at =1d52ab79e=.  Tests:
+=tests/test_gh1749_mali_kgfactor.py=.
+
+* 2026-11-25 -- crop_production: 2017-18 partial harvests carry =harvest-to-date= (GH #1756)
+
+*RULED (@ligon, 2026-11-25): "Add the key and correct the documentation."*  A 2017-18 seasonal
+(=eaci17_s7fp2=) row whose line answers =s7fq10= ("Fin de la récolte") =Non= and whose served
+=Quantity= is recorded carries =Mali::crop_production::harvest-to-date=, the key the EHCVM waves
+already carry (GH #1437).  No second key was registered: the existing entry in =derivations.yml= gains
+the wave, the variables =s7fq10=, =s7fq13a=, =s7fq13c= and an assumption of its own.
+
+*Why.*  The P2 enumerator manual's 7F.13, as quoted by the GH #1749 red team (F7) and in GH #1756:
+"Si la récolte est partielle on report seulement la production déjà récolte".  The printed form agrees
+(section "EACI 2017 harvest state", 2026-11-09: Q7F13 includes "the quantity already harvested if
+harvest is partial").  So =s7fq13a= on an
+unfinished line is a part of the season under a column that otherwise means all of it, which is what
+the key says.  The sentence was not re-read from the PDF for this change; the quotation is the one
+already in this file ("Found on the way", GH #1749 section).
+
+*What is and is not changed.*  An identity.  =Quantity=, =u=, =KgFactor= (=s7fq13d=, kg per ONE unit,
+which no window changes), the sale columns, the index and the row count are what they were; only
+=Derivation= gains a key, joined in sorted order with =derivations.MULTI_SEP= to =hh-crop-sale-single-row=
+where the row holds an s7g sale.  A consumer must test for containment, as in the EHCVM waves.
+Tree rows (11F) and =Farm-level= sale rows have no s7f line and never carry it; 11F asks no
+"finished" question that is read.  2014-15, 2018-19 and 2021-22 are untouched.
+
+*The rule, exactly.*  "Recorded" is the served =Quantity= being non-NA after
+=crop_production_finalize='s existing mask of the "Manquant" codes 99 / 9999, so a recorded 0 is
+keyed and a masked code is not: the predicate of the EHCVM stamp.  A quantity recorded with no unit
+is keyed too (GH #1749 counts 141 positive quantities with no unit in the wave); the key is about
+the window, not the unit.  =harvest_kg= needs a factor as
+well, so fewer keyed rows carry kilograms than carry the key.
+
+*Idiosyncrasies.*
+- *The docstring was wrong, and the variable it named is a different question.*  The wave script's
+  variable map said =fully_harvested=s7fq06=.  7F.06 is "Perte pré-récolte"; "Fin de la récolte" is
+  7F.10, =s7fq10=.  The script never read =s7fq06= and still does not.
+- *No share-left answer is read for 2017-18.*  The EHCVM waves ask what percentage of the area remains
+  (=s16cq11= / =s16cq12=), so their window has a size.  Whether 7F asks the same (7F.11 sits between
+  "Fin de la récolte" and the harvest month, and nothing in this file says what it is) was NOT
+  checked, so the 2017-18 key says "part", never how large a part.  Label =s7fq11= before reading
+  this as "the form does not ask".  The =inputs= frame for 2017-18 is
+  therefore =s7fq10=, =s7fq13a=, =s7fq13c= and nothing else, and an un-waved
+  =derivation_inputs(harvest-to-date)= now concatenates frames with different columns.
+- *The answer rides BESIDE the collapse, not through it.*  =crop_production_finalize= is shared with
+  2014-15 and returns a fixed column list, so =s7fq10= is kept in a side table of s7f lines and matched
+  to the served rows afterwards on (=i=, =plot_id=, harmonized crop), the key the finalizer collapses
+  on (=mali.stamp_eaci17_harvest_to_date=).  It refuses rather than guesses: an answer column in which
+  no line reads =Oui= or =Non=; a served key whose lines disagree about =Non= (the summed =Quantity=
+  would be part window, part season); an unfinished key that lands on no served row, on more than one,
+  or on a tree or =Farm-level= row.  A refusal fails the wave build.  The GH #1749 measurement says
+  there is one s7f record per household, plot and crop after the crop map, so none is expected.
+
+*NOT MEASURED on the survey file.*  This change was made and tested on invented rows only; no build was
+run and no survey file was read.  GH #1756's "=Non= on 72 rows, 54 of which now carry kilograms" are
+the red team's counts of raw answers, and neither is the served keyed cohort: a line with no recorded
+quantity, a masked code or a crop the map drops is not keyed, and kilograms need a factor.  Unverified
+until a build: that =s7fq10= decodes to exactly =Oui= / =Non= (the stamp refuses an undecoded column
+but cannot see a third spelling), whether Leger households answer 7F.10, and that no refusal fires.
+The oracle is =tests/test_gh1756_mali_partial_harvest_key.py::TestOracle=, which derives the cohort
+from the file and pins no count.
+
+*Cache.*  The wave script, =mali.py= and a =data_scheme.yml= comment: one Mali re-warm, the one GH #1749
+deferred this to.  =derivations.yml= and this file are not build inputs.  The hash census was not run.
+
+* shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
+
+Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" (positions are the
+household's REPORTED order; every shocks country also gets an unordered set; EHCVM 2018-19 fills the
+set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical contract:
+=lsms_library/data_info.yml= =shocks= (=HowCoped0..3=, =HowCopedSet=); read-time rules:
+=lsms_library/coping.py=, labels in =_/coping.yml=.
+
+- *2018-19: the set only.*  =s14q05__N= is a grid, one column per option, recording WHICH strategies
+  were chosen and not their order: the paper form asks for strategies "par ordre d'importance", but
+  the release holds {0, 1, 2, 3}, a 2 only ever on option 26 ("Aucune stratégie", 253 cells) per option.  The hook now writes =HowCopedSet= from the grid
+  (=ehcvm.coping_set_from_grid=) and leaves =HowCoped0..2= present and NA (an empty answer must
+  carry its required columns, GH #1292).  Until GH #1562 it listed the positive options
+  in CODE order as =HowCoped0..2=, which disagrees with the value order on 315 rows.  Chosen = a
+  positive cell (1, 2 or 3); 0 = offered and not chosen (every answered row carries 0 on all its unchosen
+  options); NA = not asked; any other value, or a chosen code with no label, is refused
+  (=CopingGridError=).  What a positive value says about ORDER is not established, which is why no
+  position is filled.  Evidence per country: the GH #1562 audit, =out/raw/=.
+- *Site B now warns* that =HowCoped0= / =HowCoped1= are empty in 2018-19.  That is the honest report of
+  a wave that records no order; do not silence it with =optional:=, which is country-grain.
+- *Option 26 beside other options, 444 rows.*  Mali (and Senegal) mark "Aucune stratégie" beside real
+  strategies, holding a 2 or a 3 there; elsewhere it stands alone.  The grid set keeps it at build
+  time; the read-time rule drops it from the set beside a real strategy.  43 rows mark three options.
+- *2014-15 and 2017-18: positions.*  Ranked 1ère/2ème/3ème (questionnaires; 2014-15's variable labels
+  say "après le 1er/2ème/3ème CHOC", audit F9).  =Manquant= (code 99, 177 cells in 2014-15) is a
+  missing code: served NA in its position and never in the set (=_/coping.yml=).  On 3 rows of household
+  =EACI14_299003= every position is =Manquant= and nothing else is recorded: they are served with no
+  content (kept, not deleted; a question in the GH #1562 report).  2017-18 fills unused
+  slots with "Aucune stratégie" on almost every row; those positions keep what was recorded, per the
+  ruling, and the set drops it beside a real strategy.
+- *2021-22: positions by rank.*  Option 25 (Oui/Non) is chosen on 72 rows, all alone, so nothing is
+  inferred beside another strategy and nothing is stamped.
+
+* 2026-11-25 -- Separate seasonal and tree harvest-factor medians (GH #1754)
+
+The maintainer selected separate medians for the 2017-18 7F seasonal and 11F perennial modules.
+This applies to both the unit-by-condition group and the unit-only fallback, for Country and pooled Feature frames with country labels.
+The recorded seasonal factors, refusal screen and lower ladder rungs are unchanged.
+No new tree factor is inferred from the unread 11F equivalent field.
+
+On the held wave, 104 nonmetric tree rows lose the 373,151 kg supplied by seasonal medians and have no supported fallback.
+Another 71 tree rows change from =survey_median= to =metric= without a change in kilograms.
+The private pre-finalize wave comparison found identical factors and rung labels for all non-tree rows.
+The 2017-18 total falls from 32,791,070.26 kg to 32,417,919.26 kg.

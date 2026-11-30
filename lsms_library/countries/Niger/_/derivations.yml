@@ -310,15 +310,27 @@ Niger::crop_production::dry-season-cycle-total:
         moyenne pour chaque cycle", would make it the season's harvest, but it is not
         independent evidence for an average: the rainy as02eq07a carries the same
         label in a module with no cycle question, whose English label says "on this
-        plot", so it is a template, and which way the copy ran is unknown.  The French
-        instrument is not held.  The ruled product stands, on 48 rows and 43,204 kg:
+        plot", so it is a template, and which way the copy ran is unknown.  The
+        published French questionnaire and enumerator manual were DVC-managed and
+        read back under GH #1690.  The questionnaire asks for "la superficie
+        consacrée au premier cycle" in 3E.8 (square metres), and the manual's
+        first-cycle heading retains "moyenne".  For as03eq08 the French-labelled
+        release metadata says average area per cycle, whereas the English-file DDI
+        says first-cycle area in square metres (GH #1529).  The evidence for a
+        shared harvest-label template does not extend to the area label.  Neither
+        the document holding nor the file-specific metadata establishes the
+        fielded/export version or value equality between the variants.  The ruled
+        product stands, on 48 rows and 43,204 kg:
         6.3% of section 3E's kilograms and 3.4% of the wave's.
       basis: modelling-choice
       evidence: >-
         ecvmaas3e_p1.dta and ecvmaas2e_p2.dta variable labels;
         ECVMA_Quest_AGR_P1_V10_eng.pdf, Section 3E, printed pp. 27-29;
-        ddi-documentation-english_microdata-2050.pdf; ruling @ligon 2026-11-04 on GH
-        #1462.
+        ddi-documentation-english_microdata-2050.pdf (3E.8: ecvmaas3e_p1, PDF p. 403;
+        ecvmaas3e_p1_en, PDF pp. 841-842); ruling @ligon 2026-11-04 on GH #1462;
+        WB 2050 French questionnaire resource 31148 (PDF p. 28) and manual resource
+        31157 (PDF p. 89), quoted in Niger/_/CONTENTS.org, "2026-11-10 -- Independent
+        French 3E review; two-document archival attempt (GH #1529)".
     - text: >-
         as03eq09a == 99999 is a "don't know", masked before the product, never on
         the total.  It is unlabelled, and a different width from the rainy module's
@@ -805,3 +817,51 @@ Niger::food_acquired::flagged-purchase-local-median:
     (tests/test_gh1707_served_corrections.py); measured in Niger/_/CONTENTS.org.
   contents: 'Niger/_/CONTENTS.org, "2018-19 flagged purchases revalued at a local median (GH #1708)"'
   since: '2026-11-12'
+
+Niger::shocks::code25-rank-inferred:
+  waves: ['2021-22']
+  columns: [HowCoped0, HowCoped1, HowCoped2]
+  rule: >-
+    s14bq05__25 ("Autre stratégie") carries the Oui/Non label set where the
+    other 25 options carry a rank (Première / Deuxième / Troisième
+    stratégie), so the file does not say where option 25 stands.  Where it
+    is Oui beside at least one ranked strategy it is served at the least
+    rank in 1 .. k+1 that no ranked strategy holds (k = the number of ranked
+    strategies), and the positions are filled in rank order; the row carries
+    this key.  Alone, option 25 is the household's only answer and is served
+    first without the key: its position is not in doubt.  52 rows choose option 25 here, 17 of them beside another strategy; on 2 the only other strategy is a Deuxieme, so option 25 is served first
+    (CONTENTS.org, GH #1556).
+  function: lsms_library.ehcvm:derive_coping_autre_rank
+  inputs: lsms_library.countries.Niger.2021-22._.mapping:inputs_shocks_code25_rank
+  raw_variables: [s14bq05__1, s14bq05__2, s14bq05__3, s14bq05__4, s14bq05__5,
+                  s14bq05__6, s14bq05__7, s14bq05__8, s14bq05__9, s14bq05__10,
+                  s14bq05__11, s14bq05__12, s14bq05__13, s14bq05__14,
+                  s14bq05__15, s14bq05__16, s14bq05__17, s14bq05__18,
+                  s14bq05__19, s14bq05__20, s14bq05__21, s14bq05__22,
+                  s14bq05__23, s14bq05__24, s14bq05__25, s14bq05__26]
+  assumptions:
+    - text: >-
+        option 25 was recorded yes/no, with no rank: its label set is
+        {Oui, Non} where every other option's is the three ranks and Non.
+      basis: variable-label
+      evidence: >-
+        value labels of s14b_me_ner2021.dta (tests/test_gh1556_ehcvm_shocks_2021.py::
+        test_only_code_25_has_the_oui_non_label_set reads the same for Niger,
+        Mali and Senegal); Niger/_/CONTENTS.org, GH #1556.
+    - text: >-
+        an "other" strategy takes the next rank no other strategy holds: the
+        ranks are otherwise gapless, and Burkina Faso 2021-22, whose file keeps
+        option 25's raw rank, shows it filling the next one.
+      basis: derived-from-data
+      evidence: >-
+        Niger/_/CONTENTS.org and Burkina_Faso/_/CONTENTS.org, 2026-11-04
+        (GH #1556); the slot test in tests/test_gh1556_ehcvm_shocks_2021.py.
+    - text: >-
+        the inferred position is kept in HowCoped<n>, rather than option 25
+        being served in HowCopedSet only.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-11-13, "Coping-strategy implementation, GH1562": "Keep
+        slot, registered".
+  contents: 'Niger/_/CONTENTS.org, "shocks: coping strategies, the set and the positions (GH #1562)"'
+  since: '2026-11-13'

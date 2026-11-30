@@ -298,11 +298,16 @@ Mali::crop_production::hh-crop-sale-single-row:
   since: '2026-11-03'
 
 Mali::crop_production::harvest-to-date:
-  waves: ['2018-19', '2021-22']
+  waves: ['2017-18', '2018-19', '2021-22']
   columns: [Quantity, Quantity_kg]
   rule: >-
     Identity on a row whose harvest is not finished and which records a quantity:
-    2018-19 s16cq10 = Non with s16cq12a, 2021-22 s16cq11 = Non with s16cq16a.  The value
+    2018-19 s16cq10 = Non with s16cq12a, 2021-22 s16cq11 = Non with s16cq16a, and
+    (GH #1756, ruling @ligon 2026-11-25) 2017-18 s7fq10 = Non with s7fq13a on a seasonal
+    (s7f) row, a quantity code 99 / 9999 masked as on every field row.  A 2017-18 tree
+    row or Farm-level sale row has no s7f line and never carries the key; the wave has
+    no Quantity_kg, and its KgFactor (s7fq13d) is kg per ONE unit, which no window
+    changes.  The value
     is served as recorded.  The key names its WINDOW: the question asks the quantity
     ALREADY harvested, so the row covers a part of the season under a column that
     otherwise means all of it, and so does the row's Quantity_kg in 2021-22 (s16cq16c,
@@ -312,7 +317,8 @@ Mali::crop_production::harvest-to-date:
     which needs a finished crop and no recorded quantity.
   function: lsms_library.countries.Mali._.mali:derive_harvest_to_date
   inputs: lsms_library.countries.Mali._.mali:inputs_harvest_to_date
-  raw_variables: [s16cq10, s16cq11, s16cq12, s16cq12a, s16cq12b, s16cq16a, s16cq16b, s16cq16c]
+  raw_variables: [s16cq10, s16cq11, s16cq12, s16cq12a, s16cq12b, s16cq16a, s16cq16b, s16cq16c,
+                  s7fq10, s7fq13a, s7fq13c]
   assumptions:
     - text: >-
         the recorded quantity on an unfinished row is what has been harvested so far,
@@ -325,10 +331,26 @@ Mali::crop_production::harvest-to-date:
         s16cq12 "16C.12. Quel pourcentage de la superficie vous reste-t-il a recolter?";
         s16c_me_mli2018.dta s16cq12a, s16cq10, s16cq11, the same questions under other
         numbers.
+    - text: >-
+        2017-18: s7fq13a on a line whose s7fq10 ("Fin de la récolte") is Non is the amount
+        already harvested, and not the season.  No share-left answer is read for this wave
+        (whether 7F asks one was not checked), so the key says a part, not how large a part.
+      basis: questionnaire
+      evidence: >-
+        the P2 enumerator manual, 2017-18/Documentation/eaci17_manuel_p2_french.pdf, 7F.13:
+        "Si la récolte est partielle on report seulement la production déjà récolte"
+        (quoted in Mali/_/CONTENTS.org, GH #1749 red team F7, and in GH #1756); and the
+        printed form eaci17_p2_french.pdf, PDF pp. 29-30, checked visually on 2026-11-09
+        (Mali/_/CONTENTS.org, "EACI 2017 harvest state", GH #1436): Q7F13 asks the
+        campaign's production, "including the quantity already harvested if harvest is
+        partial".  Neither document was re-read for GH #1756.  7F.06 is "Perte
+        pré-récolte", not this answer.
   validated_against: >-
     tests/test_gh1437_mali_harvest_total.py, whose oracle reads s16c directly.  An identity
-    has nothing to validate but its rows.
-  contents: 'Mali/_/CONTENTS.org, "2026-11-04 -- the 2021-22 harvest total, and the window key (GH #1437)"'
+    has nothing to validate but its rows.  2017-18: tests/test_gh1756_mali_partial_harvest_key.py,
+    on invented rows; its oracle against s7f is written and had not been run on the
+    survey file when this entry was extended.
+  contents: 'Mali/_/CONTENTS.org, "2026-11-04 -- the 2021-22 harvest total, and the window key (GH #1437)"; "2026-11-25 -- 2017-18 partial harvests carry harvest-to-date (GH #1756)"'
   since: '2026-11-04'
 
 Mali::crop_production::harvest-from-dispositions:
@@ -713,3 +735,43 @@ Mali::food_acquired::rice-ration-block-withheld:
     (Mali/_/CONTENTS.org).
   contents: 'Mali/_/CONTENTS.org, "2018-19 rice-ration block withheld (GH #1707)"'
   since: '2026-11-12'
+
+Mali::shocks::code25-rank-inferred:
+  waves: ['2021-22']
+  columns: [HowCoped0, HowCoped1, HowCoped2]
+  rule: >-
+    s14bq05__25 (Autre strategie) is recorded as Oui/Non, not ranked.
+    When selected beside another strategy, it fills the least unoccupied
+    rank, without moving a reported rank. Stamp the row only if that
+    inferred position is within the three served slots. A fourth choice
+    has no served position and is not stamped. A lone option 25 is the
+    household's only answer and is first without this key.
+  function: lsms_library.ehcvm:derive_coping_autre_rank
+  inputs: lsms_library.countries.Mali.2021-22._.mapping:inputs_shocks_code25_rank
+  raw_variables: [s14bq05__1, s14bq05__2, s14bq05__3, s14bq05__4, s14bq05__5,
+                  s14bq05__6, s14bq05__7, s14bq05__8, s14bq05__9, s14bq05__10,
+                  s14bq05__11, s14bq05__12, s14bq05__13, s14bq05__14, s14bq05__15,
+                  s14bq05__16, s14bq05__17, s14bq05__18, s14bq05__19, s14bq05__20,
+                  s14bq05__21, s14bq05__22, s14bq05__23, s14bq05__24, s14bq05__25,
+                  s14bq05__26]
+  assumptions:
+    - text: >-
+        Only option 25 is recorded yes/no; the other options carry rank
+        labels or Non.
+      basis: variable-label
+      evidence: >-
+        s14b_me_mli2021.dta (GH #1556), Mali/_/CONTENTS.org, and
+        tests/test_gh1556_ehcvm_shocks_2021.py.
+    - text: >-
+        Keep the first free place in the three reported ranks, rather
+        than inventing an extra slot or removing a served choice.
+      basis: modelling-choice
+      evidence: >-
+        Ruling 2026-11-13, "Keep slot, registered" (GH #1562); Burkina Faso
+        records the actual rank and supports the first-free rule.
+  validated_against: >-
+    The 72 choices in the released Mali wave are lone and remain first,
+    without a stamp. Source-free tests exercise mixed ranks, retained gaps,
+    and a fourth choice that cannot enter the three served slots.
+  contents: 'Mali/_/CONTENTS.org, "shocks: coping strategies, the set and the positions"'
+  since: '2026-11-25'

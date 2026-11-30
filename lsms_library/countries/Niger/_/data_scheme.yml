@@ -306,12 +306,11 @@ Data Scheme:
     # only: seed_kg / nitrogen_kg / inorganic_fertilizer any-use flags /
     # fertilizer totals are TRANSFORMATIONS over these rows, never columns.
     #
-    # GRAIN NOTE: Niger records inputs at the HOUSEHOLD x input grain
-    # (ECVMA additionally x crop), NOT plot x input — no wave reports
-    # inputs at the parcel level.  The WB .do code that emits plot-level
-    # seed_kg / nitrogen_kg fabricates a plot split (plot_area /
-    # total_land_area); the reported-only rule forbids that, so `plot_id` is
-    # NOT in the index.  The feature keeps the GAP-2 name `plot_inputs`.
+    # GRAIN NOTE: this table serves the HOUSEHOLD x input rosters
+    # (ECVMA additionally x crop), not a plot x input table. The separate
+    # EHCVM s16a parcel source has some fertilizer responses (GH #1696);
+    # they are not supplied by these rosters. Do not allocate s16b amounts
+    # to plots by area. There is no `plot_id` in the Country table index.
     #
     # All four waves have a household input roster (script-path):
     #   2011-12 ecvmaas2c_p1   (hid, crop, input)  qty/unit + purchased
@@ -337,6 +336,22 @@ Data Scheme:
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
+    # EHCVM waves only (2026-11-13, ruling "Extend to all four now"):
+    # Purchased / Quantity_purchased read the purchase s16bq08 / s16bq09a, and
+    # the gift s16bq05 / s16bq07a, which they used to serve, rides beside it;
+    # each acquisition quantity has its own unit.  NA on the ECVMA waves.
+    Unit_purchased:
+      type: str
+      optional: true
+    Received_as_gift:
+      type: bool
+      optional: true
+    Quantity_received_as_gift:
+      type: float
+      optional: true
+    Unit_received_as_gift:
+      type: str
+      optional: true
     materialize: make
 
   livestock:

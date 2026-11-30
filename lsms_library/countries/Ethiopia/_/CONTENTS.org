@@ -344,14 +344,14 @@ World Bank Microdata Library catalog entries:
 
 ** Strata
 
-Ethiopia has no explicit strata variable. Strata are constructed as
-Region x Urban/Rural (=saq01= x =rural= or =saq14=), following the
-ESS sampling documentation. The number of strata varies by wave
-because the coverage expanded over time:
+The library's =sample().strata= serves a constructed Region x Urban/Rural
+label (=saq01= x =rural= or =saq14=). These are observed library groups,
+not the full survey selection strata. The numbers below count the labels
+served in each wave:
 
 | Wave    | Region variable | Rural variable | Strata count | Notes                    |
 |---------+-----------------+----------------+--------------+--------------------------|
-| 2011-12 | =saq01=         | =rural=        |           18 | No Addis Ababa, Dire Dawa Urban |
+| 2011-12 | =saq01=         | =rural=        |           18 | No Addis Ababa; no Urban cells in Dire Dawa or Harar |
 | 2013-14 | =saq01=         | =rural=        |           21 | Adds Addis Ababa, Dire Dawa Urban |
 | 2015-16 | =saq01=         | =rural=        |           21 | Same coverage as wave 2  |
 | 2018-19 | =saq01=         | =saq14=        |           21 | ALL CAPS in source data  |
@@ -529,9 +529,10 @@ this file said so.
 
 *** Not claimed here
 
-The often-quoted "small town = under 10,000" threshold is *not* verified in
-this repo.  It should be confirmed against the survey report before anyone
-relies on it or repeats it in a tracked file.
+For ESS1 only, footnote 8 of the retrospective ESS3 Basic Information
+Document quoted below defines small towns as having fewer than 10,000
+people using 2007 census estimates. Do not apply this definition to other
+waves from this citation alone.
 
 ** Wave by wave
 
@@ -678,8 +679,9 @@ sample stands for.  It is a representativeness claim wearing a universe label.
 *The universe statement for this wave exists in no file this repo ships.*  The
 local DDI (=ddi-documentation-english_microdata-3823.pdf=, 14 pp.) is a stub:
 it contains only the documentation/questionnaire listing and a variable index,
-with no Overview or Coverage section.  The ESS4 Basic Information Document,
-which the catalog and the local DDI both reference, is *not in the repo*.
+with no Overview or Coverage section.  The ESS4 Basic Information Document
+was not tracked at that audit. Its now-tracked documentation sidecar is
+verified in the separate Section 5B note below.
 
 Verbatim from WB Microdata catalog entry 3823
 (https://microdata.worldbank.org/index.php/catalog/3823 , JSON field
@@ -728,8 +730,55 @@ Rural".)
   nor any local file says whether the Panel I zone exclusion carried over.
   Searched: the wave's =Documentation/= (SOURCE.org, LICENSE.org, the DDI stub,
   all four questionnaire sidecars) and the full catalog JSON for id 3823.  The
-  ESS4 BID would answer it and is not in the repo.  *Recorded as a gap, not
-  resolved by inheritance from ESS1-ESS3.*
+  BID was not tracked at that check. The Section 5B review below does not
+  revisit this frame question. *Recorded as a gap, not resolved by
+  inheritance from ESS1-ESS3.*
+
+**** ESS4 Section 5B screens by person and asset type (GH #439)
+
+The exact [[https://microdata.worldbank.org/catalog/3823/download/49200#page=32][household form]] (PDF pp. 32--33) and
+[[https://microdata.worldbank.org/catalog/3823/download/49208#page=19][ESS4 BID]] (PDF p. 19, printed p. 18) match the tracked documentation
+sidecars. This supplies the specific Section 5B evidence, not a
+resolution of the earlier general universe question. The printed form
+targets adult household members aged 18 or over. Q1/Q2 ask whether and
+how many assets of each type are owned exclusively or jointly. A type
+screen is not itself an account report or proof the named member was
+the person interviewed.
+
+BID Table 5.1 prints =household_id= twice in both Section 5B key entries.
+The [[https://microdata.worldbank.org/index.php/metadata/export/3823/ddi][current WB public DDI]] instead lists =household_id=, =individual_id= and
+=asset_type= in F7 (=sect5b1_hh_w4=), with =asset_id= in F8
+(=sect5b2_hh_w4=) as well. Those are candidates for a person/type screen
+and a person/type/asset report. Verify cardinality and routing before
+a join. A joint financial asset can be described by more than one
+person, so a respondent's asset ID does not prove a shared account key.
+F8 records reported co-owners in Q4/Q5 and names on the account in
+Q6--Q8 separately. Neither a named co-owner nor a named account holder
+is another respondent on that row.
+
+The archived form marks Other as =96=, while F7/F8 list =5= in
+=asset_type=. F8 V386 labels =-97= refusal and =-98= Don't know for
+current value. The printed Birr cell says 97 and 98 without the
+minus signs. That is reason to check same-release value labels and
+numeric support, not to interpret those codes as amounts or to
+blank a positive amount on the authority of the printed convention
+alone. The separate interview-privacy question is on the form but
+is not documented in the two selected public file inventories.
+
+At review, WB 3823 and [[https://catalog.ihsn.org/metadata/export/8725/ddi][IHSN 8725]] deliver byte-identical =v05_M= DDI
+exports, even though earlier descriptions name =v04_M=. The
+[[https://microdata.fao.org/index.php/metadata/export/1759/ddi][older FAO catalogue DDI]] has a separate ID and corroborates these
+selected cards, not exact native-release identity. Keep the tracked
+=v04_M= source declaration unchanged. Public file and variable
+marginals do not establish the held files' keys, eligibility,
+interview privacy, prevalence or coverage.
+
+After the defect queue, any Ethiopia prototype still needs a
+release-bound Section 1 roster bridge, separate screen/asset response
+and sentinel checks, and a choice about respondent and owner roles.
+Do not use =pw_w4= as an individual interview weight without design
+authority. No native rows were read, and no feature, weight, default
+or output changed in this check.
 
 *** 2021-22 (ESPS-5) -- catalog only, and Tigray is outside the represented population
 
@@ -873,16 +922,17 @@ wave as covering a population it explicitly does not cover.
 | 2018-19 | *no* -- local DDI is a stub          | catalog only                       |
 | 2021-22 | *no* -- no documentation at all       | catalog only                       |
 
-Two documents would close most of the remaining gaps and are *not* in the repo:
+The earlier universe audit identified two then-untracked documents:
 
 - ESS4 Basic Information Document ("Basic Information Document, Ethiopia
   Socioeconomic Survey 2018-19 V2.pdf", catalog 3823, Related Materials).
 - ESPS-5 Basic Information Document (catalog 6161 refers to "Section 3 of the
   Basic Information Document provided under the Related Materials tab").
 
-Worth acquiring: they are the only plausible source for (a) whether the
-nine-zone frame exclusion survives into Panel II, and (b) the ESPS-5
-longitudinal-weight construction.
+These were the proposed sources for (a) whether the nine-zone frame
+exclusion survives into Panel II, and (b) the ESPS-5 longitudinal-weight
+construction. The ESS4 BID sidecar is now tracked. Its separate Section
+5B check above does not settle these universe and weight questions.
 
 ** Relation to =* Sampling Design= above
 
@@ -2095,14 +2145,17 @@ parcel, no field: the grain of §11.
 | Q7 quantity sold           | =ph_s12q07= (KG)            | =ph_s12q07= (KG)            | =ph_s12q07= + unit =ph_s12q0b=            | =ph_s11q03_a=     |
 | Q8 value sold (Birr)       | =ph_s12q08=                 | =ph_s12q08= ("IF SOLD IN-KIND, PLEASE RECORD THE CASH VALUE OF SALES") | =ph_s12q08= (same) | =ph_s11q04[_a]= |
 
-*What is wired.*  =ethiopia._attach_sect12_sales= fills =Value_sold= /
-=Quantity_sold= on existing §9 rows by the SALES GRAIN CAVEAT rule §11
-already uses -- the precedent is §11 itself, and Malawi Module Q /
+*What was wired on 2026-10-23 (attachment only).*
+=ethiopia._attach_sect12_sales= fills =Value_sold= / =Quantity_sold= on
+existing §9 rows by the SALES GRAIN CAVEAT rule §11 already uses -- the
+precedent is §11 itself, and Malawi Module Q /
 Tanzania 7A-7B (perennial sale modules at household-crop grain attached
 to single-plot rows).  It adds no row, never overwrites a cell §11 filled,
-and asserts both.  §12 Q3 (harvest) is NOT read: in W2/W3 every §12
-(holder, crop) pair has a §9 field row (W2 7,399 of 7,399, W3 7,317 of
-7,317 distinct pairs), so Q3 would double-count the harvest §9 serves.
+and asserts both.  The sale build does not use §12 Q3 as harvest: in
+W2/W3 every §12 (holder, crop) pair has a §9 field row (W2 7,399 of 7,399,
+W3 7,317 of 7,317 distinct pairs), so Q3 would double-count the harvest
+§9 serves.  The later producer can add a separate sale row (see the W1
+correction below and the 2026-11-04 Farm-level note).
 
 Every §12 line lands in exactly one of EIGHT classes (seven since GH #1461
 retired =folded key=; see "production_obs and §9 repeat records" below; the
@@ -2296,17 +2349,35 @@ an explicitly requested =t= item key still groups by wave.  The preceding
 -19.0% / -18.2% figures describe the historical old-default measurement and
 are retained unchanged; this correction does not remeasure those data.
 
-*W1 is the odd wave, and most of its §12 is NOT served.*  W1 §9 EXCLUDES
-tree/root crops, so 6,134 of W1's 6,999 coded §12 pairs (1,679 positive
-sales, 1.83M Birr) have no §9 row to attach to.  W1's tree-crop *harvest*
-therefore lives only in §12 Q3 -- a KG total over the last production
-period / 12 months, per holder-crop, no field -- and is in no served
-table.  =sect4_pp_w1= does list those crops by field: 3,740 of the 6,134
-pairs sit on exactly one §4 field (828 positive sales), 2,067 on several.
-Serving them would mean minting harvest rows at a §4-derived =plot_id= (or
-a sentinel) on a different recall window from §9's -- a new construction
-with no precedent in this repo, so it is NOT done and is an open decision
-(GH #820 report).
+*W1 at the 2026-10-23 attachment stage (GH #820 report).*  Of 6,999
+coded §12 pairs, 6,134 had no §9 row to attach to (1,679 positive sales,
+1.83M Birr).  Of those 6,134, 3,740 had exactly one §4 field (828 positive
+sales) and 2,067 had several.  These are historical counts, not the
+coverage of the current sale route.
+
+*W1 correction, 2026-11-27 (GH #1570).*  The wave combines PP §4 planting
+with PH §9 field-crop harvest and PH §11/§12 household-holder-crop sales.
+=i= is the household, while field identity includes holder, parcel and
+field.  The §4 planting join uses that field identity and crop code.
+Neither disposition file identifies a field.  W1's printed §9 instruction
+says "EXCLUDE TREE/ROOT CROPS", but the 2026-11-25 #1570 census found
+1,606 released §9 keys with codes also in W1's §12 roster.  That overlap
+does not identify fielded eligibility or explain the short §9 release.
+
+- *Eligible unattached sales are served.*  Since PR #1568 (GH #1457),
+  eligible §11/§12 sales without an attached §9 line have their own
+  =plot_id='Farm-level'= row, with =Unit_sold= for the sale quantity when
+  served, =u='Unknown'=, and no harvest =Quantity=.  This supersedes the
+  W1 driver's "counted, not served" wording, not the existing eligibility
+  or attachment rules.
+- *Q3 harvest is trace-only.*  W1 §12 Q3 (=ph_s12q03=, Kg in the past
+  12 months) is exposed by =inputs_sect12_sale= under
+  =Ethiopia::crop_production::sect12-sale-period=, but is not published as
+  =crop_production.Quantity=.  The [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][2026-10-23 ruling on PR #1257]]
+  scoped a follow-up Q3 harvest plus Q6-Q8 sale row with window provenance
+  to a unique, verified §4 field.  That follow-up is not deployed.  It
+  supplies no harvest branch for zero or multiple valid links, and does
+  not equate Q3's window to Q2's production period or the §9 season.
 
 *Pre-existing, found while doing this, NOT changed:*
 - The §11 path sums its (holder, crop) values with a bare =.sum()=, so an
@@ -2335,8 +2406,8 @@ with no precedent in this repo, so it is NOT done and is an open decision
 
 Codes 103 =WEPAL= and 105 =BUYA= (W1 §12 roster only) were the only §12
 codes =harmonize_crop= could not decode; they are now in the table under
-the survey's own names.  Both fall in the "no §9 row" class, so no served
-value changes.
+the survey's own names.  Both fell in the "no §9 row" class, so no served
+value changed in the 2026-10-23 attachment build.
 
 ** §11 sale path: no fabricated zeros (GH #1253, 2026-10-23)
 
@@ -2959,6 +3030,35 @@ label: their §11 sales of permanent crops cover a 12-month window ("CROP
 HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
 unmarked, where W1-W3's §12 sales now carry =sect12-sale-period= (GH #1256;
 now stamped, see the next-but-one section).
+
+*** 2015–16 ESS3 food and crop reference factors (GH #833)
+
+The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][producer's public NSU annex workbook]] has separate =FOOD_CFS= and
+=CROP_CFS= reference sheets. The food item and crop code spaces are different.
+All 355 raw (item/crop code, unit code) intersections name different foods
+or crops. For example, code 1 is food Teff but crop Barley. Comparing Teff
+correctly uses food code 1 and crop code 7, with both listing 1.072 kg per Jog
+(unit 8). Across 581 unique pairs with the same case-folded commodity name
+and native unit code, all national factors and eight-region vectors agree
+within 1e-9 kg per unit. This is internal agreement within one reference
+library, not an independent weighing or a crosswalk for the unpaired items.
+
+The reference workbook is not the released Stata lookup. It has 1,079 food
+and 1,000 crop entries versus 1,269 and 1,174 in the
+[[https://microdata.worldbank.org/catalog/2783/data-dictionary][ESS3 release dictionary]].
+The workbook's crop rows 930 and 931 both label =(74, 62)= Enset, Esir
+Medium, with 6.125 and 4.34 kg per unit. This does not contradict the earlier
+single 4.34 measurement in the held W3 Stata file or change the existing
+loader rule.
+
+The [[https://microdata.worldbank.org/catalog/2783/download/48264][ESS3 Basic Information Document]], section 6.4, gives the food join
+on =item_cd_cf= and its own unit code, and the crop join on =crop_code= and
+its own unit code, using section 9 harvest as the example. The section 11
+and 12 sale cards separately identify =ph_s11q03_b= and =ph_s12q0b= as
+sold units. Matching their unit vocabulary is not a same-release
+crop-by-sold-unit lookup or positive-sale coverage check. Preserve size codes,
+physical state, sale and harvest as distinct operands. This comparison
+applies no factor to sales. No default, quantity or price changes here.
 
 ** _/food_acquired.py lacks the id_walk that _/crop_production.py has
 
@@ -3875,7 +3975,7 @@ and its other country/eligibility scopes remain open.
 absent from the household cover are (a) a frame/module mismatch in the
 release, (b) dropped during anonymisation, or (c) the wrong cover file
 ((c) was ruled out on #660, 2026-10-23).  The two Panel II Basic
-Information Documents -- not in this repo; read from the WB catalog's
+Information Documents -- obtained at the time from the WB catalog's
 Related Materials -- answer it for W4 and W5: *fieldwork*, not anonymisation.
 
 - *ESS4 BID* (https://microdata.worldbank.org/catalog/3823/download/49208,
@@ -4567,7 +4667,11 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *The key is the HOLDER, and =i= is the household.*  A household with two holders who sold one crop (11 / 28 / 35 / 6 / 11 pairs by wave) keeps two rows; the holder is in =production_obs=.
 - *W4/W5's =harvestedcrop_id= does not link a sale to a §9 line.*  It is a per-holder ordinal, unique on (holder, id), and §9's =crop_id= has the same small range, so 2,618 and 2,117 lines agree by accident.  The source has no plot here, measured.
 - *W1 §9 is a 7,750-row file against §4's 29,317 (above, "Unexplained; recorded").*  So 821 of W1's 1,754 §11 sales (820,239 Birr) have no §9 row, and 774 of those 821 have a §4 line: they were planted.  The Farm-level row holds the sale as recorded.  It does NOT resolve why W1 §9 is short.
-- *W1 §12's 1,683 no-§9-row sales (1.83M Birr) are the expected ones* (§9 excludes those crops), and their HARVEST (§12 Q3) is still in no served table: the open decision above stands.  So a W1 tree crop now shows a sale and no harvest.  See the report.
+- *W1 §12 had 1,683 no-§9-row sales (1.83M Birr) in this 2026-11-04 build.*
+  Those sale rows have no harvest. The printed §9 exclusion is not an
+  unconditional release filter, and §12 Q3 is a trace input, not a served
+  harvest quantity (2026-11-27 correction above). See the report for the
+  historical count.
 - *W5 §11 lists 84 (holder, crop) pairs twice* under two =harvestedcrop_id=, and the values differ on 80.  The sum predates this; =hh-crop-sale-records-summed= and =-two-units= name it, on Nigeria's ruling B.
 - *Two served lines of one crop on ONE plot (GH #1461, W4 1 sale 600 Birr; W5 7, 31,870 Birr) go to Farm-level.*  The plot is knowable.  Nigeria's ruling is pending on the same question.
 - *=Quantity_sold= on a §9 row stays as it is: only where the sale's unit equals =u=.*  That leaves 1 / 1,915 / 695 / 343 / 393 §9 rows with a value and no quantity, while a Farm-level row shows both, in its own =Unit_sold=.  Filling those rows would be a separate change.
@@ -5062,3 +5166,78 @@ frame-equal base =e5fdd2fa8= -> =30523f946= (25,644 x 21), because its
 non-purchase =food_acquired= rows carry no =Expenditure=, so purchases-only
 evidence changes no Ethiopia factor.  The script's exec tests (GH #771) replace
 =ll.Country=; the assertion uses =lsms_library.country.Country= so they still run.
+
+* shocks: coping labels and the set (GH #1562, 2026-11-13)
+
+Rulings (=isa-decisions.org=): 2026-11-12 and 2026-11-13 "Coping-strategy ... GH1562".  All five
+questionnaires ask for up to 3 answers "BY ORDER OF IMPORTANCE", so =HowCoped0..2= are ranked; nothing
+changes at build time.  At READ time (=lsms_library/coping.py=, labels in =_/coping.yml=) "Did Not Do
+Anything" (W1-W3) and "19. DID NOT DO ANYTHING" (W4-W5) are "did nothing" answers: alone they are the
+set; beside a strategy (260 / 388 / 446 rows in W1-W3) they leave the set and keep their position.
+The label spelling differs between W1-W3 and W4-W5, as the =Shock= index does ("not harmonized across
+waves", above); the set does not harmonize it either.
+
+*Not classed, a question to the user:* W1 serves unlabelled codes as ='0.0'= (10 cells), ='24.0'=,
+='25.0'= and ='60.0'= (1 cell each), 13 cells in all; ='21.0'= occurs only in W2 (1 cell).  ='0.0'= x 10
+may be a "none" code; nothing documents it.  They stay as recorded, in the positions and the
+set: an undocumented code is not a documented missing code, and the ruling names only ='99.0'=.
+
+* 2026-11-25 -- sample.strata is a registered construction (GH #1741)
+
+=sample().strata= is built by the library in all five waves: the household cover's =saq01= label,
+a space, and =Rural=.  It is now registered as =Ethiopia::sample::region-rural-stratum=
+(=_/derivations.yml=), stamped in =Derivation= on every row with a stratum, and tagged
+=served_strata.holds: constructed= in =_/sampling.yml= (GH #1577).  *No stratum value is meant to
+change*: the expression the five wave scripts and =with_agriculture_cover_households= each spelled
+out is one function, =ethiopia.derive_region_rural_stratum=, with the same operands.  Not measured:
+no frame was built or read for this entry, and one Ethiopia re-warm is owed (=ethiopia.py= and the
+five =sample.py= are inputs of every Ethiopia hash).
+
+The idiosyncrasy, for whoever reads =strata= as the design: *it is a cross nobody quoted here
+states*, over a =Rural= whose meaning moves.
+
+- *The basis is a modelling choice.*
+  Earlier wording in "Sampling Design > Strata" described these groups as following the ESS sampling documentation.
+  No sentence quoted in this file states region x urban/rural.
+  The 2026-07-21 sweep's note on the ESS3 BID names regions, not a cross: "two-stage probability
+  sample, regions as strata, 5 analysis domains in ESS1 (Amhara, Oromiya, SNNP, Tigray, 'all other
+  regions') plus Addis Ababa from ESS2 on"
+  (=slurm_logs/POPULATION_STATEMENTS_2026-07-21.org=, Ethiopia 2015-16, an extractor's note and not
+  survey text).  For Panel II the quoted statements are about representativeness and weights, "at
+  regional and rural/urban levels", which is not a statement of strata.  Reading the sampling
+  sections of the five BIDs would settle it; they were not read for this.
+- *=Urban= pools two frames in 2013-14 and 2015-16*: 43 small-town EAs from ESS1 and 100 large-town
+  EAs (quoted above).  The served cell is coarser than that draw.
+- *One name is not one stratum across waves.*  =Amhara Urban= is small towns in 2011-12 and every
+  town from 2013-14 (GH #683), and Panel II is a new draw.
+- *The fallback.*  Where =Rural= is missing the function serves the region alone, as the scripts
+  always did.  It is dormant: the Rural + Urban counts recorded under GH #683 sum to the household
+  cover's 3,969 / 5,262 / 4,954 / 6,770 / 4,959.  2018-19 and 2021-22 also sum with the
+  agriculture-only households (6,894 / 4,999, GH #1055); 2013-14 and 2015-16 have no such split on
+  record.
+
+*ESS1 clarifications (GH #1741).*
+The recorded 2011-12 comparison found 18 served labels across ten observed regions, with no Addis Ababa and no =Urban= cells in Dire Dawa or Harar.
+These are observed library groups, not a reconstruction of the selection strata.
+Footnote 8 of the retrospective ESS3 Basic Information Document (printed p. 13) defines an ESS1 small town as having fewer than 10,000 people using 2007 census estimates.
+That citation is scoped to ESS1 here.
+
+* 2026-11-26 -- Held W2-W5 sale export cards (GH #824)
+
+Six sidecar-verified Stata headers from W2-W5 were compared with the exact loaded driver literals and the corresponding current producer DDI cards.
+No observations were decoded.
+Dimensions, selected variable labels, and defined numeric code/label pairs for the recorded identity, sale flag and sale operands agree.
+The November 2026 online DDI revisions are not authenticated replacements for the older held file bytes.
+The [[https://microdata.worldbank.org/catalog/2247/data-dictionary/F104][W2 section 12 card]] explicitly labels =ph_s12q07= as kg sold and =ph_s12q08= as Birr received, with no separate sale-unit selector.
+In W2 section 11, =ph_s11q03_b= is a numeric GRAMS component without a value-label card.
+The same column name in [[https://microdata.worldbank.org/catalog/2783/data-dictionary/F54][W3 section 11]] is a coded UNIT selector with 62 defined labels.
+The [[https://microdata.worldbank.org/catalog/2783/data-dictionary/F53][W3 section 12 card]] puts its own corresponding unit selector in =ph_s12q0b=, beside =ph_s12q07= sold quantity and =ph_s12q08= Birr value.
+
+The [[https://microdata.worldbank.org/catalog/3823/data-dictionary/F43][W4]] and [[https://microdata.worldbank.org/catalog/6161/data-dictionary/F50][W5]] section 11 cards distinguish =s11q11a/b= sold quantity and unit from =s11q03a1/a2= total harvested quantity and unit.
+=s11q12= is total sales value.
+The own sold-unit cards have 45 and 62 defined labels, respectively.
+W5 exports =s11q01b= as the crop code and has no =s11q01= column, unlike W4.
+The production binding already uses =s11q01b=; this corrects only the driver's incompatible prose.
+
+This closes the listed held export-card field identities, not the earlier W1/W2 grams, blank components or W1 Birr Decimal questions (GH #1570).
+No factor direction, fielded routing, holder uniqueness, plot linkage, coverage, arithmetic, weights or production behavior follow from matching headers.

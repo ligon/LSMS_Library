@@ -183,7 +183,8 @@ Data Scheme:
     # A finished 2021-22 crop with no recorded harvest and one-unit s16d dispositions
     # takes their sum, the same way, keyed harvest-from-dispositions (GH #1437); the
     # rest stay NA.  A recorded harvest of an unfinished crop is keyed harvest-to-date
-    # in both waves: a part of the season, as recorded.  EXCLUDE plot_id == 'Farm-level'
+    # in both waves, and on 2017-18's seasonal rows (s7fq10 = Non, GH #1756): a part of
+    # the season, as recorded.  EXCLUDE plot_id == 'Farm-level'
     # for plot-grain work; KEEP it for household or crop totals: an EAC-I tree row
     # on it carries a harvest as well as a sale.  Neither wave
     # zero-fills a 'Non' (unlike 2017-18), and neither records planting_month,
@@ -235,6 +236,20 @@ Data Scheme:
     # sale's) and in the other waves.  On an unfinished row it covers what Quantity covers,
     # harvest-to-date.  harvest_kg reads it first (survey_kg).
     Quantity_kg:
+      type: float
+      optional: true
+    # KgFactor (GH #1749, ruling @ligon 2026-11-13, "Okay, let's wire it") is the
+    # survey's own kilograms per ONE harvest unit, a FACTOR and not a total: 2017-18
+    # s7fq13d, Q7F13's fourth sub-column "Equivalent en Kg", as recorded on every
+    # seasonal row that answers it (a 0 is no answer and reads NA, Uganda's q6d rule).
+    # 1 on every Kg row.  REPORTED, so no Derivation key.  harvest_kg reads it as the
+    # `reported` rung through the unchanged reported-factor screen: a factor above
+    # KG_FACTOR_MAX (250 kg) is refused and that row is served its unit's survey_median
+    # instead (Charretee, Autre, Grenier and Sac rows; counts and the rows whose factor
+    # equals the quantity are in CONTENTS.org).  NA on tree and Farm-level rows, and in
+    # the other waves: 2014-15's s3aq08c mixes factors and totals, and the EHCVM waves
+    # ask a total (Quantity_kg).
+    KgFactor:
       type: float
       optional: true
     u: str
