@@ -344,14 +344,14 @@ World Bank Microdata Library catalog entries:
 
 ** Strata
 
-Ethiopia has no explicit strata variable. Strata are constructed as
-Region x Urban/Rural (=saq01= x =rural= or =saq14=), following the
-ESS sampling documentation. The number of strata varies by wave
-because the coverage expanded over time:
+The library's =sample().strata= serves a constructed Region x Urban/Rural
+label (=saq01= x =rural= or =saq14=). These are observed library groups,
+not the full survey selection strata. The numbers below count the labels
+served in each wave:
 
 | Wave    | Region variable | Rural variable | Strata count | Notes                    |
 |---------+-----------------+----------------+--------------+--------------------------|
-| 2011-12 | =saq01=         | =rural=        |           18 | No Addis Ababa, Dire Dawa Urban |
+| 2011-12 | =saq01=         | =rural=        |           18 | No Addis Ababa; no Urban cells in Dire Dawa or Harar |
 | 2013-14 | =saq01=         | =rural=        |           21 | Adds Addis Ababa, Dire Dawa Urban |
 | 2015-16 | =saq01=         | =rural=        |           21 | Same coverage as wave 2  |
 | 2018-19 | =saq01=         | =saq14=        |           21 | ALL CAPS in source data  |
@@ -529,9 +529,10 @@ this file said so.
 
 *** Not claimed here
 
-The often-quoted "small town = under 10,000" threshold is *not* verified in
-this repo.  It should be confirmed against the survey report before anyone
-relies on it or repeats it in a tracked file.
+For ESS1 only, footnote 8 of the retrospective ESS3 Basic Information
+Document quoted below defines small towns as having fewer than 10,000
+people using 2007 census estimates. Do not apply this definition to other
+waves from this citation alone.
 
 ** Wave by wave
 
@@ -678,8 +679,9 @@ sample stands for.  It is a representativeness claim wearing a universe label.
 *The universe statement for this wave exists in no file this repo ships.*  The
 local DDI (=ddi-documentation-english_microdata-3823.pdf=, 14 pp.) is a stub:
 it contains only the documentation/questionnaire listing and a variable index,
-with no Overview or Coverage section.  The ESS4 Basic Information Document,
-which the catalog and the local DDI both reference, is *not in the repo*.
+with no Overview or Coverage section.  The ESS4 Basic Information Document
+was not tracked at that audit. Its now-tracked documentation sidecar is
+verified in the separate Section 5B note below.
 
 Verbatim from WB Microdata catalog entry 3823
 (https://microdata.worldbank.org/index.php/catalog/3823 , JSON field
@@ -728,8 +730,55 @@ Rural".)
   nor any local file says whether the Panel I zone exclusion carried over.
   Searched: the wave's =Documentation/= (SOURCE.org, LICENSE.org, the DDI stub,
   all four questionnaire sidecars) and the full catalog JSON for id 3823.  The
-  ESS4 BID would answer it and is not in the repo.  *Recorded as a gap, not
-  resolved by inheritance from ESS1-ESS3.*
+  BID was not tracked at that check. The Section 5B review below does not
+  revisit this frame question. *Recorded as a gap, not resolved by
+  inheritance from ESS1-ESS3.*
+
+**** ESS4 Section 5B screens by person and asset type (GH #439)
+
+The exact [[https://microdata.worldbank.org/catalog/3823/download/49200#page=32][household form]] (PDF pp. 32--33) and
+[[https://microdata.worldbank.org/catalog/3823/download/49208#page=19][ESS4 BID]] (PDF p. 19, printed p. 18) match the tracked documentation
+sidecars. This supplies the specific Section 5B evidence, not a
+resolution of the earlier general universe question. The printed form
+targets adult household members aged 18 or over. Q1/Q2 ask whether and
+how many assets of each type are owned exclusively or jointly. A type
+screen is not itself an account report or proof the named member was
+the person interviewed.
+
+BID Table 5.1 prints =household_id= twice in both Section 5B key entries.
+The [[https://microdata.worldbank.org/index.php/metadata/export/3823/ddi][current WB public DDI]] instead lists =household_id=, =individual_id= and
+=asset_type= in F7 (=sect5b1_hh_w4=), with =asset_id= in F8
+(=sect5b2_hh_w4=) as well. Those are candidates for a person/type screen
+and a person/type/asset report. Verify cardinality and routing before
+a join. A joint financial asset can be described by more than one
+person, so a respondent's asset ID does not prove a shared account key.
+F8 records reported co-owners in Q4/Q5 and names on the account in
+Q6--Q8 separately. Neither a named co-owner nor a named account holder
+is another respondent on that row.
+
+The archived form marks Other as =96=, while F7/F8 list =5= in
+=asset_type=. F8 V386 labels =-97= refusal and =-98= Don't know for
+current value. The printed Birr cell says 97 and 98 without the
+minus signs. That is reason to check same-release value labels and
+numeric support, not to interpret those codes as amounts or to
+blank a positive amount on the authority of the printed convention
+alone. The separate interview-privacy question is on the form but
+is not documented in the two selected public file inventories.
+
+At review, WB 3823 and [[https://catalog.ihsn.org/metadata/export/8725/ddi][IHSN 8725]] deliver byte-identical =v05_M= DDI
+exports, even though earlier descriptions name =v04_M=. The
+[[https://microdata.fao.org/index.php/metadata/export/1759/ddi][older FAO catalogue DDI]] has a separate ID and corroborates these
+selected cards, not exact native-release identity. Keep the tracked
+=v04_M= source declaration unchanged. Public file and variable
+marginals do not establish the held files' keys, eligibility,
+interview privacy, prevalence or coverage.
+
+After the defect queue, any Ethiopia prototype still needs a
+release-bound Section 1 roster bridge, separate screen/asset response
+and sentinel checks, and a choice about respondent and owner roles.
+Do not use =pw_w4= as an individual interview weight without design
+authority. No native rows were read, and no feature, weight, default
+or output changed in this check.
 
 *** 2021-22 (ESPS-5) -- catalog only, and Tigray is outside the represented population
 
@@ -873,16 +922,17 @@ wave as covering a population it explicitly does not cover.
 | 2018-19 | *no* -- local DDI is a stub          | catalog only                       |
 | 2021-22 | *no* -- no documentation at all       | catalog only                       |
 
-Two documents would close most of the remaining gaps and are *not* in the repo:
+The earlier universe audit identified two then-untracked documents:
 
 - ESS4 Basic Information Document ("Basic Information Document, Ethiopia
   Socioeconomic Survey 2018-19 V2.pdf", catalog 3823, Related Materials).
 - ESPS-5 Basic Information Document (catalog 6161 refers to "Section 3 of the
   Basic Information Document provided under the Related Materials tab").
 
-Worth acquiring: they are the only plausible source for (a) whether the
-nine-zone frame exclusion survives into Panel II, and (b) the ESPS-5
-longitudinal-weight construction.
+These were the proposed sources for (a) whether the nine-zone frame
+exclusion survives into Panel II, and (b) the ESPS-5 longitudinal-weight
+construction. The ESS4 BID sidecar is now tracked. Its separate Section
+5B check above does not settle these universe and weight questions.
 
 ** Relation to =* Sampling Design= above
 
@@ -2981,6 +3031,35 @@ HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
 unmarked, where W1-W3's §12 sales now carry =sect12-sale-period= (GH #1256;
 now stamped, see the next-but-one section).
 
+*** 2015–16 ESS3 food and crop reference factors (GH #833)
+
+The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][producer's public NSU annex workbook]] has separate =FOOD_CFS= and
+=CROP_CFS= reference sheets. The food item and crop code spaces are different.
+All 355 raw (item/crop code, unit code) intersections name different foods
+or crops. For example, code 1 is food Teff but crop Barley. Comparing Teff
+correctly uses food code 1 and crop code 7, with both listing 1.072 kg per Jog
+(unit 8). Across 581 unique pairs with the same case-folded commodity name
+and native unit code, all national factors and eight-region vectors agree
+within 1e-9 kg per unit. This is internal agreement within one reference
+library, not an independent weighing or a crosswalk for the unpaired items.
+
+The reference workbook is not the released Stata lookup. It has 1,079 food
+and 1,000 crop entries versus 1,269 and 1,174 in the
+[[https://microdata.worldbank.org/catalog/2783/data-dictionary][ESS3 release dictionary]].
+The workbook's crop rows 930 and 931 both label =(74, 62)= Enset, Esir
+Medium, with 6.125 and 4.34 kg per unit. This does not contradict the earlier
+single 4.34 measurement in the held W3 Stata file or change the existing
+loader rule.
+
+The [[https://microdata.worldbank.org/catalog/2783/download/48264][ESS3 Basic Information Document]], section 6.4, gives the food join
+on =item_cd_cf= and its own unit code, and the crop join on =crop_code= and
+its own unit code, using section 9 harvest as the example. The section 11
+and 12 sale cards separately identify =ph_s11q03_b= and =ph_s12q0b= as
+sold units. Matching their unit vocabulary is not a same-release
+crop-by-sold-unit lookup or positive-sale coverage check. Preserve size codes,
+physical state, sale and harvest as distinct operands. This comparison
+applies no factor to sales. No default, quantity or price changes here.
+
 ** _/food_acquired.py lacks the id_walk that _/crop_production.py has
 
 - Fixed :: GH #819, on =development= (merge of =fix/vjoin-leading-zeros-idwalk-order=, 2026-09-08): =_finalize_result= now walks =i= before the =v= join and coerces =v= with =format_id=, so 2013-14 / 2015-16 =food_acquired= serve =v= on 100% of rows (433 / 432 clusters) with no change to the wave script.  The description below is the history of the defect.
@@ -3896,7 +3975,7 @@ and its other country/eligibility scopes remain open.
 absent from the household cover are (a) a frame/module mismatch in the
 release, (b) dropped during anonymisation, or (c) the wrong cover file
 ((c) was ruled out on #660, 2026-10-23).  The two Panel II Basic
-Information Documents -- not in this repo; read from the WB catalog's
+Information Documents -- obtained at the time from the WB catalog's
 Related Materials -- answer it for W4 and W5: *fieldwork*, not anonymisation.
 
 - *ESS4 BID* (https://microdata.worldbank.org/catalog/3823/download/49208,
@@ -5117,9 +5196,10 @@ five =sample.py= are inputs of every Ethiopia hash).
 The idiosyncrasy, for whoever reads =strata= as the design: *it is a cross nobody quoted here
 states*, over a =Rural= whose meaning moves.
 
-- *The basis is a modelling choice.*  "Sampling Design > Strata" above says the strata follow "the
-  ESS sampling documentation".  No sentence quoted in this file states region x urban/rural.  The
-  2026-07-21 sweep's note on the ESS3 BID names regions, not a cross: "two-stage probability
+- *The basis is a modelling choice.*
+  Earlier wording in "Sampling Design > Strata" described these groups as following the ESS sampling documentation.
+  No sentence quoted in this file states region x urban/rural.
+  The 2026-07-21 sweep's note on the ESS3 BID names regions, not a cross: "two-stage probability
   sample, regions as strata, 5 analysis domains in ESS1 (Amhara, Oromiya, SNNP, Tigray, 'all other
   regions') plus Addis Ababa from ESS2 on"
   (=slurm_logs/POPULATION_STATEMENTS_2026-07-21.org=, Ethiopia 2015-16, an extractor's note and not
@@ -5136,12 +5216,11 @@ states*, over a =Rural= whose meaning moves.
   agriculture-only households (6,894 / 4,999, GH #1055); 2013-14 and 2015-16 have no such split on
   record.
 
-Two statements above that do not agree with each other, quoted and left as they are:
-- The strata table's 2011-12 row says 18 strata with the note "No Addis Ababa, Dire Dawa Urban".
-  That wave has 10 regions (GH #832), so 20 cells less Dire Dawa Urban is 19.  One more empty cell
-  is not named.
-- "Not claimed here" (GH #683) says the "small town = under 10,000" threshold "is *not* verified in
-  this repo".  The section "2011-12 (ERSS / ESS1)" quotes BID footnote 8, which states it.
+*ESS1 clarifications (GH #1741).*
+The recorded 2011-12 comparison found 18 served labels across ten observed regions, with no Addis Ababa and no =Urban= cells in Dire Dawa or Harar.
+These are observed library groups, not a reconstruction of the selection strata.
+Footnote 8 of the retrospective ESS3 Basic Information Document (printed p. 13) defines an ESS1 small town as having fewer than 10,000 people using 2007 census estimates.
+That citation is scoped to ESS1 here.
 
 * 2026-11-26 -- Held W2-W5 sale export cards (GH #824)
 
