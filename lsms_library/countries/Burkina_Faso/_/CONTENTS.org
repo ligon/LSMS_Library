@@ -1757,8 +1757,8 @@ PDFs (=bfa_ehcvm1_nomenclature_vague{1,2}.pdf=) are still not held.
 
 Measured on =s16b_me_bfa2018.dta=:
 - *All 602 code-21 rows are vague 2* (0 in vague 1), against 11,425 / 11,452
-  applied rows per vague; 2,251 / 2,258 households.  So 21 is a slot the
-  vague-2 CAPI added, not part of the printed list.
+  applied rows per vague; 2,251 / 2,258 households. The released file
+  therefore carries code 21 only in Vague 2. Neither held workbook lists it.
 - When it appears, code 20 « Autres semences » falls from 649 rows (vague 1)
   to 234 (vague 2); 105 households report both 20 and 21 in vague 2.
 - 591 of the 602 are in unit code 2 (Kilogramme).
@@ -1791,6 +1791,22 @@ rows), and =crop_production= is unchanged (15,587 rows).  At the household
 an Arachide harvest.  Cache: =_/categorical_mapping.org= is a build input, so
 every Burkina hash moves.  Pinned by =tests/test_burkina_faso_seed_crop_labels.py=
 and =tests/test_burkina_faso_plot_inputs_identity.py=.
+
+*Later documentary corroboration (2026-11-28).* The public UEMOA Designer
+exports differ from the held Excel workbooks above. Annex D for the
+Q16B.02 roster in
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=286][Vague 1, PDF p.286]]
+does not list code 21. The corresponding
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=290][Vague 2, PDF p.290]]
+explicitly lists =21 Semences d'arachide= immediately before
+=20 Autres semences=. The public
+[[https://microdata.worldbank.org/catalog/4290/data-dictionary/F43][WB4290 v04 F43 dictionary]]
+for =s16bq01= still lists code 21 without a label. This supports the
+existing =Arachide= / =Seed= reading in this wave. It does not identify
+the deployed revision, bind v04 to the tracked v03 files, or identify
+which Vague 1 records in code 20 were groundnut. The original decision
+was data-validated and the historical workbook observations remain
+correct. No native records were read and no mapping or cache hash changes.
 
 
 Independent review of the identity repair at =3848778d0e8676c798883c11ea3e33fc88e8a591=
@@ -2960,11 +2976,19 @@ after the welfare file, and the =sample= hook in =2014/_/mapping.py= keeps the w
 unchanged and first, then appends one row per household the welfare file lacks.  As in
 Ethiopia, a household's item rows must agree before they are reduced, and nothing is guessed.
 
-*A gap in the hash, not fixed here.*  =local_tools._collect_file_paths_from_block= yields only
+*A gap in the hash at the time of #1464.*  =local_tools._collect_file_paths_from_block= yielded only
 the plain-string members of a =file:= list, so a member with a per-file override (the form the
-food file takes here, and =Cross_Section/...= in 2021-22) is not in =Wave._input_hash=.  A new
-release of the p1 food file would rebuild =food_acquired=, where it is a plain string, and not
-=sample=.  It is a framework matter, filed as GH #1510: 28 such entries in 9 wave files.
+food file takes here, and =Cross_Section/...= in 2021-22) was not in =Wave._input_hash=.  Updating
+the p1 food sidecar would have invalidated =food_acquired= on the ordinary cache path, because
+its declaration is a plain string, but not =sample=.  GH #1510 counted 28 such entries in nine wave files.
+
+*Resolved 2026-11-07 in PR #1601 (GH #1510).*  The dependency walker now follows the first key
+of a per-file override when that key is a string, matching =Wave.column_mapping=.  It does not interpret
+the override's variable mappings as source paths.  This covers the 2014 p1 source for =sample=
+and configured 2021-22 =Cross_Section/...= entries in the wave and country dependency hashes.
+The separate Data-relative prewarm resolver fix landed via PR #1610 (GH #1602).  Neither fix
+makes the Python script-literal scanner resolve paths built dynamically, or proves that a
+particular source release is available.
 
 *Why that file and not the logement one.*  Logement holds the same 10,800 households at
 household grain, but it has no =strate=, and the food file does.  The food file writes the
@@ -3337,6 +3361,49 @@ With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =surve
 
 *GH #1451, measured here, not served.*  The 176 bare 2018-19 rows (=Litre= / =Grand= 175, =Kg= / =Grand= 1) cannot be sized from this table: it, like the other three countries', holds =Kg= and =Litre= at =taille unique= only, and =Kg= and =Litre= stay on their labels, here too now that 2018-19 reads the table.  The 175 are =Jus de fruits= (130) and =Vinaigre /moutarde= (45), median 2.0 L, with no size-free row of the same product and unit to compare them with.  Serving them as =Litre (Grand)= needs the kg ladder to read a metric base under a size, which is =transformations.py=; see #1451.
 
+** 2026-11-28 -- GH #1451: published metric-size filters and separate weighing
+
+The own Burkina 2018–19 household Designer PDFs give the full Category
+Filters in Appendix F for spices and beverages:
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=291][Vague 1, PDF pp. 291–292]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=294][Vague 2, PDF pp. 294–295]].
+For a product present in =unitesTaillesValides=, the unit menu uses that
+product's listed units. The size menu then requires the exact product, unit
+and size combination. For a product absent from the table, the unit menu
+keeps its listed choices and the size filter looks for the selected unit
+and size across the whole lookup. The consumption size uses =7B.03b= as its
+unit. The last-purchase size uses =7B.07b= instead. The question pages for
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=109][Vague 1 (PDF pp. 109–112)]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=110][Vague 2 (PDF pp. 110–113)]]
+list category =03 Grand= before filtering. That list does not show whether
+=Grand= was offered for litres of a given product.
+
+The [[https://microdata.worldbank.org/metadata/export/4290/ddi][4290 v04 DDI]]
+lists code 101 in the consumption and purchase unit cards, F22/V770 and
+V776, with 6,054 and 4,784 occurrences but no explicit category label on
+those cards. The beverage question pages and =F54_V1743= in the 2018
+=ehcvm_nsu_conso_bfa2018= dictionary call 101 =Litre=. Size code 3 is =Grand=
+in the separate size
+cards, V771 and V777. These are marginal counts, not a unit-by-size
+cross-tabulation or a new measurement of the 176 earlier records. Product
+card V767 labels 125 as vinegar/mustard and 133 as fruit juice.
+
+The household PDFs are Designer exports generated in February 2020, not
+proof of the deployed version or of any lookup row. To adjudicate what was
+offered, obtain the exact =unitesTaillesValides= rows for the two passages,
+bound to the deployed questionnaire revision and matching release. The
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/102#page=9][separate 2016/17 NSU market instrument, PDF pp. 4 and 9]]
+records weight in grams, not category eligibility. The conversion table
+previously checked for #1452, =ehcvm_nsu_bfa2021=, supplies only size-free
+metric calibration. It is distinct from the 2018 NSU dictionary above.
+Neither a permitted =Grand= answer nor the size label itself establishes
+a physical conversion for a sized unit.
+
+Keep the ruled bare display and current conversion unchanged. A future
+display choice and a defensible size-specific factor are separate decisions.
+No survey rows, lookup payload, or calibration records were opened here.
+
+
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is
 separate from harvest s16cq12c. Its own released dictionary is 1 Epis, 2 Grain,
@@ -3382,6 +3449,38 @@ bump. =CONTENTS.org= is excluded from cache hashes; the shared audit entry
 points are excluded too. Exact metadata hash checks belong to the task receipt,
 not a claim that the country was rebuilt. Ledger:
 =.coder/ledger/1482-1485-quantity-diagnostics.md=.
+
+** Published household-input form validation and campaign wording (GH #1482)
+
+The public UEMOA catalogue 43 household Designer exports for
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=182][Vague 1, PDF p.182]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=185][Vague 2, PDF p.185]]
+both ask for the household's total amount of each listed input used during
+the rainy season at Q16B.03a. The answer is decimal and its printed check
+requires a positive value. Q16B.03b separately lists gram, kilogram, tonne,
+litre and cartload (codes 1–5). The household input roster is built from
+Q16B.02. The printed Q16B2 gate uses =s16Aq00==1= and =visite2==2=, the
+latter referring to the second household visit described on PDF p.9, not
+to the Vague 2 form. Gift Q16B.07 and purchase Q16B.09 are separate
+amount/unit pairs (Vague 1 PDF pp.183–184 and Vague 2 pp.186–187).
+The Appendix B checks at Vague 1 PDF p.267 and Vague 2 p.271 relate
+reported use to positive amounts in parcel Q16A.29. They do not
+establish that Q16B.03a must equal a sum of parcel amounts.
+
+The campaign substitution in both printed exports is =2018/2019=
+([[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=6][Vague 1, PDF p.6]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=6][Vague 2, PDF p.6]]).
+The public [[https://microdata.worldbank.org/catalog/4290/data-dictionary/F43][WB4290 v04 household input dictionary]]
+instead describes =s16bq03a= as using =2017/2018=. This is a discrepancy
+between published documents, not evidence of the campaign shown in a
+deployed instrument or a byte comparison with the library's v03 source.
+
+The inspected exports do not give a tonne-specific upper limit or scale
+rule for Q16B.03a. The dictionary's display decimals do not establish a
+storage convention. Confirm the actual fielded build and campaign binding,
+unit-specific entry instructions, and any changes before release before
+interpreting the magnitudes. Keep existing quantities and units and the
+report-only Site Q diagnostic. This check read no household records.
 
 * 2026-11-09 -- GH #1437: own2021 printed finished-harvest route confirmed
 
