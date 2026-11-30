@@ -305,14 +305,37 @@ def _raw(rel):
     return df
 
 
+def _restored_ihs5_harvest(index, wave):
+    """The historical cohort admitted by #1810, not the named IHS6 slot."""
+    match = ((wave == '2019-20') & (index.get_level_values('crop') == '49')
+             & (index.get_level_values('production_obs') == 'reported:G:49'))
+    return pd.array(match, dtype='boolean').fillna(False).to_numpy(dtype=bool)
+
+
+def _ihs5_quantities_by_coordinate(q):
+    # Both the raw cross-section and its served copy use the current cs-19-
+    # household ID and garden/plot key. Keep repeated values rather than
+    # summing again, so offsetting changes or a wrong-source row cannot pass.
+    rows = q.rename('Quantity').reset_index()[['i', 'plot_id', 'Quantity']]
+    rows = rows.astype({'i': 'string', 'plot_id': 'string'})
+    assert rows['i'].str.startswith('cs-19-', na=False).all()
+    return rows.sort_values(['i', 'plot_id', 'Quantity']).reset_index(drop=True)
+
+
 @pytest.mark.requires_s3
 class TestDelivered:
     @pytest.mark.parametrize('wave', WAVES)
     def test_blank_harvests_are_na_and_recorded_zeros_stay(self, crop_production, wave):
         q = crop_production.xs(wave, level='t')['Quantity']
-        assert int(q.isna().sum()) == HARVEST_NA[wave]
-        assert int((q == 0).sum()) == HARVEST_ZERO[wave]
-        assert float(q.sum()) == pytest.approx(HARVEST_SUM[wave], abs=1e-6)
+        restored = _restored_ihs5_harvest(q.index, wave)
+        assert int(restored.sum()) == (66 if wave == '2019-20' else 0)
+        # All 66 report an amount. The raw-module oracle checks the values
+        # and recorded zeros of the added cohort independently.
+        assert q[restored].notna().all()
+        legacy = q[~restored]
+        assert int(legacy.isna().sum()) == HARVEST_NA[wave]
+        assert int((legacy == 0).sum()) == HARVEST_ZERO[wave]
+        assert float(legacy.sum()) == pytest.approx(HARVEST_SUM[wave], abs=1e-6)
 
     @pytest.mark.parametrize('wave', WAVES)
     def test_seed_quantity_and_purchases(self, plot_inputs, wave):
@@ -431,10 +454,16 @@ class TestRawOracle:
                 c = (pd.to_numeric(df['ag_g13c'], errors='coerce').map(cond).fillna(UNK)
                      if mod == 'g' else pd.Series(UNK, index=df.index))
                 u = pd.to_numeric(df['ag_g13b' if mod == 'g' else 'ag_p09b'], errors='coerce').map(unit)
+                label = code.map(crop)
+                # Only the IHS5 cross-sectional G source admits unnamed
+                # native 49. It is not a general crop-label mapping.
+                if (wave == '2019-20' and mod == 'g'
+                        and half['g'].startswith('2019-20/Data/Cross_Sectional/')):
+                    label = label.mask(native.eq(49) & label.isna(), '49')
                 parts.append(pd.DataFrame({
                     'i': half['hh'](df, format_id),
                     'plot_id': half['plot' if mod == 'g' else 'pplot'](df, format_id),
-                    'crop': code.map(crop), 'u': u.fillna('<NA>'), 'condition': c,
+                    'crop': label, 'u': u.fillna('<NA>'), 'condition': c,
                     # The module and its code before the perennial offset (#1373).
                     'production_obs': f'reported:{mod.upper()}:' + native.astype('Int64').astype('string'),
                     'Quantity': pd.to_numeric(df['ag_g13a' if mod == 'g' else 'ag_p09a'],
@@ -446,8 +475,20 @@ class TestRawOracle:
             'Quantity'].sum(min_count=1)
         q = crop_production.xs(wave, level='t')['Quantity']
         assert len(exp) == len(q)
-        assert int(exp.isna().sum()) == int(q.isna().sum()) == HARVEST_NA[wave]
-        assert int((exp == 0).sum()) == int((q == 0).sum()) == HARVEST_ZERO[wave]
+        raw49 = _restored_ihs5_harvest(exp.index, wave)
+        served49 = _restored_ihs5_harvest(q.index, wave)
+        assert int(raw49.sum()) == int(served49.sum()) == (66 if wave == '2019-20' else 0)
+        raw_legacy, served_legacy = exp[~raw49], q[~served49]
+        assert raw_legacy.isna().sum() == served_legacy.isna().sum() == HARVEST_NA[wave]
+        assert (raw_legacy == 0).sum() == (served_legacy == 0).sum() == HARVEST_ZERO[wave]
+        assert exp[raw49].notna().all() and q[served49].notna().all()
+        assert (exp[raw49] == 0).sum() == (q[served49] == 0).sum()
+        assert float(exp[raw49].sum()) == pytest.approx(float(q[served49].sum()), abs=1e-6)
+        if wave == '2019-20':
+            pd.testing.assert_frame_equal(
+                _ihs5_quantities_by_coordinate(exp[raw49]),
+                _ihs5_quantities_by_coordinate(q[served49]),
+                check_dtype=False, check_exact=False, rtol=0, atol=1e-6)
         assert float(exp.sum()) == pytest.approx(float(q.sum()), abs=1e-6)
         # Each native code keeps its own harvest: nothing moves between codes
         # that share a preferred label.  (Keyed on the code, not on `i`: the
