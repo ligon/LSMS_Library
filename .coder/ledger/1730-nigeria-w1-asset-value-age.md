@@ -99,7 +99,11 @@ Served W1 rows (38,947) and keys stay unchanged; `Quantity` stays the grid's.
 - Editing W1 `data_info.yml`, `mapping.py` or removing `2010-11.py` moves the
   input hash of every table the `2010-11` folder builds, both quarters
   (`country.py:1568-1576`), and so every Nigeria L2-country table hash that
-  folds a W1 wave (CLAUDE.md "Derived Values", PR #900 note).
+  folds a W1 wave (CLAUDE.md "Derived Values", PR #900 note).  Measured
+  (`Wave._input_hash` / `Country._table_cache_hash`, base vs candidate): 48
+  of 240 Nigeria wave hashes move (all 24 tables of 2010Q3 and 2011Q1; none
+  of the other eight quarters) and 24 of 24 country hashes; the
+  `data_scheme.yml` comment adds nothing to either count.
 
 ## §5 Reuse decision
 
@@ -121,3 +125,29 @@ Served W1 rows (38,947) and keys stay unchanged; `Quantity` stays the grid's.
 
 ---
 ### Phase 3 — verification (fill at task end)
+Measured at `b719ca305` in private empty roots, cold then warm, against
+base `44a92158d` built the same way; oracle = the two raw files read
+directly, no hook imported.
+
+- W1 `assets` `dfs:` block (`2010-11/_/data_info.yml`) — OK (§2, §5): W2's
+  declaration shape; `merge_how: left` serves exactly the 38,947 base keys,
+  `Quantity` equal to base and to `s5q1`.
+- `mapping.py:assets` — OK (§5): reduces nothing (58,274 per-unit rows
+  reach Site 1); `Value` non-NA on exactly the 36,301 exact-count fully
+  priced keys and equal to the oracle sum on each (N556,361,810).  Not
+  REINVENTION: the sum and the Age selection stay in core
+  (`country.py:10919, 10951`); the hook only blanks, orders and drops.
+- W1 `Age` — OK (§4): served on 37,160 keys, equal on every key to the
+  oracle's first reported age by `item_number` (unit 1's on all but 8);
+  the same rule measured for W2 on all 39,678 roster keys.  No mean (§3).
+- Site 1 audit — OK (§4): new W1 report, 12,447 destroyed of 58,274 in
+  6,178 keys, reproduced independently from the raw files; replayed warm.
+  The two W1 `NullReadWarning`s are gone; W2's report is unchanged.
+- Other waves — OK: 2012Q3, 2015Q3, 2018Q3 frame-equal to base; Feature
+  (`Feature('assets')(['Nigeria'])`) assembles 432,659 rows, non-W1 rows
+  equal to base; cold == warm (and == `assume_cache_fresh`, measured on the
+  candidate one docstring edit before `b719ca305`, whose frames equal it); a
+  cold or warm `assets(waves=['2011Q1'])` answers 0 rows with the three
+  columns.
+- Removal of `2010-11.py` — OK (§2): one module defines `assets`
+  (`tests/test_gh1730_nigeria_w1_assets.py`).
