@@ -176,6 +176,10 @@ Data Scheme:
     # (hhid,item_cd,item_seq) = 0 -- item_seq is precisely the level the
     # canonical (t,i,j) grain drops.)  W1/W3/W4 have no such roster and are
     # already unique on (t,i,j).
+    # [2026-12-01, GH #1730: W1 DOES have one, sect5b_plantingw1 (`item_number`
+    # 1..n), and its per-unit rows now reach this collapse as W2's do; Value
+    # is kept only on keys whose unit count equals the grid's and whose units
+    # are all priced (2010-11/_/mapping.py:assets).  W3/W4 remain unique.]
     #
     # Core collapses the per-unit rows with groupby().first(), which keeps unit
     # #1 and DISCARDS the rest.  MEASURED (2026-07-13, LSMS_NO_CACHE=1):

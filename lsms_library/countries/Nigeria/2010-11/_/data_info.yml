@@ -11,18 +11,55 @@ Wave: 2010-11
 # state/lga/ea `v`, GH #323, and the `moved-{hhid}` singleton are unchanged).
 
 assets:
-    # GH #1562: read ONCE, under the post-planting quarter its file belongs to.
+    # GH #1562: read ONCE, under the post-planting quarter its files belong to.
     # This folder is read once per round, so an unpinned block was served under
     # both quarters (the shocks defect; individual_education pins the same way).
-    file:
-        - Post Planting Wave 1/Household/sect5_plantingw1.dta:
-            t: '2010Q3'
-    idxvars:
-        t: hhid
-        i: hhid
-        j: item_cd
-    myvars:
-        Quantity: s5q1
+    # Both sub-frames carry the pin, as in 2012-13, so the merge on t lines up.
+    #
+    # GH #1730 (ruling @ligon 2026-12-01): W2's shape.  df_qty is the household
+    # x asset grid (Quantity, unchanged); df_detail is the PER-UNIT roster, one
+    # row per unit numbered by item_number, with its age (s5q3) and resale
+    # amount (s5q4).  `merge_how: left`: the grid decides which keys exist, so
+    # the 180 detail-only keys are not added (W2's grid lists every item, so
+    # its outer merge never had to decide).  The per-unit rows reach the
+    # canonical (t, i, j) collapse, which sums Value and keeps one unit's Age,
+    # as it does for W2.  mapping.py:assets restricts Value to the keys whose
+    # unit count equals the grid count and whose every unit is priced, orders
+    # each key's units by item_number, and drops `_item_number`, which is read
+    # only for that.
+    dfs:
+        - df_qty
+        - df_detail
+    df_qty:
+        file:
+            - Post Planting Wave 1/Household/sect5_plantingw1.dta:
+                t: '2010Q3'
+        idxvars:
+            t: hhid
+            i: hhid
+            j: item_cd
+        myvars:
+            Quantity: s5q1
+    df_detail:
+        file:
+            - Post Planting Wave 1/Household/sect5b_plantingw1.dta:
+                t: '2010Q3'
+        idxvars:
+            t: hhid
+            i: hhid
+            j: item_cd
+        myvars:
+            Age: s5q3
+            Value: s5q4
+            _item_number: item_number
+    merge_on:
+        - i
+        - j
+    merge_how: left
+    final_index:
+        - t
+        - i
+        - j
 
 shocks:
     # GH #1562 (ruling 2026-11-13).  Read ONCE, under the post-harvest quarter
