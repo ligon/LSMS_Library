@@ -4140,25 +4140,37 @@ same minimum and maximum for both variables (F59 V2672: 0 / 27,000; F60 V2691: 0
 and declares no category, valid or invalid range for either.  Neither variable carries a
 value label in the file.
 
-| variable | universe | answered | > 0 | 0, beside a positive quantity | code | served | kg |
-|----------+----------+----------+-----+-------------------------------+------+--------+----|
-| =s16cq16c= | 8,476 crop lines | 116 | 108 | 8 (all 8) | none | 108 | 75,417 |
-| =s16dq05c= | 1,548 sales (6,603 crop records) | 1,548, and 0 off a sale | 1,537 | 11 (all 11) | 9999 on 4 | 1,533 | 1,827,152.8 |
+| variable | universe | answered | > 0 | 0 (no answer) | code 9999 | served | kg |
+|----------+----------+----------+-----+---------------+-----------+--------+----|
+| =s16cq16c= | 8,476 crop lines | 116 | 108 | 8, each beside a positive =s16cq16a= | none | 108 | 75,417 |
+| =s16dq05c= | 1,548 sales (6,603 crop records) | 1,548, and 0 off a sale | 1,537 | 11, each on a sale | 4 | 1,533 | 1,827,152.8 |
 
-- *Eligibility is #1711's.*  A 0 beside a positive quantity is no answer, not a harvest or sale
-  of nothing: NA (=data_info.yml=, =Quantity_kg= / =Quantity_sold_kg= notes).  No answer is
-  negative.  Each of the 11 sold zeros has a positive sale value too.
-- *=s16dq05c= = 9999 is this module's own "don't know" code, unlabelled.*  Masked, as Niger's
-  unlabelled rainy 9999 is (ruled 2026-11-12, "Sold-kg details" (b)): =s16d= writes 9999 in
-  =s16dq05a= (3 sales), =s16dq02a= and =s16dq03a= too, and the DDI's maximum for =s16dq02a= is
-  9999; two of the four records carry another 9999; each would be 9999 kg sold as 20 or 5
-  Yorouba plates, 4 Tine or 5 of bare UML 31, worth 7,500 to 20,000 FCFA, where a Yorouba
-  sale is a median 3 kg per plate; the next value down is 8,000 and the column runs on to
-  192,000 above it.  One value to remove to reverse it (=mapping.SOLD_KG_CODES=).  =s16cq16c=
-  holds no all-nines value and is served as recorded.  /The coordinator is asked to confirm
-  the code reading./  The other 9999s are outside this ruling and served as before:
-  =s16dq05a= on 3 sales (=Quantity_sold=), =s16dq02a= on 17 and =s16dq03a= on 2 records,
-  which reach 3 of the 3,958 =harvest-from-dispositions= totals.
+- *Eligibility is #1711's.*  A 0 is no answer, not a harvest or sale of nothing: NA
+  (=data_info.yml=, =Quantity_kg= / =Quantity_sold_kg= notes).  For the harvest, a 0 beside a
+  positive quantity (8 lines).  For the sale, a 0 on a sale, a record with a positive sold
+  quantity or a positive value (11 sales, every one with a positive value): 9 of them sit
+  beside a positive sold quantity, Mali's and Niger's wording, and 2 beside a sold quantity
+  coded 9999, itself NA (below), whose value still makes them sales.  No answer is negative.
+- *9999 is the module's "don't know" code, NA in every =s16d= quantity* (ruling @ligon
+  2026-12-01, "Mask 9999 throughout s16d"; the treatment of Niger's ruled 9999, 2026-11-12,
+  "Sold-kg details" (b)).  Neither the file nor the DDI labels it.  It is on =s16dq02a=
+  (consumed, 17 records; the DDI's maximum for the field is 9999), =s16dq03a= (given, 2),
+  =s16dq05a= (sold, 3), =s16dq05c= (sold kg, 4) and =s16dq18= (the expected unit PRICE, 16, read
+  by no builder).  =s16dq13a= and =s16dq17a=, the other quantities, and the values =s16dq06=
+  and =s16dq10= hold none.  The quantities are the DDI's continuous two-decimal
+  "quantité" answers and the kg (=mapping.S16D_QUANTITIES=); each is read through one mask
+  (=mapping.S16D_CODES=, one value to remove to reverse it).  The sold kg at 9999 would be
+  9999 kg sold as 20 or 5 Yorouba plates, 4 Tine or 5 of bare UML 31, worth 7,500 to 20,000
+  FCFA, where a Yorouba sale is a median 3 kg per plate; the column's next value down is
+  8,000.  =s16cq16c= holds no all-nines value and is served as recorded.
+- *What the mask serves.*  =Quantity_sold= is NA on the 3 coded sales (=Aubergine= and two
+  =Tomate=, all sold in =Unité=), which stay sales by their value; =Value_sold= and =Unit_sold=
+  are unchanged.  A household-crop with a coded disposition (18 records) gets no
+  =harvest-from-dispositions= total, because a sum missing a part is not the harvest: that
+  removes 3 totals, 9,999 and 10,003 =Unité= of =Coton= and 19,998 =Unité= of =Aubergine=,
+  each on a single line, which keeps its row with no =Quantity=, =u= back to =Unknown= and the
+  key dropped (3,958 -> 3,955 totals).  Masking the code and summing the other dispositions
+  would instead have derived 14 new totals, each missing a part the household reported.
 - *Every positive harvest kilogram is on an unfinished line with a recorded quantity* (0 on the
   7,663 finished lines, 0 without =s16cq16a=), so all 108 keep =harvest-to-date=: the kilograms
   cover what =Quantity= covers, the part harvested so far.  The builder refuses unfinished
@@ -4191,12 +4203,16 @@ added rows are PARTIAL harvests over the whole plot's area, keyed =harvest-to-da
 yields.  =Quantity_sold_kg= has no automatic consumer: =median_price_valuation= takes it only
 as an explicit =kg_qty=.  Its price-support effect is not measured here.
 
-*Measured* cold and warm in private roots, base =44a92158d= against =26f987d15=: 24,705 rows
-before and after, index equal; 2018-19 is =assert_frame_equal= to base once the two new
-columns (all NA there) are dropped; 2021-22 is frame-equal to base once the two new columns and
-=Derivation= are dropped, and =Derivation= moves on 1,620 rows, only by an added key.
-=Feature('crop_production')(['Burkina_Faso'])= assembles, 24,705 rows.
-=tests/test_burkina_faso_2021_crop_kg.py= reads each column against its source line by line.
+*Measured* cold and warm in private roots, base =44a92158d= against =ee83d15b0=: 24,705 rows
+before and after, 9,118 in 2021-22.  2018-19 is =assert_frame_equal= to base once the two new
+columns (all NA there) are dropped.  In 2021-22, against base on the index without =u=: =u= and
+=Quantity= move on the 3 coded totals, =Quantity_sold= on the 3 coded sales, and =Derivation=
+on 1,621 rows (a kilogram key added on 1,620; =harvest-from-dispositions= removed on the 3, one
+of which then carries no key); no other value moves.  The kilogram columns, =harvest_kg= and
+=yield_kg= are the same with and without the s16d mask (=26f987d15= against =ee83d15b0=): the
+three =Unité= totals had no kilogram factor.  =Feature('crop_production')(['Burkina_Faso'])=
+assembles, 24,705 rows.  =tests/test_burkina_faso_2021_crop_kg.py= reads each column against
+its source line by line, and each sale one to one by (grappe, menage, crop code).
 
 *Cache.*  =2021-22/_/mapping.py= and =_/data_scheme.yml= are build inputs: all 25 Burkina
 country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 2014 wave hash,
