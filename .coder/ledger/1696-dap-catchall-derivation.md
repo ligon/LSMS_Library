@@ -99,4 +99,26 @@ Senegal 2021-22 (no pickle) sets `input = Input_native` on code 6
 
 ---
 ### Phase 3 — verification
-(filled at task end)
+- `_NITROGEN_CONTENT['dap et autres engrais inorganiques'] = 0.18`
+  (`transformations.py:6870`) — OK (anchored on §2 `_NITROGEN_CONTENT`, §5):
+  an exact key with its citation, as the #1106 / #1445 keys; equals the `dap`
+  share by test; no normalisation change, so no other label resolves to it
+  (near-miss and Guinea-Bissau labels pinned unmatched).
+- `_ASSUMED_NITROGEN_SHARES` (`:6884`) — OK (§3 basis vocabulary): `basis` is
+  in `derivations.BASES` (`modelling-choice`) with the ruling as `evidence`,
+  the `lsms_library/derivations.yml` form; not a registry entry, because the
+  output is a read-time derived table (§3, `docs/guide/derivations.md:372`).
+- `_assumed_nitrogen_record` (`:7022`) — OK (§4 `_nitrogen_shares` pinned):
+  repeats `_nitrogen_shares`' one-line key resolution instead of changing that
+  helper, because the Mali adapter test AST-extracts `_nitrogen_shares` with
+  only `_normalise_input_label` in scope and the #1190 baseline test execs the
+  old `nitrogen_kg` body against it. Field names after `unknown_plot_excluded`.
+- `nitrogen_kg` record (`:7310`, `:7327`) — OK (§4 #1190 exact-attrs pin):
+  attached only when non-empty, so every result without the literal label,
+  the six relabelling countries included, keeps exactly its attrs.
+- `fertilizer_rate` forward (`:8781`, `:8905`) — OK (§2 `harvest_kg`
+  `derivations` forward): N basis only; the product basis applies share 1.0,
+  which is product mass, so nothing is recorded and `attrs == {}` holds.
+- Re-pinned `test_full_dap_catchall_..._own_literal_key` — OK (§4): the
+  pre-ruling hold it encoded is reversed by the 2026-12-01 ruling; the
+  re-pin keeps its "never normalises to pure DAP" half.
