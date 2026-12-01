@@ -1,5 +1,20 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* PR queue completed on 2026-12-01 05:24 UTC
+
+The hosted =development= head is =633cb9e1155935cad2e196612ee0752cdff2da18= after PR #1895, which landed the pinned Burkina Panel relocation, adopted plot-actor design and docs-only CI bootstrap.
+The final protected run 46553585852 passed 19,556 tests, with no failures or errors.
+The live repository has no open PRs, and all 99 original queue entries have a verified disposition (95 merged, four closed separately).
+The original six-PR Malawi integration #1875 remains in development with all six source PRs merged.
+Issues #1276 and #862 were updated and remain open for the unfinished Cross_Section work and the separately gated Uganda pilot.
+The docs-only policy is deployed on development, and a subsequent eligible hosted fast-path run has not yet been observed.
+
+No implementation or release action remains authorized for this queue.
+The original queue audit, exact landing result and tracker readback are under =/global/scratch/fsa/fc_jevons/ligon/isa-pr-review-2026-11-28.ae1QlOvH/burkina-design-docs-fixed.UbgJOrzv=.
+The durable campaign reports are under =/global/scratch/fsa/fc_jevons/ligon/isa-pr-review-2026-11-28.ae1QlOvH=.
+This handoff is for the shared mirror only and is not a GitHub change.
+
+
 * Current task -- 2026-10-22T22:03:17.321841+00:00
 
 LATEST USER AUTHORIZATION OVERRIDES OLDER HUMAN-ONLY MERGE RULES: user said "Let's delegate to an agent the job of checking for consistency of the outstanding PRs and merging those", then clarified "merging to development, that is". Do not ask again for merge permission. Dedicated malawi_1209 assigned actual live32 implementation PR consistency/integration/merge job, own NEW W/isa-pr-integration-20261022 and C/isa-pr-merge-20261022. Read all exact liveheads/bases/dependencies/CI, acceptance qualifications and applicable country CONTENTS, isolate integration from actual GitHub development. Test meaningful offline unit/portability/affectedregressions in privateguarded mountedruntime,≤8loadfileworkers/BLASOMP_MKL_BUILD1/exactidentities, no genuine acquisition/sharedcacheflags/builds without bounded plan. Direct dependency-ordered GitHub merge commits with expected_head_sha authorized; preserve ancestry, retarget child todevelopment onlyafterprerequisitecontent/freshdiff. No squash/rebase/forcepush/branchdelete/unattendedautomerge. Routine additive mechanical conflict resolution+meaningfultests/freshCI authorized; semanticconflicts/failingchecks stayopenwithreasons. Tracker1170 docsbranch remains ROOT-OWNED/LIVE: leaveopen untilrootfreezescheckpoint. Rootcampaignbranch untouchedbymerger. Agent will record exact mergeSHA/readback/currentdevelopmenttip and report progress. Tracker1170 latest authorization prepend exactreadback. Do not apply historical "never merge" restrictions to these newly authorized merges.
