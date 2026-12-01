@@ -5287,3 +5287,17 @@ Among those W1 lines, seven answer No and two are blank at Q14.
 In both rounds together, 11 lines with positive main and other pairs and both units use different original unit codes.
 One of those pairs has the same harmonized label despite different native units.
 Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
+
+* 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
+
+Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
+post-planting plot area moved onto the harvest round by =area_t=
+(=transformations.pp_ph_area_t=), as W4 and W5 must, so one area route serves
+all five waves.  The W1-W3 post-harvest rounds' own plot areas (GH #587, merged
+in #1690) stay served on =plot_features= as an alternative, not the default.
+Never sum the two: =yield_kg= refuses an =area_t= target round that
+=plot_features= already serves (=transformations._area_on_harvest_rounds=), so
+pass the post-planting rows only, as the =pp_ph_area_t= docstring example does
+(run as printed by =tests/test_gh1460_yield_area_t.py::TestTheDocumentedExample=).
+No served table or hash changes; the historical 17,751-yield figure is not
+rechecked here.

@@ -6283,15 +6283,17 @@ def pp_ph_area_t(country):
         pairs = pp_ph_area_t(c)
         t = pf.index.get_level_values('t')
 
-        # Post-planting area moved onto the harvest round: W1-W5.
+        # The default: post-planting area moved onto the harvest round, W1-W5.
         moved = yield_kg(cp, pf[t.isin(pairs)], area_t=pairs)
 
-        # W1-W3's own post-harvest area.  W4 and W5 serve none.
+        # An alternative for W1-W3 only: their own post-harvest area.
         ph = ['2011Q1', '2013Q1', '2016Q1']
         direct = yield_kg(cp, pf[t.isin(ph)])
 
-    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1).  Which of the two W1-W3
-    should use is not settled (GH #1701).  Do not sum the two areas.
+    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1), so it is the default
+    for every wave, W1-W3 included (GH #1701, ruled 2026-12-01): one area route
+    keeps the five waves comparable.  ``direct`` stays available for W1-W3 as
+    an alternative, not the default.  Do not sum the two areas.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design
