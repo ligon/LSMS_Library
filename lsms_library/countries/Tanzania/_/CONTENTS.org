@@ -3465,11 +3465,29 @@ the issue on 2026-11-25.
     among the ruling's 17 families. The eighth, =0218-001= (four households,
     former head present as a non-head in a split-off), is outside the 238-pair
     cohort only because its split-offs carry a frame =clusterid=. The rule as
-    worded covers it. The 8 moved links are listed below.
-  - 6 have no ORIGINAL household; every member is a split-off (3 former heads
-    absent, 3 present as non-heads). They keep the first cover row because the
-    ruling names no household for them. This remains open.
-  - A family with more than one ORIGINAL household is refused (none observed).
+    worded covers it, and a second ruling the same day kept it ("keep 0218").
+    The 8 moved links are listed below.
+  - 6 have no ORIGINAL household; every member is a split-off. Second ruling,
+    2026-12-01: "Former head's household". Where the former head is observed,
+    the household holding them takes the canonical id; where not, the first
+    cover row keeps it. The former head is the roster person whose OWN previous
+    household is the family's =y4_hhid= and whose =hh_b06= is 1. The individual
+    panel key places the same three people in the same households.
+    | family   | canonical id       | holder       | why                                         |
+    |----------+--------------------+--------------+---------------------------------------------|
+    | 0627-001 | 17040230010020-s02 | 0627-001-001 | former head there (SPOUSE)                  |
+    | 0684-005 | 0684-005           | 0684-005-001 | former head there (SON/DAUGHTER)            |
+    | 0687-006 | 0687-006           | 0687-006-001 | former head there (SPOUSE)                  |
+    | 0129-004 | 0129-004           | 0129-004-003 | no former head observed; first cover row    |
+    | 0448-002 | 0448-002           | 0448-002-002 | no former head observed; first cover row    |
+    | 0684-001 | 18060110010040     | 0684-001-002 | no former head observed; first cover row    |
+    In all three observed cases the former head is in household -001, which is
+    also the first cover row, so the second ruling moves no key. The rule is
+    recorded in =original_household_fallback= so that a later release where the
+    two differ follows it.
+  - Refused rather than resolved (none observed): a family with more than one
+    ORIGINAL household, and a family with no ORIGINAL household whose former head
+    lives outside it.
 - The 238 split-off/frame pairs moved from frame 218 / split 13 / neither 7 to
   228 / 6 / 4. All 20 fallback pair occurrences (17 families) now link the frame
   household. The other 218 pairs are unchanged.

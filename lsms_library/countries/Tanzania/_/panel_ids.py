@@ -11,6 +11,8 @@ Tanzania needs bespoke handling:
    In 2019-20, when no household's current head was previous member 1 (the
    former head is absent, or present but no longer head), the ORIGINAL
    household (hh_a10) inherits instead of the first cover row (GH #1497).
+   A family with no ORIGINAL household gives it to the household holding the
+   former head, if one is observed, and otherwise to the first cover row.
 3. 2020-21 links to 2014-15 (refresh panel), not to 2019-20 (extended panel).
 
 Importing this file reads and writes nothing; `make panel-ids` runs it as a
@@ -53,26 +55,33 @@ def original_household_fallback(linkage, cover_df, roster_df, current_id, previo
     takes it instead.  The first-cover-row household becomes a new household.
 
     A family the helper head-tracked is left alone.  A fallback family with no
-    ORIGINAL household (every member a split-off) keeps the first cover row: the
-    ruling names no household for it.  One with more than one ORIGINAL household
-    is refused rather than resolved.
+    ORIGINAL household (every member a split-off) follows the second ruling of
+    2026-12-01, "Former head's household": the household holding the former head
+    takes the canonical ID where one is observed, and otherwise the first cover
+    row keeps it.  The former head is the roster person whose OWN previous
+    household is the family's ``previous_id`` and whose ``prev_member_var`` is 1:
+    a person-level key, because people from different previous households can
+    share a current household.  Every NPS4 head is member 1.  These are refused
+    rather than resolved: a family with more than one ORIGINAL household, and a
+    family with no ORIGINAL household whose former head is observed outside it.
 
     Args:
         linkage: ``_map_with_head_tracking(cover_df, roster_df, current_id,
             previous_id, head_var, prev_member_var)``, columns ``i``/``previous_i``.
-        cover_df, roster_df: the frames the helper was given, with labels.
+        cover_df, roster_df: the frames the helper was given, with labels.  The
+            roster also carries ``previous_id``, each person's own previous household.
         head_var, prev_member_var: default to the helper's own defaults; pass
             whatever the helper was given.
 
     Returns:
         ``(linkage, decisions)``: the linkage with each moved row's ``i``
         replaced in place, and one row per fallback family (``previous_i``,
-        ``first``, ``original``, ``selected``, ``rule``).
+        ``first``, ``original``, ``former_head``, ``selected``, ``rule``).
 
     Raises:
         ValueError: on an ``hh_a10`` label outside ORIGINAL/SPLIT-OFF, a family
-            with several ORIGINAL households, or a helper selection this function
-            does not reproduce.
+            refused as above, or a helper selection this function does not
+            reproduce.
     """
     status = cover_df[original_var].astype('string').str.strip()
     unknown = set(status.dropna()) - {ORIGINAL, SPLIT_OFF}
@@ -88,6 +97,12 @@ def original_household_fallback(linkage, cover_df, roster_df, current_id, previo
     merged = pd.merge(cover_df[[current_id, previous_id]].dropna(), heads, on=current_id, how='left')
     splits = merged[merged.duplicated(subset=[previous_id], keep=False)]
 
+    # Where each previous household's former head (member 1) lives now.
+    former = roster_df[roster_df[prev_member_var] == 1.0][[current_id, previous_id]].dropna()
+    holders = {}
+    for hh, prev_val in zip(former[current_id], former[previous_id]):
+        holders.setdefault(format_id(prev_val), []).append(format_id(hh))
+
     linkage = linkage.reset_index(drop=True).copy()
     decisions = []
     for prev_val, group in splits.groupby(previous_id):
@@ -101,18 +116,25 @@ def original_household_fallback(linkage, cover_df, roster_df, current_id, previo
         originals = [h for h in members if is_original.get(h, False)]
         if len(originals) > 1:
             raise ValueError(f'{prev}: {len(originals)} ORIGINAL households; GH #1497 names one')
+        holder = holders.get(prev, [])
         if originals:
             selected, rule = originals[0], 'original_household'
+        elif holder:
+            if len(holder) != 1 or holder[0] not in members:
+                raise ValueError(f'{prev}: former head observed in {holder}, not in one '
+                                 f'household of the family; GH #1497 does not cover it')
+            selected, rule = holder[0], 'former_head_household'
         else:
-            selected, rule = members[0], 'first_cover_row_no_original'
+            selected, rule = members[0], 'first_cover_row_no_former_head'
         linkage.at[row[0], 'i'] = selected
         decisions.append({'previous_i': prev, 'first': members[0],
                           'original': originals[0] if originals else None,
+                          'former_head': holder[0] if len(holder) == 1 else None,
                           'selected': selected, 'rule': rule})
     if linkage['i'].duplicated().any():
         raise ValueError('a household is linked twice')
     return linkage, pd.DataFrame(decisions, columns=['previous_i', 'first', 'original',
-                                                     'selected', 'rule'])
+                                                     'former_head', 'selected', 'rule'])
 
 
 def chain(all_linkage):
