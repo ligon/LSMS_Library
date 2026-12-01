@@ -3891,7 +3891,9 @@ Niger, whose rows were already =string= (red team delta review).
 
 *Not served, for want of a ruling that names this country*: =s16cq16c= as =Quantity_kg= (108
 rows; the #1436 survey-kg ruling is Mali's and Niger's) and =s16dq05c= as =Quantity_sold_kg=
-(1,537 sales; the 2026-11-12 sold-kg ruling names Niger and Mali).  =harvest_month= has no
+(1,537 sales; the 2026-11-12 sold-kg ruling names Niger and Mali).  /Decided 2026-12-01 (GH
+#1722, "serve both kilogram fields"): both are served; see "2021-22 crop_production: the survey
+and sold kilograms" at the end of this file./  =harvest_month= has no
 source in either file and stays NA, as in 2018-19.
 
 *Measured* cold in private roots, base =f138a3d61= against the branch at =02c716c09= (job
@@ -4121,3 +4123,82 @@ it does not, the build refuses rather than serving the old word.  No build, row 
 release check was run.  Cache: =2021-22/_/mapping.py= and the wave script are build inputs,
 so one Burkina re-warm; no other country, no framework fingerprint.  Ledger:
 =.coder/ledger/1723-burkina-crop-display-aliases.md=.
+
+* 2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)
+
+*Ruling (@ligon, 2026-12-01): "serve both kilogram fields".*  2021-22 =crop_production= now
+serves =s16cq16c= as =Quantity_kg= and =s16dq05c= as =Quantity_sold_kg=, both TOTALS, both read
+as Mali's and Niger's are (GH #1436; GH #1560 / PR #1711).  It answers the "Not served"
+paragraph of the 2026-11-13 section.  2018-19 is untouched: there the name =s16cq16c= is the
+SOLD product's state (the 2026-11-07 entry), so the wiring is in =2021-22/_/crop_production.py=
+only.
+
+*The held release, checked before wiring.*  6224, v01 by content (the #1276 ruling of the same
+day keeps it): =s16c_me_bfa2021.dta= (md5 =98820dee...=, 9,594 rows) and =s16d_me_bfa2021.dta=
+(md5 =0e53576e...=, 7,767 rows).  The public 6224 DDI (v06) gives the same case counts and the
+same minimum and maximum for both variables (F59 V2672: 0 / 27,000; F60 V2691: 0 / 192,000),
+and declares no category, valid or invalid range for either.  Neither variable carries a
+value label in the file.
+
+| variable | universe | answered | > 0 | 0, beside a positive quantity | code | served | kg |
+|----------+----------+----------+-----+-------------------------------+------+--------+----|
+| =s16cq16c= | 8,476 crop lines | 116 | 108 | 8 (all 8) | none | 108 | 75,417 |
+| =s16dq05c= | 1,548 sales (6,603 crop records) | 1,548, and 0 off a sale | 1,537 | 11 (all 11) | 9999 on 4 | 1,533 | 1,827,152.8 |
+
+- *Eligibility is #1711's.*  A 0 beside a positive quantity is no answer, not a harvest or sale
+  of nothing: NA (=data_info.yml=, =Quantity_kg= / =Quantity_sold_kg= notes).  No answer is
+  negative.  Each of the 11 sold zeros has a positive sale value too.
+- *=s16dq05c= = 9999 is this module's own "don't know" code, unlabelled.*  Masked, as Niger's
+  unlabelled rainy 9999 is (ruled 2026-11-12, "Sold-kg details" (b)): =s16d= writes 9999 in
+  =s16dq05a= (3 sales), =s16dq02a= and =s16dq03a= too, and the DDI's maximum for =s16dq02a= is
+  9999; two of the four records carry another 9999; each would be 9999 kg sold as 20 or 5
+  Yorouba plates, 4 Tine or 5 of bare UML 31, worth 7,500 to 20,000 FCFA, where a Yorouba
+  sale is a median 3 kg per plate; the next value down is 8,000 and the column runs on to
+  192,000 above it.  One value to remove to reverse it (=mapping.SOLD_KG_CODES=).  =s16cq16c=
+  holds no all-nines value and is served as recorded.  /The coordinator is asked to confirm
+  the code reading./  The other 9999s are outside this ruling and served as before:
+  =s16dq05a= on 3 sales (=Quantity_sold=), =s16dq02a= on 17 and =s16dq03a= on 2 records,
+  which reach 3 of the 3,958 =harvest-from-dispositions= totals.
+- *Every positive harvest kilogram is on an unfinished line with a recorded quantity* (0 on the
+  7,663 finished lines, 0 without =s16cq16a=), so all 108 keep =harvest-to-date=: the kilograms
+  cover what =Quantity= covers, the part harvested so far.  The builder refuses unfinished
+  kilograms without that key.  None is on a =harvest-from-dispositions= row.
+- *The sold kilograms ride with the sale.*  1,318 on the sale's single line and 215 on
+  =Farm-level= rows; the 15 sales without one are the 11 zeros and the 4 codes (2 of them
+  =Farm-level=).  =s16dq05c= is answered on no record that is not a sale.
+
+*Keys.*  =Burkina_Faso::crop_production::survey-kg-estimate= on the 108 =Quantity_kg= rows and
+=::sold-kg-estimate= on the 1,533 =Quantity_sold_kg= rows (21 rows carry both), the keys Mali and
+Niger carry, registered in =_/derivations.yml= with =inputs= callables in
+=2021-22/_/mapping.py=.  =harvest-to-date= now lists =Quantity_kg= and =s16cq16c=, and
+=hh-crop-sale-single-row= lists =Quantity_sold_kg= and =s16dq05c=.
+
+*What the totals look like.*  =s16cq16c= reads a median 90 kg per =Sac gros=, 50 per =Sac
+moyen=, 3 per =Plat Yoruba= and 12.5 per =Tine=; no positive answer is on a =Kilogramme= line.  =s16dq05c=
+equals the sold quantity on 224 of the 242 positive =Kilogramme= sales, and reads a median 100
+kg per =Sac gros=, 50 per =Sac moyen= and 3 per =Yorouba=.  Of the 18 =Kilogramme= sales that
+differ, several look like the wrong unit (1,000 kg of cotton sold as 1 kg; 320 kg of cowpea as
+192,000 kg).  Served as recorded, like every total: Site Q, report-only, names 4 sold rows on
+the candidate frame (=Sésame= 44,000 kg high; three =Coton= 1 kg low) and no =Quantity_kg= row.
+
+*Consumers, measured.*  =harvest_kg= reads =Quantity_kg= first (=survey_kg=): 2021-22 goes from
+586 to 694 rows (+108, none removed, no other value changed), 831,367.2 to 906,784.2 kg (+75,417);
+the 108 are lines in units the =metric= rung cannot weigh (=Sac gros= 44, =Plat Yoruba= 23,
+=Sac moyen= 21, =Autres= 7, bare UML 8 and 9 on 8, =Tine= 4, =Unité= 1), so =kg_survey_off_label=
+sizes none of them.  =yield_kg= 2021-22 goes from 506 to 610 rows (=on='parcel'= and
+=on='plot'= alike).  2018-19 =harvest_kg= (1,606) and =yield_kg= (1,485) do not move.  The
+added rows are PARTIAL harvests over the whole plot's area, keyed =harvest-to-date=: not
+yields.  =Quantity_sold_kg= has no automatic consumer: =median_price_valuation= takes it only
+as an explicit =kg_qty=.  Its price-support effect is not measured here.
+
+*Measured* cold and warm in private roots, base =44a92158d= against =26f987d15=: 24,705 rows
+before and after, index equal; 2018-19 is =assert_frame_equal= to base once the two new
+columns (all NA there) are dropped; 2021-22 is frame-equal to base once the two new columns and
+=Derivation= are dropped, and =Derivation= moves on 1,620 rows, only by an added key.
+=Feature('crop_production')(['Burkina_Faso'])= assembles, 24,705 rows.
+=tests/test_burkina_faso_2021_crop_kg.py= reads each column against its source line by line.
+
+*Cache.*  =2021-22/_/mapping.py= and =_/data_scheme.yml= are build inputs: all 25 Burkina
+country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 2014 wave hash,
+and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
+Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.
