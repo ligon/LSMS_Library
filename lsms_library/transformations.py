@@ -7178,6 +7178,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         result.  Country labels must be non-null; country metadata alone
         does not add an axis.  Rows without a convertible quantity do not
         contribute; plots with no contributing fertilizer rows are absent.
+        A ``plot_id='Farm-level'`` (household-grain) row is its own group;
+        where a wave also serves plot rows for the household (Mali 2018-19,
+        GH #1696) the two are overlapping reports, so never add the
+        ``Farm-level`` group to the plot groups for a household total.
         Use-answer rows (an ``input`` label ending in ``'?'``,
         :func:`is_use_answer_label`; e.g. Mali's ``Inorganic Fertilizer?``)
         are SKIPPED before label matching: they add no mass and are neither
@@ -8743,7 +8747,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     cell are outside this diagnostic. No keys or rates are repaired. Callers
     who know both complete plot vocabularies agree may explicitly use
     ``on='plot'``. For the documented Ethiopia/Malawi literal-key route,
-    preserve known country provenance on both operands.
+    preserve known country provenance on both operands.  A
+    ``plot_id='Farm-level'`` numerator row has no area, so it gets no rate
+    and is never added to a plot's; do not sum it with the plot rows of the
+    same household either (overlapping reports, GH #1696).
     """
     if nutrient not in {'N', 'product'}:
         raise ValueError(
