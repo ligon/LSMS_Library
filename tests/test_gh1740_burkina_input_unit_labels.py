@@ -9,11 +9,13 @@ from lsms_library import Country, local_tools
 from lsms_library.paths import countries_root
 
 
-@pytest.mark.parametrize('year', ['2018-19', '2021-22'])
-def test_own_role_labels_in_the_served_vocabulary(year, monkeypatch):
+@pytest.mark.parametrize(('year', 'source_name'), [
+    ('2018-19', '../Data/s16b_me_bfa2018.dta'),
+    ('2021-22', '../Data/Panel/s16b_me_bfa2021.dta'),
+], ids=['2018-19', '2021-22'])
+def test_own_role_labels_in_the_served_vocabulary(year, source_name, monkeypatch):
     root = countries_root() / 'Burkina_Faso'
     wave = root / year / '_'
-    source_name = f"../Data/s16b_me_bfa{year[:4]}.dta"
     numbers = pd.DataFrame({
         'grappe': [3] * 5, 'menage': [1, 2, 3, 4, 5], 'vague': [1] * 5,
         's16bq01': [3] * 5, 's16bq02': [1, 1, 1, 1, 2],
