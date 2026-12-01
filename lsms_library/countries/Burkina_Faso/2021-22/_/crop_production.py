@@ -1,4 +1,4 @@
-"""Build crop_production for Burkina Faso EHCVM 2021-22 (GH #1436, #824, #1437).
+"""Build crop_production for Burkina Faso EHCVM 2021-22 (GH #1436, #824, #1437, #1722).
 
 The panel component only (WB 6224): the cross-section (6277) ships no agriculture
 module we hold (GH #1276).  The instrument splits the module 2018-19 kept together:
@@ -46,8 +46,26 @@ five codes as 2018-19's s16cq12c), the answer as recorded in condition_native (G
 intercropped is s16cq07.
 harvest_month has no source in either file and stays NA, as in 2018-19.
 
-Not served, for want of a ruling that names this country: s16cq16c (the line's kilograms)
-as Quantity_kg and s16dq05c (the sale's kilograms) as Quantity_sold_kg.
+THE SURVEY'S KILOGRAMS (GH #1722, ruling @ligon 2026-12-01, "serve both kilogram fields").
+Quantity_kg is s16cq16c, "Estimation Quantite totale UML en kg", the line's TOTAL, on the
+108 lines that state more than 0 kg (a 0 beside a positive s16cq16a, 8 lines, is no answer
+and NA), keyed Burkina_Faso::crop_production::survey-kg-estimate.  All 108 are unfinished
+lines with a recorded Quantity, so each also carries harvest-to-date: the kilograms cover
+what Quantity covers, the part harvested so far, and harvest_kg reads them first
+(survey_kg).  A derived harvest has none.  Quantity_sold_kg is s16dq05c, the sale's
+kilograms, a literal TOTAL and never a factor (KgFactor_sold is not served), riding with
+the sale on its single line or its Farm-level row, keyed ::sold-kg-estimate: 1,533 of the
+1,548 sales, the 4 answers of the module's code and the 11 zeros on a sale (a sale of
+nothing is no answer) being NA.  Nothing reads it by default: median_price_valuation takes
+it only as an explicit kg_qty.  In 2018-19 the name s16cq16c is the SOLD product's state,
+so none of this reaches that wave's builder.
+
+THE s16d CODE (ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d"; Niger's
+treatment).  Every s16d quantity is read NA on 9999 (mapping.S16D_CODES): Quantity_sold on
+3 sales, which stay sales by their value, and the kilograms above.  A household-crop with a
+disposition coded 9999 (18 records) gets no harvest-from-dispositions total: a sum missing
+a part is not the harvest.  That removes 3 totals, each on a single line, which keeps its
+row with no Quantity and u = 'Unknown' (mapping._dispositions).
 """
 import sys
 
@@ -62,8 +80,9 @@ from lsms_library.local_tools import get_categorical_mapping, get_dataframe, to_
 from burkina_faso import i as country_i
 from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_CROP_FROM_TEXT,
                      KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE,
-                     _crop_household_ids, _crop_plot_ids, _crop_row_observations,
-                     _crop_tables, _dispositions, _served_units)
+                     KEY_SOLD_KG, KEY_SURVEY_KG, _crop_household_ids, _crop_plot_ids,
+                     _crop_row_observations, _crop_tables, _dispositions, _s16d_quantity,
+                     _served_units, derive_sold_kg_estimate, derive_survey_kg_estimate)
 
 T = '2021-22'
 UNIT_NA = 'Unknown'
@@ -131,6 +150,8 @@ harvest = pd.DataFrame({
     'crop': pd.to_numeric(codes['s16cq04']).astype('int64').astype('string').to_numpy(),
     'u': _served_units(codes['s16cq16b'], unit_table).to_numpy(),
     'Quantity': pd.to_numeric(codes['s16cq16a'], errors='coerce').to_numpy(),
+    # The line's kilograms, a TOTAL and not a factor per unit (GH #1722).
+    'Quantity_kg': derive_survey_kg_estimate(codes['s16cq16c'], codes['s16cq16a']).to_numpy(),
     'intercropped': src['s16cq07'].astype('string').str.strip().map(
         {'Association de cultures': True, 'Pure': False}).astype('boolean').to_numpy(),
     'finished': src['s16cq11'].astype('string').to_numpy(),
@@ -141,20 +162,23 @@ harvest = pd.DataFrame({
 rec_codes = hh_crop_records(rec_codes)
 rec_codes = rec_codes[rec_codes['s16dq01'].notna()]
 rec = rec.loc[rec_codes.index]
-is_sale = is_crop_sale(rec_codes['s16dq05a'], rec_codes['s16dq06']).to_numpy()
+is_sale = is_crop_sale(_s16d_quantity(rec_codes['s16dq05a']), rec_codes['s16dq06']).to_numpy()
 sold, sold_codes = rec[is_sale], rec_codes[is_sale]
 sales = pd.DataFrame({
     'i': _crop_household_ids(sold_codes).to_numpy(),
     'crop': pd.to_numeric(sold_codes['s16dq01']).astype('int64').astype('string').to_numpy(),
-    'Quantity_sold': pd.to_numeric(sold_codes['s16dq05a'], errors='coerce').to_numpy(),
+    'Quantity_sold': _s16d_quantity(sold_codes['s16dq05a']).to_numpy(),
     'Unit_sold': _served_units(sold_codes['s16dq05b'], unit_table).to_numpy(),
     'Value_sold': pd.to_numeric(sold_codes['s16dq06'], errors='coerce').to_numpy(),
 })
-# The sale's own state (GH #1528), carried on whichever row the sale lands on.
+# The sale's own state (GH #1528) and kilograms (GH #1722, a TOTAL), carried on whichever
+# row the sale lands on.
 sale_state = pd.DataFrame({
     'i': sales['i'].to_numpy(), 'crop': sales['crop'].to_numpy(),
     'Condition_sold': _conditions(sold_codes['s16dq05d'], 's16dq05d').to_numpy(),
     'condition_sold_native': crop_condition_labels(sold['s16dq05d']).to_numpy(),
+    'Quantity_sold_kg': derive_sold_kg_estimate(sold_codes['s16dq05c'], sold_codes['s16dq05a'],
+                                                sold_codes['s16dq06']).to_numpy(),
 })
 lines = harvest.groupby(['i', 'crop']).size()
 assert sales.set_index(['i', 'crop']).index.isin(lines.index).all(), \
@@ -165,8 +189,17 @@ carries = (df['Quantity_sold'].notna() | df['Value_sold'].notna()).to_numpy()
 df = df.merge(sale_state, on=['i', 'crop'], how='left', validate='many_to_one')
 for col in ('Condition_sold', 'condition_sold_native'):
     df[col] = df[col].astype('string').where(carries, pd.NA)
+df['Quantity_sold_kg'] = df['Quantity_sold_kg'].astype('float64').where(carries)
 recorded = pd.to_numeric(df['Quantity'], errors='coerce').astype('float64').sum()
 df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE)
+# A line's kilograms on an unfinished line are harvest-to-date, as its Quantity is, and are
+# never served there without that key (GH #1722, "kept labelled harvest-to-date").
+open_kg = (df['finished'].astype('string').str.strip().eq('Non').fillna(False).to_numpy()
+           & df['Quantity_kg'].notna().to_numpy())
+to_date = df['Derivation'].astype('string').str.contains(
+    KEY_HARVEST_TO_DATE, regex=False).fillna(False).to_numpy()
+assert not (open_kg & ~to_date).any(), \
+    'crop_production 2021-22: unfinished kilograms without harvest-to-date'
 df = derive_hh_crop_harvest_total(df, _dispositions(rec, rec_codes, unit_table),
                                   KEY_HARVEST_DISPOSITIONS)
 df = df.drop(columns='finished')
@@ -179,6 +212,13 @@ on_a_row = df[df['Quantity_sold'].notna() | df['Value_sold'].notna()]
 assert len(on_a_row) == len(sales), 'crop_production 2021-22: a sale moved or doubled'
 assert _same(on_a_row['Value_sold'].sum(), sales['Value_sold'].sum())
 assert _same(on_a_row['Quantity_sold'].sum(), sales['Quantity_sold'].sum())
+# Every served sold kilogram is on its sale's row, and on no other row.
+assert int(df['Quantity_sold_kg'].notna().sum()) == int(sale_state['Quantity_sold_kg'].notna().sum())
+assert _same(on_a_row['Quantity_sold_kg'].sum(), sale_state['Quantity_sold_kg'].sum()), \
+    'crop_production 2021-22: a sold kilogram moved'
+assert _same(df['Quantity_sold_kg'].sum(), derive_sold_kg_estimate(
+    rec_codes['s16dq05c'], rec_codes['s16dq05a'], rec_codes['s16dq06']).sum()), \
+    'crop_production 2021-22: Quantity_sold_kg is not the eligible s16dq05c sum'
 # The raw file's whole s16dq06 column, before any filter, is what the table serves.
 assert _same(df['Value_sold'].sum(), RAW_VALUE_SOLD), \
     'crop_production 2021-22: Value_sold is not the s16d sum'
@@ -189,13 +229,19 @@ derived = df['Derivation'].astype('string').str.contains(
     KEY_HARVEST_DISPOSITIONS, regex=False).fillna(False).to_numpy()
 assert _same(pd.to_numeric(df.loc[~derived, 'Quantity'], errors='coerce').sum(), recorded), \
     'crop_production 2021-22: a recorded harvest moved'
+# A derived harvest has no recorded kilograms, and no kilograms moved or doubled.
+assert df.loc[derived, 'Quantity_kg'].isna().all(), 'crop_production 2021-22: a derived row with kilograms'
+assert _same(df['Quantity_kg'].sum(), harvest['Quantity_kg'].sum()), \
+    'crop_production 2021-22: kilograms moved'
+df = _stamp(df, df['Quantity_kg'].notna().to_numpy(), KEY_SURVEY_KG)
+df = _stamp(df, df['Quantity_sold_kg'].notna().to_numpy(), KEY_SOLD_KG)
 
 # The crop label, and the key of a label read from the roster text (mapping.py).
 from_text = df['crop'].astype(int).isin(list(CROP_CODES_FROM_TEXT)).to_numpy()
 df = _stamp(df, from_text, KEY_CROP_FROM_TEXT)
 df['crop'] = pd.array([crop_table[int(c)] for c in df['crop']], dtype='string')
 
-for col in ('Quantity', 'Quantity_sold', 'Value_sold'):
+for col in ('Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold'):
     df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
 df['harvest_month'] = pd.array([pd.NA] * len(df), dtype='Float64')
 df['intercropped'] = df['intercropped'].astype('boolean')
@@ -211,7 +257,8 @@ df['plot_id'] = df['plot_id'].astype(str)
 # The 2018-19 contract: a sold unit is NA, never the sentinel.
 df['Unit_sold'] = df['Unit_sold'].where(df['Unit_sold'] != UNIT_NA, pd.NA)
 df = df.set_index(INDEX)[
-    ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold', 'harvest_month', 'intercropped',
+    ['Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold', 'Unit_sold',
+     'harvest_month', 'intercropped',
      'condition_native', 'Condition_sold', 'condition_sold_native', 'Derivation']]
 
 # THE GUARD.  The declared index is unique, so the framework collapses nothing.  On the
@@ -224,8 +271,8 @@ lines_key = df.index.droplevel('production_obs')
 dup = lines_key.duplicated(keep=False)
 keyed = df['Derivation'].notna().to_numpy()
 assert not (dup & keyed).any(), 'crop_production 2021-22: a keyed row shares its plot-crop key'
-assert df.loc[dup, 'Quantity'].isna().all() and df.loc[dup, 'Quantity_sold'].isna().all(), \
-    'crop_production 2021-22: a repeated plot-crop line carries a quantity'
+assert df.loc[dup, ['Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg']].isna().all(
+    axis=None), 'crop_production 2021-22: a repeated plot-crop line carries a quantity'
 assert int(dup.sum()) <= 4, f'crop_production 2021-22: {int(dup.sum())} rows repeat a plot-crop key'
 assert len(df) >= len(src), 'crop_production 2021-22 lost a source row'
 to_parquet(df, 'crop_production.parquet')
