@@ -103,3 +103,39 @@ EHCVM countries are later work. Item 1 (nitrogen basis, `_NITROGEN_CONTENT`,
 
 ---
 ### Phase 3 — verification (fill at task end)
+
+Measured in private roots (base = `git archive 44a92158d`), cold then warm.
+
+- `ehcvm_parcel_inorganic_inputs` — OK (§§2, 5): plot id, household id, unit
+  and use-answer label all come from the reused helpers; the oracle (reads
+  s16a itself, imports nothing from `Mali/_`) matches all 20,182 parcel rows
+  on key, Quantity, u and Applied (0 left-only, 0 right-only). Parcel keys =
+  plot_features 2018-19 keys exactly (7,323 in 3,215 households).
+- `ehcvm_plot_inputs_with_parcels` — OK (§4): 2018-19 Farm-level rows
+  frame-equal to base (12,507); every parcel row has the optional s16b
+  carriers NA; no s16b amount reaches a parcel.
+- Other waves — OK (§4): 2014-15, 2017-18, 2021-22 frame-equal to base.
+- `nitrogen_kg` / `fertilizer_rate` — OK (§5): all 5,826 base nitrogen rows
+  unchanged; 848 new 2018-19 parcel groups beside the unchanged 1,565
+  Farm-level groups. `fertilizer_rate(on='plot')` 0 -> 836 rates, all on
+  parcels; Farm-level never joins area. `on='parcel'` stays empty for Mali
+  (pre-existing key cut, §6).
+- Not a CONTRADICTION of `plot_inputs_finalize` (§2): it is not called, and
+  the EAC-I rows it builds are unchanged.
+- Fingerprints: all 80 Mali L2-wave/L2-country hashes move; 0 of 303 control
+  hashes (Niger, Burkina_Faso, Senegal, GhanaLSS) move.
+- Tests: `tests/test_gh1696_mali_s16a_parcel_inputs.py` 16 source-only cases
+  pass on the candidate and all fail on base (12 failed + 4 errors; no
+  helpers there); its 4 `requires_s3` cases pass on the candidate and 3 fail
+  on base (the raw catch-all overlap 989/262/2 is a source fact and passes on
+  both). Two existing driver pins now expect the s16a read on 2018-19 only:
+  `test_mali_plot_inputs_script_route.py` (2018-19 case fails on base by
+  design) and `test_mali_1483_header_adapter_20261110.py` (53 pass, with
+  `--noconftest` as its docstring asks). The 17-file area selection: 958
+  passed, 30 deselected (`requires_s3`).
+- Warnings: no new category. Counts move inside existing ones:
+  QuantityImplausible 2018-19 denominator 12,507 -> 32,689 (still the one
+  Farm-level DAP 2,720 Tonne row); NutrientCoverage unmatched catch-all
+  1,282 -> 4,498 rows and phosphates 999 -> 4,214; `fertilizer_rate(on=
+  'plot')` goes from an all-empty PlotGrainMismatchWarning to a non-empty
+  result whose per-cell warning names ('Mali', '2021-22') (Farm-level only).
