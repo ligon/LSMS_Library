@@ -6750,6 +6750,22 @@ def total_hired_labor_days(plot_labor):
 #     make 0.08 slightly low; that cannot be measured.
 #     Page text and SHA-256 of every source: slurm_logs/gh867_nitrogen/.
 #
+# ONE KEY CARRIES AN ASSUMED SHARE, NOT A GRADE (GH #1696, ruling @ligon
+# 2026-12-01: "Keep the pure-DAP 0.18 N treatment"):
+#   - ``DAP et autres engrais inorganiques`` -- EHCVM s16b input code 6, ONE
+#     questionnaire slot for DAP "and other inorganic fertilizers", so a
+#     mixed bucket whose composition no instrument records.  Six countries'
+#     ``harmonize_input`` relabel it ``DAP`` (Benin, Burkina Faso 2018-19,
+#     Cote d'Ivoire, Niger, Senegal 2018-19, Togo), and the ruling keeps that
+#     relabel.  Mali 2018-19 / 2021-22 and the Burkina Faso / Senegal 2021-22
+#     adapters serve the label LITERALLY (Mali/_/data_scheme.yml, "DAP
+#     catch-all stays literal, never pure DAP"); there the ruling applies the
+#     DAP basis "as a documented derivation": the label stays literal, this
+#     key gives it DAP's own share (18-46-0, the ``dap`` key), and
+#     :func:`nitrogen_kg` records the rows and kilograms of nitrogen that rest
+#     on the assumption (:data:`_ASSUMED_NITROGEN_SHARES`).  The bucket's true
+#     share is unknown; 0.18 is DAP's, not a measurement of the bucket.
+#
 # ORGANIC INPUTS ARE REFUSED A SHARE, DELIBERATELY (GH #867, same ruling:
 # "Organic inputs (manure, compost, organic fertilizer) get a documented
 # refusal: they stay unmatched and loud").  Manure and compost DO carry
@@ -6850,6 +6866,34 @@ _NITROGEN_CONTENT = {
                              # IFDC/AFAP 2018 Table 1; FAO & GoM 2018 p. IX)
     'npk 15-15-15': 0.15,    # Niger ECVMA input code 5, GH #1445: "NPK 15/15",
                              # and ecvma2_quest_agr_p1.pdf prints "NPK (15/15/15)"
+    # an ASSUMED share, recorded per call (GH #1696; see the comment above
+    # and _ASSUMED_NITROGEN_SHARES): EHCVM code 6 served literally, given
+    # pure DAP's 0.18 by ruling
+    'dap et autres engrais inorganiques': 0.18,
+}
+
+
+# Keys of _NITROGEN_CONTENT whose share is an ASSUMPTION about a mixed
+# bucket, not a product's grade (GH #1696).  ``assumed_as`` names the key
+# whose share is assumed.  :func:`nitrogen_kg` attaches this record, with the
+# rows and kilograms of nitrogen it covers, to
+# ``attrs['nitrogen_assumed_share']``.  ``basis`` / ``evidence`` follow the
+# derivation registry's vocabulary (``derivations.BASES``:
+# ``modelling-choice`` names a choice no document supplies, with the ruling
+# as evidence, as ``lsms_library/derivations.yml`` does).  A transformation
+# output is a read-time derived table, so it carries a summary, not a
+# ``Derivation`` column (docs/guide/derivations.md, "What is NOT labelled").
+_ASSUMED_NITROGEN_SHARES = {
+    'dap et autres engrais inorganiques': {
+        'assumed_as': 'dap',
+        'rule': ('EHCVM s16b input code 6, "DAP et autres engrais '
+                 'inorganiques", a mixed bucket served under its literal '
+                 "label, is given pure DAP's nitrogen share"),
+        'basis': 'modelling-choice',
+        'evidence': ('GH #1696, ruling @ligon 2026-12-01: "Keep the pure-DAP '
+                     '0.18 N treatment"; where the label stays literal, the '
+                     'DAP basis applies "as a documented derivation"'),
+    },
 }
 
 
@@ -6975,6 +7019,48 @@ def _nitrogen_shares(labels, content):
                                               key=lambda kv: -kv[1])),
     }
     return share, tally
+
+
+def _assumed_nitrogen_record(labels, n_kg, content):
+    """Rows and kilograms of nitrogen resting on an ASSUMED share (GH #1696).
+
+    ``labels`` and ``n_kg`` are positionally aligned over the rows label
+    matching saw; ``n_kg`` is the per-row nitrogen BEFORE any row is dropped.
+    A label is recorded when it resolves -- by the same exact candidates as
+    :func:`_nitrogen_shares` -- to a key of :data:`_ASSUMED_NITROGEN_SHARES`
+    AND the share applied is the library's assumed one (pure DAP's 0.18).  A
+    caller table that gives the label another number (``fertilizer_rate``'s
+    product basis, 1.0) applies the caller's number, not this assumption, so
+    nothing is recorded.  Returns ``{label: record}``, ``{}`` where no row
+    rests on an assumed share; the field names after ``unknown_plot_excluded``
+    (``rows`` / ``rows_with_kg``).
+    """
+    labels = pd.Series(labels).astype(str).reset_index(drop=True)
+    values = pd.Series(pd.to_numeric(pd.Series(n_kg), errors='coerce')
+                       .astype('float64').to_numpy(), index=labels.index)
+    record = {}
+    for label in pd.unique(labels):
+        key = next((k for k in _normalise_input_label(label) if k in content),
+                   None)
+        spec = _ASSUMED_NITROGEN_SHARES.get(key)
+        if spec is None:
+            continue
+        share = float(content[key])
+        if share != _NITROGEN_CONTENT[spec['assumed_as']]:
+            continue
+        kg = values[labels.eq(label)]
+        record[label] = {
+            'key': key,
+            'assumed_as': spec['assumed_as'],
+            'share': share,
+            'rows': int(len(kg)),
+            'rows_with_kg': int(kg.notna().sum()),
+            'nitrogen_kg': float(kg.sum()),
+            'rule': spec['rule'],
+            'basis': spec['basis'],
+            'evidence': spec['evidence'],
+        }
+    return record
 
 
 def _warn_nitrogen_coverage(tally, total_mass, n_rows):
@@ -7108,6 +7194,15 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         skipped (always present, ``0`` where there are none), so
         ``matched_rows + unmatched_rows + use_answer_rows`` is every input
         row.
+        ``attrs['nitrogen_assumed_share']`` is present ONLY when some row's
+        share is an assumption about a mixed bucket rather than a product
+        grade (:data:`_ASSUMED_NITROGEN_SHARES`; GH #1696): ``{label:
+        record}``, each record naming the ``key``, ``assumed_as`` and
+        ``share`` applied, ``rows`` (rows of that label label matching saw),
+        ``rows_with_kg`` (of those, the rows whose nitrogen converted and
+        enters the total), ``nitrogen_kg`` (their sum), and the assumption's
+        ``rule`` / ``basis`` / ``evidence``.  Absent means no row rests on an
+        assumed share.
 
     Notes
     -----
@@ -7144,6 +7239,23 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     language) are REFUSED a share: they stay unmatched, are counted on
     ``refused_organic_*``, and are named in the warning as a refusal, not a
     gap.
+
+    **The EHCVM DAP catch-all (GH #1696, ruling @ligon 2026-12-01).**
+    Input code 6, ``DAP et autres engrais inorganiques``, is one slot for DAP
+    and other inorganic fertilizers.  Where a country relabels it ``DAP``
+    (Benin, Burkina Faso 2018-19, Cote d'Ivoire, Niger, Senegal 2018-19,
+    Togo) it matches the ``dap`` key like any DAP row, and nothing in the
+    result says the row was a bucket.  Where the label is served literally
+    (Mali 2018-19 / 2021-22, Burkina Faso and Senegal 2021-22) it matches its
+    own exact key at pure DAP's 0.18, the ruled "documented derivation", and
+    the rows and kilograms of nitrogen resting on that assumption are
+    recorded on ``attrs['nitrogen_assumed_share']``.  This is a read-time
+    summary, not a ``Derivation`` column: the result is a derived table, not
+    a served one (docs/guide/derivations.md, "What is NOT labelled").  To
+    see which plots it reaches, call this on ``plot_inputs`` restricted to
+    that label.  A caller ``nitrogen_content`` that gives the label another
+    share applies that number instead, and nothing is recorded.
+
     Divergence from WB: the WB code keys N-share off the *product* a survey
     records (urea 0.46, DAP 0.18, NPK 0.17, …).  The UNPS questionnaire (and
     therefore our ``plot_inputs.input``) records only nutrient *class*, so we
@@ -7195,6 +7307,9 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
 
     qty = pd.to_numeric(df['Quantity'], errors='coerce')
     n_kg = qty * kg_per_unit * n_share
+    # GH #1696: rows whose share is an assumption about a mixed bucket are
+    # counted here, over the same rows the match tally saw.
+    assumed = _assumed_nitrogen_record(inp, n_kg, content)
     # Keep only rows with a defined N share (fertilizer rows); seed /
     # pesticide rows map to NaN and drop.
     n_kg = n_kg[n_share.notna()]
@@ -7208,6 +7323,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # A JOIN diagnostic, always present, taken before any reduction can hide
     # it -- the twin of harvest_kg_factors' `shipped_matched`.
     res.attrs['nitrogen_input_match'] = _match_tally
+    # Present only when used, as harvest_kg forwards `derivations` only when
+    # its input has them: every other result keeps exactly its attrs.
+    if assumed:
+        res.attrs['nitrogen_assumed_share'] = assumed
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
                             len(res))
@@ -8536,15 +8655,22 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         - ``'N'``: numerator is :func:`nitrogen_kg` -- kilograms of
           NITROGEN, i.e. product kg times the nutrient share of
           :data:`_NITROGEN_CONTENT`.  Output column
-          ``Nitrogen_kg_per_ha``.
+          ``Nitrogen_kg_per_ha``.  Where the numerator rests on an assumed
+          share (the literal EHCVM DAP catch-all, GH #1696), the result
+          carries :func:`nitrogen_kg`'s ``attrs['nitrogen_assumed_share']``
+          as is: it counts the numerator's rows, before the land join.
         - ``'product'``: numerator is raw fertilizer PRODUCT kg -- the same
           rows, same unit conversion, N-share forced to 1.0.  Output column
           ``Fertilizer_kg_per_ha``.  Note this covers the INORGANIC
           vocabulary only: ``_NITROGEN_CONTENT``'s keys are the nutrient
           classes (nitrate / phosphate / potash / mixed), the product
-          names (urea, CAN, SA, DAP, NPK, TSP, SSP, MOP) and four cited
+          names (urea, CAN, SA, DAP, NPK, TSP, SSP, MOP), four cited
           grades (Ethiopia NPS, Malawi D Compound, GH #867; Malawi NPK
-          23:21:0+4S, GH #1106; Niger NPK 15-15-15, GH #1445) -- manure and other organic inputs are
+          23:21:0+4S, GH #1106; Niger NPK 15-15-15, GH #1445) and the
+          literal EHCVM ``DAP et autres engrais inorganiques`` (GH #1696),
+          whose product kilograms count here as a relabelled ``DAP``'s do;
+          no share is assumed on this basis, so nothing is recorded --
+          manure and other organic inputs are
           refused a key (GH #867) and contribute nothing to either basis.
     area_col : str, default 'Area'
         Plot-area column in ``plot_features``.
@@ -8652,6 +8778,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
                           volume_as_mass=volume_as_mass)
         num = num.rename(columns={'Nitrogen_kg': 'Fertilizer_kg'})
         num_col, out_col = 'Fertilizer_kg', 'Fertilizer_kg_per_ha'
+    # GH #1696: the N numerator's record of an assumed share, if any; the
+    # product basis applies none, so this is absent there.
+    assumed = num.attrs.get('nitrogen_assumed_share')
 
     num = num.reset_index()
     num_key = _resolve_plot_level(num.columns)
@@ -8773,7 +8902,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     # canonical `plot_id` (or `parcel`).
     land_name = 'parcel' if on == 'parcel' else _PLOT_CANONICAL
     out = merged.rename(columns={'_land': land_name})
-    return out.set_index(base + [land_name])[[out_col]].sort_index()
+    out = out.set_index(base + [land_name])[[out_col]].sort_index()
+    if assumed:
+        out.attrs['nitrogen_assumed_share'] = assumed
+    return out
 
 
 def _without_redundant_farm_level(flat, crop_level, plot_level):

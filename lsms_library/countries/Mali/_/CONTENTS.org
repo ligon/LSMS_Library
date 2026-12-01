@@ -3891,7 +3891,10 @@ key with structural =Farm-level= and ONLY native q02=1. ROOT explicitly
 accepted this applied scope; No/blank/unlisted answers remain in the separate
 full raw adapter, not public applications. No amount/content gate, EAC-I
 reducer, unit conversion, parcel allocation or new nutrient fraction applies.
-The DAP catch-all stays its full native label, never pure DAP/0.18. Native
+The DAP catch-all stays its full native label, never relabelled pure DAP.
+Since GH #1696 (ruling 2026-12-01) =nitrogen_kg= gives that literal label
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=; the served label is unchanged. Native
 input labels/codes and separate gift/purchase units remain explicit. Missing
 used units get existing Unknown; unknown public answers/key collisions refuse.
 2021 uses EHCVM21_ before the normal framework panel map. Improved stays NA

@@ -1205,6 +1205,9 @@ the old pure-DAP fold for this wave only. Slots21--36 (rubber/teak through
 Their raw transport is complete; a selected such slot REFUSES public
 projection with its code until that specific curation decision is reviewed.
 There is no guessed crop, NPK grade, nutrient factor or conversion.
+At read time =nitrogen_kg= gives the literal code6 label DAP's 0.18 N share
+as a recorded assumption (GH #1696, ruling 2026-12-01), named with its rows
+and kg N on =attrs['nitrogen_assumed_share']=; the served label is unchanged.
 
 Grain stays household =(t,i,input,crop,u)=; the existing Feature assembly
 supplies structural =Farm-level=. The household =s16b= scope does not negate

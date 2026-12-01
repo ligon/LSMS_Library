@@ -3659,7 +3659,10 @@ raw used/gift/purchase answer and code is retained. All runtime/pure checks
 remain UNRUN; no native counts or API acceptance are newly established.
 Own code6 keeps the full =DAP et autres engrais inorganiques= identity;
 ROOT explicitly holds its nutrient interpretation, so the legacy2018 DAP
-fold is not extended to this wave. A separate raw-answer projection keeps
+fold is not extended to this wave. That interpretation was ruled under
+GH #1696 (2026-12-01): the label stays literal, and =nitrogen_kg= gives it
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=. A separate raw-answer projection keeps
 No/blank/unknown use answers; the public applied layer gates/refuses them
 explicitly. No existing2018 curation is changed.
 
