@@ -3,25 +3,14 @@
 
 * Status and recommendation
 
-Design proposal for GH #862 under #167 and #439, not a registration or a
-commitment to ship the table. Keep the after-defect-queue implementation
-order. Review the proposed contract first. If accepted, Uganda 2015–16
-is the first candidate, conditional on its own release-specific person,
-plot and branch validation. No country is cleared for implementation by
-this note.
-
+The maintainer accepted the naming and relation split on 2026-11-30 for GH #862 under #167 and #439.
 Keep the plot-season as the parent and use a *separate actor relation*.
-The older =DESIGN_erhs_plot_features_2026-05-20.org= reserves
-=plot_cultivation= for seasonal plot detail and illustrates crop rows
-with =crop_seq=. A crop occurrence and a reported decision reference are
-not the same grain. Recommend reserving =plot_cultivation= for seasonal
-plot/crop detail and explicitly naming the actor relation
-=plot_cultivation_decisions=. This is a naming proposal, not a second
-registration. If review instead assigns =plot_cultivation= to the actor
-relation, give any future crop occurrence relation its own name and retain
-the same separation. Do not retrofit =plot_features=, repurpose Niger's
-=cultivation_records= (raw household/observation grain), or multiply
-each actor by every crop on that plot.
+Reserve =plot_cultivation= for seasonal plot and crop detail, as in =DESIGN_erhs_plot_features_2026-05-20.org=, which illustrates crop rows with =crop_seq=.
+Use =plot_cultivation_decisions= for the distinct grain of reported decision actors.
+
+This decision adopts the design direction without registering a table or approving implementation.
+Uganda 2015-16 is the first candidate after the defect queue, subject to a separate approval for release-specific person, plot and branch validation.
+Do not retrofit =plot_features=, repurpose Niger's =cultivation_records= at its raw household and observation grain, or multiply reported actors by every crop on a plot.
 
 Use the owner-expansion precedent from
 =DESIGN_lsms_plus_individual_disaggregation_2026-06-14.org= only for
@@ -252,9 +241,9 @@ issue neither implements that view nor changes Ethiopia source versions.
 
 * Review gates and staging
 
-1. Review naming and grain, with the long actor relation and separately
-   reserved crop detail as the recommendation. Keep GH #862 open.
-2. After the defect queue and design approval, admit the exact Uganda
+1. Naming and separate actor and crop relations are accepted.
+   Keep GH #862 open for source validation and implementation.
+2. After the defect queue and with separate pilot authorization, admit the exact Uganda
    2015–16 A/B management files, declared roster/cover and necessary
    native key operands for a private bounded projection. Verify both
    branch marginals and their joint row membership, every eligible
