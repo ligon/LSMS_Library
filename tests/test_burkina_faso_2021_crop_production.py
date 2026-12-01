@@ -355,7 +355,8 @@ def test_recorded_harvest_is_partial_and_keyed(served, raw):
 @requires_s3
 def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     """A finished crop with no recorded quantity and one disposition unit (by code) gets
-    the sum of its dispositions, on its single line or on its one Farm-level row."""
+    the sum of its dispositions, on its single line or on its one Farm-level row.  A crop
+    with a disposition quantity coded 9999 gets none (ruling 2026-12-01, GH #1722)."""
     c, d = raw
     lines = c.assign(fin=pd.to_numeric(c["s16cq11"], errors="coerce").eq(1),
                      rec=pd.to_numeric(c["s16cq16a"], errors="coerce").notna())
@@ -364,12 +365,16 @@ def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     long = pd.concat([d[["hh", "s16dq01"]].assign(
         q=pd.to_numeric(d[f"{v}a"], errors="coerce"),
         u=pd.to_numeric(d[f"{v}b"], errors="coerce")) for v in DISPOSITIONS])
+    coded = set(zip(*long.loc[long["q"] == 9999, ["hh", "s16dq01"]].T.to_numpy()))
+    assert len(coded) == 18
     long = long[long["q"] > 0]
     agg = long.groupby(["hh", "s16dq01"]).agg(total=("q", "sum"), units=("u", "nunique"),
                                              unitless=("u", lambda s: s.isna().any()))
     agg.index = agg.index.set_names(["hh", "s16cq04"])
     j = pairs.join(agg, how="inner")
     want = j[j["fin"] & ~j["rec"] & j["units"].eq(1) & ~j["unitless"]]
+    assert int(want.index.isin(list(coded)).sum()) == 3
+    want = want[~want.index.isin(list(coded))]
     keyed = _keyed(served, KEY_DISP)
     assert len(keyed) == len(want)
     assert int((keyed["plot_id"] == "Farm-level").sum()) == int(want["n"].gt(1).sum())

@@ -55,10 +55,17 @@ what Quantity covers, the part harvested so far, and harvest_kg reads them first
 (survey_kg).  A derived harvest has none.  Quantity_sold_kg is s16dq05c, the sale's
 kilograms, a literal TOTAL and never a factor (KgFactor_sold is not served), riding with
 the sale on its single line or its Farm-level row, keyed ::sold-kg-estimate: 1,533 of the
-1,548 sales, the 11 zeros beside a positive sold quantity and the 4 answers of this
-module's code 9999 being NA (mapping.SOLD_KG_CODES).  Nothing reads it by default:
-median_price_valuation takes it only as an explicit kg_qty.  In 2018-19 the name s16cq16c
-is the SOLD product's state, so none of this reaches that wave's builder.
+1,548 sales, the 4 answers of the module's code and the 11 zeros on a sale (a sale of
+nothing is no answer) being NA.  Nothing reads it by default: median_price_valuation takes
+it only as an explicit kg_qty.  In 2018-19 the name s16cq16c is the SOLD product's state,
+so none of this reaches that wave's builder.
+
+THE s16d CODE (ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d"; Niger's
+treatment).  Every s16d quantity is read NA on 9999 (mapping.S16D_CODES): Quantity_sold on
+3 sales, which stay sales by their value, and the kilograms above.  A household-crop with a
+disposition coded 9999 (18 records) gets no harvest-from-dispositions total: a sum missing
+a part is not the harvest.  That removes 3 totals, each on a single line, which keeps its
+row with no Quantity and u = 'Unknown' (mapping._dispositions).
 """
 import sys
 
@@ -74,8 +81,8 @@ from burkina_faso import i as country_i
 from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_CROP_FROM_TEXT,
                      KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE,
                      KEY_SOLD_KG, KEY_SURVEY_KG, _crop_household_ids, _crop_plot_ids,
-                     _crop_row_observations, _crop_tables, _dispositions, _served_units,
-                     derive_sold_kg_estimate, derive_survey_kg_estimate)
+                     _crop_row_observations, _crop_tables, _dispositions, _s16d_quantity,
+                     _served_units, derive_sold_kg_estimate, derive_survey_kg_estimate)
 
 T = '2021-22'
 UNIT_NA = 'Unknown'
@@ -155,12 +162,12 @@ harvest = pd.DataFrame({
 rec_codes = hh_crop_records(rec_codes)
 rec_codes = rec_codes[rec_codes['s16dq01'].notna()]
 rec = rec.loc[rec_codes.index]
-is_sale = is_crop_sale(rec_codes['s16dq05a'], rec_codes['s16dq06']).to_numpy()
+is_sale = is_crop_sale(_s16d_quantity(rec_codes['s16dq05a']), rec_codes['s16dq06']).to_numpy()
 sold, sold_codes = rec[is_sale], rec_codes[is_sale]
 sales = pd.DataFrame({
     'i': _crop_household_ids(sold_codes).to_numpy(),
     'crop': pd.to_numeric(sold_codes['s16dq01']).astype('int64').astype('string').to_numpy(),
-    'Quantity_sold': pd.to_numeric(sold_codes['s16dq05a'], errors='coerce').to_numpy(),
+    'Quantity_sold': _s16d_quantity(sold_codes['s16dq05a']).to_numpy(),
     'Unit_sold': _served_units(sold_codes['s16dq05b'], unit_table).to_numpy(),
     'Value_sold': pd.to_numeric(sold_codes['s16dq06'], errors='coerce').to_numpy(),
 })
@@ -170,8 +177,8 @@ sale_state = pd.DataFrame({
     'i': sales['i'].to_numpy(), 'crop': sales['crop'].to_numpy(),
     'Condition_sold': _conditions(sold_codes['s16dq05d'], 's16dq05d').to_numpy(),
     'condition_sold_native': crop_condition_labels(sold['s16dq05d']).to_numpy(),
-    'Quantity_sold_kg': derive_sold_kg_estimate(sold_codes['s16dq05c'],
-                                                sold_codes['s16dq05a']).to_numpy(),
+    'Quantity_sold_kg': derive_sold_kg_estimate(sold_codes['s16dq05c'], sold_codes['s16dq05a'],
+                                                sold_codes['s16dq06']).to_numpy(),
 })
 lines = harvest.groupby(['i', 'crop']).size()
 assert sales.set_index(['i', 'crop']).index.isin(lines.index).all(), \
@@ -210,7 +217,7 @@ assert int(df['Quantity_sold_kg'].notna().sum()) == int(sale_state['Quantity_sol
 assert _same(on_a_row['Quantity_sold_kg'].sum(), sale_state['Quantity_sold_kg'].sum()), \
     'crop_production 2021-22: a sold kilogram moved'
 assert _same(df['Quantity_sold_kg'].sum(), derive_sold_kg_estimate(
-    rec_codes['s16dq05c'], rec_codes['s16dq05a']).sum()), \
+    rec_codes['s16dq05c'], rec_codes['s16dq05a'], rec_codes['s16dq06']).sum()), \
     'crop_production 2021-22: Quantity_sold_kg is not the eligible s16dq05c sum'
 # The raw file's whole s16dq06 column, before any filter, is what the table serves.
 assert _same(df['Value_sold'].sum(), RAW_VALUE_SOLD), \

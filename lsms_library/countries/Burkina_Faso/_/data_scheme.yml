@@ -240,7 +240,8 @@ Data Scheme:
     Quantity_sold: float
     # Quantity_sold_kg (GH #1722, ruling @ligon 2026-12-01; Mali's and Niger's "Treat 2021
     # as totals") is the sale's kilograms, a TOTAL read literally: 2021-22 s16dq05c, NA on
-    # this module's code 9999 and on a 0 beside a positive sold quantity.  It rides with
+    # the module's code 9999 (NA in every s16d quantity, ruling 2026-12-01, Quantity_sold
+    # included) and on a 0 on a sale.  It rides with
     # the sale, on the single line or the Farm-level row, keyed sold-kg-estimate.  NA in
     # 2018-19.  Not a factor per sold unit, and nothing reads it by default:
     # median_price_valuation takes it only as an explicit kg_qty.
