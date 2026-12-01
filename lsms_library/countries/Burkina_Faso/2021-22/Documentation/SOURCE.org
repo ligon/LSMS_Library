@@ -31,3 +31,10 @@ refuse before using the primary catalog by basename. Migrating the full panel
 layout and recording the primary =CATALOG_SUBDIR= route are still required
 before a confined re-acquisition of either component.
 No re-acquisition was performed.
+
+* Panel sidecar relocation (GH #1276)
+
+The dated entry above records the original flat layout and its initial readers.
+The 53 existing 6224 sidecars are now declared under =Data/Panel/= without changes to their content or release metadata.
+The same three 6277 sidecars remain under =Data/Cross_Section/= and now also supply =cluster_features= and =interview_date=.
+The relocation does not acquire a new release or add other cross-section files.

@@ -22,7 +22,7 @@ ATTRS_KEY = "food_expenditure_coverage"
 _SOURCE_FILES = {
     "Burkina_Faso": {
         "2018-19": "s07b_me_bfa2018.dta",
-        "2021-22": "s07b_me_bfa2021.dta",
+        "2021-22": "Panel/s07b_me_bfa2021.dta",
     },
     "Mali": {
         "2018-19": "s07b_me_mli2018.dta",
