@@ -512,23 +512,40 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     assert reads == ['../Data/s16b_me_mli' + year + '.dta']
 
 
-def test_full_dap_catchall_does_not_match_current_production_nutrient_share(adapter):
+def test_full_dap_catchall_takes_the_ruled_dap_share_under_its_own_literal_key(adapter):
+    # Re-pinned 2026-12-01 under the GH #1696 ruling ("Keep the pure-DAP 0.18 N
+    # treatment"; where the label stays literal, the DAP basis applies "as a
+    # documented derivation").  Until then this test pinned the reserved hold:
+    # the literal label matched no share.  The served label is still literal
+    # and still never normalises to pure DAP; it reaches DAP's 0.18 only through
+    # its own exact key, which an assumption record names.
     module, _ = adapter
     path = ROOT / 'lsms_library/transformations.py'
     tree = ast.parse(path.read_text(encoding='utf-8'))
-    content = next(ast.literal_eval(node.value) for node in tree.body
-                   if isinstance(node, ast.Assign)
-                   and any(isinstance(t, ast.Name) and t.id == '_NITROGEN_CONTENT' for t in node.targets))
+
+    def constant(name):
+        return next(ast.literal_eval(node.value) for node in tree.body
+                    if isinstance(node, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == name for t in node.targets))
+
+    content = constant('_NITROGEN_CONTENT')
+    assumed = constant('_ASSUMED_NITROGEN_SHARES')
     organic = next(node for node in tree.body if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == '_ORGANIC_INPUT_PATTERN' for t in node.targets))
     ns = {'pd': pd, 're': re}
     exec(compile(ast.Module(body=[organic], type_ignores=[]), str(path), 'exec'), ns)
     ns = _extract(path, ['_normalise_input_label', '_nitrogen_shares'], ns)
     label = module.PUBLIC_LABELS['DAP et autres engrais inorganiques'][0]
+    assert label == 'DAP et autres engrais inorganiques'
+    candidates = ns['_normalise_input_label'](label)
+    assert not {'dap', 'dap fertilizer'}.intersection(candidates)
+    key = next(k for k in candidates if k in content)
+    assert key == 'dap et autres engrais inorganiques'
+    assert assumed[key]['assumed_as'] == 'dap'
+    assert assumed[key]['basis'] == 'modelling-choice'
     shares, tally = ns['_nitrogen_shares'](pd.Series([label, 'DAP', 'NPK']), content)
-    assert pd.isna(shares.iloc[0])
-    np.testing.assert_array_equal(shares.iloc[1:].to_numpy(), np.array([0.18, 0.17]))
-    assert tally['unmatched_labels'] == {label: 1}
+    np.testing.assert_array_equal(shares.to_numpy(), np.array([0.18, 0.18, 0.17]))
+    assert tally['unmatched_labels'] == {}
 
 
 @pytest.mark.parametrize('wave', ['2018-19', '2021-22'])
