@@ -69,31 +69,37 @@ sentinel values) on the held release.
 | quantity | decision | reason |
 |----------|----------|--------|
 | `Quantity_kg` = s16cq16c, 0 beside positive s16cq16a -> NA | reuse Mali's rule (own copy in Burkina `mapping.py`) | same instrument variable, same ruling shape; a cross-country import would couple fingerprints |
-| `Quantity_sold_kg` = s16dq05c, 0 beside positive sold quantity -> NA, module code masked | reuse Mali's rule + Niger's own-code judgement | #1711 eligibility; held-file check found the code (§6) |
+| `Quantity_sold_kg` = s16dq05c, 0 on a sale -> NA, module code masked | reuse Mali's rule (worded for a sale, since 2 zeros sit beside a coded quantity) + Niger's ruled code | #1711 eligibility; ruling 2026-12-01 "Mask 9999 throughout s16d" |
+| every s16d quantity (`S16D_QUANTITIES`) NA on 9999 | reuse Niger's ruled-code treatment, one mask `_s16d_quantity` in Burkina `mapping.py` | ruling 2026-12-01; Niger's `_na_exact` shape, own copy |
+| harvest-from-dispositions with a coded disposition | extend Burkina's application of `ehcvm.harvest_totals` by leaving coded records out of `_dispositions` (no `ehcvm.py` edit) | a sum missing a part is not a harvest; masking alone would derive 14 partial totals |
 | attachment of sold kg | reuse the builder's `sale_state` merge on (i, crop), masked to `carries` | the exact path `Condition_sold` already takes; no ehcvm edit |
 | harvest-to-date label | reuse `stamp_harvest_to_date`; registry entry lists `Quantity_kg` (Mali precedent) | every positive kg is on a keyed row (measured) |
 | estimate keys | reuse: `Burkina_Faso::crop_production::survey-kg-estimate`, `::sold-kg-estimate` | Mali/Niger precedent; canonical note says an estimate is named in `Derivation` |
 | consumers | reuse unchanged | ruling: no automatic consumer of sold kg |
 
 ## §6 Open questions for the human
-- s16dq05c has four values of exactly 9999, unlabelled and undeclared in the DDI.  Masked
-  here as the module's own "don't know" code on the file's evidence (as Niger's rainy 9999
-  was, by ruling); one constant to remove to reverse it.  Confirm.
-- s16dq05a (3 sales), s16dq02a (17 records) and s16dq03a (2) also hold 9999 (18 crop
-  records, 11 of them sales); they are served / summed as before (out of scope: "keep masks
-  unchanged otherwise"), and 3 of the 3,958 harvest-from-dispositions totals add one.
-  Drafted residual.
+- RULED @ligon 2026-12-01: "Mask 9999 throughout s16d".  The code is on s16dq02a (17),
+  s16dq03a (2), s16dq05a (3), s16dq05c (4) and s16dq18 (16; an expected unit price, read by
+  no builder); s16dq13a, s16dq17a, s16dq06 and s16dq10 hold none.  Implemented for every s16d
+  quantity; a coded disposition removes its crop's derived total.
+- Open: none from this task.  (Whether a coded expected price s16dq18 matters waits for a
+  builder that reads it.)
 
 ---
 ### Phase 3 -- verification (fill at task end)
-Anchored on commit `26f987d15` against base `44a92158d`, cold and warm in private roots.
+Anchored on commit `26f987d15` against base `44a92158d`, cold and warm in private roots; the
+s16d-code items on `ee83d15b0`.
 
 - `mapping.derive_survey_kg_estimate` -- OK (anchored on §5, §3 data_info.yml:1252): Mali's
   rule by formula (identity, 0 beside a positive quantity NA); own copy, no cross-country
   import.  Served 108 = the oracle's s16c rows line by line (production_obs row index).
-- `mapping.derive_sold_kg_estimate` + `SOLD_KG_CODES` -- OK (§5, §3 data_info.yml:1312):
-  Mali's zero rule plus this module's code (§6 item 1, flagged).  Served 1,533 = the oracle's
-  (quantity, value, kg) triples of the 1,548 sales.
+- `mapping.derive_sold_kg_estimate` -- OK (§5, §3 data_info.yml:1312): Mali's zero rule,
+  worded for a sale (a positive sold quantity or value), plus the ruled code.  Served 1,533,
+  one to one with the oracle's s16d sales by (grappe, menage, crop code).
+- `mapping._s16d_quantity` / `S16D_CODES` / `_dispositions` exclusion -- OK (§5, ruling
+  2026-12-01): Quantity_sold NA on 3 sales; 3 of 3,958 dispositions totals removed (rows kept,
+  u -> Unknown); no other 2021-22 value moves; kilograms, harvest_kg, yield_kg unchanged
+  against `26f987d15`.
 - sold kg attachment -- OK (§2, §4): the builder's existing `sale_state` merge masked to
   `carries`; `ehcvm.py` untouched; every served sold kg is on its sale's row (asserted).
 - harvest-to-date labelling -- OK (§2 `stamp_harvest_to_date`, §4): unchanged stamp; all 108
