@@ -347,7 +347,11 @@ Index Info:
   # plot_inputs `plot_id: Farm-level` is the ruling's "household-grain
   # sentinel": EHCVM's input roster is per household x input, so the row is
   # the household's farm, NOT an observed plot.  Filter `plot_id !=
-  # 'Farm-level'` for plot-resolved records only.  plot_labor `stage` /
+  # 'Farm-level'` for plot-resolved records only.  One wave may serve BOTH
+  # grains (Mali 2018-19: s16b household rows on `Farm-level` and s16a parcel
+  # rows on `{field}_{parcel}`, GH #1696): they are two reports of overlapping
+  # use, so a household total takes one grain or the other, NEVER their sum,
+  # and no household amount is allocated to a parcel.  plot_labor `stage` /
   # `worker: Farm-level` marks a plot's labour as NOT RESOLVED on that axis
   # (13 of 15 countries for `stage`, 14 for `worker`) -- not as the total over
   # every stage / worker type.  The two differ: Nigeria's plot_labor is the
