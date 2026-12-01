@@ -79,8 +79,27 @@ sentinel values) on the held release.
 - s16dq05c has four values of exactly 9999, unlabelled and undeclared in the DDI.  Masked
   here as the module's own "don't know" code on the file's evidence (as Niger's rainy 9999
   was, by ruling); one constant to remove to reverse it.  Confirm.
-- s16dq05a (3 sales) and the s16d disposition quantities also hold 9999; they are served /
-  summed as before (out of scope: "keep masks unchanged otherwise").  Drafted residual.
+- s16dq05a (3 sales), s16dq02a (17 records) and s16dq03a (2) also hold 9999 (18 crop
+  records, 11 of them sales); they are served / summed as before (out of scope: "keep masks
+  unchanged otherwise"), and 3 of the 3,958 harvest-from-dispositions totals add one.
+  Drafted residual.
 
 ---
 ### Phase 3 -- verification (fill at task end)
+Anchored on commit `26f987d15` against base `44a92158d`, cold and warm in private roots.
+
+- `mapping.derive_survey_kg_estimate` -- OK (anchored on §5, §3 data_info.yml:1252): Mali's
+  rule by formula (identity, 0 beside a positive quantity NA); own copy, no cross-country
+  import.  Served 108 = the oracle's s16c rows line by line (production_obs row index).
+- `mapping.derive_sold_kg_estimate` + `SOLD_KG_CODES` -- OK (§5, §3 data_info.yml:1312):
+  Mali's zero rule plus this module's code (§6 item 1, flagged).  Served 1,533 = the oracle's
+  (quantity, value, kg) triples of the 1,548 sales.
+- sold kg attachment -- OK (§2, §4): the builder's existing `sale_state` merge masked to
+  `carries`; `ehcvm.py` untouched; every served sold kg is on its sale's row (asserted).
+- harvest-to-date labelling -- OK (§2 `stamp_harvest_to_date`, §4): unchanged stamp; all 108
+  kg rows carry it; the builder refuses unfinished kilograms without it.
+- estimate keys / registry -- OK (§5): Mali/Niger key shape; `test_derivations.py` passes.
+- consumers -- OK (§2): `harvest_kg` / `median_price_valuation` / Site Q untouched; 2021-22
+  harvest_kg 586 -> 694 rows, yield_kg 506 -> 610, 2018-19 unchanged.
+- cache scope -- OK (§4): 25 Burkina country hashes + 25 Burkina 2021-22 wave hashes move;
+  no other country's, no 2018-19 / 2014 wave hash.
