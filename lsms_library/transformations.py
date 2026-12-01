@@ -9021,7 +9021,7 @@ def crop_diversity(crop_production, *, weight='count', value_col='Value_sold'):
 # ===========================================================================
 
 
-def _weighted_median(values, weights, keys):
+def _weighted_median(values, weights, keys, lookup_keys=None):
     """Per-group weighted median of ``values``, weighted by ``weights``.
 
     Sort a group's values ascending; let ``W`` be its total weight and ``C``
@@ -9043,6 +9043,11 @@ def _weighted_median(values, weights, keys):
     non-missing and strictly positive; a group with no such row gets NaN.
     ``keys`` is a list of Series aligned to ``values.index``, already
     stringified by the caller (so there are no NA group labels).
+
+    ``lookup_keys`` (GH #1698), a list parallel to ``keys``, looks each row's
+    group up on different keys from those that formed the groups: donors are
+    grouped on ``keys``, and every row reads the median of its
+    ``lookup_keys`` cell.  ``None`` (the default) looks up on ``keys``.
     """
     usable = (values.notna() & weights.notna() & (weights > 0)).astype(bool)
     out = pd.Series(np.nan, index=values.index, dtype='float64')
@@ -9089,10 +9094,13 @@ def _weighted_median(values, weights, keys):
     sub['_m'] = stat.where(reached)
     per_group = sub.groupby(kcols, sort=False, dropna=False)['_m'].first()
 
+    if lookup_keys is None:
+        lookup_keys = keys
     if len(kcols) == 1:
-        lookup = pd.Index(np.asarray(keys[0]))
+        lookup = pd.Index(np.asarray(lookup_keys[0]))
     else:
-        lookup = pd.MultiIndex.from_arrays([np.asarray(k) for k in keys])
+        lookup = pd.MultiIndex.from_arrays(
+            [np.asarray(k) for k in lookup_keys])
     return pd.Series(per_group.reindex(lookup).to_numpy(dtype='float64'),
                      index=values.index)
 
@@ -9159,6 +9167,39 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
     return pd.Series(factor, index=df.index, dtype='float64'), counts
 
 
+def _donor_item_keys(resolve, names, recipient, donor_keys, usable):
+    """Donor-side item keys for ``median_price_valuation(donor_keys=...)``.
+
+    GH #1698; ledger 1698-sale-state-donor-keys, section 5.  ``names`` are the
+    effective item keys and ``recipient`` their stringified Series.  A
+    position named in ``donor_keys`` takes the donor column's value, except
+    where that value is NA: there the row keeps its own item-key value
+    ("held"), as a missing ``Unit_sold`` keeps the harvest ``u`` (GH #824).
+    A recorded label is never treated as missing.  Returns the donor-key
+    Series and the per-key disclosure counts over usable donors.
+    """
+    speaking = usable.to_numpy(dtype=bool)
+    donor = list(recipient)
+    record = {}
+    for pos, name in enumerate(names):
+        if name not in donor_keys:
+            continue
+        column = donor_keys[name]
+        raw = resolve(column)
+        held = raw.isna().to_numpy(dtype=bool)
+        own = np.asarray(recipient[pos], dtype=object)
+        text = np.asarray(raw.astype(str), dtype=object)
+        keyed = np.where(held, own, text)
+        donor[pos] = pd.Series(keyed, index=recipient[pos].index, dtype=object)
+        record[name] = {
+            'column': column,
+            'donors': int(speaking.sum()),
+            'held': int((speaking & held).sum()),
+            'moved': int((speaking & ~held & (text != own)).sum()),
+        }
+    return donor, record
+
+
 def median_price_valuation(item_df, geo_levels, *,
                            value_col='Value_sold',
                            qty_col='Quantity_sold',
@@ -9166,6 +9207,7 @@ def median_price_valuation(item_df, geo_levels, *,
                            quantity_col='Quantity',
                            item_keys=('j',),
                            pool_waves=False,
+                           donor_keys=None,
                            threshold=10,
                            weight_col=None,
                            volume_as_mass=True,
@@ -9198,7 +9240,10 @@ def median_price_valuation(item_df, geo_levels, *,
         The national median is the unconditional fallback (the WB
         ``replace ... if ten_obs_n==0``).  With ``weight_col`` the cell
         statistic becomes a **weighted** median (see that parameter); the
-        ladder, the threshold and the fallback are unchanged.
+        ladder, the threshold and the fallback are unchanged.  With
+        ``donor_keys`` the observed prices are pooled, and counted, under
+        the donor-side keys, while each row still reads the cell of its own
+        ``item_keys`` (see that parameter).
     3.  *Valuation*.  ``out_col = imputed_price × quantity_col`` for every row
         (the WB ``harvest_value = crop_price * harvest_kg``).
 
@@ -9263,6 +9308,47 @@ def median_price_valuation(item_df, geo_levels, *,
         disabling automatic ``t`` grouping.  A ``t`` named in ``item_keys``
         is still respected: this option never removes a requested key.
         With no ``t`` index level or column, the existing keys are unchanged.
+    donor_keys : mapping, optional
+        GH #1698 (ruling 2026-12-01).  An explicit, default-off mapping
+        ``{item_key: donor_column}``.  A *donor* (a row whose observed price
+        is usable in step 2) is pooled under its ``donor_column`` value in
+        that item-key position; every row is still *valued* at the cell of its
+        own ``item_keys``.  The canonical use is sale-state pricing on
+        ``crop_production``::
+
+            item_keys=('j', 'condition'),
+            donor_keys={'condition': 'Condition_sold'}
+
+        A sale is then priced under the state it was sold in and a harvest
+        row valued under the state it was harvested in, as GH #824 prices a
+        sale in ``Unit_sold`` while the valued quantity keeps harvest ``u``.
+        ``None`` (the default) keys donors and recipients on the same
+        ``item_keys``; its output is unchanged by this option's existence.
+
+        Each mapped key must be one of ``item_keys`` and may not be ``t``
+        (``pool_waves`` governs waves); geography is always the donor's own.
+        ``donor_column`` must resolve to an index level or column of
+        ``item_df``, else ``ValueError``.
+
+        *A missing donor value.*  Where ``donor_column`` is NA -- the answer
+        is missing, or the column is absent from that wave of a stacked
+        frame -- the donor keeps its own ``item_key`` value, the default
+        keying.  A wave that records no sale state therefore prices exactly
+        as without the option.  Only actual NA does this: a recorded label,
+        ``unknown_condition``, ``other_condition`` and
+        ``shell_not_applicable`` included, pools under itself.
+
+        *No cross-key fallback.*  Thresholds count donors under the donor
+        keys, and the national rung and the unconditional national median
+        are keyed the same way.  A row whose own key cell (its harvest
+        state) has no donor anywhere in its wave stays unpriced.  The
+        issue's four-country replay (Burkina Faso, Malawi, Mali and Niger,
+        ten waves, 2026-11-26), substituting ``Condition_sold`` for
+        ``condition`` on donors only, reports 115,038 rows valued before and
+        103,336 after: 414 newly valued and 12,116 losing a price, 10,259 of
+        those on ``unknown_condition`` harvest rows.  Those are row counts,
+        not households or weighted totals; ``docs/guide/feature.md`` has the
+        detail.
     threshold : int, default 10
         Minimum count of priced observations for a cell's median to be
         adopted (the WB ``ten_obs`` ≥ 10).
@@ -9339,6 +9425,13 @@ def median_price_valuation(item_df, geo_levels, *,
         In ``mode='explicit'`` only ``rows`` is reported: unit conversion and
         its diagnostics are bypassed. No counts imply sale-price eligibility.
 
+        ``attrs['donor_key_substitution']`` is present only when
+        ``donor_keys`` is given.  Per mapped item key it records ``column``
+        (the donor column), ``donors`` (rows whose price is usable in step
+        2), ``held`` (donors whose column value is NA, kept at their own
+        key) and ``moved`` (donors pooled under a value different from their
+        own key).
+
     Notes
     -----
     Prior art (convergence, and the deltas).  Three teams reached the same
@@ -9374,6 +9467,17 @@ def median_price_valuation(item_df, geo_levels, *,
     """
     if not isinstance(pool_waves, bool):
         raise TypeError("pool_waves must be a boolean")
+    if donor_keys is not None:
+        if not isinstance(donor_keys, Mapping):
+            raise TypeError("donor_keys must be a mapping "
+                            "{item_key: donor_column} or None")
+        for key in donor_keys:
+            if key == 't':
+                raise ValueError("donor_keys cannot substitute the wave key "
+                                 "'t'; pool_waves governs wave pooling")
+            if key not in tuple(item_keys):
+                raise ValueError(f"donor_keys key {key!r} is not one of "
+                                 f"item_keys {tuple(item_keys)!r}")
     df = item_df.copy()
 
     def _series(name):
@@ -9444,11 +9548,38 @@ def median_price_valuation(item_df, geo_levels, *,
                 stacklevel=2,
             )
 
+    # GH #1698: donors may read one item-key position from another column
+    # (canonically condition -> Condition_sold); recipients never do.  None
+    # leaves the ladder below on its unchanged default path.
+    donor_key_series = None
+    substitution = None
+    if donor_keys:
+        donor_key_series, substitution = _donor_item_keys(
+            _series, effective_item_keys, item_key_series, donor_keys, usable)
+
     def _cell_median(keys):
         """Cell statistic: the plain median, or the weighted median."""
         if weight is None:
             return price.groupby(keys).transform('median')
         return _weighted_median(price, weight, keys)
+
+    def _donor_cells(donor, keys):
+        """Median and usable count pooled on ``donor``, read at ``keys``.
+
+        GH #1698.  A ``keys`` cell no donor reaches gets NaN and count 0;
+        nothing borrows from another key value.
+        """
+        at = [np.asarray(k, dtype=object) for k in keys]
+        lookup = (pd.Index(at[0]) if len(at) == 1
+                  else pd.MultiIndex.from_arrays(at))
+        by = [np.asarray(k, dtype=object) for k in donor]
+        count = usable.groupby(by).sum().reindex(lookup).fillna(0)
+        if weight is None:
+            median = price.groupby(by).median().reindex(lookup)
+        else:
+            median = _weighted_median(price, weight, donor, lookup_keys=keys)
+        return (pd.Series(np.asarray(median, dtype='float64'), index=df.index),
+                pd.Series(count.to_numpy(), index=df.index))
 
     # Step 2: median ladder.  Start with everyone unassigned; for each geo
     # level finest→coarsest (then national), fill any still-unassigned row
@@ -9456,19 +9587,28 @@ def median_price_valuation(item_df, geo_levels, *,
     imputed = pd.Series(np.nan, index=df.index, dtype='float64')
     ladder = list(geo_levels) + [None]  # None ⇒ national (no geo grouping)
     for level in ladder:
-        keys = ([] if level is None else [_series(level).astype(str)]) \
-            + item_key_series
-        cell_median = _cell_median(keys)
-        # A COUNT OF ROWS, never a sum of weights -- so ``threshold`` means
-        # the same thing on the weighted and unweighted paths.
-        cell_count = usable.groupby(keys).transform('sum')
+        geo = [] if level is None else [_series(level).astype(str)]
+        keys = geo + item_key_series
+        if donor_key_series is None:
+            cell_median = _cell_median(keys)
+            # A COUNT OF ROWS, never a sum of weights -- so ``threshold``
+            # means the same thing on the weighted and unweighted paths.
+            cell_count = usable.groupby(keys).transform('sum')
+        else:
+            cell_median, cell_count = _donor_cells(geo + donor_key_series,
+                                                   keys)
         qualifies = cell_count >= threshold
         take = imputed.isna() & qualifies & cell_median.notna()
         imputed = imputed.where(~take, cell_median)
     # National median is the unconditional fallback (WB ten_obs_n==0 branch):
     # any row still unassigned after the threshold cascade gets the national
-    # median regardless of count, mirroring the final WB ``replace``.
-    nat_median = _cell_median(item_key_series)
+    # median regardless of count, mirroring the final WB ``replace``.  Under
+    # donor_keys it is the national median of the row's OWN key cell, which
+    # may hold no donor (GH #1698: no cross-key fallback).
+    if donor_key_series is None:
+        nat_median = _cell_median(item_key_series)
+    else:
+        nat_median = _donor_cells(donor_key_series, item_key_series)[0]
     imputed = imputed.where(imputed.notna(), nat_median)
 
     # Step 3: value every row at its imputed price.
@@ -9477,6 +9617,8 @@ def median_price_valuation(item_df, geo_levels, *,
     out[price_col] = imputed
     out[out_col] = imputed * quantity
     out.attrs['sold_quantity_conversion'] = conversion
+    if substitution is not None:
+        out.attrs['donor_key_substitution'] = substitution
     return out
 
 

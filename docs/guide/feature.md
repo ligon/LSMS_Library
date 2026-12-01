@@ -82,16 +82,51 @@ Other transforms have their own documented grouping and joining contracts.
 `gross_crop_revenue` sums reported `Value_sold` by default. It does not
 estimate harvest prices or call `median_price_valuation`.
 
-`median_price_valuation` uses the same `item_keys` to pool observed sale
-prices and to look up a price for each row being valued. When `condition`
-is one of those keys on `crop_production`, both sides use the row's harvest
-condition, not the separately recorded `Condition_sold`. The transform
-does not fill a missing condition from the other field. A match on
-`unknown_condition` is not evidence that the sale and harvest states agree.
-If there is no usable sale price in the row's item-key group, even the
-national fallback leaves its price missing. On data pooled by `Feature`,
-keep countries separate. The transform adds a carried wave key (`t`) by
-default, but does not automatically add `country`.
+By default, `median_price_valuation` uses the same `item_keys` to pool
+observed sale prices and to look up a price for each row being valued. When
+`condition` is one of those keys on `crop_production`, both sides use the
+row's harvest condition, not the separately recorded `Condition_sold`. By
+default the transform does not fill a missing condition from the other
+field. A match on `unknown_condition` is not evidence that the sale and
+harvest states agree. If there is no usable sale price in the row's
+item-key group, even the national fallback leaves its price missing. On
+data pooled by `Feature`, keep countries separate. The transform adds a
+carried wave key (`t`) by default, but does not automatically add
+`country`.
+
+Pooling sales by their own state is an explicit option, `donor_keys`
+([#1698](https://github.com/ligon/LSMS_Library/issues/1698), ruled
+2026-12-01). The default is unchanged.
+
+```python
+median_price_valuation(crops, ['v'], item_keys=('j', 'condition'),
+                       donor_keys={'condition': 'Condition_sold'})
+```
+
+With the option, a row with a usable sale price joins the price pool under
+the state it was sold in. Every row is still valued under its harvest
+`condition`. Where `Condition_sold` is missing (NA), including a wave that
+does not record it, the sale stays in its harvest-condition pool, so such a
+wave is priced as it is by default. A frame with no `Condition_sold` column
+at all raises an error. A recorded `unknown_condition` sale is pooled as
+`unknown_condition`, and `shell_not_applicable` remains a separate state.
+There is no fallback across states: the threshold, the national rung and
+the national median draw only on sales pooled under the row's own harvest
+condition, so a harvest state that no sale reports stays unpriced. The
+`donor_key_substitution` entry in the result's `attrs` gives the number of
+sales that moved and the number held at their harvest condition.
+
+The option costs coverage. The issue's replay of 266,160 served crop rows
+in Burkina Faso, Malawi, Mali and Niger (ten waves, 2026-11-26) changed
+only the sale-side key. It counted rows with positive convertible harvest
+kg, excluding unknown plot IDs. Of those, 115,038 were valued before and
+103,336 after: 414 rows were newly valued, and 12,116 lost a price. Of
+those losses, 10,259 are on `unknown_condition` harvest rows; in Malawi
+2019-20, mango and cassava account for 3,512 of those rows. Plotted rows
+account for 11,886 of the losses, and Farm-level rows that carry harvest
+account for 230. In Niger 2021-22, 1,698 unshelled sorghum rows lose their
+price because the cell's two sales move to the states they reported. These
+are row counts, not households or weighted totals.
 
 ### Nigeria's early crop sales cover the main buyer
 
