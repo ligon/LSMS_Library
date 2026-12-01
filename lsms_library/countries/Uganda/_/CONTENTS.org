@@ -6377,9 +6377,20 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   the set counts it once.
 - *"Did nothing"* (2018-19, 2019-20) is a "did nothing" answer: alone it is the set; beside a strategy
   (69 / 70 rows) it leaves the set and keeps its position.
-- *Not fixed:* 2005-06's relabel map folds formal and informal borrowing into "Obtained credit" and crop
-  choice and technology into "Changed cropping practices" (14 rows repeat a label the source does not;
-  audit F6).  The set de-duplicates them, which hides the fold rather than repairing it.
+- *Kept by ruling (GH #1734, @ligon 2026-12-01):* 2005-06's relabel map
+  (=2005-06/_/shocks.py:46-63=) folds codes 7/8 (formal and informal
+  borrowing) into "Obtained credit" and codes 13/14 (changed crop choices,
+  improved technology) into "Changed cropping practices (crop choices or
+  technology)".  The source distinguishes all four (DDI =H16q7a=, held value
+  labels).  On development =47df62d49= the four codes fill 82, 184, 296 and 56
+  ranked cells of the 3,644 served 2005-06 rows; four rows carry both 13 and 14,
+  none both 7 and 8, so splitting would give four coping sets a distinct
+  strategy (the 14 rows of audit F6 is the historical count).  A private
+  four-label overlay was measured and not adopted: it changes 618 ranked cells
+  and 604 set strings and moves all 28 Uganda country and 28 2005-06 wave
+  hashes.  The ruling keeps the broader labels, so =HowCopedSet= counts a
+  household that used both members of a pair once.  Codes 4 and 15 are not part
+  of this fold (GH #1811 below).
 
 - GH #1811 restores both recorded GSEC16 answers that the 2005-06 relabel map omitted.
   Code 4 (withdrawing children for wage employment) appears in 20 retained ranks and
