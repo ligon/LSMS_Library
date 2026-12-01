@@ -316,3 +316,126 @@ def test_donor_keys_cannot_substitute_the_wave(item_keys):
     with pytest.raises(ValueError, match="wave key 't'"):
         _value(_crops(LADDER), item_keys=item_keys,
                donor_keys={'t': 'Condition_sold'})
+
+
+# ---------------------------------------------------------------------------
+# pool_waves=True lets another wave's sale states into a stateless wave.
+# ---------------------------------------------------------------------------
+
+def test_pooled_waves_can_move_a_wave_without_sale_state():
+    """The unchanged-control property holds only while ``t`` is a key.
+
+    2010 records no sale state: o0 (unshelled, 4) is held at unshelled.
+    2020's n0 was harvested unshelled and sold shelled (40).  Pooled
+    default: unshelled {4, 40} -> 22, shelled empty.  Pooled option:
+    unshelled {4} -> 4, shelled {40} -> 40, so both 2010 rows move.
+    Within waves, 2010 is identical under both keyings.
+    """
+    rows = [('o0', 'unshelled', None, 4.0, 'A', '2010'),
+            ('o9', 'shelled', None, None, 'A', '2010'),
+            ('n0', 'unshelled', 'shelled', 40.0, 'A', '2020'),
+            ('n9', 'shelled', None, None, 'A', '2020')]
+    df = _crops(rows)
+    pooled_default = _value(df, geo=(), threshold=1, pool_waves=True)
+    pooled_option = _value(df, geo=(), threshold=1, pool_waves=True,
+                           donor_keys=SALE)
+    assert _prices(pooled_default)[0::2] == [22.0, 22.0]
+    assert np.isnan(_prices(pooled_default)[1::2]).all()
+    assert _prices(pooled_option) == [4.0, 40.0, 4.0, 40.0]
+    within_default = _value(df, geo=(), threshold=1)
+    within_option = _value(df, geo=(), threshold=1, donor_keys=SALE)
+    pd.testing.assert_frame_equal(within_option.xs('2010', drop_level=False),
+                                  within_default.xs('2010', drop_level=False),
+                                  check_exact=True)
+    assert _prices(within_option.xs('2010'))[0] == 4.0
+
+
+# ---------------------------------------------------------------------------
+# Edge paths: a single lookup key, empty frames, sold units, zero weights.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize('weighted', [False, True])
+def test_single_item_key_without_a_wave(weighted):
+    """No carried ``t`` and one item key: the lookup is a flat Index.
+
+    National only, threshold=2: shelled donors a, b, f (10, 12, 30) -> 12;
+    unshelled donor c (3) alone -> unconditional 3; nothing sold as
+    unknown_condition, so c's own row stays unpriced.
+    """
+    df = _crops(LADDER).reset_index('t', drop=True)
+    extra = {}
+    if weighted:
+        df['w'] = 1.0
+        extra['weight_col'] = 'w'
+    out = _value(df, geo=(), threshold=2, item_keys=('condition',),
+                 donor_keys=SALE, **extra)
+    assert _prices(out)[:2] == [3.0, 3.0]
+    assert np.isnan(_prices(out)[2])
+    assert _prices(out)[3:] == [12.0, 12.0, 12.0]
+
+
+@pytest.mark.parametrize('weighted', [False, True])
+def test_empty_frame(weighted):
+    df = _crops(LADDER).iloc[:0]
+    extra = {}
+    if weighted:
+        df = df.assign(w=pd.Series([], dtype='float64'))
+        extra['weight_col'] = 'w'
+    default = _value(df, threshold=2, **extra)
+    option = _value(df, threshold=2, donor_keys=SALE, **extra)
+    pd.testing.assert_frame_equal(option, default, check_exact=True)
+    assert len(option) == 0
+    assert option.attrs['donor_key_substitution'] == {'condition': {
+        'column': 'Condition_sold', 'donors': 0, 'held': 0, 'moved': 0}}
+
+
+def test_sold_unit_denominator_with_sale_state_donors():
+    """The GH #824 unit path is untouched by donor keying.
+
+    a: 200 for 2 sacks of 100 kg -> 1/kg, harvested unshelled, sold
+    shelled.  b: 200 for 2 kg -> 100/kg, shelled both ways.  Default:
+    unshelled {1}, shelled {100}.  Option: shelled {1, 100} -> 50.5;
+    nothing sold unshelled, so the unshelled rows are unpriced.
+    """
+    df = pd.DataFrame({
+        'j': ['groundnut'] * 4,
+        'condition': ['unshelled', 'shelled', 'shelled', 'unshelled'],
+        'Condition_sold': pd.array(['shelled', 'shelled', None, None],
+                                   dtype='string'),
+        'u': ['Kg'] * 4,
+        'Unit_sold': pd.array(['Sack (100 kgs)', 'Kg', None, None],
+                              dtype='string'),
+        'Quantity_sold': [2.0, 2.0, np.nan, np.nan],
+        'Value_sold': [200.0, 200.0, np.nan, np.nan],
+        'Quantity': [10.0] * 4,
+    })
+    default = median_price_valuation(df, [], item_keys=KEYS, threshold=1)
+    option = median_price_valuation(df, [], item_keys=KEYS, threshold=1,
+                                    donor_keys=SALE)
+    assert _prices(default) == [1.0, 100.0, 100.0, 1.0]
+    assert np.isnan(_prices(option)[0::3]).all()
+    assert _prices(option)[1:3] == [50.5, 50.5]
+    assert (option.attrs['sold_quantity_conversion']
+            == default.attrs['sold_quantity_conversion'])
+    assert option.attrs['donor_key_substitution'] == {'condition': {
+        'column': 'Condition_sold', 'donors': 2, 'held': 0, 'moved': 1}}
+
+
+def test_zero_weight_donor_neither_pools_nor_counts():
+    """b's weight is 0: it is not a donor, so only a's 10 prices shelled.
+
+    threshold=2 at village level: one usable shelled donor does not
+    qualify, so the shelled rows take the unconditional national 10.
+    """
+    rows = [('a', 'unshelled', 'shelled', 10.0),
+            ('b', 'unshelled', 'shelled', 12.0),
+            ('c', 'shelled', None, None)]
+    df = _crops(rows)
+    df['w'] = [1.0, 0.0, 1.0]
+    with pytest.warns(UserWarning, match=r"1 of 2 priced rows"):
+        out = _value(df, geo=('v',), threshold=2, donor_keys=SALE,
+                     weight_col='w')
+    assert np.isnan(_prices(out)[:2]).all()
+    assert _prices(out)[2] == 10.0
+    assert out.attrs['donor_key_substitution'] == {'condition': {
+        'column': 'Condition_sold', 'donors': 1, 'held': 0, 'moved': 1}}

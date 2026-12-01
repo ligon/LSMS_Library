@@ -9324,6 +9324,9 @@ def median_price_valuation(item_df, geo_levels, *,
         sale in ``Unit_sold`` while the valued quantity keeps harvest ``u``.
         ``None`` (the default) keys donors and recipients on the same
         ``item_keys``; its output is unchanged by this option's existence.
+        That canonical mapping is the only use ruled on and tested against
+        survey evidence (GH #1698); the mapping form is general, but any
+        other substitution is the caller's own choice.
 
         Each mapped key must be one of ``item_keys`` and may not be ``t``
         (``pool_waves`` governs waves); geography is always the donor's own.
@@ -9333,15 +9336,18 @@ def median_price_valuation(item_df, geo_levels, *,
         *A missing donor value.*  Where ``donor_column`` is NA -- the answer
         is missing, or the column is absent from that wave of a stacked
         frame -- the donor keeps its own ``item_key`` value, the default
-        keying.  A wave that records no sale state therefore prices exactly
-        as without the option.  Only actual NA does this: a recorded label,
+        keying.  Only actual NA does this: a recorded label,
         ``unknown_condition``, ``other_condition`` and
-        ``shell_not_applicable`` included, pools under itself.
+        ``shell_not_applicable`` included, pools under itself.  So a wave
+        that records no sale state prices exactly as without the option,
+        unless ``pool_waves=True``: then another wave's sale-state donors
+        share its cells and can move its prices.
 
         *No cross-key fallback.*  Thresholds count donors under the donor
         keys, and the national rung and the unconditional national median
         are keyed the same way.  A row whose own key cell (its harvest
-        state) has no donor anywhere in its wave stays unpriced.  The
+        state) has no donor anywhere in its wave stays unpriced; with
+        ``pool_waves=True``, anywhere in the pooled waves.  The
         issue's four-country replay (Burkina Faso, Malawi, Mali and Niger,
         ten waves, 2026-11-26), substituting ``Condition_sold`` for
         ``condition`` on donors only, reports 115,038 rows valued before and
@@ -9426,7 +9432,8 @@ def median_price_valuation(item_df, geo_levels, *,
         its diagnostics are bypassed. No counts imply sale-price eligibility.
 
         ``attrs['donor_key_substitution']`` is present only when
-        ``donor_keys`` is given.  Per mapped item key it records ``column``
+        ``donor_keys`` is a non-empty mapping (``None`` and ``{}`` add
+        nothing).  Per mapped item key it records ``column``
         (the donor column), ``donors`` (rows whose price is usable in step
         2), ``held`` (donors whose column value is NA, kept at their own
         key) and ``moved`` (donors pooled under a value different from their

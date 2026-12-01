@@ -106,27 +106,34 @@ median_price_valuation(crops, ['v'], item_keys=('j', 'condition'),
 With the option, a row with a usable sale price joins the price pool under
 the state it was sold in. Every row is still valued under its harvest
 `condition`. Where `Condition_sold` is missing (NA), including a wave that
-does not record it, the sale stays in its harvest-condition pool, so such a
-wave is priced as it is by default. A frame with no `Condition_sold` column
-at all raises an error. A recorded `unknown_condition` sale is pooled as
-`unknown_condition`, and `shell_not_applicable` remains a separate state.
-There is no fallback across states: the threshold, the national rung and
-the national median draw only on sales pooled under the row's own harvest
-condition, so a harvest state that no sale reports stays unpriced. The
+does not record it, the sale stays in its harvest-condition pool. Such a
+wave is therefore priced as it is by default, unless `pool_waves=True`,
+which lets another wave's sale-state prices into its cells. A frame with no
+`Condition_sold` column at all raises an error. A recorded
+`unknown_condition` sale is pooled as `unknown_condition`, and
+`shell_not_applicable` remains a separate state. There is no fallback
+across states: the threshold, the national rung and the national median
+draw only on sales pooled under the row's own harvest condition, so a
+harvest state that no sale reports stays unpriced. The
 `donor_key_substitution` entry in the result's `attrs` gives the number of
-sales that moved and the number held at their harvest condition.
+sales that moved and the number held at their harvest condition. The
+mapping accepts other item keys, but `{'condition': 'Condition_sold'}` is
+the only substitution that has been ruled on and checked against survey
+data.
 
-The option costs coverage. The issue's replay of 266,160 served crop rows
-in Burkina Faso, Malawi, Mali and Niger (ten waves, 2026-11-26) changed
-only the sale-side key. It counted rows with positive convertible harvest
-kg, excluding unknown plot IDs. Of those, 115,038 were valued before and
-103,336 after: 414 rows were newly valued, and 12,116 lost a price. Of
-those losses, 10,259 are on `unknown_condition` harvest rows; in Malawi
-2019-20, mango and cassava account for 3,512 of those rows. Plotted rows
-account for 11,886 of the losses, and Farm-level rows that carry harvest
-account for 230. In Niger 2021-22, 1,698 unshelled sorghum rows lose their
-price because the cell's two sales move to the states they reported. These
-are row counts, not households or weighted totals.
+The option changes coverage, mostly downward. The issue's replay of 266,160
+served crop rows in Burkina Faso, Malawi, Mali and Niger (ten waves,
+2026-11-26) changed only the sale-side key. It counted rows with positive
+convertible harvest kg, excluding unknown plot IDs. Of those, 115,038 were
+valued before and 103,336 after: 414 rows were newly valued, and 12,116
+lost a price. Of those losses, 10,259 are on `unknown_condition` harvest
+rows; in Malawi 2019-20, mango and cassava account for 3,512 of those rows.
+Plotted rows account for 11,886 of the losses, and Farm-level rows that
+carry harvest account for 230. In Niger 2021-22, 1,698 unshelled sorghum
+rows lose their price because the cell's two sales move to the states they
+reported. As the issue notes, such a loss "can replace a cross-state price
+with accurate non-coverage, not necessarily make the new method worse".
+These are row counts, not households or weighted totals.
 
 ### Nigeria's early crop sales cover the main buyer
 
