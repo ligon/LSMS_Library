@@ -3442,3 +3442,89 @@ for outcomes among all experienced shocks in R4. An absent follow-up
 cannot distinguish a skip, a missing answer or a value mapped to null.
 Native keys were not reconciled. This note does not resolve fielding in
 other rounds or the separate [[#issue-114][food #114 WAITING]].
+
+* 2026-12-01 -- GH #1497 ruling: the ORIGINAL household takes the head-tracking fallback
+
+Ruling (@ligon, 2026-12-01, on the issue): when a split family's former head is
+absent, or present but no longer head, the canonical =i= goes to the ORIGINAL
+(=hh_a10=) frame household, not the first cover row. =panel_ids.py= now applies
+=original_household_fallback= to the 2019-20 linkage after the pinned
+=_map_with_head_tracking= (=tanzania.py= unchanged, #905 digest). The committed
+=updated_ids.json= and =panel_ids.json= follow. 2020-21 is unchanged: its
+fallback (native label =head=, lowercase) is the separate follow-up recorded on
+the issue on 2026-11-25.
+
+- ORIGINAL means =hh_a10= =ORIGINAL HOUSEHOLD=: 858 households, exactly the frame
+  (nonblank =sdd_cluster=). A fallback family is one in which no household's
+  current =HEAD= has =hh_b06= 1, which is the helper's own test.
+- The whole 2019-20 cover has 206 split families. In 181 the current head was
+  previous member 1 (unchanged). The other 25 are fallback families:
+  - 19 have one ORIGINAL household, which now holds the canonical id. In 11 it
+    was already the first cover row. In 8 the link moves from a split-off to the
+    ORIGINAL household and the canonical id stays the same. Seven of the 8 are
+    among the ruling's 17 families. The eighth, =0218-001= (four households,
+    former head present as a non-head in a split-off), is outside the 238-pair
+    cohort only because its split-offs carry a frame =clusterid=. The rule as
+    worded covers it, and a second ruling the same day kept it ("keep 0218").
+    The 8 moved links are listed below.
+  - 6 have no ORIGINAL household; every member is a split-off. Second ruling,
+    2026-12-01: "Former head's household". Where the former head is observed,
+    the household holding them takes the canonical id; where not, the first
+    cover row keeps it. The former head is the roster person whose OWN previous
+    household is the family's =y4_hhid= and whose =hh_b06= is 1. The individual
+    panel key places the same three people in the same households.
+    | family   | canonical id       | holder       | why                                         |
+    |----------+--------------------+--------------+---------------------------------------------|
+    | 0627-001 | 17040230010020-s02 | 0627-001-001 | former head there (SPOUSE)                  |
+    | 0684-005 | 0684-005           | 0684-005-001 | former head there (SON/DAUGHTER)            |
+    | 0687-006 | 0687-006           | 0687-006-001 | former head there (SPOUSE)                  |
+    | 0129-004 | 0129-004           | 0129-004-003 | no former head observed; first cover row    |
+    | 0448-002 | 0448-002           | 0448-002-002 | no former head observed; first cover row    |
+    | 0684-001 | 18060110010040     | 0684-001-002 | no former head observed; first cover row    |
+    In all three observed cases the former head is in household -001, which is
+    also the first cover row, so the second ruling moves no key. The rule is
+    recorded in =original_household_fallback= so that a later release where the
+    two differ follows it.
+  - Refused rather than resolved (none observed): a family with more than one
+    ORIGINAL household, and a family with no ORIGINAL household whose former head
+    lives outside it.
+- The 238 split-off/frame pairs moved from frame 218 / split 13 / neither 7 to
+  228 / 6 / 4. All 20 fallback pair occurrences (17 families) now link the frame
+  household. The other 218 pairs are unchanged.
+- There are still 907 SDD links: 899 are identical, and 8 keys are replaced in
+  place with their values unchanged. =panel_ids.json= changes the same 8 keys.
+  The 2008-15 and 2020-21 sections of both files are byte-identical. The map is
+  injective, has no chained id, and has no target held by a household that keeps
+  its own id. One =id_walk= renames 907 households and a second changes none.
+- For longitudinal use of 2014-15 to 2019-20, 8 ORIGINAL households now carry
+  their 2014-15 household's canonical id. The 8 split-offs that carried it start
+  as new households under their own =sdd_hhid=. The moved links, listed as family
+  (=y4_hhid=), canonical id, then the household that held it -> the one that holds it now:
+
+  | family   | canonical id       | was (split-off) | now (ORIGINAL) |
+  |----------+--------------------+-----------------+----------------|
+  | 0067-001 | 03020073010086     | 0067-001-001    | 0067-001-002   |
+  | 0106-001 | 04060190020673-s02 | 0106-001-002    | 0106-001-003   |
+  | 0175-008 | 0175-008           | 0175-008-002    | 0175-008-003   |
+  | 0218-001 | 07010163570091     | 0218-001-001    | 0218-001-003   |
+  | 0228-001 | 07010211740071     | 0228-001-003    | 0228-001-005   |
+  | 0467-001 | 11060023310075     | 0467-001-002    | 0467-001-003   |
+  | 0610-103 | 0610-103           | 0610-103-002    | 0610-103-007   |
+  | 0850-001 | 55020180210034     | 0850-001-002    | 0850-001-003   |
+
+  =0218-001= is the one family outside the ruling's 17.
+- Each household's =v=, strata, =Rural= and weights still come from its own cover
+  row (#1441), so nothing changes per household. Per canonical id, each moved id's
+  2019-20 row now carries the ORIGINAL household's values. =v= is the same for all
+  8, because the family's split-offs carry its cluster. Each weight is now a different
+  household's, and strata change for 3 ids:
+  - 0106-001: =TANGA - RURAL= -> =TANGA - URBAN= (=Rural= RURAL -> URBAN);
+  - 0218-001: =SINGIDA - URBAN= -> =DAR ES SALAAM=;
+  - 0610-103: =KATAVI - RURAL= -> =SIMIYU - RURAL=.
+- The generator replay reproduced both committed files byte for byte before the
+  change. The 2020-21 sources were outside the grant and were not read. That
+  wave's entries were carried from the committed files, which is exact because
+  it is the last wave and chains only to 2014-15.
+- Cache: =panel_ids.py= and both JSON files are =binp:= / =cbinp:= inputs, so
+  every Tanzania wave and country fingerprint moves. Tests:
+  =tests/test_gh1497_tanzania_original_fallback.py=.

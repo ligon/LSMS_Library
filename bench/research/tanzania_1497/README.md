@@ -18,6 +18,10 @@ Feature and parquet builds are trapped. Set `W`, `PYTHONPATH` and
 config/data roots, false credentials, network isolation and the mounted main
 interpreter. Production files must match c780 except the CONTENTS appendix.
 It neither executes the JSON-writing panel builder nor chooses a new policy.
+Note (2026-12-01): under that day's #1497 ruling, production now differs from c780
+by 8 keys of 2019-20 in `updated_ids.json` and `panel_ids.json`, made by the new
+generator step in `panel_ids.py` (`derivations.yml` notes the count). Run the
+classifier on a c780 checkout; its identity check fails on later trees.
 
 Source-free invented controls:
 
