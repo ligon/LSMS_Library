@@ -235,6 +235,8 @@ def test_same_scope_selection_and_unsupported_bypasses(reads):
     assert KEY not in older.attrs and not _coverage_warnings(caught)
     got, caught = _invoke(c.food_expenditures, basis="total")
     assert set(got.attrs[KEY]["Burkina_Faso"]) == {NEW}
+    source = _cell(got, "Burkina_Faso")["roles"]["produced"]["source"]
+    assert source["file"] == "2021-22/Data/Panel/s07b_me_bfa2021.dta"
     assert len(_coverage_warnings(caught)) == 1
     # Same shape/labels alone do not establish review on the bare transform
     # or on the unchecked-cache path.
