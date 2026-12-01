@@ -19,6 +19,11 @@ committed `updated_ids.json` / `panel_ids.json` as a reviewed diff;
 PR #1498). Only the 2019-20 Extended Panel is ruled. The 2020-21 Refresh Panel
 fallback is a separate follow-up (issue body, 2026-11-25 whole-family check).
 
+Second ruling, 2026-12-01 (relayed by the coordinator: "Former head's household;
+keep 0218"). A fallback family with NO ORIGINAL household links the household
+that holds the former head, where one is observed. Where none is observed, it
+keeps the first cover row. 0218-001's move (outside the 238-pair cohort) stands.
+
 ## §2 Existing machinery (this task's area)
 
 | symbol | path:line | what it does | tested? | reuse / extend / new |
@@ -46,6 +51,11 @@ fallback is a separate follow-up (issue body, 2026-11-25 whole-family check).
   row with `hh_b06 == 1`, which is the helper's own predicate. Since all 989
   NPS4 heads are person 1 (CONTENTS 1497 entry), this is "former head absent,
   or present but not head".
+- Former head's household: the household of the SDD roster person whose own
+  previous-household key is the family's `y4_hhid` and whose `hh_b06` is 1
+  (person-level key, CONTENTS 1497 entry; not cover id plus person 1). The
+  roster key agrees with the individual panel key on all 3,846 previous members.
+  In the release, each previous household has at most one such person.
 - `updated_ids[wave]`: raw current id -> canonical id, applied once
   (`CLAUDE.md` "Panel ID Transitive Chains").
 
@@ -56,7 +66,10 @@ fallback is a separate follow-up (issue body, 2026-11-25 whole-family check).
 - No two 2019-20 households share a canonical id; no key is also a target
   (single pass, no chain); no target equals the raw id of a household that keeps it.
 - Head-tracked families (current head is previous member 1) keep the helper's choice.
-- `v`, strata and weights are read from the household's own cover row, so they are untouched (#1441).
+- `v`, strata, `Rural` and weights are read from each household's own cover row
+  (#1441), so they are unchanged per household. Per moved canonical id, the
+  2019-20 row is now the ORIGINAL household's: `v` is equal, the weight differs,
+  and strata differ for 3 (CONTENTS 2026-12-01 entry).
 - The generator reads data and writes JSON only under `__main__` (GH #914 writes beside `__file__`).
 - Every `.py`/`.json` in `Tanzania/_/` is a `binp:`/`cbinp:` build input
   (`country.py:1647`, `:4946`), so this change moves every Tanzania wave and
@@ -69,15 +82,20 @@ fallback is a separate follow-up (issue body, 2026-11-25 whole-family check).
 | head-tracking selection | reuse `_map_with_head_tracking` unchanged | pinned; the ruling changes only its fallback |
 | fallback override | new function in `panel_ids.py` | the helper does not report which families fell back. The new step re-derives that with the helper's predicate and checks it against the helper's output |
 | ORIGINAL flag | read `hh_a10` from the same cover | own instrument variable named by the ruling |
+| former head's household (no ORIGINAL) | the same roster the helper reads (`y4_hhid`, `hh_b06`) | no new source in the generator; the panel key stays an independent oracle in the data tests |
 | chaining / JSON format | reuse Phase 2 unchanged | keeps 2008-15 and 2020-21 byte-identical |
 
 ## §6 Open questions (none block the ruled cases)
 
-1. Six 2019-20 fallback families have no ORIGINAL household (every member is a
-   SPLIT-OFF). The ruling names no target for them; they keep the first-cover-row
-   fallback unchanged and are reported for a ruling.
-2. Two fallback families with one ORIGINAL household lie outside the 238-pair
-   cohort, because their split-offs carry a frame `clusterid`. The rule applies to
-   them. In one of them the first row is already ORIGINAL; in the other the link
-   moves. The ruling's "20 pairs / 17 families" count did not include it.
-3. A family with more than one ORIGINAL household (0 observed) is refused, not resolved.
+1. Resolved by the second ruling. Six 2019-20 fallback families have no ORIGINAL
+   household (every member is a SPLIT-OFF). In three, the former head is present as
+   a non-head in household -001, which is also the first cover row, so the
+   former-head rule moves nothing there. In the other three no former head is
+   observed, and they keep the first cover row.
+2. Resolved ("keep 0218"). Two fallback families with one ORIGINAL household lie
+   outside the 238-pair cohort, because their split-offs carry a frame `clusterid`.
+   In one the first row is already ORIGINAL. In 0218-001 the link moves, and that
+   move stands.
+3. Refused, not resolved (0 observed): a family with more than one ORIGINAL
+   household, or one with no ORIGINAL household whose former head is observed
+   outside the family.
