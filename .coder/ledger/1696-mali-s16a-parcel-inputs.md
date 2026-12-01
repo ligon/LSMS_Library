@@ -139,3 +139,12 @@ Measured in private roots (base = `git archive 44a92158d`), cold then warm.
   1,282 -> 4,498 rows and phosphates 999 -> 4,214; `fertilizer_rate(on=
   'plot')` goes from an all-empty PlotGrainMismatchWarning to a non-empty
   result whose per-cell warning names ('Mali', '2021-22') (Farm-level only).
+- Review round (`639cd926d`): the transform test no longer depends on the
+  catch-all N share (urea-only household row; expected values from
+  `_NITROGEN_CONTENT['urea']`). In a private export with the sibling
+  branch's `transformations.py`, adapter test and CONTENTS merged 3-way
+  (all clean), the old test reads 47.8 against 46.0 and the new one passes
+  (77 passed with the sibling's test, use-answer and 867 tests; adapter test
+  53 passed). Docstring warnings added to `nitrogen_kg` / `fertilizer_rate`;
+  summing both grains raises Mali 2018-19 household N 1,053,172 -> 1,100,177
+  kg (1.61x on 538 households). Fingerprints: Mali 80 move, controls 0.
