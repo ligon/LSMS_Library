@@ -95,4 +95,26 @@ No existing donor/recipient key split exists anywhere in `transformations.py`
 ---
 ### Phase 3 — verification
 
-Filled after implementation.
+- `median_price_valuation(donor_keys=...)` — OK (§4, §5): the default
+  branch keeps the original statements (`_cell_median`, `transform('sum')`,
+  national `_cell_median`); the option is a separate branch. 1,200 calls on
+  200 seeded random frames (units and explicit-kg denominators, weights,
+  `('j','condition')`, `pool_waves`, three ladders) are bit-identical,
+  base `44a92158d` vs candidate, in float bit patterns, dtypes, index and
+  `attrs`. A brute-force per-row oracle of the option (NA held at the
+  harvest key, donor-keyed threshold, donor-keyed national fallback, no
+  cross-key borrowing) agrees on 5,004 rows over 150 random frames.
+- `_donor_item_keys` — OK (§3, §5): NA-only hold mirrors `_sold_kg_factors`
+  (#824); recorded labels, `unknown_condition` and `shell_not_applicable`
+  included, pool under themselves. Not a REINVENTION: no existing helper
+  splits donor and recipient keys.
+- `_weighted_median(lookup_keys=None)` — OK (§2): only the lookup index
+  changes; `None` keeps `keys`, so every existing caller is unchanged.
+- Docs — OK (§1, §3): docstring and `docs/guide/feature.md` quote the
+  issue's replay numbers without re-measuring them.
+- Cache — OK (§4): 0 of 27 `build_transforms_fingerprint` values and 0 of
+  125 `framework_imports_fingerprint` tuples move (121 non-empty), base vs
+  candidate. None of `median_price_valuation`, `_weighted_median` or
+  `_donor_item_keys` is in any build closure or any country/wave import
+  closure; the GhanaLSS import closure reaches 30 other transformations
+  symbols, so the walk does see that module.
