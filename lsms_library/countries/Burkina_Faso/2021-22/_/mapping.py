@@ -328,9 +328,43 @@ KEY_HH_CROP_SALE = 'Burkina_Faso::crop_production::hh-crop-sale-single-row'
 KEY_HARVEST_TO_DATE = 'Burkina_Faso::crop_production::harvest-to-date'
 KEY_HARVEST_DISPOSITIONS = 'Burkina_Faso::crop_production::harvest-from-dispositions'
 KEY_CROP_FROM_TEXT = 'Burkina_Faso::crop_production::crop-code-from-roster-text'
+KEY_SURVEY_KG = 'Burkina_Faso::crop_production::survey-kg-estimate'
+KEY_SOLD_KG = 'Burkina_Faso::crop_production::sold-kg-estimate'
 _CROP_WAVE = '2021-22'
 FARM_LEVEL = 'Farm-level'
 CROP_OBS_NA = 'unresolved_observation'
+
+#: THE SURVEY'S KILOGRAMS (GH #1722, ruling @ligon 2026-12-01, "serve both kilogram
+#: fields").  s16cq16c, "16C.16c. Estimation Quantite totale UML en kg", is the line's
+#: harvest in kg, and s16dq05c, "16D.05c. Estimation Quantite totale UML en kg du produit
+#: vendu", the sale's, both TOTALS (Mali's and Niger's rule, GH #1436 / #1560).  The held
+#: release (6224 v01 by content) labels neither value and the 6224 DDI declares no
+#: category or range for either.  s16cq16c holds no code.  s16dq05c holds 9999 on 4 sales,
+#: and that is this module's own "don't know" code, masked as Niger's unlabelled rainy
+#: 9999 is (ruled there 2026-11-12, "Sold-kg details" (b)): s16d writes the same 9999 in
+#: s16dq05a, s16dq02a and s16dq03a, two of the four records carry another 9999, and each
+#: would be 9999 kg sold as 4 to 20 plates, tins or bare-code units worth 7,500 to 20,000
+#: FCFA (a Yorouba sale is a median 3 kg per plate).  The next value down is 8,000.  One
+#: value to remove to reverse it.  Counts: Burkina_Faso/_/CONTENTS.org, 2026-12-01.
+SOLD_KG_CODES = (9999,)
+
+
+def derive_survey_kg_estimate(kilograms, quantity):
+    """2021-22 s16cq16c -> ``Quantity_kg``: THE IDENTITY, bar a 0 beside a positive
+    s16cq16a, which is no answer rather than a harvest of nothing and is NA (8 rows).
+    Registered as Burkina_Faso::crop_production::survey-kg-estimate.  Returns float64."""
+    kg = pd.to_numeric(kilograms, errors='coerce').astype('float64')
+    return kg.mask(kg.eq(0) & pd.to_numeric(quantity, errors='coerce').gt(0))
+
+
+def derive_sold_kg_estimate(kilograms, quantity_sold):
+    """2021-22 s16dq05c -> ``Quantity_sold_kg``: the sale's kilograms, a TOTAL, as
+    recorded, never divided into a factor.  NA on this module's code (SOLD_KG_CODES) and
+    on a 0 beside a positive s16dq05a (11 sales).  Registered as
+    Burkina_Faso::crop_production::sold-kg-estimate.  Returns float64."""
+    kg = pd.to_numeric(kilograms, errors='coerce').astype('float64')
+    kg = kg.mask(kg.isin(SOLD_KG_CODES))
+    return kg.mask(kg.eq(0) & pd.to_numeric(quantity_sold, errors='coerce').gt(0))
 
 #: Codes labelled from the file's own roster text (s16cq03b, "Roster list question", the
 #: enumerator's name for the line), measured 2026-11-13 on s16c_me_bfa2021.dta: 55 names
@@ -611,7 +645,7 @@ def inputs_hh_crop_sale(wave):
     single = lines[lines == 1].index
     harvest = harvest[harvest.set_index(['i', 'crop_code']).index.isin(single)]
     out = sold[['t', 'i', 'crop', 'crop_code', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
-                's16dq05d', 's16dq06']].merge(
+                's16dq05c', 's16dq05d', 's16dq06']].merge(
                     harvest[['i', 'crop_code', 'plot_id', 's16cq02', 's16cq03']],
                     on=['i', 'crop_code'], how='inner', validate='one_to_one')
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
@@ -626,8 +660,40 @@ def inputs_harvest_to_date(wave):
     keep = (harvest['s16cq11'].astype('string').str.strip().eq('Non').fillna(False)
             & pd.to_numeric(harvest['s16cq16a'], errors='coerce').notna())
     return harvest.loc[keep.to_numpy(), ['t', 'i', 'plot_id', 'crop', 's16cq02', 's16cq03',
-                                         's16cq11', 's16cq12', 's16cq16a', 's16cq16b']].set_index(
-                                             ['t', 'i', 'plot_id', 'crop'])
+                                         's16cq11', 's16cq12', 's16cq16a', 's16cq16b',
+                                         's16cq16c']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def inputs_survey_kg_estimate(wave):
+    """Registry `inputs`: the s16c lines whose s16cq16c is served, with the quantity, unit,
+    state and finished answer beside the kilograms, as recorded, at (t, i, plot_id, crop),
+    the served line's grain."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_SURVEY_KG} covers {_CROP_WAVE} only, not {wave!r}')
+    harvest = _raw_crop_frames()[0]
+    keep = derive_survey_kg_estimate(harvest['s16cq16c'], harvest['s16cq16a']).notna()
+    return harvest.loc[keep.to_numpy(), ['t', 'i', 'plot_id', 'crop', 's16cq02', 's16cq03',
+                                         's16cq11', 's16cq16a', 's16cq16b', 's16cq16c',
+                                         's16cq16d']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def inputs_sold_kg_estimate(wave):
+    """Registry `inputs`: the s16d sales whose s16dq05c is served, as recorded, at
+    (t, i, plot_id, crop): the crop's single s16c line, or 'Farm-level' for a crop on two
+    or more lines, as the sale is placed."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_SOLD_KG} covers {_CROP_WAVE} only, not {wave!r}')
+    from lsms_library.ehcvm import is_crop_sale
+    harvest, _, records, _, _ = _raw_crop_frames()
+    keep = (is_crop_sale(records['s16dq05a'], records['s16dq06'])
+            & derive_sold_kg_estimate(records['s16dq05c'], records['s16dq05a']).notna())
+    out = records[keep.to_numpy()].copy()
+    lines = harvest.groupby(['i', 'crop_code'])['plot_id'].agg(['size', 'first'])
+    placed = lines.reindex(pd.MultiIndex.from_arrays([out['i'], out['crop_code']]))
+    out['plot_id'] = np.where(placed['size'].to_numpy() == 1, placed['first'].to_numpy(),
+                              FARM_LEVEL)
+    return out[['t', 'i', 'plot_id', 'crop', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
+                's16dq05c', 's16dq06']].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
 def inputs_harvest_from_dispositions(wave):

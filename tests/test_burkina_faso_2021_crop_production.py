@@ -74,13 +74,14 @@ def test_the_builder_reads_both_files_by_literal_path():
     assert "'../Data/Panel/s16d_me_bfa2021.dta'" in text
 
 
-def test_unruled_kilograms_are_not_served():
-    """Survey kg and sold kg wait for a ruling naming this country (drafted residual)."""
+def test_both_kilogram_fields_are_served():
+    """Survey kg and sold kg are served (GH #1722, ruling @ligon 2026-12-01); the rules
+    and the held-release counts are tests/test_burkina_faso_2021_crop_kg.py."""
     text = (WAVE_DIR / "crop_production.py").read_text(encoding="utf-8")
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     body = code.split('"""', 2)[-1]
-    for name in ("Quantity_kg", "Quantity_sold_kg"):
-        assert name not in body, name
+    for name in ("Quantity_kg", "Quantity_sold_kg", "s16cq16c", "s16dq05c"):
+        assert name in body, name
 
 
 def test_the_declared_index_carries_production_obs():
