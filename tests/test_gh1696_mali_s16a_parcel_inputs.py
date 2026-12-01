@@ -207,16 +207,19 @@ class TestTransforms:
         parcels = mali.ehcvm_parcel_inorganic_inputs(s16a(
             dict(s16aq27='Oui', s16aq29a1=30.0, s16aq29a2='Kilogramme'),
             dict(s16aq03=2, s16aq27='Oui', s16aq29a1=20.0, s16aq29a2='Kilogramme')))
-        household = household_rows().assign(u=pd.array(['Kg'] * 2, dtype='string'))
+        # Urea only: the expected N then owes nothing to whatever share the DAP
+        # catch-all carries (item 1 of the same issue sets it separately).
+        household = household_rows().iloc[:1].assign(u=pd.array(['Kg'], dtype='string'))
         return mali.ehcvm_plot_inputs_with_parcels(household, parcels)
 
     def test_nitrogen_kg_does_not_sum_the_grains(self, combined):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             got = T.nitrogen_kg(combined)['Nitrogen_kg']
-        assert got.round(6).to_dict() == {('2018-19', '1002', FARM): 46.0,
-                                          ('2018-19', '1002', '1_1'): 13.8,
-                                          ('2018-19', '1002', '1_2'): 9.2}
+        urea = T._NITROGEN_CONTENT['urea']
+        assert got.round(6).to_dict() == {('2018-19', '1002', FARM): round(100 * urea, 6),
+                                          ('2018-19', '1002', '1_1'): round(30 * urea, 6),
+                                          ('2018-19', '1002', '1_2'): round(20 * urea, 6)}
 
     def test_fertilizer_rate_never_reaches_farm_level(self, combined):
         index = pd.MultiIndex.from_tuples([('2018-19', '1002', '1_1'), ('2018-19', '1002', '1_2')],
@@ -225,8 +228,9 @@ class TestTransforms:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             got = T.fertilizer_rate(combined, features, on='plot')['Nitrogen_kg_per_ha']
-        assert got.round(6).to_dict() == {('2018-19', '1002', '1_1'): 27.6,
-                                          ('2018-19', '1002', '1_2'): 36.8}
+        urea = T._NITROGEN_CONTENT['urea']
+        assert got.round(6).to_dict() == {('2018-19', '1002', '1_1'): round(30 * urea / 0.5, 6),
+                                          ('2018-19', '1002', '1_2'): round(20 * urea / 0.25, 6)}
 
 
 # --------------------------------------------------------------------------- served

@@ -4604,4 +4604,18 @@ that predates this change and is left as it was.
 
 *Not served yet:* the s16a manure amount (16A.22-24, its own unit card with carts), the
 household-refuse answer (16A.25-26, no amount), the phytosanitary amounts (16A.30-31) and
-16A.28, in 2018-19; all of 2021-22's s16a.
+16A.28, in 2018-19; all of 2021-22's s16a.  The maintainer ruled (2026-12-01, as relayed by the
+coordinator) that the manure (16A.22-24) and pesticide (16A.30-31) blocks follow, then Mali 2021-22,
+Burkina Faso and Niger, on a later branch.
+
+*What summing would do (review of GH #1696, re-measured on the cold build).*  Adding the
+=Farm-level= and parcel groups of =nitrogen_kg= over 2018-19 households raises the total from
+1,053,172 to 1,100,177 kg N, and to 1.61x the =Farm-level= figure on the 538 households with
+nitrogen at both grains (shares as at =44a92158d=, catch-all without a share).  The docstrings
+of =nitrogen_kg= and =fertilizer_rate= now say the same.
+
+*INFO, not reconciled: household =357009=.*  Its s16b catch-all row reports 2,720 in =Tonne=
+(=s16bq03b=, and the purchase in =Tonne= too), while its s16a parcel =1_2= reports 2,720 in
+=Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
+(2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
+=QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.

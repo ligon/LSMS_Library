@@ -487,12 +487,12 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     reads, writes = [], []
     # GH #1696: 2018-19 also reads its own s16a parcel module (decoded) and
     # appends parcel rows; invented stand-ins keep this control provider-free.
-    parcel_source, parcel_rows = object(), object()
+    parcel_source, parcel_rows, parcel_reads = object(), object(), []
 
     def getter(path, *, convert_categoricals):
         if wave == '2018-19' and path == '../Data/s16a_me_mli2018.dta':
             assert convert_categoricals is True
-            reads.append(path)
+            parcel_reads.append(path)
             return parcel_source
         assert path == '../Data/s16b_me_mli' + year + '.dta'
         assert convert_categoricals is False
@@ -515,7 +515,6 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
         'ehcvm_parcel_inorganic_inputs': parcels, 'ehcvm_plot_inputs_with_parcels': combine})
-    own = ['../Data/s16b_me_mli' + year + '.dta']
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
@@ -526,9 +525,10 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         expected = module.s16b_plot_inputs_for_wave(raw, wave, household_id=formatters[wave])
         pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
         assert writes[0].attrs == expected.attrs
-        if wave == '2018-19':
-            own.append('../Data/s16a_me_mli2018.dta')
-    assert reads == own
+    # s16b refuses a repeated key before s16a is read; otherwise 2018-19 reads it once.
+    assert parcel_reads == (['../Data/s16a_me_mli2018.dta']
+                            if wave == '2018-19' and not duplicate else [])
+    assert reads == ['../Data/s16b_me_mli' + year + '.dta']
 
 
 def test_full_dap_catchall_does_not_match_current_production_nutrient_share(adapter):
