@@ -3462,9 +3462,10 @@ the issue on 2026-11-25.
   - 19 have one ORIGINAL household, which now holds the canonical id. In 11 it
     was already the first cover row. In 8 the link moves from a split-off to the
     ORIGINAL household and the canonical id stays the same. Seven of the 8 are
-    among the ruling's 17 families. The eighth (four households, former head
-    present as a non-head in a split-off) is outside the 238-pair cohort only
-    because its split-offs carry a frame =clusterid=. The rule as worded covers it.
+    among the ruling's 17 families. The eighth, =0218-001= (four households,
+    former head present as a non-head in a split-off), is outside the 238-pair
+    cohort only because its split-offs carry a frame =clusterid=. The rule as
+    worded covers it. The 8 moved links are listed below.
   - 6 have no ORIGINAL household; every member is a split-off (3 former heads
     absent, 3 present as non-heads). They keep the first cover row because the
     ruling names no household for them. This remains open.
@@ -3479,8 +3480,29 @@ the issue on 2026-11-25.
   its own id. One =id_walk= renames 907 households and a second changes none.
 - For longitudinal use of 2014-15 to 2019-20, 8 ORIGINAL households now carry
   their 2014-15 household's canonical id. The 8 split-offs that carried it start
-  as new households under their own =sdd_hhid=. =v=, strata and weights come from
-  each household's own cover row, so they are unchanged (#1441).
+  as new households under their own =sdd_hhid=. The moved links, listed as family
+  (=y4_hhid=), canonical id, then the household that held it -> the one that holds it now:
+
+  | family   | canonical id       | was (split-off) | now (ORIGINAL) |
+  |----------+--------------------+-----------------+----------------|
+  | 0067-001 | 03020073010086     | 0067-001-001    | 0067-001-002   |
+  | 0106-001 | 04060190020673-s02 | 0106-001-002    | 0106-001-003   |
+  | 0175-008 | 0175-008           | 0175-008-002    | 0175-008-003   |
+  | 0218-001 | 07010163570091     | 0218-001-001    | 0218-001-003   |
+  | 0228-001 | 07010211740071     | 0228-001-003    | 0228-001-005   |
+  | 0467-001 | 11060023310075     | 0467-001-002    | 0467-001-003   |
+  | 0610-103 | 0610-103           | 0610-103-002    | 0610-103-007   |
+  | 0850-001 | 55020180210034     | 0850-001-002    | 0850-001-003   |
+
+  =0218-001= is the one family outside the ruling's 17.
+- Each household's =v=, strata, =Rural= and weights still come from its own cover
+  row (#1441), so nothing changes per household. Per canonical id, each moved id's
+  2019-20 row now carries the ORIGINAL household's values. =v= is the same for all
+  8, because the family's split-offs carry its cluster. Each weight is now a different
+  household's, and strata change for 3 ids:
+  - 0106-001: =TANGA - RURAL= -> =TANGA - URBAN= (=Rural= RURAL -> URBAN);
+  - 0218-001: =SINGIDA - URBAN= -> =DAR ES SALAAM=;
+  - 0610-103: =KATAVI - RURAL= -> =SIMIYU - RURAL=.
 - The generator replay reproduced both committed files byte for byte before the
   change. The 2020-21 sources were outside the grant and were not read. That
   wave's entries were carried from the committed files, which is exact because

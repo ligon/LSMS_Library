@@ -16,6 +16,7 @@ Tanzania needs bespoke handling:
 Importing this file reads and writes nothing; `make panel-ids` runs it as a
 script, which rewrites the two committed JSON files for review.
 """
+import inspect
 import json
 from pathlib import Path as _Path
 import sys
@@ -34,9 +35,13 @@ from tanzania import map_08_15, _map_with_head_tracking
 ORIGINAL = 'ORIGINAL HOUSEHOLD'
 SPLIT_OFF = 'SPLIT-OFF HOUSEHOLD'
 
+#: The helper's own parameters, so its roster variables are the defaults here too.
+_HELPER = inspect.signature(_map_with_head_tracking).parameters
+
 
 def original_household_fallback(linkage, cover_df, roster_df, current_id, previous_id,
-                                head_var='hh_b05', prev_member_var='hh_b06',
+                                head_var=_HELPER['head_var'].default,
+                                prev_member_var=_HELPER['prev_member_var'].default,
                                 original_var='hh_a10'):
     """Give a fallback family's canonical ID to its ORIGINAL household (GH #1497).
 
@@ -56,6 +61,8 @@ def original_household_fallback(linkage, cover_df, roster_df, current_id, previo
         linkage: ``_map_with_head_tracking(cover_df, roster_df, current_id,
             previous_id, head_var, prev_member_var)``, columns ``i``/``previous_i``.
         cover_df, roster_df: the frames the helper was given, with labels.
+        head_var, prev_member_var: default to the helper's own defaults; pass
+            whatever the helper was given.
 
     Returns:
         ``(linkage, decisions)``: the linkage with each moved row's ``i``

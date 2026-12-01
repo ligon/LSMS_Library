@@ -141,6 +141,32 @@ def test_importing_the_generator_reads_and_writes_nothing(monkeypatch):
     assert stamps == {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in stamps}
 
 
+#: The 8 links the ruling moved: (family, canonical id, old key, new key).  The
+#: old key is the first-cover-row split-off, the new one the ORIGINAL household.
+#: 0218-001 is the one family outside the ruling's 17 (outside the 238-pair cohort).
+MOVED = (
+    ("0067-001", "03020073010086", "0067-001-001", "0067-001-002"),
+    ("0106-001", "04060190020673-s02", "0106-001-002", "0106-001-003"),
+    ("0175-008", "0175-008", "0175-008-002", "0175-008-003"),
+    ("0218-001", "07010163570091", "0218-001-001", "0218-001-003"),
+    ("0228-001", "07010211740071", "0228-001-003", "0228-001-005"),
+    ("0467-001", "11060023310075", "0467-001-002", "0467-001-003"),
+    ("0610-103", "0610-103", "0610-103-002", "0610-103-007"),
+    ("0850-001", "55020180210034", "0850-001-002", "0850-001-003"),
+)
+
+
+def test_committed_json_carries_the_eight_moved_links():
+    """Data-free pin: a JSON reverted by a bad merge fails here without credentials."""
+    updated = json.loads((C_DIR / "updated_ids.json").read_text())["2019-20"]
+    panel = json.loads((C_DIR / "panel_ids.json").read_text())
+    for family, canonical, old, new in MOVED:
+        assert updated.get(new) == canonical, family
+        assert old not in updated, family
+        assert panel.get(f"2019-20,{new}") == f"2014-15,{canonical}", family
+        assert f"2019-20,{old}" not in panel, family
+
+
 def test_committed_2019_20_map_walks_once_and_is_injective():
     updated = json.loads((C_DIR / "updated_ids.json").read_text())
     m = updated["2019-20"]
