@@ -36,8 +36,11 @@ shocks:
   whatever the answer says (then `Experienced` is False). A No answer with no
   rank and no follow-up is not a row. Do NOT relax the finalizer's all-null
   drop and do NOT drop the flag: on an unranked row it is the row's only
-  content. See `lsms_library/data_info.yml` and the `shocks` hooks in
-  `Tanzania/_/tanzania.py` and `Malawi/_/malawi.py`.
+  content. See `lsms_library/data_info.yml`, the rule in
+  `Tanzania/_/tanzania_shocks.py` and `Malawi/_/malawi_shocks.py`, and the
+  country `_/mapping.py` that exposes it as the `shocks` hook. Do not add it to
+  `tanzania.py` or `malawi.py`: tests pin those modules (GH #905 digest,
+  GH #1190 AST baseline).
 
 **Maintainer ruling, 2026-11-06:** follow Ethiopia's two-column model.
 `AffectedConsumption` means the qualitative effect on **food purchases**;
@@ -204,9 +207,9 @@ Key lessons from this implementation:
 2. Household ID changes: `case_id` in most waves, `y2_hhid` in 2013-14
 3. File paths change: flat in early waves, `Cross_Sectional/` subdirectory in later waves
 4. Every wave is a `data_info.yml` block, plus ONE country-level `df_edit`
-   hook, `shocks(df)` in `Malawi/_/malawi.py`, that applies the occurrence
-   rule and maps the rank labels (2024-25's own hook calls it after its
-   IHS6/IHPS checks)
+   hook, `shocks` in `Malawi/_/mapping.py` (rule in `malawi_shocks.py`),
+   that applies the occurrence rule and maps the rank labels (2024-25's own
+   hook calls it after its IHS6/IHPS checks)
 5. The raw data includes rows for all possible shock types per household
    (experienced or not). Rows where the shock was not experienced, AND
    experienced rows that were not ranked, have NaN effect values; only the

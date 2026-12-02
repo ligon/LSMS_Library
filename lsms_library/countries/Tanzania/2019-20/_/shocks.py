@@ -5,7 +5,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-from tanzania import shocks as experienced_shocks
+from tanzania_shocks import experienced_shocks
 
 # Shock dataset
 df = get_dataframe('../Data/HH_SEC_R.dta')

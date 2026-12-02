@@ -6120,10 +6120,12 @@ answer that keeps the row:
   NA on unranked rows because they were not asked.  An unranked shock is not
   necessarily a milder one: in IHS5/IHS6 U02 also excludes shocks outside the
   last 12 months (see the 2019-20 note above).
-- One rule, =shocks= in =_/malawi.py=: the country =df_edit= hook of every
-  wave; the 2024-25 hook calls it after its IHS6/IHPS grid checks, which still
-  see the full U01 grid, and refuses an export that carries no U01 or U02.
-  An unknown label raises.
+- One rule, =experienced_shocks= in =_/malawi_shocks.py=, exposed as the
+  country =df_edit= hook =shocks= of every wave by =_/mapping.py=; the
+  2024-25 hook calls it after its IHS6/IHPS grid checks, which still see the
+  full U01 grid, and refuses an export that carries no U01 or U02.  An
+  unknown label raises.  It is not in =malawi.py=, whose definitions
+  =tests/test_gh1190_selected_farm_carrier.py= pins against a baseline.
 - Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence month
   and year (=hh_u01_2a/b=), which no canonical =shocks= column holds.
 

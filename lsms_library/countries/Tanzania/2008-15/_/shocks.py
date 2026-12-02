@@ -41,11 +41,12 @@ follow-ups (``hr_03`` effects, ``hr_06_*`` coping) only of the ranked ones.
 Unranked YES rows therefore carry no follow-up, and ``_finalize_result``'s
 all-null drop used to delete them (R4: 8,526 experienced, 6,722 served).
 ``Experienced`` is the Q1 answer and ``Rank`` is Q2 as 1-3, NA where
-unranked, by the country rule ``tanzania.shocks`` that the YAML waves share:
-a row is served when Q1 is YES or when it carries a rank or follow-up answer,
-so the one R4 row answered NO yet ranked and followed up (household
-4085-001) is served with ``Experienced`` False (ruling 2026-12-01).  A NO
-row with no rank and no follow-up is not a row.
+unranked, by the country rule ``experienced_shocks`` in ``_/tanzania_shocks.py``
+(the YAML waves reach it through ``_/mapping.py``): a row is served when Q1 is
+YES or when it carries a rank or follow-up answer, so the one R4 row answered
+NO yet ranked and followed up (household 4085-001) is served with
+``Experienced`` False (ruling 2026-12-01).  A NO row with no rank and no
+follow-up is not a row.
 """
 from lsms_library.local_tools import to_parquet, get_dataframe
 
@@ -53,7 +54,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-from tanzania import shocks as experienced_shocks
+from tanzania_shocks import experienced_shocks
 
 # Shock dataset (multi-round file covering rounds 1-4)
 df = get_dataframe('../Data/upd4_hh_r.dta')

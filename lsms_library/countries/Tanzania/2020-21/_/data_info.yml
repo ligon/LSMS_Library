@@ -82,7 +82,7 @@ shocks:
         HowCoped0: hh_r04_1
         HowCoped1: hh_r04_2
         # GH #1834: Q1 (occurrence) and Q2 (rank).  The country hook `shocks`
-        # (../../_/tanzania.py) keeps the YES rows plus any row with a rank or
+        # (../../_/mapping.py) keeps the YES rows plus any row with a rank or
         # follow-up, and serves the rank as 1-3; only ranked shocks get Q3/Q4,
         # so an unranked row has no follow-up.
         Experienced: hh_r01
