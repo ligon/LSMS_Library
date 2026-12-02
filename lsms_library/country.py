@@ -553,9 +553,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
 
     Per-country checks stay in the method: the ``period=`` handoff claim,
     ``currency=`` / ``numeraire=`` (``is_monetary_table(name, country)``) and
-    ``waves=``.  Not validated here, because their rules live in the
-    transforms and run only after a read: a ``units=`` value outside the
-    table's modes and an ``age_cuts=`` tuple that is not strictly increasing.
+    ``waves=``. Units and age breakpoints share their validation with the
+    transformations, so direct use and both table entry points agree.
 
     The checks run in the order the method has always applied them, so the
     error named when several kwargs are wrong is unchanged.
@@ -566,17 +565,23 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if isinstance(age_cuts, Iterator):
         age_cuts = tuple(age_cuts)
     _split_labels_arg(labels)
-    if age_cuts is not None and name not in Country._ROSTER_DERIVED:
-        raise TypeError(
-            f"{name}() got an unexpected keyword argument 'age_cuts'; "
-            "only roster-derived tables (e.g. household_characteristics) "
-            "accept age_cuts."
-        )
-    if units is not None and name not in {'food_prices', 'food_quantities'}:
-        raise TypeError(
-            f"{name}() got an unexpected keyword argument 'units'; "
-            "only 'food_prices' and 'food_quantities' accept units."
-        )
+    if age_cuts is not None:
+        if name not in Country._ROSTER_DERIVED:
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'age_cuts'; "
+                "only roster-derived tables (e.g. household_characteristics) "
+                "accept age_cuts."
+            )
+        from .transformations import _age_breakpoints
+        _age_breakpoints(age_cuts)
+    if units is not None:
+        if name not in {'food_prices', 'food_quantities'}:
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'units'; "
+                "only 'food_prices' and 'food_quantities' accept units."
+            )
+        from .transformations import _check_derived_food_units
+        _check_derived_food_units(name, units)
     if basis is not None:
         if name != 'food_expenditures':
             raise TypeError(

@@ -19,9 +19,10 @@ These methods are **created at attribute-access time** from the country's
 up -- which is why they are documented here instead of under
 [API / Country](../api/country.md).
 
-They share one keyword-argument surface. Not every method accepts every
-kwarg: passing one where it does not apply raises `TypeError` naming the
-methods that do accept it, rather than being silently ignored.
+The methods share a signature. Table-specific options such as `units=`
+raise `TypeError` on tables that do not support them. Scalar `labels=` values
+select a variant of the `j` index level and leave tables without `j` as they are.
+Use the dictionary form to target other mapped columns or index levels.
 
 | kwarg | applies to | what it does |
 |---|---|---|
