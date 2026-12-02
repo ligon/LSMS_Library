@@ -78,7 +78,9 @@ Feature call locally to inspect the full diagnostic.
 - *Phase 1b* — `Feature(f)()` assembly: unnamed-level collapse, missing canonical
   core level (`market` legitimately drops `v` from household tables, never from
   cluster-grain ones, GH #1909), `market` adds `m`, row conservation
-  vs the sum of per-country builds.
+  per retained country against the observed distinct canonical keys.
+  This allows deliberate visit-level collapse while still reporting a
+  shortfall in canonical keys.
 - *Phase 1c* (GH #1906) — cross-country comparability on the Phase-1b baseline
   frame, no extra build, flag only.  For each column carried by ≥ 2 countries:
   `comparability_vocabulary` — per country, values outside the canonical

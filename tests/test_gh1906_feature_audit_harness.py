@@ -150,7 +150,7 @@ def _sanity_findings(monkeypatch, frame, feature, check="index_levels_match_sche
     monkeypatch.setattr(scan, "_null_read_findings", lambda *a: [])
     monkeypatch.setattr(scan, "_scale_findings", lambda *a: [])
     findings, _, rows = scan._scan_one_country(feature, "Invented")
-    assert rows == len(frame)
+    assert rows.raw == len(frame)
     return [f for f in findings if f.check == check]
 
 
@@ -471,7 +471,7 @@ def test_default_grain_conflict_text_never_reaches_a_result(default_grain_confli
         assert rows is None and failure.status == "error"
     else:
         if phase == "1b":
-            findings, _ = scan.phase1b_assembly("shocks", ["Invented"], {"Invented": 3})
+            findings, _ = scan.phase1b_assembly("shocks", ["Invented"], {"Invented": scan._CountryRows(3, 3)})
         else:
             findings = scan._scan_one_kwarg("shocks", ["Invented"], {"market": "Region"},
                                             {}, {}, None, {"Invented": 3})
