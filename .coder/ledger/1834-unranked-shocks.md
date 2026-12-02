@@ -66,9 +66,14 @@ whose source has an explicit occurrence question and a rank.
 | MW 2019-20 | `hh_u01` | `hh_u02` | 44,757 | 21,024 | 21,024 |
 | MW 2024-25 | `hh_u01` (CS and Panel) | `hh_u02` | 87,393 CS, 18,664 Panel | 30,568 CS, 6,496 Panel | 35,080 |
 
-- Rows answered No (or missing) on the screen but carrying follow-ups exist:
-  TZ R4 1 (4085-001, ranked), MW 2010-11 1, MW 2013-14 4 (3 ranked). The
-  TZ producer already drops its case by the YES filter.
+- Rows answered No on the screen but carrying follow-ups exist: TZ R4 1
+  (4085-001, ranked), MW 2010-11 1, MW 2013-14 4 (3 ranked). Base served the
+  five Malawi rows (no screen filter) and not the TZ row (YES pre-filter).
+  Maintainer ruling 2026-12-01, "Keep with Experienced=False": serve all six
+  as recorded. No row with a missing screen answer carries a follow-up.
+- Recall (export labels): TZ R1-R3 five years, R4 / 2019-20 / 2020-21 two;
+  MW 2004-05 five years, 2010-11 / 2013-14 / 2016-17 twelve months,
+  2019-20 / 2024-25 three years (the IHS6 form says five).
 - MW 2004-05 has 243 duplicated `(case_id, ab02)` source keys; 87 remain
   among `ab01 == Yes` rows (33 among rows with follow-ups at base).
 - Tanzania 2008-15 UPHI copies are byte-identical on every `hr_*`
@@ -81,7 +86,7 @@ whose source has an explicit occurrence question and a rank.
 |---|---|---|
 | occurrence marker | reuse Guatemala's `Experienced` (bool), register optional in `data_info.yml` | an existing served name with exactly this meaning |
 | rank | new optional canonical `Rank` (int) | no existing column; the ruling asks for it |
-| row selection | reuse the Iraq/Liberia hook pattern, keeping the flag, one hook per country | the ruling keeps the global all-null rule; the country module is already in every hash this change moves (every TZ/MW wave with shocks is edited and both `data_scheme.yml` move every L2-country hash) |
+| row selection | reuse the Iraq/Liberia hook pattern, keeping the flag, one hook per country: Yes, or any rank / `Affected*` / `HowCoped*` answer; the flag is the answer as recorded | the ruling keeps the global all-null rule; the country module is already in every hash this change moves (every TZ/MW wave with shocks is edited and both `data_scheme.yml` move every L2-country hash) |
 | effects / coping on unranked rows | reuse: NA, as the source leaves them | not asked |
 | times / last date (MW U01_1, U01_2) | not served | no canonical column has that meaning (`Occurrence` is Ethiopia-only, 12-month count) |
 
@@ -101,8 +106,10 @@ whose source has an explicit occurrence question and a rank.
   equals warm, counts equal the YES rows of §4.
 - `malawi.shocks` (`Malawi/_/malawi.py`), the six wave YAMLs and the 2024-25
   hook -- OK (§2, §4): the occurrence rule runs after the 2024-25 grid checks,
-  so those checks still see the full U01 grid. The five No-with-follow-up
-  rows of §4 leave the table, by the ruling's occurrence rule (disclosed).
+  so those checks still see the full U01 grid. The No-with-follow-up rows
+  of §4 are served with `Experienced` False, so no base row disappears.
+- `diagnostics._check_no_constant_columns` -- OK (anchored on its own
+  by-name exemption of `Derivation`): `Experienced` is exempt by name.
 - `Experienced`, `Rank` in `lsms_library/data_info.yml` -- OK (§3, §5): reuses
   Guatemala's served name and meaning; not a build input (0 hashes moved in
   Guatemala, Ethiopia, Uganda, Liberia, Iraq).
