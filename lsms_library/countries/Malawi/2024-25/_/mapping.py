@@ -23,6 +23,12 @@ def shocks(df):
     matched_cover = df[cover[0]].map(format_id).notna().to_numpy()
     if (matched_cover != panel).any():
         raise ValueError('Malawi 2024-25 shocks and the IHPS cover disagree on household identity')
+    # Two files: a column one export lacks is read as all-missing, which the
+    # U01 rule would turn into an empty or all-unranked component (GH #1834).
+    for name, rows in (('IHS6', ~panel), ('IHPS', panel)):
+        for col in ('Experienced', 'Rank'):
+            if col in df and rows.any() and df.loc[rows, col].isna().all():
+                raise ValueError(f'Malawi 2024-25 shocks: the {name} export has no {col} answers')
 
     # A blank previous-round ID identifies a refresh copy. On the retained
     # rows, the cover case_id is an older baseline key, not an IHS6 key.
@@ -42,12 +48,15 @@ def shocks(df):
         raise ValueError('Malawi 2024-25 refresh and IHS6 disagree on shared shock keys')
 
     # The released coping answers can differ. Keep the whole IHS6 row
-    # without reconciling or replacing any of its ranked responses.
-    return df.loc[~copy].drop(columns=cover)
+    # without reconciling or replacing any of its ranked responses.  Then
+    # keep every shock reported Yes at U01, ranked or not (GH #1834), with the
+    # country rule; the grid checks above run on the full U01 grid.
+    return experienced_shocks(df.loc[~copy].drop(columns=cover))
 
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
 from malawi import CS_24, ihps24_refreshed
+from malawi import shocks as experienced_shocks
 
 from malawi_sample_component import ihs_component, ihps_component
 

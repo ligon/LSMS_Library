@@ -5,12 +5,12 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
+from tanzania import shocks as experienced_shocks
 
 # Shock dataset
 df = get_dataframe('../Data/hh_sec_r.dta')
 
-# Filter for households that experienced the shock
-df = df[df['hh_r01'] == 'yes']
+# No Q1 filter here: the country rule below selects the rows (GH #1834).
 
 # Map combined effect variable to separate AffectedIncome and AffectedAssets
 effect_income_map = {
@@ -50,7 +50,13 @@ shocks = pd.DataFrame({
     'AffectedAssets': df.hh_r03.map(effect_assets_map).values.tolist(),
     'HowCoped0': df.hh_r04_1.values.tolist(),
     'HowCoped1': df.hh_r04_2.values.tolist(),
+    # GH #1834: the Q1 answer and the Q2 rank label, through the country
+    # rule (every YES row is ranked and no NO row is followed up in this
+    # release, so the rows are the YES rows, as before).
+    'Experienced': df.hh_r01.astype(object).values.tolist(),
+    'Rank': df.hh_r02.astype(object).values.tolist(),
 })
+shocks = experienced_shocks(shocks)
 
 shocks.insert(1, 't', '2020-21')
 
@@ -61,7 +67,7 @@ shocks = shocks.set_index(['t', 'i', 'Shock'])
 # sample()/household_roster (2,552 of 2,552 distinct i overlap).  Contrast
 # 2008-15/_/shocks.py, which keyed on the panel LINE (UPHI) and overlapped the
 # household namespace by ZERO until GH #637.
-# hh_sec_r.dta after the hh_r01=='yes' filter is (y5_hhid, shockid)-unique:
+# hh_sec_r.dta restricted to the served (yes) rows is (y5_hhid, shockid)-unique:
 # 5,067 rows, 5,067 groups, 0 duplicates.  .first() is never called.
 if not shocks.index.is_unique:
     shocks = shocks.groupby(level=shocks.index.names).first()

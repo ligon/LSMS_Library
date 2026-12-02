@@ -798,6 +798,46 @@ Columns:
       optional: true
       note: |
         The THIRD product (S17_5_C); the same rule as ForestProduct0.
+    Experienced:
+      type: bool
+      optional: true
+      note: |
+        Whether the source records this shock as experienced by the household
+        (ruling 2026-12-01, GH1834).  Where a country serves it, every shock the
+        source records as experienced is a row, whether or not the instrument
+        went on to ask that shock's follow-ups; on a row whose follow-ups were
+        not asked this flag is the row's content, so _finalize_result's
+        all-null drop (unchanged) keeps it.  Sources: the occurrence question
+        in Tanzania (hr_01 / hh_r01) and Malawi (hh_u01; 2004-05 ab01);
+        Guatemala 2000's RESUMEN flag, plus the detail-module shocks RESUMEN
+        does not flag (True by construction, its own note).
+        Tanzania and Malawi rule: a row is served when the occurrence answer is
+        Yes, or when the release carries an answer asked only of experienced
+        shocks (a Rank, an Affected* or a HowCoped* answer) whatever the
+        occurrence answer says.  The flag is that answer as recorded, so it is
+        False on the few rows answered No yet followed up (Tanzania R4 1,
+        Malawi 2010-11 1 and 2013-14 4; ruling "Keep with Experienced=False")
+        and NA where the question is unanswered.  A No or unanswered shock with
+        no rank and no follow-up is not a row.
+        Recall differs by wave, so row counts are not comparable across waves:
+        Tanzania five years (R1-R3), two years (R4, 2019-20, 2020-21); Malawi
+        five years (2004-05), twelve months (2010-11, 2013-14, 2016-17), three
+        years by the export labels (2019-20, 2024-25; the IHS6 form says five).
+    Rank:
+      type: int
+      optional: true
+      note: |
+        The household's own severity rank of this shock, 1 = most severe, from
+        the instrument's ranking question (Tanzania hr_02 / hh_r02, Malawi
+        hh_u02 / 2004-05 ab03; ruling 2026-12-01, GH1834).  NA where the shock
+        was not ranked.  In Malawi 2019-20 and 2024-25 the ranking covers only
+        the last twelve months of a longer occurrence recall, so an unranked
+        shock may be an older one, not a milder one.  These instruments ask the
+        effect (Affected*) and coping (HowCoped*) questions only of the ranked
+        shocks, up to three, so on a row with Rank NA those columns are NA
+        because the question was not asked.  The few released rows that break
+        the routing (follow-ups without a rank, a rank without follow-ups, a
+        rank two shocks share) are served as recorded.
   interview_date:
     # Int_t: legacy single interview datetime (most countries).  EHCVM
     # records a start (and end) timestamp per enumerator visit, melted onto
