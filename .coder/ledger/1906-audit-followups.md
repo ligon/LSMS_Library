@@ -44,3 +44,14 @@ root/network namespace. The fixture independently groups visit rows
 and preserves a null key. The audit accepts the resulting two canonical
 keys and reports one lost key when a row is removed. Whole-country
 exclusion still reports native source rows on its separate finding.
+
+## Verification for the CLI timeout
+
+The CLI dispatches across features and the inner country and option scans
+run serially. They previously ignored the timeout that the multiprocessing
+branches accepted. Both serial paths now use a POSIX interval timer, record
+the existing timeout finding, and try the next cell. A CLI test exercises
+an actual interrupted sleep, confirms the incomplete marker, and confirms
+restoration of the prior signal handler and timer. A second test verifies
+option-grid continuation. Native extension code can defer signal delivery.
+134 focused harness tests passed.
