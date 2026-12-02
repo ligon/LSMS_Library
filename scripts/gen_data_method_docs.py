@@ -61,14 +61,15 @@ These methods are **created at attribute-access time** from the country's
 up -- which is why they are documented here instead of under
 [API / Country](../api/country.md).
 
-They share one keyword-argument surface. Not every method accepts every
-kwarg: passing one where it does not apply raises `TypeError` naming the
-methods that do accept it, rather than being silently ignored.
+The methods share a signature. Table-specific options such as `units=`
+raise `TypeError` on tables that do not support them. Scalar `labels=` values
+select a variant of the `j` index level and leave tables without `j` as they are.
+Use the dictionary form to target other mapped columns or index levels.
 
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level |
+| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
@@ -78,6 +79,16 @@ methods that do accept it, rather than being silently ignored.
 | `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+
+`market=` depends on the table's unit. On a **household** table (one with an
+`i` level) `m` replaces `v`, inserted after `t`, and its label comes from
+`sample()` first, then from `cluster_features` on `(t, v)`. On a
+**cluster-grain** table (`v` and no `i`: `cluster_features`,
+`community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
+`(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
+neither source can label is kept with `m` NA and reported. When no
+geography is available for the request, the country name serves as the
+single market and the fallback is reported in `df.attrs['market_fallback']`.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:

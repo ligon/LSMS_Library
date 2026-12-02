@@ -180,4 +180,4 @@ def test_returned_sample_without_v_and_label_remains_separate_shape_boundary():
     with pytest.warns(SampleUnavailableWarning, match='no `v`'):
         with pytest.raises(KeyError, match='v.*not in index'):
             fixture._add_market_index(rows(), table='invented')
-    assert fixture.sample_calls == 2 and fixture.lookup_calls == 0
+    assert fixture.sample_calls == 2 and fixture.lookup_calls == 1

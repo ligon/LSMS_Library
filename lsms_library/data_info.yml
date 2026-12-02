@@ -657,9 +657,12 @@ Columns:
         recognized informal arrangement, often non-cash).  `squatted` =
         informal occupation without a recognized transfer (used without
         the owner's agreement, or cleared / walked-in).  Countries may
-        extend this list rather than force-fit a local category.
+        register a local category in spellings when it describes a
+        form of tenure. Albania uses privatised for its land redistribution.
       spellings:
         owned: []
+        part_owned: []
+        privatised: []
         leased: []
         rented_in: []
         rented_out: []
@@ -685,9 +688,43 @@ Columns:
         customary: []
         granted_right_of_occupancy: []
         state: []
+        public_land: []
+        private: []
+        state_public: []
+        state_private: []
+        common_property: []
+        indigenous: []
         community: []
         cooperative: []
         other_tenure_system: []
+    LandAcquisition:
+      type: str
+      optional: true
+      note: Survey response on how a parcel was acquired or access was obtained.
+    LandTitleDocument:
+      type: str
+      optional: true
+      note: Documentary evidence reported for the plot, including an explicit no-document answer.
+      spellings:
+        certificate: []
+        sealed_act: []
+        deed: []
+        sales_receipt: []
+        usufruct: []
+        will: []
+        tribunal_document: []
+        no_document: []
+        other_document: []
+    RentalArrangement:
+      type: str
+      optional: true
+      note: Response about the form of payment for operating a rented or borrowed plot.
+      spellings:
+        rent: []
+        sharecrop: []
+        no_payment: []
+        exchange: []
+        other: []
     SoilType:
       type: str
     Irrigated:

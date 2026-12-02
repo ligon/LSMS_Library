@@ -63,7 +63,7 @@ class TestTheRegistry:
         # `sampling` for GH #793; `period` for GH #851 Phase II.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
-             "unit_kg", "sampling", "period"]
+             "unit_kg", "sampling", "period", "market_fallback"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -82,6 +82,9 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[2].keys == (D.ATTRS_KEY,)
         assert F._ATTRS_CARRIERS[4].keys == (T.UNIT_KG_ATTRS_KEY,)
         assert F._ATTRS_CARRIERS[6].keys == (R.PERIOD_ATTRS_KEY,)
+        assert F._ATTRS_CARRIERS[7].keys == ("market_fallback",)
+        assert F._ATTRS_CARRIERS[7].per_country
+        assert F._ATTRS_CARRIERS[7].attach is F._attach_market_fallbacks
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -92,7 +95,7 @@ class TestTheRegistry:
         assert set(F._CARRIED_ATTRS_KEYS) == {
             P.ATTRS_KEY, P.ATTRS_RESOLUTION_KEY, R.ATTRS_KEY, D.ATTRS_KEY,
             "labels_unmatched", T.UNIT_KG_ATTRS_KEY, S.ATTRS_KEY,
-            S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY}
+            S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.

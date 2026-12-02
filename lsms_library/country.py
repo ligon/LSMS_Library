@@ -615,6 +615,112 @@ def _split_labels_arg(labels) -> tuple:
         f"{{target: variant}} dict; got {type(labels).__name__}")
 
 
+def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
+                        basis=None, valuation=None, period=None,
+                        volume_as_mass=True) -> dict:
+    """Refuse a kwarg table *name* does not take, or an invalid value of one.
+
+    The country-INDEPENDENT half of a generated table method's argument
+    checks (``Country.__getattr__``): each refusal here depends only on the
+    table name and the values passed, never on which country is asked, and
+    fires before anything is read.
+
+    Returns the kwargs as they are to be passed on, ``{parameter: value}``
+    for every parameter.  They are the values given, except that a ONE-SHOT
+    iterator given as ``valuation=`` or ``age_cuts=`` comes back as a tuple:
+    the ``valuation=`` check below reads it, and so does every country
+    ``Feature`` forwards it to, so a generator passed through untouched would
+    arrive spent (empty) everywhere after its first read.  A re-iterable
+    value (str, list, tuple) is returned unchanged.  Callers must use the
+    returned values, not the ones they passed.
+
+    One rule, two front doors (GH #1911).  The generated method calls it
+    first.  :class:`~lsms_library.feature.Feature` calls it ONCE, before its
+    country loop, with the kwargs it would forward, so a request no country
+    can honour raises there with this exception and message instead of
+    becoming N "Failed to load" warnings and an empty frame (a caller error
+    read as absence, GH #1546).  Its parameters are exactly the names Feature
+    checks, so add a new table-gated kwarg HERE, with the method's default.
+
+    Per-country checks stay in the method: the ``period=`` handoff claim,
+    ``currency=`` / ``numeraire=`` (``is_monetary_table(name, country)``) and
+    ``waves=``. Units and age breakpoints share their validation with the
+    transformations, so direct use and both table entry points agree.
+
+    The checks run in the order the method has always applied them, so the
+    error named when several kwargs are wrong is unchanged.
+    """
+    from collections.abc import Iterator
+    if isinstance(valuation, Iterator):
+        valuation = tuple(valuation)
+    if isinstance(age_cuts, Iterator):
+        age_cuts = tuple(age_cuts)
+    _split_labels_arg(labels)
+    if age_cuts is not None:
+        if name not in Country._ROSTER_DERIVED:
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'age_cuts'; "
+                "only roster-derived tables (e.g. household_characteristics) "
+                "accept age_cuts."
+            )
+        from .transformations import _age_breakpoints
+        _age_breakpoints(age_cuts)
+    if units is not None:
+        if name not in {'food_prices', 'food_quantities'}:
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'units'; "
+                "only 'food_prices' and 'food_quantities' accept units."
+            )
+        from .transformations import _check_derived_food_units
+        _check_derived_food_units(name, units)
+    if basis is not None:
+        if name != 'food_expenditures':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'basis'; "
+                "only 'food_expenditures' accepts basis."
+            )
+        # Validate early: the derive path's broad except would otherwise
+        # swallow the transform's ValueError and surface a confusing "could
+        # not materialize" instead (#575).
+        if basis not in {'purchased', 'total'}:
+            raise ValueError(
+                f"food_expenditures() basis= must be 'purchased' or "
+                f"'total'; got {basis!r}"
+            )
+    if valuation is not None:
+        if name != 'food_expenditures':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument "
+                "'valuation'; only 'food_expenditures' accepts it."
+            )
+        # Validated EARLY for the same reason basis= is (#575).
+        from .transformations import _normalize_valuation_arg
+        _normalize_valuation_arg(valuation)
+        if basis != 'total':
+            raise ValueError(
+                f"food_expenditures() valuation={valuation!r} "
+                "requires an explicit basis='total'; the default "
+                "basis='purchased' drops the very rows valuation= "
+                "exists to value, so it would silently do nothing."
+            )
+    if period is not None:
+        # GH #851 Phase II.  food_prices gets its own sentence (a price is
+        # not a flow); the message lives in recall.py.
+        from .recall import PERIOD_TABLES, period_days, period_refusal
+        if name not in PERIOD_TABLES:
+            raise TypeError(period_refusal(name))
+        period_days(period)
+    if (volume_as_mass is not True
+            and name not in {'food_prices', 'food_quantities'}):
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
+            "only 'food_prices' and 'food_quantities' accept it."
+        )
+    return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
+                valuation=valuation, period=period,
+                volume_as_mass=volume_as_mass)
+
+
 def _label_targets_missing(df, labels: dict | None) -> list:
     """Keys of a ``labels=`` dict that name nothing in *df*.
 
@@ -3481,7 +3587,7 @@ class Country:
         else:
             raise KeyError(f"{year} is not a valid wave for {self.name}")
 
-    def _market_lookup(self, column: str = 'Region') -> pd.DataFrame:
+    def _market_lookup(self, column: str = 'Region') -> pd.DataFrame | None:
         """Return a cached (t, v) -> m mapping derived from cluster_features.
 
         Parameters
@@ -3493,7 +3599,8 @@ class Country:
         Returns
         -------
         pd.DataFrame
-            With columns ``t``, ``v``, ``m``.
+            With columns ``t``, ``v``, ``m``, or None when every wave lacks
+            geography. A failed geography read still raises.
         """
         cache_key = f"_market_lookup_cache_{column}"
         cached = getattr(self, cache_key, None)
@@ -3502,6 +3609,7 @@ class Country:
 
         cf_parts = []
         needs_country_loader = False
+        wave_failure = None
         for wave in self.waves:
             try:
                 w = self[wave]
@@ -3515,6 +3623,7 @@ class Country:
                 if not c.empty:
                     cf_parts.append(c.reset_index())
             except (FileNotFoundError, KeyError, ValueError) as exc:
+                wave_failure = exc
                 # Surface as a warning rather than an info-level log so that
                 # YAML / data-shape config bugs don't silently drop entire
                 # waves from market-keyed lookups.  Pre-2026-05-05 this was a
@@ -3538,12 +3647,14 @@ class Country:
             # result already has categorical mappings; do not apply them twice.
             cf = self.cluster_features().reset_index()
         else:
-            if not cf_parts:
-                raise RuntimeError("cluster_features returned no data for any wave.")
-            cf = pd.concat(cf_parts, ignore_index=True)
+            cf = pd.concat(cf_parts, ignore_index=True) if cf_parts else None
 
-        if cf.empty:
-            raise RuntimeError("cluster_features returned no data for any wave.")
+        if cf is None or cf.empty:
+            if wave_failure is not None or cf_parts:
+                raise RuntimeError(
+                    "cluster_features returned no data for any wave."
+                ) from wave_failure
+            return None
 
         if column not in cf.columns:
             available = [c for c in cf.columns if c not in ('i', 't', 'v')]
@@ -3792,10 +3903,37 @@ class Country:
         of 6,671 households and Tanzania ``market='District'`` every
         household of 2008-09 and 2010-11.
 
-        Returns *df* with ``m`` added and ``v`` removed from the index.
+        A **household** frame (one with an ``i`` level) comes back with ``m``
+        inserted after ``t`` and ``v`` removed: ``i`` still identifies the
+        unit.  A **cluster-grain** frame (``v`` and no ``i``:
+        ``cluster_features``, ``community_prices``, Tanzania
+        ``community_cluster_xwalk``) keeps ``v``, because ``v`` IS its unit,
+        and gains ``m`` immediately after it -- ``(t, v, m, ...)``.  Its label
+        comes from ``cluster_features`` on ``(t, v)`` alone; ``sample()`` is
+        not consulted (GH #1909: dropping ``v`` there served a non-unique
+        ``(t, m)`` index, or raised ``KeyError: 'i'`` when ``sample()``
+        carried the column).  The cluster label is matched on the exact
+        ``(t, v)`` first and, for rows that leaves unlabelled, on a
+        spelling-insensitive id (leading zeros, a trailing ``.0``); a key that
+        ``cluster_features`` labels two ways raises ``MergeError`` only when
+        a row of *df* carries it.  A frame with neither an ``i`` nor a ``v``
+        index level raises ``ValueError``.
         """
         idx_names = list(df.index.names)
         flat = df.reset_index()
+
+        def mark_country_market(result):
+            if not result.empty:
+                result.attrs["market_fallback"] = {
+                    "market": self.name, "column": column,
+                }
+                if not _MARKET_FALLBACK_DEFERRED.get():
+                    warnings.warn(
+                        f"{self.name}: market={column!r} has no geography; "
+                        "the whole survey is one market. See df.attrs['market_fallback'].",
+                        MarketFallbackWarning, stacklevel=3,
+                    )
+            return result
 
         def _normalize_v(series):
             """Normalize cluster IDs to strings, stripping .0 from floats."""
@@ -3808,8 +3946,114 @@ class Country:
                     return str(x).strip()
             return series.map(_norm)
 
+        if 'v' in idx_names and 'i' not in idx_names:
+            # --- CLUSTER grain (GH #1909): v is the unit, so it stays ---
+            # Keys live in temporary columns: the household fallback below
+            # rewrites flat['t'] / flat['v'] in place, which is harmless only
+            # because it then drops v.  Here v is served, so '007' must stay
+            # '007'.
+            def _raw_v(series):
+                """The id exactly as served (as a string), NA for a missing id."""
+                return series.map(
+                    lambda x: pd.NA if pd.isna(x) or str(x) == '' else str(x))
+
+            def _cluster_key(series):
+                """Spelling-insensitive id for rows with no exact match:
+                101, 101.0, '101', '0101', ' 101 ', '101.0' -> '101'.  Unlike
+                ``_normalize_v`` there is no float round trip, so a decimal
+                ('12.5') or an id above 2**53 keeps its identity instead of
+                colliding with another cluster's."""
+                def _key(x):
+                    if pd.isna(x):
+                        return pd.NA
+                    if isinstance(x, (int, np.integer)) and not isinstance(x, bool):
+                        return str(int(x))
+                    if isinstance(x, (float, np.floating)):
+                        return str(int(x)) if float(x).is_integer() else repr(float(x))
+                    s = str(x).strip()
+                    if s == '':
+                        return pd.NA
+                    whole = re.fullmatch(r'([+-]?)(\d+)(?:\.0*)?', s)
+                    if whole is None:
+                        return s
+                    digits = whole.group(2).lstrip('0') or '0'
+                    return '-' + digits if whole.group(1) == '-' and digits != '0' else digits
+                return series.map(_key)
+
+            lookup = self._market_lookup(column)
+            if lookup is None:
+                index = idx_names.copy()
+                index.insert(index.index('v') + 1, 'm')
+                result = flat.assign(m=self.name).set_index(index)
+                result.attrs = dict(df.attrs)
+                return mark_country_market(result)
+            labels = pd.DataFrame({'_t_key': lookup['t'].astype(str).to_numpy(),
+                                   '_v_raw': _raw_v(lookup['v']).to_numpy(),
+                                   '_v_key': _cluster_key(lookup['v']).to_numpy(),
+                                   'm_cluster': lookup['m'].to_numpy()})
+            keys = pd.DataFrame({'_t_key': flat['t'].astype(str).to_numpy(),
+                                 '_v_raw': _raw_v(flat['v']).to_numpy(),
+                                 '_v_key': _cluster_key(flat['v']).to_numpy()})
+            m = pd.Series(pd.NA, index=range(len(flat)), dtype=object)
+            # The exact id first; the spelling-insensitive key only for rows
+            # the exact id left unlabelled, so '0101' never borrows '101''s
+            # label when cluster_features has '0101' itself.
+            for key in ('_v_raw', '_v_key'):
+                need = m.isna().to_numpy()
+                if not need.any():
+                    break
+                table_k = (labels[['_t_key', key, 'm_cluster']]
+                           .dropna(subset=[key]).drop_duplicates())
+                dup = table_k.duplicated(['_t_key', key], keep=False)
+                if dup.any():
+                    # One key, two labels.  Refuse only when a row being
+                    # labelled here carries that key; elsewhere in the
+                    # country it is not this call's business.
+                    wanted = keys.loc[need, ['_t_key', key]].dropna().drop_duplicates()
+                    clash = (table_k.loc[dup].merge(wanted, on=['_t_key', key])
+                             .sort_values(['_t_key', key]))
+                    if len(clash):
+                        # Core does not choose between them.
+                        raise pd.errors.MergeError(
+                            f"{self.name}: market={column!r}: cluster_features "
+                            f"labels {clash[['_t_key', key]].drop_duplicates().shape[0]} "
+                            f"(t, v) key(s) of this {table or 'table'} two or more "
+                            f"ways once cluster ids are matched "
+                            f"{'exactly' if key == '_v_raw' else 'ignoring spelling (leading zeros, a trailing .0)'}"
+                            f", e.g. {clash.head(4).to_dict('records')}.")
+                    table_k = table_k.loc[~dup]
+                hit = keys.loc[need, ['_t_key', key]].merge(
+                    table_k, on=['_t_key', key], how='left', validate='many_to_one')
+                m.loc[need] = hit['m_cluster'].to_numpy()
+            # object dtype, NA as pd.NA: the m the household path serves.
+            flat['m'] = pd.Series(m.where(m.notna(), pd.NA).to_numpy(),
+                                  index=flat.index, dtype=object)
+            unlabelled = flat['m'].isna()
+            if unlabelled.any():
+                self._report_unlabelled_markets(flat, unlabelled, column=column,
+                                                table=table, cluster_grain=True)
+            new_idx = []
+            for n in idx_names:
+                new_idx.append(n)
+                if n == 'v':
+                    new_idx.append('m')
+            result = flat.set_index(new_idx)
+            result.attrs = dict(df.attrs)
+            return result
+
+        if 'i' not in flat.columns:
+            # Neither a household key (the merge below) nor a cluster index
+            # (above).  This used to surface as a bare KeyError: 'i' from the
+            # merge when sample() carried the column (GH #1909 review).
+            raise ValueError(
+                f"{self.name}: market={column!r} needs a household (i) or "
+                f"cluster (v) index level to attach m to; "
+                f"{table or 'this table'} has neither (index: {idx_names}).")
+
         # --- primary: HH-level lookup from sample() on (i, t) ---
         flat['m'] = pd.NA
+        sample_labels = None
+        sample_read_failed = False
         if 'sample' in self.data_scheme:
             try:
                 s = self.sample()
@@ -3827,8 +4071,10 @@ class Country:
                     f"({type(exc).__name__}: {exc}).",
                     SampleUnavailableWarning, stacklevel=2)
                 s = None
+                sample_read_failed = True
             if isinstance(s, pd.DataFrame) and column in s.columns:
-                hh_lookup = s[column].rename('m_hh')
+                sample_labels = s[column]
+                hh_lookup = sample_labels.rename('m_hh')
                 if 'v' in hh_lookup.index.names:
                     hh_lookup = hh_lookup.droplevel('v')
                 hh_lookup = hh_lookup[~hh_lookup.index.duplicated(keep='first')]
@@ -3842,7 +4088,12 @@ class Country:
 
         # --- fallback: cluster-level lookup on (t, v) for still-missing m ---
         missing = flat['m'].isna()
-        if missing.any():
+        lookup = self._market_lookup(column) if missing.any() else None
+        country_market = (missing.any() and lookup is None and not sample_read_failed
+                          and (sample_labels is None or not sample_labels.notna().any()))
+        if country_market:
+            flat['m'] = self.name
+        elif lookup is not None:
             # Ensure v is available for the cluster-level merge.
             if 'v' not in flat.columns:
                 if 'sample' in self.data_scheme:
@@ -3868,7 +4119,7 @@ class Country:
                         f"cluster-level fallback on {self.name}"
                     )
             if 'v' in flat.columns:
-                lookup = self._market_lookup(column).copy()
+                lookup = lookup.copy()
                 flat['t'] = flat['t'].astype(str)
                 flat['v'] = _normalize_v(flat['v'])
                 lookup['t'] = lookup['t'].astype(str)
@@ -3886,7 +4137,8 @@ class Country:
             self._report_unlabelled_markets(flat, unlabelled, column=column,
                                             table=table)
 
-        # Drop village/cluster index (v) since m supersedes it
+        # Household frame: drop the cluster index (v); m supersedes it and i
+        # still identifies the row.  (A cluster-grain frame returned above.)
         if 'v' in idx_names:
             idx_names = [n for n in idx_names if n != 'v']
         if 'v' in flat.columns:
@@ -3906,11 +4158,12 @@ class Country:
         # costs nothing now; removing it would re-arm the `id_converted`
         # double-walk the moment this grows a second input.
         result.attrs = dict(df.attrs)
-        return result
+        return mark_country_market(result) if country_market else result
 
     def _report_unlabelled_markets(self, flat: pd.DataFrame,
                                    unlabelled: pd.Series, *, column: str,
-                                   table: str | None) -> None:
+                                   table: str | None,
+                                   cluster_grain: bool = False) -> None:
         """Report the rows ``_add_market_index`` kept with ``m`` NA.
 
         Reuses Site I's family (``null_index_audit``, GH #847) rather than
@@ -3922,11 +4175,15 @@ class Country:
         with ``site='market-index'``, read back through
         ``null_index_reports(country=, table=)``.  One report per call; the
         per-wave counts are rows and distinct ``(i, t)`` households.
+
+        ``cluster_grain`` (GH #1909): the frame is keyed by ``v`` with no
+        ``i`` and was labelled from ``cluster_features`` alone, so the message
+        names that source and that fix only, and no household count is taken.
         """
         t = flat.loc[unlabelled, 't'].astype(str)
         rows_by_wave = {str(w): int(n) for w, n in t.value_counts().sort_index().items()}
         hh_by_wave = None
-        if 'i' in flat.columns:
+        if 'i' in flat.columns and not cluster_grain:
             hh = flat.loc[unlabelled, ['i']].assign(t=t).drop_duplicates()
             hh_by_wave = {str(w): int(n)
                           for w, n in hh['t'].value_counts().sort_index().items()}
@@ -3948,19 +4205,36 @@ class Country:
             f"{w}: {rows_by_wave[w]:,} row(s)"
             + (f" / {hh_by_wave.get(w, 0):,} household(s)" if hh_by_wave else '')
             for w in rows_by_wave)
-        msg = (
-            f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
-            f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
-            f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
-            f"with m=NA. Any groupby on "
-            f"'m' with pandas' default dropna=True -- yours, or cfe's -- will "
-            f"still drop them; pass dropna=False to keep them. The fix is "
-            f"country-level wiring: give these households a {column!r} in "
-            f"sample() or their cluster a cluster_features row. Reports: "
-            f"lsms_library.null_index_audit.null_index_reports(country=, "
-            f"table=), site='market-index'. Set LSMS_READ_STRICT=1 to make "
-            f"this fatal."
-        )
+        if cluster_grain:
+            msg = (
+                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{len(flat):,} row(s) have no {column!r} label in "
+                f"cluster_features() for their (t, v) -- {per_wave}. This "
+                f"table's unit is the cluster, so it is labelled from "
+                f"cluster_features() alone, never from sample(). They are "
+                f"KEPT with m=NA. Any groupby on 'm' with pandas' default "
+                f"dropna=True -- yours, or cfe's -- will still drop them; pass "
+                f"dropna=False to keep them. The fix is country-level wiring: "
+                f"give these clusters a {column!r} in cluster_features(), or, "
+                f"if this table's v is not cluster_features' v, map it there. "
+                f"Reports: lsms_library.null_index_audit.null_index_reports("
+                f"country=, table=), site='market-index'. Set "
+                f"LSMS_READ_STRICT=1 to make this fatal."
+            )
+        else:
+            msg = (
+                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
+                f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
+                f"with m=NA. Any groupby on "
+                f"'m' with pandas' default dropna=True -- yours, or cfe's -- will "
+                f"still drop them; pass dropna=False to keep them. The fix is "
+                f"country-level wiring: give these households a {column!r} in "
+                f"sample() or their cluster a cluster_features row. Reports: "
+                f"lsms_library.null_index_audit.null_index_reports(country=, "
+                f"table=), site='market-index'. Set LSMS_READ_STRICT=1 to make "
+                f"this fatal."
+            )
         if _null_index_strict():
             # NullIndexKeyError subclasses RuntimeError.  The derived-path
             # handlers re-raise a subclass (_GENERIC_BUILD_FAILURES, GH #1532),
@@ -8470,75 +8744,28 @@ class Country:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None):
-                # `labels` has two faces; see _split_labels_arg.  `j_labels` is
-                # the historical scalar (food's fine->coarse rename of the `j`
-                # level); `map_labels` is the {target: variant} selection
+                # Table-gated kwargs and invalid values are refused before
+                # anything is read, by the one rule Feature also applies up
+                # front (_check_table_kwargs, GH #1911).  Use the values it
+                # returns: a one-shot valuation= / age_cuts= iterator comes
+                # back as a tuple, where the one passed in is spent.
+                checked = _check_table_kwargs(
+                    name, labels=labels, age_cuts=age_cuts, units=units,
+                    basis=basis, valuation=valuation, period=period,
+                    volume_as_mass=volume_as_mass)
+                age_cuts, valuation = checked['age_cuts'], checked['valuation']
+                # `labels` has two faces; see _split_labels_arg.  `j_labels`
+                # is the historical scalar (food's fine->coarse rename of the
+                # `j` level); `map_labels` is the {target: variant} selection
                 # applied at the categorical-mapping site.
                 j_labels, map_labels = _split_labels_arg(labels)
-                if age_cuts is not None and name not in self._ROSTER_DERIVED:
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'age_cuts'; "
-                        "only roster-derived tables (e.g. household_characteristics) "
-                        "accept age_cuts."
-                    )
-                if units is not None and name not in {'food_prices', 'food_quantities'}:
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'units'; "
-                        "only 'food_prices' and 'food_quantities' accept units."
-                    )
-                if basis is not None:
-                    if name != 'food_expenditures':
-                        raise TypeError(
-                            f"{name}() got an unexpected keyword argument 'basis'; "
-                            "only 'food_expenditures' accepts basis."
-                        )
-                    # Validate early: the derive path's broad except would
-                    # otherwise swallow the transform's ValueError and surface
-                    # a confusing "could not materialize" instead (#575).
-                    if basis not in {'purchased', 'total'}:
-                        raise ValueError(
-                            f"food_expenditures() basis= must be 'purchased' or "
-                            f"'total'; got {basis!r}"
-                        )
-                if valuation is not None:
-                    if name != 'food_expenditures':
-                        raise TypeError(
-                            f"{name}() got an unexpected keyword argument "
-                            "'valuation'; only 'food_expenditures' accepts it."
-                        )
-                    # Validated EARLY for the same reason basis= is: the
-                    # derive path's broad except would otherwise swallow the
-                    # transform's ValueError and surface a confusing "could
-                    # not materialize" (#575).
-                    from .transformations import _normalize_valuation_arg
-                    _normalize_valuation_arg(valuation)
-                    if basis != 'total':
-                        raise ValueError(
-                            f"food_expenditures() valuation={valuation!r} "
-                            "requires an explicit basis='total'; the default "
-                            "basis='purchased' drops the very rows valuation= "
-                            "exists to value, so it would silently do nothing."
-                        )
                 if period is not None:
-                    # GH #851 Phase II.  Refused EARLY, like basis=: the
-                    # derive path's broad except would otherwise swallow it.
-                    # food_prices gets its own sentence (a price is not a
-                    # flow); the message lives in recall.py so Feature's
-                    # up-front refusal says the same thing.
-                    from .recall import (PERIOD_TABLES, period_days, period_refusal,
-                                         _claim_period_handoff,
+                    # GH #851 Phase II: the one-shot handoff is per country,
+                    # so it is claimed here, after the refusal.
+                    from .recall import (_claim_period_handoff,
                                          _offer_period_continuation)
                     from .errors import PeriodUnavailableError
-                    if name not in PERIOD_TABLES:
-                        raise TypeError(period_refusal(name))
-                    period_days(period)
                     period_ticket = _claim_period_handoff(self, name, period)
-                if (volume_as_mass is not True
-                        and name not in {'food_prices', 'food_quantities'}):
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
-                        "only 'food_prices' and 'food_quantities' accept it."
-                    )
                 if currency is not None:
                     if currency not in {'index', 'column'}:
                         raise ValueError(
@@ -8894,7 +9121,15 @@ class Country:
                 "    Subset of waves to include.  Defaults to all available.\n",
                 "market : str, optional\n",
                 "    Column from cluster_features (e.g. 'Region') to add as\n",
-                "    an ``m`` index level for demand estimation.\n",
+                "    an ``m`` index level for demand estimation.  On a\n",
+                "    household table ``m`` replaces ``v`` (inserted after\n",
+                "    ``t``; the label comes from ``sample()`` first).  On a\n",
+                "    cluster-grain table (``v`` and no ``i``, e.g.\n",
+                "    cluster_features, community_prices) ``v`` is kept and\n",
+                "    ``m`` is added beside it, labelled from cluster_features\n",
+                "    on ``(t, v)``. If there is no market geography, the\n",
+                "    country name serves as the market. The result records\n",
+                "    that fallback in ``df.attrs['market_fallback']``.\n",
                 "labels : str or dict, optional\n",
                 "    **Scalar form** -- label column to use for the ``j`` index\n",
                 "    on derived food tables (food_expenditures,\n",
@@ -10072,6 +10307,23 @@ def merge_label_pass_through_reports(sources) -> dict:
         if isinstance(per_country, Mapping):
             merged.update(per_country)
     return merged
+
+
+class MarketFallbackWarning(UserWarning):
+    """A market-keyed result uses the survey-country name as its market."""
+
+
+_MARKET_FALLBACK_DEFERRED = ContextVar("lsms_market_fallback_deferred", default=False)
+
+
+@contextmanager
+def _defer_market_fallback_warning():
+    """Let Feature report its retained fallback countries together."""
+    token = _MARKET_FALLBACK_DEFERRED.set(True)
+    try:
+        yield
+    finally:
+        _MARKET_FALLBACK_DEFERRED.reset(token)
 
 
 class SampleUnavailableWarning(UserWarning):

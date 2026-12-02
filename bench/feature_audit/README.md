@@ -46,7 +46,32 @@ LSMS_DATA_DIR=$COLD PYTHONPATH=/abs/path python /abs/path/bench/feature_audit/sc
 ```
 
 Flags: `--features canonical|all|<names…>`, `--countries <names…>`,
-`--phases 1,2`, `--limit-countries N` (smoke), `--out`.
+`--phases 1,2`, `--limit-countries N` (smoke), `--out` | `--out-dir`.
+
+**Resume (`--out-dir DIR`, GH #1906).** Instead of one `results.jsonl`, write
+one `DIR/<feature>.jsonl` per feature, each ending in a completion marker
+record (`phase: 9-complete`, `status: complete`) that records the scope:
+country filter, phases, `--limit-countries`, `--include-no-microdata` and the
+feature's `KWARG_GRID` entry.  A feature is written to `<feature>.jsonl.partial`
+(truncated, never appended to) and renamed into place only when done, so a
+killed sweep leaves nothing that looks finished.  A feature that lost a cell to
+a timeout or a dead/crashed worker (`build_timeout`, `assembly_timeout`,
+`kwarg_timeout`, `worker` error records) ends in a `9-incomplete` marker instead: its records are kept,
+and it is rerun.  Rerun the same command and features already complete for the
+same scope are skipped (logged as `[resume]`); a scope change reruns them.
+On POSIX, `--build-timeout` bounds each standalone country build, the pooled
+baseline build, and each option-grid variant with an interval timer, including
+when the CLI runs the inner scans sequentially. A timed-out baseline is not
+retried in the same feature scan, but the scan attempts the remaining variants.
+Code blocked inside a native extension may not respond until that extension
+returns.
+
+`--build-timeout` is not part of the scope (a feature that lost nothing does
+not depend on it).  `cluster.py --in DIR` reads the directory (markers, like
+`pass` and `skip` records, are not candidates).  It skips, and names, any file
+without a marker (and any `.partial`), names the incomplete ones, and refuses
+(exit 2) to pool files whose markers record different scopes (`kwarg_grid`
+aside) unless `--allow-mixed-scope` is passed.
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
 failure but omit its row-level detail from their reports. Run the Country or
@@ -58,16 +83,91 @@ Feature call locally to inspect the full diagnostic.
   (16 checks: index levels, null index, dup index, float-stringified IDs,
   non-canonical `format_id`, value constraints, …). Build error → Class-A finding.
 - *Phase 1b* — `Feature(f)()` assembly: unnamed-level collapse, missing canonical
-  core level (market legitimately drops `v`), `market` adds `m`, row conservation
-  vs the sum of per-country builds.
+  core level (`market` legitimately drops `v` from household tables, never from
+  cluster-grain ones, GH #1909), `market` adds `m`, row conservation
+  per retained country against the observed distinct canonical keys.
+  This allows deliberate visit-level collapse while still reporting a
+  shortfall in canonical keys.
+- *Phase 1c* (GH #1906) — cross-country comparability on the Phase-1b baseline
+  frame, no extra build, flag only.  For each column carried by ≥ 2 countries:
+  `comparability_vocabulary` — per country, values outside the canonical
+  vocabulary (`data_info.yml` `spellings` keys, after its variant map; overlaps
+  1a's `declared_spellings`, but on the assembled frame);
+  `comparability_scale` — each country's median of strictly positive values
+  more than 10× from the median of those medians (with exactly two countries,
+  the pair ratio, `country: null`).  Monetary columns (local currency) and
+  `Latitude`/`Longitude` are not scale-compared, nor, in a frame keyed by a
+  unit `u`, any column whose value is in that row's own unit (`Quantity`,
+  `KgFactor`); a column that states its unit (`*_kg`) still is.
+  `comparability_currency` checks that monetary rows carry the declared
+  local currency code for their country and wave, including redenominations.
+  It does not compare nominal values across currencies or guess missing
+  country/wave declarations.
 - *Phase 2* — `Feature(f)(**kwargs)` over the per-feature grid in `KWARG_GRID`
-  (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`):
-  units-mode NaN-rate blow-up, `labels='Aggregate'` additive-total conservation,
-  kwarg cardinality change vs baseline, ignored-kwarg warnings.
+  (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`; and,
+  GH #1906, `basis='total'` ± `valuation=`, `period='week'`,
+  `numeraire='PPP-2017'`, `volume_as_mass=False`, `market=` on a table with no
+  `i` and on one whose index omits `v`, `labels=` on `community_prices`):
+  units-mode NaN-rate blow-up (`units_all_nan`; `kwarg_all_nan` for the other
+  value-transforming kwargs), a `market=` result left on a duplicated index
+  where the baseline's was unique (`market_index_unique`: `v` dropped from a
+  key that needed it), `labels='Aggregate'` additive-total conservation,
+  kwarg cardinality change vs baseline, ignored-kwarg warnings.  Every
+  generated table method has the same signature, so the signature alone
+  cannot identify table-gated options. As of GH #1911, `Feature` uses
+  the shared Country gate to raise on those options or invalid values before
+  building a country. Phase 2 records such a refusal as `kwarg_build`.
+  `KWARG_GRID`'s comment lists the gates, and a test keeps every grid entry
+  inside one. All 16 canonical tables have an option variant. The market
+  cases include both `cluster_features` and `community_prices`.
+
+**Warnings and report ledgers** (GH #1906)
+
+- Every captured warning is a finding.  In Phase 1a it is attributed to the
+  country being built; in 1b/2 to the one country its message names
+  (`Country/table…`, `Failed to load … for Country:`, `/countries/Country/`, …),
+  else `country: null` (the pooled-population warning, the aggregated
+  `labels=`/`units=` warnings).
+- Guard warnings are classified by **type**, and their text is never copied
+  (it can carry survey row identities): Site Q → `quantity_implausible` /
+  `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
+  grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
+  Everything else → `runtime_warning` with its text.
+- The ledgers are drained into structured records with whitelisted metrics:
+  Site B → `null_content`; Site I → `null_index_report`; Site C →
+  `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
+  `(country, feature)`; Phases 1b/2 drain new reports from assembly-specific
+  sites (a `Feature`-level collapse, a `market=` label gap).
+  Site Q → `quantity_report` for reports newly filed during each build,
+  including reports from a source table read through a derived feature.
+  The report keeps the source table, wave, screened column, direction and
+  counts. It omits offender rows and individual quantities or ratios.
+  The warning findings remain useful when a screen fails before filing
+  a report, or when a warm read repeats one already recorded.
+- `index_levels_match_scheme` does not report a `v` that `_finalize_result`
+  joined from `sample()`.
 
 **Output** — `results.jsonl`, one record per check (pass included). Each carries a
 stable `fingerprint` = `feature|country|kwargs|check` for downstream dedup. The
 warn/fail/error subset is the candidate-finding list.
+
+**Fingerprint migration (GH #1906).**  These changes move fingerprints, so an
+`audit-key:` filed from a sweep before them will not match the same finding in
+a sweep after them.  Dedup across the boundary on `feature` + `check` (after
+the mapping below) + the record's `country`, not on the old key string.
+
+| before | after |
+|---|---|
+| `f\|ALL\|kw\|runtime_warning` | `f\|<Country>\|kw\|runtime_warning` wherever the warning is attributed (every Phase-1a warning; in 1b/2, the one country the message names).  Cross-country warnings keep `ALL`. |
+| `f\|ALL\|kw\|quantity_implausible` / `survey_kg_price` (1b/2) | `f\|<Country>\|kw\|…` where the message names a country |
+| `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
+| `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
+| — | new: `quantity_report`, `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, `comparability_currency`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+
+`runtime_warning` fingerprints were never one-per-message (every warning of a
+feature shares one key); attributing them makes them one-per-country, not
+one-per-message, so an issue filed against one warning text still needs the
+detail to dedup.
 
 ### Deliberate caveats (no silent caps)
 
@@ -80,7 +180,8 @@ warn/fail/error subset is the candidate-finding list.
   load`) is the red-team's call.
 - Index-name equality is intentionally **not** asserted: `Feature` legitimately
   widens the index (`currency` level for monetary tables under default
-  `currency='index'`; `m` under `market`) and `market` drops `v`. We check only
+  `currency='index'`; `m` under `market`) and `market` drops `v` on household
+  tables (not on cluster-grain tables, GH #1909). We check only
   unnamed levels and missing canonical core levels.
 - Warm vs cold cache: warm sweep is fast but a stale L2 parquet could mask/fake a
   finding. Red-team reproduces survivors **cold**, in an empty private `LSMS_DATA_DIR`,

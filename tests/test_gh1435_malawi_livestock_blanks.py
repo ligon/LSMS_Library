@@ -19,12 +19,15 @@ Module R files read directly, with an oracle that never enters the reducer).
 """
 import importlib.util
 import json
+import runpy
+import sys
 
 import pandas as pd
 import pytest
 import yaml
 
 import lsms_library as ll
+from lsms_library import local_tools
 from lsms_library.derivations import derivation_records
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root, data_root
@@ -162,7 +165,7 @@ def test_raised_or_owned_is_declared_and_says_how_the_wording_differs():
     assert scheme['livestock']['RaisedOrOwned'] == {'type': 'bool', 'optional': True}
 
 
-def test_the_rename_reaches_malawi_livestock_and_nothing_else_named_owned():
+def test_the_rename_reaches_malawi_livestock_and_nothing_else_named_owned(monkeypatch):
     """``Owned`` is gone from the livestock declarations.  Tanzania's ``plot_features``
     column and Kosovo's tenure label share the word and not the question, so they stay."""
     root = MALAWI.parent
@@ -172,7 +175,20 @@ def test_the_rename_reaches_malawi_livestock_and_nothing_else_named_owned():
     assert 'Owned' not in scheme['livestock']
     tanzania = load_yaml(root / 'Tanzania' / '_' / 'data_scheme.yml')['Data Scheme']
     assert tanzania['plot_features']['Owned'] == 'bool'
-    assert "1.0: 'Owned'" in (root / 'Kosovo' / '2000' / '_' / 'plot_features.py').read_text()
+
+    # Check the served concept instead of the case or spelling of a source-code
+    # literal. Kosovo's raw "Owned" response is canonical "owned" (GH #1912).
+    plot = pd.DataFrame({
+        'hhid': [1], 's8a_q01': [1], 's8a_q03a': [1], 's8a_q03b': [2],
+        's8a_q06': [2], 's8a_q07': [2], 's8a_q09': [1], 's8a_q12': [pd.NA],
+    })
+    written = []
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *_a, **_k: plot)
+    monkeypatch.setattr(local_tools, 'to_parquet', lambda frame, _path: written.append(frame))
+    monkeypatch.setattr(sys, 'path', sys.path.copy())  # the wave script appends
+    runpy.run_path(str(root / 'Kosovo' / '2000' / '_' / 'plot_features.py'))
+    kosovo, = written
+    assert kosovo['Tenure'].tolist() == ['owned']
 
 
 def _source(relative, id_column, prefix):

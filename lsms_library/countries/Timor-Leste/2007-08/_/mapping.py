@@ -77,3 +77,20 @@ def Irrigated(value):
     if pd.isna(v):
         return pd.NA
     return str(v).strip().lower() != 'not irrigated'
+
+
+def PlotTenure(value):
+    """Household status responses from q09a06."""
+    return {
+        'Owner': 'owned',
+        'Part owner': 'part_owned',
+        'Rented from someone': 'rented_in',
+        'Rented to someone': 'rented_out',
+        'Other': 'other_tenure',
+    }.get(_scalar(value), pd.NA)
+
+
+def PlotTenureSystem(value):
+    """Legal land types reported in the same question as household status."""
+    return {'Public land': 'public_land',
+            'Private land': 'private'}.get(_scalar(value), pd.NA)
