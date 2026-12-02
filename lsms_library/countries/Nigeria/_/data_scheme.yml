@@ -279,8 +279,10 @@ Data Scheme:
     # Lasting plot characteristics from the post-planting Agriculture
     # module (GH #167).  Nigeria is post-planting/post-harvest; lasting
     # historical PP blocks map to their PP quarters. GH587 additionally
-    # binds W1–W3 PH A1 source records to2011Q1/2013Q1/2016Q1.
-    # W4 unknown-unit current area and W5 prior GPS remain separate holds.
+    # binds W1-W3 PH A1 source records to 2011Q1/2013Q1/2016Q1, every
+    # record.  Issue 1899 binds W4's to 2019Q1, but only the plots
+    # measured by GPS at that visit (sa1q11, square metres), never the
+    # previous-visit preloads.  W5 prior GPS remains a separate hold.
     # Area (sect11a1) is joined onto plot detail (sect11b/sect11b1) on
     # (hhid, plotid) -- two files per wave -> materialize: make.
     # Latitude / Longitude deferred (no decimal-degree parcel coords;
@@ -411,6 +413,33 @@ Data Scheme:
       optional: true
     NativePH_W3_sa1q12:
       type: int
+      optional: true
+    NativePH_W4_hhid:
+      type: int
+      optional: true
+    NativePH_W4_plotid:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1aa:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1a:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1d:
+      type: int
+      optional: true
+    NativePH_W4_sa1q3:
+      type: int
+      optional: true
+    NativePH_W4_sa1q4:
+      type: int
+      optional: true
+    NativePH_W4_sa1q9:
+      type: int
+      optional: true
+    NativePH_W4_sa1q11:
+      type: float
       optional: true
     materialize: make
 
