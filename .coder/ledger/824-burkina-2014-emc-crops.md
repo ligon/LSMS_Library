@@ -95,9 +95,18 @@ untouched.
 - The proposal does not spell column names or the plot_id / production_obs format, and
   its adapter code was never published.  The choices above follow the in-force
   conventions; reported as ambiguities, not decisions the ruling made.
-- The proposal's "kept the status" is read as the harvest-to-date key on explicitly
-  unfinished lines (661 lines with a recorded Y09A); if a native status column was meant,
-  that is a follow-up, not served here.
+- The proposal's "kept the status" is served twice: the native completion code `Y07`
+  (Int64, as recorded, on every line that answers it) and the harvest-to-date key on the
+  661 explicitly unfinished lines with a recorded Y09A.  Kept on review (2026-12-02): the
+  reviewer recommended keeping `Y01`/`Y07` (declared, Int64, no widening).
+- RULED 2026-12-02 (@ligon, on the review's medium finding): "Serve, disclose the counts".
+  Y09C / Y22C are mostly kg per one unit but sometimes the line's total (399 harvest, 38
+  sale answers equal quantity x the unit's stated mass); served as recorded, counts in
+  CONTENTS.org and the data_scheme notes.  Precedent: the Mali EAC-I tree "Equivalent en
+  Kg" (ruling 2026-11-03), there left unwired.
+- Disclosed, not decided: `Y02=99` (48 lines, 13 households) is a pseudo-parcel served as
+  a parcel; 2018-19 still loses its six wholly blank lines to the finaliser where 2014's
+  `Y01` keeps its three (a within-country asymmetry).
 
 ---
 ### Phase 3 -- verification (2026-12-02)
@@ -114,3 +123,15 @@ Base `4412dbc44` against the branch, cold and warm in private roots (Burkina dat
   2021-22 delegates to that wave's unchanged callable.
 - Cache -- OK (§4): 25 Burkina country + 25 Burkina 2014 wave hashes move; nothing else
   (census over every country), no build-transform fingerprint.
+
+### Review follow-up (2026-12-02)
+- `inputs_harvest_to_date('2014')` is indexed `(t, i, plot_id, crop)`, the served line's
+  grain as in 2021-22: unique on all 661 keyed lines, where `(t, i, plot_id)` repeats on 52.
+  The crop label comes from `emc_crop_labels`, the adapter's own rule.
+- Counts re-measured on the served 2014 frame (31,875 lines): 1,130 positive Y09C rejected
+  by the reported-factor screen = 1,122 beside a positive Y09A + 8 on lines with no Y09A
+  (all Kg); 204 of 274 Sac gros rejections are exactly Y09A x 100; 122 total-like answers
+  pass (Sac moyen 63, Sac gros 59, quantities 2-5), overstating harvest_kg by 31,500 kg
+  (0.16%); 16 of the 38 total-like sold factors pass the sold screen.
+- Cache scope unchanged: the edits are in `2014/_/mapping.py`, `2014/_/crop_production.py`
+  (2014 wave hashes) and `_/data_scheme.yml` (country hashes), already moving.
