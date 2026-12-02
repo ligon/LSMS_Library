@@ -113,8 +113,21 @@ separate decision and out of scope.
 - `Feature.__call__` — **OK (§2 extend, §5)**: the `period=` block is
   subsumed by the gate, called with exactly the gate's own parameters
   (`_TABLE_GATED_KWARGS`, derived from its signature); no table list in
-  feature.py (pinned by a test). It now runs after the unknown-feature check,
-  so `Feature('food_expenditure')(period='day')` names the typo first.
+  feature.py (pinned by a test). Order, as in the generated method: unknown
+  table name first (so `Feature('food_expenditure')(period='day')` names the
+  typo), then the gate, then `currency=` / `numeraire=` (review item 2; both
+  pinned by tests).
+- One-shot iterators (review item 1) — **CONTRADICTION fixed (§4)**: the
+  up-front check reads `valuation=` (`_normalize_valuation_arg` does
+  `tuple(valuation)`), and Feature then forwarded the same, now spent,
+  generator to every country. The gate now returns the kwargs to pass on,
+  with a one-shot `valuation=` / `age_cuts=` iterator materialized as a tuple
+  (re-iterables unchanged); Feature and the generated method both use the
+  returned values. That also fixes the generated method's own pre-existing
+  copy (base spent a `valuation=` generator before the transform read it)
+  and an `age_cuts=` iterator reaching only Feature's first country. A
+  `waves=` iterator still reaches only the first country (not a gated
+  kwarg; `Country._validate_waves` snapshots it per country) — untouched.
 - Not a REINVENTION: the gate reuses `_split_labels_arg`,
   `_normalize_valuation_arg`, `recall.period_refusal`/`period_days`.
 - Cache (§4): 0 of 38 `build_transforms_fingerprint`, 0 of 162
