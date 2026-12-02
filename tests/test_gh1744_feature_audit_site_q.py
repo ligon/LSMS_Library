@@ -53,7 +53,10 @@ def test_audit_classifies_and_scopes_site_q_in_each_phase(monkeypatch, phase):
         assert finding.metrics == {}
     assert 'synthetic-private' not in json.dumps([f.to_record() for f in findings])
     assert (legacy.status, legacy.severity, legacy.expected) == ('warn', 'A', True)
-    assert legacy.country is None and legacy.detail == 'No data for another task'
+    # GH #1906: a Phase-1a build is one country, so its warnings are that
+    # country's; this assembly message names no country, so it stays None.
+    assert legacy.country == (country if phase == '1a-sanity' else None)
+    assert legacy.detail == 'No data for another task'
     assert legacy.kwargs == kwargs and legacy.phase == phase
 
 
@@ -105,7 +108,7 @@ def test_site_q_json_pickle_and_clusters_never_include_row_text():
     assert a == b  # All stable fields, including the dedup key.
     assert a['fingerprint'] == 'crop_production|Invented||quantity_implausible'
     assert price['fingerprint'] == 'crop_production|Invented||survey_kg_price'
-    assert generic['fingerprint'] == 'crop_production|ALL||runtime_warning'
+    assert generic['fingerprint'] == 'crop_production|Invented||runtime_warning'  # GH #1906
     assert a.keys() == price.keys() == generic.keys()
     assert 'private-' not in json.dumps(records)
 
