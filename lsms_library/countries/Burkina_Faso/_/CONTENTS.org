@@ -4283,3 +4283,61 @@ inputs: all 25 Burkina country-table hashes and the 25 Burkina 2021-22 wave hash
 or 2018-19 wave hash and no other country's (hash census, 2,879 hashes over 38 countries).
 =lsms_library/data_info.yml= is read-path and in no fingerprint.  One Burkina re-warm.  Ledger:
 =.coder/ledger/1565-burkina-2021-leavers.md=.
+
+* 2026-12-02 -- crop unit code 3: one served spelling, =Plat yorouba= (GH #1723)
+
+*Ruling (@ligon, 2026-12-01).*  "This is a job for the 'Preferred' labels in
+categorical_mapping."  Section 16 crop unit code 3 now has one served spelling across the two
+EHCVM waves, through the =Preferred Label= of this country's =u= table
+(=_/categorical_mapping.org=), not through a display alias.  It closes the unit half that the
+2026-11-25 crop-alias entry above left open ("Still two spellings ...").  Codes, quantities,
+kilograms, rows and keys are unchanged; no mass rule.
+
+*The held labels, checked 2026-12-02* (value-label cards of the held files, md5 as their
+sidecars): 2021-22 panel (6224 v01 by content) =s16c_me_bfa2021.dta=
+(=98820deec5a18393f8f0e39054aa561e=) =s16cq16b= 3 = =Plat Yoruba=;
+=s16d_me_bfa2021.dta= (=0e53576ecaa8fe2ff02644bb870f7b14=) =s16dq02b=, =s16dq03b=,
+=s16dq05b=, =s16dq13b= 3 = =Yorouba=; 2018-19 =s16c_me_bfa2018.dta=
+(=1c34cab76509cf8694d83d8ac71741e9=) =s16cq12b= and =s16cq16b= 3 = =Plat yorouba=.  Lines on
+code 3: 23 harvest (=s16cq16b=) and 2,013 / 895 / 363 / 1,132 dispositions in 2021-22; 1,968
+harvest and 783 sold in 2018-19.
+
+*The row.*  =Plat Yoruba= -> =Plat yorouba= in =u=, and =Plat yorouba= -> itself (an unmapped
+label already passed through; the identity row records which spelling is preferred).  Why
+2018-19's spelling: it is the ruling's default, and the table's own convention agrees with it
+-- the Yoruba family is spelled with the French =ou= (=Yorouba=, =Demi-Yorouba=,
+=Quart-Yorouba=) and the table already folds =yoruba= and =demi yoruba= onto it; =Plat= keeps
+the capital that opens every =Preferred Label=, and the ethnonym used as an adjective takes
+lower case in French.  2018-19 is served byte for byte as before.  =Yorouba= on the
+dispositions needs no row: =2021-22/_/mapping.py= =_unit_code_table= decodes a code by the
+harvest field's label first, so the dispositions were already served as =Plat Yoruba= and
+=Yorouba= never reached =crop_production=.  The =Yorouba= row of =u= is the food and input
+unit (=ehcvm_units= 149, the s16b card's 18) and is not touched: those cards are separate
+(2026-11-27 entry above).
+
+*Where it applies.*  At build time in 2021-22 (=ehcvm.served_unit_labels=, so =u=,
+=Unit_sold= and the dispositions agree) and at read time on every Burkina table with a =u=
+(the automatic mapping).  The key is exact.  The shared EHCVM food codebook
+(=categorical_mapping/ehcvm_units.org=) and the 2021-22 s16b cards (=_/s16b_2021_cards.org=)
+label no unit =Plat Yoruba=, and the =plot_inputs= units measured below hold none;
+=food_acquired= and =community_prices= were not built (outside this change's data grant).  No
+=u_kg= row names either spelling, so no declared kilogram factor moves.
+
+*Measured* cold in private roots, base =3364ad412= (+ the GH #1565 roster commit, which
+touches no crop or input table) against the change: =crop_production= 24,705 rows before and
+after; 2018-19 =assert_frame_equal= to base; 2021-22 =assert_frame_equal= to base once base's
+=Plat Yoruba= is read as =Plat yorouba= on the =u= level (1,254 rows) and in =Unit_sold= (363
+rows), so no other index level, value or dtype moves.  =plot_inputs= is =assert_frame_equal= to
+base in both waves (35,100 rows; its 2021-22 =Yorouba=, =Demi-yorouba=, =Quart-yorouba= are
+untouched).  =harvest_kg= is equal, and =harvest_kg_factors= equal up to the same relabel: code
+3 rows are =none= in 2018-19 (1,968) and =none= (1,231) or =survey_kg= (23) in 2021-22, as before.
+The 2021-22 seed-to-harvest join on =(t, i, crop)=, =plot_inputs= Seed rows against
+=crop_production=: cowpea (=Niébé=) 974 of 984 and rice (=Riz Paddy=) 290 of 291, before and
+after (2018-19: 2,097 of 2,156 and 525 of 532).  The 0 of 984 and 0 of 291 on the issue predate
+the crop aliases of PR #1878; a unit label does not enter a crop join.
+
+*Cache.*  =_/categorical_mapping.org= is a build input of every Burkina wave and country
+table: all 25 Burkina country-table hashes and the 75 Burkina wave hashes (2014, 2018-19,
+2021-22) move; no other country's (hash census, 2,879 hashes over 38 countries).  One Burkina
+re-warm.  Tests: =tests/test_gh1723_burkina_unit_code3.py=.  Ledger:
+=.coder/ledger/1723-burkina-unit-code3-preferred-label.md=.
