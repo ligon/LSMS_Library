@@ -19,7 +19,10 @@
 #
 # This module is also loaded by `Wave.formatting_functions` for every
 # 2010-11 YAML build, so it must stay import-cheap (no data reads at import)
-# and must not define a callable named after a 2010-11 table or column.
+# and must not define a callable named after a 2010-11 table or column --
+# except a deliberate table hook.  It holds one: `assets` (GH #1730), which
+# moved here from the former wave module `2010-11.py` so that a single module
+# defines it (`Wave.formatting_functions` merges the two in set order).
 import contextlib
 import os
 import sys
@@ -119,6 +122,56 @@ def stamp_w1_card_weight(harvest):
     derivation[np.isfinite(kg)] = CARD_WEIGHT_DERIVATION
     out['Derivation'] = derivation
     return out
+
+
+#: GH #1730: the per-unit roster's unit number (sect5b_plantingw1
+#: `item_number`, 1..n within a household x asset), read by `data_info.yml`'s
+#: `df_detail` only so that `assets` can count and order a key's units.
+ASSET_UNIT = '_item_number'
+
+
+def assets(df):
+    """W1 assets: per-unit rows for the canonical collapse (GH #1730).
+
+    Ruling @ligon 2026-12-01.  `data_info.yml` left-merges the per-unit roster
+    sect5b_plantingw1 onto the household x asset grid sect5_plantingw1, so a
+    grid key with detail arrives as one row per unit (`Quantity` repeated from
+    the grid) and a grid-only key as one row with no unit.  Core's (t, i, j)
+    collapse (`country._normalize_dataframe_index`) then treats W1 as it
+    treats W2: it SUMS `Value` (`feature._ADDITIVE_MEASURE_COLUMNS`) and
+    SELECTS the most complete row for `Quantity` and `Age`, which is the
+    first unit that reports an age.  Age is reported, not averaged.
+
+    This hook reduces nothing.  It
+
+    * orders each key's units by unit number, so that "first" means unit
+      number rather than file order (the two agree on the held file, as
+      `item_seq` and file order agree in W2);
+    * blanks `Value` on every unit of a key that is not EXACT-COUNT and FULLY
+      PRICED -- the roster's units for the key number exactly the grid's
+      `Quantity`, and each has a recorded resale amount (zero is recorded).
+      The collapse sums a blanked key to NA (`min_count=1`), so `Value` is the
+      sum of the complete reported unit amounts on the exact-count keys and
+      missing on the others; excess units are not trimmed and missing
+      amounts are not filled.  `Age` is not restricted: W2's rule serves it
+      on keys whose counts differ too;
+    * drops the unit number, which must be neither served nor audited.
+
+    The resale amount (`s5q4`, labelled "if you wanted to sell one of this
+    today, how much would you...") is hypothetical, not an observed sale.
+    """
+    if ASSET_UNIT not in df.columns:
+        return df
+    levels = list(df.index.names)
+    out = (df.set_index(ASSET_UNIT, append=True)
+             .sort_index(level=[*levels, ASSET_UNIT], sort_remaining=False)
+             .reset_index(ASSET_UNIT))
+    counts = out.groupby(level=levels, sort=False)[[ASSET_UNIT, 'Value']].transform('count')
+    n_units = counts[ASSET_UNIT].to_numpy(dtype=float, na_value=np.nan)
+    n_priced = counts['Value'].to_numpy(dtype=float, na_value=np.nan)
+    grid = out['Quantity'].to_numpy(dtype=float, na_value=np.nan)
+    out['Value'] = out['Value'].where((n_units == grid) & (n_priced == n_units))
+    return out.drop(columns=ASSET_UNIT)
 
 
 def inputs_food_acquired_w1_card_weight(wave='2010-11'):

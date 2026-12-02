@@ -3,6 +3,8 @@
 Each declared wave's ``Mali/<wave>/_/plot_inputs.py`` writes the native
 ``(t, i, plot_id, input, crop)`` key. EACI records plot inputs; EHCVM s16b
 records household inputs with structural plot_id='Farm-level' (GH #1483).
+EHCVM 2018-19 also writes s16a parcel inorganic-fertilizer rows on their own
+``{field}_{parcel}`` keys (GH #1696); the two grains are never summed.
 The two EHCVM waves retain separate gift/purchase amounts and units and
 their own literal input labels/codes. EACI producers remain unchanged.
 

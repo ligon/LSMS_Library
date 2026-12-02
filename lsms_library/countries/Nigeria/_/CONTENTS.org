@@ -5137,6 +5137,32 @@ labels in =_/coping.yml=.  This file had no shocks passage before.
   per-quarter Value totals are unchanged (2012Q3 N576,299,043 cold, base and candidate): W2's per-unit
   =item_seq= rows are summed on Value since PR #629, so the =data_scheme.yml= "KNOWN OPEN DEFECT" note
   now describes Age only.
+- *W1 =assets= now wires =Age= and =Value= (GH #1730, ruling @ligon 2026-12-01)*, superseding the NA
+  columns above.  The block takes W2's =dfs:= shape: the grid =sect5_plantingw1= (=Quantity=, as before)
+  LEFT-merged with the per-unit roster =sect5b_plantingw1= (=s5q3= age, =s5q4= unit resale amount,
+  =item_number= 1..n), both pinned to =2010Q3=.  =merge_how: left= keeps exactly the 38,947 grid keys:
+  the 180 roster-only keys are not added.  The per-unit rows reach the canonical =(t, i, j)= collapse,
+  which sums =Value= and selects the most complete row for =Quantity= / =Age=, as it does for W2.  The
+  =assets= hook (now in =2010-11/_/mapping.py=; the wave module =2010-11.py= is gone, so no second module
+  can define the hook) orders each key's units by =item_number=, blanks =Value= on every key that is not
+  exact-count and fully priced, and drops the unit number.
+  - *Which keys.*  Of the 38,947 grid keys, 1,746 have no roster units, 36,434 have exactly as many
+    units as the grid's =Quantity=, 203 have fewer and 564 more.  36,301 of the exact-count keys price
+    every unit (zero is a recorded price on 84 unit lines).  =Value= is the sum of the reported unit
+    amounts on those 36,301 keys (N556,361,810 in all) and missing on the other 2,646: excess units are
+    not trimmed and missing amounts are not filled.  =s5q4= ("if you wanted to sell one of this today,
+    how much would you...") is hypothetical, so the sum is a reported resale value, not an observed sale.
+  - *Which age.*  W2's served =Age= is the age of the first unit, by =item_seq=, that reports one:
+    measured on the held W2 files, equal to that on all 39,678 roster keys and to unit 1's age on all but
+    two whose unit 1 has none.  It is served on count-mismatch keys too (4,427 in W2), so W1 serves it on
+    every grid key with roster units: 37,160 keys carry an =Age= (36,393 exact-count, 767 not), and on 8
+    of them unit 1 has no age and the next reporting unit's is served.  No mean: "Age is reported, not
+    averaged".
+  - *Audit.*  W1 now files its own =GrainCollapseWarning=, replayed warm: 58,274 per-unit rows, 19,327
+    collapsed, 12,447 destroyed in 6,178 keys whose units disagree on =Age=.  It is the W2 report's
+    counterpart (11,936 of 175,857 there) and was reproduced by an independent count from the two files.
+    The two W1 =NullReadWarning=s (=Age=, =Value= 100% null) are gone.  W2-W4 frames are unchanged, and
+    =assets(waves=['2011Q1'])= still answers 0 rows with the three columns.
 - *W1-W3 rank four strategies.*  The questionnaires head four columns 1st..4th
   (=GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf= p70; =W2_PH_HH_Questionnaire.pdf= p76;
   =PH_W3_Household_Quest.pdf= p63), and =s15aq5d= was not wired: 274 / 165 / 150 rows lost their
@@ -5287,3 +5313,17 @@ Among those W1 lines, seven answer No and two are blank at Q14.
 In both rounds together, 11 lines with positive main and other pairs and both units use different original unit codes.
 One of those pairs has the same harmonized label despite different native units.
 Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
+
+* 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
+
+Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
+post-planting plot area moved onto the harvest round by =area_t=
+(=transformations.pp_ph_area_t=), as W4 and W5 must, so one area route serves
+all five waves.  The W1-W3 post-harvest rounds' own plot areas (GH #587, merged
+in #1690) stay served on =plot_features= as an alternative, not the default.
+Never sum the two: =yield_kg= refuses an =area_t= target round that
+=plot_features= already serves (=transformations._area_on_harvest_rounds=), so
+pass the post-planting rows only, as the =pp_ph_area_t= docstring example does
+(run as printed by =tests/test_gh1460_yield_area_t.py::TestTheDocumentedExample=).
+No served table or hash changes; the historical 17,751-yield figure is not
+rechecked here.

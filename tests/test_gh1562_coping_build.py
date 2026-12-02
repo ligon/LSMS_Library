@@ -387,23 +387,13 @@ def test_the_served_2018_sets_are_the_grid_positives(country):
 
 # --------------------------------------------------------------- follow-ups (2026-11-13)
 
-def test_nigeria_w1_assets_carry_age_and_value_as_na():
-    """Ruling "Pin + W1 NA columns": W1 serves Age and Value NA, with no `optional:`."""
-    module = _module('Nigeria', '2010-11', '2010-11.py')
-    out = module.assets(pd.DataFrame({'Quantity': [1.0, 2.0]}))
-    assert list(out.columns) == ['Quantity', 'Age', 'Value']
-    assert out[['Age', 'Value']].isna().all().all()
+def test_nigeria_assets_age_and_value_stay_required():
+    """Ruling "Pin + W1 NA columns" kept Age and Value required (no `optional:`).
+    Since issue 1730 W1 wires them from its per-unit roster, and the NA-column
+    hook (the former wave module `2010-11.py`) is gone: see
+    tests/test_gh1730_nigeria_w1_assets.py."""
     assets = load_yaml(ROOT / 'Nigeria' / '_' / 'data_scheme.yml')['Data Scheme']['assets']
     assert assets['Age'] == 'float' and assets['Value'] == 'float'
-
-
-def test_the_w1_wave_module_declares_no_table():
-    """`2010-11.py` is the wave module, excluded from Wave.data_scheme by name."""
-    import lsms_library as ll
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        scheme = ll.Country('Nigeria')['2011Q1'].data_scheme
-    assert '2010-11' not in scheme and 'assets' in scheme
 
 
 @pytest.mark.requires_s3

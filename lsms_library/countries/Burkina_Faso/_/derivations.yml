@@ -487,22 +487,25 @@ Burkina_Faso::food_acquired::nsu-national-unit-weight:
 
 Burkina_Faso::crop_production::hh-crop-sale-single-row:
   waves: ['2021-22']
-  columns: [Quantity_sold, Unit_sold, Value_sold, Condition_sold, condition_sold_native]
+  columns: [Quantity_sold, Quantity_sold_kg, Unit_sold, Value_sold, Condition_sold,
+            condition_sold_native]
   rule: >-
     s16d records a sale for the household and crop, with no plot.  A sale is a record
     with a positive s16dq05a or s16dq06: 1,548 of the file's crop records.  Where the
     household has exactly one s16c line of the same crop CODE (s16cq04 = s16dq01), the
-    sale is served on that line: Quantity_sold = s16dq05a, Unit_sold = s16dq05b on the
+    sale is served on that line: Quantity_sold = s16dq05a (NA on the module's code 9999, 3
+    sales, ruling 2026-12-01 on GH #1722), Unit_sold = s16dq05b on the
     served unit labels, Value_sold = s16dq06, Condition_sold and condition_sold_native =
-    s16dq05d (GH #1528's fold), as recorded, and that row carries this key.  What is
+    s16dq05d (GH #1528's fold), Quantity_sold_kg = s16dq05c (GH #1722, under
+    sold-kg-estimate), as recorded, and that row carries this key.  What is
     derived is the ATTACHMENT, not the numbers.  Any other sale is served on one row of
     that household and crop with plot_id = 'Farm-level' and no key, because its index
     value already discloses it.  No sale is split, summed, scaled or dropped.  This key
     shares a row with other keys through derivations.MULTI_SEP, in sorted order.
   function: lsms_library.ehcvm:derive_hh_crop_sale_attachment
   inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_hh_crop_sale
-  raw_variables: [s16cq02, s16cq03, s16cq04, s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05d,
-                  s16dq06]
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c,
+                  s16dq05d, s16dq06]
   assumptions:
     - text: >-
         s16d asks the sale once per crop, with no plot, and s16c records no sale.  Where
@@ -549,7 +552,7 @@ Burkina_Faso::crop_production::hh-crop-sale-single-row:
 
 Burkina_Faso::crop_production::harvest-to-date:
   waves: ['2021-22']
-  columns: [Quantity]
+  columns: [Quantity, Quantity_kg]
   rule: >-
     Identity on a row whose harvest is not finished and which records a quantity: s16cq11
     = Non with s16cq16a.  The value is served as recorded.  The key names its WINDOW: the
@@ -558,10 +561,13 @@ Burkina_Faso::crop_production::harvest-to-date:
     carries no key.  In this wave every recorded quantity is on such a row (179 of the
     813 unfinished rows; 0 of the 7,663 finished rows records one, GH #1437), so every
     recorded 2021-22 harvest is PARTIAL, and harvest_kg / yield_kg on these rows are a
-    partial harvest over the whole plot's area, not a yield.
+    partial harvest over the whole plot's area, not a yield.  The line's kilograms
+    (s16cq16c, Quantity_kg, GH #1722) are on 108 of these rows and on no other, so they
+    are the same partial harvest; this key shares those rows with survey-kg-estimate
+    through derivations.MULTI_SEP, in sorted order.
   function: lsms_library.ehcvm:derive_harvest_to_date
   inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_harvest_to_date
-  raw_variables: [s16cq11, s16cq12, s16cq16a, s16cq16b]
+  raw_variables: [s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c]
   assumptions:
     - text: >-
         the recorded quantity on an unfinished row is what has been harvested so far, and
@@ -589,8 +595,9 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
     on its served label), Quantity is their sum and u that unit.  It goes on the crop's
     single s16c row, or for two or more rows on the crop's one plot_id = 'Farm-level' row,
     created if no sale made it, and is never split among plots.  A crop whose dispositions
-    span units, a crop with none, a crop with a recorded quantity and a crop with an
-    unfinished row all stay as recorded.  It extends Mali's ruled derivation,
+    span units, a crop with none, a crop with a recorded quantity, a crop with an
+    unfinished row and a crop with a disposition quantity coded 9999 all stay as recorded.
+    It extends Mali's ruled derivation,
     Mali::crop_production::harvest-from-dispositions, to this wave (ruling @ligon
     2026-11-13, "Extend Mali's rule"), through the same shared function as Benin and Cote
     d'Ivoire; GH #1437 stays open.
@@ -644,7 +651,8 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
         none labels a code above 7, so that a bare code means the same unit in every field is
         an assumption the file cannot show.  32 totals are on bare codes: 30 draw on a single
         field and need no such assumption; 2 add two or more fields on one bare code and rest
-        on it.
+        on it.  (Counts of 2026-11-13.  Since 2026-12-01 three of the 3,958, each on a
+        single line, are not derived: see the 9999 assumption below.)
       basis: modelling-choice
       evidence: >-
         ruling @ligon 2026-11-04, option (b) of GH #1437, for Mali; measured 2026-11-13, by
@@ -656,6 +664,18 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
         count it twice.
       basis: modelling-choice
       evidence: GH #1437
+    - text: >-
+        a disposition quantity of 9999 is the module's "don't know" code, so the crop's sum
+        is unknown and no total is derived (18 s16d crop records hold it in s16dq02a,
+        s16dq03a or s16dq05a; s16dq13a holds none).  That removes 3 of the 3,958 totals of
+        2026-11-13 (9,999, 10,003 and 19,998 Unite, each on a single line), so 3,955 are
+        served.  Masking the code and summing the other dispositions instead would have
+        derived 14 new totals, each missing a part the household reported.
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d", the treatment of
+        Niger's ruled 9999 (Niger/_/CONTENTS.org, 2026-11-12); measured 2026-12-01 on the held
+        s16d; Burkina_Faso/_/CONTENTS.org, 2026-12-01.
   validated_against: >-
     tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c and s16d
     directly.  Not validated against an external total: no document here reports one.
@@ -713,3 +733,100 @@ Burkina_Faso::crop_production::crop-code-from-roster-text:
     other Burkina wave can check these codes.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
   since: '2026-11-13'
+
+# GH #1722, ruling @ligon 2026-12-01 ("serve both kilogram fields"): Mali's and Niger's two
+# estimate keys (GH #1436; GH #1560 "Sold-kg details" (c)) for this wave's s16c and s16d.
+Burkina_Faso::crop_production::survey-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Identity on a 2021-22 row with a Quantity_kg: 16C.16c s16cq16c, "Estimation Quantite
+    totale UML en kg", served as recorded as the TOTAL kilograms of the line and read first
+    by the crop ladder (survey_kg).  The key says
+    what the number is: the instrument calls it an estimate, so a row's kilograms are the
+    survey's conversion of its local unit and not a weighing.  A 0 beside a positive s16cq16a
+    (8 lines) is no answer and is NA.  The held release puts every positive answer (108) on an
+    unfinished line with a recorded quantity, so every keyed row also carries
+    harvest-to-date: the kilograms are the part harvested so far.  A harvest-from-dispositions
+    row has none.  Shares a row with harvest-to-date, hh-crop-sale-single-row,
+    sold-kg-estimate and crop-code-from-roster-text through derivations.MULTI_SEP, in sorted
+    order.  In 2018-19 the name s16cq16c is the sold product's state, and is not read here.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_survey_kg_estimate
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_survey_kg_estimate
+  raw_variables: [s16cq11, s16cq16a, s16cq16b, s16cq16c, s16cq16d]
+  assumptions:
+    - text: >-
+        s16cq16c is the line's total in kilograms, as estimated, and not a factor per unit.
+        In the held release it is on 116 of the 8,476 crop lines, all unfinished and all with
+        a recorded s16cq16a: 108 positive and 8 zeros, none negative, no value label and no
+        all-nines value (maximum 27,000).  Per unit it reads a median 90 kg per Sac gros, 50
+        per Sac moyen, 3 per Plat Yoruba and 12.5 per Tine.
+      basis: variable-label
+      evidence: >-
+        s16c_me_bfa2021.dta s16cq16c "16C.16c. Estimation Quantite totale UML en kg" (6224 F59
+        V2672, which declares no category or range, minimum 0, maximum 27,000); measured
+        2026-12-01 on the held s16c (md5 98820deec5a18393f8f0e39054aa561e).
+    - text: >-
+        Burkina 2021-22 takes Mali's and Niger's reading of the same EHCVM-2 variable, by
+        ruling.
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-01 on GH #1722 ("serve both kilogram fields"); Mali's and
+        Niger's survey-kg-estimate (GH #1436, ruling 2026-11-04).
+  validated_against: >-
+    tests/test_burkina_faso_2021_crop_kg.py, whose oracle reads s16c directly.  An identity
+    has nothing to validate but its rows.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)"'
+  since: '2026-12-01'
+
+Burkina_Faso::crop_production::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_sold_kg]
+  rule: >-
+    Identity on a 2021-22 row with a Quantity_sold_kg: 16D.05c s16dq05c, "Estimation Quantite
+    totale UML en kg du produit vendu", served as recorded as the TOTAL kilograms of the sale,
+    never divided into a factor per sold unit, with the module's code 9999 (4 sales) and a 0
+    on a sale (11 sales) NA.  It rides with the sale, on the crop's single
+    s16c line or its Farm-level row, and joins any key already there with sorted '+'.  Nothing
+    reads it by default: median_price_valuation takes it only as an explicit kg_qty.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_sold_kg_estimate
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, as estimated, and not a factor per unit:
+        on the 242 positive sales in Kilogramme it equals the sold quantity on 224, and it is
+        a median 100 kg per Sac gros, 50 per Sac moyen and 3 per Yorouba plate.  It is
+        answered on all 1,548 sales and on no other s16d record.
+      basis: variable-label
+      evidence: >-
+        s16d_me_bfa2021.dta s16dq05c (6224 F60 V2691, which declares no category or range,
+        minimum 0, maximum 192,000); measured 2026-12-01 on the held s16d (md5
+        0e53576ecaa8fe2ff02644bb870f7b14).
+    - text: >-
+        9999 is this module's own "don't know" code, although neither the file nor the DDI
+        labels it.  s16d writes 9999 in s16dq05a (3 sales), s16dq02a and s16dq03a as well; two
+        of the four records carry another 9999; each would be 9999 kg sold as 4 to 20 plates,
+        tins or bare-code units worth 7,500 to 20,000 FCFA; and the next value down is 8,000.
+        Masked as Niger's unlabelled rainy 9999 is, and throughout s16d by the ruling of
+        2026-12-01.  One value to remove to reverse it (mapping.S16D_CODES).
+      basis: derived-from-data
+      evidence: >-
+        measured 2026-12-01 on the held s16d; Niger/_/CONTENTS.org, "2026-11-12 --
+        crop_production: the sold kilograms are served", ruling "Sold-kg details" (b); ruling
+        @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d".
+    - text: >-
+        a 0 on a sale (a positive sold quantity or a positive value) is no answer, not a sale
+        of nothing: 11 sales, every one with a positive value, 9 beside a positive sold
+        quantity and 2 beside a sold quantity coded 9999, itself NA.  Mali's and Niger's rule
+        reads "beside a positive sold quantity"; here the sale's value stands in where the
+        quantity is the code, so those 2 are not served as 0 kg.
+      basis: modelling-choice
+      evidence: >-
+        GH #1560 rulings @ligon 2026-11-12 ("Treat 2021 as totals", "Sold-kg details"), as
+        implemented for Mali and Niger in PR #1711; ruling @ligon 2026-12-01 on GH #1722.
+  validated_against: >-
+    tests/test_burkina_faso_2021_crop_kg.py, whose oracle reads s16d directly.  An identity has
+    nothing to validate but its rows.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)"'
+  since: '2026-12-01'

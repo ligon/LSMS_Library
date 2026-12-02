@@ -3891,7 +3891,10 @@ key with structural =Farm-level= and ONLY native q02=1. ROOT explicitly
 accepted this applied scope; No/blank/unlisted answers remain in the separate
 full raw adapter, not public applications. No amount/content gate, EAC-I
 reducer, unit conversion, parcel allocation or new nutrient fraction applies.
-The DAP catch-all stays its full native label, never pure DAP/0.18. Native
+The DAP catch-all stays its full native label, never relabelled pure DAP.
+Since GH #1696 (ruling 2026-12-01) =nitrogen_kg= gives that literal label
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=; the served label is unchanged. Native
 input labels/codes and separate gift/purchase units remain explicit. Missing
 used units get existing Unknown; unknown public answers/key collisions refuse.
 2021 uses EHCVM21_ before the normal framework panel map. Improved stays NA
@@ -4552,3 +4555,70 @@ On the held wave, 104 nonmetric tree rows lose the 373,151 kg supplied by season
 Another 71 tree rows change from =survey_median= to =metric= without a change in kilograms.
 The private pre-finalize wave comparison found identical factors and rung labels for all non-tree rows.
 The 2017-18 total falls from 32,791,070.26 kg to 32,417,919.26 kg.
+
+* 2026-12-01 -- plot_inputs: 2018-19 s16a parcel inorganic fertilizer is served beside Farm-level (GH #1696)
+
+Ruling (@ligon, 2026-12-01, item 2): serve the 2018-19 s16a parcel fertilizer amounts as plot rows
+of the existing =plot_inputs=, on their own household x field x parcel keys, beside the s16b
+=plot_id = 'Farm-level'= rows, documented as never summed with them, and never allocate a
+household total to a parcel.  2021-22's s16a and the other EHCVM countries are later work.
+
+*What s16a asks* (the own questionnaire =mli_ehcvm1_qnr_household_excel_vague1.xls= and the
+released value labels agree): 16A.27 "Avez-vous utilisé de l'engrais inorganique/chimique sur
+cette parcelle ...?" (1 Oui / 2 Non); 16A.28 how many applications (not served); 16A.29 the
+quantity of urée (=s16aq29a1/a2=), phosphates (=b=), NPK/Formule unique (=c=) and "DAP ou
+d'autres engrais chimiques" (=d=), each "Mettre zéro si ... n'est pas utilisé", each with its own
+unit, card 1 Kilogramme / 2 Tonne / 3 Sac / 4 Autre.  That is the EAC-I shape -- a group use
+question, then a quantity per type -- so the rows follow the EAC-I convention (#1118):
+
+- one =Inorganic Fertilizer?= row per parcel with an answer, =Applied= True / False, no
+  =Quantity=, =u= =Unknown=: 7,323 rows, 3,216 True and 4,107 False;
+- one row per type whose amount is recorded, zero included, =Applied= NA, labelled with s16b's
+  public label for the same category (=Urea=, =Engrais inorganiques - Phosphates=, =NPK=,
+  =DAP et autres engrais inorganiques=): 3,213 + 3,215 + 3,215 + 3,216 = 12,859 rows, 6,588 of
+  them positive.  The catch-all stays literal.
+- =u= through the =u= table (=Kilogramme= -> =Kg=, =Tonne=, =Sac=, =Autre=; =Unknown= where an
+  amount has no unit).  The 1,173 generic =Sac= rows of the catch-all slot (4,770 =Sac= rows in
+  all) get no kg factor, so =nitrogen_kg= converts none of them, as for the EAC-I =Sac=.
+  =ehcvm_units= is the s07b food codebook and is not this card.
+- =plot_id= is plot_features' ={s16aq02}_{s16aq03}=; the 7,323 parcel keys are exactly
+  plot_features' 2018-19 keys, in 3,215 households.  =crop= is =(not crop-specific)=.
+- =Purchased=, =Quantity_purchased=, the gift carriers, =Improved=, =Input_native= and
+  =input_code_native= are NA on these rows: s16a asks no purchase, and nothing from s16b is
+  joined (the 2017-18 EAC-I script does join its household s7b purchase onto plot rows; that
+  is not copied).
+
+Built by =mali.ehcvm_parcel_inorganic_inputs= and =mali.ehcvm_plot_inputs_with_parcels=, called
+from =2018-19/_/plot_inputs.py=; =plot_inputs_finalize= is not used (EAC-I missing codes,
+summing reducer).  Three slot cells carry a unit and no amount (=a= 2, =c= 1); like the EAC-I
+content rule, a unit alone is not a row.  Every Yes parcel has at least one positive amount
+and no No parcel has any 16A.29 answer, so the use answer and the amounts agree throughout.
+
+*The two grains are never summed.*  =plot_id= alone tells them apart: in 2018-19,
+=Farm-level= is s16b (12,507 household x input rows, unchanged) and every other =plot_id= is
+s16a.  For the catch-all, 989 households report a positive amount at both grains, 262 only
+on a parcel and 2 only for the household (the s16b q03a amount).  A household total
+therefore takes one grain or the other.  The
+transforms already keep them apart: =nitrogen_kg= groups by =plot_id=, so =Farm-level= is its
+own group, and =fertilizer_rate= joins area on the plot key, which =Farm-level= never has.
+=fertilizer_rate(on='parcel')= (the default) cuts plot_features' key at its first =_= for
+Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=;
+that predates this change and is left as it was.
+
+*Not served yet:* the s16a manure amount (16A.22-24, its own unit card with carts), the
+household-refuse answer (16A.25-26, no amount), the phytosanitary amounts (16A.30-31) and
+16A.28, in 2018-19; all of 2021-22's s16a.  The maintainer ruled (2026-12-01, as relayed by the
+coordinator) that the manure (16A.22-24) and pesticide (16A.30-31) blocks follow, then Mali 2021-22,
+Burkina Faso and Niger, on a later branch.
+
+*What summing would do (review of GH #1696, re-measured on the cold build).*  Adding the
+=Farm-level= and parcel groups of =nitrogen_kg= over 2018-19 households raises the total from
+1,053,172 to 1,100,177 kg N, and to 1.61x the =Farm-level= figure on the 538 households with
+nitrogen at both grains (shares as at =44a92158d=, catch-all without a share).  The docstrings
+of =nitrogen_kg= and =fertilizer_rate= now say the same.
+
+*INFO, not reconciled: household =357009=.*  Its s16b catch-all row reports 2,720 in =Tonne=
+(=s16bq03b=, and the purchase in =Tonne= too), while its s16a parcel =1_2= reports 2,720 in
+=Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
+(2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
+=QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.

@@ -306,7 +306,18 @@ Data Scheme:
     # source-label projection preserves each known slot on this existing key.
     # DAP catch-all stays literal, never pure DAP; NPK grade is not inferred.
     # Earlier no-block wording was incorrect; EACI-only described pre1483 wiring.
-    # s16a parcel questions remain separate; following plot/group details are EACI.
+    # EHCVM 2018-19 ALSO serves s16a PARCEL inorganic fertilizer (GH #1696,
+    # ruling @ligon 2026-12-01) on plot_id "{s16aq02}_{s16aq03}", the
+    # plot_features key, in the EACI row shape below: the s16aq27 answer on an
+    # 'Inorganic Fertilizer?' row, and s16aq29a-d amounts (zeros kept) as
+    # Urea / Engrais inorganiques - Phosphates / NPK / DAP et autres engrais
+    # inorganiques (the s16b labels), u from the u table, Applied NA.  Purchase,
+    # gift, Improved and Input_native carriers are NA there: nothing from s16b
+    # is joined or allocated to a parcel.  plot_id alone tells the grains apart
+    # (Farm-level = s16b household, anything else = s16a parcel).  NEVER sum
+    # the two grains for a household: 989 households report the DAP catch-all
+    # at both.  2021-22's s16a, the s16a manure and phytosanitary amounts are
+    # not yet served.  The following plot/group details are EACI.
     # plot  = "{field}_{parcel}" — the SAME plot id as crop_production /
     #         plot_features.  crop is the seed's crop on SEED rows: the
     #         harmonize_food Preferred Label, or the recorded label itself
@@ -357,8 +368,9 @@ Data Scheme:
     Quantity_purchased: float
     Improved: bool
     Applied: bool
-    # EHCVM Applied is the per-type Oui answer; EACI keeps its group-only
-    # interpretation above. Improved is NA in s16b and remains REQUIRED/loud.
+    # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
+    # parcel rows keep the group-only interpretation above. Improved is NA in
+    # s16b and s16a and remains REQUIRED/loud.
     Unit_purchased:
       type: str
       optional: true

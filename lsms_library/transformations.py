@@ -6283,15 +6283,17 @@ def pp_ph_area_t(country):
         pairs = pp_ph_area_t(c)
         t = pf.index.get_level_values('t')
 
-        # Post-planting area moved onto the harvest round: W1-W5.
+        # The default: post-planting area moved onto the harvest round, W1-W5.
         moved = yield_kg(cp, pf[t.isin(pairs)], area_t=pairs)
 
-        # W1-W3's own post-harvest area.  W4 and W5 serve none.
+        # An alternative for W1-W3 only: their own post-harvest area.
         ph = ['2011Q1', '2013Q1', '2016Q1']
         direct = yield_kg(cp, pf[t.isin(ph)])
 
-    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1).  Which of the two W1-W3
-    should use is not settled (GH #1701).  Do not sum the two areas.
+    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1), so it is the default
+    for every wave, W1-W3 included (GH #1701, ruled 2026-12-01): one area route
+    keeps the five waves comparable.  ``direct`` stays available for W1-W3 as
+    an alternative, not the default.  Do not sum the two areas.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design
@@ -6748,6 +6750,22 @@ def total_hired_labor_days(plot_labor):
 #     make 0.08 slightly low; that cannot be measured.
 #     Page text and SHA-256 of every source: slurm_logs/gh867_nitrogen/.
 #
+# ONE KEY CARRIES AN ASSUMED SHARE, NOT A GRADE (GH #1696, ruling @ligon
+# 2026-12-01: "Keep the pure-DAP 0.18 N treatment"):
+#   - ``DAP et autres engrais inorganiques`` -- EHCVM s16b input code 6, ONE
+#     questionnaire slot for DAP "and other inorganic fertilizers", so a
+#     mixed bucket whose composition no instrument records.  Six countries'
+#     ``harmonize_input`` relabel it ``DAP`` (Benin, Burkina Faso 2018-19,
+#     Cote d'Ivoire, Niger, Senegal 2018-19, Togo), and the ruling keeps that
+#     relabel.  Mali 2018-19 / 2021-22 and the Burkina Faso / Senegal 2021-22
+#     adapters serve the label LITERALLY (Mali/_/data_scheme.yml, "DAP
+#     catch-all stays literal, never pure DAP"); there the ruling applies the
+#     DAP basis "as a documented derivation": the label stays literal, this
+#     key gives it DAP's own share (18-46-0, the ``dap`` key), and
+#     :func:`nitrogen_kg` records the rows and kilograms of nitrogen that rest
+#     on the assumption (:data:`_ASSUMED_NITROGEN_SHARES`).  The bucket's true
+#     share is unknown; 0.18 is DAP's, not a measurement of the bucket.
+#
 # ORGANIC INPUTS ARE REFUSED A SHARE, DELIBERATELY (GH #867, same ruling:
 # "Organic inputs (manure, compost, organic fertilizer) get a documented
 # refusal: they stay unmatched and loud").  Manure and compost DO carry
@@ -6848,6 +6866,34 @@ _NITROGEN_CONTENT = {
                              # IFDC/AFAP 2018 Table 1; FAO & GoM 2018 p. IX)
     'npk 15-15-15': 0.15,    # Niger ECVMA input code 5, GH #1445: "NPK 15/15",
                              # and ecvma2_quest_agr_p1.pdf prints "NPK (15/15/15)"
+    # an ASSUMED share, recorded per call (GH #1696; see the comment above
+    # and _ASSUMED_NITROGEN_SHARES): EHCVM code 6 served literally, given
+    # pure DAP's 0.18 by ruling
+    'dap et autres engrais inorganiques': 0.18,
+}
+
+
+# Keys of _NITROGEN_CONTENT whose share is an ASSUMPTION about a mixed
+# bucket, not a product's grade (GH #1696).  ``assumed_as`` names the key
+# whose share is assumed.  :func:`nitrogen_kg` attaches this record, with the
+# rows and kilograms of nitrogen it covers, to
+# ``attrs['nitrogen_assumed_share']``.  ``basis`` / ``evidence`` follow the
+# derivation registry's vocabulary (``derivations.BASES``:
+# ``modelling-choice`` names a choice no document supplies, with the ruling
+# as evidence, as ``lsms_library/derivations.yml`` does).  A transformation
+# output is a read-time derived table, so it carries a summary, not a
+# ``Derivation`` column (docs/guide/derivations.md, "What is NOT labelled").
+_ASSUMED_NITROGEN_SHARES = {
+    'dap et autres engrais inorganiques': {
+        'assumed_as': 'dap',
+        'rule': ('EHCVM s16b input code 6, "DAP et autres engrais '
+                 'inorganiques", a mixed bucket served under its literal '
+                 "label, is given pure DAP's nitrogen share"),
+        'basis': 'modelling-choice',
+        'evidence': ('GH #1696, ruling @ligon 2026-12-01: "Keep the pure-DAP '
+                     '0.18 N treatment"; where the label stays literal, the '
+                     'DAP basis applies "as a documented derivation"'),
+    },
 }
 
 
@@ -6975,6 +7021,48 @@ def _nitrogen_shares(labels, content):
     return share, tally
 
 
+def _assumed_nitrogen_record(labels, n_kg, content):
+    """Rows and kilograms of nitrogen resting on an ASSUMED share (GH #1696).
+
+    ``labels`` and ``n_kg`` are positionally aligned over the rows label
+    matching saw; ``n_kg`` is the per-row nitrogen BEFORE any row is dropped.
+    A label is recorded when it resolves -- by the same exact candidates as
+    :func:`_nitrogen_shares` -- to a key of :data:`_ASSUMED_NITROGEN_SHARES`
+    AND the share applied is the library's assumed one (pure DAP's 0.18).  A
+    caller table that gives the label another number (``fertilizer_rate``'s
+    product basis, 1.0) applies the caller's number, not this assumption, so
+    nothing is recorded.  Returns ``{label: record}``, ``{}`` where no row
+    rests on an assumed share; the field names after ``unknown_plot_excluded``
+    (``rows`` / ``rows_with_kg``).
+    """
+    labels = pd.Series(labels).astype(str).reset_index(drop=True)
+    values = pd.Series(pd.to_numeric(pd.Series(n_kg), errors='coerce')
+                       .astype('float64').to_numpy(), index=labels.index)
+    record = {}
+    for label in pd.unique(labels):
+        key = next((k for k in _normalise_input_label(label) if k in content),
+                   None)
+        spec = _ASSUMED_NITROGEN_SHARES.get(key)
+        if spec is None:
+            continue
+        share = float(content[key])
+        if share != _NITROGEN_CONTENT[spec['assumed_as']]:
+            continue
+        kg = values[labels.eq(label)]
+        record[label] = {
+            'key': key,
+            'assumed_as': spec['assumed_as'],
+            'share': share,
+            'rows': int(len(kg)),
+            'rows_with_kg': int(kg.notna().sum()),
+            'nitrogen_kg': float(kg.sum()),
+            'rule': spec['rule'],
+            'basis': spec['basis'],
+            'evidence': spec['evidence'],
+        }
+    return record
+
+
 def _warn_nitrogen_coverage(tally, total_mass, n_rows):
     """Emit :class:`NutrientCoverageWarning` where coverage failed."""
     # An organic label refused a share (GH #867) is always named, whatever
@@ -7090,6 +7178,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         result.  Country labels must be non-null; country metadata alone
         does not add an axis.  Rows without a convertible quantity do not
         contribute; plots with no contributing fertilizer rows are absent.
+        A ``plot_id='Farm-level'`` (household-grain) row is its own group;
+        where a wave also serves plot rows for the household (Mali 2018-19,
+        GH #1696) the two are overlapping reports, so never add the
+        ``Farm-level`` group to the plot groups for a household total.
         Use-answer rows (an ``input`` label ending in ``'?'``,
         :func:`is_use_answer_label`; e.g. Mali's ``Inorganic Fertilizer?``)
         are SKIPPED before label matching: they add no mass and are neither
@@ -7106,6 +7198,15 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         skipped (always present, ``0`` where there are none), so
         ``matched_rows + unmatched_rows + use_answer_rows`` is every input
         row.
+        ``attrs['nitrogen_assumed_share']`` is present ONLY when some row's
+        share is an assumption about a mixed bucket rather than a product
+        grade (:data:`_ASSUMED_NITROGEN_SHARES`; GH #1696): ``{label:
+        record}``, each record naming the ``key``, ``assumed_as`` and
+        ``share`` applied, ``rows`` (rows of that label label matching saw),
+        ``rows_with_kg`` (of those, the rows whose nitrogen converted and
+        enters the total), ``nitrogen_kg`` (their sum), and the assumption's
+        ``rule`` / ``basis`` / ``evidence``.  Absent means no row rests on an
+        assumed share.
 
     Notes
     -----
@@ -7142,6 +7243,23 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     language) are REFUSED a share: they stay unmatched, are counted on
     ``refused_organic_*``, and are named in the warning as a refusal, not a
     gap.
+
+    **The EHCVM DAP catch-all (GH #1696, ruling @ligon 2026-12-01).**
+    Input code 6, ``DAP et autres engrais inorganiques``, is one slot for DAP
+    and other inorganic fertilizers.  Where a country relabels it ``DAP``
+    (Benin, Burkina Faso 2018-19, Cote d'Ivoire, Niger, Senegal 2018-19,
+    Togo) it matches the ``dap`` key like any DAP row, and nothing in the
+    result says the row was a bucket.  Where the label is served literally
+    (Mali 2018-19 / 2021-22, Burkina Faso and Senegal 2021-22) it matches its
+    own exact key at pure DAP's 0.18, the ruled "documented derivation", and
+    the rows and kilograms of nitrogen resting on that assumption are
+    recorded on ``attrs['nitrogen_assumed_share']``.  This is a read-time
+    summary, not a ``Derivation`` column: the result is a derived table, not
+    a served one (docs/guide/derivations.md, "What is NOT labelled").  To
+    see which plots it reaches, call this on ``plot_inputs`` restricted to
+    that label.  A caller ``nitrogen_content`` that gives the label another
+    share applies that number instead, and nothing is recorded.
+
     Divergence from WB: the WB code keys N-share off the *product* a survey
     records (urea 0.46, DAP 0.18, NPK 0.17, …).  The UNPS questionnaire (and
     therefore our ``plot_inputs.input``) records only nutrient *class*, so we
@@ -7193,6 +7311,9 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
 
     qty = pd.to_numeric(df['Quantity'], errors='coerce')
     n_kg = qty * kg_per_unit * n_share
+    # GH #1696: rows whose share is an assumption about a mixed bucket are
+    # counted here, over the same rows the match tally saw.
+    assumed = _assumed_nitrogen_record(inp, n_kg, content)
     # Keep only rows with a defined N share (fertilizer rows); seed /
     # pesticide rows map to NaN and drop.
     n_kg = n_kg[n_share.notna()]
@@ -7206,6 +7327,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # A JOIN diagnostic, always present, taken before any reduction can hide
     # it -- the twin of harvest_kg_factors' `shipped_matched`.
     res.attrs['nitrogen_input_match'] = _match_tally
+    # Present only when used, as harvest_kg forwards `derivations` only when
+    # its input has them: every other result keeps exactly its attrs.
+    if assumed:
+        res.attrs['nitrogen_assumed_share'] = assumed
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
                             len(res))
@@ -8534,15 +8659,22 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         - ``'N'``: numerator is :func:`nitrogen_kg` -- kilograms of
           NITROGEN, i.e. product kg times the nutrient share of
           :data:`_NITROGEN_CONTENT`.  Output column
-          ``Nitrogen_kg_per_ha``.
+          ``Nitrogen_kg_per_ha``.  Where the numerator rests on an assumed
+          share (the literal EHCVM DAP catch-all, GH #1696), the result
+          carries :func:`nitrogen_kg`'s ``attrs['nitrogen_assumed_share']``
+          as is: it counts the numerator's rows, before the land join.
         - ``'product'``: numerator is raw fertilizer PRODUCT kg -- the same
           rows, same unit conversion, N-share forced to 1.0.  Output column
           ``Fertilizer_kg_per_ha``.  Note this covers the INORGANIC
           vocabulary only: ``_NITROGEN_CONTENT``'s keys are the nutrient
           classes (nitrate / phosphate / potash / mixed), the product
-          names (urea, CAN, SA, DAP, NPK, TSP, SSP, MOP) and four cited
+          names (urea, CAN, SA, DAP, NPK, TSP, SSP, MOP), four cited
           grades (Ethiopia NPS, Malawi D Compound, GH #867; Malawi NPK
-          23:21:0+4S, GH #1106; Niger NPK 15-15-15, GH #1445) -- manure and other organic inputs are
+          23:21:0+4S, GH #1106; Niger NPK 15-15-15, GH #1445) and the
+          literal EHCVM ``DAP et autres engrais inorganiques`` (GH #1696),
+          whose product kilograms count here as a relabelled ``DAP``'s do;
+          no share is assumed on this basis, so nothing is recorded --
+          manure and other organic inputs are
           refused a key (GH #867) and contribute nothing to either basis.
     area_col : str, default 'Area'
         Plot-area column in ``plot_features``.
@@ -8615,7 +8747,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     cell are outside this diagnostic. No keys or rates are repaired. Callers
     who know both complete plot vocabularies agree may explicitly use
     ``on='plot'``. For the documented Ethiopia/Malawi literal-key route,
-    preserve known country provenance on both operands.
+    preserve known country provenance on both operands.  A
+    ``plot_id='Farm-level'`` numerator row has no area, so it gets no rate
+    and is never added to a plot's; do not sum it with the plot rows of the
+    same household either (overlapping reports, GH #1696).
     """
     if nutrient not in {'N', 'product'}:
         raise ValueError(
@@ -8650,6 +8785,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
                           volume_as_mass=volume_as_mass)
         num = num.rename(columns={'Nitrogen_kg': 'Fertilizer_kg'})
         num_col, out_col = 'Fertilizer_kg', 'Fertilizer_kg_per_ha'
+    # GH #1696: the N numerator's record of an assumed share, if any; the
+    # product basis applies none, so this is absent there.
+    assumed = num.attrs.get('nitrogen_assumed_share')
 
     num = num.reset_index()
     num_key = _resolve_plot_level(num.columns)
@@ -8771,7 +8909,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     # canonical `plot_id` (or `parcel`).
     land_name = 'parcel' if on == 'parcel' else _PLOT_CANONICAL
     out = merged.rename(columns={'_land': land_name})
-    return out.set_index(base + [land_name])[[out_col]].sort_index()
+    out = out.set_index(base + [land_name])[[out_col]].sort_index()
+    if assumed:
+        out.attrs['nitrogen_assumed_share'] = assumed
+    return out
 
 
 def _without_redundant_farm_level(flat, crop_level, plot_level):
@@ -9021,7 +9162,7 @@ def crop_diversity(crop_production, *, weight='count', value_col='Value_sold'):
 # ===========================================================================
 
 
-def _weighted_median(values, weights, keys):
+def _weighted_median(values, weights, keys, lookup_keys=None):
     """Per-group weighted median of ``values``, weighted by ``weights``.
 
     Sort a group's values ascending; let ``W`` be its total weight and ``C``
@@ -9043,6 +9184,11 @@ def _weighted_median(values, weights, keys):
     non-missing and strictly positive; a group with no such row gets NaN.
     ``keys`` is a list of Series aligned to ``values.index``, already
     stringified by the caller (so there are no NA group labels).
+
+    ``lookup_keys`` (GH #1698), a list parallel to ``keys``, looks each row's
+    group up on different keys from those that formed the groups: donors are
+    grouped on ``keys``, and every row reads the median of its
+    ``lookup_keys`` cell.  ``None`` (the default) looks up on ``keys``.
     """
     usable = (values.notna() & weights.notna() & (weights > 0)).astype(bool)
     out = pd.Series(np.nan, index=values.index, dtype='float64')
@@ -9089,10 +9235,13 @@ def _weighted_median(values, weights, keys):
     sub['_m'] = stat.where(reached)
     per_group = sub.groupby(kcols, sort=False, dropna=False)['_m'].first()
 
+    if lookup_keys is None:
+        lookup_keys = keys
     if len(kcols) == 1:
-        lookup = pd.Index(np.asarray(keys[0]))
+        lookup = pd.Index(np.asarray(lookup_keys[0]))
     else:
-        lookup = pd.MultiIndex.from_arrays([np.asarray(k) for k in keys])
+        lookup = pd.MultiIndex.from_arrays(
+            [np.asarray(k) for k in lookup_keys])
     return pd.Series(per_group.reindex(lookup).to_numpy(dtype='float64'),
                      index=values.index)
 
@@ -9159,6 +9308,39 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
     return pd.Series(factor, index=df.index, dtype='float64'), counts
 
 
+def _donor_item_keys(resolve, names, recipient, donor_keys, usable):
+    """Donor-side item keys for ``median_price_valuation(donor_keys=...)``.
+
+    GH #1698; ledger 1698-sale-state-donor-keys, section 5.  ``names`` are the
+    effective item keys and ``recipient`` their stringified Series.  A
+    position named in ``donor_keys`` takes the donor column's value, except
+    where that value is NA: there the row keeps its own item-key value
+    ("held"), as a missing ``Unit_sold`` keeps the harvest ``u`` (GH #824).
+    A recorded label is never treated as missing.  Returns the donor-key
+    Series and the per-key disclosure counts over usable donors.
+    """
+    speaking = usable.to_numpy(dtype=bool)
+    donor = list(recipient)
+    record = {}
+    for pos, name in enumerate(names):
+        if name not in donor_keys:
+            continue
+        column = donor_keys[name]
+        raw = resolve(column)
+        held = raw.isna().to_numpy(dtype=bool)
+        own = np.asarray(recipient[pos], dtype=object)
+        text = np.asarray(raw.astype(str), dtype=object)
+        keyed = np.where(held, own, text)
+        donor[pos] = pd.Series(keyed, index=recipient[pos].index, dtype=object)
+        record[name] = {
+            'column': column,
+            'donors': int(speaking.sum()),
+            'held': int((speaking & held).sum()),
+            'moved': int((speaking & ~held & (text != own)).sum()),
+        }
+    return donor, record
+
+
 def median_price_valuation(item_df, geo_levels, *,
                            value_col='Value_sold',
                            qty_col='Quantity_sold',
@@ -9166,6 +9348,7 @@ def median_price_valuation(item_df, geo_levels, *,
                            quantity_col='Quantity',
                            item_keys=('j',),
                            pool_waves=False,
+                           donor_keys=None,
                            threshold=10,
                            weight_col=None,
                            volume_as_mass=True,
@@ -9198,7 +9381,10 @@ def median_price_valuation(item_df, geo_levels, *,
         The national median is the unconditional fallback (the WB
         ``replace ... if ten_obs_n==0``).  With ``weight_col`` the cell
         statistic becomes a **weighted** median (see that parameter); the
-        ladder, the threshold and the fallback are unchanged.
+        ladder, the threshold and the fallback are unchanged.  With
+        ``donor_keys`` the observed prices are pooled, and counted, under
+        the donor-side keys, while each row still reads the cell of its own
+        ``item_keys`` (see that parameter).
     3.  *Valuation*.  ``out_col = imputed_price × quantity_col`` for every row
         (the WB ``harvest_value = crop_price * harvest_kg``).
 
@@ -9263,6 +9449,53 @@ def median_price_valuation(item_df, geo_levels, *,
         disabling automatic ``t`` grouping.  A ``t`` named in ``item_keys``
         is still respected: this option never removes a requested key.
         With no ``t`` index level or column, the existing keys are unchanged.
+    donor_keys : mapping, optional
+        GH #1698 (ruling 2026-12-01).  An explicit, default-off mapping
+        ``{item_key: donor_column}``.  A *donor* (a row whose observed price
+        is usable in step 2) is pooled under its ``donor_column`` value in
+        that item-key position; every row is still *valued* at the cell of its
+        own ``item_keys``.  The canonical use is sale-state pricing on
+        ``crop_production``::
+
+            item_keys=('j', 'condition'),
+            donor_keys={'condition': 'Condition_sold'}
+
+        A sale is then priced under the state it was sold in and a harvest
+        row valued under the state it was harvested in, as GH #824 prices a
+        sale in ``Unit_sold`` while the valued quantity keeps harvest ``u``.
+        ``None`` (the default) keys donors and recipients on the same
+        ``item_keys``; its output is unchanged by this option's existence.
+        That canonical mapping is the only use ruled on and tested against
+        survey evidence (GH #1698); the mapping form is general, but any
+        other substitution is the caller's own choice.
+
+        Each mapped key must be one of ``item_keys`` and may not be ``t``
+        (``pool_waves`` governs waves); geography is always the donor's own.
+        ``donor_column`` must resolve to an index level or column of
+        ``item_df``, else ``ValueError``.
+
+        *A missing donor value.*  Where ``donor_column`` is NA -- the answer
+        is missing, or the column is absent from that wave of a stacked
+        frame -- the donor keeps its own ``item_key`` value, the default
+        keying.  Only actual NA does this: a recorded label,
+        ``unknown_condition``, ``other_condition`` and
+        ``shell_not_applicable`` included, pools under itself.  So a wave
+        that records no sale state prices exactly as without the option,
+        unless ``pool_waves=True``: then another wave's sale-state donors
+        share its cells and can move its prices.
+
+        *No cross-key fallback.*  Thresholds count donors under the donor
+        keys, and the national rung and the unconditional national median
+        are keyed the same way.  A row whose own key cell (its harvest
+        state) has no donor anywhere in its wave stays unpriced; with
+        ``pool_waves=True``, anywhere in the pooled waves.  The
+        issue's four-country replay (Burkina Faso, Malawi, Mali and Niger,
+        ten waves, 2026-11-26), substituting ``Condition_sold`` for
+        ``condition`` on donors only, reports 115,038 rows valued before and
+        103,336 after: 414 newly valued and 12,116 losing a price, 10,259 of
+        those on ``unknown_condition`` harvest rows.  Those are row counts,
+        not households or weighted totals; ``docs/guide/feature.md`` has the
+        detail.
     threshold : int, default 10
         Minimum count of priced observations for a cell's median to be
         adopted (the WB ``ten_obs`` ≥ 10).
@@ -9339,6 +9572,14 @@ def median_price_valuation(item_df, geo_levels, *,
         In ``mode='explicit'`` only ``rows`` is reported: unit conversion and
         its diagnostics are bypassed. No counts imply sale-price eligibility.
 
+        ``attrs['donor_key_substitution']`` is present only when
+        ``donor_keys`` is a non-empty mapping (``None`` and ``{}`` add
+        nothing).  Per mapped item key it records ``column``
+        (the donor column), ``donors`` (rows whose price is usable in step
+        2), ``held`` (donors whose column value is NA, kept at their own
+        key) and ``moved`` (donors pooled under a value different from their
+        own key).
+
     Notes
     -----
     Prior art (convergence, and the deltas).  Three teams reached the same
@@ -9374,6 +9615,17 @@ def median_price_valuation(item_df, geo_levels, *,
     """
     if not isinstance(pool_waves, bool):
         raise TypeError("pool_waves must be a boolean")
+    if donor_keys is not None:
+        if not isinstance(donor_keys, Mapping):
+            raise TypeError("donor_keys must be a mapping "
+                            "{item_key: donor_column} or None")
+        for key in donor_keys:
+            if key == 't':
+                raise ValueError("donor_keys cannot substitute the wave key "
+                                 "'t'; pool_waves governs wave pooling")
+            if key not in tuple(item_keys):
+                raise ValueError(f"donor_keys key {key!r} is not one of "
+                                 f"item_keys {tuple(item_keys)!r}")
     df = item_df.copy()
 
     def _series(name):
@@ -9444,11 +9696,38 @@ def median_price_valuation(item_df, geo_levels, *,
                 stacklevel=2,
             )
 
+    # GH #1698: donors may read one item-key position from another column
+    # (canonically condition -> Condition_sold); recipients never do.  None
+    # leaves the ladder below on its unchanged default path.
+    donor_key_series = None
+    substitution = None
+    if donor_keys:
+        donor_key_series, substitution = _donor_item_keys(
+            _series, effective_item_keys, item_key_series, donor_keys, usable)
+
     def _cell_median(keys):
         """Cell statistic: the plain median, or the weighted median."""
         if weight is None:
             return price.groupby(keys).transform('median')
         return _weighted_median(price, weight, keys)
+
+    def _donor_cells(donor, keys):
+        """Median and usable count pooled on ``donor``, read at ``keys``.
+
+        GH #1698.  A ``keys`` cell no donor reaches gets NaN and count 0;
+        nothing borrows from another key value.
+        """
+        at = [np.asarray(k, dtype=object) for k in keys]
+        lookup = (pd.Index(at[0]) if len(at) == 1
+                  else pd.MultiIndex.from_arrays(at))
+        by = [np.asarray(k, dtype=object) for k in donor]
+        count = usable.groupby(by).sum().reindex(lookup).fillna(0)
+        if weight is None:
+            median = price.groupby(by).median().reindex(lookup)
+        else:
+            median = _weighted_median(price, weight, donor, lookup_keys=keys)
+        return (pd.Series(np.asarray(median, dtype='float64'), index=df.index),
+                pd.Series(count.to_numpy(), index=df.index))
 
     # Step 2: median ladder.  Start with everyone unassigned; for each geo
     # level finest→coarsest (then national), fill any still-unassigned row
@@ -9456,19 +9735,28 @@ def median_price_valuation(item_df, geo_levels, *,
     imputed = pd.Series(np.nan, index=df.index, dtype='float64')
     ladder = list(geo_levels) + [None]  # None ⇒ national (no geo grouping)
     for level in ladder:
-        keys = ([] if level is None else [_series(level).astype(str)]) \
-            + item_key_series
-        cell_median = _cell_median(keys)
-        # A COUNT OF ROWS, never a sum of weights -- so ``threshold`` means
-        # the same thing on the weighted and unweighted paths.
-        cell_count = usable.groupby(keys).transform('sum')
+        geo = [] if level is None else [_series(level).astype(str)]
+        keys = geo + item_key_series
+        if donor_key_series is None:
+            cell_median = _cell_median(keys)
+            # A COUNT OF ROWS, never a sum of weights -- so ``threshold``
+            # means the same thing on the weighted and unweighted paths.
+            cell_count = usable.groupby(keys).transform('sum')
+        else:
+            cell_median, cell_count = _donor_cells(geo + donor_key_series,
+                                                   keys)
         qualifies = cell_count >= threshold
         take = imputed.isna() & qualifies & cell_median.notna()
         imputed = imputed.where(~take, cell_median)
     # National median is the unconditional fallback (WB ten_obs_n==0 branch):
     # any row still unassigned after the threshold cascade gets the national
-    # median regardless of count, mirroring the final WB ``replace``.
-    nat_median = _cell_median(item_key_series)
+    # median regardless of count, mirroring the final WB ``replace``.  Under
+    # donor_keys it is the national median of the row's OWN key cell, which
+    # may hold no donor (GH #1698: no cross-key fallback).
+    if donor_key_series is None:
+        nat_median = _cell_median(item_key_series)
+    else:
+        nat_median = _donor_cells(donor_key_series, item_key_series)[0]
     imputed = imputed.where(imputed.notna(), nat_median)
 
     # Step 3: value every row at its imputed price.
@@ -9477,6 +9765,8 @@ def median_price_valuation(item_df, geo_levels, *,
     out[price_col] = imputed
     out[out_col] = imputed * quantity
     out.attrs['sold_quantity_conversion'] = conversion
+    if substitution is not None:
+        out.attrs['donor_key_substitution'] = substitution
     return out
 
 
