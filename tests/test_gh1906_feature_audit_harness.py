@@ -971,3 +971,26 @@ def test_phase_1c_failure_is_an_error_record_without_data(monkeypatch):
     assert scan.phase1c_comparability("household_roster", pd.DataFrame()) == []
 
 
+
+
+# --- GH #1909: market= excuses a missing `v` on household tables only -------
+
+def _market_frame(names):
+    idx = pd.MultiIndex.from_tuples([tuple(f"{n}{k}" for n in names) for k in range(2)],
+                                    names=names)
+    return pd.DataFrame({"x": [1.0, 2.0]}, index=idx)
+
+
+@pytest.mark.parametrize("canon,served,flag", [
+    (["t", "v"], ["country", "t", "m"], True),            # cluster-grain lost v
+    (["t", "v"], ["country", "t", "v", "m"], False),      # cluster-grain kept v
+    (["t", "v", "i"], ["country", "t", "i", "m"], False), # household: v excused
+])
+def test_market_excuses_missing_v_only_on_household_tables(monkeypatch, canon, served, flag):
+    monkeypatch.setattr(scan, "_canonical_index_levels", lambda feature: list(canon))
+    out = scan._assembly_invariants("2-kwargs", "tbl", _market_frame(served), {},
+                                    {"market": "Region"}, check_rows=False)
+    missing = [f for f in out if f.check == "missing_canonical_level"]
+    assert bool(missing) is flag, [f.detail for f in missing]
+    if flag:
+        assert missing[0].metrics["missing"] == ["v"]

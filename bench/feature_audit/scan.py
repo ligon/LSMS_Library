@@ -1093,9 +1093,12 @@ def _assembly_invariants(
             metrics={"names": names, "nrows": len(result)},
         ))
 
-    # (2) a canonical core level went missing (market legitimately drops v)
+    # (2) a canonical core level went missing.  market= replaces `v` with `m`
+    # on a HOUSEHOLD table only (`i` still identifies the row); on a
+    # cluster-grain table (`v` without `i`) `v` is the unit and must survive
+    # (GH #1909), so it is not excused there.
     core = set(canon)
-    if kwargs.get("market") is not None:
+    if kwargs.get("market") is not None and "i" in core:
         core.discard("v")
     missing = core - set(names)
     if missing:

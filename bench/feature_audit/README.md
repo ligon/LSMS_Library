@@ -76,7 +76,8 @@ Feature call locally to inspect the full diagnostic.
   (16 checks: index levels, null index, dup index, float-stringified IDs,
   non-canonical `format_id`, value constraints, …). Build error → Class-A finding.
 - *Phase 1b* — `Feature(f)()` assembly: unnamed-level collapse, missing canonical
-  core level (market legitimately drops `v`), `market` adds `m`, row conservation
+  core level (`market` legitimately drops `v` from household tables, never from
+  cluster-grain ones, GH #1909), `market` adds `m`, row conservation
   vs the sum of per-country builds.
 - *Phase 1c* (GH #1906) — cross-country comparability on the Phase-1b baseline
   frame, no extra build, flag only.  For each column carried by ≥ 2 countries:
@@ -161,7 +162,8 @@ detail to dedup.
   load`) is the red-team's call.
 - Index-name equality is intentionally **not** asserted: `Feature` legitimately
   widens the index (`currency` level for monetary tables under default
-  `currency='index'`; `m` under `market`) and `market` drops `v`. We check only
+  `currency='index'`; `m` under `market`) and `market` drops `v` on household
+  tables (not on cluster-grain tables, GH #1909). We check only
   unnamed levels and missing canonical core levels.
 - Warm vs cold cache: warm sweep is fast but a stale L2 parquet could mask/fake a
   finding. Red-team reproduces survivors **cold**, in an empty private `LSMS_DATA_DIR`,
