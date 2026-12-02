@@ -1169,20 +1169,9 @@ class Feature:
         """
         from . import Country
 
-        if currency is not None and currency not in {'index', 'column'}:
-            raise ValueError(
-                f"currency must be 'index', 'column', or None; got {currency!r}"
-            )
-        monetary = is_monetary_table(self.table_name)
-        if numeraire is not None and monetary:
-            from .conversion import conversion_targets
-            if numeraire not in conversion_targets():
-                raise ValueError(
-                    f"Unknown numeraire {numeraire!r}; available: {conversion_targets()}"
-                )
-        effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         # Reject an unknown / mistyped table name with a helpful error instead of
         # silently returning an empty DataFrame (e.g. Feature('food_expenditure')).
+        # First, so a typo is named before anything about its kwargs.
         if not self.countries:
             import difflib
             sugg = difflib.get_close_matches(
@@ -1201,9 +1190,26 @@ class Feature:
         # empty frame -- a caller error read as absence (GH #1546).  The rule
         # is the one the generated method applies, so the exception and
         # message are Country's.  Every Feature table is served by that method
-        # (panel_ids / updated_ids are properties, not callable here).
-        _check_table_kwargs(self.table_name, **{
-            k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS})
+        # (panel_ids / updated_ids are properties, not callable here).  It
+        # runs before the currency= / numeraire= checks, as in the method, so
+        # a request wrong on both counts names the same error either way.
+        # Forward the values it RETURNS: it materializes a one-shot
+        # valuation= / age_cuts= iterator, which every country then reads.
+        gated = {k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS}
+        checked = _check_table_kwargs(self.table_name, **gated)
+        kwargs.update({k: checked[k] for k in gated})
+        if currency is not None and currency not in {'index', 'column'}:
+            raise ValueError(
+                f"currency must be 'index', 'column', or None; got {currency!r}"
+            )
+        monetary = is_monetary_table(self.table_name)
+        if numeraire is not None and monetary:
+            from .conversion import conversion_targets
+            if numeraire not in conversion_targets():
+                raise ValueError(
+                    f"Unknown numeraire {numeraire!r}; available: {conversion_targets()}"
+                )
+        effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
         frames: list[pd.DataFrame] = []

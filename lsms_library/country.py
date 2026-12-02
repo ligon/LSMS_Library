@@ -526,13 +526,22 @@ def _split_labels_arg(labels) -> tuple:
 
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
-                        volume_as_mass=True) -> tuple:
+                        volume_as_mass=True) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
     checks (``Country.__getattr__``): each refusal here depends only on the
     table name and the values passed, never on which country is asked, and
-    fires before anything is read.  Returns ``_split_labels_arg(labels)``.
+    fires before anything is read.
+
+    Returns the kwargs as they are to be passed on, ``{parameter: value}``
+    for every parameter.  They are the values given, except that a ONE-SHOT
+    iterator given as ``valuation=`` or ``age_cuts=`` comes back as a tuple:
+    the ``valuation=`` check below reads it, and so does every country
+    ``Feature`` forwards it to, so a generator passed through untouched would
+    arrive spent (empty) everywhere after its first read.  A re-iterable
+    value (str, list, tuple) is returned unchanged.  Callers must use the
+    returned values, not the ones they passed.
 
     One rule, two front doors (GH #1911).  The generated method calls it
     first.  :class:`~lsms_library.feature.Feature` calls it ONCE, before its
@@ -551,7 +560,12 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     The checks run in the order the method has always applied them, so the
     error named when several kwargs are wrong is unchanged.
     """
-    split = _split_labels_arg(labels)
+    from collections.abc import Iterator
+    if isinstance(valuation, Iterator):
+        valuation = tuple(valuation)
+    if isinstance(age_cuts, Iterator):
+        age_cuts = tuple(age_cuts)
+    _split_labels_arg(labels)
     if age_cuts is not None and name not in Country._ROSTER_DERIVED:
         raise TypeError(
             f"{name}() got an unexpected keyword argument 'age_cuts'; "
@@ -606,7 +620,9 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
             "only 'food_prices' and 'food_quantities' accept it."
         )
-    return split
+    return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
+                valuation=valuation, period=period,
+                volume_as_mass=volume_as_mass)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -8189,15 +8205,19 @@ class Country:
                        basis=None, valuation=None, period=None):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
-                # front (_check_table_kwargs, GH #1911).  `labels` has two
-                # faces; see _split_labels_arg.  `j_labels` is the historical
-                # scalar (food's fine->coarse rename of the `j` level);
-                # `map_labels` is the {target: variant} selection applied at
-                # the categorical-mapping site.
-                j_labels, map_labels = _check_table_kwargs(
+                # front (_check_table_kwargs, GH #1911).  Use the values it
+                # returns: a one-shot valuation= / age_cuts= iterator comes
+                # back as a tuple, where the one passed in is spent.
+                checked = _check_table_kwargs(
                     name, labels=labels, age_cuts=age_cuts, units=units,
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass)
+                age_cuts, valuation = checked['age_cuts'], checked['valuation']
+                # `labels` has two faces; see _split_labels_arg.  `j_labels`
+                # is the historical scalar (food's fine->coarse rename of the
+                # `j` level); `map_labels` is the {target: variant} selection
+                # applied at the categorical-mapping site.
+                j_labels, map_labels = _split_labels_arg(labels)
                 if period is not None:
                     # GH #851 Phase II: the one-shot handoff is per country,
                     # so it is claimed here, after the refusal.

@@ -66,7 +66,8 @@ def assemble(monkeypatch):
                 self.name = name
 
             def load(self, currency=None, market=None, labels=None, units=None, numeraire=None):
-                run.call_kwargs.append({"currency": currency, "market": market, "numeraire": numeraire})
+                run.call_kwargs.append({"currency": currency, "market": market,
+                                        "numeraire": numeraire, "units": units})
                 calls.append(self.name)
                 value = providers[self.name]
                 if isinstance(value, Exception):
@@ -327,6 +328,21 @@ def test_index_failure_coexists_with_existing_label_unit_and_build_degrades(asse
     assert out.attrs["units_unavailable"] == ["unit"]
     assert set(out.attrs["index_unavailable"]) == {"bad"}
     assert any("RuntimeError: invented provider failure" in m for m in messages)
+
+
+def test_units_is_forwarded_and_degrades_where_a_country_lacks_its_column(assemble):
+    """The units= half of the case above, on a table that ACCEPTS units=: the
+    value reaches every country, and a country whose food_acquired lacks the
+    column the mode needs is dropped under Contract B (GH #828), not refused
+    up front (GH #1911)."""
+    providers = {"unit": UnitsUnavailableError(units="unitprice", missing=["Price"]),
+                 "good": frame("food_prices", "good")}
+    out, messages = assemble("food_prices", providers, currency=None, units="unitprice")
+    assert_kept(out, providers, ["good"])
+    assert out.attrs["units_unavailable"] == ["unit"]
+    assert [k["units"] for k in assemble.call_kwargs] == ["unitprice", "unitprice"]
+    assert any("units='unitprice' unavailable" in m and "['Price']" in m
+               for m in messages)
 
 
 def test_declared_alias_and_sentinels_still_align(assemble):

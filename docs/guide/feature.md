@@ -243,7 +243,10 @@ it (`units=` on `shocks`, `basis=` off `food_expenditures`, `age_cuts=` off
 `food_quantities`, `period=` off the flow tables) and an invalid value of one
 (`basis='bogus'`, an unknown `valuation=` rung, a non-string `labels=`). No
 country can honour such a request, so it is not degraded into an empty frame.
-A keyword no table method takes at all (`foo=1`) is ignored with a warning.
+The checks run in a fixed order: an unknown table name first (with a
+suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
+`Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
+warning.
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly

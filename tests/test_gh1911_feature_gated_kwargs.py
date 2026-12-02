@@ -153,6 +153,92 @@ def test_the_issue_example_is_refused_with_countrys_message(no_country):
     assert no_country.built == []
 
 
+#: (table, gated kwargs, Feature's own kwargs) -- wrong on both counts.  The
+#: generated method checks the gated kwargs BEFORE currency= / numeraire=, so
+#: Feature must too, or the two front doors name different errors.
+BOTH_WRONG = [
+    ("food_expenditures", {"units": "kgs"}, {"currency": "bogus"}),
+    ("food_expenditures", {"basis": "bogus"}, {"currency": "bogus"}),
+    ("food_expenditures", {"units": "kgs"}, {"numeraire": "NOT-A-BASIS"}),
+    ("food_acquired", {"volume_as_mass": False}, {"currency": "bogus"}),
+]
+
+
+@pytest.mark.parametrize("case", BOTH_WRONG,
+                         ids=[f"{t}-{sorted(g)}-{sorted(o)}" for t, g, o in BOTH_WRONG])
+def test_a_gated_refusal_outranks_currency_and_numeraire(country, no_country, case):
+    table, gated, own = case
+    expected = _raised(lambda: getattr(country, table)(**gated, **own))
+    assert "currency" not in str(expected) and "numeraire" not in str(expected)
+    feature_own = {"currency": None, **own}
+    got = _raised(lambda: no_country(table)(**feature_own, **gated))
+    assert type(got) is type(expected)
+    assert str(got) == str(expected)
+    assert no_country.built == []
+
+
+def test_an_unknown_table_is_named_before_its_kwargs(no_country):
+    """A typo is the more basic error: name it first (GH #1911 moved the
+    kwarg refusal after this check; ``period=`` used to be refused first)."""
+    f = F.Feature("food_expenditure")
+    with pytest.raises(ValueError, match=(
+            r"Unknown feature 'food_expenditure'.*Did you mean "
+            r"'food_expenditures'\?")):
+        f(period="annual")
+    with pytest.raises(ValueError, match=r"Unknown feature 'food_expenditure'"):
+        f(units="kgs", currency="bogus")
+    assert no_country.built == []
+
+
+# ---------------------------------------------------------------------------
+# One-shot iterators: read up front AND by every country
+# ---------------------------------------------------------------------------
+
+def test_the_gate_materializes_one_shot_iterators_only():
+    out = C._check_table_kwargs(
+        "food_expenditures", basis="total",
+        valuation=(r for r in ["own_price", "median_price"]))
+    assert out["valuation"] == ("own_price", "median_price")
+    out = C._check_table_kwargs("household_characteristics",
+                                age_cuts=iter([5, 15, 60]))
+    assert out["age_cuts"] == (5, 15, 60)
+    # re-iterable values come back as given
+    rungs, cuts = ["own_price"], [5, 15]
+    out = C._check_table_kwargs("food_expenditures", basis="total", valuation=rungs)
+    assert out["valuation"] is rungs
+    assert C._check_table_kwargs("food_expenditures", basis="total",
+                                 valuation="own_price")["valuation"] == "own_price"
+    assert C._check_table_kwargs("household_characteristics",
+                                 age_cuts=cuts)["age_cuts"] is cuts
+    assert set(out) == set(F._TABLE_GATED_KWARGS)
+
+
+def test_country_passes_the_materialized_valuation_downstream(country, monkeypatch):
+    """The generated method reads ``valuation=`` in its up-front check, so the
+    transform must get the materialized tuple, not the spent generator."""
+    T = sys.modules["lsms_library.transformations"]
+    FC = sys.modules["lsms_library._food_expenditure_coverage"]
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def transform(fa, **kwargs):
+        seen.update(kwargs)
+        raise Stop
+
+    monkeypatch.setattr(T, "food_expenditures_from_acquired", transform)
+    monkeypatch.setattr(FC, "_reviewed_sources", lambda *a, **k: {})
+    monkeypatch.setattr(C.Country, "_aggregate_wave_data",
+                        lambda self, waves, table, *a, **k:
+                        pd.DataFrame({"Expenditure": [1.0]}))
+    monkeypatch.setattr(C.Country, "_valuation_geo", lambda self, waves=None: None)
+    with pytest.raises(Stop):
+        country.food_expenditures(basis="total",
+                                  valuation=(r for r in ["own_price"]))
+    assert seen["valuation"] == ("own_price",)
+
+
 # ---------------------------------------------------------------------------
 # What must still pass through
 # ---------------------------------------------------------------------------
@@ -224,6 +310,23 @@ def test_an_explicit_default_is_not_a_refusal(recorder):
                              valuation=None, period=None, volume_as_mass=True,
                              labels="Preferred")
     assert len(out) == 2
+    assert not [m for m in messages if "Failed" in m]
+
+
+@pytest.mark.parametrize("table,kwargs,key,expected", [
+    ("food_expenditures",
+     {"basis": "total", "valuation": (r for r in ["own_price", "median_price"])},
+     "valuation", ("own_price", "median_price")),
+    ("household_characteristics", {"age_cuts": iter([5, 15, 60])},
+     "age_cuts", (5, 15, 60)),
+], ids=["valuation-generator", "age_cuts-iterator"])
+def test_a_one_shot_iterator_reaches_every_country_whole(recorder, table, kwargs,
+                                                          key, expected):
+    """Feature reads the kwarg up front and then hands it to every country; a
+    generator passed through as-is would arrive spent (GH #1911 review)."""
+    out, messages = recorder(table, **kwargs)
+    assert len(out) == 2
+    assert [c[2][key] for c in _Recorder.calls] == [expected, expected]
     assert not [m for m in messages if "Failed" in m]
 
 
