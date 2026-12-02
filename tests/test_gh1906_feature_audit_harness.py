@@ -112,3 +112,78 @@ def test_assembly_phases_attribute_only_what_the_message_names(three_phase, phas
     # Attributed records feed cluster.py's country set, so country names in
     # the detail normalise to <C> and the same cause clusters across countries.
     assert {c for g in clustered for c in g["countries"]} == {"Invented", "Other"}
+
+
+# ---------------------------------------------------------------------------
+# Item 2 -- `v` joined from sample() is not an "extra" index level
+# ---------------------------------------------------------------------------
+
+def _roster(levels):
+    keys = [tuple(f"{lvl}{k}" for lvl in levels) for k in range(2)]
+    return pd.DataFrame({"Age": [30.0, 40.0]},
+                        index=pd.MultiIndex.from_tuples(keys, names=levels))
+
+
+@pytest.fixture
+def invented_scheme(monkeypatch):
+    """Point the real diagnostics checks at an invented data_scheme."""
+    def install(scheme, no_join=frozenset({"shocks"})):
+        monkeypatch.setattr(scan.diagnostics, "_load_scheme", lambda country: scheme)
+        monkeypatch.setattr(scan._country_module, "_no_v_join_tables", lambda: no_join)
+    return install
+
+
+def _sanity_findings(monkeypatch, frame, feature):
+    monkeypatch.setattr(scan.ll, "Country", lambda name: name)
+    monkeypatch.setattr(scan, "load_feature", lambda c, f: frame)
+    monkeypatch.setattr(scan, "_null_read_findings", lambda *a: [])
+    monkeypatch.setattr(scan, "_scale_findings", lambda *a: [])
+    findings, _, rows = scan._scan_one_country(feature, "Invented")
+    assert rows == len(frame)
+    return [f for f in findings if f.check == "index_levels_match_scheme"]
+
+
+_HH = {"index": ["t", "i", "pid"], "columns": {"Age": "float"}, "optional": set()}
+
+
+def test_joined_v_alone_is_not_reported(monkeypatch, invented_scheme):
+    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}})
+    frame = _roster(["i", "t", "v", "pid"])
+    # The real diagnostics check still warns; the harness re-grades it.
+    raw = scan.diagnostics._check_index_levels(
+        frame, scan.diagnostics._load_scheme("Invented"), "household_roster")
+    assert raw.status == "warn" and "['v']" in raw.message
+    assert _sanity_findings(monkeypatch, frame, "household_roster") == []
+
+
+def test_another_extra_level_still_warns_without_v(monkeypatch, invented_scheme):
+    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}})
+    found, = _sanity_findings(monkeypatch, _roster(["i", "t", "v", "pid", "visit"]),
+                              "household_roster")
+    assert found.status == "warn"
+    assert found.metrics == {"extra": ["visit"], "v_joined": True}
+    assert "['visit']" in found.detail and "`v` excused" in found.detail
+
+
+@pytest.mark.parametrize("scheme,no_join,feature,levels", [
+    # No sample declared: the framework never joins v, so a v was baked in.
+    ({"household_roster": _HH}, frozenset(), "household_roster", ["i", "t", "v", "pid"]),
+    # A table exempt from the join (index_info without v / skip_extra).
+    ({"shocks": {"index": ["t", "i", "Shock"]}, "sample": {}},
+     frozenset({"shocks"}), "shocks", ["i", "t", "v", "Shock"]),
+    # No `i` in the frame: the join cannot have run.
+    ({"plot_x": {"index": ["t", "plot_id"]}, "sample": {}},
+     frozenset(), "plot_x", ["t", "v", "plot_id"]),
+])
+def test_v_the_framework_would_not_join_still_warns(
+        monkeypatch, invented_scheme, scheme, no_join, feature, levels):
+    invented_scheme(scheme, no_join)
+    found, = _sanity_findings(monkeypatch, _roster(levels), feature)
+    assert found.status == "warn" and "'v'" in found.detail
+    assert found.metrics == {}
+
+
+def test_missing_declared_level_is_untouched(monkeypatch, invented_scheme):
+    invented_scheme({"household_roster": _HH, "sample": {}})
+    found, = _sanity_findings(monkeypatch, _roster(["i", "t", "v"]), "household_roster")
+    assert found.status == "fail" and "Missing declared levels ['pid']" in found.detail

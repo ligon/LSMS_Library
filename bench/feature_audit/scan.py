@@ -65,6 +65,7 @@ os.environ.setdefault("LSMS_BUILD_WORKERS", "1")
 import pandas as pd
 
 import lsms_library as ll
+import lsms_library.country as _country_module
 from lsms_library import diagnostics, quantity_audit
 from lsms_library.diagnostics import (
     is_this_feature_sane,
@@ -370,6 +371,48 @@ def _scale_findings(feature: str, country: str, df) -> list[Finding]:
     return out
 
 
+def _index_levels_excusing_joined_v(df, country: str, feature: str) -> dict | None:
+    """Re-grade ``index_levels_match_scheme`` for a frame the framework v-joined.
+
+    ``diagnostics._check_index_levels`` compares the served index with the
+    country's ``data_scheme.yml``, which by rule does NOT declare ``v`` (CLAUDE.md
+    "sample() and Cluster Identity"); ``Country._finalize_result`` then joins
+    ``v`` from ``sample()``.  So every v-joined table warned "Extra index levels
+    not in scheme: ['v']" (both phase-1a sanity records of the 2026-12-01
+    household_roster smoke).
+
+    Returns ``None`` when ``v`` is NOT excusable, leaving the check as
+    diagnostics graded it.  Otherwise returns ``{"extra", "expected",
+    "actual"}`` with ``v`` removed from ``extra``; an empty ``extra`` means the
+    warning was ``v`` alone.  ``v`` is excused only under the gate
+    ``_finalize_result`` itself applies before joining: the frame carries
+    ``i`` and ``t``, the table is not in ``_no_v_join_tables()``, the country
+    declares ``sample``, and the scheme does not declare ``v``.  A ``v`` on a
+    table the framework would NOT join it to (one baked into a wave parquet of
+    a ``skip_extra`` table, say) still warns, as does any other extra level.
+
+    Fixed here rather than in ``diagnostics``, whose check the coverage grader
+    also runs on the same finalized frames.  There a warn changes no tier
+    (``SanityReport.ok`` counts only ``fail``) but it is written into each
+    cell's ``detail``.
+    """
+    names = list(df.index.names) if isinstance(df, pd.DataFrame) else []
+    if "v" not in names:
+        return None
+    try:
+        scheme = diagnostics._load_scheme(country)
+        no_join = _country_module._no_v_join_tables()
+    except Exception:                                   # noqa: BLE001
+        return None
+    expected = list(scheme.get(feature, {}).get("index", []) or [])
+    joined = ("v" not in expected and "i" in names and "t" in names
+              and feature not in no_join and "sample" in scheme)
+    if not joined or any(e not in names for e in expected):
+        return None
+    extra = [n for n in names if n not in expected and n != "v"]
+    return {"extra": extra, "expected": expected, "actual": names}
+
+
 # ---------------------------------------------------------------------------
 # Phase 1a -- per-country sanity (no kwargs)
 # ---------------------------------------------------------------------------
@@ -420,10 +463,21 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
         for c in report.checks:
             if c.status == "pass":
                 continue
+            detail, metrics = c.message, {}
+            if c.name == "index_levels_match_scheme" and c.status == "warn":
+                excused = _index_levels_excusing_joined_v(result, name, feature)
+                if excused is not None:
+                    if not excused["extra"]:
+                        continue        # `v` alone, joined by the framework
+                    detail = (f"Extra index levels not in scheme: {excused['extra']}; "
+                              f"expected: {excused['expected']}, actual: "
+                              f"{excused['actual']} (`v` excused: joined from "
+                              f"sample() by design)")
+                    metrics = {"extra": excused["extra"], "v_joined": True}
             findings.append(Finding(
                 phase="1a-sanity", feature=feature, country=name, check=c.name,
                 status=c.status, severity="B" if c.status == "fail" else "C",
-                expected=False, detail=c.message,
+                expected=False, detail=detail, metrics=metrics,
             ))
         return findings, name, len(result)
     except Exception as e:  # noqa: BLE001 - a worker must never crash the pool
