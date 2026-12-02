@@ -35,6 +35,18 @@ m = country name).  PRs open, all from =development= 3364ad412, human merge:
 cache-hash probes 0 moved (Cambodia config only for #1914).  #1915 and #1916
 both touch country.py/feature.py: merge =development= into the second.
 
+Merge state 2026-12-02 (allocation ended): user authorized "handle these
+merges on green".  None merged yet: #1914, #1915, #1916 have green
+unit-tests/docs/windows but are BLOCKED on the required =pr-data-validation=
+check (still in progress at deadline); do not override protection.  #1907's
+unit-tests FAILED on =096bf6213= at =tests/test_currency_livestock_registry.py:206=
+("Uganda no longer declares livestock") -- unrelated to the bench-only diff;
+GitHub development is now 3364ad412 (check whether the base moved and the
+failure is development's).  Next session: re-check each PR; merge with
+=gh pr merge N --merge --match-head-commit <sha>= (no branch deletion) once all
+required checks pass; merge development into whichever of #1915/#1916 goes
+second and wait for green again.
+
 Next action: after #1916 merges, implement #1913 in =_market_lookup= (reaches
 both paths).  Pending maintainer calls: #1915 residual value checks
 (=units='bogus'=, =age_cuts=(5,5)=; lifting them re-warms Ethiopia/GhanaLSS/
