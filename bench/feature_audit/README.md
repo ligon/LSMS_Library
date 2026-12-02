@@ -101,10 +101,12 @@ Feature call locally to inspect the full diagnostic.
   where the baseline's was unique (`market_index_unique`: `v` dropped from a
   key that needed it), `labels='Aggregate'` additive-total conservation,
   kwarg cardinality change vs baseline, ignored-kwarg warnings.  Every
-  generated table method has the same signature, so `Feature` forwards every
-  kwarg and the method body refuses the ones outside its gate (a `TypeError`,
-  which `Feature` reports as "Failed to load"); `KWARG_GRID`'s comment lists the
-  gates, and a test keeps every grid entry inside one.
+  generated table method has the same signature, so the signature alone
+  cannot identify table-gated options. As of GH #1911, `Feature` uses
+  the shared Country gate to raise on those options or invalid values before
+  building a country. Phase 2 records such a refusal as `kwarg_build`.
+  `KWARG_GRID`'s comment lists the gates, and a test keeps every grid entry
+  inside one.
 
 **Warnings and report ledgers** (GH #1906)
 

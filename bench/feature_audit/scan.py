@@ -119,19 +119,19 @@ CANONICAL_FEATURES = [
 # when `inspect.signature` of the country's method names it, but every
 # generated table method has the SAME signature -- (waves, market, labels,
 # age_cuts, units, volume_as_mass, currency, numeraire, basis, valuation,
-# period), measured on all 29 non-property tables -- so the signature forwards
-# everything and the method body decides.  Its gates, at the top of
-# `Country.__getattr__`'s generated `method`: `age_cuts` only on roster-derived
+# period), measured on all 29 non-property tables -- so the signature alone
+# cannot tell where an option applies. Country and Feature share
+# `_check_table_kwargs` for table-gated options and their values (GH #1911).
+# The API gates include `age_cuts` only on roster-derived
 # tables; `units` / `volume_as_mass` only food_prices / food_quantities;
 # `basis` / `valuation` only food_expenditures (valuation needs
 # basis='total'); `period` only recall.PERIOD_TABLES (food_expenditures,
 # food_quantities); `currency` / `numeraire` only monetary tables; scalar
 # `labels` relabels `j` from the FOOD crosswalk (`_relabel_j`); `market` on
-# any table carrying (i, t) or (t, v).  An option outside its gate raises
-# TypeError, which Feature turns into one "Failed to load" warning per country
-# (it never reaches the "does not accept ... ignored" branch), so a grid entry
-# outside a gate tests nothing.  The entries marked GH #1906 are each inside a
-# gate and exercise a code path no earlier entry reached.
+# any table carrying (i, t) or (t, v). Feature refuses shared-gate violations
+# before building a country; Phase 2 records the error as `kwarg_build`.
+# The entries marked GH #1906 stay inside those gates and exercise code
+# paths no earlier entry reached.
 KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     "food_prices": (
         [{"units": u} for u in ("kgvalue", "unitvalue", "kgprice", "unitprice")]
@@ -1415,10 +1415,10 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
         if not isinstance(result, pd.DataFrame) or result.empty:
             return findings
 
-        # GH #1906: market= drops `v` and adds `m`.  Where `v` was part of what
-        # identifies a row -- the whole key of cluster_features, (t, v) -- the
-        # remaining levels no longer do, and the frame is served on a duplicated
-        # index without a collapse or a warning (measured: Albania + Benin
+        # Before GH #1909, market= always dropped `v` when it added `m`,
+        # even where `v` identified a cluster row. The remaining levels could
+        # serve a duplicated index without a collapse or a warning (measured
+        # in GH #1906: Albania + Benin
         # cluster_features, 3,167 rows, unique on (country, t, v), not on
         # (country, t, m)).  Only flagged when the baseline index is KNOWN to
         # be unique, so the loss of identity is the kwarg's; worded by whether
