@@ -102,8 +102,9 @@ Tanzania (9).
 
 Skipped compilers. A static scan of every country `_/<table>.py` that sits
 beside wave scripts (81 pairs; 13 in shared folders: Nigeria 8, Tanzania 5)
-found only concatenations of the table's own declared wave outputs (Tanzania
-and Ethiopia also id_walk them). With explicit ownership (`wave_folder_map`)
+(`scan_script_data_refs` plus a table-method grep) flagged no input other than
+the table's own declared wave outputs; the few flagged literals were those
+outputs' file names or docstring mentions (Tanzania and Ethiopia also id_walk). With explicit ownership (`wave_folder_map`)
 those compilers can place a visit's rows only from its own folder's output, so
 skipping them for a visit whose folder output holds none drops no row. Static
 evidence, not a proof for future compilers.
@@ -113,3 +114,36 @@ evidence, not a proof for future compilers.
 - Mixed requests (an empty and a positive visit): handled by narrowing the builder's request to the unproven visits. The ruling names single-visit coverage; narrowing is the same rule applied per visit. Flag in the report.
 - A gate miss for a degraded (#675) or unreadable cache that the footer pre-check reads as covered keeps the base route. Rare; flag.
 - Parallel wave workers (`LSMS_BUILD_WORKERS>1`) inherit the handoff only through fork; otherwise the builder re-runs the producer (correct, one extra run). Flag.
+
+---
+### Phase 3 -- verification (head 1b432e35c, 2026-12-02)
+
+- `Country._serve_with_proven_empty_visits` -- OK (§2, §4.1, §4.6): calls the
+  unchanged `_aggregate_wave_data` for every unproven visit; the served empty
+  carries `_CONSTRUCTED_EMPTY_ATTR` and reaches no writer.
+- `_proven_visit_candidates` / `_servable_cached_waves` -- OK (§2, §4.2, §4.3):
+  gate primitives in footer form; `_resolve_materialize_stages` per visit;
+  `_wave_target_has_rule` is the `_probe_country_builder` dry-run form. Not a
+  REINVENTION of the gate: the gate decodes on a hit and is shared by the make
+  backend, so it cannot be the pre-check.
+- `_prove_empty_visits` -- OK (§2, §3, §4.4): #1748 `_WAVE_RESULT` handoff,
+  `_read_parquet_with_index_policy`, `grab_data` slice, load_from_waves stage-2
+  helpers; mirrors `try_script`'s direct run (closure, not callable).
+- `_finish_proven_empty` -- OK (§2): `finish_frame`'s two calls.
+- `_handed_wave_output` + `Wave._fresh_script_parquet` hook -- OK (§4.5):
+  ContextVar scoped to one public call; keyed on country, table, path.
+- Fingerprints: base vs head over all 38 countries, metadata only: 0/556
+  country hashes, 0/2,293 wave hashes (30 unhashable on both), 0/41 table
+  build fingerprints moved.
+- New tests (`tests/test_gh1829_nigeria_w1_pp_housing_proven_empty.py`, 15):
+  head 15 passed; development 44a92158d 10 failed (the 8 cold empty-visit cases,
+  the mixed request and the structural pin) and 5 passed (stage precedence,
+  two producer failures, covered warm cache, explicit Make). Mutants: removing
+  the stage check fails the stage test; removing the handoff fails the mixed
+  and cold PP tests (two W1 runs).
+- `tests/test_gh1824_nigeria_w1_ph_coping_cold.py` (counts the W1 producer by
+  either route now): 6 passed on head and 6 passed on 44a92158d.
+- Area suites on head: build_transform_hash + gh1040 + gh1748 handoff 114
+  passed; gh1590, gh891, gh1039, gh1292, gh866, gh1146, parallel_waves,
+  failure_is_not_absence, gh920, gh968, gh803, dvc_caching, label_selection,
+  gh1288 (3 files), gh1748 snapshot, gh1066, gh1091: 1204 passed, 10 skipped.
