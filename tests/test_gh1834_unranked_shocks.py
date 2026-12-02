@@ -103,13 +103,20 @@ def run_tz(monkeypatch):
 def _check_tanzania(built, t):
     assert built.index.is_unique
     keys = {(_short(i), s) for _, i, s in built.index}
-    assert keys == {('h1', 'Drought'), ('h1', 'Floods'), ('h1', 'Theft'), ('h3', 'Drought')}
-    assert built['Experienced'].dtype == 'boolean' and built['Experienced'].all()
+    # The NO row with no follow-up (h1 Fire) and the unanswered one (h3
+    # Theft) are not rows; the NO row that was ranked and followed up is.
+    assert keys == {('h1', 'Drought'), ('h1', 'Floods'), ('h1', 'Theft'),
+                    ('h2', 'Illness'), ('h3', 'Drought')}
+    assert built['Experienced'].dtype == 'boolean'
     assert built['Rank'].dtype == 'Int64'
 
     public = _public('Tanzania', built)
     # The unranked rows survive the (unchanged) all-null drop.
-    assert len(public) == 4
+    assert len(public) == 5
+    no = public.loc[(t, 'h2', 'Illness')]
+    assert no['Experienced'] == False and no['Rank'] == 3  # noqa: E712
+    assert no['HowCoped0'] == 'DID NOT DO ANYTHING'
+    assert public['Experienced'].sum() == 4
     unranked = public.loc[(t, 'h1', 'Floods')]
     assert bool(unranked['Experienced']) and pd.isna(unranked['Rank'])
     follow = [c for c in public.columns if c.startswith(('Affected', 'HowCoped'))]
@@ -232,16 +239,23 @@ def malawi_wave(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('wave', list(MW_WAVES))
-def test_malawi_serves_every_yes_shock_with_its_rank(malawi_wave, wave):
+def test_malawi_serves_every_reported_shock_with_its_rank(malawi_wave, wave):
     built = malawi_wave(wave, _mw_module(wave))
+    # a/Earthquakes (No, no follow-up) and b/Theft (unanswered) are not rows;
+    # b/Floods (No, but ranked and followed up) is, with Experienced False.
     assert {(_short(i), s) for _, i, s in built.index} == {
-        ('a', 'Drought'), ('a', 'Floods'), ('a', 'Theft'), ('c', 'Drought'), ('c', 'Floods')}
+        ('a', 'Drought'), ('a', 'Floods'), ('a', 'Theft'), ('b', 'Floods'),
+        ('c', 'Drought'), ('c', 'Floods')}
     public = _public('Malawi', built)
-    assert len(public) == 5
-    assert public['Experienced'].dtype == 'boolean' and public['Experienced'].all()
+    assert len(public) == 6
+    assert public['Experienced'].dtype == 'boolean'
     assert public['Rank'].dtype == 'Int64'
+    experienced = {(_short(i), s): e for (_, i, s), e in public['Experienced'].items()}
+    assert experienced.pop(('b', 'Floods')) == False  # noqa: E712
+    assert all(experienced.values())
     rank = {(_short(i), s): r for (_, i, s), r in public['Rank'].items()}
     assert rank[('a', 'Drought')] == 1 and rank[('a', 'Theft')] == 3
+    assert rank[('b', 'Floods')] == 2
     for key in [('a', 'Floods'), ('c', 'Drought'), ('c', 'Floods')]:
         assert pd.isna(rank[key])
     follow = [c for c in public.columns if c.startswith(('Affected', 'HowCoped'))]
@@ -266,14 +280,16 @@ def test_malawi_refuses_unknown_labels_and_an_empty_screen(malawi_wave, wave):
 # --------------------------------------------------------------- data
 
 @pytest.mark.requires_s3
-def test_tanzania_served_rows_are_the_yes_rows_of_section_r():
+def test_tanzania_served_rows_are_the_reported_shocks_of_section_r():
     served = Country('Tanzania').shocks()
     got = {str(t): int(n) for t, n in served.groupby(level='t', observed=True).size().items()}
+    # Every YES row, plus R4's one NO row that was ranked and followed up.
     assert got == {'2008-09': 10241, '2010-11': 10216, '2012-13': 10741,
-                   '2014-15': 8526, '2019-20': 864, '2020-21': 5067}
-    assert served['Experienced'].all()
+                   '2014-15': 8527, '2019-20': 864, '2020-21': 5067}
+    assert served['Experienced'].notna().all()
     r4 = served.xs('2014-15', level='t')
-    assert r4['Rank'].notna().sum() == 6722
+    assert int((~r4['Experienced']).sum()) == 1
+    assert r4['Rank'].notna().sum() == 6723
     follow = [c for c in r4.columns if c.startswith(('Affected', 'HowCoped'))]
     # Follow-ups exist exactly where the shock is ranked in R4.
     assert (r4[follow].notna().any(axis=1) == r4['Rank'].notna()).all()
@@ -292,3 +308,13 @@ def test_malawi_2019_20_serves_every_yes_and_the_households_with_none_ranked():
     assert len(unranked_only) == 832
     hh = set(served.index.get_level_values('i'))
     assert {'cs-19-' + i for i in unranked_only} <= hh
+
+
+def test_experienced_is_not_flagged_as_a_constant_column():
+    """True on every row of most waves by construction (GH #1834)."""
+    from lsms_library.diagnostics import _check_no_constant_columns
+    df = pd.DataFrame({'Experienced': pd.array([True] * 3, dtype='boolean'),
+                       'HowCoped0': ['a', 'b', 'c']})
+    assert _check_no_constant_columns(df).status == 'pass'
+    # The exemption is by name: any other constant column still warns.
+    assert _check_no_constant_columns(df.assign(Other=1)).status == 'warn'

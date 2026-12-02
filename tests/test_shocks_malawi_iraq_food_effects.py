@@ -18,9 +18,10 @@ from lsms_library.paths import countries_root
 
 ROOT = countries_root()
 CASES = [
-    # Malawi rows are the U01 Yes rows, ranked or not (GH #1834).
-    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 20486),
-    ('Malawi', '2013-14', 'HH_MOD_U_13.dta', 'y2_hhid', 15095),
+    # Malawi rows are the U01 Yes rows, ranked or not, plus the rows answered
+    # No yet followed up (2010-11: 1, 2013-14: 4; GH #1834).
+    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 20487),
+    ('Malawi', '2013-14', 'HH_MOD_U_13.dta', 'y2_hhid', 15099),
     ('Malawi', '2016-17', 'Cross_Sectional/hh_mod_u.dta', 'case_id', 38604),
     ('Malawi', '2019-20', 'Cross_Sectional/HH_MOD_U.dta', 'case_id', 44757),
     ('Iraq', '2012', '2012ihses20_shocks.dta', 'questid', 8812),
@@ -132,9 +133,12 @@ def test_source_questions_and_every_served_answer(country, wave, file, hhid, row
     if country == 'Iraq':
         expected = expected.loc[raw['q2001'].eq(1).to_numpy()].dropna(how='all')
     else:
-        # GH #1834: every shock reported at U01, with its U02 rank.
+        # GH #1834: every shock reported at U01, plus any row with a rank or
+        # a follow-up answer, with the U01 answer as recorded and the rank.
+        followed = expected.notna().any(axis=1) | raw['hh_u02'].notna().to_numpy()
+        expected['Experienced'] = raw['hh_u01'].map({1: True, 2: False}).astype('boolean').array
         expected['Rank'] = raw['hh_u02'].astype('Int64').array
-        expected = expected.loc[raw['hh_u01'].eq(1).to_numpy()]
+        expected = expected.loc[(raw['hh_u01'].eq(1).to_numpy() | followed.to_numpy())]
     expected = expected.sort_index()
     actual = ll.Country(country).shocks(waves=[wave]).reorder_levels(
         ['t', 'i', 'Shock']).sort_index()
@@ -150,7 +154,8 @@ def test_source_questions_and_every_served_answer(country, wave, file, hhid, row
         if not actual[col].astype('string').equals(expected[col].astype('string')):
             raise AssertionError(f'{country}/{wave}: {col} differs from source')
     if country == 'Malawi':
-        assert actual['Experienced'].all()
+        if not actual['Experienced'].equals(expected['Experienced']):
+            raise AssertionError(f'{country}/{wave}: Experienced differs from source')
         if not actual['Rank'].equals(expected['Rank'].astype('Int64')):
             raise AssertionError(f'{country}/{wave}: Rank differs from source')
     # Real answers distinguish the questions, not just their labels.

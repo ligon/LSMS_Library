@@ -339,7 +339,8 @@ shocks:
         # GH #1834: one row per experienced shock.  U01 screens each listed
         # shock, U02 ranks up to three of them, and U03/U04 follow up the
         # ranked ones only.  The country hook `shocks` (../../_/malawi.py)
-        # keeps the Yes rows and serves the rank as 1-3, NA where unranked.
+        # keeps the Yes rows plus any row with a rank or follow-up (Experienced
+        # False where U01 is No) and serves the rank as 1-3, NA if unranked.
         Experienced: hh_u01
         Rank: hh_u02
 

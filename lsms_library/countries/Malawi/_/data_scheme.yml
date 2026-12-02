@@ -128,9 +128,9 @@ Data Scheme:
     HowCoped1: str
     HowCoped2: str
     # GH #1834: one row per shock the household reported (U01 / ab01 Yes),
-    # ranked or not.  Effects and coping are asked only of the up-to-three
-    # ranked shocks, so they are NA on unranked rows; Rank is U02 / ab03
-    # (1 = most severe), NA there.
+    # ranked or not, plus rows answered No yet followed up (Experienced False).
+    # Effects and coping are asked only of the up-to-three ranked shocks, so
+    # they are NA on unranked rows; Rank is U02 / ab03 (1 = most severe).
     Experienced: bool
     Rank: int
   assets:

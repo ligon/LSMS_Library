@@ -39,13 +39,14 @@ pytestmark = pytest.mark.requires_s3
 UPD_WAVES = ['2008-09', '2010-11', '2012-13', '2014-15']
 
 # Cold-build row counts of Country('Tanzania').shocks() per wave.  Since GH
-# #1834 these are every shock reported at Q1, ranked or not; before, only rows
-# with a follow-up were served (7,391 / 7,455 / 8,247 / 6,722 in 2008-15).
+# #1834 these are every shock reported at Q1, ranked or not, plus R4's one row
+# answered NO yet ranked and followed up; before, only YES rows with a
+# follow-up were served (7,391 / 7,455 / 8,247 / 6,722 in 2008-15).
 EXPECTED_ROWS = {
     '2008-09': 10241,
     '2010-11': 10216,
     '2012-13': 10741,
-    '2014-15': 8526,
+    '2014-15': 8527,
     # untouched by the fix -- these waves already keyed on the household id
     '2019-20': 864,
     '2020-21': 5067,

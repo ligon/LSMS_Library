@@ -544,11 +544,15 @@ def shocks(df):
     shock therefore has no follow-up, and before this hook it reached the
     finalizer as an all-null row and was deleted.
 
-    Returns the rows answered Yes, with ``Experienced`` that answer (True)
-    and ``Rank`` an integer 1-3, NA where not ranked.  A row answered No or
-    not answered is dropped even where the release carries follow-ups for it
-    (2010-11: 1 row, 2013-14: 4): the occurrence question decides.  An
-    unknown label raises instead of being read as No or as unranked.
+    The rule: a row is served when U01 is Yes, or when the release carries
+    an answer to a question asked only of experienced shocks -- a rank, an
+    effect (``Affected*``) or a coping answer (``HowCoped*``) -- whatever U01
+    says.  ``Experienced`` is the U01 answer as recorded: True, False for the
+    rows answered No yet followed up (2010-11: 1, 2013-14: 4; ruling
+    2026-12-01, "Keep with Experienced=False", so no previously served row
+    disappears), NA where U01 is unanswered.  A No or unanswered row with no
+    rank and no follow-up is not a row.  ``Rank`` is 1-3, NA where unranked.
+    An unknown label raises instead of being read as No or as unranked.
     """
     missing = {'Experienced', 'Rank'} - set(df.columns)
     if missing:
@@ -560,12 +564,14 @@ def shocks(df):
     if len(df) and screen.isna().all():
         raise ValueError('Malawi shocks: the occurrence screen is empty on every row '
                          '(GH #1834); a missing source column would drop every shock')
-    keep = screen.fillna(False).to_numpy(dtype=bool)
+    rank = pd.array([_shock_label(v, _SHOCK_RANK, 'rank') for v in df['Rank'].astype(object)],
+                    dtype='Int64')
+    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))]
+    followed_up = df[follow].notna().any(axis=1).to_numpy() | ~pd.isna(rank)
+    keep = screen.fillna(False).to_numpy(dtype=bool) | followed_up
     out = df.loc[keep].copy()
     out['Experienced'] = screen[keep]
-    out['Rank'] = pd.array(
-        [_shock_label(v, _SHOCK_RANK, 'rank') for v in out['Rank'].astype(object)],
-        dtype='Int64')
+    out['Rank'] = rank[keep]
     return out
 
 

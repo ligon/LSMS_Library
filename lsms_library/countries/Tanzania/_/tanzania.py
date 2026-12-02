@@ -2505,12 +2505,18 @@ def shocks(df):
     """Keep every shock the household reported at Q1, ranked or not (GH #1834).
 
     ``df`` carries the Q1 answer in ``Experienced`` and the Q2 label in
-    ``Rank``.  Returns the YES rows, ``Experienced`` True (that answer) and
-    ``Rank`` 1-3, NA where unranked.  An unranked shock has no follow-up, so
-    before this rule the finalizer's all-null drop deleted it; the answer now
-    keeps it.  A NO or missing answer is dropped even where the release carries
-    a rank and follow-ups for it (R4 household 4085-001): Q1 decides.  An
-    unknown label raises instead of being read as NO or as unranked.
+    ``Rank``.  An unranked shock has no follow-up, so before this rule the
+    finalizer's all-null drop deleted it; the answer now keeps it.
+
+    The rule: a row is served when Q1 is YES, or when the release carries an
+    answer to a question asked only of experienced shocks -- a Q2 rank, a Q3
+    effect (``Affected*``) or a Q4 coping answer (``HowCoped*``) -- whatever
+    Q1 says.  ``Experienced`` is the Q1 answer as recorded: True, False for a
+    row answered NO yet followed up (R4 household 4085-001; ruling
+    2026-12-01, "Keep with Experienced=False"), NA where Q1 is unanswered.  A
+    NO or unanswered row with no rank and no follow-up is not a row.  ``Rank``
+    is 1-3, NA where unranked.  An unknown label raises instead of being read
+    as NO or as unranked.
 
     The country-level ``df_edit`` hook for the YAML waves (2019-20, 2020-21),
     and called by every wave's ``shocks.py``, so all routes share one rule.
@@ -2524,10 +2530,14 @@ def shocks(df):
     if len(df) and occurred.isna().all():
         raise ValueError('Tanzania shocks: Q1 is empty on every row (GH #1834); '
                          'a missing source column would drop every shock')
-    keep = occurred.map(lambda v: v == 'YES' if isinstance(v, str) else False)
-    keep = keep.to_numpy(dtype=bool)
+    answer = pd.array([{'YES': True, 'NO': False}.get(v, pd.NA) if isinstance(v, str) else pd.NA
+                       for v in occurred], dtype='boolean')
+    rank = pd.array([SHOCK_RANK[r] if isinstance(r, str) else pd.NA for r in ranks],
+                    dtype='Int64')
+    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))]
+    followed_up = df[follow].notna().any(axis=1).to_numpy() | ~pd.isna(rank)
+    keep = answer.fillna(False).to_numpy(dtype=bool) | followed_up
     out = df.loc[keep].copy()
-    out['Experienced'] = pd.array([True] * len(out), dtype='boolean')
-    out['Rank'] = pd.array([SHOCK_RANK.get(r, pd.NA) if isinstance(r, str) else pd.NA
-                            for r in ranks[keep]], dtype='Int64')
+    out['Experienced'] = answer[keep]
+    out['Rank'] = rank[keep]
     return out
