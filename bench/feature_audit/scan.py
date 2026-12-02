@@ -1199,6 +1199,17 @@ COMPARABILITY_SCALE_RATIO = 10.0
 # equator).
 _SCALE_EXCLUDED = frozenset({"Latitude", "Longitude"})
 
+# Unit-native measures (GH #1906 review): in a frame keyed by a unit `u`
+# (food_acquired, crop_production, plot_inputs, food_quantities), a value
+# such as Quantity or KgFactor is denominated in that row's `u`, and `u` is a
+# per-country vocabulary ('Tas (Petit)', 'Heap (Small)', 'Piece'), so a
+# country's median of it describes its unit mix, not a scale.  Such a frame's
+# columns are left out, EXCEPT those whose name states the unit (Quantity_kg,
+# Quantity_sold_kg), which mean the same thing in every country.  Comparing
+# per `u` was the alternative; it was not taken because a shared native label
+# ('Piece', 'Bunch') is not a shared size either.
+_UNIT_STATED_SUFFIXES = ("_kg",)
+
 
 def _country_codes(df: pd.DataFrame):
     """(codes, labels) of the `country` index level, without materialising it."""
@@ -1272,8 +1283,11 @@ def _scale_comparability_findings(feature: str, df: pd.DataFrame, codes, labels,
         monetary = set()
     out: list[Finding] = []
     valid = codes >= 0
+    unit_native = "u" in (df.index.names or []) or "u" in df.columns
     for col in df.columns:
         if col in monetary or col in _SCALE_EXCLUDED:
+            continue
+        if unit_native and not str(col).endswith(_UNIT_STATED_SUFFIXES):
             continue
         s = df[col]
         if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):

@@ -86,7 +86,9 @@ Feature call locally to inspect the full diagnostic.
   `comparability_scale` — each country's median of strictly positive values
   more than 10× from the median of those medians (with exactly two countries,
   the pair ratio, `country: null`).  Monetary columns (local currency) and
-  `Latitude`/`Longitude` are not scale-compared.  ~0.9 s on a synthetic 5M-row,
+  `Latitude`/`Longitude` are not scale-compared, nor, in a frame keyed by a
+  unit `u`, any column whose value is in that row's own unit (`Quantity`,
+  `KgFactor`); a column that states its unit (`*_kg`) still is.  ~0.9 s on a synthetic 5M-row,
   40-country frame.
 - *Phase 2* — `Feature(f)(**kwargs)` over the per-feature grid in `KWARG_GRID`
   (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`; and,

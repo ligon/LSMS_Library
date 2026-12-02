@@ -914,6 +914,29 @@ def test_scale_within_tolerance_monetary_coordinates_and_bools_are_quiet():
     assert scan.phase1c_comparability("plot_features", flags) == []
 
 
+@pytest.mark.parametrize("u_as", ["level", "column"])
+def test_scale_leaves_out_unit_native_measures(u_as):
+    scales = {"A": 1, "B": 1.5, "C": 0.8, "D": 2500}
+    df = _assembled({c: {"Quantity": [s * v for v in (1.0, 2.0, 3.0)],
+                         "KgFactor": [s * v for v in (1.0, 2.0, 3.0)],
+                         "Quantity_kg": [s * v for v in (1.0, 2.0, 3.0)],
+                         "u": ["Piece", "Tas (Petit)", "kg"]}
+                     for c, s in scales.items()})
+    if u_as == "level":
+        df = df.set_index("u", append=True)
+    flagged = _by_check(scan.phase1c_comparability("crop_production", df))
+    # Quantity / KgFactor are in each row's own unit: left out.  Quantity_kg
+    # states its unit and still compares.
+    assert [(f.metrics["column"], f.country) for f in flagged["comparability_scale"]] == [
+        ("Quantity_kg", "D")]
+    # The same columns in a frame with no `u` are compared.
+    no_u = _by_check(scan.phase1c_comparability(
+        "crop_production", df.reset_index("u", drop=True) if u_as == "level"
+        else df.drop(columns="u")))
+    assert {f.metrics["column"] for f in no_u["comparability_scale"]} == {
+        "Quantity", "KgFactor", "Quantity_kg"}
+
+
 def test_scale_with_two_countries_compares_the_pair():
     flagged, = _by_check(scan.phase1c_comparability(
         "plot_features", _area({"A": 1, "B": 40})))["comparability_scale"]
