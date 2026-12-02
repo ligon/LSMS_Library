@@ -129,3 +129,34 @@ evidence, not a proof for future compilers.
 - A gate miss for a degraded (#675) or unreadable cache that the footer pre-check reads as covered keeps the base route. Rare; flag.
 - Parallel wave workers (`LSMS_BUILD_WORKERS>1`) inherit the handoff only through fork; otherwise the builder re-runs the producer (correct, one extra run). Flag.
 
+---
+### Phase 3 -- verification (head 4966d6a97, 2026-12-02, after the second ruling)
+
+- `Country._serve_with_proven_empty_visits` (country.py:6251) -- OK (§4.6):
+  the typed empty only when every candidate proves empty (6301); otherwise
+  the unchanged `_aggregate_wave_data(selected)` (6303).
+- `_proven_visit_candidates` (6307) -- OK (§2, §4.2, §4.3): all requested
+  visits or none; any servable visit leaves the request to the ordinary read.
+- `_servable_cached_waves` (6391) -- OK (§2): with `assume_cache_fresh` and no
+  manifest it falls through to the gate's #891 legacy rule (6409), as the
+  ordinary path does.
+- `_prove_empty_visits` (6419) -- OK (§2, §4.4): `KeyError` from `grab_data`
+  wrapped as `build_wave` wraps it (6474); its own decode screens ownership
+  only.
+- `_handed_wave_output` (343) -- OK (§4.5, §4.7): path, never a frame; restores
+  an evicted managed output by hard link (copy where links fail), never over
+  another writer's file. Not a REINVENTION: the #1748 handoff it extends has
+  no restore.
+- Fingerprints, base vs head, all 38 countries, metadata only: 0/556 country,
+  0/2,293 wave (30 unhashable on both), 0/41 table build fingerprints.
+- `tests/test_gh1829_nigeria_w1_pp_housing_proven_empty.py` (25) plus
+  `tests/test_gh1824_nigeria_w1_ph_coping_cold.py` (6): head 31 passed;
+  development 44a92158d 12 failed (8 Nigeria cold empty visits, Tanzania,
+  GhanaAHIES, 2 structural pins), 19 passed (mixed, stage, two producer
+  failures, covered warm, manifest-less warm x2, explicit Make, 5 acceptance
+  faults, 1824 x6). Previous head 1b432e35c: the mixed test and the
+  `assume_cache_fresh` manifest-less test fail (the reviewer's regressions).
+- Area suites on head (build_transform_hash, gh1040, gh1748 handoff, gh1590,
+  gh891, gh1039, gh1292, gh866, gh1146, parallel_waves, failure_is_not_absence,
+  gh920, gh968, gh803, dvc_caching, label_selection, gh1288 x3, gh1748
+  snapshot, gh1066, gh1091): 1318 passed, 10 skipped.
