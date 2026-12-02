@@ -35,7 +35,7 @@ def _tests_conftest():
     return module
 
 
-requires_s3 = _tests_conftest().requires_s3
+requires_s3 = pytest.mark.requires_s3  # registered marker: -m "not requires_s3" deselects
 
 COUNTRY = "Burkina_Faso"
 WAVE = "2021-22"

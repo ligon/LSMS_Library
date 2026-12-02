@@ -17,6 +17,7 @@ import pathlib
 import warnings
 
 import pandas as pd
+import pytest
 
 import lsms_library as ll
 from lsms_library.ehcvm import served_unit_labels
@@ -32,7 +33,7 @@ def _tests_conftest():
     return module
 
 
-requires_s3 = _tests_conftest().requires_s3
+requires_s3 = pytest.mark.requires_s3  # registered marker: -m "not requires_s3" deselects
 
 COUNTRY = "Burkina_Faso"
 ROOT = countries_root() / COUNTRY
