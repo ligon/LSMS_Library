@@ -54,10 +54,14 @@ record (`phase: 9-complete`, `status: complete`) that records the scope:
 country filter, phases, `--limit-countries`, `--include-no-microdata` and the
 feature's `KWARG_GRID` entry.  A feature is written to `<feature>.jsonl.partial`
 (truncated, never appended to) and renamed into place only when done, so a
-killed sweep leaves nothing that looks finished.  Rerun the same command and
-features already complete for the same scope are skipped (logged as
-`[resume]`); a scope change reruns them.  `cluster.py --in DIR` reads the
-directory (markers, like `pass` and `skip` records, are not candidates).
+killed sweep leaves nothing that looks finished.  A feature that lost a cell to
+a timeout or a dead/crashed worker (`build_timeout`, `kwarg_timeout`, `worker`
+error records) ends in a `9-incomplete` marker instead: its records are kept,
+and it is rerun.  Rerun the same command and features already complete for the
+same scope are skipped (logged as `[resume]`); a scope change reruns them.
+`--build-timeout` is not part of the scope (a feature that lost nothing does
+not depend on it).  `cluster.py --in DIR` reads the directory (markers, like
+`pass` and `skip` records, are not candidates).
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
 failure but omit its row-level detail from their reports. Run the Country or

@@ -1627,8 +1627,23 @@ def _dispatch(features: list[str], country_filter: list[str] | None,
                   file=sys.stderr, flush=True)
 
 
-# --out-dir: one <feature>.jsonl per feature, ending in this marker record.
+# --out-dir: one <feature>.jsonl per feature, ending in one of these marker
+# records.  An INCOMPLETE marker is written instead of the completion marker
+# when the feature lost cells to a timeout or a dead / crashed worker: its
+# records are kept for inspection, but a rerun runs it again (GH #1906 review).
+# cluster.py duplicates the two strings; a test keeps them in step.
 COMPLETE_PHASE = "9-complete"
+INCOMPLETE_PHASE = "9-incomplete"
+_INCOMPLETE_CHECKS = frozenset({"build_timeout", "kwarg_timeout", "worker"})
+
+
+def _incomplete_reasons(findings: list[Finding]) -> dict[str, int]:
+    """``{check: count}`` of the error records that mean a cell never ran."""
+    out: dict[str, int] = {}
+    for f in findings:
+        if f.status == "error" and f.check in _INCOMPLETE_CHECKS:
+            out[f.check] = out.get(f.check, 0) + 1
+    return out
 
 
 def _feature_scope(feature: str, country_filter: list[str] | None,
@@ -1636,7 +1651,13 @@ def _feature_scope(feature: str, country_filter: list[str] | None,
                    include_no_microdata: bool) -> dict[str, Any]:
     """What a feature file was produced under.  A resume skips a feature only
     when its marker records the SAME scope, so narrowing a sweep to two
-    countries, or editing the feature's kwarg grid, re-runs it."""
+    countries, or editing the feature's kwarg grid, re-runs it.
+
+    ``--build-timeout`` is deliberately not part of it.  A feature that lost a
+    cell to a timeout (or a dead worker) gets an INCOMPLETE marker and is rerun
+    whatever the timeout; one that lost nothing does not depend on it.  (As the
+    driver stands, ``_scan_one_feature`` runs its inner phases with jobs=1,
+    i.e. serially, where no timeout is applied at all.)"""
     scope = {
         "countries": sorted(country_filter) if country_filter else None,
         "phases": sorted(phases),
@@ -1675,11 +1696,13 @@ def run(features: list[str], country_filter: list[str] | None,
     feature, so a multi-hour sweep is tail-able for live progress.
 
     ``out_dir`` (``--out-dir``, GH #1906): one ``<feature>.jsonl`` per feature,
-    ending in a ``9-complete`` marker that records the scope.  It is written
-    as ``<feature>.jsonl.partial`` (truncated, never appended to) and renamed
-    into place only once complete, so a killed sweep leaves no file that looks
-    finished, and a rerun skips exactly the features whose file is complete
-    for the same scope.  ``cluster.py --in <out_dir>`` reads the directory.
+    ending in a ``9-complete`` marker that records the scope -- or a
+    ``9-incomplete`` marker when a cell was lost to a timeout or a dead worker.
+    It is written as ``<feature>.jsonl.partial`` (truncated, never appended to)
+    and renamed into place only once written, so a killed sweep leaves no file
+    that looks finished, and a rerun skips exactly the features whose file is
+    complete for the same scope.  ``cluster.py --in <out_dir>`` reads the
+    directory.
     """
     tally = _Tally()
     if out_dir is None:
@@ -1708,19 +1731,28 @@ def run(features: list[str], country_filter: list[str] | None,
             path = _feature_file(out_dir, feature)
             partial = path + ".partial"
             before = tally.n_records
+            reasons = _incomplete_reasons(res["findings"])
+            marker = {
+                "phase": INCOMPLETE_PHASE if reasons else COMPLETE_PHASE,
+                "status": "incomplete" if reasons else "complete",
+                "feature": feature, "records": 0,
+                "skips": len(res["skips"]),
+                "n_countries": res["n_countries"],
+                "elapsed": round(res["elapsed"], 1),
+                "scope": scopes[feature],
+            }
+            if reasons:
+                marker["incomplete_reasons"] = reasons
             with open(partial, "w", encoding="utf-8") as fh:
                 tally.write(fh, res)
-                fh.write(json.dumps({
-                    "phase": COMPLETE_PHASE, "status": "complete",
-                    "feature": feature, "records": tally.n_records - before,
-                    "skips": len(res["skips"]),
-                    "n_countries": res["n_countries"],
-                    "elapsed": round(res["elapsed"], 1),
-                    "scope": scopes[feature],
-                }) + "\n")
+                marker["records"] = tally.n_records - before
+                fh.write(json.dumps(marker) + "\n")
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(partial, path)
+            if reasons:
+                print(f"[incomplete] {feature}: {reasons} -- no completion marker; "
+                      f"a rerun will run it again", file=sys.stderr, flush=True)
 
         _dispatch(todo, country_filter, phases, limit_countries, jobs,
                   build_timeout, include_no_microdata, handle)

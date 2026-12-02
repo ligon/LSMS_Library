@@ -605,6 +605,35 @@ def test_out_mode_is_unchanged(tmp_path, fake_features):
     assert not any(p.suffix == ".partial" for p in tmp_path.iterdir())
 
 
+@pytest.mark.parametrize("check", ["kwarg_timeout", "build_timeout", "worker"])
+def test_a_feature_that_lost_a_cell_is_not_marked_complete(tmp_path, monkeypatch,
+                                                            fake_features, check):
+    real = scan._scan_one_feature
+
+    def lossy(feature, *args):
+        res = real(feature, *args)
+        if feature == "fa_one":
+            res["findings"].append(scan.Finding(
+                phase="2-kwargs", feature=feature, check=check, status="error",
+                severity="C", kwargs={"market": "Region"}, detail="killed"))
+        return res
+
+    monkeypatch.setattr(scan, "_scan_one_feature", lossy)
+    _run_dir(tmp_path)
+    *body, marker = _lines(tmp_path / "fa_one.jsonl")
+    assert (marker["phase"], marker["status"]) == (scan.INCOMPLETE_PHASE, "incomplete")
+    assert marker["incomplete_reasons"] == {check: 1} and marker["records"] == 3
+    assert body[-1]["check"] == check                      # records kept
+    assert _lines(tmp_path / "fa_two.jsonl")[-1]["status"] == "complete"
+    _run_dir(tmp_path)                                      # same scope, same timeout
+    assert fake_features == ["fa_one", "fa_two", "fa_one"]
+
+
+def test_an_ordinary_build_error_still_completes(tmp_path, fake_features):
+    _run_dir(tmp_path)                       # fake_features carries a `build` error
+    assert all(_lines(p)[-1]["status"] == "complete" for p in tmp_path.iterdir())
+
+
 def test_out_dir_resumes_through_main(tmp_path, fake_features):
     argv = ["--features", "fa_one", "fa_two", "--out-dir", str(tmp_path)]
     assert scan.main(argv) == 0 and scan.main(argv) == 0
