@@ -97,6 +97,11 @@ REFUSALS = [
     ("food_prices", {"period": "day"}, TypeError),
     ("shocks", {"period": "day"}, TypeError),
     # invalid values of an accepted name
+    ("food_prices", {"units": "bogus"}, ValueError),
+    ("food_quantities", {"units": "kgprice"}, ValueError),
+    ("household_characteristics", {"age_cuts": (5, 5)}, ValueError),
+    ("household_characteristics", {"age_cuts": (0,)}, ValueError),
+    ("household_characteristics", {"age_cuts": (float("nan"),)}, ValueError),
     ("food_expenditures", {"basis": "bogus"}, ValueError),
     ("food_expenditures", {"basis": "total", "valuation": "market"}, ValueError),
     ("food_expenditures", {"valuation": "own_price"}, ValueError),  # needs basis='total'

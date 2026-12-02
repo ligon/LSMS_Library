@@ -593,6 +593,28 @@ def validate_acquisition_source(df: pd.DataFrame) -> None:
         )
 
 
+def _age_breakpoints(age_cuts, *, warn_legacy=False):
+    """Validate and normalize the interior breaks used by age_intervals."""
+    cuts = list(age_cuts)
+    if cuts and cuts[0] == 0:
+        if warn_legacy:
+            warnings.warn(
+                "age_cuts with a leading 0 is deprecated; pass interior "
+                "breakpoints only (the first bucket always starts at 0). "
+                "Buckets are unchanged; drop the leading 0 to silence this.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+        cuts = cuts[1:]
+    if not cuts:
+        raise ValueError("age_cuts must contain at least one positive breakpoint")
+    if any(not c > 0 for c in cuts):
+        raise ValueError(f"age_cuts breakpoints must be > 0; got {age_cuts}")
+    if any(a >= b for a, b in zip(cuts, cuts[1:])):
+        raise ValueError(f"age_cuts must be strictly increasing; got {age_cuts}")
+    return cuts
+
+
 def age_intervals(age, age_cuts=(4, 9, 14, 19, 31, 51)):
     """Bucket ages into half-open intervals for household_characteristics.
 
@@ -623,25 +645,10 @@ def age_intervals(age, age_cuts=(4, 9, 14, 19, 31, 51)):
     pandas.Categorical
         Half-open ``[a, b)`` intervals, one per input age.
     """
-    cuts = list(age_cuts)
-    if cuts and cuts[0] == 0:
-        import warnings
-        warnings.warn(
-            "age_cuts with a leading 0 is deprecated; pass interior "
-            "breakpoints only (the first bucket always starts at 0). "
-            "Buckets are unchanged; drop the leading 0 to silence this.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        cuts = cuts[1:]
-    if not cuts:
-        raise ValueError("age_cuts must contain at least one positive breakpoint")
-    if any(c <= 0 for c in cuts):
-        raise ValueError(f"age_cuts breakpoints must be > 0; got {age_cuts}")
-    if any(a >= b for a, b in zip(cuts, cuts[1:])):
-        raise ValueError(f"age_cuts must be strictly increasing; got {age_cuts}")
+    cuts = _age_breakpoints(age_cuts, warn_legacy=True)
     bins = [0, *cuts, np.inf]
     return pd.cut(age, bins, duplicates='drop', right=False)
+
 
 def dummies(df,cols,suffix=False):
     """From a dataframe df, construct an array of indicator (dummy) variables,
@@ -4048,6 +4055,18 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     return x
 
 
+_DERIVED_FOOD_UNITS = {
+    'food_quantities': frozenset({'kgs', 'units'}),
+    'food_prices': frozenset({'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}),
+}
+
+
+def _check_derived_food_units(table, units):
+    valid = _DERIVED_FOOD_UNITS[table]
+    if units not in valid:
+        raise ValueError(f"{table} units= must be one of {sorted(valid)}, got {units!r}")
+
+
 def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_kg=None,
                                   no_kg=None, serve_waves=None):
     """Derive food quantities from food_acquired.
@@ -4107,12 +4126,7 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
     per the GH #169 canonical schema.  Pre-canonical waves where ``s`` is
     absent silently skip the ``s`` level.
     """
-    valid_units = {'kgs', 'units'}
-    if units not in valid_units:
-        raise ValueError(
-            f"food_quantities units= must be one of {sorted(valid_units)}, "
-            f"got {units!r}"
-        )
+    _check_derived_food_units('food_quantities', units)
 
     df = _normalize_columns(df)
     if 'Quantity' not in df.columns:
@@ -4316,12 +4330,7 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     populated the survey-reported ``Price`` column upstream (Uganda
     Phase 3 path).  This function does not synthesize a Price.
     """
-    valid_units = {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}
-    if units not in valid_units:
-        raise ValueError(
-            f"food_prices units= must be one of {sorted(valid_units)}, "
-            f"got {units!r}"
-        )
+    _check_derived_food_units('food_prices', units)
 
     df = _normalize_columns(df)
 
