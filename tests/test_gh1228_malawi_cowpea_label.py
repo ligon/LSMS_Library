@@ -6,7 +6,9 @@ on the row (``ag_g0d_os``; ruling 2026-11-04, the smallest step).  2016-17 / 201
 carry it in Module D question 20's "Other Crop" text; the ruling of 2026-11-12
 ("Join D, single-text only") names a line from D only where its plot has exactly
 one text, and a code-48 sale follows the household's lines.  2013-14 (no text
-held) and the local names stay 'Other'.
+held) and the local names stay 'Other', with one exception (ruling 2026-12-01):
+exactly NSEULA on code 48 in 2010-11's own Module G text, ``ag_g0d_os``, is
+cowpea; the Module D route never admits it.
 
 Static synthetic tier, plus a source-gated tier whose oracles read Modules G and
 D directly.
@@ -63,7 +65,7 @@ def test_what_was_recorded_stays(malawi):
 
 
 @pytest.mark.parametrize('code, text, expected', [
-    (48, 'NSEULA', 'Other'),      # no source says what this is
+    (48, 'NSEULA', 'Other'),      # admitted only from 2010-11's own G column, below
     (48, 'MSEWULA', 'Other'),
     (48, 'NKHOBWE', 'Other'),     # the food label attests khobwe, not this spelling
     (48, '', 'Other'),
@@ -112,11 +114,119 @@ def test_the_seed_row_of_the_same_line_carries_the_same_label(malawi):
     assert out['crop'].tolist() == [LABEL, 'Other']
 
 
+# --- NSEULA, 2010-11's own Module G text only (ruling 2026-12-01) -----------
+
+OWN = 'ag_g0d_os'
+
+
+def _own(codes, texts):
+    """``_g`` with its text under 2010-11 Module G's own specify column."""
+    return _g(codes, texts).rename(columns={'text': OWN})
+
+
+def test_nseula_on_code_48_in_the_own_g_text_is_cowpea(malawi):
+    plain = _harvest(malawi, _own([48], ['NSEULA']))
+    out = _harvest(malawi, _own([48], ['NSEULA']), crop_text=OWN)
+    assert out['crop'].tolist() == [LABEL]
+    assert out.attrs['crop_text_recovered'] == 1
+    assert out.attrs['crop_text_left_other'] == {}
+    for column in ('_crop_code', 'production_obs', 'crop_variety', 'Quantity', 'u', 'condition'):
+        assert out[column].tolist() == plain[column].tolist(), column
+    assert out['production_obs'].tolist() == ['reported:G:48']
+
+
+@pytest.mark.parametrize('code, text, named', [
+    (48, ' nseula ', True),            # the existing normaliser, nothing looser
+    (48, 'MSEWULA', False),            # not a spelling variant (ruling 2026-12-01)
+    (48, 'NKHOBWE', False),
+    (48, 'COWPEAS(NSEULA)', False),    # exact strings only
+    (48, 'NSEULA BEANS', False),
+    (42, 'NSEULA', False),             # no other codes: measured once each on 42 and 46
+    (46, 'NSEULA', False),
+])
+def test_the_own_g_admission_is_exact_and_code_48_only(malawi, code, text, named):
+    out = _harvest(malawi, _own([code], [text]), crop_text=OWN)
+    coded = _harvest(malawi, _own([code], [text]))
+    assert out['crop'].tolist() == ([LABEL] if named else coded['crop'].tolist())
+    assert out.attrs['crop_text_recovered'] == int(named)
+
+
+def test_no_other_text_column_admits_nseula(malawi):
+    """No global alias: the table every route reads does not carry the name, and the
+    Module D route's column (and the inputs callable's) cannot reach the own-G entry."""
+    assert 'NSEULA' not in malawi._CROP_TEXT_RECODE
+    assert malawi._OWN_G_CROP_TEXT_RECODE == {OWN: {'NSEULA': LABEL}}
+    for column in (malawi.D20_TEXT_COL, '_crop_text', 'text', 'ag_g0e_oth'):
+        g = _g([48], ['NSEULA']).rename(columns={'text': column})
+        label, named = malawi.derive_cowpea_from_crop_text(
+            pd.Series(['Other'], dtype='string'), g, 'code', column)
+        assert label.tolist() == ['Other'] and not named.any(), column
+
+
+def test_only_the_2010_11_sources_hand_over_the_own_g_column(malawi):
+    """`ag_g0d_os` is IHS3 2010-11 Module G's: no other wave script or source names it."""
+    srcs = {w: [h.get('gcrop_text') for h in hs] for w, hs in malawi._CROP_SALE_SOURCES.items()}
+    assert {w for w, cols in srcs.items() if OWN in cols} == {'2010-11'}
+    scripts = {p.relative_to(MALAWI).parts[0] for p in MALAWI.glob('*/_/*.py')
+               if OWN in p.read_text()}
+    assert scripts == {'2010-11'}
+
+
+def test_an_nseula_line_takes_its_sale_and_the_key(malawi):
+    """The 2010-11 case: a single-plot NSEULA line keeps its code-48 sale (the attach
+    keys on the code) and carries the relabel's key."""
+    i_mod = pd.DataFrame({'hhid': ['h0'], 'code': [48], 'sold': [1], 'qs': [5.0],
+                          'vs': [100.0], 'us': [1], 'cs': [1]})
+    sale = [malawi._sale_block(i_mod, hhid='hhid', cropcode='code', sold_flag='sold',
+                               qty_sold='qs', value_sold='vs', unit_sold='us', condition='cs')]
+    plain = malawi.assemble_crop_production('2010-11', [_harvest(malawi, _own([48], ['NSEULA']))], sale)
+    out = malawi.assemble_crop_production(
+        '2010-11', [_harvest(malawi, _own([48], ['NSEULA']), crop_text=OWN)], sale)
+    assert out.index.get_level_values('crop').tolist() == [LABEL]
+    assert plain.index.get_level_values('crop').tolist() == ['Other']
+    for column in ('Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold', 'Condition_sold'):
+        assert out[column].tolist() == plain[column].tolist(), column
+    assert out['Derivation'].tolist() == [KEY]
+    for k in ('sale_suppressed', 'sale_basis_mismatch', 'sale_basis_ladder', 'sale_farm_level'):
+        assert out.attrs[k] == plain.attrs[k], k
+
+
+@pytest.mark.parametrize('texts, expected', [
+    (['NSEULA', 'NSEULA'], LABEL),     # every code-48 line of the household is cowpea
+    (['NSEULA', 'COWPEAS'], LABEL),
+    (['NSEULA', 'MSEWULA'], 'Other'),  # they disagree: the table's label
+])
+def test_a_farm_level_sale_follows_the_households_own_g_lines(malawi, texts, expected):
+    g = _own([48, 48], texts)
+    g['hhid'], g['plotkey'] = 'h0', ['R1', 'R2']
+    h = _harvest(malawi, g, crop_text=OWN)
+    out = malawi.assemble_crop_production('2010-11', [h], _sale(malawi, [48]))
+    plots = out[out.index.get_level_values('plot_id') != malawi.FARM_LEVEL]
+    assert sorted(plots.index.get_level_values('crop')) == sorted(
+        LABEL if t in ('NSEULA', 'COWPEAS') else 'Other' for t in texts)
+    farm = out.xs(malawi.FARM_LEVEL, level='plot_id')
+    assert farm.index.get_level_values('crop').tolist() == [expected]
+    assert farm['Value_sold'].tolist() == [100.0]
+
+
+def test_the_seed_row_of_an_nseula_line_carries_the_label_and_key(malawi):
+    g = _own([48, 48, 48], ['NSEULA', 'MSEWULA', 'COWPEAS'])
+    seed = malawi._seed_block(g, hhid='hhid', plotkey='plotkey', cropcode='code', qty='seed',
+                              unit='seed_u', crop_text=OWN, source_ref='dvc:invented:hash',
+                              source_half='invented', row_positions=[0, 1, 2])
+    out = malawi.assemble_plot_inputs('2010-11', [seed]).reset_index()
+    assert out['crop'].tolist() == [LABEL, 'Other', LABEL]
+    assert out['Derivation'].astype('string').fillna('').tolist() == [SEED_KEY, '', SEED_KEY]
+    assert out['Quantity'].tolist() == [2.0, 2.0, 2.0]
+
+
 def test_the_label_is_the_food_tables_and_reserves_no_code(malawi):
     from lsms_library.local_tools import all_dfs_from_orgfile
     tables = all_dfs_from_orgfile(MALAWI / '_' / 'categorical_mapping.org')
     food = tables['harmonize_food']
     assert set(malawi._CROP_TEXT_RECODE.values()) <= set(food['Preferred Label'])
+    for extra in malawi._OWN_G_CROP_TEXT_RECODE.values():
+        assert set(extra.values()) <= set(food['Preferred Label'])
     assert LABEL not in set(tables['harmonize_crop']['Preferred Label'])
 
 
@@ -431,6 +541,11 @@ def test_raw_sale_lines_take_the_label_their_household_agrees_on(malawi):
 
 # --- source-gated: oracles reading Modules G and D directly -----------------
 
+#: 2010-11's own G text on code 48, measured: COWPEAS (ruling 2026-11-04) and
+#: NSEULA (ruling 2026-12-01; CONTENTS.org 2026-12-02).
+OWN_G_LINES = {'COWPEAS': 157, 'NSEULA': 77}
+
+
 def _g_lines():
     from lsms_library.local_tools import format_id, get_dataframe
     g = get_dataframe(str(MALAWI / '2010-11/Data/Full_Sample/Agriculture/ag_mod_g.dta'),
@@ -438,8 +553,15 @@ def _g_lines():
     g = g[~g.duplicated(keep='first')]
     code = pd.to_numeric(g['ag_g0d'], errors='coerce')
     text = g['ag_g0d_os'].astype('string').str.strip().str.upper()
-    lines = g[code.eq(48).fillna(False) & text.eq('COWPEAS').fillna(False)].copy()
+    is48 = code.eq(48).fillna(False)
+    lines = g[is48 & text.isin(list(OWN_G_LINES)).fillna(False)].copy()
     lines['i'] = lines['case_id'].apply(format_id).astype(str)
+    lines['_text'] = text[lines.index]
+    # The gate the ruling set: each NSEULA line is the only code-48 line of its plot,
+    # so its relabel shares no served key with a COWPEAS or another 'Other' line.
+    plots = g[is48].assign(_i=g['case_id'].apply(format_id), _p=g['ag_g0b'].apply(format_id))
+    shared = plots.duplicated(['_i', '_p'], keep=False)
+    assert not (shared & text[plots.index].eq('NSEULA').fillna(False)).any()
     return lines
 
 
@@ -492,7 +614,7 @@ def _later_lines(wave, malawi):
 def test_the_served_rows_are_the_source_lines(malawi):
     from lsms_library.country import Country
     lines = _g_lines()
-    assert len(lines) == 157
+    assert lines['_text'].value_counts().to_dict() == OWN_G_LINES
     cp = Country('Malawi').crop_production()
     historical = cp.index.get_level_values('t').isin(WAVES)
     named = cp[historical & (cp.index.get_level_values('crop') == LABEL)]

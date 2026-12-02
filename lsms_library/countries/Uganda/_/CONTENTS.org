@@ -1551,6 +1551,7 @@ those codes moves.  Read a wave's label before reading a bucket as a series.
   clean swap.  It is pre-existing at =Preferred Label=, and nothing is swapped without a source.
 - /Other Aggregates hold two states and were not ruled on/: =Beans= (fresh, dry), =Peas=
   (=Peas=, dry), =Rice= (=Rice flour=), =Ginger= (fresh, powder), =Soybean= (fresh, dry).
+  Ruled 2026-12-01: Beans, Ginger and Soybean are split and Peas and Rice held (next section).
 
 *What the split costs (cold, merge of development =14c0f5790=).*
 
@@ -1570,6 +1571,96 @@ those codes moves.  Read a wave's label before reading a bucket as a series.
 - /Pooled./  In =Feature('food_expenditures')(..., labels='Aggregate')= Uganda's =Maize= goes from
   10,197 rows to 302, beside Nigeria's 3,249 and GhanaLSS's 4,512.  That aligns better, since Nigeria
   keeps =Maize flour= apart, and Uganda's =Millet (flour)= (421 rows) now meets GhanaLSS's (187).
+
+* Beans, Ginger and Soybean keep their states apart too (GH #833, 2026-12-01)
+
+/Ruling @ligon, 2026-12-01/ ([[https://github.com/ligon/LSMS_Library/issues/833#issuecomment-7324968545][#833]]): keep processing states apart under
+=labels='Aggregate'=, as the 2026-11-04 rule above did.  Beans, Ginger and Soybean, whose labels
+name a state, are split now.  Peas (145, 162) and Rice (110, 1101-1103) are held until what codes
+145 and 110 hold is established.  Millet 115 is unchanged.  The mechanism is the one above: three
+=Aggregate Label= cells of =harmonize_food=.  =Preferred Label=, =Nutrition Label= and every default
+read are unchanged.
+
+| code | Preferred Label    | Aggregate before | Aggregate after   |
+|------+--------------------+------------------+-------------------|
+|  140 | =Beans (fresh)=    | =Beans=          | =Beans (fresh)=   |
+|  141 | =Beans (dry)=      | =Beans=          | =Beans=           |
+| 1352 | =Ginger (fresh)=   | =Ginger=         | =Ginger=          |
+| 1353 | =Ginger (powder)=  | =Ginger=         | =Ginger (powder)= |
+| 1761 | =Soybeans (fresh)= | =Soybean=        | =Soybean (fresh)= |
+| 1762 | =Soybeans (dry)=   | =Soybean=        | =Soybean=         |
+
+A new bucket is named for its family's bare Aggregate, as =Millet Flour= went to =Millet (flour)=,
+so =Soybeans (fresh)= goes to =Soybean (fresh)=.  Three Preferred Labels move, all served.  The
+column goes from 90 labels to 93, and from 86 to 89 served.
+
+*The bare name is the state most crop rows are in.*  =harmonize_crop= writes =Beans= (crop codes
+210 and 211), =Soybean= (320) and =Ginger= (840), so the bare name stays on the harvest state.  The
+crop =condition= counts, all waves, with green and fresh levels together and dry-at-harvest and
+dried levels together:
+
+| crop      |   rows |    dry | fresh or green | unknown or other | largest level            |
+|-----------+--------+--------+----------------+------------------+--------------------------|
+| =Beans=   | 28,538 | 17,919 |          9,771 |              848 | =dried_grain= 15,847     |
+| =Soybean= |  1,663 |  1,580 |             45 |               38 | =dried_grain= 1,368      |
+| =Ginger=  |     10 |      0 |             10 |                0 | =fresh= 10               |
+
+So =Beans= and =Soybean= are dry and =Ginger= is fresh.  Sales lean the same way: =Condition_sold=
+is dry on 6,028 of 7,324 bean sale rows (fresh 207, none recorded 1,089) and on 1,014 of 1,166
+soybean ones (fresh 6).  Beans is the closest call.  A third of bean crop rows are fresh or
+green (=fresh_in_pods= 8,422 alone), and they now meet dry food beans only.  As with =Maize=, the crop's
+own state is its =condition= level.
+
+*The join holds at the same counts.*  126,432 of 134,164 crop rows and 42,957 of 46,918 sale rows
+(=Quantity_sold= > 0) have a =j= on the food Aggregate axis, before and after.  Matched within
+the same wave, 123,340 crop rows and 41,585 sale rows join, also unchanged: food =Beans (dry)= is
+answered in every wave, and =Ginger (fresh)= and =Soybeans (dry)= in both waves where any ginger or
+soybean food is.
+
+*What moved, =food_expenditures(labels='Aggregate')= (default basis), UGX, all waves, cold:*
+
+| before             | after                                      |
+|--------------------+--------------------------------------------|
+| =Beans= 37,539,676 | =Beans= 33,606,866, =(fresh)= 3,932,810    |
+| =Ginger= 139,250   | =Ginger= 124,025, =(powder)= 15,225        |
+| =Soybean= 80,250   | =Soybean= 75,450, =(fresh)= 4,800          |
+
+The total is 726,299,304.83 both ways, and =food_quantities(labels='Aggregate')= keeps its
+89,099,532.79.  Outside the three families every Aggregate row is frame-equal; inside them, each
+index key's sum over the new buckets equals the old bucket's.  =food_expenditures(labels='Aggregate')=
+goes from 243,043 rows to 243,417, since 372 household-waves report both bean states and 2 both
+ginger states; =food_quantities= goes from 348,747 to 349,651; =food_acquired= keeps its 355,571.
+
+*What a bucket means across waves.*  Beans (140, 141) is answered in all eight waves.  Ginger and
+Soybean carry 2018-19 codes and are answered in 2018-19 and 2019-20 only.  =Soybean (fresh)= is
+one household in =food_expenditures= (4 =food_acquired= rows), so the split costs that bucket
+nothing but a thin cell.  The released Stata value labels name the state on every code in every
+wave that has it: 140 =beans fresh=, =Beans fresh)=, =Beans (fresh)=, =Bean( fresh)=; 141 =beans
+dry=, =Beans (dry)=; 1352 =Ginger fresh= and 1353 =Ginger powder=; 1761 and 1762 =Soya beans
+(fresh)= and =(dry)=.
+
+*Price does not decide it.*  Purchases in kg, median UGX per kg:
+
+|                 | 2005-06 | 2009-10 | 2010-11 | 2011-12 | 2013-14 | 2015-16 | 2018-19 | 2019-20 |
+|-----------------+---------+---------+---------+---------+---------+---------+---------+---------|
+| =Beans (dry)=   |     800 |   1,500 |   1,800 |   2,000 |   2,000 |   2,400 |   2,400 |   3,000 |
+| =Beans (fresh)= |     800 |   1,500 |   1,800 |   2,000 |   2,000 |   2,400 |   2,000 |   2,500 |
+| rows, dry       |     655 |     532 |     496 |     576 |     580 |     562 |     609 |     537 |
+| rows, fresh     |      35 |      72 |      51 |      41 |      46 |      26 |      23 |      24 |
+
+The two bean states cost the same until 2015-16, and the labels still keep them apart.  That is
+#833's rule: price magnitude does not license a fold.  Ginger and soybean have 1-13 kg purchases a
+wave, and none in the fresh-soybean or powder buckets.
+
+*Still held: Peas and Rice.*  Food code 145 says only =Peas= in the table (448 =food_expenditures=
+rows, every wave), beside =Peas (dry)= on 162 (815 rows, from 2010-11).  Its released value label
+is =peas= / =Peas= in 2005-06 and 2009-10, when there is no 162, and =Peas (fresh)= from 2010-11,
+when 162 =Peas(dry)= starts.  That is the same Stata label set that is wrong on code 143 (above),
+so it is a lead on what 145 holds, not the evidence the ruling waits for.  Rice is held with nothing
+served behind its second state: code 110 is =Rice= in every wave, and codes 1101-1103 (white,
+brown, flour) are in no wave's food-consumption file (=GSEC14A= in 2005-06, =GSEC15B= after), so
+the =Rice= bucket is code 110 alone.  No crop label is =Peas=: crop codes 221-224 keep four pea
+species.
 
 * =people_last7days= counts MEMBERS, not visitors
 
@@ -6166,6 +6257,8 @@ remeasured. The public documents do not establish a swap rule.
 The six-family Aggregate change above is already merged in PR #1534
 (=3aefbbedf7f59775c2ea6097fb4c0f8afa2d9c98=); it is not a new refill task.
 The narrowed #833 body leaves Beans, Peas, Rice, Ginger and Soybean unruled.
+(Ruled 2026-12-01: Beans, Ginger and Soybean split, Peas and Rice held; see
+"Beans, Ginger and Soybean keep their states apart too".)
 [[file:PROCESSING_STATE_REVIEW.md][The residual-state memo]] binds their twelve current food-code rows and the
 separate crop namespace, without selecting a new fold or split.
 

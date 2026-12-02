@@ -76,6 +76,80 @@ alias to the later Module D route. No mapping changes here. =MSEWULA= is not
 treated as a spelling variant, =NKHOBWE= is not resolved by =Khobwe=, the six
 conflicting Module G codes stay as released, and =MPHODZA= in Module I needs
 its own sale evidence.
+/2026-12-02:/ that decision is made and implemented; see the next entry.
+
+* 2026-12-02 -- 2010-11 own-text NSEULA on code 48 is cowpea (GH #1228)
+
+Ruling (@ligon, 2026-12-01): reopen "local names stay unmapped" for one case only,
+2010-11 Full_Sample Module G text exactly =NSEULA= on crop code 48, on the evidence
+of the previous entry (Guide to Agricultural Production, printed p.151).  Run the
+same-release cross-tab first; relabel only if row keys, quantities and sale
+attachment are clean.  No global alias, no =MSEWULA= / =NKHOBWE=, no other codes or
+modules.
+
+*The cross-tab* (held =Full_Sample/Agriculture/ag_mod_g.dta= and =ag_mod_i.dta=,
+read through =get_dataframe=, 2026-12-02):
+- =ag_g0d_os= has 476 valid answers, before and after the repeat-record policy: the
+  public card's count.  Exactly =NSEULA= 79, also the card's: 77 on code 48, one on
+  42 (nkhwani) and one on 46 (pea).  That accounts for the historical 77 against the
+  public 79.  The normaliser adds no spelling, and none of the 79 is a repeat
+  record.  =MSEWULA= 8, all on code 48.  No other text resembles either.
+- Code 48 has 328 lines: =COWPEAS= 157, =NSEULA= 77, =NKHUNGUDZU= 31, =CUCUMBER= 10,
+  =MSEWULA= 8, =CHITOWE= 6, =MANKHAMBA= 5, a tail of 32 more, and 2 blank.
+- *Row keys.*  The 77 lines sit on 77 distinct household-plots in 71 households.
+  None shares its plot with another code-48 line.  So no served key
+  =(t, i, plot_id, crop, u, condition, production_obs)= is shared with a =COWPEAS= line,
+  which the relabel would sum into, or with another =Other= line, which it would
+  split from.  None is on =unknown_plot=.
+- *Quantities.*  All 77 report a harvest (642.5 native units in all) and a seed
+  amount.  Units: Kilogramme 39, 50 kg Bag 14, Basket (Dengu) 8, Pail (Large) 5,
+  Other (Specify) 2, blank 9.  States: shelled 62, unshelled 5, not applicable 1,
+  unknown 9.
+- *Sales.*  70 of the 71 households have no code-48 line but =NSEULA=.  One also has
+  an =NKHUNGUDZU= line.  The 71 households have 71 Module I code-48 lines, whose own
+  =ag_i0b_os= says =NSEULA= 69, =COWPEAS= 1 and =NKHUNGUZU= 1.  Three were sold, for
+  69,400 MWK, and all three are named =NSEULA= in Module I, in =NSEULA=-only households.
+
+*The change.*  =malawi._OWN_G_CROP_TEXT_RECODE= admits =NSEULA= for the text column
+=ag_g0d_os= only, inside the registered rule =derive_cowpea_from_crop_text=, under the
+same two keys.  Only the 2010-11 scripts and =_CROP_SALE_SOURCES['2010-11']= name that
+column.  The Module D route of 2016-17 / 2019-20 reads =_CROP_TEXT_RECODE= alone, so
+it cannot reach the name.  The code stays 48, as for the 157.
+
+*Measured*: a 2010-11 wave build before (development =3364ad412=) and after, on held
+sources in a private root.  Both builds replicate =Malawi/2010-11/_/crop_production.py=,
+plus the Module G seed block of =plot_inputs=.
+- =crop_production=: 34,981 rows either way, and every column but =crop= and
+  =Derivation= is equal.  Exactly 77 plot rows move from =Other= to
+  =Cowpea (Khobwe)= and gain =Malawi::crop_production::cowpea-from-crop-text=.  No
+  Farm-level row moves.  The sums of =Quantity=, =Quantity_sold= and =Value_sold= are
+  unchanged.  In 2010-11, =Cowpea (Khobwe)= rows go 160 -> 237 (3 of them Farm-level)
+  and =Other= rows 210 -> 133.  =attrs['crop_text_recovered']= goes 157 -> 234, and
+  the code-48 lines left =Other= go 171 -> 94 (92 with a text not on the list, 2 blank).
+- *Sale attachment.*  All 29,055 sale decisions keep their outcome, rung and basis.
+  Every sale tally is equal: suppressed, basis mismatch, every ladder rung, the
+  price-reference cells, and Farm-level.  Three relabelled rows carry a sale (69,400
+  MWK), each an exact match whose own Module I text says =NSEULA=.  The household
+  with mixed lines keeps =Other= on its sale lines.  Module I's text is still not
+  read for routing.
+- =derivation_inputs=: 234 lines (157 =COWPEAS=, 77 =NSEULA=), unique on
+  =(i, crop, plot_id)=.  All 234 keyed plot rows join their own line, and the 3 keyed
+  Farm-level rows join their households.  The raw sale lines behind the sale-basis
+  keys (=_crop_pieces=) relabel 69 Module I code-48 lines, all in =NSEULA=-only
+  households (=NSEULA= 68, =COWPEAS= 1).
+- =plot_inputs= (Module G seed rows; Modules D and H not read): 77 seed rows move in
+  =crop= and =Derivation= only, all with a planted amount.  Module H attaches by
+  native code (=_attach_to_single_seed_observation=), so no purchase or gift can move.
+
+*Not measured here*: the Country-level consumers that key on =crop= (=harvest_kg=,
+=crop_diversity=).  A Country build reaches waves outside this data grant.  By the
+157 precedent (entry "DONE 2010-11" below), expect 2010-11 =Other= kilograms to
+move to =Cowpea (Khobwe)= with unchanged wave totals.  Expect =crop_diversity='s
+count basis to change only where a household now grows two named crops.
+
+*Left as they are*: the =NSEULA= lines on codes 42 and 46 keep their codes' labels,
+like the six =COWPEAS= lines on coded crops.  The 8 =MSEWULA= lines stay =Other=, as do
+the 2016-17 XS =COWPEAS(NSEULA)= in Module D and any =NSEULA= in a Module D text.
 
 * 2026-11-13 -- GH #1228 later waves: the season, the Module D join, and the registered relabel
 
@@ -1401,6 +1475,7 @@ The ruling is the smallest step.  Of 2010-11's 328 code-48 G lines, 157 say exac
 =COWPEAS= in =ag_g0d_os= (=malawi._CROP_TEXT_RECODE=; no other spelling occurs on
 code 48 in that wave), and they are served =crop = 'Cowpea (Khobwe)'=.
 The other 171 lines in the 2010-11 code-48 cohort stayed =Other= under this ruling, including 77 =NSEULA= and 8 =MSEWULA=.
+/2026-12-02:/ the 77 =NSEULA= now take the label too (ruling 2026-12-01; entry of that date at the top), so 94 stay =Other=.
 See the 2026-11-27 note for =NSEULA= species evidence and the 2026-11-13 note for the later-wave ruling.
 
 *No crop code is reserved.*  The instrument has none, and the #1228 diagnostic says
@@ -1502,7 +1577,8 @@ sales from plot-crop harvests.  2010 I has its own =ag_i0b_os= "Crop Code
 condition; the existing sale reducer is unchanged.
 
 Food labels attest =khobwe= as cowpea, not an independent equivalence for
-=NKHOBWE=.  NKHOBWE, NSEULA and MSEWULA remain unassigned.  No synthetic crop
+=NKHOBWE=.  NKHOBWE, NSEULA and MSEWULA remain unassigned (/2026-12-02:/ except 2010-11 own-text
+NSEULA on code 48, top of file).  No synthetic crop
 code is reserved: absence from a label dictionary is not absence from raw
 codes or factor keys.  D identity/reference period, I routing, local names
 and namespace choices remain human-review questions on #1228.
