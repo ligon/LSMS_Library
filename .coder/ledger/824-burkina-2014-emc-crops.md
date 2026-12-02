@@ -88,6 +88,8 @@ untouched.
 | Quantity / KgFactor / Quantity_sold / KgFactor_sold / Value_sold | Y09A / Y09C / Y22A / Y22C / Y23 as recorded | "split raw harvest and sale factors"; canonical column roles |
 | completion (Y07) | extend the `harvest-to-date` key to 2014 (Y07 = Non with a recorded Y09A) | the country's and Mali's convention for "Y07 marks completion"; nothing computed |
 | `intercropped` | Y03 1/2 -> False/True, other codes NA | the 2018-19 flag |
+| native `Y01`, `Y07` (Int64) | extend the s16b_2021 "retains its own codes" precedent | `Y07` is the status the proposal "kept"; `Y01` is on every line, and without a non-null column three lines whose other answers are all blank are deleted by `_finalize_result`'s `dropna(how='all')` (`country.py:4579`), so the API served 31,872, not the ruled 31,875 (measured on the first candidate build) |
+| state / kg-total columns | write NA in the EHCVM builders' dtypes, columns in base order | 2014 concatenates first; pandas orders the union by the first frame, so any other order reorders the served columns of every wave |
 
 ## §6 Open questions for the human
 - The proposal does not spell column names or the plot_id / production_obs format, and
@@ -96,3 +98,19 @@ untouched.
 - The proposal's "kept the status" is read as the harvest-to-date key on explicitly
   unfinished lines (661 lines with a recorded Y09A); if a native status column was meant,
   that is a follow-up, not served here.
+
+---
+### Phase 3 -- verification (2026-12-02)
+Base `4412dbc44` against the branch, cold and warm in private roots (Burkina data only).
+
+- `adapt_emc_crops` / `crop_production.py` -- OK (§5): reuses `_crop_row_observations`'s
+  rule, `served_unit_labels`, `stamp_harvest_to_date`, `emc_i`; no reducer, no join, no
+  construction.  2014: 31,875 lines, 7,410 households, 31,498 positive harvests, 2,378
+  sales, 2,229 usable prices through `_sold_kg_factors`, 661 harvest-to-date (485 positive
+  converted), 69 lines / 20 households with `v` NA, all as the ruling's numbers.
+- 2018-19 / 2021-22 -- OK (§4): `assert_frame_equal` to base (values, dtypes, column
+  order) once the four new all-NA columns are dropped; Feature rows likewise.
+- registry `harvest-to-date` extended to 2014 -- OK (§2, Mali precedent); `inputs` for
+  2021-22 delegates to that wave's unchanged callable.
+- Cache -- OK (§4): 25 Burkina country + 25 Burkina 2014 wave hashes move; nothing else
+  (census over every country), no build-transform fingerprint.
