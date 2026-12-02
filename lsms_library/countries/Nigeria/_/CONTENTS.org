@@ -4700,6 +4700,8 @@ and native label provide no unit/routing/version bridge. W5 has no corresponding
 fresh-area field in this inspected112-variable export. Keep both cells held
 separately: no current-area units, PP carry, fielding or whole587 closure inferred.
 W4's own cover/A1 says W4 while its ToC footer says W3; retain that version tension.
+(2026-12-02: the W4 PH manual later supplied the =sa1q11= unit, and W4 now
+serves its fresh measurements at =2019Q1=; see the GH #1899 entry below.)
 Closed forms/sidecars/typed-header/numeric evidence is in burst report
 =587-nigeria-five-PH-plot-features-authority-20261110/=; no PP native replay,
 new local-unit factors, sample/panel/weights or geovar policy is selected.
@@ -5366,3 +5368,82 @@ pass the post-planting rows only, as the =pp_ph_area_t= docstring example does
 (run as printed by =tests/test_gh1460_yield_area_t.py::TestTheDocumentedExample=).
 No served table or hash changes; the historical 17,751-yield figure is not
 rechecked here.
+
+* 2026-12-02 -- W4 post-harvest plot areas: the fresh GPS measurements only (GH #1899)
+
+Ruling (@ligon, 2026-12-01, split from GH #587): under =2019Q1=, W4
+=plot_features= serves only the own post-harvest plot areas measured at that
+visit, never the previous-visit preloads.  W5 (=2024Q1=) stays parked (GH #1900).
+
+/Source and unit./  =2018-19/Data/secta1_harvestw4.dta= (sidecar md5
+=403cdaf7873753d9ddcda41629c85778=, 6,197,653 bytes) is admitted by path, md5
+and size before the read (=nigeria_ph_plot_features._SOURCES=).  Its fields:
+=sa1q9= "WAS [PLOT] MEASURED BY GPS?" (=1. YES= / =2. NO=), =sa1q10= why not,
+=sa1q11= "WHAT IS THE AREA OF [PLOT]?".  =sa1q11= is in square metres on the
+authority of the W4 PH interviewer manual, Section 11M Q9-Q11, pp. 97-98 (the
+area read from the GPS device in square metres), the W4 BID p. 47 (the separate
+PH follow-up questions in A1) and the World Bank release dictionary (catalog
+3557, F94); see the GH #587 checkpoint of 2026-11-25.  The numeric range was
+not used to infer the unit.  This supersedes the 2026-11-10 entry's "no
+unit/routing/version bridge" for =sa1q11=; the cover/ToC version tension
+recorded there stands.
+
+/What is served./  A plot is kept where =sa1q9= is 1 and =sa1q11= is positive.
+=Area= = =sa1q11= / 10,000 (=SQM_PER_HECTARE=); the existing 1,000 ha cap
+blanks none (largest 6.2219 ha).  =AreaUnit= is =square metres=, the reading's
+unit.  W4's A1 has no estimate, unit card or acquisition question, so
+=PHReportedAreaUnit=, =PHReportedAcquisition=, =Tenure= and the post-planting
+attributes are NA (a new =NullReadWarning= names =Tenure= at =2019Q1=).  The
+raw operands are =NativePH_W4_= =hhid=, =plotid=, =sa1q1aa= (listed as
+cultivated at PP), =sa1q1a= (GPS-measured at the previous visit), =sa1q1d=
+(flagged for remeasurement), =sa1q3=, =sa1q4=, =sa1q9= and =sa1q11=.
+=prefilled_gps_area= is not carried, as a row, an =Area= or an operand.
+
+| own PH A1 household-plot keys                                 |   rows | served |
+|---------------------------------------------------------------+--------+--------|
+| measured now, positive area, no prior area (=sa1q1a= 2)       |    493 | yes    |
+| measured now, positive area, prior area, flagged (=sa1q1d= 1) |    573 | yes    |
+| measurement attempted and failed (reason in =sa1q10=)         |  1,001 | no     |
+| not attempted                                                 |  8,894 | no     |
+| total                                                         | 10,961 |        |
+
+Of the 9,895 rows not served, 6,254 carry only a positive previous-visit area
+(6,140 not attempted, 114 failed remeasurements) and 3,641 carry neither
+(2,754 not attempted, 887 failed).  The GH #1899 body's "2,640" subtracts the
+114 twice.  All 2,067 attempted rows are listed as cultivated at PP and still
+held (=sa1q4= 1).  Two of the 573 remeasured plots report the same number as
+their preload; their =Area= is still =sa1q11=.
+
+/Why W4 differs from W1-W3./  W1-W3 serve every post-harvest plot record, with
+or without an area (=ph_plot_features_for_wave=, "no current-access/new-plot
+filter").  W4's A1 instead preloads the previous visit's GPS area for 6,827
+plots and measures afresh only plots with no previous measurement or flagged
+for remeasurement; serving the preloads would serve post-planting area under
+the post-harvest =t=.  The narrower W4 rule is deliberate.
+
+/Caveat./  The published summary and the manual disagree about whether
+genuinely new plots could be added at post harvest, and the A1 file alone does
+not authenticate prior roster membership: a plot with no prior area is not
+thereby a new plot.
+
+/Yields./  The GH #1701 default is unchanged: the post-planting area moved
+onto the harvest round by =area_t= serves all five waves.  W4's own
+post-harvest area joins W1-W3's as an alternative (=pp_ph_area_t= docstring);
+a whole frame passed with =area_t= is refused, now naming =2019Q1= too.
+
+/Measured/ (private roots, reader credentials, base =4412dbc44= against
+=cf78ce291=, cold then warm): =Country('Nigeria').plot_features()= serves
+1,066 rows at =2019Q1=, keys equal to the fresh A1 keys, every =Area= exactly
+=sa1q11= / 10,000, no =v= missing.  Every other round (2018Q3 11,072 rows and
+W1-W3 included) is frame-equal to base on the base columns; the nine new
+columns are NA there.  =crop_production=, the default moved yields (24,387
+rows; 6,672 at =2019Q1=) and the W1-W3 direct yields are frame-equal to base;
+the W1-W4 direct route adds 923 yields at =2019Q1=.
+=Feature('plot_features')(['Nigeria'])= assembles 57,469 rows.  Warm equals
+cold throughout.
+
+/Cache./  Editing =_/nigeria_ph_plot_features.py= and =_/data_scheme.yml=
+moves every Nigeria hash: 24 of 24 =_table_cache_hash= and 116 of 116
+=Wave._input_hash=, 0 of 24 =build_transforms_fingerprint=; Uganda, Ethiopia
+and GhanaLSS move 0 (the =transformations.py= edit is docstring only).  So
+Nigeria re-warms cold, every table.
