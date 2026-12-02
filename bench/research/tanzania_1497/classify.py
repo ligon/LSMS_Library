@@ -39,6 +39,7 @@ def main():
     import lsms_library
     from lsms_library.local_tools import format_id
     assert Path(lsms_library.__file__).resolve().is_relative_to(w)
+    # Production differs from c780 by 8 keys since the 2026-12-01 #1497 ruling (README).
     subprocess.check_call(['git','diff','--exit-code','c780562b299bb100cdd006037ba424c8ad3264e9','--','lsms_library',':(exclude)lsms_library/countries/Tanzania/_/CONTENTS.org'],stdout=subprocess.DEVNULL)
     assert Path(os.environ['LSMS_COUNTRIES_ROOT']).resolve()==w/'lsms_library/countries'
     terminal=json.loads(Path(str(args.capture)+'.terminal.json').read_text())

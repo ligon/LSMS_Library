@@ -56,6 +56,11 @@ from .local_tools import (
     read_parquet_build_drops,
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
+    _read_open_country_parquet_cache,
+    _CountryCacheFooter,
+    _WAVE_HANDOFF_PREFIX,
+    _WAVE_RESULT,
+    _WAVE_RESULT_PARENT,
     source_tier,
     _collect_file_paths_from_block,
 )
@@ -102,6 +107,7 @@ import inspect
 import logging
 import os
 import re
+import stat
 import warnings
 from pathlib import Path
 import shutil
@@ -200,6 +206,9 @@ def _script_subprocess_env(*extra_pythonpath: str | Path) -> dict[str, str]:
     # exception as a 'broken' cell, so the job exits 0 and publishes a snapshot
     # in which every script-path cell has flipped to broken.
     env.pop("PYTHONSAFEPATH", None)
+    # A nested compiler must not inherit its caller's output handoff.
+    env.pop(_WAVE_RESULT, None)
+    env.pop(_WAVE_RESULT_PARENT, None)
 
     env.setdefault("PYTHON", sys.executable)
     env["LSMS_DATA_DIR"] = str(data_root())
@@ -641,6 +650,40 @@ def _augment_numeric_code_keys(rdict: dict) -> dict:
 # So the allow-list does NOT decide whether a global table is inherited (every
 # ``#+name:`` table in that directory is); it decides only the merge rule.
 _ADDITIVE_CATEGORICAL_TABLES = frozenset({'u', 'u_kg', 'harmonize_assets', 'harmonize_education'})
+
+# GH #1710: the approved warning scope, not a claim about other countries.
+_ASSET_LABEL_COLLISION_COUNTRIES = frozenset({'Burkina_Faso', 'Mali', 'Niger', 'Uganda'})
+
+
+class AssetLabelCollisionWarning(UserWarning):
+    """Preferred asset labels give distinct item keys the same served index key.
+
+    This is a read-time diagnostic, not a grain reduction or a cache audit.
+    """
+
+
+def _asset_label_collision_counts(index: pd.MultiIndex, before: np.ndarray,
+                                  preferred: np.ndarray) -> tuple[int, int]:
+    """Count affected final keys and rows using positional item-code snapshots."""
+    names = index.names
+    canonical = _canonical_index_levels().get('assets')
+    if (not canonical or not set(canonical).issubset(names)
+            or None in names or len(set(names)) != len(names) or index.is_unique):
+        return 0, 0
+    eligible = index.duplicated(keep=False) & (before >= 0) & (preferred >= 0)
+    # A missing key cannot establish row identity. Include any extra index
+    # levels that really survived, rather than pooling across those levels.
+    for codes in index.codes:
+        eligible &= codes >= 0
+    if not eligible.any():
+        return 0, 0
+    keys = index[eligible]
+    # Require a shared label at the rename itself, not merely a duplicate
+    # produced by some later spelling rule. No payload participates.
+    groupers = [*keys.codes, preferred[eligible]]
+    distinct = pd.Series(before[eligible]).groupby(groupers, sort=False).transform('nunique')
+    colliding = keys[distinct.to_numpy() > 1]
+    return len(colliding.unique()), len(colliding)
 
 
 def _categorical_key_column(table: "pd.DataFrame", idxvars: str | None = None,
@@ -1174,6 +1217,45 @@ _ORG_HASH_SKIP = {"CONTENTS.org"}
 _BUILD_INPUT_SUFFIXES = {".py", ".csv", ".json", ".txt", ".tab", ".tsv"}
 
 
+def _country_script_dvc_hash_parts(country_dir: Path, script: Path) -> list[str]:
+    """Portable, sidecar-only input identities for one country-table script."""
+    try:
+        paths = {
+            Path(os.path.normpath(script.parent / ref))
+            for ref in scan_script_data_refs(script)
+            if "\x00" not in ref and not Path(ref).is_absolute()
+        }
+    except UnicodeDecodeError:
+        # The shared literal scanner expects UTF-8. Keep the script's byte
+        # hash even when it cannot discover literal inputs for this encoding.
+        return []
+    parts = []
+    for path in sorted(paths):
+        if not path.is_relative_to(country_dir):
+            continue
+        sidecar = path.with_name(path.name + ".dvc")
+        relative = sidecar.relative_to(country_dir)
+        # Config can select its root. Below that root, don't traverse links
+        # or try to hash a payload, a directory, or another non-regular file.
+        parent = country_dir
+        try:
+            for component in relative.parts[:-1]:
+                parent /= component
+                if not stat.S_ISDIR(parent.lstat().st_mode):
+                    break
+            else:
+                if stat.S_ISREG(sidecar.lstat().st_mode):
+                    digest = cached_file_hash(sidecar)
+                    if digest is not None:
+                        # A POSIX byte filename can contain surrogateescape
+                        # characters even though the table hash input is UTF-8.
+                        key = json.dumps(relative.as_posix(), ensure_ascii=True)
+                        parts.append(f"csrc:{key}={digest}")
+        except (OSError, UnicodeEncodeError):
+            continue
+    return parts
+
+
 def _parse_data_info_cached(path: Path, content_hash: str | None) -> dict[str, Any]:
     """Parse a ``data_info.yml`` once per distinct content hash."""
     if content_hash is None:
@@ -1369,6 +1451,13 @@ class Wave:
     @property
     def file_path(self) -> Path:
         return countries_root() / self.folder
+
+    @property
+    def sources(self):
+        """Inspect tracked source files and read them without harmonization."""
+        from .source_access import WaveSources
+
+        return WaveSources(self)
 
     @property
     def resources(self) -> dict[str, Any]:
@@ -1765,7 +1854,8 @@ class Wave:
         # (GH #953).  Whole-table over the country's merged tables, even for
         # _ADDITIVE_CATEGORICAL_TABLES -- pinned report-only, not changed here.
         dic = dict(self.country.categorical_mapping)
-        dic.update(load_categorical_level(self.file_path / "_"))
+        dic.update(load_categorical_level(
+            self.file_path / "_", packaged_level=Path("countries") / self.folder / "_"))
         return dic
 
     @property
@@ -2794,7 +2884,7 @@ class Country:
             global_maps: dict[str, pd.DataFrame] = {}
             try:
                 global_maps = load_categorical_level(
-                    Path(str(files("lsms_library"))),
+                    Path(str(files("lsms_library"))), packaged_level=Path("."),
                     on_unreadable=lambda path, exc: logger.info(
                         "Skipping global categorical mapping %s: %s", path.name, exc))
             except (FileNotFoundError, OSError) as exc:
@@ -2807,7 +2897,9 @@ class Country:
             for rel in ['./', '../']:
                 level = Path(self.file_path / rel / "_")
                 if categorical_mapping_files(level):
-                    country_maps = load_categorical_level(level)
+                    # A parent fallback is user-managed, not this country's packaged level.
+                    packaged_level = Path("countries") / self.name / "_" if rel == './' else None
+                    country_maps = load_categorical_level(level, packaged_level=packaged_level)
                     break
 
             self.__dict__['_categorical_mapping_cache'] = _merge_categorical_tables(
@@ -4406,7 +4498,8 @@ class Country:
 
             # Expand Relationship -> Generation, Distance, Affinity
             if "Relationship" in df.columns:
-                df = _expand_kinship(df)
+                roster_country = self.name if method_name == "household_roster" else None
+                df = _expand_kinship(df, roster_country=roster_country)
 
             # Apply ``harmonize_<method_name>`` mapping to the ``j`` index
             # level when such a categorical_mapping table exists (GH #180,
@@ -4416,6 +4509,7 @@ class Country:
             # above cannot fire.  Generalises the original assets-only hook
             # so future ``harmonize_education``, ``harmonize_housing``, etc.
             # tables auto-apply by convention.
+            asset_item_codes = None
             if (method_name
                     and isinstance(df.index, pd.MultiIndex)
                     and 'j' in df.index.names):
@@ -4424,7 +4518,15 @@ class Country:
                     source = _categorical_key_column(ha_table)
                     if source is not None:
                         rdict = ha_table.set_index(source)['Preferred Label'].to_dict()
+                        observe_assets = (method_name == 'assets'
+                                          and self.name in _ASSET_LABEL_COLLISION_COUNTRIES
+                                          and rdict and df.index.names.count('j') == 1)
+                        if observe_assets:
+                            j_pos = df.index.names.index('j')
+                            before = df.index.codes[j_pos]
                         df = df.rename(index=rdict, level='j')
+                        if observe_assets:
+                            asset_item_codes = (before, df.index.codes[j_pos])
 
             # Normalise variant spellings to canonical forms
             if method_name:
@@ -4463,14 +4565,21 @@ class Country:
             # should escalate above some rate is a judgement for the
             # maintainer, deliberately not made here.
             n_before = len(df)
+            unfiltered = df if asset_item_codes is not None else None
             df = df.dropna(how='all')
             if len(df) < n_before and n_before:
+                if unfiltered is not None:
+                    # dropna preserves order but the relabeled index is not a
+                    # safe join key. Apply its row mask to the snapshots.
+                    kept = unfiltered.notna().any(axis=1).to_numpy()
+                    asset_item_codes = tuple(codes[kept] for codes in asset_item_codes)
                 n_dropped = n_before - len(df)
                 logger.info(
                     "%s/%s: dropna(how='all') removed %d of %d rows (%.1f%%) "
                     "-- every dropped row had NO non-index data at all",
                     self.name, method_name or "?", n_dropped, n_before,
                     100.0 * n_dropped / n_before)
+            del unfiltered
 
             # GH #1562: coping strategies.  Fillers and missing codes are served
             # NA in their HowCoped<n> position, and HowCopedSet is the build's
@@ -4680,9 +4789,79 @@ class Country:
                     audited, country=self.name, table=str(method_name or "?"),
                     waves=self.waves)
 
+            if asset_item_codes is not None and isinstance(df.index, pd.MultiIndex):
+                groups, rows = _asset_label_collision_counts(df.index, *asset_item_codes)
+                if groups:
+                    warnings.warn(
+                        f"Preferred asset labels create duplicate index keys from distinct "
+                        f"item keys ({groups} groups, {rows} affected rows). "
+                        "The relabel does not collapse or remove rows.",
+                        AssetLabelCollisionWarning, stacklevel=2)
+
         return df
 
+    @cached_property
+    def _country_cache_dependencies(self) -> dict[str, tuple[str, ...]]:
+        """Opt-in L2-country build dependencies, independent of output columns."""
+        resources = self.resources
+        if not isinstance(resources, dict) or "Cache Dependencies" not in resources:
+            return {}
+        declared = resources["Cache Dependencies"]
+        scheme = resources.get("Data Scheme")
+        tables = (set(scheme) - JSON_CACHE_METHODS if isinstance(scheme, dict) else set())
+        tables -= set(self._ROSTER_DERIVED) | set(self._FOOD_DERIVED)
+        label = f"{self.name}/Cache Dependencies"
+        if not isinstance(declared, dict):
+            raise ValueError(f"{label}: expected a mapping of table names to lists")
+        graph = {}
+        for owner, dependencies in declared.items():
+            if not isinstance(owner, str) or owner not in tables:
+                raise ValueError(f"{label}: unknown cached table {owner!r}")
+            if (not isinstance(dependencies, list) or not dependencies
+                    or any(not isinstance(dep, str) or dep not in tables for dep in dependencies)):
+                raise ValueError(f"{label}: {owner!r} needs a nonempty list of cached table names")
+            if len(set(dependencies)) != len(dependencies):
+                raise ValueError(f"{label}: duplicate dependency for {owner!r}")
+            graph[owner] = tuple(sorted(dependencies))
+
+        visiting, checked = set(), set()
+
+        def visit(name):
+            if name in visiting:
+                raise ValueError(f"{label}: cycle involving {name!r}")
+            if name in checked:
+                return
+            visiting.add(name)
+            for dep in graph.get(name, ()):
+                visit(dep)
+            visiting.remove(name)
+            checked.add(name)
+
+        for owner in graph:
+            visit(owner)
+        return graph
+
     def _table_cache_hash(self, method_name: str, waves: list[str]) -> str | None:
+        """Fingerprint declared country inputs as well as the table's own build."""
+        graph = self._country_cache_dependencies
+        if method_name not in graph:
+            return self._own_table_cache_hash(method_name, waves)
+        memo = {}
+
+        def digest(name, selected_waves):
+            if name not in memo:
+                own = self._own_table_cache_hash(name, selected_waves)
+                if own is None:
+                    raise ValueError(f"{self.name}/{method_name}: no cache fingerprint for {name!r}")
+                inputs = [(dep, digest(dep, self.waves)) for dep in graph.get(name, ())]
+                memo[name] = (hashlib.sha256(json.dumps(
+                    ["country-cache-dependencies-v1", own, inputs]).encode()).hexdigest()
+                    if inputs else own)
+            return memo[name]
+
+        return digest(method_name, waves)
+
+    def _own_table_cache_hash(self, method_name: str, waves: list[str]) -> str | None:
         """Composite content hash for the L2-country parquet of
         *method_name* across *waves* (v0.8.0 cache invalidation).
 
@@ -4733,9 +4912,12 @@ class Country:
             # Without these, editing the concatenator or the country
             # module leaves the hash unchanged and serves stale data --
             # exactly the food_acquired_to_canonical class of bug.
-            cdir = self.file_path / "_"
+            country_dir = self.file_path
+            cdir = country_dir / "_"
+            country_script = cdir / f"{method_name}.py"
+            script_hash = cached_file_hash(country_script)
             country_parts = [
-                "ctbl=" + (cached_file_hash(cdir / f"{method_name}.py") or "none"),
+                "ctbl=" + (script_hash or "none"),
                 "cmod=" + (cached_file_hash(cdir / f"{self.name.lower()}.py") or "none"),
                 "cmap=" + (cached_file_hash(cdir / "mapping.py") or "none"),
                 # data_scheme.yml declares the table registry and the
@@ -4754,6 +4936,12 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
+            # Wave._input_hash does not see country-script source literals
+            # (GH #1288). Keep the Make closure separate: it also hashes
+            # Other tables, which can themselves call this method.
+            if script_hash is not None and method_name not in JSON_CACHE_METHODS:
+                country_parts += _country_script_dvc_hash_parts(
+                    country_dir, country_script)
             # Content-hash EVERY country-level build INPUT (not just ctbl/cmod/cmap):
             # .py helper bodies (e.g. _age_helpers.py) AND .csv/.json/.txt data
             # tables -- so a LOCAL helper or conversion table is versioned
@@ -5021,8 +5209,36 @@ class Country:
         if _no_cache():
             return None, None, "LSMS_NO_CACHE"
 
+        if not (_recover_unreadable or _borrowed_input):
+            # Explicit legacy mode keeps its strict get_dataframe contract.
+            return Country._inspect_l2_country_cache(self, method_name, cache_path, waves)
+
+        # #1748: a replace can publish a different coverage manifest under
+        # the SAME table hash. Admit, decode and replay one opened snapshot.
+        try:
+            stream = open(cache_path, 'rb')
+        except OSError as error:
+            if _borrowed_input:
+                warnings.warn(f'v0.7.0 cache read failed for {method_name} '
+                              f'({error!r}); leaving borrowed live input '
+                              'unchanged and rebuilding privately',
+                              UserWarning, stacklevel=3)
+            else:
+                warnings.warn(f'Cache open failed for {cache_path} ({error!r}); '
+                              'rebuilding through the normal route',
+                              UserWarning, stacklevel=3)
+            return None, None, f"read-error: {error!r}"
+        with stream:
+            return Country._inspect_l2_country_cache(
+                self, method_name, cache_path, waves, stream=stream,
+                borrowed_input=_borrowed_input)
+
+    def _inspect_l2_country_cache(self, method_name, cache_path, waves, *,
+                                  stream=None, borrowed_input=False):
         cache_expected_hash = self._table_cache_hash(method_name, waves)
-        freshness = cache_freshness(cache_path, cache_expected_hash)
+        footer = None if stream is None else _CountryCacheFooter(stream)
+        freshness = (cache_freshness(cache_path, cache_expected_hash) if footer is None
+                     else footer._country_hash_grade(cache_expected_hash))
         stale_reason = "STALE: stored content hash differs from the current inputs"
         # GH #809: at the COUNTRY tier, no hash means no evidence --
         # rebuild rather than trust-once-and-stamp.
@@ -5067,7 +5283,13 @@ class Country:
         # built from a superset of the requested waves.  Unknown
         # coverage (a pre-#891 parquet with no hash to corroborate it)
         # is treated as "covers a full-waves request only".
-        covered = self._cache_covers_waves(cache_path, waves, freshness)
+        if footer is None:
+            covered = self._cache_covers_waves(cache_path, waves, freshness)
+        else:
+            covered = footer._country_coverage_manifest()
+            # Same legacy migration as _cache_covers_waves (#891).
+            if covered is None and freshness == "fresh":
+                covered = list(self.waves)
         if covered is None:
             coverage_ok = {str(w) for w in waves} == {str(w) for w in self.waves}
         else:
@@ -5094,7 +5316,8 @@ class Country:
         # that cost a REQUIRED column is graded here: a miss (rebuild) once
         # the source is readable again, at most once per process; otherwise
         # served with a DegradedCacheWarning after the read below.
-        build_drops = read_parquet_build_drops(cache_path)
+        build_drops = (read_parquet_build_drops(cache_path) if footer is None
+                       else footer._country_dropped_builds())
         verdict, degraded_reason = _degraded_cache_verdict(
             build_drops, (self.name, method_name))
         if verdict == "rebuild":
@@ -5102,21 +5325,19 @@ class Country:
             return None, covered, degraded_reason
 
         def _serve_cached():
-            if _recover_unreadable or _borrowed_input:
-                cached_df, read_error, observed = _read_managed_parquet_cache(
-                    cache_path, open_errors=(OSError,), check_null=True, engine='pyarrow')
+            if stream is not None:
+                cached_df, read_error, observed = _read_open_country_parquet_cache(
+                    cache_path, stream)
                 if read_error is not None:
-                    if _borrowed_input:
+                    # Close before possible removal (notably on Windows).
+                    stream.close()
+                    if borrowed_input:
                         warnings.warn(f'v0.7.0 cache read failed for {method_name} '
                                       f'({read_error!r}); leaving borrowed live input '
                                       'unchanged and rebuilding privately',
                                       UserWarning, stacklevel=3)
-                    elif observed is not None:
-                        _reject_unreadable_cache(cache_path, observed, read_error)
                     else:
-                        warnings.warn(f'Cache open failed for {cache_path} ({read_error!r}); '
-                                      'rebuilding through the normal route',
-                                      UserWarning, stacklevel=3)
+                        _reject_unreadable_cache(cache_path, observed, read_error)
                     return None, covered, f'read-error: {read_error!r}'
             else:
                 # Explicit legacy mode retains its old strict decoder and
@@ -5131,15 +5352,16 @@ class Country:
             # warm read, which is exactly how #323 survived its first fix.
             _replay_grain_audit(
                 self._grain_reports_for_waves(
-                    read_parquet_grain_audit(cache_path), waves),
+                    read_parquet_grain_audit(cache_path) if footer is None
+                    else footer._country_grain_stamp(), waves),
                 self.name, method_name,
             )
             # GH #1045: the date-parse report, by the same argument -- filtered
             # to the waves served, so a 2019-20 request is not told (or, under
             # LSMS_DATE_STRICT, failed) about a 2008-09 defect.
             replay_datetime_audit(
-                read_parquet_datetime_audit(cache_path),
-                self.name, method_name, waves=waves,
+                read_parquet_datetime_audit(cache_path) if footer is None
+                else footer._country_datetime_stamp(), self.name, method_name, waves=waves,
             )
             # GH #675: still degraded and not healable now -- serve, loudly.
             _warn_degraded_serve(self.name, method_name, build_drops, cache_path)
@@ -5161,7 +5383,7 @@ class Country:
             # here, on the serve path -- nothing downstream filters.
             return self._restrict_to_waves(cached_df, waves), covered, None
 
-        if _recover_unreadable or _borrowed_input:
+        if stream is not None:
             # No policy/schema/index/audit exception is a decode miss.
             return _serve_cached()
         try:
@@ -5196,68 +5418,60 @@ class Country:
         ``_restrict_to_waves`` stay fingerprinted through their build-path
         call sites.)
         """
-        prefer_parquet_cache = bool(getattr(self, "assume_cache_fresh", False)) and method_name not in JSON_CACHE_METHODS
-        if prefer_parquet_cache:
-            parquet_path = data_root(self.name) / "var" / f"{method_name}.parquet"
-            if parquet_path.exists():
-                # GH #892: this branch used to return the parquet whole,
-                # ignoring `waves` entirely -- a one-wave request was served
-                # every wave in the cache, silently.  Nothing downstream
-                # filters, so the restriction has to happen here.
-                #
-                # It went unnoticed because on the ORDINARY path the pre-#891
-                # hash folded in the requested wave set, so a subset request
-                # graded `stale` and rebuilt; the #891 defect was what masked
-                # this one.  Making the hash wave-independent removes that
-                # accidental guard, so the two must be fixed together.
-                #
-                # `assume_cache_fresh` skips the hash check by contract, so
-                # coverage rests on the manifest alone: absent it (a pre-#891
-                # parquet), fall through to the normal path rather than guess.
-                covered = read_parquet_cache_waves(parquet_path)
+        # Validate before any cache hit or cold producer. A valid
+        # assume_cache_fresh call still deliberately bypasses input hashes.
+        _ = self._country_cache_dependencies
+        if (not getattr(self, "assume_cache_fresh", False)
+                or method_name in JSON_CACHE_METHODS):
+            return None
+        parquet_path = data_root(self.name) / "var" / f"{method_name}.parquet"
+        if not parquet_path.exists():
+            return None
 
-                def _replay_audits():
-                    # GH #1066: replay stored evidence like the normal
-                    # read gate, without asserting freshness or completeness.
-                    # Clear both ledgers before a strict grain report can raise.
-                    _GRAIN_LEDGER.pop((self.name, method_name), None)
-                    _DATETIME_LEDGER.pop((self.name, method_name), None)
-                    _replay_grain_audit(
-                        self._grain_reports_for_waves(
-                            read_parquet_grain_audit(parquet_path), waves),
-                        self.name, method_name,
-                    )
-                    replay_datetime_audit(read_parquet_datetime_audit(parquet_path),
-                                          self.name, method_name, waves=waves)
-
-                def _read_cached():
-                    frame, error, observed = _read_managed_parquet_cache(
-                        parquet_path, open_errors=(FileNotFoundError,), check_null=True, engine='pyarrow')
-                    if error is not None and observed is not None:
-                        _reject_unreadable_cache(parquet_path, observed, error)
-                        return None, covered, f'read-error: {error!r}'
-                    return frame
-
-                if covered is not None and set(map(str, waves)) <= set(map(str, covered)):
-                    df_cached = _read_cached()
-                    if df_cached is None or isinstance(df_cached, tuple):
-                        return df_cached
-                    df_cached = map_index(df_cached)
-                    df_cached = self._restrict_to_waves(df_cached, waves)
-                    _replay_audits()
-                    return df_cached
-                if covered is None and set(waves) == set(self.waves):
-                    df_cached = _read_cached()
-                    if df_cached is None or isinstance(df_cached, tuple):
-                        return df_cached
-                    df_cached = map_index(df_cached)
-                    _replay_audits()
-                    return df_cached
+        # #892/#1748: skip hash/degradation, but grade coverage and decode
+        # from the same opened file. A legacy missing manifest permits only
+        # a whole-country request, just as before.
+        try:
+            stream = open(parquet_path, 'rb')
+        except FileNotFoundError:
+            return None
+        except OSError:
+            if set(waves) != set(self.waves):
+                return None
+            raise
+        with stream:
+            footer = _CountryCacheFooter(stream)
+            covered = footer._country_coverage_manifest()
+            if not ((covered is not None and set(map(str, waves)) <= set(map(str, covered)))
+                    or (covered is None and set(waves) == set(self.waves))):
                 logger.debug(
                     f"assume_cache_fresh short-circuit SKIPPED (coverage): "
                     f"{method_name} covers {covered}; request needs {sorted(waves)}"
                 )
-        return None
+                return None
+
+            frame, error, observed = _read_open_country_parquet_cache(
+                parquet_path, stream)
+            if error is not None:
+                stream.close()
+                _reject_unreadable_cache(parquet_path, observed, error)
+                return None, covered, f'read-error: {error!r}'
+
+            frame = map_index(frame)
+            if covered is not None:
+                frame = self._restrict_to_waves(frame, waves)
+            # GH #1066: replay stored evidence without asserting freshness.
+            # Clear both ledgers before a strict grain report can raise.
+            _GRAIN_LEDGER.pop((self.name, method_name), None)
+            _DATETIME_LEDGER.pop((self.name, method_name), None)
+            _replay_grain_audit(
+                self._grain_reports_for_waves(
+                    footer._country_grain_stamp(), waves),
+                self.name, method_name,
+            )
+            replay_datetime_audit(footer._country_datetime_stamp(),
+                                  self.name, method_name, waves=waves)
+            return frame
 
     def _evict_hashless_wave_caches(self, method_name: str) -> None:
         """Delete L2-wave parquets for *method_name* that carry NO embedded
@@ -6158,22 +6372,20 @@ class Country:
                 seen.add(cand)
                 unique_candidates.append(cand)
 
-            # A wave fallback can read the shared country parquet. Its mere
-            # presence does not prove this invocation produced the missing
-            # wave: both make and a no-output script may exit zero and leave
-            # it untouched (GH #1590). Keep the legacy data-return path, but
-            # certify this ambiguous output only if the producer changed it.
-            # Wave-specific outputs remain attributable to their wave/folder;
-            # direct country builders retain their existing contract (#866,
-            # #1039). No output is evicted here and t values are not evidence.
+            # A fallback can read the shared country parquet. Its mere
+            # presence does not prove this invocation produced it: both make
+            # and a no-output script may exit zero and leave it untouched
+            # (GH #1590, #1288). When the caller requests proof, check the
+            # identity around each successful invocation. Wave-specific
+            # outputs remain attributable to their own wave/folder. No
+            # output is evicted here and t values are not evidence.
             country_output = unique_candidates[-1]
 
             def prior_output():
-                return (output_identity(country_output)
-                        if wave is not None and _with_output else None)
+                return output_identity(country_output) if _with_output else None
 
             def produced_output(path, prior):
-                return (wave is None or path != country_output
+                return (not _with_output or path != country_output
                         or output_identity(path) != prior)
 
             if makefile_path is None and script_path is None:
@@ -6285,15 +6497,21 @@ class Country:
                             return candidate, produced_output(candidate, prior)
                 return None
 
-            def try_script(script: Path) -> tuple[Path, bool] | None:
+            def try_script(script: Path, retained: Path | None = None) -> tuple[Path, bool] | None:
                 if script is None or not script.exists():
                     return None
                 python_bin = sys.executable or "python3"
                 # A selected producer exiting nonzero is a failed build,
                 # never proof that this wave lacks the table (GH #1590).
                 prior = prior_output()
-                subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=build_env())
+                env = build_env()
+                if retained is not None:
+                    env.update({_WAVE_RESULT: str(retained),
+                                _WAVE_RESULT_PARENT: str(os.getpid())})
+                subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=env)
                 logger.info(f"Python fallback executed for {script.parent.name}.{method_name}.")
+                if retained is not None and retained.is_file():
+                    return retained, True
                 for candidate in unique_candidates:
                     if candidate.exists():
                         return candidate, produced_output(candidate, prior)
@@ -6320,29 +6538,42 @@ class Country:
                 # downstream is the safety net.
                 pass
 
+            def read_output(output: tuple[Path, bool]):
+                output_path, output_produced = output
+                if _path_only:
+                    return output_path
+                if output_path.suffix == ".json":
+                    with open(output_path, "r", encoding="utf-8") as json_file:
+                        return result(json.load(json_file), output_produced)
+                df_local = get_dataframe(str(output_path))
+                # GH #868: a wave script's grain report exists only in its stamp.
+                _replay_wave_stamp(output_path, self.name, method_name, wave)
+                return result(map_index(df_local), output_produced)
+
             output: tuple[Path, bool] | None = None
             if makefile_path is not None:
                 output = try_make(makefile_path.parent)
 
             if output is None and script_path is not None:
-                output = try_script(script_path)
+                if (wave is not None and build_root is None and not _path_only
+                        and script_path.parent == base_path / "_"):
+                    # GH #1748: another cold request can evict a hashless
+                    # wave output after this child wrote it but before we
+                    # read it. Keep our own published bytes alive through
+                    # decode and audit replay, without changing eviction.
+                    with tempfile.TemporaryDirectory(
+                            prefix=_WAVE_HANDOFF_PREFIX,
+                            dir=target_path.parent.absolute()) as tmp:
+                        output = try_script(script_path, Path(tmp) / target_path.name)
+                        if output is not None:
+                            return read_output(output)
+                else:
+                    output = try_script(script_path)
 
             if output is None:
                 logger.warning(f"Data file {target_path} still missing after running fallbacks.")
                 return result(None)
-
-            output_path, output_produced = output
-            if _path_only:
-                return output_path
-            if output_path.suffix == ".json":
-                with open(output_path, "r", encoding="utf-8") as json_file:
-                    return result(json.load(json_file), output_produced)
-
-            df_local = get_dataframe(str(output_path))
-            # GH #868: a wave script's grain report exists only in its stamp.
-            _replay_wave_stamp(output_path, self.name, method_name, wave)
-            df_local = map_index(df_local)
-            return result(df_local, output_produced)
+            return read_output(output)
 
         def private_raw_inputs(root, extra_tables=()):
             # The manifest omits sources already covered by wave hashes;
@@ -6728,16 +6959,24 @@ class Country:
             if evict_country_cache:
                 self._evict_stale_country_cache(method_name)
 
-            country_fallback = run_make_target(method_name, wave=None)
-            # The country builder remains the producer for its whole request.
-            # Its internal concatenation is opaque here (GH1287/1292); never
-            # infer completion from its observed t values. Wave producers above
-            # have finer, explicit evidence and must not borrow this contract.
+            if _with_coverage:
+                country_fallback, produced = run_make_target(
+                    method_name, wave=None, _with_output=True)
+            else:
+                country_fallback = run_make_target(method_name, wave=None)
+                produced = True  # this caller does not publish coverage
+            # A country builder that produced an output remains responsible
+            # for its whole request. Its internal concatenation is opaque
+            # here (GH1287/1292); never infer completion from observed t.
             if isinstance(country_fallback, dict):
                 if country_fallback:
                     return result(country_fallback, waves)
                 return result({}, waves)
             if isinstance(country_fallback, pd.DataFrame) and not country_fallback.empty:
+                if not produced:
+                    # GH #1288: preserve the legacy response, not a cache
+                    # write. None is distinct from a publishable empty manifest.
+                    return country_fallback, None
                 return result(country_fallback, waves)
 
             raise _rebuild_failure_error(self.name, method_name)
@@ -6870,27 +7109,35 @@ class Country:
             # gate (GH #908): the union's order is the build's cross-wave concat
             # order, so it is content, not mechanism.
             build_waves = list(waves) if covered is None else self._union_waves(waves, covered)
+
+            # A declared sibling can change after the producer consumed it
+            # but before the parent stamps its output. Never stamp the new
+            # hash on values built against the old declared inputs.
+            started_hash = (self._table_cache_hash(method_name, build_waves)
+                            if method_name in self._country_cache_dependencies else None)
+
+            def publication_hash():
+                current = self._table_cache_hash(method_name, build_waves)
+                if started_hash is None:
+                    return current
+                if current != started_hash:
+                    raise RuntimeError(
+                        f"{self.name}/{method_name}: declared inputs changed "
+                        "during the default build; refusing to publish its cache"
+                    )
+                return started_hash
             self._report_rebuild(method_name, miss_reason, build_waves, cache_path)
 
             # GH #866: everything below is the rebuild descent, so we have
             # already decided not to serve `cache_path` -- it graded STALE, or
             # fresh-but-coverage-short, or LSMS_NO_CACHE skipped the gate
-            # entirely, or it is absent, or it would not read.  In all of those
-            # the country-level make/script fallback must not be handed it back.
+            # entirely, or it is absent, or it would not read. The fallback
+            # must not publish the rejected file as rebuilt.
             #
-            # The one case where it must NOT be deleted is a request this
-            # descent is not going to replace.  `build_waves` is the UNION of
-            # the request and the cache's own coverage (GH #891), so a stale or
-            # coverage-short descent normally rebuilds everything the parquet
-            # covered and the test passes.  What it excludes is
-            # `LSMS_NO_CACHE=1` with a strict subset of waves -- there the gate
-            # never ran, so no union was taken and `build_waves` is just the
-            # request.  If that subset happens to be barren, `load_from_waves`
-            # returns empty and reaches the country fallback holding a
-            # perfectly FRESH all-waves parquet; today's behaviour there is
-            # accidentally correct (the whole frame comes back and
-            # `_restrict_to_waves` filters it to the right empty frame), and
-            # deleting it would turn a correct answer into a hard failure.
+            # Limit eviction to a full-union request. A strict union can be
+            # stale or coverage-short, or LSMS_NO_CACHE can bypass even a
+            # fresh full-country cache. The strict-subset fallback keeps
+            # an unchanged target available without certifying it (#1288).
             evict_country_cache = (
                 {str(w) for w in build_waves} >= {str(w) for w in self.waves}
             )
@@ -6915,10 +7162,12 @@ class Country:
                             return df
                         if isinstance(df, pd.DataFrame):
                             df = _enforce_rejected_column_spellings(df)
+                            if completed_waves is None:
+                                return self._restrict_to_waves(df, waves)
                             cache_path.parent.mkdir(parents=True, exist_ok=True)
                             build_drops = _stampable_build_drops(self.name, method_name)
                             to_parquet(df, cache_path,
-                                       cache_hash=self._table_cache_hash(method_name, build_waves),
+                                       cache_hash=publication_hash(),
                                        grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                        cache_waves=completed_waves,
                                        datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
@@ -7128,7 +7377,7 @@ class Country:
                         cache_path.parent.mkdir(parents=True, exist_ok=True)
                         build_drops = _stampable_build_drops(self.name, method_name)
                         to_parquet(combined_df, cache_path,
-                                   cache_hash=self._table_cache_hash(method_name, build_waves),
+                                   cache_hash=publication_hash(),
                                    grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                    cache_waves=completed_waves,
                                    datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
@@ -7281,10 +7530,12 @@ class Country:
                     return df  # never cached; see the no-stage write above
                 if isinstance(df, pd.DataFrame):
                     df = _enforce_rejected_column_spellings(df)
+                    if completed_waves is None:
+                        return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     build_drops = _stampable_build_drops(self.name, method_name)
                     to_parquet(df, cache_path,
-                               cache_hash=self._table_cache_hash(method_name, build_waves),
+                               cache_hash=publication_hash(),
                                grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                cache_waves=completed_waves,
                                datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
@@ -7983,6 +8234,19 @@ class Country:
                         transform_kwargs['no_kg'] = self._no_kg_factor_cells()
                     if name == 'food_expenditures' and basis is not None:
                         transform_kwargs['basis'] = basis
+                    coverage = {}
+                    coverage_slot = None
+                    if name == 'food_expenditures' and basis == 'total':
+                        from ._food_expenditure_coverage import (
+                            _attach_coverage, _claim_coverage_handoff,
+                            _count_coverage, _result_coverage, _reviewed_sources,
+                        )
+                        sources = _reviewed_sources(self, waves)
+                        if sources:
+                            coverage_slot = _claim_coverage_handoff(self)
+                            def _observe_valuation(original, valued):
+                                coverage.update(_count_coverage(original, valued, sources))
+                            transform_kwargs['_observe_valuation'] = _observe_valuation
                     if name == 'food_expenditures' and valuation is not None:
                         transform_kwargs['valuation'] = valuation
                         transform_kwargs['geo'] = self._valuation_geo(waves)
@@ -8110,6 +8374,11 @@ class Country:
                                 value = _convert(value, to=numeraire, country=self.name)
                             if _val_attrs:
                                 value.attrs.update(_val_attrs)
+                            if coverage_slot is not None:
+                                # Feature finishes and filters this same call
+                                # (including a period continuation). Passing
+                                # counts separately keeps concat attrs unchanged.
+                                coverage_slot["counts"] = coverage
                             return value
                         if period is not None:
                             # GH #851 Phase II.  Outside the except for the
@@ -8134,7 +8403,12 @@ class Country:
                                     lambda frame=derived, finish=_finish_food_result:
                                         finish(frame))
                                 raise
-                        return _finish_food_result(derived)
+                        result = _finish_food_result(derived)
+                        if coverage and coverage_slot is None:
+                            covered = _result_coverage(result, coverage)
+                            if covered:
+                                _attach_coverage(result, {self.name: covered}, stacklevel=4)
+                        return result
 
                 # Derive household_characteristics from household_roster
                 if (name in self._ROSTER_DERIVED
@@ -8412,6 +8686,44 @@ class Country:
                     "    blank cell, yields ``NA`` with a warning.  See\n"
                     "    :func:`lsms_library.conversion.convert`.\n"
                 )
+            if name == 'food_expenditures':
+                doc_parts.append(
+                    "\nTotal-basis coverage (GH #828)\n"
+                    "------------------------------\n"
+                    "Explicit ``basis='total'`` keeps all available values. For\n"
+                    "the 2018-19 and 2021-22 EHCVM waves of Burkina_Faso, Mali\n"
+                    "and Niger, a gap is a positive physical quantity of own\n"
+                    "production or gifts whose input value was missing and is\n"
+                    "still missing after any requested valuation. If any such\n"
+                    "gap remains in the accepted scopes of a ``Country`` or\n"
+                    "``Feature`` call, it emits one\n"
+                    "``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds\n"
+                    "``attrs['food_expenditure_coverage'][country][wave]``. The\n"
+                    "report includes the accepted, reviewed observations from\n"
+                    "that call, even those with no gap. Without a remaining gap\n"
+                    "the call adds neither the attr nor the warning. Totals and\n"
+                    "pricing are unchanged.\n"
+                    "\n"
+                    "``roles`` entries for ``produced`` and ``inkind`` give the\n"
+                    "reviewed section 7B source and counts of acquisition rows,\n"
+                    "input values present (including explicit zeros), input zeros,\n"
+                    "observed missing inputs, rows imputed (including a separate\n"
+                    "count from input zeros), and rows still unvalued.\n"
+                    "Counts are at harmonized acquisition grain, before zeros and\n"
+                    "nulls are omitted or expenditures are summed. They do not give\n"
+                    "response rates. An absent role is not an unasked question.\n"
+                    "A wave may have counts but ``result='no_expenditure_rows'``;\n"
+                    "this does not mean the wave was period-converted. Failed or\n"
+                    "rejected results are not covered, including when period\n"
+                    "degradation drops the whole country. An acquisition input\n"
+                    "with no identifiable rows does not establish a zero gap.\n"
+                    "\n"
+                    "Default or explicit purchased basis, waves without reviewed\n"
+                    "sources, alternate config trees, unchecked cache mode and\n"
+                    "legacy expenditure builds do not report coverage. Neither\n"
+                    "does the standalone ``food_expenditures_from_acquired``\n"
+                    "transform, which takes a frame without source provenance.\n"
+                )
             method.__doc__ = "".join(doc_parts)
             method.__name__ = name
             method.__qualname__ = f"Country.{name}"
@@ -8574,10 +8886,11 @@ def _load_kinship_map() -> dict[str, tuple[int, int, str]]:
     return {label: tuple(vals) for label, vals in data.items()}
 
 
-def _expand_kinship(df: pd.DataFrame) -> pd.DataFrame:
+def _expand_kinship(df: pd.DataFrame, *, roster_country: str | None = None) -> pd.DataFrame:
     """Expand a Relationship column into Generation, Distance, Affinity.
 
-    Uses the dictionary in ``categorical_mapping/kinship.yml``.
+    Uses the dictionary in ``categorical_mapping/kinship.yml`` except for
+    confirmed roster-specific labels, which require both country and row wave.
     Unrecognised labels produce NA values and a warning listing the
     unknown strings so they can be added to kinship.yml.
 
@@ -8603,6 +8916,18 @@ def _expand_kinship(df: pd.DataFrame) -> pd.DataFrame:
 
     # Try title-case first, fall back to raw stripped (mirrors original logic).
     mapped = titled.map(kinship).fillna(stripped.map(kinship))
+
+    # GH #1102: IHS2 b04 and UNHS h2q5 separately released an explicit
+    # non-relative and this bare residual. The residual determines no component.
+    scope = {
+        "Malawi": ("2004-05", "Other"),
+        "Uganda": ("2005-06", "other"),
+    }.get(roster_country)
+    if scope is not None and "t" in df.index.names:
+        wave, label = scope
+        match = (df.index.get_level_values("t") == wave) & rel_str.eq(label).fillna(False)
+        # Store a matched tuple, not a missing lookup (which would warn).
+        mapped.loc[match] = rel_str.loc[match].map({label: (None, None, None)}).to_numpy()
 
     def _component(series, i):
         return series.map(lambda x: x[i] if isinstance(x, (list, tuple)) else pd.NA)

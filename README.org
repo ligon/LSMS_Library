@@ -22,16 +22,17 @@ LSMS_Library provides an *abstraction layer* that gives you a consistent interfa
 
 * Installation
 
-From PyPI (when available):
+Install the released package from PyPI.
 
 #+begin_src bash
 pip install LSMS_Library
 #+end_src
 
-From github (current release):
+To install a specific release from GitHub, choose a tag from the [[https://github.com/ligon/LSMS_Library/releases][releases page]].
+For example, this command installs version 0.17.0.
 
 #+begin_src bash
-pip install git+https://github.com/ligon/LSMS_Library.git@v0.7.0
+pip install git+https://github.com/ligon/LSMS_Library.git@v0.17.0
 #+end_src
 
 From a source checkout (for contributors):

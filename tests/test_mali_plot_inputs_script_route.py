@@ -69,7 +69,11 @@ def test_script_classification_and_own_source_sidecar_are_retained(year, monkeyp
     # source reference, not treat a truthy marker as an empty YAML source block.
     observed = []
     original = C.source_fingerprint
-    expected = wave.file_path / 'Data' / ('s16b_me_mli' + year[:4] + '.dta')
+    # 2018-19 also reads its own s16a parcel module (GH #1696), so that
+    # sidecar must fold into the wave fingerprint too; 2021-22 reads s16b only.
+    modules = ('s16a', 's16b') if year == '2018-19' else ('s16b',)
+    expected = [wave.file_path / 'Data' / (m + '_me_mli' + year[:4] + '.dta')
+                for m in modules]
     output_probe = wave.file_path / 'Data' / 'plot_inputs.parquet'
 
     def tracked(path):
@@ -81,13 +85,13 @@ def test_script_classification_and_own_source_sidecar_are_retained(year, monkeyp
             # do not attempt a payload open to establish a missing sentinel.
             assert not path.exists() and not path.with_suffix('.parquet.dvc').exists()
             return 'missing:plot_inputs.parquet'
-        assert path == expected
+        assert path in expected
         return original(path)
 
     monkeypatch.setattr(C, 'source_fingerprint', tracked)
     digest = wave._input_hash(TABLE)
-    assert observed == [expected.resolve(), output_probe.resolve()]
-    assert expected.with_suffix('.dta.dvc').is_file()
+    assert observed == [path.resolve() for path in expected] + [output_probe.resolve()]
+    assert all(path.with_suffix('.dta.dvc').is_file() for path in expected)
     assert isinstance(digest, str) and len(digest) == 64
 
 

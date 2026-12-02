@@ -1464,6 +1464,11 @@ differ only beyond the 6th decimal).  Evidence:
 | 2018-19 | =strata=  | 6 labeled zones               | Matches =zone=              |
 | 2023-24 | =strata=  | 6 numeric codes (1--6)        | Mapped to zone labels       |
 
+The first eight planting and harvest visits serve a label from their own visit's release (#1577).
+This includes the W2 PP agriculture-only cover households and the two W3 PH roster-only households, whose own codes take the matching PH cover labels.
+Each W5 cover instead supplies unlabelled codes, to which the library applies =_W5_STRATA=.
+Keep those two lookup visits untagged under the existing native-record vocabulary. None of these observations establishes cross-visit design strata.
+
 ** Weight variables
 
 | Wave    | Cross-sectional (=weight=) | Panel (=panel_weight=)     | Notes                                           |
@@ -3582,6 +3587,24 @@ the triple is served (it is what W1/W2 serve).  The three disagreements:
 hhid 40015 (=saq13= ='23042016'=, triple 23 Feb 2016) and 50003 / 50005
 (=saq13= ='26030216'=, a year typo in the text; triple 26 Mar 2016).
 
+** 2026-11-25 -- W1--W3 build-time calendar parser (GH #1045)
+
+The six NBS household forms' Q13 (PDF page 2) records day, month, and
+year, with a separate start time. The PH forms' cover pages print February/March
+2011, 2013, and 2016 respectively, the same civil years as the paired catalog
+releases (1002, 1952, 2734, recorded in each wave's =SOURCE.org=). Those
+civil-calendar anchors ground the Gregorian component spec.
+
+The exact cover census leaves all 28,708 previously served dates unchanged.
+Under the existing registered first-day rule it adds two =2015Q3= rows and
+one =2016Q1= row with known year and month and a blank day. All three report
+a completed interview and carry =::interview_date::date-day-imputed=. Day one
+is not a recorded day. Status without a parsed date still does not admit a
+row. The W1/W2 omissions called "blank" above were 193 wholly blank triples
+and 13 impossible days. Of W3 PP's 23 component blanks, 21 were wholly blank
+and two lacked only the day. The W3 PH alternate text remains unused, and W4
+timestamps and W5's absence from this table are unchanged.
+
 ** The 20 post-planting interviews dated March/April 2016 are PH-ONLY households
 
 2015Q3 (PP) is fielded Aug--Nov 2015, yet 20 PP rows are dated 2016-03-04 ..
@@ -3615,6 +3638,11 @@ with a served hour >= 19 (and PH rows >= 18) are local early-morning
 interviews whose DATE is one day early.  *The time of day is KEPT* (no
 =.dt.normalize()=) pending @ligon's time-of-day decision under GH #1045; do
 not normalise it here.
+
+GH #1045 audits the decoded Stata =%tc= series separately for the two logical rounds, preserving the naive clock and millisecond storage.
+The [[https://microdata.nigerianstat.gov.ng/index.php/metadata/export/81/ddi][NBS v03 dictionary]] names the household-cover fields (F98/V3073 and F99/V3097) and distinguishes 39 blank planting dates from 13 blank harvest dates.
+The [[https://microdata.nigerianstat.gov.ng/index.php/catalog/81/download/1026][NBS Basic Information Document]], section 7.1.1, documents Survey Solutions for both visits but does not establish the released clock's time zone or export version.
+The parser therefore audits blanks before the existing date filter and does not set a time zone, apply an offset, or floor to midnight.
 
 ** Households that were NOT interviewed still carry a date
 
@@ -4009,12 +4037,23 @@ held PDFs (the W2 PDFs did not extract).
 - *W1 / W2 PP are served.*  Each wave's =individual_education= =file:= list
   gains its PP section-2 file with a per-file override (=t:= the PP quarter,
   =Educational Attainment= read from =s2q7= in W1, =s2q8= in W2, through
-  =harmonize_education=), so =Wave.column_mapping= reads it only for that
-  quarter; the PH entry is unchanged.  Measured cold (burst job 41275807,
+  =harmonize_education=). The planting rows are served only for that
+  quarter; the PH entry is unchanged. Measured cold (burst job 41275807,
   =reports/nigeria/out/v1-f6361d068/=): 2010Q3 gains 17,116 rows, 2012Q3
   17,403 (no duplicate =(i, pid)=); 2011Q1's 643, 2013Q1's 313 and W3-W5 are
   unchanged (0 values differ).  The PP and PH series are different questions
   to different members and are not pooled.
+
+  /Source-read clarification (2026-11-27, #1281)./ On current development,
+  cold Country controls for all four W1/W2 visits used both configured
+  PH and PP bindings in the selected physical folder with invented inputs,
+  then filtered to the requested logical =t=. Denying either file failed
+  the cold build without stamping country coverage. Denying both files
+  in the other folder did not affect a cold singleton. Covered warm
+  requests made no education reads, but a coverage miss can rebuild prior
+  visits as part of the union. This does not change the dated survey
+  counts or recheck the two planting inputs.
+
 - *Seven PP spellings joined =harmonize_education=* under its documented
   collapse (no new level): =teacher training= / =TEACHER TRAINING= ->
   Tertiary certificate/diploma; =HIGHER DEGREE= -> Postgraduate; =quaranic
@@ -4493,6 +4532,25 @@ canonical edit moves no cache hash (census: 0 of 531 non-Nigeria tables).
 side's #1035 evidence says a card weight fits a fraction of a container and
 not a count of them -- the quantity-mode split comes first.
 
+** 2026-11-25 -- W3 crop sales call the cans by their own unit (GH #1721)
+
+The exact held W3 A3.i harvest =sa3iq6ii= and A3.ii sale =sa3iiq5b= cards have the same 60 value labels.
+Code 3 is plain =LITRE (L)=, code 4 is =CENTILITRE (CL)=, and codes 190, 191, 192 and 193 name 10, 20, 25 and 50 litre jerry cans, respectively.
+In the current W3 sale file the positive-quantity-or-value counts for codes 190 through 193 are 0, 4, 11 and 0.
+All 15 can records have positive quantity and value and answer YES to =sa3iiq3=.
+Five positive sale records use plain litres and one uses centilitres.
+That is 20 raw records on codes that formerly decoded as litres, not a verification of the previously reported 20 *served* rows.
+The bounded source projection used only the four sale answer columns, without household, plot or crop keys.
+
+W4 harvest =sa3iq6ii= and sale =sa3iiq1c= both name the can simply =190. JERRY CAN/RUBBER= and neither defines 191-193.
+The two W4 cards otherwise differ at code 14 (=TIN= on sale only) and code 40 (=DERICA/TIN= on harvest, =DERICA= on sale).
+Only the W3 sale reader now uses the existing raw-code map for 190-192, solely to label =Unit_sold= as =Jerry Can=.
+The 50 litre code 193 is defined but has no records at all in this W3 sale release and its decoder behavior remains unchanged.
+If a later release uses it, review that code separately rather than extending this fix by inference.
+Sale attachment, raw grouping, quantities, values, factor fields and derivation inputs are unchanged.
+There is no sold-kilogram ruling here: the old litre label falsely admitted can sales to a per-kg price pool, and the new label supplies no substitute factor.
+The full served-row and valuation comparison was not rerun for this evidence.
+
 * 2026-11-08 -- GH #1537: two label-only Aggregate aliases; Pepper remains unqualified (mapped 2026-11-13, below)
 
 Preferred =Groundnuts= now maps to the already existing Aggregate =Groundnuts=,
@@ -4706,6 +4764,41 @@ per-case call receipts, a recorded evidence limitation without a test replay.
 No actual CSV/header/row, producer, Make, Country/Feature, cache/census or
 scientific acceptance follows. Whole1288, exact conservative hash footprint
 and the WAITING pooled-recall-window question remain separate.
+
+* 2026-11-28 -- W5 housing release and consumption-rent visit (GH #587)
+
+The two Section 9 names do not mean the same module. The
+[[https://microdata.nigerianstat.gov.ng/index.php/catalog/82/data-dictionary/F24][NBS v01 PP dictionary]] and [[https://microdata.worldbank.org/catalog/6410/data-dictionary/F24?file_name=sect9_plantingw5][WB v03 PP dictionary]]
+identify =sect9_plantingw5= as Food Security. The corresponding
+[[https://microdata.nigerianstat.gov.ng/index.php/catalog/82/data-dictionary/F77][NBS v01 PH dictionary]] and [[https://microdata.worldbank.org/catalog/6410/data-dictionary/F77?file_name=sect9_harvestw5][WB v03 PH dictionary]]
+identify =sect9_harvestw5= as household Housing, including actual and
+hypothetical rent, roof and floor. Both publish 4,715 PH cases; identical
+case counts and core names do not authenticate equal release bytes. The
+2024 [[https://microdata.nigerianstat.gov.ng/index.php/catalog/82/download/1038#page=70][PH interviewer manual, PDF p70]] describes the standard housing section
+on that visit. The exact library W5 producer reads PH =s9q10/11= by =hhid=
+and emits =2024Q1= only; it does not serve the consumption rent aggregate.
+
+The publisher's [[https://microdata.worldbank.org/catalog/6410/related-materials][consumption aggregate code archive (resource 360263)]]
+provides a direct source trace. =08_rent_ph.do= reads PH Section 9,
+annualizes actual rent from =s9q5a/b=, and writes household =rent33= to
+=rent_ph.dta=. It also constructs potential rent separately; the active
+weighted regression uses logged actual rent. =09_consagg.do= assigns the
+PP stack visit 1 and the PH stack visit 2, merging this rent intermediate
+only into the latter. After appending, it accounts for rent as a component
+observed once, rather than averaging it as two separately collected
+values. PP non-food expenses related to housing are not this standard
+housing module or another rent input to that code.
+
+The [[https://microdata.worldbank.org/catalog/6410/download/180540#page=70][W5 BID v2 consumption appendix, PDF p70]] contains a paragraph
+explicitly about GHS-Panel 2018–19. Its 864-character span through the
+visit-1 rent statement and seasonal averaging explanation, after
+whitespace normalization, matches the [[https://microdata.worldbank.org/catalog/3557/download/47680#page=64][W4 BID, PDF p64]] exactly. It is
+not evidence of a W5 PP housing or rent module. The W5 release table
+(PDF p49), both published dictionaries, and the producer calculation
+agree on PH. They do not establish unarchived instrument revisions.
+A =correctly-empty= classification for W5 PP standard housing is a
+supported decision candidate, not applied here. No grade, source pin,
+served table, earlier visit, or plot-area policy is changed.
 
 * 2026-11-12 -- C8 decoder: two W4/W5 labels were PLACED WRONGLY, not unplaced (GH #587)
 
@@ -5044,6 +5137,32 @@ labels in =_/coping.yml=.  This file had no shocks passage before.
   per-quarter Value totals are unchanged (2012Q3 N576,299,043 cold, base and candidate): W2's per-unit
   =item_seq= rows are summed on Value since PR #629, so the =data_scheme.yml= "KNOWN OPEN DEFECT" note
   now describes Age only.
+- *W1 =assets= now wires =Age= and =Value= (GH #1730, ruling @ligon 2026-12-01)*, superseding the NA
+  columns above.  The block takes W2's =dfs:= shape: the grid =sect5_plantingw1= (=Quantity=, as before)
+  LEFT-merged with the per-unit roster =sect5b_plantingw1= (=s5q3= age, =s5q4= unit resale amount,
+  =item_number= 1..n), both pinned to =2010Q3=.  =merge_how: left= keeps exactly the 38,947 grid keys:
+  the 180 roster-only keys are not added.  The per-unit rows reach the canonical =(t, i, j)= collapse,
+  which sums =Value= and selects the most complete row for =Quantity= / =Age=, as it does for W2.  The
+  =assets= hook (now in =2010-11/_/mapping.py=; the wave module =2010-11.py= is gone, so no second module
+  can define the hook) orders each key's units by =item_number=, blanks =Value= on every key that is not
+  exact-count and fully priced, and drops the unit number.
+  - *Which keys.*  Of the 38,947 grid keys, 1,746 have no roster units, 36,434 have exactly as many
+    units as the grid's =Quantity=, 203 have fewer and 564 more.  36,301 of the exact-count keys price
+    every unit (zero is a recorded price on 84 unit lines).  =Value= is the sum of the reported unit
+    amounts on those 36,301 keys (N556,361,810 in all) and missing on the other 2,646: excess units are
+    not trimmed and missing amounts are not filled.  =s5q4= ("if you wanted to sell one of this today,
+    how much would you...") is hypothetical, so the sum is a reported resale value, not an observed sale.
+  - *Which age.*  W2's served =Age= is the age of the first unit, by =item_seq=, that reports one:
+    measured on the held W2 files, equal to that on all 39,678 roster keys and to unit 1's age on all but
+    two whose unit 1 has none.  It is served on count-mismatch keys too (4,427 in W2), so W1 serves it on
+    every grid key with roster units: 37,160 keys carry an =Age= (36,393 exact-count, 767 not), and on 8
+    of them unit 1 has no age and the next reporting unit's is served.  No mean: "Age is reported, not
+    averaged".
+  - *Audit.*  W1 now files its own =GrainCollapseWarning=, replayed warm: 58,274 per-unit rows, 19,327
+    collapsed, 12,447 destroyed in 6,178 keys whose units disagree on =Age=.  It is the W2 report's
+    counterpart (11,936 of 175,857 there) and was reproduced by an independent count from the two files.
+    The two W1 =NullReadWarning=s (=Age=, =Value= 100% null) are gone.  W2-W4 frames are unchanged, and
+    =assets(waves=['2011Q1'])= still answers 0 rows with the three columns.
 - *W1-W3 rank four strategies.*  The questionnaires head four columns 1st..4th
   (=GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf= p70; =W2_PH_HH_Questionnaire.pdf= p76;
   =PH_W3_Household_Quest.pdf= p63), and =s15aq5d= was not wired: 274 / 165 / 150 rows lost their
@@ -5127,3 +5246,84 @@ coverage verdict"): =empty-pending-machinery=.  2011Q1 and 2013Q1 now carry that
 =dropped=, open as future work; 2016Q1 and 2019Q1 stay =correctly-empty=.]  Measured at the integrated tree (job 41283638):
 =shocks= rows by quarter 2011Q1 2,202, 2013Q1 2,882, 2016Q1 2,323, 2019Q1 3,870 (none at post-planting);
 =assets= 2010Q3 38,947, 2012Q3 161,125, 2015Q3 188,229, 2018Q3 44,358 (none at post-harvest).
+
+* 2026-11-25 -- W1 and W2 post-harvest also record coping day counts (GH #587)
+
+The earlier PP-only wording for W1/W2 was wrong.
+The W1 post-harvest household form (PDF p.66) and W2 post-harvest household form (PDF p.71, printed p.70) both ask Section 12 Q1(a-i), the same nine seven-day coping day counts.
+The corresponding W1 and W2 harvest releases carry these answers as =s12q1a..s12q1i=.
+Use the W1 harvest export for =2011Q1= and the W2 harvest export for =2013Q1=.
+These are separate interviews, not carried-forward PP answers.
+The existing =Days= strategy names and treatment of reported zeros and missing answers are unchanged.
+The three PP visits and W3's existing PH build are unchanged.
+This does not extend the coping day-count interface to W4/W5 FIES or resolve other #587 coverage cells.
+
+- [[https://microdata.worldbank.org/index.php/catalog/1002/download/48230][W1 PH household form]] and [[https://microdata.worldbank.org/catalog/1002/data-dictionary/F51][W1 PH release dictionary]].
+- [[https://microdata.worldbank.org/index.php/catalog/1952/download/48241][W2 PH household form]] and [[https://microdata.worldbank.org/catalog/1952/data-dictionary/F90][W2 PH release dictionary]].
+
+* 2026-11-27 -- W2 release-table harvest kilogram estimate (GH #1518)
+
+This supersedes “=w1agnsconversion.csv= / =w2agnsconversion.csv= are unwired”
+above for W2 harvest only. The food-side quantity-mode result there is not
+evidence for the W2 A3 convention.
+
+The maintainer selected “Serve the labeled W2 estimate” for =2013Q1= A3
+(=2012-13/Data/Post Harvest Wave 2/Agriculture/secta3_harvestw2.dta=).
+On an already retained line, =sa3q3= must be Yes (1), =sa3q6a1= must be
+finite and positive, and =sa3q6a2= must name a nonstandard unit on the
+own W2 card. Look up that raw unit code and =cropcode= in the shipped
+=W2= =w2agnsconversion.csv= (by =nscode= and =cropcode=). Only a unique
+finite positive =conversion= with =kg=1= may be multiplied by the recorded
+Q6 amount. Only a finite positive product fills optional =Quantity_kg=.
+The distinct row key =Nigeria::crop_production::w2-release-kg= and its
+=derivation_inputs= recover the exact native answers and rate, on the
+existing line key. The harvest ladder calls the rung =survey_kg=, which
+does not mean the estimate was weighed by an enumerator.
+
+The W2 BID §7.27 describes conversion to a standard unit, but its example
+is a different question (Q8 landowner transfer) and has inconsistent printed
+arithmetic. The respondent's Q6 quantity convention is not independently
+established. A food-side fraction rule, another round's unit codes, and
+public crop or base unit labels do not identify the W2 factor. The 5,269
+matches from the earlier held comparison are native candidates, not a
+promise of new API or yield rows. The 93 unlabelled-basis matches (code 0,
+not established as litres), 68 missing pairs and six off-route kg matches
+from that comparison do not enter this assignment. W1's released lookup
+has no counterpart basis discriminator and is not adopted here.
+
+The new rule adds no lines and writes neither =KgFactor= nor sale fields
+or denominators. Native standard kg/g and litre/centilitre rows keep the
+old rungs. The W2 planting attachment stays keyed by native household,
+plot and crop, and does not set the harvest factor. W3's distinct release
+lookup, other rounds and the choice between PP and PH areas are unchanged.
+
+* 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
+
+The two A3 releases give a plot-crop line, not a transaction.
+=sa3q11a/b= and =sa3q12= are the main buyer's quantity, own unit and Naira value.
+=sa3q16a/b= and =sa3q17= are one combined response for the other buyers, not one response per network code in Q15.
+=sa3q18= is hypothetical whole-harvest value, not a check total for either set of sales.
+The production fields =Quantity_sold=, =Unit_sold= and =Value_sold= still carry only the main buyer.
+
+The [[https://microdata.worldbank.org/catalog/1002/download/48231][W1 printed form]], PDF p. 13, routes Q9 No to Q18.
+The [[https://microdata.worldbank.org/catalog/1002/download/48235][W1 interviewer manual]], PDF p. 118, instead sends it to Q14.
+On the exact held sources, both default public crop reads preserve the recorded main-buyer fields on all 12,985 W1 and 12,948 W2 served lines.
+Other-buyer quantity or value is positive on 145 W1 and 142 W2 lines, all already served for the corresponding crop.
+Among those W1 lines, seven answer No and two are blank at Q14.
+In both rounds together, 11 lines with positive main and other pairs and both units use different original unit codes.
+One of those pairs has the same harmonized label despite different native units.
+Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
+
+* 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
+
+Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
+post-planting plot area moved onto the harvest round by =area_t=
+(=transformations.pp_ph_area_t=), as W4 and W5 must, so one area route serves
+all five waves.  The W1-W3 post-harvest rounds' own plot areas (GH #587, merged
+in #1690) stay served on =plot_features= as an alternative, not the default.
+Never sum the two: =yield_kg= refuses an =area_t= target round that
+=plot_features= already serves (=transformations._area_on_harvest_rounds=), so
+pass the post-planting rows only, as the =pp_ph_area_t= docstring example does
+(run as printed by =tests/test_gh1460_yield_area_t.py::TestTheDocumentedExample=).
+No served table or hash changes; the historical 17,751-yield figure is not
+rechecked here.

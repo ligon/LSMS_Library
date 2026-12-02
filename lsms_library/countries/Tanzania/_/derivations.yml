@@ -108,7 +108,9 @@ Tanzania::sample::split-off-parent-cluster:
         clusterid shares region and district with the target for 238 of 238 (a random
         frame cluster matches 5).  Limits: the NPS4 head is with the frame household for
         210, in the split-off for 7, elsewhere for 4 and not found for 17, and
-        updated_ids links the split-off rather than the frame household for 13.
+        updated_ids links the split-off rather than the frame household for 6 (13
+        before the GH #1497 ruling of 2026-12-01 gave the fallback to the ORIGINAL
+        household).
     - text: A split-off belongs to the sampling cluster of the household it left, as a tracked mover does.
       basis: modelling-choice
       evidence: >-

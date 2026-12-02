@@ -2191,6 +2191,17 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
     return frame, None, identity
 
 
+def _read_open_country_parquet_cache(path, stream):
+    """Managed country payload from the same descriptor as its admission."""
+    identity = os.fstat(stream.fileno())
+    stream.seek(0)
+    frame, error = _read_parquet_with_index_policy(
+        stream, read_errors=(OSError, ArrowInvalid), engine='pyarrow')
+    if error is not None:
+        return None, error, identity
+    return check_read(frame, path), None, identity
+
+
 def _validate_stata_missing_map(option):
     """Validate the explicit source-column -> extended-tag -> label option."""
     if option is None:
@@ -2888,7 +2899,26 @@ def categorical_level_table_file(level: str | Path, tablename: str) -> Path | No
     return hits[0] if hits else None
 
 
-def load_categorical_level(level: str | Path, *, on_unreadable: Any = None
+def _matches_packaged_categorical_file(path: Path, level: Path, packaged_level: Path) -> bool:
+    """Recognize the corresponding installed file, or its unchanged copy."""
+    if packaged_level.is_absolute():
+        return False
+    try:
+        package = global_categorical_level().resolve(strict=True)
+        reference_level = (package / packaged_level).resolve(strict=True)
+        if not reference_level.is_relative_to(package):
+            return False
+        reference = (reference_level / path.relative_to(level)).resolve(strict=True)
+        if not reference.is_relative_to(reference_level):
+            return False
+        return path.samefile(reference) or path.read_bytes() == reference.read_bytes()
+    except (OSError, RuntimeError):
+        # Missing or inaccessible authority does not change the old reader policy.
+        return False
+
+
+def load_categorical_level(level: str | Path, *, on_unreadable: Any = None,
+                           packaged_level: Path | None = None
                            ) -> dict[str, pd.DataFrame]:
     """Every table one level declares, keyed by ``#+name:``.
 
@@ -2896,13 +2926,21 @@ def load_categorical_level(level: str | Path, *, on_unreadable: Any = None
     same conflict rule.  ``on_unreadable(path, exc)``, if given, is called for
     a file the org reader cannot parse and that file is skipped (the
     package-global level has always skipped such files); otherwise the parse
-    error propagates.
+    error propagates. ``packaged_level`` names the corresponding level
+    relative to the imported package. Only files matching its installed
+    resources use explicit UTF-8; custom and unqualified levels keep
+    the process default.
     """
     tables: dict[str, pd.DataFrame] = {}
     source: dict[str, Path] = {}
+    level = Path(level)
     for path in categorical_mapping_files(level):
         try:
-            found = all_dfs_from_orgfile(path)
+            if packaged_level is not None and _matches_packaged_categorical_file(
+                    path, level, packaged_level):
+                found = all_dfs_from_orgfile(path, encoding="utf-8")
+            else:
+                found = all_dfs_from_orgfile(path)
         except (ValueError, OSError, pd.errors.ParserError) as exc:
             if on_unreadable is None:
                 raise
@@ -2998,6 +3036,30 @@ def _raise_if_declared_empty(path: str | Path, tablename: str, rung: str,
 _GRABBER_OPTIONS = frozenset({'convert_categoricals', 'encoding', 'missing_ok'})
 
 
+def _named_packaged_org_encoding(path: Path, level: str) -> str | None:
+    """Codec for an already selected, package-authoritative categorical file."""
+    rung = Path(level)
+    try:
+        selected = rung.resolve(strict=True)
+        package = global_categorical_level().resolve(strict=True)
+        if selected == package:
+            packaged_level = Path(".")
+        else:
+            for root in (package / "countries", countries_root()):
+                root = root.resolve()
+                if not selected.is_relative_to(root):
+                    continue
+                rel = selected.relative_to(root)
+                if len(rel.parts) in (2, 3) and rel.name == "_":
+                    packaged_level = Path("countries") / rel
+                    break
+            else:
+                return None
+    except (OSError, RuntimeError):
+        return None
+    return "utf-8" if _matches_packaged_categorical_file(path, rung, packaged_level) else None
+
+
 def get_categorical_mapping(fn: str = 'categorical_mapping.org', tablename: str | None = None, idxvars: str = 'Code',
                             dirs: list[str] = ['./','../../_/'], asdict: bool = True, **kwargs: Any) -> dict[Any, Any] | pd.DataFrame | pd.Series:
     """Return one named categorical table, resolved wave -> country -> global.
@@ -3083,6 +3145,28 @@ def get_categorical_mapping(fn: str = 'categorical_mapping.org', tablename: str 
     most bare callers wanted.  The ``.dta`` form needs no value column and is
     unaffected.
     """
+    return _get_categorical_mapping(fn, tablename, idxvars, dirs, asdict, kwargs,
+                                    use_packaged_org=False)
+
+
+def _get_packaged_categorical_mapping(
+        fn: str = 'categorical_mapping.org', tablename: str | None = None,
+        idxvars: str = 'Code', dirs: list[str] = ['./', '../../_/'],
+        asdict: bool = True, **kwargs: Any) -> dict[Any, Any] | pd.DataFrame | pd.Series:
+    """Opt in to UTF-8 for the selected shipped Org file or unchanged mirror.
+
+    Uses the same named cascade as :func:`get_categorical_mapping`. An explicit
+    codec wins. Arbitrary directories and altered user files keep the old
+    defaults, as do explicit alternative filenames and the binary reader.
+    """
+    return _get_categorical_mapping(fn, tablename, idxvars, dirs, asdict, kwargs,
+                                    use_packaged_org=True)
+
+
+def _get_categorical_mapping(
+        fn: str, tablename: str | None, idxvars: str, dirs: list[str],
+        asdict: bool, kwargs: dict[str, Any], *, use_packaged_org: bool
+        ) -> dict[Any, Any] | pd.DataFrame | pd.Series:
     ext = Path(fn).suffix
 
     if ext.lower()=='.dta': # A stata file.
@@ -3122,8 +3206,13 @@ def get_categorical_mapping(fn: str = 'categorical_mapping.org', tablename: str 
                     raise KeyError(f'No table {tablename} at level {d}.')
             else:
                 path = d+fn
+            options = kwargs
+            if use_packaged_org and levels and kwargs.get('encoding') is None:
+                encoding = _named_packaged_org_encoding(path, d)
+                if encoding is not None:
+                    options = {**kwargs, 'encoding': encoding}
             try:
-                df = df_data_grabber(path,idxvars,orgtbl=tablename,**kwargs)
+                df = df_data_grabber(path,idxvars,orgtbl=tablename,**options)
             except (KeyError, IndexError) as error:
                 # A DECLARED zero-row table is not an absent one (GH #1036):
                 # raise past this loop's KeyError handler instead of falling
@@ -3131,7 +3220,7 @@ def get_categorical_mapping(fn: str = 'categorical_mapping.org', tablename: str 
                 if tablename is not None:
                     _raise_if_declared_empty(path, tablename, d, rungs[k+1:],
                                              levels, fn, error,
-                                             encoding=kwargs.get('encoding'))
+                                             encoding=options.get('encoding'))
                 raise
             # Columns only: a one-row table must stay a Series/frame, not
             # collapse to a scalar (GH #674).
@@ -3593,7 +3682,40 @@ def _tmp_sibling(fn: Path) -> Path:
     return fn.with_name(f"{fn.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:12]}")
 
 
-def _atomic_write_table(table, fn: str | Path) -> None:
+# Private child-to-parent handoff for an exact direct wave script invocation.
+_WAVE_RESULT = "_LSMS_WAVE_RESULT"
+_WAVE_RESULT_PARENT = "_LSMS_WAVE_RESULT_PARENT"
+_WAVE_HANDOFF_PREFIX = ".lsms-wave-handoff-"
+
+
+def _publish_parquet(tmp: Path, fn: Path) -> None:
+    """Retain the selected producer result before another builder can evict it."""
+    capture = os.getenv(_WAVE_RESULT)
+    if capture and os.getenv(_WAVE_RESULT_PARENT) == str(os.getppid()):
+        retained = Path(capture)
+        if (retained.is_absolute() and retained.name == fn.name
+                and retained.parent.parent == fn.absolute().parent
+                and retained.parent.name.startswith(_WAVE_HANDOFF_PREFIX)):
+            # Hold the exact completed file BEFORE creating the shared name.
+            # Only certify the snapshot once ordinary publication has worked.
+            # The caller owns this nonshared directory for the invocation.
+            pending = _tmp_sibling(retained)
+            try:
+                try:
+                    os.link(tmp, pending)
+                except OSError:
+                    # Some filesystems do not support hard links.
+                    from shutil import copyfile
+                    copyfile(tmp, pending)
+                os.replace(tmp, fn)
+                os.replace(pending, retained)
+            finally:
+                pending.unlink(missing_ok=True)
+            return
+    os.replace(tmp, fn)
+
+
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3601,13 +3723,70 @@ def _atomic_write_table(table, fn: str | Path) -> None:
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        os.replace(tmp, fn)
+        if capture_wave_result:
+            _publish_parquet(tmp, fn)
+        else:
+            os.replace(tmp, fn)
     except BaseException:
         try:
             tmp.unlink()
         except OSError:
             pass
         raise
+
+
+class _CountryCacheFooter:
+    """Read-only metadata for an already opened L2-country cache (#1748).
+
+    Path-based wave/Make/build readers keep their existing policies. The
+    country API readers instead grade, replay, and decode one descriptor.
+    Use the existing metadata keys and preserve the path readers' handling
+    of an absent footer, bad list/JSON shape, and missing legacy hash.
+    """
+
+    def __init__(self, stream):
+        try:
+            import pyarrow.parquet as pq
+            self.metadata = pq.read_schema(stream).metadata or {}
+        except Exception:
+            self.metadata = {}
+
+    def _country_hash_grade(self, expected_hash):
+        if expected_hash is None:
+            return "unverifiable"
+        stored = self.metadata.get(_CACHE_HASH_KEY)
+        if stored is None:
+            return "legacy"
+        if isinstance(stored, (bytes, bytearray)):
+            stored = stored.decode()
+        return "fresh" if stored == expected_hash else "stale"
+
+    def _country_metadata_list(self, key):
+        raw = self.metadata.get(key)
+        if raw is None:
+            return None
+        # The existing date-audit reader treats invalid UTF-8 as invalid
+        # JSON. For the other keys, UTF-8 errors remain policy failures.
+        if key != _DATETIME_AUDIT_KEY and isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode()
+        try:
+            items = json.loads(raw.decode() if isinstance(raw, (bytes, bytearray)) else raw)
+        except (ValueError, TypeError):
+            return None
+        return items if isinstance(items, list) else None
+
+    def _country_coverage_manifest(self):
+        waves = self._country_metadata_list(_CACHE_WAVES_KEY)
+        return None if waves is None else [str(w) for w in waves]
+
+    def _country_dropped_builds(self):
+        return [d for d in self._country_metadata_list(_BUILD_DROPS_KEY) or () if isinstance(d, dict)] or None
+
+    def _country_grain_stamp(self):
+        return self._country_metadata_list(_GRAIN_AUDIT_KEY)
+
+    def _country_datetime_stamp(self):
+        return self._country_metadata_list(_DATETIME_AUDIT_KEY)
 
 
 def read_parquet_cache_hash(path: str | Path) -> str | None:
@@ -3970,12 +4149,13 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
         table = table.replace_schema_metadata(md)
-        _atomic_write_table(table, fn)
+        # A metadata rewrite of an old cache is not a producer handoff.
+        _atomic_write_table(table, fn, capture_wave_result=True)
     else:
         tmp = _tmp_sibling(fn)
         try:
             df.to_parquet(tmp, engine='pyarrow', index=index)
-            os.replace(tmp, fn)
+            _publish_parquet(tmp, fn)
         except BaseException:
             try:
                 tmp.unlink()

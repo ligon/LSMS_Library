@@ -31,7 +31,7 @@ jobs:
         with:
           # Build from the TAG, whichever trigger fired: the release's tag for a
           # release event, or the workflow_dispatch `tag` input for a manual run.
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
           # poetry-dynamic-versioning reads git tags to derive the version; the
           # default shallow clone has none, which silently yields 0.0.0. Full
           # history + tags is REQUIRED.
@@ -57,6 +57,47 @@ jobs:
             echo "::error::Dynamic version resolved to 0.0.0 -- plugin inactive or tags not fetched (need fetch-depth: 0)."
             exit 1
           fi
+
+      - name: Verify documentation from the release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          # Recovery for existing version tags cut before docs-check existed.
+          # This is a fixed tag + commit snapshot. Missing targets, new tags on
+          # old commits, and moved historical tags do not qualify.
+          COMMIT=$(git rev-parse --verify HEAD)
+          case "$RELEASE_TAG:$COMMIT" in
+            0.4.0:57b76d131b49d8afef0f9fdb32be65ceff558af6|\
+            v0.5.0:48e4c20e6fbf1a56c5e0b105efd92738a32250a5|\
+            v0.6.0:1829595bc757d12651d895c2415342e803cf7bc3|\
+            v0.6.1:1bf3f5ebefca35516db2f9f50efd8c28a4771aef|\
+            v0.7.0:3376e9b449d555ffdbb74e4febfbd205f58fb1a7|\
+            v0.7.1:4b6bd62e93b1b8e9c2d27a6898dc5474f6c7c62f|\
+            v0.7.2:fbe5b4788be5a68a129a67e9565046ea0a523bc2|\
+            v0.7.3:b16c1c8c8c6da6f9e67f2158b9eb5dbce5dcb2c4|\
+            v0.7.4:d981c91873f9433f4c74c47e950af7071ceb8b6e|\
+            v0.8.0:cbd75a6a4cc0473945602bbc27a65a8d6cbf3f6c|\
+            v0.9.0:d0d622147ed8bd82c1ec56d71603322f6e75f8af|\
+            v0.9.1:7200488045d48c6c9007ac3a074aee00fdecadd0|\
+            v0.10.0:c0300a4a548375f0cc80616d95f6580107c0798a|\
+            v0.10.1:ad20f6e8a913040ac578b714f1dcf6ac21d1b05a|\
+            v0.10.2:38fabb27bfc72500255079009a64a5badde4ef18|\
+            v0.11.0:e6d3dcea9b9f1c8621a4c2a49bede1188dd62613|\
+            v0.11.1:814980f83f4f582ccd2645ae8b4ef969d79b1a5d|\
+            v0.12.0:2cbcbb046a369d1da1b2e996b8c725927c4b0cb6|\
+            v0.13.0:e7135d2d87ab498577200abbda0a9c79e8969031|\
+            v0.14.0:1528fa937bcf87f146b3af9ebfdbe18b8f912750|\
+            v0.15.0:cb44e3522a2426ba03431ca9a218cc63fe03f6c9|\
+            v0.16.0:097283459f80016b0f00a51b814a0cb964a42789|\
+            v0.17.0:cf09ea6b4148719bcc5edf30fc6e31eed7f26d68|\
+            v0.18.0:556837f4fceca6f60b394121dac1c401527ccc1b)
+              echo "::notice::Skipping documentation preflight for exact pre-policy tag $RELEASE_TAG"
+              exit 0
+              ;;
+          esac
+          poetry install --no-root --with docs
+          make docs-check
 
       - name: Build sdist + wheel
         run: poetry build

@@ -23,6 +23,7 @@ committed page is stale.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -100,21 +101,31 @@ help(ll.Country('GhanaLSS').food_prices)
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate the data-method reference.")
+    parser.add_argument("--check", action="store_true",
+                        help="fail if the committed page differs, without writing it")
+    args = parser.parse_args()
     sys.path.insert(0, str(REPO))
     import lsms_library as ll
 
     parts = [HEADER]
     for country, method, why in SPECIMENS:
-        try:
-            doc = getattr(ll.Country(country), method).__doc__ or "(no docstring)"
-        except Exception as exc:  # pragma: no cover - config-dependent
-            print(f"WARNING: {country}.{method} unavailable: {exc}", file=sys.stderr)
-            continue
+        doc = getattr(ll.Country(country), method).__doc__
+        if not doc:
+            raise ValueError(f"Missing docstring for {country}.{method}")
         parts.append(f"\n## `{method}()`\n\nDocuments: {why}.\n\n```\n{doc.rstrip()}\n```\n")
     parts.append(FOOTER)
 
+    page = "".join(parts)
+    if args.check:
+        if not OUT.is_file() or OUT.read_text(encoding="utf-8") != page:
+            print(f"{OUT.relative_to(REPO)} is missing or stale. Run make docs-gen.",
+                  file=sys.stderr)
+            return 1
+        return 0
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("".join(parts))
+    OUT.write_text(page, encoding="utf-8")
     print(f"wrote {OUT.relative_to(REPO)} ({OUT.stat().st_size:,} bytes)")
     return 0
 

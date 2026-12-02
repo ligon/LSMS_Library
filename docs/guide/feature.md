@@ -77,6 +77,80 @@ instrument's land keys and definitions, without making crop occurrence
 entropy or differently recorded harvest conditions comparable across countries.
 Other transforms have their own documented grouping and joining contracts.
 
+### Reported crop revenue and harvest valuation
+
+`gross_crop_revenue` sums reported `Value_sold` by default. It does not
+estimate harvest prices or call `median_price_valuation`.
+
+By default, `median_price_valuation` uses the same `item_keys` to pool
+observed sale prices and to look up a price for each row being valued. When
+`condition` is one of those keys on `crop_production`, both sides use the
+row's harvest condition, not the separately recorded `Condition_sold`. By
+default the transform does not fill a missing condition from the other
+field. A match on `unknown_condition` is not evidence that the sale and
+harvest states agree. If there is no usable sale price in the row's
+item-key group, even the national fallback leaves its price missing. On
+data pooled by `Feature`, keep countries separate. The transform adds a
+carried wave key (`t`) by default, but does not automatically add
+`country`.
+
+Pooling sales by their own state is an explicit option, `donor_keys`
+([#1698](https://github.com/ligon/LSMS_Library/issues/1698), ruled
+2026-12-01). The default is unchanged.
+
+```python
+median_price_valuation(crops, ['v'], item_keys=('j', 'condition'),
+                       donor_keys={'condition': 'Condition_sold'})
+```
+
+With the option, a row with a usable sale price joins the price pool under
+the state it was sold in. Every row is still valued under its harvest
+`condition`. Where `Condition_sold` is missing (NA), including a wave that
+does not record it, the sale stays in its harvest-condition pool. Such a
+wave is therefore priced as it is by default, unless `pool_waves=True`,
+which lets another wave's sale-state prices into its cells. A frame with no
+`Condition_sold` column at all raises an error. A recorded
+`unknown_condition` sale is pooled as `unknown_condition`, and
+`shell_not_applicable` remains a separate state. There is no fallback
+across states: the threshold, the national rung and the national median
+draw only on sales pooled under the row's own harvest condition, so a
+harvest state that no sale reports stays unpriced. The
+`donor_key_substitution` entry in the result's `attrs` gives the number of
+sales that moved and the number held at their harvest condition. The
+mapping accepts other item keys, but `{'condition': 'Condition_sold'}` is
+the only substitution that has been ruled on and checked against survey
+data.
+
+The option changes coverage, mostly downward. The issue's replay of 266,160
+served crop rows in Burkina Faso, Malawi, Mali and Niger (ten waves,
+2026-11-26) changed only the sale-side key. It counted rows with positive
+convertible harvest kg, excluding unknown plot IDs. Of those, 115,038 were
+valued before and 103,336 after: 414 rows were newly valued, and 12,116
+lost a price. Of those losses, 10,259 are on `unknown_condition` harvest
+rows; in Malawi 2019-20, mango and cassava account for 3,512 of those rows.
+Plotted rows account for 11,886 of the losses, and Farm-level rows that
+carry harvest account for 230. In Niger 2021-22, 1,698 unshelled sorghum
+rows lose their price because the cell's two sales move to the states they
+reported. As the issue notes, such a loss "can replace a cross-state price
+with accurate non-coverage, not necessarily make the new method worse".
+These are row counts, not households or weighted totals.
+
+### Nigeria's early crop sales cover the main buyer
+
+For Nigeria's 2011Q1 and 2013Q1 crop data, `Quantity_sold`, `Unit_sold`
+and `Value_sold` describe sales to or through the **main buyer** on the
+source plot-crop line. This applies to both `Country.crop_production()`
+and `Feature('crop_production')`. The separate other-buyer answers are
+not served. `gross_crop_revenue` and the sale prices used by
+`median_price_valuation` therefore use main-buyer reports for these rounds,
+not amounts for all buyers. `Value_harvested` is the household's
+hypothetical whole-harvest value, not an observed sale or a substitute for
+the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
+[2013 dictionary][nigeria-a3-w2].
+
+[nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
+[nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
+
 ## Design Decisions
 
 ### Lazy Loading
@@ -109,8 +183,8 @@ served as `strata`, because that is what each survey's design or files offer:
 
 | `strata` holds | Where | `served_strata.holds` |
 |---|---|---|
-| Region x milieu, a registered construction | EHCVM waves of Senegal, Mali, Niger, Burkina Faso, Benin, Togo, Cote d'Ivoire; Guinea-Bissau 2018-19 (2021-22 once it is wired) | `constructed` (Benin, Guinea-Bissau: not recorded yet) |
-| Region x milieu, built in a wave script and not registered | Ethiopia | not recorded |
+| Region x milieu, a registered construction | Selected EHCVM waves of Senegal, Mali, Niger, Burkina Faso, Benin, Togo, Cote d'Ivoire and Guinea-Bissau. Both 2018-19 and 2021-22 are tagged in Benin and Guinea-Bissau. | `constructed` |
+| Region x rural/urban, a registered construction | Ethiopia 2011-12 to 2021-22 | `constructed` |
 | Region alone | GhanaLSS 1991-92 onward | not recorded |
 | The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone); Uganda 2005-06 to 2010-11 | `native-label` |
 | The file's own stratum, a code | Mali 2017-18 | `native-code` |
@@ -120,8 +194,9 @@ served as `strata`, because that is what each survey's design or files offer:
 This table covers the cases measured for GH #812 and #1575, not every country. So
 `strata` identifies a stratum within one wave of one country. Do not compare or
 group on it across countries, and check before doing so across waves. Spelling
-differs too: the EHCVM labels end in `Urbain` or `Rural`, as the surveys write
-them, and Ethiopia's in `Urban` or `Rural`. Where the
+differs too: EHCVM labels retain local suffixes, including `Urbain` or `Urbano`
+for urban and `Rural` for rural. Ethiopia appends `Urban` or `Rural` to the
+region when the residence category is known. Where the
 label is a registered construction, `df.attrs['derivations']` names those
 countries, and `Country(c).derivations()` gives the rule and its evidence. Each
 country's `_/CONTENTS.org` records what its `strata` holds.
@@ -142,11 +217,16 @@ and an uncurated wave of one that has it (Burkina Faso 2014, the Cote d'Ivoire
 CILSS waves), are absent from it. The same records ride on
 `df.attrs['sampling']`, where an uncurated wave of a curated country appears as
 an `unrecorded` placeholder. A `None` from `strata_holds` means nobody has
-recorded what the wave serves, never that it serves nothing. A region,
-district or province served as `strata`, and a code the library decodes
-through its own lookup, are not recorded yet: see the last column. Benin and
-Guinea-Bissau, whose strata are registered constructions, have no
-`served_strata` record yet.
+recorded what the wave serves, never that it serves nothing. Check the
+wave's own record instead of inferring its tag from the label. For example,
+Burkina Faso 2014's library-decoded labels are not tagged, while the two
+Guinea-Bissau EHCVM waves carry a `constructed` tag and name their registered
+derivation.
+
+When editing `sampling.yml`, add `served_strata` beside the other fields
+inside the existing wave entry. A repeated key is a configuration error,
+including a repeated wave written once as a number and once as a quoted
+string. The loader does not silently replace a `panel` or design record.
 
 Read `strata` with `df.get('strata')` where a wave may serve nothing: for
 Mali 2014-15, whether a one-wave `sample()` frame has the column at all

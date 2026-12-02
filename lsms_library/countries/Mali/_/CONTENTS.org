@@ -1217,6 +1217,43 @@ made.  Aggregate proof and reproduction scripts are in the release
 =dtype-roundtrip= evidence bundle.  The separate =interview_date= wave/row
 coverage loss under GH #798 is not covered by this scalar-type exception.
 
+** EHCVM 2021–22 printed departure fields, not released roster fields (GH #1565)
+
+Both public WB6275 household forms
+([[https://microdata.worldbank.org/catalog/6275/download/100365#page=5][Vague 1, PDF p.5]] and
+[[https://microdata.worldbank.org/catalog/6275/download/100366#page=5][Vague 2, PDF p.5]])
+match their tracked documentation sidecar digests and sizes. On the
+roster flap (PDF p.4), the printed instruction carries forward the
+2018–19 members of reinterviewed households and appends arrivals. A new
+household instead lists current residents, even if absent at interview.
+On the first page of Section 1, Q1.00a asks if the named person still
+lives in the household. Q1.00b asks why they no longer live there, with 14 printed
+reason codes (including separate COVID-19 and other deaths, and code 14
+Other). Q1.00c asks when they left, in month and year. Q1.00d–f address
+new or previously missed members and are not departure questions.
+The two [[https://phmecv.uemoa.int/nada/index.php/catalog/63/related-materials][UEMOA catalogue 63 workbooks]]
+agree at =S01_Demo=, notably the question stems =F5:H5=, reason card =G8=
+and separate entry stems =J5=, =K5= and =M5=.
+
+The [[https://microdata.worldbank.org/catalog/6275/data-dictionary/F2][public v02 F2 roster dictionary]]
+instead labels =s01q00aa= as still a household member. It lists 28,009
+Yes and 15,463 missing, no observed No, and no =s01q00b= or =s01q00c=.
+The published entry reasons in =s01q00f= cannot substitute. These are
+release-dictionary marginals, not paired records or proof of no departures.
+The [[https://microdata.worldbank.org/catalog/6275/download/100367#page=17][French BID, PDF p.17]]
+describes prior-wave household linkage for the panel. It does not say
+where departed person records, reasons or dates went. Its person-ID
+name =s01q00a= is not listed in F2. The listed =membres__id= and the
+labelled membership question =s01q00aa= are not established aliases.
+
+Establish which Q1.00a–c revision fed each release, whether and how the
+prior-member roster was filtered, and whether a release-linked departures
+register or correction exists. The printed questions alone do not identify
+the deployed revision, actual fielded universe or export decisions. Do not
+promote the public v02 metadata to a byte match with the tracked v01
+source, infer nonmembership from the missing answers, or change the active
+roster. This check read no survey records.
+
 * Warm interview-date loss (GH #798, found 2026-10-15, FIXED 2026-10-17)
 
 *Resolved on branch =fix/798-datetime=.*  Both declared-datetime casts in
@@ -2893,7 +2930,8 @@ data, and not created by the derivation.*
 *The window key.*  =harvest-to-date= is an identity on a row with a recorded quantity and an unfinished
 harvest: 2021-22 =s16cq11= =Non=, 287 rows, a median 50% still to harvest; 2018-19 =s16cq10= =Non=, 265 rows,
 a median 30%.  The brief's "=s16cq11= = =Non=" is right for 2021-22 only: the variable numbers flip, and
-2018-19's =s16cq11= is the share left.  Its 86.9% of 2021-22 kg was the share BEFORE the total; it is now
+2018-19's =s16cq11= is the share left.  [2026-11-25, GH #1756: 2017-18 carries the key too, on
+=s7fq10=; no share-left answer is read for it.  Section "2017-18 partial harvests carry harvest-to-date".]  Its 86.9% of 2021-22 kg was the share BEFORE the total; it is now
 227,258 of 6,977,513 kg, 3.3%.  In 2018-19 it stays 12.0% (1,792,088 of 14,881,091).
 
 *How the keys share =Derivation=.*  One registered key per construction, joined in sorted order with
@@ -3671,6 +3709,35 @@ change follows. Closed reports under the 20261103 burst =reports/= are
 =1574-mali-bid-poppler-layout-20261109/= and
 =1574-mali-sampling-header-20261109/=.
 
+* 2026-11-28 -- GH #1574: native design codes and a separate production codebook
+
+In the [[https://microdata.instat.ml/index.php/metadata/export/77/ddi][INSTAT 77 public dictionary]], the sampling file F62/V1788,
+passage-2 livestock F51/V1509, and passage-2 food security F89/V2563 all
+label =strate= as =codestrate=. Each card lists 8,390 valid values, minimum 1,
+maximum 51, mean 26.048 and standard deviation 15.866. None has value
+categories. F51 lists a further 101,410 invalid entries. The matching
+marginals do not establish a rowwise join or supply labels. In the
+[[https://microdata.worldbank.org/catalog/3409/data-dictionary/F50?file_name=EACI17_ECHANTILLON][World Bank]] and [[https://microdata.fao.org/index.php/catalog/1432/data-dictionary/F50?file_name=EACI17_ECHANTILLON][FAO]] catalogues, the exact =strate= field is in F50/V1632
+and likewise lacks categories.
+
+The INSTAT production base F48/V1277 carries a different labelled field,
+=STRATE1=. It has 17 defined region/residence categories, while its observed
+range is 11–72. Its label for 51 is Mopti urban, and 91 is Bamako with
+zero entries on that card. The historical served design audit above
+instead locates native 51 in Bamako. The two fields do not share a
+dictionary. Do not recode the native weight-file key using =STRATE1=,
+the production =CERCLE= fields or an EHCVM region/residence label.
+
+The [[https://www.instat-mali.org/laravel-filemanager/files/shares/eq/rapport-eva-stat-agric_eq.pdf#page=29][INSTAT February 2019 evaluation]], section 3.2.1.4 (printed pp. 15–17),
+describes the general EAC first-stage frame. The SPSS frame aggregates RGPH
+2009 records to households and then enumeration sections, with geography
+and counts of agricultural and other households. The description names
+45 cercles and six Bamako communes treated as analogous. It does not
+enumerate or bind the EAC-I 2017–18 numeric codes. Request the round-specific
+stratum assignment list, including unused codes, with any regrouping or
+export recode and confirmation for =EACI17_ECHANTILLON.dta::strate=.
+No new sample records were examined, and no labels, tags or weights changed.
+
 * 2026-11-09 -- GH #1437: own printed harvest routes; fielded CAPI still unknown
 
 Both own2021/2022 passage forms,
@@ -3824,7 +3891,10 @@ key with structural =Farm-level= and ONLY native q02=1. ROOT explicitly
 accepted this applied scope; No/blank/unlisted answers remain in the separate
 full raw adapter, not public applications. No amount/content gate, EAC-I
 reducer, unit conversion, parcel allocation or new nutrient fraction applies.
-The DAP catch-all stays its full native label, never pure DAP/0.18. Native
+The DAP catch-all stays its full native label, never relabelled pure DAP.
+Since GH #1696 (ruling 2026-12-01) =nitrogen_kg= gives that literal label
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=; the served label is unchanged. Native
 input labels/codes and separate gift/purchase units remain explicit. Missing
 used units get existing Unknown; unknown public answers/key collisions refuse.
 2021 uses EHCVM21_ before the normal framework panel map. Improved stays NA
@@ -3906,6 +3976,34 @@ erratum explaining nativecode4 and its correspondence to the printed card.
 No condition/unit/quantity/default/ID/weight/coverage ruling follows.
 Source/terms/byte custody and exact bounds are recorded in SOURCE.org and
 burst report =1436-mali-p2-manual-restoration-20261110/=.
+
+** 2026-11-28 -- Q7D.26 fertilizer application amount and unit (GH #1482)
+
+The same managed French second-passage enumerator manual (WB3409 resource
+47787, =eaci17_manuel_p2_french.pdf=, SHA256
+=73fe411b153da4df3af02260e88c1b00747c9b37ee47d139345175ee231c9394=) covers the
+own EAC-I 2017–18 agricultural input questions in Part D. On PDF p.27, Q7D.26
+instructs the enumerator to record the quantity used and its corresponding unit
+code for each listed inorganic fertilizer on every parcel where it was used.
+This is use on the parcel, not purchases, quantities per application, or a
+rate. Nearby Q7D.24/Q7D.25 are separate questions about counts and hours. Their
+headings say inorganic while their instruction text says organic. Preserve that
+document discrepancy. Neither question supplies a multiplier for Q7D.26.
+
+The exact [[https://microdata.worldbank.org/catalog/3409/download/47782#page=20][French second-passage form]] and [[https://microdata.worldbank.org/catalog/3409/data-dictionary/F23][v03 dictionary, F23]] distinguish the four
+quantity/unit pairs for urea, DAP, NPK and other inorganic fertilizer. Kg, Tonne,
+Sac and Autre are distinct unit codes. The form instructs recording zero when
+the specific product was not used. The manual's Q7D.26 paragraph does not
+specify decimal-entry precision, validation, unit recoding or an export scale.
+Three displayed decimals in the amount dictionary are not a divisor or a
+storage rule.
+
+The instruction confirms what the field asks, not the accuracy of the
+tonne-coded answers. Keep Site Q report-only and the existing published
+quantities. Any correction needs the deployed Q7D.26 entry/validation and
+editing or export rule, or an attributable producer correction for the exact
+release. No source observations or weights were reread; this is documentary
+evidence, not a new measurement, product grade or nutrient estimate.
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
@@ -4334,10 +4432,13 @@ not judge a reported =KgFactor=.  Cold-read warnings: the same classes and count
 *Found on the way, not changed* (red team F7; the wave script is a hashed input, so not in this change):
 - Partial harvests.  7F.13 says "Si la récolte est partielle on report seulement la production déjà
   récolte"; =s7fq10= (Fin de la récolte) is =Non= on 72 rows, 54 of which now carry kilograms.  2017-18
-  has no =harvest-to-date= key, where the EHCVM waves do.
+  has no =harvest-to-date= key, where the EHCVM waves do.  [2026-11-25, GH #1756: it has one now;
+  section "2017-18 partial harvests carry harvest-to-date".  The 72 and 54 are counts of raw answers,
+  not of served keyed rows.]
 - The wave script's variable map says "fully_harvested=s7fq06", but the manual's 7F.06 is "Perte
   pré-récolte" (=Non= 17,897 / =Oui= 6,560).  The script never reads =s7fq06=, so it is docstring only;
-  fix it with the next Mali re-warm.
+  fix it with the next Mali re-warm.  [Fixed 2026-11-25, GH #1756: the map now reads
+  =harvest_finished=s7fq10=.]
 
 *Cache.*  The wave script, =mali.py=, =data_scheme.yml= and the country concatenator's docstring: one
 Mali re-warm.  Hash census, base =cd199d4a3= -> =1a2bd6bd9=: =Country._table_cache_hash= 24 of 556,
@@ -4347,6 +4448,68 @@ candidate grades the same 99 cells (71 =sane=, 23 =absent=, 5 =undeclared=); the
 byte-identical to the committed one.  The red team reproduced the census, the coverage (job 41290283)
 and the tests (1,520 passed over 42 files, job 41290067) at =1d52ab79e=.  Tests:
 =tests/test_gh1749_mali_kgfactor.py=.
+
+* 2026-11-25 -- crop_production: 2017-18 partial harvests carry =harvest-to-date= (GH #1756)
+
+*RULED (@ligon, 2026-11-25): "Add the key and correct the documentation."*  A 2017-18 seasonal
+(=eaci17_s7fp2=) row whose line answers =s7fq10= ("Fin de la récolte") =Non= and whose served
+=Quantity= is recorded carries =Mali::crop_production::harvest-to-date=, the key the EHCVM waves
+already carry (GH #1437).  No second key was registered: the existing entry in =derivations.yml= gains
+the wave, the variables =s7fq10=, =s7fq13a=, =s7fq13c= and an assumption of its own.
+
+*Why.*  The P2 enumerator manual's 7F.13, as quoted by the GH #1749 red team (F7) and in GH #1756:
+"Si la récolte est partielle on report seulement la production déjà récolte".  The printed form agrees
+(section "EACI 2017 harvest state", 2026-11-09: Q7F13 includes "the quantity already harvested if
+harvest is partial").  So =s7fq13a= on an
+unfinished line is a part of the season under a column that otherwise means all of it, which is what
+the key says.  The sentence was not re-read from the PDF for this change; the quotation is the one
+already in this file ("Found on the way", GH #1749 section).
+
+*What is and is not changed.*  An identity.  =Quantity=, =u=, =KgFactor= (=s7fq13d=, kg per ONE unit,
+which no window changes), the sale columns, the index and the row count are what they were; only
+=Derivation= gains a key, joined in sorted order with =derivations.MULTI_SEP= to =hh-crop-sale-single-row=
+where the row holds an s7g sale.  A consumer must test for containment, as in the EHCVM waves.
+Tree rows (11F) and =Farm-level= sale rows have no s7f line and never carry it; 11F asks no
+"finished" question that is read.  2014-15, 2018-19 and 2021-22 are untouched.
+
+*The rule, exactly.*  "Recorded" is the served =Quantity= being non-NA after
+=crop_production_finalize='s existing mask of the "Manquant" codes 99 / 9999, so a recorded 0 is
+keyed and a masked code is not: the predicate of the EHCVM stamp.  A quantity recorded with no unit
+is keyed too (GH #1749 counts 141 positive quantities with no unit in the wave); the key is about
+the window, not the unit.  =harvest_kg= needs a factor as
+well, so fewer keyed rows carry kilograms than carry the key.
+
+*Idiosyncrasies.*
+- *The docstring was wrong, and the variable it named is a different question.*  The wave script's
+  variable map said =fully_harvested=s7fq06=.  7F.06 is "Perte pré-récolte"; "Fin de la récolte" is
+  7F.10, =s7fq10=.  The script never read =s7fq06= and still does not.
+- *No share-left answer is read for 2017-18.*  The EHCVM waves ask what percentage of the area remains
+  (=s16cq11= / =s16cq12=), so their window has a size.  Whether 7F asks the same (7F.11 sits between
+  "Fin de la récolte" and the harvest month, and nothing in this file says what it is) was NOT
+  checked, so the 2017-18 key says "part", never how large a part.  Label =s7fq11= before reading
+  this as "the form does not ask".  The =inputs= frame for 2017-18 is
+  therefore =s7fq10=, =s7fq13a=, =s7fq13c= and nothing else, and an un-waved
+  =derivation_inputs(harvest-to-date)= now concatenates frames with different columns.
+- *The answer rides BESIDE the collapse, not through it.*  =crop_production_finalize= is shared with
+  2014-15 and returns a fixed column list, so =s7fq10= is kept in a side table of s7f lines and matched
+  to the served rows afterwards on (=i=, =plot_id=, harmonized crop), the key the finalizer collapses
+  on (=mali.stamp_eaci17_harvest_to_date=).  It refuses rather than guesses: an answer column in which
+  no line reads =Oui= or =Non=; a served key whose lines disagree about =Non= (the summed =Quantity=
+  would be part window, part season); an unfinished key that lands on no served row, on more than one,
+  or on a tree or =Farm-level= row.  A refusal fails the wave build.  The GH #1749 measurement says
+  there is one s7f record per household, plot and crop after the crop map, so none is expected.
+
+*NOT MEASURED on the survey file.*  This change was made and tested on invented rows only; no build was
+run and no survey file was read.  GH #1756's "=Non= on 72 rows, 54 of which now carry kilograms" are
+the red team's counts of raw answers, and neither is the served keyed cohort: a line with no recorded
+quantity, a masked code or a crop the map drops is not keyed, and kilograms need a factor.  Unverified
+until a build: that =s7fq10= decodes to exactly =Oui= / =Non= (the stamp refuses an undecoded column
+but cannot see a third spelling), whether Leger households answer 7F.10, and that no refusal fires.
+The oracle is =tests/test_gh1756_mali_partial_harvest_key.py::TestOracle=, which derives the cohort
+from the file and pins no count.
+
+*Cache.*  The wave script, =mali.py= and a =data_scheme.yml= comment: one Mali re-warm, the one GH #1749
+deferred this to.  =derivations.yml= and this file are not build inputs.  The hash census was not run.
 
 * shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
 
@@ -4380,3 +4543,82 @@ set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical co
   ruling, and the set drops it beside a real strategy.
 - *2021-22: positions by rank.*  Option 25 (Oui/Non) is chosen on 72 rows, all alone, so nothing is
   inferred beside another strategy and nothing is stamped.
+
+* 2026-11-25 -- Separate seasonal and tree harvest-factor medians (GH #1754)
+
+The maintainer selected separate medians for the 2017-18 7F seasonal and 11F perennial modules.
+This applies to both the unit-by-condition group and the unit-only fallback, for Country and pooled Feature frames with country labels.
+The recorded seasonal factors, refusal screen and lower ladder rungs are unchanged.
+No new tree factor is inferred from the unread 11F equivalent field.
+
+On the held wave, 104 nonmetric tree rows lose the 373,151 kg supplied by seasonal medians and have no supported fallback.
+Another 71 tree rows change from =survey_median= to =metric= without a change in kilograms.
+The private pre-finalize wave comparison found identical factors and rung labels for all non-tree rows.
+The 2017-18 total falls from 32,791,070.26 kg to 32,417,919.26 kg.
+
+* 2026-12-01 -- plot_inputs: 2018-19 s16a parcel inorganic fertilizer is served beside Farm-level (GH #1696)
+
+Ruling (@ligon, 2026-12-01, item 2): serve the 2018-19 s16a parcel fertilizer amounts as plot rows
+of the existing =plot_inputs=, on their own household x field x parcel keys, beside the s16b
+=plot_id = 'Farm-level'= rows, documented as never summed with them, and never allocate a
+household total to a parcel.  2021-22's s16a and the other EHCVM countries are later work.
+
+*What s16a asks* (the own questionnaire =mli_ehcvm1_qnr_household_excel_vague1.xls= and the
+released value labels agree): 16A.27 "Avez-vous utilisé de l'engrais inorganique/chimique sur
+cette parcelle ...?" (1 Oui / 2 Non); 16A.28 how many applications (not served); 16A.29 the
+quantity of urée (=s16aq29a1/a2=), phosphates (=b=), NPK/Formule unique (=c=) and "DAP ou
+d'autres engrais chimiques" (=d=), each "Mettre zéro si ... n'est pas utilisé", each with its own
+unit, card 1 Kilogramme / 2 Tonne / 3 Sac / 4 Autre.  That is the EAC-I shape -- a group use
+question, then a quantity per type -- so the rows follow the EAC-I convention (#1118):
+
+- one =Inorganic Fertilizer?= row per parcel with an answer, =Applied= True / False, no
+  =Quantity=, =u= =Unknown=: 7,323 rows, 3,216 True and 4,107 False;
+- one row per type whose amount is recorded, zero included, =Applied= NA, labelled with s16b's
+  public label for the same category (=Urea=, =Engrais inorganiques - Phosphates=, =NPK=,
+  =DAP et autres engrais inorganiques=): 3,213 + 3,215 + 3,215 + 3,216 = 12,859 rows, 6,588 of
+  them positive.  The catch-all stays literal.
+- =u= through the =u= table (=Kilogramme= -> =Kg=, =Tonne=, =Sac=, =Autre=; =Unknown= where an
+  amount has no unit).  The 1,173 generic =Sac= rows of the catch-all slot (4,770 =Sac= rows in
+  all) get no kg factor, so =nitrogen_kg= converts none of them, as for the EAC-I =Sac=.
+  =ehcvm_units= is the s07b food codebook and is not this card.
+- =plot_id= is plot_features' ={s16aq02}_{s16aq03}=; the 7,323 parcel keys are exactly
+  plot_features' 2018-19 keys, in 3,215 households.  =crop= is =(not crop-specific)=.
+- =Purchased=, =Quantity_purchased=, the gift carriers, =Improved=, =Input_native= and
+  =input_code_native= are NA on these rows: s16a asks no purchase, and nothing from s16b is
+  joined (the 2017-18 EAC-I script does join its household s7b purchase onto plot rows; that
+  is not copied).
+
+Built by =mali.ehcvm_parcel_inorganic_inputs= and =mali.ehcvm_plot_inputs_with_parcels=, called
+from =2018-19/_/plot_inputs.py=; =plot_inputs_finalize= is not used (EAC-I missing codes,
+summing reducer).  Three slot cells carry a unit and no amount (=a= 2, =c= 1); like the EAC-I
+content rule, a unit alone is not a row.  Every Yes parcel has at least one positive amount
+and no No parcel has any 16A.29 answer, so the use answer and the amounts agree throughout.
+
+*The two grains are never summed.*  =plot_id= alone tells them apart: in 2018-19,
+=Farm-level= is s16b (12,507 household x input rows, unchanged) and every other =plot_id= is
+s16a.  For the catch-all, 989 households report a positive amount at both grains, 262 only
+on a parcel and 2 only for the household (the s16b q03a amount).  A household total
+therefore takes one grain or the other.  The
+transforms already keep them apart: =nitrogen_kg= groups by =plot_id=, so =Farm-level= is its
+own group, and =fertilizer_rate= joins area on the plot key, which =Farm-level= never has.
+=fertilizer_rate(on='parcel')= (the default) cuts plot_features' key at its first =_= for
+Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=;
+that predates this change and is left as it was.
+
+*Not served yet:* the s16a manure amount (16A.22-24, its own unit card with carts), the
+household-refuse answer (16A.25-26, no amount), the phytosanitary amounts (16A.30-31) and
+16A.28, in 2018-19; all of 2021-22's s16a.  The maintainer ruled (2026-12-01, as relayed by the
+coordinator) that the manure (16A.22-24) and pesticide (16A.30-31) blocks follow, then Mali 2021-22,
+Burkina Faso and Niger, on a later branch.
+
+*What summing would do (review of GH #1696, re-measured on the cold build).*  Adding the
+=Farm-level= and parcel groups of =nitrogen_kg= over 2018-19 households raises the total from
+1,053,172 to 1,100,177 kg N, and to 1.61x the =Farm-level= figure on the 538 households with
+nitrogen at both grains (shares as at =44a92158d=, catch-all without a share).  The docstrings
+of =nitrogen_kg= and =fertilizer_rate= now say the same.
+
+*INFO, not reconciled: household =357009=.*  Its s16b catch-all row reports 2,720 in =Tonne=
+(=s16bq03b=, and the purchase in =Tonne= too), while its s16a parcel =1_2= reports 2,720 in
+=Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
+(2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
+=QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.

@@ -449,6 +449,39 @@ off the data would conflate the claim with the realization.
   paragraph for that wave is a gap in what the repo holds; it is *not* a claim
   that INSD never wrote one.
 
+** Earlier Enquete Prioritaire instruments (GH #816, 2026-11-25)
+
+The preceding universe search began at 2014; its silence about earlier
+rounds was not a search result.
+The INSD Enquete Prioritaire precedes the current EMC/EHCVM coverage.
+EP-I was fielded in late 1994 and early 1995 (IHSN 2100,
+=BFA_1994_EP_v01_M=), and EP-II in 1998 (IHSN 2106, =BFA_1998_EP_v01_M=).
+The maintainer approved pursuing these two releases on 2026-10-23.
+Neither wave is held or served by the library.
+
+Two INSD methodology notes give a concrete break even within this older
+series: household food spending was asked over the previous 30 days in
+[[https://www.insd.bf/sites/default/files/2021-12/EP_1994-2.pdf][EP-I (section 5)]] and 15 days in
+[[https://www.insd.bf/sites/default/files/2021-12/EP_1998-2.pdf][EP-II (section 4)]].
+Neither is EMC's repeated seven-day food module.
+EP-I's methodology also limits the composition section to permanent
+members, so a future roster cannot inherit the EMC/EHCVM membership rule.
+EP-II's ten economic regions and 1996 census enumeration-area frame
+do not establish a crosswalk to today's administrative regions or to the
+later EMC/EHCVM household identifiers.
+
+Both INSD access statements require advance written approval with a study
+plan. They specify attribution and return of research outputs and
+working material. Public reports and catalog metadata do not grant
+microdata access or permission to redistribute it through a shared cache.
+See the IHSN study and access records for [[https://catalog.ihsn.org/index.php/catalog/2100#data_access][1994]] and
+[[https://catalog.ihsn.org/catalog/2106#data_access][1998]].
+Confirm released file inventory, native keys, weights, instruments and
+permitted uses before declaring any feature.
+Keep source access status, instrument comparability and population
+coverage separate. No wave, population tag or food recall rule changes
+here. Later historical rounds are outside the acquisition ruling.
+
 * Files in Burkina_Faso/_/
 ** TODO food_items.org
 ** TODO nutrition
@@ -1097,9 +1130,11 @@ vague / round variable.  The only per-passage marks are *suffixed* copies of
 household attributes (=hhweight1= / =hhsize1= in p1, =hhweight2= in p2, ...),
 which is not a variable you can key on.  So =visit= must be *stamped per file*.
 
-*Passage 1 is the only one with a quantity grid.*  p1 fields =qachat= /
-=uachat= / =qautocons=; p2-p4 record money only (=achat=, =autocons=,
-=cadeau=).  Row and CFA totals as extracted:
+*Passage 1 is the only retained food extract with quantity and unit columns.*
+P1 contains =qachat= / =uachat= / =qautocons=; the p2-p4 extracts contain
+money (=achat=, =autocons=, =cadeau=) but no quantity or unit columns.
+This is a distinction in the released files, not in the printed forms.
+Row and CFA totals as extracted:
 
 | passage | source rows | canonical rows |  Quantity | Expenditure (CFA) |
 |---------+-------------+----------------+-----------+-------------------|
@@ -1366,11 +1401,10 @@ none"; here the quantity was NOT ASKED:
 10,259; Oignons (gousse, feuille) 7,668 of 7,672; Soumbala 7,138 of 7,190;
 Feuilles 4,821 of 4,821; Gombo 4,682 of 4,683; Pâte d'arachide 3,233 of
 3,236; Haricot 2,540 of 2,542; Beurre de Karité 1,774 of 1,774; Fruits
-1,099 of 1,099.  That is the quantity grid not being administered for those
-items -- a module-coverage fact at item grain, the same kind of fact as
-"only passage 1 fields the grid" at passage grain.  Whether the
-questionnaire skips the quantity question for them (C4) has NOT been
-checked; it is the open question behind the residual 15.9% below.
+1,099 of 1,099.  That concentration is a fact about the extract at item
+grain, not evidence of individual nonresponse.  At this checkpoint the
+printed C04 item layout had not yet been read; see the later #1442 entry
+for its comparison with the recorded quantities.
 
 *=qachat= is never 0 where =achat > 0=* (0 of 140,908 rows), so a served
 purchased 0 beside an expenditure could only be a filled null or a clipped
@@ -1723,8 +1757,8 @@ PDFs (=bfa_ehcvm1_nomenclature_vague{1,2}.pdf=) are still not held.
 
 Measured on =s16b_me_bfa2018.dta=:
 - *All 602 code-21 rows are vague 2* (0 in vague 1), against 11,425 / 11,452
-  applied rows per vague; 2,251 / 2,258 households.  So 21 is a slot the
-  vague-2 CAPI added, not part of the printed list.
+  applied rows per vague; 2,251 / 2,258 households. The released file
+  therefore carries code 21 only in Vague 2. Neither held workbook lists it.
 - When it appears, code 20 « Autres semences » falls from 649 rows (vague 1)
   to 234 (vague 2); 105 households report both 20 and 21 in vague 2.
 - 591 of the 602 are in unit code 2 (Kilogramme).
@@ -1757,6 +1791,22 @@ rows), and =crop_production= is unchanged (15,587 rows).  At the household
 an Arachide harvest.  Cache: =_/categorical_mapping.org= is a build input, so
 every Burkina hash moves.  Pinned by =tests/test_burkina_faso_seed_crop_labels.py=
 and =tests/test_burkina_faso_plot_inputs_identity.py=.
+
+*Later documentary corroboration (2026-11-28).* The public UEMOA Designer
+exports differ from the held Excel workbooks above. Annex D for the
+Q16B.02 roster in
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=286][Vague 1, PDF p.286]]
+does not list code 21. The corresponding
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=290][Vague 2, PDF p.290]]
+explicitly lists =21 Semences d'arachide= immediately before
+=20 Autres semences=. The public
+[[https://microdata.worldbank.org/catalog/4290/data-dictionary/F43][WB4290 v04 F43 dictionary]]
+for =s16bq01= still lists code 21 without a label. This supports the
+existing =Arachide= / =Seed= reading in this wave. It does not identify
+the deployed revision, bind v04 to the tracked v03 files, or identify
+which Vague 1 records in code 20 were groundnut. The original decision
+was data-validated and the historical workbook observations remain
+correct. No native records were read and no mapping or cache hash changes.
 
 
 Independent review of the identity repair at =3848778d0e8676c798883c11ea3e33fc88e8a591=
@@ -2926,11 +2976,19 @@ after the welfare file, and the =sample= hook in =2014/_/mapping.py= keeps the w
 unchanged and first, then appends one row per household the welfare file lacks.  As in
 Ethiopia, a household's item rows must agree before they are reduced, and nothing is guessed.
 
-*A gap in the hash, not fixed here.*  =local_tools._collect_file_paths_from_block= yields only
+*A gap in the hash at the time of #1464.*  =local_tools._collect_file_paths_from_block= yielded only
 the plain-string members of a =file:= list, so a member with a per-file override (the form the
-food file takes here, and =Cross_Section/...= in 2021-22) is not in =Wave._input_hash=.  A new
-release of the p1 food file would rebuild =food_acquired=, where it is a plain string, and not
-=sample=.  It is a framework matter, filed as GH #1510: 28 such entries in 9 wave files.
+food file takes here, and =Cross_Section/...= in 2021-22) was not in =Wave._input_hash=.  Updating
+the p1 food sidecar would have invalidated =food_acquired= on the ordinary cache path, because
+its declaration is a plain string, but not =sample=.  GH #1510 counted 28 such entries in nine wave files.
+
+*Resolved 2026-11-07 in PR #1601 (GH #1510).*  The dependency walker now follows the first key
+of a per-file override when that key is a string, matching =Wave.column_mapping=.  It does not interpret
+the override's variable mappings as source paths.  This covers the 2014 p1 source for =sample=
+and configured 2021-22 =Cross_Section/...= entries in the wave and country dependency hashes.
+The separate Data-relative prewarm resolver fix landed via PR #1610 (GH #1602).  Neither fix
+makes the Python script-literal scanner resolve paths built dynamically, or proves that a
+particular source release is available.
 
 *Why that file and not the logement one.*  Logement holds the same 10,800 households at
 household grain, but it has no =strate=, and the food file does.  The food file writes the
@@ -3303,6 +3361,49 @@ With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =surve
 
 *GH #1451, measured here, not served.*  The 176 bare 2018-19 rows (=Litre= / =Grand= 175, =Kg= / =Grand= 1) cannot be sized from this table: it, like the other three countries', holds =Kg= and =Litre= at =taille unique= only, and =Kg= and =Litre= stay on their labels, here too now that 2018-19 reads the table.  The 175 are =Jus de fruits= (130) and =Vinaigre /moutarde= (45), median 2.0 L, with no size-free row of the same product and unit to compare them with.  Serving them as =Litre (Grand)= needs the kg ladder to read a metric base under a size, which is =transformations.py=; see #1451.
 
+** 2026-11-28 -- GH #1451: published metric-size filters and separate weighing
+
+The own Burkina 2018–19 household Designer PDFs give the full Category
+Filters in Appendix F for spices and beverages:
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=291][Vague 1, PDF pp. 291–292]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=294][Vague 2, PDF pp. 294–295]].
+For a product present in =unitesTaillesValides=, the unit menu uses that
+product's listed units. The size menu then requires the exact product, unit
+and size combination. For a product absent from the table, the unit menu
+keeps its listed choices and the size filter looks for the selected unit
+and size across the whole lookup. The consumption size uses =7B.03b= as its
+unit. The last-purchase size uses =7B.07b= instead. The question pages for
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=109][Vague 1 (PDF pp. 109–112)]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=110][Vague 2 (PDF pp. 110–113)]]
+list category =03 Grand= before filtering. That list does not show whether
+=Grand= was offered for litres of a given product.
+
+The [[https://microdata.worldbank.org/metadata/export/4290/ddi][4290 v04 DDI]]
+lists code 101 in the consumption and purchase unit cards, F22/V770 and
+V776, with 6,054 and 4,784 occurrences but no explicit category label on
+those cards. The beverage question pages and =F54_V1743= in the 2018
+=ehcvm_nsu_conso_bfa2018= dictionary call 101 =Litre=. Size code 3 is =Grand=
+in the separate size
+cards, V771 and V777. These are marginal counts, not a unit-by-size
+cross-tabulation or a new measurement of the 176 earlier records. Product
+card V767 labels 125 as vinegar/mustard and 133 as fruit juice.
+
+The household PDFs are Designer exports generated in February 2020, not
+proof of the deployed version or of any lookup row. To adjudicate what was
+offered, obtain the exact =unitesTaillesValides= rows for the two passages,
+bound to the deployed questionnaire revision and matching release. The
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/102#page=9][separate 2016/17 NSU market instrument, PDF pp. 4 and 9]]
+records weight in grams, not category eligibility. The conversion table
+previously checked for #1452, =ehcvm_nsu_bfa2021=, supplies only size-free
+metric calibration. It is distinct from the 2018 NSU dictionary above.
+Neither a permitted =Grand= answer nor the size label itself establishes
+a physical conversion for a sized unit.
+
+Keep the ruled bare display and current conversion unchanged. A future
+display choice and a defensible size-specific factor are separate decisions.
+No survey rows, lookup payload, or calibration records were opened here.
+
+
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is
 separate from harvest s16cq12c. Its own released dictionary is 1 Epis, 2 Grain,
@@ -3349,6 +3450,38 @@ points are excluded too. Exact metadata hash checks belong to the task receipt,
 not a claim that the country was rebuilt. Ledger:
 =.coder/ledger/1482-1485-quantity-diagnostics.md=.
 
+** Published household-input form validation and campaign wording (GH #1482)
+
+The public UEMOA catalogue 43 household Designer exports for
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=182][Vague 1, PDF p.182]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=185][Vague 2, PDF p.185]]
+both ask for the household's total amount of each listed input used during
+the rainy season at Q16B.03a. The answer is decimal and its printed check
+requires a positive value. Q16B.03b separately lists gram, kilogram, tonne,
+litre and cartload (codes 1–5). The household input roster is built from
+Q16B.02. The printed Q16B2 gate uses =s16Aq00==1= and =visite2==2=, the
+latter referring to the second household visit described on PDF p.9, not
+to the Vague 2 form. Gift Q16B.07 and purchase Q16B.09 are separate
+amount/unit pairs (Vague 1 PDF pp.183–184 and Vague 2 pp.186–187).
+The Appendix B checks at Vague 1 PDF p.267 and Vague 2 p.271 relate
+reported use to positive amounts in parcel Q16A.29. They do not
+establish that Q16B.03a must equal a sum of parcel amounts.
+
+The campaign substitution in both printed exports is =2018/2019=
+([[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/98#page=6][Vague 1, PDF p.6]] and
+[[https://phmecv.uemoa.int/nada/index.php/catalog/43/download/99#page=6][Vague 2, PDF p.6]]).
+The public [[https://microdata.worldbank.org/catalog/4290/data-dictionary/F43][WB4290 v04 household input dictionary]]
+instead describes =s16bq03a= as using =2017/2018=. This is a discrepancy
+between published documents, not evidence of the campaign shown in a
+deployed instrument or a byte comparison with the library's v03 source.
+
+The inspected exports do not give a tonne-specific upper limit or scale
+rule for Q16B.03a. The dictionary's display decimals do not establish a
+storage convention. Confirm the actual fielded build and campaign binding,
+unit-specific entry instructions, and any changes before release before
+interpreting the magnitudes. Keep existing quantities and units and the
+report-only Site Q diagnostic. This check read no household records.
+
 * 2026-11-09 -- GH #1437: own2021 printed finished-harvest route confirmed
 
 Both own forms =2021-22/Documentation/Questionnaire/bfa_ehcvm2_vague1.pdf=
@@ -3380,8 +3513,9 @@ are visually checked; no as-fielded CAPI, raw/API or row-cause claim follows.
 
 * 2026-11-09 -- GH #851: column-specific declared food exposure
 
-EMC 2014 retains four seven-day expenditure asks (28 days), but only passage1
-asks quantity (7 days). The recall record now carries =Quantity: 1= under
+EMC 2014 retains expenditure from four seven-day passages (28 days), but
+the retained extract supplies quantity only for passage 1 (7 days).
+The recall record now carries =Quantity: 1= under
 =n_asks_by_column=; the module count remains four. This metadata supports only
 explicit derived-table period conversion, not a source/visit/weight change.
 =period=None= preserves the recorded data; prices have no period conversion.
@@ -3468,6 +3602,29 @@ not a household interview-status denominator.  Declared conversion cannot
 settle the unknown-household mask, and neither ask counts nor interview dates
 supply a new visit or exposure rule.  No normalization or status census ran.
 
+* 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ
+
+The official printed questionnaires for [[https://microdata.worldbank.org/index.php/catalog/2538/download/47101][passage 2 (PDF pp. 27-30)]],
+[[https://microdata.worldbank.org/index.php/catalog/2538/download/47102][passage 3 (pp. 6-9)]] and [[https://microdata.worldbank.org/index.php/catalog/2538/download/47103][passage 4 (pp. 6-9)]] include seven-day quantity and value
+questions for purchase, own production and gifts (C04-C06).
+The four exact, sidecar-verified =conso7jours_16032015.dta= headers all
+contain =achat=, =autocons= and =cadeau=, but only passage 1 contains the
+six quantity and unit columns for the three roles.
+The printed quantities therefore do not establish that answers were
+collected or released for passages 2-4.
+The existing =Quantity: 1= reflects the retained source coverage and
+does not change.
+
+The printed A13 cover in passage 2 assigns code 6 to other.  The printed
+covers in passages 3 and 4 assign code 6 to household lost and code 7 to
+other (PDF p. 1 of each).  This is a passage-4 form dictionary, not an
+authenticated mapping to the unlabelled released =res_entr4=.
+The [[https://microdata.worldbank.org/index.php/catalog/2538/download/47108][passage 4 interviewer manual (PDF p. 11)]] describes the outcome of the
+interview, not completion of each food question.
+The public catalog has no separately named household cover extract.
+The existing conflicts, incomplete carrier coverage and unknown mask
+remain held.  No carrier, denominator or household exposure is selected.
+
 * 2026-11-10 -- GH #1483 own2021 household-input candidate (source-only, inactive)
 
 The authenticated own2021 s16b header supplies22 input slots and22 labels on
@@ -3502,7 +3659,10 @@ raw used/gift/purchase answer and code is retained. All runtime/pure checks
 remain UNRUN; no native counts or API acceptance are newly established.
 Own code6 keeps the full =DAP et autres engrais inorganiques= identity;
 ROOT explicitly holds its nutrient interpretation, so the legacy2018 DAP
-fold is not extended to this wave. A separate raw-answer projection keeps
+fold is not extended to this wave. That interpretation was ruled under
+GH #1696 (2026-12-01): the label stays literal, and =nitrogen_kg= gives it
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=. A separate raw-answer projection keeps
 No/blank/unknown use answers; the public applied layer gates/refuses them
 explicitly. No existing2018 curation is changed.
 
@@ -3630,6 +3790,7 @@ of 59 code-55 lines, so 65 is the =Autre= code; since =s16c= leaves it bare it i
 =s16d='s own value label =Autre (à préciser)=, carried across by the code link (the 24 =s16d=
 code-65 records all sit with =s16c= code-65 lines), with no key, being a source label (41
 rows, red team count).  Every remaining code keeps the harvest file's own label, through =harmonize_food=.
+/Decided 2026-11-25 (GH #1723, "Align all four crop labels"): the four are served in 2018-19's spellings; see "2021-22 crop labels" at the end of this file.  The table's =served= column and the paragraph below describe the 2026-11-13 build./
 *Not decided*: whether 2021-22's =Riz= / =Niébé/Haricot= / =Voandzou (pois
 de terre)= / =Laitue (salade)= should be served in 2018-19's spellings.  As served, cowpea is
 =Niébé= in 2018-19 and =Niébé/Haricot= in 2021-22, and so in 2021-22 0 of 984 =Niébé= and 0 of
@@ -3645,10 +3806,25 @@ four =s16d= dispositions) codes on one list: codes 1-7 are labelled alike but fo
 code -- the harvest field's label first, a bare code as =Unknown [Burkina_Faso 2021-22
 UML=<code>]= -- and served through the read-path =u= table (=ehcvm.served_unit_labels=), so
 =u=, =Unit_sold= and the dispositions share one spelling: =Kilogramme= is =Kg= everywhere, as
-2018-19's is, and code 3 is =Plat Yoruba= everywhere.  An earlier build mapped =Unit_sold=
-through the country table only and served =Kilogramme= beside a =u= of =Kg=.  =Plat Yoruba=
-(2021-22) and =Plat yorouba= (2018-19) remain two spellings of one unit across waves.
+2018-19's is, and code 3 is served as =Plat Yoruba= in 2021-22.  An earlier build mapped
+=Unit_sold= through the country table only and served =Kilogramme= beside a =u= of =Kg=.
 A missing harvest unit is =Unknown=; a missing sold unit stays NA (the 2018-19 contract).
+
+*Section 16 unit code 3 names a reporting category* (GH #1723, 2026-11-27).
+Both 2018-19 household workbooks (=bfa_ehcvm1_qnr_household_excel_vague{1,2}.xls=) print
+=Plat Yoruba= for code 3 on the =S16c_Agri= unit card (cells M11/P11/S11/W11/AE11/AK11).
+The 2018-19 release labels the harvest unit =s16cq12b=
+and sale unit =s16cq16b= =Plat yorouba= (4290 F44 V1537/V1547).  The 2021-22 panel release
+labels harvest-to-date unit =s16cq16b= =Plat Yoruba= (6224 F59 V2670), and labels the
+consumed, given, sold and in-stock units =s16dq02b=, =s16dq03b=, =s16dq05b= and =s16dq13b=
+=Yorouba= (6224 F60 V2680/V2684/V2689/V2703, respectively).  The 2021-22 household forms
+(=bfa_ehcvm2_vague{1,2}.pdf=, PDF pp. 85-87, printed pp. 84-86) and the enumerator manual
+(PDF p. 128, printed p. 125) distinguish local quantity and unit from the separate kg
+estimate in Q16C.16.  These labels identify the Yoruba reporting category.  They do not
+establish a shared capacity, fill practice, conversion or stable analytical unit across
+waves.  The served spellings stay distinct.  This evidence does not apply to Section 7
+food or Section 16B input units.
+
 *"One UML list" is shown for codes 1-7 only* (red team S4).  Each of the five fields carries
 its own Stata value-label set, all five label codes 1-7 alike (but for code 3's spelling), and
 none labels a code above 7, so that a bare code means one unit in every field is an
@@ -3718,7 +3894,9 @@ Niger, whose rows were already =string= (red team delta review).
 
 *Not served, for want of a ruling that names this country*: =s16cq16c= as =Quantity_kg= (108
 rows; the #1436 survey-kg ruling is Mali's and Niger's) and =s16dq05c= as =Quantity_sold_kg=
-(1,537 sales; the 2026-11-12 sold-kg ruling names Niger and Mali).  =harvest_month= has no
+(1,537 sales; the 2026-11-12 sold-kg ruling names Niger and Mali).  /Decided 2026-12-01 (GH
+#1722, "serve both kilogram fields"): both are served; see "2021-22 crop_production: the survey
+and sold kilograms" at the end of this file./  =harvest_month= has no
 source in either file and stays NA, as in 2018-19.
 
 *Measured* cold in private roots, base =f138a3d61= against the branch at =02c716c09= (job
@@ -3867,3 +4045,179 @@ set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical co
 - *Read time.*  "Aucune stratégie" is a "did nothing" answer (=_/coping.yml=): alone it is the set,
   beside a real strategy it leaves the set and keeps its position.  2014 uses it to fill later slots
   after a strategy (146 rows): those positions are kept as recorded, per the ruling.
+
+* 2026-11-25 -- =plot_inputs= acquisition-unit spelling (GH #1740)
+
+The name-matched read-time =u= table reaches only the used-unit index.
+The two acquisition columns now use that same served vocabulary, after decoding each question against its own labels.
+Do not match the fields by numeric code.
+For example, 2018-19 code 5 means =Charrettée= for use (3,889 applied rows), but =Charrette= for purchase (132) and gift (397).
+Those reported distinctions are not folded.
+
+On the two committed s16b providers the 2018-19 and 2021-22 builders emit 22,877 and 12,223 applied rows.
+Before this change, the shared observed units had the same spellings within each role across waves, but the used index served =Kg= while both acquisition fields served =Kilogramme=.
+The only changed cells are purchase 5,197 and gift 331 in 2018-19, and purchase 1,122 and gift 53 in 2021-22.
+All are affirmative answers with positive quantities.
+Quantities, flags, missing values, 2021 raw operands and the used-unit index are unchanged.
+This does not harmonize carts or sacks, change the 2021 panel-only coverage, or add parcel allocation.
+
+* 2026-11-25 -- 2021-22 crop labels: codes 3, 8, 9 and 27 served in 2018-19's spelling (GH #1723)
+
+*Ruling (@ligon, 2026-11-25): "Align all four crop labels".*  It answers the "Not decided"
+paragraph of the 2026-11-13 section above for the crops, and only for them.  2021-22
+=crop_production= now serves:
+
+| code | =s16c= label (decoded) | served before | served now | =s16d= label / 2018-19 |
+|------+--------------------------+--------------------------+-----------+-----------|
+|    3 | Riz                      | Riz                      | Riz Paddy | Riz Paddy |
+|    8 | Niébé/Haricot            | Niébé/Haricot            | Niébé     | Niébé     |
+|    9 | Voandzou (pois de terre) | Voandzou (pois de terre) | Voandzou  | Voandzou  |
+|   27 | Laitue (salade)          | Laitue (salade)          | Laitue    | Laitue    |
+
+*Where and how.*  =2021-22/_/mapping.py= =CROP_DISPLAY_ALIASES=, applied by
+=_crop_display_aliases= inside =_crop_label_table=: after =derive_crop_code_label= has chosen
+the code's label (the registered selection, unchanged), before =harmonize_food= (which passes
+the four words through, as it does for 2018-19's own labels).  That table is the only place
+a 2021-22 crop label is made: the builder and the four =inputs_= helpers read it through
+=_crop_tables=, so served rows and =derivation_inputs= agree by construction.  The builder
+still matches sales, attaches dispositions and stamps =Derivation= on the CODE and writes the
+label last, so no join, quantity, sale, key or row can move.
+
+*An alias is bound to code AND label.*  It applies only where the code decodes to the
+left-hand word.  The same word on another code is left alone; a code the file does not hold
+is skipped; a code already decoding to the served word is unchanged.  A bound code that
+decodes to any other word, or that =s16d= labels with a third word, is refused
+(=CropAliasError=): passing it through unaliased would split the crop across waves again
+without a signal.  An alias whose served word is the decoded or native label of a different
+code in either file, or that =harmonize_food= would fold onto another code, is refused too,
+so the lookup cannot become many-to-one.  55, 58, 64 and 65 keep their 2026-11-13 handling
+and may not be aliased.
+
+*Not a registered derivation.*  The served word is =s16d='s own value label of the same
+code (the 2026-11-13 table), as code 65's is; no value is computed and the rows carry no new
+key.  =_/derivations.yml= =crop-code-from-roster-text= names the alias in its rule text.
+
+*What it does not touch.*  =plot_inputs= and its seed crops (=harmonize_seed_crop=, GH #1119,
+already =Riz Paddy= and =Niébé=); the raw labelled answers in =derivation_inputs= (=s16cq04=,
+=s16dq01= as read); =u=, =Unit_sold= and code 3's =Plat Yoruba= (below); the #1740 plot-input
+unit spellings; 2018-19 and 2014; =_/categorical_mapping.org= (its =Riz= row of
+=harmonize_food= is a food key shared with =food_acquired=, which is why the alias is not
+there).
+
+*A seed need not have a harvest.*  The alias makes the rice and cowpea seed slots spell
+their crop as the harvest does, which is what a =(t, i, crop)= comparison needs.  It does
+not make every seed row find a harvest row, and that is not a defect to chase: =s16b= is
+household x input with no parcel axis, a household can hold or buy seed for a crop it then
+does not plant or that s16c does not list, 2018-19 itself matches 2,097 of 2,156 cowpea and
+525 of 532 rice seed rows, and the catch-all seed slots (=Autre céréale=, =Autre tubercule=,
+=Autre crop=, rubber/teak) match none in either wave by design.  The 2021-22 counts after
+this change (0 of 984 and 0 of 291 before it) are *not measured here*: no source was read in
+this change.
+
+*Still two spellings, by this ruling's own scope*: unit code 3, =Plat Yoruba= (2021-22) and
+=Plat yorouba= (2018-19).  A cross-wave unit panel still splits on it.  Tracked on #1723's
+unit-only residual.
+
+*Verification state.*  Source-free only: synthetic label sets in
+=tests/test_burkina_faso_2021_crop_production.py= (the four aliases, the binding, the
+refusals, 55/58/64/65 unchanged, one table for every reader).  That the held =s16c= decodes
+3, 8, 9 and 27 to exactly these byte strings rests on the 2026-11-13 measurement above; if
+it does not, the build refuses rather than serving the old word.  No build, row count or
+release check was run.  Cache: =2021-22/_/mapping.py= and the wave script are build inputs,
+so one Burkina re-warm; no other country, no framework fingerprint.  Ledger:
+=.coder/ledger/1723-burkina-crop-display-aliases.md=.
+
+* 2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)
+
+*Ruling (@ligon, 2026-12-01): "serve both kilogram fields".*  2021-22 =crop_production= now
+serves =s16cq16c= as =Quantity_kg= and =s16dq05c= as =Quantity_sold_kg=, both TOTALS, both read
+as Mali's and Niger's are (GH #1436; GH #1560 / PR #1711).  It answers the "Not served"
+paragraph of the 2026-11-13 section.  2018-19 is untouched: there the name =s16cq16c= is the
+SOLD product's state (the 2026-11-07 entry), so the wiring is in =2021-22/_/crop_production.py=
+only.
+
+*The held release, checked before wiring.*  6224, v01 by content (the #1276 ruling of the same
+day keeps it): =s16c_me_bfa2021.dta= (md5 =98820dee...=, 9,594 rows) and =s16d_me_bfa2021.dta=
+(md5 =0e53576e...=, 7,767 rows).  The public 6224 DDI (v06) gives the same case counts and the
+same minimum and maximum for both variables (F59 V2672: 0 / 27,000; F60 V2691: 0 / 192,000),
+and declares no category, valid or invalid range for either.  Neither variable carries a
+value label in the file.
+
+| variable | universe | answered | > 0 | 0 (no answer) | code 9999 | served | kg |
+|----------+----------+----------+-----+---------------+-----------+--------+----|
+| =s16cq16c= | 8,476 crop lines | 116 | 108 | 8, each beside a positive =s16cq16a= | none | 108 | 75,417 |
+| =s16dq05c= | 1,548 sales (6,603 crop records) | 1,548, and 0 off a sale | 1,537 | 11, each on a sale | 4 | 1,533 | 1,827,152.8 |
+
+- *Eligibility is #1711's.*  A 0 is no answer, not a harvest or sale of nothing: NA
+  (=data_info.yml=, =Quantity_kg= / =Quantity_sold_kg= notes).  For the harvest, a 0 beside a
+  positive quantity (8 lines).  For the sale, a 0 on a sale, a record with a positive sold
+  quantity or a positive value (11 sales, every one with a positive value): 9 of them sit
+  beside a positive sold quantity, Mali's and Niger's wording, and 2 beside a sold quantity
+  coded 9999, itself NA (below), whose value still makes them sales.  No answer is negative.
+- *9999 is the module's "don't know" code, NA in every =s16d= quantity* (ruling @ligon
+  2026-12-01, "Mask 9999 throughout s16d"; the treatment of Niger's ruled 9999, 2026-11-12,
+  "Sold-kg details" (b)).  Neither the file nor the DDI labels it.  It is on =s16dq02a=
+  (consumed, 17 records; the DDI's maximum for the field is 9999), =s16dq03a= (given, 2),
+  =s16dq05a= (sold, 3), =s16dq05c= (sold kg, 4) and =s16dq18= (the expected unit PRICE, 16, read
+  by no builder).  =s16dq13a= and =s16dq17a=, the other quantities, and the values =s16dq06=
+  and =s16dq10= hold none.  The quantities are the DDI's continuous two-decimal
+  "quantité" answers and the kg (=mapping.S16D_QUANTITIES=); each is read through one mask
+  (=mapping.S16D_CODES=, one value to remove to reverse it).  The sold kg at 9999 would be
+  9999 kg sold as 20 or 5 Yorouba plates, 4 Tine or 5 of bare UML 31, worth 7,500 to 20,000
+  FCFA, where a Yorouba sale is a median 3 kg per plate; the column's next value down is
+  8,000.  =s16cq16c= holds no all-nines value and is served as recorded.
+- *What the mask serves.*  =Quantity_sold= is NA on the 3 coded sales (=Aubergine= and two
+  =Tomate=, all sold in =Unité=), which stay sales by their value; =Value_sold= and =Unit_sold=
+  are unchanged.  A household-crop with a coded disposition (18 records) gets no
+  =harvest-from-dispositions= total, because a sum missing a part is not the harvest: that
+  removes 3 totals, 9,999 and 10,003 =Unité= of =Coton= and 19,998 =Unité= of =Aubergine=,
+  each on a single line, which keeps its row with no =Quantity=, =u= back to =Unknown= and the
+  key dropped (3,958 -> 3,955 totals).  Masking the code and summing the other dispositions
+  would instead have derived 14 new totals, each missing a part the household reported.
+- *Every positive harvest kilogram is on an unfinished line with a recorded quantity* (0 on the
+  7,663 finished lines, 0 without =s16cq16a=), so all 108 keep =harvest-to-date=: the kilograms
+  cover what =Quantity= covers, the part harvested so far.  The builder refuses unfinished
+  kilograms without that key.  None is on a =harvest-from-dispositions= row.
+- *The sold kilograms ride with the sale.*  1,318 on the sale's single line and 215 on
+  =Farm-level= rows; the 15 sales without one are the 11 zeros and the 4 codes (2 of them
+  =Farm-level=).  =s16dq05c= is answered on no record that is not a sale.
+
+*Keys.*  =Burkina_Faso::crop_production::survey-kg-estimate= on the 108 =Quantity_kg= rows and
+=::sold-kg-estimate= on the 1,533 =Quantity_sold_kg= rows (21 rows carry both), the keys Mali and
+Niger carry, registered in =_/derivations.yml= with =inputs= callables in
+=2021-22/_/mapping.py=.  =harvest-to-date= now lists =Quantity_kg= and =s16cq16c=, and
+=hh-crop-sale-single-row= lists =Quantity_sold_kg= and =s16dq05c=.
+
+*What the totals look like.*  =s16cq16c= reads a median 90 kg per =Sac gros=, 50 per =Sac
+moyen=, 3 per =Plat Yoruba= and 12.5 per =Tine=; no positive answer is on a =Kilogramme= line.  =s16dq05c=
+equals the sold quantity on 224 of the 242 positive =Kilogramme= sales, and reads a median 100
+kg per =Sac gros=, 50 per =Sac moyen= and 3 per =Yorouba=.  Of the 18 =Kilogramme= sales that
+differ, several look like the wrong unit (1,000 kg of cotton sold as 1 kg; 320 kg of cowpea as
+192,000 kg).  Served as recorded, like every total: Site Q, report-only, names 4 sold rows on
+the candidate frame (=Sésame= 44,000 kg high; three =Coton= 1 kg low) and no =Quantity_kg= row.
+
+*Consumers, measured.*  =harvest_kg= reads =Quantity_kg= first (=survey_kg=): 2021-22 goes from
+586 to 694 rows (+108, none removed, no other value changed), 831,367.2 to 906,784.2 kg (+75,417);
+the 108 are lines in units the =metric= rung cannot weigh (=Sac gros= 44, =Plat Yoruba= 23,
+=Sac moyen= 21, =Autres= 7, bare UML 8 and 9 on 8, =Tine= 4, =Unité= 1), so =kg_survey_off_label=
+sizes none of them.  =yield_kg= 2021-22 goes from 506 to 610 rows (=on='parcel'= and
+=on='plot'= alike).  2018-19 =harvest_kg= (1,606) and =yield_kg= (1,485) do not move.  The
+added rows are PARTIAL harvests over the whole plot's area, keyed =harvest-to-date=: not
+yields.  =Quantity_sold_kg= has no automatic consumer: =median_price_valuation= takes it only
+as an explicit =kg_qty=.  Its price-support effect is not measured here.
+
+*Measured* cold and warm in private roots, base =44a92158d= against =ee83d15b0=: 24,705 rows
+before and after, 9,118 in 2021-22.  2018-19 is =assert_frame_equal= to base once the two new
+columns (all NA there) are dropped.  In 2021-22, against base on the index without =u=: =u= and
+=Quantity= move on the 3 coded totals, =Quantity_sold= on the 3 coded sales, and =Derivation=
+on 1,621 rows (a kilogram key added on 1,620; =harvest-from-dispositions= removed on the 3, one
+of which then carries no key); no other value moves.  The kilogram columns, =harvest_kg= and
+=yield_kg= are the same with and without the s16d mask (=26f987d15= against =ee83d15b0=): the
+three =Unité= totals had no kilogram factor.  =Feature('crop_production')(['Burkina_Faso'])=
+assembles, 24,705 rows.  =tests/test_burkina_faso_2021_crop_kg.py= reads each column against
+its source line by line, and each sale one to one by (grappe, menage, crop code).
+
+*Cache.*  =2021-22/_/mapping.py= and =_/data_scheme.yml= are build inputs: all 25 Burkina
+country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 2014 wave hash,
+and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
+Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.

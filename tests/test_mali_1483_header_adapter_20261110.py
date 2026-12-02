@@ -485,8 +485,15 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     if duplicate:
         raw = pd.concat([raw.iloc[[0]], raw.iloc[[0]]], ignore_index=True)
     reads, writes = [], []
+    # GH #1696: 2018-19 also reads its own s16a parcel module (decoded) and
+    # appends parcel rows; invented stand-ins keep this control provider-free.
+    parcel_source, parcel_rows, parcel_reads = object(), object(), []
 
     def getter(path, *, convert_categoricals):
+        if wave == '2018-19' and path == '../Data/s16a_me_mli2018.dta':
+            assert convert_categoricals is True
+            parcel_reads.append(path)
+            return parcel_source
         assert path == '../Data/s16b_me_mli' + year + '.dta'
         assert convert_categoricals is False
         reads.append(path)
@@ -496,9 +503,18 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         assert path == 'plot_inputs.parquet'
         writes.append(frame.copy(deep=True))
 
+    def parcels(source, got_wave):
+        assert source is parcel_source and got_wave == wave
+        return parcel_rows
+
+    def combine(household, got_parcels):
+        assert got_parcels is parcel_rows
+        return household
+
     path = COUNTRY / wave / '_/plot_inputs.py'
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
-        'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave})
+        'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
+        'ehcvm_parcel_inorganic_inputs': parcels, 'ehcvm_plot_inputs_with_parcels': combine})
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
@@ -509,26 +525,46 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         expected = module.s16b_plot_inputs_for_wave(raw, wave, household_id=formatters[wave])
         pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
         assert writes[0].attrs == expected.attrs
+    # s16b refuses a repeated key before s16a is read; otherwise 2018-19 reads it once.
+    assert parcel_reads == (['../Data/s16a_me_mli2018.dta']
+                            if wave == '2018-19' and not duplicate else [])
     assert reads == ['../Data/s16b_me_mli' + year + '.dta']
 
 
-def test_full_dap_catchall_does_not_match_current_production_nutrient_share(adapter):
+def test_full_dap_catchall_takes_the_ruled_dap_share_under_its_own_literal_key(adapter):
+    # Re-pinned 2026-12-01 under the GH #1696 ruling ("Keep the pure-DAP 0.18 N
+    # treatment"; where the label stays literal, the DAP basis applies "as a
+    # documented derivation").  Until then this test pinned the reserved hold:
+    # the literal label matched no share.  The served label is still literal
+    # and still never normalises to pure DAP; it reaches DAP's 0.18 only through
+    # its own exact key, which an assumption record names.
     module, _ = adapter
     path = ROOT / 'lsms_library/transformations.py'
     tree = ast.parse(path.read_text(encoding='utf-8'))
-    content = next(ast.literal_eval(node.value) for node in tree.body
-                   if isinstance(node, ast.Assign)
-                   and any(isinstance(t, ast.Name) and t.id == '_NITROGEN_CONTENT' for t in node.targets))
+
+    def constant(name):
+        return next(ast.literal_eval(node.value) for node in tree.body
+                    if isinstance(node, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == name for t in node.targets))
+
+    content = constant('_NITROGEN_CONTENT')
+    assumed = constant('_ASSUMED_NITROGEN_SHARES')
     organic = next(node for node in tree.body if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == '_ORGANIC_INPUT_PATTERN' for t in node.targets))
     ns = {'pd': pd, 're': re}
     exec(compile(ast.Module(body=[organic], type_ignores=[]), str(path), 'exec'), ns)
     ns = _extract(path, ['_normalise_input_label', '_nitrogen_shares'], ns)
     label = module.PUBLIC_LABELS['DAP et autres engrais inorganiques'][0]
+    assert label == 'DAP et autres engrais inorganiques'
+    candidates = ns['_normalise_input_label'](label)
+    assert not {'dap', 'dap fertilizer'}.intersection(candidates)
+    key = next(k for k in candidates if k in content)
+    assert key == 'dap et autres engrais inorganiques'
+    assert assumed[key]['assumed_as'] == 'dap'
+    assert assumed[key]['basis'] == 'modelling-choice'
     shares, tally = ns['_nitrogen_shares'](pd.Series([label, 'DAP', 'NPK']), content)
-    assert pd.isna(shares.iloc[0])
-    np.testing.assert_array_equal(shares.iloc[1:].to_numpy(), np.array([0.18, 0.17]))
-    assert tally['unmatched_labels'] == {label: 1}
+    np.testing.assert_array_equal(shares.to_numpy(), np.array([0.18, 0.18, 0.17]))
+    assert tally['unmatched_labels'] == {}
 
 
 @pytest.mark.parametrize('wave', ['2018-19', '2021-22'])

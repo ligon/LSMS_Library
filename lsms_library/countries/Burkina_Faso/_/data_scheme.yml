@@ -227,7 +227,27 @@ Data Scheme:
     # `unresolved_observation`.
     index: (t, i, plot_id, crop, u, condition, production_obs)
     Quantity: float
+    # Quantity_kg (GH #1722, ruling @ligon 2026-12-01) is the survey's own kilograms for
+    # the line, a TOTAL and not a factor: 2021-22 s16cq16c ("Estimation Quantite totale
+    # UML en kg"), on the 108 lines that state more than 0 kg (a 0 beside a positive
+    # s16cq16a is NA), keyed survey-kg-estimate.  Every one is an unfinished line, so it
+    # covers what Quantity covers there and carries harvest-to-date too.  NA on a derived
+    # harvest and in 2018-19, whose s16cq16c is the SOLD product's state.  harvest_kg
+    # reads it first (survey_kg).
+    Quantity_kg:
+      type: float
+      optional: true
     Quantity_sold: float
+    # Quantity_sold_kg (GH #1722, ruling @ligon 2026-12-01; Mali's and Niger's "Treat 2021
+    # as totals") is the sale's kilograms, a TOTAL read literally: 2021-22 s16dq05c, NA on
+    # the module's code 9999 (NA in every s16d quantity, ruling 2026-12-01, Quantity_sold
+    # included) and on a 0 on a sale.  It rides with
+    # the sale, on the single line or the Farm-level row, keyed sold-kg-estimate.  NA in
+    # 2018-19.  Not a factor per sold unit, and nothing reads it by default:
+    # median_price_valuation takes it only as an explicit kg_qty.
+    Quantity_sold_kg:
+      type: float
+      optional: true
     Value_sold: float
     # THE SALE HAS ITS OWN UNIT (GH #824; Niger 2018-19 precedent).  `u` is
     # the HARVEST unit (s16cq12b); s16cq16b records the unit of the sold

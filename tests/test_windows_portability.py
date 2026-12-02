@@ -80,8 +80,19 @@ def _default_encoding_calls(path: Path) -> list[tuple[int, str]]:
                 f = child.func
                 is_open = isinstance(f, ast.Name) and f.id == "open"
                 is_text = isinstance(f, ast.Attribute) and f.attr in _TEXT_METHODS
+                # importlib.metadata reads installed RECORD as UTF-8 itself
+                # and has no encoding argument. This is not Path.read_text.
+                is_record = (
+                    path == PKG / "source_access.py" and name == "_wheel_manifest"
+                    and isinstance(f, ast.Attribute) and f.attr == "read_text"
+                    and isinstance(f.value, ast.Name) and f.value.id == "distribution"
+                    and len(child.args) == 1 and isinstance(child.args[0], ast.Constant)
+                    and child.args[0].value == "RECORD" and not child.keywords
+                )
                 has_enc = any(kw.arg == "encoding" for kw in child.keywords)
-                if (is_open and not _is_binary_mode(child) and not has_enc) or (is_text and not has_enc):
+                if (is_open and not _is_binary_mode(child) and not has_enc) or (
+                    is_text and not has_enc and not is_record
+                ):
                     hits.append((child.lineno, name))
             visit(child, name)
 

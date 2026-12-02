@@ -622,23 +622,26 @@ accented cover labels pass through unchanged.
 # a synthetic `Code` per slot (identical across waves, hence one shared
 # column), and this table maps it to the canonical Preferred Label.  The
 # Code IS the cross-wave join key; both EACI waves emit every slot.
+# EHCVM 2018-19 emits only `inorganic_fertilizer`, for its s16a parcel
+# use answer (GH #1696); its parcel type rows and its s16b Farm-level
+# rows carry s16b's own public labels and no Code here.
 #+name: harmonize_input
-| Code                 | Preferred Label         | 2014-15 | 2017-18 |
-|----------------------+-------------------------+---------+---------|
-| seed                 | Seed                    | x       | x       |
-| urea                 | Urea                    | x       | x       |
-| dap                  | DAP                     | x       | x       |
-| npk                  | NPK                     | x       | x       |
-| other_inorganic      | Other inorganic         | x       | x       |
-| manure               | Manure                  | x       | x       |
-| compost              | Compost                 | x       | x       |
-| other_organic        | Other organic           | x       | x       |
-| pesticide            | Pesticide               | x       | x       |
-| fungicide            | Fungicide               | x       | x       |
-| herbicide            | Herbicide               | x       | x       |
-| other_phytosanitary  | Other phytosanitary     | x       | x       |
-| inorganic_fertilizer | Inorganic Fertilizer?   | x       | x       |
-| phytosanitary        | Phytosanitary products? | x       | x       |
+| Code                 | Preferred Label         | 2014-15 | 2017-18 | 2018-19 |
+|----------------------+-------------------------+---------+---------+---------|
+| seed                 | Seed                    | x       | x       | ---     |
+| urea                 | Urea                    | x       | x       | ---     |
+| dap                  | DAP                     | x       | x       | ---     |
+| npk                  | NPK                     | x       | x       | ---     |
+| other_inorganic      | Other inorganic         | x       | x       | ---     |
+| manure               | Manure                  | x       | x       | ---     |
+| compost              | Compost                 | x       | x       | ---     |
+| other_organic        | Other organic           | x       | x       | ---     |
+| pesticide            | Pesticide               | x       | x       | ---     |
+| fungicide            | Fungicide               | x       | x       | ---     |
+| herbicide            | Herbicide               | x       | x       | ---     |
+| other_phytosanitary  | Other phytosanitary     | x       | x       | ---     |
+| inorganic_fertilizer | Inorganic Fertilizer?   | x       | x       | x       |
+| phytosanitary        | Phytosanitary products? | x       | x       | ---     |
 
 # harmonize_species — the animal-identity (`animal` index level) taxonomy
 # for livestock (GAP 4, parity loop).  Source: the EACI livestock roster

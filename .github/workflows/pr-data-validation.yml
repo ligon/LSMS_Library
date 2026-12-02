@@ -60,7 +60,7 @@ jobs:
         id: event
         run: |
           # BEGIN_PR_DATA_EVENT_GATE
-          python3 - <<'PY'
+          python3 -I -S -B - <<'PY'
           import json
           import os
           import re
@@ -143,16 +143,16 @@ jobs:
           REQUEST_MODE: ${{ needs.classify.outputs.mode }}
         run: |
           # BEGIN_PR_DATA_RESULT_GATE
-          python3 - <<'PY'
+          python3 -I -S -B - <<'PY'
           import os
 
 
           def guard_mode(result, mode):
               """Only a successful 'validate' classification may proceed (GH #1714).
 
-              The later steps carry no conditions of their own: a failure here
-              stops them and fails the required check, and there is no path to
-              a green pr-data-validation that skips the data steps.
+              A failure here stops checkout and both validation routes.
+              The final verdict insists that the selected route completes,
+              so neither a refusal nor a skip can return green.
               """
               if result != 'success' or mode != 'validate':
                   raise ValueError('Event classification failed; no data validation claimed')
@@ -174,17 +174,82 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Verify synthetic merge and both event parents
+        id: route
+        shell: bash
         env:
           EXPECTED_MERGE: ${{ github.sha }}
           EXPECTED_HEAD: ${{ needs.classify.outputs.head }}
           EXPECTED_BASE: ${{ needs.classify.outputs.base }}
-        run: python3 .github/scripts/pr_data_checkout.py
+        run: |
+          # Only the event base can authorize the lighter lane. The first
+          # rollout therefore takes the existing full native route.
+          umask 077
+          [[ "$EXPECTED_BASE" =~ ^[0-9a-f]{40}$ ]]
+          policy=$(mktemp -d "$RUNNER_TEMP/pr-data-policy.XXXXXXXX")
+          git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_data_checkout.py" > "$policy/pr_data_checkout.py"
+          python3 -I -S -B "$policy/pr_data_checkout.py"
+          checkout_status=$(git --no-optional-locks --no-replace-objects status --porcelain --untracked-files=all)
+          test -z "$checkout_status"
+
+          policy_entry=$(git --no-replace-objects ls-tree "$EXPECTED_BASE" -- .github/scripts/pr_docs_lane.py)
+          if [ -z "$policy_entry" ]; then
+            mode=full
+          else
+            [[ "$policy_entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]\.github/scripts/pr_docs_lane\.py$ ]]
+            git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_docs_lane.py" > "$policy/pr_docs_lane.py"
+            receipt=$(python3 -I -S -B "$policy/pr_docs_lane.py" "$PWD" "$EXPECTED_MERGE" "$EXPECTED_BASE" "$EXPECTED_HEAD")
+            mode=$(jq -er --arg merge "$EXPECTED_MERGE" --arg base "$EXPECTED_BASE" --arg head "$EXPECTED_HEAD" '
+              select(.tested_source == {merge:$merge,base:$base,head:$head})
+              | .mode | select(. == "docs" or . == "full")
+            ' <<< "$receipt")
+          fi
+
+          case "$mode" in docs|full) ;; *) exit 1 ;; esac
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+          printf 'Exact checkout validation route: %s\n' "$mode"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install Poetry
         run: pip install poetry
+      - name: Install locked docs and test dependencies
+        id: docs_dependencies
+        if: ${{ steps.route.outputs.mode == 'docs' }}
+        run: poetry install --no-root --with docs
+      - name: Run credential-free strict documentation recipe
+        id: docs_recipe
+        if: ${{ steps.route.outputs.mode == 'docs' }}
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          umask 077
+          start=$(date +%s)
+          private=$(mktemp -d "$RUNNER_TEMP/docs-gate.XXXXXXXX")
+          mkdir -p "$private"/{home,config,data,cache,tmp}
+          locked_python=$(poetry env info --executable)
+          test -x "$locked_python"
+          env -i HOME="$private/home" TMPDIR="$private/tmp" \
+            PATH="$(dirname "$locked_python"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
+            PYTHONPATH="$PWD" PYTHONDONTWRITEBYTECODE=1 LSMS_SKIP_AUTH=1 \
+            LSMS_CONFIG_DIR="$private/config" LSMS_DATA_DIR="$private/data" \
+            XDG_CACHE_HOME="$private/cache" AWS_EC2_METADATA_DISABLED=true \
+            OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 LSMS_BUILD_WORKERS=1 \
+            LOCKED_PYTHON="$locked_python" DOCS_SITE="$private/site" /bin/bash -euc '
+              "$LOCKED_PYTHON" -c "from pathlib import Path; import lsms_library as ll; assert Path(ll.__file__).resolve() == Path.cwd() / \"lsms_library/__init__.py\""
+              "$LOCKED_PYTHON" -m pytest -q tests/test_api_discoverability.py
+              "$LOCKED_PYTHON" scripts/api_surface_audit.py --strict
+              "$LOCKED_PYTHON" -m mkdocs build --strict --site-dir "$DOCS_SITE"
+              test -f "$DOCS_SITE/index.html"
+              test -f "$DOCS_SITE/guide/feature/index.html"
+              test -f "$DOCS_SITE/api/country/index.html"
+            '
+          checkout_status=$(git status --porcelain)
+          test -z "$checkout_status"
+          printf 'docs_recipe_elapsed_seconds=%s rendered_pages=%s\n' \
+            "$(($(date +%s)-start))" "$(find "$private/site" -type f -name index.html | wc -l)"
       - name: Install dependencies
+        id: native_dependencies
+        if: ${{ steps.route.outputs.mode == 'full' }}
         run: poetry install --no-root
       # GH #1031: the USER-CONFIG path (`config.s3_creds_path()`), as in the
       # Windows job, so this run exercises what a user has: no
@@ -193,6 +258,8 @@ jobs:
       # in tests/conftest.py use.  `config.py` is loaded BY FILE so writing
       # the file does not run the package's import-time auth flow.
       - name: Configure S3 read credentials
+        id: native_credentials
+        if: ${{ steps.route.outputs.mode == 'full' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
@@ -213,12 +280,16 @@ jobs:
       # Fail loudly rather than let ~4,250 `requires_s3` tests skip and report
       # green, which is what a credential the gate cannot see would do.
       - name: Assert the requires_s3 gate is open
+        id: native_reader
+        if: ${{ steps.route.outputs.mode == 'full' }}
         run: >-
           poetry run python -c "import importlib.util as u;
           s = u.spec_from_file_location('c', 'tests/conftest.py'); m = u.module_from_spec(s);
           s.loader.exec_module(m);
           assert m.aws_creds_available(), 'requires_s3 tests would be SKIPPED: no reader credentials'"
       - name: Build Uganda tables
+        id: native_prebuild
+        if: ${{ steps.route.outputs.mode == 'full' }}
         working-directory: lsms_library/countries/Uganda/_
         run: >-
           python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
@@ -229,6 +300,8 @@ jobs:
       # the invariance test compares. Run that normal path before xdist starts,
       # so test scheduling cannot decide which of the two stages it reads.
       - name: Finalize Uganda shocks cache for invariance
+        id: native_finalize
+        if: ${{ steps.route.outputs.mode == 'full' }}
         working-directory: lsms_library/countries/Uganda/_
         run: >-
           python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
@@ -236,6 +309,8 @@ jobs:
           "import lsms_library as ll; ll.Country('Uganda').shocks()"
         timeout-minutes: 15
       - name: Run full test suite
+        id: native_recipe
+        if: ${{ steps.route.outputs.mode == 'full' }}
         # Capture both streams before Poetry/pytest starts. Assertion rewriting,
         # explicit messages, warnings and plugins can all contain row values;
         # flags alone do not form the public-output boundary. The wrapper emits
@@ -248,3 +323,45 @@ jobs:
           poetry run pytest -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
           --durations=25 --junitxml={junit}
+      - name: Require the selected validation route to have succeeded
+        if: ${{ always() }}
+        shell: bash
+        env:
+          ELIGIBILITY: ${{ steps.guard.outcome }}
+          EXACT_ROUTE: ${{ steps.route.outcome }}
+          ROUTE: ${{ steps.route.outputs.mode }}
+          DOC_DEPENDENCIES: ${{ steps.docs_dependencies.outcome }}
+          DOC_RECIPE: ${{ steps.docs_recipe.outcome }}
+          DATA_DEPENDENCIES: ${{ steps.native_dependencies.outcome }}
+          DATA_CREDENTIALS: ${{ steps.native_credentials.outcome }}
+          DATA_READER: ${{ steps.native_reader.outcome }}
+          DATA_PREBUILD: ${{ steps.native_prebuild.outcome }}
+          DATA_FINALIZE: ${{ steps.native_finalize.outcome }}
+          DATA_RECIPE: ${{ steps.native_recipe.outcome }}
+        run: |
+          # BEGIN_PR_DATA_ROUTE_VERDICT
+          python3 -I -S -B - <<'PY'
+          import os
+
+
+          def require_route(eligibility, exact_route, mode, docs, native):
+              if eligibility != 'success' or exact_route != 'success':
+                  raise ValueError('PR validation did not establish an eligible exact checkout')
+              if (mode == 'docs' and docs == ('success',) * 2 and native == ('skipped',) * 6
+                      or mode == 'full' and native == ('success',) * 6 and docs == ('skipped',) * 2):
+                  return True
+              raise ValueError('The selected PR validation route did not complete exactly')
+
+
+          if __name__ == '__main__':
+              e = os.environ
+              try:
+                  require_route(e.get('ELIGIBILITY'), e.get('EXACT_ROUTE'), e.get('ROUTE'),
+                                tuple(e.get(k) for k in ('DOC_DEPENDENCIES', 'DOC_RECIPE')),
+                                tuple(e.get(k) for k in ('DATA_DEPENDENCIES', 'DATA_CREDENTIALS', 'DATA_READER',
+                                                         'DATA_PREBUILD', 'DATA_FINALIZE', 'DATA_RECIPE')))
+              except ValueError as error:
+                  raise SystemExit(str(error))
+              print('Exact PR validation route completed: ' + e['ROUTE'])
+          PY
+          # END_PR_DATA_ROUTE_VERDICT

@@ -19,8 +19,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
@@ -49,23 +47,10 @@ def test_kwarg_list_is_read_from_source_not_hardcoded():
 
 def test_generated_data_methods_page_is_current():
     """The committed page matches what the generator produces now."""
-    page = REPO / "docs" / "guide" / "data-methods.md"
-    assert page.exists(), "docs/guide/data-methods.md missing; run `make docs-gen`"
-    before = page.read_text()
-    proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "gen_data_method_docs.py")],
-        cwd=REPO, capture_output=True, text=True,
-        env={**__import__("os").environ, "PYTHONPATH": str(REPO)},
+    subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "gen_data_method_docs.py"), "--check"],
+        cwd=REPO, check=True,
     )
-    if proc.returncode != 0:
-        pytest.skip(f"generator could not run here: {proc.stderr[-300:]}")
-    after = page.read_text()
-    if before != after:
-        page.write_text(before)  # leave the tree as we found it
-        pytest.fail(
-            "docs/guide/data-methods.md is stale relative to the docstrings in "
-            "country.py.  Run `make docs-gen` and commit the result."
-        )
 
 
 def test_every_skill_is_named_in_agents_md():

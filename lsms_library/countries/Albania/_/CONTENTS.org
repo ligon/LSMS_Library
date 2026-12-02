@@ -688,3 +688,16 @@ is a district CODE (36 values), 2003 is STRATUM (16), 2004 is a district NAME (3
 declared but only extractable for 2002 and 2005 -- the 2003 and 2004 sources carry
 no urban/rural column at all.  ~Feature('cluster_features')~ therefore stacks four
 different meanings of "Region" into one column.
+
+* Sample producer handoff under a shared cache (GH #1748)
+  :PROPERTIES:
+  :Recorded: 2026-11-29
+  :END:
+
+All six declared sample waves use wave scripts, with no Albania sample Makefile or country compiler.
+On a cold Country request, the framework invokes those scripts through its legacy wave fallback and each script publishes a hashless wave parquet.
+A concurrent Country rebuild on the same data root can evict that pathname after the first producer writes it but before its parent discovers the result.
+On the protected #1876 code, an offline replay of the six actual scripts with invented operands and that interleaving left the first request with five waves.
+The unforced run returned all six.
+This establishes an output-handoff failure mode, not the identity of the missing wave or cause in either hosted job.
+The coverage expectation and Albania's sample membership, weights, and cluster conventions are unchanged.
