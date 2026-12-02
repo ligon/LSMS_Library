@@ -79,8 +79,8 @@ from lsms_library.feature import (
     _DERIVED_SOURCE,
 )
 from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
-from lsms_library.build_transforms import GrainConflictWarning
-from lsms_library.country import GrainCollapseWarning, grain_reports
+from lsms_library.build_transforms import GrainConflict, GrainConflictWarning
+from lsms_library.country import GrainCollapseError, GrainCollapseWarning, grain_reports
 from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
 from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
 
@@ -335,8 +335,31 @@ def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], s
             with quantity_audit._site_q_strict_audit_summary():
                 result = fn()
         except Exception as e:  # noqa: BLE001 - sweep must continue
-            err = f"{type(e).__name__}: {e}"
+            if isinstance(e, _WITHHELD_ERRORS):
+                err = f"{type(e).__name__}: {_WITHHELD_NOTE}"
+            else:
+                err = _withhold_guard_text(f"{type(e).__name__}: {e}")
     return result, captured, err, time.perf_counter() - t0
+
+
+# Guard exceptions whose message can name survey row identities ("Offending
+# groups e.g. [...]"), so their text never reaches a result file (GH #1906).
+# GrainConflict is raised BY DEFAULT -- reduce_to_agreed(on_conflict='raise')
+# -- not only under a strict lever; GrainCollapseError is LSMS_GRAIN_STRICT's,
+# and a replayed cells_blanked report carries the same examples.  Matched by
+# class in `_build`, and by name in a warning that quotes one (Feature's
+# "Failed to load <t> for <C>: GrainConflict: ...").  The strict errors of
+# Sites I and C carry counts and curated notes only, and stay verbatim.
+_WITHHELD_ERRORS = (GrainConflict, GrainCollapseError)
+_WITHHELD_NOTE = ("message withheld by the audit harness (it can name offending "
+                  "index groups); rerun the call locally")
+_WITHHELD_RE = re.compile(
+    r"\b(" + "|".join(c.__name__ for c in _WITHHELD_ERRORS) + r"): .*", re.S)
+
+
+def _withhold_guard_text(text: str) -> str:
+    """*text* cut after any withheld guard exception's class name."""
+    return _WITHHELD_RE.sub(lambda m: f"{m.group(1)}: {_WITHHELD_NOTE}", text)
 
 
 def _country_pattern(country: str) -> re.Pattern:
@@ -401,7 +424,7 @@ def _warnings_to_findings(
         out.append(Finding(
             phase=phase, feature=feature, country=who, check="runtime_warning",
             status="warn", kwargs=dict(kwargs), severity=sev,
-            expected=expected, detail=msg,
+            expected=expected, detail=_withhold_guard_text(msg),
         ))
     return out
 

@@ -408,6 +408,58 @@ def test_audit_failure_warning_is_flagged_without_its_text(monkeypatch, fresh_le
     assert fresh_ledgers.nia.null_index_reports() == []
 
 
+@pytest.fixture
+def default_grain_conflict(monkeypatch):
+    """A country whose build hits reduce_to_agreed's DEFAULT on_conflict='raise'
+    (no strict lever set), through the real Feature."""
+    from lsms_library import Feature, build_transforms
+
+    class FixtureCountry:
+        def shocks(self, **kwargs):
+            return build_transforms.reduce_to_agreed(_conflicting_frame(),
+                                                     country="Invented", table="shocks")
+
+    def feature(table):
+        f = Feature(table)
+        f._countries = ["Invented"]
+        return f
+
+    monkeypatch.delenv("LSMS_GRAIN_STRICT", raising=False)
+    monkeypatch.setattr(scan.ll, "Country", lambda *a, **kw: FixtureCountry())
+    monkeypatch.setattr(scan.ll, "Feature", feature)
+    monkeypatch.setattr(scan, "load_feature", lambda c, f: c.shocks())
+    with pytest.raises(build_transforms.GrainConflict, match=_PRIVATE):
+        FixtureCountry().shocks()                     # the text does carry them
+
+
+@pytest.mark.parametrize("phase", ["1a", "1b", "2"])
+def test_default_grain_conflict_text_never_reaches_a_result(default_grain_conflict, phase):
+    if phase == "1a":
+        findings, _, rows = scan._scan_one_country("shocks", "Invented")
+        failure, = [f for f in findings if f.check == "build"]
+        assert rows is None and failure.status == "error"
+    else:
+        if phase == "1b":
+            findings, _ = scan.phase1b_assembly("shocks", ["Invented"], {"Invented": 3})
+        else:
+            findings = scan._scan_one_kwarg("shocks", ["Invented"], {"market": "Region"},
+                                            {}, {}, None, {"Invented": 3})
+        failure, = [f for f in findings if f.check == "runtime_warning"
+                    and f.detail.startswith("Failed to load")]
+        assert failure.country == "Invented"
+        assert failure.detail.startswith("Failed to load shocks for Invented: GrainConflict:")
+    assert "GrainConflict" in failure.detail and scan._WITHHELD_NOTE in failure.detail
+    records = [f.to_record() for f in findings]
+    assert _PRIVATE not in json.dumps([records, cluster.cluster(records)])
+
+
+def test_withholding_leaves_other_text_alone():
+    plain = "Failed to load shocks for Invented: KeyError: 'Region'"
+    assert scan._withhold_guard_text(plain) == plain
+    warned = "GrainConflictWarning: grain conflict ... e.g. [('x',)]"
+    assert scan._withhold_guard_text(warned) == warned   # a class name, not ': '
+
+
 # ---------------------------------------------------------------------------
 # Item 4 -- --out-dir: one file per feature, a completion marker, resume
 # ---------------------------------------------------------------------------
