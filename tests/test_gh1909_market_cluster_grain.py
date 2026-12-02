@@ -196,7 +196,12 @@ def test_an_unlabelled_cluster_is_kept_with_m_na_and_reported():
     m = out.index.to_frame(index=False).set_index(["t", "v"])["m"]
     assert pd.isna(m.loc[("2000", "c3")])
     assert len(warned) == 1
-    assert "1 of 4 row(s)" in str(warned[0].message)
+    msg = str(warned[0].message)
+    assert "1 of 4 row(s)" in msg
+    # The message names the one source this branch reads, and no household fix.
+    assert "never from sample()" in msg
+    assert "in sample() or in" not in msg and "households" not in msg
+    assert "2000: 1 row(s)" in msg and "household(s)" not in msg
     (rep,) = null_index_reports(country="Clusterland", table="cluster_features")
     assert rep["site"] == "market-index"
     (finding,) = rep["findings"]

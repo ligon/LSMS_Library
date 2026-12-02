@@ -3737,7 +3737,7 @@ class Country:
             unlabelled = flat['m'].isna()
             if unlabelled.any():
                 self._report_unlabelled_markets(flat, unlabelled, column=column,
-                                                table=table)
+                                                table=table, cluster_grain=True)
             new_idx = []
             for n in idx_names:
                 new_idx.append(n)
@@ -3850,7 +3850,8 @@ class Country:
 
     def _report_unlabelled_markets(self, flat: pd.DataFrame,
                                    unlabelled: pd.Series, *, column: str,
-                                   table: str | None) -> None:
+                                   table: str | None,
+                                   cluster_grain: bool = False) -> None:
         """Report the rows ``_add_market_index`` kept with ``m`` NA.
 
         Reuses Site I's family (``null_index_audit``, GH #847) rather than
@@ -3862,11 +3863,15 @@ class Country:
         with ``site='market-index'``, read back through
         ``null_index_reports(country=, table=)``.  One report per call; the
         per-wave counts are rows and distinct ``(i, t)`` households.
+
+        ``cluster_grain`` (GH #1909): the frame is keyed by ``v`` with no
+        ``i`` and was labelled from ``cluster_features`` alone, so the message
+        names that source and that fix only, and no household count is taken.
         """
         t = flat.loc[unlabelled, 't'].astype(str)
         rows_by_wave = {str(w): int(n) for w, n in t.value_counts().sort_index().items()}
         hh_by_wave = None
-        if 'i' in flat.columns:
+        if 'i' in flat.columns and not cluster_grain:
             hh = flat.loc[unlabelled, ['i']].assign(t=t).drop_duplicates()
             hh_by_wave = {str(w): int(n)
                           for w, n in hh['t'].value_counts().sort_index().items()}
@@ -3888,19 +3893,36 @@ class Country:
             f"{w}: {rows_by_wave[w]:,} row(s)"
             + (f" / {hh_by_wave.get(w, 0):,} household(s)" if hh_by_wave else '')
             for w in rows_by_wave)
-        msg = (
-            f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
-            f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
-            f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
-            f"with m=NA. Any groupby on "
-            f"'m' with pandas' default dropna=True -- yours, or cfe's -- will "
-            f"still drop them; pass dropna=False to keep them. The fix is "
-            f"country-level wiring: give these households a {column!r} in "
-            f"sample() or their cluster a cluster_features row. Reports: "
-            f"lsms_library.null_index_audit.null_index_reports(country=, "
-            f"table=), site='market-index'. Set LSMS_READ_STRICT=1 to make "
-            f"this fatal."
-        )
+        if cluster_grain:
+            msg = (
+                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{len(flat):,} row(s) have no {column!r} label in "
+                f"cluster_features() for their (t, v) -- {per_wave}. This "
+                f"table's unit is the cluster, so it is labelled from "
+                f"cluster_features() alone, never from sample(). They are "
+                f"KEPT with m=NA. Any groupby on 'm' with pandas' default "
+                f"dropna=True -- yours, or cfe's -- will still drop them; pass "
+                f"dropna=False to keep them. The fix is country-level wiring: "
+                f"give these clusters a {column!r} in cluster_features(), or, "
+                f"if this table's v is not cluster_features' v, map it there. "
+                f"Reports: lsms_library.null_index_audit.null_index_reports("
+                f"country=, table=), site='market-index'. Set "
+                f"LSMS_READ_STRICT=1 to make this fatal."
+            )
+        else:
+            msg = (
+                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
+                f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
+                f"with m=NA. Any groupby on "
+                f"'m' with pandas' default dropna=True -- yours, or cfe's -- will "
+                f"still drop them; pass dropna=False to keep them. The fix is "
+                f"country-level wiring: give these households a {column!r} in "
+                f"sample() or their cluster a cluster_features row. Reports: "
+                f"lsms_library.null_index_audit.null_index_reports(country=, "
+                f"table=), site='market-index'. Set LSMS_READ_STRICT=1 to make "
+                f"this fatal."
+            )
         if _null_index_strict():
             # NullIndexKeyError subclasses RuntimeError.  The derived-path
             # handlers re-raise a subclass (_GENERIC_BUILD_FAILURES, GH #1532),
