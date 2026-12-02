@@ -2363,6 +2363,67 @@ with =pd.read_parquet= and grouping =District= by =(t, v)=.
 boundary genuinely contains both; modal share within a contested cluster is
 0.75-0.88.  This is real sub-cluster variation, not a merge of two clusters.
 
+*Ruled and disclosed (GH #837, @ligon 2026-12-01; recounted 2026-12-02 at
+development =d72af44fc=).*  Kept as served and audited: =sample().Rural= stays
+at household grain, and =cluster_features= keeps the GH #871 observed-row
+projection onto =(t, v)= with its Site-2 loss report.  So the =Rural= of a
+contested cluster is ONE resident household's answer.  It is not a majority,
+a share or a verified town boundary, and no projected label is assigned back
+to the households.
+
+*The served class depends on row order.*  =most_complete_row= breaks ties on
+the order the rows arrive in, and here they almost always tie: Region, District
+and Rural are recorded for every resident household (0 mixed missing/recorded
+groups in any round).  Today's builds deliver each cluster's households in
+household-id order, so in practice the cluster is described by its
+lowest-numbered resident household.  Re-running the selector on the same
+household frames in REVERSED order changes the served class in 76 of the 264
+contested clusters:
+
+| round   | contested Rural | changes if order reversed | less frequent class served | exact ties |
+|---------+-----------------+---------------------------+----------------------------+------------|
+| 2010-11 |              78 |                        20 |                         13 |          5 |
+| 2012-13 |             113 |                        27 |                         17 |          2 |
+| 2014-15 |              24 |                         4 |                          1 |          1 |
+| 2019-20 |              36 |                        16 |                          6 |          5 |
+| 2020-21 |              13 |                         9 |                          7 |          1 |
+| total   |             264 |                        76 |                         44 |         14 |
+
+The same rule decides the other two attributes: reversal changes =District= in
+55 of its 118 contested clusters and =Region= in 2 of 3.  The median modal
+share per round is 0.71 (2020-21) to 0.88 (2012-13).  The row order carries no
+substantive meaning, so a contested cluster's =Rural= should be read as
+arbitrary between the classes its households report.  For a cluster-level
+classification, compute one from the household rows (for example the urban
+share of =sample().Rural= by =(t, v)=) and state the rule.
+=GrainCollapseWarning= and =lsms_library.country.grain_reports()= name the
+affected clusters on every read.
+
+*2019-20 recount after GH #1497.*  Measured on development =d72af44fc= and on
+=44a92158d=, the parent of the #1905 merge that landed #1497, with the same
+result: 679 resident household rows in, 147 clusters out, contested cells
+Region 1 / District 35 / Rural 36, and 197 rows lost in 52 conflicting
+clusters.  Of the 36 mixed-Rural clusters, 35 keep both classes among frame
+households found at their original location whose =t0_region= matches the
+cluster geocode.  The 36th (=61062020=) comes through the unfiltered fallback:
+its four households were all found at a new location.  Each of the 36 has one
+nonblank =sdd_cluster= token.  The less frequent class is served in 6 unequal
+clusters, 5 are exact ties, and reversal changes 16 of the 36.
+
+#1497 moved nothing here.  Both revisions give identical household frames and
+identical served tables, row for row and in the same row order, in every
+round.  The reason is that the projection runs on the wave's own =sdd_hhid=,
+before =_finalize_result= re-keys =i= through =updated_ids=.  In =sample()=,
+#1497 only relabels 16 households in 2019-20: the 8 moved canonical ids now
+name the ORIGINAL households, and the 8 split-offs keep their own =sdd_hhid=.
+Each household row keeps its own =v=, =Rural=, strata and weight, so per
+canonical id =04060190020673-s02= now reads =Urban= (was =Rural=).  The
+household-grain counts are unchanged.  Clusters whose =sample().Rural= is
+mixed: 0 / 177 / 247 / 47 / 88 / 76 of 409 / 409 / 409 / 494 / 179 / 515
+(2008-09 to 2020-21).  These include movers and split-offs, which
+=cluster_features= excludes.  Drivers and counts:
+=slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
+
 *Region (3).*  Two 2020-21 clusters and one 2019-20 cluster sit across a
 post-2012 region boundary (SINGIDA/SIMIYU, GEITA/SHINYANGA, and a Pemba/Unguja
 pair).
@@ -2390,6 +2451,9 @@ region code.  These are carried through as-is rather than repaired by guesswork.
   selection; district harmonization and finer-grain interpretation remain
   #837 residuals. No new blanking exception was adopted. See
   =slurm_logs/release_landing_2026-10-14/cluster837.org=.
+  /Both residuals were later ruled/: District left as served (2026-11-03) and
+  household-grain Rural kept with the observed-row projection (2026-12-01).
+  See "Ruled and disclosed" under "The residue, honestly" above.
 
 - *2019-20 =sample.v= for the 326 split-off households.*  The file stamps them with
   a =clusterid= that is not a sampling cluster.  Fixed in part (GH #1441, ruling
