@@ -1222,11 +1222,32 @@ def _assembly_invariants(
     return findings
 
 
-def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[str, _CountryRows]) -> tuple[list[Finding], Any]:
+def _build_baseline(feature: str, countries: list[str], build_timeout: int):
+    with _cell_deadline(build_timeout):
+        return _build(lambda: ll.Feature(feature)(countries))
+
+
+def _baseline_timeout(phase: str, feature: str, build_timeout: int) -> Finding:
+    return Finding(
+        phase=phase, feature=feature, check="assembly_timeout",
+        status="error", severity="B", expected=False,
+        detail=f"baseline Feature build interrupted after {build_timeout}s",
+    )
+
+
+def phase1b_assembly(
+    feature: str, countries: list[str], per_country_rows: dict[str, _CountryRows],
+    build_timeout: int = DEFAULT_BUILD_TIMEOUT,
+) -> tuple[list[Finding], Any]:
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
     snapshot = _ledger_snapshot()
-    result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries))
+    try:
+        result, captured, err, _ = _build_baseline(feature, countries, build_timeout)
+    except _CellDeadlineExpired:
+        findings = [_baseline_timeout("1b-assembly", feature, build_timeout)]
+        findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
+        return findings, None
     findings = _warnings_to_findings("1b-assembly", feature, captured, {},
                                     candidates=countries)
     findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
@@ -1696,16 +1717,21 @@ def _scan_one_feature(
 
     per_country_rows: dict[str, _CountryRows] = {}
     baseline = None
+    baseline_timed_out = False
     if "1" in phases:
         f1a, per_country_rows = phase1a_country_sanity(
             feature, countries, 1, build_timeout)
         findings += f1a
-        f1b, baseline = phase1b_assembly(feature, countries, per_country_rows)
+        f1b, baseline = phase1b_assembly(feature, countries, per_country_rows, build_timeout)
         findings += f1b
+        baseline_timed_out = any(f.check == "assembly_timeout" for f in f1b)
         findings += phase1c_comparability(feature, baseline)
     if "2" in phases:
-        if baseline is None and feature not in _PROPERTY_FEATURES:
-            baseline, *_ = _build(lambda: ll.Feature(feature)(countries))
+        if baseline is None and not baseline_timed_out and feature not in _PROPERTY_FEATURES:
+            try:
+                baseline, *_ = _build_baseline(feature, countries, build_timeout)
+            except _CellDeadlineExpired:
+                findings.append(_baseline_timeout("2-kwargs", feature, build_timeout))
         findings += phase2_kwargs(
             feature, countries, baseline, per_country_rows, 1, build_timeout)
     return _result(len(countries))
@@ -1785,7 +1811,7 @@ def _dispatch(features: list[str], country_filter: list[str] | None,
 # cluster.py duplicates the two strings; a test keeps them in step.
 COMPLETE_PHASE = "9-complete"
 INCOMPLETE_PHASE = "9-incomplete"
-_INCOMPLETE_CHECKS = frozenset({"build_timeout", "kwarg_timeout", "worker"})
+_INCOMPLETE_CHECKS = frozenset({"build_timeout", "assembly_timeout", "kwarg_timeout", "worker"})
 
 
 def _incomplete_reasons(findings: list[Finding]) -> dict[str, int]:
@@ -1941,7 +1967,7 @@ def main(argv: list[str] | None = None) -> int:
                          "Size to PHYSICAL cores (e.g. 24 on a 32-core node). "
                          "default 1 = sequential")
     ap.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT,
-                    help=f"seconds per country build or kwarg variant, on POSIX "
+                    help=f"seconds per country, baseline or kwarg build, on POSIX "
                          f"(default {DEFAULT_BUILD_TIMEOUT})")
     ap.add_argument("--include-no-microdata", action="store_true",
                     help=f"don't skip the known no-source-data countries "

@@ -55,15 +55,16 @@ country filter, phases, `--limit-countries`, `--include-no-microdata` and the
 feature's `KWARG_GRID` entry.  A feature is written to `<feature>.jsonl.partial`
 (truncated, never appended to) and renamed into place only when done, so a
 killed sweep leaves nothing that looks finished.  A feature that lost a cell to
-a timeout or a dead/crashed worker (`build_timeout`, `kwarg_timeout`, `worker`
-error records) ends in a `9-incomplete` marker instead: its records are kept,
+a timeout or a dead/crashed worker (`build_timeout`, `assembly_timeout`,
+`kwarg_timeout`, `worker` error records) ends in a `9-incomplete` marker instead: its records are kept,
 and it is rerun.  Rerun the same command and features already complete for the
 same scope are skipped (logged as `[resume]`); a scope change reruns them.
-On POSIX, `--build-timeout` bounds each standalone country build and each
-option-grid variant with an interval timer, including when the CLI runs the
-inner scans sequentially. A timed-out cell is reported and the scan attempts
-the remaining cells. Code blocked inside a native extension may not respond
-until that extension returns.
+On POSIX, `--build-timeout` bounds each standalone country build, the pooled
+baseline build, and each option-grid variant with an interval timer, including
+when the CLI runs the inner scans sequentially. A timed-out baseline is not
+retried in the same feature scan, but the scan attempts the remaining variants.
+Code blocked inside a native extension may not respond until that extension
+returns.
 
 `--build-timeout` is not part of the scope (a feature that lost nothing does
 not depend on it).  `cluster.py --in DIR` reads the directory (markers, like
