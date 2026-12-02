@@ -2488,3 +2488,46 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
     out['n_candidates'] = out['n_candidates'].astype('Int64')
     out = out.drop_duplicates(['t', 'v']).set_index(['t', 'v'])
     return out[COMMUNITY_CLUSTER_XWALK_COLUMNS]
+
+
+# --- shocks: one row per experienced shock (GH #1834) ------------------------
+# Section R Q1 asks whether each listed event severely affected the household
+# (UPD hr_01, 2019-20 / 2020-21 hh_r01); Q2 ranks up to three of those
+# (hr_02 / hh_r02); only the ranked ones get Q3 effects and Q4 coping.
+SHOCK_RANK = {'MOST SEVERE': 1, 'SECOND MOST SEVERE': 2, 'THIRD MOST SEVERE': 3}
+
+
+def _shock_label(value):
+    return pd.NA if pd.isna(value) else str(value).strip().upper()
+
+
+def shocks(df):
+    """Keep every shock the household reported at Q1, ranked or not (GH #1834).
+
+    ``df`` carries the Q1 answer in ``Experienced`` and the Q2 label in
+    ``Rank``.  Returns the YES rows, ``Experienced`` True (that answer) and
+    ``Rank`` 1-3, NA where unranked.  An unranked shock has no follow-up, so
+    before this rule the finalizer's all-null drop deleted it; the answer now
+    keeps it.  A NO or missing answer is dropped even where the release carries
+    a rank and follow-ups for it (R4 household 4085-001): Q1 decides.  An
+    unknown label raises instead of being read as NO or as unranked.
+
+    The country-level ``df_edit`` hook for the YAML waves (2019-20, 2020-21),
+    and called by every wave's ``shocks.py``, so all routes share one rule.
+    """
+    occurred = df['Experienced'].astype(object).map(_shock_label)
+    ranks = df['Rank'].astype(object).map(_shock_label)
+    unknown = (set(occurred.dropna()) - {'YES', 'NO'}) | (set(ranks.dropna()) - set(SHOCK_RANK))
+    if unknown:
+        raise ValueError(f'Tanzania shocks: unrecognised Q1/Q2 labels {sorted(unknown)} '
+                         f'(GH #1834); add them rather than serve them as NO or unranked')
+    if len(df) and occurred.isna().all():
+        raise ValueError('Tanzania shocks: Q1 is empty on every row (GH #1834); '
+                         'a missing source column would drop every shock')
+    keep = occurred.map(lambda v: v == 'YES' if isinstance(v, str) else False)
+    keep = keep.to_numpy(dtype=bool)
+    out = df.loc[keep].copy()
+    out['Experienced'] = pd.array([True] * len(out), dtype='boolean')
+    out['Rank'] = pd.array([SHOCK_RANK.get(r, pd.NA) if isinstance(r, str) else pd.NA
+                            for r in ranks[keep]], dtype='Int64')
+    return out

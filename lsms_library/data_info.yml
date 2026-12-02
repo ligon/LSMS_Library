@@ -792,6 +792,33 @@ Columns:
       optional: true
       note: |
         The THIRD product (S17_5_C); the same rule as ForestProduct0.
+    Experienced:
+      type: bool
+      optional: true
+      note: |
+        True: the household answered the instrument's own occurrence question
+        for this shock Yes (ruling 2026-12-01, GH1834).  Where a country serves
+        it, the table has one row per experienced shock, whether or not the
+        instrument went on to ask that shock's follow-ups, and a shock answered
+        No (or not answered) is not a row, even where the release carries
+        follow-ups for it.  On a row whose follow-ups were not asked this flag
+        is the row's content, so _finalize_result's all-null drop (unchanged)
+        keeps it.  Tanzania hr_01 / hh_r01 and Malawi hh_u01 (2004-05: ab01).
+        Guatemala 2000 serves the same flag from ENCOVI's RESUMEN, plus the
+        detail-module shocks RESUMEN does not flag (its own note).
+    Rank:
+      type: int
+      optional: true
+      note: |
+        The household's own severity rank of this shock, 1 = most severe, from
+        the instrument's ranking question (Tanzania hr_02 / hh_r02, Malawi
+        hh_u02 / 2004-05 ab03; ruling 2026-12-01, GH1834).  NA where the shock
+        was experienced but not ranked.  These instruments ask the effect
+        (Affected*) and coping (HowCoped*) questions only of the ranked shocks,
+        up to three, so on a row with Rank NA those columns are NA because the
+        question was not asked.  The few released rows that break the routing
+        (follow-ups without a rank, a rank without follow-ups, a rank two
+        shocks share) are served as recorded.
   interview_date:
     # Int_t: legacy single interview datetime (most countries).  EHCVM
     # records a start (and end) timestamp per enumerator visit, melted onto

@@ -147,6 +147,13 @@ shocks:
         HowCoped0: ab07a
         HowCoped1: ab07b
         HowCoped2: ab07c
+        # GH #1834: one row per experienced shock.  ab01 asks whether each
+        # event severely affected the household, ab03 ranks the most severe
+        # (9 = Not ranked), and ab04-ab07 follow up the ranked ones.  The
+        # country hook `shocks` (../../_/malawi.py) keeps the Yes rows and
+        # serves the rank as 1-3, NA where unranked.
+        Experienced: ab01
+        Rank: ab03
 
 assets:
     file: sec_m1.dta

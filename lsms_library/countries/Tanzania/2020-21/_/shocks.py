@@ -5,6 +5,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
+from tanzania import shocks as experienced_shocks
 
 # Shock dataset
 df = get_dataframe('../Data/hh_sec_r.dta')
@@ -50,7 +51,12 @@ shocks = pd.DataFrame({
     'AffectedAssets': df.hh_r03.map(effect_assets_map).values.tolist(),
     'HowCoped0': df.hh_r04_1.values.tolist(),
     'HowCoped1': df.hh_r04_2.values.tolist(),
+    # GH #1834: the Q1 answer and the Q2 rank label, through the country
+    # rule (every YES row is ranked in this release, so no row is added).
+    'Experienced': df.hh_r01.astype(object).values.tolist(),
+    'Rank': df.hh_r02.astype(object).values.tolist(),
 })
+shocks = experienced_shocks(shocks)
 
 shocks.insert(1, 't', '2020-21')
 

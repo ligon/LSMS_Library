@@ -22,6 +22,11 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1834: one row per shock the household reported (Q1 YES), ranked or
+    # not.  Effects and coping are asked only of the up-to-three ranked shocks,
+    # so they are NA on unranked rows; Rank is Q2 (1 = most severe), NA there.
+    Experienced: bool
+    Rank: int
     materialize: make
 
   household_roster:

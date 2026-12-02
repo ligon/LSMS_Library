@@ -509,6 +509,66 @@ def interview_date(df):
     return melt_visit_intervals(df, start_base='int_t', out_start='Int_t')
 
 
+# --- shocks: one row per experienced shock (GH #1834) ----------------------
+# Occurrence screen (Module U U01, IHS2 Module AB ab01) and rank (U02, ab03)
+# labels, compared case-insensitively.  Releases spell them differently
+# ("Third" / "Third most severe" / "THIRD MOST SEVERE"); the 2024-25 Panel
+# export ships the rank unlabelled, 1-3.  ab03 code 9 is "Not ranked".
+_SHOCK_SCREEN = {'yes': True, 'no': False}
+_SHOCK_RANK = {'most severe': 1, 'second most severe': 2,
+               'third most severe': 3, 'third': 3, 'not ranked': None}
+
+
+def _shock_label(value, table, what):
+    if pd.isna(value):
+        return pd.NA
+    if isinstance(value, str):
+        key = value.strip().lower()
+        if key in table:
+            return pd.NA if table[key] is None else table[key]
+    elif what == 'rank' and not isinstance(value, bool) and value in (1, 2, 3):
+        return int(value)
+    raise ValueError(f'Malawi shocks: unrecognised {what} value {value!r} '
+                     f'(GH #1834); add its label rather than serve it as missing')
+
+
+def shocks(df):
+    """Keep every shock the household reported, ranked or not (GH #1834).
+
+    Country-level ``df_edit`` hook for ``shocks`` (dispatched by table name,
+    like :func:`interview_date`); 2024-25 calls it from its own hook.  The
+    wave reads the occurrence screen into ``Experienced`` and the rank into
+    ``Rank``.  Module U asks U01 of every listed shock, U02 ranks up to three
+    of those experienced, and only ranked shocks get the U03 effects and U04
+    coping questions (IHS2: ab01, ab03, ab04/ab07).  An unranked experienced
+    shock therefore has no follow-up, and before this hook it reached the
+    finalizer as an all-null row and was deleted.
+
+    Returns the rows answered Yes, with ``Experienced`` that answer (True)
+    and ``Rank`` an integer 1-3, NA where not ranked.  A row answered No or
+    not answered is dropped even where the release carries follow-ups for it
+    (2010-11: 1 row, 2013-14: 4): the occurrence question decides.  An
+    unknown label raises instead of being read as No or as unranked.
+    """
+    missing = {'Experienced', 'Rank'} - set(df.columns)
+    if missing:
+        raise ValueError(f'Malawi shocks: the wave does not read {sorted(missing)} '
+                         f'(the occurrence screen and rank, GH #1834)')
+    screen = pd.array(
+        [_shock_label(v, _SHOCK_SCREEN, 'occurrence')
+         for v in df['Experienced'].astype(object)], dtype='boolean')
+    if len(df) and screen.isna().all():
+        raise ValueError('Malawi shocks: the occurrence screen is empty on every row '
+                         '(GH #1834); a missing source column would drop every shock')
+    keep = screen.fillna(False).to_numpy(dtype=bool)
+    out = df.loc[keep].copy()
+    out['Experienced'] = screen[keep]
+    out['Rank'] = pd.array(
+        [_shock_label(v, _SHOCK_RANK, 'rank') for v in out['Rank'].astype(object)],
+        dtype='Int64')
+    return out
+
+
 def harmonize_food_labels(df, level='i'):
     """Apply the cross-wave union of Malawi's harmonize_food map to ``df``.
 

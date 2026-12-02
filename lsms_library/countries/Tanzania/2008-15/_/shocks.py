@@ -32,6 +32,19 @@ VALUE-PRESERVING here, not a guess: over the whole module (449,435 rows,
 any of the nine hr_* columns** -- hr_01..hr_06_3 are byte-identical across a
 household-round's lines.  The de-replicated table is 39,724 rows and all 13,252
 of its (t, i) pairs are known to ``sample()`` (0 unknown).
+
+Every experienced shock is a row (GH #1834, ruling 2026-12-01).
+------------------------------------------------------------------------
+Section R asks Q1 (``hr_01``) whether each listed event severely affected the
+household, Q2 (``hr_02``) to rank up to three of the most severe, and the
+follow-ups (``hr_03`` effects, ``hr_06_*`` coping) only of the ranked ones.
+Unranked YES rows therefore carry no follow-up, and ``_finalize_result``'s
+all-null drop used to delete them (R4: 8,526 experienced, 6,722 served).
+``Experienced`` is the Q1 answer itself (True on every row, because only
+YES is kept) and ``Rank`` is Q2 as 1-3, NA where unranked, by the country rule
+``tanzania.shocks`` that the YAML waves share.  A NO answer stays out even
+where it carries a rank and follow-ups (one R4 row, household 4085-001): the
+occurrence question decides.
 """
 from lsms_library.local_tools import to_parquet, get_dataframe
 
@@ -39,6 +52,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
+from tanzania import shocks as experienced_shocks
 
 # Shock dataset (multi-round file covering rounds 1-4)
 df = get_dataframe('../Data/upd4_hh_r.dta')
@@ -89,7 +103,12 @@ shocks = pd.DataFrame({
     'HowCoped0': df.hr_06_1.values.tolist(),
     'HowCoped1': df.hr_06_2.values.tolist(),
     'HowCoped2': df.hr_06_3.values.tolist(),
+    # GH #1834: the Q1 answer and the Q2 rank label; the country rule keeps
+    # the YES rows and serves the rank as 1-3.
+    'Experienced': df.hr_01.astype(object).values.tolist(),
+    'Rank': df.hr_02.astype(object).values.tolist(),
 })
+shocks = experienced_shocks(shocks)
 
 shocks = shocks.replace({'t': round_match})
 
