@@ -562,3 +562,9 @@ The prior shared country aggregate held 88,238, while its wave parquet already
 matched the rebuilt country frame by fingerprint. This exposes an older stale
 aggregate, not a conversion introduced by the v0.15.0 train. The total is a
 validation checksum, not a nationally weighted land estimate.
+
+* Plot title documents in the 2007 owned-land subsection (GH #1912)
+
+Module 12 A1 Q9 records documentary evidence, including certificates, sealed acts and sales receipts.
+These responses appear in =LandTitleDocument=.
+An explicit no-document response is distinct from the missing values on plots for which the question was unasked or unanswered.

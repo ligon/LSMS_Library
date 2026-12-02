@@ -60,11 +60,8 @@ _TENURE = {
     'other':                   'other_tenure',
 }
 
-# TenureSystem: lasting legal-document / title regime.  Albania records a
-# title-document type rather than a tenure *system*; we surface it under
-# TenureSystem as a country-specific vocabulary (deed / usufruct / sales
-# receipt / will / none / other), per the schema's "countries may extend".
-_TENURE_SYSTEM = {
+# Documentary evidence of title, asked separately from acquisition.
+_LAND_TITLE_DOCUMENT = {
     'deed':                         'deed',
     'deed (from law 7501 in 1991)': 'deed',
     'deed (from before 1946)':      'deed',
@@ -72,8 +69,8 @@ _TENURE_SYSTEM = {
     'sales receipt':                'sales_receipt',
     'will':                         'will',
     'tribunal document':            'tribunal_document',
-    'none':                         'none',
-    'other':                        'other_tenure_system',
+    'none':                         'no_document',
+    'other':                        'other_document',
 }
 
 # SoilType: Albania records "kind of land" (annual crop / tree crop / pasture /
@@ -228,7 +225,7 @@ def plot_features_for_wave(t, src, colmap):
                              a 1..n sequence per household (2012)
             area_sqm       — plot area in square meters
             tenure         — acquisition / origin-of-land question (-> Tenure)
-            tenure_system  — legal-document / title question (-> TenureSystem)
+            title_document — legal-document / title question (-> LandTitleDocument)
             soil_type      — kind-of-land question (-> SoilType)
             irrigated      — yes/no irrigation question (-> Irrigated), or None
 
@@ -275,8 +272,9 @@ def plot_features_for_wave(t, src, colmap):
 
     if c.get('tenure') and c['tenure'] in df.columns:
         cols['Tenure'] = _map_labels(df[c['tenure']], _TENURE).values
-    if c.get('tenure_system') and c['tenure_system'] in df.columns:
-        cols['TenureSystem'] = _map_labels(df[c['tenure_system']], _TENURE_SYSTEM).values
+    if c.get('title_document') and c['title_document'] in df.columns:
+        cols['LandTitleDocument'] = _map_labels(
+            df[c['title_document']], _LAND_TITLE_DOCUMENT).values
     if c.get('soil_type') and c['soil_type'] in df.columns:
         cols['SoilType'] = _map_labels(df[c['soil_type']], _SOIL).values
     if c.get('irrigated') and c['irrigated'] in df.columns:

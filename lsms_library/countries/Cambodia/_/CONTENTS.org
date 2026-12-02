@@ -489,3 +489,10 @@ Verify a module by its variable labels, not by that list.
   created 2026-06-08 (see "DONE food_items.org" above -- the "Known
   issues" bullet was never updated to match), and GH #783 then retired it
   into =categorical_mapping.org=.
+
+** Plot tenure and parcel acquisition (GH #1912)
+
+Section 8 Q4 of the public questionnaire records the tenure system, with separate private, state public, state private, common and Indigenous responses.
+Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and does not by itself establish ownership.
+The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
+=Tenure= is populated for explicit rented-in or free-borrowing responses.

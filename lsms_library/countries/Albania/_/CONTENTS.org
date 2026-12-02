@@ -701,3 +701,10 @@ On the protected #1876 code, an offline replay of the six actual scripts with in
 The unforced run returned all six.
 This establishes an output-handoff failure mode, not the identity of the missing wave or cause in either hosted job.
 The coverage expectation and Albania's sample membership, weights, and cluster conventions are unchanged.
+
+* Plot tenure and title evidence (GH #1912)
+
+The 2002, 2005 and 2012 plot instruments distinguish acquisition from the documentation of title.
+The acquisition responses use the locally specific =privatised= category, registered in the shared tenure vocabulary.
+The title responses are served in =LandTitleDocument=, with an explicit no-document response retained as =no_document=.
+The 2008 plot roster carries neither question.

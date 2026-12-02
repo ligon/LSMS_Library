@@ -13,7 +13,7 @@ Canonical columns produced:
   Area        -- plot area in hectares (s8a_q03a x unit factor)
   AreaUnit    -- 'Hectares' (Area is normalized to ha)
   Tenure      -- plot status s8a_q09 (Owned / Rented / Borrowed)
-  TenureSystem-- rent arrangement s8a_q12 (sparse; only rented/borrowed)
+  RentalArrangement -- form of payment, s8a_q12 (rented/borrowed only)
   Irrigated   -- True if irrigated in either reference period
                  (s8a_q06 1997-98 OR s8a_q07 1999-2000)
 
@@ -48,15 +48,14 @@ df['Area'] = df['s8a_q03a'] * df['s8a_q03b'].map(unit_to_ha)
 df['AreaUnit'] = 'Hectares'
 
 # --- Tenure --------------------------------------------------------------
-df['Tenure'] = df['s8a_q09'].map({1.0: 'Owned',
-                                  2.0: 'Rented',
-                                  3.0: 'Borrowed'})
-
-df['TenureSystem'] = df['s8a_q12'].map({1.0: 'Rent',
-                                        2.0: 'Sharecropped',
-                                        3.0: 'No payment',
-                                        4.0: 'Exchange',
-                                        5.0: 'Other'})
+df['Tenure'] = df['s8a_q09'].map({1.0: 'owned',
+                                  2.0: 'rented_in',
+                                  3.0: 'use_right'})
+df['RentalArrangement'] = df['s8a_q12'].map({1.0: 'rent',
+                                             2.0: 'sharecrop',
+                                             3.0: 'no_payment',
+                                             4.0: 'exchange',
+                                             5.0: 'other'})
 
 # --- Irrigated -----------------------------------------------------------
 # s8a_q06 / s8a_q07: 1 = Yes, 2 = No (two reference periods).
@@ -69,7 +68,7 @@ def _irrig(row):
 df['Irrigated'] = df.apply(_irrig, axis=1).astype('boolean')
 
 out = df.set_index(['t', 'i', 'plot_id'])[
-    ['Area', 'AreaUnit', 'Tenure', 'TenureSystem', 'Irrigated']
+    ['Area', 'AreaUnit', 'Tenure', 'RentalArrangement', 'Irrigated']
 ]
 
 assert out.index.is_unique, "Non-unique (t,i,plot_id) in Kosovo plot_features"
