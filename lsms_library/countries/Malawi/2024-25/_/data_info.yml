@@ -105,6 +105,11 @@ shocks:
             HowCoped0: hh_u04a
             HowCoped1: hh_u04b
             HowCoped2: hh_u04c
+            # GH #1834: U01 screen and U02 rank.  The wave hook applies the
+            # country rule (_/malawi_shocks.py): Yes rows plus any row with a
+            # rank or follow-up; the rank as 1-3, NA where unranked.
+            Experienced: hh_u01
+            Rank: hh_u02
     shocks_panel_cover:
         file: Panel/hh_mod_a_filt_24.dta
         idxvars:

@@ -3474,6 +3474,16 @@ class Country:
         result is cached on the Country instance for reuse across
         features.
 
+        **The join reads every wave's ``sample`` (GH #1897, kept by ruling
+        2026-12-01).**  ``self.sample()`` is called with no ``waves=``, so a
+        household-table request for a subset of waves still builds, and
+        needs the sources of, every wave's ``sample``.  Where ``sample`` is a
+        wave script target (Nigeria, Ethiopia, Tanzania, Albania,
+        GhanaAHIES), another wave's missing cover surfaces as the Make
+        child's ``subprocess.CalledProcessError``, not as
+        ``FileNotFoundError``, so it raises rather than taking the
+        served-without-``v`` path below.
+
         **A sample that refuses raises (GH #1546).**  Two things leave *df*
         without ``v``, both with a :class:`SampleUnavailableWarning` on every
         table served that way: a source of ``sample`` that is not there, and a

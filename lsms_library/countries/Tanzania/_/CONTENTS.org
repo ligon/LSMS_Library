@@ -3201,6 +3201,29 @@ This completes the held-UPD check only. GH #587 and its original-round authority
 gap remain open; NPS backcasting, WAITING #114, panel/ID/weight rules and all
 source/code/defaults are unchanged.
 
+* 2026-12-01 -- =food_coping= 2008-09 is =correctly-empty= for coverage only (GH #1898)
+
+The maintainer ruled on 2026-12-01 (@ligon, in the split of GH #587) that the
+Tanzania =food_coping= 2008-09 matrix cell is =correctly-empty=, as a
+coverage-only verdict.  For that one coverage cell this supersedes the
+instruction above, "Do not infer =not-asked=, =correctly-empty= or a new table
+from the UPD annotation".  The row in =.coder/coverage/absent_verdicts.csv=
+(filed 2026-12-02) cites the held UPD questionnaire pp. 68-70 and BID p. 17
+(above), the NBS Wave 2, 3 and 4 reports (PDF pp. 44, 65 and 67), which
+describe the 2008-09 food-security module as unavailable or not covered, and
+the published Year 1 workbook comparison (GH #587, 2026-11-28 checkpoint).
+Measured 2026-12-02 in a private root: =upd4_hh_h.dta= has 23,122 rows,
+8,163 / 9,998 / 4,961 in rounds 2 / 3 / 4, and no round-1 row, so no 2008-09
+row is served.
+
+Original 2008-09 fielding stays unauthenticated.  The verdict does not
+authenticate the administered 2008 field pack, addenda, routing or the
+original-to-UPD lineage; the producer enquiry is parked in GH #1902.  The
+2008-09 wave declaration and the producer stay as they are, and
+=_/data_scheme.yml:92-93= and the two =food_coping.py= docstrings, which
+describe fielding rather than coverage, are unchanged.  The GH #1901 regrade
+moves the snapshot cell.
+
 * 2026-11-09 -- GH #905: singleton-only plot-input reducer candidate (source stage)
 
 The current =plot_inputs_for_wave= nonunique-index branch sends *every* group
@@ -3528,3 +3551,69 @@ the issue on 2026-11-25.
 - Cache: =panel_ids.py= and both JSON files are =binp:= / =cbinp:= inputs, so
   every Tanzania wave and country fingerprint moves. Tests:
   =tests/test_gh1497_tanzania_original_fallback.py=.
+
+/Superseded for serving (2026-12-01):/ every experienced shock is now a row,
+with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+
+* 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
+:PROPERTIES:
+:CUSTOM_ID: shocks-every-experienced
+:END:
+
+Ruling (@ligon, 2026-12-01, issue 1834): serve the unranked experienced
+shocks too.  Every Section R form here asks Q1 (did the event severely affect
+the household) of each listed shock, Q2 ranks up to three of those, and only
+the ranked ones get Q3/Q4 (=hr_03=, =hr_06_*=; =hh_r03=, =hh_r04_*=).  The
+finalizer's all-null drop deleted every unranked YES row.  That drop is
+unchanged; the table now carries the answer that keeps the row:
+
+- The rule: a row is served when Q1 is YES, or when the release carries an
+  answer asked only of experienced shocks (a Q2 rank, a Q3 effect or a Q4
+  coping answer) whatever Q1 says.  A NO or unanswered row with no rank and
+  no follow-up is not a row.
+- =Experienced= is Q1 (=hr_01= / =hh_r01=) as recorded.  It is False on one
+  row: R4 household 4085-001 (chronic illness, answered NO, ranked third,
+  income loss, did nothing), not served before and now served as recorded
+  (maintainer ruling 2026-12-01, "Keep with Experienced=False").  The rows
+  with Q1 unanswered (R2 19, R3 20, R4 18: all of 3570-001 and one of
+  1972-001) carry no follow-up and are not served.
+- =Rank= is Q2 as 1-3 (=MOST SEVERE= = 1), NA where unranked.  Effects and
+  coping are NA on unranked rows because they were not asked.
+- One rule, =experienced_shocks= in =_/tanzania_shocks.py=, exposed as the
+  country =df_edit= hook =shocks= by =_/mapping.py= for the 2019-20 and
+  2020-21 YAML blocks (the served route there: YAML before the wave
+  scripts), and called by all three wave =shocks.py=.  An unknown Q1/Q2
+  label raises.  It is not in =tanzania.py=, whose bytes the GH #905 digest
+  tests pin.
+
+Measured cold and warm in a private root, keyed against a base
+=44a92158d= build: every base row is kept with its existing columns equal,
+and every added row is an unranked YES row with no follow-up, except three
+R1 ranked rows that the release leaves without follow-ups and the R4 row of
+4085-001.
+
+| wave | served before | served now | ranked |
+|------+---------------+------------+--------|
+| 2008-09 (R1) | 7,391 | 10,241 | 7,393 |
+| 2010-11 (R2) | 7,455 | 10,216 | 7,455 |
+| 2012-13 (R3) | 8,247 | 10,741 | 8,247 |
+| 2014-15 (R4) | 6,722 | 8,527 | 6,723 |
+| 2019-20 | 864 | 864 | 864 |
+| 2020-21 | 5,067 | 5,067 | 5,067 |
+
+Most unranked rows are the cap of three: in households that ranked three
+sit 2,780 of R1's 2,848 unranked rows, 2,658 of R2's 2,761, 2,380 of R3's
+2,494 and 1,774 of R4's 1,804.  Five households reported shocks and ranked
+none (R1 2, R2 2, R4 1: 8659-001, six shocks); they had no served row and
+now have one per shock.  Rank is served as recorded: ranked rows sharing a
+rank within a household number 203 / 84 / 100 / 30 in R1-R4 (88 / 41 / 48 /
+14 households), and 22 / 4 / 2 / 2 households rank more than three.  R1
+keeps one unranked row with follow-ups.  In 2019-20 and 2020-21 every YES
+row is ranked, so those waves gain only the two columns.
+
+Row counts are now the number of reported shocks, and Q1's recall differs by
+round: five years in R1-R3 and two years in R4, 2019-20 and 2020-21 (the
+pooled =hr_01= and the =hh_r01= labels; the standalone R4 dictionary's five
+years conflicts with the form, see the note above).  Counts are therefore not
+comparable across rounds.  R1 and R2 have no coping in this release (GH
+#1733), so =HowCoped*= is NA on every row there.

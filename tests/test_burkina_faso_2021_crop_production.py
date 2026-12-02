@@ -430,7 +430,9 @@ def test_units_share_one_vocabulary(served):
     harvest = set(flat["u"].dropna())
     assert "Kilogramme" not in sold | harvest, "the read path serves 'Kg'"
     assert "Yorouba" not in sold, "code 3 is spelled once across the fields"
-    assert {"Kg", "Plat Yoruba"} <= sold
+    # GH #1723 (ruling 2026-12-01): the u table serves code 3 in 2018-19's spelling.
+    assert "Plat Yoruba" not in sold | harvest
+    assert {"Kg", "Plat yorouba"} <= sold
 
 
 @requires_s3

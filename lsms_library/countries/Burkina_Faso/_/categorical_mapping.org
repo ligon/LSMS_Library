@@ -333,6 +333,14 @@
 # wired in data_info.yml `mappings:`), so these identity rows are dead
 # (GH #223 Layer 2 wiring).  Codes 254/255 have no label in any EHCVM source
 # and stay undecoded.
+#
+# Section 16 crop unit code 3 (GH #1723, ruling @ligon 2026-12-01: "a job for
+# the 'Preferred' labels in categorical_mapping") has ONE served spelling, the
+# 2018-19 release's `Plat yorouba` (s16cq12b, s16cq16b); the 2021-22 harvest
+# label `Plat Yoruba` (s16cq16b) folds onto it.  The 2021-22 dispositions'
+# `Yorouba` (s16d) never reaches crop_production, whose units decode by the
+# harvest label first (2021-22/_/mapping.py, _unit_code_table), and the
+# `Yorouba` row below is the food and input unit, a separate card: not folded.
 #+NAME: u
 | Original Label            | Preferred Label |
 |---------------------------+-----------------|
@@ -364,6 +372,8 @@
 | Paquet                    | Paquet          |
 | Plaquette                 | Plaquette       |
 | Plat                      | Plat            |
+| Plat Yoruba               | Plat yorouba    |
+| Plat yorouba              | Plat yorouba    |
 | Pot                       | Pot             |
 | Quart-Yorouba             | Quart-Yorouba   |
 | Régime                    | Régime          |
