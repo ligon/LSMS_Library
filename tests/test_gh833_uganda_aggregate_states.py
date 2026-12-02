@@ -2,7 +2,8 @@
 
 The ruling (@ligon, 2026-11-04) splits ``Aggregate Label`` in ``harmonize_food``
 where the state differs: Maize, Millet, Cassava, Sweet Potatoes, Ground Nuts and Sim
-Sim.  Variety still folds.  ``harmonize_crop`` reuses the bare names so that
+Sim.  The ruling of 2026-12-01 adds Beans, Ginger and Soybean, whose labels name a
+state, and holds Peas and Rice, whose codes 145 and 110 name none.  Variety still folds.  ``harmonize_crop`` reuses the bare names so that
 ``crop_production.j`` joins ``food_acquired(labels='Aggregate').j``, so the bare name
 stays, on the harvest-state bucket.  Millet is built as ruled, and what its code 115
 holds is not settled: the forms print ``Millet`` until 2018-19, the Stata value labels
@@ -21,13 +22,22 @@ from lsms_library.local_tools import all_dfs_from_orgfile, get_dataframe
 from lsms_library.paths import countries_root
 
 ORG = countries_root() / "Uganda" / "_" / "categorical_mapping.org"
-FAMILIES = ("Maize", "Millet", "Cassava", "Sweet Potatoes", "Ground Nuts", "Sim Sim")
+#: Split by the 2026-12-01 ruling.
+FAMILIES_DEC = ("Beans", "Ginger", "Soybean")
+FAMILIES = ("Maize", "Millet", "Cassava", "Sweet Potatoes", "Ground Nuts", "Sim Sim") \
+    + FAMILIES_DEC
+#: Held by the 2026-12-01 ruling: one bucket each until codes 145 and 110 are read.
+HELD = {"Peas": ("Peas", "Peas (dry)"),
+        "Rice": ("Rice", "Rice (white)", "Rice (brown)", "Rice flour")}
 #: The words of a Preferred Label that name a state, not a variety.
-STATE = re.compile(r"\b(grains|cobs|flour|dry|fresh|in shell|shelled|pounded|paste)\b", re.I)
+STATE = re.compile(
+    r"\b(grains|cobs|flour|dry|fresh|in shell|shelled|pounded|paste|powder)\b", re.I)
 #: The state a family's bare Aggregate holds.  A label with no state word (``Millet``,
-#: ``Sim Sim``) names none, which is what ``None`` stands for here.
+#: ``Sim Sim``) names none, which is what ``None`` stands for here.  Beans and Soybean
+#: are dry and Ginger fresh: the state most of their crop rows are in (``TestServed``).
 HARVEST_STATE = {"Maize": "grains", "Millet": None, "Cassava": "fresh",
-                 "Sweet Potatoes": "fresh", "Ground Nuts": "in shell", "Sim Sim": None}
+                 "Sweet Potatoes": "fresh", "Ground Nuts": "in shell", "Sim Sim": None,
+                 "Beans": "dry", "Ginger": "fresh", "Soybean": "dry"}
 
 
 def _state(label):
@@ -87,6 +97,25 @@ class TestTheColumn:
         flour = staples.set_index("Preferred Label")["Nutrition Label"]
         assert flour["Maize (flour)"] == "Maize (flour)"
         assert flour["Ground Nuts (paste)"] == "Ground Nuts (paste)"
+
+
+class TestTheDecemberRuling:
+    """2026-12-01: Beans, Ginger and Soybean split, Peas and Rice held."""
+
+    @pytest.mark.parametrize("preferred, aggregate", [
+        ("Beans (dry)", "Beans"), ("Beans (fresh)", "Beans (fresh)"),
+        ("Ginger (fresh)", "Ginger"), ("Ginger (powder)", "Ginger (powder)"),
+        ("Soybeans (dry)", "Soybean"), ("Soybeans (fresh)", "Soybean (fresh)"),
+    ])
+    def test_the_three_families_are_split(self, food, preferred, aggregate):
+        agg = dict(zip(food["Preferred Label"], food["Aggregate Label"]))
+        assert agg[preferred] == aggregate
+
+    @pytest.mark.parametrize("family", sorted(HELD))
+    def test_peas_and_rice_are_held(self, food, family):
+        rows = food[food["Preferred Label"].isin(HELD[family])]
+        assert set(rows["Preferred Label"]) == set(HELD[family])
+        assert set(rows["Aggregate Label"]) == {family}
 
 
 class TestMilletAsRuled:
@@ -178,6 +207,23 @@ class TestServed:
             coarse = uga.food_expenditures(labels="Aggregate")["Expenditure"].groupby(level="j").sum()
         assert coarse["Maize"] == pytest.approx(fine["Maize (grains)"])
         assert coarse["Maize (flour)"] == pytest.approx(fine["Maize (flour)"])
+        assert coarse["Beans"] == pytest.approx(fine["Beans (dry)"])
+        assert coarse["Beans (fresh)"] == pytest.approx(fine["Beans (fresh)"])
+        assert coarse["Ginger"] == pytest.approx(fine["Ginger (fresh)"])
+        assert coarse["Soybean"] == pytest.approx(fine["Soybeans (dry)"])
+
+    @pytest.mark.parametrize("family", FAMILIES_DEC)
+    def test_the_bare_name_is_the_state_most_crop_rows_are_in(self, uga, family):
+        """The ruling's check: the crop ``condition`` counts.  Green and fresh
+        conditions count as fresh, dry-at-harvest and dried ones as dry."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            crop = uga.crop_production()
+        cond = pd.Series(crop.index.get_level_values("condition"))[
+            crop.index.get_level_values("j") == family]
+        state = cond.map(lambda c: "fresh" if c.startswith(("fresh", "green"))
+                         else "dry" if c.startswith("dr") else None).dropna()
+        assert state.value_counts().idxmax() == HARVEST_STATE[family]
 
     def test_the_crop_join_still_holds_on_the_served_axis(self, uga):
         with warnings.catch_warnings():
