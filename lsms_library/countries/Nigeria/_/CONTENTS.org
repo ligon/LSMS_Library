@@ -5380,10 +5380,15 @@ visit, never the previous-visit preloads.  W5 (=2024Q1=) stays parked (GH #1900)
 and size before the read (=nigeria_ph_plot_features._SOURCES=).  Its fields:
 =sa1q9= "WAS [PLOT] MEASURED BY GPS?" (=1. YES= / =2. NO=), =sa1q10= why not,
 =sa1q11= "WHAT IS THE AREA OF [PLOT]?".  =sa1q11= is in square metres on the
-authority of the W4 PH interviewer manual, Section 11M Q9-Q11, pp. 97-98 (the
-area read from the GPS device in square metres), the W4 BID p. 47 (the separate
-PH follow-up questions in A1) and the World Bank release dictionary (catalog
-3557, F94); see the GH #587 checkpoint of 2026-11-25.  The numeric range was
+authority of the W4 PH interviewer manual, Section 11M Q9-Q11, pp. 97-98 ("DOUBLE
+CHECK that the GPS units is displaying the area in m2 ... RECORD the number as
+displayed").  The W4 BID p. 47 (the separate PH follow-up questions in A1) and the
+World Bank release dictionary (catalog 3557, F94) establish the routing, not the
+unit: the dictionary's =sa1q11= label names none (only =prefilled_gps_area= says
+"SQUARE METERS"); see the GH #587 checkpoint of 2026-11-25.  Two remeasured plots
+report =sa1q11= equal to their preload and post-planting GPS to 0.1 m2 ((110089, 1)
+1005.4; (200168, 3) 1994.1), probably transcribed rather than read; they are served
+as recorded and counted in the ruled 1,066 (review 2026-12-02).  The numeric range was
 not used to infer the unit.  This supersedes the 2026-11-10 entry's "no
 unit/routing/version bridge" for =sa1q11=; the cover/ToC version tension
 recorded there stands.
