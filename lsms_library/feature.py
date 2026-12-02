@@ -127,18 +127,10 @@ def _attach_market_fallbacks(result: pd.DataFrame, sources: list[Mapping[str, An
                  for country, record in attrs.get("market_fallback", {}).items()}
     if fallbacks:
         result.attrs["market_fallback"] = fallbacks
-        warnings.warn(
-            f"Market geography is absent for {', '.join(fallbacks)}. Each survey "
-            "uses its own country name as its market. See df.attrs['market_fallback'].",
-            MarketFallbackWarning, stacklevel=4,
-        )
+
 
 
 _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
-    _AttrsCarrier(
-        "market_fallback", ("market_fallback",), _attach_market_fallbacks,
-        per_country=True,
-    ),
     _AttrsCarrier(
         "population",
         (_population.ATTRS_KEY, _population.ATTRS_RESOLUTION_KEY),
@@ -187,6 +179,10 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "period",
         (_PERIOD_ATTRS_KEY,),
         _merge_into(_PERIOD_ATTRS_KEY, _period_merge_attrs),
+    ),
+    _AttrsCarrier(
+        "market_fallback", ("market_fallback",), _attach_market_fallbacks,
+        per_country=True,
     ),
 )
 
@@ -1117,8 +1113,9 @@ class Feature:
         indistinguishable from a homogeneous pool, which is the one thing this
         must not look like.
 
-        Only population reports at pooling time.  A warning for the other two
-        was considered and declined on 2026-09-11 (``derived_values.org``
+        Population comparability is reported here. Market fallback is reported
+        by the caller once its record has been attached. Warnings for recall
+        and derivations were considered and declined on 2026-09-11 (``derived_values.org``
         §"No warning at pooling time"): at that level the ``attrs`` summary is
         itself the signal, and a warning would repeat it as noise.
         """
@@ -1644,6 +1641,13 @@ class Feature:
         # the same hook carries `recall` and `derivations`, which have no
         # warning of their own by decision.
         self._attach_carried_attrs(result, captured_attrs)
+        fallbacks = result.attrs.get("market_fallback")
+        if fallbacks:
+            warnings.warn(
+                f"Market geography is absent for {', '.join(fallbacks)}. Each survey "
+                "uses its own country name as its market. See df.attrs['market_fallback'].",
+                MarketFallbackWarning, stacklevel=2,
+            )
 
         # GH #326: pd.concat can leave the (structurally-consistent) index
         # levels UNNAMED, forcing callers to index positionally instead of
