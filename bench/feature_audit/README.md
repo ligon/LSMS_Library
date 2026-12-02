@@ -132,6 +132,24 @@ Feature call locally to inspect the full diagnostic.
 stable `fingerprint` = `feature|country|kwargs|check` for downstream dedup. The
 warn/fail/error subset is the candidate-finding list.
 
+**Fingerprint migration (GH #1906).**  These changes move fingerprints, so an
+`audit-key:` filed from a sweep before them will not match the same finding in
+a sweep after them.  Dedup across the boundary on `feature` + `check` (after
+the mapping below) + the record's `country`, not on the old key string.
+
+| before | after |
+|---|---|
+| `f\|ALL\|kw\|runtime_warning` | `f\|<Country>\|kw\|runtime_warning` wherever the warning is attributed (every Phase-1a warning; in 1b/2, the one country the message names).  Cross-country warnings keep `ALL`. |
+| `f\|ALL\|kw\|quantity_implausible` / `survey_kg_price` (1b/2) | `f\|<Country>\|kw\|…` where the message names a country |
+| `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
+| `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
+| — | new: `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+
+`runtime_warning` fingerprints were never one-per-message (every warning of a
+feature shares one key); attributing them makes them one-per-country, not
+one-per-message, so an issue filed against one warning text still needs the
+detail to dedup.
+
 ### Deliberate caveats (no silent caps)
 
 - Couples to a few private helpers (`feature._canonical_index_levels`,
