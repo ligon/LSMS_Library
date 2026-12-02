@@ -40,10 +40,7 @@ from . import sampling as _sampling
 from .recall import ATTRS_KEY as _RECALL_ATTRS_KEY
 from .recall import merge_attrs as _recall_merge_attrs
 from .recall import PERIOD_ATTRS_KEY as _PERIOD_ATTRS_KEY
-from .recall import PERIOD_TABLES as _PERIOD_TABLES
 from .recall import merge_period_attrs as _period_merge_attrs
-from .recall import period_days as _period_days
-from .recall import period_refusal as _period_refusal
 from .recall import to_period as _to_period
 from .recall import attach as _recall_attach
 from .recall import _period_handoff, _take_period_continuation
@@ -52,11 +49,18 @@ from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
+# The generated Country method's table-gated / value refusals (GH #1911).  Read
+# from the module, never through `ll.Country`, which tests replace with fakes.
+from .country import _check_table_kwargs
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
 from ._food_expenditure_coverage import (
     _attach_coverage, _coverage_handoff, _result_coverage,
 )
+
+#: The kwargs Feature refuses up front: exactly the gate's own parameters, so
+#: this module holds no second list of names, tables or values (GH #1911).
+_TABLE_GATED_KWARGS = frozenset(_method_parameters(_check_table_kwargs)) - {"name"}
 
 
 # ---------------------------------------------------------------------------
@@ -1147,8 +1151,13 @@ class Feature:
             ``labels``, ``units``, ``age_cuts``) is forwarded to each country
             (GH #508 -- ``Feature`` mirrors the ``Country`` method interface,
             swapping *waves* -> *countries*).  ``market`` adds an ``m`` index
-            level across countries.  A kwarg a country's method does not accept
-            is ignored with a warning.
+            level across countries.  A table-gated option the table does not
+            take (``units=`` on ``shocks``, ``basis=`` off
+            ``food_expenditures``, ...) or an invalid value of one
+            (``basis='bogus'``, ``labels=5``) is refused before any country is
+            built, with the exception ``Country(...).<table>`` raises (GH
+            #1911).  A name no country's method accepts at all (``foo=1``) is
+            ignored with a warning.
 
         Returns
         -------
@@ -1172,17 +1181,6 @@ class Feature:
                     f"Unknown numeraire {numeraire!r}; available: {conversion_targets()}"
                 )
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
-        # period= (GH #851 Phase II) is refused UP FRONT on a table that does
-        # not take it.  Forwarding-by-signature would otherwise hand it to
-        # every country's generated method, each would raise TypeError, and
-        # the broad per-country catch below would turn one refusal into N
-        # "Failed to load" warnings and an empty frame -- which is not a
-        # refusal.  Same message as Country's, from recall.period_refusal.
-        period = kwargs.get("period")
-        if period is not None:
-            if self.table_name not in _PERIOD_TABLES:
-                raise TypeError(_period_refusal(self.table_name))
-            _period_days(period)
         # Reject an unknown / mistyped table name with a helpful error instead of
         # silently returning an empty DataFrame (e.g. Feature('food_expenditure')).
         if not self.countries:
@@ -1195,6 +1193,18 @@ class Feature:
                 f"Unknown feature {self.table_name!r}: no country declares it and "
                 f"it is not a runtime-derived table.{hint}"
             )
+        # A table-gated kwarg the table does not take, or an invalid value,
+        # is refused UP FRONT (GH #1911; GH #851 did this for period= alone).
+        # Forwarding-by-signature would otherwise hand it to every country's
+        # generated method, each would raise, and the broad per-country catch
+        # below would turn one refusal into N "Failed to load" warnings and an
+        # empty frame -- a caller error read as absence (GH #1546).  The rule
+        # is the one the generated method applies, so the exception and
+        # message are Country's.  Every Feature table is served by that method
+        # (panel_ids / updated_ids are properties, not callable here).
+        _check_table_kwargs(self.table_name, **{
+            k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS})
+        period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
         frames: list[pd.DataFrame] = []
         canonical_levels = _canonical_index_levels(self.table_name)

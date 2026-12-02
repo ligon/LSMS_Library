@@ -318,7 +318,10 @@ def test_index_failure_coexists_with_existing_label_unit_and_build_degrades(asse
                  "unit": UnitsUnavailableError(units="unitprice", missing=["Price"]),
                  "failed": RuntimeError("invented provider failure"),
                  "good": frame("food_expenditures", "good")}
-    out, messages = assemble("food_expenditures", providers, currency=None, labels="Aggregate", units="unitprice")
+    # No units= here: food_expenditures refuses it, and since GH #1911 Feature
+    # says so up front instead of degrading.  The provider's own
+    # UnitsUnavailableError still exercises the units_unavailable marker.
+    out, messages = assemble("food_expenditures", providers, currency=None, labels="Aggregate")
     assert_kept(out, providers, ["good"])
     assert out.attrs["labels_unavailable"] == ["label"]
     assert out.attrs["units_unavailable"] == ["unit"]

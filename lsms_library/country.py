@@ -524,6 +524,91 @@ def _split_labels_arg(labels) -> tuple:
         f"{{target: variant}} dict; got {type(labels).__name__}")
 
 
+def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
+                        basis=None, valuation=None, period=None,
+                        volume_as_mass=True) -> tuple:
+    """Refuse a kwarg table *name* does not take, or an invalid value of one.
+
+    The country-INDEPENDENT half of a generated table method's argument
+    checks (``Country.__getattr__``): each refusal here depends only on the
+    table name and the values passed, never on which country is asked, and
+    fires before anything is read.  Returns ``_split_labels_arg(labels)``.
+
+    One rule, two front doors (GH #1911).  The generated method calls it
+    first.  :class:`~lsms_library.feature.Feature` calls it ONCE, before its
+    country loop, with the kwargs it would forward, so a request no country
+    can honour raises there with this exception and message instead of
+    becoming N "Failed to load" warnings and an empty frame (a caller error
+    read as absence, GH #1546).  Its parameters are exactly the names Feature
+    checks, so add a new table-gated kwarg HERE, with the method's default.
+
+    Per-country checks stay in the method: the ``period=`` handoff claim,
+    ``currency=`` / ``numeraire=`` (``is_monetary_table(name, country)``) and
+    ``waves=``.  Not validated here, because their rules live in the
+    transforms and run only after a read: a ``units=`` value outside the
+    table's modes and an ``age_cuts=`` tuple that is not strictly increasing.
+
+    The checks run in the order the method has always applied them, so the
+    error named when several kwargs are wrong is unchanged.
+    """
+    split = _split_labels_arg(labels)
+    if age_cuts is not None and name not in Country._ROSTER_DERIVED:
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'age_cuts'; "
+            "only roster-derived tables (e.g. household_characteristics) "
+            "accept age_cuts."
+        )
+    if units is not None and name not in {'food_prices', 'food_quantities'}:
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'units'; "
+            "only 'food_prices' and 'food_quantities' accept units."
+        )
+    if basis is not None:
+        if name != 'food_expenditures':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'basis'; "
+                "only 'food_expenditures' accepts basis."
+            )
+        # Validate early: the derive path's broad except would otherwise
+        # swallow the transform's ValueError and surface a confusing "could
+        # not materialize" instead (#575).
+        if basis not in {'purchased', 'total'}:
+            raise ValueError(
+                f"food_expenditures() basis= must be 'purchased' or "
+                f"'total'; got {basis!r}"
+            )
+    if valuation is not None:
+        if name != 'food_expenditures':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument "
+                "'valuation'; only 'food_expenditures' accepts it."
+            )
+        # Validated EARLY for the same reason basis= is (#575).
+        from .transformations import _normalize_valuation_arg
+        _normalize_valuation_arg(valuation)
+        if basis != 'total':
+            raise ValueError(
+                f"food_expenditures() valuation={valuation!r} "
+                "requires an explicit basis='total'; the default "
+                "basis='purchased' drops the very rows valuation= "
+                "exists to value, so it would silently do nothing."
+            )
+    if period is not None:
+        # GH #851 Phase II.  food_prices gets its own sentence (a price is
+        # not a flow); the message lives in recall.py.
+        from .recall import PERIOD_TABLES, period_days, period_refusal
+        if name not in PERIOD_TABLES:
+            raise TypeError(period_refusal(name))
+        period_days(period)
+    if (volume_as_mass is not True
+            and name not in {'food_prices', 'food_quantities'}):
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
+            "only 'food_prices' and 'food_quantities' accept it."
+        )
+    return split
+
+
 def _label_targets_missing(df, labels: dict | None) -> list:
     """Keys of a ``labels=`` dict that name nothing in *df*.
 
@@ -8102,75 +8187,24 @@ class Country:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None):
-                # `labels` has two faces; see _split_labels_arg.  `j_labels` is
-                # the historical scalar (food's fine->coarse rename of the `j`
-                # level); `map_labels` is the {target: variant} selection
-                # applied at the categorical-mapping site.
-                j_labels, map_labels = _split_labels_arg(labels)
-                if age_cuts is not None and name not in self._ROSTER_DERIVED:
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'age_cuts'; "
-                        "only roster-derived tables (e.g. household_characteristics) "
-                        "accept age_cuts."
-                    )
-                if units is not None and name not in {'food_prices', 'food_quantities'}:
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'units'; "
-                        "only 'food_prices' and 'food_quantities' accept units."
-                    )
-                if basis is not None:
-                    if name != 'food_expenditures':
-                        raise TypeError(
-                            f"{name}() got an unexpected keyword argument 'basis'; "
-                            "only 'food_expenditures' accepts basis."
-                        )
-                    # Validate early: the derive path's broad except would
-                    # otherwise swallow the transform's ValueError and surface
-                    # a confusing "could not materialize" instead (#575).
-                    if basis not in {'purchased', 'total'}:
-                        raise ValueError(
-                            f"food_expenditures() basis= must be 'purchased' or "
-                            f"'total'; got {basis!r}"
-                        )
-                if valuation is not None:
-                    if name != 'food_expenditures':
-                        raise TypeError(
-                            f"{name}() got an unexpected keyword argument "
-                            "'valuation'; only 'food_expenditures' accepts it."
-                        )
-                    # Validated EARLY for the same reason basis= is: the
-                    # derive path's broad except would otherwise swallow the
-                    # transform's ValueError and surface a confusing "could
-                    # not materialize" (#575).
-                    from .transformations import _normalize_valuation_arg
-                    _normalize_valuation_arg(valuation)
-                    if basis != 'total':
-                        raise ValueError(
-                            f"food_expenditures() valuation={valuation!r} "
-                            "requires an explicit basis='total'; the default "
-                            "basis='purchased' drops the very rows valuation= "
-                            "exists to value, so it would silently do nothing."
-                        )
+                # Table-gated kwargs and invalid values are refused before
+                # anything is read, by the one rule Feature also applies up
+                # front (_check_table_kwargs, GH #1911).  `labels` has two
+                # faces; see _split_labels_arg.  `j_labels` is the historical
+                # scalar (food's fine->coarse rename of the `j` level);
+                # `map_labels` is the {target: variant} selection applied at
+                # the categorical-mapping site.
+                j_labels, map_labels = _check_table_kwargs(
+                    name, labels=labels, age_cuts=age_cuts, units=units,
+                    basis=basis, valuation=valuation, period=period,
+                    volume_as_mass=volume_as_mass)
                 if period is not None:
-                    # GH #851 Phase II.  Refused EARLY, like basis=: the
-                    # derive path's broad except would otherwise swallow it.
-                    # food_prices gets its own sentence (a price is not a
-                    # flow); the message lives in recall.py so Feature's
-                    # up-front refusal says the same thing.
-                    from .recall import (PERIOD_TABLES, period_days, period_refusal,
-                                         _claim_period_handoff,
+                    # GH #851 Phase II: the one-shot handoff is per country,
+                    # so it is claimed here, after the refusal.
+                    from .recall import (_claim_period_handoff,
                                          _offer_period_continuation)
                     from .errors import PeriodUnavailableError
-                    if name not in PERIOD_TABLES:
-                        raise TypeError(period_refusal(name))
-                    period_days(period)
                     period_ticket = _claim_period_handoff(self, name, period)
-                if (volume_as_mass is not True
-                        and name not in {'food_prices', 'food_quantities'}):
-                    raise TypeError(
-                        f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
-                        "only 'food_prices' and 'food_quantities' accept it."
-                    )
                 if currency is not None:
                     if currency not in {'index', 'column'}:
                         raise ValueError(
