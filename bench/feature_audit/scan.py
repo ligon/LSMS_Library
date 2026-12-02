@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -227,25 +228,72 @@ def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], s
     return result, captured, err, time.perf_counter() - t0
 
 
+def _country_pattern(country: str) -> re.Pattern:
+    """Where a library warning names the country it is about.
+
+    Every form is anchored on a delimiter, because country names share
+    prefixes (Ethiopia / EthiopiaRHS, Tanzania / Tanzania_Kegera, Serbia /
+    Serbia and Montenegro):
+
+    * ``Country/table...`` and ``Country: ...`` -- the audit sites (Sites
+      B/R/I/C, grain, market-index) and the v-join warnings;
+    * ``Failed to load <table> for Country: ...`` and ``No data for <table>
+      in Country`` -- ``Feature.__call__``'s per-country catch;
+    * ``<table>: Country's method does not accept ...`` -- its kwarg filter;
+    * ``.../countries/Country/...`` -- a path, e.g. "Makefile not found".
+    """
+    e = re.escape(country)
+    return re.compile(
+        rf"^{e}[/:]|\bfor {e}:|\bin {e}\s*$|: {e}'s method does not accept"
+        rf"|/countries/{e}/")
+
+
+def _attribute_country(msg: str, candidates: list[str] | None) -> str | None:
+    """The one candidate country *msg* names, else None.
+
+    Used for the Phase 1b/2 assembly warnings, where several countries are
+    built in one call.  Ambiguity (two candidates named) is left None rather
+    than guessed.  Only the country NAME is taken from the message, never any
+    of its text, so this is safe for the Site Q / grain warnings whose text
+    may carry survey row identities.
+    """
+    if not candidates or not msg:
+        return None
+    hits = {c for c in candidates if _country_pattern(c).search(msg)}
+    return hits.pop() if len(hits) == 1 else None
+
+
 def _warnings_to_findings(
     phase: str, feature: str, captured: list[warnings.WarningMessage],
     kwargs: dict[str, Any], *, country: str | None = None,
+    candidates: list[str] | None = None,
 ) -> list[Finding]:
+    """Turn captured warnings into findings.
+
+    ``country`` -- the country being built (Phase 1a, one country per build):
+    every finding is attributed to it.  ``candidates`` -- the countries an
+    assembly call built (Phases 1b/2): a finding is attributed to the one
+    country its message names (:func:`_attribute_country`), else left None.
+    Cross-country warnings (the pooled-population warning, the aggregated
+    ``labels=`` / ``units=`` unavailability warnings) name no single country
+    and stay None.
+    """
     out = []
     for warning in captured:
+        msg = str(warning.message)
+        who = country if country is not None else _attribute_country(msg, candidates)
         for category, check, detail in _SITE_Q_WARNING_TAXONOMY:
             if issubclass(warning.category, category):
                 out.append(Finding(
-                    phase=phase, feature=feature, country=country, check=check,
+                    phase=phase, feature=feature, country=who, check=check,
                     status="warn", kwargs=dict(kwargs), severity="C",
                     expected=False, detail=detail,
                 ))
                 break
         else:
-            msg = str(warning.message)
             sev, expected = _classify_warning(msg)
             out.append(Finding(
-                phase=phase, feature=feature, check="runtime_warning",
+                phase=phase, feature=feature, country=who, check="runtime_warning",
                 status="warn", kwargs=dict(kwargs), severity=sev,
                 expected=expected, detail=msg,
             ))
@@ -573,7 +621,8 @@ def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
     result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries))
-    findings = _warnings_to_findings("1b-assembly", feature, captured, {})
+    findings = _warnings_to_findings("1b-assembly", feature, captured, {},
+                                    candidates=countries)
     if err is not None:
         findings.append(Finding(
             phase="1b-assembly", feature=feature, check="assembly_build",
@@ -615,7 +664,8 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
     findings: list[Finding] = []
     try:
         result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries, **kwargs))
-        findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs)
+        findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
+                                         candidates=countries)
         if err is not None:
             findings.append(Finding(
                 phase="2-kwargs", feature=feature, check="kwarg_build",
