@@ -239,16 +239,66 @@ def Age(value):
     return result
 
 
+#: s01q00aa (is [NAME] still a member of the household?), as the held panel file decodes
+#: it (OUI / NON).  The cross-section carries the column, blank on all 47,090 rows.
+_STILL_MEMBER = {'oui': True, 'non': False}
+
+
+def departed_members(still_member, reason, months):
+    '''GH #1565 (ruling @ligon 2026-12-01, the Guinea-Bissau form): the leavers the panel
+    s01 lists are served, flagged.  Returns ``(Departed, DepartureReason)``.
+
+    ``Departed`` is True where s01q00aa says NON and False on every other row, including
+    the rows the question was not put to (new panel members, the whole cross-section).
+    ``DepartureReason`` is s01q00b's own value label, filled only on a departed row.  Two
+    refusals keep the rule what it was measured to be (held panel s01, 2026-12-02: 4,161
+    NON, the same 4,161 rows carry a reason and every other payload column blank):
+
+    * a reason on a row that has not left (the reason belongs to a leaver only);
+    * a ``MonthsSpent`` answer on a leaver.  The ruling serves a leaver's MonthsSpent as
+      NA so household_characteristics and household size do not change; none is
+      recorded, so nothing is withheld here.  Were one recorded, withholding it would be
+      a construction needing its own registry key, as Guinea-Bissau's
+      ``departed-monthsspent-withheld``.'''
+    still = pd.Series(still_member).astype('string').str.strip().str.lower()
+    unknown = sorted(set(still.dropna()) - set(_STILL_MEMBER))
+    if unknown:
+        raise ValueError(f'Burkina_Faso 2021-22 s01q00aa: unknown answers {unknown}')
+    gone = ~still.map(_STILL_MEMBER).fillna(True).astype(bool).to_numpy()
+    # Positional throughout: the three inputs are columns of one frame, row for row.
+    reason = pd.Series(np.asarray(reason, dtype=object), index=still.index,
+                       dtype='string').str.strip()
+    stray = int((reason.notna().to_numpy() & ~gone).sum())
+    if stray:
+        raise ValueError(f'Burkina_Faso 2021-22 s01q00b: a departure reason on {stray} '
+                         'row(s) that s01q00aa does not record as having left')
+    answered = int((pd.notna(np.asarray(months, dtype=object)) & gone).sum())
+    if answered:
+        raise ValueError(f'Burkina_Faso 2021-22: {answered} leaver(s) carry an s01q12 '
+                         'answer; withholding it needs a registered derivation key')
+    return pd.Series(gone, index=still.index, dtype='boolean'), reason.where(gone)
+
+
 def household_roster(df):
     '''
-    Recover Age from date-of-birth components when s01q04a is null.
+    Recover Age from date-of-birth components when s01q04a is null, and flag the
+    leavers (``departed_members``, GH #1565).
 
     Age list in data_info.yml: [s01q04a, s01q03a(day), s01q03b(month), s01q03c(year)].
     s01q03b uses French month names (Janvier…Décembre) after categorical conversion;
     the Age() function above maps them to integers.  'Ne sait pas' maps to None, so
     age_handler falls back to year-only computation.
     Negative results (birth year recorded after interview) are nulled out.
+
+    A leaver's row is blank but for the flag and the reason; without them the framework's
+    all-null finalizer deleted it (country.py, _finalize_result).
     '''
+    df = df.copy()
+    departed, reason = departed_members(df['StillMember'], df['DepartureReason'],
+                                        df['MonthsSpent'])
+    df['Departed'], df['DepartureReason'] = departed.array, reason.array
+    df = df.drop(columns=['StillMember'])
+
     def _age_from_row(x):
         age_raw = x["Age"][0]
         # Pass None for missing/negative direct-age so age_handler falls through to DOB columns
