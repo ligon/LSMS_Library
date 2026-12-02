@@ -633,7 +633,7 @@ def test_out_mode_is_unchanged(tmp_path, fake_features):
     assert not any(p.suffix == ".partial" for p in tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("check", ["kwarg_timeout", "build_timeout", "worker"])
+@pytest.mark.parametrize("check", ["kwarg_timeout", "build_timeout", "assembly_timeout", "worker"])
 def test_a_feature_that_lost_a_cell_is_not_marked_complete(tmp_path, monkeypatch,
                                                             fake_features, check):
     real = scan._scan_one_feature
@@ -1023,6 +1023,44 @@ def test_cli_timeout_marks_country_incomplete_and_keeps_scanning(monkeypatch, tm
     assert rows[-1]["phase"] == scan.INCOMPLETE_PHASE
     assert scan.signal.getsignal(scan.signal.SIGALRM) is old_handler
     assert scan.signal.getitimer(scan.signal.ITIMER_REAL) == (0.0, 0.0)
+
+
+@pytest.mark.skipif(not hasattr(scan.signal, "setitimer"), reason="POSIX timer")
+@pytest.mark.parametrize("phases,timeout_phase", [
+    ("1", "1b-assembly"),
+    ("2", "2-kwargs"),
+    ("1,2", "1b-assembly"),
+])
+def test_cli_bounds_baseline_and_keeps_feature_retryable(
+    monkeypatch, tmp_path, phases, timeout_phase,
+):
+    import time
+
+    baseline_calls = []
+    kwarg_calls = []
+
+    def baseline(countries):
+        baseline_calls.append(countries)
+        time.sleep(1.5)
+        return pd.DataFrame()
+
+    def kwargs_scan(feature, countries, result, *args):
+        kwarg_calls.append(result is None)
+        return []
+
+    monkeypatch.setattr(scan, "declaring_countries", lambda *args: ["Available"])
+    monkeypatch.setattr(scan, "phase1a_country_sanity", lambda *args: ([], {}))
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: baseline)
+    monkeypatch.setattr(scan, "phase2_kwargs", kwargs_scan)
+    assert scan.main(["--features", "shocks", "--phases", phases,
+                      "--build-timeout", "1", "--out-dir", str(tmp_path)]) == 0
+    assert baseline_calls == [["Available"]]
+    assert kwarg_calls == ([True] if "2" in phases else [])
+    rows = [json.loads(line) for line in (tmp_path / "shocks.jsonl").read_text().splitlines()]
+    timeout, = [row for row in rows if row.get("check") == "assembly_timeout"]
+    assert timeout["phase"] == timeout_phase
+    assert rows[-1]["phase"] == scan.INCOMPLETE_PHASE
+    assert rows[-1]["incomplete_reasons"] == {"assembly_timeout": 1}
 
 
 @pytest.mark.skipif(not hasattr(scan.signal, "setitimer"), reason="POSIX timer")
