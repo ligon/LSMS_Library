@@ -1311,8 +1311,19 @@ _CROP_OTHER_SPECIFY = 48
 #: Measured spellings (CONTENTS.org, 2026-11-13): 2010-11's own G text and 2016-17's
 #: Module D text write COWPEAS; 2019-20's Module D text writes COW PEAS.  No other
 #: spelling occurs on a single-text plot.  'COWPEAS(NSEULA)' (one 2016-17 line) is
-#: deliberately absent: it carries a local name the ruling leaves unmapped.
+#: deliberately absent: it carries a local name the ruling leaves unmapped.  Every
+#: route reads this table, the Module D one included, so a local name never goes here.
 _CROP_TEXT_RECODE = {'COWPEAS': 'Cowpea (Khobwe)', 'COW PEAS': 'Cowpea (Khobwe)'}
+#: GH #1228, ruling @ligon 2026-12-01: one local name, admitted from ONE text only.
+#: The key is the crop-text COLUMN a block hands `derive_cowpea_from_crop_text`;
+#: `ag_g0d_os` is 2010-11 Full_Sample Module G's own specify text, which no other wave
+#: ships.  The Guide to Agricultural Production (printed p.151, section 3.2.6) names
+#: Nseula as cowpea (CONTENTS.org, 2026-11-27).  Measured (CONTENTS.org, 2026-12-02):
+#: exactly NSEULA on 77 code-48 lines, each alone on its plot, so no served key
+#: is shared with another line.  The Module D route (`D20_TEXT_COL`) reads
+#: `_CROP_TEXT_RECODE` alone, so this is no global alias.  MSEWULA and NKHOBWE stay
+#: unmapped, and an NSEULA on another code keeps that code's label (code 48 only).
+_OWN_G_CROP_TEXT_RECODE = {'ag_g0d_os': {'NSEULA': 'Cowpea (Khobwe)'}}
 
 
 #: GH #1228, ruling @ligon 2026-11-13 ("Register all waves"): the relabel is a
@@ -1335,15 +1346,18 @@ def derive_cowpea_from_crop_text(label, df, cropcode, crop_text):
     specify column in 2010-11 (``ag_g0d_os``), the plot's single Module D
     "Other Crop" text in 2016-17 / 2019-20 (`module_d_other_crop_text`), or
     None for a wave with neither (2013-14, CONTENTS.org, GH #856 / #1228).
+    The text column ``ag_g0d_os`` also admits the spellings in
+    `_OWN_G_CROP_TEXT_RECODE` (NSEULA, ruling 2026-12-01); no other column does.
     """
     if crop_text is None:
         return label, np.zeros(len(df), dtype=bool)
+    recode = {**_CROP_TEXT_RECODE, **_OWN_G_CROP_TEXT_RECODE.get(crop_text, {})}
     text = _normalise_unit_text(df[crop_text])
     code = pd.to_numeric(df[cropcode], errors='coerce')
     named = (code.eq(_CROP_OTHER_SPECIFY).fillna(False).to_numpy(dtype=bool)
-             & text.isin(list(_CROP_TEXT_RECODE)).fillna(False).to_numpy(dtype=bool))
+             & text.isin(list(recode)).fillna(False).to_numpy(dtype=bool))
     out = label.astype('string').copy()
-    out[named] = text[named].map(_CROP_TEXT_RECODE).astype('string').array
+    out[named] = text[named].map(recode).astype('string').array
     return out, named
 
 
@@ -1601,7 +1615,8 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     ``crop_text`` is the row's crop specify-text column: 2010-11 Module G's own
     ``ag_g0d_os``, or in 2016-17 / 2019-20 the plot's single Module D "Other
     Crop" text (`module_d_other_crop_text`).  A code-48 line whose text is in
-    ``_CROP_TEXT_RECODE`` is served that label (GH #1228); its code, variety and
+    ``_CROP_TEXT_RECODE`` (for ``ag_g0d_os`` also ``_OWN_G_CROP_TEXT_RECODE``,
+    `derive_cowpea_from_crop_text`) is served that label (GH #1228); its code, variety and
     ``production_obs`` stay what was recorded.  The count rides on
     ``attrs['crop_text_recovered']``; the code-48 lines left 'Other' are counted
     by reason on ``attrs['crop_text_left_other']`` (``crop_text_reason`` names a

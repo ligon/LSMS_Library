@@ -281,7 +281,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
             'keep_unmapped_seasonal_harvest_code',
             'inputs_cowpea_from_crop_text',
             # GH #1712 (ruling 2026-11-13, "Drop the six")
-            '_H_EMPTY_IN_RELEASE','_blank'}
+            '_H_EMPTY_IN_RELEASE','_blank',
+            # GH #1228 (ruling 2026-12-01): 2010-11 own-G-text NSEULA, read only by
+            # derive_cowpea_from_crop_text (already exempt above)
+            '_OWN_G_CROP_TEXT_RECODE'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
