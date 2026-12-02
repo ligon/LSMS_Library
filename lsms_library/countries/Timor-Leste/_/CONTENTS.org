@@ -283,3 +283,9 @@ Tracked in GitHub issue #352.
 
 (Note: housing, interview_date, individual_education, and cluster_features
 are implemented for Timor-Leste; plot_features is implementable 2007-08.)
+
+** Plot tenure mixes household status and land class (GH #1912)
+
+TLSLS-2 Section 9 A Q6 assigns owner and part owner different codes, and also offers separate rented-in, rented-out, public-land and private-land responses.
+Part ownership remains distinct in =Tenure=.
+Public and private land are reported in =TenureSystem=, with household tenure missing on these rows.

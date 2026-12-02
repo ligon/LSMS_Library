@@ -41,6 +41,7 @@ Data Scheme:
     AreaUnit: str
     Tenure: str
     TenureSystem: str
+    LandAcquisition: str
     LandUse: str
 
   housing:

@@ -83,8 +83,7 @@ housing:
 plot_features:
     # Parcel roster module hh_sec_8.dta. One row per (HHID, parcel),
     # keyed by parcel_roster__id (1..12; no duplicate parcels per HH).
-    # All categorical columns already carry human-readable value labels
-    # (PRIVATE / RESIDENTIAL / ...), so no mapping is needed.  Area
+    # The file carries labelled categorical responses. Area
     # (s08q10a) is converted per-row to HECTARES on the native unit
     # (s08q10b: SQUARE METERS / HECTARES / ACRE / RAI / KONG) by the
     # cambodia.plot_features df_edit hook -- canonical schema, GH #879.
@@ -92,7 +91,7 @@ plot_features:
     # in-repo factor and are served as NaN Area with the native unit kept
     # in AreaUnit (honest, not fabricated).
     #   s08q04 = how the parcel is held (TenureSystem)
-    #   s08q05 = how the parcel was acquired (Tenure)
+    #   s08q05 = how the parcel was acquired (LandAcquisition)
     #   s08q06 = current land use
     # No Irrigated column (GH #1910): s08q07 is "Is there a secondary
     # current use of this parcel?" (Yes/No; s08q08 names that use), not
@@ -107,8 +106,16 @@ plot_features:
     myvars:
         Area: s08q10a
         AreaUnit: s08q10b
-        Tenure: s08q05
-        TenureSystem: s08q04
+        LandAcquisition: s08q05
+        TenureSystem:
+            - s08q04
+            - mapping:
+                PRIVATE: private
+                STATE PUBLIC: state_public
+                STATE PRIVATE: state_private
+                COMMON PROPERTY: common_property
+                INDIGENOUS: indigenous
+                OTHER(SPECIFY): other_tenure_system
         LandUse: s08q06
 
 individual_education:

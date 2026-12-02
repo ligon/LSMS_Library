@@ -106,4 +106,10 @@ def plot_features(df):
     area = pd.to_numeric(df['Area'], errors='coerce')
     factor = df['AreaUnit'].astype(object).map(_PLOT_AREA_HECTARES_PER_UNIT)
     df['Area'] = area * pd.to_numeric(factor, errors='coerce')
+    # The acquisition question explicitly identifies these two forms of
+    # access. The other responses do not establish the household's tenure.
+    df['Tenure'] = df['LandAcquisition'].astype('string').map({
+        'RENTED IN': 'rented_in',
+        'BORROWED FOR FREE': 'use_right',
+    })
     return df
