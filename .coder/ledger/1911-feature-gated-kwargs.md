@@ -85,14 +85,45 @@ separate decision and out of scope.
 | which kwargs Feature gates | **reuse** the gate function's own signature (`_method_parameters`) | no second list of names in feature.py |
 | unknown-name warning | **reuse** unchanged | documented behaviour |
 | `units=` VALUE validation (`'bogus'`) | **out of scope (residual)** | its valid sets are locals of `food_prices_from_acquired` / `food_quantities_from_acquired` (`transformations.py:4110,4319`); Country validates only after reading `food_acquired`. Lifting it into the gate means editing `transformations.py`, which `framework_imports_fingerprint` folds into every Ethiopia/GhanaLSS/Uganda hash (CLAUDE.md "What a kg-factor edit costs in caches") |
+| `age_cuts=` VALUE validation (`(5, 5)`) | **out of scope (residual)** | lives in `transformations.age_intervals` (`transformations.py:636-642`), reached only after the roster read |
 
 ## §6 Open questions for the human
-- `units='bogus'` through Feature still reads as absence (Country raises the
-  transform's `ValueError` only after the `food_acquired` read). Fixing it at
-  one place costs a three-country re-warm (§5). Decision for the dispatcher.
+- Two value checks still read as absence through Feature, measured on the
+  branch in a private root: `Feature('food_prices')(['Malawi'],
+  units='bogus')` and `Feature('household_characteristics')(['Malawi'],
+  age_cuts=(5, 5))` each return (0, 0) with a "Failed to load ...
+  ValueError" warning, after the country's read. Lifting them into the gate
+  means moving their rules out of `transformations.py` (§5); for `units=` that
+  costs a three-country re-warm. Decision for the dispatcher.
 - Scalar `labels=` on a table with no `j` (issue's "Related, separate"):
   untouched.
 
 ---
-### Phase 3 — verification (fill at task end)
-- (pending)
+### Phase 3 — verification
+- `country._check_table_kwargs` — **OK (anchored on §2, §4)**: a move, not a
+  rewrite, of the generated method's country-independent refusals; same
+  checks, same messages, same order (labels -> age_cuts -> units -> basis ->
+  valuation -> period -> volume_as_mass). The only reordering: the period
+  handoff claim now follows the volume_as_mass refusal (before, a valid
+  period= could be claimed and then refused for volume_as_mass).
+- Generated method — **OK (§4)**: keeps the period claim, currency,
+  numeraire and waves checks; `_claim_period_handoff`,
+  `_offer_period_continuation`, `PeriodUnavailableError` stay imported in its
+  period branch (used further down).
+- `Feature.__call__` — **OK (§2 extend, §5)**: the `period=` block is
+  subsumed by the gate, called with exactly the gate's own parameters
+  (`_TABLE_GATED_KWARGS`, derived from its signature); no table list in
+  feature.py (pinned by a test). It now runs after the unknown-feature check,
+  so `Feature('food_expenditure')(period='day')` names the typo first.
+- Not a REINVENTION: the gate reuses `_split_labels_arg`,
+  `_normalize_valuation_arg`, `recall.period_refusal`/`period_days`.
+- Cache (§4): 0 of 38 `build_transforms_fingerprint`, 0 of 162
+  `Country._table_cache_hash`, 0 of 975 `Wave._input_hash` moved (Malawi,
+  Uganda, GhanaLSS, Albania, Ethiopia, Niger, Tanzania; base 3364ad412 vs
+  branch). Closure walk: `_check_table_kwargs`, `__getattr__` and
+  `_split_labels_arg` are in no build closure; a simulated edit to the gate
+  moves 0 of 7 btf and 0 of 170 framework-import sets, the positive control
+  (`df_data_grabber`) 7 of 7 and 62 of 170.
+- Contract B (§2) unchanged: a well-formed request a country cannot honour
+  still degrades (`tests/test_feature_required_index.py`); one fixture there
+  passed `units=` to `food_expenditures` and was retargeted.
