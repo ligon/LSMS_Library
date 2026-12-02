@@ -61,7 +61,10 @@ and it is rerun.  Rerun the same command and features already complete for the
 same scope are skipped (logged as `[resume]`); a scope change reruns them.
 `--build-timeout` is not part of the scope (a feature that lost nothing does
 not depend on it).  `cluster.py --in DIR` reads the directory (markers, like
-`pass` and `skip` records, are not candidates).
+`pass` and `skip` records, are not candidates).  It skips, and names, any file
+without a marker (and any `.partial`), names the incomplete ones, and refuses
+(exit 2) to pool files whose markers record different scopes (`kwarg_grid`
+aside) unless `--allow-mixed-scope` is passed.
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
 failure but omit its row-level detail from their reports. Run the Country or

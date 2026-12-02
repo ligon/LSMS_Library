@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import sys
 from collections import defaultdict
 
 # Severity order for "hardest first" sorting.
@@ -91,17 +92,73 @@ def cluster(records: list[dict]) -> list[dict]:
     return clusters
 
 
-def load_records(path: str) -> list[dict]:
-    """Records from one results.jsonl, or from every ``*.jsonl`` in a
-    ``scan.py --out-dir`` directory (in name order).  A ``.partial`` file is an
-    interrupted feature and is not read.  Completion markers are records with
-    status ``complete``, which ``cluster`` ignores like ``pass`` and ``skip``."""
-    paths = (sorted(os.path.join(path, n) for n in os.listdir(path) if n.endswith(".jsonl"))
-             if os.path.isdir(path) else [path])
-    records = []
-    for p in paths:
-        with open(p, encoding="utf-8") as fh:
-            records += [json.loads(line) for line in fh if line.strip()]
+# scan.py --out-dir end-of-file markers (duplicated from scan.py so this
+# script stays import-light; a test keeps them in step).
+COMPLETE_PHASE = "9-complete"
+INCOMPLETE_PHASE = "9-incomplete"
+_MARKER_PHASES = (COMPLETE_PHASE, INCOMPLETE_PHASE)
+
+
+class MixedScopeError(ValueError):
+    """An --out-dir directory holds feature files produced under different
+    scopes (country filter, phases, limit, no-microdata flag)."""
+
+
+def _say(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
+def load_records(path: str, *, allow_mixed_scope: bool = False) -> list[dict]:
+    """Records from one results.jsonl, or from a ``scan.py --out-dir`` directory.
+
+    For a directory, every ``*.jsonl`` is read in name order, and:
+
+    * a file whose last record is not a scan marker (``9-complete`` /
+      ``9-incomplete``) is SKIPPED and named -- it was truncated or written by
+      something else; ``*.jsonl.partial`` files (interrupted features) are
+      named and skipped too;
+    * a file ending in an incomplete marker (a cell lost to a timeout or a dead
+      worker) is read, and named;
+    * the markers' scopes -- ignoring ``kwarg_grid``, which is per feature --
+      must agree.  Pooling files from a two-country smoke with a full sweep
+      would silently mix denominators, so a disagreement raises
+      :class:`MixedScopeError` unless ``allow_mixed_scope``, in which case it
+      is reported and the files are pooled.
+
+    Markers have status ``complete`` / ``incomplete``, which ``cluster``
+    ignores like ``pass`` and ``skip``.
+    """
+    if not os.path.isdir(path):
+        with open(path, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    names = sorted(os.listdir(path))
+    for n in names:
+        if n.endswith(".jsonl.partial"):
+            _say(f"[cluster] skipped {n}: an interrupted feature (no marker)")
+    records: list[dict] = []
+    scopes: dict[str, list[str]] = {}
+    for n in (n for n in names if n.endswith(".jsonl")):
+        with open(os.path.join(path, n), encoding="utf-8") as fh:
+            recs = [json.loads(line) for line in fh if line.strip()]
+        marker = recs[-1] if recs else None
+        if not isinstance(marker, dict) or marker.get("phase") not in _MARKER_PHASES:
+            _say(f"[cluster] skipped {n}: no completion marker (truncated, or not "
+                 f"written by scan.py --out-dir)")
+            continue
+        if marker.get("phase") == INCOMPLETE_PHASE:
+            _say(f"[cluster] {n} is INCOMPLETE ({marker.get('incomplete_reasons')}); "
+                 f"its records are read, but cells are missing -- rerun the scan")
+        scope = {k: v for k, v in (marker.get("scope") or {}).items() if k != "kwarg_grid"}
+        scopes.setdefault(json.dumps(scope, sort_keys=True), []).append(n)
+        records += recs
+    if len(scopes) > 1:
+        listing = "\n".join(f"  {s}: {', '.join(files)}" for s, files in scopes.items())
+        msg = (f"{path} pools feature files from {len(scopes)} different scopes:\n"
+               f"{listing}")
+        if not allow_mixed_scope:
+            raise MixedScopeError(msg + "\nPass --allow-mixed-scope to pool them anyway.")
+        _say(f"[cluster] WARNING: {msg}")
     return records
 
 
@@ -112,9 +169,16 @@ def main(argv: list[str] | None = None) -> int:
                     help="results.jsonl, or a scan.py --out-dir directory of "
                          "<feature>.jsonl files")
     ap.add_argument("--out", default=None, help="clusters.json (default: stdout summary only)")
+    ap.add_argument("--allow-mixed-scope", action="store_true",
+                    help="pool an --out-dir directory whose feature files were "
+                         "produced under different scopes (reported, not refused)")
     args = ap.parse_args(argv)
 
-    records = load_records(args.inp)
+    try:
+        records = load_records(args.inp, allow_mixed_scope=args.allow_mixed_scope)
+    except MixedScopeError as e:
+        _say(f"[cluster] ERROR: {e}")
+        return 2
     clusters = cluster(records)
 
     raw = sum(1 for r in records if r.get("status") in ("warn", "fail", "error"))

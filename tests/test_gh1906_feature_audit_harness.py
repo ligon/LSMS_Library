@@ -634,6 +634,49 @@ def test_an_ordinary_build_error_still_completes(tmp_path, fake_features):
     assert all(_lines(p)[-1]["status"] == "complete" for p in tmp_path.iterdir())
 
 
+def test_cluster_marker_phases_match_scan():
+    assert (cluster.COMPLETE_PHASE, cluster.INCOMPLETE_PHASE) == (
+        scan.COMPLETE_PHASE, scan.INCOMPLETE_PHASE)
+
+
+def test_cluster_refuses_to_pool_different_scopes(tmp_path, fake_features, capsys):
+    _run_dir(tmp_path, features=("fa_one",))
+    _run_dir(tmp_path, features=("fa_two",), countries=["Invented"])
+    with pytest.raises(cluster.MixedScopeError, match="2 different scopes"):
+        cluster.load_records(str(tmp_path))
+    assert cluster.main(["--in", str(tmp_path)]) == 2
+    assert "--allow-mixed-scope" in capsys.readouterr().err
+    pooled = cluster.load_records(str(tmp_path), allow_mixed_scope=True)
+    assert len(pooled) == 8 and "WARNING" in capsys.readouterr().err
+    assert cluster.main(["--in", str(tmp_path), "--allow-mixed-scope"]) == 0
+
+
+def test_cluster_ignores_kwarg_grid_when_comparing_scopes(tmp_path, fake_features):
+    _run_dir(tmp_path)           # fa_one and fa_two record different kwarg grids
+    scopes = [_lines(p)[-1]["scope"]["kwarg_grid"] for p in sorted(tmp_path.iterdir())]
+    assert scopes[0] != scopes[1]
+    assert len(cluster.load_records(str(tmp_path))) == 8
+
+
+def test_cluster_skips_unmarked_files_and_names_incomplete_ones(tmp_path, fake_features,
+                                                                capsys):
+    _run_dir(tmp_path)
+    one = tmp_path / "fa_one.jsonl"
+    one.write_text("\n".join(one.read_text().splitlines()[:-1]) + "\n")   # marker lost
+    (tmp_path / "fa_three.jsonl.partial").write_text("{}\n")
+    two = tmp_path / "fa_two.jsonl"
+    *body, marker = _lines(two)
+    marker.update(phase=scan.INCOMPLETE_PHASE, status="incomplete",
+                  incomplete_reasons={"kwarg_timeout": 1})
+    two.write_text("".join(json.dumps(r) + "\n" for r in [*body, marker]))
+    records = cluster.load_records(str(tmp_path))
+    assert {r["feature"] for r in records} == {"fa_two"} and len(records) == 4
+    err = capsys.readouterr().err
+    assert "skipped fa_one.jsonl: no completion marker" in err
+    assert "skipped fa_three.jsonl.partial" in err
+    assert "fa_two.jsonl is INCOMPLETE" in err
+
+
 def test_out_dir_resumes_through_main(tmp_path, fake_features):
     argv = ["--features", "fa_one", "fa_two", "--out-dir", str(tmp_path)]
     assert scan.main(argv) == 0 and scan.main(argv) == 0
