@@ -57,12 +57,12 @@ def test_strict_site_q_report_never_serializes_local_rows(invented_site_q, phase
         failure, = [f for f in findings if f.check == "build"]
         assert failure.status == "error" and failure.severity == "A"
     elif phase == "1b":
-        findings, result = scan.phase1b_assembly("plot_inputs", ["Niger"], {"Niger": 40})
+        findings, result = scan.phase1b_assembly("plot_inputs", ["Niger"], {"Niger": scan._CountryRows(40, 40)})
         assert result.empty
         failure, = [f for f in findings if f.check == "runtime_warning"]
         assert failure.status == "warn"
     else:
-        findings = scan._scan_one_kwarg("plot_inputs", ["Niger"], {}, {}, {}, None, {"Niger": 40})
+        findings = scan._scan_one_kwarg("plot_inputs", ["Niger"], {}, {}, {}, None, {"Niger": scan._CountryRows(40, 40)})
         failure, = [f for f in findings if f.check == "runtime_warning"]
         assert failure.status == "warn"
     assert "QuantityImplausibleError" in failure.detail

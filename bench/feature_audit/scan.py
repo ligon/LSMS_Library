@@ -76,6 +76,7 @@ from lsms_library.diagnostics import (
 from lsms_library.feature import (
     _all_known_features,
     _canonical_index_levels,
+    _level_aliases,
     _DERIVED_SOURCE,
 )
 from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
@@ -877,7 +878,37 @@ def _v_in_l2_cache(country: str, feature: str) -> bool | None:
 # Phase 1a -- per-country sanity (no kwargs)
 # ---------------------------------------------------------------------------
 
-def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int | None]:
+@dataclass(frozen=True)
+class _CountryRows:
+    raw: int
+    canonical: int | None
+
+
+def _country_rows(result: pd.DataFrame, feature: str) -> _CountryRows:
+    """Count native rows and observed canonical keys, including null keys."""
+    index = result.index
+    canonical = set(_canonical_index_levels(feature))
+    if not canonical:
+        return _CountryRows(len(index), len(index))
+
+    names = list(index.names)
+    if not canonical.issubset(names):
+        aliases = _level_aliases(feature)
+        names = [aliases.get(name, name) for name in names]
+    if not canonical.issubset(names) or len(set(names)) != len(names):
+        # The canonical view may need data from a value column, or the
+        # country may have a legitimately reduced grain. Leave shape
+        # diagnostics to the assembly checks rather than guessing a count.
+        return _CountryRows(len(index), None)
+
+    extra = [pos for pos, name in enumerate(names) if name not in canonical]
+    keys = index.droplevel(extra) if extra else index
+    return _CountryRows(len(index), len(keys.unique()))
+
+
+def _scan_one_country(
+    feature: str, name: str,
+) -> tuple[list[Finding], str, _CountryRows | None]:
     """Build ONE (country, feature), run sanity, return (findings, name, rows).
 
     Module-level and never-raising so it is safe to ship to a ProcessPoolExecutor
@@ -955,7 +986,7 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
                 status=c.status, severity="B" if c.status == "fail" else "C",
                 expected=False, detail=detail, metrics=metrics,
             ))
-        return findings, name, len(result)
+        return findings, name, _country_rows(result, feature)
     except Exception as e:  # noqa: BLE001 - a worker must never crash the pool
         findings.append(Finding(
             phase="1a-sanity", feature=feature, country=name, check="worker",
@@ -968,7 +999,7 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
 def phase1a_country_sanity(
     feature: str, countries: list[str], jobs: int = 1,
     build_timeout: int = DEFAULT_BUILD_TIMEOUT,
-) -> tuple[list[Finding], dict[str, int]]:
+) -> tuple[list[Finding], dict[str, _CountryRows]]:
     """Build each country's table alone and run is_this_feature_sane.
 
     ``countries`` is assumed already filtered of no-microdata countries by the
@@ -983,7 +1014,7 @@ def phase1a_country_sanity(
     conservation invariant.
     """
     findings: list[Finding] = []
-    rows: dict[str, int] = {}
+    rows: dict[str, _CountryRows] = {}
     targets = countries
 
     if jobs > 1 and len(targets) > 1:
@@ -1028,7 +1059,7 @@ def phase1a_country_sanity(
 # ---------------------------------------------------------------------------
 
 def _assembly_invariants(
-    phase: str, feature: str, result: Any, per_country_rows: dict[str, int],
+    phase: str, feature: str, result: Any, per_country_rows: dict[str, _CountryRows],
     kwargs: dict[str, Any], check_rows: bool = True,
 ) -> list[Finding]:
     """Cross-country assembly invariants.
@@ -1056,14 +1087,14 @@ def _assembly_invariants(
             present = set(result.index.get_level_values("country"))
     if check_rows and not kwargs and present is not None:
         for country, rows in per_country_rows.items():
-            if rows > 0 and country not in present:
+            if rows.raw > 0 and country not in present:
                 findings.append(Finding(
                     phase=phase, feature=feature, country=country,
                     check="country_exclusion", status="warn", severity="B",
                     expected=False, kwargs=dict(kwargs),
-                    detail=(f"{country} built {rows} rows but is absent from "
+                    detail=(f"{country} built {rows.raw} rows but is absent from "
                             "the baseline Feature() assembly"),
-                    metrics={"country_rows": rows, "dropped": rows},
+                    metrics={"country_rows": rows.raw, "dropped": rows.raw},
                 ))
 
     if not isinstance(result, pd.DataFrame) or result.empty:
@@ -1120,23 +1151,24 @@ def _assembly_invariants(
             detail=f"m in index = {ok_m}; index = {names}",
         ))
 
-    # (4) row-count conservation vs sum of per-country builds.  Only meaningful
-    # for the no-kwarg assembly pass: kwarg variants (units modes especially)
-    # legitimately change cardinality, so a delta there is kwarg semantics, not
-    # an assembly defect -- captured separately in phase2_kwargs.
-    if check_rows and per_country_rows and present is not None:
-        expected_rows = sum(rows for c, rows in per_country_rows.items() if c in present)
-        got = len(result)
-        if got < expected_rows:
-            findings.append(Finding(
-                phase=phase, feature=feature, check="row_conservation",
-                status="warn", severity="B", expected=False, kwargs=dict(kwargs),
-                detail=(f"assembled {got} rows < sum of per-country {expected_rows} "
-                        f"({expected_rows - got} dropped via harmonize/collapse — "
-                        f"triage losslessness)"),
-                metrics={"assembled": got, "sum_parts": expected_rows,
-                         "dropped": expected_rows - got},
-            ))
+    # (4) Compare kept countries with their own distinct canonical keys.
+    # A Country can serve visit detail that Feature deliberately collapses.
+    if check_rows and not kwargs and per_country_rows and present is not None:
+        counts = result.index.get_level_values("country").value_counts()
+        for country, rows in per_country_rows.items():
+            if country not in present or rows.canonical is None:
+                continue
+            got = int(counts[country])
+            if got < rows.canonical:
+                findings.append(Finding(
+                    phase=phase, feature=feature, country=country,
+                    check="row_conservation", status="warn", severity="B",
+                    expected=False, kwargs=dict(kwargs),
+                    detail=(f"assembled {got} rows < {rows.canonical} distinct "
+                            f"canonical keys from {rows.raw} country rows"),
+                    metrics={"assembled": got, "canonical_keys": rows.canonical,
+                             "country_rows": rows.raw, "dropped": rows.canonical - got},
+                ))
 
     # (5) columns that went entirely NaN after the concat
     for col in result.columns:
@@ -1150,7 +1182,7 @@ def _assembly_invariants(
     return findings
 
 
-def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[str, int]) -> tuple[list[Finding], Any]:
+def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[str, _CountryRows]) -> tuple[list[Finding], Any]:
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
     snapshot = _ledger_snapshot()
@@ -1385,7 +1417,7 @@ def _nan_fractions(df: pd.DataFrame) -> dict[str, float]:
 def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                     base_totals: dict[str, float], base_nan: dict[str, float],
                     base_len: int | None,
-                    per_country_rows: dict[str, int], *,
+                    per_country_rows: dict[str, _CountryRows], *,
                     base_unique: bool | None = None,
                     base_index: list[str] | None = None) -> list[Finding]:
     """Build ONE Feature(feature)(countries, **kwargs) and check it against the
@@ -1501,7 +1533,7 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
 
 
 def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
-                  per_country_rows: dict[str, int], jobs: int = 1,
+                  per_country_rows: dict[str, _CountryRows], jobs: int = 1,
                   build_timeout: int = DEFAULT_BUILD_TIMEOUT) -> list[Finding]:
     """Exercise the per-feature kwarg grid.  Each variant is an independent warm
     Feature() rebuild + transform, so with ``jobs > 1`` the variants run
@@ -1613,7 +1645,7 @@ def _scan_one_feature(
         skips.append((feature, "no declaring country in filter"))
         return _result(0)
 
-    per_country_rows: dict[str, int] = {}
+    per_country_rows: dict[str, _CountryRows] = {}
     baseline = None
     if "1" in phases:
         f1a, per_country_rows = phase1a_country_sanity(

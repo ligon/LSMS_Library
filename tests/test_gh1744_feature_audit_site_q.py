@@ -37,12 +37,12 @@ def test_audit_classifies_and_scopes_site_q_in_each_phase(monkeypatch, phase):
     kwargs = {'labels': 'Aggregate'} if phase == '2-kwargs' else {}
     if phase == '1a-sanity':
         findings, name, rows = scan._scan_one_country(feature, country)
-        assert name == country and rows == 1
+        assert name == country and rows.raw == 1
     elif phase == '1b-assembly':
-        findings, assembled = scan.phase1b_assembly(feature, [country], {country: 1})
+        findings, assembled = scan.phase1b_assembly(feature, [country], {country: scan._CountryRows(1, 1)})
         assert assembled is frame
     else:
-        findings = scan._scan_one_kwarg(feature, [country], kwargs, {}, {}, None, {country: 1})
+        findings = scan._scan_one_kwarg(feature, [country], kwargs, {}, {}, None, {country: scan._CountryRows(1, 1)})
     ordinary, price, legacy = findings
     assert [f.check for f in findings] == [
         'quantity_implausible', 'survey_kg_price', 'runtime_warning']
