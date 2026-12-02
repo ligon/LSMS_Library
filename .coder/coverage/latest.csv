@@ -1952,7 +1952,7 @@ Nigeria,plot_features,2013Q1,sane,declared,6124,"warn: index_levels_match_scheme
 Nigeria,plot_features,2015Q3,sane,declared,5824,"warn: index_levels_match_scheme,no_constant_columns"
 Nigeria,plot_features,2016Q1,sane,declared,5918,"warn: index_levels_match_scheme,no_constant_columns"
 Nigeria,plot_features,2018Q3,sane,declared,11072,"warn: index_levels_match_scheme,no_constant_columns"
-Nigeria,plot_features,2019Q1,dropped,declared,,declared for wave but absent from built t-index
+Nigeria,plot_features,2019Q1,sane,declared,1066,"warn: index_levels_match_scheme,no_constant_columns"
 Nigeria,plot_features,2023Q3,sane,declared,9232,"warn: index_levels_match_scheme,no_constant_columns"
 Nigeria,plot_features,2024Q1,dropped,declared,,declared for wave but absent from built t-index
 Nigeria,plot_inputs,2010Q3,sane,declared,18052,"warn: index_levels_match_scheme,no_constant_columns"
