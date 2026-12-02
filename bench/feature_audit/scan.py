@@ -40,10 +40,12 @@ import argparse
 import json
 import os
 import re
+import signal
 import sys
 import time
 import traceback
 import warnings
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from multiprocessing import TimeoutError as MPTimeoutError, get_context
 from typing import Any, Callable
@@ -352,6 +354,34 @@ class Finding:
 # ---------------------------------------------------------------------------
 # Warning-capturing build helper
 # ---------------------------------------------------------------------------
+
+class _CellDeadlineExpired(BaseException):
+    """Unwind a timed-out cell without entering data-error fallbacks."""
+
+
+@contextmanager
+def _cell_deadline(seconds):
+    """Bound a sequential audit cell on POSIX, including in a feature worker."""
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def expired(_signum, _frame):
+        raise _CellDeadlineExpired
+
+    previous_handler = signal.signal(signal.SIGALRM, expired)
+    previous_delay, previous_interval = signal.setitimer(signal.ITIMER_REAL, seconds)
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+        if previous_delay:
+            elapsed = time.monotonic() - started
+            signal.setitimer(signal.ITIMER_REAL, max(1e-6, previous_delay - elapsed),
+                             previous_interval)
+
 
 def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], str | None, float]:
     """Run *fn*, returning (result, warnings, error_repr, seconds).
@@ -1007,8 +1037,8 @@ def phase1a_country_sanity(
     per-country builds fan out across a ``multiprocessing`` pool — safe because
     v0.7.3 reads are lock-free (direct S3) and each country writes a distinct L2
     cache path, so concurrent builds of different countries don't contend.  Each
-    build is bounded by ``build_timeout`` and a straggler is force-killed via
-    ``pool.terminate()`` so one hang can't block the feature.
+    build is bounded by ``build_timeout``: pool workers are terminated at
+    cleanup, while a sequential cell is interrupted by an interval timer.
 
     Returns (findings, per_country_rowcount); the row counts feed the Phase-1b
     conservation invariant.
@@ -1047,7 +1077,17 @@ def phase1a_country_sanity(
             pool.join()
     else:
         for name in targets:
-            f_list, name, n = _scan_one_country(feature, name)
+            try:
+                with _cell_deadline(build_timeout):
+                    f_list, _, n = _scan_one_country(feature, name)
+            except _CellDeadlineExpired:
+                findings.append(Finding(
+                    phase="1a-sanity", feature=feature, country=name,
+                    check="build_timeout", status="error", severity="A",
+                    expected=False,
+                    detail=f"country build interrupted after {build_timeout}s",
+                ))
+                continue
             findings += f_list
             if n is not None:
                 rows[name] = n
@@ -1583,8 +1623,17 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
 
     findings = []
     for kw in grid:
-        findings += _scan_one_kwarg(feature, countries, kw, base_totals, base_nan,
-                                    base_len, per_country_rows, **index_kw)
+        try:
+            with _cell_deadline(build_timeout):
+                findings += _scan_one_kwarg(
+                    feature, countries, kw, base_totals, base_nan, base_len,
+                    per_country_rows, **index_kw)
+        except _CellDeadlineExpired:
+            findings.append(Finding(
+                phase="2-kwargs", feature=feature, check="kwarg_timeout",
+                status="error", severity="C", expected=False, kwargs=dict(kw),
+                detail=f"kwarg build interrupted after {build_timeout}s",
+            ))
     return findings
 
 
@@ -1757,9 +1806,7 @@ def _feature_scope(feature: str, country_filter: list[str] | None,
 
     ``--build-timeout`` is deliberately not part of it.  A feature that lost a
     cell to a timeout (or a dead worker) gets an INCOMPLETE marker and is rerun
-    whatever the timeout; one that lost nothing does not depend on it.  (As the
-    driver stands, ``_scan_one_feature`` runs its inner phases with jobs=1,
-    i.e. serially, where no timeout is applied at all.)"""
+    whatever the timeout; one that lost nothing does not depend on it."""
     scope = {
         "countries": sorted(country_filter) if country_filter else None,
         "phases": sorted(phases),
@@ -1894,12 +1941,16 @@ def main(argv: list[str] | None = None) -> int:
                          "Size to PHYSICAL cores (e.g. 24 on a 32-core node). "
                          "default 1 = sequential")
     ap.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT,
-                    help=f"per-country build hard ceiling, seconds "
-                         f"(default {DEFAULT_BUILD_TIMEOUT}); straggler is killed")
+                    help=f"seconds per country build or kwarg variant, on POSIX "
+                         f"(default {DEFAULT_BUILD_TIMEOUT})")
     ap.add_argument("--include-no-microdata", action="store_true",
                     help=f"don't skip the known no-source-data countries "
                          f"({', '.join(sorted(NO_MICRODATA))})")
     args = ap.parse_args(argv)
+    if args.build_timeout <= 0:
+        ap.error("--build-timeout must be positive")
+    if not hasattr(signal, "setitimer"):
+        warnings.warn("Serial audit build timeouts require POSIX interval timers.")
 
     features = resolve_features(args.features)
     phases = set(args.phases.replace(" ", "").split(","))

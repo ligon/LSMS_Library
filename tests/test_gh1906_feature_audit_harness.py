@@ -994,3 +994,59 @@ def test_market_excuses_missing_v_only_on_household_tables(monkeypatch, canon, s
     assert bool(missing) is flag, [f.detail for f in missing]
     if flag:
         assert missing[0].metrics["missing"] == ["v"]
+
+
+@pytest.mark.skipif(not hasattr(scan.signal, "setitimer"), reason="POSIX timer")
+def test_cli_timeout_marks_country_incomplete_and_keeps_scanning(monkeypatch, tmp_path):
+    import time
+
+    calls = []
+
+    def scan_country(feature, name):
+        calls.append(name)
+        if name == "Slow":
+            time.sleep(3)
+            pytest.fail("CLI did not interrupt an overlong cell")
+        return [], name, scan._CountryRows(1, 1)
+
+    monkeypatch.setattr(scan, "declaring_countries", lambda *args: ["Slow", "Fast"])
+    monkeypatch.setattr(scan, "_scan_one_country", scan_country)
+    monkeypatch.setattr(scan, "phase1b_assembly", lambda *a: ([], None))
+    monkeypatch.setattr(scan, "phase1c_comparability", lambda *a: [])
+    old_handler = scan.signal.getsignal(scan.signal.SIGALRM)
+    assert scan.main(["--features", "shocks", "--phases", "1", "--build-timeout", "1",
+                      "--out-dir", str(tmp_path)]) == 0
+    assert calls == ["Slow", "Fast"]
+    rows = [json.loads(line) for line in (tmp_path / "shocks.jsonl").read_text().splitlines()]
+    timeouts = [row for row in rows if row.get("check") == "build_timeout"]
+    assert len(timeouts) == 1 and timeouts[0]["country"] == "Slow"
+    assert rows[-1]["phase"] == scan.INCOMPLETE_PHASE
+    assert scan.signal.getsignal(scan.signal.SIGALRM) is old_handler
+    assert scan.signal.getitimer(scan.signal.ITIMER_REAL) == (0.0, 0.0)
+
+
+@pytest.mark.skipif(not hasattr(scan.signal, "setitimer"), reason="POSIX timer")
+def test_serial_kwarg_timeout_reports_variant_and_continues(monkeypatch):
+    import time
+
+    calls = []
+    slow, fast = {"market": "Slow"}, {"market": "Fast"}
+
+    def scan_kwarg(feature, countries, kwargs, *args, **metadata):
+        calls.append(kwargs)
+        if kwargs == slow:
+            time.sleep(3)
+            pytest.fail("kwarg timer did not interrupt the cell")
+        return []
+
+    monkeypatch.setitem(scan.KWARG_GRID, "shocks", [slow, fast])
+    monkeypatch.setattr(scan, "_scan_one_kwarg", scan_kwarg)
+    timeout, = scan.phase2_kwargs("shocks", ["Invented"], None, {}, build_timeout=0.1)
+    assert calls == [slow, fast]
+    assert timeout.check == "kwarg_timeout" and timeout.kwargs == slow
+
+
+def test_cli_rejects_nonpositive_timeout():
+    with pytest.raises(SystemExit) as exc:
+        scan.main(["--build-timeout", "0"])
+    assert exc.value.code == 2
