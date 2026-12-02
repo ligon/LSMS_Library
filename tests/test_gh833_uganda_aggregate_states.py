@@ -3,7 +3,8 @@
 The ruling (@ligon, 2026-11-04) splits ``Aggregate Label`` in ``harmonize_food``
 where the state differs: Maize, Millet, Cassava, Sweet Potatoes, Ground Nuts and Sim
 Sim.  The ruling of 2026-12-01 adds Beans, Ginger and Soybean, whose labels name a
-state, and holds Peas and Rice, whose codes 145 and 110 name none.  Variety still folds.  ``harmonize_crop`` reuses the bare names so that
+state, and holds Peas and Rice until what codes 145 and 110 hold is established.
+Variety still folds.  ``harmonize_crop`` reuses the bare names so that
 ``crop_production.j`` joins ``food_acquired(labels='Aggregate').j``, so the bare name
 stays, on the harvest-state bucket.  Millet is built as ruled, and what its code 115
 holds is not settled: the forms print ``Millet`` until 2018-19, the Stata value labels
