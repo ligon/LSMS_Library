@@ -32,7 +32,7 @@ whose source has an explicit occurrence question and a rank.
 | occurrence-filter precedent | `countries/Iraq/2012/_/2012.py:31`, `countries/Liberia/2018-19/_/mapping.py:16` | df_edit hook keeps `Experienced == True`, then drops the flag | `tests/test_shocks_malawi_iraq_food_effects.py` | reuse the hook pattern; keep the flag |
 | `Experienced` served precedent | `countries/Guatemala/_/data_scheme.yml:84-95`, `countries/Guatemala/2000/_/shocks.py:131-153` | bool occurrence flag, True on every served row | Guatemala build | reuse the name and meaning |
 | `Occurrence` (Ethiopia) | `countries/Ethiopia/_/data_scheme.yml:46-59` | count of occurrences in last 12 months, country-only column | `tests/test_gh875_ethiopia_shocks_one_builder.py` | not reused (different recall; not canonical) |
-| country hook dispatch | `lsms_library/country.py:1684-1693, 2862-2869, 1791` | a callable named after the table in `{country}.py` / wave modules is the df_edit hook; wave modules override (precedent: `Malawi/_/malawi.py` `interview_date`) | YAML-path tests | reuse: one hook per country (`malawi.shocks`, `tanzania.shocks`), also called by the TZ scripts and the MW 2024-25 hook |
+| country hook dispatch | `lsms_library/country.py:1684-1693, 2862-2869, 1791` | a callable named after the table in `{country}.py` / wave modules is the df_edit hook; wave modules override (precedent: `Malawi/_/malawi.py` `interview_date`) | YAML-path tests | reuse: one rule per country in its own module (`Tanzania/_/tanzania_shocks.py`, `Malawi/_/malawi_shocks.py`), exposed as the `shocks` hook by a new country `_/mapping.py` whose namespace binds nothing else callable; also called by the TZ scripts and the MW 2024-25 hook |
 
 ## §3 Definitions and conventions in force
 
@@ -80,6 +80,13 @@ whose source has an explicit occurrence question and a rank.
   (asserted in the producer), so a collapse that includes `Rank` and
   `Experienced` stays value-preserving.
 
+- `Tanzania/_/tanzania.py` is pinned byte-for-byte by
+  `tests/test_tanzania_labor_singletons_20261109.py:76` (GH #905 digest) and
+  `Malawi/_/malawi.py` by the AST baseline in
+  `tests/test_gh1190_selected_farm_carrier.py`; neither may carry the rule.
+  `Country.formatting_functions` (`country.py:2863-2869`) collects every
+  callable of `{country}.py` and the country `_/mapping.py` by name.
+
 ## §5 Reuse decision
 
 | quantity | decision | reason |
@@ -99,12 +106,12 @@ whose source has an explicit occurrence question and a rank.
 ---
 ### Phase 3 -- verification
 
-- `tanzania.shocks` (`Tanzania/_/tanzania.py`), wave scripts and the 2019-20 /
+- `tanzania_shocks.experienced_shocks` via `Tanzania/_/mapping.py`, wave scripts and the 2019-20 /
   2020-21 YAML -- OK (anchored on §2 hook dispatch, §3 contract, §4 source
   table): the served route for the modern waves is the YAML (§2), and both
   routes now share the rule; base keys and existing columns unchanged, cold
   equals warm, counts equal the YES rows of §4.
-- `malawi.shocks` (`Malawi/_/malawi.py`), the six wave YAMLs and the 2024-25
+- `malawi_shocks.experienced_shocks` via `Malawi/_/mapping.py`, the six wave YAMLs and the 2024-25
   hook -- OK (§2, §4): the occurrence rule runs after the 2024-25 grid checks,
   so those checks still see the full U01 grid. The No-with-follow-up rows
   of §4 are served with `Experienced` False, so no base row disappears.
