@@ -98,8 +98,11 @@ Feature call locally to inspect the full diagnostic.
   the pair ratio, `country: null`).  Monetary columns (local currency) and
   `Latitude`/`Longitude` are not scale-compared, nor, in a frame keyed by a
   unit `u`, any column whose value is in that row's own unit (`Quantity`,
-  `KgFactor`); a column that states its unit (`*_kg`) still is.  ~0.9 s on a synthetic 5M-row,
-  40-country frame.
+  `KgFactor`); a column that states its unit (`*_kg`) still is.
+  `comparability_currency` checks that monetary rows carry the declared
+  local currency code for their country and wave, including redenominations.
+  It does not compare nominal values across currencies or guess missing
+  country/wave declarations.
 - *Phase 2* — `Feature(f)(**kwargs)` over the per-feature grid in `KWARG_GRID`
   (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`; and,
   GH #1906, `basis='total'` ± `valuation=`, `period='week'`,
@@ -113,7 +116,9 @@ Feature call locally to inspect the full diagnostic.
   generated table method has the same signature, so `Feature` forwards every
   kwarg and the method body refuses the ones outside its gate (a `TypeError`,
   which `Feature` reports as "Failed to load"); `KWARG_GRID`'s comment lists the
-  gates, and a test keeps every grid entry inside one.
+  gates, and a test keeps every grid entry inside one. All 16 canonical
+  tables have an option variant. The market cases include both
+  `cluster_features` and `community_prices`.
 
 **Warnings and report ledgers** (GH #1906)
 
@@ -130,11 +135,14 @@ Feature call locally to inspect the full diagnostic.
 - The ledgers are drained into structured records with whitelisted metrics:
   Site B → `null_content`; Site I → `null_index_report`; Site C →
   `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
-  `(country, feature)`; Phases 1b/2 drain only the assembly-only sites (a
-  `Feature`-level collapse, a `market=` label gap) that are new since the build
-  began.  A warning finding and a report record can describe one event: the
-  warning is kept because it is the only signal for a nested table, a derived
-  table filed under its source, or an audit that could not run.
+  `(country, feature)`; Phases 1b/2 drain new reports from assembly-specific
+  sites (a `Feature`-level collapse, a `market=` label gap).
+  Site Q → `quantity_report` for reports newly filed during each build,
+  including reports from a source table read through a derived feature.
+  The report keeps the source table, wave, screened column, direction and
+  counts. It omits offender rows and individual quantities or ratios.
+  The warning findings remain useful when a screen fails before filing
+  a report, or when a warm read repeats one already recorded.
 - `index_levels_match_scheme` does not report a `v` that `_finalize_result`
   joined from `sample()`.
 
@@ -153,7 +161,7 @@ the mapping below) + the record's `country`, not on the old key string.
 | `f\|ALL\|kw\|quantity_implausible` / `survey_kg_price` (1b/2) | `f\|<Country>\|kw\|…` where the message names a country |
 | `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
 | `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
-| — | new: `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+| — | new: `quantity_report`, `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, `comparability_currency`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
 
 `runtime_warning` fingerprints were never one-per-message (every warning of a
 feature shares one key); attributing them makes them one-per-country, not

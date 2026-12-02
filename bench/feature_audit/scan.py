@@ -186,13 +186,19 @@ KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     # `v` -- the path that must v-join and drop_duplicates on (i, t) before
     # the cluster merge (the k^2 Cartesian guard in _add_market_index).
     "shocks": [{"market": "Region"}],
+    # The remaining canonical household/plot tables previously had no grid
+    # entry. Use the common geographic option, not FOOD labels on crop codes.
+    **{table: [{"market": "Region"}] for table in (
+        "sample", "crop_production", "plot_features", "plot_inputs", "plot_labor",
+        "interview_date", "individual_education",
+    )},
     # GH #1906: scalar labels= on a registered (non-derived) table without
     # `i`.  Its `j` is the food vocabulary (harmonize_food in the Niger and
     # Malawi scripts), so the food crosswalk applies; crop-coded items pass
     # through and are reported as labels_unmatched.  Not added to
     # crop_production / plot_inputs / nonfood_expenditures, whose `j` is not
     # the food crosswalk's (a harness artifact).
-    "community_prices": [{"labels": "Aggregate"}],
+    "community_prices": [{"labels": "Aggregate"}, {"market": "Region"}],
 }
 
 # Kwargs that transform VALUES (not just labels or shape): a column that goes
@@ -606,6 +612,44 @@ def _int(x: Any) -> int | None:
         return None
 
 
+def _quantity_records(country: str | None) -> list[dict]:
+    try:
+        return quantity_audit.quantity_reports(country=country)
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _quantity_snapshot(country: str | None = None) -> set[int]:
+    # The accessor returns the live, deduplicated ledger entries. Do not
+    # serialize their potentially large, restricted offender lists to diff them.
+    return {id(report) for report in _quantity_records(country)}
+
+
+def _quantity_findings(phase: str, feature: str, snapshot: set[int], *,
+                       country: str | None = None,
+                       kwargs: dict[str, Any] | None = None) -> list[Finding]:
+    """Export only summaries of Site Q reports first filed during this build."""
+    findings = []
+    for r in _quantity_records(country):
+        if id(r) in snapshot:
+            continue
+        # The called feature and the screened source table may differ (for
+        # example food_prices reading food_acquired). Keep both scopes.
+        metrics = {k: r[k] for k in ("site", "table", "column", "direction", "wave")
+                   if k in r}
+        metrics.update({k: _int(r[k]) for k in ("rows", "n_judged", "n_implausible")
+                        if k in r})
+        detail = (f"Site Q {metrics.get('table')}/{metrics.get('column')} "
+                  f"({metrics.get('wave')}, {metrics.get('direction')}): "
+                  f"{metrics.get('n_implausible')} flagged of {metrics.get('rows')} rows")
+        findings.append(Finding(
+            phase=phase, feature=feature, country=r.get("country") or country,
+            check="quantity_report", status="warn", severity="C",
+            expected=False, kwargs=dict(kwargs or {}), detail=detail, metrics=metrics,
+        ))
+    return findings
+
+
 def _wave_counts(d: Any) -> dict[str, int] | None:
     if not isinstance(d, dict):
         return None
@@ -948,8 +992,10 @@ def _scan_one_country(
     """
     findings: list[Finding] = []
     try:
+        quantity_before = _quantity_snapshot(name)
         result, captured, err, secs = _build(lambda: load_feature(ll.Country(name), feature))
         findings += _warnings_to_findings("1a-sanity", feature, captured, {}, country=name)
+        findings += _quantity_findings("1a-sanity", feature, quantity_before, country=name)
 
         if err is not None:
             findings.append(Finding(
@@ -1242,15 +1288,18 @@ def phase1b_assembly(
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
     snapshot = _ledger_snapshot()
+    quantity_before = _quantity_snapshot()
     try:
         result, captured, err, _ = _build_baseline(feature, countries, build_timeout)
     except _CellDeadlineExpired:
         findings = [_baseline_timeout("1b-assembly", feature, build_timeout)]
         findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
+        findings += _quantity_findings("1b-assembly", feature, quantity_before)
         return findings, None
     findings = _warnings_to_findings("1b-assembly", feature, captured, {},
                                     candidates=countries)
     findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
+    findings += _quantity_findings("1b-assembly", feature, quantity_before)
     if err is not None:
         findings.append(Finding(
             phase="1b-assembly", feature=feature, check="assembly_build",
@@ -1325,6 +1374,60 @@ def _column_or_level(df: pd.DataFrame, name: str):
     if name in (df.index.names or []):
         return pd.Series(df.index.get_level_values(name))
     return None
+
+
+def _label_codes(df: pd.DataFrame, name: str):
+    """Read wave/currency labels without expanding a MultiIndex to strings."""
+    if name in df.columns:
+        return pd.factorize(df[name])
+    if isinstance(df.index, pd.MultiIndex) and name in df.index.names:
+        pos = df.index.names.index(name)
+        return np.asarray(df.index.codes[pos]), df.index.levels[pos]
+    if df.index.name == name:
+        return pd.factorize(df.index)
+    return np.full(len(df), -1, dtype=np.int8), ()
+
+
+def _currency_comparability_findings(feature: str, df: pd.DataFrame, codes,
+                                     countries: list[str]) -> list[Finding]:
+    """Check local currency labels, never compare nominal magnitudes."""
+    from lsms_library.currency import currency_for, is_monetary_table
+
+    monetary = {i: c for i, c in enumerate(countries) if is_monetary_table(feature, c)}
+    if not monetary:
+        return []
+    wave_codes, waves = _label_codes(df, "t")
+    currency_codes, currencies = _label_codes(df, "currency")
+    counts = pd.DataFrame(
+        {"country": codes, "wave": wave_codes, "currency": currency_codes}, copy=False,
+    ).value_counts(sort=False)
+    totals: dict[tuple[str, str | None, str], list[int]] = {}
+    for (ic, iw, ia), n in counts.items():
+        if ic not in monetary:
+            continue
+        country = monetary[ic]
+        wave = str(waves[iw]) if iw >= 0 else None
+        expected = currency_for(country, wave)
+        if pd.isna(expected):
+            continue  # unknown metadata is not a contradictory label
+        summary = totals.setdefault((country, wave, expected), [0, 0, 0])
+        summary[0] += int(n)
+        if ia < 0:
+            summary[1] += int(n)
+        elif currencies[ia] != expected:
+            summary[2] += int(n)
+    return [
+        Finding(
+            phase="1c-comparability", feature=feature, country=country,
+            check="comparability_currency", status="warn", severity="C", expected=False,
+            detail=(f"{wave or 'default'}: expected currency {expected}; "
+                    f"{missing:,} missing and {wrong:,} different of {rows:,} rows"),
+            metrics={"wave": wave, "expected_currency": expected, "rows": rows,
+                     "missing_currency_rows": missing, "wrong_currency_rows": wrong},
+        )
+        for (country, wave, expected), (rows, missing, wrong) in totals.items()
+        if missing or wrong
+    ]
 
 
 def _vocabulary_findings(feature: str, df: pd.DataFrame, codes, labels) -> list[Finding]:
@@ -1447,7 +1550,8 @@ def phase1c_comparability(feature: str, baseline: Any) -> list[Finding]:
         countries = [str(c) for c in labels]
         return (_vocabulary_findings(feature, baseline, codes, labels)
                 + _scale_comparability_findings(feature, baseline, codes, labels,
-                                                countries))
+                                                countries)
+                + _currency_comparability_findings(feature, baseline, codes, countries))
     except Exception as e:                              # noqa: BLE001
         return [Finding(
             phase="1c-comparability", feature=feature, check="comparability",
@@ -1490,11 +1594,13 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
     findings: list[Finding] = []
     try:
         snapshot = _ledger_snapshot()
+        quantity_before = _quantity_snapshot()
         result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries, **kwargs))
         findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
                                          candidates=countries)
         findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
                                      kwargs=kwargs)
+        findings += _quantity_findings("2-kwargs", feature, quantity_before, kwargs=kwargs)
         if err is not None:
             findings.append(Finding(
                 phase="2-kwargs", feature=feature, check="kwarg_build",
@@ -1728,10 +1834,12 @@ def _scan_one_feature(
         findings += phase1c_comparability(feature, baseline)
     if "2" in phases:
         if baseline is None and not baseline_timed_out and feature not in _PROPERTY_FEATURES:
+            quantity_before = _quantity_snapshot()
             try:
                 baseline, *_ = _build_baseline(feature, countries, build_timeout)
             except _CellDeadlineExpired:
                 findings.append(_baseline_timeout("2-kwargs", feature, build_timeout))
+            findings += _quantity_findings("2-kwargs", feature, quantity_before)
         findings += phase2_kwargs(
             feature, countries, baseline, per_country_rows, 1, build_timeout)
     return _result(len(countries))
