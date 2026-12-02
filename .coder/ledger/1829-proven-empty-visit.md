@@ -160,3 +160,13 @@ evidence, not a proof for future compilers.
   gh891, gh1039, gh1292, gh866, gh1146, parallel_waves, failure_is_not_absence,
   gh920, gh968, gh803, dvc_caching, label_selection, gh1288 x3, gh1748
   snapshot, gh1066, gh1091): 1318 passed, 10 skipped.
+
+Addendum (head ca4a998d5, after the re-review): `_handed_wave_output` offers no
+hand-off when the retained copy has vanished (grab_data rebuilds through Make),
+and the no-hard-link restore is `_publish_copy_exclusively` (`O_EXCL` create,
+then copy; never replaces a racing writer; residual: a concurrent reader can
+see a partial file until the copy completes). Fingerprints still 0/556,
+0/2,293, 0/41. Head: the new test file (28), 1824 (6), build_transform_hash,
+gh1040 and gh1748 handoff: 148 passed. Previous head 3ac191a02: the racing
+writer case, the vanished-copy unit check and the mid-request deletion test
+fail.
