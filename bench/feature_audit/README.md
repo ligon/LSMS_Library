@@ -72,9 +72,17 @@ Feature call locally to inspect the full diagnostic.
   core level (market legitimately drops `v`), `market` adds `m`, row conservation
   vs the sum of per-country builds.
 - *Phase 2* — `Feature(f)(**kwargs)` over the per-feature grid in `KWARG_GRID`
-  (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`):
-  units-mode NaN-rate blow-up, `labels='Aggregate'` additive-total conservation,
-  kwarg cardinality change vs baseline, ignored-kwarg warnings.
+  (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`; and,
+  GH #1906, `basis='total'` ± `valuation=`, `period='week'`,
+  `numeraire='PPP-2017'`, `volume_as_mass=False`, `market=` on a table with no
+  `i` and on one whose index omits `v`, `labels=` on `community_prices`):
+  units-mode NaN-rate blow-up (`units_all_nan`; `kwarg_all_nan` for the other
+  value-transforming kwargs), `labels='Aggregate'` additive-total conservation,
+  kwarg cardinality change vs baseline, ignored-kwarg warnings.  Every
+  generated table method has the same signature, so `Feature` forwards every
+  kwarg and the method body refuses the ones outside its gate (a `TypeError`,
+  which `Feature` reports as "Failed to load"); `KWARG_GRID`'s comment lists the
+  gates, and a test keeps every grid entry inside one.
 
 **Warnings and report ledgers** (GH #1906)
 

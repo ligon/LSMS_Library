@@ -495,8 +495,94 @@ def test_out_mode_is_unchanged(tmp_path, fake_features):
     assert not any(p.suffix == ".partial" for p in tmp_path.iterdir())
 
 
+def test_out_dir_resumes_through_main(tmp_path, fake_features):
+    argv = ["--features", "fa_one", "fa_two", "--out-dir", str(tmp_path)]
+    assert scan.main(argv) == 0 and scan.main(argv) == 0
+    assert fake_features == ["fa_one", "fa_two"]
+
+
 def test_out_and_out_dir_are_exclusive(tmp_path):
     with pytest.raises(SystemExit):
         scan.main(["--features", "x", "--out", str(tmp_path / "a"),
                    "--out-dir", str(tmp_path / "b")])
+
+
+# ---------------------------------------------------------------------------
+# Item 5 -- every KWARG_GRID entry is inside the method-body gate it targets
+# ---------------------------------------------------------------------------
+
+def _gate_refusal(table: str, kw: dict) -> str | None:
+    """Mirror of the generated method's kwarg gates, read from the library's
+    own constants.  None when the call would get past them."""
+    from lsms_library import Country
+    from lsms_library.conversion import conversion_targets
+    from lsms_library.currency import is_monetary_table
+    from lsms_library.recall import PERIOD_DAYS, PERIOD_TABLES
+    from lsms_library.transformations import VALUATION_RUNGS
+    food_units = {"food_prices", "food_quantities"}
+    for key, val in kw.items():
+        if key == "age_cuts" and table not in Country._ROSTER_DERIVED:
+            return key
+        if key in ("units", "volume_as_mass") and table not in food_units:
+            return key
+        if key in ("basis", "valuation") and table != "food_expenditures":
+            return key
+        if key == "valuation" and (kw.get("basis") != "total" or val not in VALUATION_RUNGS):
+            return key
+        if key == "period" and (table not in PERIOD_TABLES or val not in PERIOD_DAYS):
+            return key
+        if key == "numeraire" and (not is_monetary_table(table)
+                                   or val not in conversion_targets()):
+            return key
+        if key == "labels" and table not in ("food_acquired", "food_expenditures",
+                                             "food_prices", "food_quantities",
+                                             "assets", "community_prices"):
+            return key   # scalar labels relabel `j` from the FOOD crosswalk
+    return None
+
+
+@pytest.mark.parametrize("table,kw", [(t, kw) for t, grid in scan.KWARG_GRID.items()
+                                      for kw in grid])
+def test_every_grid_entry_passes_its_gate(table, kw):
+    assert _gate_refusal(table, kw) is None
+
+
+def test_grid_entries_are_distinct_and_json_safe():
+    for table, grid in scan.KWARG_GRID.items():
+        keys = [json.dumps(kw, sort_keys=True) for kw in grid]
+        assert len(keys) == len(set(keys)), table
+
+
+def test_the_gate_mirror_refuses_what_the_method_refuses():
+    assert _gate_refusal("shocks", {"units": "kgs"}) == "units"
+    assert _gate_refusal("food_expenditures", {"valuation": "median_price"}) == "valuation"
+    assert _gate_refusal("food_prices", {"period": "week"}) == "period"
+    assert _gate_refusal("household_roster", {"numeraire": "PPP-2017"}) == "numeraire"
+    assert _gate_refusal("crop_production", {"labels": "Aggregate"}) == "labels"
+
+
+@pytest.mark.parametrize("kwargs,check", [
+    ({"units": "kgs"}, "units_all_nan"),
+    ({"numeraire": "PPP-2017"}, "kwarg_all_nan"),
+    ({"period": "week"}, "kwarg_all_nan"),
+    ({"basis": "total", "valuation": "median_price"}, "kwarg_all_nan"),
+    ({"market": "Region"}, None),
+    ({"labels": "Aggregate"}, None),
+])
+def test_value_kwargs_flag_a_column_gone_nan(monkeypatch, kwargs, check):
+    idx = pd.MultiIndex.from_tuples([("A", "2020", "h1"), ("A", "2020", "h2")],
+                                    names=["country", "t", "i"])
+    frame = pd.DataFrame({"Expenditure": [float("nan")] * 2, "Quantity": [1.0, 2.0]},
+                         index=idx)
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: lambda *a, **kw: frame)
+    findings = scan._scan_one_kwarg("food_expenditures", ["A"], kwargs, {},
+                                    {"Expenditure": 0.0, "Quantity": 0.0}, 2, {"A": 2})
+    flagged = [f for f in findings if f.check in ("units_all_nan", "kwarg_all_nan")]
+    if check is None:
+        assert flagged == []
+        return
+    found, = flagged
+    assert found.check == check and found.metrics["column"] == "Expenditure"
+    assert found.detail.startswith(", ".join(f"{k}={v!r}" for k, v in kwargs.items()))
+
 

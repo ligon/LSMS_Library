@@ -112,6 +112,24 @@ CANONICAL_FEATURES = [
 # the no-kwarg baseline is always exercised in Phase 1b.  Kept deliberately
 # narrow to the documented "interesting" axes (units modes, Aggregate relabel,
 # market widening, an age-cut) rather than a full Cartesian product.
+#
+# Which kwargs a table takes (GH #1906).  `Feature.__call__` forwards a kwarg
+# when `inspect.signature` of the country's method names it, but every
+# generated table method has the SAME signature -- (waves, market, labels,
+# age_cuts, units, volume_as_mass, currency, numeraire, basis, valuation,
+# period), measured on all 29 non-property tables -- so the signature forwards
+# everything and the method body decides.  Its gates, at the top of
+# `Country.__getattr__`'s generated `method`: `age_cuts` only on roster-derived
+# tables; `units` / `volume_as_mass` only food_prices / food_quantities;
+# `basis` / `valuation` only food_expenditures (valuation needs
+# basis='total'); `period` only recall.PERIOD_TABLES (food_expenditures,
+# food_quantities); `currency` / `numeraire` only monetary tables; scalar
+# `labels` relabels `j` from the FOOD crosswalk (`_relabel_j`); `market` on
+# any table carrying (i, t) or (t, v).  An option outside its gate raises
+# TypeError, which Feature turns into one "Failed to load" warning per country
+# (it never reaches the "does not accept ... ignored" branch), so a grid entry
+# outside a gate tests nothing.  The entries marked GH #1906 are each inside a
+# gate and exercise a code path no earlier entry reached.
 KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     "food_prices": (
         [{"units": u} for u in ("kgvalue", "unitvalue", "kgprice", "unitprice")]
@@ -120,15 +138,61 @@ KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     "food_quantities": (
         [{"units": u} for u in ("kgs", "units")]
         + [{"labels": "Aggregate"}, {"market": "Region"}]
+        # GH #1906: recall-window conversion (GH #851) -- PeriodUnavailableError
+        # Contract-B degrade, attrs['period'].  One PERIOD_TABLES member per
+        # derivation transform; food_expenditures has the other.
+        + [{"period": "week"}]
+        # GH #1906: volume units left in their own unit instead of read as
+        # mass.  The default True is what every other food entry runs; the
+        # flag feeds food_kg_factors, which food_prices shares, so one table
+        # suffices.
+        + [{"volume_as_mass": False}]
     ),
-    "food_expenditures": [{"labels": "Aggregate"}, {"market": "Region"}],
+    "food_expenditures": [
+        {"labels": "Aggregate"}, {"market": "Region"},
+        # GH #1906: basis='total' serves produced / in-kind rows the default
+        # basis='purchased' drops; valuation= then values them (median-price
+        # rung, the geographic ladder via cluster_features).  Neither ran.
+        {"basis": "total"},
+        {"basis": "total", "valuation": "median_price"},
+        # GH #1906: see food_quantities.
+        {"period": "week"},
+        # GH #1906: currency conversion (conversion.convert via interview
+        # dates); every other entry runs the LCU default.  A missing factor
+        # surfaces as kwarg_all_nan.
+        {"numeraire": "PPP-2017"},
+    ],
     "food_acquired": [{"labels": "Aggregate"}],
-    "assets": [{"labels": "Aggregate"}],
+    "assets": [
+        {"labels": "Aggregate"},
+        # GH #1906: numeraire on a NON-food monetary registry (Value,
+        # Purchase Price), where food_expenditures exercises the derived-food
+        # seed in currency._DEFAULT_MONETARY.
+        {"numeraire": "PPP-2017"},
+    ],
     # no leading 0 in age_cuts: a leading 0 is deprecated and just emits a
     # warning for every country (565-sweep cluster C023, a harness artifact).
     "household_characteristics": [{"age_cuts": [5, 15, 60]}, {"market": "Region"}],
     "household_roster": [{"market": "Region"}],
+    # GH #1906: market= on a table with no `i`: only the cluster-level (t, v)
+    # fallback of _add_market_index can label it.
+    "cluster_features": [{"market": "Region"}],
+    # GH #1906: market= on a tall household table whose canonical index omits
+    # `v` -- the path that must v-join and drop_duplicates on (i, t) before
+    # the cluster merge (the k^2 Cartesian guard in _add_market_index).
+    "shocks": [{"market": "Region"}],
+    # GH #1906: scalar labels= on a registered (non-derived) table without
+    # `i`.  Its `j` is the food vocabulary (harmonize_food in the Niger and
+    # Malawi scripts), so the food crosswalk applies; crop-coded items pass
+    # through and are reported as labels_unmatched.  Not added to
+    # crop_production / plot_inputs / nonfood_expenditures, whose `j` is not
+    # the food crosswalk's (a harness artifact).
+    "community_prices": [{"labels": "Aggregate"}],
 }
+
+# Kwargs that transform VALUES (not just labels or shape): a column that goes
+# ~100% NaN under one of them is the "no silent fallback" contract or a bug.
+_VALUE_KWARGS = ("units", "numeraire", "period", "basis", "valuation", "volume_as_mass")
 
 # Columns that are additive across countries -> a relabel/reaggregate must
 # CONSERVE their grand total (Price is per-unit and must NOT).
@@ -1055,14 +1119,20 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
             ))
 
         # units mode that blows NaN-rate from <99% to ~100% on a value column
-        if "units" in kwargs:
+        # (and, GH #1906, any other value-transforming kwarg: a numeraire with
+        # no factor, a period with no recall window, ...).  units keeps its own
+        # check name so its fingerprints do not move.
+        value_kwargs = [k for k in _VALUE_KWARGS if k in kwargs]
+        if value_kwargs:
+            check = "units_all_nan" if "units" in kwargs else "kwarg_all_nan"
+            what = ", ".join(f"{k}={kwargs[k]!r}" for k in value_kwargs)
             for col, frac in _nan_fractions(result).items():
                 base = base_nan.get(col, 0.0)
                 if frac > 0.99 and base <= 0.99:
                     findings.append(Finding(
-                        phase="2-kwargs", feature=feature, check="units_all_nan",
+                        phase="2-kwargs", feature=feature, check=check,
                         status="warn", severity="C", expected=None, kwargs=dict(kwargs),
-                        detail=(f"units={kwargs['units']!r}: {col!r} is {frac:.1%} NaN "
+                        detail=(f"{what}: {col!r} is {frac:.1%} NaN "
                                 f"(baseline {base:.1%}) — by-design no-fallback or bug?"),
                         metrics={"column": col, "nan_frac": frac, "baseline_nan_frac": base},
                     ))
