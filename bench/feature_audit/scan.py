@@ -370,7 +370,9 @@ def _country_pattern(country: str) -> re.Pattern:
     Serbia and Montenegro):
 
     * ``Country/table...`` and ``Country: ...`` -- the audit sites (Sites
-      B/R/I/C, grain, market-index) and the v-join warnings;
+      B/R/I/C, grain, market-index) and the v-join warnings; ``Country/wave``
+      after a space anywhere ("Data scheme does not contain <t> for
+      Albania/2008");
     * ``Failed to load <table> for Country: ...`` and ``No data for <table>
       in Country`` -- ``Feature.__call__``'s per-country catch;
     * ``<table>: Country's method does not accept ...`` -- its kwarg filter;
@@ -378,7 +380,7 @@ def _country_pattern(country: str) -> re.Pattern:
     """
     e = re.escape(country)
     return re.compile(
-        rf"^{e}[/:]|\bfor {e}:|\bin {e}\s*$|: {e}'s method does not accept"
+        rf"^{e}:|(?:^|\s){e}/|\bfor {e}:|\bin {e}\s*$|: {e}'s method does not accept"
         rf"|/countries/{e}/")
 
 

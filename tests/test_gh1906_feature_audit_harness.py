@@ -39,6 +39,9 @@ _CANDIDATES = ["Ethiopia", "EthiopiaRHS", "Tanzania", "Tanzania_Kegera",
     ("No data for shocks in Tanzania_Kegera", "Tanzania_Kegera"),
     ("shocks: Serbia's method does not accept 'units'; ignored for this country",
      "Serbia"),
+    # A wave-qualified name after a space (Wave.grab_data's scheme warning).
+    ("Data scheme does not contain cluster_features for Albania/2008", "Albania"),
+    ("Data scheme does not contain cluster_features for EthiopiaRHS/2011", "EthiopiaRHS"),
     # A path naming the country directory.
     ("Makefile not found in /x/lsms_library/countries/Albania/_. Unable to generate",
      "Albania"),
