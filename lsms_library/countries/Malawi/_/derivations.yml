@@ -813,13 +813,16 @@ Malawi::crop_production::cowpea-from-crop-text:
     ag_d20_oth, joined on (household, gardenid, plotid) and taken only where the plot has
     exactly one D row, exactly one "Other Crop" text (ag_d20_oth or ag_d20b_oth), that text
     in ag_d20_oth (code 48's; ag_d20b_oth names code 49's crop), one D code-48 slot and one
-    G code-48 line (ruling 2026-11-12, "Join D, single-text only").  The code stays 48:
+    G code-48 line (ruling 2026-11-12, "Join D, single-text only").  In 2010-11 only, a
+    code-48 line whose own ag_g0d_os is exactly NSEULA (same normalisation) is served the
+    same label (ruling 2026-12-01); no other text column admits it.  The code stays 48:
     production_obs (reported:G:48) and crop_variety still say what was recorded, and a sale
     attaches by the code exactly as before.  A Farm-level code-48 sale row takes the label
     only where every code-48 harvest line of its household carries it (the GH #1457 rule).
-    Every other code-48 line keeps 'Other'; local names (NKHOBWE, NSEULA, MSEWULA, and the
-    one COWPEAS(NSEULA)) are not mapped; 2013-14 holds no text.  The key sits beside any
-    sale-basis key the row already carries, joined with '+'.
+    Every other code-48 line keeps 'Other'; the other local names (NKHOBWE, MSEWULA, the
+    one 2016-17 COWPEAS(NSEULA), and NSEULA in any Module D text) are not mapped, and an
+    NSEULA on another code keeps that code's label; 2013-14 holds no text.  The key sits
+    beside any sale-basis key the row already carries, joined with '+'.
   function: lsms_library.countries.Malawi._.malawi:derive_cowpea_from_crop_text
   inputs: lsms_library.countries.Malawi._.malawi:inputs_cowpea_from_crop_text
   raw_variables:
@@ -870,13 +873,35 @@ Malawi::crop_production::cowpea-from-crop-text:
       basis: modelling-choice
       evidence: >-
         Rulings @ligon 2026-11-12 ("Join D, single-text only") and 2026-11-13; GH #1457.
+    - text: >-
+        NSEULA, written in 2010-11 Module G's specify field of a crop coded OTHER (SPECIFY),
+        names cowpea (Vigna unguiculata).  It names the species, not a cultivar, harvested
+        part, unit or condition, and does not say the local types are identical.
+      basis: config-comment
+      evidence: >-
+        Ruling @ligon 2026-12-01 on GH #1228, citing the Guide to Agricultural Production
+        (Malawi, 2012 merged edition 3), printed p.151, section 3.2.6, which uses Nseula for
+        determinate cowpea; CONTENTS.org, "2026-11-27 -- Nseula is documented as cowpea".
+        No survey instrument or label states it.
+    - text: >-
+        NSEULA is admitted only from that text, exactly, and only on code 48: not from a
+        Module D text (2016-17 / 2019-20), not on another code (one each on 42 and 46), and
+        MSEWULA and NKHOBWE are not treated as its spellings.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-01 ("no global alias, no MSEWULA / NKHOBWE, no other codes or
+        modules"), after the authorized same-release cross-tab: 476 valid ag_g0d_os answers,
+        79 exactly NSEULA, 77 of them on code 48, each the only code-48 line of its plot
+        (CONTENTS.org, "2026-12-02 -- 2010-11 own-text NSEULA on code 48 is cowpea").
   validated_against: >-
     An independent oracle reading Modules G and D directly
-    (tests/test_gh1228_malawi_cowpea_label.py): 157 (2010-11), 302 (2016-17: 238 + 64) and
-    697 (2019-20: 584 + 113) harvest lines, keys and quantities equal to the served rows;
-    every keyed plot row joins its own line on (t, i, crop, plot_id), and every keyed
-    Farm-level sale its household's lines on (t, i, crop).  Cold builds, CONTENTS.org
-    2026-11-13.
+    (tests/test_gh1228_malawi_cowpea_label.py): 234 (2010-11: 157 COWPEAS + 77 NSEULA),
+    302 (2016-17: 238 + 64) and 697 (2019-20: 584 + 113) harvest lines, keys and
+    quantities equal to the served rows; every keyed plot row joins its own line on
+    (t, i, crop, plot_id), and every keyed Farm-level sale its household's lines on
+    (t, i, crop).  Cold builds, CONTENTS.org 2026-11-13.  The NSEULA lines: a 2010-11
+    wave build before and after (CONTENTS.org 2026-12-02) differs on exactly 77 plot rows,
+    in crop and Derivation only; every sale decision and quantity is unchanged.
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'
 
@@ -918,9 +943,24 @@ Malawi::plot_inputs::cowpea-from-crop-text:
       evidence: >-
         Malawi::crop_production::cowpea-from-crop-text, its fourth assumption (rulings
         @ligon 2026-11-12, "Join D, single-text only", and 2026-11-13).
+    - text: >-
+        2010-11 own-text NSEULA names cowpea, as under
+        Malawi::crop_production::cowpea-from-crop-text.
+      basis: config-comment
+      evidence: >-
+        Malawi::crop_production::cowpea-from-crop-text, its fifth assumption (ruling @ligon
+        2026-12-01, Guide to Agricultural Production printed p.151).
+    - text: >-
+        NSEULA only from 2010-11 Module G's own text, exactly, on code 48, as under
+        Malawi::crop_production::cowpea-from-crop-text.
+      basis: modelling-choice
+      evidence: >-
+        Malawi::crop_production::cowpea-from-crop-text, its sixth assumption (ruling @ligon
+        2026-12-01).
   validated_against: >-
     The served seed rows' (t, i, plot_id) are a subset of the same oracle's lines in every
     wave; every keyed row joins its own line on (t, i, crop, plot_id).  CONTENTS.org
-    2026-11-13.
+    2026-11-13.  The 2010-11 NSEULA lines (ruling 2026-12-01): 77 Module G seed rows move,
+    in crop and Derivation only, all with a planted amount (CONTENTS.org 2026-12-02).
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'

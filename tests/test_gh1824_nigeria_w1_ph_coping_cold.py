@@ -134,10 +134,13 @@ def served(frame):
     return flat.set_index(['t', 'i', 'Strategy'])[['Days']].sort_index()
 
 
-def assert_no_w2_coping(targets):
-    """W1's coping target ran; no W2 coping and no country coping target did."""
-    coping = [t for t in targets if t.endswith('food_coping.parquet')]
-    assert coping == [f'../{W1}/_/food_coping.parquet'], targets
+def assert_no_w2_coping(nigeria):
+    """W1's coping producer ran once; no W2 coping and no country coping build did.
+
+    Since GH #1829 a cold logical-visit request runs that wave script directly
+    as its proven-empty check and hands the output to the builder, so the one
+    W1 run is either its Make target or that direct run, never both."""
+    assert nigeria.coping_runs() == [W1], nigeria.make_targets()
 
 
 @pytest.fixture
@@ -212,10 +215,27 @@ def nigeria(tmp_path, monkeypatch):
             return country.food_coping(waves=waves)
 
         def make_targets(self):
-            return [cmd[-1] for cmd in commands if Path(cmd[0]).name == 'make']
+            """Make targets built; a ``make -n`` rule probe builds nothing."""
+            return [cmd[-1] for cmd in commands if Path(cmd[0]).name == 'make'
+                    and '-n' not in cmd]
 
         def script_runs(self):
-            return [cmd for cmd in commands if Path(cmd[0]).name != 'make']
+            """Direct script runs other than a wave's own coping producer."""
+            return [cmd for cmd in commands if Path(cmd[0]).name != 'make'
+                    and not self._coping_script(cmd)]
+
+        @staticmethod
+        def _coping_script(cmd):
+            return (len(cmd) == 2 and Path(cmd[1]).name == 'food_coping.py'
+                    and Path(cmd[1]).parent.parent.name in NIGERIA.Waves)
+
+        def coping_runs(self):
+            """The physical folder (or 'country') of every coping producer run."""
+            runs = [Path(t).parent.parent.name if Path(t).parent.name == '_' else 'country'
+                    for t in self.make_targets() if t.endswith('food_coping.parquet')]
+            runs += [Path(cmd[1]).parent.parent.name for cmd in commands
+                     if self._coping_script(cmd)]
+            return [run if run in NIGERIA.Waves else 'country' for run in runs]
 
         def coping_outputs(self):
             return sorted(p.relative_to(data).as_posix()
@@ -240,7 +260,7 @@ def test_cold_then_warm_w1_ph_serves_own_rows_without_w2_coping(nigeria, route, 
     cold = served(nigeria.request(['2011Q1']))
 
     pd.testing.assert_frame_equal(cold, oracle('ph', '2011Q1'))
-    assert_no_w2_coping(nigeria.make_targets())
+    assert_no_w2_coping(nigeria)
     assert nigeria.script_runs() == []
     assert not [p for p in nigeria.coping_outputs() if W2 in p]
     # The parent caches the W1 folder union it built (GH #891), claiming only W1.
@@ -249,7 +269,7 @@ def test_cold_then_warm_w1_ph_serves_own_rows_without_w2_coping(nigeria, route, 
     warm = served(nigeria.request(['2011Q1']))
 
     pd.testing.assert_frame_equal(warm, cold)
-    assert_no_w2_coping(nigeria.make_targets())
+    assert_no_w2_coping(nigeria)
 
 
 def test_pp_visit_is_unchanged(nigeria):
@@ -259,7 +279,7 @@ def test_pp_visit_is_unchanged(nigeria):
     result = nigeria.request(['2010Q3'])
 
     pd.testing.assert_frame_equal(served(result), oracle('pp', '2010Q3'))
-    assert_no_w2_coping(nigeria.make_targets())
+    assert_no_w2_coping(nigeria)
 
 
 def test_missing_w1_ph_source_refuses_without_w2_or_coping_output(nigeria):
@@ -270,5 +290,6 @@ def test_missing_w1_ph_source_refuses_without_w2_or_coping_output(nigeria):
     with pytest.raises(subprocess.CalledProcessError):
         nigeria.request(['2011Q1'])
 
-    assert nigeria.make_targets() == [f'../{W1}/_/food_coping.parquet']
+    assert_no_w2_coping(nigeria)
+    assert set(nigeria.make_targets()) <= {f'../{W1}/_/food_coping.parquet'}
     assert nigeria.coping_outputs() == []

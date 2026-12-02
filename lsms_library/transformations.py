@@ -6282,10 +6282,10 @@ def pp_ph_area_t(country):
 
     For :func:`yield_kg`'s *area_t*, in a country whose one wave folder holds a
     post-planting and a post-harvest round.  Nigeria records the harvest at post
-    harvest and measures plots at post planting; its W1-W3 post-harvest rounds
-    also serve plot areas of their own (GH #587).  Those are rounds *area_t*
-    moves onto, so the whole frame is refused: pass its post-planting rows, or
-    its post-harvest ones::
+    harvest and measures plots at post planting; its W1-W4 post-harvest rounds
+    also serve plot areas of their own (GH #587, #1899).  Those are rounds
+    *area_t* moves onto, so the whole frame is refused: pass its post-planting
+    rows, or its post-harvest ones::
 
         c = ll.Country('Nigeria')
         cp, pf = c.crop_production(), c.plot_features()
@@ -6295,14 +6295,18 @@ def pp_ph_area_t(country):
         # The default: post-planting area moved onto the harvest round, W1-W5.
         moved = yield_kg(cp, pf[t.isin(pairs)], area_t=pairs)
 
-        # An alternative for W1-W3 only: their own post-harvest area.
-        ph = ['2011Q1', '2013Q1', '2016Q1']
+        # An alternative for W1-W4 only: their own post-harvest area.
+        ph = ['2011Q1', '2013Q1', '2016Q1', '2019Q1']
         direct = yield_kg(cp, pf[t.isin(ph)])
 
-    Only ``moved`` reaches W4 and W5 (2019Q1, 2024Q1), so it is the default
-    for every wave, W1-W3 included (GH #1701, ruled 2026-12-01): one area route
-    keeps the five waves comparable.  ``direct`` stays available for W1-W3 as
-    an alternative, not the default.  Do not sum the two areas.
+    Only ``moved`` serves W5 (2024Q1) and the W4 plots not measured afresh at
+    post harvest, so it is the default for every wave, W1-W4 included (GH
+    #1701, ruled 2026-12-01): one area route keeps the five waves comparable.
+    ``direct`` stays available for W1-W4 as an alternative, not the default.
+    W1-W3 serve every post-harvest plot record, but W4's own post-harvest area
+    (2019Q1) covers only the 1,066 plots measured by GPS at that visit, never
+    the previous-visit preloads (GH #1899), and W5 serves none.  Do not sum the
+    two areas.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design

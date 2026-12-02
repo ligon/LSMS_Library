@@ -1107,6 +1107,14 @@ it on every cold build -- e.g. "Ethiopia/cluster_features/2015-16 ...
 DESTROYED 732 of 4,954 rows whose values DISAGREE (72 conflicting index
 tuples)" -- and it is UNFIXED.  See GH #323 site 2.
 
+*Superseded in part (GH #837).*  A later direct raw replay finds no Region /
+District / Rural conflict in any EA, and adding Region and District to the EA
+key splits none of them.  That rules out a cross-district EA-code collision as
+the explanation; the coordinates themselves disagree.  The 2026-12-01 ruling
+keeps the observed-row pick with its audit and discloses that the pick depends
+on row order.  See "2011-12 cluster conflicts are missing GPS versus recorded
+GPS (#837)" below.
+
 Merging on the CLUSTER key =v= instead -- which is what the config used
 to do -- is a many-to-many join and produces a CARTESIAN PRODUCT
 (2013-14: 5,262 x 5,287 households over 433 EAs -> 65,508 rows, 60,221
@@ -3130,6 +3138,39 @@ cells across W2/W3/W5 and remove household grain before the core loss audit.
 The source-grain scientific question remains #837; this review adopts no
 completion or blanking exception to the signed contract. See
 =slurm_logs/release_landing_2026-10-14/cluster837.org= and its raw-source JSON.
+
+*Ruled and disclosed (GH #837, @ligon 2026-12-01; recounted 2026-12-02 at
+development =d72af44fc=).*  Kept as served and audited: where the households
+of a 2013-14, 2015-16 or 2021-22 EA carry different recorded fixes,
+=cluster_features= serves the coordinates of ONE household, chosen by the
+GH #871 most-complete-row rule, and the Site-2 audit reports the loss.  No
+source-specific coordinate treatment is adopted.  The served fix is one
+household's published (offset) coordinate, not a verified EA location.
+
+*The served fix depends on row order.*  =most_complete_row= breaks ties on the
+order the rows arrive in, and today's builds deliver each EA's households in
+household-id order.  Re-running the selector on the same household frames in
+REVERSED order serves a different fix in 13 of 38 (2013-14), 22 of 72
+(2015-16) and 18 of 73 (2021-22) EAs with distinct recorded fixes.  An EA that
+only mixes missing and recorded GPS is served its one recorded fix whatever
+the order.
+
+*Recount.*  The raw cover/geovariable replay above reproduces its JSON
+exactly: distinct nonmissing GPS conflicts in 0 / 38 / 72 / 0 / 72 EAs, mixed
+missing/recorded GPS in 34 / 5 / 0 / 0 / 49, and no Region / District / Rural
+conflict.  The household frame that reaches the projection is now a little
+larger than the cover.  GH #1120 (2026-10-30, below) adds
+agriculture-cover-only households in EAs the household cover lacks: 0 / 1 /
+10 / 64 / 29 households in 0 / 1 / 1 / 6 / 3 new EAs.  Two of the three new
+2021-22 EAs add to the counts.  =050606088800801= has two distinct fixes among
+its 10 households, and 5 of the 9 households of =041502088800405= have none.
+On the served path 2021-22 therefore has 73 distinct-fix EAs and 50 mixed
+ones; the other waves are as above.  The Site-2 loss is now 373/3,969 (34
+groups), 454/5,263 (43), 732/4,964 (72), zero in 2018-19, and 1,257/4,988
+(113).  Served EAs with GPS: 333/333, 434/434, 432/433, 522/541 and 435/438.
+Every difference from the 2026-10-14 figures lies in the GH #1120 EAs.
+GH #1497 changed only Tanzania files.  Drivers and counts:
+=slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
 
 ** cluster_features District is not a district, and Region is not harmonized
 
