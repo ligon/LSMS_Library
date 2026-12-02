@@ -4800,6 +4800,45 @@ A =correctly-empty= classification for W5 PP standard housing is a
 supported decision candidate, not applied here. No grade, source pin,
 served table, earlier visit, or plot-area policy is changed.
 
+* 2026-12-01 -- opposite-visit =housing= cells are =correctly-empty= (GH #1898)
+
+Ruled by @ligon on 2026-12-01, in the split of GH #587: the five Nigeria
+=housing= cells at the visit each wave's producer does not serve are
+=correctly-empty=.  Their rows were filed in =.coder/coverage/absent_verdicts.csv=
+on 2026-12-02, in the form of the 2026-11-13 =shocks= rows (see the
+2026-11-13 integration entry below).  For 2023Q3 this supersedes "a supported
+decision candidate, not applied here" in the 2026-11-28 entry above.
+
+| cell   | producer serves, rows (snapshot)          | the opposite visit's household form, contents page                       |
+|--------+-------------------------------------------+---------------------------------------------------------------------------|
+| 2010Q3 | 2011Q1, PH =sect8_harvestw1=, 4,899       | W1 PP p4: sections 1-10; no housing                                       |
+| 2012Q3 | 2013Q1, PH =sect8_harvestw2=, 4,756       | W2 PP p4: sections 1-10; no housing                                       |
+| 2016Q1 | 2015Q3, PP =sect11_plantingw3=, 4,589     | W3 PH p4: "8 HOUSING MOVED TO PP"; 11 is NON-FOOD EXPENDITURE             |
+| 2019Q1 | 2018Q3, PP =sect11_plantingw4=, 5,047     | W4 PH p4: no housing section; 11 is NON-FOOD EXPENDITURE                  |
+| 2023Q3 | 2024Q1, PH =sect9_harvestw5=, 4,715       | W5 PP p4: 8 PETROL, 9 FOOD SECURITY, 10 ASSETS, 11 OTHER HOUSEHOLD INCOME |
+
+*W5 post-planting Section 11 is not housing.*  In W3 and W4 the post-planting
+Section 11 is the housing module.  In W5 the one-file
+=Post Planting Wave 5/Household/sect11_plantingw5.dta= carries the Stata data
+label "Nigeria GHS-Panel Wave 5 PP HH Section 11 - Other Household Income" and
+fifteen variables: the location keys, =hhid=, =s13q00= (respondent),
+=Sec13__id= (income code 101-107), =s13q1= (any income from the type), =s13q2=
+(amount in the past 12 months) and =s13q3_1..5= (who decides).  Its 33,397
+rows are 4,771 households times seven income codes, and no variable name or
+label mentions roof, floor, wall, dwelling or housing (held bytes, md5 equal
+to the =.dvc=, read 2026-12-02 in a private root).  The
+[[https://microdata.worldbank.org/catalog/6410/data-dictionary/F26?file_name=sect11_plantingw5][WB DDI, file F26]]
+and the post-planting household form, PDF p. 113 ("SECTION 11: OTHER HOUSEHOLD
+INCOME"), agree.  The 2023Q3 close covers the standard roof/floor module only;
+the 2024Q1 producer and every native source are unchanged.
+
+The questionnaires were read from the public World Bank copies whose md5
+equals the held =.dvc= (text layer on every page, pypdf).  Each verdict row
+carries the page and file evidence; this note is the index.  The rows reach
+the snapshot through the GH #1901 regrade.  No producer, wave declaration,
+served table or fingerprint changes; the runtime route for these visits stays
+with GH #1829 and #1281.
+
 * 2026-11-12 -- C8 decoder: two W4/W5 labels were PLACED WRONGLY, not unplaced (GH #587)
 
 =_canon_community_unit= falls through to the shared substring decoder

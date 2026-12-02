@@ -3201,6 +3201,29 @@ This completes the held-UPD check only. GH #587 and its original-round authority
 gap remain open; NPS backcasting, WAITING #114, panel/ID/weight rules and all
 source/code/defaults are unchanged.
 
+* 2026-12-01 -- =food_coping= 2008-09 is =correctly-empty= for coverage only (GH #1898)
+
+The maintainer ruled on 2026-12-01 (@ligon, in the split of GH #587) that the
+Tanzania =food_coping= 2008-09 matrix cell is =correctly-empty=, as a
+coverage-only verdict.  For that one coverage cell this supersedes the
+instruction above, "Do not infer =not-asked=, =correctly-empty= or a new table
+from the UPD annotation".  The row in =.coder/coverage/absent_verdicts.csv=
+(filed 2026-12-02) cites the held UPD questionnaire pp. 68-70 and BID p. 17
+(above), the NBS Wave 2, 3 and 4 reports (PDF pp. 44, 65 and 67), which
+describe the 2008-09 food-security module as unavailable or not covered, and
+the published Year 1 workbook comparison (GH #587, 2026-11-28 checkpoint).
+Measured 2026-12-02 in a private root: =upd4_hh_h.dta= has 23,122 rows,
+8,163 / 9,998 / 4,961 in rounds 2 / 3 / 4, and no round-1 row, so no 2008-09
+row is served.
+
+Original 2008-09 fielding stays unauthenticated.  The verdict does not
+authenticate the administered 2008 field pack, addenda, routing or the
+original-to-UPD lineage; the producer enquiry is parked in GH #1902.  The
+2008-09 wave declaration and the producer stay as they are, and
+=_/data_scheme.yml:92-93= and the two =food_coping.py= docstrings, which
+describe fielding rather than coverage, are unchanged.  The GH #1901 regrade
+moves the snapshot cell.
+
 * 2026-11-09 -- GH #905: singleton-only plot-input reducer candidate (source stage)
 
 The current =plot_inputs_for_wave= nonunique-index branch sends *every* group
