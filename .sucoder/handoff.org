@@ -27,10 +27,20 @@ single-country defects are filed, not edited.  Coordination is through gh.
   country with no geography.  C1 (food_acquired row drop) refuted by
   measurement; C6 (Tajikistan housing) documented absence.
 
-Next action: on approval, file the five (=gh issue create -R ligon/LSMS_Library=),
-cross-link from #1906, then fix C3 and C4 (framework, this lane) on branches
-from =github/development=.  Open: harness follow-ups (row_conservation vs
-canonical-key count; =--build-timeout= no-op).
+Update 2026-12-02: filed #1909 (C3), #1910 (C7), #1911 (C4), #1912 (C5),
+#1913 (C2, ruling @ligon: a country with no geography is its own market,
+m = country name).  PRs open, all from =development= 3364ad412, human merge:
+#1907 harness (+ =096bf6213= v-excuse fix), #1916 fixes #1909, #1915 fixes
+#1911, #1914 fixes #1910.  Each code-reviewed; review findings fixed;
+cache-hash probes 0 moved (Cambodia config only for #1914).  #1915 and #1916
+both touch country.py/feature.py: merge =development= into the second.
+
+Next action: after #1916 merges, implement #1913 in =_market_lookup= (reaches
+both paths).  Pending maintainer calls: #1915 residual value checks
+(=units='bogus'=, =age_cuts=(5,5)=; lifting them re-warms Ethiopia/GhanaLSS/
+Uganda), #1912 contract question.  Harness follow-ups: row_conservation vs
+canonical-key count; =--build-timeout= no-op.  Worktrees under
+=.claude/worktrees/= and =/local/job42464280/wt-1910= hold the branches.
 
 * PR queue completed on 2026-12-01 05:24 UTC
 
