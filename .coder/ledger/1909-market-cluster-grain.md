@@ -95,3 +95,40 @@ same `(t, v)` the frame carries.
 
 ---
 ### Phase 3 — verification (fill at task end)
+
+- `Country._add_market_index` cluster-grain branch — **OK (§5, §4)**: reuses
+  `_market_lookup` (no new lookup), `_normalize_v` only on temporary
+  `_t_key` / `_v_key` columns (served `t`, `v` untouched; real data:
+  `out.droplevel('m')` frame-equals the no-`market` call on Albania, Benin,
+  Malawi `cluster_features` and Benin, Malawi `community_prices`), and
+  `_report_unlabelled_markets` (Albania `cluster_features(market='Rural')`:
+  897 of 1,827 rows kept with `m` NA and warned -- 2003/2004 carry no
+  `Rural`). No row selection: two raw ids normalising to one key with
+  different labels raise `MergeError` (§4 "core never aggregates"); measured
+  to fire on none of the calls above.
+- Household path — **OK (§4)**: textually unchanged below the early return;
+  Albania and Malawi `household_roster(market='Region')` frame-equal and
+  `attrs`-equal base vs tip; the four §2 test files pass.
+- `Feature` canonical/required levels — **OK (§2)**: `keep_v` = canonical has
+  `v` and no `i`; `m` keeps its existing append placement, so Feature serves
+  `(country, t, v, m)` and `(country, t, v, j, u, variety, visit, obs,
+  currency, m)`. Base frame equals tip frame minus `v` (same `m`, same row
+  order) for Albania/Benin `cluster_features` and Benin `community_prices`.
+- Cache — **OK (§4)**: metadata census base `3364ad412` vs tip, all 38
+  countries: 0 of 544 `_table_cache_hash`, 0 of 2,258 `Wave._input_hash`
+  (30 `None` both sides), 0 of 41 `build_transforms_fingerprint`, 0 of 157
+  `framework_imports_fingerprint` moved; positive control (no-op statement
+  in `df_data_grabber`) moved 544, 2,228, 41 and 56.
+- Tests: `tests/test_gh1909_market_cluster_grain.py` (16; 13 fail on base,
+  the 3 that pass on base pin unchanged behaviour). Source-free market set
+  (15 files incl. the new one, `test_build_transform_hash.py`,
+  `test_api_discoverability.py`): 1,055 passed, 0 skipped. Data set (12
+  files, private cold root): 801 passed, 100 skipped, 4 xfailed; the
+  `test_add_market_index_dedup.py` Uganda tests ran (none skipped).
+- Out of scope, reported: Tanzania `community_prices.v` is `interview__key`
+  (§3). Measured: base served `(t, m, j, u, variety)` with all 17,699 `m` NA
+  and 17,446 duplicated; tip serves `(t, v, m, j, u, variety)`, unique, all
+  17,699 `m` NA and warned (same for `community_cluster_xwalk`, 587 rows).
+  A real label would go through `community_cluster_xwalk`.
+  `_report_unlabelled_markets`' message still says "households" on a
+  cluster-grain table (wording only).
