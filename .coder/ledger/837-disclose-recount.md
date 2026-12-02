@@ -85,3 +85,23 @@ hash or test expectation may change.
 
 ---
 ### Phase 3 — verification (fill at task end)
+- §4 expectation that #1497 cannot reach Site 2: **OK**, measured. Tanzania
+  household frames and served `cluster_features` are identical (including row
+  order) on `44a92158d` and `d72af44fc` in all six rounds. Every count of
+  record reproduces: Rural 78/113/24/36/13 = 264, District 118, Region 3, loss
+  2,687; 2019-20 679 / 147 / 36 / 197, 35 resident + 1 fallback, 16 of 36 flip
+  on reversal, minority served in 6 unequal groups. `sample()` differs only by
+  16 relabelled 2019-20 households.
+- Ethiopia counts of record (§3): **OK** on the raw replay (`raw_source.py`
+  output equals the 2026-10-14 JSON). The served-path frame differs only in
+  GH #1120's added EAs (W5 73 distinct / 50 mixed, loss 1,257/4,988 in 113).
+  This is recorded as a recount change, not a contradiction.
+- `most_complete_row` docstring (§4): **OK**. Docstring-only;
+  `build_transforms_fingerprint` 0 of 28 moved. A no-op logic statement, the
+  positive control, moves 28 of 28.
+- `Tanzania/_/CONTENTS.org`, `Ethiopia/_/CONTENTS.org`, `docs/guide/country.md`
+  (§4): **OK**. Not build inputs: 0 of 50 `Country._table_cache_hash` and 0
+  of 275 `Wave._input_hash` values moved.
+- Measurement drivers (§5): **OK**, no REINVENTION. They call
+  `most_complete_row` and `_audit_index_collapse` themselves and reuse the
+  `probe.py` / `raw_source.py` count definitions.
