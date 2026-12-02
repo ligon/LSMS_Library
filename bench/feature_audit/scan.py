@@ -83,6 +83,7 @@ from lsms_library.build_transforms import GrainConflict, GrainConflictWarning
 from lsms_library.country import GrainCollapseError, GrainCollapseWarning, grain_reports
 from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
 from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
+from lsms_library.transformations import VALUATION_GEO_LEVELS, ValuationLadderWarning
 
 # ---------------------------------------------------------------------------
 # Scope: which features, and which kwargs to vary per feature
@@ -273,7 +274,39 @@ _LEDGER_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, str], ...] = (
      "reduce_to_agreed(on_conflict='na') blanked conflicted cells (GH #868). "
      "Inspect the local warning; its text is withheld because it names "
      "offending index groups."),
+    # Not a ledger guard, but its text can quote an exception verbatim:
+    # Country._valuation_geo warns "cluster_features is unavailable ({exc!r})",
+    # and on Benin/Togo that exc is a GrainConflict naming offending groups
+    # (their cluster_features use reduce_to_agreed(on_conflict='raise')).
+    # Reached by the food_expenditures(basis='total', valuation=...) grid entry.
+    (ValuationLadderWarning, "valuation_ladder", "C",
+     "food_expenditures(valuation=...) ran its geographic price ladder on fewer "
+     "rungs than v -> District -> Region -> national (see metrics.variant). "
+     "Inspect the local warning; its text is withheld because it can quote an "
+     "exception that names offending index groups."),
 )
+
+# Fixed library phrases that say WHICH ValuationLadderWarning fired, read
+# from the message (never copied): (phrase, variant).
+_VALUATION_VARIANTS: tuple[tuple[str, str], ...] = (
+    ("cluster_features is unavailable", "geo_unavailable"),
+    ("price ladder degraded", "ladder_degraded"),
+    ("resolved to nothing", "rung_unresolved"),
+)
+
+
+def _valuation_metrics(msg: str) -> dict[str, Any]:
+    """Variant, the missing rungs (library vocabulary only) and, for an
+    unavailable cluster_features, the exception's CLASS name."""
+    out: dict[str, Any] = {"variant": next(
+        (v for phrase, v in _VALUATION_VARIANTS if phrase in msg), None)}
+    m = re.search(r"not available in cluster_features: (\[[^\]]*\])", msg)
+    if m:
+        out["missing_rungs"] = [r for r in VALUATION_GEO_LEVELS if repr(r) in m.group(1)]
+    m = re.search(r"cluster_features is unavailable \(([A-Za-z_][A-Za-z0-9_]*)\(", msg)
+    if m:
+        out["exception"] = m.group(1)
+    return out
 
 #: Marker the Site I and Site C screens put in the warning they issue when
 #: the audit itself failed (no report is filed then).
@@ -348,17 +381,21 @@ def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], s
 # -- not only under a strict lever; GrainCollapseError is LSMS_GRAIN_STRICT's,
 # and a replayed cells_blanked report carries the same examples.  Matched by
 # class in `_build`, and by name in a warning that quotes one (Feature's
-# "Failed to load <t> for <C>: GrainConflict: ...").  The strict errors of
-# Sites I and C carry counts and curated notes only, and stay verbatim.
+# "Failed to load <t> for <C>: GrainConflict: ...") or quotes its repr
+# (`Country._valuation_geo`: "cluster_features is unavailable
+# (GrainConflict('...Offending groups e.g. [...]'))").  Either form is cut from
+# the class name to the end of the message.  The strict errors of Sites I and
+# C carry counts and curated notes only, and stay verbatim.
 _WITHHELD_ERRORS = (GrainConflict, GrainCollapseError)
 _WITHHELD_NOTE = ("message withheld by the audit harness (it can name offending "
                   "index groups); rerun the call locally")
 _WITHHELD_RE = re.compile(
-    r"\b(" + "|".join(c.__name__ for c in _WITHHELD_ERRORS) + r"): .*", re.S)
+    r"\b(" + "|".join(c.__name__ for c in _WITHHELD_ERRORS) + r")(?:: |\().*", re.S)
 
 
 def _withhold_guard_text(text: str) -> str:
-    """*text* cut after any withheld guard exception's class name."""
+    """*text* cut after any withheld guard exception's class name, whether it
+    is quoted as ``Class: message`` or as ``Class('message')``."""
     return _WITHHELD_RE.sub(lambda m: f"{m.group(1)}: {_WITHHELD_NOTE}", text)
 
 
@@ -462,6 +499,8 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
             metrics: dict[str, Any] = {"table": _warned_table(msg, who)}
             if _AUDIT_FAILED_MARKER in msg:
                 metrics["audit_failed"] = True
+            if check == "valuation_ladder":
+                metrics.update(_valuation_metrics(msg))
             return Finding(
                 phase=phase, feature=feature, country=who, check=check,
                 status="warn", kwargs=dict(kwargs), severity=severity,

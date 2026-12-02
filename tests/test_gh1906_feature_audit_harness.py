@@ -463,6 +463,61 @@ def test_withholding_leaves_other_text_alone():
     assert scan._withhold_guard_text(warned) == warned   # a class name, not ': '
 
 
+def _grain_conflict():
+    from lsms_library import build_transforms
+    try:
+        build_transforms.reduce_to_agreed(_conflicting_frame(), country="Invented",
+                                          table="cluster_features")
+    except build_transforms.GrainConflict as exc:
+        return exc
+    raise AssertionError("expected a GrainConflict")
+
+
+def test_the_repr_form_is_withheld_too():
+    exc = _grain_conflict()
+    text = f"Invented/x: cluster_features is unavailable ({exc!r}), so the ladder ..."
+    assert _PRIVATE in text
+    out = scan._withhold_guard_text(text)
+    assert _PRIVATE not in out
+    assert out == f"Invented/x: cluster_features is unavailable (GrainConflict: {scan._WITHHELD_NOTE}"
+    # Through the generic runtime_warning route as well.
+    with warnings.catch_warnings(record=True) as captured:
+        warnings.simplefilter("always")
+        warnings.warn(text, UserWarning)
+    found, = scan._warnings_to_findings("2-kwargs", "food_expenditures", captured, {})
+    assert found.check == "runtime_warning" and _PRIVATE not in found.detail
+
+
+def _valuation_geo_findings(cluster_features):
+    from lsms_library import Country
+    fake = SimpleNamespace(name="Invented", cluster_features=cluster_features)
+    _, captured, err, _ = scan._build(lambda: Country._valuation_geo(fake, None))
+    assert err is None
+    return scan._warnings_to_findings(
+        "2-kwargs", "food_expenditures", captured,
+        {"basis": "total", "valuation": "median_price"}, candidates=["Invented"])
+
+
+def test_valuation_ladder_warning_quoting_a_grain_conflict_is_typed_and_withheld():
+    def unavailable(waves=None):
+        raise _grain_conflict()
+
+    found, = _valuation_geo_findings(unavailable)
+    assert (found.check, found.severity, found.country) == ("valuation_ladder", "C", "Invented")
+    assert found.metrics == {"table": "food_expenditures", "variant": "geo_unavailable",
+                             "exception": "GrainConflict"}
+    assert _PRIVATE not in json.dumps(found.to_record())
+
+
+def test_valuation_ladder_degraded_names_the_missing_rungs():
+    idx = pd.MultiIndex.from_tuples([("2020", "1")], names=["t", "v"])
+    found, = _valuation_geo_findings(
+        lambda waves=None: pd.DataFrame({"Region": ["North"]}, index=idx))
+    assert found.check == "valuation_ladder"
+    assert found.metrics == {"table": "food_expenditures", "variant": "ladder_degraded",
+                             "missing_rungs": ["District"]}
+
+
 # ---------------------------------------------------------------------------
 # Item 4 -- --out-dir: one file per feature, a completion marker, resume
 # ---------------------------------------------------------------------------
