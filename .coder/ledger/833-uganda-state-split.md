@@ -75,6 +75,32 @@ are unchanged.
 
 ## §6 Open questions for the human
 - None blocking.  Peas and Rice wait for evidence on codes 145 and 110 (ruling).
+- Measured, not decided here: a third of bean crop rows are fresh or green (9,771 of
+  28,538; `fresh_in_pods` 8,422) and now meet dry food beans only; the crop's own state
+  is its `condition` (as for Maize).
+- Leads for the held families, not acted on: code 145's released Stata label reads
+  `Peas (fresh)` from 2010-11 (`peas`/`Peas` before, when 162 does not exist), and the
+  same label set is wrong on code 143; Rice codes 1101-1103 are in no wave's food file.
 
 ---
 ### Phase 3 -- verification (fill at task end)
+- `harmonize_food` cells 140, 1353, 1761 -- OK (anchored on §2, §3): the precedent's
+  mechanism; bucket names follow the family's bare Aggregate (`Soybean (fresh)`).
+- Bare names on the harvest state -- OK (§4): crop `condition` counts, Beans 17,919 dry
+  vs 9,771 fresh/green, Soybean 1,580 vs 45, Ginger 10 fresh; the pooled join is
+  unchanged at 126,432/134,164 crop and 42,957/46,918 sale rows.
+- One Aggregate per Preferred Label; Peas and Rice one bucket each -- OK (§4), tested.
+- Conservation -- OK (§3): `food_expenditures` 726,299,304.83 and `food_quantities`
+  89,099,532.79 under both labelings; Aggregate rows outside the three families are
+  frame-equal to base, and inside them each key re-sums to the old bucket.
+- Default reads -- OK: `sample`, `crop_production`, `food_acquired`,
+  `food_expenditures`, `food_quantities`, `food_prices` frame-equal to base.
+- Cold equals warm -- OK: nine reads of a cold candidate root and a second-process
+  warm read are frame-equal.
+- Feature -- OK (§3 contract): `Feature(...)(['Uganda'], labels='Aggregate')` for
+  `food_acquired` and `food_expenditures` assembles with no `labels_unavailable` and no
+  `labels_unmatched`; 89 `j`, 726,299,304.83 UGX.
+- Tests -- OK (extend, §5): no reinvention; the precedent module carries the rule.
+  Source-only 208 passed (base 194); the module with data 50 passed.
+- Cache -- OK (§4): 28/28 Uganda country and 224/224 Uganda wave hashes move, 0 of
+  528 / 2,069 elsewhere, 0 of 41 build-transform fingerprints.
