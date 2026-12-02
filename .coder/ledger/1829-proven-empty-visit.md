@@ -35,6 +35,17 @@ outside the fingerprinted orchestrators; re-measure the fingerprint footprint
 Make compatibility, the country concatenator, the #1831 writer race and the
 #1897 all-wave `sample` join are unchanged.
 
+Second ruling (@ligon, 2026-12-01, after independent review of `1b432e35c`):
+A, "prove only all-empty requests" -- the new answer applies only when EVERY
+requested visit proves empty; positive, mixed and refused requests keep the
+ordinary route, including its #891 union and coverage stamp (no narrowing:
+narrowing re-ran W1 on every repeat mixed request and failed it when W1's
+producer was unavailable, where development serves it warm). B, "keep general,
+add tests" -- the rule stays for every logical visit; add one Tanzania and one
+GhanaAHIES fixture. Also: pin the issue's acceptance cases, keep the
+`assume_cache_fresh` legacy-manifest serve, address the decode that fed the
+cache, wrap `KeyError` as `build_wave` does, and document the hard link.
+
 ## §2 Existing machinery
 
 | Symbol | Anchor at base | Role / tests | Decision |
@@ -48,7 +59,7 @@ Make compatibility, the country concatenator, the #1831 writer race and the
 | `Country._read_assumed_fresh_cache` | country.py:5400 | `assume_cache_fresh` serve by manifest coverage | Mirror its coverage rule in the pre-check |
 | `Country._resolve_materialize_stages` | country.py:3034 | dvc.yaml stage map, all-or-none per request | Reuse per visit (as GH #381 code at 6713) for stage precedence |
 | `Wave.grab_data` script branch | country.py:2510-2610 | `_fresh_script_parquet` read gate, `_build_wave_script_target`, map_index, `check_adding_t`, `t == year` filter, origin `parquet` | Reuse unchanged to slice the proof bytes to each visit |
-| `Wave._fresh_script_parquet` | country.py:2083 | EXCLUDED script-path read gate, returns `(path, frame, force)` | Extend: return this request's handed proof bytes first |
+| `Wave._fresh_script_parquet` | country.py:2083 | EXCLUDED script-path read gate, returns `(path, frame, force)`; `frame=None` makes grab_data decode the path itself | Extend: return this request's retained path with NO frame, so the cached frame is decoded by fingerprinted grab_data code; restore the managed output if the descent's eviction removed it, so a sibling visit's legacy fallback sees it as on the ordinary route |
 | `_evict_hashless_wave_caches` | country.py:5476 | deletes hashless `*/_/T.parquet` at every descent | Unchanged; retained copy lives in a `.lsms-wave-handoff-*` subdir it does not glob |
 | #1748 invocation-owned output (`_WAVE_RESULT`, `_WAVE_RESULT_PARENT`, `_WAVE_HANDOFF_PREFIX`, `_publish_parquet`) | local_tools.py:3686-3715; caller country.py:6497-6512, 6560-6572 | child links its completed file into the parent's private dir before publishing; tests `tests/test_gh1748_wave_script_handoff.py` | Reuse as the producer proof (owned bytes, survives post-exit replacement, no-output and fail-after-write are not proofs) |
 | `try_script` direct wave run | country.py:6497 | `[sys.executable, script]`, cwd script dir, `_script_subprocess_env(countries_root)` | Mirror (closure is not callable from outside); the issue's verified W1 selector takes this route |
@@ -79,7 +90,8 @@ Make compatibility, the country concatenator, the #1831 writer race and the
 3. Explicit `LSMS_BUILD_BACKEND=make` and JSON tables are untouched; full-country requests keep the country builder.
 4. A producer failure raises the original `CalledProcessError` and nothing runs after it (no builder, no W2, no write).
 5. The handed bytes are valid only inside one public call (ContextVar scope, removed on exit) and only for the exact managed wave output path and table they were produced for.
-6. Proven-empty visits never reach a writer; remaining visits go to the unchanged builder, whose manifest therefore never names a proven visit.
+6. A wholly proven-empty request reaches no writer and no manifest; every other request takes the unchanged builder route with its own #891 union and stamp (second ruling A).
+7. Nothing the excluded route decodes reaches a cache: the builder receives a path and decodes it with grab_data's own reader.
 
 ## §5 Reuse decision
 
@@ -90,7 +102,7 @@ Make compatibility, the country concatenator, the #1831 writer race and the
 | Warm pre-check | Reuse `cache_freshness` + `_cache_covers_waves` (+ manifest for assumed-fresh) | the gate's own primitives, legacy (footer) mode; no decode |
 | Stage precedence | Reuse `_resolve_materialize_stages` per visit | same rule as GH #381 |
 | Served empty | Reuse stage-2 helpers + `finish_frame` steps + constructed-empty marker | same typing as a positive build, never cached |
-| Handoff to builder | Extend excluded `_fresh_script_parquet` | the only non-fingerprinted seam on the builder's script read path |
+| Handoff to builder | Extend excluded `_fresh_script_parquet` (path only, plus restore of an evicted output) | the only non-fingerprinted seam on the builder's script read path; a frame handed from here would put an excluded decode into cached bytes |
 
 Scope decision. The proof applies only to LOGICAL visits, i.e. waves that share
 a physical folder with another wave. That is the #1829/#1281 class (one folder
@@ -111,39 +123,9 @@ evidence, not a proof for future compilers.
 
 ## §6 Open questions
 
-- Mixed requests (an empty and a positive visit): handled by narrowing the builder's request to the unproven visits. The ruling names single-visit coverage; narrowing is the same rule applied per visit. Flag in the report.
+- Mixed requests: settled by the second ruling (A). No narrowing; the request
+  keeps the ordinary route, reading the proof's bytes (one W1 run, both visits
+  stamped as on development).
 - A gate miss for a degraded (#675) or unreadable cache that the footer pre-check reads as covered keeps the base route. Rare; flag.
 - Parallel wave workers (`LSMS_BUILD_WORKERS>1`) inherit the handoff only through fork; otherwise the builder re-runs the producer (correct, one extra run). Flag.
 
----
-### Phase 3 -- verification (head 1b432e35c, 2026-12-02)
-
-- `Country._serve_with_proven_empty_visits` -- OK (§2, §4.1, §4.6): calls the
-  unchanged `_aggregate_wave_data` for every unproven visit; the served empty
-  carries `_CONSTRUCTED_EMPTY_ATTR` and reaches no writer.
-- `_proven_visit_candidates` / `_servable_cached_waves` -- OK (§2, §4.2, §4.3):
-  gate primitives in footer form; `_resolve_materialize_stages` per visit;
-  `_wave_target_has_rule` is the `_probe_country_builder` dry-run form. Not a
-  REINVENTION of the gate: the gate decodes on a hit and is shared by the make
-  backend, so it cannot be the pre-check.
-- `_prove_empty_visits` -- OK (§2, §3, §4.4): #1748 `_WAVE_RESULT` handoff,
-  `_read_parquet_with_index_policy`, `grab_data` slice, load_from_waves stage-2
-  helpers; mirrors `try_script`'s direct run (closure, not callable).
-- `_finish_proven_empty` -- OK (§2): `finish_frame`'s two calls.
-- `_handed_wave_output` + `Wave._fresh_script_parquet` hook -- OK (§4.5):
-  ContextVar scoped to one public call; keyed on country, table, path.
-- Fingerprints: base vs head over all 38 countries, metadata only: 0/556
-  country hashes, 0/2,293 wave hashes (30 unhashable on both), 0/41 table
-  build fingerprints moved.
-- New tests (`tests/test_gh1829_nigeria_w1_pp_housing_proven_empty.py`, 15):
-  head 15 passed; development 44a92158d 10 failed (the 8 cold empty-visit cases,
-  the mixed request and the structural pin) and 5 passed (stage precedence,
-  two producer failures, covered warm cache, explicit Make). Mutants: removing
-  the stage check fails the stage test; removing the handoff fails the mixed
-  and cold PP tests (two W1 runs).
-- `tests/test_gh1824_nigeria_w1_ph_coping_cold.py` (counts the W1 producer by
-  either route now): 6 passed on head and 6 passed on 44a92158d.
-- Area suites on head: build_transform_hash + gh1040 + gh1748 handoff 114
-  passed; gh1590, gh891, gh1039, gh1292, gh866, gh1146, parallel_waves,
-  failure_is_not_absence, gh920, gh968, gh803, dvc_caching, label_selection,
-  gh1288 (3 files), gh1748 snapshot, gh1066, gh1091: 1204 passed, 10 skipped.
