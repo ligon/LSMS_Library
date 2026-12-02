@@ -284,7 +284,8 @@ class TestServed:
             factors = harvest_kg_factors(df)
         source = factors["KgFactorSource"].groupby(factors.index.get_level_values("t")).agg(
             lambda s: int((s == "survey_kg").sum()))
-        assert {t: source[t] for t in ("2018-19", WAVE)} == {"2018-19": 0, WAVE: 108}
+        # 2014 (GH #824 (a)) asks a factor per unit, never the line's total kilograms.
+        assert source.to_dict() == {"2014": 0, "2018-19": 0, WAVE: 108}
 
     @pytest.mark.parametrize("key", [KEY_SURVEY, KEY_SOLD])
     def test_inputs_join_to_the_keyed_rows(self, built, key):

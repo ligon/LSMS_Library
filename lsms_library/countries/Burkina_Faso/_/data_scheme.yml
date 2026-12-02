@@ -213,7 +213,8 @@ Data Scheme:
     # (Y01 present), every value as recorded; a household with no crop line is not served
     # and is not a zero producer.  i = 'EMC_' + zd + menage.zfill(3) (GH #1244).  plot_id is
     # the crop file's own parcel ordinal, 'Y02=<n>', joined to no parcel file (the plot-area
-    # join is held).  crop is Y04B (blank 'unknown_crop'; a bare code keeps
+    # join is held); 'Y02=99' (48 lines, 13 households) is served like any ordinal and
+    # counts as a parcel.  crop is Y04B (blank 'unknown_crop'; a bare code keeps
     # 'Unknown [Burkina_Faso 2014 Y04B=<code>]'); condition is 'unknown_condition' (no
     # state is asked); production_obs is the constructed row token.  Y09A/B/C and
     # Y22A/B/C/Y23 are harvest-to-date and sold-to-date, each with its own unit and its
@@ -245,8 +246,14 @@ Data Scheme:
     index: (t, i, plot_id, crop, u, condition, production_obs)
     Quantity: float
     # KgFactor (GH #824 (a)) is the kilograms per ONE harvest unit `u` as the survey
-    # reports it: 2014 Y09C ("Equivalent de l'unite UML en kg deja recolte").  A factor,
-    # not a total (Quantity_kg is the total, 2021-22 only); NA in the EHCVM waves.
+    # reports it: 2014 Y09C ("Equivalent de l'unite UML en kg deja recolte"); NA in the
+    # EHCVM waves (Quantity_kg is the 2021-22 total).  MOSTLY a factor, SOMETIMES the
+    # line's total: 399 of the 31,414 positive answers beside a positive Y09A equal
+    # Y09A x the unit's stated mass (Sac gros 263, Sac moyen 72, Kg 64), and nothing in
+    # the line says which.  Served as recorded with the counts disclosed (ruling @ligon
+    # 2026-12-02, "Serve, disclose the counts"); harvest_kg's reported-factor screen
+    # rejects most of them, and the 122 it passes overstate harvest_kg by 31,500 kg
+    # (0.16%).  See CONTENTS.org, "2014 (EMC) crop_production".
     KgFactor:
       type: float
       optional: true
@@ -274,7 +281,9 @@ Data Scheme:
     # KgFactor_sold (GH #824 (a)) is the kilograms per ONE sold unit `Unit_sold` as the
     # survey reports it: 2014 Y22C ("Equivalent de l'unite UML en kg deja ete vendue"),
     # never the harvest's KgFactor.  median_price_valuation prefers it, screened, to a
-    # label conversion of Quantity_sold.  NA in the EHCVM waves.
+    # label conversion of Quantity_sold.  NA in the EHCVM waves.  Like KgFactor it is
+    # sometimes the sale's total: 38 answers equal Y22A x the unit's stated mass, and the
+    # 16 the screen passes understate their price by a factor of the sold quantity.
     KgFactor_sold:
       type: float
       optional: true

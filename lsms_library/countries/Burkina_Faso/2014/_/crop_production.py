@@ -25,7 +25,7 @@ from mapping import EMC_CROP_SOURCE, adapt_emc_crops, emc_crop_lines, emc_crop_o
 SOURCE = '../Data/emc2014_agri_caracteristiques_cultures.dta'
 assert SOURCE.endswith(EMC_CROP_SOURCE)
 
-# Default utf-8 read: the crop and unit labels keep their accents (Maïs, Unité).
+# Default utf-8 read: the crop and unit labels keep their accents (as harmonize_food keys).
 labelled = get_dataframe(SOURCE, convert_categoricals=True)
 codes = get_dataframe(SOURCE, convert_categoricals=False)
 observations = emc_crop_observations(len(codes), SOURCE, script_path=__file__)

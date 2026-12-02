@@ -86,7 +86,7 @@ def _invented():
         "Y23":    [nan, nan, nan, nan, 500, nan, nan],
     })
     labelled = codes.copy().astype(object)
-    labelled["Y04B"] = ["Maïs", "Maïs", 50.0, nan, "Sorgho", nan, nan]
+    labelled["Y04B"] = ["Ma\u00efs", "Ma\u00efs", 50.0, nan, "Sorgho", nan, nan]
     labelled["Y09B"] = [UNITS[6], UNITS[1], 0.0, nan, UNITS[3], nan, nan]
     labelled["Y22B"] = [nan, nan, nan, nan, UNITS[1], nan, nan]
     labelled["Y03"] = ["Pure", "Association de cultures", 6.0, nan, "Pure", nan, nan]
@@ -99,7 +99,7 @@ def _adapt(mapping, labelled=None, codes=None, obs=None):
     if labelled is None:
         labelled, codes, obs = _invented()
     return mapping.adapt_emc_crops(
-        labelled, codes, obs, crop_map={"Maïs": "Maïs", "Sorgho": "Sorgho"},
+        labelled, codes, obs, crop_map={"Ma\u00efs": "Ma\u00efs", "Sorgho": "Sorgho"},
         served_units=lambda labels: np.array([SERVED.get(x, x) for x in labels], dtype=object))
 
 
@@ -142,7 +142,7 @@ class TestAdapter:
 
     def test_missing_and_bare_crops_stay_distinct(self, mapping):
         crop = _adapt(mapping).index.get_level_values("crop").tolist()
-        assert crop == ["Maïs", "Maïs", "Unknown [Burkina_Faso 2014 Y04B=50]",
+        assert crop == ["Ma\u00efs", "Ma\u00efs", "Unknown [Burkina_Faso 2014 Y04B=50]",
                         "unknown_crop", "Sorgho"]
 
     def test_units_by_code_and_as_served(self, mapping):
@@ -319,9 +319,57 @@ class TestServed:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             got = country.derivation_inputs(KEY_TO_DATE, wave=WAVE)
-        assert list(got.index.names) == ["t", "i", "plot_id"] and len(got) == 661
+        assert list(got.index.names) == ["t", "i", "plot_id", "crop"] and len(got) == 661
+        assert got.index.is_unique, "the served line's grain, as in 2021-22"
+        assert got.index.droplevel("crop").duplicated(keep=False).sum() == 52
         assert (pd.to_numeric(got["Y07"]) == 2).all() and got["Y09A"].notna().all()
         flat = df.xs(WAVE, level="t", drop_level=False).reset_index()
         keyed = flat[flat["Derivation"].astype("string").eq(KEY_TO_DATE).fillna(False)]
         assert got["Y09A"].astype("float64").sum() == pytest.approx(
             keyed["Quantity"].astype("float64").sum())
+        levels = ["t", "i", "plot_id", "crop"]
+        want = set(zip(*(keyed[n].astype(str) for n in levels)))
+        assert set(zip(*(got.index.get_level_values(n).astype(str) for n in levels))) == want
+
+    def test_usable_sale_prices_through_the_resolver(self, built):
+        """The ruled 2,229 usable observed sale prices, through median_price_valuation's own
+        sold-quantity resolver (KgFactor_sold first, screened)."""
+        from lsms_library import transformations as tr
+        _, df, _ = built
+        got = df.xs(WAVE, level="t", drop_level=False)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            factor, conv = tr._sold_kg_factors(got)
+        sold_kg = got["Quantity_sold"].astype("float64") * factor
+        with np.errstate(divide="ignore", invalid="ignore"):
+            price = got["Value_sold"].astype("float64") / sold_kg
+        price = price.replace([np.inf, -np.inf], np.nan)
+        assert int((price > 0).sum()) == 2_229
+        assert (conv["supplied_factor"], conv["supplied_factor_rejected"],
+                conv["supplied_factor_invalid"]) == (2_204, 164, 2)
+
+    def test_disclosed_totals_and_pseudo_parcel(self, built):
+        """Y09C / Y22C are sometimes the line's total (ruling 2026-12-02, "Serve, disclose
+        the counts"): the counts CONTENTS.org states.  And Y02=99 is served as a parcel."""
+        _, df, _ = built
+        got = df.xs(WAVE, level="t")
+        mass = {"Sac gros (100kg)": 100.0, "Sac moyen (50kg)": 50.0, "Kg": 1.0}
+        u = pd.Series(got.index.get_level_values("u"), dtype="string")
+        q = got["Quantity"].astype("float64").to_numpy()
+        k = got["KgFactor"].astype("float64").to_numpy()
+        m = u.map(mass).astype("float64").to_numpy()
+        pos = (q > 0) & (k > 0)
+        assert int(pos.sum()) == 31_414
+        total = pos & ~np.isnan(m) & np.isclose(k, q * m) & (q != 1)
+        assert int(total.sum()) == 399
+        assert u[total].value_counts().to_dict() == {
+            "Sac gros (100kg)": 263, "Sac moyen (50kg)": 72, "Kg": 64}
+        qs = got["Quantity_sold"].astype("float64").to_numpy()
+        ks = got["KgFactor_sold"].astype("float64").to_numpy()
+        ms = got["Unit_sold"].astype("string").map(mass).astype("float64").to_numpy()
+        sold_total = (qs > 0) & (ks > 0) & ~np.isnan(ms) & np.isclose(ks, qs * ms) & (qs != 1)
+        assert int(sold_total.sum()) == 38
+        plot = pd.Series(got.index.get_level_values("plot_id"), dtype="string")
+        households = pd.Series(got.index.get_level_values("i"), dtype="string")
+        assert int(plot.eq("Y02=99").sum()) == 48
+        assert households[plot.eq("Y02=99").to_numpy()].nunique() == 13

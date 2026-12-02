@@ -4372,6 +4372,10 @@ are different screens and neither is used to filter the other.  The parcel file
   25,332 / 24,544.)  Agreement is not identity: =plot_id= is served as ='Y02=<n>'=,
   qualified by its source, and no parcel area or =plot_features= row is bridged to it
   (2014 has no =plot_features=; the ruling holds the plot-area join).
+- =Y02= = 99 is a pseudo-parcel: 48 lines in 13 households carry it, and it reads as a
+  code rather than a 99th parcel.  It is served as =plot_id= ='Y02=99'= like any ordinal
+  (nothing says what it stands for), so a count of parcels counts it as one parcel per
+  household.  Exclude it from plot counts if that matters, and say how many lines.
 - (household, =Y01=, =Y02=) repeats on six lines of one household (zd 830, menage 12, with
   =Y00= 3 and 4 on alternate lines), and (household, =Y02=, crop) on 366 lines in 176 groups,
   mostly one crop reported in two units (=Sac moyen= beside =Sac gros=).  All are kept:
@@ -4389,8 +4393,9 @@ are different screens and neither is used to filter the other.  The parcel file
   ONE sold unit; =Y23= the proceeds.  Served as =Quantity=, =u=, =KgFactor=,
   =Quantity_sold=, =Unit_sold=, =KgFactor_sold=, =Value_sold=, every value as recorded:
   =Y21= 'Non' leaves the sale NA (not 0), =Y09A= = 99 (ten lines) and =Y22A= = 99 (two) are
-  not masked, a 0 factor (39 harvest, 2 sale) is not cleaned.  A sale to date is not an
-  annual sales total.  Neither block asks the product's state: =condition= is
+  not masked, a 0 factor (39 harvest, 2 sale) is not cleaned.  =KgFactor= and
+  =KgFactor_sold= are MOSTLY kg per one unit but SOMETIMES the line's total (next
+  paragraph).  A sale to date is not an annual sales total.  Neither block asks the product's state: =condition= is
   =unknown_condition= on every line, and the state and kilogram-total columns are NA.
 - Units: =Y09B= and =Y22B= share one seven-label card (=Kilogramme=, =Unité=, =Plat Yoruba=,
   =Tine=, =Sac moyen (50kg)=, =Sac gros (100kg)=, =Autre=), served as the API serves them
@@ -4406,9 +4411,36 @@ are different screens and neither is used to filter the other.  The parcel file
   =Quantity x KgFactor= is positive on 485 keyed lines: not the full harvest there.
 - Native codes =Y01= and =Y07= are served as recorded (Int64), as =_/s16b_2021.py= retains
   its own.  =Y01= is on every line; it is also what keeps three lines whose every other
-  answer is blank (no crop, harvest, sale, intercrop or status; zd 235/5, 365/3, 454/1) from
-  the finaliser's =dropna(how='all')=, which deleted them in a build without it
-  (31,872 served).
+  answer is blank (no crop, harvest, sale, intercrop or status; households =EMC_235005=,
+  =EMC_365003=, =EMC_454001=) from the finaliser's =dropna(how='all')=, which deleted them in
+  a build without it (31,872 served).  *A within-country asymmetry*: 2018-19 serves no
+  such column and still loses its six wholly blank lines there (15,593 wave rows, 15,587
+  served; the 2026-10-23 =Unit_sold= entry above), so a blank line is served in 2014 and
+  not in 2018-19.
+
+*Y09C and Y22C are sometimes totals* (ruling @ligon 2026-12-02 on the review of this table,
+"Serve, disclose the counts").  The questions ask the kilogram equivalent of ONE unit
+("Equivalent de l'unite UML en kg"), and most answers are that: on the reported rung of
+=harvest_kg_factors= the per-unit medians are =Kg= 1, =Plat yorouba= 3, =Tine= 20,
+=Sac moyen (50kg)= 50, =Sac gros (100kg)= 100.  But some answers are the line's TOTAL kilograms,
+and nothing in the line says which:
+- Harvest: of the 31,414 positive =Y09C= beside a positive =Y09A=, 399 equal =Y09A= x the
+  unit's stated mass, with =Y09A= other than 1 (=Sac gros (100kg)= 263, =Sac moyen (50kg)= 72,
+  =Kg= 64).  The existing reported-factor screen rejects most such answers (204 of its 274
+  =Sac gros= rejections are exactly =Y09A= x 100), but 122 pass it (=Sac moyen= 63, =Sac gros=
+  59, at quantities 2-5) and overstate =harvest_kg= by about 31,500 kg (0.16% of the
+  19,438,446 kg served).
+- Sale: of the 2,355 positive =Y22C= beside a positive =Y22A=, 38 equal =Y22A= x the unit's
+  stated mass (=Sac gros= 27, =Kg= 8, =Sac moyen= 3); the 16 the sold-factor screen passes
+  (=Sac gros= 13, =Sac moyen= 3, quantities 2-5) understate their price by a factor of the
+  sold quantity.
+Both columns are served as recorded and the counts are disclosed here, the maintainer's
+choice for this survey.  The precedent is the Mali EAC-I tree "Equivalent en Kg"
+(=s3bq13c=, =s11fq14c=; ruling 2026-11-03 on GH #824): per-unit on some rows and totals on
+others, with nothing in the data to say which.  Mali left those unwired; Burkina 2014's are
+mostly per-unit, so they are served.  Nothing reclassifies a line: a total-looking answer
+on a quantity of 1 is the same number either way, and a quantity times a stated mass is
+not proof of a total.
 
 *Coverage.*  69 lines of 20 households have no =sample()= household, so =v= is NA on them
 (=NullIndexKeyWarning=, as for any household outside =sample()=).  They are served: a
@@ -4428,14 +4460,14 @@ groupby on =v= drops them, which is the consumer's choice to make and report.
 | 2018-19 / 2021-22 =harvest_kg=, usable prices, valuation | 1,606 / 694 rows; 884 / 242; 1,602 / 673 valued | identical |
 | =Feature('crop_production')(['Burkina_Faso'])= | 24,705 | 56,580, index unique, 2014 =season= =unknown_season=, the 69 =v=-NA lines kept |
 
-The reported-factor screen of =harvest_kg_factors= (existing, unchanged) rejects 1,130 of the
-31,414 positive =Y09C= answers beside a positive =Y09A= (=Autre= 656, =Sac gros (100kg)= 274,
-=Kg= 172; median rejected factor 1,000), and the =survey_median= rung serves 1,128 of them;
-on the reported rung the per-unit medians are =Kg= 1, =Plat yorouba= 3, =Tine= 20,
-=Sac moyen (50kg)= 50, =Sac gros (100kg)= 100, =Autre= 100.  So the naive
-=sum(Quantity x KgFactor)= (39,152,478 kg) is not the served harvest: the screen halves it.
-Served as recorded, like every factor; named here, not cleaned.  =KgFactor_sold= resolves
-2,204 sales; 164 sold factors are rejected by the same screen and two are invalid (0).
+The reported-factor screen of =harvest_kg_factors= (existing, unchanged) rejects 1,130
+positive =Y09C= answers (=Autre= 656, =Sac gros (100kg)= 274, =Kg= 172; median rejected factor
+1,000): 1,122 of the 31,414 beside a positive =Y09A=, and 8 on lines with no =Y09A= (all =Kg=,
+so 164 of the 172 =Kg= rejections are beside a positive =Y09A=).  The =survey_median= rung
+serves 1,128 of them.  So the naive =sum(Quantity x KgFactor)= (39,152,478 kg) is not the
+served harvest: the screen halves it.  Served as recorded, like every factor; named here,
+not cleaned.  =KgFactor_sold= resolves 2,204 sales; 164 sold factors are rejected by the
+same screen and two are invalid (0).
 =Unit_sold= differs from =u= on 661 of the 2,367 lines that state both (a flag, not an
 identification: the canonical =Unit_sold= note).  Site Q names 3 high 2014 =Quantity= rows
 (report-only).  =yield_kg= has no 2014 row: there is no 2014 =plot_features=.
@@ -4446,8 +4478,9 @@ country-table hashes and the 25 Burkina 2014 wave hashes move; no 2018-19 or 202
 hash, no build-transform fingerprint (0 of 41) and no other country's (census over every
 country, 556 country and 2,323 wave hashes).  =_/derivations.yml= and this file move none.
 One Burkina re-warm.  Tests: =tests/test_gh824_burkina_2014_crop_production.py= (adapter on
-invented frames; served lines against the held file line by line, and the ruled counts);
-=tests/test_burkina_faso_2021_crop_kg.py= now scopes its no-factor checks to the EHCVM waves.
+invented frames; served lines against the held file line by line, the ruled counts, the
+sold-factor resolver's counts and the total-like factors); =tests/test_burkina_faso_2021_crop_kg.py=
+now scopes its no-factor checks to the EHCVM waves and pins 2014 at 0 =survey_kg= rows.
 Ledger: =.coder/ledger/824-burkina-2014-emc-crops.md=.
 
 *Held, by the ruling.*  The parcel-area join (=Y02= to =V02= / =V06= / =V22=), any
