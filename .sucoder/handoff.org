@@ -1,5 +1,37 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
+
+Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
+=feature.py=, =Index Info=, =bench/feature_audit/= and the =Feature=-facing
+=market=/=labels=/kwarg paths of =country.py=; non-ISA countries only.  ISA
+single-country defects are filed, not edited.  Coordination is through gh.
+
+- Tracker: GH #1906 (scope, lane, sweep summary, triage outcome; body corrected
+  re the 2026-10-14 release audit).
+- Mirror sync: =83323c17b= merges GitHub =development= =3364ad412= (#1905) into
+  the mirror; this handoff commit and that merge are mirror-only, never push them.
+  Cut PR branches from =github/development= (fetch first).
+- Cold sweep: 30 tables, job array 42465028, all rc=0; results
+  =/global/scratch/fsa/fc_jevons/ligon/feature_audit/2026-12-01-3364ad412/=
+  (one JSONL per table; =c1/= value-conservation measurement; =filing/=).
+- Harness PR #1907 (=feature-audit/harness-gaps-1906=): attribution, drained
+  ledgers, resume, wider grid, Phase 1c comparability; code-reviewed, 163 tests
+  pass, unit-tests CI green.  Awaiting human merge.  Worktree still at
+  =.claude/worktrees/agent-a9b017854a6687694=.
+- Dry-run filing list, HELD for maintainer review, nothing filed:
+  =filing/would_file.jsonl= + =c3.md c7.md c4.md c5.md c2.md=:
+  C3 market= on cluster-grain tables drops v (bug), C7 Cambodia Irrigated wired
+  to s08q07 (bug), C4 Feature turns gated kwargs into an empty frame (bug),
+  C5 #602 tenure residual burn-down tracker, C2 DECISION on market= for a
+  country with no geography.  C1 (food_acquired row drop) refuted by
+  measurement; C6 (Tajikistan housing) documented absence.
+
+Next action: on approval, file the five (=gh issue create -R ligon/LSMS_Library=),
+cross-link from #1906, then fix C3 and C4 (framework, this lane) on branches
+from =github/development=.  Open: harness follow-ups (row_conservation vs
+canonical-key count; =--build-timeout= no-op).
+
 * PR queue completed on 2026-12-01 05:24 UTC
 
 The hosted =development= head is =633cb9e1155935cad2e196612ee0752cdff2da18= after PR #1895, which landed the pinned Burkina Panel relocation, adopted plot-actor design and docs-only CI bootstrap.
