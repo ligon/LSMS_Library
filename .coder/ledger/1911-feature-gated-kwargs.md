@@ -126,8 +126,9 @@ separate decision and out of scope.
   returned values. That also fixes the generated method's own pre-existing
   copy (base spent a `valuation=` generator before the transform read it)
   and an `age_cuts=` iterator reaching only Feature's first country. A
-  `waves=` iterator still reaches only the first country (not a gated
-  kwarg; `Country._validate_waves` snapshots it per country) — untouched.
+  `waves=` iterator should still reach only the first country whole (not a
+  gated kwarg; `Country._validate_waves` snapshots it per country). That is
+  read from the code, not measured, and left untouched.
 - Not a REINVENTION: the gate reuses `_split_labels_arg`,
   `_normalize_valuation_arg`, `recall.period_refusal`/`period_days`.
 - Cache (§4): 0 of 38 `build_transforms_fingerprint`, 0 of 162
