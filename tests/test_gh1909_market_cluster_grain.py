@@ -138,6 +138,8 @@ def test_cluster_features_keeps_v_and_adds_m_beside_it(sample):
     assert m.to_dict() == {("2000", "007"): "North", ("2000", "12.0"): "South",
                            ("2000", "c3"): "East", ("2001", "007"): "West"}
     assert not warned
+    # The same m dtype the household path serves (object, NA as pd.NA).
+    assert out.index.get_level_values("m").dtype == object
     # Cluster grain: the label comes from cluster_features alone.
     assert stub.sample_calls == 0
     assert stub.lookup_calls == 1
@@ -226,12 +228,94 @@ def test_equivalent_lookup_spellings_do_not_multiply_rows():
 
 
 def test_conflicting_lookup_spellings_refuse_rather_than_choose():
-    """Two raw ids that normalise to one key with DIFFERENT labels: core
-    never selects between them (CLAUDE.md "Grain Collapse")."""
+    """The frame's '007' has no exact match, and its spelling-insensitive key
+    '7' is labelled two ways ('7' North, '0007' Elsewhere): core never selects
+    between them (CLAUDE.md "Grain Collapse")."""
     lookup = pd.concat([_lookup(), pd.DataFrame(
-        {"t": ["2000"], "v": ["007"], "m": ["Elsewhere"]})], ignore_index=True)
-    with pytest.raises(pd.errors.MergeError):
+        {"t": ["2000"], "v": ["0007"], "m": ["Elsewhere"]})], ignore_index=True)
+    with pytest.raises(pd.errors.MergeError, match="ignoring spelling"):
         _run(_ClusterStub(lookup), _cluster_features())
+
+
+def _with_rows(lookup, rows):
+    return pd.concat([lookup, pd.DataFrame(rows, columns=["t", "v", "m"])],
+                     ignore_index=True)
+
+
+def test_a_clash_outside_the_frame_does_not_raise():
+    """'0101' and '101' are two clusters of the country that share a
+    spelling-insensitive key and differ in label.  No row of this frame
+    carries either, so this call has nothing to refuse (review of #1909)."""
+    lookup = _with_rows(_lookup(), [("2000", "0101", "A"), ("2000", "101", "B")])
+    out, warned = _run(_ClusterStub(lookup), _cluster_features())
+    m = out.index.to_frame(index=False).set_index(["t", "v"])["m"]
+    assert m.to_dict() == {("2000", "007"): "North", ("2000", "12.0"): "South",
+                           ("2000", "c3"): "East", ("2001", "007"): "West"}
+    assert not warned
+
+
+def test_an_exact_id_wins_over_a_spelling_match():
+    """Both '0101' and '101' are in the frame and in cluster_features: each
+    takes its own label, and their shared key is never consulted."""
+    lookup = _with_rows(_lookup(), [("2000", "0101", "A"), ("2000", "101", "B")])
+    idx = pd.MultiIndex.from_tuples([("2000", "0101"), ("2000", "101"), ("2000", "007")],
+                                    names=["t", "v"])
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0]}, index=idx)
+    out, _ = _run(_ClusterStub(lookup), df)
+    m = out.index.to_frame(index=False).set_index("v")["m"]
+    assert m.to_dict() == {"0101": "A", "101": "B", "007": "North"}
+    assert_frame_equal(out.droplevel("m"), df, check_exact=True)
+
+
+def test_a_clash_inside_the_frame_still_raises():
+    """'00101' matches neither id exactly and its key '101' has two labels."""
+    lookup = _with_rows(_lookup(), [("2000", "0101", "A"), ("2000", "101", "B")])
+    idx = pd.MultiIndex.from_tuples([("2000", "00101"), ("2000", "007")], names=["t", "v"])
+    df = pd.DataFrame({"x": [1.0, 2.0]}, index=idx)
+    with pytest.raises(pd.errors.MergeError, match="1 \\(t, v\\) key"):
+        _run(_ClusterStub(lookup), df)
+
+
+def test_the_same_key_in_another_wave_is_not_a_clash():
+    """A key is (t, v): '0101' in 2000 and '101' in 2001 do not collide."""
+    lookup = _with_rows(_lookup(), [("2000", "0101", "A"), ("2001", "101", "B")])
+    idx = pd.MultiIndex.from_tuples([("2000", "00101"), ("2001", "00101")],
+                                    names=["t", "v"])
+    df = pd.DataFrame({"x": [1.0, 2.0]}, index=idx)
+    out, _ = _run(_ClusterStub(lookup), df)
+    assert list(out.index.get_level_values("m")) == ["A", "B"]
+
+
+def test_decimals_and_large_ids_keep_their_identity():
+    """No float round trip: '12.5' is not cluster 12, and 2**53 + 1 is not
+    2**53.  Both stay unlabelled (and reported) instead of borrowing a label."""
+    lookup = _with_rows(_lookup(), [("2000", "9007199254740992", "Big")])
+    idx = pd.MultiIndex.from_tuples(
+        [("2000", "12.5"), ("2000", "9007199254740993"), ("2000", "12.0")],
+        names=["t", "v"])
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0]}, index=idx)
+    out, warned = _run(_ClusterStub(lookup), df)
+    m = out.index.to_frame(index=False).set_index("v")["m"]
+    assert pd.isna(m["12.5"]) and pd.isna(m["9007199254740993"])
+    assert m["12.0"] == "South"                   # a trailing .0 is a spelling
+    assert len(warned) == 1 and "2 of 3 row(s)" in str(warned[0].message)
+
+
+@pytest.mark.parametrize("v_as_column", [False, True])
+def test_a_frame_with_neither_i_nor_v_level_is_refused_by_name(v_as_column):
+    """Before: a bare ``KeyError: 'i'`` from the household merge when
+    ``sample()`` carried the column (review of #1909)."""
+    idx = pd.MultiIndex.from_tuples([("2000", "maize"), ("2000", "rice")],
+                                    names=["t", "j"])
+    df = pd.DataFrame({"Price": [1.0, 2.0]}, index=idx)
+    if v_as_column:
+        df["v"] = ["007", "12.0"]
+    stub = _ClusterStub(_lookup(), sample=_sample_with())
+    with pytest.raises(ValueError,
+                       match=r"needs a household \(i\) or cluster \(v\) index level.*"
+                             r"fixture_prices has neither"):
+        stub._add_market_index(df, column="Region", table="fixture_prices")
+    assert stub.sample_calls == 0 and stub.lookup_calls == 0
 
 
 def test_household_frame_still_drops_v_and_puts_m_after_t():
@@ -289,12 +373,86 @@ def test_feature_cluster_features_market_keeps_v(assemble):
 def test_feature_community_prices_market_keeps_v(assemble):
     providers = {"A": _community_prices()}
     out, messages = assemble("community_prices", providers, market="Region")
-    # Feature keeps its existing "append m" placement in the canonical list.
-    assert list(out.index.names) == ["country", "t", "v", "j", "u", "variety",
-                                     "visit", "obs", "m"]
+    # m right after v, as Country serves it (review of #1909).
+    assert list(out.index.names) == ["country", "t", "v", "m", "j", "u", "variety",
+                                     "visit", "obs"]
     assert out.index.is_unique
     assert len(out) == len(providers["A"])
     assert not [m for m in messages if "dropping extra index level" in m]
+    country = _ClusterStub(_lookup())._add_market_index(
+        providers["A"], column="Region", table="community_prices")
+    assert_frame_equal(out.xs("A", level="country"), country, check_exact=True)
+
+
+def test_feature_household_order_is_unchanged(assemble):
+    """Household tables keep Feature's appended m."""
+    from lsms_library.feature import _with_market_level
+    assert _with_market_level(["t", "i", "pid"], False) == ["t", "i", "pid", "m"]
+    assert _with_market_level(["t", "v", "j"], True) == ["t", "v", "m", "j"]
+
+
+def _household_cluster_features():
+    idx = pd.MultiIndex.from_tuples([("2000", "007", "h1"), ("2000", "12.0", "h2")],
+                                    names=["t", "v", "i"])
+    return pd.DataFrame({"Region": ["North", "South"]}, index=idx)
+
+
+def test_feature_refuses_a_frame_whose_grain_disagrees_with_the_declaration(monkeypatch):
+    """Feature reads the grain from data_info.yml once; Country decides per
+    frame.  A country serving cluster_features at household grain is dropped
+    with a warning that says so, not left to the kept-shape vote."""
+    def load(self, market=None, currency=None):
+        frame = providers[self.name]
+        if market is None:
+            return frame
+        stub = _ClusterStub(_lookup(), sample=_sample_with())
+        return stub._add_market_index(frame, column=market, table="cluster_features")
+
+    providers = {"Good": _cluster_features(), "Odd": _household_cluster_features()}
+
+    class Provider:
+        def __init__(self, name, trust_cache=False):
+            self.name = name
+        cluster_features = load
+
+    monkeypatch.setattr(ll, "Country", Provider)
+    feature = Feature("cluster_features")
+    feature._countries = list(providers)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        out = feature(list(providers), currency=None, market="Region")
+    messages = [str(w.message) for w in caught]
+    assert set(out.index.get_level_values("country")) == {"Good"}
+    assert list(out.index.names) == ["country", "t", "v", "m"]
+    (msg,) = [m for m in messages if "Odd" in m]
+    assert "Failed to load cluster_features for Odd" in msg
+    assert "at household grain" in msg and "cluster-grain" in msg
+
+
+def test_feature_refuses_a_cluster_frame_for_a_household_table(monkeypatch):
+    """The reverse: household_characteristics is declared (t, v, i, m)."""
+    def load(self, market=None, currency=None, age_cuts=None):
+        frame = providers[self.name]
+        stub = _ClusterStub(_lookup(), sample=_sample_with())
+        return stub._add_market_index(frame, column=market,
+                                      table="household_characteristics")
+
+    providers = {"Odd": _cluster_features()}
+
+    class Provider:
+        def __init__(self, name, trust_cache=False):
+            self.name = name
+        household_characteristics = load
+
+    monkeypatch.setattr(ll, "Country", Provider)
+    feature = Feature("household_characteristics")
+    feature._countries = list(providers)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        out = feature(list(providers), currency=None, market="Region")
+    assert out.empty
+    assert any("at cluster grain" in str(w.message) and "household-grain" in str(w.message)
+               for w in caught)
 
 
 def test_feature_without_market_is_unchanged(assemble):

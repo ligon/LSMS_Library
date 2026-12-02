@@ -3690,7 +3690,12 @@ class Country:
         comes from ``cluster_features`` on ``(t, v)`` alone; ``sample()`` is
         not consulted (GH #1909: dropping ``v`` there served a non-unique
         ``(t, m)`` index, or raised ``KeyError: 'i'`` when ``sample()``
-        carried the column).
+        carried the column).  The cluster label is matched on the exact
+        ``(t, v)`` first and, for rows that leaves unlabelled, on a
+        spelling-insensitive id (leading zeros, a trailing ``.0``); a key that
+        ``cluster_features`` labels two ways raises ``MergeError`` only when
+        a row of *df* carries it.  A frame with neither an ``i`` nor a ``v``
+        index level raises ``ValueError``.
         """
         idx_names = list(df.index.names)
         flat = df.reset_index()
@@ -3708,32 +3713,80 @@ class Country:
 
         if 'v' in idx_names and 'i' not in idx_names:
             # --- CLUSTER grain (GH #1909): v is the unit, so it stays ---
-            # Join on temporary normalised keys: the household fallback below
+            # Keys live in temporary columns: the household fallback below
             # rewrites flat['t'] / flat['v'] in place, which is harmless only
             # because it then drops v.  Here v is served, so '007' must stay
             # '007'.
+            def _raw_v(series):
+                """The id exactly as served (as a string), NA for a missing id."""
+                return series.map(
+                    lambda x: pd.NA if pd.isna(x) or str(x) == '' else str(x))
+
+            def _cluster_key(series):
+                """Spelling-insensitive id for rows with no exact match:
+                101, 101.0, '101', '0101', ' 101 ', '101.0' -> '101'.  Unlike
+                ``_normalize_v`` there is no float round trip, so a decimal
+                ('12.5') or an id above 2**53 keeps its identity instead of
+                colliding with another cluster's."""
+                def _key(x):
+                    if pd.isna(x):
+                        return pd.NA
+                    if isinstance(x, (int, np.integer)) and not isinstance(x, bool):
+                        return str(int(x))
+                    if isinstance(x, (float, np.floating)):
+                        return str(int(x)) if float(x).is_integer() else repr(float(x))
+                    s = str(x).strip()
+                    if s == '':
+                        return pd.NA
+                    whole = re.fullmatch(r'([+-]?)(\d+)(?:\.0*)?', s)
+                    if whole is None:
+                        return s
+                    digits = whole.group(2).lstrip('0') or '0'
+                    return '-' + digits if whole.group(1) == '-' and digits != '0' else digits
+                return series.map(_key)
+
             lookup = self._market_lookup(column)
-            lookup = pd.DataFrame({'_t_key': lookup['t'].astype(str),
-                                   '_v_key': _normalize_v(lookup['v']),
-                                   'm_cluster': lookup['m']})
-            lookup = lookup.dropna(subset=['_v_key']).drop_duplicates()
-            clash = lookup.duplicated(['_t_key', '_v_key'], keep=False)
-            if clash.any():
-                # Two raw cluster ids that normalise to one key, labelled two
-                # ways.  Core does not choose between them.
-                raise pd.errors.MergeError(
-                    f"{self.name}: market={column!r}: cluster_features gives "
-                    f"{int(clash.sum())} conflicting labels for "
-                    f"{lookup.loc[clash, ['_t_key', '_v_key']].drop_duplicates().shape[0]} "
-                    f"(t, v) key(s) once cluster ids are normalised, e.g. "
-                    f"{lookup.loc[clash].head(4).to_dict('records')}.")
-            flat['m'] = pd.NA
-            flat = (flat.assign(_t_key=flat['t'].astype(str),
-                                _v_key=_normalize_v(flat['v']))
-                        .merge(lookup, on=['_t_key', '_v_key'], how='left',
-                               validate='many_to_one'))
-            flat['m'] = flat['m'].fillna(flat['m_cluster'])
-            flat = flat.drop(columns=['_t_key', '_v_key', 'm_cluster'])
+            labels = pd.DataFrame({'_t_key': lookup['t'].astype(str).to_numpy(),
+                                   '_v_raw': _raw_v(lookup['v']).to_numpy(),
+                                   '_v_key': _cluster_key(lookup['v']).to_numpy(),
+                                   'm_cluster': lookup['m'].to_numpy()})
+            keys = pd.DataFrame({'_t_key': flat['t'].astype(str).to_numpy(),
+                                 '_v_raw': _raw_v(flat['v']).to_numpy(),
+                                 '_v_key': _cluster_key(flat['v']).to_numpy()})
+            m = pd.Series(pd.NA, index=range(len(flat)), dtype=object)
+            # The exact id first; the spelling-insensitive key only for rows
+            # the exact id left unlabelled, so '0101' never borrows '101''s
+            # label when cluster_features has '0101' itself.
+            for key in ('_v_raw', '_v_key'):
+                need = m.isna().to_numpy()
+                if not need.any():
+                    break
+                table_k = (labels[['_t_key', key, 'm_cluster']]
+                           .dropna(subset=[key]).drop_duplicates())
+                dup = table_k.duplicated(['_t_key', key], keep=False)
+                if dup.any():
+                    # One key, two labels.  Refuse only when a row being
+                    # labelled here carries that key; elsewhere in the
+                    # country it is not this call's business.
+                    wanted = keys.loc[need, ['_t_key', key]].dropna().drop_duplicates()
+                    clash = (table_k.loc[dup].merge(wanted, on=['_t_key', key])
+                             .sort_values(['_t_key', key]))
+                    if len(clash):
+                        # Core does not choose between them.
+                        raise pd.errors.MergeError(
+                            f"{self.name}: market={column!r}: cluster_features "
+                            f"labels {clash[['_t_key', key]].drop_duplicates().shape[0]} "
+                            f"(t, v) key(s) of this {table or 'table'} two or more "
+                            f"ways once cluster ids are matched "
+                            f"{'exactly' if key == '_v_raw' else 'ignoring spelling (leading zeros, a trailing .0)'}"
+                            f", e.g. {clash.head(4).to_dict('records')}.")
+                    table_k = table_k.loc[~dup]
+                hit = keys.loc[need, ['_t_key', key]].merge(
+                    table_k, on=['_t_key', key], how='left', validate='many_to_one')
+                m.loc[need] = hit['m_cluster'].to_numpy()
+            # object dtype, NA as pd.NA: the m the household path serves.
+            flat['m'] = pd.Series(m.where(m.notna(), pd.NA).to_numpy(),
+                                  index=flat.index, dtype=object)
             unlabelled = flat['m'].isna()
             if unlabelled.any():
                 self._report_unlabelled_markets(flat, unlabelled, column=column,
@@ -3746,6 +3799,15 @@ class Country:
             result = flat.set_index(new_idx)
             result.attrs = dict(df.attrs)
             return result
+
+        if 'i' not in flat.columns:
+            # Neither a household key (the merge below) nor a cluster index
+            # (above).  This used to surface as a bare KeyError: 'i' from the
+            # merge when sample() carried the column (GH #1909 review).
+            raise ValueError(
+                f"{self.name}: market={column!r} needs a household (i) or "
+                f"cluster (v) index level to attach m to; "
+                f"{table or 'this table'} has neither (index: {idx_names}).")
 
         # --- primary: HH-level lookup from sample() on (i, t) ---
         flat['m'] = pd.NA
