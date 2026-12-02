@@ -110,7 +110,10 @@ class TestDeclared:
         for col in ("Quantity_kg", "Quantity_sold_kg"):
             assert entry[col] == {"type": "float", "optional": True}
             assert col not in entry["index"]
-        assert "KgFactor_sold" not in entry and "KgFactor" not in entry
+        # The country declares KgFactor / KgFactor_sold for the 2014 EMC factors (GH #824
+        # (a)); the 2021-22 kilograms are totals, and its builder writes neither factor.
+        builder = (WAVE_DIR / "crop_production.py").read_text(encoding="utf-8")
+        assert "KgFactor" not in builder.split('"""', 2)[-1]
 
     def test_the_estimate_keys_are_registered(self):
         records = records_for(COUNTRY, TABLE)
@@ -267,9 +270,11 @@ class TestServed:
         assert old["Quantity_kg"].isna().all() and old["Quantity_sold_kg"].isna().all()
 
     def test_no_total_becomes_a_factor(self, built):
+        """The EHCVM waves carry no factor; 2014's reported factors are its own (GH #824)."""
         _, df = built
+        ehcvm = df[df.index.get_level_values("t").isin(["2018-19", WAVE])]
         for col in ("KgFactor", "KgFactor_sold"):
-            assert col not in df.columns or df[col].isna().all()
+            assert col not in ehcvm.columns or ehcvm[col].isna().all()
 
     def test_harvest_kg_reads_the_survey_total_first(self, built):
         from lsms_library.transformations import harvest_kg_factors
@@ -279,7 +284,7 @@ class TestServed:
             factors = harvest_kg_factors(df)
         source = factors["KgFactorSource"].groupby(factors.index.get_level_values("t")).agg(
             lambda s: int((s == "survey_kg").sum()))
-        assert source.to_dict() == {"2018-19": 0, WAVE: 108}
+        assert {t: source[t] for t in ("2018-19", WAVE)} == {"2018-19": 0, WAVE: 108}
 
     @pytest.mark.parametrize("key", [KEY_SURVEY, KEY_SOLD])
     def test_inputs_join_to_the_keyed_rows(self, built, key):

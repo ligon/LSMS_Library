@@ -207,11 +207,22 @@ Data Scheme:
     # attached to the crop's single line or a Farm-level row (option (d)), matched by
     # crop CODE; a finished crop's harvest is the sum of its s16d dispositions where they
     # share one unit (ruling @ligon 2026-11-13, Mali's rule); a recorded quantity is a
-    # partial harvest-to-date; see 2021-22/_/crop_production.py.  2014 is not built.
+    # partial harvest-to-date; see 2021-22/_/crop_production.py.
+    # 2014 (EMC, GH #824 (a), ruling @ligon 2026-12-01 "Approve the proposed source-only
+    # crop table"): one row per recorded crop line of emc2014_agri_caracteristiques_cultures
+    # (Y01 present), every value as recorded; a household with no crop line is not served
+    # and is not a zero producer.  i = 'EMC_' + zd + menage.zfill(3) (GH #1244).  plot_id is
+    # the crop file's own parcel ordinal, 'Y02=<n>', joined to no parcel file (the plot-area
+    # join is held).  crop is Y04B (blank 'unknown_crop'; a bare code keeps
+    # 'Unknown [Burkina_Faso 2014 Y04B=<code>]'); condition is 'unknown_condition' (no
+    # state is asked); production_obs is the constructed row token.  Y09A/B/C and
+    # Y22A/B/C/Y23 are harvest-to-date and sold-to-date, each with its own unit and its
+    # own kg per unit (KgFactor / KgFactor_sold below); Y07 'Non' with a recorded Y09A is
+    # keyed harvest-to-date.  See 2014/_/mapping.py, adapt_emc_crops.
     # crop joins food via harmonize_food Preferred Labels; u via
     # the u table; unmapped labels pass through unchanged.  u is in the
     # index because one (plot, crop) can be reported in several units.
-    # plot = "{field_no}_{parcel_no}" aligns with plot_features' plot_id.
+    # plot = "{field_no}_{parcel_no}" aligns with plot_features' plot_id (EHCVM waves).
     # i is the canonical EHCVM id (burkina_faso.ehcvm_i: grappe + '0' +
     # 2-digit menage) reconciling 100% with sample().  harvest_month NA
     # (no planting/harvest-date question in s16c); intercropped from
@@ -230,9 +241,15 @@ Data Scheme:
     # and repeats (household, field, parcel, crop) on two pairs of distinct lines, so it
     # serves the CONSTRUCTED `row:<source_fingerprint>:<n>` (the zero-based row of the
     # held s16c release); 2018-19, unique without it, and every Farm-level row carry
-    # `unresolved_observation`.
+    # `unresolved_observation`.  2014 serves the constructed token on every line.
     index: (t, i, plot_id, crop, u, condition, production_obs)
     Quantity: float
+    # KgFactor (GH #824 (a)) is the kilograms per ONE harvest unit `u` as the survey
+    # reports it: 2014 Y09C ("Equivalent de l'unite UML en kg deja recolte").  A factor,
+    # not a total (Quantity_kg is the total, 2021-22 only); NA in the EHCVM waves.
+    KgFactor:
+      type: float
+      optional: true
     # Quantity_kg (GH #1722, ruling @ligon 2026-12-01) is the survey's own kilograms for
     # the line, a TOTAL and not a factor: 2021-22 s16cq16c ("Estimation Quantite totale
     # UML en kg"), on the 108 lines that state more than 0 kg (a 0 beside a positive
@@ -252,6 +269,13 @@ Data Scheme:
     # 2018-19.  Not a factor per sold unit, and nothing reads it by default:
     # median_price_valuation takes it only as an explicit kg_qty.
     Quantity_sold_kg:
+      type: float
+      optional: true
+    # KgFactor_sold (GH #824 (a)) is the kilograms per ONE sold unit `Unit_sold` as the
+    # survey reports it: 2014 Y22C ("Equivalent de l'unite UML en kg deja ete vendue"),
+    # never the harvest's KgFactor.  median_price_valuation prefers it, screened, to a
+    # label conversion of Quantity_sold.  NA in the EHCVM waves.
+    KgFactor_sold:
       type: float
       optional: true
     Value_sold: float
@@ -285,6 +309,16 @@ Data Scheme:
       optional: true
     condition_sold_native:
       type: str
+      optional: true
+    # 2014 (EMC) native codes, as recorded (GH #824 (a); s16b_2021's retained answers are
+    # the precedent): Y01 the crop-line ordinal, on every 2014 line, and Y07 the
+    # completion code (1 Oui, 2 Non).  NA in the EHCVM waves.  Y01 keeps the three 2014
+    # lines with no crop, harvest or sale from the finaliser's all-null drop.
+    Y01:
+      type: int
+      optional: true
+    Y07:
+      type: int
       optional: true
 
     materialize: make

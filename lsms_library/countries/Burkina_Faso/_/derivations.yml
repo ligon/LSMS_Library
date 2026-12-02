@@ -551,11 +551,12 @@ Burkina_Faso::crop_production::hh-crop-sale-single-row:
   since: '2026-11-13'
 
 Burkina_Faso::crop_production::harvest-to-date:
-  waves: ['2021-22']
+  waves: ['2014', '2021-22']
   columns: [Quantity, Quantity_kg]
   rule: >-
-    Identity on a row whose harvest is not finished and which records a quantity: s16cq11
-    = Non with s16cq16a.  The value is served as recorded.  The key names its WINDOW: the
+    Identity on a row whose harvest is not finished and which records a quantity: 2021-22
+    s16cq11 = Non with s16cq16a, and (GH #824 (a), ruling @ligon 2026-12-01 approving the
+    source-only 2014 table) 2014 EMC Y07 = Non with Y09A.  The value is served as recorded.  The key names its WINDOW: the
     question asks the quantity ALREADY harvested, so the row covers a part of the season
     under a column that otherwise means all of it.  A row with no recorded quantity
     carries no key.  In this wave every recorded quantity is on such a row (179 of the
@@ -564,10 +565,14 @@ Burkina_Faso::crop_production::harvest-to-date:
     partial harvest over the whole plot's area, not a yield.  The line's kilograms
     (s16cq16c, Quantity_kg, GH #1722) are on 108 of these rows and on no other, so they
     are the same partial harvest; this key shares those rows with survey-kg-estimate
-    through derivations.MULTI_SEP, in sorted order.
+    through derivations.MULTI_SEP, in sorted order.  In 2014 every line asks the quantity
+    already harvested (Y09A), finished or not; the key is on the 661 lines that answer Y07
+    = Non with a recorded Y09A (487 positive), and the line's KgFactor (Y09C, kg per ONE
+    unit) is unchanged by any window, but Quantity x KgFactor there (485 positive) is the
+    part harvested so far.  A 2014 line with Y07 = Oui or blank carries no key.
   function: lsms_library.ehcvm:derive_harvest_to_date
-  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_harvest_to_date
-  raw_variables: [s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c]
+  inputs: lsms_library.countries.Burkina_Faso.2014._.mapping:inputs_harvest_to_date
+  raw_variables: [s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c, Y07, Y08, Y09A, Y09B, Y09C]
   assumptions:
     - text: >-
         the recorded quantity on an unfinished row is what has been harvested so far, and
@@ -579,10 +584,21 @@ Burkina_Faso::crop_production::harvest-to-date:
         presente campagne", s16cq11 "16C.11. Avez vous fini la recolte de cette culture",
         s16cq12 "16C.12. Quel pourcentage de la superficie vous reste-t-il a recolter"
         (measured 2026-11-13).
+    - text: >-
+        2014: Y09A on a line answering Y07 = Non is what has been harvested so far, and not
+        the campaign.  On 583 of the 661 keyed lines Y08 says a median 60% of the area is
+        still to harvest (interquartile range 30-100).
+      basis: variable-label
+      evidence: >-
+        emc2014_agri_caracteristiques_cultures.dta Y09A "Quantité de la production en UML
+        déjà récolte pour la présente campagne 2014/15", Y07 "Avez-vous fini la récolte de
+        cette culture?", Y08 "Quel pourcentage de la superficie vous reste-t-il à
+        récolter?" (sidecar md5 d02097d373403f431ad563d548a0041d, measured 2026-12-02).
   validated_against: >-
-    tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c directly.  An
-    identity has nothing to validate but its rows.
-  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
+    tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c directly;
+    2014: tests/test_gh824_burkina_2014_crop_production.py, whose oracle reads the EMC crop
+    file directly.  An identity has nothing to validate but its rows.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"; "2014 (EMC) crop_production: the source-only crop table (GH #824)"'
   since: '2026-11-13'
 
 Burkina_Faso::crop_production::harvest-from-dispositions:
