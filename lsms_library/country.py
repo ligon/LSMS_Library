@@ -61,7 +61,6 @@ from .local_tools import (
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
-    _tmp_sibling,
     source_tier,
     _collect_file_paths_from_block,
 )
@@ -350,14 +349,24 @@ def _handed_wave_output(country: str, request: str, candidates):
     excluded helper.  The retained copy lives until the request scope closes,
     and ``grab_data`` replays its stamps from it.
 
+    If the retained copy has gone (its private directory removed during the
+    request), there is no hand-off: ``None`` sends ``grab_data`` down its
+    ordinary Make route, which rebuilds the output as it would on development.
+
     The builder's descent first evicts hashless wave outputs
     (``_evict_hashless_wave_caches``).  If the managed output is then absent,
-    the producer's own published file is put back (a hard link to the retained
-    copy, as #1748 made it; a copy where links are unsupported), exactly as a
-    ``grab_data`` Make run would have left it.  A sibling visit's legacy
-    fallback in the same request then finds it, as on the ordinary route,
-    instead of descending to the country rule.  A file another writer put
-    there is never replaced.
+    the producer's own published file is put back, exactly as a ``grab_data``
+    Make run would have left it.  A sibling visit's legacy fallback in the same
+    request then finds it, as on the ordinary route, instead of descending to
+    the country rule.  Both forms create the name exclusively, so a file
+    another writer published there first is never replaced: a hard link to
+    the retained copy (as #1748 made it), or, where the filesystem has no hard
+    links, an ``O_EXCL`` create filled with a copy of its bytes.  That copy
+    form has one residual window: until the copy completes, a concurrent
+    reader of the name can see a partial file.  The standard library offers no
+    publication that is both atomic and no-clobber without hard links
+    (``renameat2(RENAME_NOREPLACE)`` is not exposed), and an atomic replace
+    could clobber a racing writer, so no-clobber is the one kept.
 
     Hard links: the retained copy shares its inode with the published file.
     The library's writers replace files atomically (``to_parquet``), which
@@ -370,7 +379,7 @@ def _handed_wave_output(country: str, request: str, candidates):
     for candidate in candidates:
         public = Path(candidate).absolute()
         retained = outputs.get((country, request, str(public)))
-        if retained is None:
+        if retained is None or not retained.is_file():
             continue
         if not public.exists():
             try:
@@ -378,15 +387,34 @@ def _handed_wave_output(country: str, request: str, candidates):
             except FileExistsError:
                 pass
             except OSError:  # no hard links on this filesystem
-                pending = _tmp_sibling(public)
-                try:
-                    shutil.copyfile(retained, pending)
-                    if not public.exists():
-                        os.replace(pending, public)
-                finally:
-                    pending.unlink(missing_ok=True)
+                _publish_copy_exclusively(retained, public)
         return retained, None, False
     return None
+
+
+def _publish_copy_exclusively(source: Path, public: Path) -> None:
+    """Create *public* only if absent and fill it with *source*'s bytes (GH #1829).
+
+    ``O_EXCL`` makes the create itself no-clobber.  A failed copy removes only
+    the file this call created (same device and inode), never a replacement.
+    """
+    try:
+        fd = os.open(public, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    except FileExistsError:
+        return  # another writer published first; keep its file
+    with os.fdopen(fd, 'wb') as sink:
+        created = os.fstat(sink.fileno())
+        try:
+            with open(source, 'rb') as stream:
+                shutil.copyfileobj(stream, sink)
+        except BaseException:
+            try:
+                current = public.stat()
+                if (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino):
+                    public.unlink()
+            except OSError:
+                pass
+            raise
 
 
 def _reject_unreadable_cache(path: Path, observed, error: Exception, *,
@@ -6472,7 +6500,7 @@ class Country:
                 try:
                     visit, origin = self[w].grab_data(method_name, _with_origin=True)
                 except KeyError as error:
-                    # As build_wave does for the same call (GH #1281 ledger §4):
+                    # As build_wave does for the same call (GH #1281 ledger, section 4):
                     # a declared wave's config failure is not absence.
                     raise RuntimeError(
                         f"{self.name}/{w}: declared table {method_name!r} "

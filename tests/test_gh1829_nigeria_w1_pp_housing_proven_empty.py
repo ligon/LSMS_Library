@@ -27,6 +27,7 @@ and roster because the Country path joins ``v`` from an all-wave ``sample``
 that join with the identity instead.  No survey data are read.
 """
 from contextlib import nullcontext
+import errno
 import importlib.util
 from pathlib import Path
 import os
@@ -634,7 +635,8 @@ def test_the_route_is_outside_every_build_fingerprint():
         '_serve_with_proven_empty_visits', '_proven_visit_candidates',
         '_wave_target_has_rule', '_servable_cached_waves', '_prove_empty_visits',
         '_finish_proven_empty')}
-    route.add('lsms_library.country._handed_wave_output')
+    route |= {'lsms_library.country._handed_wave_output',
+              'lsms_library.country._publish_copy_exclusively'}
     assert route <= R._EXCLUDED_CALLABLES
     R.clear_caches()
     seen, parts = set(), []
@@ -664,6 +666,81 @@ def test_handoff_gives_grab_data_a_path_and_restores_an_evicted_output(tmp_path)
         public.write_bytes(b'another writer')          # never replaced
         C._handed_wave_output('Land', 'facts', [public])
         assert public.read_bytes() == b'another writer'
+        public.unlink()
+        retained.unlink()                               # its directory was emptied
+        assert C._handed_wave_output('Land', 'facts', [public]) is None
+        assert not public.exists()
     finally:
         C._PROVEN_WAVE_OUTPUTS.reset(token)
     assert C._handed_wave_output('Land', 'facts', [public]) is None
+
+
+@pytest.mark.parametrize('race', [False, True])
+def test_restore_without_hard_links_never_replaces_a_racing_writer(tmp_path, monkeypatch, race):
+    """Where hard links fail, the restore copies into an exclusively created
+    name: a writer that publishes first -- even at the last step before ours --
+    keeps its file; with no race the producer's exact bytes are restored."""
+    retained = tmp_path / 'held' / 'facts.parquet'
+    retained.parent.mkdir()
+    L.to_parquet(pd.DataFrame({'x': [1.0]}, index=pd.Index(['a'], name='i')),
+                 retained, absolute_path=True)
+    public = tmp_path / 'facts.parquet'
+    real_open, real_replace = os.open, os.replace
+
+    def is_public(path):
+        try:
+            return Path(os.fsdecode(path)).absolute() == public
+        except TypeError:
+            return False
+
+    def writer():
+        if race and not public.exists():
+            public.write_bytes(b'racing writer')
+
+    def no_link(*args, **kwargs):
+        raise OSError(errno.EPERM, 'invented: no hard links here')
+
+    def opening(path, flags, *args, **kwargs):
+        if is_public(path):
+            writer()
+        return real_open(path, flags, *args, **kwargs)
+
+    def replacing(source, target, *args, **kwargs):
+        if is_public(target):
+            writer()
+        return real_replace(source, target, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'link', no_link)
+    monkeypatch.setattr(os, 'open', opening)
+    monkeypatch.setattr(os, 'replace', replacing)
+    token = C._PROVEN_WAVE_OUTPUTS.set({('Land', 'facts', str(public)): retained})
+    try:
+        assert C._handed_wave_output('Land', 'facts', [public]) == (retained, None, False)
+    finally:
+        C._PROVEN_WAVE_OUTPUTS.reset(token)
+    expected = b'racing writer' if race else retained.read_bytes()
+    assert public.read_bytes() == expected
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['facts.parquet', 'held']
+
+
+def test_handoff_removed_mid_request_rebuilds_through_make(nigeria, monkeypatch):
+    """The retained copy vanishes after the proof and before the builder reads
+    it: no hand-off, so the builder rebuilds through Make as on development."""
+    nigeria.survey(missing=(W2,))
+    nigeria.repo('no_repo')
+    ordinary = C.Country._aggregate_wave_data
+
+    def builder(self, *args, **kwargs):
+        if kwargs.get('method_name', args[1] if len(args) > 1 else None) == 'housing':
+            for held in nigeria.handoffs():
+                shutil.rmtree(held)
+        return ordinary(self, *args, **kwargs)
+
+    monkeypatch.setattr(C.Country, '_aggregate_wave_data', builder)
+
+    ph = nigeria.request([PH])
+
+    pd.testing.assert_frame_equal(served(ph), oracle())
+    assert nigeria.runs() == [W1, W1]           # the proof's run, then Make's
+    assert nigeria.coverage() == [PH]
+    assert not nigeria.handoffs()

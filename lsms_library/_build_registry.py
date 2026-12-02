@@ -170,6 +170,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.country.Country._prove_empty_visits",
     "lsms_library.country.Country._finish_proven_empty",
     "lsms_library.country._handed_wave_output",
+    "lsms_library.country._publish_copy_exclusively",
     # GH #675: the degraded-build record.  Filing a drop, grading a stamped
     # parquet at either read gate, probing whether a dropped source is readable
     # now, and the warning are all MECHANISM -- they decide whether to serve
