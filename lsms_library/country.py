@@ -11056,6 +11056,27 @@ def most_complete_row(df: pd.DataFrame, levels: list[str],
       the ``dropna=True`` default of the groupby that forms the groups
       (GH #323 §3b -- reported, not fixed; this must not change it silently).
 
+    THE SELECTION DEPENDS ON INPUT ORDER (GH #837, disclosed under @ligon's
+    2026-12-01 ruling, which keeps the rule as served).  Where a group's rows
+    disagree but are equally complete -- the usual case for an attribute that
+    every row records -- the tie-break serves whichever disagreeing row arrives
+    first.  That row is not a majority, an average or a verified value.  Today
+    the household frames reach Site 2 sorted by household id within each
+    cluster, so the first row is the lowest-numbered household.  Measured
+    2026-12-02 on development ``d72af44fc`` by calling this function on the
+    same household frames reversed:
+
+    - Tanzania ``cluster_features``: ``Rural`` changes in 76 of the 264
+      contested clusters (2019-20: 16 of 36), ``District`` in 55 of 118 and
+      ``Region`` in 2 of 3.
+    - Ethiopia ``cluster_features``: the GPS fix changes in 13 of 38
+      (2013-14), 22 of 72 (2015-16) and 18 of 73 (2021-22) EAs whose
+      households carry distinct fixes.
+
+    The audit reports these groups (``_audit_index_collapse``,
+    ``GrainCollapseWarning``, ``grain_reports()``) but does not resolve them.
+    See each country's ``CONTENTS.org`` ("Ruled and disclosed").
+
     Returns the selected rows narrowed to the ``levels`` index and sorted by
     key, so the shape and row order are exactly what
     ``groupby(level=levels).first()`` returned before #871.

@@ -172,6 +172,22 @@ transparently before returning the DataFrame:
    `lsms_library/data_info.yml`, which **wins** on conflict (e.g. `Age: float`
    in Albania's `data_scheme.yml` is overridden to `Int64`).
 
+!!! note "Where several source rows share one key, one observed row is served"
+    Some tables are built from finer rows than their index. `cluster_features`
+    is read household by household and served one row per cluster `(t, v)`.
+    Where those rows disagree, the library serves one observed row: the most
+    complete one, with ties broken by the order the rows arrive in (GH #871).
+    It reports the loss as a `GrainCollapseWarning`, also available from
+    `lsms_library.country.grain_reports()`. It does not vote, average or blank.
+
+    Because of the tie-break, the value served for a contested key can depend
+    on row order. Reversing the order changes Tanzania's cluster `Rural` in 76
+    of 264 contested clusters (16 of 36 in 2019-20). It changes Ethiopia's EA
+    coordinates in 53 of the 183 EAs whose households carry different fixes.
+    For a cluster-level classification, compute one from the household rows
+    (for example `sample()`'s `Rural`) with a rule you state. See the country's
+    `CONTENTS.org` (GH #837).
+
 ## Derived Tables
 
 Some tables are computed automatically from others:
