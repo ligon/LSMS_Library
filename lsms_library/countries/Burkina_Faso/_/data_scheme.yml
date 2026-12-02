@@ -29,6 +29,12 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
+    # 2021-22 only (GH #1565, ruling @ligon 2026-12-01): s01q00b's own label of why a
+    # panel member left, filled only on the 4,161 rows with the canonical `Departed`
+    # True (data_info.yml), NA everywhere else; 2014 and 2018-19 do not ask.
+    DepartureReason:
+      type: str
+      optional: true
 
   individual_education:
     index: (t, i, pid)
