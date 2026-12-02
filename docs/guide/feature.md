@@ -235,6 +235,23 @@ all-wave call; identically on the v0.17.0 base).
 
 ### Error Handling
 
+A keyword the request itself gets wrong is refused before any country is
+built, with the exception and message `Country(...).<table>` raises (GH
+#1911). That covers a table-gated option passed to a table that does not take
+it (`units=` on `shocks`, `basis=` off `food_expenditures`, `age_cuts=` off
+`household_characteristics`, `volume_as_mass=False` off `food_prices` /
+`food_quantities`, `period=` off the flow tables) and an invalid value of one
+(`basis='bogus'`, an unknown `valuation=` rung, a non-string `labels=`). No
+country can honour such a request, so it is not degraded into an empty frame.
+The checks run in a fixed order: an unknown table name first (with a
+suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
+`Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
+warning.
+Two values are not yet checked up front, because their rules live in the
+transforms and run after each country's read: a `units=` mode the table does
+not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly
+increasing. Each still fails per country, as "Failed to load".
+
 If a country's data fails to load, `Feature` emits a warning and continues
 with the countries that succeeded:
 
