@@ -1071,6 +1071,14 @@ Guinea-Bissau gains it, NA for every other country (red team, 2026-11-13).  =Sob
 wave and was added to =kinship.yml= as =Sobrinho(A)= [-1, 1, consanguineal].  Ages as 2018-19's hook:
 stated years, else the birth date; 9999 is no answer; =s01q03b= =Não sabe= is no month.
 
+*2026-12-02: =Departed= is canonical* (GH #1565, ruling @ligon 2026-12-01).  The proposal above
+was promoted to an optional =household_roster= column of =lsms_library/data_info.yml= when
+Burkina Faso 2021-22 began serving its 4,161 leavers in this form.  The country-level
+declaration in =_/data_scheme.yml= (and its comment calling it a proposal) is left as it was:
+it agrees with the canonical entry (both =bool=; the canonical cast runs last), and editing it
+is a whole-country cache event for this country.  No Guinea-Bissau build input changed (0 of
+its hashes moved in the 2,879-hash census); its tables were not rebuilt for this change.
+
 ** cluster_features
 
 One file, the cover.  The GPS point =GPS__Latitude_m= / =_Longitude_m= ("Coordonnées GPS du

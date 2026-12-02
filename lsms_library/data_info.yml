@@ -492,6 +492,21 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    Departed:
+      type: bool
+      optional: true
+      note: |
+        True for a person the round's roster lists as having LEFT the household
+        (a panel leaver), served as a flagged row rather than dropped; False for
+        every other person of a round that asks, including those the question
+        was not put to; NA for a round that does not ask.  A leaver's
+        MonthsSpent is NA, so household_characteristics and household size do
+        not count them; filter on `Departed` for current members.  Promoted
+        from a Guinea-Bissau country column (GH #1565, ruling @ligon
+        2026-12-01).  Served by Guinea-Bissau 2021-22 (341 leavers, ruling
+        2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
+        departure reason does so in its own optional column (Burkina:
+        `DepartureReason`).
     Derivation:
       type: str
       optional: true

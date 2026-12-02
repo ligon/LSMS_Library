@@ -68,6 +68,14 @@ sample:
         - t
 
 household_roster:
+    # Everyone s01 lists.  The panel s01 lists the 2018-19 roster again and asks of each
+    # person whether they are still a member (s01q00aa): the 4,161 who are not (1,733
+    # households) are SERVED with `Departed` True and their coded reason (s01q00b) in
+    # `DepartureReason` (GH #1565, ruling @ligon 2026-12-01, the Guinea-Bissau form;
+    # mapping.household_roster).  Their other answers, s01q12 included, are blank, so
+    # MonthsSpent is NA and household_characteristics does not count them.  Every other
+    # row has `Departed` False.  The cross-section's s01q00aa is blank and it has no
+    # s01q00b (a multi-file read fills it NA).
     dfs:
         - df_main
         - df_cover
@@ -98,6 +106,8 @@ household_roster:
                 - mapping:
                     Oui: 12
                     Non: 0
+            StillMember: s01q00aa
+            DepartureReason: s01q00b
     df_cover:
         file:
             - Panel/s00_me_bfa2021.dta

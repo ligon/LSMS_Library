@@ -4221,3 +4221,65 @@ its source line by line, and each sale one to one by (grappe, menage, crop code)
 country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 2014 wave hash,
 and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
 Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.
+
+* 2026-12-02 -- 2021-22 household_roster: the panel leavers, served and flagged (GH #1565)
+
+*Ruling (@ligon, 2026-12-01), Burkina Faso 2021-22 panel:* serve the leavers as flagged
+roster rows, in the Guinea-Bissau form.  It answers the 2026-11-09 entry above ("GH #1565:
+departure reasons and all-null roster payloads"), which held both the all-null-row policy and
+the reason's destination.  This is an explicit ruling for Burkina; Guinea-Bissau's
+(2026-11-13) is the form, not the authority.  2014 and 2018-19 do not ask, and nothing of
+theirs changes.
+
+*The held panel =s01= (md5 =9621ddae0aef1aec40a59e66ef3344fe=), measured 2026-12-02.*
+=s01q00aa= ("still a member?", OUI / NON): 17,281 OUI, 4,161 NON, 5,081 blank (new members,
+not asked).  =s01q00b=, the reason, is answered on exactly the 4,161 NON rows and no other, in
+1,733 households, and on those rows every other answer the roster reads (=s01q01=, =s01q02=,
+=s01q03a-c=, =s01q04a=, =s01q12=) is blank.  No member row is wholly blank.  The cross-section
+=s01= carries =s01q00aa=, blank on all 47,090 rows, and no =s01q00b=.  This re-measures the
+2026-11-25 native projection recorded on the issue; it is the same set.
+
+*What is served.*  The 4,161 rows, beside the 69,452 already served:
+- =Departed= True on them and False on every other 2021-22 row, the unasked included (as in
+  Guinea-Bissau); NA in 2018-19 and 2014.  =Departed= is now a canonical optional
+  =household_roster= column (=lsms_library/data_info.yml=, promoted by the same ruling).
+- =DepartureReason=, a country optional column (=_/data_scheme.yml=): =s01q00b='s own value
+  label, as decoded, on the leavers only.  Fourteen codes, the coded Other (14, =Autres à
+  préciser=) included, where the printed forms list 1-13 (2026-11-25 note on the issue).
+  Counts: Autres à préciser 865, Mariage 717, Poursuivre les études ailleurs dans le pays 637,
+  Chercher du travail ailleurs dans le pays 449, Migration dans le pays (santé, famille, etc.)
+  337, Autre migration pour l'étranger 332, Décès (Autre cause) 297, Etait visiteur 253,
+  Affectation ou autre emploi ailleurs dans le pays 124, Divorce/Séparation 90, Poursuivre les
+  études ailleurs à l'étranger 41, Décès (COVID-19) 12, Perte de son emploi 5, Migration
+  à.cause du COVID-19 2.  The labels are served as the file spells them (a doubled space in
+  code 9, =à.cause= in code 10); no label table was ruled.
+- =Sex=, =Age=, =Relationship= and its kinship columns, and =MonthsSpent= are NA on the
+  leavers, as recorded.  =MonthsSpent= is NA because =s01q12= is blank on every leaver: nothing
+  is withheld, so no =Derivation= key (unlike Guinea-Bissau's 12 rows).
+
+*Where and how.*  =2021-22/_/data_info.yml= reads =s01q00aa= as =StillMember= and =s01q00b= as
+=DepartureReason= (the cross-section fills NA, a multi-file read); =2021-22/_/mapping.py=
+=departed_members=, called by the =household_roster= hook, makes the flag and masks nothing.
+It refuses (=ValueError=) an unknown membership answer, a reason on a row that has not left,
+and an =s01q12= answer on a leaver, which would need a registered withheld key.  The leavers
+reach the API because =Departed= is non-null on every 2021-22 row: the framework's all-null
+finalizer (=country.py= =_finalize_result=, =dropna(how='all')=) deleted them before.  That a
+column non-null everywhere resurrects nothing else rests on "no member row is wholly blank",
+measured above and checked below.
+
+*Measured* cold in private roots, base =3364ad412= against the change: =household_roster= 2021-22
+73,613 rows (69,452 + 4,161); the rows with =Departed= False are =assert_frame_equal= to base on
+base's columns (index, values and dtypes); 2018-19 is =assert_frame_equal= to base, with the two
+new columns all NA.  =household_characteristics= is =assert_frame_equal= to base (17,394 rows):
+the residence filter (=transformations.roster_to_characteristics=) skips a member whose
+=MonthsSpent= is NA, so household size does not change.  =Feature('household_roster')= over
+Burkina assembles, 197,768 rows (2014 78,543, 2018-19 45,612, 2021-22 73,613) with =Departed=
+=boolean= and =DepartureReason= =string=.  Tests: =tests/test_gh1565_burkina_leavers.py= (rule,
+refusals and declarations without data; served counts, reasons against =s01='s own labels and
+the household counts with data).
+
+*Cache.*  =2021-22/_/data_info.yml=, =2021-22/_/mapping.py= and =_/data_scheme.yml= are build
+inputs: all 25 Burkina country-table hashes and the 25 Burkina 2021-22 wave hashes move; no 2014
+or 2018-19 wave hash and no other country's (hash census, 2,879 hashes over 38 countries).
+=lsms_library/data_info.yml= is read-path and in no fingerprint.  One Burkina re-warm.  Ledger:
+=.coder/ledger/1565-burkina-2021-leavers.md=.
