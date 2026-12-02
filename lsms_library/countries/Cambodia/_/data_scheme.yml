@@ -33,14 +33,15 @@ Data Scheme:
     # Area is converted to HECTARES per-row on AreaUnit by the
     # cambodia.plot_features df_edit hook (canonical schema, GH #879);
     # units without a factor (RAI, KONG) serve NaN Area, honest.
-    # SoilType is not collected by this module.
+    # SoilType is not collected by this module.  Neither is irrigation:
+    # no 2019-20 file asks it, and s08q07 (formerly wired as Irrigated)
+    # is "Is there a secondary current use of this parcel?" (GH #1910).
     index: (t, i, plot_id)
     Area: float
     AreaUnit: str
     Tenure: str
     TenureSystem: str
     LandUse: str
-    Irrigated: bool
 
   housing:
     index: (t, i)
