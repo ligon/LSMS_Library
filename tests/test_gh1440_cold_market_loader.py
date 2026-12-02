@@ -15,7 +15,7 @@ from pandas.testing import assert_frame_equal
 
 import lsms_library as ll
 from lsms_library import country as C, feature as F, local_tools
-from lsms_library.country import Country, Wave
+from lsms_library.country import Country, MarketFallbackWarning, Wave
 from lsms_library.local_tools import CATEGORICAL_KEY_ATTR
 from lsms_library.null_index_audit import (
     NullIndexKeyError, NullIndexKeyWarning, _clear_null_index_reports,
@@ -292,17 +292,87 @@ def test_strict_market_refusal_and_feature_degrade_remain(factory, monkeypatch):
 
 
 @pytest.mark.parametrize('kind', ['empty-yaml', 'empty-script', 'absent'])
-def test_empty_and_absent_lookup_do_not_fabricate_market(factory, kind):
+def test_empty_and_absent_lookup_allows_country_as_market(factory, kind):
     country = factory(route={'empty-yaml': 'yaml', 'empty-script': 'script',
                              'absent': 'absent'}[kind])
     country.clusters = {wave: frame.iloc[:0] for wave, frame in country.clusters.items()}
     with warnings.catch_warnings(record=True):
-        with pytest.raises(RuntimeError, match='cluster_features returned no data'):
-            country._market_lookup()
+        assert country._market_lookup() is None
     assert '_market_lookup_cache_Region' not in vars(country)
     if kind != 'empty-script':
         assert not country.productions
         assert not any(name == 'cluster_features' for name, _ in country.country_calls)
+
+
+def test_missing_geography_preserves_country_and_feature_rows(factory, monkeypatch):
+    missing = [factory(name, route='absent') for name in ('InventedWest', 'InventedEast')]
+    healthy = factory('InventedHealthy', route='yaml')
+    with pytest.warns(MarketFallbackWarning, match='InventedWest'):
+        out = missing[0].food_acquired(market='Region')
+    expected = missing[0].food_acquired().droplevel('v')
+    assert_frame_equal(out.droplevel('m'), expected, check_exact=True)
+    assert out.index.get_level_values('m').tolist() == ['InventedWest'] * len(expected)
+    assert out.attrs['market_fallback'] == {'market': 'InventedWest', 'column': 'Region'}
+
+    feature = feature_for(monkeypatch, {country.name: country for country in [*missing, healthy]})
+    with pytest.warns(MarketFallbackWarning, match='InventedWest, InventedEast') as caught:
+        pooled = feature(market='Region', currency=None)
+    assert sum(issubclass(w.category, MarketFallbackWarning) for w in caught) == 1
+    assert pooled.index.is_unique
+    assert len(pooled) == 9
+    assert set(pooled.attrs['market_fallback']) == {'InventedWest', 'InventedEast'}
+    for country in missing:
+        market = pooled.xs(country.name).index.get_level_values('m')
+        assert market.tolist() == [country.name] * 3
+    assert set(pooled.xs('InventedHealthy').index.get_level_values('m')) == {'RAW_A', 'RAW_B'}
+
+
+def test_country_market_needs_no_cluster_identifier(factory):
+    country = factory(route='absent')
+    country.households = country.households.drop(columns='v')
+    frame = country.rows.droplevel('v')
+    with pytest.warns(MarketFallbackWarning, match=country.name):
+        out = country._add_market_index(frame, table='food_acquired')
+    assert_frame_equal(out.droplevel('m'), frame, check_exact=True)
+
+
+def test_country_market_preserves_cluster_identity(factory):
+    country = factory(route='absent')
+    frame = pd.concat(list(country.clusters.values()))
+    with pytest.warns(MarketFallbackWarning, match=country.name):
+        out = country._add_market_index(frame, table='community_prices')
+    assert out.index.names == ['t', 'v', 'm']
+    assert_frame_equal(out.droplevel('m'), frame, check_exact=True)
+
+
+def test_partial_sample_geography_does_not_become_country_market(factory):
+    country = factory(route='absent')
+    country.households['Region'] = ['actual label', None]
+    with pytest.warns(NullIndexKeyWarning):
+        out = country.food_acquired(market='Region')
+    market = out.index.get_level_values('m')
+    assert market[:2].tolist() == ['actual label', 'actual label']
+    assert pd.isna(market[-1])
+    assert 'market_fallback' not in out.attrs
+
+
+def test_empty_country_loader_cannot_discard_known_geography(factory, monkeypatch):
+    country = factory()
+    country.ready.add('roundA')
+    monkeypatch.setattr(country, 'cluster_features', lambda: pd.DataFrame())
+    with pytest.warns(UserWarning, match='Makefile not found'):
+        with pytest.raises(RuntimeError, match='cluster_features returned no data'):
+            country._market_lookup()
+
+
+def test_failed_geography_read_is_not_absence(factory):
+    country = factory(route='yaml')
+    error = FileNotFoundError('missing declared source')
+    country.wave_errors = dict.fromkeys(country.waves, error)
+    with pytest.warns(RuntimeWarning, match='missing declared source'):
+        with pytest.raises(RuntimeError, match='cluster_features returned no data') as exc:
+            country.food_acquired(market='Region')
+    assert exc.value.__cause__ is error
 
 
 @pytest.mark.parametrize('error_type', [FileNotFoundError, KeyError, ValueError])
