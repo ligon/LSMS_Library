@@ -65,6 +65,29 @@ Feature call locally to inspect the full diagnostic.
   units-mode NaN-rate blow-up, `labels='Aggregate'` additive-total conservation,
   kwarg cardinality change vs baseline, ignored-kwarg warnings.
 
+**Warnings and report ledgers** (GH #1906)
+
+- Every captured warning is a finding.  In Phase 1a it is attributed to the
+  country being built; in 1b/2 to the one country its message names
+  (`Country/table…`, `Failed to load … for Country:`, `/countries/Country/`, …),
+  else `country: null` (the pooled-population warning, the aggregated
+  `labels=`/`units=` warnings).
+- Guard warnings are classified by **type**, and their text is never copied
+  (it can carry survey row identities): Site Q → `quantity_implausible` /
+  `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
+  grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
+  Everything else → `runtime_warning` with its text.
+- The ledgers are drained into structured records with whitelisted metrics:
+  Site B → `null_content`; Site I → `null_index_report`; Site C →
+  `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
+  `(country, feature)`; Phases 1b/2 drain only the assembly-only sites (a
+  `Feature`-level collapse, a `market=` label gap) that are new since the build
+  began.  A warning finding and a report record can describe one event: the
+  warning is kept because it is the only signal for a nested table, a derived
+  table filed under its source, or an audit that could not run.
+- `index_levels_match_scheme` does not report a `v` that `_finalize_result`
+  joined from `sample()`.
+
 **Output** — `results.jsonl`, one record per check (pass included). Each carries a
 stable `fingerprint` = `feature|country|kwargs|check` for downstream dedup. The
 warn/fail/error subset is the candidate-finding list.

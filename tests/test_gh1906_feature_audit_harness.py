@@ -5,6 +5,7 @@ build or a cached parquet.
 """
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 import warnings
 
@@ -187,3 +188,221 @@ def test_missing_declared_level_is_untouched(monkeypatch, invented_scheme):
     invented_scheme({"household_roster": _HH, "sample": {}})
     found, = _sanity_findings(monkeypatch, _roster(["i", "t", "v"]), "household_roster")
     assert found.status == "fail" and "Missing declared levels ['pid']" in found.detail
+
+
+# ---------------------------------------------------------------------------
+# Item 3 -- Site I, Site C and grain ledgers, drained and typed
+# ---------------------------------------------------------------------------
+
+_PRIVATE = "invented-private-hh"          # stands in for a survey row identity
+
+
+@pytest.fixture
+def fresh_ledgers(monkeypatch):
+    """Empty process-wide ledgers, swapped in (never cleared) so nothing from
+    another test leaks in or out under --dist=loadfile."""
+    from lsms_library import country as c, null_index_audit as nia, sampling as s
+    index_ledger: dict = {}
+    monkeypatch.setattr(nia, "_NULL_INDEX_LEDGER", index_ledger)
+    monkeypatch.setattr(c, "_NULL_INDEX_LEDGER", index_ledger)   # market-index files here
+    monkeypatch.setattr(c, "_GRAIN_LEDGER", {})
+    monkeypatch.setattr(s, "_CLUSTER_LEDGER", {})
+    return SimpleNamespace(country=c, nia=nia, sampling=s)
+
+
+def _nan_key_frame():
+    idx = pd.MultiIndex.from_tuples(
+        [("2020", "a"), ("2020", None), ("2021", None)], names=["t", "i"])
+    return pd.DataFrame({"x": [1.0, 2.0, 3.0]}, index=idx)
+
+
+def _conflicting_frame():
+    idx = pd.MultiIndex.from_tuples(
+        [("2020", f"{_PRIVATE}-1"), ("2020", f"{_PRIVATE}-1"), ("2020", f"{_PRIVATE}-2")],
+        names=["t", "i"])
+    return pd.DataFrame({"Region": ["North", "South", "East"]}, index=idx)
+
+
+def _cluster_report(country, table):
+    return {
+        "country": country, "table": table, "waves": ["2008", "2010"],
+        "boundaries": [{
+            "from": "2008", "to": "2010", "cluster_id_continuity": "wave-scoped",
+            "household_continuity": "panel", "source_type": "local-documentation",
+            "confidence": "high", "locator": f"{_PRIVATE} locator",
+            "note": f"{_PRIVATE} curated note. More.", "in_frame": True,
+            "measurement": {"clusters_renumbered": 3, "linked_households": 40,
+                            "households_changed": 12, "note": f"{_PRIVATE}",
+                            "source_type": "derived-from-data", "confidence": "high"},
+        }],
+    }
+
+
+def _file_everything(lib, country, table):
+    """File one report of each kind through the library's own functions."""
+    from lsms_library import build_transforms
+    lib.nia.check_index_levels(_nan_key_frame(), ["t", "i"],
+                               country=country, table=table)
+    build_transforms.reduce_to_agreed(_conflicting_frame(), on_conflict="na",
+                                      country=country, table=table, wave="2020")
+    blanked = lib.country.grain_reports(country, table)[-1]
+    # A warm read replays the stamped report as a GrainCollapseWarning whose
+    # text carries the examples.
+    lib.country._replay_grain_audit([blanked], country, table)
+    collapse = lib.country._audit_index_collapse(_conflicting_frame(), ["t", "i"])
+    collapse.update(country=country, table=table, wave="2020",
+                    site="_normalize_dataframe_index")
+    lib.country._record_grain_report(collapse)
+    lib.sampling.check_cluster_identity(
+        pd.DataFrame({"v": ["1", "2"]}, index=pd.Index(["2008", "2010"], name="t")),
+        country=country, table=table, waves=["2008", "2010"])
+
+
+def test_phase_1a_types_the_warnings_and_drains_the_reports(monkeypatch, fresh_ledgers):
+    monkeypatch.setattr(fresh_ledgers.sampling, "audit_cluster_identity",
+                        lambda df, *, country, table, waves: _cluster_report(country, table))
+    frame = pd.DataFrame({"x": [1.0]})
+
+    def build(*args):
+        _file_everything(fresh_ledgers, "Invented", "shocks")
+        return frame
+
+    monkeypatch.setattr(scan.ll, "Country", lambda name: name)
+    monkeypatch.setattr(scan, "load_feature", build)
+    monkeypatch.setattr(scan, "is_this_feature_sane",
+                        lambda *a, **kw: SimpleNamespace(checks=[]))
+    monkeypatch.setattr(scan, "_null_read_findings", lambda *a: [])
+    monkeypatch.setattr(scan, "_scale_findings", lambda *a: [])
+    findings, _, _ = scan._scan_one_country("shocks", "Invented")
+    by_check = {}
+    for f in findings:
+        by_check.setdefault(f.check, []).append(f)
+
+    # Warnings: typed, fixed detail, never runtime_warning.
+    assert "runtime_warning" not in by_check
+    assert [f.severity for f in by_check["null_index_key"]] == ["C"]
+    assert [f.severity for f in by_check["grain_conflict"]] == ["C"]
+    assert [f.severity for f in by_check["grain_collapse"]] == ["B", "B"]  # replay + Site 1
+    assert [f.severity for f in by_check["cluster_identity"]] == ["C"]
+    # reduce_to_agreed's own message does not open with `Country/table`.
+    tables = {"null_index_key": "shocks", "grain_conflict": None,
+              "grain_collapse": "shocks", "cluster_identity": "shocks"}
+    for check, table in tables.items():
+        for f in by_check[check]:
+            assert f.country == "Invented" and f.metrics == {"table": table}
+            assert f.detail == next(d for _, c, _, d in scan._LEDGER_WARNING_TAXONOMY
+                                    if c == check)
+
+    # Reports: one record per filed report, whitelisted metrics.
+    index_report, = by_check["null_index_report"]
+    assert index_report.metrics["levels"] == [
+        {"level": "i", "n_nan": 2, "waves": {"2020": 1, "2021": 1}, "households": None}]
+    assert index_report.metrics["rows"] == 3 and index_report.severity == "C"
+    assert "carried 2 NaN key(s) in 2 wave(s)" in index_report.detail
+
+    grain = {f.metrics["kind"]: f for f in by_check["grain_report"]}
+    assert set(grain) == {"cells_blanked", None}
+    blanked = grain["cells_blanked"]
+    assert blanked.metrics["cells_blanked"] == 1 and blanked.metrics["columns"] == {"Region": 1}
+    assert blanked.metrics["from_cache"] is True       # the replayed copy
+    collapsed = grain[None]
+    assert collapsed.metrics["destroyed"] == 1 and collapsed.metrics["wave"] == "2020"
+    assert collapsed.severity == "B" and "destroyed 1 of 3 row(s)" in collapsed.detail
+
+    cluster_rec, = by_check["cluster_identity_report"]
+    b, = cluster_rec.metrics["boundaries"]
+    assert (b["from"], b["to"], b["cluster_id_continuity"]) == ("2008", "2010", "wave-scoped")
+    assert b["measurement"]["clusters_renumbered"] == 3
+    assert "note" not in b and "locator" not in b and "note" not in b["measurement"]
+
+    # The ledgers still hold the identities; nothing written out does.
+    assert any(_PRIVATE in repr(r) for r in fresh_ledgers.country.grain_reports())
+    records = [f.to_record() for f in findings]
+    packed = json.dumps([records, cluster.cluster(records)])
+    assert _PRIVATE not in packed
+
+
+def test_drains_return_nothing_for_an_unknown_cell(fresh_ledgers):
+    _file_everything_without_site_c(fresh_ledgers, "Invented", "shocks")
+    assert scan._ledger_findings("1a-sanity", "shocks", country="Other") == []
+    assert scan._ledger_findings("1a-sanity", "assets", country="Invented") == []
+    assert scan._ledger_findings("1a-sanity", "shocks", country=None) == []
+    # Phase 1a never drains the assembly-only sites ...
+    assert {f.check for f in scan._ledger_findings("1a-sanity", "shocks",
+                                                   country="Invented")} == {
+        "null_index_report", "grain_report"}
+
+
+def _file_everything_without_site_c(lib, country, table):
+    collapse = lib.country._audit_index_collapse(_conflicting_frame(), ["t", "i"])
+    collapse.update(country=country, table=table, site="_normalize_dataframe_index")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        lib.nia.check_index_levels(_nan_key_frame(), ["t", "i"], country=country,
+                                   table=table)
+        lib.country._record_grain_report(collapse)
+
+
+def _market_and_feature_reports(lib, country, table):
+    """The two assembly-only sites, through the library's own code."""
+    flat = pd.DataFrame({"i": ["h1", "h2", "h3"], "t": ["2020", "2020", "2021"]})
+    unlabelled = pd.Series([True, False, True])
+    lib.country.Country._report_unlabelled_markets(
+        SimpleNamespace(name=country), flat, unlabelled, column="Region", table=table)
+    feature_level = lib.country._audit_index_collapse(_conflicting_frame(), ["t", "i"])
+    feature_level.update(country=country, table=table, wave=None,
+                         site="Feature._harmonize_country_frame", additive=False)
+    lib.country._record_grain_report(feature_level)
+
+
+def test_assembly_drains_only_new_assembly_site_reports(fresh_ledgers):
+    lib = fresh_ledgers
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        _file_everything_without_site_c(lib, "Invented", "household_roster")
+        snapshot = scan._ledger_snapshot()
+        _market_and_feature_reports(lib, "Invented", "household_roster")
+        # Per-country reports re-filed by the assembly's warm reads are not
+        # assembly findings: they were drained in 1a.
+        _file_everything_without_site_c(lib, "Invented", "household_roster")
+    found = scan._ledger_findings("2-kwargs", "household_roster", snapshot=snapshot,
+                                  kwargs={"market": "Region"})
+    by_site = {f.metrics["site"]: f for f in found}
+    assert set(by_site) == {"market-index", "Feature._harmonize_country_frame"}
+    market = by_site["market-index"]
+    assert market.check == "null_index_report" and market.country == "Invented"
+    assert market.kwargs == {"market": "Region"}
+    assert market.metrics["column"] == "Region"
+    assert market.metrics["levels"][0]["households"] == {"2020": 1, "2021": 1}
+    assert "2 of 3 row(s) kept with m NA" in market.detail
+    assert by_site["Feature._harmonize_country_frame"].check == "grain_report"
+
+    # Phase 1a never drains them; and an unchanged report is not drained twice.
+    assert not any(f.metrics.get("site") in {"market-index", "Feature._harmonize_country_frame"}
+                   for f in scan._ledger_findings("1a-sanity", "household_roster",
+                                                  country="Invented"))
+    again = scan._ledger_snapshot()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        _market_and_feature_reports(lib, "Invented", "household_roster")
+    assert scan._ledger_findings("2-kwargs", "household_roster", snapshot=again) == []
+
+
+def test_audit_failure_warning_is_flagged_without_its_text(monkeypatch, fresh_ledgers):
+    def explode(*args, **kwargs):
+        raise RuntimeError(f"{_PRIVATE} in an exception")
+
+    monkeypatch.setattr(fresh_ledgers.nia, "audit_index_levels", explode)
+
+    def build():
+        fresh_ledgers.nia.check_index_levels(_nan_key_frame(), ["t"],
+                                             country="Invented", table="shocks")
+
+    _, captured, err, _ = scan._build(build)
+    assert err is None
+    found, = scan._warnings_to_findings("1a-sanity", "shocks", captured, {},
+                                        country="Invented")
+    assert found.check == "null_index_key"
+    assert found.metrics == {"table": "shocks", "audit_failed": True}
+    assert _PRIVATE not in json.dumps(found.to_record())
+    assert fresh_ledgers.nia.null_index_reports() == []

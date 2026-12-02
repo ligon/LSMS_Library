@@ -78,6 +78,10 @@ from lsms_library.feature import (
     _DERIVED_SOURCE,
 )
 from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
+from lsms_library.build_transforms import GrainConflictWarning
+from lsms_library.country import GrainCollapseWarning, grain_reports
+from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
+from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
 
 # ---------------------------------------------------------------------------
 # Scope: which features, and which kwargs to vary per feature
@@ -168,6 +172,47 @@ _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
     (QuantityImplausibleWarning, "quantity_implausible",
      "Site Q quantity plausibility screen warned. Inspect the local warning for details."),
 )
+
+# GH #1906: the other report-ledger guards' warnings, classified by TYPE the
+# same way, in every phase: (class, check, severity, fixed detail).  Their
+# text never reaches Finding.detail.  Two of them can carry survey row
+# identities: a GrainConflictWarning names "Offending groups e.g. [...]", and
+# a replayed reduce_to_agreed report reaches the reader as a
+# GrainCollapseWarning with the same examples.  The other two are routed the
+# same way so that one rule covers the family and their long prose does not
+# fragment clusters.  The structured numbers come from the ledger drains
+# below (`*_report` checks), where a report was filed for the cell.  The
+# warning finding is kept unconditionally, because the warning is the only
+# signal for a NESTED table (household_roster's v-join reads sample()), a
+# derived table whose reports are filed under its source, or an audit that
+# could not run.
+#
+# Severities keep what WARNING_TAXONOMY gave the same text: a grain collapse
+# message says "Duplicates on a declared index" -> B; Site I and Site C
+# matched no needle -> C.
+_LEDGER_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, str], ...] = (
+    (NullIndexKeyWarning, "null_index_key", "C",
+     "Site I declared-index NaN-key screen (or the market= m-label screen) "
+     "warned. Counts are in a null_index_report record where a report was "
+     "filed for this cell; otherwise inspect the local warning."),
+    (ClusterIdentityWarning, "cluster_identity", "C",
+     "Site C cluster-identity screen warned: `v` crosses a wave boundary where "
+     "it is not the same cluster id. Boundaries are in a cluster_identity_report "
+     "record where a report was filed for this cell; otherwise inspect the "
+     "local warning."),
+    (GrainCollapseWarning, "grain_collapse", "B",
+     "Grain-collapse audit warned (GH #323). Counts are in a grain_report "
+     "record where a report was filed for this cell; otherwise inspect the "
+     "local warning. Its text is withheld: it can name offending index groups."),
+    (GrainConflictWarning, "grain_conflict", "C",
+     "reduce_to_agreed(on_conflict='na') blanked conflicted cells (GH #868). "
+     "Inspect the local warning; its text is withheld because it names "
+     "offending index groups."),
+)
+
+#: Marker the Site I and Site C screens put in the warning they issue when
+#: the audit itself failed (no report is filed then).
+_AUDIT_FAILED_MARKER = "could not run"
 
 
 def _classify_warning(msg: str) -> tuple[str, bool]:
@@ -283,21 +328,279 @@ def _warnings_to_findings(
     for warning in captured:
         msg = str(warning.message)
         who = country if country is not None else _attribute_country(msg, candidates)
-        for category, check, detail in _SITE_Q_WARNING_TAXONOMY:
-            if issubclass(warning.category, category):
-                out.append(Finding(
-                    phase=phase, feature=feature, country=who, check=check,
-                    status="warn", kwargs=dict(kwargs), severity="C",
-                    expected=False, detail=detail,
-                ))
-                break
+        typed = _typed_warning_finding(phase, feature, warning.category, msg, who, kwargs)
+        if typed is not None:
+            out.append(typed)
+            continue
+        sev, expected = _classify_warning(msg)
+        out.append(Finding(
+            phase=phase, feature=feature, country=who, check="runtime_warning",
+            status="warn", kwargs=dict(kwargs), severity=sev,
+            expected=expected, detail=msg,
+        ))
+    return out
+
+
+def _warned_table(msg: str, who: str | None) -> str | None:
+    """The table a ``Country/table...`` warning is about, read from its prefix
+    only when that prefix names the attributed country (else None)."""
+    if who is None:
+        return None
+    m = re.match(rf"{re.escape(who)}/([A-Za-z_][A-Za-z0-9_]*)", msg)
+    return m.group(1) if m else None
+
+
+def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
+                           who: str | None, kwargs: dict[str, Any]) -> Finding | None:
+    """A Site Q or ledger-guard warning as its own check, or None.
+
+    Classified by the warning's TYPE, never its text, and its text is never
+    copied: see ``_SITE_Q_WARNING_TAXONOMY`` / ``_LEDGER_WARNING_TAXONOMY``.
+    A ledger-guard finding records, in ``metrics``, the table its message
+    prefix names and whether the message says the audit could not run --
+    a table name and a fixed library phrase, nothing from the survey.
+    """
+    for cls, check, detail in _SITE_Q_WARNING_TAXONOMY:
+        if issubclass(category, cls):
+            return Finding(
+                phase=phase, feature=feature, country=who, check=check,
+                status="warn", kwargs=dict(kwargs), severity="C",
+                expected=False, detail=detail,
+            )
+    for cls, check, severity, detail in _LEDGER_WARNING_TAXONOMY:
+        if issubclass(category, cls):
+            metrics: dict[str, Any] = {"table": _warned_table(msg, who)}
+            if _AUDIT_FAILED_MARKER in msg:
+                metrics["audit_failed"] = True
+            return Finding(
+                phase=phase, feature=feature, country=who, check=check,
+                status="warn", kwargs=dict(kwargs), severity=severity,
+                expected=False, detail=detail, metrics=metrics,
+            )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Report-ledger drains (GH #1906): Site I, Site C and grain collapse.
+#
+# The structured twins of the typed warnings above, the same pattern as
+# `_null_read_findings` for Site B.  Each ledger is process-wide and keyed by
+# (country, table); every value copied out is WHITELISTED -- counts, wave
+# labels, level/column names, vocabulary words -- so a report field that
+# holds survey row identities (a grain report's `examples`) or exception text
+# (`unauditable`) can never reach a result file.
+#
+# Where to drain:
+# * Phase 1a -- the cell's own (country, feature) reports, minus the two
+#   assembly-only sites below (a Feature-level collapse, a market= m label).
+# * Phases 1b/2 -- ONLY the assembly-only sites, and only reports whose
+#   content was not already in the ledger before the build: the per-country
+#   reports re-filed by every warm read were drained in 1a, and a Feature-level
+#   report identical to the baseline's is not repeated under every kwarg.
+# ---------------------------------------------------------------------------
+
+_ASSEMBLY_SITES: dict[str, frozenset[str]] = {
+    "grain": frozenset({"Feature._harmonize_country_frame"}),
+    "null_index": frozenset({"market-index"}),
+}
+
+_REPORT_CHECKS: dict[str, tuple[str, str]] = {      # kind -> (check, severity)
+    "null_index": ("null_index_report", "C"),
+    "cluster_identity": ("cluster_identity_report", "C"),
+    "grain": ("grain_report", "B"),
+}
+
+
+def _ledger_reports(country: str | None = None,
+                    table: str | None = None) -> list[tuple[str, dict]]:
+    """``(kind, report)`` from the three ledgers; a failing accessor gives []."""
+    out: list[tuple[str, dict]] = []
+    for kind, accessor in (("null_index", null_index_reports),
+                           ("cluster_identity", sampling_reports),
+                           ("grain", grain_reports)):
+        try:
+            out += [(kind, r) for r in accessor(country=country, table=table)
+                    if isinstance(r, dict)]
+        except Exception:                               # noqa: BLE001
+            continue
+    return out
+
+
+def _is_assembly_report(kind: str, report: dict) -> bool:
+    return report.get("site") in _ASSEMBLY_SITES.get(kind, ())
+
+
+def _report_key(kind: str, report: dict) -> str:
+    return kind + "|" + json.dumps(report, sort_keys=True, default=str)
+
+
+def _ledger_snapshot() -> set[str]:
+    """Content keys of the assembly-site reports already filed."""
+    return {_report_key(k, r) for k, r in _ledger_reports() if _is_assembly_report(k, r)}
+
+
+def _int(x: Any) -> int | None:
+    try:
+        return None if x is None else int(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _wave_counts(d: Any) -> dict[str, int] | None:
+    if not isinstance(d, dict):
+        return None
+    return {str(w): _int(n) for w, n in d.items()}
+
+
+def _str_list(xs: Any) -> list[str] | None:
+    if not isinstance(xs, (list, tuple)):
+        return None
+    return [str(x) for x in xs]
+
+
+def _null_index_metrics(r: dict) -> dict[str, Any]:
+    levels = [{"level": str(f.get("level")), "n_nan": _int(f.get("n_nan")),
+               "waves": _wave_counts(f.get("waves")),
+               "households": _wave_counts(f.get("households"))}
+              for f in (r.get("findings") or []) if isinstance(f, dict)]
+    m = {"site": r.get("site"), "table": r.get("table"), "rows": _int(r.get("rows")),
+         "levels": levels}
+    if r.get("column") is not None:
+        m["column"] = str(r.get("column"))
+    return m
+
+
+def _null_index_detail(m: dict) -> str:
+    total = sum(f["n_nan"] or 0 for f in m["levels"])
+    names = [f["level"] for f in m["levels"]]
+    waves = sorted({w for f in m["levels"] for w in (f["waves"] or {})})
+    if m["site"] == "market-index":
+        return (f"{m['table']}(market={m.get('column')!r}): {total:,} of "
+                f"{m['rows'] or 0:,} row(s) kept with m NA (no market label) in "
+                f"{len(waves)} wave(s) (site market-index)")
+    return (f"{m['table']}: declared index level(s) {names} carried {total:,} "
+            f"NaN key(s) in {len(waves)} wave(s), of {m['rows'] or 0:,} row(s) "
+            f"(site {m['site']})")
+
+
+_MEASUREMENT_KEYS = ("linked_households", "households_changed",
+                     "households_changed_net_of_movers", "clusters_renumbered")
+
+
+def _cluster_metrics(r: dict) -> dict[str, Any]:
+    bounds = []
+    for b in r.get("boundaries") or []:
+        if not isinstance(b, dict):
+            continue
+        meas = b.get("measurement")
+        if isinstance(meas, dict):
+            meas = {**{k: _int(meas.get(k)) for k in _MEASUREMENT_KEYS if k in meas},
+                    "not_applicable": _str_list(meas.get("not_applicable")),
+                    "source_type": meas.get("source_type"),
+                    "confidence": meas.get("confidence")}
         else:
-            sev, expected = _classify_warning(msg)
-            out.append(Finding(
-                phase=phase, feature=feature, country=who, check="runtime_warning",
-                status="warn", kwargs=dict(kwargs), severity=sev,
-                expected=expected, detail=msg,
-            ))
+            meas = None
+        bounds.append({k: (str(b.get(k)) if b.get(k) is not None else None)
+                       for k in ("from", "to", "cluster_id_continuity",
+                                 "household_continuity", "source_type", "confidence")}
+                      | {"in_frame": bool(b.get("in_frame")), "measurement": meas})
+    return {"table": r.get("table"), "waves": _str_list(r.get("waves")),
+            "boundaries": bounds}
+
+
+def _cluster_detail(m: dict) -> str:
+    waves = m["waves"] or []
+    span = f"{waves[0]} .. {waves[-1]}" if waves else "?"
+    bounds = "; ".join(f"{b['from']} -> {b['to']}: {b['cluster_id_continuity']}"
+                       for b in m["boundaries"])
+    return (f"{m['table']}: `v` is not a comparable cluster id across "
+            f"{len(m['boundaries'])} wave boundary(ies) in waves {span} ({bounds})")
+
+
+def _grain_metrics(r: dict) -> dict[str, Any]:
+    m: dict[str, Any] = {
+        "site": r.get("site"), "table": r.get("table"),
+        "wave": None if r.get("wave") is None else str(r.get("wave")),
+        "kind": r.get("kind"), "levels": _str_list(r.get("levels")),
+        "rows": _int(r.get("rows")), "dropped": _int(r.get("dropped")),
+        "destroyed": _int(r.get("destroyed")),
+        "conflicting_groups": _int(r.get("conflicting_groups")),
+        "nan_key_rows": _int(r.get("nan_key_rows")),
+        "missing_levels": _str_list(r.get("missing_levels")),
+        "unauditable": bool(r.get("unauditable")),
+        "from_cache": bool(r.get("from_cache")),
+    }
+    if r.get("kind") == "cells_blanked":
+        cols = r.get("columns")
+        m.update(cells_blanked=_int(r.get("cells_blanked")), groups=_int(r.get("groups")),
+                 collapsed_rows=_int(r.get("collapsed_rows")),
+                 columns={str(c): _int(n) for c, n in cols.items()}
+                 if isinstance(cols, dict) else None)
+    if "additive" in r:
+        m["additive"] = bool(r.get("additive"))
+    if r.get("additive_reconciled") is not None:
+        m["additive_reconciled"] = _str_list(r.get("additive_reconciled"))
+    return m
+
+
+def _grain_detail(m: dict) -> str:
+    where = m["table"] + (f"/{m['wave']}" if m["wave"] else "")
+    levels = ", ".join(m["levels"] or [])
+    if m["kind"] == "cells_blanked":
+        return (f"{where}: reduce_to_agreed blanked {m.get('cells_blanked') or 0:,} "
+                f"cell(s) in {m['conflicting_groups'] or 0:,} of "
+                f"{m.get('groups') or 0:,} group(s) on ({levels})")
+    bits = [f"{where}: collapse on ({levels}) destroyed {m['destroyed'] or 0:,} of "
+            f"{m['rows'] or 0:,} row(s) ({m['conflicting_groups'] or 0:,} "
+            f"conflicting tuple(s)); {m['nan_key_rows'] or 0:,} NaN-key row(s) "
+            f"deleted"]
+    if m["unauditable"]:
+        bits.append(f"UNAUDITABLE, {m['dropped'] or 0:,} row(s) dropped")
+    if m["missing_levels"]:
+        bits.append(f"declared level(s) {m['missing_levels']} absent")
+    bits.append(f"site {m['site']}")
+    return "; ".join(bits)
+
+
+_REPORT_FORMATTERS = {
+    "null_index": (_null_index_metrics, _null_index_detail),
+    "cluster_identity": (_cluster_metrics, _cluster_detail),
+    "grain": (_grain_metrics, _grain_detail),
+}
+
+
+def _ledger_findings(phase: str, feature: str, *, country: str | None = None,
+                     snapshot: set[str] | None = None,
+                     kwargs: dict[str, Any] | None = None) -> list[Finding]:
+    """Structured findings from the Site I / Site C / grain ledgers.
+
+    ``snapshot is None`` (Phase 1a): every report filed for (``country``,
+    ``feature``) except the assembly-only sites.  Otherwise (Phases 1b/2):
+    every assembly-site report not in ``snapshot`` (``_ledger_snapshot()``
+    taken before the build), attributed to the report's own country.
+    """
+    if snapshot is None:
+        if country is None:
+            return []
+        pairs = [(k, r) for k, r in _ledger_reports(country, feature)
+                 if not _is_assembly_report(k, r)]
+    else:
+        pairs = [(k, r) for k, r in _ledger_reports()
+                 if _is_assembly_report(k, r) and _report_key(k, r) not in snapshot]
+    out = []
+    for kind, r in pairs:
+        to_metrics, to_detail = _REPORT_FORMATTERS[kind]
+        try:
+            metrics = to_metrics(r)
+            detail = to_detail(metrics)
+        except Exception as e:                          # noqa: BLE001
+            metrics, detail = {}, f"{kind} report could not be summarised: {type(e).__name__}"
+        check, severity = _REPORT_CHECKS[kind]
+        out.append(Finding(
+            phase=phase, feature=feature, country=r.get("country") or country,
+            check=check, status="warn", kwargs=dict(kwargs or {}),
+            severity=severity, expected=False, detail=detail, metrics=metrics,
+        ))
     return out
 
 
@@ -457,6 +760,7 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
             return findings, name, None
 
         findings += _null_read_findings(feature, name)
+        findings += _ledger_findings("1a-sanity", feature, country=name)
         findings += _scale_findings(feature, name, result)
 
         report = is_this_feature_sane(result, name, feature, stage="finalized")
@@ -674,9 +978,11 @@ def _assembly_invariants(
 def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[str, int]) -> tuple[list[Finding], Any]:
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
+    snapshot = _ledger_snapshot()
     result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries))
     findings = _warnings_to_findings("1b-assembly", feature, captured, {},
                                     candidates=countries)
+    findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
     if err is not None:
         findings.append(Finding(
             phase="1b-assembly", feature=feature, check="assembly_build",
@@ -717,9 +1023,12 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
     """
     findings: list[Finding] = []
     try:
+        snapshot = _ledger_snapshot()
         result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries, **kwargs))
         findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
                                          candidates=countries)
+        findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
+                                     kwargs=kwargs)
         if err is not None:
             findings.append(Finding(
                 phase="2-kwargs", feature=feature, check="kwarg_build",
