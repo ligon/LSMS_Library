@@ -87,7 +87,9 @@ Feature call locally to inspect the full diagnostic.
   `numeraire='PPP-2017'`, `volume_as_mass=False`, `market=` on a table with no
   `i` and on one whose index omits `v`, `labels=` on `community_prices`):
   units-mode NaN-rate blow-up (`units_all_nan`; `kwarg_all_nan` for the other
-  value-transforming kwargs), `labels='Aggregate'` additive-total conservation,
+  value-transforming kwargs), a `market=` result left on a duplicated index
+  where the baseline's was unique (`market_index_unique`: `v` dropped from a
+  key that needed it), `labels='Aggregate'` additive-total conservation,
   kwarg cardinality change vs baseline, ignored-kwarg warnings.  Every
   generated table method has the same signature, so `Feature` forwards every
   kwarg and the method body refuses the ones outside its gate (a `TypeError`,

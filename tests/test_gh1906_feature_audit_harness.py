@@ -613,6 +613,30 @@ def test_the_gate_mirror_refuses_what_the_method_refuses():
     assert _gate_refusal("crop_production", {"labels": "Aggregate"}) == "labels"
 
 
+@pytest.mark.parametrize("keys,base_unique,flagged", [
+    ([("A", "2020", "North"), ("A", "2020", "North"), ("A", "2020", "South")], True, 2),
+    ([("A", "2020", "North"), ("A", "2020", "North")], None, 2),     # unknown baseline
+    ([("A", "2020", "North"), ("A", "2020", "North")], False, 0),    # not market's doing
+    ([("A", "2020", "North"), ("A", "2020", "South")], True, 0),
+])
+def test_market_that_leaves_a_duplicated_index_is_flagged(monkeypatch, keys, base_unique,
+                                                          flagged):
+    frame = pd.DataFrame({"Region": ["x"] * len(keys)},
+                         index=pd.MultiIndex.from_tuples(keys, names=["country", "t", "m"]))
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: lambda *a, **kw: frame)
+    findings = scan._scan_one_kwarg("cluster_features", ["A"], {"market": "Region"},
+                                    {}, {}, len(keys), {"A": len(keys)},
+                                    base_unique=base_unique)
+    found = [f for f in findings if f.check == "market_index_unique"]
+    if not flagged:
+        assert found == []
+        return
+    f, = found
+    assert (f.status, f.severity) == ("warn", "B")
+    assert f.metrics["rows_on_duplicated_index"] == flagged
+    assert f.metrics["names"] == ["country", "t", "m"]
+
+
 @pytest.mark.parametrize("kwargs,check", [
     ({"units": "kgs"}, "units_all_nan"),
     ({"numeraire": "PPP-2017"}, "kwarg_all_nan"),
