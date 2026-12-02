@@ -98,4 +98,25 @@ files, and the coverage snapshot row `latest.csv:1955`.
 ---
 ### Phase 3 -- verification
 
-Filled at task end.
+Checked against §2-§4, at `cf78ce291` (code) / `eeb45ecd6` (regrade), private
+roots under `/home/coder/tmp/isa-agents/1899`:
+
+- Reuse held: the W4 rows go through `admit_ph_plot_source`,
+  `append_ph_plot_features`, the unchanged country concatenator and Make
+  target; `Area` uses `SQM_PER_HECTARE` and the existing cap (blanks 0).
+- Selection reproduces the A1 projection: 10,961 keys; 2,067 attempted;
+  1,066 success, all positive; 1,001 failures, none with an area; 493 / 573
+  split by `sa1q1a`; 6,254 preload-only; 3,641 neither (§6 correction).
+- §4 invariants, measured base `4412dbc44` (non-git export) vs candidate
+  (worktree), cold then warm: 2019Q1 serves 1,066 rows with keys equal to
+  the fresh A1 keys and `Area == sa1q11 / 10000` exactly; other rounds equal
+  to base on the base columns, new columns all NA there; 2024Q1 absent;
+  `crop_production`, moved yields and W1-W3 direct yields frame-equal;
+  refusal names 2019Q1; `Feature` assembles 57,469 rows, `v` missing 0; warm
+  equals cold for every output.
+- Cache: 24/24 Nigeria `_table_cache_hash`, 116/116 `Wave._input_hash`, 0/24
+  btf; Uganda, Ethiopia, GhanaLSS 0.
+- Tests: 81 pass on the candidate in the two edited files; 11 of them fail on
+  base. Neighbouring source-only set 797 pass. `test_nigeria_yields_appear`
+  (requires_s3) passes on the warm candidate root.
+- Regrade: exactly `latest.csv:1955` moves, dropped -> sane 1,066.
