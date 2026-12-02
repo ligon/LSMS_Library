@@ -129,43 +129,71 @@ def _roster(levels):
 
 
 @pytest.fixture
-def invented_scheme(monkeypatch):
-    """Point the real diagnostics checks at an invented data_scheme."""
-    def install(scheme, no_join=frozenset({"shocks"})):
+def invented_scheme(monkeypatch, tmp_path):
+    """Point the real diagnostics checks at an invented data_scheme, and the
+    L2-country parquet at a path in tmp_path (absent unless a test writes it)."""
+    cache = tmp_path / "var" / "invented.parquet"
+    monkeypatch.setattr(scan, "_l2_cache_path", lambda country, feature: cache)
+
+    def install(scheme, no_join=frozenset({"shocks"}), cached_levels=None):
         monkeypatch.setattr(scan.diagnostics, "_load_scheme", lambda country: scheme)
         monkeypatch.setattr(scan._country_module, "_no_v_join_tables", lambda: no_join)
+        if cached_levels is not None:      # what the build wrote, before finalize
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            _roster(cached_levels).to_parquet(cache)
     return install
 
 
-def _sanity_findings(monkeypatch, frame, feature):
+def _sanity_findings(monkeypatch, frame, feature, check="index_levels_match_scheme"):
     monkeypatch.setattr(scan.ll, "Country", lambda name: name)
     monkeypatch.setattr(scan, "load_feature", lambda c, f: frame)
     monkeypatch.setattr(scan, "_null_read_findings", lambda *a: [])
     monkeypatch.setattr(scan, "_scale_findings", lambda *a: [])
     findings, _, rows = scan._scan_one_country(feature, "Invented")
     assert rows == len(frame)
-    return [f for f in findings if f.check == "index_levels_match_scheme"]
+    return [f for f in findings if f.check == check]
 
 
 _HH = {"index": ["t", "i", "pid"], "columns": {"Age": "float"}, "optional": set()}
 
 
-def test_joined_v_alone_is_not_reported(monkeypatch, invented_scheme):
-    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}})
+@pytest.mark.parametrize("cached_levels,v_source", [
+    (["i", "t", "pid"], "joined"),        # the parquet has no v: _finalize_result joined it
+    (None, "unverified"),                 # no parquet to look at: gate alone, said so
+])
+def test_joined_v_alone_is_an_info_record_not_a_warning(
+        monkeypatch, invented_scheme, cached_levels, v_source):
+    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}},
+                    cached_levels=cached_levels)
     frame = _roster(["i", "t", "v", "pid"])
     # The real diagnostics check still warns; the harness re-grades it.
     raw = scan.diagnostics._check_index_levels(
         frame, scan.diagnostics._load_scheme("Invented"), "household_roster")
     assert raw.status == "warn" and "['v']" in raw.message
     assert _sanity_findings(monkeypatch, frame, "household_roster") == []
+    info, = _sanity_findings(monkeypatch, frame, "household_roster", "index_levels_v_joined")
+    assert (info.status, info.severity) == ("pass", None)
+    assert info.metrics == {"v_source": v_source}
+
+
+def test_v_baked_into_the_cached_parquet_still_warns(monkeypatch, invented_scheme):
+    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}},
+                    cached_levels=["i", "t", "v", "pid"])
+    frame = _roster(["i", "t", "v", "pid"])
+    found, = _sanity_findings(monkeypatch, frame, "household_roster")
+    assert found.status == "warn" and found.metrics == {"v_source": "cached"}
+    assert "['v']" in found.detail and "baked in" in found.detail
+    assert _sanity_findings(monkeypatch, frame, "household_roster",
+                            "index_levels_v_joined") == []
 
 
 def test_another_extra_level_still_warns_without_v(monkeypatch, invented_scheme):
-    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}})
+    invented_scheme({"household_roster": _HH, "sample": {"index": ["t", "i"]}},
+                    cached_levels=["i", "t", "pid", "visit"])
     found, = _sanity_findings(monkeypatch, _roster(["i", "t", "v", "pid", "visit"]),
                               "household_roster")
     assert found.status == "warn"
-    assert found.metrics == {"extra": ["visit"], "v_joined": True}
+    assert found.metrics == {"extra": ["visit"], "v_joined": True, "v_source": "joined"}
     assert "['visit']" in found.detail and "`v` excused" in found.detail
 
 

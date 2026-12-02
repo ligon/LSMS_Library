@@ -815,13 +815,24 @@ def _index_levels_excusing_joined_v(df, country: str, feature: str) -> dict | No
 
     Returns ``None`` when ``v`` is NOT excusable, leaving the check as
     diagnostics graded it.  Otherwise returns ``{"extra", "expected",
-    "actual"}`` with ``v`` removed from ``extra``; an empty ``extra`` means the
-    warning was ``v`` alone.  ``v`` is excused only under the gate
-    ``_finalize_result`` itself applies before joining: the frame carries
-    ``i`` and ``t``, the table is not in ``_no_v_join_tables()``, the country
-    declares ``sample``, and the scheme does not declare ``v``.  A ``v`` on a
-    table the framework would NOT join it to (one baked into a wave parquet of
-    a ``skip_extra`` table, say) still warns, as does any other extra level.
+    "actual", "v_source"}`` with ``v`` removed from ``extra``; an empty
+    ``extra`` means the warning was ``v`` alone.  ``v`` is excused only under
+    the gate ``_finalize_result`` itself applies before joining: the frame
+    carries ``i`` and ``t``, the table is not in ``_no_v_join_tables()``, the
+    country declares ``sample``, and the scheme does not declare ``v``.  A
+    ``v`` on a table the framework would NOT join it to (one baked into a wave
+    parquet of a ``skip_extra`` table, say) still warns, as does any other
+    extra level.
+
+    Inside that gate a ``v`` BAKED into the parquet looks the same on the
+    served frame, because ``_join_v_from_sample`` skips a frame that already
+    carries ``v``.  The L2-country parquet tells them apart: it is written
+    before ``_finalize_result``, so a joined ``v`` is absent from it and a
+    baked one present (footer-only read, :func:`_v_in_l2_cache`).
+    ``v_source`` is ``"joined"`` (the parquet has no ``v``: excused),
+    ``"cached"`` (it has one: baked in, so the caller does NOT excuse it) or
+    ``"unverified"`` (no readable parquet, e.g. a make-backend table: excused
+    on the gate alone, and the record says so).
 
     Fixed here rather than in ``diagnostics``, whose check the coverage grader
     also runs on the same finalized frames.  There a warn changes no tier
@@ -841,8 +852,25 @@ def _index_levels_excusing_joined_v(df, country: str, feature: str) -> dict | No
               and feature not in no_join and "sample" in scheme)
     if not joined or any(e not in names for e in expected):
         return None
+    cached = _v_in_l2_cache(country, feature)
     extra = [n for n in names if n not in expected and n != "v"]
-    return {"extra": extra, "expected": expected, "actual": names}
+    return {"extra": extra, "expected": expected, "actual": names,
+            "v_source": {True: "cached", False: "joined", None: "unverified"}[cached]}
+
+
+def _l2_cache_path(country: str, feature: str):
+    from lsms_library.paths import data_root
+    return data_root(country) / "var" / f"{feature}.parquet"
+
+
+def _v_in_l2_cache(country: str, feature: str) -> bool | None:
+    """Whether the L2-country parquet carries ``v`` (index or column), or None
+    when there is no readable one.  Reads the footer only."""
+    try:
+        import pyarrow.parquet as pq
+        return "v" in pq.read_schema(_l2_cache_path(country, feature)).names
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -899,14 +927,29 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
             detail, metrics = c.message, {}
             if c.name == "index_levels_match_scheme" and c.status == "warn":
                 excused = _index_levels_excusing_joined_v(result, name, feature)
-                if excused is not None:
+                if excused is not None and excused["v_source"] == "cached":
+                    # Baked into the parquet: diagnostics' warn stands.
+                    detail = (f"{c.message} (`v` is in the cached L2 parquet: "
+                              f"baked in by the build, not joined from sample())")
+                    metrics = {"v_source": "cached"}
+                elif excused is not None:
+                    # Kept visible as an info record rather than dropped.
+                    findings.append(Finding(
+                        phase="1a-sanity", feature=feature, country=name,
+                        check="index_levels_v_joined", status="pass",
+                        detail=(f"`v` joined from sample() by _finalize_result "
+                                f"(v_source={excused['v_source']}); not an extra "
+                                f"index level"),
+                        metrics={"v_source": excused["v_source"]},
+                    ))
                     if not excused["extra"]:
                         continue        # `v` alone, joined by the framework
                     detail = (f"Extra index levels not in scheme: {excused['extra']}; "
                               f"expected: {excused['expected']}, actual: "
                               f"{excused['actual']} (`v` excused: joined from "
                               f"sample() by design)")
-                    metrics = {"extra": excused["extra"], "v_joined": True}
+                    metrics = {"extra": excused["extra"], "v_joined": True,
+                               "v_source": excused["v_source"]}
             findings.append(Finding(
                 phase="1a-sanity", feature=feature, country=name, check=c.name,
                 status=c.status, severity="B" if c.status == "fail" else "C",
