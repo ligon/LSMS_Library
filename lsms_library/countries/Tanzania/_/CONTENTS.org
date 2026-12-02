@@ -3442,3 +3442,59 @@ for outcomes among all experienced shocks in R4. An absent follow-up
 cannot distinguish a skip, a missing answer or a value mapped to null.
 Native keys were not reconciled. This note does not resolve fielding in
 other rounds or the separate [[#issue-114][food #114 WAITING]].
+
+/Superseded for serving (2026-12-01):/ every experienced shock is now a row,
+with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+
+* 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
+:PROPERTIES:
+:CUSTOM_ID: shocks-every-experienced
+:END:
+
+Ruling (@ligon, 2026-12-01, issue 1834): serve the unranked experienced
+shocks too.  Every Section R form here asks Q1 (did the event severely affect
+the household) of each listed shock, Q2 ranks up to three of those, and only
+the ranked ones get Q3/Q4 (=hr_03=, =hr_06_*=; =hh_r03=, =hh_r04_*=).  The
+finalizer's all-null drop deleted every unranked YES row.  That drop is
+unchanged; the table now carries the answer that keeps the row:
+
+- =Experienced= is Q1 (=hr_01= / =hh_r01=), True on every row: only YES rows
+  are served.  A NO or missing answer is not a row even where the release
+  carries a rank and follow-ups for it.  That is one R4 row, household
+  4085-001 (chronic illness, NO, ranked third, income loss, did nothing),
+  which was not served before either; 18 R4 rows with Q1 missing (all of
+  3570-001 and one of 1972-001) have no follow-ups.
+- =Rank= is Q2 as 1-3 (=MOST SEVERE= = 1), NA where unranked.  Effects and
+  coping are NA on unranked rows because they were not asked.
+- One rule, =tanzania.shocks= in =_/tanzania.py=: the country =df_edit= hook
+  for the 2019-20 and 2020-21 YAML blocks (the served route there: YAML
+  before the wave scripts), and called by all three wave =shocks.py=.  An
+  unknown Q1/Q2 label raises.
+
+Measured cold and warm in a private root, keyed against a base
+=44a92158d= build: every base row is kept with its existing columns equal,
+and every added row is an unranked YES row with no follow-up, except three
+R1 ranked rows that the release leaves without follow-ups.
+
+| wave | served before | served now | ranked |
+|------+---------------+------------+--------|
+| 2008-09 (R1) | 7,391 | 10,241 | 7,393 |
+| 2010-11 (R2) | 7,455 | 10,216 | 7,455 |
+| 2012-13 (R3) | 8,247 | 10,741 | 8,247 |
+| 2014-15 (R4) | 6,722 | 8,526 | 6,722 |
+| 2019-20 | 864 | 864 | 864 |
+| 2020-21 | 5,067 | 5,067 | 5,067 |
+
+Most unranked rows are the cap of three: in households that ranked three
+sit 2,780 of R1's 2,848 unranked rows, 2,658 of R2's 2,761, 2,380 of R3's
+2,494 and 1,774 of R4's 1,804.  Five households reported shocks and ranked
+none (R1 2, R2 2, R4 1: 8659-001, six shocks); they had no served row and
+now have one per shock.  Rank is served as recorded: ranked rows sharing a
+rank within a household number 203 / 84 / 100 / 30 in R1-R4 (88 / 41 / 48 /
+14 households), and 22 / 4 / 2 / 2 households rank more than three.  R1
+keeps one unranked row with follow-ups.  In 2019-20 and 2020-21 every YES
+row is ranked, so those waves gain only the two columns.
+
+Row counts are now the number of reported shocks, at the recall of each
+round's Q1 (R4: two years per the form; see the note above).  R1 and R2 have
+no coping in this release (GH #1733), so =HowCoped*= is NA on every row there.

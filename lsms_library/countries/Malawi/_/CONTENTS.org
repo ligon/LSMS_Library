@@ -6057,6 +6057,7 @@ U02 separately ranks the three most severe shocks in the last twelve months and 
 The producer keeps =hh_u03d= stocks and =hh_u03e= purchases separate, and the three =hh_u04a/b/c= positions follow the existing #1562 coping rules.
 There are 30,568 answered IHS6 records in 12,183 households and 4,512 answered retained IHPS records in 1,820 households.
 One ranked retained record has no answers in the five effect or three coping fields and is omitted by the existing all-blank payload rule.
+(Since GH #1834 that record is served, with its rank and its blank answers; see [[#shocks-every-experienced][the 2026-12-01 note]].)
 Neither open-ended coping text nor sample weights enter the table.
 
 * shocks: occurrence and follow-up in IHS5 2019-20 cross-section (GH #1834)
@@ -6085,6 +6086,75 @@ Do not use =Country.shocks()= row counts for incidence or as a denominator
 for outcomes among all experienced shocks in this wave. The check did not
 reconcile native keys or exercise the full public route. This note covers
 only the IHS5 cross-section, not the panel or other waves.
+
+/Superseded for serving (2026-12-01):/ every shock answered Yes at U01 is now
+a row, with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+
+* 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
+:PROPERTIES:
+:CUSTOM_ID: shocks-every-experienced
+:END:
+
+Ruling (@ligon, 2026-12-01, issue 1834): serve the unranked experienced
+shocks too.  Module U asks U01 (was the household negatively affected) of
+each listed shock, U02 ranks up to three of those (IHS5 and IHS6: within the
+last 12 months), and only the ranked ones get U03 effects and U04 coping.
+IHS2 Module AB (2004-05) has the same design: =ab01=, =ab03= (code 9 "Not
+ranked"), then =ab04= and =ab07a-c=.  The finalizer's all-null drop deleted
+every unranked Yes row.  That drop is unchanged; the table now carries the
+answer that keeps the row:
+
+- =Experienced= is U01 / =ab01=, True on every row: only Yes rows are served.
+  A No or missing answer is not a row even where the release carries
+  follow-ups for it.  Five such rows were served before and are not now:
+  2010-11 one (No, unranked), 2013-14 four (No; three ranked).
+- =Rank= is U02 / =ab03= as 1-3, NA where unranked.  Effects and coping are
+  NA on unranked rows because they were not asked.  An unranked shock is not
+  necessarily a milder one: in IHS5/IHS6 U02 also excludes shocks outside the
+  last 12 months (see the 2019-20 note above).
+- One rule, =shocks= in =_/malawi.py=: the country =df_edit= hook of every
+  wave; the 2024-25 hook calls it after its IHS6/IHPS grid checks, which still
+  see the full U01 grid, and refuses an export that carries no U01 or U02.
+  An unknown label raises.
+- Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence month
+  and year (=hh_u01_2a/b=), which no canonical =shocks= column holds.
+
+Measured cold and warm in a private root, keyed against a base =44a92158d=
+build: every other base row is kept with its existing columns equal, and
+every added row is a Yes row with no effect or coping answer.
+
+| wave | served before | served now | ranked | households before | households now |
+|------+---------------+------------+--------+-------------------+----------------|
+| 2004-05 | 28,389 | 48,939 | 28,368 | 10,706 | 10,716 |
+| 2010-11 | 17,422 | 20,486 | 17,394 | 8,478 | 8,487 |
+| 2013-14 | 9,952 | 15,095 | 9,933 | 3,821 | 3,828 |
+| 2016-17 | 27,904 | 38,604 | 27,901 | 12,426 | 12,426 |
+| 2019-20 | 21,024 | 44,757 | 21,024 | 9,397 | 10,229 |
+| 2024-25 | 35,080 | 100,328 | 35,081 | 14,003 | 14,513 |
+
+In 2019-20, 832 households answered Yes to at least one shock (3,094 rows)
+and ranked none; they had no served row and now have one per shock.
+
+Rows that break the routing are served as recorded.  Among Yes rows in the
+source: ranked with no follow-up answer, 2010-11 9, 2013-14 17 and 2024-25
+IHPS 1; unranked with follow-up answers, 2004-05 21, 2010-11 36, 2013-14 32
+and 2016-17 3.  2004-05, 2010-11 and 2013-14 have 46, 21 and 4 rows with no
+U01/ab01 answer and no follow-up; they are not served.
+
+Straight-lining, served as recorded: in 2019-20, 147 households answered Yes
+to all 23 listed shocks, earthquakes, landslides and a birth included (3,381
+rows), and 173 answered Yes to 20 or more.  In 2024-25, 75 served households
+(63 IHS6, 12 retained IHPS) answered Yes to all 32 (2,400 rows), and 176 to 20
+or more.  Earlier waves have no household with Yes to every shock.  In the
+source, 3,112 of 2019-20's 3,381 such rows carry no count, date or rank (IHS6
+1,888 of 2,016; IHPS export 526 of 576), so these households inflate any
+incidence computed from row counts.
+
+2004-05 keeps its existing grain defect: =sec_ab= repeats some
+(household, shock code) pairs and two codes share the label "Other".  The
+existing collapse (GH #323 report) now sees the 49,038 Yes rows and destroys
+93 disagreeing rows in 91 index tuples (before: 291 rows in 288 tuples of all
+203,044 grid rows); no base row changes.
 
 * 2026-11-08 -- TLU coverage is disclosed; anonymous fertilizer keys remain unresolved (GH #1485)
 
