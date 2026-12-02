@@ -586,3 +586,113 @@ def test_value_kwargs_flag_a_column_gone_nan(monkeypatch, kwargs, check):
     assert found.detail.startswith(", ".join(f"{k}={v!r}" for k, v in kwargs.items()))
 
 
+# ---------------------------------------------------------------------------
+# Item 6 -- Phase 1c cross-country comparability on the baseline frame
+# ---------------------------------------------------------------------------
+
+def _assembled(per_country: dict[str, dict[str, list]], extra_levels=("t", "i")):
+    frames = []
+    for country, cols in per_country.items():
+        n = len(next(iter(cols.values())))
+        idx = pd.MultiIndex.from_tuples(
+            [(country, "2020", f"h{k}") for k in range(n)],
+            names=["country", *extra_levels])
+        frames.append(pd.DataFrame(cols, index=idx))
+    return pd.concat(frames)
+
+
+def _by_check(findings):
+    out = {}
+    for f in findings:
+        out.setdefault(f.check, []).append(f)
+    return out
+
+
+def test_vocabulary_flags_values_outside_the_canonical_set_per_country():
+    df = _assembled({
+        "A": {"Sex": ["M", "F", "Male", None]},        # 'Male' is a declared variant
+        "B": {"Sex": ["M", "F", "0", "0"]},
+        "C": {"Sex": ["F", "Homme", "?", "F"]},
+    })
+    found = _by_check(scan.phase1c_comparability("household_roster", df))
+    vocab = {f.country: f for f in found["comparability_vocabulary"]}
+    assert set(vocab) == {"B", "C"}
+    assert vocab["B"].metrics["offending"] == {"0": 2} and vocab["B"].metrics["n_nonnull"] == 4
+    assert vocab["C"].metrics["offending"] == {"?": 1}
+    assert vocab["B"].metrics["vocabulary"] == ["F", "M"] and vocab["B"].phase == "1c-comparability"
+    assert all((f.status, f.severity) == ("warn", "C") for f in vocab.values())
+    # One cause, several countries -> one cluster.
+    groups = cluster.cluster([f.to_record() for f in vocab.values()])
+    assert len(groups) == 1 and groups[0]["countries"] == ["B", "C"]
+
+
+def test_vocabulary_needs_two_countries_and_reads_index_levels():
+    one = _assembled({"A": {"Sex": ["0", "0"]}, "B": {"Age": [1.0, 2.0]}})
+    assert "comparability_vocabulary" not in _by_check(
+        scan.phase1c_comparability("household_roster", one))
+    on_level = _assembled({"A": {"x": [1.0]}, "B": {"x": [2.0]}}, ("t", "Sex"))
+    on_level = on_level.rename(index={"h0": "zz"}, level="Sex")
+    flagged = _by_check(scan.phase1c_comparability("household_roster", on_level))
+    assert {f.country for f in flagged["comparability_vocabulary"]} == {"A", "B"}
+
+
+def _area(per_country_scale, col="Area"):
+    return _assembled({c: {col: [s * v for v in (1.0, 2.0, 3.0, 0.0, -1.0)]}
+                       for c, s in per_country_scale.items()})
+
+
+def test_scale_flags_a_country_far_from_the_median_of_medians():
+    df = _area({"A": 1, "B": 1.5, "C": 0.8, "D": 2500})   # D serves square metres
+    flagged, = _by_check(scan.phase1c_comparability("plot_features", df))["comparability_scale"]
+    assert flagged.country == "D" and flagged.metrics["direction"] == "high"
+    assert flagged.metrics["country_median"] == 5000.0     # positives only: 2500, 5000, 7500
+    assert flagged.metrics["n_positive"]["D"] == 3
+    assert flagged.metrics["ratio"] > 10 and "GH #879" in flagged.detail
+    assert set(flagged.metrics["medians"]) == {"A", "B", "C", "D"}
+
+
+def test_scale_within_tolerance_monetary_coordinates_and_bools_are_quiet():
+    assert scan.phase1c_comparability("plot_features", _area({"A": 1, "B": 5, "C": 9})) == []
+    # Monetary columns are in local currency: never compared.
+    money = _area({"A": 1, "B": 1, "C": 3000}, col="Expenditure")
+    assert scan.phase1c_comparability("food_expenditures", money) == []
+    coords = _area({"A": 0.1, "B": 9, "C": 13}, col="Latitude")
+    assert scan.phase1c_comparability("cluster_features", coords) == []
+    flags = _assembled({c: {"Owned": [True, False]} for c in "ABC"})
+    assert scan.phase1c_comparability("plot_features", flags) == []
+
+
+def test_scale_with_two_countries_compares_the_pair():
+    flagged, = _by_check(scan.phase1c_comparability(
+        "plot_features", _area({"A": 1, "B": 40})))["comparability_scale"]
+    assert flagged.country is None and flagged.metrics["ratio"] == 40.0
+    assert "only two countries" in flagged.detail
+
+
+def test_phase_1c_runs_on_the_baseline_without_building(monkeypatch):
+    baseline = _area({"A": 1, "B": 1, "C": 900})
+    calls = []
+    monkeypatch.setattr(scan, "declaring_countries", lambda f, flt: ["A", "B", "C"])
+    monkeypatch.setattr(scan, "phase1a_country_sanity",
+                        lambda *a: ([], {"A": 5, "B": 5, "C": 5}))
+    monkeypatch.setattr(scan, "phase1b_assembly", lambda *a: ([], baseline))
+    monkeypatch.setattr(scan, "_build", lambda fn: calls.append(fn))
+    res = scan._scan_one_feature("plot_features", None, {"1"}, None, False, 60)
+    assert calls == []
+    flagged, = res["findings"]
+    assert (flagged.phase, flagged.check, flagged.country) == (
+        "1c-comparability", "comparability_scale", "C")
+
+
+def test_phase_1c_failure_is_an_error_record_without_data(monkeypatch):
+    def boom(*a):
+        raise ValueError(f"{_PRIVATE} value in an exception")
+
+    monkeypatch.setattr(scan, "_vocabulary_findings", boom)
+    found, = scan.phase1c_comparability("household_roster", _area({"A": 1, "B": 1}))
+    assert (found.check, found.status) == ("comparability", "error")
+    assert _PRIVATE not in found.detail
+    assert scan.phase1c_comparability("household_roster", None) == []
+    assert scan.phase1c_comparability("household_roster", pd.DataFrame()) == []
+
+

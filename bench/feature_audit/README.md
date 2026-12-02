@@ -71,6 +71,16 @@ Feature call locally to inspect the full diagnostic.
 - *Phase 1b* — `Feature(f)()` assembly: unnamed-level collapse, missing canonical
   core level (market legitimately drops `v`), `market` adds `m`, row conservation
   vs the sum of per-country builds.
+- *Phase 1c* (GH #1906) — cross-country comparability on the Phase-1b baseline
+  frame, no extra build, flag only.  For each column carried by ≥ 2 countries:
+  `comparability_vocabulary` — per country, values outside the canonical
+  vocabulary (`data_info.yml` `spellings` keys, after its variant map; overlaps
+  1a's `declared_spellings`, but on the assembled frame);
+  `comparability_scale` — each country's median of strictly positive values
+  more than 10× from the median of those medians (with exactly two countries,
+  the pair ratio, `country: null`).  Monetary columns (local currency) and
+  `Latitude`/`Longitude` are not scale-compared.  ~0.9 s on a synthetic 5M-row,
+  40-country frame.
 - *Phase 2* — `Feature(f)(**kwargs)` over the per-feature grid in `KWARG_GRID`
   (units modes; `labels='Aggregate'`; `market='Region'`; an `age_cuts`; and,
   GH #1906, `basis='total'` ± `valuation=`, `period='week'`,

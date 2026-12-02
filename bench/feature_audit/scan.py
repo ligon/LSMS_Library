@@ -62,6 +62,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 # each country's build serial unless the caller says otherwise.
 os.environ.setdefault("LSMS_BUILD_WORKERS", "1")
 
+import numpy as np
 import pandas as pd
 
 import lsms_library as ll
@@ -1058,6 +1059,187 @@ def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[
 
 
 # ---------------------------------------------------------------------------
+# Phase 1c -- cross-country comparability (GH #1906)
+#
+# On the Phase-1b baseline frame, with no extra build.  Flag only; the numbers
+# go in `detail` / `metrics`.  Two checks, each its own `check` name so
+# cluster.py groups them:
+#
+# * comparability_vocabulary -- per country, values of a column with a
+#   canonical vocabulary (data_info.yml `spellings` keys, read through the same
+#   diagnostics._DECLARED_VOCABULARIES the Phase-1a `declared_spellings` check
+#   uses) that fall outside it after its variant map.  Overlaps 1a's
+#   declared_spellings in content, on purpose: this runs on the ASSEMBLED
+#   frame, after Feature's harmonisation, and reports per country side by side.
+# * comparability_scale -- per numeric column, each country's median of
+#   strictly positive values against the median of those medians; a deviation
+#   above COMPARABILITY_SCALE_RATIO is a units or scale smell (GH #879:
+#   plot_features.Area is declared hectares and some countries serve other
+#   units).
+#
+# Both consider only a column carried by >= 2 countries.  Cost is a handful of
+# integer-code passes per column: factorize + np.unique for the vocabulary,
+# a cython groupby median on the country level's codes for the scale (no
+# Python-level groupby callables: pandas deep-copies `attrs` per group).
+# ---------------------------------------------------------------------------
+
+COMPARABILITY_SCALE_RATIO = 10.0
+
+# Monetary columns are excluded from the scale check: the baseline is in each
+# country's own currency (Feature's default currency='index'), so every one
+# would flag.  Coordinates are excluded because a median of the POSITIVE
+# latitudes/longitudes is a location, not a scale (Uganda straddles the
+# equator).
+_SCALE_EXCLUDED = frozenset({"Latitude", "Longitude"})
+
+
+def _country_codes(df: pd.DataFrame):
+    """(codes, labels) of the `country` index level, without materialising it."""
+    names = list(df.index.names)
+    if "country" not in names:
+        return None, None
+    if isinstance(df.index, pd.MultiIndex):
+        pos = names.index("country")
+        return np.asarray(df.index.codes[pos]), df.index.levels[pos]
+    codes, labels = pd.factorize(df.index)
+    return codes, labels
+
+
+def _column_or_level(df: pd.DataFrame, name: str):
+    if name in df.columns:
+        return df[name]
+    if name in (df.index.names or []):
+        return pd.Series(df.index.get_level_values(name))
+    return None
+
+
+def _vocabulary_findings(feature: str, df: pd.DataFrame, codes, labels) -> list[Finding]:
+    out: list[Finding] = []
+    for col, (vocab, variant_map) in diagnostics._DECLARED_VOCABULARIES.get(feature, {}).items():
+        values = _column_or_level(df, col)
+        if values is None:
+            continue
+        v_codes, v_uni = pd.factorize(values, use_na_sentinel=True)
+        keep = (v_codes >= 0) & (codes >= 0)
+        if not keep.any():
+            continue
+        width = len(v_uni) + 1
+        pair, n = np.unique(codes[keep].astype(np.int64) * width + v_codes[keep],
+                            return_counts=True)
+        per_country: dict[str, dict[Any, int]] = {}
+        for p, cnt in zip(pair.tolist(), n.tolist()):
+            per_country.setdefault(str(labels[p // width]), {})[v_uni[p % width]] = cnt
+        if len(per_country) < 2:
+            continue
+        for country, counts in per_country.items():
+            off = {v: c for v, c in counts.items() if variant_map.get(v, v) not in vocab}
+            if not off:
+                continue
+            n_off, n_all = sum(off.values()), sum(counts.values())
+            top = sorted(off.items(), key=lambda kv: -kv[1])[:5]
+            shown = ", ".join(f"{str(v)!r} ({c:,})" for v, c in top)
+            more = f", +{len(off) - 5} more" if len(off) > 5 else ""
+            out.append(Finding(
+                phase="1c-comparability", feature=feature, country=country,
+                check="comparability_vocabulary", status="warn", severity="C",
+                expected=False,
+                detail=(f"{col!r}: {n_off:,} of {n_all:,} non-null value(s) outside "
+                        f"the canonical vocabulary {sorted(vocab)}: {shown}{more}"),
+                metrics={"column": col, "n_offending": n_off, "n_nonnull": n_all,
+                         "offending": {str(v): c for v, c in top},
+                         "n_offending_values": len(off),
+                         "vocabulary": sorted(vocab),
+                         "n_countries": len(per_country)},
+            ))
+    return out
+
+
+def _scale_comparability_findings(feature: str, df: pd.DataFrame, codes, labels,
+                                  countries: list[str]) -> list[Finding]:
+    try:
+        from lsms_library.currency import _monetary_columns
+        monetary = set(_monetary_columns(feature))
+        for c in countries:
+            monetary |= set(_monetary_columns(feature, c))
+    except Exception:                                   # noqa: BLE001
+        monetary = set()
+    out: list[Finding] = []
+    valid = codes >= 0
+    for col in df.columns:
+        if col in monetary or col in _SCALE_EXCLUDED:
+            continue
+        s = df[col]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        vals = pd.to_numeric(s, errors="coerce").to_numpy(dtype="float64", na_value=np.nan)
+        mask = valid & (vals > 0)
+        if not mask.any():
+            continue
+        grouped = pd.Series(vals[mask]).groupby(codes[mask])
+        med, n = grouped.median(), grouped.count()
+        if len(med) < 2:
+            continue
+        medians = {str(labels[k]): float(m) for k, m in med.items()}
+        counts = {str(labels[k]): int(c) for k, c in n.items()}
+        base = {"column": col, "medians": medians, "n_positive": counts,
+                "n_countries": len(medians), "threshold": COMPARABILITY_SCALE_RATIO}
+        if len(medians) == 2:
+            # With two countries the median of medians is their midpoint, and
+            # only the low side could ever clear the bar: compare the pair.
+            (a, ma), (b, mb) = sorted(medians.items(), key=lambda kv: kv[1])
+            ratio = mb / ma
+            if ratio > COMPARABILITY_SCALE_RATIO:
+                out.append(Finding(
+                    phase="1c-comparability", feature=feature, country=None,
+                    check="comparability_scale", status="warn", severity="C",
+                    expected=False,
+                    detail=(f"{col!r}: median of positive values differs {ratio:.3g}x "
+                            f"between the only two countries carrying it ({a} "
+                            f"{ma:.4g}, {b} {mb:.4g}); which one is off cannot be "
+                            f"told from two (units or scale smell; cf. GH #879)"),
+                    metrics={**base, "ratio": ratio},
+                ))
+            continue
+        ref = float(np.median(list(medians.values())))
+        for country, m in medians.items():
+            dev = max(m / ref, ref / m)
+            if dev > COMPARABILITY_SCALE_RATIO:
+                out.append(Finding(
+                    phase="1c-comparability", feature=feature, country=country,
+                    check="comparability_scale", status="warn", severity="C",
+                    expected=False,
+                    detail=(f"{col!r}: median of positive values is {m:.4g} "
+                            f"(n={counts[country]:,}), {dev:.3g}x "
+                            f"{'above' if m > ref else 'below'} the cross-country "
+                            f"median of medians {ref:.4g} over {len(medians)} "
+                            f"countries (units or scale smell; cf. GH #879)"),
+                    metrics={**base, "country_median": m, "reference": ref,
+                             "ratio": dev, "direction": "high" if m > ref else "low"},
+                ))
+    return out
+
+
+def phase1c_comparability(feature: str, baseline: Any) -> list[Finding]:
+    """Cross-country comparability flags on the Phase-1b baseline (no build)."""
+    if not isinstance(baseline, pd.DataFrame) or baseline.empty:
+        return []
+    try:
+        codes, labels = _country_codes(baseline)
+        if codes is None:
+            return []
+        countries = [str(c) for c in labels]
+        return (_vocabulary_findings(feature, baseline, codes, labels)
+                + _scale_comparability_findings(feature, baseline, codes, labels,
+                                                countries))
+    except Exception as e:                              # noqa: BLE001
+        return [Finding(
+            phase="1c-comparability", feature=feature, check="comparability",
+            status="error", severity="C", expected=False,
+            detail=f"comparability check failed: {type(e).__name__}",
+        )]
+
+
+# ---------------------------------------------------------------------------
 # Phase 2 -- kwarg cross-product
 # ---------------------------------------------------------------------------
 
@@ -1277,6 +1459,7 @@ def _scan_one_feature(
         findings += f1a
         f1b, baseline = phase1b_assembly(feature, countries, per_country_rows)
         findings += f1b
+        findings += phase1c_comparability(feature, baseline)
     if "2" in phases:
         if baseline is None and feature not in _PROPERTY_FEATURES:
             baseline, *_ = _build(lambda: ll.Feature(feature)(countries))
