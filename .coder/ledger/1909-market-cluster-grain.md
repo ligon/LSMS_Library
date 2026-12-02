@@ -130,5 +130,23 @@ same `(t, v)` the frame carries.
   and 17,446 duplicated; tip serves `(t, v, m, j, u, variety)`, unique, all
   17,699 `m` NA and warned (same for `community_cluster_xwalk`, 587 rows).
   A real label would go through `community_cluster_xwalk`.
-  `_report_unlabelled_markets`' message still says "households" on a
-  cluster-grain table (wording only).
+- `_report_unlabelled_markets(cluster_grain=True)` — **OK (§2 reuse)**: the
+  shared message said "no label in sample() or in cluster_features()" and
+  advised wiring `sample()`, which the cluster branch never reads (Albania
+  `Rural` is in `sample()`). The cluster branch now names
+  `cluster_features()` only; the household message is byte-identical and no
+  household count is taken. Census re-run after it: 0 / 0 / 0 / 0 moved.
+- Further real-data checks (tip, private root): Uganda `cluster_features`
+  `market=` Region / District / Rural raised `KeyError: 'i'` on base; tip
+  serves `(t, v, m)`, 4,964 rows, unique, `m` NA on 171 / 328 / 551 rows.
+  On every `cluster_features(market=col)` measured (Albania, Benin, Malawi,
+  Uganda) `m` equals the row's own `col` wherever that is non-null and is NA
+  exactly where it is NA. `Feature('community_prices')(['Malawi',
+  'Tanzania'], market='Region')` and `Feature('cluster_features')` on the
+  same pair: `droplevel('m')` frame-equals the no-`market` call (100,334 and
+  5,622 rows). The `MergeError` refusal fired on none of the 5 countries
+  measured; it is unmeasured elsewhere.
+- Not changed: `bench/feature_audit/scan.py` check (2) discards `v` from the
+  core levels under any `market=` and its docstring says "market drops v";
+  that is now lax (not wrong) for cluster tables. Left for #1907, which is
+  changing that harness.
