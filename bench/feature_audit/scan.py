@@ -1369,7 +1369,8 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                     base_totals: dict[str, float], base_nan: dict[str, float],
                     base_len: int | None,
                     per_country_rows: dict[str, int], *,
-                    base_unique: bool | None = None) -> list[Finding]:
+                    base_unique: bool | None = None,
+                    base_index: list[str] | None = None) -> list[Finding]:
     """Build ONE Feature(feature)(countries, **kwargs) and check it against the
     no-kwarg baseline summaries.  Module-level + never-raising so it ships to a
     pool worker; baseline *summaries* (totals/nan-fracs/len/index uniqueness)
@@ -1402,21 +1403,27 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
         # remaining levels no longer do, and the frame is served on a duplicated
         # index without a collapse or a warning (measured: Albania + Benin
         # cluster_features, 3,167 rows, unique on (country, t, v), not on
-        # (country, t, m)).  Only flagged when the baseline index was unique,
-        # so the loss of identity is the kwarg's.
-        if kwargs.get("market") is not None and base_unique is not False:
+        # (country, t, m)).  Only flagged when the baseline index is KNOWN to
+        # be unique, so the loss of identity is the kwarg's; worded by whether
+        # the baseline index carried `v` at all.
+        if kwargs.get("market") is not None and base_unique is True:
             dup = result.index.duplicated(keep=False)
             if dup.any():
+                had_v = base_index is not None and "v" in base_index
+                why = ("`v` was dropped and the remaining levels do not identify a row"
+                       if had_v else
+                       "the baseline index carried no `v`, so adding `m` alone "
+                       "duplicated rows the baseline kept apart")
                 findings.append(Finding(
                     phase="2-kwargs", feature=feature, check="market_index_unique",
                     status="warn", severity="B", expected=False, kwargs=dict(kwargs),
                     detail=(f"market={kwargs['market']!r}: {int(dup.sum()):,} of "
                             f"{len(result):,} rows sit on a duplicated index "
-                            f"{list(result.index.names)}; `v` was dropped and the "
-                            f"remaining levels do not identify a row"),
+                            f"{list(result.index.names)} (baseline unique on "
+                            f"{base_index}); {why}"),
                     metrics={"rows_on_duplicated_index": int(dup.sum()),
                              "nrows": len(result), "names": list(result.index.names),
-                             "baseline_unique": base_unique},
+                             "baseline_names": base_index, "baseline_had_v": had_v},
                 ))
 
         # kwarg changing cardinality vs the no-kwarg assembled baseline is a
@@ -1493,6 +1500,9 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
     base_unique = (bool(baseline.index.is_unique)
                    if isinstance(baseline, pd.DataFrame) and not baseline.empty
                    and any(kw.get("market") is not None for kw in grid) else None)
+    base_index = (list(baseline.index.names)
+                  if isinstance(baseline, pd.DataFrame) else None)
+    index_kw = {"base_unique": base_unique, "base_index": base_index}
 
     if jobs > 1 and len(grid) > 1:
         findings: list[Finding] = []
@@ -1500,7 +1510,7 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
         try:
             ars = [(kw, pool.apply_async(_scan_one_kwarg,
                     (feature, countries, kw, base_totals, base_nan, base_len, per_country_rows),
-                    {"base_unique": base_unique}))
+                    index_kw))
                    for kw in grid]
             for kw, ar in ars:
                 try:
@@ -1525,7 +1535,7 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
     findings = []
     for kw in grid:
         findings += _scan_one_kwarg(feature, countries, kw, base_totals, base_nan,
-                                    base_len, per_country_rows, base_unique=base_unique)
+                                    base_len, per_country_rows, **index_kw)
     return findings
 
 

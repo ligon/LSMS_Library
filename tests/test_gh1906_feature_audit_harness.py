@@ -771,20 +771,24 @@ def test_the_gate_mirror_refuses_what_the_method_refuses():
     assert _gate_refusal("crop_production", {"labels": "Aggregate"}) == "labels"
 
 
-@pytest.mark.parametrize("keys,base_unique,flagged", [
-    ([("A", "2020", "North"), ("A", "2020", "North"), ("A", "2020", "South")], True, 2),
-    ([("A", "2020", "North"), ("A", "2020", "North")], None, 2),     # unknown baseline
-    ([("A", "2020", "North"), ("A", "2020", "North")], False, 0),    # not market's doing
-    ([("A", "2020", "North"), ("A", "2020", "South")], True, 0),
+_DUP = [("A", "2020", "North"), ("A", "2020", "North"), ("A", "2020", "South")]
+
+
+@pytest.mark.parametrize("keys,base_unique,base_index,flagged", [
+    (_DUP, True, ["country", "t", "v"], 2),
+    (_DUP, True, ["country", "t", "i"], 2),
+    (_DUP, None, ["country", "t", "v"], 0),      # unknown baseline: not the kwarg's to own
+    (_DUP, False, ["country", "t", "v"], 0),     # already duplicated: not market's doing
+    (_DUP[1:], True, ["country", "t", "v"], 0),
 ])
 def test_market_that_leaves_a_duplicated_index_is_flagged(monkeypatch, keys, base_unique,
-                                                          flagged):
+                                                          base_index, flagged):
     frame = pd.DataFrame({"Region": ["x"] * len(keys)},
                          index=pd.MultiIndex.from_tuples(keys, names=["country", "t", "m"]))
     monkeypatch.setattr(scan.ll, "Feature", lambda feature: lambda *a, **kw: frame)
     findings = scan._scan_one_kwarg("cluster_features", ["A"], {"market": "Region"},
                                     {}, {}, len(keys), {"A": len(keys)},
-                                    base_unique=base_unique)
+                                    base_unique=base_unique, base_index=base_index)
     found = [f for f in findings if f.check == "market_index_unique"]
     if not flagged:
         assert found == []
@@ -793,6 +797,20 @@ def test_market_that_leaves_a_duplicated_index_is_flagged(monkeypatch, keys, bas
     assert (f.status, f.severity) == ("warn", "B")
     assert f.metrics["rows_on_duplicated_index"] == flagged
     assert f.metrics["names"] == ["country", "t", "m"]
+    had_v = "v" in base_index
+    assert f.metrics["baseline_had_v"] is had_v
+    assert ("`v` was dropped" in f.detail) is had_v
+    assert ("carried no `v`" in f.detail) is (not had_v)
+
+
+def test_phase2_passes_the_baseline_index_to_each_kwarg(monkeypatch):
+    seen = []
+    monkeypatch.setitem(scan.KWARG_GRID, "invented", [{"market": "Region"}, {"labels": "X"}])
+    monkeypatch.setattr(scan, "_scan_one_kwarg",
+                        lambda *a, **kw: seen.append(kw) or [])
+    baseline = _assembled({"A": {"x": [1.0, 2.0]}})
+    scan.phase2_kwargs("invented", ["A"], baseline, {"A": 2})
+    assert seen == [{"base_unique": True, "base_index": ["country", "t", "i"]}] * 2
 
 
 @pytest.mark.parametrize("kwargs,check", [
