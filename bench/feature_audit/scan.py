@@ -1219,87 +1219,177 @@ def _scan_one_feature_star(args: tuple) -> dict[str, Any]:
     return _scan_one_feature(*args)
 
 
+class _Tally:
+    """Record writer + the end-of-run summary counts."""
+
+    def __init__(self) -> None:
+        self.by_status: dict[str, int] = {}
+        self.by_sev: dict[str, int] = {}
+        self.n_records = 0
+        self.n_skips = 0
+
+    def write(self, fh, res: dict[str, Any]) -> None:
+        """One feature's skip lines, then its records; flushed."""
+        for feat, reason in res["skips"]:
+            fh.write(json.dumps({"phase": "0-scope", "status": "skip",
+                                 "feature": feat, "reason": reason}) + "\n")
+            self.n_skips += 1
+        for f in res["findings"]:
+            fh.write(json.dumps(f.to_record()) + "\n")
+            self.n_records += 1
+            self.by_status[f.status] = self.by_status.get(f.status, 0) + 1
+            if f.status in ("warn", "fail", "error"):
+                self.by_sev[f.severity or "?"] = self.by_sev.get(f.severity or "?", 0) + 1
+        fh.flush()
+
+
+def _dispatch(features: list[str], country_filter: list[str] | None,
+              phases: set[str], limit_countries: int | None, jobs: int,
+              build_timeout: int, include_no_microdata: bool,
+              handle: Callable[[dict[str, Any]], None]) -> None:
+    """Run each feature's pipeline and pass its result to *handle* as it lands."""
+    if jobs > 1 and len(features) > 1:
+        # ONE WORKER PER FEATURE: fan the outer loop across a process pool.
+        # Per-country --jobs only speeds Phase 1a (cold builds); a warm scan
+        # is dominated by the SERIAL cross-country assembly (Phase 1b), so
+        # running features concurrently is what saturates the node.  Inner
+        # phases run jobs=1 (see _scan_one_feature) to avoid nested pools.
+        argv = [(f, country_filter, phases, limit_countries,
+                 include_no_microdata, build_timeout) for f in features]
+        pool = get_context("fork").Pool(processes=min(jobs, len(features)))
+        try:
+            for i, res in enumerate(
+                    pool.imap_unordered(_scan_one_feature_star, argv), 1):
+                handle(res)
+                print(f"[{i}/{len(features)} {res['feature']}] "
+                      f"{res['n_countries']} countries  {res['elapsed']:.0f}s  "
+                      f"(+{len(res['findings'])} records)",
+                      file=sys.stderr, flush=True)
+        finally:
+            pool.close()
+            pool.join()
+    else:
+        for idx, feature in enumerate(features, 1):
+            print(f"[{idx}/{len(features)} {feature}] building...",
+                  file=sys.stderr, flush=True)
+            res = _scan_one_feature(
+                feature, country_filter, phases, limit_countries,
+                include_no_microdata, build_timeout)
+            handle(res)
+            print(f"    done in {res['elapsed']:.0f}s  "
+                  f"({res['n_countries']} countries, "
+                  f"+{len(res['findings'])} records)",
+                  file=sys.stderr, flush=True)
+
+
+# --out-dir: one <feature>.jsonl per feature, ending in this marker record.
+COMPLETE_PHASE = "9-complete"
+
+
+def _feature_scope(feature: str, country_filter: list[str] | None,
+                   phases: set[str], limit_countries: int | None,
+                   include_no_microdata: bool) -> dict[str, Any]:
+    """What a feature file was produced under.  A resume skips a feature only
+    when its marker records the SAME scope, so narrowing a sweep to two
+    countries, or editing the feature's kwarg grid, re-runs it."""
+    scope = {
+        "countries": sorted(country_filter) if country_filter else None,
+        "phases": sorted(phases),
+        "limit_countries": limit_countries,
+        "include_no_microdata": bool(include_no_microdata),
+        "kwarg_grid": KWARG_GRID.get(feature, []),
+    }
+    return json.loads(json.dumps(scope, default=str))   # compare as JSON sees it
+
+
+def _feature_file(out_dir: str, feature: str) -> str:
+    return os.path.join(out_dir, f"{feature}.jsonl")
+
+
+def _is_complete(path: str, scope: dict[str, Any]) -> bool:
+    """True when *path* ends in a completion marker recording *scope*."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [line for line in fh if line.strip()]
+        last = json.loads(lines[-1]) if lines else None
+    except (OSError, ValueError):
+        return False
+    return (isinstance(last, dict) and last.get("phase") == COMPLETE_PHASE
+            and last.get("status") == "complete" and last.get("scope") == scope)
+
+
 def run(features: list[str], country_filter: list[str] | None,
         phases: set[str], limit_countries: int | None,
-        out_path: str, jobs: int = 1,
+        out_path: str | None, jobs: int = 1,
         build_timeout: int = DEFAULT_BUILD_TIMEOUT,
-        include_no_microdata: bool = False) -> None:
-    """Stream one JSON record per check to *out_path* as each feature completes.
+        include_no_microdata: bool = False,
+        out_dir: str | None = None) -> None:
+    """Write one JSON record per check as each feature completes.
 
-    Writing incrementally (and flushing per feature) means a multi-hour sweep is
-    crash-safe and tail-able for live progress, instead of producing nothing
-    until the very end.
+    ``out_path`` (``--out``): every feature streams into one file, flushed per
+    feature, so a multi-hour sweep is tail-able for live progress.
+
+    ``out_dir`` (``--out-dir``, GH #1906): one ``<feature>.jsonl`` per feature,
+    ending in a ``9-complete`` marker that records the scope.  It is written
+    as ``<feature>.jsonl.partial`` (truncated, never appended to) and renamed
+    into place only once complete, so a killed sweep leaves no file that looks
+    finished, and a rerun skips exactly the features whose file is complete
+    for the same scope.  ``cluster.py --in <out_dir>`` reads the directory.
     """
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    by_status: dict[str, int] = {}
-    by_sev: dict[str, int] = {}
-    n_records = 0
-    n_skips = 0
-
-    with open(out_path, "w", encoding="utf-8") as fh:
-        def emit(findings: list[Finding]) -> None:
-            nonlocal n_records
-            for f in findings:
-                fh.write(json.dumps(f.to_record()) + "\n")
-                n_records += 1
-                by_status[f.status] = by_status.get(f.status, 0) + 1
-                if f.status in ("warn", "fail", "error"):
-                    by_sev[f.severity or "?"] = by_sev.get(f.severity or "?", 0) + 1
-            fh.flush()
-
-        def skip(feature: str, reason: str) -> None:
-            nonlocal n_skips
-            fh.write(json.dumps({"phase": "0-scope", "status": "skip",
-                                 "feature": feature, "reason": reason}) + "\n")
-            fh.flush()
-            n_skips += 1
-
-        def _handle(res: dict[str, Any]) -> None:
-            for feat, reason in res["skips"]:
-                skip(feat, reason)
-            emit(res["findings"])
-
-        if jobs > 1 and len(features) > 1:
-            # ONE WORKER PER FEATURE: fan the outer loop across a process pool.
-            # Per-country --jobs only speeds Phase 1a (cold builds); a warm scan
-            # is dominated by the SERIAL cross-country assembly (Phase 1b), so
-            # running features concurrently is what saturates the node.  Inner
-            # phases run jobs=1 (see _scan_one_feature) to avoid nested pools.
-            from multiprocessing import get_context
-            argv = [(f, country_filter, phases, limit_countries,
-                     include_no_microdata, build_timeout) for f in features]
-            pool = get_context("fork").Pool(processes=min(jobs, len(features)))
-            try:
-                for i, res in enumerate(
-                        pool.imap_unordered(_scan_one_feature_star, argv), 1):
-                    _handle(res)
-                    print(f"[{i}/{len(features)} {res['feature']}] "
-                          f"{res['n_countries']} countries  {res['elapsed']:.0f}s  "
-                          f"(+{len(res['findings'])} records)",
-                          file=sys.stderr, flush=True)
-            finally:
-                pool.close()
-                pool.join()
-        else:
-            for idx, feature in enumerate(features, 1):
-                print(f"[{idx}/{len(features)} {feature}] building...",
+    tally = _Tally()
+    if out_dir is None:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            _dispatch(features, country_filter, phases, limit_countries, jobs,
+                      build_timeout, include_no_microdata,
+                      lambda res: tally.write(fh, res))
+        target = out_path
+        n_resumed = 0
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+        scopes = {f: _feature_scope(f, country_filter, phases, limit_countries,
+                                    include_no_microdata) for f in features}
+        todo = []
+        for f in features:
+            if _is_complete(_feature_file(out_dir, f), scopes[f]):
+                print(f"[resume] {f}: complete in {_feature_file(out_dir, f)}; skipped",
                       file=sys.stderr, flush=True)
-                res = _scan_one_feature(
-                    feature, country_filter, phases, limit_countries,
-                    include_no_microdata, build_timeout)
-                _handle(res)
-                print(f"    done in {res['elapsed']:.0f}s  "
-                      f"({res['n_countries']} countries, "
-                      f"+{len(res['findings'])} records)",
-                      file=sys.stderr, flush=True)
+            else:
+                todo.append(f)
+        n_resumed = len(features) - len(todo)
+
+        def handle(res: dict[str, Any]) -> None:
+            feature = res["feature"]
+            path = _feature_file(out_dir, feature)
+            partial = path + ".partial"
+            before = tally.n_records
+            with open(partial, "w", encoding="utf-8") as fh:
+                tally.write(fh, res)
+                fh.write(json.dumps({
+                    "phase": COMPLETE_PHASE, "status": "complete",
+                    "feature": feature, "records": tally.n_records - before,
+                    "skips": len(res["skips"]),
+                    "n_countries": res["n_countries"],
+                    "elapsed": round(res["elapsed"], 1),
+                    "scope": scopes[feature],
+                }) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(partial, path)
+
+        _dispatch(todo, country_filter, phases, limit_countries, jobs,
+                  build_timeout, include_no_microdata, handle)
+        target = out_dir
 
     print("\n=== feature-audit scan summary ===", file=sys.stderr)
-    print(f"features: {len(features)}  records: {n_records}  skips: {n_skips}",
+    print(f"features: {len(features)}  records: {tally.n_records}  "
+          f"skips: {tally.n_skips}"
+          + (f"  resumed (already complete): {n_resumed}" if out_dir else ""),
           file=sys.stderr)
-    print(f"by status: {by_status}", file=sys.stderr)
-    print(f"candidate findings (warn/fail/error) by severity class: {by_sev}",
+    print(f"by status: {tally.by_status}", file=sys.stderr)
+    print(f"candidate findings (warn/fail/error) by severity class: {tally.by_sev}",
           file=sys.stderr)
-    print(f"-> {out_path}", file=sys.stderr)
+    print(f"-> {target}", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1313,7 +1403,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="comma list of phases to run (1,2). default 1,2")
     ap.add_argument("--limit-countries", type=int, default=None,
                     help="cap countries per feature (smoke testing)")
-    ap.add_argument("--out", default="bench/feature_audit/results.jsonl")
+    out = ap.add_mutually_exclusive_group()
+    out.add_argument("--out", default="bench/feature_audit/results.jsonl",
+                     help="one results.jsonl for every feature (default)")
+    out.add_argument("--out-dir", default=None,
+                     help="one <feature>.jsonl per feature, each ending in a "
+                          "completion marker; a rerun skips features already "
+                          "complete for the same scope (resume)")
     ap.add_argument("--jobs", "-j", type=int, default=1,
                     help="parallel Phase-1a country builds (process pool). "
                          "Size to PHYSICAL cores (e.g. 24 on a 32-core node). "
@@ -1334,7 +1430,7 @@ def main(argv: list[str] | None = None) -> int:
           f"build_timeout={args.build_timeout}s, skip_no_microdata=[{skipped}]",
           file=sys.stderr)
     run(features, args.countries, phases, args.limit_countries, args.out, args.jobs,
-        args.build_timeout, args.include_no_microdata)
+        args.build_timeout, args.include_no_microdata, out_dir=args.out_dir)
     return 0
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from collections import defaultdict
 
@@ -90,14 +91,30 @@ def cluster(records: list[dict]) -> list[dict]:
     return clusters
 
 
+def load_records(path: str) -> list[dict]:
+    """Records from one results.jsonl, or from every ``*.jsonl`` in a
+    ``scan.py --out-dir`` directory (in name order).  A ``.partial`` file is an
+    interrupted feature and is not read.  Completion markers are records with
+    status ``complete``, which ``cluster`` ignores like ``pass`` and ``skip``."""
+    paths = (sorted(os.path.join(path, n) for n in os.listdir(path) if n.endswith(".jsonl"))
+             if os.path.isdir(path) else [path])
+    records = []
+    for p in paths:
+        with open(p, encoding="utf-8") as fh:
+            records += [json.loads(line) for line in fh if line.strip()]
+    return records
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--in", dest="inp", required=True, help="results.jsonl")
+    ap.add_argument("--in", dest="inp", required=True,
+                    help="results.jsonl, or a scan.py --out-dir directory of "
+                         "<feature>.jsonl files")
     ap.add_argument("--out", default=None, help="clusters.json (default: stdout summary only)")
     args = ap.parse_args(argv)
 
-    records = [json.loads(l) for l in open(args.inp) if l.strip()]
+    records = load_records(args.inp)
     clusters = cluster(records)
 
     raw = sum(1 for r in records if r.get("status") in ("warn", "fail", "error"))

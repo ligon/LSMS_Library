@@ -46,7 +46,18 @@ LSMS_DATA_DIR=$COLD PYTHONPATH=/abs/path python /abs/path/bench/feature_audit/sc
 ```
 
 Flags: `--features canonical|all|<names…>`, `--countries <names…>`,
-`--phases 1,2`, `--limit-countries N` (smoke), `--out`.
+`--phases 1,2`, `--limit-countries N` (smoke), `--out` | `--out-dir`.
+
+**Resume (`--out-dir DIR`, GH #1906).** Instead of one `results.jsonl`, write
+one `DIR/<feature>.jsonl` per feature, each ending in a completion marker
+record (`phase: 9-complete`, `status: complete`) that records the scope:
+country filter, phases, `--limit-countries`, `--include-no-microdata` and the
+feature's `KWARG_GRID` entry.  A feature is written to `<feature>.jsonl.partial`
+(truncated, never appended to) and renamed into place only when done, so a
+killed sweep leaves nothing that looks finished.  Rerun the same command and
+features already complete for the same scope are skipped (logged as
+`[resume]`); a scope change reruns them.  `cluster.py --in DIR` reads the
+directory (markers, like `pass` and `skip` records, are not candidates).
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
 failure but omit its row-level detail from their reports. Run the Country or

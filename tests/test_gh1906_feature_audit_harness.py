@@ -406,3 +406,97 @@ def test_audit_failure_warning_is_flagged_without_its_text(monkeypatch, fresh_le
     assert found.metrics == {"table": "shocks", "audit_failed": True}
     assert _PRIVATE not in json.dumps(found.to_record())
     assert fresh_ledgers.nia.null_index_reports() == []
+
+
+# ---------------------------------------------------------------------------
+# Item 4 -- --out-dir: one file per feature, a completion marker, resume
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def fake_features(monkeypatch):
+    calls: list[str] = []
+
+    def one(feature, country_filter, phases, limit_countries, include_no_microdata,
+            build_timeout):
+        calls.append(feature)
+        return {"feature": feature, "n_countries": 1, "elapsed": 0.25,
+                "skips": [(feature, "Nowhere: known no-source-data country")],
+                "findings": [
+                    scan.Finding(phase="1a-sanity", feature=feature, check="build",
+                                 status="error", country="Invented", severity="A",
+                                 detail="KeyError: 'x'"),
+                    scan.Finding(phase="2-kwargs", feature=feature, check="market_adds_m",
+                                 status="pass")]}
+
+    monkeypatch.setattr(scan, "_scan_one_feature", one)
+    monkeypatch.setitem(scan.KWARG_GRID, "fa_one", [{"market": "Region"}])
+    return calls
+
+
+def _lines(path):
+    return [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+
+
+def _run_dir(out_dir, features=("fa_one", "fa_two"), countries=None):
+    scan.run(list(features), countries, {"1", "2"}, None, None, out_dir=str(out_dir))
+
+
+def test_out_dir_writes_one_marked_file_per_feature(tmp_path, fake_features):
+    _run_dir(tmp_path)
+    assert fake_features == ["fa_one", "fa_two"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["fa_one.jsonl", "fa_two.jsonl"]
+    *body, marker = _lines(tmp_path / "fa_one.jsonl")
+    assert [r["status"] for r in body] == ["skip", "error", "pass"]
+    assert marker["phase"] == scan.COMPLETE_PHASE and marker["status"] == "complete"
+    assert (marker["feature"], marker["records"], marker["skips"]) == ("fa_one", 2, 1)
+    assert marker["scope"] == {"countries": None, "phases": ["1", "2"],
+                               "limit_countries": None, "include_no_microdata": False,
+                               "kwarg_grid": [{"market": "Region"}]}
+    # cluster.py reads the directory and ignores markers, skips and passes.
+    records = cluster.load_records(str(tmp_path))
+    assert len(records) == 8
+    groups = cluster.cluster(records)
+    assert [(g["check"], g["count"]) for g in groups] == [("build", 2)]
+
+
+def test_rerun_skips_complete_features_and_reruns_the_rest(tmp_path, fake_features):
+    _run_dir(tmp_path)
+    _run_dir(tmp_path)
+    assert fake_features == ["fa_one", "fa_two"]           # nothing re-run
+
+    # A file without its marker is an incomplete feature: rerun, truncated.
+    two = tmp_path / "fa_two.jsonl"
+    two.write_text(two.read_text().splitlines()[0] + "\n")
+    (tmp_path / "fa_one.jsonl.partial").write_text("stale garbage\n")
+    _run_dir(tmp_path, features=("fa_two",))
+    assert fake_features[2:] == ["fa_two"]
+    assert _lines(two)[-1]["status"] == "complete" and len(_lines(two)) == 4
+    assert (tmp_path / "fa_one.jsonl.partial").exists()     # untouched: fa_one complete
+    assert not (tmp_path / "fa_two.jsonl.partial").exists()
+
+
+@pytest.mark.parametrize("change", ["countries", "grid"])
+def test_a_scope_change_reruns_rather_than_skips(tmp_path, fake_features, monkeypatch, change):
+    _run_dir(tmp_path)
+    if change == "countries":
+        _run_dir(tmp_path, countries=["Invented"])
+        assert fake_features[2:] == ["fa_one", "fa_two"]
+    else:
+        monkeypatch.setitem(scan.KWARG_GRID, "fa_one", [{"market": "District"}])
+        _run_dir(tmp_path)
+        assert fake_features[2:] == ["fa_one"]
+
+
+def test_out_mode_is_unchanged(tmp_path, fake_features):
+    out = tmp_path / "results.jsonl"
+    scan.run(["fa_one", "fa_two"], None, {"1", "2"}, None, str(out))
+    statuses = [r["status"] for r in _lines(out)]
+    assert statuses == ["skip", "error", "pass"] * 2       # no completion markers
+    assert not any(p.suffix == ".partial" for p in tmp_path.iterdir())
+
+
+def test_out_and_out_dir_are_exclusive(tmp_path):
+    with pytest.raises(SystemExit):
+        scan.main(["--features", "x", "--out", str(tmp_path / "a"),
+                   "--out-dir", str(tmp_path / "b")])
+
