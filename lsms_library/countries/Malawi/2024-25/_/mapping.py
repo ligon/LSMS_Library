@@ -56,7 +56,7 @@ def shocks(df):
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
 from malawi import CS_24, ihps24_refreshed
-from malawi import shocks as experienced_shocks
+from malawi_shocks import experienced_shocks
 
 from malawi_sample_component import ihs_component, ihps_component
 

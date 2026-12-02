@@ -3470,10 +3470,12 @@ unchanged; the table now carries the answer that keeps the row:
   1972-001) carry no follow-up and are not served.
 - =Rank= is Q2 as 1-3 (=MOST SEVERE= = 1), NA where unranked.  Effects and
   coping are NA on unranked rows because they were not asked.
-- One rule, =tanzania.shocks= in =_/tanzania.py=: the country =df_edit= hook
-  for the 2019-20 and 2020-21 YAML blocks (the served route there: YAML
-  before the wave scripts), and called by all three wave =shocks.py=.  An
-  unknown Q1/Q2 label raises.
+- One rule, =experienced_shocks= in =_/tanzania_shocks.py=, exposed as the
+  country =df_edit= hook =shocks= by =_/mapping.py= for the 2019-20 and
+  2020-21 YAML blocks (the served route there: YAML before the wave
+  scripts), and called by all three wave =shocks.py=.  An unknown Q1/Q2
+  label raises.  It is not in =tanzania.py=, whose bytes the GH #905 digest
+  tests pin.
 
 Measured cold and warm in a private root, keyed against a base
 =44a92158d= build: every base row is kept with its existing columns equal,
