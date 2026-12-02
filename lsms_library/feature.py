@@ -329,6 +329,44 @@ def _required_index_levels(table_name: str) -> list[str]:
     return list(spec) if isinstance(spec, list) else []
 
 
+def _with_market_level(levels: list[str], after_v: bool) -> list[str]:
+    """*levels* with ``m`` added where ``Country._add_market_index`` puts it.
+
+    On a cluster-grain table (``after_v``) that is right after ``v``:
+    ``(t, v, m, ...)`` (GH #1909).  Otherwise ``m`` is appended, the order
+    household tables have always had in a ``Feature`` assembly.
+    """
+    if after_v and "v" in levels:
+        at = levels.index("v") + 1
+        return levels[:at] + ["m"] + levels[at:]
+    return levels + ["m"]
+
+
+def _check_market_grain(df: pd.DataFrame, declared: str, country: str,
+                        table_name: str) -> None:
+    """Refuse a ``market=`` frame whose grain disagrees with the declared one.
+
+    ``Feature`` reads the grain once, from the canonical index (``v`` and no
+    ``i`` is a cluster table); ``Country._add_market_index`` decides per
+    frame.  On a served frame ``i`` means household (``v`` was replaced by
+    ``m``) and ``v`` without ``i`` means cluster (``v`` was kept).  If the two
+    disagree, the frame cannot take the declared shape: it would be dropped
+    by the kept-shape vote under a generic "divergent index" warning, or, with
+    no canonical frame present, win it.  Raising here drops the country with
+    a warning that says why (the per-country catch in ``Feature.__call__``).
+    """
+    names = list(df.index.names)
+    served = ("household" if "i" in names else
+              "cluster" if "v" in names else None)
+    if served is not None and served != declared:
+        raise ValueError(
+            f"market= served {country}'s {table_name} at {served} grain "
+            f"(index {names}), but data_info.yml declares {table_name} "
+            f"{declared}-grain, so it cannot take the declared index "
+            f"(GH #1909). Access it via Country({country!r}).{table_name}"
+            f"(market=...).")
+
+
 def _missing_level_sentinels(table_name: str) -> dict[str, str]:
     """``{canonical level: sentinel value}`` for *table_name*.
 
@@ -1151,8 +1189,10 @@ class Feature:
             ``labels``, ``units``, ``age_cuts``) is forwarded to each country
             (GH #508 -- ``Feature`` mirrors the ``Country`` method interface,
             swapping *waves* -> *countries*).  ``market`` adds an ``m`` index
-            level across countries.  A table-gated option the table does not
-            take (``units=`` on ``shocks``, ``basis=`` off
+            level across countries, in place of ``v`` on a household table and
+            beside ``v`` on a cluster-grain table (``cluster_features``,
+            ``community_prices``; GH #1909).  A table-gated option the table
+            does not take (``units=`` on ``shocks``, ``basis=`` off
             ``food_expenditures``, ...) or an invalid value of one
             (``basis='bogus'``, ``labels=5``) is refused before any country is
             built, with the exception ``Country(...).<table>`` raises (GH
@@ -1237,10 +1277,27 @@ class Feature:
         # and (b) `expected_names` matches the real per-country nlevels, letting the
         # GH#326 set_names restoration fire instead of leaving a trailing unnamed
         # level (issue #511: food_prices(market='Region') -> [..., 's', None]).
+        # EXCEPT on a cluster-grain table (canonical `v` and no `i`:
+        # cluster_features, community_prices), where `v` is the unit and
+        # _add_market_index keeps it (GH #1909).  Dropping it here would make
+        # `v` an undeclared extra level, removed and collapsed to one row per
+        # (t, m) by _harmonize_country_frame.
+        # There `m` goes right after `v`, where Country puts it.  Household
+        # tables keep the order they have always had here (`m` appended).
+        keep_v = "v" in canonical_levels and "i" not in canonical_levels
         if kwargs.get("market") is not None and canonical_levels:
-            canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
+            if not keep_v:
+                canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
             if "m" not in canonical_levels:
-                canonical_levels = canonical_levels + ["m"]
+                canonical_levels = _with_market_level(canonical_levels, keep_v)
+        # This decides the table's grain once, from the declared index;
+        # Country decides it per frame ('v' and no 'i').  A served frame whose
+        # grain disagrees is refused by name in the loop below rather than left
+        # to the kept-shape vote (see _check_market_grain).
+        market_grain = None
+        if kwargs.get("market") is not None and canonical_levels:
+            market_grain = ("cluster" if keep_v else
+                            "household" if "i" in canonical_levels else None)
 
         # Required identity is an opt-in contract, not a new canonical shape.
         # Keep the existing harmonizer and healthy-provider vote unchanged,
@@ -1250,9 +1307,11 @@ class Feature:
                 if CURRENCY_LEVEL not in required_levels:
                     required_levels.append(CURRENCY_LEVEL)
             if kwargs.get("market") is not None:
-                required_levels = [lvl for lvl in required_levels if lvl != "v"]
+                if not keep_v:
+                    required_levels = [lvl for lvl in required_levels if lvl != "v"]
                 if "m" not in required_levels:
-                    required_levels.append("m")
+                    required_levels = _with_market_level(
+                        required_levels, keep_v and "v" in required_levels)
         index_unavailable: dict[str, dict[str, Any]] = {}
 
         def _reject_missing_index(name: str, df: pd.DataFrame,
@@ -1357,6 +1416,8 @@ class Feature:
                         if covered:
                             empty_food_coverage[name] = covered
                     continue
+                if market_grain is not None:
+                    _check_market_grain(df, market_grain, name, self.table_name)
                 if required_levels:
                     # Check before harmonization can project/collapse detail or
                     # fabricate missing levels (ledger1588 §§2–5). Existing

@@ -26,7 +26,7 @@ methods that do accept it, rather than being silently ignored.
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level |
+| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
@@ -36,6 +36,14 @@ methods that do accept it, rather than being silently ignored.
 | `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+
+`market=` depends on the table's unit. On a **household** table (one with an
+`i` level) `m` replaces `v`, inserted after `t`, and its label comes from
+`sample()` first, then from `cluster_features` on `(t, v)`. On a
+**cluster-grain** table (`v` and no `i`: `cluster_features`,
+`community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
+`(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
+neither source can label is kept with `m` NA and reported.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
@@ -63,7 +71,13 @@ waves : list of str, optional
     ``food_acquired`` (GH #1487).
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -167,7 +181,13 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -296,7 +316,13 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -356,7 +382,13 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
