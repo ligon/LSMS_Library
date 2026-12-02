@@ -52,6 +52,7 @@ from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
+from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
 from ._food_expenditure_coverage import (
@@ -121,7 +122,23 @@ def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
     return _attach
 
 
+def _attach_market_fallbacks(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
+    fallbacks = {country: record for attrs in sources
+                 for country, record in attrs.get("market_fallback", {}).items()}
+    if fallbacks:
+        result.attrs["market_fallback"] = fallbacks
+        warnings.warn(
+            f"Market geography is absent for {', '.join(fallbacks)}. Each survey "
+            "uses its own country name as its market. See df.attrs['market_fallback'].",
+            MarketFallbackWarning, stacklevel=4,
+        )
+
+
 _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
+    _AttrsCarrier(
+        "market_fallback", ("market_fallback",), _attach_market_fallbacks,
+        per_country=True,
+    ),
     _AttrsCarrier(
         "population",
         (_population.ATTRS_KEY, _population.ATTRS_RESOLUTION_KEY),
@@ -1362,7 +1379,8 @@ class Feature:
                             f"{self.table_name}: {name}'s method does not accept "
                             f"{key!r}; ignored for this country"
                         )
-                with _coverage_handoff(c if disclose else None) as coverage_slot:
+                with (_coverage_handoff(c if disclose else None) as coverage_slot,
+                      _defer_market_fallback_warning()):
                     if period is None:
                         df = method(**call_kwargs)
                     else:

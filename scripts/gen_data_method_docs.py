@@ -85,7 +85,9 @@ methods that do accept it, rather than being silently ignored.
 **cluster-grain** table (`v` and no `i`: `cluster_features`,
 `community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
 `(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
-neither source can label is kept with `m` NA and reported.
+neither source can label is kept with `m` NA and reported. When no
+geography is available for the request, the country name serves as the
+single market and the fallback is reported in `df.attrs['market_fallback']`.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:

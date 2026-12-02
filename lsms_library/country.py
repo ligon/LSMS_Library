@@ -3380,7 +3380,7 @@ class Country:
         else:
             raise KeyError(f"{year} is not a valid wave for {self.name}")
 
-    def _market_lookup(self, column: str = 'Region') -> pd.DataFrame:
+    def _market_lookup(self, column: str = 'Region') -> pd.DataFrame | None:
         """Return a cached (t, v) -> m mapping derived from cluster_features.
 
         Parameters
@@ -3392,7 +3392,8 @@ class Country:
         Returns
         -------
         pd.DataFrame
-            With columns ``t``, ``v``, ``m``.
+            With columns ``t``, ``v``, ``m``, or None when every wave lacks
+            geography. A failed geography read still raises.
         """
         cache_key = f"_market_lookup_cache_{column}"
         cached = getattr(self, cache_key, None)
@@ -3401,6 +3402,7 @@ class Country:
 
         cf_parts = []
         needs_country_loader = False
+        wave_failure = None
         for wave in self.waves:
             try:
                 w = self[wave]
@@ -3414,6 +3416,7 @@ class Country:
                 if not c.empty:
                     cf_parts.append(c.reset_index())
             except (FileNotFoundError, KeyError, ValueError) as exc:
+                wave_failure = exc
                 # Surface as a warning rather than an info-level log so that
                 # YAML / data-shape config bugs don't silently drop entire
                 # waves from market-keyed lookups.  Pre-2026-05-05 this was a
@@ -3437,12 +3440,14 @@ class Country:
             # result already has categorical mappings; do not apply them twice.
             cf = self.cluster_features().reset_index()
         else:
-            if not cf_parts:
-                raise RuntimeError("cluster_features returned no data for any wave.")
-            cf = pd.concat(cf_parts, ignore_index=True)
+            cf = pd.concat(cf_parts, ignore_index=True) if cf_parts else None
 
-        if cf.empty:
-            raise RuntimeError("cluster_features returned no data for any wave.")
+        if cf is None or cf.empty:
+            if wave_failure is not None or cf_parts:
+                raise RuntimeError(
+                    "cluster_features returned no data for any wave."
+                ) from wave_failure
+            return None
 
         if column not in cf.columns:
             available = [c for c in cf.columns if c not in ('i', 't', 'v')]
@@ -3700,6 +3705,19 @@ class Country:
         idx_names = list(df.index.names)
         flat = df.reset_index()
 
+        def mark_country_market(result):
+            if not result.empty:
+                result.attrs["market_fallback"] = {
+                    "market": self.name, "column": column,
+                }
+                if not _MARKET_FALLBACK_DEFERRED.get():
+                    warnings.warn(
+                        f"{self.name}: market={column!r} has no geography; "
+                        "the whole survey is one market. See df.attrs['market_fallback'].",
+                        MarketFallbackWarning, stacklevel=3,
+                    )
+            return result
+
         def _normalize_v(series):
             """Normalize cluster IDs to strings, stripping .0 from floats."""
             def _norm(x):
@@ -3746,6 +3764,12 @@ class Country:
                 return series.map(_key)
 
             lookup = self._market_lookup(column)
+            if lookup is None:
+                index = idx_names.copy()
+                index.insert(index.index('v') + 1, 'm')
+                result = flat.assign(m=self.name).set_index(index)
+                result.attrs = dict(df.attrs)
+                return mark_country_market(result)
             labels = pd.DataFrame({'_t_key': lookup['t'].astype(str).to_numpy(),
                                    '_v_raw': _raw_v(lookup['v']).to_numpy(),
                                    '_v_key': _cluster_key(lookup['v']).to_numpy(),
@@ -3811,6 +3835,8 @@ class Country:
 
         # --- primary: HH-level lookup from sample() on (i, t) ---
         flat['m'] = pd.NA
+        sample_labels = None
+        sample_read_failed = False
         if 'sample' in self.data_scheme:
             try:
                 s = self.sample()
@@ -3828,8 +3854,10 @@ class Country:
                     f"({type(exc).__name__}: {exc}).",
                     SampleUnavailableWarning, stacklevel=2)
                 s = None
+                sample_read_failed = True
             if isinstance(s, pd.DataFrame) and column in s.columns:
-                hh_lookup = s[column].rename('m_hh')
+                sample_labels = s[column]
+                hh_lookup = sample_labels.rename('m_hh')
                 if 'v' in hh_lookup.index.names:
                     hh_lookup = hh_lookup.droplevel('v')
                 hh_lookup = hh_lookup[~hh_lookup.index.duplicated(keep='first')]
@@ -3843,7 +3871,12 @@ class Country:
 
         # --- fallback: cluster-level lookup on (t, v) for still-missing m ---
         missing = flat['m'].isna()
-        if missing.any():
+        lookup = self._market_lookup(column) if missing.any() else None
+        country_market = (missing.any() and lookup is None and not sample_read_failed
+                          and (sample_labels is None or not sample_labels.notna().any()))
+        if country_market:
+            flat['m'] = self.name
+        elif lookup is not None:
             # Ensure v is available for the cluster-level merge.
             if 'v' not in flat.columns:
                 if 'sample' in self.data_scheme:
@@ -3869,7 +3902,7 @@ class Country:
                         f"cluster-level fallback on {self.name}"
                     )
             if 'v' in flat.columns:
-                lookup = self._market_lookup(column).copy()
+                lookup = lookup.copy()
                 flat['t'] = flat['t'].astype(str)
                 flat['v'] = _normalize_v(flat['v'])
                 lookup['t'] = lookup['t'].astype(str)
@@ -3908,7 +3941,7 @@ class Country:
         # costs nothing now; removing it would re-arm the `id_converted`
         # double-walk the moment this grows a second input.
         result.attrs = dict(df.attrs)
-        return result
+        return mark_country_market(result) if country_market else result
 
     def _report_unlabelled_markets(self, flat: pd.DataFrame,
                                    unlabelled: pd.Series, *, column: str,
@@ -8664,7 +8697,9 @@ class Country:
                 "    cluster-grain table (``v`` and no ``i``, e.g.\n",
                 "    cluster_features, community_prices) ``v`` is kept and\n",
                 "    ``m`` is added beside it, labelled from cluster_features\n",
-                "    on ``(t, v)``.\n",
+                "    on ``(t, v)``. If there is no market geography, the\n",
+                "    country name serves as the market. The result records\n",
+                "    that fallback in ``df.attrs['market_fallback']``.\n",
                 "labels : str or dict, optional\n",
                 "    **Scalar form** -- label column to use for the ``j`` index\n",
                 "    on derived food tables (food_expenditures,\n",
@@ -9841,6 +9876,23 @@ def merge_label_pass_through_reports(sources) -> dict:
         if isinstance(per_country, Mapping):
             merged.update(per_country)
     return merged
+
+
+class MarketFallbackWarning(UserWarning):
+    """A market-keyed result uses the survey-country name as its market."""
+
+
+_MARKET_FALLBACK_DEFERRED = ContextVar("lsms_market_fallback_deferred", default=False)
+
+
+@contextmanager
+def _defer_market_fallback_warning():
+    """Let Feature report its retained fallback countries together."""
+    token = _MARKET_FALLBACK_DEFERRED.set(True)
+    try:
+        yield
+    finally:
+        _MARKET_FALLBACK_DEFERRED.reset(token)
 
 
 class SampleUnavailableWarning(UserWarning):
