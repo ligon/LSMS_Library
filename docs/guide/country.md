@@ -52,6 +52,8 @@ recent = uga.food_expenditures(waves=['2018-19', '2019-20'])
 
 In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units='kgprice')`) `waves=` selects what is served, not what the kg factors are estimated from: they read every wave, so the result is the all-waves result restricted to those waves. That read costs what an all-waves read costs, and on a cold cache it builds every wave of `food_acquired`.
 
+The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:
