@@ -1,26 +1,30 @@
-"""GH #1829: a cold Nigeria post-planting housing request is its own typed empty.
+"""GH #1829: a cold request for logical visits that all prove empty is that typed empty.
 
-Ruling (option B, @ligon 2026-12-01).  The W1 housing script writes only
-post-harvest ``2011Q1`` rows into the shared ``2010-11`` folder, so the
-post-planting visit ``2010Q3`` has none.  Before the fix a cold
-``housing(waves=['2010Q3'])`` sent that zero to the per-wave legacy fallback,
-whose Make targets include the country rule ``$(VAR_DIR)/housing.parquet``:
-every folder was built, an unavailable W2 input failed the W1-only request,
-and with every input present the request published other visits' rows under
-a manifest naming only ``2010Q3``.
+Ruling (option B, @ligon 2026-12-01; strict form the same day).  The Nigeria
+W1 housing script writes only post-harvest ``2011Q1`` rows into the shared
+``2010-11`` folder, so the post-planting visit ``2010Q3`` has none.  Before the
+fix a cold ``housing(waves=['2010Q3'])`` sent that zero to the per-wave legacy
+fallback, whose Make targets include the country rule
+``$(VAR_DIR)/housing.parquet``: every folder was built, an unavailable W2 input
+failed the W1-only request, and with every input present the request
+published other visits' rows under a manifest naming only ``2010Q3``.
 
 Now the visit's own wave script runs once, the output this invocation owns
 (the #1748 handoff) proves the visit's slice empty, and that typed empty is
-served with no builder and no write.  A configured stage still wins, a real
-producer failure still raises, a positive or mixed request hands the same
-output to the ordinary builder (one W1 run), and a covered warm cache is
-served as before.
+served with no builder and no write -- but only when EVERY requested visit
+proves empty.  Positive, mixed and refused requests take the ordinary route,
+reading the bytes the proof already produced (one producer run).  A
+configured stage still wins, a real producer failure still raises, and a
+covered warm cache is served as before.
 
-The fixture style is the #1824 regression test's: the real Nigeria metadata,
+The fixture style is the #1824 regression test's: the real country metadata,
 wave and country scripts, Makefile, Country/Wave path and GNU Make run on
-invented in-tree sources under a private countries root.  Every wave's cover
-and roster exists because the Country path joins ``v`` from an all-wave
-``sample`` (#1897, documented, not changed).  No survey data are read.
+invented in-tree sources under a private countries root.  Producer runs are
+counted by a line prepended to each copied script, so a ``make`` that finds
+its target up to date is not a run.  Nigeria's cases keep every wave's cover
+and roster because the Country path joins ``v`` from an all-wave ``sample``
+(#1897, documented, not changed); the Tanzania and GhanaAHIES cases replace
+that join with the identity instead.  No survey data are read.
 """
 from contextlib import nullcontext
 import importlib.util
@@ -28,6 +32,7 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
+import textwrap
 from types import SimpleNamespace
 
 import numpy as np
@@ -46,7 +51,8 @@ pytestmark = pytest.mark.skipif(
     reason='requires POSIX GNU Make',
 )
 
-SOURCE = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Nigeria'
+COUNTRIES = Path(__file__).resolve().parents[1] / 'lsms_library/countries'
+SOURCE = COUNTRIES / 'Nigeria'
 _spec = importlib.util.spec_from_file_location('_gh1829_nigeria', SOURCE / '_/nigeria.py')
 NIGERIA = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(NIGERIA)
@@ -71,6 +77,12 @@ ROOF, FLOOR = (1, 2, 1), (2, 1, 1)
 #: ``categorical_mapping.org`` Roof/Floor tables (Grass -> Thatch, ...).
 W1_ROOF = {1: 'Iron Sheets', 2: 'Thatch'}
 W1_FLOOR = {1: 'Cement', 2: 'Earth'}
+RUN_LOG = 'GH1829_RUN_LOG'
+#: Prepended to each copied producer script: one line per actual execution,
+#: naming the folder it ran in (the country script logs its country).
+LOGGER = (f"import os as _gh1829_os, pathlib as _gh1829_path\n"
+          f"with open(_gh1829_os.environ['{RUN_LOG}'], 'a') as _gh1829_log:\n"
+          f"    _gh1829_log.write(_gh1829_path.Path.cwd().parent.name + '\\n')\n")
 
 
 def location(members=1):
@@ -149,150 +161,159 @@ def served(frame):
     return _plain(flat)
 
 
-def folder_of(run):
-    """The physical folder a housing producer run builds, or 'country'."""
-    kind, target = run
-    path = Path(target)
-    if kind == 'make' and path.parent.name != '_':
-        return 'country'                       # .../var/housing.parquet
-    folder = path.parent.parent.name
-    return 'country' if folder == 'Nigeria' else folder
+def proven(frame):
+    """Was this frame answered by the proven-empty route (an unstored answer)?"""
+    return frame.attrs.get(C._CONSTRUCTED_EMPTY_ATTR) is True
 
 
-@pytest.fixture
-def nigeria(tmp_path, monkeypatch):
-    root, data = tmp_path / 'countries', tmp_path / 'data'
-    target = root / 'Nigeria'
-    ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '*.parquet')
-    shutil.copytree(SOURCE / '_', target / '_', ignore=ignore)
-    for folder in NIGERIA.Waves:
-        shutil.copytree(SOURCE / folder / '_', target / folder / '_', ignore=ignore)
+class Harness:
+    """A private copy of one country's metadata and scripts, with invented data."""
 
-    monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(root))
-    monkeypatch.setenv('LSMS_DATA_DIR', str(data))
-    monkeypatch.setenv('LSMS_ALLOW_INTREE_SOURCES', '1')
-    monkeypatch.setenv('LSMS_SKIP_AUTH', '1')
-    monkeypatch.setenv('LSMS_BUILD_WORKERS', '1')
-    monkeypatch.setenv('LSMS_ISSUES_LOG', str(tmp_path / 'issues.log'))
-    monkeypatch.setenv('PYTHONDONTWRITEBYTECODE', '1')
-    monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
-    monkeypatch.delenv('LSMS_BUILD_BACKEND', raising=False)
-    monkeypatch.delenv('VAR_DIR', raising=False)
-    countries_root.cache_clear()
-    data_root.cache_clear()
-    C._REBUILD_HISTORY.clear()
+    def __init__(self, tmp_path, monkeypatch, name, table, folders):
+        self.root = tmp_path / 'countries'
+        self.data = tmp_path / 'data'
+        self.target = self.root / name
+        self.name, self.table, self.monkeypatch = name, table, monkeypatch
+        self.log = tmp_path / 'runs.log'
+        ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '*.parquet')
+        shutil.copytree(COUNTRIES / name / '_', self.target / '_', ignore=ignore)
+        for folder in folders:
+            shutil.copytree(COUNTRIES / name / folder / '_', self.target / folder / '_',
+                            ignore=ignore)
+        for script in [self.target / '_' / f'{table}.py',
+                       *(self.target / f / '_' / f'{table}.py' for f in folders)]:
+            if script.exists():
+                self.prepend(script, '')
 
-    commands = []
-    original_run = subprocess.run
+        monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(self.root))
+        monkeypatch.setenv('LSMS_DATA_DIR', str(self.data))
+        monkeypatch.setenv('LSMS_ALLOW_INTREE_SOURCES', '1')
+        monkeypatch.setenv('LSMS_SKIP_AUTH', '1')
+        monkeypatch.setenv('LSMS_BUILD_WORKERS', '1')
+        monkeypatch.setenv('LSMS_ISSUES_LOG', str(tmp_path / 'issues.log'))
+        monkeypatch.setenv('PYTHONDONTWRITEBYTECODE', '1')
+        monkeypatch.setenv(RUN_LOG, str(self.log))
+        monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
+        monkeypatch.delenv('LSMS_BUILD_BACKEND', raising=False)
+        monkeypatch.delenv('VAR_DIR', raising=False)
+        countries_root.cache_clear()
+        data_root.cache_clear()
+        C._REBUILD_HISTORY.clear()
+        self.cache = self.data / name / 'var' / f'{table}.parquet'
+        self.start = 0
 
-    def spy(cmd, *args, **kwargs):
-        commands.append([str(part) for part in cmd])
-        return original_run(cmd, *args, **kwargs)
+    def prepend(self, script, head='', tail=''):
+        """Re-write a copied producer: run logger, then *head*, original, *tail*."""
+        text = script.read_text()
+        if text.startswith(LOGGER):
+            text = text[len(LOGGER):]
+        script.write_text(LOGGER + head + text + tail)
 
-    monkeypatch.setattr(subprocess, 'run', spy)
-
-    def write(folder, relative, frame, labels=None):
-        path = target / folder / 'Data' / relative
+    def write(self, folder, relative, frame, labels=None):
+        path = self.target / folder / 'Data' / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_stata(path, write_index=False, version=118, value_labels=labels)
 
-    class Fixture:
-        cache = data / 'Nigeria/var/housing.parquet'
-
-        def survey(self, missing=()):
-            """Every wave's sample inputs and every housing input but *missing*."""
-            for folder in NIGERIA.Waves:
-                for relative, (frame, labels) in cover_files(folder).items():
-                    write(folder, relative, frame, labels)
-                if folder not in missing:
-                    relative, frame, labels = housing_file(folder)
-                    write(folder, relative, frame, labels)
-
-        def repo(self, route):
-            if route == 'no_stage':
-                class NoStageRepo:
-                    def __init__(self, *args, **kwargs):
-                        pass
-
-                    def close(self):
-                        pass
-
-                monkeypatch.setattr(C, 'Repo', NoStageRepo)
-                monkeypatch.setattr(C.Country, '_resolve_materialize_stages',
-                                    lambda *args: [])
-            else:
-                def missing(*args, **kwargs):
-                    raise C.DvcException('invented unavailable repo')
-                monkeypatch.setattr(C, 'Repo', missing)
-
-        def stage(self, frame):
-            """A configured, clean DVC stage that owns the PP visit's output."""
-            path = tmp_path / 'stages' / 'housing_pp.parquet'
-            path.parent.mkdir(parents=True)
-            L.to_parquet(frame, path, absolute_path=True)
-            info = SimpleNamespace(stage_ref='dvc.yaml:housing_pp', fmt='parquet',
-                                   wave=PP, output_path=path)
-            stage = SimpleNamespace(addressing=info.stage_ref,
-                                    status=lambda **kw: {}, reproduce=lambda: None)
-
-            class StageRepo:
-                lock = nullcontext()
-                stage = SimpleNamespace(load_one=lambda *args: stage)
-
+    def repo(self, route='no_repo'):
+        if route == 'no_stage':
+            class NoStageRepo:
                 def __init__(self, *args, **kwargs):
                     pass
 
                 def close(self):
                     pass
 
-            def resolve(country, method, waves):
-                # The real resolver is all-or-none per request (country.py).
-                return [info] if method == 'housing' and list(map(str, waves)) == [PP] else []
+            self.monkeypatch.setattr(C, 'Repo', NoStageRepo)
+            self.monkeypatch.setattr(C.Country, '_resolve_materialize_stages',
+                                     lambda *args: [])
+        else:
+            def missing(*args, **kwargs):
+                raise C.DvcException('invented unavailable repo')
+            self.monkeypatch.setattr(C, 'Repo', missing)
 
-            monkeypatch.setattr(C, 'Repo', StageRepo)
-            monkeypatch.setattr(C.Country, '_resolve_materialize_stages', resolve)
+    def country(self, **attrs):
+        country = C.Country(self.name, preload_panel_ids=False)
+        for key, value in attrs.items():
+            setattr(country, key, value)
+        return country
 
-        def country(self):
-            return C.Country('Nigeria', preload_panel_ids=False)
+    def request(self, waves, **attrs):
+        self.start = len(self.all_runs())
+        return getattr(self.country(**attrs), self.table)(waves=waves)
 
-        start = 0
+    def all_runs(self):
+        return self.log.read_text().split() if self.log.exists() else []
 
-        def request(self, waves):
-            self.start = len(commands)
-            return self.country().housing(waves=waves)
+    def runs(self):
+        """Producer scripts actually executed by the last request, by folder."""
+        return self.all_runs()[self.start:]
 
-        def runs(self):
-            """Housing producer runs of the last request: (kind, target).
+    def outputs(self):
+        return sorted(p.relative_to(self.data).as_posix()
+                      for p in self.data.rglob(f'{self.table}.parquet'))
 
-            A ``make -n`` dry run executes no recipe and is not a run."""
-            out = []
-            for cmd in commands[self.start:]:
-                if Path(cmd[0]).name == 'make':
-                    if cmd[-1].endswith('housing.parquet') and '-n' not in cmd:
-                        out.append(('make', cmd[-1]))
-                elif len(cmd) > 1 and Path(cmd[1]).name == 'housing.py':
-                    out.append(('python', cmd[1]))
-            return out
+    def coverage(self):
+        return read_parquet_cache_waves(self.cache) if self.cache.exists() else None
 
-        def outputs(self):
-            return sorted(p.relative_to(data).as_posix()
-                          for p in data.rglob('housing.parquet'))
+    def handoffs(self):
+        return list(self.data.rglob(f'{L._WAVE_HANDOFF_PREFIX}*'))
 
-        def coverage(self):
-            return read_parquet_cache_waves(self.cache) if self.cache.exists() else None
 
-        def handoffs(self):
-            return list(data.rglob(f'{L._WAVE_HANDOFF_PREFIX}*'))
+class NigeriaHousing(Harness):
+    def __init__(self, tmp_path, monkeypatch):
+        super().__init__(tmp_path, monkeypatch, 'Nigeria', 'housing', list(NIGERIA.Waves))
+        self.tmp_path = tmp_path
 
-    yield Fixture()
+    def survey(self, missing=()):
+        """Every wave's sample inputs and every housing input but *missing*."""
+        for folder in NIGERIA.Waves:
+            for relative, (frame, labels) in cover_files(folder).items():
+                self.write(folder, relative, frame, labels)
+            if folder not in missing:
+                relative, frame, labels = housing_file(folder)
+                self.write(folder, relative, frame, labels)
+
+    def script(self, folder):
+        return self.target / folder / '_' / 'housing.py'
+
+    def stage(self, frame):
+        """A configured, clean DVC stage that owns the PP visit's output."""
+        path = self.tmp_path / 'stages' / 'housing_pp.parquet'
+        path.parent.mkdir(parents=True)
+        L.to_parquet(frame, path, absolute_path=True)
+        info = SimpleNamespace(stage_ref='dvc.yaml:housing_pp', fmt='parquet',
+                               wave=PP, output_path=path)
+        stage = SimpleNamespace(addressing=info.stage_ref,
+                                status=lambda **kw: {}, reproduce=lambda: None)
+
+        class StageRepo:
+            lock = nullcontext()
+            stage = SimpleNamespace(load_one=lambda *args: stage)
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def close(self):
+                pass
+
+        def resolve(country, method, waves):
+            # The real resolver is all-or-none per request (country.py).
+            return [info] if method == 'housing' and list(map(str, waves)) == [PP] else []
+
+        self.monkeypatch.setattr(C, 'Repo', StageRepo)
+        self.monkeypatch.setattr(C.Country, '_resolve_materialize_stages', resolve)
+
+
+@pytest.fixture
+def nigeria(tmp_path, monkeypatch):
+    yield NigeriaHousing(tmp_path, monkeypatch)
     countries_root.cache_clear()
     data_root.cache_clear()
 
 
-def assert_one_w1_run(nigeria):
-    """Exactly one W1 housing producer run, and no W2 or country build."""
-    assert [folder_of(r) for r in nigeria.runs()] == [W1], nigeria.runs()
-
+# ---------------------------------------------------------------------------
+# Nigeria housing: the reproduced defect and the ruling's conditions
+# ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('route', ['no_stage', 'no_repo'])
 @pytest.mark.parametrize('w2', ['unavailable', 'available'])
@@ -302,8 +323,8 @@ def test_cold_pp_visit_is_its_typed_empty_and_is_never_stamped(nigeria, route, w
 
     pp = nigeria.request([PP])
 
-    assert len(pp) == 0
-    assert_one_w1_run(nigeria)
+    assert len(pp) == 0 and proven(pp)
+    assert nigeria.runs() == [W1]
     assert not nigeria.cache.exists()          # served, not stamped
     assert not [p for p in nigeria.outputs() if W2 in p]
     assert not nigeria.handoffs() and C._PROVEN_WAVE_OUTPUTS.get() is None
@@ -311,13 +332,13 @@ def test_cold_pp_visit_is_its_typed_empty_and_is_never_stamped(nigeria, route, w
     # Not cached, so a repeat is proved again from its own single W1 run.
     again = nigeria.request([PP])
     pd.testing.assert_frame_equal(again, pp)
-    assert_one_w1_run(nigeria)
+    assert nigeria.runs() == [W1]
     assert not nigeria.cache.exists()
 
     # The positive visit: its own rows from one W1 run, stamped with only itself.
     ph = nigeria.request([PH])
     pd.testing.assert_frame_equal(served(ph), oracle())
-    assert_one_w1_run(nigeria)
+    assert nigeria.runs() == [W1]
     assert nigeria.coverage() == [PH]
     # The proven empty is the positive frame's own typed zero-row slice.
     pd.testing.assert_frame_equal(pp, ph.iloc[:0])
@@ -325,7 +346,7 @@ def test_cold_pp_visit_is_its_typed_empty_and_is_never_stamped(nigeria, route, w
     # A later PP request beside that cache leaves its bytes and manifest alone.
     before = nigeria.cache.read_bytes()
     pd.testing.assert_frame_equal(nigeria.request([PP]), pp)
-    assert_one_w1_run(nigeria)
+    assert nigeria.runs() == [W1]
     assert nigeria.cache.read_bytes() == before
 
 
@@ -340,25 +361,40 @@ def test_other_housing_visits_need_only_their_own_folder(nigeria, visit, folder)
 
     result = nigeria.request([visit])
 
-    assert len(result) == 0
-    assert [folder_of(r) for r in nigeria.runs()] == [folder], nigeria.runs()
+    assert len(result) == 0 and proven(result)
+    assert nigeria.runs() == [folder]
     assert not nigeria.cache.exists()
 
 
-def test_mixed_request_hands_one_w1_output_to_the_builder(nigeria):
+def test_mixed_request_keeps_the_ordinary_route_with_one_w1_run(nigeria, monkeypatch):
+    """Strict option B: a mixed request is not narrowed.  As on development it
+    runs W1 once, needs no W2, stamps both visits and then stays warm -- even
+    while every housing producer is refused (reviewer probe repeat_unavail)."""
     nigeria.survey(missing=(W2,))
     nigeria.repo('no_repo')
 
     both = nigeria.request([PP, PH])
 
     pd.testing.assert_frame_equal(served(both), oracle())
-    assert_one_w1_run(nigeria)
-    assert nigeria.coverage() == [PH]           # the proven PP visit is not claimed
+    assert not proven(both)
+    assert nigeria.runs() == [W1]
+    assert nigeria.coverage() == [PP, PH]
     assert not nigeria.handoffs()
 
-    # The same coverage now serves the positive visit warm, with no producer.
-    pd.testing.assert_frame_equal(served(nigeria.request([PH])), oracle())
-    assert nigeria.runs() == []
+    allowed = subprocess.run
+
+    def refuse(cmd, *args, **kwargs):
+        argv = [str(part) for part in cmd]
+        if any('housing' in part for part in argv) and '-n' not in argv:
+            raise subprocess.CalledProcessError(2, cmd, 'invented: producer unavailable')
+        return allowed(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, 'run', refuse)
+    for waves in ([PP, PH], [PP], [PH]):
+        again = nigeria.request(waves)
+        assert nigeria.runs() == [], waves
+        assert len(again) == (0 if waves == [PP] else 3)
+    pd.testing.assert_frame_equal(served(nigeria.request([PP, PH])), oracle())
 
 
 def test_configured_stage_outranks_the_proof(nigeria):
@@ -383,7 +419,7 @@ def test_w1_producer_failure_raises_without_w2_or_output(nigeria, visit):
     with pytest.raises(subprocess.CalledProcessError):
         nigeria.request([visit])
 
-    assert_one_w1_run(nigeria)
+    assert nigeria.runs() == [W1]
     assert nigeria.outputs() == []
     assert not nigeria.handoffs()
 
@@ -392,9 +428,8 @@ def test_covered_warm_cache_is_served_without_a_producer(nigeria):
     nigeria.survey(missing=(W2,))
     nigeria.repo('no_repo')
     country = nigeria.country()
-    warm = oracle().iloc[:1]
     nigeria.cache.parent.mkdir(parents=True)
-    L.to_parquet(warm, nigeria.cache, absolute_path=True,
+    L.to_parquet(oracle().iloc[:1], nigeria.cache, absolute_path=True,
                  cache_hash=country._table_cache_hash('housing', list(country.waves)),
                  cache_waves=list(country.waves))
     before = nigeria.cache.read_bytes()
@@ -404,6 +439,25 @@ def test_covered_warm_cache_is_served_without_a_producer(nigeria):
     assert len(nigeria.request([PH])) == 1
     assert nigeria.runs() == []
     assert nigeria.cache.read_bytes() == before
+
+
+@pytest.mark.parametrize('assume', [False, True])
+def test_hash_fresh_cache_without_manifest_is_served_warm(nigeria, assume):
+    """A hash-fresh country cache with no #891 manifest covers every wave by the
+    gate's legacy rule, with or without ``assume_cache_fresh`` (reviewer probe
+    fresh_no_manifest); no producer runs even though W1's input is missing."""
+    nigeria.survey(missing=(W1,))
+    nigeria.repo('no_repo')
+    country = nigeria.country()
+    nigeria.cache.parent.mkdir(parents=True)
+    L.to_parquet(oracle().iloc[:1], nigeria.cache, absolute_path=True,
+                 cache_hash=country._table_cache_hash('housing', list(country.waves)))
+    assert nigeria.coverage() is None
+
+    result = nigeria.request([PP], assume_cache_fresh=assume)
+
+    assert len(result) == 0 and not proven(result)
+    assert nigeria.runs() == []
 
 
 def test_explicit_make_backend_keeps_its_whole_country_contract(nigeria, monkeypatch):
@@ -420,6 +474,159 @@ def test_explicit_make_backend_keeps_its_whole_country_contract(nigeria, monkeyp
     assert Path(failure.value.cmd[-1]).parent.parent.name == W2
     assert not nigeria.cache.exists()
 
+
+# ---------------------------------------------------------------------------
+# The issue's acceptance cases: each is refused as proof and falls back to the
+# ordinary route (the reviewer's probes).  ``proven`` is False on every answer.
+# ---------------------------------------------------------------------------
+
+_REWRITE = textwrap.dedent('''
+    import pandas as _gh_pd
+    from lsms_library.local_tools import to_parquet as _gh_to, get_dataframe as _gh_get
+    from lsms_library.paths import data_root as _gh_root
+    _gh_out = _gh_get(str(_gh_root('Nigeria') / '2010-11' / '_' / 'housing.parquet')).reset_index()
+    ''')
+FAULTS = {
+    # exit 0 without writing the managed output
+    'exit0_nowrite': ('import sys as _gh_sys; _gh_sys.exit(0)\n', ''),
+    # writes its output, then fails
+    'fail_after_write': ('', '\nimport sys as _gh_sys; _gh_sys.exit(3)\n'),
+    # a row belonging to another folder's visit
+    'foreign_rows': ('', _REWRITE + textwrap.dedent('''
+        _gh_x = _gh_out.iloc[:1].copy(); _gh_x['t'] = '2012Q3'
+        _gh_to(_gh_pd.concat([_gh_out, _gh_x]).set_index(['t', 'i']), 'housing.parquet')
+        ''')),
+    # a declared required column missing
+    'wrong_schema': ('', _REWRITE + textwrap.dedent('''
+        _gh_to(_gh_out.drop(columns=['Roof']).set_index(['t', 'i']), 'housing.parquet')
+        ''')),
+}
+
+
+@pytest.mark.parametrize('fault', sorted(FAULTS))
+def test_acceptance_faults_are_not_proof(nigeria, fault):
+    nigeria.survey()
+    nigeria.repo('no_repo')
+    nigeria.prepend(nigeria.script(W1), *FAULTS[fault])
+
+    if fault == 'fail_after_write':
+        # A failed producer raises before any builder runs: one run, nothing else.
+        with pytest.raises(subprocess.CalledProcessError):
+            nigeria.request([PP])
+        assert nigeria.runs() == [W1]
+        assert not nigeria.cache.exists() and not nigeria.handoffs()
+        return
+    if fault == 'exit0_nowrite':
+        # No owned output: the ordinary route descends to the country
+        # compiler, which cannot find W1's output, as on development.
+        with pytest.raises(subprocess.CalledProcessError):
+            nigeria.request([PP])
+        assert 'Nigeria' in nigeria.runs()
+        assert not nigeria.cache.exists()
+        return
+    # Refused rows or schema: the ordinary route answers, stamping PP as it does.
+    result = nigeria.request([PP])
+    assert not proven(result)
+    assert 'Nigeria' in nigeria.runs()
+    assert nigeria.coverage() == [PP]
+
+
+def test_acceptance_incumbent_output_is_not_proof(nigeria):
+    """An earlier good W1 output is on disk; now W1 exits 0 writing nothing."""
+    nigeria.survey()
+    nigeria.repo('no_repo')
+    nigeria.request([PH])
+    nigeria.cache.unlink()                      # cold country tier; wave file kept
+    assert (nigeria.data / 'Nigeria' / W1 / '_' / 'housing.parquet').exists()
+    nigeria.prepend(nigeria.script(W1), *FAULTS['exit0_nowrite'])
+
+    with pytest.raises(subprocess.CalledProcessError):
+        nigeria.request([PP])
+
+    assert nigeria.runs()[0] == W1 and 'Nigeria' in nigeria.runs()
+    assert not nigeria.cache.exists()
+
+
+# ---------------------------------------------------------------------------
+# The rule is general: one Tanzania and one GhanaAHIES shared-folder table
+# ---------------------------------------------------------------------------
+
+def _no_sample_join(monkeypatch):
+    # The all-wave `sample` join (#1897) is a separate, unchanged route; these
+    # fixtures carry no covers for it.
+    monkeypatch.setattr(C.Country, '_join_v_from_sample', lambda self, df: df)
+
+
+@pytest.fixture
+def tanzania(tmp_path, monkeypatch):
+    """Tanzania food_coping: the ``2008-15`` folder carries four logical visits;
+    the invented UPD file has round 2 (``2010-11``) only."""
+    h = Harness(tmp_path, monkeypatch, 'Tanzania', 'food_coping',
+                ['2008-15', '2019-20', '2020-21'])
+    frame = pd.DataFrame({'round': np.full(3, 2, dtype='int8'),
+                          'r_hhid': ['0101-001', '0101-002', '0102-001']})
+    for n in range(1, 9):
+        frame[f'hh_02_{n}'] = np.array([n % 8, (n + 1) % 8, 0], dtype='float64')
+    h.write('2008-15', 'upd4_hh_h.dta', frame)
+    h.repo('no_repo')
+    _no_sample_join(monkeypatch)
+    yield h
+    countries_root.cache_clear()
+    data_root.cache_clear()
+
+
+def test_tanzania_logical_visits(tanzania):
+    empty = tanzania.request(['2008-09'])
+    assert len(empty) == 0 and proven(empty)
+    assert tanzania.runs() == ['2008-15']
+    assert not tanzania.cache.exists()
+
+    positive = tanzania.request(['2010-11'])
+    assert not proven(positive)
+    assert set(positive.index.get_level_values('t')) == {'2010-11'}
+    assert set(positive.index.get_level_values('i')) == {'0101-001', '0101-002', '0102-001'}
+    assert tanzania.runs() == ['2008-15']
+    assert tanzania.coverage() == ['2010-11']
+
+
+@pytest.fixture
+def ghana(tmp_path, monkeypatch):
+    """GhanaAHIES food_security: four quarters share each year folder; the
+    invented 2022 file has first-quarter households only."""
+    h = Harness(tmp_path, monkeypatch, 'GhanaAHIES', 'food_security',
+                ['2022', '2023', '2024'])
+    frame = pd.DataFrame({'cluster': np.array([101, 101, 102], dtype='int16'),
+                          'HholdID': np.array([1, 2, 1], dtype='int16'),
+                          'quarter': ['2022Q1'] * 3})
+    labels = {}
+    for n in range(1, 9):
+        frame[f's5q{n}'] = np.array([1, 2, 1], dtype='int8')
+        labels[f's5q{n}'] = {1: 'Yes', 2: 'No'}
+    h.write('2022', '2022 AHIES Q1-Q4_SEC567_edt.dta', frame, labels)
+    h.repo('no_repo')
+    _no_sample_join(monkeypatch)
+    yield h
+    countries_root.cache_clear()
+    data_root.cache_clear()
+
+
+def test_ghana_ahies_logical_visits(ghana):
+    empty = ghana.request(['2022Q2'])
+    assert len(empty) == 0 and proven(empty)
+    assert ghana.runs() == ['2022']
+    assert not ghana.cache.exists()
+
+    positive = ghana.request(['2022Q1'])
+    assert not proven(positive)
+    assert sorted(positive.index.get_level_values('i')) == ['101-1', '101-2', '102-1']
+    assert set(positive.index.get_level_values('t')) == {'2022Q1'}
+    assert ghana.runs() == ['2022']
+    assert ghana.coverage() == ['2022Q1']
+
+
+# ---------------------------------------------------------------------------
+# The route moves no cache hash, and hands the builder a path, never a frame
+# ---------------------------------------------------------------------------
 
 def test_the_route_is_outside_every_build_fingerprint():
     """The new route moves no cache hash: none of it is fingerprint text."""
@@ -438,3 +645,25 @@ def test_the_route_is_outside_every_build_fingerprint():
                'lsms_library.country.Country.test_all_data_schemes',
                'lsms_library.country.Wave._fresh_script_parquet'}
     assert not (route | callers) & names
+
+
+def test_handoff_gives_grab_data_a_path_and_restores_an_evicted_output(tmp_path):
+    """The builder decodes the handed file with grab_data's own (fingerprinted)
+    reader, so no cached byte depends on the excluded proof code; an output the
+    builder's eviction removed is put back as the producer left it."""
+    retained = tmp_path / 'held' / 'facts.parquet'
+    retained.parent.mkdir()
+    L.to_parquet(pd.DataFrame({'x': [1.0]}, index=pd.Index(['a'], name='i')),
+                 retained, absolute_path=True)
+    public = tmp_path / 'facts.parquet'
+    token = C._PROVEN_WAVE_OUTPUTS.set({('Land', 'facts', str(public)): retained})
+    try:
+        assert C._handed_wave_output('Land', 'other', [public]) is None
+        assert C._handed_wave_output('Land', 'facts', [public]) == (retained, None, False)
+        assert public.read_bytes() == retained.read_bytes()
+        public.write_bytes(b'another writer')          # never replaced
+        C._handed_wave_output('Land', 'facts', [public])
+        assert public.read_bytes() == b'another writer'
+    finally:
+        C._PROVEN_WAVE_OUTPUTS.reset(token)
+    assert C._handed_wave_output('Land', 'facts', [public]) is None

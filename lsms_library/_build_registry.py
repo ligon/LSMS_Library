@@ -153,12 +153,13 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.country.Country._read_assumed_fresh_cache",
     # GH #1829 (ruling 2026-12-01, option B): the proven-empty visit route.
     # It runs before and around the unchanged orchestrator, never inside it:
-    # it decides which requested visits the builder is asked for, answers a
-    # visit whose own wave script produced zero rows for it with a marked
-    # constructed empty that no writer stores, and hands that script's own
-    # bytes to the script-path read gate above.  The slice, index
-    # normalisation and finalizer it applies are the builder's own, still
-    # fingerprinted at their build-path call sites.  None of these is reached
+    # it decides whether a request whose every visit's own wave script wrote
+    # zero rows for it is answered with a marked constructed empty that no
+    # writer stores, and otherwise hands that script's retained file (a path,
+    # never a decoded frame) to the script-path read gate above, where
+    # grab_data decodes it.  The slice, index normalisation and finalizer it
+    # applies are the builder's own, still fingerprinted at their build-path
+    # call sites.  None of these is reached
     # by the walk today (they are called from Country.__getattr__ and the
     # excluded _fresh_script_parquet); listed so a future call from build
     # code cannot fold the route into every hash.

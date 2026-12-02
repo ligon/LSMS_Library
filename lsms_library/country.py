@@ -61,6 +61,7 @@ from .local_tools import (
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
+    _tmp_sibling,
     source_tier,
     _collect_file_paths_from_block,
 )
@@ -327,34 +328,64 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
 
 
 # GH #1829 (ruling 2026-12-01, option B): the wave outputs one public table
-# request has already produced and validated for its proven-empty check, keyed
-# on ``(country, table, absolute managed wave output)`` and holding
-# ``(retained private copy, decoded frame)``.  Set only for the duration of
-# :meth:`Country._serve_with_proven_empty_visits`; read only by the excluded
+# request has already produced for its proven-empty check, keyed on
+# ``(country, table, absolute managed wave output)`` and holding the path of the
+# producer's retained copy (the GH #1748 handoff).  Set only for the duration
+# of :meth:`Country._serve_with_proven_empty_visits`; read only by the excluded
 # script-path read gate (:meth:`Wave._fresh_script_parquet`) through
-# :func:`_handed_wave_output`, so the ordinary builder reuses the proof's own
-# bytes and a cold positive request runs its wave script once.  Never consulted
-# by a writer.  Out of band, like ``_LABEL_SELECTION``: the builder lives in the
-# fingerprinted ``_aggregate_wave_data`` and must not change.
+# :func:`_handed_wave_output`, so when the request is not wholly proved empty
+# the ordinary builder reads those bytes instead of running the wave script a
+# second time.  Out of band, like ``_LABEL_SELECTION``: the builder lives in
+# the fingerprinted ``_aggregate_wave_data`` and must not change.
 _PROVEN_WAVE_OUTPUTS: ContextVar = ContextVar("lsms_proven_wave_outputs", default=None)
 
 
 def _handed_wave_output(country: str, request: str, candidates):
-    """This request's validated wave output for *candidates*, or ``None``.
+    """This request's retained wave output for *candidates*, or ``None``.
 
-    Returns ``(retained path, frame copy, False)`` in the shape of
-    :meth:`Wave._fresh_script_parquet`.  The retained copy is the producer's
-    own file (GH #1748 handoff), alive until the request scope closes, so
-    ``grab_data`` replays its stamps from the bytes it serves.
+    Returns ``(retained path, None, False)`` in the shape of
+    :meth:`Wave._fresh_script_parquet`.  The frame is deliberately ``None``:
+    ``grab_data`` then decodes the file with its own fingerprinted reader, so
+    whatever the builder caches is decoded by build-path code, never by this
+    excluded helper.  The retained copy lives until the request scope closes,
+    and ``grab_data`` replays its stamps from it.
+
+    The builder's descent first evicts hashless wave outputs
+    (``_evict_hashless_wave_caches``).  If the managed output is then absent,
+    the producer's own published file is put back (a hard link to the retained
+    copy, as #1748 made it; a copy where links are unsupported), exactly as a
+    ``grab_data`` Make run would have left it.  A sibling visit's legacy
+    fallback in the same request then finds it, as on the ordinary route,
+    instead of descending to the country rule.  A file another writer put
+    there is never replaced.
+
+    Hard links: the retained copy shares its inode with the published file.
+    The library's writers replace files atomically (``to_parquet``), which
+    leaves the retained bytes intact; a foreign writer that rewrote the
+    managed path IN PLACE, non-atomically, would rewrite them too.
     """
     outputs = _PROVEN_WAVE_OUTPUTS.get()
     if not outputs:
         return None
     for candidate in candidates:
-        held = outputs.get((country, request, str(Path(candidate).absolute())))
-        if held is not None:
-            retained, frame = held
-            return retained, frame.copy(), False
+        public = Path(candidate).absolute()
+        retained = outputs.get((country, request, str(public)))
+        if retained is None:
+            continue
+        if not public.exists():
+            try:
+                os.link(retained, public)
+            except FileExistsError:
+                pass
+            except OSError:  # no hard links on this filesystem
+                pending = _tmp_sibling(public)
+                try:
+                    shutil.copyfile(retained, pending)
+                    if not public.exists():
+                        os.replace(pending, public)
+                finally:
+                    pending.unlink(missing_ok=True)
+        return retained, None, False
     return None
 
 
@@ -2132,8 +2163,9 @@ class Wave:
         which paths are candidates is build logic and stays fingerprinted.
 
         GH #1829: inside one public request that already ran this wave's
-        script for its proven-empty check, that same owned output is returned
-        first (:func:`_handed_wave_output`), so the builder does not run the
+        script for its proven-empty check, that same owned output's path is
+        returned first (:func:`_handed_wave_output`), with no frame, so
+        ``grab_data`` decodes it itself and the builder does not run the
         script a second time.  This selects which invocation's bytes are read;
         the bytes are the script's own.
         """
@@ -6218,33 +6250,38 @@ class Country:
 
     def _serve_with_proven_empty_visits(self, waves, method_name: str,
                                         currency: str | None = None):
-        """Answer a table request; a proven-empty script visit needs no builder (GH #1829).
+        """Answer a table request; a wholly proven-empty one needs no builder (GH #1829).
 
-        Ruling option B (@ligon 2026-12-01).  A requested logical visit whose
-        OWN wave script ran in this request, wrote an output this invocation
-        owns (the GH #1748 handoff), and whose ``grab_data`` slice of that
-        output is a valid zero-row frame is answered with that typed empty.
-        It is not handed to the ordinary builder, whose per-wave legacy
-        fallback would otherwise ask the country Make rule to build every
-        folder (Nigeria ``housing``: ``$(VAR_DIR)/housing.parquet``).
+        Ruling option B (@ligon 2026-12-01), strict form (same day): only a
+        request EVERY one of whose visits proves empty takes the new answer.
+        A visit proves empty when its OWN wave script ran in this request,
+        wrote an output this invocation owns (the GH #1748 handoff), and the
+        visit's ``grab_data`` slice of that output is a valid zero-row frame.
+        Such a request is answered with that typed empty and never reaches the
+        ordinary builder, whose per-wave legacy fallback would otherwise ask
+        the country Make rule to build every folder (Nigeria ``housing``:
+        ``$(VAR_DIR)/housing.parquet``).
 
-        - Only logical visits sharing a physical folder, and only those the
-          existing country cache would not serve, are proved
+        - Only logical visits sharing a physical folder qualify, and only when
+          the existing country cache would serve none of the request
           (:meth:`_proven_visit_candidates`), so a covered warm request runs
           nothing new.  Only the default ``dvc`` backend and strict subsets:
           explicit ``make``, JSON tables and full requests keep their routes.
-        - A DVC stage configured for the visit takes precedence.
+        - A DVC stage configured for a requested visit takes precedence.
         - A proven empty is an ANSWER, never a cache: it carries the
           ``_CONSTRUCTED_EMPTY_ATTR`` marker, is written nowhere and is not
           stamped into any coverage manifest.  It is not a fielding verdict.
-        - Any other requested visit goes to the unchanged
-          ``_aggregate_wave_data``, which reads the proof's own validated
-          bytes (:func:`_handed_wave_output`) rather than run the script again.
+        - Any other request -- positive, mixed, or one whose proof is refused
+          -- takes the unchanged ``_aggregate_wave_data`` route, including its
+          #891 union and coverage stamp.  It reads the bytes the proof already
+          produced (:func:`_handed_wave_output`) instead of running the wave
+          script again, so a cold positive or mixed request runs it once.
         - A failed producer raises its original error before any builder runs.
 
-        Deliberately OUTSIDE the fingerprinted orchestrator: it chooses which
-        visits the builder is asked for and reuses the builder's own slice,
-        index normalisation and finalizer, so it determines no cached byte.
+        Deliberately OUTSIDE the fingerprinted orchestrator: it decides only
+        whether the request is answered as proven empty, and that answer
+        reuses the builder's own slice, index normalisation and finalizer, so
+        it determines no cached byte.
         """
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
         candidates = self._proven_visit_candidates(method_name, selected)
@@ -6261,27 +6298,27 @@ class Country:
                     # it unchanged: a failed producer is never absence (#1590).
                     _log_issue(self.name, method_name, selected, error)
                     raise
-                remaining = [w for w in selected if w not in proven]
-                if remaining:
-                    return self._aggregate_wave_data(remaining, method_name, currency=currency)
-                return self._finish_proven_empty(method_name, selected, proven, currency)
+                if all(w in proven for w in candidates):
+                    return self._finish_proven_empty(method_name, selected, proven, currency)
+                return self._aggregate_wave_data(selected, method_name, currency=currency)
         finally:
             _PROVEN_WAVE_OUTPUTS.reset(token)
 
     def _proven_visit_candidates(self, method_name: str, waves) -> list[str]:
-        """Requested visits a GH #1829 producer proof may answer, in request order.
+        """The requested visits, if a GH #1829 proof may answer them all; else [].
 
         Empty unless this is a default-backend request for a strict subset of
         known waves of a declared DataFrame table whose wave getter is plain
-        ``grab_data``.  A visit qualifies when it is a LOGICAL visit -- one of
-        several waves mapped onto one physical folder (``wave_folder_map``:
-        Nigeria's PP/PH quarters, Tanzania's ``2008-15`` rounds), the class
-        whose folder script can write rows for a sibling visit only (#1281) --
-        whose wave declares the table by a ``_/<table>.py`` script (no YAML
-        resource) that ``grab_data`` could run (:meth:`_wave_target_has_rule`),
-        no DVC stage is configured for it, and the country cache would not
-        already serve it.  Single-visit folders keep the ordinary route until
-        their own producer evidence exists (#1824 acceptance).
+        ``grab_data``, and EVERY requested visit qualifies: it is a LOGICAL
+        visit -- one of several waves mapped onto one physical folder
+        (``wave_folder_map``: Nigeria's PP/PH quarters, Tanzania's ``2008-15``
+        rounds, GhanaAHIES's quarters), the class whose folder script can
+        write rows for a sibling visit only (#1281) -- whose wave declares the
+        table by a ``_/<table>.py`` script (no YAML resource) that
+        ``grab_data`` could run (:meth:`_wave_target_has_rule`), with no DVC
+        stage configured for it, and the country cache would serve none of
+        them.  Single-visit folders keep the ordinary route until their own
+        producer evidence exists (#1824 acceptance).
         """
         if (waves is None or method_name in JSON_CACHE_METHODS
                 or os.getenv('LSMS_BUILD_BACKEND', 'dvc').lower() != 'dvc'
@@ -6289,46 +6326,41 @@ class Country:
                 or hasattr(Wave, method_name)
                 or not self._materialization_entry(method_name)):
             return []
-        requested = {str(w) for w in waves}
-        if not requested or not requested < {str(w) for w in self.waves}:
+        requested = list(dict.fromkeys(waves))
+        if not requested or not {str(w) for w in requested} < {str(w) for w in self.waves}:
             return []  # unknown labels keep the ordinary KeyError
         # A pure path probe first, as _is_script_path does: no Wave objects
-        # and no cache hash unless a requested logical visit has a wave script.
+        # and no cache hash unless every requested visit is a scripted
+        # logical visit.
         visits: dict[str, int] = {}
         for w in self.waves:
             folder = self.wave_folder_map.get(w, w)
             visits[folder] = visits.get(folder, 0) + 1
-        scripted = [w for w in dict.fromkeys(waves)
-                    if visits.get(self.wave_folder_map.get(w, w), 0) > 1
-                    and (self.file_path / self.wave_folder_map.get(w, w) / '_'
-                         / f'{method_name}.py').is_file()]
-        if not scripted:
+        if not all(visits.get(self.wave_folder_map.get(w, w), 0) > 1
+                   and (self.file_path / self.wave_folder_map.get(w, w) / '_'
+                        / f'{method_name}.py').is_file() for w in requested):
             return []
         # The ordinary path validates declared cache dependencies before any
         # cold producer runs (_read_assumed_fresh_cache); keep that order.
         _ = self._country_cache_dependencies
-        servable = self._servable_cached_waves(method_name, waves)
-        if requested <= servable:
-            return []  # a covered warm request touches no wave
+        if {str(w) for w in requested} & self._servable_cached_waves(method_name, requested):
+            return []  # the ordinary read (or its #891 union) owns this request
         runnable: dict[str, bool] = {}
-        candidates = []
-        for w in scripted:
-            if str(w) in servable:
-                continue
+        for w in requested:
             wave = self[w]
             if method_name not in wave.data_scheme or wave.resources.get(method_name):
-                continue  # undeclared, or grab_data's YAML route
+                return []  # undeclared, or grab_data's YAML route
             try:
                 if self._resolve_materialize_stages(method_name, [w]):
-                    continue  # a configured stage outranks the folder proof
+                    return []  # a configured stage outranks the folder proof
             except Exception:
-                continue  # stage wiring not established: keep the ordinary route
+                return []  # stage wiring not established: keep the ordinary route
             folder = wave.wave_folder
             if folder not in runnable:
                 runnable[folder] = self._wave_target_has_rule(folder, method_name)
-            if runnable[folder]:
-                candidates.append(w)
-        return candidates
+            if not runnable[folder]:
+                return []
+        return requested
 
     def _wave_target_has_rule(self, folder: str, method_name: str) -> bool:
         """Would ``grab_data``'s own build of this wave target run (GH #1829)?
@@ -6370,7 +6402,13 @@ class Country:
         if not cache_path.exists():
             return set()
         if getattr(self, 'assume_cache_fresh', False):
-            return set(map(str, read_parquet_cache_waves(cache_path) or ()))
+            # _read_assumed_fresh_cache serves by the manifest alone.  With no
+            # manifest it serves only a whole-country request and leaves a
+            # subset to the ordinary gate below, whose #891 legacy rule still
+            # serves a hash-fresh cache (reviewer probe fresh_no_manifest).
+            covered = read_parquet_cache_waves(cache_path)
+            if covered is not None:
+                return set(map(str, covered))
         if _no_cache():
             return set()
         freshness = cache_freshness(cache_path, self._table_cache_hash(method_name, waves))
@@ -6385,12 +6423,20 @@ class Country:
         The producer proof (ruling D1a "P"): the script exits zero and its
         managed output reaches this invocation's private copy (the GH #1748
         ``_WAVE_RESULT`` handoff; a no-output exit, a pre-existing file, a
-        later pathname replacement or a write followed by failure is no
-        proof); every row belongs to the folder's own logical visits; and the
-        visit's ``grab_data`` slice of those bytes has zero rows and the
-        declared required columns.  Each decoded output is registered in
-        *outputs* for the builder whether or not a visit is proved.  A
-        nonzero exit raises ``CalledProcessError``.
+        later atomic replacement of the pathname or a write followed by
+        failure is no proof); every row belongs to the folder's own logical
+        visits; and the visit's ``grab_data`` slice of those bytes has zero
+        rows and the declared required columns.  Each retained output is
+        registered in *outputs* for the builder whether or not a visit is
+        proved.  A nonzero exit raises ``CalledProcessError``.
+
+        The decode here only screens ownership.  The visit slice, and the
+        builder's frame when the request is not wholly proved, are decoded by
+        ``grab_data`` itself from the retained file (:func:`_handed_wave_output`
+        hands it no frame), so no cached byte depends on this excluded code.
+        The retained file is a hard link to the published output (#1748): an
+        in-place, non-atomic rewrite of that path by a foreign writer would
+        reach it; the library's own writers replace atomically.
         """
         scheme_entry = self._materialization_entry(method_name)
         required = _required_scheme_columns(scheme_entry)
@@ -6414,16 +6460,25 @@ class Country:
                            cwd=script.parent, check=True, env=env)
             if not retained.is_file():
                 continue
+            outputs[(self.name, method_name, str(public.absolute()))] = retained
             with open(retained, 'rb') as stream:
                 frame, _ = _read_parquet_with_index_policy(stream)
-            outputs[(self.name, method_name, str(public.absolute()))] = (retained, frame)
-            produced = map_index(frame.copy())
+            produced = map_index(frame)
             own = {str(w) for w in self.waves if self.wave_folder_map.get(w, w) == folder}
             if ('t' not in (produced.index.names or [])
                     or not set(map(str, produced.index.get_level_values('t'))) <= own):
                 continue  # rows outside this folder's own visits prove nothing
             for w in visits:
-                visit, origin = self[w].grab_data(method_name, _with_origin=True)
+                try:
+                    visit, origin = self[w].grab_data(method_name, _with_origin=True)
+                except KeyError as error:
+                    # As build_wave does for the same call (GH #1281 ledger §4):
+                    # a declared wave's config failure is not absence.
+                    raise RuntimeError(
+                        f"{self.name}/{w}: declared table {method_name!r} "
+                        f"failed with KeyError: {error}. Check this wave's "
+                        "configuration and source columns."
+                    ) from error
                 present = (set(map(str, visit.columns))
                            | {n for n in visit.index.names if n is not None})
                 if (origin != 'parquet' or not isinstance(visit, pd.DataFrame)
