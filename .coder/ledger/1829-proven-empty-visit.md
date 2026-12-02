@@ -61,6 +61,8 @@ Make compatibility, the country concatenator, the #1831 writer race and the
 | `test_all_data_schemes` | country.py:8766, call 8780 | diagnostic direct `_aggregate_wave_data` call | Route through the same method |
 | GH #1824 regression fixture | tests/test_gh1824_nigeria_w1_ph_coping_cold.py | real Nigeria metadata/scripts/Makefile/GNU Make, invented in-tree sources, `ROUND_COVERS` covers for the all-wave `sample` join, no-stage and no-Repo routes | Reuse its fixture style for housing |
 | GH #1590 stage fixtures | tests/test_gh1590_wave_failure_manifest.py:256-300 | fake `Repo` + `_resolve_materialize_stages` | Reuse for the configured-stage control |
+| `Country._probe_country_builder` dry run | country.py:5781 | `make -n` rule probe, C locale, any doubt is conservative | Reuse its form for the wave target (`_wave_target_has_rule`), so the proof's direct run happens only where grab_data's Make call has a rule (or make is absent and grab_data runs the script directly too) |
+| `Country.wave_folder_map` | country.py:3064 | logical wave -> physical folder | Reuse to define the scope: logical visits sharing a folder (GhanaAHIES, Nigeria, Tanzania at base) |
 
 ## §3 Definitions in force
 
@@ -89,6 +91,22 @@ Make compatibility, the country concatenator, the #1831 writer race and the
 | Stage precedence | Reuse `_resolve_materialize_stages` per visit | same rule as GH #381 |
 | Served empty | Reuse stage-2 helpers + `finish_frame` steps + constructed-empty marker | same typing as a positive build, never cached |
 | Handoff to builder | Extend excluded `_fresh_script_parquet` | the only non-fingerprinted seam on the builder's script read path |
+
+Scope decision. The proof applies only to LOGICAL visits, i.e. waves that share
+a physical folder with another wave. That is the #1829/#1281 class (one folder
+script writing a sibling visit's rows) and the issues' own term; single-visit
+folders keep the ordinary route until their own producer evidence exists
+(#1824 acceptance: "Other script routes need their own producer evidence before
+admission"). At base this reaches GhanaAHIES (7 script tables), Nigeria (9) and
+Tanzania (9).
+
+Skipped compilers. A static scan of every country `_/<table>.py` that sits
+beside wave scripts (81 pairs; 13 in shared folders: Nigeria 8, Tanzania 5)
+found only concatenations of the table's own declared wave outputs (Tanzania
+and Ethiopia also id_walk them). With explicit ownership (`wave_folder_map`)
+those compilers can place a visit's rows only from its own folder's output, so
+skipping them for a visit whose folder output holds none drops no row. Static
+evidence, not a proof for future compilers.
 
 ## §6 Open questions
 
