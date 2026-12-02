@@ -1,5 +1,17 @@
 # Uganda processing-state decisions still needed (GH #833)
 
+**Ruled 2026-12-01.** The
+[ruling](https://github.com/ligon/LSMS_Library/issues/833#issuecomment-7324968545)
+keeps states apart as the six-family rule did. Beans, Ginger and Soybean are
+split: 140 goes to `Beans (fresh)`, 1353 to `Ginger (powder)` and 1761 to
+`Soybean (fresh)`. The bare names stay on dry beans, fresh ginger and dry
+soybeans, the states most of their crop rows are in. Peas (145/162) and Rice
+(110/1101-1103) are held until what codes 145 and 110 hold is established.
+The measurement is in [CONTENTS.org](CONTENTS.org), "Beans, Ginger and
+Soybean keep their states apart too". `tests/test_gh833_uganda_aggregate_states.py`
+now covers the nine split families and pins the two held ones. The memo below
+is as written on 2026-11-09; its Peas and Rice cells still stand.
+
 Source-only memo, 2026-11-09. Source revision:
 `4381d701ffb06ab447a37c66362119d1c1e23009`.
 The [narrowed issue](https://github.com/ligon/LSMS_Library/issues/833)
