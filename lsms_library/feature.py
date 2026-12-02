@@ -1147,7 +1147,9 @@ class Feature:
             ``labels``, ``units``, ``age_cuts``) is forwarded to each country
             (GH #508 -- ``Feature`` mirrors the ``Country`` method interface,
             swapping *waves* -> *countries*).  ``market`` adds an ``m`` index
-            level across countries.  A kwarg a country's method does not accept
+            level across countries, in place of ``v`` on a household table and
+            beside ``v`` on a cluster-grain table (``cluster_features``,
+            ``community_prices``; GH #1909).  A kwarg a country's method does not accept
             is ignored with a warning.
 
         Returns
@@ -1221,8 +1223,15 @@ class Feature:
         # and (b) `expected_names` matches the real per-country nlevels, letting the
         # GH#326 set_names restoration fire instead of leaving a trailing unnamed
         # level (issue #511: food_prices(market='Region') -> [..., 's', None]).
+        # EXCEPT on a cluster-grain table (canonical `v` and no `i`:
+        # cluster_features, community_prices), where `v` is the unit and
+        # _add_market_index keeps it (GH #1909).  Dropping it here would make
+        # `v` an undeclared extra level, removed and collapsed to one row per
+        # (t, m) by _harmonize_country_frame.
+        keep_v = "v" in canonical_levels and "i" not in canonical_levels
         if kwargs.get("market") is not None and canonical_levels:
-            canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
+            if not keep_v:
+                canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
             if "m" not in canonical_levels:
                 canonical_levels = canonical_levels + ["m"]
 
@@ -1234,7 +1243,8 @@ class Feature:
                 if CURRENCY_LEVEL not in required_levels:
                     required_levels.append(CURRENCY_LEVEL)
             if kwargs.get("market") is not None:
-                required_levels = [lvl for lvl in required_levels if lvl != "v"]
+                if not keep_v:
+                    required_levels = [lvl for lvl in required_levels if lvl != "v"]
                 if "m" not in required_levels:
                     required_levels.append("m")
         index_unavailable: dict[str, dict[str, Any]] = {}

@@ -3681,7 +3681,16 @@ class Country:
         of 6,671 households and Tanzania ``market='District'`` every
         household of 2008-09 and 2010-11.
 
-        Returns *df* with ``m`` added and ``v`` removed from the index.
+        A **household** frame (one with an ``i`` level) comes back with ``m``
+        inserted after ``t`` and ``v`` removed: ``i`` still identifies the
+        unit.  A **cluster-grain** frame (``v`` and no ``i``:
+        ``cluster_features``, ``community_prices``, Tanzania
+        ``community_cluster_xwalk``) keeps ``v``, because ``v`` IS its unit,
+        and gains ``m`` immediately after it -- ``(t, v, m, ...)``.  Its label
+        comes from ``cluster_features`` on ``(t, v)`` alone; ``sample()`` is
+        not consulted (GH #1909: dropping ``v`` there served a non-unique
+        ``(t, m)`` index, or raised ``KeyError: 'i'`` when ``sample()``
+        carried the column).
         """
         idx_names = list(df.index.names)
         flat = df.reset_index()
@@ -3696,6 +3705,47 @@ class Country:
                 except (ValueError, OverflowError):
                     return str(x).strip()
             return series.map(_norm)
+
+        if 'v' in idx_names and 'i' not in idx_names:
+            # --- CLUSTER grain (GH #1909): v is the unit, so it stays ---
+            # Join on temporary normalised keys: the household fallback below
+            # rewrites flat['t'] / flat['v'] in place, which is harmless only
+            # because it then drops v.  Here v is served, so '007' must stay
+            # '007'.
+            lookup = self._market_lookup(column)
+            lookup = pd.DataFrame({'_t_key': lookup['t'].astype(str),
+                                   '_v_key': _normalize_v(lookup['v']),
+                                   'm_cluster': lookup['m']})
+            lookup = lookup.dropna(subset=['_v_key']).drop_duplicates()
+            clash = lookup.duplicated(['_t_key', '_v_key'], keep=False)
+            if clash.any():
+                # Two raw cluster ids that normalise to one key, labelled two
+                # ways.  Core does not choose between them.
+                raise pd.errors.MergeError(
+                    f"{self.name}: market={column!r}: cluster_features gives "
+                    f"{int(clash.sum())} conflicting labels for "
+                    f"{lookup.loc[clash, ['_t_key', '_v_key']].drop_duplicates().shape[0]} "
+                    f"(t, v) key(s) once cluster ids are normalised, e.g. "
+                    f"{lookup.loc[clash].head(4).to_dict('records')}.")
+            flat['m'] = pd.NA
+            flat = (flat.assign(_t_key=flat['t'].astype(str),
+                                _v_key=_normalize_v(flat['v']))
+                        .merge(lookup, on=['_t_key', '_v_key'], how='left',
+                               validate='many_to_one'))
+            flat['m'] = flat['m'].fillna(flat['m_cluster'])
+            flat = flat.drop(columns=['_t_key', '_v_key', 'm_cluster'])
+            unlabelled = flat['m'].isna()
+            if unlabelled.any():
+                self._report_unlabelled_markets(flat, unlabelled, column=column,
+                                                table=table)
+            new_idx = []
+            for n in idx_names:
+                new_idx.append(n)
+                if n == 'v':
+                    new_idx.append('m')
+            result = flat.set_index(new_idx)
+            result.attrs = dict(df.attrs)
+            return result
 
         # --- primary: HH-level lookup from sample() on (i, t) ---
         flat['m'] = pd.NA
@@ -3775,7 +3825,8 @@ class Country:
             self._report_unlabelled_markets(flat, unlabelled, column=column,
                                             table=table)
 
-        # Drop village/cluster index (v) since m supersedes it
+        # Household frame: drop the cluster index (v); m supersedes it and i
+        # still identifies the row.  (A cluster-grain frame returned above.)
         if 'v' in idx_names:
             idx_names = [n for n in idx_names if n != 'v']
         if 'v' in flat.columns:
@@ -8523,7 +8574,13 @@ class Country:
                 "    Subset of waves to include.  Defaults to all available.\n",
                 "market : str, optional\n",
                 "    Column from cluster_features (e.g. 'Region') to add as\n",
-                "    an ``m`` index level for demand estimation.\n",
+                "    an ``m`` index level for demand estimation.  On a\n",
+                "    household table ``m`` replaces ``v`` (inserted after\n",
+                "    ``t``; the label comes from ``sample()`` first).  On a\n",
+                "    cluster-grain table (``v`` and no ``i``, e.g.\n",
+                "    cluster_features, community_prices) ``v`` is kept and\n",
+                "    ``m`` is added beside it, labelled from cluster_features\n",
+                "    on ``(t, v)``.\n",
                 "labels : str or dict, optional\n",
                 "    **Scalar form** -- label column to use for the ``j`` index\n",
                 "    on derived food tables (food_expenditures,\n",
