@@ -75,20 +75,19 @@ canonical list for such a table.
 | quantity | decision | reason |
 |----------|----------|--------|
 | cluster-level `m` label | reuse `_market_lookup` | it is exactly `(t, v) -> m`; the issue's fix direction |
-| join key normalisation | reuse `_normalize_v` on temp key columns | same matching rule as the household fallback; keep served `v` raw |
-| unlabelled reporting | reuse `_report_unlabelled_markets` | Site I family, no new lever |
+| join key | exact `(t, v)` first, then a **new** spelling-insensitive key (`_cluster_key`) on temp columns for rows still unlabelled | `_normalize_v` round-trips through float: on the cluster fallback it would give '12.5' cluster 12's label and conflate ids above 2**53 (review of #1909); the household path keeps it |
+| unlabelled reporting | reuse `_report_unlabelled_markets` (+ `cluster_grain=True` wording) | Site I family, no new lever |
 | cluster-grain detection | new 1-line predicate (`'v'` level, no `'i'` level) | no existing helper names "cluster grain" at frame level |
-| Feature canonical under market | extend existing branch | keep `v` when canonical has no `i`; keep `m`'s existing append placement |
+| Feature canonical under market | extend existing branch | keep `v` when canonical has no `i`; `m` right after `v` there (`_with_market_level`), appended for household tables as before; served-frame grain checked (`_check_market_grain`) |
 
 Rejected: the `TypeError` alternative (refuse `market=` on cluster tables) --
 the preferred fix is well defined because `cluster_features` is keyed on the
 same `(t, v)` the frame carries.
 
 ## §6 Open questions for the human
-- `m` placement: Country serves `(t, v, m, ...)` (`m` beside `v`, per the issue);
-  Feature keeps its existing "append `m` last" canonical rule, so Feature serves
-  `(country, t, v, j, u, variety, visit, obs, m)` for community_prices -- the
-  same Country/Feature order mismatch household tables already have.
+- `m` placement (settled by review): Country and Feature both serve
+  `(t, v, m, ...)` on a cluster-grain table. Household tables keep the
+  Country `(t, m, i, ...)` / Feature `m`-last mismatch they already had.
 - Tanzania `community_prices(market=...)`: `v` is not in the cluster_features
   keyspace, so every row is expected to come back `m` NA with the warning.
   Proper labelling would go through `community_cluster_xwalk` -- not in scope.
@@ -97,34 +96,36 @@ same `(t, v)` the frame carries.
 ### Phase 3 — verification (fill at task end)
 
 - `Country._add_market_index` cluster-grain branch — **OK (§5, §4)**: reuses
-  `_market_lookup` (no new lookup), `_normalize_v` only on temporary
-  `_t_key` / `_v_key` columns (served `t`, `v` untouched; real data:
+  `_market_lookup` (no new lookup); keys only in temporary columns, exact
+  `(t, v)` first, spelling-insensitive key for the rest (served `t`, `v`
+  untouched; real data:
   `out.droplevel('m')` frame-equals the no-`market` call on Albania, Benin,
   Malawi `cluster_features` and Benin, Malawi `community_prices`), and
   `_report_unlabelled_markets` (Albania `cluster_features(market='Rural')`:
   897 of 1,827 rows kept with `m` NA and warned -- 2003/2004 carry no
-  `Rural`). No row selection: two raw ids normalising to one key with
-  different labels raise `MergeError` (§4 "core never aggregates"); measured
-  to fire on none of the calls above.
+  `Rural`). No row selection: a key labelled two ways raises `MergeError`
+  when a row being labelled carries it (§4 "core never aggregates"); it
+  fired on none of the 5 countries measured.
 - Household path — **OK (§4)**: textually unchanged below the early return;
   Albania and Malawi `household_roster(market='Region')` frame-equal and
   `attrs`-equal base vs tip; the four §2 test files pass.
 - `Feature` canonical/required levels — **OK (§2)**: `keep_v` = canonical has
-  `v` and no `i`; `m` keeps its existing append placement, so Feature serves
-  `(country, t, v, m)` and `(country, t, v, j, u, variety, visit, obs,
-  currency, m)`. Base frame equals tip frame minus `v` (same `m`, same row
+  `v` and no `i`; `m` goes right after `v`, so Feature serves
+  `(country, t, v, m)` and `(country, t, v, m, j, u, variety, visit, obs,
+  currency)`. Base frame equals tip frame minus `v` (same `m`, same row
   order) for Albania/Benin `cluster_features` and Benin `community_prices`.
 - Cache — **OK (§4)**: metadata census base `3364ad412` vs tip, all 38
   countries: 0 of 544 `_table_cache_hash`, 0 of 2,258 `Wave._input_hash`
   (30 `None` both sides), 0 of 41 `build_transforms_fingerprint`, 0 of 157
   `framework_imports_fingerprint` moved; positive control (no-op statement
   in `df_data_grabber`) moved 544, 2,228, 41 and 56.
-- Tests: `tests/test_gh1909_market_cluster_grain.py` (16; 13 fail on base,
-  the 3 that pass on base pin unchanged behaviour). Source-free market set
-  (15 files incl. the new one, `test_build_transform_hash.py`,
-  `test_api_discoverability.py`): 1,055 passed, 0 skipped. Data set (12
-  files, private cold root): 801 passed, 100 skipped, 4 xfailed; the
-  `test_add_market_index_dedup.py` Uganda tests ran (none skipped).
+- Tests: `tests/test_gh1909_market_cluster_grain.py` (26 after the review;
+  the 10 review tests fail on the pre-review tip `5292c9bf2`). Source-free
+  market set (15 files incl. the new one, `test_build_transform_hash.py`,
+  `test_api_discoverability.py`): 1,065 passed, 0 skipped. Data set (12
+  files, private root): 804 passed, 97 skipped, 4 xfailed; the
+  `test_add_market_index_dedup.py` Uganda tests and the Uganda `market=`
+  test (`test_uganda_tables.py:102`, skipped on the first run) ran.
 - Out of scope, reported: Tanzania `community_prices.v` is `interview__key`
   (§3). Measured: base served `(t, m, j, u, variety)` with all 17,699 `m` NA
   and 17,446 duplicated; tip serves `(t, v, m, j, u, variety)`, unique, all
@@ -146,6 +147,32 @@ same `(t, v)` the frame carries.
   same pair: `droplevel('m')` frame-equals the no-`market` call (100,334 and
   5,622 rows). The `MergeError` refusal fired on none of the 5 countries
   measured; it is unmeasured elsewhere.
+- Independent review, items 1-4 (fixed on this branch):
+  1. The clash check ran over the whole all-wave lookup after `_normalize_v`
+     (leading zeros stripped, float round trip), so two ids anywhere in the
+     country that normalise alike ('0101'/'101', a decimal, an id above
+     2**53) refused every `market=` call. Now: exact `(t, v)` first; a
+     spelling-insensitive key only for rows still unlabelled; a two-label key
+     refuses only when a row being labelled carries it. The fallback key is
+     **new**, not `_normalize_v` (§5 amended): `_normalize_v` truncates
+     '12.5' to '12' and rounds ids above 2**53, which on the fallback would
+     hand a row another cluster's label silently; the new key strips only
+     leading zeros, whitespace and a trailing `.0`, with no float. The
+     household path keeps `_normalize_v`.
+  2. Feature inserts `m` right after `v` for a cluster-grain table
+     (`_with_market_level`), so Feature and Country agree on
+     `(t, v, m, ...)`; household tables keep the appended `m`.
+  3. Feature reads the grain once from the declared index; Country per frame.
+     Chosen: keep the one canonical decision (it feeds harmonisation, the
+     kept-shape vote and the empty-assembly shape, so a per-frame canonical
+     list would touch all three) and refuse a served frame whose grain
+     disagrees (`_check_market_grain`), which drops that country through the
+     existing per-country catch with a message naming both grains.
+  4. A frame with no `i` column and no `v` index level raises `ValueError`
+     ("needs a household (i) or cluster (v) index level") before `sample()` is
+     read, instead of a bare `KeyError: 'i'`.
+  The cluster `m` level keeps the household path's object dtype (a str
+  dtype crept in with the rewrite and was caught by comparing frames).
 - Not changed: `bench/feature_audit/scan.py` check (2) discards `v` from the
   core levels under any `market=` and its docstring says "market drops v";
   that is now lax (not wrong) for cluster tables. Left for #1907, which is
