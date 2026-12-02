@@ -92,6 +92,16 @@ def test_nested_audit_does_not_unwind_an_outer_call(invented_site_q):
         invented_site_q()
 
 
+def test_strict_build_failure_keeps_only_a_safe_quantity_summary(invented_site_q):
+    findings, _, rows = scan._scan_one_country("plot_inputs", "Niger")
+    assert rows is None
+    report, = [f for f in findings if f.check == "quantity_report"]
+    assert report.metrics["n_implausible"] == 1 and report.metrics["rows"] == 40
+    assert report.country == "Niger"
+    packed = json.dumps(report.to_record(), allow_nan=False)
+    assert not any(mark in packed for mark in (_HOUSEHOLD, _PLOT, "9000", "offenders"))
+
+
 def test_normal_local_warning_and_unrelated_exception_unchanged(invented_site_q, monkeypatch):
     monkeypatch.delenv("LSMS_QUANTITY_STRICT")
     with warnings.catch_warnings(record=True) as captured:

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from bench.feature_audit import cluster, scan
+from lsms_library import quantity_audit
 from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
 
 
@@ -122,3 +123,63 @@ def test_site_q_json_pickle_and_clusters_never_include_row_text():
         assert g['example_detail'] == r['detail']
     assert 'private-' not in json.dumps(clustered)
     assert clustered['runtime_warning']['example_detail'] == generic['detail']
+
+
+@pytest.mark.parametrize("build_kind,phase", [
+    ("country", "1a-sanity"),
+    ("assembly", "1b-assembly"),
+    ("variant", "2-kwargs"),
+    ("phase-two-baseline", "2-kwargs"),
+])
+def test_site_q_drains_only_new_safe_reports_with_both_table_scopes(
+    monkeypatch, build_kind, phase,
+):
+    monkeypatch.setattr(quantity_audit, "_QUANTITY_LEDGER", {})
+    monkeypatch.setattr(quantity_audit, "_emit_quantity_report", lambda report: None)
+    country, feature = "Invented", "food_prices"
+    report = {
+        "country": country, "table": "food_acquired", "site": "built-table-quantity",
+        "column": "Quantity", "wave": "2020", "direction": "high", "rows": 40,
+        "n_implausible": 2, "n_judged": 38, "max_ratio": 43210,
+        "offenders": [{"i": "invented-private-row", "value": 32100}],
+    }
+    # Same country and source, but not a report from this build.
+    quantity_audit._record_quantity_report({**report, "wave": "2019"})
+
+    def build(*args, **kwargs):
+        quantity_audit._record_quantity_report(report)
+        return pd.DataFrame({"Quantity": [1.0]})
+
+    monkeypatch.setattr(scan.ll, "Country", lambda name: name)
+    monkeypatch.setattr(scan, "load_feature", build)
+    monkeypatch.setattr(scan.ll, "Feature", lambda f: build)
+    monkeypatch.setattr(scan, "is_this_feature_sane", lambda *a, **kw: SimpleNamespace(checks=[]))
+    monkeypatch.setattr(scan, "_null_read_findings", lambda *a: [])
+    monkeypatch.setattr(scan, "_scale_findings", lambda *a: [])
+    monkeypatch.setattr(scan, "_assembly_invariants", lambda *a, **kw: [])
+
+    kwargs = {"labels": "Aggregate"} if build_kind == "variant" else {}
+    if build_kind == "country":
+        findings, *_ = scan._scan_one_country(feature, country)
+    elif build_kind == "assembly":
+        findings, _ = scan.phase1b_assembly(feature, [country], {})
+        repeated, _ = scan.phase1b_assembly(feature, [country], {})
+        assert not [f for f in repeated if f.check == "quantity_report"]
+    elif build_kind == "variant":
+        findings = scan._scan_one_kwarg(feature, [country], kwargs, {}, {}, None, {})
+    else:
+        monkeypatch.setattr(scan, "declaring_countries", lambda *args: [country])
+        monkeypatch.setitem(scan.KWARG_GRID, feature, [{"labels": "Aggregate"}])
+        result = scan._scan_one_feature(feature, None, {"2"}, None, False, 60)
+        findings = result["findings"]
+    found, = [f for f in findings if f.check == "quantity_report"]
+    assert (found.phase, found.country, found.feature, found.kwargs) == (phase, country, feature, kwargs)
+    assert set(found.metrics) == {
+        "site", "table", "column", "direction", "wave", "rows", "n_judged", "n_implausible",
+    }
+    assert found.metrics["table"] == "food_acquired" and found.metrics["wave"] == "2020"
+    assert found.metrics["n_implausible"] == 2 and found.metrics["n_judged"] == 38
+    row = found.to_record()
+    exported = json.dumps([row, cluster.cluster([row])], allow_nan=False)
+    assert not any(secret in exported for secret in ("offenders", "invented-private", "32100", "43210"))
+    assert len(quantity_audit.quantity_reports(country, "food_acquired")) == 2

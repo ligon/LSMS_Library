@@ -731,6 +731,11 @@ def _gate_refusal(table: str, kw: dict) -> str | None:
     from lsms_library.transformations import VALUATION_RUNGS
     food_units = {"food_prices", "food_quantities"}
     for key, val in kw.items():
+        if key == "market":
+            levels = set(scan._canonical_index_levels(table))
+            # sample and food_expenditures have no Feature grain override.
+            if levels and ("t" not in levels or not levels.intersection({"i", "v"})):
+                return key
         if key == "age_cuts" and table not in Country._ROSTER_DERIVED:
             return key
         if key in ("units", "volume_as_mass") and table not in food_units:
@@ -761,6 +766,11 @@ def test_grid_entries_are_distinct_and_json_safe():
     for table, grid in scan.KWARG_GRID.items():
         keys = [json.dumps(kw, sort_keys=True) for kw in grid]
         assert len(keys) == len(set(keys)), table
+
+
+def test_grid_covers_every_canonical_table_and_cluster_price_markets():
+    assert all(scan.KWARG_GRID.get(table) for table in scan.CANONICAL_FEATURES)
+    assert {"market": "Region"} in scan.KWARG_GRID["community_prices"]
 
 
 def test_the_gate_mirror_refuses_what_the_method_refuses():
@@ -912,6 +922,36 @@ def test_scale_within_tolerance_monetary_coordinates_and_bools_are_quiet():
     assert scan.phase1c_comparability("cluster_features", coords) == []
     flags = _assembled({c: {"Owned": [True, False]} for c in "ABC"})
     assert scan.phase1c_comparability("plot_features", flags) == []
+
+
+@pytest.mark.parametrize("label_as", ["index", "column"])
+def test_currency_compares_declared_labels_by_wave_not_nominal_amounts(label_as):
+    rows = [
+        ("GhanaLSS", "2005-06", "GHC", 5000.0),
+        ("GhanaLSS", "2005-06", "GHS", 4000.0),
+        ("GhanaLSS", "2005-06", pd.NA, 5000.0),
+        ("GhanaLSS", "2016-17", "GHS", 3.0),
+        ("Uganda", "2019-20", "UGX", 100000.0),
+        ("Unknown country", "2020", pd.NA, 20.0),
+    ]
+    frame = pd.DataFrame(
+        rows, columns=["country", "t", "currency", "Expenditure"],
+    ).set_index(["country", "t"])
+    if label_as == "index":
+        frame = frame.set_index("currency", append=True)
+    result = scan.phase1c_comparability("food_expenditures", frame)
+    finding, = result
+    assert (finding.check, finding.country) == ("comparability_currency", "GhanaLSS")
+    assert finding.metrics == {"wave": "2005-06", "expected_currency": "GHC", "rows": 3,
+                               "missing_currency_rows": 1, "wrong_currency_rows": 1}
+
+
+def test_missing_currency_axis_is_only_a_finding_for_a_known_monetary_scope():
+    frame = _assembled({"Uganda": {"Expenditure": [2.0]}, "Unknown": {"Expenditure": [1.0]}})
+    finding, = scan.phase1c_comparability("food_expenditures", frame)
+    assert finding.check == "comparability_currency" and finding.country == "Uganda"
+    assert finding.metrics["missing_currency_rows"] == 1
+    assert scan.phase1c_comparability("household_roster", frame) == []
 
 
 @pytest.mark.parametrize("u_as", ["level", "column"])
