@@ -375,7 +375,7 @@ neither excluded W2 member in either.
    valid household and full plot keys, duplicate and malformed keys,
    nonmatching/ambiguous rows by reason, and admitted rows. Require a complete
    partition and no UPHI multiplication. Compare the historically unmatched
-   two W3 household IDs and one W3 plot household ID using counts only. Do
+   two W3 household IDs and the apparent W3 plot shortfall using counts only. Do
    not assume just one plot row or overlap with the HH map's exceptions. Compare source keys and missingness in memory, assert
    exact quantitative parity to independent field/unit mappings, and report
    only aggregate mismatch counts. Verify `plotnum` lexical text or numeric
@@ -394,5 +394,25 @@ neither excluded W2 member in either.
    `2019-20/Data/HH_SEC_A.dta` and `2020-21/Data/hh_sec_a.dta`. The modern
    covers and Sample itself are NOT geovariables build dependencies. Keep
    any Sample linkage test and grant separate from this acceptance.
+
+### Independent native acceptance result
+
+The exact reviewed candidate `7221990e5339c07b66a860e369afec07698df090`
+was accepted on development base `1123ff278a988a77447e02d8a1921cec8a3b6e23`.
+The aggregate receipt has SHA-256
+`a3f9c9ea56252d9a5ae7e3048090dabaa0e593831734bb8663d05aef26d063b4`.
+Independent focused source-free verification passed 542 tests and found no
+fingerprint changes outside Tanzania. Actual native Country, Feature and
+scoped Make agreed with the independent projected oracle on 11,893 household
+and 10,992 plot records. Fresh warm reads invoked no producer, native source
+or ID walk. See the country Contents native acceptance section for the full
+aggregate partition and limits.
+
+The native result supersedes the apparent W3 plot household shortfall. The
+47 rejected plot lines have empty household and plot keys and no projected
+observations. All 2,689 valid W3 plot household keys match. The two W3
+household-table absences are real and distinct. Neither finding establishes
+the original UPD construction manifest, W1's exact visit universe or W2
+alternate provenance. The reviewed producer code is unchanged by this note.
 
 Sue

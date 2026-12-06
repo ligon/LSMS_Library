@@ -3727,3 +3727,28 @@ Before the existing once-only household ID walk, zero or ambiguous exact matches
 Private review positions remain available from the extractor and bridge.
 The exact UPD construction manifest and the reason for the historically unmatched W3 households remain open.
 See the #449 ledger for the independent, aggregate-only native acceptance plan.
+
+** 2026-12-06 -- Independent native acceptance, integration pending
+
+Independent verification of the exact serving candidate =7221990e5339= used the six release geovariable members and one sealed WB3814 UPD cover.
+It matched each admitted source row's final key, measurements, missingness and provenance through cold Country and Feature, fresh warm reads and scoped Make.
+
+| Wave    | Household admitted | Plot admitted |
+|---------+--------------------+---------------|
+| 2008-09 |              2,990 |           862 |
+| 2010-11 |              3,917 |         4,724 |
+| 2012-13 |              4,986 |         5,406 |
+|---------+--------------------+---------------|
+| Total   |             11,893 |        10,992 |
+
+Two valid W3 household-table keys had no exact same-round UPD cover key.
+All 2,689 valid W3 plot household keys matched.
+The earlier distinct-key tally of 2,689/2,690 counted a blank token, not an unmatched valid plot household.
+All 47 excluded W3 plot records have both key fields blank and no measurements in the four projected covariates.
+
+Each eligible cold wave applied the committed household ID mapping once.
+The fresh warm paths neither reread sources nor reapplied the mapping.
+W4 invoked neither producer.
+The exact W1 revised2 header documents kilometres without resolving the W1 GPS-visit universe.
+The two W3 household misses, exact UPD input manifest and W2 alternate provenance remain open.
+The review did not use the modern Sample covers, geographic coordinates in its independent projection, or #450 data.
