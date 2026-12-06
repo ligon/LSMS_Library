@@ -221,11 +221,21 @@ The accepted Mali 2021-22 and Ethiopia #1923 candidates compose cleanly as priva
 The exact tree passed 347 offline cases across the two new edits and retained first-stack controls.
 An initial private guard misclassified expected missing path probes and invented DVC fixture opens; fixing that harness, with no code changes or real raw reads, cleared all nine apparent failures.
 Evidence =isa-mali-ethiopia-rehearsal-96baae6/= and bundle SHA-256 =0f63fb284732864d312ee062f137aea30c900627c9c26c22f1aad15566374135=.
-Do not push or test it on GitHub independently while original #1922 is still validating.
+Keep this later batch local and rebase it only after #1922 has a verified integration tree.
 
 The Tanzania #449 and #1441 upstream questions now have one human-forwardable draft in =tanzania-449-1441-joint-producer-referral.md=.
 It keeps current table and map decisions, asks for UPD source manifests and round-specific geography mapping, and mentions updated W3 diagnostics without requesting coordinates or respondent data.
 No contact was made.
+
+** #1922 native result and delegated Mali repair -- 2026-12-06
+
+The original protected native run =47681105958=, job =146182128762=, finished at 19:51:02 UTC against head =f9f01d53f1b3ef3941e69e74a6ca7170a4551f43=, base =1123ff278a988a77447e02d8a1921cec8a3b6e23= and merge =af0f4c7215b750f5783dc1651debddfeb218f5af=.
+The independent merge lane recorded 20,072 passes, 2,860 skips, three failures and no errors in =isa-1922-native-job-146182128762-terminal-receipt.json=, SHA-256 =a8ba72730c82bac6c208160ef67cc8b3d0d840d0597f036c7b3ad34dace13218=.
+The accepted Malawi sentinel repair is already in the local candidates. Both candidates are still held for Mali community prices.
+The 2018-19 native quote test has an outdated variety cardinality assertion after Preferred labels started grouping codes. Keep all quote checks and verify the raw codes via =SourceProductCode=.
+The 2014-15 Country-versus-Feature check may expose an all-null, 2018-19-only column leaked by a warm all-wave cache. Reproduce before changing the serving path, and keep the existing equality assertion.
+The Mali author lane owns both failing locators on a worktree from exact =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=. Sue coordinates an independent offline replay against the already held EACIS04 p1/p2 and S05 blobs, and the merge lane reviews the exact fix before any push or paid CI.
+The independent Niger lane remains active, separate from Mali. Its public route traced two committed panel-linkage JSON dependencies before a public acceptance claim.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
