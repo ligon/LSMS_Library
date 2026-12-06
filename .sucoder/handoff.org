@@ -113,6 +113,24 @@ Mali #1696 next author can use the completed one-object dictionary and aggregate
 Burkina #1276 has a live catalog-search success and exact v02 resource HTTP 400 on the same configured project API access; no bytes were requested.
 Keep both country reviews distinct from the one running protected PR.
 
+** Unit-gate correction and candidate stacks
+
+PR #1922's unit gate reported one failure at its original exact head =f9f01d53f1b3ef3941e69e74a6ca7170a4551f43=.
+The historical Malawi AST inverse passed on hosted base and failed on that head.
+The independently accepted test-only repair is =c33c27aad1b4575662432a663aa6fc796264e07f=; no production or workflow files change.
+The older full data run 47681105958 still holds its exact computation, and a synchronize would cancel it.
+Do not advance the hosted branch before inspecting that live run and any additional failures.
+
+There is also a local combined option at =a6c1fc0628f70b1322bfc7a3903df63c5f4d0ba1= with the test repair, the verified Tanzania #449 change and the Mali #1696 first parcel increment.
+One Mali CONTENTS note overlap was resolved additively; no production conflicts.
+The exact combined checkout passed 996 focused source-free cases, and the independent Mali public native replay is active.
+The test-only and combined branches are bundled under the campaign directory and neither has been pushed.
+Once the hosted data run is terminal, choose the corrected stack, recheck the protected base and exact validation scope, and avoid unnecessary parallel reruns.
+
+Nigeria #1281 native singleton Wave/Country/Feature is verified, including Sample and four fresh warm visits with no source reads.
+The issue remains open for the separate historical cache and broader fallback gaps.
+The country specialist is correcting the demonstrated stale W1 PH narrative and measuring the file-hash cost; no Nigerian data behavior change is needed for this finding.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
