@@ -81,6 +81,24 @@ The verified Mali #1226 change has a standalone PR body ready in =mali-1226-prot
 Stack it with Malawi if the current repair and fresh review pass, or promote the verified Mali fix alone if Malawi requires another repair or a new source decision.
 The merge lead should recheck the exact protected base and reviewed head and avoid separate protected runs for compatible fixes.
 
+** First integration candidate and independent Malawi wave acceptance
+
+Malawi =e355fd7153b76fa00de79081d95fb5360ddcc089= passed the exact independent ten-object native review.
+All 45,191 rainy rows match; 9,830 P lines retain 9,593 full-key harvest rows, and 1,633 Q reports are conserved with 1,197 wildcard and 436 Farm-level outcomes.
+Targeted native wave Make and fresh-process Wave warm passed.
+The durable receipt is =malawi-1724-native/review-e355fd71/review-summary.json=, SHA-256 =d610c439717f610a5611b4993423fe43625483ca95d7d981513d471228920516=.
+
+The private first stack is =isa/integration-first-20261206= at =f9f01d53f1b3ef3941e69e74a6ca7170a4551f43=, tree =20df9826d76132314e8b0ef452fc6167a7818589=, with 133 focused synthetic passes.
+The reviewer is running the separate real Country/Feature check against the stack and hosted base.
+Only seven older Sample covers were added to the ten former inputs for the actual all-wave cluster join.
+The hosted base has not moved and no PR or CI has started.
+See =first-batch-integration-pr-draft.md= and =first-batch-local-preflight.org= in the campaign scratch before publication.
+
+Tanzania #449 passed 239 source-free first-stage checks and has confirmed a false W4 declaration on the baseline.
+The country specialist is implementing narrowly opt-in logical-wave registration and both public tables.
+Nigeria #1281 now records the eight landed housing, coping and plot visit outcomes separately from the four education replays and the parked 2024Q1 plot source gap.
+Exact metadata preflights for Nigeria #1281 and Ethiopia #1570 are in campaign scratch.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
