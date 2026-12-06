@@ -123,13 +123,36 @@ Do not advance the hosted branch before inspecting that live run and any additio
 
 There is also a local combined option at =a6c1fc0628f70b1322bfc7a3903df63c5f4d0ba1= with the test repair, the verified Tanzania #449 change and the Mali #1696 first parcel increment.
 One Mali CONTENTS note overlap was resolved additively; no production conflicts.
-The exact combined checkout passed 996 focused source-free cases, and the independent Mali public native replay is active.
+The exact combined checkout passed 996 focused source-free cases, with independent Mali public native acceptance recorded below.
 The test-only and combined branches are bundled under the campaign directory and neither has been pushed.
 Once the hosted data run is terminal, choose the corrected stack, recheck the protected base and exact validation scope, and avoid unnecessary parallel reruns.
 
 Nigeria #1281 native singleton Wave/Country/Feature is verified, including Sample and four fresh warm visits with no source reads.
 The issue remains open for the separate historical cache and broader fallback gaps.
-The country specialist is correcting the demonstrated stale W1 PH narrative and measuring the file-hash cost; no Nigerian data behavior change is needed for this finding.
+The specialist corrected the stale W1 PH narrative locally at =cdba4aa0e8329345fc9fb4dc42dc59dc133dac8c= and verified 42 source-free cases and unchanged parsed config and executable AST.
+The exact four-file documentation patch changes all 19 measured Nigeria country fingerprints and 13 declared W1 table fingerprints in each visit, but none in the other eight visits.
+The code-only bundle is durable with SHA-256 =22f7f0e6bbb0973e680fa2c7e4a3fff496d2f67be4dffbb90f2ebda90abc5e68=.
+It is not part of #1922; co-stack with a Nigeria change that already needs compatible rebuilding when practical.
+
+** 10:44 checkpoint -- combined native acceptance and merge delegation
+
+Independent reviewer accepted the exact combined tip =a6c1fc0628f70b1322bfc7a3903df63c5f4d0ba1= for both Mali 2018-19 tables.
+The eight separate cold and eight fresh warm Country/Feature calls across base and candidate conserved the 109,338 community quotes and 32,689 existing plot-input rows, and validated the 26,919 additions and actual Sample linkage.
+All sources came from the eleven sealed copies only; all warm paths read no native bytes.
+Receipt =mali-1922-combined-native-api-receipt.json=, SHA-256 =8c4875c6cfeea9e3141a86c0817fe76d144dcb2bbf92f66433f4ba36e356c937=.
+The merge lane is assigned to monitor original job 146182128762 and prepare the exact rerun choice without advancing GitHub.
+Keep the original hosted computation alive until it is terminal and inspect all failures before choosing the expanded versus minimal rerun.
+
+Ethiopia #1570 specialist is independently checking exact W1 Section 12 eligibility on the admitted four files.
+The sealed form unambiguously puts kilograms on both Q3 and Q7, while Q3 refers to the past 12 months.
+The existing Section 9 seasonal rows and code/name disagreement still need coherent non-overlap proof; do not add a row just because formats align.
+
+Mali #1696 2021-22's two official public questionnaire PDFs were checked against the committed DVC MD5 and size.
+Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if the export recorded a unit.
+Neither own Q24 form nor the native 2021-22 Q24b card states a mass for the three bag classes.
+Do not transfer the 2018-19 bag masses or the Burkina-specific 9999 rule.
+The exact form receipt and next author brief are in =mali-1696-native/mali-2021-exact-q24-forms-receipt.json= and =mali-1696-native/mali-2021-next-dispatch.org=.
+No 2021-22 production or new respondent read by root for the form comparison.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
