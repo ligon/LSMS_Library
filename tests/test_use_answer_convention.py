@@ -83,8 +83,8 @@ _FOUND = _use_answer_labels_by_country()
 
 
 def test_the_sweep_is_not_vacuous():
-    """Mali serves two use answers; if the sweep cannot see them it sees nothing."""
-    assert set(_FOUND.get('Mali', {})) == {'Inorganic Fertilizer?',
+    """Mali serves three use answers; if the sweep cannot see them it sees nothing."""
+    assert set(_FOUND.get('Mali', {})) == {'Inorganic Fertilizer?', 'Manure?',
                                            'Phytosanitary products?'}, _FOUND
 
 

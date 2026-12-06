@@ -1730,6 +1730,41 @@ EHCVM_PARCEL_INORGANIC = (
     ('s16aq29c1', 's16aq29c2', 'NPK'),
     ('s16aq29d1', 's16aq29d2', 'DAP et autres engrais inorganiques'),
 )
+_EHCVM_INORGANIC_SLOTS = (
+    (EHCVM_PARCEL_INORGANIC_USE, None, 'inorganic_fertilizer'),
+    *EHCVM_PARCEL_INORGANIC,
+)
+
+# Mali 2018-19's v02 cards, verified separately for Q22, Q24b, Q30 and
+# Q31a2-d2 (GH #1696 reconstruction ledger section 2). No Q23 projection:
+# principal acquisition mode is not a purchase indicator or amount.
+_EHCVM_2018_ADDITIONAL_USES = (
+    ('s16aq22', None, 'manure_use'), ('s16aq30', None, 'phytosanitary'),
+)
+_EHCVM_2018_ADDITIONAL_AMOUNTS = (
+    ('s16aq24a', 's16aq24b', 'manure'),
+    ('s16aq31a1', 's16aq31a2', 'pesticide'),
+    ('s16aq31b1', 's16aq31b2', 'fungicide'),
+    ('s16aq31c1', 's16aq31c2', 'herbicide'),
+    ('s16aq31d1', 's16aq31d2', 'other_phytosanitary'),
+)
+_EHCVM_2018_Q24B_UNITS = {
+    'Kg': 'Kg',
+    'Gros sac (sac de 100 kg)': 'Sac (100 Kg)',
+    'Sac moyen (sac 50 kg)': 'Sac (50 Kg)',
+    'Petit sac (sac de 25 kg)': 'Sac (25 Kg)',
+    'Charrette asine': 'Cart (donkey)',
+    'Charrette bovine': 'Cart (ox)',
+    'Seau': 'Seau',
+    'Panier': 'Panier',
+    'Autre (\u00e0 pr\u00e9ciser)': 'Autre',
+    'Tonne': 'Tonne',
+    'Camion benne': 'Camion benne',
+}
+# All four own cards have the same four labels. No slot lends its recorded
+# unit to another and none may use Q24b's card or the food-unit dictionary.
+_EHCVM_2018_Q31_UNITS = {'Gramme': 'Gramme', 'Kg': 'Kg',
+                         'Litres': 'Litre', 'Sachet': 'Sachet'}
 _EHCVM_YES_NO = {'Oui': True, 'Non': False}
 _PARCEL_COLUMNS = ['Quantity', 'u', 'Purchased', 'Quantity_purchased',
                    'Improved', 'Applied']
@@ -1746,29 +1781,66 @@ def ehcvm_parcel_inorganic_inputs(src, wave='2018-19'):
     refuses; one that carries neither is dropped, as plot_features drops it.
     Never ``Farm-level``; Purchased / Quantity_purchased / Improved are NA.
     """
-    columns = ['grappe', 'menage', 's16aq02', 's16aq03', EHCVM_PARCEL_INORGANIC_USE]
-    for amount, unit, _ in EHCVM_PARCEL_INORGANIC:
-        columns += [amount, unit]
-    missing = [c for c in columns if c not in src.columns]
+    return _ehcvm_parcel_inputs(src, wave, _EHCVM_INORGANIC_SLOTS)
+
+
+def ehcvm_2018_parcel_inputs(src):
+    """Mali 2018-19 decoded s16a, with Q22/Q24 and Q30/Q31 after Q27/Q29."""
+    codes = [code for _, _, code in _EHCVM_2018_ADDITIONAL_AMOUNTS]
+    labels = _input_labels(pd.Series(codes))
+    if labels.isna().any() or labels.str.endswith('?').any():
+        raise ValueError('harmonize_input must map Mali s16a manure and phytosanitary amounts')
+    slots = [(amount, unit, label) for (amount, unit, _), label in
+             zip(_EHCVM_2018_ADDITIONAL_AMOUNTS, labels)]
+    unit_cards = {unit: (_EHCVM_2018_Q24B_UNITS if unit == 's16aq24b'
+                         else _EHCVM_2018_Q31_UNITS) for _, unit, _ in slots}
+    return _ehcvm_parcel_inputs(
+        src, '2018-19', (*_EHCVM_INORGANIC_SLOTS, *_EHCVM_2018_ADDITIONAL_USES, *slots),
+        unit_cards=unit_cards)
+
+
+def _ehcvm_parcel_inputs(src, wave, slots, *, unit_cards=None):
+    """Project (field, unit field, label) slots in order. None unit means a use answer."""
+    identity = ['grappe', 'menage', 's16aq02', 's16aq03']
+    columns = identity + [col for field, unit, _ in slots for col in (field, unit)
+                          if col is not None]
+    missing = [column for column in columns if column not in src]
     if missing:
         raise ValueError(f'plot_inputs {wave} s16a lacks {missing}')
-    answers = src[EHCVM_PARCEL_INORGANIC_USE].astype('string').str.strip()
-    unlisted = answers.notna() & ~answers.isin(list(_EHCVM_YES_NO))
-    if unlisted.any():
-        raise ValueError(f'plot_inputs {wave} s16a use answers not Oui/Non: '
-                         f'{sorted(set(answers[unlisted]))}')
-    content = answers.notna()
-    for amount, _, _ in EHCVM_PARCEL_INORGANIC:
-        content |= src[amount].notna()
+
+    # Source row indexes are not part of the survey key.
+    src = src.reset_index(drop=True)
+    answers = {}
+    content = pd.Series(False, index=src.index)
+    for field, unit, _ in slots:
+        if unit is not None:
+            content |= src[field].notna()
+            continue
+        answer = src[field].astype('string').str.strip().replace('', pd.NA)
+        unlisted = answer.notna() & ~answer.isin(_EHCVM_YES_NO)
+        if unlisted.any():
+            raise ValueError(f'plot_inputs {wave} s16a {field} use answers not Oui/Non: '
+                             f'{sorted(set(answer[unlisted]))}')
+        answers[field] = answer
+        content |= answer.notna()
+
     keyless = src['s16aq02'].isna() | src['s16aq03'].isna()
     if (keyless & content).any():
         raise ValueError(f'plot_inputs {wave} s16a: {int((keyless & content).sum())} '
                          'rows with an answer or amount have no field/parcel number')
-    src, answers = src[~keyless], answers[~keyless]
+    for field in identity:
+        keys = pd.to_numeric(src.loc[content, field], errors='coerce')
+        if not (keys.gt(0) & keys.mod(1).eq(0)).fillna(False).all():
+            raise ValueError(f'plot_inputs {wave} s16a {field} requires a positive integer key')
 
-    i = ehcvm_household_ids(src, wave=wave).astype('string')
+    # Neither an empty placeholder nor a unit-only cell creates an input.
+    src = src.loc[content]
+    i = (ehcvm_household_ids(src, wave=wave).astype('string') if not src.empty
+         else pd.Series(index=src.index, dtype='string'))
     plot_id = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
                + src['s16aq03'].apply(tools.format_id).astype('string'))
+    if pd.DataFrame({'i': i, 'plot_id': plot_id}).duplicated().any():
+        raise ValueError(f'plot_inputs {wave} s16a repeats a parcel key')
 
     def rows(mask, label, quantity, unit, applied):
         n = int(mask.sum())
@@ -1789,15 +1861,32 @@ def ehcvm_parcel_inorganic_inputs(src, wave='2018-19'):
     no_amount = pd.Series(np.nan, index=src.index, dtype='float64')
     no_unit = pd.Series(U_UNKNOWN, index=src.index, dtype='string')
     no_answer = pd.Series(pd.NA, index=src.index, dtype='boolean')
-    label = _input_labels(pd.Series(['inorganic_fertilizer'])).iloc[0]
-    if pd.isna(label) or not str(label).endswith('?'):
-        raise ValueError('harmonize_input must map inorganic_fertilizer to a use answer')
-    pieces = [rows(answers.notna(), label, no_amount, no_unit,
-                   answers.map(_EHCVM_YES_NO).astype('boolean'))]
-    for amount, unit, name in EHCVM_PARCEL_INORGANIC:
-        quantity = pd.to_numeric(src[amount], errors='raise').astype('float64')
-        units = ehcvm_unit_labels(src[unit]).fillna(U_UNKNOWN)
-        pieces.append(rows(quantity.notna(), name, quantity, units, no_answer))
+    pieces = []
+    use_codes = {field: code for field, unit, code in slots if unit is None}
+    use_labels = dict(zip(use_codes, _input_labels(pd.Series(list(use_codes.values())))))
+    unit_cards = unit_cards or {}
+    for field, unit, name in slots:
+        if unit is None:
+            label = use_labels[field]
+            if pd.isna(label) or not str(label).endswith('?'):
+                raise ValueError(f'harmonize_input must map {name} to a use answer')
+            answer = answers[field].loc[src.index]
+            pieces.append(rows(answer.notna(), label, no_amount, no_unit,
+                               answer.map(_EHCVM_YES_NO).astype('boolean')))
+            continue
+        quantity = pd.to_numeric(src[field], errors='raise').astype('float64')
+        if unit not in unit_cards:
+            units = ehcvm_unit_labels(src[unit])
+        else:
+            raw = src[unit].where(quantity.notna()).astype('string').str.strip()
+            raw = raw.replace('', pd.NA)
+            units = raw.map(unit_cards[unit]).astype('string')
+            unlisted = raw[raw.notna() & units.isna()]
+            if not unlisted.empty:
+                raise ValueError(f'plot_inputs {wave} s16a {unit} unlisted unit labels: '
+                                 f'{sorted(set(unlisted))}')
+        pieces.append(rows(quantity.notna(), name, quantity, units.fillna(U_UNKNOWN),
+                           no_answer))
     out = pd.concat(pieces, ignore_index=True)
     keys = ['t', 'i', 'plot_id', 'input', 'crop']
     if out[keys].duplicated().any():

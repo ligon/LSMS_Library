@@ -503,8 +503,8 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         assert path == 'plot_inputs.parquet'
         writes.append(frame.copy(deep=True))
 
-    def parcels(source, got_wave):
-        assert source is parcel_source and got_wave == wave
+    def parcels(source):
+        assert source is parcel_source and wave == '2018-19'
         return parcel_rows
 
     def combine(household, got_parcels):
@@ -514,7 +514,7 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     path = COUNTRY / wave / '_/plot_inputs.py'
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
-        'ehcvm_parcel_inorganic_inputs': parcels, 'ehcvm_plot_inputs_with_parcels': combine})
+        'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_plot_inputs_with_parcels': combine})
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
