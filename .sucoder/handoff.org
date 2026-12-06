@@ -213,6 +213,18 @@ All-wave aggregate receipt =assets-1710-niger-four-wave-native-cooccurrence.json
 The 76b plumbing and corrected #1922 caa conflict once in the legacy table accessor. Private rehearsal =4f13a1447f60fc440bc63b072b95816e6bd7233b= preserved both asset Aggregate and Mali optional price behavior, 246 focused passes. Nothing was pushed or added to #1922.
 Keep the warning and the current mapping while reviewing real country item identities and conservation, not just the header labels.
 
+** Next batch rehearsal and Tanzania provenance referral
+
+The accepted Mali 2021-22 and Ethiopia #1923 candidates compose cleanly as private =96baae62564d184732bc086c8125e2b94749e635=, tree =b2a093d4db0bd0bb3d46ae86e8c480a7e07ad6f2=, after corrected first stack =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=.
+The exact tree passed 347 offline cases across the two new edits and retained first-stack controls.
+An initial private guard misclassified expected missing path probes and invented DVC fixture opens; fixing that harness, with no code changes or real raw reads, cleared all nine apparent failures.
+Evidence =isa-mali-ethiopia-rehearsal-96baae6/= and bundle SHA-256 =0f63fb284732864d312ee062f137aea30c900627c9c26c22f1aad15566374135=.
+Do not push or test it on GitHub independently while original #1922 is still validating.
+
+The Tanzania #449 and #1441 upstream questions now have one human-forwardable draft in =tanzania-449-1441-joint-producer-referral.md=.
+It keeps current table and map decisions, asks for UPD source manifests and round-specific geography mapping, and mentions updated W3 diagnostics without requesting coordinates or respondent data.
+No contact was made.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
