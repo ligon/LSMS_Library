@@ -169,6 +169,11 @@ The user was asked whether to retain the standing requirement or consider a dist
 Issue #1570 was updated and verified OPEN; receipt =ethiopia-1570-w1-five-input-baseline-receipt.json= SHA-256 =ef18eec31afc36c7732033fb6acbca8fdfebf8770a0331a2e3f4a38a3ee3c4a4=.
 The replay found 163 W1 crop rows with blank Section 3 flags misdecoded as True.
 Root reproduced the nullable mask error synthetically, filed and read back separate #1923, and prepared a clean child worktree on hosted development with =ethiopia-1923-next-dispatch.org=.
+Root authored and froze the narrowly scoped #1923 fixture and correction at =32b0e6e432d07bcdd5b2701c3a41586f9424eee0=.
+The old compiler fails on the expected blank-crop mask and the exact corrected tip passes 61 focused offline tests.
+The common Ethiopian module changes 25 Ethiopia country and 90 Ethiopia wave hash keys, with no change in the measured Mali/Tanzania controls or any of 28 compared transform hashes.
+Independent native five-input verification is active on the exact baseline and frozen candidate.
+The source-free evidence directory and verified bundle are in campaign scratch.
 
 Uganda #647 remains on the existing ordinary-only ruling pending producer evidence.
 The human referral questions are drafted in =uganda-647-producer-referral.md= using the exact public release and dictionary.
@@ -179,9 +184,11 @@ Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if t
 Neither own Q24 form nor the native 2021-22 Q24b card states a mass for the three bag classes.
 Do not transfer the 2018-19 bag masses or the Burkina-specific 9999 rule.
 The exact form receipt and next author brief are in =mali-1696-native/mali-2021-exact-q24-forms-receipt.json= and =mali-1696-native/mali-2021-next-dispatch.org=.
-The Mali specialist now owns source-free 2021-22 implementation in =/local/job42516394/isa-worktrees/mali-1696-2021-next= on repaired parent =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=, not as an addition to #1922.
+The Mali specialist froze the source-free 2021-22 implementation in =/local/job42516394/isa-worktrees/mali-1696-2021-next= at =1026d00a952bef72ae80e4acffd87383b63ca7ad= on repaired parent =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=, not as an addition to #1922.
 Pre-existing aggregate receipts predict 19,914 answer rows and 22,881 amount rows, including 13,125 recorded zeros; those are not candidate verification.
+The candidate passes 226 focused synthetic cases and the API audit and reproduces those counts on invented inputs only.
 The separately staged exact two-input native receipt and contract are in =mali-1696-native/=, bound in =mali-2021-author-assignment-20261206.org=.
+The two-source candidate runtime is next after an independent slot frees.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
