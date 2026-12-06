@@ -151,6 +151,65 @@ def test_supported_requests_use_the_real_wave_grain(private_route, native,
         is (backend == 'dvc')
 
 
+@pytest.mark.parametrize('first', [['2014-15'], None], ids=['older-first', 'full-first'])
+def test_product_provenance_does_not_leak_to_2014_15(private_route, native, monkeypatch, first):
+    from lsms_library import Feature
+
+    country, calls = private_route
+    monkeypatch.setenv('LSMS_BUILD_BACKEND', 'dvc')
+    older = native.copy()
+    # Keep a real payload in Derivation, as in the full EAC-I build, so that
+    # Feature's unrelated all-null pruning does not mask this cache regression.
+    older.loc[older.index[0], 'Derivation'] = 'gram-centilitre-poids'
+    s05 = pd.DataFrame(
+        {'Price': [11.0, 12.0], 'Quantity': pd.array([None, None], dtype='Float64'),
+         'Description': pd.array(['Riz', 'Riz'], dtype='string'),
+         'SourceProductCode': pd.array(['501', '501'], dtype='string')},
+        index=pd.MultiIndex.from_tuples(
+            [('2018-19', '1', 'Riz', 'Kg', 'unknown_variety', 1, obs) for obs in (1, 2)],
+            names=INDEX))
+
+    def read_wave(wave, request):
+        assert wave.country.name == 'Mali' and request == TABLE
+        calls.append((wave.year, request))
+        return {'2014-15': older, '2018-19': s05}[wave.year]
+
+    monkeypatch.setattr(C.Wave, 'grab_data', read_wave)
+    expected_old = _authoritative(country, older)
+
+    # Combining these two native inputs does not carry the historical
+    # input's id_converted flag. Preserve all other serve-time attributes.
+    warm_old = expected_old.copy()
+    del warm_old.attrs['id_converted']
+    initial = country.community_prices(waves=first)
+    if first is not None:
+        _equal(initial, expected_old)
+        _equal(country.community_prices(waves=first), expected_old)
+        full = country.community_prices()
+    else:
+        full = initial
+
+    # The actual country writer produced an all-wave parquet. Keep its whole
+    # payload and coverage even when the public subset has a narrower schema.
+    path = data_root() / 'Mali' / 'var' / 'community_prices.parquet'
+    assert set(local_tools.read_parquet_cache_waves(path)) == set(country.waves)
+    stored = pd.read_parquet(path)
+    assert stored.xs('2014-15', level='t')['SourceProductCode'].isna().all()
+    assert full.xs('2018-19', level='t')['SourceProductCode'].tolist() == ['501', '501']
+    before = list(calls), path.read_bytes(), path.stat().st_mtime_ns
+
+    subset = country.community_prices(waves=['2014-15'])
+    feature = Feature(TABLE)(['Mali'], waves=['2014-15'], currency=None)
+    _equal(subset, warm_old)
+    pd.testing.assert_frame_equal(feature.droplevel('country'), subset, check_exact=True)
+    newer = country.community_prices(waves=['2018-19'])
+    assert newer['SourceProductCode'].tolist() == ['501', '501']
+    warm_full = full.copy()
+    warm_full.attrs.pop('id_converted', None)
+    _equal(country.community_prices(), warm_full)
+    assert (calls, path.read_bytes(), path.stat().st_mtime_ns) == before
+
+
 @pytest.mark.parametrize('backend', ['dvc', 'make'])
 @pytest.mark.parametrize('waves', UNSUPPORTED)
 @pytest.mark.parametrize('populated', [False, True])

@@ -425,6 +425,20 @@ def _build(country):
     return df
 
 
+def _assert_preferred_mali_s05_variety(quotes):
+    flat = quotes.reset_index()
+    assert flat.SourceProductCode.str.fullmatch(r"\d+", na=False).all()
+    by_item = {
+        item: set(rows.SourceProductCode)
+        for item, rows in flat.groupby("j", sort=False)
+    }
+    expected = [
+        product if len(by_item[item]) > 1 else "unknown_variety"
+        for item, product in zip(flat.j, flat.SourceProductCode)
+    ]
+    assert flat.variety.tolist() == expected
+
+
 @pytest.mark.requires_s3
 class TestBuilt:
     @pytest.mark.parametrize("country", sorted(DECLARED))
@@ -455,17 +469,7 @@ class TestBuilt:
             t = df.index.get_level_values("t")
             # #1226: the actual s05 source-code multiplicities, not a blanket
             # exemption. Every observed item is checked and EAC-I stays strict.
-            s05 = df.xs("2018-19", level="t").reset_index()
-            assert s05.SourceProductCode.str.fullmatch(r"\d+", na=False).all()
-            by_item = {
-                item: set(quotes.SourceProductCode)
-                for item, quotes in s05.groupby("j", sort=False)
-            }
-            expected = [
-                product if len(by_item[item]) > 1 else "unknown_variety"
-                for item, product in zip(s05.j, s05.SourceProductCode)
-            ]
-            assert s05.variety.tolist() == expected
+            _assert_preferred_mali_s05_variety(df.xs("2018-19", level="t"))
             v = v[t != "2018-19"]
         assert v.str.fullmatch(r"\d+").all(), v[~v.str.fullmatch(r"\d+")].unique()[:5]
 
@@ -504,7 +508,13 @@ class TestBuilt:
         assert df["Price"].sum() == pytest.approx(raw["s05q03"].sum() + raw["s05q04"].sum())
         assert df["Quantity"].isna().all()
         assert df.index.get_level_values("v").nunique() == raw["grappe"].nunique()
-        assert df.index.get_level_values("variety").nunique() == raw["s05q01"].nunique()
+        # The optional provenance column retains every recorded product,
+        # even when Preferred variety uses the no-separate-variety sentinel.
+        source_counts = raw["s05q01"].astype("Int64").astype("string").value_counts().to_dict()
+        for slot in (1, 2):
+            codes = df.xs(slot, level="obs")["SourceProductCode"]
+            assert codes.value_counts().to_dict() == source_counts
+        _assert_preferred_mali_s05_variety(df)
 
     def test_mali_carries_both_passages(self):
         visits = set(_build("Mali").index.get_level_values("visit"))

@@ -9155,10 +9155,18 @@ class Country:
                             and 'j' in (value.index.names or [])):
                         reagg = name in {'food_expenditures', 'food_quantities'}
                         value = self._relabel_j(value, j_labels, reaggregate=reagg)
-                        if (name == 'community_prices' and self.name == 'Mali'
-                                and j_labels is not None
-                                and j_labels.removesuffix(' Label') != 'Preferred'):
-                            value = _preserve_mali_s05_variety(value)
+                        if name == 'community_prices' and self.name == 'Mali':
+                            # An all-wave parquet also has the s05-only column
+                            # on older rows, where it is entirely missing.
+                            # Keep historical subset reads independent of cache
+                            # coverage, without changing the stored parquet.
+                            if (waves is not None and '2018-19' not in waves
+                                    and 'SourceProductCode' in value
+                                    and value['SourceProductCode'].isna().all()):
+                                value = value.drop(columns='SourceProductCode')
+                            if (j_labels is not None
+                                    and j_labels.removesuffix(' Label') != 'Preferred'):
+                                value = _preserve_mali_s05_variety(value)
                     if market is not None and isinstance(value, pd.DataFrame) and not value.empty:
                         value = self._add_market_index(value, column=market, table=name)
                     if numeraire is not None and isinstance(value, pd.DataFrame) and not value.empty:
