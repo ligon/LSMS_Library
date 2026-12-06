@@ -525,6 +525,21 @@ Later rehearsal =b0d84329= already includes the exact Ethiopia code, test and le
 Fresh hosted #1922 OPEN/BLOCKED head =3130f9e= base =1123ff278a9=. Keep the pending exact test-only =09315f6= CI decision separate. Nothing pushed to GitHub or rerun.
 Exact queue update =isa-merge-decision-packet.DtiRqfPb/queue-update-2338.org= SHA-256 =bcaa326d7427e433ab4ad1d32cf271ca174596107b878ef24dcb87bb91dcf73e=.
 
+** 2026-12-06 23:53 UTC -- Nigeria W3 measured, Tanzania reducer census assigned
+
+Nigeria #1903 terminal W3 measurement on exact hosted =1123ff278a9=, with the declared ten files authenticated read-only before and after. All 51,581 stock eligible quotes, both physical slots, old keys except =u=, prices, derivations and masks conserved. Canonical keys remain unique.
+Exact distinct matched cells PP 2,148 -> 6,812 (new 4,664, none lost), PH 1,028 -> 1,851 (new 823, none lost). The 2,659 PP and 1,134 PH shared raw quotes have zero relabels and identical agreement.
+Across all matches, within-factor-two shares fall 89.71 -> 86.19 percent PP and 88.91 -> 79.04 percent PH because the support changes, not because old prices are worse. The median is 1 -> 1 PP and 1.053 -> 1 PH.
+The current controlled W3 PH endpoint reproduces 26,586 quotes, including 3,433 restored kg/l; 11,170 g/cl without numeric package size still held. No older code replay or W1/W2/W5 extrapolation.
+The first projected parser attempts failed or materialized extra numeric fields transiently. No foreign source or leak. Terminal projection used pinned installed pyreadstat variable selection with authentic attached label substitutions, preserving duplicate label texts across raw codes. The distinct attempts are documented.
+=nigeria-1903-w3-paired-receipt.pLOgWJKy/= fully verified against =SHA256SUMS= SHA =b1e7083d52289db02946d8fc7d6966cb57c2ffc43c6466b00d224812b150bc90=; report SHA =d25ea98d90e0489b0376c1a93d12c6c6660a5e59f5da3f5e2e84575c312ea16f= and aggregate SHA =d22316280d91b6e1fef05f18bdeb5254f1b433d964cc8c585285c959b753c68d=. Retain base-unit default and #1903 open for any policy and older-instrument scope. This isn't a public product row or #1840 patch.
+
+Nigeria #1917 source-free actual W1/W4 Country and singleton Feature drop invented ranked and unranked Yes rows with no coping after the scoped Wave preserves all six test rows. A coping answer can preserve a No/unknown invented record, so served membership is not evidence for occurrence. Both PP outputs empty. Neither registered held file was read. Exact manifest SHA =e65a5aee0e969cfe2b603f443c6e9307b74bfba0c084e0e0e32622e2e8ce3c18= and private =nigeria-1917-native-contrast-brief.org= SHA =008dd5f9232430d4d70855fc67f3ccc4e9a9dfde890134bababe69f77f698646=. Issue explicitly asks for a data grant, requested exactly the two already held PH objects, count-only and no free text; awaiting user answer.
+
+=tanzania_reducers= took the freed Nigeria slot for #905. Exact four held modern 3A/4A object intake sizes match by stat; only four read-only objects, no Sample or country bridge. Modern native seed identity supersedes the dated 12/92 duplicate counts. Prior measured repeat guidance is 1/6 same-fertilizer pairs, not a current exhaustive census. Synthetic held scalar-path medians are 3.55/4.40 ms for one/six width-two groups, not native speedup. Verify actual widths, nullable dtypes, preservation and share of stock helper timing before proposing a cache-invalidating change. Keep signed counterexample and four-ULP bound. =tanzania-905-modern-reducer-next.org= SHA =6b709aeb07a60e1e93247b534a22ce5cdee8bc06bb433e71696120c8e6ec2c40=.
+
+Ethiopia reviewer has completed all eight original stock public actors, removed no W1 row, and found exact 163 True->NA on each API with all other keys, values and Farm reports unchanged. A separate bounded comparison is finishing the cross-API projection and canonical Feature extras on the same exact scope; await terminal sealed receipts before treating the run as final. Hosted #1922 unchanged OPEN/BLOCKED. No hosted CI, tracker changes or merge.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
