@@ -2142,7 +2142,7 @@ def _one_to_one(pairs, skey):
     return pairs[ok], pairs[~ok]
 
 
-def _attach_sales(t, harv, sale):
+def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
     """Run the sale-basis ladder: attach sales to harvest rows, decide per sale.
 
     ``harv`` is the consolidated harvest frame (one row per
@@ -2238,6 +2238,14 @@ def _attach_sales(t, harv, sale):
                 | (pd.to_numeric(ok['Value_sold'], errors='coerce') > 0))
     ok.loc[no_sale, '_branch'] = ''
     zero_srow = set(ok.loc[no_sale, '_srow'])
+    if preserve_answer_masks:
+        # The chosen one-to-one sale still has its source-group mask. Keep
+        # its explicitly missing amount distinct from a reported zero on
+        # modern P/Q rows (GH #1724; ledger sec. 4).
+        recorded = sale.set_index('_srow')
+        for amount, mask in (('Quantity_sold', '_quantity_recorded'),
+                             ('Value_sold', '_value_recorded')):
+            ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
     ok = ok.drop(columns='_srow')
     harv = harv.merge(ok, on='_hrow', how='left')
     assert len(harv) == n_harv, 'the sale attach must not change rows'
@@ -2604,7 +2612,8 @@ def _farm_level_sales(t, decisions, harv=None):
     return out, tally
 
 
-def assemble_crop_production(t, harvest_pieces, sale_pieces):
+def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_unit_sales=True,
+                             preserve_attached_sale_masks=False):
     """Combine reshaped harvest (_harvest_block) and sale (_sale_block)
     pieces into the canonical crop_production DataFrame for wave ``t``.
 
@@ -2615,6 +2624,11 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
     sale_pieces : list[pd.DataFrame] — outputs of _sale_block (may be []).
         A frame without a ``condition_sold`` column is treated as a sale
         whose shelled/unshelled state is unrecorded (``unknown_condition``).
+    attach_other_unit_sales : bool — also apply the separate GH #1457
+        different-unit rule. Modern P/Q use only the same-unit ladder
+        (GH #1724; ledger sec. 4).
+    preserve_attached_sale_masks : bool — preserve source amount missingness
+        on an attached sale instead of the historical all-blank sum of zero.
 
     Returns
     -------
@@ -2664,7 +2678,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
 
     if sale_pieces:
         sale = pd.concat(sale_pieces, ignore_index=True)
-        harv, _decisions, tallies = _attach_sales(t, harv, sale)
+        harv, _decisions, tallies = _attach_sales(
+            t, harv, sale, preserve_answer_masks=preserve_attached_sale_masks)
         tally, mismatch = tallies['sale_suppressed'], tallies['sale_basis_mismatch']
         # On a harvest row the sale's unit is the row's `u`, by construction.  A 0 is
         # the survey's "did not sell", which has no unit or state.
@@ -2672,12 +2687,13 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
         harv['Unit_sold'] = harv['u'].astype('string').where(holds_sale, pd.NA)
         harv['Condition_sold'] = harv['condition_sold'].astype('string').where(holds_sale, pd.NA)
         harv = harv.drop(columns='condition_sold')
-        harv['_other_unit'] = pd.array([pd.NA] * len(harv), dtype='string')
-        harv['_other_state'] = pd.array([pd.NA] * len(harv), dtype='string')
-        harv, _decisions = derive_other_unit_sale(harv, _decisions)
-        harv['Unit_sold'] = harv['_other_unit'].where(harv['_other_unit'].notna(), harv['Unit_sold'])
-        harv['Condition_sold'] = harv['_other_state'].where(harv['_other_state'].notna(), harv['Condition_sold'])
-        harv = harv.drop(columns=['_other_unit', '_other_state'])
+        if attach_other_unit_sales:
+            harv['_other_unit'] = pd.array([pd.NA] * len(harv), dtype='string')
+            harv['_other_state'] = pd.array([pd.NA] * len(harv), dtype='string')
+            harv, _decisions = derive_other_unit_sale(harv, _decisions)
+            harv['Unit_sold'] = harv['_other_unit'].where(harv['_other_unit'].notna(), harv['Unit_sold'])
+            harv['Condition_sold'] = harv['_other_state'].where(harv['_other_state'].notna(), harv['Condition_sold'])
+            harv = harv.drop(columns=['_other_unit', '_other_state'])
         farm, farm_tally = _farm_level_sales(t, _decisions, harv)
         # "Attach nothing and COUNT IT" -- and the counting has to be code,
         # not a number frozen in CONTENTS.org that will not move when the
@@ -2876,6 +2892,135 @@ _SALE_RAW_VARS = {'I': ['ag_i01', 'ag_i02a', 'ag_i02b', 'ag_i02c', 'ag_i03'],
                   'Q': ['ag_q01', 'ag_q02a', 'ag_q02b', 'ag_q02c', 'ag_q03']}
 
 
+def _crop_2024_ids(frame, field):
+    return frame[field].map(format_id).astype('string')
+
+
+def _crop_2024_covers(xs_cover, pn_cover):
+    """Validate the modern cover bridge before selecting G/I or P/Q."""
+    xs_ids = _crop_2024_ids(xs_cover, 'case_id')
+    pn_ids = _crop_2024_ids(pn_cover, 'y5_hhid')
+    if (xs_ids.isna().any() or not xs_ids.is_unique
+            or pn_ids.isna().any() or not pn_ids.is_unique):
+        raise ValueError('Malawi 2024-25 crop_production has a missing or repeated cover key')
+    refresh = ihps24_refreshed()
+    blank_previous = _crop_2024_ids(pn_cover, 'y4_hhid').isna()
+    shared = _crop_2024_ids(pn_cover.loc[blank_previous], 'case_id')
+    if (shared.isna().any() or not shared.is_unique or not shared.isin(xs_ids).all()
+            or refresh != dict(zip(pn_ids.loc[blank_previous], shared))
+            or (CS_24 + xs_ids).isin(pn_ids).any()):
+        raise ValueError('Malawi 2024-25 crop_production has an invalid refreshment cover bridge')
+    return xs_ids, pn_ids, refresh
+
+
+def _crop_2024_select(frame, field, own_cover, *, omit=(), prefix=''):
+    ids = _crop_2024_ids(frame, field)
+    if ids.isna().any() or not ids.isin(own_cover).all():
+        raise ValueError('Malawi 2024-25 crop_production has a record outside its own cover')
+    keep = ~ids.isin(omit)
+    # Omit the full IHPS copy, including answers absent on the IHS6 copy.
+    return frame.loc[keep].assign(hhid=prefix + ids.loc[keep])
+
+
+def _crop_2024_require_columns(frame, columns, source):
+    missing = [column for column in columns if column not in frame.columns]
+    if missing:
+        raise ValueError(f'{source} is missing required source columns: {", ".join(missing)}')
+
+
+def _crop_2024_reported_units(frame, unit, text, source):
+    """Distinguish an unadmitted reported unit from a genuinely blank answer."""
+    try:
+        codes, _ = _unit_codes(frame, unit, text)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{source} needs integer unit codes in {unit}; check the held release') from exc
+    labels = codes.map(_malawi_code_map('harmonize_crop_unit'))
+    unadmitted = frame[unit].notna() & labels.isna()
+    if unadmitted.any():
+        raise ValueError(
+            f'{source} has {int(unadmitted.sum())} unadmitted reported unit code(s) in {unit}; '
+            'check the held release and harmonize_crop_unit')
+    return labels
+
+
+def _crop_2024_perennial_harvest(frame, cropcol, half):
+    """Reshape admitted P records without inferring an item or plot key."""
+    source = f'Malawi 2024-25 Module P ({half})'
+    unit, text = 'ag_p09b', 'ag_p09b_oth'
+    _crop_2024_require_columns(frame, (unit, text), source)
+    quantity = pd.to_numeric(frame['ag_p09a'], errors='raise')
+    crop = _crop_2024_ids(frame, cropcol)
+    missing_crop = crop.isna()
+    if (missing_crop & quantity.notna()).any():
+        raise ValueError(f'Malawi 2024-25 Module P ({half}) has a harvest amount without a crop code')
+    if missing_crop.any():
+        warnings.warn(
+            f'Malawi 2024-25 Module P ({half}): {int(missing_crop.sum())} '
+            'record(s) without a crop code or harvest amount are not crop observations',
+            stacklevel=2)
+    frame = frame.loc[~missing_crop]
+    plotkey = _crop_2024_ids(frame, 'gardenid') + '_' + _crop_2024_ids(frame, 'plotid')
+    # A coded item with an unplaced plot stays on the existing unknown_plot
+    # key. Do not sum repeated source coordinates by guessing their identity.
+    if frame.assign(plotkey=_plot_ids(plotkey), _native_crop=crop.loc[~missing_crop]).duplicated(
+            ['hhid', 'plotkey', '_native_crop']).any():
+        raise ValueError(f'Malawi 2024-25 Module P ({half}) repeats a native crop key')
+    _crop_2024_reported_units(frame, unit, text, source)
+    harvest = _harvest_block(
+        frame.assign(plotkey=plotkey), hhid='hhid', plotkey='plotkey',
+        cropcode=cropcol, qty='ag_p09a', unit=unit, unit_text=text,
+        plant_y='ag_p04', harv_m='ag_p06c', perennial=True, t='2024-25')
+    if len(harvest) != len(frame) or harvest['crop'].isna().any():
+        raise ValueError(f'Malawi 2024-25 Module P ({half}) has an unlabelled harvest record')
+    return harvest
+
+
+def _crop_2024_perennial_sales(frame, id_field, half):
+    """Return Q sale groups and the same admitted lines at their native grain."""
+    source = f'Malawi 2024-25 Module Q ({half})'
+    flag, qty, unit, cond, value = _SALE_RAW_VARS['Q']
+    text = 'ag_q02b_oth'
+    names = [*_SALE_RAW_VARS['Q'], text]
+    _crop_2024_require_columns(frame, ('crop_code', *names), source)
+    positive = (pd.to_numeric(frame[qty], errors='raise').gt(0)
+                | pd.to_numeric(frame[value], errors='raise').gt(0)).fillna(False)
+    frame = frame.loc[positive]
+    if not pd.to_numeric(frame[flag], errors='raise').eq(1).fillna(False).all():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a positive record without Sale Yes')
+    native = _crop_2024_ids(frame, 'crop_code')
+    if native.isna().any() or frame.assign(_native_crop=native).duplicated(['hhid', '_native_crop']).any():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated positive sale key')
+    crop, code = _crop_codes(frame['crop_code'], perennial=True)
+    if crop.isna().any() or frame.assign(_normalized_crop=code).duplicated(['hhid', '_normalized_crop']).any():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has an unlabelled or nonunique normalized crop')
+    units = _crop_2024_reported_units(frame, unit, text, source)
+    sale = _sale_block(
+        frame, hhid='hhid', cropcode='crop_code', sold_flag=flag, qty_sold=qty,
+        unit_sold=unit, condition=cond, value_sold=value, perennial=True,
+        unit_sold_text=text)
+    raw = frame[[id_field, 'crop_code', *names]].assign(
+        t='2024-25', i=frame['hhid'], crop=crop,
+        u=units, condition_sold=_crop_conditions(frame[cond]), _crop_code=code,
+        module='Q', half=half)
+    return sale, raw
+
+
+def _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers):
+    """Common P/Q selection and operands for the builder and wildcard replay."""
+    xs_ids, pn_ids, refresh = covers
+    harvest, sale, raw = [], [], []
+    for p, q, field, cropcol, ids, omit, prefix, half in (
+            (xs_p, xs_q, 'case_id', 'ag_p0c', xs_ids, (), CS_24, 'xs'),
+            (pn_p, pn_q, 'y5_hhid', 'crop_code', pn_ids, refresh, '', 'panel')):
+        harvest.append(_crop_2024_perennial_harvest(
+            _crop_2024_select(p, field, ids, omit=omit, prefix=prefix), cropcol, half))
+        sold, lines = _crop_2024_perennial_sales(
+            _crop_2024_select(q, field, ids, omit=omit, prefix=prefix), field, half)
+        sale.append(sold)
+        raw.append(lines)
+    return harvest, sale, pd.concat(raw, ignore_index=True)
+
+
 def _crop_pieces(wave):
     """Read one wave's Modules G/P/I/Q as the wave script does.
 
@@ -3040,9 +3185,9 @@ def inputs_cowpea_from_crop_text(wave):
     return pd.concat(out, ignore_index=True).set_index(['t', 'i', 'crop'])
 
 
-def _inputs_sale_basis(wave, outcome):
+def _inputs_sale_basis(wave, outcome, *, pieces=None):
     """Raw Module I / Q lines whose sale reached a harvest row via ``outcome``."""
-    harvest, sale, raw = _crop_pieces(wave)
+    harvest, sale, raw = _crop_pieces(wave) if pieces is None else pieces
     harv = _consolidate_harvest(harvest)
     _, dec, _ = _attach_sales(wave, harv, pd.concat(sale, ignore_index=True))
     key = ['i', '_crop_code', 'u', 'condition_sold']
@@ -3083,6 +3228,22 @@ def inputs_sale_other_unit_single_row(wave):
 
 
 def inputs_sale_basis_wildcard(wave):
+    if wave == '2024-25':
+        from lsms_library.local_tools import get_dataframe
+        from lsms_library.paths import countries_root
+
+        d = countries_root() / 'Malawi' / wave / 'Data'
+
+        def read(path):
+            return get_dataframe(str(d / path), convert_categoricals=False)
+
+        covers = _crop_2024_covers(read('Cross_Sectional/hh_mod_a_filt.dta'),
+                                  read('Panel/hh_mod_a_filt_24.dta'))
+        pieces = _crop_2024_perennial_pieces(
+            read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
+            read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
+            covers)
+        return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD)
 
 

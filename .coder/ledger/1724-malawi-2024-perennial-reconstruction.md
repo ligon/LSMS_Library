@@ -120,11 +120,14 @@ from text or a modern G/D identity join.
    verify it on controls, not by equating a missing reported unit with
    recovered mass. Don't enable an additional modern different-unit
    attachment rule by accident: `assemble_crop_production` currently
-   invokes R1 `derive_other_unit_sale` after the ladder. Recommended
-   smallest scope is a modern-only opt-out to the existing shared
-   assembly, default unchanged, unless the maintainer expressly wants
-   R1 too. Do not put P/Q through G/I or vice versa. Keep legacy reported
-   amount/missing conventions and document any zero-from-sum edge separately.
+   invokes R1 `derive_other_unit_sale` after the ladder. The
+   modern-only opt-out to the existing shared assembly keeps the historical
+   default unchanged. Do not put P/Q through G/I or vice versa.
+   Preserve the original Q answer masks for modern attachments: the
+   ladder retains its one-to-one `_srow`, so the selected group's existing
+   `_quantity_recorded` and `_value_recorded` recover blank amounts after
+   decisions without affecting its numeric ranking or tally. Historical
+   zero-from-sum behavior and Farm-level masks need no change.
 4. Update only the existing wildcard rule's registry wave and source
    scope, and teach its existing replay to load just A/P/Q with these
    same ownership, normalization and raw keys; not P/Q plus G/I.
@@ -176,11 +179,40 @@ from text or a modern G/D identity join.
 
 ## 6. Open decisions and held residuals
 
-The latest comment names the wildcard. Confirm if R1 different-unit
-fallback is also intended for modern P/Q; assume no such extension in a
-first testable scope. Any jointly contradictory missing-identity report
-requires a separately documented source decision. Dry modules, #1228
+The latest comment names the wildcard. This candidate does not extend
+the separate R1 different-unit attachment to modern P/Q. Any jointly
+contradictory missing-identity report requires a separately documented source decision. Dry modules, #1228
 historical crop-text cases, modern G/I unit/text and season, plot-feature
 effects and IHPS release refresh remain outside this scope.
 
-No code, native access, verification claim or publication in this pass.
+## 7. Source-free candidate check
+
+The synthetic inputs exercise both current covers, the same-unit
+wildcard, the modern amount masks and the native Farm-level fallback.
+The phase-1 ledger commit records the grounding before implementation.
+Independent synthetic review found that distinct off-map P and Q unit
+codes both decoded to null and could spuriously attach. A missing P unit
+column also looked like a blank response. The modern source gate now
+requires each unit and specify-text header even on an empty/blank module
+and rejects a nonblank unit on an admitted row unless the existing
+decoder maps it. Valid code 13 remains Other unless its own exact text
+recovers a known unit. Driver and registered replay share this gate.
+Real blank pairs still attach under the old semantics, which have a
+separate historical regression control. None of the amount masks, tally
+rules or rainy paths change.
+
+The review's fabricated Q code 21 reuses the older shared alias but is
+not evidence that either held Q source admits that code. Its source
+admission and native key, should it be observed, remain a separate
+held-release question. No Q crop-code policy changes in this revision.
+
+The metadata-only comparison against hosted base `1123ff278a` found
+26/26 Malawi country table hashes and 102/102 declared Malawi wave/table
+hashes change. The country Makefile and shared Python helper are hashed
+as build inputs for Malawi. Sampled Mali and Uganda country and wave
+hashes for `crop_production` and `sample` did not move. This measures
+invalidation, not changes to unrelated table values.
+
+No protected data, existing caches, CI, publication or issue write was
+used. Native validation and the held-release checks above remain gates
+for promotion; leave #1724 open.

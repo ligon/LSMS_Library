@@ -104,7 +104,7 @@ Malawi::food_acquired::borrow-ihs5-factor:
   since: '2026-11-07'
 
 Malawi::crop_production::sale-basis-unknown-wildcard:
-  waves: ['2010-11', '2013-14', '2016-17', '2019-20']
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [Quantity_sold, Value_sold]
   rule: >-
     The sale is attached to the single-plot harvest row in its own unit when
@@ -112,9 +112,10 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     off-scheme S/U code, or a module that asks no S/U at all): the survey
     did not answer on that side, so there is nothing to contradict -- and
     nothing to match, which is why unknown-against-unknown is this rung and
-    not an exact match.  Every Module P harvest row (P asks no condition)
+    not an exact match.  Every Module P harvest row (P asks no S/U)
     and every 2010-11 / 2013-14 Module Q sale (Q has no ag_q02c before
-    2016-17) reaches its row here.  1:1 gate as on every rung.
+    2016-17) can reach its row here.  1:1 gate as on every rung.
+    The 2024-25 rung covers only P/Q, never rainy G/I.
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_wildcard
   raw_variables:
@@ -123,6 +124,7 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     - ag_mod_g.ag_g0d / ag_g0b / crop_code, ag_g13a, ag_g13b, ag_g13c
     - ag_mod_p.ag_p0d / ag_p0c / crop_code, ag_p09a, ag_p09b
     - 'unit specify text, 2016-17+ (GH #856, a 13 OTHER (SPECIFY) unit restating 90 KG BAG / BASKET (DENGU) is served code 3 / 11) -- ag_mod_i.ag_i02b_oth, ag_mod_q.ag_q02b_oth, ag_mod_g.ag_g13b_oth, ag_mod_p.ag_p09b_oth'
+    - '2024-25 only: IHS6 P ag_p0c / IHPS P crop_code, both P ag_p09a/b and ag_p09b_oth, both Q crop_code and ag_q01/ag_q02a/ag_q02b/ag_q02b_oth/ag_q02c/ag_q03, linked to each current A cover'
   assumptions:
     - text: >-
         Module Q asks no shelled/unshelled question before 2016-17, and
