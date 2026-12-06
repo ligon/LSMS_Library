@@ -146,7 +146,11 @@ Keep the original hosted computation alive until it is terminal and inspect all 
 The merge specialist found that the expanded head's Tanzania opt-in reads YAML on ordinary module-authoritative wave lookup.
 Root reproduced 37/37 on the minimal head and the exact #1520 authority failure on the expanded head, with 36 other passes when isolating the test from the reporting hook.
 The expanded =a6c1fc0628f70b1322bfc7a3903df63c5f4d0ba1= must not be pushed unchanged.
-The Tanzania lookup specialist is implementing the repair in the reserved child worktree, scoped in =tanzania-449-logical-lookup-regression.org=.
+The Tanzania lookup specialist froze the narrow fix at =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=, tree =d2f64b8985878e5d9132fab9033c66810d7ff592=, accepted by the independent merge specialist.
+The fix passed 80 focused offline cases and the API audit, and exact 558 country, 1,451 wave, 43 transform and 38 declaration maps matched its parent.
+Root separately ran 101 offline tests against that exact repaired head, including all #1520 cases, the new real-constructor fixtures and every build-transform fingerprint test.
+The durable =tanzania-449-lookup-guard-caa038b/= receipt and =isa-1922-corrected-options-caa038b95cb77d4c2f017c4fc3cbc58f789b54ba.bundle= preserve the repaired and minimal options.
+The original hosted native check must finish before selecting or pushing either alternative.
 The minimally patched head and the original live data job are not affected.
 
 Ethiopia #1570's independent four-input W1 census is finished and reported in the OPEN issue.
@@ -157,7 +161,13 @@ The 805 positive-sales candidates are separate and still require existing Farm-l
 See =ethiopia-1570-w1-native-eligibility-receipt.json= and =ethiopia-1570-native-census-issue-readback.json=.
 The second W1 stage now has all five compiler sources byte-sealed, including new held §3 and §11 copies and three reverified prior copies.
 Receipt =ethiopia-1570-five-input-exact-seal.json= SHA-256 =b5b339d7aa259ed6b9cfa0cd14bcf788298e85905cf86452e1f42363ba7a89ed=.
-No rows decoded or compiler run in staging; dispatch the five-input plan once a country slot frees.
+No rows decoded or compiler run in staging.
+The Ethiopia specialist resumed the exact five-input plan and reproduced the 10,615-row original W1 compiler output in a private runtime.
+The independent carrier and no-sale overlap comparisons are still active.
+
+Uganda #647 remains on the existing ordinary-only ruling pending producer evidence.
+The human referral questions are drafted in =uganda-647-producer-referral.md= using the exact public release and dictionary.
+No message was sent, issue changed, or native Uganda source decoded.
 
 Mali #1696 2021-22's two official public questionnaire PDFs were checked against the committed DVC MD5 and size.
 Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if the export recorded a unit.
