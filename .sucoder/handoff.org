@@ -207,7 +207,9 @@ The current public catalogue points to v02; the check used the exact registered 
 All four exact Niger receipts now verify 94,478 retained rows with zero incomplete or repeat raw household-item keys.
 Old Preferred collapses distinct native codes in 4,484 groups across the four releases, 4,475 with multiple reported Value operands. The 2014-15 proof includes EXTENSION.
 2011-12 has 259 retained observations with unlabelled native asset code 166; do not borrow meaning from another wave, table, or country.
-Issue #1710 records this all-wave tranche and remains OPEN. The Niger specialist is curating a local overlay in =/local/job42516394/isa-worktrees/assets-1710-niger-curation=, exact 76b plumbing parent, not changing actual sources.
+Issue #1710 records this all-wave tranche and remains OPEN. The Niger specialist froze the local overlay at =38d7c9c8ec905077d7446bfadaf5483c5b151178=, tree =3e2fdb82a77007a9466e11ede9cbace41f03fe9a=, descendant of exact 76b plumbing.
+It preserves the old coarse group for each of 100 source labels, retains 71 distinct Preferred labels, and separates all 72 co-reported code pairs. The author passed 297 focused source-free cases and API audit. Only Niger changes in the recorded fingerprint census, with 25 country and 100 wave hash changes.
+Independent native review is active in the detached exact candidate worktree =/local/job42516394/isa-worktrees/review-niger-assets-1710-38d7c9c= using only the four exact asset members in =assets-1710-niger-four-wave-codebook-seal.json=. Do not infer native acceptance from the author result.
 Artifacts =assets-1710-niger-v01-witness/=, =assets-1710-niger-2021-v01-native-key-cooccurrence.json= and =assets-1710-niger-next-dispatch.org= in campaign scratch.
 All-wave aggregate receipt =assets-1710-niger-four-wave-native-cooccurrence.json= SHA-256 =50a19e7f57764176022eb6afe9e4d7b7ed51ed460e9b03abb19dbffb30674c66=.
 The 76b plumbing and corrected #1922 caa conflict once in the legacy table accessor. Private rehearsal =4f13a1447f60fc440bc63b072b95816e6bd7233b= preserved both asset Aggregate and Mali optional price behavior, 246 focused passes. Nothing was pushed or added to #1922.
