@@ -254,22 +254,31 @@ def _reverse_modern_perennial_sale_hooks(tree):
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
 
     def remove_keyword(fn, name, value):
-        assert [arg.arg for arg in fn.args.kwonlyargs] == [name]
+        arg, = fn.args.kwonlyargs
+        assert arg.arg == name and arg.annotation is None and arg.type_comment is None
         default, = fn.args.kw_defaults
         assert isinstance(default, ast.Constant) and default.value is value
         fn.args.kwonlyargs.clear()
         fn.args.kw_defaults.clear()
 
-    def remove_guard(fn, condition):
-        expected = ast.dump(ast.parse(condition, mode='eval').body)
+    def remove_guard(fn, source):
+        # An inactive arm can still change the enclosing function's scope
+        # or kind (for example, yield makes the whole function a generator).
+        expected, = ast.parse(source).body
         guard, = [node for node in fn.body
-                  if isinstance(node, ast.If) and ast.dump(node.test) == expected]
-        assert not guard.orelse
+                  if isinstance(node, ast.If) and ast.dump(node.test) == ast.dump(expected.test)]
+        assert ast.dump(guard) == ast.dump(expected)
         fn.body.remove(guard)
 
     attach = functions['_attach_sales']
     remove_keyword(attach, 'preserve_answer_masks', False)
-    remove_guard(attach, 'preserve_answer_masks')
+    remove_guard(attach, '''
+if preserve_answer_masks:
+    recorded = sale.set_index('_srow')
+    for amount, mask in (('Quantity_sold', '_quantity_recorded'),
+                         ('Value_sold', '_value_recorded')):
+        ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
+''')
 
     inputs = functions['_inputs_sale_basis']
     remove_keyword(inputs, 'pieces', None)
@@ -279,7 +288,24 @@ def _reverse_modern_perennial_sale_hooks(tree):
     assignment, = [node for node in inputs.body if ast.dump(node) == ast.dump(expected)]
     assignment.value = assignment.value.body
 
-    remove_guard(functions['inputs_sale_basis_wildcard'], "wave == '2024-25'")
+    remove_guard(functions['inputs_sale_basis_wildcard'], '''
+if wave == '2024-25':
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    d = countries_root() / 'Malawi' / wave / 'Data'
+
+    def read(path):
+        return get_dataframe(str(d / path), convert_categoricals=False)
+
+    covers = _crop_2024_covers(read('Cross_Sectional/hh_mod_a_filt.dta'),
+                              read('Panel/hh_mod_a_filt_24.dta'))
+    pieces = _crop_2024_perennial_pieces(
+        read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
+        read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
+        covers)
+    return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
+''')
 
 
 def test_old_helper_and_r1_r3_source_inverse_exact():
@@ -302,17 +328,26 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
 
     _reverse_modern_perennial_sale_hooks(new)
     modern = {
-        '_crop_2024_ids', '_crop_2024_covers', '_crop_2024_select',
-        '_crop_2024_require_columns', '_crop_2024_reported_units',
-        '_crop_2024_perennial_harvest', '_crop_2024_perennial_sales',
-        '_crop_2024_perennial_pieces',
+        '_crop_2024_ids': 'frame, field',
+        '_crop_2024_covers': 'xs_cover, pn_cover',
+        '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix=''",
+        '_crop_2024_require_columns': 'frame, columns, source',
+        '_crop_2024_reported_units': 'frame, unit, text, source',
+        '_crop_2024_perennial_harvest': 'frame, cropcol, half',
+        '_crop_2024_perennial_sales': 'frame, id_field, half',
+        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
     }
-    new_functions = [node.name for node in new.body if isinstance(node, ast.FunctionDef)]
     old_functions = {node.name for node in old.body if isinstance(node, ast.FunctionDef)}
-    assert not modern & old_functions
-    assert all(new_functions.count(name) == 1 for name in modern)
+    assert not modern.keys() & old_functions
+    for name, signature in modern.items():
+        fn, = [node for node in new.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        expected, = ast.parse(f'def {name}({signature}): pass').body
+        # The body runs only when called. Decorators, annotations and
+        # defaults can instead affect the module and its older callers.
+        assert not fn.decorator_list and fn.returns is None and not getattr(fn, 'type_params', ())
+        assert ast.dump(fn.args) == ast.dump(expected.args)
 
-    added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'} | modern
+    added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     # Malawi 2024-25 identity helpers (GH #1275, PR #1604): an independent
     # addition after this fixture's baseline.  Named exactly, so any other
     # change to malawi.py still fails the inverse.
@@ -344,6 +379,8 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         return getattr(n,'name',None) in names or isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id in names for t in n.targets)
     def owned(n):
         if isinstance(n,ast.Import) and {a.name for a in n.names}<=added_imports and not any(a.asname for a in n.names):
+            return True
+        if isinstance(n, ast.FunctionDef) and n.name in modern:
             return True
         return named(n,added|changed)
     for tree in (old,new):      # a mistyped name must not silently widen the exception
