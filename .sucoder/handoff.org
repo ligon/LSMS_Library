@@ -1,5 +1,35 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* Active LSMS-ISA country backlog -- 2026-12-06 08:13 PST -- Sue, GPT-6
+
+User requested scrum-master ownership of the eight-country backlog, country-specialist lanes, and a merge agent to reduce repetitive protected CI.
+The goal is active, not complete.
+Hosted development is pinned at =1123ff278a988a77447e02d8a1921cec8a3b6e23=, while the local/shared development includes mirror-only handoff commits.
+Do not push mirror-only history to GitHub.
+
+- Inventory and evidence :: =/global/scratch/fsa/fc_jevons/ligon/isa-backlog-20261206.R8uYBm/campaign.org= and adjacent intake/readback receipts.
+  Initial repository snapshot had 149 open issues and no open PRs.
+- Tracker :: Closed #1909 and #1911 after verifying landed behavior and checks, and narrowed #1276 after the #1895 relocation.
+  #1276 still needs confined release-specific acquisition and remaining table wiring.
+- Ready framework lane :: #1710 has a maintainer ruling for default Preferred asset identity and explicitly opt-in Aggregate labels.
+  The assets agent is grounding the design in =/local/job42516394/isa-worktrees/assets-1710= at the pinned base.
+- Bounded recovery :: #1696 =sue/1696-s16a-rollout= and #1724 =sue/1724-malawi-2024-perennial= are named in maintainer rulings but not advertised on GitHub or the shared mirror.
+  The user was asked for an exact commit or copy if available.
+  The recovered #1742 reference is only the older prototype and must not be merged wholesale.
+- CI :: Merge lead verified strict live rules for =unit-tests= and =pr-data-validation= on development.
+  Prepare per-fix reviewed commits in isolated worktrees, stack locally, and use one safe protected integration PR per compatible batch.
+  Retarget alone does not trigger protected data validation and GitHub auto-deletes merged branches.
+- Compute :: Job 42516394 on =n0036.savio4= is confined to 12 CPUs and requested 96 GiB.
+  The pinned Savio Python image was extracted locally after FUSE refusal and verified against the assets worktree.
+  No new Slurm or protected CI job was submitted.
+  Starting =fc_jevons= use was 80,850.56 of 1,500,000 SUs.
+
+Next steps are the #1710 first design and independent review, #1276's read-only release staging witness, recovery or reconstruction of the two ruled branches, and full country reconciliation.
+Existing #1741/#1565/#1731 non-ISA residuals should remain outside the ISA work queue.
+Do not claim source-proof or a rollout from synthetic or metadata checks.
+
+Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
