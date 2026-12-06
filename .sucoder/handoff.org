@@ -162,8 +162,13 @@ See =ethiopia-1570-w1-native-eligibility-receipt.json= and =ethiopia-1570-native
 The second W1 stage now has all five compiler sources byte-sealed, including new held §3 and §11 copies and three reverified prior copies.
 Receipt =ethiopia-1570-five-input-exact-seal.json= SHA-256 =b5b339d7aa259ed6b9cfa0cd14bcf788298e85905cf86452e1f42363ba7a89ed=.
 No rows decoded or compiler run in staging.
-The Ethiopia specialist resumed the exact five-input plan and reproduced the 10,615-row original W1 compiler output in a private runtime.
-The independent carrier and no-sale overlap comparisons are still active.
+The independent five-input replay reproduced all 10,615 original W1 compiler rows, matching their exact prevailing payloads and attribution.
+All 805 screened positive sales already have one existing Farm-level carrier, while 2,288 of 2,289 no-sale candidates pass exact Section 3 linkage and a private append with all baseline rows intact.
+The stricter 1,584-row replay still cannot establish harvest-window non-overlap, so public serving remains unchanged under the current ruling.
+The user was asked whether to retain the standing requirement or consider a distinct, explicitly descriptive past-12-month view.
+Issue #1570 was updated and verified OPEN; receipt =ethiopia-1570-w1-five-input-baseline-receipt.json= SHA-256 =ef18eec31afc36c7732033fb6acbca8fdfebf8770a0331a2e3f4a38a3ee3c4a4=.
+The replay found 163 W1 crop rows with blank Section 3 flags misdecoded as True.
+Root reproduced the nullable mask error synthetically, filed and read back separate #1923, and prepared a clean child worktree on hosted development with =ethiopia-1923-next-dispatch.org=.
 
 Uganda #647 remains on the existing ordinary-only ruling pending producer evidence.
 The human referral questions are drafted in =uganda-647-producer-referral.md= using the exact public release and dictionary.
@@ -174,7 +179,9 @@ Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if t
 Neither own Q24 form nor the native 2021-22 Q24b card states a mass for the three bag classes.
 Do not transfer the 2018-19 bag masses or the Burkina-specific 9999 rule.
 The exact form receipt and next author brief are in =mali-1696-native/mali-2021-exact-q24-forms-receipt.json= and =mali-1696-native/mali-2021-next-dispatch.org=.
-No 2021-22 production or new respondent read by root for the form comparison.
+The Mali specialist now owns source-free 2021-22 implementation in =/local/job42516394/isa-worktrees/mali-1696-2021-next= on repaired parent =caa038b95cb77d4c2f017c4fc3cbc58f789b54ba=, not as an addition to #1922.
+Pre-existing aggregate receipts predict 19,914 answer rows and 22,881 amount rows, including 13,125 recorded zeros; those are not candidate verification.
+The separately staged exact two-input native receipt and contract are in =mali-1696-native/=, bound in =mali-2021-author-assignment-20261206.org=.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
