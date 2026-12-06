@@ -143,9 +143,18 @@ Receipt =mali-1922-combined-native-api-receipt.json=, SHA-256 =8c4875c6cfeea9e31
 The merge lane is assigned to monitor original job 146182128762 and prepare the exact rerun choice without advancing GitHub.
 Keep the original hosted computation alive until it is terminal and inspect all failures before choosing the expanded versus minimal rerun.
 
-Ethiopia #1570 specialist is independently checking exact W1 Section 12 eligibility on the admitted four files.
-The sealed form unambiguously puts kilograms on both Q3 and Q7, while Q3 refers to the past 12 months.
-The existing Section 9 seasonal rows and code/name disagreement still need coherent non-overlap proof; do not add a row just because formats align.
+The merge specialist found that the expanded head's Tanzania opt-in reads YAML on ordinary module-authoritative wave lookup.
+Root reproduced 37/37 on the minimal head and the exact #1520 authority failure on the expanded head, with 36 other passes when isolating the test from the reporting hook.
+The expanded =a6c1fc0628f70b1322bfc7a3903df63c5f4d0ba1= must not be pushed unchanged.
+The Tanzania lookup specialist is implementing the repair in the reserved child worktree, scoped in =tanzania-449-logical-lookup-regression.org=.
+The minimally patched head and the original live data job are not affected.
+
+Ethiopia #1570's independent four-input W1 census is finished and reported in the OPEN issue.
+The sealed form establishes kilograms for Q3 and Q7, and Q3's past-12-month reference.
+The 2,289 exact unique-field positive-Q3 cases with explicit no sale and complete Q2 endpoints are a bounded compiler-replay cohort, not authorization to serve.
+Q2 completeness does not establish temporal non-overlap; retain the held Section 9 overlaps and ambiguities.
+The 805 positive-sales candidates are separate and still require existing Farm-level carrier verification with Section 11 priority.
+See =ethiopia-1570-w1-native-eligibility-receipt.json= and =ethiopia-1570-native-census-issue-readback.json=.
 
 Mali #1696 2021-22's two official public questionnaire PDFs were checked against the committed DVC MD5 and size.
 Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if the export recorded a unit.
