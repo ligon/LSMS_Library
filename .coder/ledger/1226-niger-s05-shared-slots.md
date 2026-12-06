@@ -65,12 +65,12 @@ Mali optional label path, Burkina price coordinate/tin decision, or Mali #821.
 
 ## Phase 3 verification
 
--  — OK (§§2–5). The exact hand-enumerated
+- `_s05_community_prices` — OK (§§2–5). The exact hand-enumerated
   slot/payload frame passes old and candidate producers. A separate pinned
   code differential found exact equality on 48 invented scenarios, 1,057
   returned rows, including 13 empty frames and 27 scenarios with a
   missing rank. Both arms refused the same five deliberate length mismatches.
   A helper witness observed exactly one call with the expected two aligned
   numeric slots. All six mutants failed the manual oracle.
-- Evidence receipt SHA-256 . No native-source inference
+- Evidence receipt SHA-256 `89d33df532e36bfffd14390246f6b9a3248ef41e97b8c9be28397314635407a6`. No native-source inference
   follows from these tests, and no new survey or instrument facts arose.
