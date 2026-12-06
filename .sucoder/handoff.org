@@ -190,7 +190,10 @@ The Mali specialist froze the source-free 2021-22 implementation in =/local/job4
 Pre-existing aggregate receipts predict 19,914 answer rows and 22,881 amount rows, including 13,125 recorded zeros; those are not candidate verification.
 The candidate passes 226 focused synthetic cases and the API audit and reproduces those counts on invented inputs only.
 The separately staged exact two-input native receipt and contract are in =mali-1696-native/=, bound in =mali-2021-author-assignment-20261206.org=.
-An independent Mali specialist is now running the bounded two-source candidate verification, with no Sample or other wave in scope.
+Independent native ACCEPT for exact 2021-22 =1026d00a952bef72ae80e4acffd87383b63ca7ad=: direct Wave and scoped Make match exactly, with 55,211 rows including 42,795 parcel and all 12,416 unchanged household rows and conversions. Warm runs touch neither released input.
+Receipt =mali-1696-native/review-1026d00-2021-native-receipt.json= SHA-256 =292a64ce3cb49dc20ac74f5c31b06ee9e289380079d7c51407e6933f30514a3f=.
+The independent specialist is now doing separate actual public Country/Feature and plot_features verification with the two S16 copies plus the eight exact Sample-only sources.
+Manifest =mali-1696-native/mali-2021-ten-input-public-seal.json= SHA-256 =29f6a16adf397d42dd4148452d56dca1d2e6a01a115c33e4fd2723e4daea093c=; no s05, other s16 waves, or geographic dependency outside that grant.
 
 ** Niger #1710 native item evidence
 
