@@ -198,3 +198,20 @@ helper work explicitly if only the Mali pair lands.
 - No native bytes, protected CI, or wider helper migration were tested.
   The verified patch covers the paired Mali implementation, not the
   entire issue.
+
+### Categorical index review correction
+
+Independent review found that the initial paired candidate cast replacement
+codes against the old categorical dtype before adding new categories.
+On Parquet-restored categorical levels this discarded both native codes as
+NA, and distinct clusters let the incomplete observation keys remain unique.
+
+- The new ordered and unordered categorical round-trip regressions reproduced
+  the failure on `9f3b6451b`. Both now pass through the real Country and
+  Feature calls with exact native codes, payloads and unrelated coordinates.
+- The read-only correction adds missing categories first, then looks up
+  the original replacement values and rejects negative positions before
+  updating any index codes. It preserves categorical ordering.
+- The previously admitted source-free band now reports 230 passes in an
+  isolated two-worker loadfile run. Re-running the prior metadata census
+  gave byte-identical results. No native inputs or protected CI were used.

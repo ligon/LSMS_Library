@@ -274,3 +274,48 @@ def test_optional_relabel_keeps_strict_pass_through(optional_quotes, monkeypatch
     monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
     with pytest.raises(LabelPassThroughError):
         mali.community_prices(currency=None, labels='2018-19')
+
+
+@pytest.mark.parametrize('ordered', [False, True])
+def test_optional_relabel_preserves_native_codes_from_categorical_roundtrip(
+        tmp_path, monkeypatch, ordered):
+    from lsms_library import Feature
+
+    # Distinct v keeps both observation keys unique even if a bad categorical
+    # cast silently turns both intended native varieties into missing keys.
+    index = pd.MultiIndex.from_arrays(
+        [['2018-19', '2018-19'], ['12', '13'], ['Ail', 'Ananas'], ['Kg', 'Kg'],
+         pd.Categorical(['unknown_variety'] * 2, ordered=ordered), [1, 2], [1, 2]],
+        names=['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'],
+    )
+    frame = pd.DataFrame({
+        'Price': pd.array([11.25, 30.5], dtype='Float64'),
+        'Quantity': pd.array([pd.NA, pd.NA], dtype='Float64'),
+        'Description': pd.array(['Ail', 'Ananas'], dtype='string'),
+        'SourceProductCode': pd.array(['101', '102'], dtype='string'),
+    }, index=index)
+    path = tmp_path / 'invented.parquet'
+    frame.to_parquet(path)
+    restored = pd.read_parquet(path)
+    categories = restored.index.levels[4]
+    assert isinstance(categories, pd.CategoricalIndex)
+    assert categories.ordered == ordered
+    assert categories.categories.tolist() == ['unknown_variety']
+
+    mali = _supply_quotes(monkeypatch, restored)
+    preferred = mali.community_prices(currency=None)
+    actual = mali.community_prices(currency=None, labels='2018-19')
+    pooled = Feature('community_prices')(['Mali'], currency=None, labels='2018-19')
+    pooled = pooled.xs('Mali', level='country')
+    for out in (actual, pooled):
+        assert out.index.is_unique and len(out) == 2
+        assert out.index.get_level_values('j').tolist() == ['x', 'x']
+        variety = out.index.get_level_values('variety')
+        assert isinstance(variety, pd.CategoricalIndex) and variety.ordered == ordered
+        assert variety.tolist() == out.SourceProductCode.tolist() == ['101', '102']
+        for key in ['t', 'v', 'u', 'visit', 'obs']:
+            pd.testing.assert_index_equal(
+                out.index.get_level_values(key), preferred.index.get_level_values(key))
+        pd.testing.assert_frame_equal(
+            out.reset_index(drop=True), preferred[out.columns].reset_index(drop=True),
+            check_exact=True)

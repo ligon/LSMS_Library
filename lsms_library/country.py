@@ -649,11 +649,19 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
     if changed.any():
         var_pos = index.names.index('variety')
         labels = index.levels[var_pos]
-        replacements = pd.Index(product[changed], dtype=labels.dtype)
+        replacements = pd.Index(product[changed])
+        if isinstance(labels, pd.CategoricalIndex):
+            # A restored index can carry only the Preferred sentinel as a
+            # category. Casting before extending would turn new codes into NA.
+            categories = replacements[~replacements.isin(labels.categories)].unique()
+            labels = labels.add_categories(categories)
         added = replacements[~replacements.isin(labels)].unique()
-        labels = labels.append(added)
+        labels = labels.append(pd.Index(added, dtype=labels.dtype))
+        positions = labels.get_indexer(replacements)
+        if (positions < 0).any():
+            raise ValueError('Mali 2018-19 community_prices: unrepresentable product varieties')
         codes = np.asarray(index.codes[var_pos], dtype=np.intp).copy()
-        codes[rows[changed.to_numpy(dtype=bool)]] = labels.get_indexer(replacements)
+        codes[rows[changed.to_numpy(dtype=bool)]] = positions
         index = index.set_levels(labels, level='variety').set_codes(codes, level='variety')
     if not index[s05].is_unique:
         raise ValueError('Mali 2018-19 community_prices: duplicate optional observation keys')
