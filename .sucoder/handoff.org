@@ -155,6 +155,9 @@ The 2,289 exact unique-field positive-Q3 cases with explicit no sale and complet
 Q2 completeness does not establish temporal non-overlap; retain the held Section 9 overlaps and ambiguities.
 The 805 positive-sales candidates are separate and still require existing Farm-level carrier verification with Section 11 priority.
 See =ethiopia-1570-w1-native-eligibility-receipt.json= and =ethiopia-1570-native-census-issue-readback.json=.
+The second W1 stage now has all five compiler sources byte-sealed, including new held §3 and §11 copies and three reverified prior copies.
+Receipt =ethiopia-1570-five-input-exact-seal.json= SHA-256 =b5b339d7aa259ed6b9cfa0cd14bcf788298e85905cf86452e1f42363ba7a89ed=.
+No rows decoded or compiler run in staging; dispatch the five-input plan once a country slot frees.
 
 Mali #1696 2021-22's two official public questionnaire PDFs were checked against the committed DVC MD5 and size.
 Both forms explicitly reserve Q24a 98 for unknown corralling quantity, even if the export recorded a unit.
