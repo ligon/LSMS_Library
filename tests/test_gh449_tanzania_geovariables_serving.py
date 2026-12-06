@@ -16,6 +16,7 @@ from lsms_library.paths import countries_root
 from lsms_library.source_access import WaveSources
 
 
+REPO = Path(__file__).resolve().parents[1]
 WAVES = ("2008-09", "2010-11", "2012-13")
 TABLES = ("household_geovariables", "plot_geovariables")
 PANEL_MAP = {w: {f"00{r}-001": f"00{r}-002", f"00{r}-002": f"earlier-{r}"}
@@ -81,7 +82,7 @@ def _fake_source(wave_sources, file, columns=None, *, checksum=None):
     return result
 
 
-def _install_invented_leaves():
+def _install_invented_leaves(patches):
     """Called in both pytest and each real Make/Python child."""
     def panel_ids(c):
         assert c.name == "Tanzania"
@@ -92,10 +93,10 @@ def _install_invented_leaves():
     def forbidden(*args, **kwargs):
         raise AssertionError("invented geo producer must not read another source or Sample")
 
-    Country._compute_panel_ids = panel_ids
-    Country.sample = forbidden
-    WaveSources.read = _fake_source
-    local_tools.DVCFS.open = forbidden
+    patches.setattr(Country, "_compute_panel_ids", panel_ids)
+    patches.setattr(Country, "sample", forbidden, raising=False)
+    patches.setattr(WaveSources, "read", _fake_source)
+    patches.setattr(local_tools.DVCFS, "open", forbidden)
 
 
 @pytest.fixture
@@ -104,33 +105,39 @@ def invented_leaves(tmp_path, monkeypatch):
         # Restore real class methods after each test. A small fixture module,
         # not a shim around Make/the writer/finalizer, patches the same read
         # boundaries in actual subprocesses and refuses to start on error.
-        m.setattr(Country, "_compute_panel_ids", Country._compute_panel_ids)
-        m.setattr(Country, "sample", None, raising=False)
-        m.setattr(WaveSources, "read", WaveSources.read)
-        m.setattr(local_tools.DVCFS, "open", local_tools.DVCFS.open)
         log = tmp_path / "source-calls.jsonl"
         m.setenv("GH449_READ_LOG", str(log))
+        m.delenv("GH449_FORBID_READER", raising=False)
+        m.setenv("LSMS_COUNTRIES_ROOT", str(REPO / "lsms_library/countries"))
         m.setenv("LSMS_DATA_DIR", str(tmp_path / "parquets"))
+        m.delenv("LSMS_DATA_ROOT", raising=False)
+        m.delenv("VAR_DIR", raising=False)
+        # This fixture verifies the ordinary cache route independently of
+        # suite-wide rebuild flags or a caller's selected build backend.
+        m.setenv("LSMS_BUILD_BACKEND", "dvc")
+        m.delenv("LSMS_NO_CACHE", raising=False)
+        m.setenv("LSMS_SKIP_AUTH", "1")
         m.setenv("LSMS_BUILD_WORKERS", "1")
         m.setattr(country, "_REBUILD_HISTORY", {})
         fixture_dir = tmp_path / "fixture"
         fixture_dir.mkdir()
         test_file = Path(__file__).resolve()
-        repo = test_file.parents[1]
         (fixture_dir / "sitecustomize.py").write_text(
-            "import os, sys\n"
+            "import os, sys, traceback\n"
             "try:\n"
             f"    sys.path.insert(0, {str(test_file.parent)!r})\n"
             f"    from {test_file.stem} import _install_invented_leaves\n"
             "    import lsms_library\n"
             "    from pathlib import Path\n"
-            f"    assert Path(lsms_library.__file__).resolve() == Path({str(repo / 'lsms_library/__init__.py')!r})\n"
-            "    _install_invented_leaves()\n"
+            "    from pytest import MonkeyPatch\n"
+            f"    assert Path(lsms_library.__file__).resolve() == Path({str(REPO / 'lsms_library/__init__.py')!r})\n"
+            "    _install_invented_leaves(MonkeyPatch())\n"
             "except BaseException:\n"
+            "    os.write(2, traceback.format_exc(limit=8).encode()[-2000:])\n"
             "    os._exit(94)\n",
             encoding="utf-8")
-        m.setenv("PYTHONPATH", os.pathsep.join(map(str, (repo, fixture_dir))))
-        _install_invented_leaves()
+        m.setenv("PYTHONPATH", os.pathsep.join(map(str, (REPO, fixture_dir))))
+        _install_invented_leaves(m)
         yield log, tmp_path / "parquets"
 
 
@@ -264,11 +271,27 @@ def test_public_cold_warm_tanzania_and_feature(invented_leaves, table, first_rea
     if first_reader == "country":
         env = {**os.environ, "GH449_FORBID_READER": "1"}
         command = (
-            "from lsms_library import Country, Feature; "
-            f"assert len(Country('Tanzania').{table}()) == 6; "
-            f"assert len(Feature({table!r})(['Tanzania'], currency=None)) == 6"
+            "import sys, traceback\n"
+            "from contextlib import suppress\n"
+            "from lsms_library import Country, Feature, local_tools\n"
+            "c = Country('Tanzania')\n"
+            "try:\n"
+            f"    assert len(c.{table}()) == 6\n"
+            f"    assert len(Feature({table!r})(['Tanzania'], currency=None)) == 6\n"
+            "except Exception:\n"
+            "    traceback.print_exc()\n"
+            "    with suppress(Exception):\n"
+            f"        stored = local_tools.read_parquet_cache_hash({str(cache)!r})\n"
+            f"        expected = c._table_cache_hash({table!r}, c.waves)\n"
+            "        print(f'warm cache hash: stored {stored}, expected {expected}', file=sys.stderr)\n"
+            "    sys.exit(1)\n"
         )
-        subprocess.run([sys.executable, "-c", command], env=env, check=True, capture_output=True)
+        child = subprocess.run([sys.executable, "-c", command], env=env, cwd=REPO,
+                               capture_output=True, text=True, timeout=120)
+        assert child.returncode == 0, (
+            f"fresh warm replay exited {child.returncode} for {table}\n"
+            f"stdout (tail): {child.stdout[-2000:]}\n"
+            f"stderr (tail): {child.stderr[-2000:]}")
     assert _calls(log) == calls
     assert before == (cache.stat().st_mtime_ns, cache.read_bytes())
     wave_parquet = root / "Tanzania/2008-15/_" / (table + ".parquet")
@@ -316,16 +339,20 @@ def test_cold_logical_subset_and_ordinary_sample_linkage(invented_leaves, monkey
 
     sample_calls = []
 
-    def sample(c, *args, **kwargs):
+    def sample(*args, **kwargs):
         sample_calls.append((args, kwargs))
         keys = plot.index.droplevel("plot_id").unique()
         return pd.DataFrame({"v": ["sample-group"] * len(keys)}, index=keys)
 
     c = Country("Tanzania")
-    monkeypatch.setattr(Country, "sample", sample)
+    forbidden = Country.sample
+    # Override only this instance. A second patch of the class on the outer
+    # monkeypatch would reinstall the fixture's blocker after its teardown.
+    c.sample = sample
     # Calling the ordinary sample enrichment is explicitly separate. Its
     # default asks for Sample without waves, hence across all logical waves.
     linked = c._join_v_from_sample(plot)
+    assert Country.sample is forbidden
     assert sample_calls == [((), {})]
     assert set(linked.index.get_level_values("v")) == {"sample-group"}
     assert "v" not in plot.index.names
