@@ -2960,11 +2960,9 @@ def _crop_2024_perennial_harvest(frame, cropcol, half):
             stacklevel=2)
     frame = frame.loc[~missing_crop]
     plotkey = _crop_2024_ids(frame, 'gardenid') + '_' + _crop_2024_ids(frame, 'plotid')
-    # A coded item with an unplaced plot stays on the existing unknown_plot
-    # key. Do not sum repeated source coordinates by guessing their identity.
-    if frame.assign(plotkey=_plot_ids(plotkey), _native_crop=crop.loc[~missing_crop]).duplicated(
-            ['hhid', 'plotkey', '_native_crop']).any():
-        raise ValueError(f'Malawi 2024-25 Module P ({half}) repeats a native crop key')
+    # Keep every admitted P line. The established reported-line consolidation
+    # uses the full served key after unit recovery (GH #637 A; #1724 ledger
+    # sec. 4), not this raw plot-crop coordinate or an inferred line id.
     _crop_2024_reported_units(frame, unit, text, source)
     harvest = _harvest_block(
         frame.assign(plotkey=plotkey), hhid='hhid', plotkey='plotkey',

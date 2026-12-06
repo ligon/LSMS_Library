@@ -117,8 +117,16 @@ def build_crop_production():
         tree = assemble_crop_production(WAVE, tree_harvest, tree_sales,
                                         attach_other_unit_sales=False,
                                         preserve_attached_sale_masks=True).reset_index()
-        if int(tree['production_obs'].str.startswith('reported:P:').sum()) != sum(map(len, tree_harvest)):
-            raise ValueError('Malawi 2024-25 crop_production changed the native P record grain')
+        # Check the full served-key projection after the shared reported-line
+        # consolidation. Blank units are valid keys, and all-blank quantities
+        # must stay blank (GH #637 A; #1724 ledger sec. 4).
+        projected = (pd.concat(tree_harvest, ignore_index=True)
+                     .astype({'condition': 'string'})
+                     .groupby(_GRAIN, as_index=False, dropna=False)['Quantity'].sum(min_count=1))
+        served = tree.loc[tree['production_obs'].str.startswith('reported:P:')]
+        if not served.set_index(_GRAIN)['Quantity'].sort_index().equals(
+                projected.set_index(_GRAIN)['Quantity'].sort_index()):
+            raise ValueError('Malawi 2024-25 crop_production changed the consolidated P keys or amounts')
         out = pd.concat([out, tree[out.columns]], ignore_index=True)
         out.attrs['perennial_crop_production'] = tree.attrs
     if out.duplicated(_GRAIN).any():

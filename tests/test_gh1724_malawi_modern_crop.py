@@ -298,6 +298,141 @@ def test_perennial_wildcard_replay_has_one_native_q_line_per_attachment(modern_c
         pd.MultiIndex.from_frame(served[keys]).sort_values())
 
 
+def test_repeated_p_lines_consolidate_before_one_to_one_q_matching(modern_crop, perennial_inputs):
+    files, _, build = modern_crop
+    rainy = build().reset_index()
+    p = _p('case_id', 'ag_p0c', [
+        ('xs', 'a', 100, 6, 13, 'BASKET (DENGU)'),
+        ('xs', 'a', 100, 4, 11, None),
+        ('xs', 'a', 100, 4, 11, None),   # Even identical fixture lines are operands.
+        ('xs', 'a', 100, None, 11, None),
+        ('xs', 'a', 100, 3, 1, None),    # The same native key in another unit.
+        ('xs', 'a', 21, 0, 1, None),
+        ('xs', 'a', 21, None, 1, None),
+        ('xs', 'a', 1800, 4, 1, None),
+        ('xs', 'a', 1800, 5, 1, None),
+        ('xs', 'b', 1800, 7, 1, None),   # A second plot rules out Q attachment.
+        ('xs', 'a', 1900, None, None, None),
+        ('xs', 'a', 1900, None, None, None),
+        ('shared', 'a', 100, 6, 1, None),
+        ('shared', 'a', 1, 9, 1, None),  # An alias shares label/code for matching only.
+    ])
+    p['ag_p06c'] = p['ag_p06c'].astype('Int64')
+    p.loc[:3, 'ag_p06c'] = [pd.NA, 7, 7, 9]
+    p.loc[:3, 'ag_p09_1'] = [1, 2, 2, 1]  # Fresh/Dry is not a condition key.
+    files[XS + 'ag_mod_p.dta'] = p
+    files[PN + 'ag_mod_p_24.dta'] = _p('y5_hhid', 'crop_code', [
+        ('retained', 'a', 100, 8, 1, None),
+        ('retained', 'a', 100, 2, 1, None),
+    ])
+    files[XS + 'ag_mod_q.dta'] = _q('case_id', [
+        ('xs', 1, None, 101, 13, 'BASKET (BAMBOO)'),
+        ('xs', 18, 3, None, 1, None),
+        ('xs', 1800, 1, 103, 1, None),
+        ('xs', 1900, None, 104, None, None),
+        ('shared', 1, 2, 105, 1, None),
+    ])
+    files[PN + 'ag_mod_q_24.dta'] = _q('y5_hhid', [('retained', 1, 0, 106, 1, None)])
+
+    rows = build().reset_index()
+    rainy_with_trees = rows.loc[~rows['perennial']].reset_index(drop=True)
+    rainy_with_trees.attrs.pop('perennial_crop_production')
+    pd.testing.assert_frame_equal(rainy_with_trees, rainy, check_exact=True)
+    assert rainy_with_trees.attrs == rainy.attrs
+    tree = rows.loc[rows['perennial']]
+    assert not tree.duplicated(GRAIN).any()
+    assert tree['condition'].eq('unknown_condition').all()
+    p = tree.loc[tree['production_obs'].str.startswith('reported:P:')]
+    assert len(p) == 9
+    assert p['Quantity'].isna().sum() == 1
+    assert p.loc[p['Quantity'].notna()].set_index(
+        ['i', 'plot_id', 'production_obs', 'u'])['Quantity'].to_dict() == {
+        ('cs-24-xs', 'g1_a', 'reported:P:100', 'Basket (Dengu)'): 14,
+        ('cs-24-xs', 'g1_a', 'reported:P:100', 'Kilogramme'): 3,
+        ('cs-24-xs', 'g1_a', 'reported:P:21', 'Kilogramme'): 0,
+        ('cs-24-xs', 'g1_a', 'reported:P:1800', 'Kilogramme'): 9,
+        ('cs-24-xs', 'g1_b', 'reported:P:1800', 'Kilogramme'): 7,
+        ('cs-24-shared', 'g1_a', 'reported:P:100', 'Kilogramme'): 6,
+        ('cs-24-shared', 'g1_a', 'reported:P:1', 'Kilogramme'): 9,
+        ('retained', 'g1_a', 'reported:P:100', 'Kilogramme'): 10,
+    }
+    assert p.loc[p['u'].eq('Basket (Dengu)'), 'harvest_month'].tolist() == [7]
+    assert p.loc[p['Quantity'].isna(), 'production_obs'].tolist() == ['reported:P:1900']
+    attached = p.loc[p['Derivation'].eq(WILDCARD)]
+    assert len(attached) == 4
+    assert sorted(attached['Value_sold'].dropna().tolist()) == [101, 104, 106]
+    assert sorted(attached['Quantity_sold'].dropna().tolist()) == [0, 3]
+    assert attached['Condition_sold'].eq('unshelled').all()
+    farm = tree.loc[tree['plot_id'].eq('Farm-level')]
+    assert sorted(farm['Value_sold'].tolist()) == [103, 105]
+    assert farm['Derivation'].isna().all()
+
+    inputs = perennial_inputs()
+    key = ['t', 'i', 'crop', 'u']
+    assert len(inputs) == len(attached)
+    matches = attached.merge(inputs, on=key, validate='1:1')
+    assert len(matches) == len(attached)
+    for served, native in [('Quantity_sold', 'ag_q02a'), ('Value_sold', 'ag_q03')]:
+        pd.testing.assert_series_equal(matches[served].astype('Float64'),
+                                       matches[native].astype('Float64'), check_names=False)
+
+
+def test_historical_perennial_wildcard_replay_still_reads_own_wave(monkeypatch):
+    root = MALAWI / '2013-14/Data'
+    files = {
+        'AG_MOD_G_13.dta': _g('y2_hhid', [('legacy', 'a', 2, 2, 1)]).rename(
+            columns={'plotid': 'ag_g00', 'crop_code': 'ag_g0b'}),
+        'AG_MOD_P_13.dta': _p('y2_hhid', 'ag_p0c', [
+            ('legacy', 'a', 1, 7, 1, None), ('legacy', 'a', 1, 11, 1, None),
+        ]).rename(columns={'plotid': 'ag_p00'}),
+        'AG_MOD_I_13.dta': _i('y2_hhid', [('legacy', 2, 0, 0, 1)]).rename(
+            columns={'crop_code': 'ag_i0b'}),
+        'AG_MOD_Q_13.dta': _q('y2_hhid', [('legacy', 1, 3, 42, 1, None)]).rename(
+            columns={'crop_code': 'ag_q0b'}),
+    }
+    calls = []
+
+    def read(path, *, convert_categoricals):
+        assert convert_categoricals is False
+        name = Path(path).relative_to(root).as_posix()
+        calls.append(name)
+        return files[name].copy()
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', read)
+    monkeypatch.setattr(Country, 'updated_ids', property(lambda self: None))
+    country = Country('Malawi', preload_panel_ids=False)
+    inputs = country.derivation_inputs(WILDCARD, '2013-14').reset_index()
+    assert calls == list(files)
+    cols = ['t', 'i', 'crop', 'u', 'module', 'half', 'ag_q0b', 'ag_q02a', 'ag_q03']
+    assert list(inputs[cols].itertuples(index=False, name=None)) == [
+        ('2013-14', 'legacy', 'Cassava', 'Kilogramme', 'Q', 'full', 1, 3, 42),
+    ]
+
+
+@pytest.mark.parametrize('defect', ['missing-key', 'changed-quantity', 'blank-to-zero'])
+def test_modern_p_projection_refuses_assembly_loss(modern_crop, monkeypatch, defect):
+    files, _, build = modern_crop
+    _with_perennials(files)
+    assemble = build.__globals__['assemble_crop_production']
+
+    def simulate_loss(*args, **kwargs):
+        rows = assemble(*args, **kwargs)
+        if not kwargs.get('preserve_attached_sale_masks'):
+            return rows
+        p = rows['production_obs'].str.startswith('reported:P:')
+        if defect == 'missing-key':
+            return rows.iloc[1:]
+        if defect == 'changed-quantity':
+            rows.loc[p & rows['Quantity'].notna(), 'Quantity'] += 1
+        else:
+            rows.loc[p & rows['Quantity'].isna(), 'Quantity'] = 0
+        return rows
+
+    monkeypatch.setitem(build.__globals__, 'assemble_crop_production', simulate_loss)
+    with pytest.raises(ValueError, match='changed the consolidated P keys or amounts'):
+        build()
+
+
 def _with_unit_pair(files, p_unit, q_unit):
     files[XS + 'ag_mod_p.dta'] = _p('case_id', 'ag_p0c', [
         ('xs', 'a', 100, 6, p_unit, None),
@@ -360,7 +495,6 @@ def test_genuinely_blank_perennial_units_keep_the_named_wildcard(modern_crop, pe
 
 @pytest.mark.parametrize(('case', 'error'), [
     ('p-code', 'harvest amount without a crop code'),
-    ('p-duplicate', 'repeats a native crop key'),
     ('p-unmapped', 'unlabelled harvest record'),
     ('q-code', 'missing or repeated positive sale key'),
     ('q-duplicate', 'missing or repeated positive sale key'),
@@ -374,8 +508,6 @@ def test_perennial_source_contract_refuses_unresolved_rows(modern_crop, case, er
     q = files[XS + 'ag_mod_q.dta']
     if case == 'p-code':
         p.loc[1, 'ag_p0c'] = None  # A reported zero is still an answer.
-    elif case == 'p-duplicate':
-        p.loc[3, 'plotid'] = 'a'
     elif case == 'p-unmapped':
         p.loc[0, 'ag_p0c'] = 98765
     elif case == 'q-code':
@@ -411,6 +543,9 @@ def test_perennial_without_coded_p_keeps_the_q_record(modern_crop):
 def test_perennial_rows_and_blank_amounts_reach_country_and_feature(modern_crop, monkeypatch, tmp_path):
     files, _, build = modern_crop
     _with_perennials(files)
+    path = XS + 'ag_mod_p.dta'
+    repeat = files[path].iloc[:1].assign(ag_p09a=2)
+    files[path] = pd.concat([files[path], repeat], ignore_index=True)
     source = build()
     monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
 
@@ -437,6 +572,7 @@ def test_perennial_rows_and_blank_amounts_reach_country_and_feature(modern_crop,
     pd.testing.assert_frame_equal(country[cols].sort_index(), projected[cols].sort_index())
     cassava = country.loc[('cs-24-xs', '2024-25', 'invented-v', 'g1_a', 'Cassava',
                            'Basket (Dengu)', 'unknown_condition', 'reported:P:100')]
+    assert cassava['Quantity'] == 8
     assert cassava['Value_sold'] == 100 and cassava['Derivation'] == WILDCARD
     assert pd.isna(cassava['Quantity_sold'])
 
