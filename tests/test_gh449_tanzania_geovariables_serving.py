@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from lsms_library import Country, Feature, country, countries, local_tools
+from lsms_library._logical_waves import LogicalTableWave
 from lsms_library.countries.Tanzania._ import tanzania_geovariables as geo
 from lsms_library.paths import countries_root
 from lsms_library.source_access import WaveSources
@@ -174,6 +175,45 @@ def _test_frame(table, frame, *, feature=False):
     # non-null release provenance, not a synthetic measurement.
     assert frame.loc[frame.index.get_level_values("i") == "earlier-3"].drop(
         columns="SourceMember").isna().all().all()
+
+
+@pytest.mark.parametrize("name,year,folder,wave_type", [
+    ("Tanzania", "2008-09", "2008-15", LogicalTableWave),
+    ("Tanzania", "2014-15", "2008-15", LogicalTableWave),
+    ("Nigeria", "2010Q3", "2010-11", country.Wave),
+])
+def test_getitem_reuses_constructor_opt_in_without_a_resources_lookup(
+    monkeypatch, name, year, folder, wave_type,
+):
+    c = Country(name)
+
+    def forbidden(_):
+        raise AssertionError("module wave lookup must not read resources")
+
+    with monkeypatch.context() as m:
+        m.setattr(Country, "resources", property(forbidden))
+        w = c[year]
+    assert type(w) is wave_type
+    assert (w.country, w.year, w.wave_folder) == (c, year, folder)
+    if name == "Tanzania":
+        assert set(w.features).intersection(TABLES) == (set(TABLES) if year in WAVES else set())
+
+
+@pytest.mark.parametrize("scope", [None, {}, True, ["2008-09"]])
+def test_only_nonempty_logical_table_wave_mapping_opts_in(monkeypatch, scope):
+    get_resources = Country.resources.fget
+
+    def resources(c):
+        scheme = dict(get_resources(c))
+        if scope is None:
+            scheme.pop("Logical Table Waves")
+        else:
+            scheme["Logical Table Waves"] = scope
+        return scheme
+
+    monkeypatch.setattr(Country, "resources", property(resources))
+    c = Country("Tanzania")
+    assert type(c["2008-09"]) is country.Wave
 
 
 @pytest.mark.parametrize("table", TABLES)

@@ -3084,7 +3084,14 @@ class Country:
             )
             assume_cache_fresh = True
         self.assume_cache_fresh = assume_cache_fresh
-        scheme_map = self.resources.get("Data Scheme") if isinstance(self.resources, dict) else {}
+        resources = self.resources
+        if not isinstance(resources, dict):
+            resources = {}
+        scheme_map = resources.get("Data Scheme")
+        # An opt-in comes from the scheme already loaded here. Wave lookup
+        # must not add a resources lookup to module or directory resolution.
+        logical_table_waves = resources.get("Logical Table Waves")
+        self._has_logical_table_waves = isinstance(logical_table_waves, dict) and bool(logical_table_waves)
         has_panel_ids = isinstance(scheme_map, dict) and "panel_ids" in scheme_map
         if preload_panel_ids and has_panel_ids:
             logger.info(f"Preloading panel_ids for {self.name}...")
@@ -3640,7 +3647,7 @@ class Country:
         # Ensure the year is one of the available waves
         if year in self.waves:
             wave_folder = self.wave_folder_map.get(year, year)
-            if self.resources.get("Logical Table Waves"):
+            if self.__dict__.get('_has_logical_table_waves'):
                 from ._logical_waves import LogicalTableWave
                 return LogicalTableWave(year, wave_folder, self)
             return Wave(year, wave_folder, self)
