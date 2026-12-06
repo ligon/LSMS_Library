@@ -104,11 +104,19 @@ from text or a modern G/D identity join.
    if source placement is absent. Keep these distinct. Count no-item
    exclusions by source component; stop or isolate and report a nonblank
    P harvest or positive Q report with no defined crop binding, a Q
-   positive report with no Sale Yes, a valid native code that does not
-   map, or an unexplained repeated/ambiguous source identity. No inference
-   from crop specify text, from blank plot, or from similar categories
-   across G/I, P/Q or releases. Verify separately if any of those
-   patterns actually occur on held bytes.
+   positive report with no Sale Yes, or a valid native code that does not
+   map. Reject repeated positive Q keys as before. For P, retain every
+   admitted reported line as an operand, even when native household,
+   plot and crop repeat. `CONTENTS.org` ("native crop codes retained at
+   the served grain", GH #637 A) already specifies same-code, same-unit,
+   same-condition reported summation and first-nonmissing dates. Reuse
+   `_consolidate_harvest`, keeping `reported:P:<original code>` and never
+   deduplicating source lines or introducing a row/slot identifier. Verify
+   that the output P keys and quantities, including zero and blank masks,
+   match the full canonical-key projection, not the raw line count.
+   Never combine different plots, codes, recovered units or conditions.
+   No inference from crop specify text, blank plot or similar categories
+   across G/I, P/Q or releases.
 3. Assemble P/Q in a separate call to the shared older logic, then
    append at the existing full observation grain with exact G/I
    subframe conservation. Same-unit, unique compatible P key gets
@@ -152,8 +160,11 @@ from text or a modern G/D identity join.
   and missing amount, absent crop vs a coded row on `unknown_plot`,
   matched/recovered versus unresolved code-13 units, same-unit
   single-plot/multiple/no/unknown and mismatched-unit sale cases, and
-  negative duplicate/route/no-default-mapping controls. Confirm unique
-  declared output keys, exact G/I keys/payload/masks/old order, P/Q
+  negative Q duplicate/route/no-default-mapping controls. For repeated P
+  lines, require one row per exact key, same-unit sums without dropping
+  any line, first-nonmissing dates, different-unit/code/plot separation,
+  and mixed/all-blank quantity and zero controls. Confirm unique declared
+  output keys, exact G/I keys/payload/masks/old order, P/Q
   sold-value and native-unit quantity conservation over admitted answers
   once only, Q amount/unit/condition on fallback, wildcard keys only on
   compatible P rows, no move to or from Module I and no implied season.
@@ -213,6 +224,37 @@ as build inputs for Malawi. Sampled Mali and Uganda country and wave
 hashes for `crop_production` and `sample` did not move. This measures
 invalidation, not changes to unrelated table values.
 
-No protected data, existing caches, CI, publication or issue write was
-used. Native validation and the held-release checks above remain gates
-for promotion; leave #1724 open.
+## 8. Held native review of the original candidate
+
+The independent read-only review of `8a274b4f0947` against the base above
+found all 45,191 rainy rows strictly equal before the P path aborted
+without writing. Its aggregate-only `review-summary.json` (SHA-256
+`d5b7659dfa89b51426742f3cf2074eea9dc1d0ba71c02a5d3c5d0899106de130`)
+authenticated ten v01 inputs. In the reviewed population, P repeated 164
+cross-sectional and 13 panel household-plot-crop keys with no identical
+full rows. Nineteen groups differ in recovered unit, and 237 lines are in
+excess of the canonical unit/condition grain. `ag_p0_crops` still ties in
+both halves and is not a valid source-line identifier. Four positive Q
+sales on single P plots have multiple same-unit raw P lines. These
+observations justify checking the existing reported-line consolidation
+before the one-to-one rule, not dropping lines or allocating sales.
+
+Only that sanitized receipt was read in the repair. New native P/Q
+postconditions and sale conservation, cold/warm Country and Feature, Make
+and older native outputs still need independent verification on the
+revised exact candidate. No protected data, existing cache, CI,
+publication or issue write was used in the repair. Leave #1724 open.
+
+The source-free regression reproduces the old repeat abort. After the
+repair, 181 focused tests pass under Python 3.11.6 in `unshare -rn` with
+private roots, pinned single-threaded BLAS/build workers and two pytest
+workers (`-n 2 --dist=loadfile -m 'not requires_s3'`). The repeated-line
+fixture checks full-key amounts, first-nonmissing month, and all-blank,
+mixed and zero groups. It checks each replayed Q answer against its one
+served attachment and checks fallback on multiple plots or different
+original codes sharing a normalized identity. It is not evidence that
+both aliases occur in the held P source. Synthetic Country and Feature
+tests carry the consolidated value. The exact synthetic rainy projection
+and historical 2013-14 Q replay are unchanged. Injected missing P keys,
+changed P quantities and a blank turned to zero all fail the modern
+projection guard independently of the sale decisions.
