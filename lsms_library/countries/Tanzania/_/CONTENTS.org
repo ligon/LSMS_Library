@@ -3681,3 +3681,23 @@ pooled =hr_01= and the =hh_r01= labels; the standalone R4 dictionary's five
 years conflicts with the form, see the note above).  Counts are therefore not
 comparable across rounds.  R1 and R2 have no coping in this release (GH
 #1733), so =HowCoped*= is NA on every row there.
+
+* 2026-12-06 -- GH #449 source-free geovariables reconstruction
+
+The [[https://github.com/ligon/LSMS_Library/issues/449#issuecomment-7323197628][December 1 ruling]] selects the WB1050 =HH.Geovariables_Y2= household member and separate household and plot grains with no coordinates.
+The named WB1050 =Plot.Geovariables_Y2= member is independently grounded by F120, the official R2 cleaner and its distinct held pointer.
+Identical field names and earlier row counts do not tie the national plot card to either archived member or establish which WB variant supersedes the other.
+The excluded alternates remain held and are not fallback inputs.
+The WB2252 household dictionary reverses the WB76 and WB1050 =dist04=/=dist05= fields: W3 uses =dist04= for district headquarters and =dist05= for the border.
+W1 =dist03= refers to the nearest market, whereas W2 and W3 refer to the nearest agricultural market.
+
+The country-local =tanzania_geovariables.py= now has a six-source manifest, a coordinate-free field projection and the exact round-qualified UPD cover bridge.
+Repeated UPHI cover lines assert the same interviewed household membership and never multiply a source row.
+Rows whose source keys are malformed, duplicated, unmatched or ambiguous stay reviewable by position in the projected source frame.
+The bridge emits raw =r_hhid= and leaves the committed ID walk and any join to =sample().v= to the existing framework.
+No native source has been opened to test this implementation, and neither table is registered or served.
+
+W2 and W3 document rainy-season plots visited for GPS area measurement, not the full roster.
+W1 =Plot.Geovariables_Y1_revised2= is keys-only at this stage because precise member-level coverage and the distance unit are not authenticated.
+The 2008-15 physical folder backs R4 as well as R1-R3, so a script in that folder alone is not a valid declaration of eligibility.
+See =.coder/ledger/449-tanzania-geovars-reconstruction.md= for the source seals, invented-data verification and remaining serving work.
