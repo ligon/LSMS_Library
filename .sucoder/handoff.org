@@ -30,6 +30,27 @@ Do not claim source-proof or a rollout from synthetic or metadata checks.
 
 Sue
 
+** 08:39 checkpoint
+
+#1226 and #1748 were narrowed in place after fresh issue and landed-code readback.
+The second intake pass routed 48 primary candidates, 18 related framework reviews, seven finished ISA slices, 74 outside-lane issues, and two verified closures.
+These are scope counts, not final dispositions.
+
+- Assets #1710 :: Synthetic plumbing =76b0a181d71192c2c70a91af1f4d495735fd7ffa= passed 233 focused tests and an independent 53-test replay after two review corrections.
+  It remains unpublished pending reviewed mappings and native uniqueness/conservation checks.
+- Mali #1226 :: Paired candidate =9f3b6451b9d63bc711179847f5e616240bab8e78= passed 228 synthetic checks and is with the independent merge lead.
+  It changes 23 Mali country keys and 16 Mali 2018-19 wave keys in the metadata comparison.
+  It does not complete the shared helper migration.
+- Burkina #1276 :: User chose the project's existing World Bank access for private staging.
+  Official catalog 6277 matched v02, but its authenticated resources request returned HTTP 400 before it exposed an archive ID or size.
+  No ZIP request, staging, publication, or change to the 53 Panel and three existing Cross_Section pointers.
+  Use a verified approved v02 archive or restored provider access to resume.
+- Reconstruction :: User cannot find the #1696 and #1724 named branches.
+  A Malawi specialist is grounding the #1724 reconstruction on the pinned hosted base in =/local/job42516394/isa-worktrees/malawi-1724=.
+  Reconstruct #1696 on current development after its scope and inputs are checked.
+- Durable source :: The exact #1710 and #1226 Git bundles, checksums and logs are in the campaign scratch directory, not only on node-local disk.
+  They require the pinned hosted base and were not pushed to GitHub.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
