@@ -170,8 +170,11 @@ def test_unsupported_subsets_do_not_build_or_return_other_waves(
     before = (path.read_bytes(), path.stat().st_mtime_ns) if path.exists() else None
     out = country.community_prices(waves=waves)
     assert out.empty and list(out.index.names) == INDEX
-    assert list(out.columns) == ['Price', 'Quantity', 'Description']
+    # The supported EHCVM wave now declares optional native product
+    # provenance. Unsupported waves still serve no rows and make no builds.
+    assert list(out.columns) == ['Price', 'Quantity', 'Description', 'SourceProductCode']
     assert out.Price.dtype == out.Quantity.dtype == pd.Float64Dtype()
+    assert pd.api.types.is_string_dtype(out.SourceProductCode.dtype)
     assert calls == []
     after = (path.read_bytes(), path.stat().st_mtime_ns) if path.exists() else None
     assert after == before

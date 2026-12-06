@@ -451,6 +451,22 @@ class TestBuilt:
             t = df.index.get_level_values("t")
             assert (v[t == "2018-19"] == "unknown_variety").all()
             v = v[t != "2018-19"]
+        if country == "Mali":
+            t = df.index.get_level_values("t")
+            # #1226: the actual s05 source-code multiplicities, not a blanket
+            # exemption. Every observed item is checked and EAC-I stays strict.
+            s05 = df.xs("2018-19", level="t").reset_index()
+            assert s05.SourceProductCode.str.fullmatch(r"\d+", na=False).all()
+            by_item = {
+                item: set(quotes.SourceProductCode)
+                for item, quotes in s05.groupby("j", sort=False)
+            }
+            expected = [
+                product if len(by_item[item]) > 1 else "unknown_variety"
+                for item, product in zip(s05.j, s05.SourceProductCode)
+            ]
+            assert s05.variety.tolist() == expected
+            v = v[t != "2018-19"]
         assert v.str.fullmatch(r"\d+").all(), v[~v.str.fullmatch(r"\d+")].unique()[:5]
 
     @pytest.mark.parametrize("country", sorted(DECLARED))

@@ -4622,3 +4622,13 @@ of =nitrogen_kg= and =fertilizer_rate= now say the same.
 =Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
 (2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
 =QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.
+
+
+* 2018-19 community price keys under optional item labels (GH #1226)
+
+=SourceProductCode= keeps the recorded =s05q01= product code, not an optional label and not the household crosswalk's =Code= column.
+Under the Preferred view, =variety= is the native code when distinct s05 products share =j= and is =unknown_variety= otherwise.
+The optional =2018-19= selector can rename different Preferred items to the same coverage flag, such as =x=.
+Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
+The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
+This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.
