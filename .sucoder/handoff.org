@@ -51,6 +51,23 @@ These are scope counts, not final dispositions.
 - Durable source :: The exact #1710 and #1226 Git bundles, checksums and logs are in the campaign scratch directory, not only on node-local disk.
   They require the pinned hosted base and were not pushed to GitHub.
 
+** Native Mali acceptance and current first batch
+
+Mali #1226 candidate =8a39836f3e454122686e7b7073c8921900cc12a9= and hosted baseline =1123ff278a988a77447e02d8a1921cec8a3b6e23= independently matched all 109,338 quotes in the one admitted s05 object.
+Country Preferred passed cold and immediate warm; fresh warm Country and actual Feature passed the scoped Preferred and optional selectors without API source requests.
+The first oracle failure remains recorded as a missing-marker interpretation error.
+See =mali-1226-native/independent-readback/summary.json= in campaign scratch.
+This does not close the broader helper migration or #821.
+
+Malawi #1724 amended =8a274b4f0947f61943c91231866fdb29cd6b77c7= passed 273 author and 31 independent source-free cases plus adversarial probes.
+It refuses absent unit headers and unadmitted reported units, while preserving genuine blanks and historical behavior.
+Its bundle is durable; independent native wave validation is active using the ten already authenticated held data objects, no outside sources.
+The exact replacement local two-head merge tree is =8bbf4bcc9a6fa731dfba039b2c03a26f1786a756=.
+Neither a hosted PR nor hosted CI has started.
+
+Tanzania #449 is narrowed to the ruled coordinate-free household/plot wiring and is assigned for specialist grounding.
+Keep Mali #1696 next in the sequence after the current native work; its finite native category plan remains separate.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
