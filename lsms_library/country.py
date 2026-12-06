@@ -3640,6 +3640,9 @@ class Country:
         # Ensure the year is one of the available waves
         if year in self.waves:
             wave_folder = self.wave_folder_map.get(year, year)
+            if self.resources.get("Logical Table Waves"):
+                from ._logical_waves import LogicalTableWave
+                return LogicalTableWave(year, wave_folder, self)
             return Wave(year, wave_folder, self)
         else:
             raise KeyError(f"{year} is not a valid wave for {self.name}")

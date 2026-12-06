@@ -21,7 +21,7 @@ R3_PLOT = DATA + "NPS-R3/PlotGeovars_Y3.dta"
 HH_FIELDS = ["dist01", "dist02", "dist03", "dist04", "dist05", "soil01", "soil02"]
 CASES = [
     (R1_HH, 76, 1, "2008-09", ["hhid"], HH_FIELDS),
-    (R1_PLOT, 76, 1, "2008-09", ["hhid", "plotnum"], []),
+    (R1_PLOT, 76, 1, "2008-09", ["hhid", "plotnum"], ["dist01"]),
     (R2_HH, 1050, 2, "2010-11", ["y2_hhid"], HH_FIELDS),
     (R2_PLOT, 1050, 2, "2010-11", ["y2_hhid", "plotnum"], ["dist01"]),
     (R3_HH, 2252, 3, "2012-13", ["y3_hhid"], HH_FIELDS),
@@ -69,10 +69,6 @@ def test_exact_source_key_allowlist_and_bridge_conserve_six_members(
         sidecar["path"], sidecar["md5"], sidecar["size"])
     ids = ["00001", "00002", "00003"]
     raw = invented(keys, fields, ids, [1, "01", 3])
-    # W1 plot offers a held field in this fixture, not in the result.
-    if path == R1_PLOT:
-        raw["dist01"] = 123
-        assert source.held_fields == ("dist01",)
     native = geo.extract_native(path, raw)
     expected = raw.loc[:, keys + fields].reset_index(drop=True)
     expected.attrs.clear()
@@ -116,7 +112,7 @@ def test_source_manifest_and_units_do_not_treat_bare_names_as_concepts():
     assert meanings(R2_HH)["dist05"] == meanings(R3_HH)["dist04"] == (
         "district_residence_headquarters", "km")
     assert tuple(v[1] for v in meanings(R3_PLOT).values()) == ("km", "%", "m", "index")
-    assert meanings(R1_PLOT) == {}
+    assert meanings(R1_PLOT) == {"dist01": ("plot_to_household_distance", "km")}
 
 
 @pytest.mark.parametrize("path", [
@@ -271,12 +267,12 @@ def test_eligibility_is_logical_and_separate_from_shared_folder():
         hh, plot = geo.sources_for_wave(w)
         assert hh.plot_key is None and plot.plot_key is not None
         assert hh.wave == plot.wave == w
+    tables = {"household_geovariables", "plot_geovariables"}
+    assert tables <= set(c.data_scheme)
     for w in c.waves:
-        assert not {"household_geovariables", "plot_geovariables"}.intersection(c[w].data_scheme)
+        assert tables.intersection(c[w].data_scheme) == (tables if geo.sources_for_wave(w) else set())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="a driver in 2008-15/_/ alone is also declared for W4")
 def test_shared_folder_driver_alone_cannot_enforce_w1_w3_eligibility(tmp_path, monkeypatch):
     # Keep the actual country wave map and the runtime's own declaration logic.
     # Only substitute the physical Wave folder with an invented driver.
@@ -285,6 +281,7 @@ def test_shared_folder_driver_alone_cannot_enforce_w1_w3_eligibility(tmp_path, m
     (folder / "_").mkdir(parents=True)
     (folder / "_" / "invented_geovariables.py").touch()
     monkeypatch.setattr(country.Wave, "file_path", property(lambda self: tmp_path / self.wave_folder))
-    if "invented_geovariables" not in c["2012-13"].data_scheme:
-        pytest.fail("control did not declare its invented driver for W3")
-    assert "invented_geovariables" not in c["2014-15"].data_scheme
+    # Baseline control: adding a script *without* opting into Logical Table
+    # Waves still advertises all visits sharing the physical folder.
+    assert "invented_geovariables" in c["2012-13"].data_scheme
+    assert "invented_geovariables" in c["2014-15"].data_scheme

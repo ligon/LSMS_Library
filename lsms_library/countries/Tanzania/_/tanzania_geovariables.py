@@ -1,26 +1,27 @@
 """Source-qualified geovariables and UPD bridge for Tanzania GH #449.
 
-This module does not read, write, register or serve a table. Its two
-boundaries take frames supplied by a caller. See reconstruction ledger
-sections 2-5 for source authority, held fields and next serving work.
+The pure extraction and bridge take caller-supplied frames. The two wave
+scripts call the adapter at the end of this module to read exact tracked
+sources and prepare raw-ID frames for the framework's once-only walk.
 """
 from collections import Counter
 from dataclasses import dataclass, field
 from numbers import Real
 from types import MappingProxyType
+from typing import NamedTuple
+import warnings
 
 import pandas as pd
 
 
-@dataclass(frozen=True)
-class NativeField:
+class NativeField(NamedTuple):
     name: str
     concept: str
     unit: str
 
 
-@dataclass(frozen=True)
-class GeoSource:
+# Tuple fields are also deterministic inputs to the existing build hash.
+class GeoSource(NamedTuple):
     round: int
     wave: str
     catalog: int
@@ -31,7 +32,6 @@ class GeoSource:
     household_key: str
     fields: tuple[NativeField, ...]
     plot_key: str | None = None
-    held_fields: tuple[str, ...] = ()
 
     @property
     def path(self):
@@ -67,12 +67,13 @@ _SOURCES = (
               "hhid", _ROAD_AND_POPULATION +
               (NativeField("dist03", "nearest_market", "km"),) +
               _BORDER_THEN_HQ + _ELEVATION_AND_SLOPE),
-    # The archived Stata ZIP was v02 under the v03 catalogue. The official
-    # cleaner identifies the revised2 plot member, but its unit and precise
-    # release coverage are still held, so this first cut extracts keys only.
+    # The archived Stata ZIP was v02 under the v03 catalogue. The sealed
+    # revised2 member's own header confirms the distance and unit. Its precise
+    # fieldwork universe is not established by that header.
     GeoSource(1, "2008-09", 76, "TZA_2008_NPS-R1_v03_M",
               "Plot.Geovariables_Y1_revised2.dta", "c4da0c356b28ebfd745697996f2a0aa9", 21401,
-              "hhid", (), plot_key="plotnum", held_fields=("dist01",)),
+              "hhid", (NativeField("dist01", "plot_to_household_distance", "km"),),
+              plot_key="plotnum"),
     GeoSource(2, "2010-11", 1050, "TZA_2010_NPS-R2_v03_M",
               "HH.Geovariables_Y2.dta", "272ee4ce45e77c5e4786da59307af0b2", 660387,
               "y2_hhid", _ROAD_AND_POPULATION +
@@ -239,3 +240,132 @@ def bridge_native(native, upd_cover, updated_ids):
     if not out.index.is_unique:
         raise ValueError("Tanzania geovariables bridge produced duplicate output keys")
     return BridgeResult(spec, out, tuple(admitted), tuple(review), cover_review)
+
+
+# Serving names denote concepts, not the source's per-member numbering.
+_PUBLIC_FIELDS = {
+    "household_geovariables": {
+        "nearest_major_road": "DistanceToMajorRoad",
+        "nearest_population_centre_over_20000": "DistanceToPopulationCentreOver20000",
+        "nearest_market": "DistanceToMarket",
+        "nearest_agricultural_market": "DistanceToAgriculturalMarket",
+        "nearest_border_crossing": "DistanceToBorderCrossing",
+        "district_residence_headquarters": "DistanceToDistrictHeadquarters",
+        "household_elevation": "HouseholdElevation",
+        "household_slope": "HouseholdSlope",
+    },
+    "plot_geovariables": {
+        "plot_to_household_distance": "PlotDistanceToHousehold",
+        "plot_slope": "PlotSlope",
+        "plot_elevation": "PlotElevation",
+        "plot_potential_wetness": "PlotWetnessIndex",
+    },
+}
+_COVER_NAME = "upd4_hh_a.dta"
+_COVER_CHECKSUM = "dd8133164050755f4e2e33d37f08daa3"
+
+
+class GeovariablesBridgeWarning(UserWarning):
+    """An eligible input has rows withheld by the exact UPD bridge."""
+
+
+def _read_selected(wave, path, columns, checksum):
+    try:
+        return wave.sources.read(f"Data/{path}", columns=columns, checksum=checksum)
+    except Exception as exc:
+        # Source metadata is safe to diagnose; never relay a parser's values
+        # from the full native member, which can contain coordinate fields.
+        raise RuntimeError(
+            f"{wave.name}: geovariables input {path} unavailable or invalid "
+            f"({type(exc).__name__})"
+        ) from None
+
+
+def read_and_bridge(wave, spec, cover, updated_ids):
+    """Return the projected source and private review positions for one member."""
+    if wave.year != spec.wave or SOURCES.get(spec.path) != spec:
+        raise ValueError("geovariables source does not belong to the declared wave")
+    path = spec.path.split("/Data/", 1)[1]
+    native = extract_native(spec.path, _read_selected(wave, path, spec.columns, spec.md5))
+    return native, bridge_native(native, cover, updated_ids)
+
+
+def _serving_fields(result, table):
+    spec = result.source
+    columns = _PUBLIC_FIELDS[table]
+    native_names = {f.name: columns[f.concept] for f in spec.fields}
+    out = result.admitted.rename(columns=native_names).reindex(columns=list(columns.values()))
+    if spec.plot_key:
+        # The parquet writer cannot preserve a mixed-type axis. Keep the
+        # native text spelling, render numeric plot codes as integers, and
+        # refuse any collision before the generic writer/finalizer see it.
+        out = out.reset_index()
+        out["plot_id"] = pd.array(
+            [p if isinstance(p, str) else str(int(p)) for p in out["plot_id"]],
+            dtype="string",
+        )
+        out = out.set_index(["t", "i", "plot_id"])
+        if not out.index.is_unique:
+            raise ValueError(f"{spec.member}: ambiguous plot keys in the public text index")
+    for name in _PUBLIC_FIELDS[table].values():
+        try:
+            out[name] = out[name].astype("Float64")
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError(f"{spec.member}: invalid numeric field for {name}") from None
+    # Provenance, not imputed measurement. This keeps an admitted, key-only
+    # observation in the standard finalizer even when all covariates are NA.
+    out.insert(0, "SourceMember", pd.array([f"{spec.catalog}/{spec.member}"] * len(out),
+                                          dtype="string"))
+    return out
+
+
+def _report_review(native, result):
+    reasons = Counter(reason for row in result.review for reason in row.reasons)
+    if reasons or result.cover_review:
+        totals = ", ".join(f"{reason}={n}" for reason, n in sorted(reasons.items())) or "none"
+        warnings.warn(
+            f"{result.source.wave}/{result.source.member}: geovariables bridge "
+            f"admitted {len(result.admitted)} of {len(native.rows)} rows, "
+            f"held {len(result.review)} for review ({totals}); "
+            f"unusable whole-cover keys={len(result.cover_review)}",
+            GeovariablesBridgeWarning, stacklevel=3)
+
+
+def build_geovariables(table, data_members, cover_member):
+    """Build one physical script output for the three declared logical visits.
+
+    The scripts name their DVC dependencies literally for existing cache
+    fingerprinting. Both declarations must agree with the sealed manifest
+    before any IO. Only Country/Feature assembly walks IDs.
+    """
+    from lsms_library.country import Country
+
+    if table not in _PUBLIC_FIELDS:
+        raise ValueError("unregistered Tanzania geovariables table")
+    plot = table == "plot_geovariables"
+    sources = [spec for spec in _SOURCES if (spec.plot_key is not None) == plot]
+    if (tuple(data_members) != tuple(s.path.split("/Data/", 1)[1] for s in sources)
+            or cover_member != _COVER_NAME):
+        raise ValueError(f"Tanzania/{table}: script sources do not match the sealed manifest")
+
+    country = Country("Tanzania", preload_panel_ids=False)
+    eligibility = country.resources.get("Logical Table Waves", {}).get(table, ())
+    if tuple(eligibility) != tuple(s.wave for s in sources):
+        raise ValueError(f"Tanzania/{table}: eligibility does not match the sealed manifest")
+
+    # One UPD cover, shared by the three logical rounds. W4 cover rows are
+    # never evidence of geovariables eligibility. No sample/roster is read.
+    cover = _read_selected(country[sources[0].wave], cover_member,
+                           ("round", "r_hhid"), _COVER_CHECKSUM)
+    updated_ids = country.updated_ids
+    if updated_ids is None:
+        raise RuntimeError(f"Tanzania/{table}: missing committed household ID map")
+
+    frames = []
+    for spec in sources:
+        native, result = read_and_bridge(country[spec.wave], spec, cover, updated_ids)
+        _report_review(native, result)
+        if not len(result.admitted):
+            raise ValueError(f"{spec.wave}/{spec.member}: no admissible geovariables keys")
+        frames.append(_serving_fields(result, table))
+    return pd.concat(frames, verify_integrity=True)
