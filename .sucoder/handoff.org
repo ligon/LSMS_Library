@@ -192,8 +192,11 @@ The candidate passes 226 focused synthetic cases and the API audit and reproduce
 The separately staged exact two-input native receipt and contract are in =mali-1696-native/=, bound in =mali-2021-author-assignment-20261206.org=.
 Independent native ACCEPT for exact 2021-22 =1026d00a952bef72ae80e4acffd87383b63ca7ad=: direct Wave and scoped Make match exactly, with 55,211 rows including 42,795 parcel and all 12,416 unchanged household rows and conversions. Warm runs touch neither released input.
 Receipt =mali-1696-native/review-1026d00-2021-native-receipt.json= SHA-256 =292a64ce3cb49dc20ac74f5c31b06ee9e289380079d7c51407e6933f30514a3f=.
-The independent specialist is now doing separate actual public Country/Feature and plot_features verification with the two S16 copies plus the eight exact Sample-only sources.
+Independent public ACCEPT on the same 2021-22 tip with two S16 and eight Sample-only sources: both actual APIs keep all 12,416 old rows and serve all 42,795 parcel rows, with no missing v.
+All 6,638 actual plot_features rows remain exact across the pins and cover every canonical parcel key. Warm public outputs are exact with no native reads or cache rewrites.
+Receipt =mali-1696-native/review-1026d00-2021-public-receipt.json= SHA-256 =cac8b53c459ea3a654198d601a8c0a9b52a1ebafd99402a8e96eb62c83fe3931=; #1696 remains OPEN and the candidate has not landed.
 Manifest =mali-1696-native/mali-2021-ten-input-public-seal.json= SHA-256 =29f6a16adf397d42dd4148452d56dca1d2e6a01a115c33e4fd2723e4daea093c=; no s05, other s16 waves, or geographic dependency outside that grant.
+The old comment in Mali =_/data_scheme.yml= saying 2021-22 parcels are unserved on this branch is stale. CONTENTS is current. A comment-only country-scheme edit would force earlier wave rebuilds and is reserved for a compatible Mali rebuild.
 
 ** Niger #1710 native item evidence
 
@@ -201,8 +204,13 @@ The exact registered 2021-22 v01 S12 item card has 45 native item codes, which t
 A native raw co-report projection found no missing or repeated native keys in the 31,139 retained rows and 655 duplicate coarse-label groups, including 563 Furniture and 646 groups with multiple recorded values across the nine coarse classes.
 This is not a Country/Feature output comparison or candidate mapping acceptance.
 The current public catalogue points to v02; the check used the exact registered v01 local bytes only.
-Issue #1710 records this tranche and remains OPEN. All three other declared Niger asset source files were found by stat, not decoded.
+All four exact Niger receipts now verify 94,478 retained rows with zero incomplete or repeat raw household-item keys.
+Old Preferred collapses distinct native codes in 4,484 groups across the four releases, 4,475 with multiple reported Value operands. The 2014-15 proof includes EXTENSION.
+2011-12 has 259 retained observations with unlabelled native asset code 166; do not borrow meaning from another wave, table, or country.
+Issue #1710 records this all-wave tranche and remains OPEN. The Niger specialist is curating a local overlay in =/local/job42516394/isa-worktrees/assets-1710-niger-curation=, exact 76b plumbing parent, not changing actual sources.
 Artifacts =assets-1710-niger-v01-witness/=, =assets-1710-niger-2021-v01-native-key-cooccurrence.json= and =assets-1710-niger-next-dispatch.org= in campaign scratch.
+All-wave aggregate receipt =assets-1710-niger-four-wave-native-cooccurrence.json= SHA-256 =50a19e7f57764176022eb6afe9e4d7b7ed51ed460e9b03abb19dbffb30674c66=.
+The 76b plumbing and corrected #1922 caa conflict once in the legacy table accessor. Private rehearsal =4f13a1447f60fc440bc63b072b95816e6bd7233b= preserved both asset Aggregate and Mali optional price behavior, 246 focused passes. Nothing was pushed or added to #1922.
 Keep the warning and the current mapping while reviewing real country item identities and conservation, not just the header labels.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
