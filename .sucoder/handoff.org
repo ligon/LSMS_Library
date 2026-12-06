@@ -172,7 +172,9 @@ Root reproduced the nullable mask error synthetically, filed and read back separ
 Root authored and froze the narrowly scoped #1923 fixture and correction at =32b0e6e432d07bcdd5b2701c3a41586f9424eee0=.
 The old compiler fails on the expected blank-crop mask and the exact corrected tip passes 61 focused offline tests.
 The common Ethiopian module changes 25 Ethiopia country and 90 Ethiopia wave hash keys, with no change in the measured Mali/Tanzania controls or any of 28 compared transform hashes.
-Independent native five-input verification is active on the exact baseline and frozen candidate.
+Independent native five-input verification ACCEPTed the exact baseline and candidate: 163 True-to-missing flags across 152 fields, all other values and all 10,615 ordered keys exact.
+The proof is scoped to W1 direct compiler behavior. The public API and other waves were not run.
+Receipt =ethiopia-1923-independent-native-receipt.json= SHA-256 =e3ebcc9347dff6b4874c86fa141c7016a6c74da24bc6feb79205c963055b1134=; issue #1923 records the verification and remains OPEN.
 The source-free evidence directory and verified bundle are in campaign scratch.
 
 Uganda #647 remains on the existing ordinary-only ruling pending producer evidence.
@@ -188,7 +190,17 @@ The Mali specialist froze the source-free 2021-22 implementation in =/local/job4
 Pre-existing aggregate receipts predict 19,914 answer rows and 22,881 amount rows, including 13,125 recorded zeros; those are not candidate verification.
 The candidate passes 226 focused synthetic cases and the API audit and reproduces those counts on invented inputs only.
 The separately staged exact two-input native receipt and contract are in =mali-1696-native/=, bound in =mali-2021-author-assignment-20261206.org=.
-The two-source candidate runtime is next after an independent slot frees.
+An independent Mali specialist is now running the bounded two-source candidate verification, with no Sample or other wave in scope.
+
+** Niger #1710 native item evidence
+
+The exact registered 2021-22 v01 S12 item card has 45 native item codes, which the current effective Preferred map collapses to 31 targets.
+A native raw co-report projection found no missing or repeated native keys in the 31,139 retained rows and 655 duplicate coarse-label groups, including 563 Furniture and 646 groups with multiple recorded values across the nine coarse classes.
+This is not a Country/Feature output comparison or candidate mapping acceptance.
+The current public catalogue points to v02; the check used the exact registered v01 local bytes only.
+Issue #1710 records this tranche and remains OPEN. All three other declared Niger asset source files were found by stat, not decoded.
+Artifacts =assets-1710-niger-v01-witness/=, =assets-1710-niger-2021-v01-native-key-cooccurrence.json= and =assets-1710-niger-next-dispatch.org= in campaign scratch.
+Keep the warning and the current mapping while reviewing real country item identities and conservation, not just the header labels.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
