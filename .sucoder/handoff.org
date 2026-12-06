@@ -99,6 +99,20 @@ The country specialist is implementing narrowly opt-in logical-wave registration
 Nigeria #1281 now records the eight landed housing, coping and plot visit outcomes separately from the four education replays and the parked 2024Q1 plot source gap.
 Exact metadata preflights for Nigeria #1281 and Ethiopia #1570 are in campaign scratch.
 
+** Hosted #1922 and next release-specific work
+
+The exact integration stack passed all eight verified Malawi Country/Feature cold and fresh warm paths.
+PR #1922 is open at =f9f01d53f1b3ef3941e69e74a6ca7170a4551f43= against hosted =1123ff278a988a77447e02d8a1921cec8a3b6e23=.
+The merge lead has verified hosted synthetic merge =af0f4c7215b750f5783dc1651debddfeb218f5af= with the approved tree and parents.
+Check the actual =unit-tests= run 47681106022 and =pr-data-validation= run 47681105958 before anything further; neither issue closes automatically.
+
+Tanzania #449 serving candidate =7221990e5339c07b66a860e369afec07698df090= has 542 source-free passes.
+The independent reviewer is active using only six exact geo members and one UPD cover plus tracked ID mappings.
+Exact W1 revised2 metadata confirms the distance unit and has no bearing on disputed plot coverage.
+Mali #1696 next author can use the completed one-object dictionary and aggregate receipt in =mali-1696-native/=; no author access to held rows is needed.
+Burkina #1276 has a live catalog-search success and exact v02 resource HTTP 400 on the same configured project API access; no bytes were requested.
+Keep both country reviews distinct from the one running protected PR.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
