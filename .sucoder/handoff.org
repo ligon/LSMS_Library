@@ -68,6 +68,19 @@ Neither a hosted PR nor hosted CI has started.
 Tanzania #449 is narrowed to the ruled coordinate-free household/plot wiring and is assigned for specialist grounding.
 Keep Mali #1696 next in the sequence after the current native work; its finite native category plan remains separate.
 
+** Native Malawi finding and integration decision
+
+The independent ten-object Malawi #1724 run rejected =8a274b4f0947f61943c91231866fdb29cd6b77c7= after confirming strict parity of all 45,191 rainy G/I observations.
+The held P files repeat 177 raw household-plot-native-crop groups and contain zero identical full records within those groups.
+The chosen correction uses the established reported-line consolidation at the full key with no synthetic slot, deduplication or cross-unit sum.
+The Malawi specialist owns the source-free repair and a different reviewer owns the next exact native run.
+The prior batch tree is not a publication candidate.
+
+The Tanzania specialist is building the six-member coordinate-free manifest, wave-specific extraction and exact round-aware bridge under #449.
+The verified Mali #1226 change has a standalone PR body ready in =mali-1226-protected-pr-body.md= in campaign scratch.
+Stack it with Malawi if the current repair and fresh review pass, or promote the verified Mali fix alone if Malawi requires another repair or a new source decision.
+The merge lead should recheck the exact protected base and reviewed head and avoid separate protected runs for compatible fixes.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
