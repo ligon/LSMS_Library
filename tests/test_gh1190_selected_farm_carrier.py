@@ -248,6 +248,40 @@ def old_source(rel):
     return (ROOT / 'tests/fixtures/malawi1190_source_baseline' / name).read_text()
 
 
+def _reverse_modern_perennial_sale_hooks(tree):
+    # Project the shared functions onto their historical defaults. This is
+    # narrower than exempting entire shared functions from the inverse.
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    def remove_keyword(fn, name, value):
+        assert [arg.arg for arg in fn.args.kwonlyargs] == [name]
+        default, = fn.args.kw_defaults
+        assert isinstance(default, ast.Constant) and default.value is value
+        fn.args.kwonlyargs.clear()
+        fn.args.kw_defaults.clear()
+
+    def remove_guard(fn, condition):
+        expected = ast.dump(ast.parse(condition, mode='eval').body)
+        guard, = [node for node in fn.body
+                  if isinstance(node, ast.If) and ast.dump(node.test) == expected]
+        assert not guard.orelse
+        fn.body.remove(guard)
+
+    attach = functions['_attach_sales']
+    remove_keyword(attach, 'preserve_answer_masks', False)
+    remove_guard(attach, 'preserve_answer_masks')
+
+    inputs = functions['_inputs_sale_basis']
+    remove_keyword(inputs, 'pieces', None)
+    expected, = ast.parse(
+        'harvest, sale, raw = _crop_pieces(wave) if pieces is None else pieces'
+    ).body
+    assignment, = [node for node in inputs.body if ast.dump(node) == ast.dump(expected)]
+    assignment.value = assignment.value.body
+
+    remove_guard(functions['inputs_sale_basis_wildcard'], "wave == '2024-25'")
+
+
 def test_old_helper_and_r1_r3_source_inverse_exact():
     rel='lsms_library/countries/Malawi/_/malawi.py'
     old=ast.parse(old_source(rel));new=ast.parse((ROOT/rel).read_text())
@@ -266,7 +300,19 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         assert isinstance(codec[0].value, ast.Constant) and codec[0].value.value == 'utf-8'
         read.keywords.remove(codec[0])
 
-    added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
+    _reverse_modern_perennial_sale_hooks(new)
+    modern = {
+        '_crop_2024_ids', '_crop_2024_covers', '_crop_2024_select',
+        '_crop_2024_require_columns', '_crop_2024_reported_units',
+        '_crop_2024_perennial_harvest', '_crop_2024_perennial_sales',
+        '_crop_2024_perennial_pieces',
+    }
+    new_functions = [node.name for node in new.body if isinstance(node, ast.FunctionDef)]
+    old_functions = {node.name for node in old.body if isinstance(node, ast.FunctionDef)}
+    assert not modern & old_functions
+    assert all(new_functions.count(name) == 1 for name in modern)
+
+    added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'} | modern
     # Malawi 2024-25 identity helpers (GH #1275, PR #1604): an independent
     # addition after this fixture's baseline.  Named exactly, so any other
     # change to malawi.py still fails the inverse.
