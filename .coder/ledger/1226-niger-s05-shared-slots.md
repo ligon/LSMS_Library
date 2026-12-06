@@ -18,10 +18,10 @@ Do not change CS07, the shared helper itself, or another country's producer.
 | Symbol at base | What it does | Verification and decision |
 |---|---|---|
 | `ehcvm.py:204-222`, `community_price_slots` | Aligned slot-major expansion, `obs = slot + n * rank`, strict price conversion | Reuse unchanged. Existing Burkina and Mali s05 tests exercise it. |
-| `Niger/_/niger.py:2390-2448`, `_s05_community_prices` | Niger admissions, source ordering, expected output order, copy and positive-price rules | Reuse local policy and remove only the duplicate expansion; extend #823 synthetic tests. |
-| `Niger/_/niger.py:1940-1956,2320-2387,2451-2475` | UTF-8 packaged readers, strict D3/D4 code bridge, native given fields and registry inputs | Reuse unchanged (tested by #823 and #926). |
+| `Niger/_/niger.py:2523-2581`, `_s05_community_prices` | Niger admissions, source ordering, expected output order, copy and positive-price rules | Reuse local policy and remove only the duplicate expansion; extend #823 synthetic tests. |
+| `Niger/_/niger.py:2073-2089,2453-2520,2584-2608` | UTF-8 packaged readers, strict D3/D4 code bridge, native given fields and registry inputs | Reuse unchanged (tested by #823 and #926). |
 | `Niger/2018-19/_/community_prices.py:36-60` and own `mapping.py:617` | Sanctioned reads and writes, finish and then registered derived quantity | Unchanged (tested by #823). |
-| `Niger/_/niger.py:2148-2196,2232` | Earlier CS07 selection and common finish | No change (tested by #1087 and #1091). |
+| `Niger/_/niger.py:2281-2329,2365` | Earlier CS07 selection and common finish | No change (tested by #1087 and #1091). |
 
 ## §3 Definitions in force
 
@@ -62,3 +62,15 @@ on invented adversarial data. No raw stress case or new source evidence.
 None needed for this mechanical Niger change. A common Preferred-variety
 routine spanning non-ISA adapters is separate. No changes to the guarded
 Mali optional label path, Burkina price coordinate/tin decision, or Mali #821.
+
+## Phase 3 verification
+
+-  — OK (§§2–5). The exact hand-enumerated
+  slot/payload frame passes old and candidate producers. A separate pinned
+  code differential found exact equality on 48 invented scenarios, 1,057
+  returned rows, including 13 empty frames and 27 scenarios with a
+  missing rank. Both arms refused the same five deliberate length mismatches.
+  A helper witness observed exactly one call with the expected two aligned
+  numeric slots. All six mutants failed the manual oracle.
+- Evidence receipt SHA-256 . No native-source inference
+  follows from these tests, and no new survey or instrument facts arose.

@@ -2568,23 +2568,24 @@ def _s05_community_prices(codes, labels, j_by_code, u_by_code):
     u = codes['s05q02'].map(lambda c: u_by_code[int(c)]).astype('string')
     visit = pd.to_numeric(codes['vague']).astype('int64')
     description = labels['s05q01'].astype('string').str.strip()
-    pieces = []
-    for slot, col in enumerate(S05_PRICE_SLOTS, start=1):
-        pieces.append(pd.DataFrame({
-            'v': v.values, 'j': j.values, 'u': u.values,
-            'variety': S05_VARIETY, 'visit': visit.values,
-            'obs': (slot + len(S05_PRICE_SLOTS) * rank).values, 'slot': slot,
-            'Description': description.values,
-            'Price': pd.to_numeric(codes[col], errors='coerce')
-                       .astype('Float64').values,
-        }))
-    out = pd.concat(pieces, ignore_index=True)
+    from lsms_library.ehcvm import community_price_slots
+    base = pd.DataFrame({
+        'v': v.values, 'j': j.values, 'u': u.values,
+        'variety': S05_VARIETY, 'visit': visit.values,
+        'Description': description.values,
+    }, index=codes.index)
+    # Niger admits only valid positive prices. Coerce locally before the
+    # shared strict expander, after raw-copy detection (ledger #1226 §§2-4).
+    prices = codes[list(S05_PRICE_SLOTS)].apply(pd.to_numeric, errors='coerce')
+    out = community_price_slots(base, prices, S05_PRICE_SLOTS, rank)
+    # The shared helper returns one complete block per slot, in slot order.
+    # Keep that slot for copy checks independently of obs and its repeat rank.
+    out['slot'] = np.repeat(np.arange(1, len(S05_PRICE_SLOTS) + 1), len(base))
     out = out[out['Price'].notna() & (out['Price'] > 0)]
     out = (out.sort_values('obs', kind='stable')
               .drop_duplicates(_S05_CONTENT, keep='first')
-              .drop(columns='slot')
               .sort_index())
-    return out
+    return out[['v', 'j', 'u', 'variety', 'visit', 'obs', 'Description', 'Price']]
 
 
 def _s05_raw_inputs(decode=lambda s: s, wave='2018-19'):
