@@ -501,6 +501,30 @@ Uganda #1045 exact b31 vs 2c26299e terminal native Wave-only ACCEPT. All four ty
 
 =ethiopia_eligibility= took the freed prior Uganda Wave slot for Ethiopia #1923 independent stock W1 public-default replay exact 1123/32b0. Granted only the same five native compiler inputs plus ten exact no-new-source Sample covers previously inventoried; two separate from #1570 publication and the strict Make all-crop path. No raw exported or initial result yet. Merge queue evidence addendum =isa-merge-decision-packet.DtiRqfPb/queue-update-2328.org= SHA =34d2b61dcaa1711d74e3ebb253f4d51929de3eccb1bda77634aaf3ba710dea8c=. Nothing pushed to GitHub and no CI run started. Keep separate first checked publication boundary.
 
+** 2026-12-06 23:38 UTC -- Uganda public route accepted and Nigeria W3 delegated
+
+Uganda #1045 =b31b837c4db9bbd365748c63fcb51bf4dcf3738f= versus =2c26299e29d6a4e5de365f4be10722e6792a0fd3= independently passed the actual ordinary Country and singleton Feature W13 route.
+All eight frames match within each public surface, 1,572 rows by 11 columns with identical ordered keys, dtypes, values and missing masks.
+The surfaces also match after reordering Country's existing =(i,t,Shock)= index and removing the singleton Feature's outer country level.
+Each cold run opened only both authenticated Uganda v02 survey objects once. Fresh warm processes attempted zero survey opens and rewrote no cache.
+Ordinary all-wave fingerprinting reads tracked pointer metadata only, recorded separately.
+Each candidate cold and warm read replays the one exact report (1,571 parsed, one missing, zero imputed), no public date or Derivation. No Sample, other Wave build or strict Country Make.
+Receipt =uganda-1045-2c26299e-independent-native-public-w13/receipt.json= SHA-256 =de7aa219fbcfa3d31f337781d99de47a511069215a6bc1138c4ba15a41a1a1f9=.
+Accept exact standalone W13 as a later tranche. Keep the wider #1045 phases open and no claim of combined runtime or publication.
+
+Nigeria #1903 W3 intake finds 10/10 exact locally held legacy-layout pointer/size matches, 89,839,201 expected bytes. Intake did not open any source.
+On tracked metadata only, both PP C2 slots have 34 size-bearing codes that match 32 distinct W3 household labels. C2 22 (=large mudu=) and 32 (=large derica=) match household 31 and 42 by label, not code, separately from the two documented off-card C2 codes.
+The same code cannot transfer to PH's own card. The paired W3 2015Q3/2016Q1 experiment must preserve both locations and count any ambiguity, held metric values and collisions.
+=niger_assets_native= took the Uganda slot with the exact ten-object read-only offline plan (manifest =nigeria-1903-w3-held-sidecar-preflight.json= SHA-256 =b3765af705e5879a281d48dfb197ef2c0bc1b4ad236edd43870abf1b7b152c2a= and =nigeria-1903-w3-paired-brief.org= SHA-256 =1ad04c95aa9732b1de785560e5b1202fdb22b9426962066806ef9c963a995218=).
+This is a measurement, not default selection or W1/W2/W5 inference.
+
+Ethiopia #1923 had all 15 inputs authenticated, then both stock cold arms fail-closed before any decoder on the tracked non-survey =Ethiopia/_/fct_usda.csv= build-input fingerprint.
+Reviewer may hash exactly that tracked curated file after matching its Git blob, not decode it or add any survey object. Replay still active.
+Later rehearsal =b0d84329= already includes the exact Ethiopia code, test and ledger bytes via cherry-pick =56e890014= plus additive country notes. Reapplying the author patch does not change tree =68d3a3f0143831d5754c94fcdc365c20bc146c98=. No duplicate patch needed.
+
+Fresh hosted #1922 OPEN/BLOCKED head =3130f9e= base =1123ff278a9=. Keep the pending exact test-only =09315f6= CI decision separate. Nothing pushed to GitHub or rerun.
+Exact queue update =isa-merge-decision-packet.DtiRqfPb/queue-update-2338.org= SHA-256 =bcaa326d7427e433ab4ad1d32cf271ca174596107b878ef24dcb87bb91dcf73e=.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
