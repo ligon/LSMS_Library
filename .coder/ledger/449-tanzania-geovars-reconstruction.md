@@ -265,7 +265,134 @@ wanted, make the dependency explicit and give it its own invented and scoped
 native verification. Before public delivery, also settle output naming and
 the observed-row marker needed if the real source carries all-null payload,
 verify cache inputs and W1 plot authority, then conduct separately authorized
-exact-member/cover and cold/warm acceptance. This commit does not register,
-serve, or close #449.
+exact-member/cover and cold/warm acceptance. This first-cut commit did not register or serve the tables.
+
+### Phase 4 - source-free public adapters
+
+Frozen code pin `0cc67411dd4b648c3676aa717ec74aeef463d9b7`.
+The collateral census was regenerated on this final W1-enabled tree from
+the stage-1 baseline. The source-free probe read only tracked code, config
+and DVC sidecar metadata, and asserted the isolated import/cache roots.
+Its baseline/candidate receipts are `baseline.json` and `final-w1.json` in
+`/local/job42516394/gh449-hashes.SqTvs7lq`.
+
+- The table registry is Tanzania `_/data_scheme.yml` plus global
+  `data_info.yml` schemas. Both are independent from `plot_features` and
+  receive no `v` by default. `SourceMember` is catalogue/member provenance,
+  never a measurement or an alternate source choice. This preserves an
+  admitted observation even where every measurement is missing. The optional
+  per-wave columns are retained by Country. Feature uses its existing policy
+  of dropping/warning about an all-null column on a restricted wave request.
+- The shared physical drivers declare exact literal DVC data names so the
+  ordinary script fingerprint sees each pointer, and check those names
+  against the manifest before IO. One typed wave parquet carries all three
+  logical visits of that grain. Country and Feature handle slicing, one
+  ID walk and stable country cache coverage. A cold singleton can still
+  build all three eligible members of its grain, since that is the physical
+  target. A build after a coverage-short mixed eligible/ineligible request
+  can extend the framework's evaluated-wave manifest, without making any
+  geo read for the ineligible wave. W4 is absent by declaration, not a
+  producer returning an empty frame. The framework's existing Wave method
+  returns the usual absent origin and warning before any source/cache read.
+- The opt-in `Logical Table Waves` uses a thin subclass in
+  `lsms_library/_logical_waves.py` to preserve the unmodified base Wave
+  declaration fingerprint. The changed declaration code is hashed only for
+  opted-in tables. A direct edit to the base Wave declaration was measured
+  first and moved all 556 existing country and 1,445 declared-wave hashes
+  and 41 common framework transforms, so it was removed. With the opt-in,
+  25/556 country and 88/1,445 declared-wave hashes changed, all Tanzania,
+  whose whole-file configuration, Makefile and local helper bytes are
+  existing coarse-grain inputs. None of the 41 pre-existing framework
+  transform hashes or 37 other countries' declarations moved. The only
+  new declared-wave cells are the two Tanzania tables in W1-W3.
+- Reviewable source-row positions stay in `read_and_bridge`'s projections
+  and are not serialized. The serving producer logs per-member aggregate
+  review reasons on a cold build and fails if an eligible member has no
+  admitted keys, rather than treating a broken input as an unsupported wave.
+  Neither cache includes coordinate columns, original EA, discarded rows,
+  or the private review ledger. The script-stage cache uses raw bridged
+  household keys as intended by the framework and Country caches walked
+  IDs. Public plot IDs retain text spelling, including leading zeros, and
+  integral numeric source IDs use their integer text spelling. A collision
+  after that presentation step is refused before parquet can collapse it.
+- The earlier W1 `dist01` unit hold is superseded by root's metadata-only
+  receipt `tanzania-449-w1-revised2-header.json`. The exact 21,401-byte
+  revised2 member (MD5 `c4da0c356b28ebfd745697996f2a0aa9`, SHA256
+  `773d8b5cc48eaaf02f01fd89af1900d03cf9d9572713db81395b7c4fb16385e2`)
+  labels it plot-to-household distance in kilometres and labels `plotnum`
+  as Plot ID. No rows were decoded for the receipt. The original W1 Stata
+  member now supplies `PlotDistanceToHousehold` directly without conversion.
+  Neither the header nor a similarly named public questionnaire field fixes
+  the membership of that exact member's plot universe. W2/W3 have the
+  separate producer statements about rainy-season GPS visits.
+- HH climates, crop/satellite time windows, land-cover/agroecology,
+  soil quality and unreviewed covariates remain out of this serving cut.
+  Only the original source-qualified columns listed in the manifest are
+  admitted. No source version substitutions, W2 decoys, #450, or UPHI/EA
+  guesses are enabled.
+
+### Final W1-enabled synthetic tests
+
+Private run `/local/job42516394/gh449-serving.2BmshXQ9/synthetic.log`, under
+the stage-1 pinned interpreter/network/identity profile and two loadfile
+workers. The suite selected `tests/test_gh449_tanzania_geovariables.py`,
+`tests/test_gh449_tanzania_geovariables_serving.py`, `tests/test_id_walk.py`,
+`tests/test_gh1287_tanzania_concatenator_refusal.py` and
+`tests/test_schema_consistency.py` with `-m 'not requires_s3'`.
+**542 passed in 84.97 s**, with two third-party Python-version warnings and
+one ordinary DVC-backend coverage-short warning when a cached W3-only request
+was followed by W3+W4. The #449 serving tests run the real Make/retained
+wave script, standard parquet writers/readers, Country/Feature finalization
+and warm fresh-process readers, replacing only the input leaf and committed
+ID-map fixture. The IO trace pins one cover and three exact selected members
+per cold grain, zero reads on covered replays, and no ineligible-wave or
+Sample reads for the two geo tables. The native W1 value/mask control is
+independent of the W2/W3 fixtures. Fingerprints change for each selected
+geo source only in its own table, for the common cover in both, and for
+neither excluded W2 member in either.
+
+### Independent native acceptance plan (separate grant)
+
+1. Start at the frozen code/ledger pin. In an isolated private root stage only
+   the six geovariables members in §2 and the *single* WB3814
+   `Tanzania/2008-15/Data/upd4_hh_a.dta` cover (projection `round,r_hhid`).
+   Restrict comparison to logical R1-R3 while that combined file contains R4.
+   Keep both tracked `_/panel_ids.json` and `_/updated_ids.json` as config
+   prerequisites and start without a private JSON override, so the stock
+   resolver takes the committed map. Verify all byte seals against root's
+   `tanzania-449-source-stage.json`, without reacquisition or extra sources.
+2. Treat byte hashing/sealing of a complete DTA as different from decoding
+   its columns. The independent oracle should use a column-projected Stata
+   decoder on the verified private snapshots, with an exact native column
+   allowlist and no coordinate decoding. The actual production
+   `Wave.sources.read(..., columns=..., checksum=...)` uses a byte-verified
+   snapshot and projects its DataFrame **after** the existing decoder. A
+   production replay therefore requires a grant that permits that transient
+   full decode inside the private reader. Its output, cache, review and
+   adapter errors must remain coordinate-free. Do not reinterpret the oracle
+   grant alone as permission to run that production route.
+3. Per source and round, emit only aggregate counts for source rows, distinct
+   valid household and full plot keys, duplicate and malformed keys,
+   nonmatching/ambiguous rows by reason, and admitted rows. Require a complete
+   partition and no UPHI multiplication. Compare the historically unmatched
+   two W3 household IDs and one W3 plot household ID using counts only. Do
+   not assume just one plot row or overlap with the HH map's exceptions. Compare source keys and missingness in memory, assert
+   exact quantitative parity to independent field/unit mappings, and report
+   only aggregate mismatch counts. Verify `plotnum` lexical text or numeric
+   representation and no key collisions after public shaping.
+4. Independently apply the committed mapping to admitted HH IDs once per
+   wave using a single substitution (no closure). Compare exact public
+   household/plot grains and masks against that oracle privately. Require
+   no duplicate canonical keys, survival of all-empty measurement rows via
+   provenance, and no coordinate/EA/review fields in outputs or metadata.
+   Exercise both Country and Feature cold/warm, verify equality, source read
+   scope and zero reads on warm full/subset, and test W4 and later waves as
+   undeclared. No row-level values, names, keys, coordinate columns or
+   raw artifact payloads are to be exported in the acceptance report.
+5. Ordinary all-wave Sample, if separately authorized and requested for an
+   optional explicit join, needs the same UPD cover plus
+   `2019-20/Data/HH_SEC_A.dta` and `2020-21/Data/hh_sec_a.dta`. The modern
+   covers and Sample itself are NOT geovariables build dependencies. Keep
+   any Sample linkage test and grant separate from this acceptance.
 
 Sue
