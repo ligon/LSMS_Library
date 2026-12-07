@@ -191,6 +191,18 @@ def test_disagreeing_or_excluded_feature_scopes_stay_unknown():
     _none(retained)
 
 
+def test_unregistered_pool_member_does_not_scan_parcel_axes(monkeypatch):
+    piece = pd.concat({"Niger": _frame(WAVE, "plot_inputs")}, names=["country"])
+    result = piece.copy()
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("no operand-bearing candidate contributed this result")
+
+    monkeypatch.setattr(carrier, "_parcel_rows", unexpected)
+    carrier.attach_feature(result, [piece], {}, table="plot_inputs")
+    _none(result)
+
+
 @pytest.mark.parametrize("right", ["different", "unknown", "equal"])
 def test_actual_feature_duplicate_contributors_require_same_proof(estate, monkeypatch, right):
     feature = ll.Feature("plot_inputs")

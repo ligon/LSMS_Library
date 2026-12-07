@@ -114,7 +114,8 @@ def attach_feature(frame, pieces, receipts, *, table):
     # Feature can retain two requests for the same country, so its general
     # country-keyed attrs capture cannot establish this per-fragment proof.
     # An unknown contributing fragment is just as disqualifying as a conflict.
-    records = [receipts.get(id(piece)) for piece in pieces if _parcel_rows(piece, pooled=True)]
+    records = [receipts[id(piece)] for piece in pieces
+               if id(piece) in receipts and _parcel_rows(piece, pooled=True)]
     chosen = (records[0] if records and _digest(records[0], table) is not None
               and all(r == records[0] for r in records) and _parcel_rows(frame, pooled=True)
               else None)

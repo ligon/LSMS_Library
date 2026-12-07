@@ -1365,7 +1365,6 @@ class Feature:
         # describes what the caller actually receives.
         captured_attrs: dict[str, dict[str, Any]] = {}
         parcel_receipts = {}
-        parcel_table = _parcel_operand.is_pilot_table(self.table_name)
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
         # Keep it off concat operands so it cannot disrupt ordinary attrs.
@@ -1449,8 +1448,9 @@ class Feature:
                     for carrier in _ATTRS_CARRIERS for k in carrier.keys
                     if k in df.attrs
                 }
+                parcel_piece = _parcel_operand.is_pilot(name, self.table_name)
                 parcel_receipt = (_parcel_operand.capture_feature_piece(
-                    df, country=name, table=self.table_name) if parcel_table else None)
+                    df, country=name, table=self.table_name) if parcel_piece else None)
                 # Coerce toward the canonical shape so one country's stray
                 # column / extra index level can't collapse the whole
                 # concatenated index to object tuples (GH #325).
@@ -1463,7 +1463,7 @@ class Feature:
                     continue
                 # Prepend country as an index level
                 df = pd.concat({name: df}, names=["country"])
-                if parcel_receipt is not None:
+                if parcel_piece:
                     parcel_receipts[id(df)] = parcel_receipt
                 if counts:
                     covered = _result_coverage(df, counts, excluded=period_unavailable.get(name, ()))
