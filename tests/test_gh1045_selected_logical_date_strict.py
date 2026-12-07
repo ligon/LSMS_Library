@@ -92,3 +92,24 @@ def test_private_child_deferral_does_not_soften_other_reports(strict, monkeypatc
             _parse(**change)
     with pytest.raises(dates.DatetimeSpecError):
         _parse(calendar=None)
+
+
+def test_w5_shared_visit_receipt_keeps_its_own_second_precision(strict, monkeypatch):
+    wave_map = {'2023Q3': '2023-24', '2024Q1': '2023-24'}
+    operands = pd.Series(['2023-11-05T23:59:59', '2024-02-30T01:02:03'],
+                         index=pd.Index(list(wave_map), name='t'))
+    env = {}
+    with dates._strict_date_consumer(COUNTRY, TABLE, ['2023Q3'], wave_map):
+        dates._date_script_receipts(env, COUNTRY, TABLE, '2023-24')
+    with monkeypatch.context() as child:
+        child.setenv(dates._DATE_SCRIPT_RECEIPTS, env[dates._DATE_SCRIPT_RECEIPTS])
+        result = dates.parse_datetime(
+            operands, calendar='gregorian', format='%Y-%m-%dT%H:%M:%S',
+            country=COUNTRY, table=TABLE, column='int_t', wave_folder='2023-24')
+    assert result.values.iloc[0] == pd.Timestamp('2023-11-05T23:59:59')
+    assert result.values.dt.tz is None and pd.isna(result.values.iloc[1])
+    with dates._strict_date_consumer(COUNTRY, TABLE, ['2023Q3'], wave_map):
+        dates.replay_datetime_audit(result.reports, COUNTRY, TABLE, waves=['2023Q3'])
+    with dates._strict_date_consumer(COUNTRY, TABLE, ['2024Q1'], wave_map):
+        with pytest.raises(dates.DatetimeParseError, match='2024Q1.*unparsed=1'):
+            dates.replay_datetime_audit(result.reports, COUNTRY, TABLE, waves=['2024Q1'])

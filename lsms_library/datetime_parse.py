@@ -148,7 +148,7 @@ _DATE_STRICT_ENV = "LSMS_DATE_STRICT"
 # An opted-in physical script may report more than the requested logical
 # visit. Only these producers supply scoped int_t receipts to the consumer.
 _LOGICAL_DATE_FOLDERS = {
-    "Nigeria": frozenset({"2010-11", "2012-13", "2015-16", "2018-19"}),
+    "Nigeria": frozenset({"2010-11", "2012-13", "2015-16", "2018-19", "2023-24"}),
     "Tanzania": frozenset({"2008-15"}),
 }
 _DATE_SCRIPT_RECEIPTS = "_LSMS_DATE_SCRIPT_RECEIPTS"

@@ -72,3 +72,14 @@ samples and limitations. No native records, shared cache, hosted
 action, provider access or CI.
 
 Sue
+
+## Private optional stack: Nigeria W5
+
+The optional stack already wires the two own v02 W5 covers through
+`2023-24/_/interview_date.py` and preserves each visit's original naive clock
+at its recorded second. That shared writer supplies the exact same parser
+receipt shape as W1–4, one report per logical quarter. Include `2023-24` only
+in this private composition, where the producer exists. Hosted `881d9bb0`
+keeps the two unsupported W5 visit labels outside receipt enforcement. No
+raw cover, producer, timestamp, derivation, diagnostic threshold, or Make
+route is changed by adding the W5 report admission.
