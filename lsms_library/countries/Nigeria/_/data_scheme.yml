@@ -18,7 +18,7 @@ Country Fallback Scripts:
 # Unmatched recipes still use their usual runner; inert Make comments are ignored.
 Independent Wave Leaves:
   housing:
-    make: 70a1867491f75c1c6cd3b4d4cd95c4cd48d6eca6f947670bda8f77d123de14c0
+    make: 7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece
     scripts:
       '2010-11': 8d644d9f827c0b0d25c82285b79744d466bf4b0416c673def46e09756d867258
       '2012-13': 7fda49c72e2168196285fc45b8f4f9732afe4296d6e673f9ca91125d5dbeedf4
