@@ -3716,7 +3716,8 @@ def _publish_parquet(tmp: Path, fn: Path) -> None:
     os.replace(tmp, fn)
 
 
-def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False,
+                        publish_prepared=None) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3724,7 +3725,12 @@ def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> 
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        if capture_wave_result:
+        if publish_prepared is not None:
+            # The qualified publisher sees only complete, private serialized bytes.
+            # It may keep the incumbent and leave our candidate unpromoted.
+            publish_prepared(tmp, fn)
+            tmp.unlink(missing_ok=True)
+        elif capture_wave_result:
             _publish_parquet(tmp, fn)
         else:
             os.replace(tmp, fn)
@@ -4045,7 +4051,8 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
 
 
 def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
-               *, _food_acquired_direct_empty_waves: list[str] | None = None) -> pd.DataFrame:
+               *, _food_acquired_direct_empty_waves: list[str] | None = None,
+               _publish_prepared_country=None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4167,7 +4174,9 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
                 _food_acquired_direct_empty_waves).encode()
         table = table.replace_schema_metadata(md)
         # A metadata rewrite of an old cache is not a producer handoff.
-        _atomic_write_table(table, fn, capture_wave_result=True)
+        _atomic_write_table(table, fn, capture_wave_result=True,
+                            **({'publish_prepared': _publish_prepared_country}
+                               if _publish_prepared_country is not None else {}))
     else:
         tmp = _tmp_sibling(fn)
         try:
