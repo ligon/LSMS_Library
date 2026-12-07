@@ -28,6 +28,7 @@ from .currency import CURRENCY_LEVEL, is_monetary_table
 from .paths import countries_root
 from .catalog import _is_registered
 from .errors import LabelUnavailableError, UnitsUnavailableError, PeriodUnavailableError
+from . import _parcel_operand
 from . import population as _population
 from . import sampling as _sampling
 # NOT `from . import recall` / `from . import derivations`: the package binds
@@ -1363,6 +1364,8 @@ class Feature:
         # re-attached after assembly for the KEPT frames only -- so `attrs`
         # describes what the caller actually receives.
         captured_attrs: dict[str, dict[str, Any]] = {}
+        parcel_receipts = {}
+        parcel_table = _parcel_operand.is_pilot_table(self.table_name)
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
         # Keep it off concat operands so it cannot disrupt ordinary attrs.
@@ -1446,6 +1449,8 @@ class Feature:
                     for carrier in _ATTRS_CARRIERS for k in carrier.keys
                     if k in df.attrs
                 }
+                parcel_receipt = (_parcel_operand.capture_feature_piece(
+                    df, country=name, table=self.table_name) if parcel_table else None)
                 # Coerce toward the canonical shape so one country's stray
                 # column / extra index level can't collapse the whole
                 # concatenated index to object tuples (GH #325).
@@ -1458,6 +1463,8 @@ class Feature:
                     continue
                 # Prepend country as an index level
                 df = pd.concat({name: df}, names=["country"])
+                if parcel_receipt is not None:
+                    parcel_receipts[id(df)] = parcel_receipt
                 if counts:
                     covered = _result_coverage(df, counts, excluded=period_unavailable.get(name, ()))
                     if covered:
@@ -1657,6 +1664,7 @@ class Feature:
         # the same hook carries `recall` and `derivations`, which have no
         # warning of their own by decision.
         self._attach_carried_attrs(result, captured_attrs)
+        _parcel_operand.attach_feature(result, frames, parcel_receipts, table=self.table_name)
         fallbacks = result.attrs.get("market_fallback")
         if fallbacks:
             warnings.warn(
