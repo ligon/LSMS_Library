@@ -11,6 +11,7 @@ import pytest
 
 from lsms_library import Country, Feature, country as C, local_tools as L
 from lsms_library.paths import countries_root, data_root
+from lsms_library.null_read_audit import NullReadWarning
 
 
 TABLE, WAVE = 'community_prices', '2018-19'
@@ -119,7 +120,7 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner):
     country = Country('Mali', preload_panel_ids=False)
     options = {'waves': [WAVE], 'currency': None}
     with warnings.catch_warnings():
-        warnings.simplefilter('ignore', C.NullReadWarning)
+        warnings.simplefilter('ignore', NullReadWarning)
         frame = country.community_prices(**options)
     assert launches == ['Mali'] and reads == [
         ('../Data/s05_co_mli2018.dta', {}),
@@ -143,7 +144,7 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner):
     before = cache.read_bytes()
     assert L.read_parquet_cache_waves(cache) == [WAVE]
     with warnings.catch_warnings():
-        warnings.simplefilter('ignore', C.NullReadWarning)
+        warnings.simplefilter('ignore', NullReadWarning)
         warnings.simplefilter('ignore', C.LabelPassThroughWarning)
         preferred = country.community_prices(labels='Preferred Label', **options)
         pd.testing.assert_frame_equal(preferred, frame, check_exact=True)
