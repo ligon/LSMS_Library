@@ -697,6 +697,35 @@ class TestScopedTag:
             "country", "registered_dates",
         }
 
+    def test_receipt_dispatch_does_not_hide_the_physical_stamp_collectors(self):
+        parts = R._closure_parts(C.Country._aggregate_wave_data, set())
+        names = {part.split("=", 1)[0] for part in parts}
+        assert "lsms_library.country._nigeria_prepared_date_reports" in names
+        assert "lsms_library.country._tanzania_prepared_crop_month_reports" in names
+        assert not {name for name in names if
+                    name.startswith("lsms_library.datetime_parse.")
+                    or name == "lsms_library.country._LOGICAL_DATE_FOLDERS"}
+
+    def test_interview_receipt_owner_map_is_a_scoped_parser_input(self, monkeypatch):
+        # A future change in eligible physical receipt owners must remain an
+        # input of the explicit parser, not a global table fingerprint.
+        targets = ("interview_date", "sample", "crop_production")
+        try:
+            R.clear_caches()
+            initial = {t: R.build_transforms_fingerprint(t) for t in targets}
+            parser = R.explicit_build_dependency_fingerprint(DP.parse_datetime)
+            with monkeypatch.context() as patch:
+                owners = DP._LOGICAL_DATE_FOLDERS["Nigeria"]
+                patch.setitem(DP._LOGICAL_DATE_FOLDERS, "Nigeria", owners - {"2023-24"})
+                assert "2023-24" not in DP._interview_date_script_folders("Nigeria")
+                R.clear_caches()
+                changed = {t for t in targets
+                           if R.build_transforms_fingerprint(t) != initial[t]}
+                assert changed == {"interview_date"}
+                assert R.explicit_build_dependency_fingerprint(DP.parse_datetime) != parser
+        finally:
+            R.clear_caches()
+
     def test_grab_data_does_not_fold_the_parser(self):
         seen, parts = set(), []
         parts += R._closure_parts(C.Wave.grab_data, seen)

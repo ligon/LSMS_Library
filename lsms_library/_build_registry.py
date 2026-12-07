@@ -378,6 +378,18 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse.datetime_reports",
     "lsms_library.local_tools.read_parquet_datetime_audit",
     "lsms_library.country._replay_wave_stamp",  # wave-tier replay of the grain + date stamps: reporting only (#1045 r1 F3)
+    # (c) STRICT REQUEST transport and validation (#1045). These checks
+    #     decide whether completed evidence can be served or promoted, not
+    #     which values the parser computes. The physical prepared-Wave
+    #     collectors and the producers of the stamped reports remain
+    #     fingerprinted. Explicit parser roots still reach report behavior
+    #     and the operand/ownership maps they actually use.
+    "lsms_library.datetime_parse._date_strict",
+    "lsms_library.datetime_parse._interview_date_script_folders",
+    "lsms_library.datetime_parse._date_script_receipts",
+    "lsms_library.datetime_parse._strict_date_consumer",
+    "lsms_library.datetime_parse._require_scoped_date_reports",
+    "lsms_library.datetime_parse._require_tanzania_crop_month_reports",
 })
 
 

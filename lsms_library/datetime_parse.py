@@ -267,6 +267,11 @@ def _date_strict() -> bool:
     return os.environ.get(_DATE_STRICT_ENV, "").lower() in {"1", "true", "yes"}
 
 
+def _interview_date_script_folders(country: str) -> frozenset[str]:
+    """Physical owners eligible for the reviewed interview Make graph."""
+    return _LOGICAL_DATE_FOLDERS[country]
+
+
 def _date_receipt_columns(country: str, table: str, folder: str) -> tuple[str, ...]:
     if table == "interview_date" and folder in _LOGICAL_DATE_FOLDERS.get(country, ()):
         return ("int_t",)

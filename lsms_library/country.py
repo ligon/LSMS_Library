@@ -89,7 +89,7 @@ from .datetime_parse import (
     internal_month_operand_fingerprint,
     replay_datetime_audit, spec_source_vars, wave_datetime_audit,
     _date_script_receipts, _strict_date_consumer, _date_strict,
-    _LOGICAL_DATE_FOLDERS, _require_scoped_date_reports,
+    _interview_date_script_folders, _require_scoped_date_reports,
     _require_tanzania_crop_month_reports,
 )
 from .null_index_audit import check_index_levels
@@ -9201,7 +9201,7 @@ class Country:
                             # script owners only. Other configurations retain
                             # their existing explicit Make policy.
                             declared = self._make_wave_inputs(method_name)
-                            known = _LOGICAL_DATE_FOLDERS[self.name]
+                            known = _interview_date_script_folders(self.name)
                             if (any(self.wave_folder_map.get(w, w) in known for w in waves)
                                     and set(declared) == {
                                         Path(self.name) / folder / '_' / 'interview_date.parquet'
