@@ -1645,6 +1645,26 @@ The issue's data grant and the separate cross-country API decision remain open.
 No survey bytes opened, no product edits, no protected CI or new acquisition.
 The protected freeze is unchanged, and the eight-country goal remains active.
 
+** 2026-12-07 17:55 UTC -- #1288 pointer candidates verified covered, Uganda provenance drift reproduced
+
+Hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= and no open development PR.
+All nine mapping.py lexical candidates from =isa-1288-literal-normalization-triage.PuP6DdIk/= already have their normal compiler operands under tracked YAML or script declarations.
+Root Burkina =burkina-1288-mapping-owner-check.p1RURkhE/= seal =a50cdc0cfbd5dea96311ff4bcfc8c7c6202838d80f8ac80aa6e7cb7a70c9bdc7=, five equal-size/same-inode/restored-mtime pointer mutations changed exactly the expected Wave and Country keys among the checked controls; the shared 2018-19 GPS correctly moves 2021-22 Cluster too.
+Mali/Niger/Tanzania specialist =isa-1288-mapping-source-ownership.MBujA7xx/= seal =ab6c17c43b0cde02f3492cad8a4fd1c4c06adac434036f38b0438e197c69335b= verifies four more with exact Wave caller routing and generated rows.
+The dormant strict Tanzania geovariables collector is a separate route and is not covered by these negatives.
+
+Uganda 2009-10 exact hosted YAML fixture =uganda-1288-org-lookup-check.4w66TwlJ/= seal =c01aa14814b325bd4eba00b9c00b137f58aa6ab717d11404187e7206268b75a6=.
+An equal-size Org edit with the same inode and restored mtime moves both Wave and Country keys and ordinary Wave Sample correctly changes its v, ea and three named derivation tags.
+The old process-wide provenance module still memoizes both lookup maps, so linked and own-frame input sets disagree with the new served rows, the new same-household fill yields no provenance rows instead of three invented donors, and both registered replay functions return the old labels.
+This is not stale ordinary Wave publication.
+The author is implementing Uganda-local freshness at frame replay scope only, reusing the two Org maps once per top-level provenance call and leaving stock YAML scalar behavior intact.
+Root exact =run-three-keys.sh= stock/repair witness is separate from independent review; check all three registrations and both replay functions before claiming a fix.
+No global derivation-cache or ABA change, no survey or existing cache corpus touched.
+
+Exact additive tracker #1288 OPEN =tracker-1288-mapping-and-uganda-provenance.uKpBZVYE/= seal =b7ba7b0627c1d27b9b41180d26ffdcf112f16d66c89425d24524ad220760a0b7=.
+No hosted product or protected run, and no change to exact frozen 77.
+Eight-country goal active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
