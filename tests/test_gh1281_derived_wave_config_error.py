@@ -466,7 +466,6 @@ def test_an_equal_key_cache_read_cannot_attest_a_different_frame(fixture_root, m
 
 
 def test_a_late_generation_change_cannot_relabel_an_earlier_food_receipt(fixture_root, monkeypatch):
-    from lsms_library import country as module
     country, managed = _late_fixture(fixture_root)
     wave = country[LATE[0]].file_path
     late_yaml = wave / '_/data_info.yml'
@@ -474,23 +473,24 @@ def test_a_late_generation_change_cannot_relabel_an_earlier_food_receipt(fixture
                                        'TanzaniaV,a,Rice,kg,purchased,2,31\n')
     canonical = managed.with_name('food_acquired.parquet')
     checked = country._table_cache_hash('food_acquired', WAVES)
-    actual_writer = module.to_parquet
+    replace = os.replace
     touched = []
 
-    def swap(frame, path, *args, **kwargs):
-        if Path(path) == canonical and not touched:
-            assert kwargs['cache_hash'] == checked
-            assert kwargs['_food_acquired_direct_empty_waves'] == LATE
+    def swap(candidate, target):
+        if Path(target) == canonical and not touched:
+            assert read_parquet_cache_hash(candidate) == checked
+            receipt = pq.read_schema(candidate).metadata[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY]
+            assert receipt == b'["2020-21"]'
             edit = late_yaml.with_name('replacement.yml')
             stat = late_yaml.stat()
             edit.write_text(late_yaml.read_text().replace('food.csv', 'good.csv'))
             os.utime(edit, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-            os.replace(edit, late_yaml)
+            replace(edit, late_yaml)
             assert late_yaml.stat().st_size == stat.st_size
             touched.append(True)
-        return actual_writer(frame, path, *args, **kwargs)
+        return replace(candidate, target)
 
-    monkeypatch.setattr(module, 'to_parquet', swap)
+    monkeypatch.setattr(os, 'replace', swap)
     assert country.food_acquired(waves=WAVES).Expenditure.sum() == 30.
     assert touched == [True]
     assert read_parquet_cache_hash(canonical) == checked

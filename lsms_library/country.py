@@ -7495,11 +7495,11 @@ class Country:
             completed_waves = []
             direct_food_empty = []
 
-            def result(value, coverage=None, *, direct_empty=()):
+            def result(value, coverage=None, *, direct_empty=(), ordinary_yaml=False):
                 if not _with_coverage:
                     return value
                 return (value, list(completed_waves if coverage is None else coverage),
-                        list(direct_empty))
+                        list(direct_empty), ordinary_yaml)
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7555,6 +7555,7 @@ class Country:
                 wave_result = None
                 successful_empty = False
                 direct_empty = False
+                primary_yaml = False
                 completed = not wave_has_table
 
                 if wave_has_table:
@@ -7571,11 +7572,12 @@ class Country:
                             supports_origin = False
                         if supports_origin and method_name not in JSON_CACHE_METHODS:
                             wave_result, origin = getter(_with_origin=True)
-                            successful_empty = (
-                                bool(wave_obj.resources.get(method_name))
-                                and origin in ('memory', 'parquet', 'materialized')
-                                and isinstance(wave_result, pd.DataFrame)
-                                and len(wave_result) == 0)
+                            yaml_frame = (bool(wave_obj.resources.get(method_name))
+                                          and origin in ('memory', 'parquet', 'materialized')
+                                          and isinstance(wave_result, pd.DataFrame))
+                            successful_empty = yaml_frame and len(wave_result) == 0
+                            primary_yaml = (yaml_frame and _with_coverage
+                                            and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
                                             and getattr(getter, '__func__', None) is Wave.food_acquired
@@ -7600,10 +7602,12 @@ class Country:
 
                 # _parallel_waves keeps this second payload opaque. Proof is
                 # per invocation, not a worker-local mutable closure or attrs.
-                # Preserve the ordinary #1292 payload; append positive
-                # producer evidence only for a directly extracted food zero.
+                # The ordinary #1292 triple remains the unmarked result.
+                # YAML path ownership is weaker than a direct food zero.
                 outcome = (wave_result, successful_empty, completed)
-                return wave_has_table, (*outcome, True) if direct_empty else outcome
+                if direct_empty:
+                    return wave_has_table, (*outcome, 'direct-food-empty')
+                return wave_has_table, (*outcome, 'yaml') if primary_yaml else outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
             # distinct make target (waves sharing a folder build serially in
@@ -7626,6 +7630,7 @@ class Country:
             results = {}
             empty_witnesses = []
             barren_outcomes = []
+            ordinary_yaml = True
             for w in waves:
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
@@ -7636,7 +7641,7 @@ class Country:
                         prebuilt[w], country=self.name, table=method_name)
                 else:
                     wave_has_table, outcome = build_wave(w)
-                wave_result, successful_empty, completed, *direct_empty = outcome
+                wave_result, successful_empty, completed, *producer = outcome
 
                 # GH #1590: legacy fallbacks can all name the SAME country
                 # output. Run them only here, after primary workers have all
@@ -7648,6 +7653,8 @@ class Country:
                     or (isinstance(wave_result, pd.DataFrame) and wave_result.empty)
                 )
 
+                if wave_has_table and (use_legacy or not producer):
+                    ordinary_yaml = False
                 if use_legacy:
                     wave_result, completed = run_make_target(
                         method_name, wave=w, _with_output=True)
@@ -7698,7 +7705,7 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
-                if direct_empty == [True] and _typed_food_acquired_empty(wave_result, scheme_entry):
+                if producer == ['direct-food-empty'] and _typed_food_acquired_empty(wave_result, scheme_entry):
                     direct_food_empty.append(w)
                 if wave_result is None and not wave_has_table:
                     continue
@@ -7725,9 +7732,10 @@ class Country:
                 if not non_empty_df:
                     return result(pd.DataFrame())
                 if len(non_empty_df) > 1:
-                    return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty)
+                    return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
+                                  ordinary_yaml=ordinary_yaml)
                 return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
-                              direct_empty=direct_food_empty)
+                              direct_empty=direct_food_empty, ordinary_yaml=ordinary_yaml)
 
             if (empty_witnesses and all(barren_outcomes) and requested_wave_set
                     and requested_wave_set < {str(w) for w in self.waves}
@@ -7807,7 +7815,7 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    return country_fallback, None, []
+                    return country_fallback, None, [], False
                 return result(country_fallback, waves)
 
             raise _rebuild_failure_error(self.name, method_name)
@@ -8007,7 +8015,7 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
-            def finish_ordinary_waves(df, completed_waves, direct_empty, *, manual=False):
+            def finish_ordinary_waves(df, completed_waves, direct_empty, ordinary_yaml, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
                 receipt = None
@@ -8035,15 +8043,32 @@ class Country:
                     if completed_waves is None:
                         return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
+                    checked_hash = ordinary_publication_hash()
+                    options = {}
+                    if receipt:
+                        options['_food_acquired_direct_empty_waves'] = receipt
+                    publication = None
+                    if ordinary_yaml and not stage_owned and not _no_cache():
+                        from . import _country_publication as guarded
+                        if guarded.supports_cooperative_publication():
+                            def promote(candidate, target):
+                                nonlocal publication
+                                publication = guarded.publish(
+                                    candidate, target, admission=guarded.Generation(checked_hash),
+                                    current_hash=ordinary_publication_hash,
+                                    completed_waves=completed_waves, declared_waves=self.waves)
+                            options['_publish_prepared_country'] = promote
                     to_parquet(df, cache_path,
-                               cache_hash=ordinary_publication_hash(),
+                               cache_hash=checked_hash,
                                grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                cache_waves=completed_waves,
                                datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
-                               build_drops=build_drops,
-                               **({'_food_acquired_direct_empty_waves': receipt} if receipt else {}))
-                    _mark_degraded_written((self.name, method_name), build_drops)
-                    if manual:
+                               build_drops=build_drops, **options)
+                    if publication in (None, 'published'):
+                        _mark_degraded_written((self.name, method_name), build_drops)
+                    if publication in ('kept', 'unavailable'):
+                        logger.debug(f"Country cache publication {publication}: {method_name} at {cache_path}")
+                    elif manual:
                         logger.debug(f"v0.7.0 cache write (DVC fallback): {method_name} to {cache_path}")
                     else:
                         logger.debug(f"Writing {method_name} to cache {cache_path}")
@@ -8055,13 +8080,17 @@ class Country:
                 return df
 
             dvc_root = self.file_path.parent
+            stage_owned = False
 
             repo: Repo | None = None
             try:
                 with _working_directory(dvc_root):
                     repo = Repo(str(dvc_root))
 
+                    # A failed stage inventory is not proof of ordinary ownership.
+                    stage_owned = True
                     stage_infos = self._resolve_materialize_stages(method_name, build_waves)
+                    stage_owned = bool(stage_infos)
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
