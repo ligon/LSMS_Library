@@ -1758,6 +1758,27 @@ Next exact ordinary Country/warm Feature with genuine Sample, plus separate all-
 No hosted changes or protected CI, frozen 77 unchanged and separately pending.
 Full ISA goal remains active.
 
+** 2026-12-07 18:30 UTC -- Malawi #1275 native public pass, inherited strict source classification failure
+
+Both exact standalone =8cc9ce0211189cb4311eeaf01409596a605fd4ad= and private 117-path =8511c901b1d4d6c8a1cf2bebc6d4b2b279e00c61= succeeded in ordinary cold Country and fresh warm Country/Feature.
+=malawi-1275-native-public.MzttiqaB/= seal =723e7445a590c0ad5c9c20a08a9cba28f991abcc10a135bca39f5dbf09543e5c=.
+Native Wave 79,160 and public 79,145 unique rows across 10,996 households, with the exact 15 owned IHS6 G original positions removed.
+All public cluster labels matched genuine Sample (14,836 wave rows), zero unmatched and no Sample stub.
+Warm Country matches exact order, payload, missingness and dtype.
+Warm singleton Feature matches keys and payload after j/crop normalization and its added unknown_season axis, with three omitted all-null columns and no dtype difference.
+Fifteen exact authorized existing DVC objects read-only in cold, zero exposed in warm. These tests ran without external networking or acquisition, in private ephemeral storage without modifying project caches.
+
+Separate delegated native strict all-wave RED =malawi-1275-strict-make.cRDzqdWl/= seal =97e54c6a77b879e35653a63fc019a77e0e0a0ba15a34e08c5255ab84549164f2=.
+The exact held 2016-17 cross-sectional Module D exists and matched its pinned digest.
+Stock source collection mis-resolves its countries-root-relative script literal and stages 25 of 26 required objects. Strict Make prepares 2010-11 and 2013-14, then fails in the inherited 2016-17 restricted reader with no eligible private D object. No Country parquet or promotion and no Sample sources were mounted.
+The wave hash path walker also mis-resolves the same literal.
+Established sibling =read_module_d_columns= supports the correct driver-relative spelling, with parity in 12 generated controls across local and fallback paths. Preserve the exact selected columns and legacy 2016-17 output.
+Specialist =/root/tanzania_derived_1281= handles this isolated strict fix, existing reader and #1190 semantic tests, then a genuine all-five-wave strict build with the exact resident set and historical Sample covers.
+Do not change plot_features or plot_labor in this fix, use permissive Make as a substitute, or publish new protected work.
+
+#1275 updated additively and verified OPEN =tracker-1275-plot-inputs-native-public.8Imn6Pvs/= seal =4d14a25c51c808821f05af4b9fe40c250265ecc7a078dbc12b3b1f05fe0ee180=.
+Frozen waiting 77, protected CI and published product branches untouched. Full ISA goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
