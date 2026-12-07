@@ -6235,10 +6235,38 @@ def ihps24_refreshed():
         return _ihps24_refreshed.__wrapped__(str(cover), generation)
     return _ihps24_refreshed(str(cover), generation)
 
+class RefreshCoverGenerationError(Exception):
+    """The cover was unstable; legacy fallbacks must not serve partial data."""
+
+
+def _refresh_pointer_identity(pointer):
+    try:
+        stat = pointer.stat()
+    except OSError:
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
 @functools.lru_cache(maxsize=2)
-def _ihps24_refreshed(cover_path, _generation):
-    from lsms_library.local_tools import get_dataframe
+def _ihps24_refreshed(cover_path, generation):
+    from pathlib import Path
+    from lsms_library.local_tools import cached_file_hash, get_dataframe
+
+    if generation is not None:
+        pointer = Path(cover_path).with_suffix('.dta.dvc')
+        identity = _refresh_pointer_identity(pointer)
+        if identity is None or cached_file_hash(pointer) != generation:
+            raise RefreshCoverGenerationError(
+                'Malawi 2024-25 IHPS cover pointer changed before refresh ownership read')
+
     cover = get_dataframe(cover_path)
+    # #1288 ledger §§2,4: a changed inode or ctime can expose a replacement
+    # and restore even when the pointer bytes and mtime match again. Raise
+    # on this cache miss before lru_cache can admit the wrong map.
+    if generation is not None and (cached_file_hash(pointer) != generation
+                                   or _refresh_pointer_identity(pointer) != identity):
+        raise RefreshCoverGenerationError(
+            'Malawi 2024-25 IHPS cover pointer changed during refresh ownership read')
     blank = cover['y4_hhid'].map(format_id).isna()
     return dict(zip(cover.loc[blank, 'y5_hhid'].map(format_id),
                     cover.loc[blank, 'case_id'].map(format_id)))

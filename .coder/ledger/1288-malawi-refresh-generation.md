@@ -9,7 +9,8 @@ its cache and identity invariants.
 When the declared 2024–25 IHPS Panel cover changes between two builds in one
 process, Malawi's overlap helper must derive IHS6 refresh ownership from the
 current cover, even when an earlier cover was read at the same countries root.
-Do not revise the published ownership rule or add a global cache policy.
+The private successor to `bb9364a0` must also refuse to cache a cold read
+when the pointer observably changes during that read. Do not revise the published ownership rule or add a global cache policy.
 
 ## §2 Existing machinery
 
@@ -20,6 +21,7 @@ Do not revise the published ownership rule or add a global cache policy.
 | `_crop_2024_covers` | `lsms_library/countries/Malawi/_/malawi.py:2890–2914` | Compares freshly passed covers with the refresh map and refuses disagreement. Exercised by `tests/test_gh1724_malawi_modern_crop.py`. Both pending #1275 R1 variants call the same helper. | Keep checks. |
 | `cached_file_hash` | `lsms_library/local_tools.py:3605–3624` | Content digest of the requested metadata file, intentionally not cached by mtime/size, returns None if unreadable. | Reuse on the literal same-cover sidecar. |
 | `source_fingerprint` | `lsms_library/local_tools.py:3627–3645` | Prefers the DVC pointer but can hash the full untracked payload. | Do not call on the raw cover for every memo lookup. |
+| Module L generation fence | Private #1275 `4831a423`, wave-local `assets.py` and its receipt | Locally observed sidecar identity uses device, inode, size, mtime and ctime with the existing digest. Reuse that checked observation pattern without importing the separate Module L candidate. | Preserve separation. |
 | Wave input hash and L2 read/write gate | `lsms_library/country.py`, `Wave._input_hash` and `Wave.grab_data` | The stock YAML already binds the Panel sidecar. Invented same-process, fresh-warm and empty-L2 controls isolate stale in-process ownership rather than a missed hash or concurrent write. | Preserve gates. |
 
 ## §3 Definitions & conventions in force
@@ -43,8 +45,16 @@ Do not revise the published ownership rule or add a global cache policy.
   missing/unreadable, do not reuse an old memo entry or hash the full raw file.
   Preserve normal loader success/failure for that route. No remote joins or
   cache invalidation outside the existing source declaration path.
-- Mid-call source mutation and cross-host publication are separate. Do not
-  claim the country-tier failure or a survey-data incident from a Wave fixture.
+- The private successor must not admit a map under the wrong digest when
+  the sidecar changes before or during a cold decode, including detectable
+  atomic or same-inode ABA. Confirm the selected digest before the read and
+  match its observed stat signature and content after the read, before the
+  bounded memo admits a return. If a known generation becomes uncertain,
+  stop rather than retry or publish a result against possibly earlier YAML
+  inputs. Same-content touches between calls do not split the memo key.
+- This is not an output publication transaction, raw-object snapshot, or
+  protection from changes the filesystem does not expose at either check.
+  Do not claim a country-tier incident or replace the #1831 work.
 
 ## §5 Reuse decision
 
@@ -53,6 +63,7 @@ Do not revise the published ownership rule or add a global cache policy.
 | Refresh ownership | Reuse | Existing country-local map construction and source semantics. |
 | Generation | Reuse | Existing direct sidecar content digest detects an equal-size edit with its mtime restored. |
 | In-process memo | Extend | Bind country-root/cover path and nonmissing digest. Use stable-generation reuse for unchanged sidecar; bypass on missing/unreadable sidecar. |
+| In-flight admission | Extend | Compare the pointer signature and content before and after the ordinary loader on a memo miss. Use a distinct build refusal, outside the legacy derived-table fallback exception classes (see `Country.__getattr__` and `_parallel_waves`), and preserve an initially unavailable pointer as the existing uncached route. |
 | Tests | Extend | Replay the pinned Wave failing witness, add stable memo and absent-sidecar controls, run targeted current sample/interview-date/crop tests. Compare actual prior and new metadata fingerprint footprint before proposing integration. |
 
 ## §6 Open questions for the human
@@ -63,9 +74,11 @@ Do not include the fix in an already frozen hosted candidate.
 
 ### Phase 3 — verification
 
-Pending an isolated patch and independent review. The generated Wave
-witness is not a fresh native build, a Country L2 test or a general race
-proof.
+The in-flight successor is pending. On exact `bb9364a0`, the root
+controlled decoder selects B behind a changed pointer after an A-keyed
+miss, then a later stable A reuses B. The isolated A-B-A control also
+returns B against A without a second read. The between-call predecessor
+evidence below is not a native build, Country L2 test or general race proof.
 
 - The exact stock parent fails both new regressions. The sample rebuild
   wrongly drops the newly retained Panel record, and unreadable-pointer

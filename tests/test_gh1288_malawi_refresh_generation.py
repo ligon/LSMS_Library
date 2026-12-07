@@ -6,6 +6,7 @@ import shutil
 import sys
 
 import pandas as pd
+import pytest
 
 from lsms_library import Country, local_tools, paths
 from lsms_library.countries.Malawi._ import malawi
@@ -139,3 +140,111 @@ def test_sample_rebuild_uses_new_ownership_at_the_same_root(monkeypatch, tmp_pat
     clean = Country('Malawi')[_WAVE].sample()
     pd.testing.assert_frame_equal(new, clean)
     assert reads == [(_IHS6, True), (_PANEL, True), (_PANEL, True)]
+
+
+
+@pytest.mark.parametrize('change', ['replace', 'atomic-aba', 'in-place-aba', 'gone'])
+def test_cover_read_refuses_pointer_drift_without_memoizing(monkeypatch, tmp_path, change):
+    root = tmp_path / 'countries'
+    source = root / _PANEL
+    sidecar = _write_pointer(source, 'a')
+    original = sidecar.stat()
+    monkeypatch.setattr(paths, 'countries_root', lambda: root)
+    memo = malawi._ihps24_refreshed
+    memo.cache_clear()
+    reads = []
+
+    def change_pointer(generation):
+        if change == 'in-place-aba':
+            _write_pointer(source, generation)
+            assert sidecar.stat().st_ino == original.st_ino
+        else:
+            temporary = source.parent / 'swap' / source.name
+            _write_pointer(temporary, generation).replace(sidecar)
+        os.utime(sidecar, ns=(original.st_atime_ns, original.st_mtime_ns))
+        assert sidecar.stat().st_size == original.st_size
+        assert sidecar.stat().st_mtime_ns == original.st_mtime_ns
+
+    def reader(path):
+        assert Path(path) == source and not source.exists()
+        reads.append(path)
+        if len(reads) == 1:
+            if change == 'gone':
+                sidecar.unlink()
+            else:
+                change_pointer('b')
+                if change.endswith('aba'):
+                    change_pointer('a')
+                    current = sidecar.stat()
+                    if change == 'in-place-aba' and current.st_ctime_ns == original.st_ctime_ns:
+                        pytest.skip('filesystem did not expose the in-place ABA through ctime')
+                    if change == 'atomic-aba':
+                        assert (current.st_ino, current.st_ctime_ns) != (
+                            original.st_ino, original.st_ctime_ns)
+            panel, case = 'panel-b', 'case-b'
+        else:
+            assert 'a' * 32 in sidecar.read_text()
+            panel, case = 'panel-a', 'case-a'
+        return pd.DataFrame({'y4_hhid': [None], 'y5_hhid': [panel], 'case_id': [case]})
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', reader)
+    with pytest.raises(Exception, match='pointer changed during') as caught:
+        malawi.ihps24_refreshed()
+    assert caught.type is malawi.RefreshCoverGenerationError
+    assert memo.cache_info().currsize == 0
+    assert len(reads) == 1
+
+    _write_pointer(source, 'a')
+    assert malawi.ihps24_refreshed() == {'panel-a': 'case-a'}
+    change_pointer('a')
+    assert malawi.ihps24_refreshed() == {'panel-a': 'case-a'}
+    assert len(reads) == 2
+
+
+def test_cover_pointer_drift_before_decode_is_refused(monkeypatch, tmp_path):
+    root = tmp_path / 'countries'
+    source = root / _PANEL
+    sidecar = _write_pointer(source, 'a')
+    original_hash = local_tools.cached_file_hash
+    monkeypatch.setattr(paths, 'countries_root', lambda: root)
+    memo = malawi._ihps24_refreshed
+    memo.cache_clear()
+    hashes = []
+
+    def fingerprint(path):
+        assert path == sidecar
+        current = original_hash(path)
+        hashes.append(current)
+        if len(hashes) == 1:
+            _write_pointer(source, 'b')
+        return current
+
+    def forbidden_reader(*args, **kwargs):
+        pytest.fail('a known different pointer must be refused before loading the cover')
+
+    monkeypatch.setattr(local_tools, 'cached_file_hash', fingerprint)
+    monkeypatch.setattr(local_tools, 'get_dataframe', forbidden_reader)
+    with pytest.raises(Exception, match='pointer changed before') as caught:
+        malawi.ihps24_refreshed()
+    assert caught.type is malawi.RefreshCoverGenerationError
+    assert len(hashes) == 2 and hashes[0] != hashes[1]
+    assert memo.cache_info().currsize == 0
+
+
+def test_cover_loader_refusal_is_unchanged(monkeypatch, tmp_path):
+    root = tmp_path / 'countries'
+    source = root / _PANEL
+    _write_pointer(source, 'a')
+    monkeypatch.setattr(paths, 'countries_root', lambda: root)
+    memo = malawi._ihps24_refreshed
+    memo.cache_clear()
+    refusal = OSError('invented loader refusal')
+
+    def reader(path):
+        assert Path(path) == source
+        raise refusal
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', reader)
+    with pytest.raises(OSError) as caught:
+        malawi.ihps24_refreshed()
+    assert caught.value is refusal and memo.cache_info().currsize == 0
