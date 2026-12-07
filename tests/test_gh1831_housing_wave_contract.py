@@ -139,7 +139,11 @@ def test_housing_siblings_cannot_substitute_a_new_descriptor(housing_scope):
         scope.record(pp, slot)
         first_path, first_file = scope.open_ordinary_sibling(pp, 'housing', held)
         assert first_path == slot and first_file.read() == b'original'
-        assert scope.consumed(ph, 'housing', first_path, first_file)
+        artifact = scope.consumed(ph, 'housing', first_path, first_file)
+        assert isinstance(artifact, country._OwnedWaveArtifact)
+        assert artifact.opening_key == scope.opening_key
+        assert artifact.folder == pp.wave_folder == ph.wave_folder
+        assert artifact.identity == scope.retained[slot]
         replacement = slot.with_name('alternate')
         replacement.write_bytes(b'replaced')
         replacement.replace(slot)
