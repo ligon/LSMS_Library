@@ -959,6 +959,18 @@ PP C2 matches all 17 captured descriptors and four cards. PH exact attached code
 Six-role generated composition passed five cases on the exact stock checkout. The scope-only adapter qualified 47 numeric slots, 2,684,045 logical response bytes inferred from storage, and zero C1 candidates in consumed cards. It normalizes only canonical attached label integer keys after JSON and does not open any held file. Seal =nigeria-1903-w5-six-role-composition.uASO4aRX/= SHA =78aff41e34dd2df6959d8426d46af61feffc48f7ffed26e0ab94ccaba174468e=.
 Next build the independently reviewed native per-file custody bind, C2 authority adapter and counts-only boundary for six quote/Sample roles before separately considering purchase rows. See =nigeria-1903-w5-six-independent-review.kfzAwn2n/REVIEW.org=. The current synthetic binder is not a substitute for native authority. No publication, Slurm burst, or hosted CI this turn.
 
+** 2026-12-07 10:33 UTC -- Nigeria W5 exact stock quote and Sample verification passed
+
+The Nigeria specialist sealed 20 invented passes and real metadata-only preflight for the one-open six-role adapter at =nigeria-1903-w5-six-native-adapter.TxNr5RvG/=, manifest =0db1729f99c207aad2c3227307d0366a7f03078f664a98d998ea7c3b62055c20=. Root sealed 11 invented stock, ordinal and aggregate egress tests at =nigeria-1903-w5-six-counts-only.Go8HT3Bg/=, manifest =7fb6720bddaa48a1b005d9456b650b910d4722070446e2a08b5df3ed3b958388=. The merge lead independently recommended READY for one exact invocation.
+One root-authorized pinned native run at =1123ff278a988a77447e02d8a1921cec8a3b6e23= passed both Wave scripts with six exact read-only opens and 47 numeric slots. It only interpreted selected slots, not unselected strings or strL. An initial scratch directory inherited setgid and stopped before authority or invocation; the single actual invocation is terminal success.
+The run retained 29,938 PP and 30,015 PH stock quotes, each with an exact original ordinal and joined to its own Sample cluster. Sample has 5,067 PP and 4,771 PH households, aligned own keys and weights, and 31 fully evidenced PH reuses. No purchase response, provider request, row-level output, shared cache or product/default change occurred.
+Native aggregate =nigeria-1903-w5-six-native-go.UFlyqW0j/counts-only.json= SHA =240f5efca0d0cd4406902a6adf227708acf2c7d0e9e1a7d0436532b52f8ec4f4=, execution seal =7e6ef1fe80a1853ff33004d4762f4706c74d8b6272dd0282e3fecd4b6a87f1bb=. Tracker =tracker-1903-w5-six-stock.NRv4Q0Af/= was verified OPEN with the aggregate result.
+
+The independent method seal =nigeria-1903-w5-package-basis.a9NMYgyO/= passed 88 invented basis and exposure controls, separating recorded-one exact raw-price, form-only, normalized, and pooled comparisons. Exact theoretical card overlap is not observed support.
+=nigeria-1903-w5-pairing-post-stock.mRmBrFIh/= SHA =7ff252abcee66cb24994a19c8afee0758459a49668d898518d8c284c1b78c680= is the metadata-only delta for the next stage: seven numeric operands per own purchase plus PH =c8aq2_a=, 23,076,732 added logical bytes. Next implement and independently qualify the paired comparator and receipt, then compare with exact operands under a new bounded scope. Do not claim ratios or advocate a new default on the stock result alone.
+
+#1922 was rechecked OPEN/CLEAN on the same green first-batch head and protected base, not merged. No new hosted run or later stack publication.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
