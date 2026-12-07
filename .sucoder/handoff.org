@@ -1779,6 +1779,25 @@ Do not change plot_features or plot_labor in this fix, use permissive Make as a 
 #1275 updated additively and verified OPEN =tracker-1275-plot-inputs-native-public.8Imn6Pvs/= seal =4d14a25c51c808821f05af4b9fe40c250265ecc7a078dbc12b3b1f05fe0ee180=.
 Frozen waiting 77, protected CI and published product branches untouched. Full ISA goal remains active.
 
+** 2026-12-07 18:38 UTC -- Malawi #1275 native strict Make restored without provider calls
+
+Standalone donor =93fb0c4aac7a62131d4cca975484b4b920170036= tree =a22b506f174eb49db18a40def61ad307f39b2e2f=, ledger parent =57dd411e98729736e586d4576d783760dab5f276=.
+=malawi-1275-strict-d-repair.j4ilqUt7/= seal =78596b9fe31b03a98043066006edd6ccc0203ec09a8dc031ca91181729b662d3=, recovered thin =candidate.bundle=.
+The 2016-17 Cross_Sectional Module D declaration is now wave-relative and calls the existing restricted reader with exact unchanged columns. Both real graph consumers see the pointer. Four companion docs/test paths and ledger only, no other executable path change.
+116 focused passed. Actual cold strict transaction admitted all 26 resident raw bindings and seven exact Sample cover files read-only, ran all five Wave recipes and official Country concat, and verified hash and coverage.
+Matched prefinal rows 56,780 / 20,211 / 66,047 / 80,980 / 79,160 (303,178 total).
+Public strict served 56,320 / 20,026 / 65,375 / 80,941 / 79,145 (301,807 total), all with genuine Sample-backed v.
+Warm returns identical typed frame, invokes no compiler, and preserves output inode and mtime.
+Existing source cache unchanged. No raw rows or keys exported, no persistent build outputs and no provider calls.
+
+Independently accepted optional 121 commit =e7c065e42120e337d3570cfffef6b209cb05e9ac= tree =b4b3a71a208600e062687f76ddf916c87cdd3ec7= preserves exact Module L, modern plot-input bytes, and cover-generation memo fence.
+Both merge orders match. Recovered thin bundle SHA-256 =c52b540419c8d718b0da7ba2d73a09f270858f4de1f018c8db90d83d90904b9c=, packet =malawi-1275-strict-source-future-121.fAwd9BqA/= seal =48811b1ba88fafa4887cbbbcef0661c87eca72d83b849c2a4dcd8c73befc3544=.
+On that exact optional 121, an independent fresh 2024-25 ordinary cold Country and fresh warm Country/Feature rerun is byte-identical to the 117 aggregate results with the same genuine Sample join.
+=malawi-1275-native-public-121.XAR5zrZC/= seal =057d12bde61b779b512f5686b2235ccb7492cd8dd945f1f889f38f13f70d23b7=.
+Strict full-wave proof is on standalone, not on combined 121 or protected CI. The old Wave-local edit can rekey W16 Wave and Malawi Country hashes (including Sample), not unrelated country keys.
+#1275 OPEN exact additive readback =tracker-1275-plot-inputs-native-strict.7FooyNIy/= seal =df472f60a24888de1fdec448f0507218da77e31ebab358bb10de692d858a9d86=.
+No hosted changes to product branches, frozen 77 unchanged, and no protected CI started. Full goal active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
