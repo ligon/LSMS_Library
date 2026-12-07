@@ -2206,7 +2206,11 @@ Default and strict verified Wave, Country and Feature on five invented inputs, t
 Keep public serving unchanged. October non-overlap/alternate harvest measure, sale movement, and #1923 are independent. If Farm-level Q7=0 is ever requested, decide independently both admission and unit.
 
 Hosted development readback exact =881d9bb0= with no open development PR. Frozen 77 =aadffdfd= is unchanged; no approval reply, push, protected replay, or merge.
-Merge lane owns the still-incomplete optional =f093c2e= combined generated remainder, split into bounded offline modules. It is not a substitute for 77.
+Merge lane completed the 28 previously unobserved optional =f093c2e= regression nodes: 26 diagnostic/Fakeland and both real generated Niger strict Make healthy cold/warm controls.
+Both healthy controls took about 45 seconds and passed individually; their diagnostic stack prints were not timeouts.
+The exact serial collect-only replay placed the previously printed eight earlier green dots at nodes 75-82. They are attributed but still progress-only. Separate prior modules supplied 74 named terminal passes. This is not one complete fresh full-module run or a protected CI result.
+=isa-1696-1288-split-remainder.LAV3A4IQ/= 15-member seal =5d933683733ef14cc81ecdfacfe0fe5984ba2d1540e491e060f4edf7db5c6a42= verified. Optional tree unchanged and not a substitute for 77.
+Independent recovery from the sealed Niger cold-route packet ran singleton Feature cold at exact private =b2e0b628=, using only the sealed scripts and a new generated root. Full typed and logical read receipt matches exactly. =niger-1226-sealed-reproducer.c4CUI8g7/= seal =a5424073090f9aeb2318c33dfb85793902b31d85e1a3e0f2049d8e0fd980b951=.
 The eight-country goal stays active.
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
