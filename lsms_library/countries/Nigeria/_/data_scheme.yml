@@ -12,6 +12,20 @@ Country Fallback Scripts:
   - plot_inputs
   - plot_labor
 
+# #1831: reviewed one-command Wave leaves, not the coupled Country target.
+# When executable Make text or a producer changes, re-verify the independent
+# leaf recipe and its sole managed output before renewing this paired proof.
+# Unmatched recipes still use their usual runner; inert Make comments are ignored.
+Independent Wave Leaves:
+  housing:
+    make: 606b7f4119fe852f16ae0aa1b976f03ef9203e45f1d144d8df391ba3baf0d977
+    scripts:
+      '2010-11': 8d644d9f827c0b0d25c82285b79744d466bf4b0416c673def46e09756d867258
+      '2012-13': 7fda49c72e2168196285fc45b8f4f9732afe4296d6e673f9ca91125d5dbeedf4
+      '2015-16': 8f1d305205beacc439e16bf20c5c2872cf93bf5773a0187e741a81af6acc8030
+      '2018-19': 7ed42d88d7893db0d5e586833b87594a35b9ed2dadbcbb53b79ba320213735d0
+      '2023-24': 2be7d763cac73346c5082ca42b1f9ed0f63f7ce3a87380e011b97a3e7530d250
+
 Data Scheme:
   sample:
     # ONE COVER PAGE PER ROUND (GH #1120 D1, ruling @ligon 2026-10-23): the
