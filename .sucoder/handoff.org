@@ -1923,6 +1923,40 @@ Held Niger reader intentionally excluded, frozen 77 unchanged and its protected 
 No hosted product, protected run, provider downloads or actual survey/corpus reads.
 Full eight-country goal active.
 
+** 2026-12-07 20:01 UTC -- Burkina display choice prepared, Mali archive leads and housing integration review
+
+#1918 remains OPEN after exact additive readback =tracker-1918-accented-code7-evidence.UBXq1XBq/= seal =dba80504b18e5e1e13e6fb74aae61ce354cf3cacc03fd4a6e216cf837265b256=.
+The four exact registered forms print a singular Other-to-specify choice for code 7 (older six S16C cards in each XLS, newer S16D PDF p.87 in both passages).
+Held metadata-only checks of four exact sources validate separate literal 2014 =Autre= and the released EHCVM plural accent/bare spellings without observation rows.
+The actual exact hosted Wave run shows older accented =Autres (à préciser)=, not the issue title's ASCII simplification, 1,625 harvest and 267 sale labels.
+Current Panel has 327 =Autres= harvest and zero sale labels (not the newer public 6224-v06 marginal count).
+A private one-row Burkina u-table option reuses the exact accented older API spelling and moves solely 327 later harvest labels.
+Across 24,711 ordered authentic Wave output rows all other values/masks/types and label-normalized complete digests agree.
+No new kilogram meaning, cross-wave physical claim, or change to Yoruba/2014; exact public DDI unit-label scan does not substitute for held release.
+The cross-cutting mapping review notes that another matching u source could also change its sized label or literal join; no evidence of that collision in checked current cards, and no public Country/Feature/native whole-corpus claim.
+Both exact metadata-only arms had 25 Burkina Country and 75 Wave-grid (43 declared) keys change, zero Tanzania controls or framework keys change, no rebuilt-file count.
+Packet =burkina-1918-accented-code7-option.EGlELe4x/= seal =38b5bfb479a52e73fe29e289d679a317ebea245d6ea04ffec7978fa7de47d2f0=.
+The option passes apply-check against exact optional 149 as well but was not applied there.
+Asked the user asynchronously once which display spelling to choose, recommending =Autres (à préciser)=. No ruling received as of checkpoint, do not silently select or repeat the question.
+
+#821 Mali still OPEN. Specialist public-only =mali-821-instat-deployment-archive.Wm7yBi9l/= seal =b82a902bc47dc24df6e859f68a1cc0838cab898163e522334f0f5fbb7fc17a8f= verified by root via independent PDF extractor.
+The three precise Koulikoro workshop record leads are Nov 8–19, Dec 12–24 2022 and Jan 16–30 2023; latter expressly consumption aggregate work, not a price export inventory.
+World Bank ICR P153702 §§67/78 supplies a second archive locator for written support records, not S05 fielding or release.
+June price supervision line does not name a Mali venue; do not borrow locations from its neighboring household item.
+Next actual dependency per passage is deployed community/FOCUS CAPI build and administrative fielding evidence, plus export inventory or attributable release disposition for cluster-linked prices.
+Existing unsure / C1-partial;C4-notrun stays. Exact additive readback =tracker-821-instat-archive-locators.btIIoKdq/= seal =acf96f72f619afc7aafc24a4f74c08cfd1bcaa1d5bb27e7ba74007c5a8a92a78=.
+No contact, locked acquisition or regional-to-cluster data inference.
+
+#1831 original housing author in terminal testing of intended private =2a763232e= product =50455c600d5b85e9b713973e5cbc375c555bab14= as of checkpoint, don't assume final result.
+Full true PP/PH registry earlier opening-generation RED =isa-1831-housing-preplanner-red.upW4G6EJ/= seal =21ac1fc5afadd08fdaa75138c706e3e2a47f07a4aaf3af248cf2376346f398c5= authentic real script with invented A/B, preplanner can previously stamp current B for old Smooth Cement, clean B returns Tile.
+Reviewer found higher-priority GNUmakefile/makefile binding gap and author fixes it; preserve earlier captured key on demotion.
+Do not claim support for all-ten mixed legacy/legitimate opposite slices, unowned/shared writers or new execution rules in existing #1829 no-cache paths.
+Root exact optional 149 graph re-audit =isa-1831-optional-149-reviewed-housing-graph.J6V3qeK9/= seal =2244438d6685e2c8b38f192048babd0a49e80b83f88ab0e6562c87cd8b31523c= shows same five executable leaf scripts and six-command Country housing graph.
+Optional Makefile operational text nevertheless differs for W4 own/gift and W5 interview_date; later exact private composition must deliberately rebind and verify the new token, not just merge text.
+Specialist and merge reviewer active, next receive terminal exact receipts and rehearse transported guarded W1/W2 before any later protected candidate.
+Hosted development still =881d9bb0d07ea0af1f80825422c20930fcfe8063=, no open development PR.
+No hosted product/CI, frozen 77 untouched, and full eight-country goal active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
