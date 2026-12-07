@@ -1618,6 +1618,33 @@ The exact joint code passed 43 focused generated-data checks. The three existing
 
 Exact additive #1831 OPEN readback =tracker-1831-shared-validation.yiZ7WMF0/= seal =259ea972b989d03a156fca688f56d008a765a10e463c8482f814daedd9b69be4= preserves the entire earlier issue. Remaining separate work: early Make ownership/eviction, preservation of wider results under overlapping writers, mixed writers and ABA, along with platform/rollout decision. Do not infer those are fixed or hide them by substituting the scoped final-stamp guards. No hosted product or protected action. Frozen 77 and optional 103 are unchanged. The eight-country goal remains active.
 
+** 2026-12-07 17:46 UTC -- Burkina Faso and Mali #1917 questionnaire gates and prior native omissions
+
+Both countries' 2018-19 household visits screen three-year Q14.02 experience and follow Q14.04/05 only for the three shock types severity-ranked by Q14.03.
+Both 2021-22 pairs instead keep the three-year Q14B.02 experience screen and use the Q14B.03 date to skip effects/coping for shocks older than 12 months.
+Ordering up to three coping actions within Q05 is separate from selecting shock types.
+Neither current EHCVM YAML/hook family reads Q02 or Q03.
+The printed gates are not proof of achieved app routing.
+
+Burkina Faso forms proof =burkina-1917-shocks-documentary.pCEsyQmA/= seal =b3db18d39856aedd35c25c1fd74d7475ce27f1a66b7356da08aaeb02139ce526=, all four exact registered documentation artifacts.
+Older public workbooks differ in bytes from the two exact L1 questionnaire blobs, but the five checked routing cells match on each passage.
+Both publicly downloadable newer PDFs match tracked documentation size and MD5.
+The catalog 6224 Panel v04 2021-22 audit in =6b01d86db331ae1d932c35de550f8a2189093c02= records 4,475 served of 7,701 reported, losing 3,226 all-follow-up-NA rows.
+That count excludes catalog 6277 Cross_Section.
+
+Mali 2021-22 audit in =12d8ba2613c690abeedbc39642abe6ce05e5b042= records 4,884 served of 8,760 reported, losing 3,876 all-follow-up-NA rows.
+The four official or IHSN archived document downloads match the exact tracked DVC documentation MD5s.
+Mali specialist =mali-1917-public-forms.aUCo8e33/= seal =d9538c85be2aff6bbbf4b7a8214761e65eccb7b9adafefabf93446cbb6d85447=.
+The live newer DDI is not a substitute for the held v01 native file.
+
+#1917 remains OPEN.
+Exact additive readback =tracker-1917-burkina-mali-routing.v0T037uF/= seal =83b3b1b08cd54b2463caa53c800cd3419be70d80dec5c4ebff0368f06246275a= preserves all earlier text.
+For 2021-22 the next native comparison is a fresh replay, not establishing the omission for the first time.
+Separate rowwise occurrence versus rank/date and follow-up versus currently served membership, and do not infer a 2018-19 omission count or the reason for every omitted row.
+The issue's data grant and the separate cross-country API decision remain open.
+No survey bytes opened, no product edits, no protected CI or new acquisition.
+The protected freeze is unchanged, and the eight-country goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
