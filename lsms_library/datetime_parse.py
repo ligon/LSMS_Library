@@ -61,6 +61,8 @@ import os
 import re
 import unicodedata
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Iterable, NamedTuple
 
 import numpy as np
@@ -118,6 +120,23 @@ _WARN = ("sentinel", "out_of_range", "incomplete", "ambiguous", "unparsed",
          "outside_window")
 
 _DATE_STRICT_ENV = "LSMS_DATE_STRICT"
+# An opted-in physical script may report more than the requested logical
+# visit. Only these producers supply scoped int_t receipts to the consumer.
+_LOGICAL_DATE_FOLDERS = {
+    "Nigeria": frozenset({"2010-11", "2012-13", "2015-16", "2018-19"}),
+    "Tanzania": frozenset({"2008-15"}),
+}
+_DATE_SCRIPT_RECEIPTS = "_LSMS_DATE_SCRIPT_RECEIPTS"
+
+
+class _StrictDateRequest(NamedTuple):
+    country: str
+    waves: frozenset[str]
+    required: dict[str, str]
+
+
+_STRICT_DATE_REQUEST: ContextVar[_StrictDateRequest | None] = ContextVar(
+    "lsms_strict_date_request", default=None)
 #: Plausible year range for a calendar year (inclusive).  A year outside it is
 #: ``out_of_range`` -- counted, never re-centred (no two-digit-year guessing).
 _YEAR_RANGE = (1800, 2100)
@@ -219,6 +238,76 @@ def _date_strict() -> bool:
     return os.environ.get(_DATE_STRICT_ENV, "").lower() in {"1", "true", "yes"}
 
 
+@contextmanager
+def _strict_date_consumer(country: str, table: str, waves, folder_map):
+    """Bind the ordinary Country request, not its possibly wider build union."""
+    folders = _LOGICAL_DATE_FOLDERS.get(country)
+    if table != "interview_date" or not folders or not _date_strict():
+        yield
+        return
+    labels = frozenset(map(str, waves))
+    required = {w: folder_map.get(w, w) for w in labels
+                if folder_map.get(w, w) in folders}
+    token = _STRICT_DATE_REQUEST.set(_StrictDateRequest(country, labels, required))
+    try:
+        yield
+    finally:
+        _STRICT_DATE_REQUEST.reset(token)
+
+
+def _date_script_receipts(env, country: str, table: str, folder: str) -> None:
+    """Ask only the paired build-time parser to pass its reports to the reader."""
+    env.pop(_DATE_SCRIPT_RECEIPTS, None)
+    request = _STRICT_DATE_REQUEST.get()
+    if (request is not None and request.country == country and table == "interview_date"
+            and folder in _LOGICAL_DATE_FOLDERS.get(country, ())):
+        env[_DATE_SCRIPT_RECEIPTS] = f"{country}/{table}/{folder}"
+
+
+def _date_report_is_deferred(report: dict) -> bool:
+    country, table = report.get("country"), report.get("table")
+    if table != "interview_date":
+        return False
+    request = _STRICT_DATE_REQUEST.get()
+    if (request is not None and request.country == country
+            and report.get("wave") is not None and str(report["wave"]) not in request.waves):
+        return True  # still file a rebuilt sibling's report for later reads
+    folder = report.get("wave_folder")
+    return (not report.get("from_cache") and report.get("site") == "parse_datetime"
+            and report.get("column") == "int_t"
+            and folder in _LOGICAL_DATE_FOLDERS.get(country, ())
+            and os.environ.get(_DATE_SCRIPT_RECEIPTS) == f"{country}/{table}/{folder}")
+
+
+def _require_scoped_date_reports(reports, country, table, keep):
+    request = _STRICT_DATE_REQUEST.get()
+    if request is None or request.country != country or table != "interview_date":
+        return
+    demanded = {w: f for w, f in request.required.items() if keep is None or w in keep}
+    if not demanded:
+        return
+    witnessed = set()
+    for report in reports if isinstance(reports, list) else ():
+        if not isinstance(report, dict):
+            continue
+        w = str(report.get("wave"))
+        if (w not in demanded or report.get("wave_folder") != demanded[w]
+                or report.get("country") != country or report.get("table") != table
+                or report.get("site") != "parse_datetime" or report.get("column") != "int_t"
+                or report.get("kind") != "date" or report.get("calendar") != "gregorian"):
+            continue
+        if (all(type(report.get(k)) is int and report[k] >= 0
+                for k in ("n", *_PARTITION, *_SUBSETS))
+                and sum(report[k] for k in _PARTITION) == report["n"]
+                and all(report[k] <= report["n"] for k in _SUBSETS)):
+            witnessed.add(w)
+    missing = demanded.keys() - witnessed
+    if missing:
+        raise DatetimeParseError(
+            f"{country}/{table}: no usable date-parse report for {', '.join(sorted(missing))}; "
+            "cannot verify the selected waves under LSMS_DATE_STRICT.")
+
+
 # ---------------------------------------------------------------------------
 # The ledger, the accessor, the emitter, the replay.
 # ---------------------------------------------------------------------------
@@ -268,6 +357,8 @@ def _emit_datetime_report(report: dict[str, Any]) -> None:
         return
     msg = _format_report(report)
     if _date_strict():
+        if _date_report_is_deferred(report):
+            return
         raise DatetimeParseError(msg)
     warnings.warn(DatetimeParseWarning(
         msg, report=report, country=report.get("country"),
@@ -319,9 +410,10 @@ def replay_datetime_audit(reports: Any, country: str, table: str,
     served one wave must not be told -- or, under ``LSMS_DATE_STRICT``, fail --
     about another (a multi-round folder's parquet carries every round's).
     """
+    keep = None if waves is None else {str(w) for w in waves}
+    _require_scoped_date_reports(reports, country, table, keep)
     if not isinstance(reports, list):
         return
-    keep = None if waves is None else {str(w) for w in waves}
     for report in reports:
         if not isinstance(report, dict):
             continue
