@@ -788,6 +788,24 @@ If resuming, check live exact handles/metadata before starting any read-only obs
 No other push, merge, protected run or upstream action was authorized.
 Keep the four asset fixes and W15 outside this run, retain the same acceptance standard and continue through both terminal required contexts.
 
+** 2026-12-07 04:40 UTC -- #1922 approved rerun terminal, still blocked
+
+Both required contexts completed on exact =09315f697145949befb028a68add1c6f132cecd8= against hosted =1123ff278a988a77447e02d8a1921cec8a3b6e23=, and PR readback remains OPEN/BLOCKED.
+Unit =47738384990/146363674065= ended 03:22:55 UTC with 16,851 passed, 2 failed, 6,167 skipped, 4 xfailed.
+The six earlier failures outside the Tanzania warm pair are absent; both remaining Country-first children in the Tanzania geo test compute a different expected hash than their parent stored, then attempt the forbidden synthetic rebuild.
+Full protected data =47738384988/146363701131= ended 04:36:34 UTC with 20,149 passed, 3 failures, zero errors, 2,872 skipped (23,024 total).
+Former result on =3130f9e= was 57 failures and 117 errors. All three current failures map: two instances of the Tanzania cold/warm test, and =test_gh1032_readonly_dvc_runtime.py::test_live_uncommitted_sidecar_and_config_local_are_used=. The native wrapper does not expose private parameters.
+Only the first approved rerun ran. No cancellation, additional hosted push/run, PR transition, merge or later integration.
+Terminal packet =isa-1922-09315-protected.UAIt2A2y/= seal SHA =c68de4f2432d30cc9bb24c6467dcf4137dc0f04a1797cd24fcafffba24f85e7e=.
+
+Separate private fixture-only next candidate =873f778948e7c34820a6739a73a0366abaeda75f= direct child of =09315f697=, tree =f57e5f5f0a36cb6a26d8f623fa47e557b23ac8c3=.
+Clears process memo caches after installing the Tanzania test doubles and again after teardown. No production or warm read guard change.
+Forced known memo history makes the old two full synthetic cases fail and patched pass. Independent receipt confirms stale/wrong stamps are refused, no rewrite and restored test state. Exact hosted CHILD hashes matched; literal hosted stored parent digests not locally attributed.
+Private bundle =isa-1922-geo-fixture-candidate.L82ncQFV/= SHA =b51bca0dcaa8361be67c669c4f279e74c4e4d235a7e465f715c897f989365e9d=.
+Independent review =tanzania-1922-independent-causal.ErkmH8g0/= SHA seal =9fe7e11fb306212fa22338a657310837fdaaeb55b62eaa899d06103452efe7dc=.
+=nigeria_cache_paths= owns exact source-free #1032 test diagnosis before any proposal for another expensive run.
+Do not assume the fixture-only private pin clears all three protected failures or reopen the already merged #1032 defect without causal evidence.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
