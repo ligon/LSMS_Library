@@ -77,6 +77,15 @@ def public_owner(tmp_path, monkeypatch):
 
     launches, reads = [], []
     monkeypatch.setattr(C, 'Repo', no_repo)
+    initialize = Country.__init__
+
+    def no_panel_init(self, *args, **kwargs):
+        initialize(self, *args, **kwargs)
+        # Project only S05 metadata, not real panel crosswalks. These
+        # cluster-grain rows have no i to remap.
+        self._panel_ids_attempted = True
+
+    monkeypatch.setattr(Country, '__init__', no_panel_init)
 
     def launch(cwd, target, *, force=False):
         name = cwd.parent.name
