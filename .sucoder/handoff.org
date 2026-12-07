@@ -2183,6 +2183,32 @@ Merge lead delivered offline =isa-77-protected-receipt-gate.O5v5RZov/= seal =10f
 
 Private post-frozen combined rehearsal =f093c2edd845ccdabab0eab4ae03f344d01f7c14= tree =d2ced5b8d2ab0be50d9d0dca1931e7035d4575d0=, exact parents =c782e2eb128136637a52a3bc708e0f9f64b50d47= and =daca93001db8f2973b58dea0a1bf3bb4d39344aa= over =6ba4251b=. Identical merge trees in both orders, 35 exclusive donor paths byte-identical and one common country.py preserving both hooks, no transform delta. =isa-1696-1288-combined-rehearsal.PxBdQ9Sm/= seal =6a36380a76c5d126d47fb3be3a8d5ae5f8b2dfedee718ea7adef805cc16d9b87=, bundle =76dfb9671832e1a7cceb1049e9314d421e8783f801ce7b6bd12d1cd69bb8bed1= recovered with 191 objects withheld. Exact split focused 54 parcel + 20 Tanzania and strict API audit green. The broader sequential selection including slow failed-recipe module exceeded its 230-second cap and is retained as an incomplete check, not a failure attributed to code or a full pass. Prefer one shared future rekey/validation for this optional combination after actual predecessor lands. Do not mix it into the 77 or infer a combined native/key-census receipt.
 
+** 2026-12-07 23:50 UTC -- Niger independently cold routes and Ethiopia W1 sale mask
+
+Niger #1226 exact hosted =881d9bb0= and private slot-only =b2e0b628= agree through independently cold default Country, singleton Feature first, Country with explicit Make backend, and the relative Wave GNU Make target.
+With the exact review-only local selector and upstream parser, each positive returned five identical invented quotes across arms at its declared interface, one household file open, 54 logical requests of 1,137 bytes, and zero household observation requests.
+The two Make routes wrote only the Wave parquet. The Country Make mode reached the Wave target, not strict Country Make preparation.
+With the generated household L1 absent, the fixture selector gave FileNotFoundError before a local household open or a usable parquet, as carried by the real Make failure. This does not accept released empty/read-only L1 or provider access.
+Exact packet =niger-1226-cold-route-matrix.Drr0lBIz/=, 68 members, seal =21a23d0bb8748e53bd0b948919b76cdce48d5d036c5185757a2cab36f09df433=, results =6b2345ba9548b26c9d5574887c5d8d7899997f900b9ee4d26dcc872fc11481bc=.
+
+The Mali/Niger lane replayed exact upstream owner =43a3872ad58634c697761efdb023ba1aed716fe1= on master and the official 0.2.4 comparator at =acb850bdf79d281f51bc5c2bfc0db89ffba46562=.
+43 focused and five neighbor tests pass. The released wheel requests observations on generated format 115; the candidate returns all attached dictionaries without those requests, with exact ordinary parity for 114/115/118.
+=niger-1226-owner-master-replay.kUa6JSSo/= seal =dfb2fdce39f0a6349632e896e2d015fd1bf5c3535e784ea666b2afc7329ab016=, bundle =f1cec6228aea46856ce47338c19b15362001a26c7b3cca201bc0105be9e48b04=.
+Next step is owner review/release. The drafted upstream PR stays unsent. LSMS still needs a decision on the production registered local-blob miss behavior and the broader rollout. No release, dependency change, or remote test.
+Private docs-only =4b8156fb9c63070568619768400a6b3a65bf5e35= tree =2556fd16ef7746bc680a68fee5b393a99878c927= corrects the stale 2018-19 absent note, retaining the tracked 84,444 count and warnings without a cold-reader claim.
+All 25 Niger Country and 100 computed Wave keys match. Thin bundle =0cc6fde969252a5f9691a6117034af45ac4511164df84c4df4b113835903c287= restored on exact base with seven introduced objects withheld. Dry merge with frozen 77 was clean, not a new approved batch.
+Exact additive #1226 OPEN =tracker-1226-cold-route-review.dtgPmef5/= seal =15deb6542e5408d4c856606ce2f8b3e8a995f9c775aa3f931b9b176b1faa2f1d=.
+
+Ethiopia #1570 specialist found the exact hosted registered trace preserves Section 12 Q7=0 distinct from blank. Positive Q8 still qualifies one existing Farm-level carrier; existing Farm quantities only include positive known-unit records, so quantity and unit both serve missing.
+A unique Section 9 field attachment instead serves zero and missing unit. The sale key is holder and crop, not field. #1274 concerns retained zero-valued Section 9 rows, and #1257 concerns a future unique field row. Neither changes the Farm mask.
+Default and strict verified Wave, Country and Feature on five invented inputs, ten identical served rows at common grain, eleven trace rows. No actual source use or producer edits.
+=ethiopia-1570-w1-recorded-zero.f4NsKe6d/= seal =600619c73200de7870e21f2a95cb551393041b6eca6ce4cf03f052a44a6d21dc=. Exact additive #1570 OPEN =tracker-1570-recorded-zero.s3Y1YwoK/= seal =038771d9981dd84672d4ddfba368accf3b7a1f506aefb0aed0dec0af364ffb44=.
+Keep public serving unchanged. October non-overlap/alternate harvest measure, sale movement, and #1923 are independent. If Farm-level Q7=0 is ever requested, decide independently both admission and unit.
+
+Hosted development readback exact =881d9bb0= with no open development PR. Frozen 77 =aadffdfd= is unchanged; no approval reply, push, protected replay, or merge.
+Merge lane owns the still-incomplete optional =f093c2e= combined generated remainder, split into bounded offline modules. It is not a substitute for 77.
+The eight-country goal stays active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
