@@ -1691,6 +1691,34 @@ For future later private integration only, not a replacement or approval for the
 No survey records, existing generated cache corpus, hosted product or protected run.
 Goal remains active.
 
+** 2026-12-07 18:11 UTC -- Malawi #1275 exact rainy plot-input header gate and authored tranche
+
+Exact hosted base =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+The six registered Malawi 2024-25 D/G/H files are verified against both held v01 releases, MD5 custody across 121,626,502 cached bytes, pyreadstat metadataonly with zero observation rows.
+No held covers, outside provider, or arbitrary responses decoded.
+Receipt =malawi-1275-dgh-held-metadata.UKsEbnv6/= seal =12d7167e56ee5b24cf46fb35f7ee13ca99d3ea2854f156e0707f3f71d70f1cea=.
+IHS6 own key case_id and IHPS y5_hhid, D/G own plot components, G/H native crop labels 48/49/50 match existing modern G/I meanings.
+Both H sources use H07a/b and H10, H37/H38 gifts, H09/H40 transport, H07_1a/b payers, and lack legacy H16/H19/H26/H29 and H34-H36 blocks.
+D39d/j are enumerator total kg, not native quantity/unit; D39f is the distinct second-use question.
+G/H seed unit 5 means 3.7 kg bag and D fertilizer unit 5 means 5 kg bag.
+Published G04_1 fields are acquisition-source/choice-reason indicators, not additional planting amounts.
+
+Root invented owner/deletion and actual GNU Make dry-run =malawi-1275-plot-inputs-wiring-controls.CAzSJLHF/= seal =812e5139041f270e7c30710d78afa1c350dba9b7fe7eb7e92643ee18f486a8bd=.
+Eleven retained owned G observations yield eight missing amounts but only five actual all-payload deletions, with explicit zero, false, attached zero purchase, attached gift and veto controls.
+Existing Wave discovery sees an invented 2024-25 native driver, yet literal Country Make input_waves omits that recipe until it is updated.
+Exact generated D controls =malawi-1275-module-d-contract-control.RL4Wwwnb/= seal =9817f16125ef8f1990fd5bdbd9283c4ea164e855ad5ac89288ed65d319a0da19=.
+Missing total under a positive native amount stays missing, reported zero under No remains, existing non-filtering fertilizer accepts a recorded second type/total under second-use No in the synthetic schedule, and pesticide uses its separate primary gate.
+No assertion about the prevalence or interpretation of actual contradictory records.
+
+Specialist is implementing private generated-only wiring in =/local/job42516394/malawi-1275-plot-inputs-author.5r6nEHQJ/checkout=; ledger-first =575fe97a0f2d577e7b3ac838431655d3671f88ff=.
+Scope: modern rainy D/G/H, IHS6-first whole interviews, original G/H row positions, explicit purchase/gift bindings, Country Make prerequisite, and #1174 modern replay using the same owned prefinal assembler.
+Keep existing older outputs and their decisions, no new text, payer, transport, H36 or conversion policy.
+The historical 15-line claim remains unverified until independently compared against exact held data and both correct covers; aggregates-only plan in root control packet =NEXT.org=.
+Merge lane has read-only future overlap review, no frozen-ref changes.
+#1275 OPEN exact additive readback =tracker-1275-plot-inputs-held-headers.2sEcuAq9/= seal =542f06084877271578294979faed5f4e4dc90143106fb01895c15bf94624f105=.
+No hosted product/protected CI and frozen 77 unchanged.
+Full goal active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
