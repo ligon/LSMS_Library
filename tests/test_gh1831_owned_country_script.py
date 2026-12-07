@@ -10,13 +10,14 @@ from lsms_library import Country, country, local_tools
 
 TABLE = 'livestock'
 WAVES = ['2010Q3', '2011Q1']
-LEAF = """import sys
+LEAF = """# LSMS_COUNTRY_FALLBACK: owned-output-v1
+import sys
 import pandas as pd
 from lsms_library.local_tools import to_parquet
 idx = pd.MultiIndex.from_tuples(
     [('2010Q3', '21', 'Goat'), ('2011Q1', '22', 'Goat')], names=['t', 'i', 'animal'])
 answer = pd.DataFrame({'HeadCount': [3., 4.]}, index=idx)
-target = sys.argv[2] if len(sys.argv) == 4 else '../var/livestock.parquet'
+target = sys.argv[2] if len(sys.argv) == 3 else '../var/livestock.parquet'
 to_parquet(answer, target)
 """
 
@@ -92,7 +93,7 @@ def test_owned_child_keeps_the_incumbent_until_the_ordinary_stamp(tmp_path, monk
 
 @pytest.mark.parametrize('child', ['pass\n', 'raise SystemExit(7)\n'])
 def test_failed_or_no_output_child_cannot_borrow_the_incumbent(tmp_path, monkeypatch, child):
-    _, live = _fixture(tmp_path, monkeypatch, has_repo=True, source=child)
+    _, live = _fixture(tmp_path, monkeypatch, has_repo=True, source='# LSMS_COUNTRY_FALLBACK: owned-output-v1\n' + child)
     incumbent = _snapshot(live)
     if child.startswith('pass'):
         with pytest.raises(RuntimeError, match='did not write its own output'):
@@ -132,3 +133,44 @@ def test_country_script_argument_is_opt_in(tmp_path):
         country_script_output(canonical, ['producer', flag])
     with pytest.raises(ValueError, match='Invalid'):
         country_script_output(canonical, ['producer', flag, str(tmp_path / slot.name)])
+
+
+def test_a_stale_declaration_does_not_execute_an_unmarked_script(tmp_path, monkeypatch):
+    _, live = _fixture(tmp_path, monkeypatch, has_repo=False,
+                       source=LEAF.replace('# LSMS_COUNTRY_FALLBACK: owned-output-v1\n', ''))
+    incumbent = _snapshot(live)
+    with pytest.raises(RuntimeError, match='has not opted into private output'):
+        _call()
+    assert _snapshot(live) == incumbent
+
+
+@pytest.mark.parametrize('full_lookup_error', [False, True])
+def test_a_configured_subset_keeps_legacy_fallback(tmp_path, monkeypatch, full_lookup_error):
+    script, live = _fixture(tmp_path, monkeypatch, has_repo=True)
+    real_run = subprocess.run
+    callbacks = []
+    lookups = []
+
+    def stage_lookup(self, table, waves):
+        assert table == TABLE
+        lookups.append(list(waves))
+        if waves == WAVES:
+            if full_lookup_error:
+                raise country.DvcException('injected unavailable configured Repo stage')
+            return []  # real resolver's all-or-none response
+        if waves == WAVES[:1]:
+            return [object()]
+        return []
+
+    def track(args, *a, **kw):
+        built = real_run(args, *a, **kw)
+        if len(args) >= 2 and str(args[1]) == str(script):
+            callbacks.append(args[2:])
+        return built
+
+    monkeypatch.setattr(country.Country, '_resolve_materialize_stages', stage_lookup)
+    monkeypatch.setattr(country.subprocess, 'run', track)
+    assert _call().HeadCount.tolist() == [3, 4]
+    assert lookups == [WAVES, WAVES[:1]]
+    assert callbacks == [[]]  # legacy selected live target, not private protocol
+    assert live.is_file()

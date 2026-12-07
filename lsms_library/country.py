@@ -7074,13 +7074,19 @@ class Country:
 
         def run_owned_country_script(method_name: str) -> pd.DataFrame:
             """Read only the standalone producer's selected private result."""
-            from .local_tools import _COUNTRY_SCRIPT_OUTPUT, _COUNTRY_SCRIPT_PREFIX
+            from .local_tools import (_COUNTRY_SCRIPT_MARKER, _COUNTRY_SCRIPT_OUTPUT,
+                                      _COUNTRY_SCRIPT_PREFIX)
 
             script = self.file_path / "_" / f"{method_name}.py"
             canonical = data_root(self.name) / "var" / f"{method_name}.parquet"
-            if not script.is_file():
+            try:
+                source = script.read_bytes()
+            except FileNotFoundError as error:
                 raise RuntimeError(f"{self.name}/{method_name}: missing declared "
-                                   f"Country fallback script {script}")
+                                   f"Country fallback script {script}") from error
+            if _COUNTRY_SCRIPT_MARKER not in source.splitlines():
+                raise RuntimeError(f"{self.name}/{method_name}: declared Country fallback "
+                                   "script has not opted into private output")
             warm_script_sources(method_name)
             canonical.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix=_COUNTRY_SCRIPT_PREFIX,
@@ -7765,8 +7771,17 @@ class Country:
             # Gated by the caller: see `evict_country_cache` in
             # `load_dataframe_with_dvc`.
             declared_scripts = (self.resources or {}).get("Country Fallback Scripts")
-            if (_with_coverage and isinstance(declared_scripts, list)
-                    and method_name in declared_scripts):
+            use_owned_script = (_with_coverage and isinstance(declared_scripts, list)
+                                and method_name in declared_scripts)
+            if use_owned_script:
+                try:
+                    # A lookup for the whole request is all-or-none, so it
+                    # can miss a configured stage for only some of its waves.
+                    use_owned_script = not any(self._resolve_materialize_stages(method_name, [w])
+                                               for w in dict.fromkeys(waves))
+                except Exception:
+                    use_owned_script = False  # uncertain stage route: keep legacy fallback
+            if use_owned_script:
                 # An author declares this independent producer, not just
                 # the existence of a script or a plausible Make graph.
                 # The parent is the only publisher of the selected live file.

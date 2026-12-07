@@ -2,7 +2,8 @@ Country: Nigeria
 
 # Independent Python compilers for the ordinary Country fallback, not Make.
 # No separate prerequisite recipe or other managed outputs. A script here
-# must accept a private destination without changing its normal inputs.
+# opts into an explicit private destination without changing its inputs.
+# Remove a declaration if a custom Make rule must own the default fallback.
 Country Fallback Scripts:
   - anthropometry
   - crop_production

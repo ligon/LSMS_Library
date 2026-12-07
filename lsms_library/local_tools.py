@@ -4044,6 +4044,7 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         return False
 
 
+_COUNTRY_SCRIPT_MARKER = b"# LSMS_COUNTRY_FALLBACK: owned-output-v1"
 _COUNTRY_SCRIPT_OUTPUT = "--lsms-country-script-output"
 _COUNTRY_SCRIPT_PREFIX = ".lsms-country-script-"
 

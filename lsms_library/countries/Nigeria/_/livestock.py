@@ -45,6 +45,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+# LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import PP_QUARTER, _species_labels, livestock_for_wave
 
