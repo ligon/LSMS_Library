@@ -1070,6 +1070,53 @@ That task is two fresh private cold candidate roots, using the already verified 
 The plan reports only row and wave counts plus existing-reference and deterministic-equality booleans.
 No new actual digest can be retained or printed, and no new data read is authorized by the source-only plan.
 
+** 2026-12-07 11:31 UTC -- exact shocks custody passes, asset admission correction
+
+The automatic development push CI for actual landing =881d9bb0d07ea0af1f80825422c20930fcfe8063= is now terminal SUCCESS in run =47805837848=.
+The 77-path alternative was sealed at =isa-post-1922-77-path-uganda-assets-held.zEqWppzE/=, manifest =a3243fbba1661d4102ad0b8b83d3b4277ae6025f56dc254e4a1985468dcb7169=.
+Retain the 29 focused tests as the generated acceptance and do not count its optional warm toy, which did not reach the intended all-wave gate.
+Private single-run draft =isa-77-path-protected-pr-draft.OfjGqFM6/= manifest =452d8f20c71bb04066c338fb236ea67ba44e82ee83b703b66ca2340bd4ca568d=.
+No later hosted PR or protected run has started.
+
+The concluded independent digest-only invocation authenticated all 17 Uganda shocks L1 objects against their registered raw MD5s, including both 2005-06 files and 2015-16's independently read AGSEC1 fallback.
+It verified 15,870,766 bytes in one read-only no-atime open per exact path, with no record decode or Country invocation.
+Operator =uganda-1045-shocks-byte-custody.TwRnn8K2/= SHA =156160508822b0d4c606047304e96ea0327f8388ff71566db503e43cc215eb83=.
+Private receipt =uganda-1045-shocks-custody-go.Gtvn5oa5/CUSTODY.private.json= SHA =addf267133906a13fbf7d81250c64ec5a07a4085dbbce6a98b5c49af3bf92f18=, companion manifest =51c1f0c2c22cc71a6fba3bb6a1eb2055f114d60995776be28a6a3b3996435c82=.
+The merge lead is preparing a separate executable with exact use of this custody and the 77-path child.
+The executable must verify the unchanged lstat identities and exact literal mounts, not reopen for hashing.
+The W15 source read is unconditional even though its linkage role is a fallback, so all 17 opens are expected once in the clean stock route.
+
+The first exact Uganda asset executable =uganda-1710-windows-asset-pin-exec.Tb5PbTEB/= SHA =6ce1aa59352a8f70e395d0298b020f938a39c0334edef745d760bae8c49beaed= passed 10 source-free cases, a no-GO refusal and a kernel dry overlay of the three tracked FCT fingerprint inputs.
+The admitted attempt =uganda-1710-windows-assets-go.6XhEayTD/= SHA =b13c67a44c4cb17eaf850da3b22421dfbefdc3cefce2563627cc5d16f585f1eb= stopped at metadata_preflight before consuming lane authority or opening any held payload.
+Root reproduced under the exact cleared environment.
+It is the owner's existing strict whole-dict comparator, which incorrectly requires st_uid and st_gid presentation equality across namespaces.
+Every non-owner metadata field and all path and receipt identities agree, and no content-length, inode, mode or timestamp drift was observed.
+The independent specialist is sealing an additive owner-field-only canonical comparison with all original path, custody, mode, exact source and output guards intact.
+No native pin result or new digest exists from this attempt.
+
+** 2026-12-07 11:39 UTC -- Uganda shocks matches the old reference on the exact fallback
+
+The exact 77-path fallback =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= passed one genuine guarded cold default Uganda =Country.shocks()= call across all eight waves on Linux.
+Exact Windows comparison matched all 14,459 rows against the existing public reference, without printing or retaining an observed digest.
+The attempt completed in 91 seconds with all 17 approved once-only role opens and eight ordinary Wave Make targets under the sealed guards, separate data and temporary state, and no provider, Sample or asset reads.
+Operator =uganda-1045-fallback-shocks-runner.0v4bGMlo/= manifest =6ee5ce079a647c882567697a8ed51af4a388999617e34035bd948a76db46b2d6=, root no-GO seal =uganda-1045-cold-country-shocks-no-go.T9Ly6QWE/= SHA =30fa4d1987bf7751779d7d7e887c7f71a29af6d011c2d36a3f106f15b0fdc418=.
+Run =uganda-1045-cold-country-shocks-go.aoJ5sDwr/= manifest =18492400b9cf117079b124343d0361b2cd4621831daccddbcf23baad5c27f34d= and verified aggregate SHA =74ea7840a4e2a01c61ade26df8bf14baad1c6c05781ce4e5992bb2cacf12c08a=.
+This qualifies the existing shocks reference for the exact private fallback, not a hosted Windows run or a full combined protected check.
+Tracker #1045 remains OPEN with the all-wave result =tracker-1045-exact-all-wave-reference.6ibprjJM/= manifest =1095f8b6f3e5367e94cc6bf3ee4cae8fd3ddec66befd10cceaef7d6a492a9c79=.
+
+The additive owner-only asset scope correction =uganda-1710-windows-asset-pin-exec-owner-normalized.o9oBylXJ/= SHA =8ddaabb9745d80efe5ae7784ca35532306c322dfe6b8218a230638596ed68257= passed 16 source-free cases and independent exact cleared-environment metadata review.
+The fresh root attempt =uganda-1710-windows-assets-go.rQPTREeC/= SHA =f6db4aedaa33dd53b63bc5955a2b2d4f5502fb7941b48e7b2d1aeac3f56b120c= passed one-use admission but stopped at candidate_a in three seconds.
+The specialist reproduced the launch failure with all eight roles substituted by invented files, before strace or the stock accessor.
+The controller attempts an empty bind over a missing =.dvc= directory inside the read-only sparse source view.
+Keep the same absence of credentials and stock data boundary and correct only this source-only mount setup.
+Do not reuse the prior GO or interpret its fixed refusal as an asset match or mismatch.
+
+Shocks reference is cleared on the 77-path option.
+The remaining Windows preflight is the ordinary default asset reference for that exact fallback.
+The merge specialist is preparing its eight-role metadata-only scope to reuse the repaired guarded asset runner.
+The full 80-path comparison remains a distinct #1710 lane with its own reviewed scope and no public digest.
+The exact global goal is active and the later hosted cycle has not started.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
