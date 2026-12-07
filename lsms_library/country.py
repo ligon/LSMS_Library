@@ -88,6 +88,7 @@ from .datetime_parse import (
     _DATETIME_LEDGER, _YEAR_LAST_DATE, apply_datetime_specs, is_datetime_spec,
     internal_month_operand_fingerprint,
     replay_datetime_audit, spec_source_vars, wave_datetime_audit,
+    _date_script_receipts, _strict_date_consumer,
 )
 from .null_index_audit import check_index_levels
 # Site I's family, reused by _add_market_index for the `m` level it mints.
@@ -133,7 +134,7 @@ from botocore.exceptions import (
 from pyarrow.lib import ArrowInvalid
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping
-from contextlib import ExitStack, contextmanager, redirect_stdout
+from contextlib import ExitStack, contextmanager, nullcontext, redirect_stdout
 from contextvars import ContextVar
 
 logger = logging.getLogger(__name__)
@@ -302,6 +303,8 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
     """
     global _NO_MAKE_WARNED
     env = _script_subprocess_env()
+    _date_script_receipts(env, make_dir.parent.name, wave_target.stem,
+                          wave_target.parent.parent.name)
     if shutil.which("make", path=env.get("PATH")):
         cmd = ["make", "-s"]
         if force:
@@ -491,6 +494,8 @@ _OWNED_WAVE_SCOPE: ContextVar[_OwnedWaveScope | None] = ContextVar(
 def _run_retained_wave_leaf(script, retained, config_root=None):
     """The #1748 direct-child launch, with the immediate parent bound."""
     env = _script_subprocess_env(*(() if config_root is None else (config_root,)))
+    _date_script_receipts(env, script.parent.parent.parent.name, script.stem,
+                          script.parent.parent.name)
     env.update({_WAVE_RESULT: str(retained), _WAVE_RESULT_PARENT: str(os.getpid())})
     subprocess.run([sys.executable or "python3", str(script)], cwd=script.parent,
                    check=True, env=env)
@@ -7036,33 +7041,40 @@ class Country:
         it determines no cached byte.
         """
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
-        candidates = self._proven_visit_candidates(method_name, selected)
-        if not candidates:
-            return self._aggregate_wave_data(selected, method_name, currency=currency)
-        outputs: dict = {}
-        scope = None
-        contract = self._owned_wave_contract(method_name)
-        if contract:
-            opened = self._table_cache_hash(method_name, selected)
-            if opened is not None:
-                scope = _OwnedWaveScope(self, method_name, opened, *contract, {})
-        token = _PROVEN_WAVE_OUTPUTS.set(outputs)
-        owned_token = _OWNED_WAVE_SCOPE.set(scope)
-        try:
-            with ExitStack() as held:
-                try:
-                    proven = self._prove_empty_visits(method_name, candidates, outputs, held)
-                except Exception as error:
-                    # As the ordinary build does, record the failure and raise
-                    # it unchanged: a failed producer is never absence (#1590).
-                    _log_issue(self.name, method_name, selected, error)
-                    raise
-                if all(w in proven for w in candidates):
-                    return self._finish_proven_empty(method_name, selected, proven, currency)
+        # Default Country is the report consumer. #891's ordinary cold
+        # union can load additional logical waves without asking to serve them.
+        scoped_date = (method_name == "interview_date"
+                       and os.getenv("LSMS_BUILD_BACKEND", "dvc").lower() == "dvc")
+        with (_strict_date_consumer(self.name, method_name,
+                                    self.waves if selected is None else selected,
+                                    self.wave_folder_map) if scoped_date else nullcontext()):
+            candidates = self._proven_visit_candidates(method_name, selected)
+            if not candidates:
                 return self._aggregate_wave_data(selected, method_name, currency=currency)
-        finally:
-            _OWNED_WAVE_SCOPE.reset(owned_token)
-            _PROVEN_WAVE_OUTPUTS.reset(token)
+            outputs: dict = {}
+            scope = None
+            contract = self._owned_wave_contract(method_name)
+            if contract:
+                opened = self._table_cache_hash(method_name, selected)
+                if opened is not None:
+                    scope = _OwnedWaveScope(self, method_name, opened, *contract, {})
+            token = _PROVEN_WAVE_OUTPUTS.set(outputs)
+            owned_token = _OWNED_WAVE_SCOPE.set(scope)
+            try:
+                with ExitStack() as held:
+                    try:
+                        proven = self._prove_empty_visits(method_name, candidates, outputs, held)
+                    except Exception as error:
+                        # As the ordinary build does, record the failure and raise
+                        # it unchanged: a failed producer is never absence (#1590).
+                        _log_issue(self.name, method_name, selected, error)
+                        raise
+                    if all(w in proven for w in candidates):
+                        return self._finish_proven_empty(method_name, selected, proven, currency)
+                    return self._aggregate_wave_data(selected, method_name, currency=currency)
+            finally:
+                _OWNED_WAVE_SCOPE.reset(owned_token)
+                _PROVEN_WAVE_OUTPUTS.reset(token)
 
     def _proven_visit_candidates(self, method_name: str, waves) -> list[str]:
         """The requested visits, if a GH #1829 proof may answer them all; else [].
