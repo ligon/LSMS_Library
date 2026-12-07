@@ -2174,7 +2174,7 @@ occurred on the other side at all.)
 ** Exact held-cover check, December 7, 2026 (GH #1135)
 
 At development =881d9bb0=, the held UPD4 cover and committed =updated_ids.json= reproduce the public Sample keys and =v= for R2 through R4.
-For R2 to R3, *81 of the 82* distinct, reciprocal one-to-one ID changes differ only in the final digit, among 591 changed clusters on 2,904 matched household keys.
+For R2 to R3, *81 of the 82* distinct, reciprocal one-to-one ID changes differ only in the final digit, accounting for 591 household keys with changed cluster IDs out of 2,904 matched keys.
 The raw tracking-line side still gives 81 of 83 distinct pairs, from 1,565 changed lines among 7,082.
 All 82 served pairs occur in the raw tracking-line graph, but the two denominators are not interchangeable.
 
