@@ -12,7 +12,7 @@ On the optional ISA stack, a future date-parser edit must invalidate the tables 
 
 ## §3 Invariants
 
-Every successful build retains row values, source roles, grain, declared coverage, and the same report bytes. A scoped parser or report-construction edit still invalidates its actual producer. A changed check must still run against current cold or warm evidence. Country prepared-file collectors remain explicitly fingerprinted at their L2-country owner keys. Their stored evidence and the genuine empty Tanzania report producer stay bound to the appropriate build. No additional trust in a missing, wrong-owner, malformed or synthetic receipt is introduced.
+Every successful build retains row values, source roles, grain, declared coverage, and the same report bytes. A scoped parser or report-construction edit still invalidates its actual producer. A changed check must still run against current cold or warm evidence. Country prepared-file collectors remain explicitly fingerprinted at their L2-country owner keys. Their stored evidence stays bound to the appropriate build. The genuine empty report writer is an explicit operand dependency of the two modern Tanzania crop Wave builds, not an incidental dependency of the shared Tanzania module. No additional trust in a missing, wrong-owner, malformed or synthetic receipt is introduced.
 
 ## §4 Reuse and acceptance
 

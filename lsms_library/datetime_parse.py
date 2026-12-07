@@ -115,6 +115,11 @@ def internal_month_operand_fingerprint(country: str, wave: str, table: str) -> s
     from ._build_registry import explicit_build_dependency_fingerprint
 
     digest = explicit_build_dependency_fingerprint(parse_datetime)
+    if (country, table) == ("Tanzania", "crop_production"):
+        # The shared Tanzania helper emits a real zero-row receipt only
+        # for these owned script operands, not for other Tanzania tables.
+        digest += ":empty=" + explicit_build_dependency_fingerprint(
+            _record_empty_tanzania_crop_month)
     return "internal-calendar-month:" + ",".join(operands) + "=" + digest
 #: Component names a components spec may use.
 COMPONENTS = ("y", "m", "d", "H", "M", "S")

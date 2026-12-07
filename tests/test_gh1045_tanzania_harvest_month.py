@@ -85,3 +85,33 @@ def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
     finally:
         monkeypatch.undo()
         registry.clear_caches()
+
+
+def test_edit_to_empty_receipt_writer_keeps_other_tanzania_hashes(monkeypatch):
+    from lsms_library import _build_registry as R, country as C, datetime_parse as DP
+
+    c = C.Country("Tanzania", preload_panel_ids=False)
+    readers = {
+        "crop Country": lambda: c._table_cache_hash("crop_production", c.waves),
+        "sample Country": lambda: c._table_cache_hash("sample", c.waves),
+        "global framework": R.build_transforms_fingerprint,
+    }
+    for w in ("2014-15", "2019-20", "2020-21"):
+        for table in ("crop_production", "sample"):
+            readers[f"{w} {table}"] = lambda w=w, t=table: c[w]._input_hash(t)
+    writer = DP._record_empty_tanzania_crop_month
+    try:
+        R.clear_caches()
+        original = {key: reader() for key, reader in readers.items()}
+        old_norm = R._norm
+        with monkeypatch.context() as patch:
+            patch.setattr(R, "_norm", lambda fn: old_norm(fn) +
+                          ("#empty-receipt-writer-edit" if fn is writer else ""))
+            R.build_transforms_fingerprint.cache_clear()
+            R.explicit_build_dependency_fingerprint.cache_clear()
+            R.framework_imports_fingerprint.cache_clear()
+            changed = {key for key, reader in readers.items() if reader() != original[key]}
+        assert all(original.values())
+        assert changed == {"crop Country", "2019-20 crop_production", "2020-21 crop_production"}
+    finally:
+        R.clear_caches()

@@ -349,8 +349,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library._parallel_waves.worker_make_jobs",
     "lsms_library._parallel_waves.group_waves_by_target",
     "lsms_library._parallel_waves._datetime_ledger",
-    # GH #1045, the build-time calendar parser.  TWO different reasons share
-    # this block, and the difference matters:
+    # GH #1045, the build-time calendar parser. Distinguish the parser
+    # and evidence writers from request-time reporting and checks:
     #
     # (a) The PARSER entry points DO determine content.  They are excluded
     #     from RECURSION only: each is also tagged
@@ -388,6 +388,10 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse._strict_date_consumer",
     "lsms_library.datetime_parse._require_scoped_date_reports",
     "lsms_library.datetime_parse._require_tanzania_crop_month_reports",
+    # The empty receipt IS output evidence. Its explicit internal month
+    # token versions the two specific Wave producers, not every caller
+    # scanned through the shared Tanzania module's imports.
+    "lsms_library.datetime_parse._record_empty_tanzania_crop_month",
     # These collectors DO choose the evidence written to Country footers.
     # Hash each explicitly from the owning Country/table key, not via the
     # ALL-scoped orchestrator. A change can invalidate old flattened evidence
