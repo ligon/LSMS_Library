@@ -204,7 +204,7 @@ def test_the_deletion_is_registered_and_resolves():
     record = derivation_records('Malawi')[DELETION]
     assert record['rows'] == 0
     assert record['table'] == 'plot_inputs'
-    assert list(record['waves']) == sorted(_G_SOURCES)
+    assert list(record['waves']) == [*sorted(_G_SOURCES), '2024-25']
     assert callable(record.resolve('function'))
     assert callable(record.resolve('inputs'))
 
@@ -215,7 +215,10 @@ def test_the_deletion_covers_every_wave_plot_inputs_is_built_for(malawi):
     from lsms_library.derivations import derivation_records
     built = sorted(p.parent.parent.name for p in MALAWI.glob('*/_/plot_inputs.py'))
     assert sorted(derivation_records('Malawi')[DELETION]['waves']) == built
-    assert sorted(malawi._SEED_LINE_SOURCES) == built
+    legacy = [wave for wave in built if wave != '2024-25']
+    assert sorted(malawi._SEED_LINE_SOURCES) == sorted(_G_SOURCES) == legacy
+    # Modern replay uses its actual owned wave producer, not the legacy loader.
+    assert '2024-25' in built
 
 
 def test_the_predicate_is_a_seed_row_with_no_payload(malawi):

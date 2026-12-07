@@ -1,6 +1,29 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
+
+The D, G and H producer keeps the whole IHS6 interview for the shared refresh households and retains distinct IHPS interviews by their current =y5_hhid=.
+The G and H coordinates preserve original within-file positions, not positions after the owner filter.
+Dry-season inputs are not wired.
+
+Both held v01 H files use H07a/b and H10 for the own purchase and H37/H38 for free seed.
+Neither carries the historical Panel H16/H26 purchase or H34-H36 third-source fields.
+H07_1a/b identify payers and H09/H40 are transport, not acquisition value or quantity.
+H can attach to one known G observation of its own native crop and half and also stays in its own Farm-level components, without arbitrary text fields.
+The code 48/49 Other slots and code 50 =Cowpea (Khobwe)= use the existing modern crop names, not text interpretation.
+
+D keeps the enumerator D39d/j total kilograms, never a filled-in total from native b/c or h/i.
+D38 gives the use answer without filtering the type slots, as in the older producer.
+The source records D39f as a separate second application question, so any disagreement with a recorded second slot is a review point, not a new filter.
+Organic and the two agrochemical slots keep the existing gates and native units.
+
+The modern =seed-line-no-payload= replay uses the same owned prefinal assembly as the wave writer.
+It discloses G lines missing all admitted output payload, not every blank planted amount, and does not count omitted IHPS copies.
+A recorded zero, False or attached H answer is payload even without a planted amount.
+Unserved seed observations are not assertions that no seed was used or that the raw line contains no other survey answer.
+Generated controls only are reported in =.coder/ledger/1275-malawi-plot-inputs.md=, with no modern native deletion count.
+
 * 2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)
 
 The 815 IHPS refreshment interviews are the same as their IHS6 cross-sectional counterparts, not 815 new interviews.

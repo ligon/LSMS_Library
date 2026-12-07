@@ -328,6 +328,7 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
 
     _reverse_modern_perennial_sale_hooks(new)
     modern = {
+        '_crop_2024_seed_labels': 'label, native',
         '_crop_2024_ids': 'frame, field',
         '_crop_2024_covers': 'xs_cover, pn_cover',
         '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix=''",
@@ -348,6 +349,18 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         assert ast.dump(fn.args) == ast.dump(expected.args)
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
+    added|={'_CROPS_2024','_H_2024_FIELDS'}
+    # Allow only the self-contained newest-wave dispatch. The historical
+    # replay body, including its reader and binding map, is still compared.
+    replay, = [n for n in new.body if getattr(n, 'name', None) == 'inputs_seed_line_no_payload']
+    dispatch, = ast.parse("""
+if wave == '2024-25':
+    from lsms_library.derivations import resolve_callable
+    return resolve_callable(
+        'lsms_library.countries.Malawi.2024-25._.plot_inputs:inputs_seed_deletions')()
+""").body
+    assert ast.dump(replay.body[1]) == ast.dump(dispatch)
+    del replay.body[1]
     # Malawi 2024-25 identity helpers (GH #1275, PR #1604): an independent
     # addition after this fixture's baseline.  Named exactly, so any other
     # change to malawi.py still fails the inverse.

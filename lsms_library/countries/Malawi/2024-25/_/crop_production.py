@@ -12,20 +12,13 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet
 
 sys.path.append('../../_/')
-from malawi import (CS_24, _crop_2024_covers, _crop_2024_ids,
+from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
                     assemble_crop_production)
 
 
 WAVE = '2024-25'
-# Native 8507/8520 G and I agree on these codes. Unlike historical Other,
-# modern code 50 names cowpea directly and does not carry a text derivation.
-_MODERN_CROPS = {
-    48: 'Other (Specify) 1',
-    49: 'Other (Specify) 2',
-    50: 'Cowpea (Khobwe)',
-}
 _GRAIN = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs']
 _HARVEST_KEY = ['hhid', 'gardenid', 'plotid', 'crop_code']
 _SALE_KEY = ['hhid', 'crop_code']
@@ -39,7 +32,7 @@ def _native_key(frame, fields):
 
 
 def _label_modern_crops(frame):
-    modern = frame['_crop_code'].map(_MODERN_CROPS).astype('string')
+    modern = frame['_crop_code'].map(_CROPS_2024).astype('string')
     for col in ('crop', 'crop_variety'):
         frame[col] = modern.where(modern.notna(), frame[col].astype('string'))
     return frame
