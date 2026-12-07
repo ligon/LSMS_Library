@@ -820,6 +820,16 @@ The scratch-only diagnostic successor =isa-1922-gh1032-private-phase-v2.v2NAnOpE
 Keep it private and out of #1922. It would give only a prospective fixed phase from a trusted writer and cannot explain the prior result. No workflow or product change was made.
 Do not push, retry, merge, or stack additional fixes on the public branch under the previous one-run authorization. Resume from fresh live refs and an explicit decision on a new protected run. Keep later batches private until the first gate is green and lands.
 
+** 2026-12-07 05:14 UTC -- Nigeria prices and cache-publication witness
+
+The #1922 head/base and both terminal red required checks were read back unchanged. Nothing new was queued.
+#1903 is OPEN with independently checked W3/W4 paired evidence on the tracker. Sized labels add exact comparable cells, not demonstrated general improvement on the same quotes. W4 PP loses 170 base matches, so keep the default.
+Both W5 held questionnaire pointers confirm the same-purchase quantity/price operands. The library has no W5 household unit decoder or comparator, but the two tracked household purchase tables have the required roles. Both are missing from the standard local DVC layouts inspected by stat. Do not substitute v03 or infer units from W4.
+Evidence =tracker-1903-paired-and-w5.oaG9AQif/=, =nigeria-1903-w5-operand-preflight.VO1je8XC/= and =nigeria-1903-remaining-splits.PXvJIb4b/=. The bounded legacy next step is W2 PH printed variant-to-package authority before a paired pilot.
+
+#1831 is OPEN with a new exact stock witness for both ordinary no-stage routes: a permanent own-input change can assign the current hash to old output. A clean current rebuild gives a different value and the warm wrong frame does not descend. The existing scoped #1798 starter guard refuses the final stamp when enabled, but GNU Make has already written its untrusted hashless file.
+This is synthetic, distinct from the narrower-coverage race, and not a #1798 regression or a native finding. Root-verified =isa-1831-generation-witness.lqrK4ihm/= and tracker readback =tracker-1831-generation-witness.WrdpFFke/=. Continue with exact recipe/output authority, pre-build generation, and an atomic admission decision. Both intended ordinary routes need to be covered and serial union and caller-owned returns preserved. No product edit or CI for either lane.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
