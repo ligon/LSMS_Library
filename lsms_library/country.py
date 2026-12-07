@@ -107,6 +107,7 @@ import importlib.util
 import hashlib
 import inspect
 import logging
+from enum import Enum
 import os
 import re
 import stat
@@ -536,6 +537,13 @@ _U_SENTINEL_PROTECTED_METHODS = frozenset({'food_quantities', 'food_prices'})
 # ``sample`` frame fetched underneath it.
 # ---------------------------------------------------------------------------
 _LABEL_SELECTION: ContextVar = ContextVar("lsms_label_selection", default=None)
+
+
+class _OrdinaryCountryProducer(Enum):
+    """Known producer custody, distinct from completed waves or food receipts."""
+
+    YAML_WAVES = "yaml-waves"
+    OWNED_STANDALONE = "owned-standalone"
 
 
 @dataclass
@@ -7072,7 +7080,7 @@ class Country:
                 # The existing downstream reader keeps its own fallback.
                 pass
 
-        def run_owned_country_script(method_name: str) -> pd.DataFrame:
+        def run_owned_country_script(method_name: str) -> tuple[pd.DataFrame, _OrdinaryCountryProducer]:
             """Read only the standalone producer's selected private result."""
             from .local_tools import (_COUNTRY_SCRIPT_MARKER, _COUNTRY_SCRIPT_OUTPUT,
                                       _COUNTRY_SCRIPT_PREFIX)
@@ -7101,7 +7109,7 @@ class Country:
                                        "Country fallback script did not write its own output")
                 frame = get_dataframe(str(selected))
                 _replay_wave_stamp(selected, self.name, method_name, None)
-                return map_index(frame)
+                return map_index(frame), _OrdinaryCountryProducer.OWNED_STANDALONE
 
         def run_make_target(method_name: str, wave: str | None = None, *,
                             strict_country_make: bool = False,
@@ -7495,11 +7503,11 @@ class Country:
             completed_waves = []
             direct_food_empty = []
 
-            def result(value, coverage=None, *, direct_empty=(), ordinary_yaml=False):
+            def result(value, coverage=None, *, direct_empty=(), provenance=None):
                 if not _with_coverage:
                     return value
                 return (value, list(completed_waves if coverage is None else coverage),
-                        list(direct_empty), ordinary_yaml)
+                        list(direct_empty), provenance)
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7731,11 +7739,12 @@ class Country:
                 non_empty_df = {k: df for k, df in results.items() if not df.empty}
                 if not non_empty_df:
                     return result(pd.DataFrame())
+                provenance = _OrdinaryCountryProducer.YAML_WAVES if ordinary_yaml else None
                 if len(non_empty_df) > 1:
                     return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
-                                  ordinary_yaml=ordinary_yaml)
+                                  provenance=provenance)
                 return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
-                              direct_empty=direct_food_empty, ordinary_yaml=ordinary_yaml)
+                              direct_empty=direct_food_empty, provenance=provenance)
 
             if (empty_witnesses and all(barren_outcomes) and requested_wave_set
                     and requested_wave_set < {str(w) for w in self.waves}
@@ -7789,11 +7798,12 @@ class Country:
                                                for w in dict.fromkeys(waves))
                 except Exception:
                     use_owned_script = False  # uncertain stage route: keep legacy fallback
+            fallback_provenance = None
             if use_owned_script:
                 # An author declares this independent producer, not just
                 # the existence of a script or a plausible Make graph.
                 # The parent is the only publisher of the selected live file.
-                country_fallback = run_owned_country_script(method_name)
+                country_fallback, fallback_provenance = run_owned_country_script(method_name)
                 produced = True
             else:
                 if evict_country_cache:
@@ -7815,8 +7825,8 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    return country_fallback, None, [], False
-                return result(country_fallback, waves)
+                    return country_fallback, None, [], None
+                return result(country_fallback, waves, provenance=fallback_provenance)
 
             raise _rebuild_failure_error(self.name, method_name)
 
@@ -8015,7 +8025,7 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
-            def finish_ordinary_waves(df, completed_waves, direct_empty, ordinary_yaml, *, manual=False):
+            def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
                 receipt = None
@@ -8048,7 +8058,8 @@ class Country:
                     if receipt:
                         options['_food_acquired_direct_empty_waves'] = receipt
                     publication = None
-                    if ordinary_yaml and not stage_owned and not _no_cache():
+                    if (isinstance(provenance, _OrdinaryCountryProducer)
+                            and not stage_owned and not _no_cache()):
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():
                             def promote(candidate, target):
