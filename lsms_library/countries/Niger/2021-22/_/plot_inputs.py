@@ -1,6 +1,6 @@
 """Build plot_inputs for Niger EHCVM 2021-22 (GAP 2, item-level).
 
-Single source file: s16b_me_ner2021.dta — the household agricultural-input
+Household source: s16b_me_ner2021.dta — the household agricultural-input
 roster, one row per input-type the household was asked about.  Same layout
 as 2018-19:
   s16bq01   input type (organic / inorganic fert / phyto / seeds-by-crop)
@@ -27,7 +27,9 @@ See _/CONTENTS.org for the distinction between CAPI detail and export rows.
 As in 2018-19 the seed's crop is embedded in the input-type label
 and resolved via harmonize_seed_crop (2021-22 adds 'Semences de coton',
 'Plants/boutures de tubercules' etc.).  Non-seed rows carry crop NaN.
-i is the EHCVM composite id via niger.i.  Grain (t, i, input, crop, u).
+i is the EHCVM composite id via niger.i. These rows have
+plot_id='Farm-level'. The own s16a source contributes separate parcel
+use answers and amounts (GH #1696); no s16b payload is moved to a plot.
 """
 import sys
 
@@ -38,17 +40,16 @@ from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (i as niger_i, _input_maps, _input_labels,
                    _seed_crop_labels, _unit_labels, _finish_plot_inputs,
-                   _na_exact)
+                   _na_exact, ehcvm_parcel_plot_inputs, ehcvm_plot_inputs_with_parcels)
 
 # "Don't know" code of s16bq03a, unlabelled in the .dta (GH #865): 9999 on
-# exactly one applied-input row (grappe 315, menage 10, an inorganic
-# fertiliser with no unit).  Exact value only; s16bq07a carries none.
+# exactly one applied Organic manure row with no unit (see CONTENTS).
+# Exact value only for this household field, never an s16a rule.
 QTY_SENTINELS = (9999,)
 
 
 #: The acquisition columns niger._finish_plot_inputs does not keep.  They are
-#: attached here, row for row, so the shared tail in niger.py -- and with it
-#: the hash of every ECVMA wave -- is unchanged.
+#: attached here, row for row, without adding EHCVM payload to ECVMA.
 ACQUISITION = {'Unit_purchased': 'string', 'Received_as_gift': 'boolean',
                'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string'}
 
@@ -93,7 +94,8 @@ def _finish_with_acquisition(df, t):
     for col, dtype in ACQUISITION.items():
         out[col] = acq[col].astype(dtype).array
     return out[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']]
+                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                'Applied']]
 
 
 src = get_dataframe('../Data/s16b_me_ner2021.dta', convert_categoricals=True)
@@ -141,6 +143,8 @@ assert len(df) > 0, 'plot_inputs 2021-22 produced no rows'
 dups = df.index[df.index.duplicated()]
 assert dups.empty, (
     f"Niger plot_inputs 2021-22: {len(dups)} duplicate tuple(s) on "
-    "(t, i, input, crop, u); distinct reported input identities collide"
+    "the household input key; distinct reported input identities collide"
 )
+parcel_source = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
+df = ehcvm_plot_inputs_with_parcels(df, ehcvm_parcel_plot_inputs(parcel_source, '2021-22'))
 to_parquet(df, 'plot_inputs.parquet')

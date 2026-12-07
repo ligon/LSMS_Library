@@ -4,6 +4,7 @@ from calendar import month
 from stat import SF_APPEND
 import sys
 sys.path.append('../../../_/')
+from lsms_library.datetime_parse import parse_datetime, wave_datetime_audit
 from lsms_library.local_tools import to_parquet, get_dataframe
 import pandas as pd
 from datetime import datetime
@@ -20,7 +21,14 @@ date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)]
 
 
 #calculate shock onset 
-df['h16q02a'] = pd.to_datetime(df.h16q02a.str[:3], format='%b').dt.month #convert categorical to numerical months 
+# Retain W09's prefix admission before auditing the resulting numeric month.
+legacy_month = pd.to_datetime(df.h16q02a.str[:3], format='%b').dt.month
+shock_month = parse_datetime(
+    legacy_month, calendar='gregorian', kind='month', country='Uganda',
+    wave='2009-10', table='shocks', column='h16q02a')
+if not shock_month.values.equals(legacy_month.astype('Int64')):
+    raise ValueError('Uganda 2009-10 shock month disagrees with the recorded month')
+df['h16q02a'] = shock_month.values.astype(legacy_month.dtype)
 date['end_date'] = pd.to_datetime(date.rename(columns={'h1bq2c': 'year', 'h1bq2b': 'month'})[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
 date = date[["HHID", "end_date"]]
 date = date[date['end_date'].notna()]
@@ -87,4 +95,5 @@ shocks = shocks.astype({'Shock': 'category',
 shocks.insert(1, 't', '2009-10')
 shocks = shocks.set_index(['i','t','Shock'])
 
-to_parquet(shocks,'shocks.parquet')
+to_parquet(shocks, 'shocks.parquet',
+           datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2009-10'))

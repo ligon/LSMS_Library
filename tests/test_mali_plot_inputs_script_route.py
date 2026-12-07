@@ -69,9 +69,8 @@ def test_script_classification_and_own_source_sidecar_are_retained(year, monkeyp
     # source reference, not treat a truthy marker as an empty YAML source block.
     observed = []
     original = C.source_fingerprint
-    # 2018-19 also reads its own s16a parcel module (GH #1696), so that
-    # sidecar must fold into the wave fingerprint too; 2021-22 reads s16b only.
-    modules = ('s16a', 's16b') if year == '2018-19' else ('s16b',)
+    # Both EHCVM waves now read their own s16a parcel module (GH #1696).
+    modules = ('s16a', 's16b')
     expected = [wave.file_path / 'Data' / (m + '_me_mli' + year[:4] + '.dta')
                 for m in modules]
     output_probe = wave.file_path / 'Data' / 'plot_inputs.parquet'

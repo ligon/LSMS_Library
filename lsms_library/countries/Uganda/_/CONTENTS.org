@@ -5470,6 +5470,13 @@ the 2,622 households both covers hold, =AGSEC1='s date equals =gsec1='s on all 2
 both record one.  Both =Onset= values are under 12 months.  /The 2 kept rows carry NaN
 =weight= and zero =panel_weight=/ (=hwgt_W5=), so no weighted statistic moves.
 
+The household cover also stays primary when its recorded pair has a blank
+interview month: an agreeing agricultural pair must not fill that date.
+The GH #1045 internal Gregorian check is only on the admitted =GSEC16.h16q02a=
+shock month; it does not send either cover through the public date parser.
+The month diagnostic is a wave audit, not a new date, imputation or =Derivation=
+field in =shocks=.
+
 * Seven-wave plot-input compiler runtime checkpoint (GH #1287, 2026-10-31)
 
 The unchanged =plot_inputs= country compiler ran through its actual Make target
@@ -5982,6 +5989,16 @@ Its alternate sample path has the same declared bytes.
 The country compiler keeps dates without a derivation key and carries each
 wave's parse report so the diagnostics are available on warm reads.
 
+** 2026-12-06 -- Internal shock month in 2013-14 (GH #1045)
+
+Only the =h16q02a= operand in 2013-14 =shocks= uses this calendar audit.
+The old full-month =%B= admission remains in place, and the parser audits the resulting month number, not the reported year.
+The inner =HHID= join to this wave's =GSEC1= cover and the signed =Onset= in elapsed months are unchanged.
+A blank month on either side leaves =Onset= blank and does not erase the separately reported =Year=.
+The first-of-month anchors stay internal and do not yield a date, imputation, or =Derivation= in =shocks=.
+The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
+Nothing changes in 2015-16 or the public =interview_date= producer.
+
 
 * Uganda plot_features: qualified fixed-STORAGE compiler/consumer checkpoint
 
@@ -6490,3 +6507,80 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   code 15 (self-employment) in 545.  Both remain distinct and in their native ranks.
   The existing read-time set changes on 564 records, of which 207 had no served
   strategy before.  Row eligibility and the separately tracked #1734 folds do not change.
+
+* 2026-12-07 -- 2018-19 shock month admission (GH #1045)
+
+The stock shock producer admits a nonmissing =s16q02y= and excludes numeric
+year =1=. Its correction =replace(20018, 2018)= executes on the entire
+shock frame, not only on the year column.
+An invented nonyear numeric sentinel pins that behavior without claiming
+that such a value occurs outside the year field in the survey.
+The own =Data/GSEC1= cover is restricted on lowercase =hhid= before parsing
+its numeric year and month. Its day is not a shock input.
+The stock inner merge and signed month difference are unchanged, including
+refusal on a matched blank endpoint.
+Only the already-admitted shock month is audited. No public date,
+day imputation or derivation is added.
+
+* 2026-12-07 -- 2019-20 shock month admission (GH #1045)
+
+=shocks= joins the =Data/HH/gsec1= cover's own character year and month on
+lowercase =hhid=, not the agricultural bridge or the day-precision
+=interview_date= table.
+The native producer keeps a recorded shock year, signed month offset and
+unmodified duration (including recorded zero).
+A missing month on an unmatched shock contributes no row; a matched blank
+endpoint still refuses at the old month-difference step, rather than serving
+an imputed month, a new null Onset, or a different subset.
+These are executable invented controls, not a finding about native incidence.
+The audit describes only admitted shock months before the cover merge and
+adds no public date, day imputation, or derivation.
+
+* 2026-12-07 -- 2009-10 shock month prefix (GH #1045)
+
+The stock month parser takes the first three characters of =h16q02a=
+before =%b=, not the later full-label =%B= gate.
+An annotation or alternate spelling with the same valid prefix can pass;
+leading whitespace or an invalid prefix can still refuse before merging.
+Invented matched empty or mixed numeric labels can instead reach the old
+missing-period failure. None of these controls establishes native incidence.
+The uppercase =HHID= join uses the cover's =h1bq2c= year and =h1bq2b=
+month, removing missing assembled dates before joining.
+The admitted numeric month alone is audited. The cover day, inferred
+Year, signed Onset, Duration and public schema are unchanged.
+
+* 2026-12-07 -- 2010-11 inferred shock year (GH #1045)
+
+The shock questionnaire records an onset month but not a year or day.
+=shocks.Year= comes from =shock_yr=, which uses the recorded duration and
+the cover's year and month after the uppercase =HHID= join.
+The producer removes cover rows without an assembled month before joining,
+but does not collapse a duplicate dated cover.
+The code comment "suppose onset must >= duration" is not an invariant.
+An invented 13-month case can yield =Onset= of -1, and an exactly-12-month
+case can yield 11. This does not establish a native duration above 12.
+Source-free characterization does not change the year heuristic or serve
+a day, new public field, or audit report.
+
+The separately scoped internal-month step audits the admitted numeric
+=h16q02a= month before the cover merge.
+It leaves the original =%B= gate, inferred year, cover filter, and offset
+arithmetic unchanged and adds no public day, date, or derivation.
+
+* 2026-12-07 -- 2011-12 shock month and matched cover (GH #1045)
+
+This wave admits full month labels using =%B=, unlike the 2009-10 =%b=
+prefix route.
+Unlike 2009-10 and 2010-11, it does not drop missing assembled cover dates
+before the uppercase =HHID= inner join.
+A matched cover without a year or month still refuses at the period
+difference, even when a duplicate cover has a valid date.
+An unmatched shock drops from a mixed cohort; an entirely unmatched
+cohort instead reaches the old empty =shock_year= assignment failure.
+These are invented controls, not a claim about native incidence.
+Only the admitted numeric =h16q02a= is audited, before assembling the
+cover date.
+The report belongs to 2011-12 =shocks=; the separate public =interview_date=
+producer and the inferred =Year=, signed =Onset= and recorded =Duration=
+are unchanged.
+The internal month anchors do not create a public day, date, or derivation.

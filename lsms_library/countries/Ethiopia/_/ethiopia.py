@@ -2614,7 +2614,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                   + intercrop[c['ic_field_id']].apply(format_id).astype(str))
         flag = pd.to_numeric(intercrop[c['ic_flag']], errors='coerce').astype('Int64')
         icb = pd.Series(pd.NA, index=intercrop.index, dtype='boolean')
-        icb = icb.mask(flag == 1, False).mask(flag == 2, True)
+        # An unknown comparison must not mask the result (GH #1923).
+        icb = icb.mask((flag == 1).fillna(False), False)
+        icb = icb.mask((flag == 2).fillna(False), True)
         ic_df = pd.DataFrame({'plot_id': ic_pid.values, 'intercropped': icb.values}) \
             .dropna(subset=['plot_id']).drop_duplicates('plot_id')
         out = out.merge(ic_df, on='plot_id', how='left')

@@ -8,6 +8,7 @@ parse report across a FRESH process for a YAML-path and a script-path table.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -410,6 +411,44 @@ def _calendar_tables_in_data_info() -> set[str]:
             if isinstance(meta, dict) and meta.get("type") in CALENDAR_TYPES}
 
 
+def _script_parser_calls(src):
+    """Find direct and statically imported aliases of the parser entry points."""
+    names = {"parse_datetime", "assign_datetime"}
+    if not any(name in src for name in names):
+        return []
+    tree = ast.parse(src)
+    aliases = {name: name for name in names}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name in names:
+                    aliases[alias.asname or alias.name] = alias.name
+    calls = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            entry = (aliases.get(func.id) if isinstance(func, ast.Name)
+                     else func.attr if isinstance(func, ast.Attribute) and func.attr in names
+                     else None)
+            if entry:
+                calls.append((entry, node))
+    return calls
+
+
+def _assert_internal_script_call(calls, key, operands):
+    country, wave, table = key
+    assert len(calls) == len(operands)
+    seen = []
+    for entry, call in calls:
+        assert entry == "parse_datetime"
+        values = {kw.arg: kw.value.value for kw in call.keywords
+                  if isinstance(kw.value, ast.Constant)}
+        assert {k: values.get(k) for k in ("country", "wave", "table", "kind")} == {
+            "country": country, "wave": wave, "table": table, "kind": "month"}
+        seen.append(values.get("column"))
+    assert sorted(seen) == sorted(operands)
+
+
 class TestScopedTag:
     def test_tables_list_equals_the_calendar_columns_in_data_info(self):
         assert set(CALENDAR_TABLES) == _calendar_tables_in_data_info()
@@ -424,7 +463,8 @@ class TestScopedTag:
 
     def test_every_spec_and_script_call_is_on_the_tables_list(self):
         """The exclusion is safe only if no table OFF the list uses the parser:
-        such a table's parquet would depend on code its fingerprint omits."""
+        except for exact consumers of an explicit internal-operand digest.
+        Otherwise the parquet would depend on code its fingerprint omits."""
         roots = REPO / "lsms_library" / "countries"
         offenders = []
         for p in roots.glob("*/*/_/data_info.yml"):
@@ -446,9 +486,34 @@ class TestScopedTag:
             roots / "Malawi/_/_malawi_interview_dates.py":
                 ("interview_date", "parsed_interview_dates"),
         }
+        internal = {
+            roots / c / w / "_" / f"{t}.py": ((c, w, t), operands)
+            for (c, w, t), operands in DP._INTERNAL_MONTH_OPERANDS.items()
+        }
+        assert DP._INTERNAL_MONTH_OPERANDS == {
+            ("Uganda", "2009-10", "shocks"): ("h16q02a",),
+            ("Uganda", "2010-11", "shocks"): ("h16q02a",),
+            ("Uganda", "2011-12", "shocks"): ("h16q02a",),
+            ("Uganda", "2013-14", "shocks"): ("h16q02a",),
+            ("Uganda", "2015-16", "shocks"): ("h16q02a",),
+            ("Uganda", "2018-19", "shocks"): ("s16q02a",),
+            ("Uganda", "2019-20", "shocks"): ("s16q02a",),
+        }
+        assert set(internal) <= set(modules)
         for p in modules:
             src = p.read_text(errors="ignore")
-            if ("parse_datetime(" not in src and "assign_datetime(" not in src) \
+            calls = _script_parser_calls(src)
+            if p in internal:
+                _assert_internal_script_call(calls, *internal[p])
+                continue
+            # An allowed calendar-table filename is not another permission
+            # to identify the call as this noncalendar consumer.
+            if any(kw.arg == "table" and isinstance(kw.value, ast.Constant)
+                   and kw.value.value == "shocks"
+                   for _, call in calls for kw in call.keywords):
+                offenders.append(str(p))
+                continue
+            if (not calls and "parse_datetime(" not in src and "assign_datetime(" not in src) \
                     or p.stem in CALENDAR_TABLES:
                 continue
             if p not in scoped_helpers:
@@ -459,7 +524,6 @@ class TestScopedTag:
             # The country-local helper is shared by the five-wave migration,
             # but only the per-wave interview_date hooks may call its parser.
             # Keep this exception tied to the callers, not the helper's name.
-            import ast
             callers = []
             for consumer in modules:
                 body = consumer.read_text(errors="ignore")
@@ -504,6 +568,105 @@ class TestScopedTag:
         R.clear_caches()
         moved = {t for t in tables if before[t] != after[t]}
         assert moved == set(CALENDAR_TABLES), moved
+
+    def test_internal_operand_guard_does_not_admit_other_waves_or_public_dates(self):
+        src = (
+            "from lsms_library.datetime_parse import parse_datetime as operand\n"
+            "operand(month, country='Uganda', wave='2013-14', table='shocks', "
+            "column='h16q02a', kind='month')\n"
+        )
+        key, fields = ("Uganda", "2013-14", "shocks"), ("h16q02a",)
+        _assert_internal_script_call(_script_parser_calls(src), key, fields)
+        for altered in (src.replace("2013-14", "2015-16"),
+                        src.replace("kind='month'", "kind='date'"),
+                        src.replace("h16q02a", "Year")):
+            assert _script_parser_calls(altered)
+            with pytest.raises(AssertionError):
+                _assert_internal_script_call(_script_parser_calls(altered), key, fields)
+        assert DP.internal_month_operand_fingerprint(*key)
+        w09 = ("Uganda", "2009-10", "shocks")
+        _assert_internal_script_call(_script_parser_calls(src.replace("2013-14", "2009-10")),
+                                     w09, fields)
+        assert DP.internal_month_operand_fingerprint(*w09)
+        w10 = ("Uganda", "2010-11", "shocks")
+        _assert_internal_script_call(_script_parser_calls(src.replace("2013-14", "2010-11")),
+                                     w10, fields)
+        assert DP.internal_month_operand_fingerprint(*w10)
+        w11 = ("Uganda", "2011-12", "shocks")
+        _assert_internal_script_call(_script_parser_calls(src.replace("2013-14", "2011-12")),
+                                     w11, fields)
+        assert DP.internal_month_operand_fingerprint(*w11)
+        w15 = ("Uganda", "2015-16", "shocks")
+        _assert_internal_script_call(_script_parser_calls(src.replace("2013-14", "2015-16")),
+                                     w15, fields)
+        assert DP.internal_month_operand_fingerprint(*w15)
+        w19 = ("Uganda", "2019-20", "shocks")
+        w19_src = src.replace("2013-14", "2019-20").replace("h16q02a", "s16q02a")
+        _assert_internal_script_call(_script_parser_calls(w19_src), w19, ("s16q02a",))
+        assert DP.internal_month_operand_fingerprint(*w19)
+        w18 = ("Uganda", "2018-19", "shocks")
+        _assert_internal_script_call(_script_parser_calls(w19_src.replace("2019-20", "2018-19")),
+                                     w18, ("s16q02a",))
+        assert DP.internal_month_operand_fingerprint(*w18)
+        for other in (("Uganda", "2005-06", "shocks"), ("Uganda", "2011-12", "sample"),
+                      ("Uganda", "2013-14", "sample"),
+                      ("Malawi", "2013-14", "shocks")):
+            assert DP.internal_month_operand_fingerprint(*other) is None
+
+    def test_parser_edit_moves_only_the_exact_shock_month_consumers(self, monkeypatch):
+        u, m = C.Country("Uganda", preload_panel_ids=False), C.Country("Malawi", preload_panel_ids=False)
+        entries = {
+            "w09_target": lambda: u["2009-10"]._input_hash("shocks"),
+            "w10_target": lambda: u["2010-11"]._input_hash("shocks"),
+            "target": lambda: u["2013-14"]._input_hash("shocks"),
+            "w15_target": lambda: u["2015-16"]._input_hash("shocks"),
+            "w18_target": lambda: u["2018-19"]._input_hash("shocks"),
+            "w19_target": lambda: u["2019-20"]._input_hash("shocks"),
+            "country": lambda: u._table_cache_hash("shocks", u.waves),
+            "w11_target": lambda: u["2011-12"]._input_hash("shocks"),
+            "w11_other_table": lambda: u["2011-12"]._input_hash("sample"),
+            "w09_other_table": lambda: u["2009-10"]._input_hash("sample"),
+            "w10_other_table": lambda: u["2010-11"]._input_hash("sample"),
+            "other_table": lambda: u["2013-14"]._input_hash("sample"),
+            "w15_other_table": lambda: u["2015-16"]._input_hash("sample"),
+            "w18_other_table": lambda: u["2018-19"]._input_hash("sample"),
+            "w19_other_table": lambda: u["2019-20"]._input_hash("sample"),
+            "other_country": lambda: m["2013-14"]._input_hash("shocks"),
+            "registered_shocks": lambda: R.build_transforms_fingerprint("shocks"),
+            "registered_dates": lambda: R.build_transforms_fingerprint("interview_date"),
+        }
+        # Literal output names can be found by the static script scanner.
+        # Do not let hash tests read any source or pre-existing output bytes.
+        hash_file = lt.cached_file_hash
+
+        def declared_only(path):
+            if Path(path).suffix.lower() in {".dta", ".sav", ".parquet"}:
+                return None
+            return hash_file(path)
+
+        read_norm = R._norm
+
+        def parser_edit(fn):
+            return read_norm(fn) + ("#operand-probe" if fn is DP.parse_datetime else "")
+
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(C, "cached_file_hash", declared_only)
+                patch.setattr(lt, "cached_file_hash", declared_only)
+                R.clear_caches()
+                before = {k: v() for k, v in entries.items()}
+                patch.setattr(R, "_norm", parser_edit)
+                R.build_transforms_fingerprint.cache_clear()
+                R.explicit_build_dependency_fingerprint.cache_clear()
+                after = {k: v() for k, v in entries.items()}
+        finally:
+            R.clear_caches()
+        assert all(before.values()) and all(after.values())
+        assert {k for k in entries if before[k] != after[k]} == {
+            "w09_target", "w10_target", "w11_target", "target", "w15_target",
+            "w18_target", "w19_target",
+            "country", "registered_dates",
+        }
 
     def test_grab_data_does_not_fold_the_parser(self):
         seen, parts = set(), []

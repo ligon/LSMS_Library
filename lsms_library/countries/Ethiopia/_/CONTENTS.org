@@ -2387,6 +2387,13 @@ does not identify fielded eligibility or explain the short §9 release.
   supplies no harvest branch for zero or multiple valid links, and does
   not equate Q3's window to Q2's production period or the §9 season.
 
+*W1 mixed-stand flag (GH #1923).*  The §3 fallback uses the exact existing
+holder-parcel-field match.  Code 1 gives =False=, code 2 gives =True=, and
+a blank remains unknown rather than =True=.  The 2026-12-06 replay of the
+previous compiler found 163 §9 crop rows affected by the blank recode.
+This correction does not assign an unlinked field or change §9 harvest
+quantity, §11/§12 sale attachment, or the §12 Q3 trace-only policy.
+
 *Pre-existing, found while doing this, NOT changed:*
 - The §11 path sums its (holder, crop) values with a bare =.sum()=, so an
   all-blank group is served =Value_sold= 0 on a single plot: 46 / 9 / 0 /
@@ -3067,6 +3074,35 @@ sold units. Matching their unit vocabulary is not a same-release
 crop-by-sold-unit lookup or positive-sale coverage check. Preserve size codes,
 physical state, sale and harvest as distinct operands. This comparison
 applies no factor to sales. No default, quantity or price changes here.
+**** Held ESS3 positive-quantity and sold-unit comparison (2026-12-06)
+
+The held ESS3 v03 food recall, two sold-quantity modules, and their two released Stata factor lookups were checked separately.
+Food rows must have an affirmative seven-day item screen and a positive quantity in the named channel.
+Q2 is total consumption across sources, not the Q5 own-production portion.
+Sales need each section's own affirmative sold flag and positive sold quantity.
+No section 9 harvest unit was used as a sold unit.
+The table counts records within each channel, not households or joint transactions.
+
+| Channel | Own unit field | Affirmative positive rows | Unique positive national factor key | Also exact unit-label agreement |
+|---------+----------------+---------------------------+-------------------------------------+---------------------------------|
+| Food purchases (Q3) | =hh_s5aq03_b= | 52,997 | 50,228 | 42,329 |
+| Total food consumed (Q2) | =hh_s5aq02_b= | 66,962 | 63,596 | 53,129 |
+| Food from own production (Q5) | =hh_s5aq05_b= | 11,457 | 10,939 | 8,836 |
+| Crop sold (section 11) | =ph_s11q03_b= | 1,986 | 1,894 | 1,888 |
+| Crop sold (section 12) | =ph_s12q0b= | 2,631 | 2,189 | 1,949 |
+
+The factor checks use =item_cd_cf= for food and =crop_code= for crops, never a cross-file equality of commodity codes.
+Unit-label agreement allows case folding and removal of an echoed copy of the native numeric code, not renaming or collapsing sizes.
+For example, reported unit 172 says Sini Large in the food module and Sini Medium in the factor lookup, despite an exact numeric factor-key hit.
+Other disagreements include spelling, unmatched aliases and encoding artifacts, so a label mismatch is not always a physical difference.
+
+Among positive purchases, 61 commodity-name and native-unit cells overlap with section 11 sales and 27 with section 12 sales.
+Requiring each side's own factor, unit label, and item or crop checks leaves 59 and 23 cells, respectively.
+These are diagnostic cells at commodity and unit grain, not household links and not a claim of physical-state equivalence.
+None has producer evidence that the food and sold crop were reported in the same physical state, so the result is zero confirmed pairs, not zero possible pairs.
+Keep raw and processed states separate and do not fold Enset, Bula or Kocho by name or code.
+To progress [[https://github.com/ligon/LSMS_Library/issues/833][GH #833]], obtain a producer instrument, crosswalk, or correction that identifies the physical state of both the consumed commodity and sold crop for a named native unit.
+No conversions were applied and no API behavior changed.
 
 ** _/food_acquired.py lacks the id_walk that _/crop_production.py has
 

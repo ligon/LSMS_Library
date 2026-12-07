@@ -125,6 +125,41 @@ def _obs(df):
     return df.index.get_level_values("production_obs").tolist()
 
 
+def _w1_stand_inputs():
+    harvest = _harvest([("HH", "1", 1, field, 7, field, float(field))
+                        for field in range(1, 6)])
+    roster = harvest.loc[:3, ["holder_id", "parcel_id", "field_id"]].copy()
+    roster["stand"] = pd.array([1, 2, 3, pd.NA], dtype="Int64")
+    colmap = dict(W13, ic_holder_id="holder_id", ic_parcel_id="parcel_id",
+                  ic_field_id="field_id", ic_flag="stand")
+    return harvest, roster, colmap
+
+
+def test_w1_section3_keeps_blank_mixed_stand_missing(eth):
+    harvest, roster, colmap = _w1_stand_inputs()
+    frame = eth.crop_production_for_wave(
+        "2011-12", harvest, None, _sale(), colmap, intercrop=roster)
+    without_stand = eth.crop_production_for_wave(
+        "2011-12", harvest, None, _sale(), colmap)
+
+    assert frame.index.get_level_values("plot_id").tolist() == [
+        f"1_1_{field}" for field in range(1, 6)]
+    expected = pd.Series([False, True, pd.NA, pd.NA, pd.NA],
+                         index=frame.index, name="intercropped", dtype="boolean")
+    pd.testing.assert_series_equal(frame["intercropped"], expected)
+    pd.testing.assert_frame_equal(frame.drop(columns="intercropped"),
+                                  without_stand.drop(columns="intercropped"))
+    assert frame.attrs == without_stand.attrs
+
+
+def test_w1_section3_still_requires_declared_flag_column(eth):
+    harvest, roster, colmap = _w1_stand_inputs()
+    with pytest.raises(KeyError, match="stand"):
+        eth.crop_production_for_wave(
+            "2011-12", harvest, None, _sale(), colmap,
+            intercrop=roster.drop(columns="stand"))
+
+
 def test_folded_codes_are_two_lines_named_by_their_codes(eth):
     """56 KALE and 69 SPINACH both read 'Leafy Greens'; both are served."""
     df = _build(eth, _harvest([("H", "1", 1, 1, 56, 1, 2.0), ("H", "1", 1, 1, 69, 2, 3.0)]))

@@ -4488,3 +4488,64 @@ Ledger: =.coder/ledger/824-burkina-2014-emc-crops.md=.
 are not zero producers; the release is not called nationally complete), and the passage
 codes.  Nigeria's other-buyer sales (GH #824 (b)) stay documentation only
 (=docs/guide/feature.md=).
+
+* 2026-12-06 -- GH #1696: s16a parcel inputs beside the s16b household rows
+
+The two EHCVM waves now read their own Section 16A input blocks from the same file that supplies =plot_features=, with =s16aq02= / =s16aq03= on its actual parcel key and its wave-specific household formatter.
+In 2021-22 this is the held =Data/Panel/= source, not the 6277 Cross_Section or any newer Panel release.
+The existing s16b used, purchased and gifted reports keep their own independent answers, units and quantities and get =plot_id='Farm-level'=.
+Never allocate the household amounts to individual plots or sum the two grains.
+No 2014 input source is added.
+
+=Manure?=, =Inorganic Fertilizer?= and =Phytosanitary products?= carry their own recorded Boolean =Applied=, including No, and no amount.
+A blank use answer does not remove other answers on the same parcel.
+The amount rows keep recorded zeros, use each quantity field's own accompanying unit, and leave =Applied= missing.
+The 2021-22 Q24a value =9999= is unknown, so it supplies no amount row even if an accompanying Q24b unit was recorded.
+Q24b's unlabelled 2021-22 code 11 stays =Unknown [Burkina_Faso 2021-22 s16aq24b=11]= where the amount is measured.
+Panel =Manure?= rows also keep their own principal acquisition response in the optional string =s16aq23=, including =Unknown [Burkina_Faso 2021-22 s16aq23=6]=.
+The source field is not a purchase variable or an operand for conversion.
+
+The two manure-unit Q24b cards name sack sizes without their masses and differ at code 9.
+Do not borrow a manure sack mass from the Mali card or a s16b household field.
+The 2021-22 Q29a2-d2 fertilizer unit fields do state 25, 50 and 100 kg for certain sacks and therefore retain those stated masses in the served labels.
+Generic sacks do not acquire a mass.
+The pre-existing 2018-19 DAP fold and the 2021-22 literal DAP catch-all and recorded nitrogen basis do not change.
+
+The independent held-source slot receipt, before implementation, counted 37,301 use answers and 39,041 measured amounts (22,236 zero) for 2018-19 and 22,048 answers and 27,566 measured amounts (17,132 zero) for 2021-22 Panel.
+Panel has 545 affirmative Q22 answers without a measured amount, 129 measured code-11 manure units, and 17 observed unlabelled Q23 code-6 responses, all linked to actual Q22 Yes answers.
+These are source counts, not a native candidate build or an API comparison.
+The original author controls used invented sources.
+See =.coder/ledger/1696-burkina-s16a-parcel-inputs.md=.
+
+** Independent public replay and local source-column dtypes (2026-12-06)
+
+The bounded public replay of held 2018-19 and 2021-22 Panel agricultural inputs passed through Country and singleton Feature, cold and fresh warm.
+All 161,056 candidate plot-input rows and 19,784 served plot keys matched the actual Sample and had a recorded =v=.
+The separate Cross_Section dependencies used to build Sample do not extend the agricultural input scope or establish 6277 v02 coverage.
+
+All 35,100 existing =Farm-level= rows retain their values, keys, missingness, product mass and nitrogen.
+The four optional Burkina-only source fields have different public dtypes in =plot_inputs=.
+=grappe= and =menage= now use nullable =Int16=, while =vague= and =s16bq01= use nullable =Int8=, replacing =float64=.
+Parcel rows have no corresponding household source values, and the nullable columns preserve those structural missing values without casting the household codes to floats.
+The two arms match after a reversible comparison cast, not in physical dtype.
+Consumers with fixed pandas, NumPy or Arrow dtypes can observe the change even when selecting only =Farm-level= rows.
+
+This check does not enable parcel rates by default.
+The explicit =on='plot'= route and Panel-only agricultural scope remain unchanged.
+
+* 2026-12-07 -- Asset labels keep items distinct; coarse values are opt-in (GH #1710)
+
+The stock Section 12 cards each define 45 items in EHCVM 2018-19 and 2021-22.
+The latter refers to the [[https://microdata.worldbank.org/catalog/6224/variable/F23/V953?name=s12q01][6224 Panel card]], not the still-missing 6277 Cross_Section assets.
+The [[https://microdata.worldbank.org/catalog/4290/variable/F35/V1102?name=s12q01][4290 card]] does not qualify code 25 as movable, whereas the 6224 card does.
+Those two labels remain distinct; matching numeric codes are not an item crosswalk.
+A dining table and its chairs are one card response, not two; a tablet and a computer are separate responses even if the same household reports both.
+
+Default =assets()= names items without combining their quantities, ages, values or purchase prices.
+=assets(labels='Aggregate')= uses the former coarse buckets for mapped items and returns only =Value= (and currency if requested).
+The old asset maps do not name the 26 EMC 2014 codes 201-226, or bucket the recreational boat response (EHCVM code 40; no retained payload in the measured scope).
+These identities stay verbatim; if present in an Aggregate request, they are not pooled into a guessed bucket.
+The normal unmatched-label warning and =attrs['labels_unmatched']= disclose them, and =LSMS_LABELS_STRICT=1= makes the unmatched request fail.
+This is not a change to any asset source, household ID, survey weight, or the library-wide collision warning.
+
+Ledger: =.coder/ledger/1710-burkina-asset-labels.md=.

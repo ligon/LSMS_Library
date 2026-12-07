@@ -66,7 +66,7 @@ from .local_tools import (
 )
 from .paths import data_root, countries_root
 from .yaml_utils import load_yaml
-from .currency import attach_currency, is_monetary_table
+from .currency import CURRENCY_LEVEL, attach_currency, is_monetary_table
 # Safe at module level: transformations imports only local_tools /
 # build_transforms / cfe, never country -- so there is no cycle -- and
 # lsms_library/__init__.py imports it anyway.  The other `transformations`
@@ -83,6 +83,7 @@ from .datetime_parse import (
     DatetimeCoercionWarning, DatetimeAmbiguityWarning, DatetimeParseWarning,  # noqa: F401  (re-exported)
     DatetimeParseError, DatetimeStringAtReadWarning, datetime_reports,       # noqa: F401
     _DATETIME_LEDGER, _YEAR_LAST_DATE, apply_datetime_specs, is_datetime_spec,
+    internal_month_operand_fingerprint,
     replay_datetime_audit, spec_source_vars, wave_datetime_audit,
 )
 from .null_index_audit import check_index_levels
@@ -1883,6 +1884,12 @@ class Wave:
             for ref in sorted(set(scan_script_data_refs(script))):
                 data_path = Path(os.path.normpath(self.file_path / "Data" / ref))
                 parts.append("sref:" + source_fingerprint(data_path))
+            # GH #1045: an internal month need not declare a public date
+            # column or make every country's shocks depend on the parser.
+            internal_month = internal_month_operand_fingerprint(
+                self.country.name, self.year, table)
+            if internal_month is not None:
+                parts.append(internal_month)
 
         # Every build module in the wave + country _/ dirs contributes to the
         # parquet via DYNAMIC dispatch (out-of-process scripts, df_edit hooks,
@@ -4806,6 +4813,93 @@ class Country:
         if unmatched_report is not None:
             # After the attrs copy, or the groupby path would overwrite it.
             result.attrs['labels_unmatched'] = unmatched_report
+        return result
+
+    def _aggregate_asset_labels(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Return the Value-only asset view at the requested coarse label grain."""
+        from .feature import _ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands
+
+        columns = list(_ADDITIVE_MEASURE_COLUMNS['assets'])
+        currency_column = CURRENCY_LEVEL in df.columns
+        kept = columns + ([CURRENCY_LEVEL] if currency_column else [])
+        if not len(df):
+            # A served zero-row answer does not need a crosswalk or new data.
+            result = df.reindex(columns=kept)
+            for column in columns:
+                if column not in df.columns:
+                    result[column] = pd.Series(index=df.index, dtype="Float64")
+            result.attrs = dict(df.attrs)
+            return result
+
+        names = df.index.names
+        if 'j' not in names or None in names or len(set(names)) != len(names):
+            raise KeyError("Cannot aggregate asset labels without a named 'j' index")
+        if 'Value' not in df.columns:
+            required = _required_scheme_columns(self._materialization_entry('assets'))
+            if 'Value' in required:
+                raise KeyError(
+                    f"{self.name}/assets: required column 'Value' is missing from the result")
+            raise LabelUnavailableError(
+                f"{self.name}/assets: labels='Aggregate' requires a 'Value' column, "
+                "which this result does not provide")
+        table = (self.categorical_mapping or {}).get('harmonize_assets')
+        if table is None:
+            raise LabelUnavailableError(
+                f"No asset label table ('harmonize_assets') on {self.name!r}")
+        if 'Preferred Label' not in table.columns:
+            raise KeyError(f"Asset label table on {self.name!r} has no 'Preferred Label' column")
+        target = 'Aggregate Label' if 'Aggregate Label' in table.columns else 'Aggregate'
+        if target not in table.columns:
+            raise LabelUnavailableError(
+                f"Asset label table on {self.name!r} has no 'Aggregate Label' column")
+
+        # Key on the served Preferred label, not on an original survey label
+        # no longer present at this read-path stage (ledger #1710, sec. 4).
+        rdict: dict[str, str] = {}
+        for preferred, aggregate in table[['Preferred Label', target]].dropna().itertuples(
+                index=False, name=None):
+            if not str(preferred).strip() or not str(aggregate).strip():
+                continue
+            if not isinstance(preferred, str) or not isinstance(aggregate, str):
+                raise ValueError(f"Asset label table on {self.name!r} requires text labels")
+            if preferred in rdict and rdict[preferred] != aggregate:
+                raise ValueError(
+                    f"Conflicting Aggregate labels for {preferred!r} on {self.name!r}")
+            rdict[preferred] = aggregate
+        if not rdict:
+            raise LabelUnavailableError(
+                f"Asset label table on {self.name!r} has no usable Aggregate labels")
+
+        j_values = df.index.get_level_values('j')
+        seen = set(j_values.dropna().unique())
+        targets = {rdict[label] for label in seen if label in rdict}
+        if targets.intersection(seen.difference(rdict)):
+            # Food's pass-through policy cannot make this collision safe: a
+            # single j would describe two different concepts on this axis.
+            raise ValueError(
+                f"An unmapped asset label on {self.name!r} also names an Aggregate group")
+        unmatched = _audit_label_pass_through(
+            j_values, rdict, country=self.name, labels='Aggregate', column=target)
+
+        # Only Value is additive. Do not present a selected item Age, Quantity
+        # or Purchase Price as if it described the bucket (ledger #1710, sec. 5).
+        if currency_column and CURRENCY_LEVEL in names:
+            raise ValueError("Aggregate assets cannot carry currency as both a column and an index")
+        result = df[kept].rename(index=rdict, level='j')
+        if currency_column:
+            result = result.set_index(CURRENCY_LEVEL, append=True)
+        if not result.index.is_unique:
+            result = _numeric_additive_operands(result, columns, 'Aggregate assets')
+            result = result.groupby(level=list(result.index.names), dropna=False,
+                                    sort=False, observed=True).sum(min_count=1)
+        if currency_column:
+            result = result.reset_index(CURRENCY_LEVEL)
+            if not result.index.is_unique:
+                raise ValueError("Aggregate assets cannot combine currencies on the same key")
+            result = result[kept]
+        result.attrs = dict(df.attrs)
+        if unmatched is not None:
+            result.attrs['labels_unmatched'] = unmatched
         return result
 
     def _finalize_result(self, df: Any, scheme_entry: dict[str, Any], method_name: str,
@@ -9150,23 +9244,24 @@ class Country:
                 _assert_label_targets_present(result, map_labels,
                                               country=self.name, table=name)
                 def _finish_legacy_result(value):
-                    # Apply relabeling to any table with a j index level
-                    if (isinstance(value, pd.DataFrame) and not value.empty
-                            and 'j' in (value.index.names or [])):
-                        reagg = name in {'food_expenditures', 'food_quantities'}
-                        value = self._relabel_j(value, j_labels, reaggregate=reagg)
-                        if name == 'community_prices' and self.name == 'Mali':
-                            # An all-wave parquet also has the s05-only column
-                            # on older rows, where it is entirely missing.
-                            # Keep historical subset reads independent of cache
-                            # coverage, without changing the stored parquet.
-                            if (waves is not None and '2018-19' not in waves
-                                    and 'SourceProductCode' in value
-                                    and value['SourceProductCode'].isna().all()):
-                                value = value.drop(columns='SourceProductCode')
-                            if (j_labels is not None
-                                    and j_labels.removesuffix(' Label') != 'Preferred'):
-                                value = _preserve_mali_s05_variety(value)
+                    if isinstance(value, pd.DataFrame):
+                        if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
+                            value = self._aggregate_asset_labels(value)
+                        elif not value.empty and 'j' in (value.index.names or []):
+                            reagg = name in {'food_expenditures', 'food_quantities'}
+                            value = self._relabel_j(value, j_labels, reaggregate=reagg)
+                            if name == 'community_prices' and self.name == 'Mali':
+                                # An all-wave parquet also has the s05-only column
+                                # on older rows, where it is entirely missing.
+                                # Keep historical subset reads independent of cache
+                                # coverage, without changing the stored parquet.
+                                if (waves is not None and '2018-19' not in waves
+                                        and 'SourceProductCode' in value
+                                        and value['SourceProductCode'].isna().all()):
+                                    value = value.drop(columns='SourceProductCode')
+                                if (j_labels is not None
+                                        and j_labels.removesuffix(' Label') != 'Preferred'):
+                                    value = _preserve_mali_s05_variety(value)
                     if market is not None and isinstance(value, pd.DataFrame) and not value.empty:
                         value = self._add_market_index(value, column=market, table=name)
                     if numeraire is not None and isinstance(value, pd.DataFrame) and not value.empty:
@@ -9245,6 +9340,18 @@ class Country:
                 "    the mapping table is MALFORMED (no ``Preferred Label``, or\n",
                 "    no key column left), which stays loud.\n",
             ]
+            if name == 'assets':
+                doc_parts.append(
+                    "    For assets, ``labels='Aggregate'`` instead uses the\n"
+                    "    ``harmonize_assets`` table. It sums only ``Value`` by\n"
+                    "    the aggregate key and retains currency metadata. The\n"
+                    "    view omits item-level fields such as Quantity, Age and\n"
+                    "    Purchase Price. Use the default view for item detail.\n"
+                    "    A zero-row answer keeps its empty index and currency\n"
+                    "    without requiring curation. Otherwise, missing\n"
+                    "    aggregate labels or an unavailable Value make the\n"
+                    "    request unavailable. A missing required Value is a\n"
+                    "    structural error.\n")
             if name in {'food_prices', 'food_quantities'}:
                 if name == 'food_prices':
                     doc_parts.append(

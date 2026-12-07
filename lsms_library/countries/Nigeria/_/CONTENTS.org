@@ -125,6 +125,32 @@ does --- was rejected here because it fabricates a number no respondent
 reported and would silently move =food_expenditures=.  Worth revisiting as its
 own issue.
 
+**** W4 only: opt-in seven-day own-production and gifts/other quantities (GH #1840)
+
+Call =Country('Nigeria').food_own_gift_7d()= for 2018Q3 and 2019Q1, or pass =waves=['2018Q3']= or =waves=['2019Q1']=.
+This is consumption from Q6a (own production) and Q7a (gifts AND other sources), not the sum of all sources and not a generic =period= conversion.
+It uses each visit's Q2 unit and size and, when usable, Q2 survey Kg/L factor. Q2 total only checks the source amounts and never fills them.
+Q1 Yes is an item screen, not evidence of household exposure or a count of independently asked questions.
+Both W4 source files and their operand headers must be usable to build the physical wave from cold, even for a one-quarter selection.
+Both logical visits use one explicit 2018-19 Make target and one managed wave parquet.
+An uncached ordinary Country call also uses the existing all-wave Nigeria =sample()= to attach clusters, even for a one-quarter selection (GH #1897).
+Older and newer visits do not declare this view, and an older-quarter-only request is empty.
+=Feature('food_own_gift_7d')= assembles only Nigeria's declared view. The ordinary Country and Feature period behavior stays unchanged.
+
+The W4 two-release census found 94,609 PP and 95,400 PH Q1 Yes rows.
+Both channel amounts were recorded as positive or zero on those rows, and both were blank on every Q1 No.
+No nonaffirmative positives, repeated affirmative household-item keys, or sums exceeding Q2 were observed.
+Native quantity remains usable where the metric factor is missing: 150 PP / 113 PH positive own amounts and 99 PP / 47 PH positive gifts/other amounts lack a factor.
+Two affirmative PH records without a Q2 unit report zero in both channels, not a blank amount and not a metric zero.
+On the opt-in view, the recorded zero stays zero. A blank or invalid channel stays missing and carries =QuantityStatus=, not an invented zero.
+=UnitStatus=, =MetricStatus=, =FactorStatus=, =TotalStatus=, =ItemStatus=, the native =Operand= and =RecallDays= are stored as columns, not just transient attributes.
+A genuinely blank Q2 unit stays =Unknown=.
+An unrecognized recorded unit keeps its literal code qualified by quarter and native field, so a unit named only in the other quarter does not acquire that name here.
+No such unrecognized recorded unit was found in the held W4 census.
+A metric quantity is unavailable without a decoded unit and a positive finite recorded factor, even if the native amount is zero.
+A repeated affirmative source key or positive amount without Q1 Yes is refused rather than used to infer routing.
+No purchase quantity, expenditure, or imputation enters this table.
+
 **** DONE The window is on the row: a registered identity derivation (GH #881, 2026-11-03)
 
 Ruling @ligon 2026-11-03, option A.  Every =s='purchased'= row of both W4
@@ -3975,9 +4001,9 @@ in school in 2012-2013. Of 26,305 unique =(hhid, indiv)= rows:
 - Those 313 are EXACTLY the rows with non-null =s2aq9=. Of them, 175 are
   currently in school and 138 are not. There are 25,992 null attainment
   cells; this file is not a full-population attainment series.
-- This establishes the observed routing pattern, not every printed skip
-  instruction: the W2 household questionnaire blobs were unavailable in
-  the selected cache. The W1 left-school explanation is not adjudicated.
+- The released W2 rows establish the observed answer pattern, not the printed skip instructions.
+  The W2 household questionnaire blobs were unavailable in the selected cache.
+  This W2-only check did not adjudicate the W1 left-school explanation.
 
 The currently selected PH series and the separate PP education measurement
 must remain distinct. Both declared W2 PP education blobs (Stata and CSV)
@@ -4027,8 +4053,8 @@ script or the YAML block removes the PH quarter too.  Measured 2026-11-13
 | 2018Q3 | none | =pp_w4_household_quest.pdf=: sections 1, 3, 3B, 4A-4C, 5, 7A, 7B, 8, 9, 11 (PH prints "SECTION 2: EDUCATION") |
 | 2023Q3 | none | =ghs_panel_w5_pp_household_questionnaire.pdf=: sections 1, 1A-1E, 3-11, 16, no education for current members; the roster asks a LEAVER's education at departure (=s1q39b=) and as of now (=s1q39c=: 3,327 rows, every one =s1q4= = NO; red team delta review) (PH prints "SECTION 2: EDUCATION") |
 
-So W1 / W2 PP record attainment for every member aged 5+ -- far more than the
-served PH new-member blocks (643 / 313 rows) -- while W3-W5 PP do not ask it.
+The W1 and W2 PP exports carry many more attainment answers than their PH counterparts (643 and 313 PH answers, respectively).
+W3-W5 PP do not ask this question.
 The questionnaire text was read through a crude text-layer extraction of the
 held PDFs (the W2 PDFs did not extract).
 
@@ -4041,8 +4067,8 @@ held PDFs (the W2 PDFs did not extract).
   quarter; the PH entry is unchanged. Measured cold (burst job 41275807,
   =reports/nigeria/out/v1-f6361d068/=): 2010Q3 gains 17,116 rows, 2012Q3
   17,403 (no duplicate =(i, pid)=); 2011Q1's 643, 2013Q1's 313 and W3-W5 are
-  unchanged (0 values differ).  The PP and PH series are different questions
-  to different members and are not pooled.
+  unchanged (0 values differ).
+  The PP and PH measurements are not pooled.
 
   /Source-read clarification (2026-11-27, #1281)./ On current development,
   cold Country controls for all four W1/W2 visits used both configured
@@ -4078,6 +4104,17 @@ held PDFs (the W2 PDFs did not extract).
 - *W3-W5 PP are =correctly-empty=*: three rows in
   =.coder/coverage/absent_verdicts.csv= (D1, D2, C4; the evidence is the
   table above).  =latest.csv= is not regenerated here.
+
+** 2026-12-06 -- W1 post-harvest attainment is not limited to school leavers or new members (GH #1281)
+
+In the released W1 PH section 2A, =s2aq9= is "highest educational level completed" and =s2aq10= is the separate "highest qualification attained" question.
+Among the 643 rows with a non-null =s2aq9=, 274 are labelled YES to "are you presently in school" (=s2aq13=), and 158 are labelled NO to new household membership (=s2aq4=).
+Only 441 attainment answers are on rows labelled YES to all three items: new membership, age five or older (=s2aq1=), and ever attended school (=s2aq6=).
+These are exact observations of the released rows, not a reconstruction of the questionnaire's printed skip rules.
+
+The normal =Wave.individual_education()= getter uses the YAML block before considering the legacy PH-only script.
+The [[https://github.com/ligon/LSMS_Library/issues/1281][four-visit replay]] at =1123ff278a988= matched each visit's source keys, missing mask and labels through Wave, and retained exactly the non-null attainment rows through Country and singleton Feature.
+The PP and PH data remain separate.
 
 * 2026-10-30 -- Household roster actual runtime checkpoint (GH #1287)
 

@@ -401,5 +401,6 @@ shocks:
 
 
 
-# GH #1483: own s16b household inputs, native use=Oui; not parcel allocated.
+# GH #1483 and #1696: own s16b household inputs and s16a parcel inputs.
+# Household reports are never allocated to or summed with parcel reports.
 plot_inputs:

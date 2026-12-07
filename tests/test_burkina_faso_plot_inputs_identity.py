@@ -15,6 +15,7 @@ import pytest
 
 from lsms_library import Country, local_tools
 from lsms_library.paths import countries_root
+from tests.test_gh1696_burkina_s16a import wide_s16a
 
 
 # GH #1187 ruling (@ligon, 2026-11-03): the unlabelled 2018-19 slot 21 is
@@ -80,6 +81,9 @@ def _run_script(monkeypatch, codes, *, seed_override=None, purchased=False,
     written = []
 
     def source(filename, convert_categoricals=True, **kwargs):
+        if filename == '../Data/s16a_me_bfa2018.dta':
+            assert not convert_categoricals
+            return wide_s16a()
         assert Path(filename).name == 's16b_me_bfa2018.dta'
         return (labelled if convert_categoricals else numeric).copy()
 
@@ -147,7 +151,8 @@ def test_future_even_identical_native_key_repeat_fails_before_writing(monkeypatc
 
 def test_nonseed_missing_unit_and_native_fractional_payload_are_unchanged(monkeypatch):
     result = _run_script(monkeypatch, [3], missing_unit=True)
-    assert result.index.names == ['t', 'i', 'input', 'crop', 'u']
+    assert result.index.names == ['t', 'i', 'plot_id', 'input', 'crop', 'u']
+    assert set(result.index.get_level_values('plot_id')) == {'Farm-level'}
     assert result.index.get_level_values('input').tolist() == ['Urea']
     assert result.index.get_level_values('crop').tolist() == ['(not crop-specific)']
     # A blank unit is the missing-unit sentinel, not a minted label (GH #1118).
@@ -171,7 +176,8 @@ def test_every_real_native_line_and_full_payload_survives(actual_country):
     assert not raw[native_key].isna().any(axis=None)
     assert not raw.duplicated(native_key).any()
     assert len(raw) == 22877
-    actual = actual_country.plot_inputs(waves=['2018-19']).reset_index()
+    actual = (actual_country.plot_inputs(waves=['2018-19'])
+              .xs('Farm-level', level='plot_id').reset_index())
     assert len(actual) == len(raw)
     reverse_crops = {label: code for code, label in CROP_BY_CODE.items()}
     reverse_inputs = {label: code for code, label in INPUT_BY_CODE.items()}

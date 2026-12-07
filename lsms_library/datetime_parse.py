@@ -53,7 +53,9 @@ exclusion stops the ALL-scoped ``Wave.grab_data`` (which calls
 table in the corpus.  ``tests/test_gh1045_parse_datetime.py`` pins both, and
 pins ``CALENDAR_TABLES`` to the set of tables declaring a calendar type in
 ``lsms_library/data_info.yml`` -- so a new calendar column cannot be parsed
-here without its table re-warming on a parser edit.
+here without its table re-warming on a parser edit. A script parsing an
+internal month instead opts in by country, wave, table and operand on the
+wave hash route. That dependency is not a public calendar-table tag.
 """
 from __future__ import annotations
 
@@ -86,6 +88,29 @@ KINDS = ("date", "month", "year")
 #: Tables whose fingerprint folds this module.  Pinned by a test to the set of
 #: tables declaring a calendar ``type`` in ``lsms_library/data_info.yml``.
 CALENDAR_TABLES = ("interview_date",)
+
+#: Internal operands for script-path features with no public calendar column.
+#: Keep these at the exact country, logical wave and table, not CALENDAR_TABLES.
+_INTERNAL_MONTH_OPERANDS = {
+    ("Uganda", "2009-10", "shocks"): ("h16q02a",),
+    ("Uganda", "2010-11", "shocks"): ("h16q02a",),
+    ("Uganda", "2011-12", "shocks"): ("h16q02a",),
+    ("Uganda", "2013-14", "shocks"): ("h16q02a",),
+    ("Uganda", "2015-16", "shocks"): ("h16q02a",),
+    ("Uganda", "2018-19", "shocks"): ("s16q02a",),
+    ("Uganda", "2019-20", "shocks"): ("s16q02a",),
+}
+
+
+def internal_month_operand_fingerprint(country: str, wave: str, table: str) -> str | None:
+    """Optional dependency token for a script that parses an internal month."""
+    operands = _INTERNAL_MONTH_OPERANDS.get((country, wave, table))
+    if operands is None:
+        return None
+    from ._build_registry import explicit_build_dependency_fingerprint
+
+    digest = explicit_build_dependency_fingerprint(parse_datetime)
+    return "internal-calendar-month:" + ",".join(operands) + "=" + digest
 #: Component names a components spec may use.
 COMPONENTS = ("y", "m", "d", "H", "M", "S")
 #: ``type`` values in ``data_info.yml`` that make a column a calendar column.
