@@ -3632,7 +3632,7 @@ carry a PP-round row at all is a decision (drafted as a residual under GH
 
 ** W4 =InterviewStart= time of day is probably NOT local Nigerian time
 
-W4 is the only wave with a time of day (CAPI timestamp, minutes non-zero on
+Among W1--W4, only W4 carries a CAPI timestamp (minutes non-zero on
 98% of rows).  W1--W3 record a paper start hour (=saq14ah=), which is local.
 Measured 2026-10-19 on the raw cover pages:
 
