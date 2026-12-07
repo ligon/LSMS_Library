@@ -214,8 +214,9 @@ def test_owned_empty_does_not_run_later_primary_before_intervening_failure(
 ):
     obj, ordered, cache, started = ordered_housing
 
-    def fault(_path, _country, table, wave=None):
+    def fault(_path, _country, table, wave=None, *, footer=None):
         if table == 'housing' and wave in ('2013Q1', '2011Q1'):
+            assert footer is not None
             raise ValueError(wave)
 
     monkeypatch.setattr(country, '_replay_wave_stamp', fault)
@@ -236,10 +237,11 @@ def test_unqualified_owned_empty_recovers_wave_row_in_order_without_stamping(
     replaced = False
     legacy_targets = []
 
-    def replace_owned_output(path, _country, table, wave=None):
+    def replace_owned_output(path, _country, table, wave=None, *, footer=None):
         nonlocal replaced
         if replaced or table != 'housing' or wave != '2010Q3':
             return
+        assert footer is not None
         held = Path(path)
         assert held.parent.parent / held.name == live
         index = pd.MultiIndex.from_tuples(

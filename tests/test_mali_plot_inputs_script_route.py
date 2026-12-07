@@ -141,7 +141,9 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         stamps.append((path, country, request, wave_name))
 
     monkeypatch.setattr(C, '_build_wave_script_target', producer)
+    # A retained/owned descriptor uses Country's existing decoder binding.
     monkeypatch.setattr(L, '_read_parquet_with_index_policy', reader)
+    monkeypatch.setattr(C, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_replay_wave_stamp', stamp)
     if mode == 'warm-script':
         output.parent.mkdir(parents=True)
