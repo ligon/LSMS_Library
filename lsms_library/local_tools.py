@@ -2191,6 +2191,26 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
     return frame, None, identity
 
 
+def _read_script_wave_parquet(path, *, recover=False):
+    """Script-Wave payload and audit metadata from one open file (GH #1045).
+
+    An old, managed candidate may reject its observed inode after initial
+    payload IO/ArrowInvalid. New and retained producer outputs stay strict.
+    Index-policy and audit exceptions do not authorize a cache rejection.
+    """
+    with open(path, 'rb') as stream:
+        if recover:
+            observed = os.fstat(stream.fileno())
+            frame, error = _read_parquet_with_index_policy(
+                stream, read_errors=(OSError, ArrowInvalid))
+            if error is not None:
+                return None, error, observed, None
+        else:
+            observed = None
+            frame, _ = _read_parquet_with_index_policy(stream)
+        return frame, None, observed, _CountryCacheFooter(stream)
+
+
 def _read_open_country_parquet_cache(path, stream):
     """Managed country payload from the same descriptor as its admission."""
     identity = os.fstat(stream.fileno())
