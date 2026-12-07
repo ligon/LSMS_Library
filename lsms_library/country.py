@@ -8058,8 +8058,9 @@ class Country:
                     if receipt:
                         options['_food_acquired_direct_empty_waves'] = receipt
                     publication = None
-                    if (isinstance(provenance, _OrdinaryCountryProducer)
-                            and not stage_owned and not _no_cache()):
+                    cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
+                                   or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE)
+                    if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():
                             def promote(candidate, target):
