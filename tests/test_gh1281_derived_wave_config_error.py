@@ -498,3 +498,31 @@ def test_a_late_generation_change_cannot_relabel_an_earlier_food_receipt(fixture
     assert ll.Country('Tanzania')._table_cache_hash('food_acquired', LATE) != checked
     assert ll.Country('Tanzania').food_expenditures(waves=LATE, basis='total').Expenditure.sum() == 31.
     assert _FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY not in pq.read_schema(canonical).metadata
+
+
+def test_a_country_builder_replacement_cannot_inherit_wave_proof(fixture_root):
+    country, legacy = _late_fixture(fixture_root)
+    canonical = legacy.with_name('food_acquired.parquet')
+    plugin = country.file_path / '_' / 'food_acquired.py'
+    plugin.write_text("""import pandas as pd
+from lsms_library.local_tools import to_parquet
+from lsms_library.paths import data_root
+index = pd.MultiIndex.from_tuples(
+    [('2019-20', 'builder', 'b', 'Rice', 'kg', 'purchased')],
+    names=['t', 'v', 'i', 'j', 'u', 's'])
+to_parquet(pd.DataFrame({'Quantity': [6.], 'Expenditure': [73.]}, index=index),
+           data_root('Tanzania') / 'var' / 'food_acquired.parquet')
+""")
+    _install_current_legacy(country)
+    prior = legacy.read_bytes()
+    assert not canonical.exists()
+    cold = country.food_expenditures(waves=LATE, basis='total')
+    assert canonical.exists()
+    assert pq.read_table(canonical).to_pandas().Expenditure.sum() == 73.
+    assert read_parquet_cache_waves(canonical) == LATE
+    assert read_parquet_cache_hash(canonical) == country._table_cache_hash('food_acquired', LATE)
+    assert _FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY not in pq.read_schema(canonical).metadata
+    assert cold.Expenditure.sum() == 2000.
+    warm = ll.Country('Tanzania').food_expenditures(waves=LATE, basis='total')
+    assert warm.Expenditure.sum() == 2000.
+    assert legacy.read_bytes() == prior

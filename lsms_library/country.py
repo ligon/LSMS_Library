@@ -7461,11 +7461,11 @@ class Country:
             completed_waves = []
             direct_food_empty = []
 
-            def result(value, coverage=None):
+            def result(value, coverage=None, *, direct_empty=()):
                 if not _with_coverage:
                     return value
                 return (value, list(completed_waves if coverage is None else coverage),
-                        direct_food_empty)
+                        list(direct_empty))
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7691,8 +7691,9 @@ class Country:
                 if not non_empty_df:
                     return result(pd.DataFrame())
                 if len(non_empty_df) > 1:
-                    return result(safe_concat_dataframe_dict(non_empty_df))
-                return result(pd.concat(non_empty_df.values(), axis=0, sort=False))
+                    return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty)
+                return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
+                              direct_empty=direct_food_empty)
 
             if (empty_witnesses and all(barren_outcomes) and requested_wave_set
                     and requested_wave_set < {str(w) for w in self.waves}
@@ -7705,7 +7706,7 @@ class Country:
                 # checks it. Never fabricate declared payload columns here.
                 witness = pd.concat(empty_witnesses, axis=0, sort=False)
                 witness.attrs[_CONSTRUCTED_EMPTY_ATTR] = True
-                return result(witness)
+                return result(witness, direct_empty=direct_food_empty)
 
             # GH #1039 (red team r1): the make backend came here because
             # `_has_country_builder` found NO country-level rule or script, so
