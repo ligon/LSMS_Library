@@ -87,11 +87,17 @@ outside this candidate.
 
 - Context-scoped DVC L1 observation — OK (§§2, 4–5). The existing decoder
   consumes a snapshot from the one selected blob open. The code records the
-  full SHA-256 only after ordinary parsing and the stock null audit return
+  full SHA-256 only after the canonical Stata decoder and stock null audit return
   and only when the bytes reproduce the observed L1 raw content address.
   Unsupported address schemes, bad inputs, local-untracked data, header-only
-  reads and nonselected paths leave no positive evidence. An unsuccessful
-  later attempt at the same binding does not inherit earlier evidence.
+  reads, alternate decoders and nonselected paths leave no positive evidence.
+  A repeated matching read that cannot be attested does not inherit evidence.
+  On the first pilot, a correctly addressed synthetic Parquet object with a
+  Stata-looking prefix passed the stock header guard and wrongly received a
+  receipt after the Parquet decode. This is an observed regression control,
+  not a hypothesized signature check. Bind receipt eligibility to the actual
+  dedicated Stata branch, without changing how the stock reader serves the
+  synthetic object.
 - Two stock Make/Wave drivers, cold and detached warm — OK (§§1–5). Both
   roles attest the exact invented Stata input despite numeric versus decoded
   reads. Source A's cold outputs equal the stock typed payload after removing
