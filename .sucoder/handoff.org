@@ -1872,6 +1872,22 @@ No actual survey, existing cache corpus, hosted product edit, provider access or
 Next receive exact combined verification and supplemental census, then decide whether to extend explicit ownership to Nigeria's final admission before a single later grouped rekey.
 The eight-country goal remains active.
 
+** 2026-12-07 19:34 UTC -- #1831 exact composition sealed
+
+Exact separate scopes =5b20990404d6106d55b77e7de808c57853185c72=, tree =c8519a63ba220f4156fdfedbc42956777478b920= ordered =67589748= then =7d45a69f=, 16 paths vs 94477 and 24 vs hosted.
+Both merge orders identical, separate recovery complete.
+=isa-1831-nigeria-and-yaml-separated.lzFP0VA9/= seal =ce0599953f676d413db24d1903261e475910e77fa6431464ca2ec37d421a6a0c=, transport bundle =8a55451163dae39ee255e2307449bde8e1a111d7e4bc5b53e6bfaafa06851a54=.
+The exact combined generated driver logged 17 successful progress marks, no red marks, then timed out before its last two nodes.
+The two pending current-receipt controls alone passed in a fresh exact process.
+Do not report a single terminal combined green, combined process-race/real-compiler case, or full suite.
+Nigeria remains staged only before the regular Country write, not admitted to the YAML-only cooperating final guard.
+
+Tanzania author final exact =7d45a69f= packet =isa-1831-ordinary-coverage-author.X8lM2dhZ/= seal =6d42c75bf6abf929b53f9908502ab75ff4019ae4be9c5cb2c75a01f04443bab2=.
+The final primed key replay confirms byte/inode/mode/mtime-stable wider receipt, including a fresh warm affirmative zero besides both original process routes.
+The three metadata spots change both levels, including Tanzania and Ethiopia Sample; this was not a corpus census/rebuild count for this exact delta.
+Verified the two packet manifests directly.
+No GitHub product/CI action, frozen 77, #1831 OPEN and full goal active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
