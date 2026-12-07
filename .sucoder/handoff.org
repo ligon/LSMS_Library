@@ -745,6 +745,35 @@ No native or remote test, upstream contact, public dependency change or corpus-w
 Additive public #1226 OPEN readback =tracker-1226-wrapper-probe.LQER5sSv/after.json= SHA =56c6d2e4edc6de9023ff1e928056a4298c644f39bab4406e60654f86c307612f=.
 Separate country specialist =niger_reader_review= owns narrow synthetic/read-only design review; keep S05 out of assets composition.
 
+** 2026-12-07 02:28 UTC -- exact merge transfer, retired stages and separate pending work
+
+Campaign =/global/scratch/fsa/fc_jevons/ligon/isa-backlog-20261206.R8uYBm/campaign.org= has exact checkpoints through 02:26 UTC.
+#1922 read back OPEN/BLOCKED at exact =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= / hosted =1123ff278a988a77447e02d8a1921cec8a3b6e23= with both required checks terminal red.
+No approval to publish private test-only =09315f6= or start another protected run.
+Merge agent terminal static transfer verdict for all four #1710 standalone-accepted countries in exact =873d2e655= with 96 source-free tests from its own rehearsal, not a combined native run.
+Root verified eight files under =isa-1710-uganda-independent-merge.QVRwHMVN/=, seal SHA =fc27e05d3de045f802872ed23caf9604e4737d60d3c94a6c1ebcc520fd98d4a5=.
+After actual first landing only, use the 62-path =09315f6..873d2e655= net reference on the newly verified protected base, excluding held Niger S05 and keeping the global assets warning.
+Combined Uganda cache-key counts were attempted but not measured; recheck the actual rebased pin.
+Latest conditional issue dispositions =isa-post-landing-dispositions-20261207-stock-and-transfer.org= SHA =9278f1b7ddc1307320aa24e0912f65949ab2638de729271ebe9de05f87fc8274=.
+
+#1288 remains OPEN, same title and earlier body, with its shipped stage closure reclassified as legacy/custom.
+=ac84b0f47= retired shipped materialize stages. Root exact loader proof on 14 empty configs gives zero, one invented private positive control; ordinary raw acquisition is separate.
+Proof =isa-1288-retired-stage-audit.VAAMtohR/= seal SHA =ca278f9c0e4249748b6d0d14b15a6b3e2570f42b9e94252e79d6e19ee08cef25=.
+Tanzania found no missing input in 14 selected table entries and 47 detected raw path references; limited source-free pointer and sibling controls passed.
+Seal =tanzania-1288-dependency-preflight.8roF3BK2/SHA256SUMS= SHA =78bd8fc864f580c97030a2beee72a5af885ea6c1867568a3e3649c80d265d105=.
+Live readback =tracker-1288-retired-stage.hsMugej6/after.json= SHA =dabdf4608c0b009f9bf65e783cddc375d58f66746ed990c804cfe701dd53b2f4=.
+No #1288 patch. Following the stage finding, =nigeria_cache_paths= owns separate #1831 early shared Make output and stale eviction on an initialized empty-stage repo.
+=uganda_calendar_bridge= owns a synthetic-only #1045 2015-16 distinct shocks bridge step; preserve cover priority, AGSEC1 fallback, conflict/refusal and original data/precision.
+Neither is a new protected or raw-data authorization.
+
+Niger #1226 dedicated known Stata metadata selector shows six passing synthetic L1 arms and no change to nine selected transform keys; which caller path handles absent or read-only L1 remains a decision.
+=niger-1226-strict-selector-review.mo5th77F/= seal SHA =cc21b4b7321e2cd8bf28d57640d3c57a28959812348b7ba30e6a8a225c840c3b=.
+Owner patch independently verified on actual minimum Pandas 2.3.1 and lock 3.1.0, 43 targeted and five ordinary cases each; prior mounted 3.0.6 passed the same scopes.
+Root verified 29 files under =niger-1226-owner-runtime-matrix.w9FlH3HN/=, seal SHA =f7564d55a39a2c7c791f313ab285b5385ca832117ad6a0b0fb347e44a603abf5=.
+Exact live separate owner repo =ligon/LigonLibrary= master =acb850bdf79d281f51bc5c2bfc0db89ffba46562=; user asked whether to open the prepared two-file upstream PR (standard Python 3.11/3.12/3.13 CI, no release, merge or LSMS data CI).
+Unsent draft =niger-1226-upstream-review-draft.xvSWE7fT/= seal SHA =dc1ee580f244d6a3c0a2643f24562caa5f28abcde74eba5cf83205ed31912106=; no authorization response yet.
+Do not publish, release, upgrade downstream or reopen native input.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
