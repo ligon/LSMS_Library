@@ -601,13 +601,11 @@ which move from =u='kg'= to the bucket label; nothing else changes.  The wave's
 =food_quantities(units='kgs')= falls from 713,917 to 706,492 kg (-1.04%), and
 earlier waves move by -0.001% to -0.010% through the pooled kg ladder.
 
-*=check_panel_consistency('Malawi')= now FAILS one check.*
-=panel_ids_targets_exist= reports "1948/7634 current-wave targets MISSING
-(26%)": the 1,948 2024-25 panel links have no =household_roster= row, because
-=household_roster= is not wired for 2024-25.  The households exist in =sample=.
-=attrition_monotonic= also warns "(2019-20,2024-25): zero overlap" for the same
-reason.  The report is now 5 pass, 2 warn, 1 fail (development: 7 pass, 1
-warn).  Nothing gates on it; wiring the 2024-25 roster clears both.
+*Historical =check_panel_consistency('Malawi')= result before the 2024-25 roster landed.*
+The food/sample-only release reported 1,948 of 7,634 current-wave panel targets missing from =household_roster= even though the households appeared in =sample=.
+The same release reported zero roster overlap from 2019-20 to 2024-25 (five passes, two warnings and one failure overall).
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] recovered all 1,948 targets and cleared that attrition warning, as recorded for [[https://github.com/ligon/LSMS_Library/pull/1875][PR #1875]].
+The longstanding updated-ID coverage warning is separate and was not cleared.
 
 *Panel-ID guard scope (red team F3).*  =Panel IDs: guard_minted_from= in
 =data_scheme.yml= is read only by =_/panel_ids.py=, which writes the committed
@@ -2757,9 +2755,10 @@ Verified against development =9a0ed5f3c= on cold builds: =panel_ids= (5,686
 entries) and =updated_ids= (4,000 / 2,508 / 3,178 for 2013-14 / 2016-17 /
 2019-20) equal entry for entry; =sample()= and =household_roster()= equal
 under =assert_frame_equal= in all five waves; =check_panel_consistency= 7
-pass, 1 warn, 0 fail before and after.  /Since 2026-11-12 (PR #1604) it is 5
-pass, 2 warn, 1 fail: the 1,948 2024-25 links have no =household_roster= row,
-because that table is not wired for 2024-25 (entry at the top of this file)./  One representation change:
+pass, 1 warn, 0 fail before and after.
+The food/sample-only 2024-25 addition subsequently reported five passes, two warnings and one failure because it did not yet include the modern roster.
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] cleared the missing-target failure and the associated 2019-20 to 2024-25 zero-overlap warning.
+One representation change follows.
 =Country('Malawi').panel_ids= is now a plain dict of ="t,i" -> "t0,i0"=
 strings, as for the other nine countries; design B returned a
 =RecursiveDict= keyed by tuples.
