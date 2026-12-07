@@ -137,8 +137,17 @@ $(VAR_DIR)/food_quantities.parquet: food_quantities.py $(food_quantities_parquet
 ../2018-19/_/interview_date.parquet: ../2018-19/_/interview_date.py
 	(cd ../2018-19/_; python interview_date.py)
 
+# W5's script writes this managed path; reuse the strict Make parent's
+# prepared physical input instead of rebuilding it at a relative target.
+interview_date_w5 := $(LSMS_DATA_ROOT)/$(COUNTRY)/2023-24/_/interview_date.parquet
+$(interview_date_w5): ../2023-24/_/interview_date.py
+	(cd $(<D) && python $(<F))
+
+../2023-24/_/interview_date.parquet: $(interview_date_w5)
+	@:
+
 interview_date = $(shell find $(rounds) -name interview_date.py)
-interview_date_parquet := $(interview_date:.py=.parquet)
+interview_date_parquet := $(patsubst ../2023-24/_/interview_date.parquet,$(interview_date_w5),$(interview_date:.py=.parquet))
 
 $(VAR_DIR)/interview_date.parquet: interview_date.py $(interview_date_parquet)
 	python interview_date.py

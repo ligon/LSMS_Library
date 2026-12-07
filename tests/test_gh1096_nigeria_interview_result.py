@@ -30,7 +30,7 @@ RESULT_COLUMN = {
     '2015Q3': 'saq22a', '2016Q1': 'saq22a',
     '2018Q3': 'interview_result', '2019Q1': 'interview_result',
 }
-#: `sample` also serves W5, which has no interview_date script.
+#: W5 Sample is also covered here. The historical date oracle below is W1-W4.
 SAMPLE_RESULT_COLUMN = {**RESULT_COLUMN, '2023Q3': 'interview_result',
                         '2024Q1': 'interview_result'}
 FOLDER = {'2010Q3': '2010-11', '2011Q1': '2010-11', '2012Q3': '2012-13',
@@ -252,7 +252,7 @@ def interview_date():
     import lsms_library as ll
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        return ll.Country('Nigeria').interview_date()
+        return ll.Country('Nigeria').interview_date(waves=list(RESULT_COLUMN))
 
 
 @pytest.mark.requires_s3
