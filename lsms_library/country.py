@@ -344,7 +344,19 @@ _PROVEN_WAVE_OUTPUTS: ContextVar = ContextVar("lsms_proven_wave_outputs", defaul
 
 def _wave_leaf_make_digest(path: Path) -> str | None:
     """Fingerprint the reviewed operational Make text, not inert comments."""
+    # Ordinary GNU Make selects either of these before Makefile. Even an
+    # unreadable or nonregular alternate is not the reviewed control file.
+    for name in ('GNUmakefile', 'makefile'):
+        try:
+            path.with_name(name).lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        return None
     try:
+        if path.is_symlink():
+            return None
         lines = path.read_bytes().splitlines(keepends=True)
     except OSError:
         return None
