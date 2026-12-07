@@ -10,6 +10,7 @@ countries.
 import sys
 
 sys.path.append('../../_/')
+from lsms_library._parcel_operand import attach_wave
 from lsms_library.local_tools import _capture_dvc_l1_stata, get_dataframe, to_parquet
 from mali import plot_features_for_wave
 
@@ -43,9 +44,6 @@ assert len(df) > 0, "plot_features 2018-19 produced no rows"
 
 # Area operand only (GH #1696 ledger §§3-5). Old parquets and other
 # routes need not carry a positive receipt.
-if source_receipt:
-    df.attrs["_mali2018_s16a_operand"] = {
-        "version": 1, "role": "plot_features", **source_receipt,
-    }
+attach_wave(df, source_receipt, country='Mali', wave='2018-19', table='plot_features')
 
 to_parquet(df, 'plot_features.parquet')

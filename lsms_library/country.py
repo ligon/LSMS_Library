@@ -5243,7 +5243,8 @@ class Country:
                 and method_name not in ['panel_ids', 'updated_ids']
                 and self._updated_ids_cache is not None
             ):
-                df = id_walk(df, self.updated_ids)
+                df = _parcel_operand.walk_country(
+                    df, self.updated_ids, id_walk, country=self.name, table=method_name)
 
             # Join v from sample() for household-level tables that lack it.
             # Skip if v is already in the index OR already present as a
@@ -8060,6 +8061,7 @@ class Country:
                 return unqualified
             results = {}
             parcel_operand_parts = {}
+            parcel_operand_walks = {}
             empty_witnesses = []
             barren_outcomes = []
             only_yaml_wave_attempts = True
@@ -8155,6 +8157,9 @@ class Country:
                             wave_result.index.get_level_values('t') == w
                         ]
 
+                proved_parcel_operand = not use_legacy and (primary_parcel_operand or
+                    (owned and _parcel_operand.is_pilot(self.name, method_name, w)))
+                observed_walk = None
                 if isinstance(wave_result, pd.DataFrame):
                     if (
                         'i' in wave_result.index.names
@@ -8164,8 +8169,14 @@ class Country:
                         # A wave's own build: unwalked (GH #1245, state='raw'
                         # only lets an undecidable wave be renamed; a wave that
                         # is detectably walked is still left alone).
-                        wave_result = id_walk(wave_result, self.updated_ids,
-                                              state='raw')
+                        if (proved_parcel_operand and _parcel_operand.requests_leaf_walk(
+                                wave_result, country=self.name, wave=w, table=method_name)):
+                            walks = {w: None}
+                            wave_result = id_walk(
+                                wave_result, self.updated_ids, state='raw', _parcel_walks=walks)
+                            observed_walk = walks[w]
+                        else:
+                            wave_result = id_walk(wave_result, self.updated_ids, state='raw')
                     wave_result = self._augment_index_from_related_tables(
                         wave_result,
                         scheme_entry,
@@ -8178,17 +8189,16 @@ class Country:
                               and _typed_food_acquired_empty(wave_result, scheme_entry))
                 has_result = (wave_result is not None
                               and (not isinstance(wave_result, pd.DataFrame) or not wave_result.empty))
-                proved_parcel_operand = not use_legacy and (primary_parcel_operand or
-                    (owned and _parcel_operand.is_pilot(self.name, method_name, w)))
                 staged[pos] = (wave_has_table, wave_result, successful_empty,
-                               completed, food_empty, has_result, proved_parcel_operand)
+                               completed, food_empty, has_result, proved_parcel_operand,
+                               observed_walk)
 
             # Both the coverage vector and frame (including earlier deferred
             # positive recovery and duplicate requests) follow requested
             # positions rather than stage-2 execution order.
             for pos, w in enumerate(waves):
                 (wave_has_table, wave_result, successful_empty, completed,
-                 food_empty, has_result, proved_parcel_operand) = staged[pos]
+                 food_empty, has_result, proved_parcel_operand, observed_walk) = staged[pos]
                 # Coverage is producer evidence, not the surviving t values.
                 # An unsupported wave and a proven zero-row result complete;
                 # a declared wave with no produced output does not (GH #1590).
@@ -8204,8 +8214,10 @@ class Country:
                     results[w] = wave_result
                     if proved_parcel_operand:
                         parcel_operand_parts[w] = wave_result
+                        parcel_operand_walks[w] = observed_walk
                     else:
                         parcel_operand_parts.pop(w, None)
+                        parcel_operand_walks.pop(w, None)
 
             if results:
                 if method_name in JSON_CACHE_METHODS:
@@ -8230,7 +8242,7 @@ class Country:
                     combined = pd.concat(non_empty_df.values(), axis=0, sort=False)
                 _parcel_operand.attach_country_build(
                     combined, non_empty_df, country=self.name, table=method_name,
-                    proved=parcel_operand_parts)
+                    proved=parcel_operand_parts, applied_walks=parcel_operand_walks)
                 if unproved_empty_waves:
                     logger.warning(
                         f"{self.name}/{method_name}: not caching the selected build because "

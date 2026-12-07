@@ -1,6 +1,7 @@
 """Generated public paths for the private Mali 2018-19 operand proof."""
 
 from pathlib import Path
+import json
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import pytest
 import lsms_library as ll
 from lsms_library import _parcel_operand as carrier
 from lsms_library.country import Wave
-from lsms_library.local_tools import data_root, to_parquet
+from lsms_library.local_tools import data_root, id_walk, to_parquet
 
 
 CHECKOUT = Path(__file__).resolve().parents[1]
@@ -92,8 +93,8 @@ def estate(tmp_path, monkeypatch):
                     frame = frame.rename(columns={"SelfReportedArea": "AreaSelfReported"})
                     frame["PlotCertificate"] = True
                 if name == "Mali" and wave == WAVE:
-                    frame.attrs[carrier._WAVE_ATTR] = _receipt(
-                        role, FAKE_A if role == "plot_inputs" else FAKE_B)
+                    carrier.attach_wave(frame, {"sha256": FAKE_A if role == "plot_inputs" else FAKE_B},
+                                        country=name, wave=wave, table=role)
                 folder = root / wave / "_"
                 folder.mkdir(exist_ok=True, parents=True)
                 to_parquet(frame, folder / f"{role}.parquet",
@@ -108,7 +109,9 @@ def test_actual_ordinary_country_and_feature_carry_only_selected_mali(estate, ro
     assert set(whole.index.get_level_values("t")) >= {WAVE, LATER}
     assert _get(whole)["sha256"] == digest
     assert _get(whole)["role"] == role
+    assert len(_get(whole)["household_map_sha256"]) == 64
     assert carrier._WAVE_ATTR not in whole.attrs
+    assert carrier._RAW_WAVE_ATTR not in whole.attrs
     cache = data_root("Mali") / "var" / f"{role}.parquet"
     assert cache.is_file()
     cached = pd.read_parquet(cache)
@@ -142,14 +145,38 @@ def test_real_country_script_consolidates_and_warm_subset_keeps_receipt(estate):
     file = data_root("Mali") / "var/plot_inputs.parquet"
     payload = pd.read_parquet(file)
     assert _get(payload)["sha256"] == FAKE_A
+    assert len(_get(payload)[carrier._PREWALK]) == 64
+    assert "household_map_sha256" not in _get(payload)
     assert set(payload.index.get_level_values("t")) >= {WAVE, LATER}
     # The actual Make script writes a hashless Country result. Exercise the
     # existing caller-opted-in serve route, with no promotion from leaf attrs.
     to_parquet(payload, file, absolute_path=True,
                cache_waves=ll.Country("Mali", preload_panel_ids=False).waves)
+    before = file.read_bytes()
     current = ll.Country("Mali", preload_panel_ids=False, assume_cache_fresh=True)
-    assert _get(current.plot_inputs(waves=[WAVE])) == _get(payload)
+    expected_raw = dict(_get(payload))
+    expected_raw.pop("raw_households_pending")
+    assert _get(current.plot_inputs(waves=[WAVE])) == expected_raw
     _none(current.plot_inputs(waves=[LATER]))
+    loaded = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
+    first = _get(loaded.plot_inputs(waves=[WAVE]))
+    assert len(first["household_map_sha256"]) == 64
+    assert "raw_households_pending" not in first
+    (estate / "Mali/_/updated_ids.json").write_text(json.dumps({WAVE: {"12003": "88001"}}))
+    revised = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
+    walked = revised.plot_inputs(waves=[WAVE])
+    assert walked.index.get_level_values("i").tolist() == ["88001"]
+    assert _get(walked)["household_map_sha256"] != first["household_map_sha256"]
+    assert _get(walked)["sha256"] == first["sha256"]
+    assert file.read_bytes() == before and _get(pd.read_parquet(file)) == _get(payload)
+
+    # A retained pending record cannot be reused to bless different keys.
+    substituted = payload.rename(index={"12003": "77001"}, level="i")
+    to_parquet(substituted, file, absolute_path=True,
+               cache_waves=ll.Country("Mali", preload_panel_ids=False).waves)
+    stale = revised.plot_inputs(waves=[WAVE])
+    assert stale.index.get_level_values("i").tolist() == ["77001"]
+    assert _get(stale) == expected_raw
     mistaken_sibling = _frame(WAVE, "plot_inputs", plot="4_6")
     to_parquet(mistaken_sibling, data_root("Mali") / LATER / "_/plot_inputs.parquet",
                absolute_path=True)
@@ -203,7 +230,7 @@ def test_unregistered_pool_member_does_not_scan_parcel_axes(monkeypatch):
     _none(result)
 
 
-@pytest.mark.parametrize("right", ["different", "unknown", "equal"])
+@pytest.mark.parametrize("right", ["different", "different-map", "unknown", "equal"])
 def test_actual_feature_duplicate_contributors_require_same_proof(estate, monkeypatch, right):
     feature = ll.Feature("plot_inputs")
     a = ll.Country("Mali", preload_panel_ids=False).plot_inputs(waves=[WAVE])
@@ -211,6 +238,8 @@ def test_actual_feature_duplicate_contributors_require_same_proof(estate, monkey
     b = a.copy(deep=True)
     if right == "different":
         _get(b)["sha256"] = FAKE_B
+    elif right == "different-map":
+        _get(b)["household_map_sha256"] = "7" * 64
     elif right == "unknown":
         b.attrs.pop(carrier.ATTRS_KEY)
     results = iter([a, b])
@@ -254,3 +283,63 @@ def test_actual_country_duplicate_wave_uses_proof_of_winning_outcome(estate, mon
     result = country.plot_inputs(waves=[WAVE, WAVE])
     assert result["Quantity"].tolist() == [22.]
     _none(result)
+
+
+def test_id_walk_receipt_only_for_actual_typed_explicit_scope():
+    frame = _frame(WAVE, "plot_inputs")
+    seen = {WAVE: None}
+    plain = id_walk(frame, {WAVE: {}}, state="raw", _parcel_walks=seen)
+    identity = seen[WAVE]
+    assert len(identity) == 64 and plain.index.equals(frame.index)
+    id_walk(frame, {}, state="raw", _parcel_walks=seen)
+    assert seen == {WAVE: None}
+    mapping = {WAVE: {"12003": "88001"}}
+    mapped = id_walk(frame, mapping, state="raw", _parcel_walks=seen)
+    moved = seen[WAVE]
+    assert moved != identity and len(moved) == 64
+    assert mapped.index.get_level_values("i").tolist() == ["88001"]
+    id_walk(mapped, mapping, state="raw", _parcel_walks=seen)
+    assert seen == {WAVE: None}
+
+
+@pytest.mark.parametrize("change", ["old-source-only", "rekeyed", "duplicate", "source", "null"])
+def test_only_the_original_raw_leaf_keys_can_request_map_observation(change):
+    source = _frame(WAVE, "plot_inputs")
+    target = dict(country="Mali", wave=WAVE, table="plot_inputs")
+    carrier.attach_wave(source, {"sha256": FAKE_A}, **target)
+    assert carrier.requests_leaf_walk(source, **target)
+    if change == "old-source-only":
+        source.attrs.pop(carrier._RAW_WAVE_ATTR)
+    elif change == "rekeyed":
+        source = id_walk(source, {WAVE: {"12003": "88001"}}, state="raw")
+        source.attrs.pop("id_converted")
+    elif change == "duplicate":
+        source = pd.concat([source, source])
+    elif change == "source":
+        source.attrs[carrier._WAVE_ATTR]["sha256"] = FAKE_B
+    else:
+        unknown = source.copy()
+        unknown.index = pd.MultiIndex.from_tuples(
+            [(WAVE, "12003", None, "Urea", "(not crop-specific)")], names=source.index.names)
+        source = pd.concat([source, unknown])
+    assert not carrier.requests_leaf_walk(source, **target)
+    combined = source.copy()
+    carrier.attach_country_build(combined, {WAVE: source}, country="Mali", table="plot_inputs",
+                                 raw_households=True)
+    assert _get(combined)["sha256"] == (FAKE_B if change == "source" else FAKE_A)
+    assert carrier._PREWALK not in _get(combined)
+    assert carrier._RAW_WAVE_ATTR not in combined.attrs
+
+
+def test_later_walk_that_changes_scoped_ids_withholds_old_token():
+    source = _frame(WAVE, "plot_inputs")
+    source.attrs[carrier._WAVE_ATTR] = _receipt("plot_inputs", FAKE_A)
+    stored = source.copy()
+    carrier.attach_country_build(stored, {WAVE: source}, country="Mali", table="plot_inputs",
+                                 applied_walks={WAVE: "5" * 64})
+    still = carrier.walk_country(stored, {WAVE: {}}, id_walk, country="Mali", table="plot_inputs")
+    assert _get(still)["household_map_sha256"] == "5" * 64
+    changed = carrier.walk_country(stored, {WAVE: {"12003": "88001"}}, id_walk,
+                                   country="Mali", table="plot_inputs")
+    assert "household_map_sha256" not in _get(changed)
+    assert _get(changed)["sha256"] == FAKE_A

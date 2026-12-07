@@ -120,6 +120,7 @@ def _public_scope(country, wave, selected, household):
     lt.to_parquet(sample, folder / "sample.parquet", absolute_path=True,
                   cache_hash=current._table_cache_hash("sample", current.waves),
                   cache_waves=current.waves)
+    applied = set()
     for table, frame in selected.items():
         path = data_root(country) / wave / "_" / f"{table}.parquet"
         expected = frame.attrs[proof._BOUND_WAVE_ATTR]
@@ -130,17 +131,23 @@ def _public_scope(country, wave, selected, household):
                       cache_hash=current[wave]._input_hash(table))
         assert getattr(current[wave], table)().attrs[proof._BOUND_WAVE_ATTR] == expected
         normal = getattr(current, table)(waves=[wave])
-        assert normal.attrs[proof.ATTRS_KEY][country][wave] == expected
+        public = normal.attrs[proof.ATTRS_KEY][country][wave]
+        assert {k: v for k, v in public.items() if k != proof._HOUSEHOLD_MAP} == expected
+        assert len(public[proof._HOUSEHOLD_MAP]) == 64
+        applied.add(public[proof._HOUSEHOLD_MAP])
         assert proof._BOUND_WAVE_ATTR not in normal.attrs
+        assert proof._RAW_WAVE_ATTR not in normal.attrs
         saved = (folder / f"{table}.parquet").read_bytes()
         fresh = ll.Country(country, preload_panel_ids=False)
         warm = getattr(fresh, table)(waves=[wave])
-        assert warm.attrs[proof.ATTRS_KEY][country][wave] == expected
+        assert warm.attrs[proof.ATTRS_KEY][country][wave] == public
         pd.testing.assert_frame_equal(warm, normal)
         assert (folder / f"{table}.parquet").read_bytes() == saved
         feature = ll.Feature(table)([country], waves=[wave], currency=None)
-        assert feature.attrs[proof.ATTRS_KEY][country][wave] == expected
+        assert feature.attrs[proof.ATTRS_KEY][country][wave] == public
         assert proof._BOUND_WAVE_ATTR not in feature.attrs
+        assert proof._RAW_WAVE_ATTR not in feature.attrs
+    assert len(applied) == 1
 
 
 @pytest.mark.parametrize("country,wave,i", CELLS)
@@ -173,6 +180,7 @@ def test_actual_leaf_pair_and_same_name_replacement(monkeypatch, tmp_path, count
             {"2_1"} if role == "plot_features" else {"2_1", "Farm-level"})
         strip = got.copy()
         strip.attrs.pop(proof._BOUND_WAVE_ATTR)
+        assert len(strip.attrs.pop(proof._RAW_WAVE_ATTR)) == 64
         assert strip.attrs == without_proof[role].attrs
         pd.testing.assert_frame_equal(strip, without_proof[role], check_exact=True)
         carrier = pd.concat([got])
@@ -289,4 +297,7 @@ def test_country_compiler_retains_every_owned_scope(monkeypatch, tmp_path, count
     compiled = pd.read_parquet(data_root(country) / "var" / f"{role}.parquet")
     assert list(compiled.index.get_level_values("t")) == declared
     assert set(compiled.attrs[proof.ATTRS_KEY][country]) == set(proof._BINDINGS[country])
+    assert all(len(record[proof._PREWALK]) == 64 and proof._HOUSEHOLD_MAP not in record
+               for record in compiled.attrs[proof.ATTRS_KEY][country].values())
     assert proof._BOUND_WAVE_ATTR not in compiled.attrs
+    assert proof._RAW_WAVE_ATTR not in compiled.attrs

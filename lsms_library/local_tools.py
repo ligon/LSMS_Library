@@ -4642,7 +4642,8 @@ def _walk_partition(mapping: dict[str, str]) -> tuple[frozenset, frozenset, froz
 
 
 def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: str = 'i',
-            state: str = 'unknown') -> pd.DataFrame:
+            state: str = 'unknown', *,
+            _parcel_walks: dict[str, str | None] | None = None) -> pd.DataFrame:
     '''Re-key household ids into the panel's canonical ids, EXACTLY ONCE.
 
     Parameters:
@@ -4711,6 +4712,9 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
     '''
     if state not in ('unknown', 'raw'):
         raise ValueError(f"id_walk: state must be 'unknown' or 'raw', not {state!r}")
+    if _parcel_walks is not None:
+        for wave in _parcel_walks:
+            _parcel_walks[wave] = None
     # Guard: a frame with no ROWS (e.g. a wave whose source yielded nothing)
     # or one lacking a 't' level has no waves to split on; the final
     # ``pd.concat([])`` would otherwise raise "No objects to concatenate".
@@ -4725,6 +4729,19 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
     for wave in df.index.get_level_values('t').unique():
         df_wave = df[df.index.get_level_values('t') == wave].copy()
         mapping = updated_ids.get(wave)
+        # Only the opted-in parcel adapter may request the actual applied
+        # recipe. Do not treat an absent map or an already walked wave as
+        # a successful raw-to-canonical observation.
+        witnessed = (_parcel_walks is not None and wave in _parcel_walks
+                     and hh_index == 'i' and type(updated_ids) is dict
+                     and type(mapping) is dict)
+        if witnessed:
+            mapping = mapping.copy()
+            before = tuple(df_wave.index.get_level_values(hh_index))
+            witnessed = (bool(before) and all(isinstance(i, str) for i in before)
+                         and all(isinstance(a, str) and isinstance(b, str)
+                                 for a, b in mapping.items()))
+        n_walked = 0
         if mapping:
             raw_only, walked_only, chained = _walk_partition(mapping)
             ids = set(df_wave.index.get_level_values(hh_index).unique())
@@ -4745,6 +4762,11 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
                     f"knows the frame is unwalked passes state='raw'")
             if not n_walked:
                 df_wave = df_wave.rename(index=mapping, level=hh_index)
+        if witnessed and not n_walked and tuple(df_wave.index.get_level_values(hh_index)) == tuple(
+                mapping.get(i, i) for i in before):
+            moves = sorted((a, b) for a, b in mapping.items() if a != b)
+            _parcel_walks[wave] = hashlib.sha256(json.dumps(
+                ["one-pass-household-map-v1", moves], separators=(',', ':')).encode()).hexdigest()
         dfs[wave] = df_wave
     df = pd.concat(dfs.values(), axis=0)
     df.attrs['id_converted'] = True

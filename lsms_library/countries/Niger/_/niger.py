@@ -2676,5 +2676,5 @@ def concat_wave_parquets(table, waves=None):
     result = pd.concat(pieces)
     if table == 'plot_inputs':
         from lsms_library._parcel_operand import attach_country_build
-        attach_country_build(result, parcel_parts, country=country.name, table=table)
+        attach_country_build(result, parcel_parts, country=country.name, table=table, raw_households=True)
     return result

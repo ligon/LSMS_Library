@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
+from lsms_library._parcel_operand import attach_wave
 from lsms_library.local_tools import _capture_dvc_l1_stata, get_dataframe, to_parquet
 from mali import (i as household_id, ehcvm_2018_parcel_inputs,
                   ehcvm_plot_inputs_with_parcels)
@@ -25,10 +26,7 @@ def build():
     parcels = ehcvm_2018_parcel_inputs(s16a)
     frame = ehcvm_plot_inputs_with_parcels(household, parcels)
     # This receipt covers only the non-Farm-level operand (GH #1696 §§3-5).
-    if source_receipt and not parcels.empty:
-        frame.attrs["_mali2018_s16a_operand"] = {
-            "version": 1, "role": "plot_inputs", **source_receipt,
-        }
+    attach_wave(frame, source_receipt, country='Mali', wave='2018-19', table='plot_inputs')
     to_parquet(frame, 'plot_inputs.parquet')
 
 

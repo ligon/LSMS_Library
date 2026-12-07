@@ -2,6 +2,8 @@
 
 from collections.abc import Mapping
 from contextlib import contextmanager
+from hashlib import sha256
+import json
 from pathlib import Path
 import re
 
@@ -16,7 +18,10 @@ _ROLES = {"plot_inputs", "plot_features"}
 _KEYSPACE = "mali-2018-19-s16a-field-parcel-v1"
 _WAVE_ATTR = "_mali2018_s16a_operand"
 _BOUND_WAVE_ATTR = "_pinned_s16a_operand"
+_RAW_WAVE_ATTR = "_raw_s16a_parcel_keys_v1"
 ATTRS_KEY = "_parcel_operand_sources"
+_HOUSEHOLD_MAP = "household_map_sha256"
+_PREWALK = "raw_households_pending"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 
 # Relative member, exact held release, raw DVC address, raw keyspace.
@@ -108,28 +113,43 @@ def _bound_fields(country, wave):
 
 
 def attach_wave(frame, evidence, *, country, wave, table):
-    """Store a private V2 receipt on actual parcel rows, not Farm-level rows."""
+    """Stamp the direct producer's source and raw key state, parcel rows only."""
     # The builder's own capture is the only authority. Preserve unrelated
     # attrs, but never re-emit a proof inherited from either operand.
     _write(frame, {})
     if not evidence or not _parcel_rows(frame, country=country, wave=wave, wave_only=True):
         return
-    fields = _bound_fields(country, wave)
-    record = {"version": 2, "role": table, "sha256": evidence.get("sha256")}
-    if fields is not None and _digest(record, table, version=2) is not None:
+    if (country, wave) == (_COUNTRY, _WAVE):
+        record = {"version": 1, "role": table, "sha256": evidence.get("sha256")}
+        if _digest(record, table) is None:
+            return
+        frame.attrs[_WAVE_ATTR] = record
+    else:
+        fields = _bound_fields(country, wave)
+        record = {"version": 2, "role": table, "sha256": evidence.get("sha256")}
+        if fields is None or _digest(record, table, version=2) is None:
+            return
         frame.attrs[_BOUND_WAVE_ATTR] = {**record, **fields}
+    source = _normal_record(frame.attrs[_WAVE_ATTR if (country, wave) == (_COUNTRY, _WAVE)
+                                        else _BOUND_WAVE_ATTR], country=country, wave=wave,
+                            table=table, leaf=True)
+    key_digest = _raw_key_digest(frame, country, wave, source)
+    if key_digest is not None and not frame.attrs.get("id_converted"):
+        frame.attrs[_RAW_WAVE_ATTR] = key_digest
 
 
 def _write(frame, records):
     frame.attrs.pop(_WAVE_ATTR, None)
     frame.attrs.pop(_BOUND_WAVE_ATTR, None)
+    frame.attrs.pop(_RAW_WAVE_ATTR, None)
     frame.attrs.pop(ATTRS_KEY, None)
     if records:
         frame.attrs[ATTRS_KEY] = records
 
 
 def _owns_attr(frame):
-    return any(attr in frame.attrs for attr in (ATTRS_KEY, _WAVE_ATTR, _BOUND_WAVE_ATTR))
+    return any(attr in frame.attrs for attr in (ATTRS_KEY, _WAVE_ATTR, _BOUND_WAVE_ATTR,
+                                                _RAW_WAVE_ATTR))
 
 
 def is_pilot(country, table, wave=None):
@@ -141,23 +161,70 @@ def is_pilot_table(table):
     return table in _ROLES
 
 
+def _walk_digest(value):
+    return value if isinstance(value, str) and _HEX.fullmatch(value) else None
+
+
 def _normal_record(record, *, country, wave, table, leaf=False):
     if (country, wave) == (_COUNTRY, _WAVE):
         digest = _digest(record, table)
         if (digest is None or (not leaf and (not isinstance(record.get("keyspace"), str)
                                              or record["keyspace"] != _KEYSPACE))):
             return None
-        return {"version": 1, "role": table, "sha256": digest, "keyspace": _KEYSPACE}
-    fields = _bound_fields(country, wave)
-    digest = _digest(record, table, version=2)
-    if (fields is None or digest is None
-            or any(not isinstance(record.get(k), str) or record[k] != v
-                   for k, v in fields.items())):
+        normal = {"version": 1, "role": table, "sha256": digest, "keyspace": _KEYSPACE}
+    else:
+        fields = _bound_fields(country, wave)
+        digest = _digest(record, table, version=2)
+        if (fields is None or digest is None
+                or any(not isinstance(record.get(k), str) or record[k] != v
+                       for k, v in fields.items())):
+            return None
+        normal = {"version": 2, "role": table, "sha256": digest, **fields}
+    if not leaf:
+        walk = _walk_digest(record.get(_HOUSEHOLD_MAP))
+        if walk is not None and _PREWALK not in record:
+            normal[_HOUSEHOLD_MAP] = walk
+        elif _HOUSEHOLD_MAP not in record and (raw := _walk_digest(record.get(_PREWALK))):
+            normal[_PREWALK] = raw
+    return normal
+
+
+def _leaf_receipt(frame, *, country, wave, table):
+    leaf_key = _WAVE_ATTR if (country, wave) == (_COUNTRY, _WAVE) else _BOUND_WAVE_ATTR
+    return _normal_record(frame.attrs.get(leaf_key), country=country,
+                          wave=wave, table=table, leaf=True)
+
+
+def _raw_key_digest(frame, country, wave, source):
+    # All callers have already checked the parcel axes. Bind ordered raw
+    # keys (including duplicates) rather than trusting a lost id_converted flag.
+    i = frame.index.get_level_values("i")
+    p = frame.index.get_level_values("plot_id")
+    take = frame.index.get_level_values("t").isin([wave]) & ~p.isin(["Farm-level"])
+    pairs = list(zip(i[take], p[take]))
+    if not pairs or any(not isinstance(h, str) or not h or not isinstance(plot, str) or not plot
+                        for h, plot in pairs):
         return None
-    return {"version": 2, "role": table, "sha256": digest, **fields}
+    return sha256(json.dumps(["raw-s16a-parcel-keys-v1", country, wave, source, pairs],
+                             sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def attach_country_build(frame, parts, *, country, table, proved=None):
+def _verified_raw_leaf(frame, country, wave, source):
+    digest = _walk_digest(frame.attrs.get(_RAW_WAVE_ATTR))
+    if (digest and not frame.attrs.get("id_converted")
+            and digest == _raw_key_digest(frame, country, wave, source)):
+        return digest
+    return None
+
+
+def requests_leaf_walk(frame, *, country, wave, table):
+    return (_parcel_rows(frame, country=country, wave=wave, wave_only=True)
+            and (record := _leaf_receipt(frame, country=country, wave=wave, table=table)) is not None
+            and _verified_raw_leaf(frame, country, wave, record) is not None)
+
+
+def attach_country_build(frame, parts, *, country, table, proved=None,
+                         applied_walks=None, raw_households=False):
     """Promote proof only from each actual parcel-bearing Wave in this build."""
     if not is_pilot(country, table):
         return
@@ -173,9 +240,14 @@ def attach_country_build(frame, parts, *, country, table, proved=None):
                 and _parcel_rows(wave, wave_only=True, **target)
                 and _parcel_rows(frame, **target)
                 and not any(_parcel_rows(piece, **target) for t, piece in items if t != w)):
-            leaf_key = _WAVE_ATTR if (country, w) == (_COUNTRY, _WAVE) else _BOUND_WAVE_ATTR
-            record = _normal_record(wave.attrs.get(leaf_key), table=table, leaf=True, **target)
+            record = _leaf_receipt(wave, table=table, **target)
             if record is not None:
+                walk = _walk_digest(applied_walks.get(w)) if applied_walks is not None else None
+                if walk is not None:
+                    record[_HOUSEHOLD_MAP] = walk
+                elif (raw_households and (raw := _verified_raw_leaf(wave, country, w, record))
+                      and raw == _raw_key_digest(frame, country, w, record)):
+                    record[_PREWALK] = raw
                 records[w] = record
     _write(frame, {country: records} if records else {})
 
@@ -196,6 +268,42 @@ def project_country(frame, *, country, table):
         _write(frame, {})
 
 
+def _scoped_ids(frame, wave):
+    return frame.index.get_level_values("i")[
+        frame.index.get_level_values("t").isin([wave])]
+
+
+def walk_country(frame, updated_ids, stock, *, country, table):
+    """Check one observed finalizer walk, never infer historic application."""
+    records = {}
+    before = {}
+    requested = {}
+    if ATTRS_KEY in frame.attrs and is_pilot(country, table):
+        for w in _scope_waves(country):
+            if not _parcel_rows(frame, country=country, wave=w):
+                continue
+            record = _record(frame.attrs, country=country, wave=w, table=table)
+            if record is not None:
+                records[w] = record
+                if ((raw := record.pop(_PREWALK, None))
+                        and raw == _raw_key_digest(frame, country, w, record)):
+                    requested[w] = None
+                elif _HOUSEHOLD_MAP in record:
+                    before[w] = _scoped_ids(frame, w)
+    if not records:
+        return stock(frame, updated_ids)
+    result = (stock(frame, updated_ids, _parcel_walks=requested)
+              if requested else stock(frame, updated_ids))
+    for w, old in before.items():
+        if not _parcel_rows(result, country=country, wave=w) or not _scoped_ids(result, w).equals(old):
+            records[w].pop(_HOUSEHOLD_MAP)
+    for w, walk in requested.items():
+        if _walk_digest(walk) is not None:
+            records[w][_HOUSEHOLD_MAP] = walk
+    _write(result, {country: records})
+    return result
+
+
 def capture_feature_piece(frame, *, country, table):
     if not is_pilot(country, table):
         return {}
@@ -204,6 +312,7 @@ def capture_feature_piece(frame, *, country, table):
         if _parcel_rows(frame, country=country, wave=w):
             record = _record(frame.attrs, country=country, wave=w, table=table)
             if record is not None:
+                record.pop(_PREWALK, None)
                 records[w] = record
     return records
 

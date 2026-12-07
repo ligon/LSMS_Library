@@ -37,7 +37,7 @@ for t in country.waves:
 assert pieces, "plot_features: no wave-level parquets found"
 
 p = pd.concat([df for _, df in pieces])
-attach_country_build(p, pieces, country=country.name, table='plot_features')
+attach_country_build(p, pieces, country=country.name, table='plot_features', raw_households=True)
 
 assert p.index.is_unique, "Non-unique (t, i, plot_id) after concat"
 
