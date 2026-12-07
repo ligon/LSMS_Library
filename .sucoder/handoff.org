@@ -1665,6 +1665,32 @@ Exact additive tracker #1288 OPEN =tracker-1288-mapping-and-uganda-provenance.uK
 No hosted product or protected run, and no change to exact frozen 77.
 Eight-country goal active.
 
+** 2026-12-07 18:03 UTC -- Uganda #1288 provenance fix reviewed and verified in two future compositions
+
+Author standalone =b878f3d87d8aeb26b12c74c11597ecfe5bc099ce= tree =d0ca4c00ce039d5e86f5a033e91f95b09fe0fb47=.
+Exact product =2812e2ead831815fc48f30259a2c73f634fbb789= tree =c43980636402074ec4f190d57dfea79f7deab126= received independent static ACCEPT.
+Final donor adds one test-only import correction and holds product bytes fixed.
+The scoped Uganda Org lookups are lazy and shared once per top-level provenance operation per table.
+Ordinary Wave lookup lifetime, instructions, IDs, branch selection, frames and #1536 donor precedence stay intact.
+This does not fix atomic mid-call editing or the general module cache.
+Standalone 45 selected tests and full three-key witness pass; exact stock intentionally fails the new test, after its correct Wave B control.
+Author bundle seal =uganda-1288-ea-provenance-author.X6GdMrbB/= =abb7a0b24f40f789a189f5e99ba1428ed9b7728a574eb3571340836b4800a14f=.
+
+Independent production-footprint comparison =uganda-1288-provenance-key-census.GEEmx9nt/= seal =256cb1440a5da51692675a4062534850bfeba95b013a7c5dbc1b4a7ecc63a123=.
+28/28 Uganda Country and 171/171 declared Wave keys move; 3 Tanzania Country and 18 Tanzania Wave controls, 28 framework keys and both import fingerprints stay fixed.
+These are config keys, not actual rebuilt or populated files.
+
+Private 80-path transport =206e8d8e546201874587b36923b913402e6f60db= tree =96ceadecc8eace8710f2c4f93ed6416b10313257=, then optional 106-path =3c0309630adddac60964936e2dd01ee233a07a07= tree =632835bcb58656425e2692bfd9b276fca08f057e=.
+Each adds precisely the same three donor paths, with both compose orders identical and every earlier path byte-identical.
+Exact optional predecessor retains the expected RED; each final successor passes independent three-key runtime and 45 focused tests (36 deselected).
+Transport =uganda-1288-future-stack-rehearsal.yLVShOGi/= seal =bf8d5a24ba582b6f6b5243de7daf9d3442f5d4b69303abc5b96eef0263ae1a7e=, bundle SHA-256 =b49d2b66f686362ae9292a061ca917f10bab296adb7d328fc45ffe2411ac40d0=.
+Both recovered independently with only the hosted snapshot and no alternate, exact ordered parents and canonical binary diffs.
+For future later private integration only, not a replacement or approval for the unchanged frozen 77.
+
+#1288 additive public readback still OPEN =tracker-1288-uganda-provenance-verified.BZseYYmK/= seal =069b5df14766f54919e294c697849d6ceaf433a77bea4f1c62fd79e782043ce9=.
+No survey records, existing generated cache corpus, hosted product or protected run.
+Goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
