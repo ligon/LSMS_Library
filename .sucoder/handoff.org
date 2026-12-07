@@ -1338,6 +1338,22 @@ Nigeria specialist prepares a generated/reviewable grammar-only check: the exact
 First proposed bound is 2,473 metadata bytes and 9,838 isolated 19-byte clock slots, 186,922 logical payload bytes. Require the old map evidence, exact full-stride tiling and synthetic no-adjacent-read controls before using those numbers as an action scope.
 The waiting 77 and protected cycle remain unchanged. No new approval, PR, CI or product change in this checkpoint.
 
+** 2026-12-07 13:30 UTC -- Nigeria W5 clock grammar qualified and producer assigned
+
+Exact reviewed Nigeria v02 grammar gate completed 0, empty stderr. The two independently staged actual actor inputs were the prior pinned original own household covers. No source acquisition, ID/status projection, output clock values or timezone inference.
+Both roles admit exactly one clock slot per record. The 2023Q3 count is 4,779 valid literal =YYYY-MM-DDTHH:MM:SS= and 288 blank, the 2024Q1 count is 4,718 of the same shape and 53 blank. No other shape, illegal date or clock bucket occurred. These are raw selected-clock counts, not served unique-row counts or an automatic parser range claim.
+Author clock plan =nigeria-1045-w5-clock-shape-plan.N470gmNe/= seal =5e3ae6bc9becf17365d2fadc8e8e888c966f3ba3b0ce0a6b85df8ac99b8a534f=. Eleven generated controls include full-stride and selected-offset verification, exact both-role preparation before any record, rejection of wrong/neighbor/repeated spans and the fixed two-count allowlist.
+Root separately qualified the exact two-mount isolated transport on generated Lustre inputs with matching independent oracle =nigeria-1045-w5-clock-transport-qualification.6ZVhbH9m/= seal =a2f79d54f322413387587943e12fb49ebde617c56fbde733eddecd99f2cb30d7=.
+Terminal exact one-use count =nigeria-1045-w5-clock-shape-native-terminal.lS5uaCQV/= seal =caa1b860d882c58b92da0021a6504f74793e5e0937ebd2a8caf16071e1a64562=.
+Issue #1045 OPEN readback =tracker-1045-w5-clock-shape-counts.CTsrY5FH/= SHA =428c4244bfcc8bb7cd34e4648fe9c1ae4e3bdfa0732cf237de12f1b9b381946b=.
+
+The source-only W5 design =nigeria-1045-w5-wiring-design.NyUoiUr8/= seal =9bd1e15ee1cf7293286d96b7da1dd3e3dcf7d12f866390a10e4a8d75b819217f= proves Make needs an explicit W5 Wave rule and one physical-folder addition to the legacy country concatenator. Public strict Make collects the prepared Wave reports without a new concat stamper.
+Ledger-only exact child =ce8bf0dceeb153e518ac5c8b8f3195e760c497f2= bundle in =nigeria-1045-w5-wiring-ledger.XzYmEwFe/= seal =3016588821b4df10386c1e112d3a2b74b304e7b8d1a66fb171633622c1130f3d=. Surfaced to the user before implementation.
+=merge_1710_review= now authors the exact private W5 producer, Make/concat and generated tests. =malawi_freshness= prepares independent review, no candidate execution until exact seal.
+Use explicit Gregorian =%Y-%m-%dT%H:%M:%S= and the existing date/result helpers. Retain naive clock and original visit. The producer documents tracking outside nominal quarters, so no quarter-date rule or new window. Test cold shared strict failure separately from warm selected-quarter replay, with no framework change. Native serving validation remains separate.
+
+Actual hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= has no open development PR. The 77 still awaits the same one protected run approval. None of the W5 work changes that batch or starts hosted CI.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
