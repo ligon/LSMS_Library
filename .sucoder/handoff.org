@@ -1037,6 +1037,39 @@ Do not infer an actual candidate digest from row count or print unknown survey-d
 The merge lead owns compatible split analysis, and the Uganda specialist owns the guarded exact Linux pin plan.
 No hosted follow-up PR, workflow change or manually requested CI run has started.
 
+** 2026-12-07 11:21 UTC -- Uganda Windows checks and private fallback stack
+
+Actual landed development =881d9bb0d07ea0af1f80825422c20930fcfe8063= has an authoritative native Windows SUCCESS at 11:06:57 UTC, run =47805837848= job =146583408697=.
+The remaining platform check concerns the later stack, not the landed PR or its published assets and shocks references.
+The original #1710 integration note was read back OPEN at =tracker-1710-windows-integration-gate.Fipfqjma/=, manifest =2dd3f5e7f31f3b22d290d33ebadeb6d63a690e057c92e79d45dd3a69922545c8=.
+
+The merge lane produced a private fallback on exact landed development, head =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= and tree =0bb18a11410d2e656b22cdd131fba04f82dc2190=.
+Its 77-path delta holds only Uganda #1710 curation and preserves the shared explicit Asset Aggregate behavior, the other three curation slices, and all seven Uganda shocks changes.
+Compared with the full stack it restores Uganda's exact landed asset map, removes the exclusive ledger and test, and removes only the 30-line Uganda asset note from the jointly edited country notes.
+The recovered binary delta SHA is =5f2f8098b0020c3a9bc3216fb881a470d16a5f82ffa85094887c0ccf199aa266=.
+The exact candidate passed 29 focused source-free tests at one CPU with no network or held files.
+See planning seal =isa-window-pin-dependency-review.pTQyxYsG/= SHA =6a98f8436a186cd16f39ff6ffa640adebf58fd5ba9dc8b3607c96f8cd8069fd2= and fallback packet =isa-post-1922-77-path-uganda-assets-held.zEqWppzE/=.
+Neither this candidate nor the intact 80-path stack has started hosted CI.
+
+Root verified the complete seven-wave standalone native evidence on both intended transfer endpoints, including 10,815 separately scoped ordered rows and 56 exact cold/fresh-warm Country and singleton Feature views.
+Every reviewed old and new wave shocks producer and full tracked Data tree object matches its actual landed and full-stack counterpart respectively.
+The W05 producer, Uganda Makefile and schema, and shipped Windows comparison and workflow are unchanged.
+Transfer digest =uganda-1045-windows-shocks-transfer.cCdC0NDQ/SHA256SUMS= SHA =99f57f3147807ca8a119805b31e09dac90b4df5b437535c7bd1bb6a1d972fb3e=.
+Issue #1045 remains OPEN with these limits, tracker =tracker-1045-seven-wave-transfer.rAUBwMVJ/= manifest =c3fb7ab1da5c132bbc8c0a4f167f9d7d31c378596e1eac0e4aa61cf83afb2476=.
+This is not an all-wave Country output or a native Windows pin result for the later candidate.
+
+Static exact AST, DVC sidecar and lstat preflight identifies all 17 literal shocks input objects across the eight waves in the scoped project L1, including the third 2015-16 AGSEC1 fallback.
+Only four sidecars declare lengths.
+No held file bytes were opened by this inventory, and the two 2005-06 roles still need exact custody evidence for this scope.
+Scope =uganda-1045-windows-shocks-intake.znjJbB4d/= SHA =0f03d9a0f5a58943e035e59ecadec83b99fe4f06065b9fa86fc827917e656c3c=.
+Separate one-candidate all-wave exact unchanged-reference plan =uganda-1045-windows-shocks-native-plan.tpvOv3BT/= SHA =2bfcfc02ab9a251a70e20afc6bf2be283f76ff47f9f6747f434452f23551a78e=.
+Do not substitute a concatenation of prior one-wave views for the actual default Country route.
+
+The Uganda specialist is building an additive executable counterpart to the exact source-only asset plan =uganda-1710-windows-asset-pin-plan.84YP11yQ/=, current manifest =8fb84f8b0bd67c4d416acb918cebbe872eaf89ca9174ed266e8c61d5216f1970=.
+That task is two fresh private cold candidate roots, using the already verified native Windows base control and exact existing eight-blob asset scope.
+The plan reports only row and wave counts plus existing-reference and deterministic-equality booleans.
+No new actual digest can be retained or printed, and no new data read is authorized by the source-only plan.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
