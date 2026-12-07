@@ -1,11 +1,13 @@
 """A declared Country fallback cannot publish early to the live cache."""
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from lsms_library import Country, country, local_tools
+from lsms_library import Country, country, local_tools, _country_publication
 
 
 TABLE = 'livestock'
@@ -59,6 +61,12 @@ def _call():
     return Country('Nigeria', preload_panel_ids=False).livestock()
 
 
+def _forbid_guard(monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail('not an eligible cooperative Country publisher')
+    monkeypatch.setattr(_country_publication, 'publish', forbidden)
+
+
 def _snapshot(path):
     if not path.exists():
         return None
@@ -72,6 +80,16 @@ def test_owned_child_keeps_the_incumbent_until_the_ordinary_stamp(tmp_path, monk
     incumbent = _snapshot(live)
     real_run = subprocess.run
     selected = []
+    guarded = []
+    publish = _country_publication.publish
+
+    def record(candidate, target, **kwargs):
+        assert target == live and candidate != live
+        assert local_tools.read_parquet_cache_waves(candidate) == WAVES
+        assert kwargs['completed_waves'] == WAVES
+        assert _snapshot(live) == incumbent
+        guarded.append(True)
+        return publish(candidate, target, **kwargs)
 
     def track(args, *a, **kw):
         if len(args) >= 2 and str(args[1]) == str(script):
@@ -85,7 +103,9 @@ def test_owned_child_keeps_the_incumbent_until_the_ordinary_stamp(tmp_path, monk
         return real_run(args, *a, **kw)
 
     monkeypatch.setattr(country.subprocess, 'run', track)
+    monkeypatch.setattr(_country_publication, 'publish', record)
     assert _call().HeadCount.tolist() == [3, 4]
+    assert guarded == ([True] if _country_publication.supports_cooperative_publication() else [])
     assert len(selected) == 1 and not selected[0].parent.exists()
     assert local_tools.read_parquet_cache_waves(live) == WAVES
     assert _snapshot(live) != incumbent
@@ -95,6 +115,7 @@ def test_owned_child_keeps_the_incumbent_until_the_ordinary_stamp(tmp_path, monk
 def test_failed_or_no_output_child_cannot_borrow_the_incumbent(tmp_path, monkeypatch, child):
     _, live = _fixture(tmp_path, monkeypatch, has_repo=True, source='# LSMS_COUNTRY_FALLBACK: owned-output-v1\n' + child)
     incumbent = _snapshot(live)
+    _forbid_guard(monkeypatch)
     if child.startswith('pass'):
         with pytest.raises(RuntimeError, match='did not write its own output'):
             _call()
@@ -106,8 +127,13 @@ def test_failed_or_no_output_child_cannot_borrow_the_incumbent(tmp_path, monkeyp
     assert not list(live.parent.glob('.lsms-country-script-*'))
 
 
-def test_undeclared_country_script_keeps_legacy_destination(tmp_path, monkeypatch):
+@pytest.mark.parametrize('scalar_mark', [False, True], ids=['unmarked', 'malformed-scalar'])
+def test_undeclared_country_script_keeps_legacy_destination(tmp_path, monkeypatch, scalar_mark):
     script, live = _fixture(tmp_path, monkeypatch, has_repo=True, declared=False)
+    if scalar_mark:
+        scheme = script.with_name('data_scheme.yml')
+        scheme.write_text('Country Fallback Scripts: livestock\n' + scheme.read_text())
+    _forbid_guard(monkeypatch)
     real_run = subprocess.run
     callbacks = []
 
@@ -139,6 +165,7 @@ def test_a_stale_declaration_does_not_execute_an_unmarked_script(tmp_path, monke
     _, live = _fixture(tmp_path, monkeypatch, has_repo=False,
                        source=LEAF.replace('# LSMS_COUNTRY_FALLBACK: owned-output-v1\n', ''))
     incumbent = _snapshot(live)
+    _forbid_guard(monkeypatch)
     with pytest.raises(RuntimeError, match='has not opted into private output'):
         _call()
     assert _snapshot(live) == incumbent
@@ -169,8 +196,39 @@ def test_a_configured_subset_keeps_legacy_fallback(tmp_path, monkeypatch, full_l
         return built
 
     monkeypatch.setattr(country.Country, '_resolve_materialize_stages', stage_lookup)
+    _forbid_guard(monkeypatch)
     monkeypatch.setattr(country.subprocess, 'run', track)
     assert _call().HeadCount.tolist() == [3, 4]
     assert lookups == [WAVES, WAVES[:1]]
     assert callbacks == [[]]  # legacy selected live target, not private protocol
     assert live.is_file()
+
+
+def test_custom_make_without_standalone_declaration_keeps_its_route(tmp_path, monkeypatch):
+    script, live = _fixture(tmp_path, monkeypatch, has_repo=True, declared=False)
+    _forbid_guard(monkeypatch)
+    # A genuine explicit custom target, not the standalone script with a name match.
+    custom = script.with_name('custom.py')
+    custom.write_text(LEAF.replace('[3., 4.]', '[13., 14.]'))
+    script.with_name('Makefile').write_text(f'{live}:\n\t{shlex.quote(sys.executable)} custom.py\n')
+    assert _call().HeadCount.tolist() == [13, 14]
+    assert local_tools.read_parquet_cache_waves(live) == WAVES
+
+
+@pytest.mark.parametrize('mode', ['no-cache', 'unselected-platform'])
+def test_owned_result_preserves_explicit_bypass(tmp_path, monkeypatch, mode):
+    _, live = _fixture(tmp_path, monkeypatch, has_repo=True)
+    assert _call().HeadCount.tolist() == [3, 4]
+    prior = _snapshot(live)
+    # A stale seed keeps the platform control on the producer path; no-cache
+    # should instead deliberately overwrite a valid wider incumbent.
+    if mode == 'no-cache':
+        monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    else:
+        assert local_tools.stamp_parquet_hash(live, 'rejected', cache_waves=WAVES)
+        monkeypatch.setattr(_country_publication, 'supports_cooperative_publication', lambda: False)
+    _forbid_guard(monkeypatch)
+    result = Country('Nigeria', preload_panel_ids=False).livestock(waves=WAVES[:1])
+    assert result.HeadCount.tolist() == [3]
+    assert local_tools.read_parquet_cache_waves(live) == (WAVES[:1] if mode == 'no-cache' else WAVES)
+    assert _snapshot(live) != prior
