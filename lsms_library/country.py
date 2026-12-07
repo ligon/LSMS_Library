@@ -75,7 +75,7 @@ from .currency import attach_currency, is_monetary_table
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
 from .errors import (LabelUnavailableError, UnitsUnavailableError,
-                     UnregisteredCountryError)
+                     UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
@@ -2417,6 +2417,7 @@ class Wave:
         # (see CLAUDE.md "Cache Behavior"): no automatic invalidation; force
         # a rebuild with LSMS_NO_CACHE=1 or by deleting the parquet.
         cache_path = None
+        started_hash = None
         if data_info:
             cache_path = (data_root(self.country.name) / self.year / '_'
                           / f'{request}.parquet')
@@ -2427,6 +2428,16 @@ class Wave:
             df_cached = self._read_l2_wave_cache(request, cache_path)
             if df_cached is not None:
                 return result(df_cached, 'parquet')
+            if not _no_cache():
+                # #1831: bind an ordinary YAML miss to its starting inputs.
+                # The block used to select the route predates this snapshot;
+                # reread it so an older block cannot build under a newer hash.
+                started_hash = self._input_hash(request)
+                data_info = self.resources.get(request, None)
+                if started_hash is None or not data_info:
+                    raise WaveInputGenerationError(
+                        f"{self.name}/{request}: could not bind YAML inputs "
+                        "before Wave build; refusing to publish its cache")
 
         def check_adding_t(df):
             index_list = df.index.names
@@ -2854,11 +2865,19 @@ class Wave:
         df = check_adding_t(df)
         df = df[df.index.get_level_values('t') == self.year]
 
+        # Check even empty YAML results: Country can certify a completed
+        # Wave without a Wave artifact. Keep refusal outside the write-error
+        # handler, and stamp only the captured generation after this check.
+        if started_hash is not None and self._input_hash(request) != started_hash:
+            raise WaveInputGenerationError(
+                f"{self.name}/{request}: inputs changed during Wave build; "
+                "refusing to publish its cache")
+
         # --- L2-wave cache write (YAML-path only) ---
         # See the matching read at the top of this method for rationale.
         # Write failures warn but don't propagate — the caller gets a
         # correct DataFrame either way.
-        if (cache_path is not None
+        if (started_hash is not None
                 and not _no_cache()
                 and isinstance(df, pd.DataFrame)
                 and not df.empty):
@@ -2870,7 +2889,7 @@ class Wave:
                 # does not run -- still stamps them into the country parquet.
                 wave_drops = _wave_build_drops(self.country.name, request, self.year)
                 df = to_parquet(df, cache_path, absolute_path=True,
-                                cache_hash=self._input_hash(request),
+                                cache_hash=started_hash,
                                 grain_audit=_wave_grain_audit(
                                     self.country.name, request, self.year),
                                 datetime_audit=wave_datetime_audit(

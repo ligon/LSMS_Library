@@ -150,6 +150,14 @@ class UnregisteredCountryError(ValueError):
         )
 
 
+class WaveInputGenerationError(Exception):
+    """A YAML Wave build could not stay bound to its starting inputs.
+
+    Not a RuntimeError, ValueError or OSError: a build refusal must not be
+    taken as a cache-write warning, missing source or legacy-fallback cue.
+    """
+
+
 class WaveWorkerError(Exception):
     """A wave's build failed in a parallel worker and its exception could not cross back.
 
