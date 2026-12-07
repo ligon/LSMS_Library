@@ -86,7 +86,7 @@ def test_scoped_other_through_country_and_feature(monkeypatch, tmp_path, name,
         assert country == name
         init(self, country, *args, **kwargs)
         self._panel_ids_attempted = True  # No re-keying in these four waves.
-        self._sample_v_cache = sample_v
+        self.sample = lambda: sample_v
 
     def decode(source, **kwargs):
         assert source.name == str(path)
