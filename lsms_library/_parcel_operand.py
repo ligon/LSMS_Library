@@ -1,12 +1,17 @@
 """Private raw-source proof transport for the admitted S16A plot operands."""
 
+from collections import Counter
 from collections.abc import Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from hashlib import sha256
 import json
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 import re
 
+import numpy as np
 import pandas as pd
 
 from .local_tools import _capture_dvc_l1_stata
@@ -22,6 +27,7 @@ _RAW_WAVE_ATTR = "_raw_s16a_parcel_keys_v1"
 ATTRS_KEY = "_parcel_operand_sources"
 _HOUSEHOLD_MAP = "household_map_sha256"
 _MAP_INJECTIVE = "household_map_injective_on_admitted_ids"
+_RETURNED = "returned_parcel_grain_sha256"
 _PREWALK = "raw_households_pending"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -195,6 +201,9 @@ def _normal_record(record, *, country, wave, table, leaf=False):
             normal[_HOUSEHOLD_MAP] = walk
             if type(record.get(_MAP_INJECTIVE)) is bool:
                 normal[_MAP_INJECTIVE] = record[_MAP_INJECTIVE]
+                returned = _walk_digest(record.get(_RETURNED))
+                if returned is not None:
+                    normal[_RETURNED] = returned
         elif _HOUSEHOLD_MAP not in record and (raw := _walk_digest(record.get(_PREWALK))):
             normal[_PREWALK] = raw
     return normal
@@ -269,10 +278,94 @@ def _record(attrs, *, country, wave, table):
     return _normal_record(record, country=country, wave=wave, table=table)
 
 
+def _axis(frame, name, alias=None, *, index_only=False):
+    choices = []
+    for label in (name, alias) if alias else (name,):
+        nlevels = frame.index.names.count(label)
+        ncolumns = (frame.columns == label).sum()
+        if nlevels + ncolumns > 1:
+            raise ValueError("ambiguous parcel coordinate")
+        if nlevels == 1:
+            choices.append((frame.index.get_level_values(label), True))
+        elif ncolumns == 1:
+            choices.append((pd.Index(frame[label]), False))
+    if len(choices) > 1:
+        raise ValueError("ambiguous parcel aliases")
+    if choices and (choices[0][1] or not index_only):
+        return choices[0][0]
+    return None
+
+
+def _returned_cut(frame, country, wave, table):
+    """Use the actual cut and native grain, not Feature's fabricated levels."""
+    if not isinstance(frame, pd.DataFrame):
+        return None
+    fields = [("i", None), ("plot_id", "plot")]
+    inputs = table == "plot_inputs"
+    if inputs:
+        fields += [("input", None), ("crop", "j")]
+        if country in ("Burkina_Faso", "Niger"):
+            fields.append(("u", None))
+        if country == "Niger":
+            fields.append(("input_obs", None))
+    try:
+        # nitrogen_kg groups t/i/plot only from the numerator index. The area
+        # reducer does allow columns. Conflicting alias representations would
+        # otherwise let the check and the reducer see different coordinates.
+        t, c = _axis(frame, "t", index_only=inputs), _axis(frame, "country")
+        levels = [_axis(frame, level, alias, index_only=inputs and pos < 2)
+                  for pos, (level, alias) in enumerate(fields)]
+    except ValueError:
+        return None
+    if t is None or any(level is None for level in levels):
+        return None
+    take = t.isin([wave]) & ~levels[1].isin(["Farm-level"])
+    if c is not None:
+        take &= c.isin([country])
+    positions = pd.RangeIndex(len(frame))[take]
+    axes = tuple(level[take] for level in levels)
+    if not len(positions) or any(
+            any(not isinstance(value, str) or not value for value in axis.unique()) for axis in axes):
+        return None
+    return axes, positions
+
+
+def _returned_digest(axes, country, wave, record):
+    authority = {k: v for k, v in record.items() if k != _RETURNED}
+    # Encode the exact coordinate multiset without serializing each row's
+    # repeated text. Sorted dictionaries and fixed-width, little-endian
+    # codes are lossless. Sorting the code tuples retains multiplicity
+    # and tolerates permutations without relying on a per-row hash.
+    encoded = [pd.factorize(axis.astype(object), sort=True) for axis in axes]
+    codes, labels = zip(*encoded)
+    header = ["returned-s16a-dictionary-grain-v1", country, wave, authority,
+              len(axes[0]), [label.tolist() for label in labels]]
+    out = sha256(json.dumps(header, sort_keys=True, separators=(",", ":")).encode())
+    order = np.lexsort(codes[::-1])
+    out.update(np.column_stack([col[order] for col in codes]).astype('<i8', copy=False).tobytes())
+    return out.hexdigest()
+
+
+def _verified_returned_cut(frame, country, wave, table, record):
+    stored = record.get(_RETURNED)
+    if stored is None:
+        return None
+    got = _returned_cut(frame, country, wave, table)
+    return got if got is not None and stored == _returned_digest(got[0], country, wave, record) else None
+
+
 def project_country(frame, *, country, table):
     """Do not serve receipt scopes whose parcel rows are not in this result."""
     if is_pilot(country, table):
-        records = capture_feature_piece(frame, country=country, table=table)
+        records = _published_records(frame, country, table)
+        for w, record in records.items():
+            if _RETURNED in record:
+                if _verified_returned_cut(frame, country, w, table, record) is None:
+                    record.pop(_RETURNED)
+            elif _MAP_INJECTIVE in record:
+                got = _returned_cut(frame, country, w, table)
+                if got is not None:
+                    record[_RETURNED] = _returned_digest(got[0], country, w, record)
         _write(frame, {country: records} if records else {})
     elif _owns_attr(frame):
         _write(frame, {})
@@ -308,13 +401,14 @@ def walk_country(frame, updated_ids, stock, *, country, table):
         if not _parcel_rows(result, country=country, wave=w) or not _scoped_ids(result, w).equals(old):
             records[w].pop(_HOUSEHOLD_MAP)
             records[w].pop(_MAP_INJECTIVE, None)
+            records[w].pop(_RETURNED, None)
     for w, walk in requested.items():
         _write_applied_walk(records[w], walk)
     _write(result, {country: records})
     return result
 
 
-def capture_feature_piece(frame, *, country, table):
+def _published_records(frame, country, table):
     if not is_pilot(country, table):
         return {}
     records = {}
@@ -324,6 +418,14 @@ def capture_feature_piece(frame, *, country, table):
             if record is not None:
                 record.pop(_PREWALK, None)
                 records[w] = record
+    return records
+
+
+def capture_feature_piece(frame, *, country, table):
+    records = _published_records(frame, country, table)
+    for w, record in records.items():
+        if _RETURNED in record and _verified_returned_cut(frame, country, w, table, record) is None:
+            record.pop(_RETURNED)
     return records
 
 
@@ -345,9 +447,91 @@ def attach_feature(frame, pieces, receipts, *, table):
     for country, retained in candidates.items():
         for w in _scope_waves(country):
             target = {"country": country, "wave": w, "pooled": True}
-            records = [receipts[id(piece)].get(w) for piece in retained
-                       if _parcel_rows(piece, **target)]
-            if (records and records[0] is not None
-                    and all(r == records[0] for r in records) and _parcel_rows(frame, **target)):
-                chosen.setdefault(country, {})[w] = records[0]
+            cuts = [(piece, receipts[id(piece)].get(w)) for piece in retained
+                    if _parcel_rows(piece, **target)]
+            if not cuts or any(r is None for _, r in cuts) or not _parcel_rows(frame, **target):
+                continue
+            records = [{k: v for k, v in r.items() if k != _RETURNED} for _, r in cuts]
+            record = records[0]
+            if any(r != record for r in records):
+                continue
+            # Check each retained *post*-alignment fragment against its own
+            # pre-alignment Country cut, then the actual pooled multiset.
+            checked = [_verified_returned_cut(piece, country, w, table, r) for piece, r in cuts]
+            if all(cut is not None for cut in checked):
+                actual = _returned_cut(frame, country, w, table)
+                if actual is not None:
+                    if len(checked) == 1 and all(a.equals(b) for a, b in zip(actual[0], checked[0][0])):
+                        record[_RETURNED] = cuts[0][1][_RETURNED]
+                    else:
+                        parts = zip(*(cut[0] for cut in checked))
+                        combined = tuple(group[0].append(group[1:]) for group in parts)
+                        expected = _returned_digest(combined, country, w, record)
+                        if _returned_digest(actual[0], country, w, record) == expected:
+                            record[_RETURNED] = expected
+            chosen.setdefault(country, {})[w] = record
     _write(frame, chosen)
+
+
+@dataclass(frozen=True)
+class _JoinAdmission:
+    status: str
+    admitted: frozenset[tuple[str, str]] = frozenset()
+    repeated_inputs: frozenset[tuple[str, str]] = frozenset()
+    repeated_areas: frozenset[tuple[str, str]] = frozenset()
+    invalid_area: frozenset[tuple[str, str]] = frozenset()
+
+
+def check_returned_pair(plot_inputs, plot_features, *, country, wave):
+    """Describe compatible returned parcel keys before either stock reduction.
+
+    No routing, filtering, or numerator conversion is implied. The caller
+    must still decide what to do with parcels without this evidence.
+    """
+    frames = (plot_inputs, plot_features)
+    if (not isinstance(country, str) or not isinstance(wave, str)
+            or not is_pilot(country, "plot_inputs", wave)
+            or not all(isinstance(f, pd.DataFrame) for f in frames)):
+        return _JoinAdmission("unproved_scope")
+    try:
+        country_axes = [_axis(f, "country") for f in frames]
+    except ValueError:
+        return _JoinAdmission("unproved_scope")
+    if any(axis is not None and axis.isna().any() for axis in country_axes):
+        return _JoinAdmission("unproved_scope")
+    if (any(axis is None for axis in country_axes)
+            and (any(axis is not None for axis in country_axes)
+                 or any(not isinstance(f.attrs.get("country"), str)
+                        or f.attrs["country"] != country for f in frames))):
+        return _JoinAdmission("unproved_scope")
+    roles = ("plot_inputs", "plot_features")
+    records = [_record(f.attrs, country=country, wave=wave, table=r) for f, r in zip(frames, roles)]
+    if any(record is None for record in records):
+        return _JoinAdmission("unproved_source")
+    left, right = records
+    compared = ("version", "sha256", "keyspace", "member", "release", "dvc_address", _HOUSEHOLD_MAP)
+    if any(left.get(key) != right.get(key) for key in compared):
+        return _JoinAdmission("different_source_or_walk")
+    if left.get(_MAP_INJECTIVE) is False or right.get(_MAP_INJECTIVE) is False:
+        return _JoinAdmission("noninjective_walk")
+    if left.get(_MAP_INJECTIVE) is not True or right.get(_MAP_INJECTIVE) is not True:
+        return _JoinAdmission("unproved_walk")
+    cuts = [_verified_returned_cut(f, country, wave, r, rec)
+            for f, r, rec in zip(frames, roles, records)]
+    if any(cut is None for cut in cuts):
+        return _JoinAdmission("unproved_returned_cut")
+    (num_axes, _), (area_axes, positions) = cuts
+    num, area = list(zip(*num_axes)), list(zip(*area_axes))
+    columns = (plot_features.columns == "Area").sum()
+    if columns != 1:
+        return _JoinAdmission("unproved_area")
+    joined = {r[:2] for r in num}.intersection(area)
+    repeated_inputs = {r[:2] for r, n in Counter(num).items() if n > 1 and r[:2] in joined}
+    repeated_areas = {r for r, n in Counter(area).items() if n > 1 and r in joined}
+    areas = pd.to_numeric(plot_features["Area"].iloc[positions], errors="coerce")
+    invalid_area = {r for r, value in zip(area, areas)
+                    if r in joined and (not isinstance(value, Real) or isinstance(value, bool)
+                                        or not isfinite(value) or value <= 0)}
+    admitted = joined - repeated_inputs - repeated_areas - invalid_area
+    return _JoinAdmission("checked", *(frozenset(r) for r in
+                           (admitted, repeated_inputs, repeated_areas, invalid_area)))

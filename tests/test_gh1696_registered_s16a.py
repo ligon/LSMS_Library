@@ -121,6 +121,7 @@ def _public_scope(country, wave, selected, household):
                   cache_hash=current._table_cache_hash("sample", current.waves),
                   cache_waves=current.waves)
     applied = set()
+    national, singleton = {}, {}
     for table, frame in selected.items():
         path = data_root(country) / wave / "_" / f"{table}.parquet"
         expected = frame.attrs[proof._BOUND_WAVE_ATTR]
@@ -133,8 +134,9 @@ def _public_scope(country, wave, selected, household):
         normal = getattr(current, table)(waves=[wave])
         public = normal.attrs[proof.ATTRS_KEY][country][wave]
         assert {k: v for k, v in public.items()
-                if k not in (proof._HOUSEHOLD_MAP, proof._MAP_INJECTIVE)} == expected
+                if k not in (proof._HOUSEHOLD_MAP, proof._MAP_INJECTIVE, proof._RETURNED)} == expected
         assert len(public[proof._HOUSEHOLD_MAP]) == 64
+        assert len(public[proof._RETURNED]) == 64
         assert public[proof._MAP_INJECTIVE] is True
         applied.add(public[proof._HOUSEHOLD_MAP])
         assert proof._BOUND_WAVE_ATTR not in normal.attrs
@@ -149,7 +151,14 @@ def _public_scope(country, wave, selected, household):
         assert feature.attrs[proof.ATTRS_KEY][country][wave] == public
         assert proof._BOUND_WAVE_ATTR not in feature.attrs
         assert proof._RAW_WAVE_ATTR not in feature.attrs
+        national[table], singleton[table] = warm, feature
     assert len(applied) == 1
+    for pair in (national, singleton):
+        result = proof.check_returned_pair(pair["plot_inputs"], pair["plot_features"],
+                                           country=country, wave=wave)
+        assert result.status == "checked" and len(result.admitted) == 1
+        assert next(iter(result.admitted))[1] == "2_1"
+        assert not result.repeated_areas and not result.repeated_inputs
 
 
 @pytest.mark.parametrize("country,wave,i", CELLS)

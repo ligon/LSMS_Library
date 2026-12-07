@@ -111,12 +111,13 @@ def test_actual_ordinary_country_and_feature_carry_only_selected_mali(estate, ro
     assert _get(whole)["role"] == role
     assert len(_get(whole)["household_map_sha256"]) == 64
     assert _get(whole)[carrier._MAP_INJECTIVE] is True
+    assert len(_get(whole)[carrier._RETURNED]) == 64
     assert carrier._WAVE_ATTR not in whole.attrs
     assert carrier._RAW_WAVE_ATTR not in whole.attrs
     cache = data_root("Mali") / "var" / f"{role}.parquet"
     assert cache.is_file()
     cached = pd.read_parquet(cache)
-    assert _get(cached) == _get(whole)
+    assert _get(cached) == {k: v for k, v in _get(whole).items() if k != carrier._RETURNED}
     before = cache.read_bytes()
     fresh = ll.Country("Mali", preload_panel_ids=False)
     selected = getattr(fresh, role)(waves=[WAVE])
@@ -385,3 +386,141 @@ def test_later_walk_that_changes_scoped_ids_withholds_old_token():
     assert "household_map_sha256" not in _get(changed)
     assert carrier._MAP_INJECTIVE not in _get(changed)
     assert _get(changed)["sha256"] == FAKE_A
+
+
+def _declare_returned(frame, table, *, source=FAKE_A, moved="3", injective=True):
+    frame.attrs["country"] = "Mali"
+    frame.attrs[carrier.ATTRS_KEY] = {"Mali": {WAVE: {
+        **_receipt(table, source), "keyspace": carrier._KEYSPACE,
+        carrier._HOUSEHOLD_MAP: moved * 64, carrier._MAP_INJECTIVE: injective,
+    }}}
+    carrier.project_country(frame, country="Mali", table=table)
+    return frame
+
+
+def _checked(inputs, area):
+    return carrier.check_returned_pair(inputs, area, country="Mali", wave=WAVE)
+
+
+def _matched_fixture():
+    one = _frame(WAVE, "plot_inputs")
+    distinct = one.rename(index={"Urea": "DAP"}, level="input")
+    household = _frame(WAVE, "plot_inputs", plot="Farm-level")
+    return (_declare_returned(pd.concat([one, distinct, household]), "plot_inputs"),
+            _declare_returned(_frame(WAVE, "plot_features"), "plot_features"))
+
+
+def test_returned_pair_keeps_distinct_numerator_slots_and_harmless_repacking():
+    inputs, area = _matched_fixture()
+    want = frozenset({("12003", "2_1")})
+    expected = _checked(inputs, area)
+    assert expected.status == "checked" and expected.admitted == want
+    assert not expected.repeated_inputs and not expected.repeated_areas
+    renamed = inputs.rename_axis(index={"crop": "j", "plot_id": "plot"}).iloc[::-1]
+    repacked = area.rename_axis(index={"plot_id": "plot"}).reset_index()
+    assert _checked(renamed, repacked) == expected
+    # This is a coordinate check, not a claim about analyst-supplied values.
+    assert _checked(inputs.assign(Quantity=9), area) == expected
+
+
+def test_numerator_reducer_axes_are_not_replaced_by_stale_alias_columns():
+    inputs, area = _matched_fixture()
+    changed = inputs.rename_axis(index={"plot_id": "plot"})
+    changed = changed.assign(plot_id=changed.index.get_level_values("plot")).rename(
+        index={"2_1": "3_1"}, level="plot")
+    assert _get(changed) == _get(inputs)
+    assert _checked(changed, area).status == "unproved_returned_cut"
+    assert _checked(inputs.reset_index(), area).status == "unproved_returned_cut"
+    area_alias = area.assign(plot=area.index.get_level_values("plot_id"))
+    assert _checked(inputs, area_alias).status == "unproved_returned_cut"
+
+
+def test_returned_digest_is_lossless_unordered_and_not_category_order_dependent():
+    def digest(rows, *, categorical=False):
+        axes = tuple(pd.CategoricalIndex(values, categories=sorted(set(values), reverse=True))
+                     if categorical else pd.Index(values) for values in zip(*rows))
+        return carrier._returned_digest(axes, "Mali", WAVE, _receipt("plot_features", FAKE_A))
+
+    # Ambiguous concatenation, unicode normalization and duplicate rows must
+    # never stand in for the exact typed coordinate multiset.
+    first = [("a", "bc"), ("a\N{COMBINING ACUTE ACCENT}", "d")]
+    assert digest(first) == digest(first[::-1], categorical=True)
+    assert digest(first) != digest([("ab", "c"), first[1]])
+    assert digest(first) != digest([first[0], ("\N{LATIN SMALL LETTER A WITH ACUTE}", "d")])
+    assert digest(first) != digest([*first, first[0]])
+
+
+@pytest.mark.parametrize("alter", ["input duplicate", "area duplicate", "ID", "crop", "sliced"])
+def test_stale_attrs_do_not_admit_different_cuts(alter):
+    inputs, area = _matched_fixture()
+    if alter == "input duplicate":
+        inputs = pd.concat([inputs, inputs])
+    elif alter == "area duplicate":
+        area = pd.concat([area, area])
+    elif alter == "ID":
+        area = area.rename(index={"12003": "12999"}, level="i")
+    elif alter == "crop":
+        inputs = inputs.rename(index={"(not crop-specific)": "Other"}, level="crop")
+    else:
+        inputs = inputs.iloc[1:]
+    assert _checked(inputs, area).status == "unproved_returned_cut"
+
+
+def test_emitted_duplicate_counts_are_independent_at_the_actual_join():
+    inputs, area = _matched_fixture()
+    key = frozenset({("12003", "2_1")})
+    doubled_inputs = _declare_returned(pd.concat([inputs, inputs]), "plot_inputs")
+    doubled_areas = _declare_returned(pd.concat([area, area]), "plot_features")
+    n = _checked(doubled_inputs, area)
+    a = _checked(inputs, doubled_areas)
+    assert n.status == a.status == "checked" and not n.admitted and not a.admitted
+    assert n.repeated_inputs == a.repeated_areas == key
+    assert not n.repeated_areas and not a.repeated_inputs
+    unmatched = _frame(WAVE, "plot_inputs", plot="7_1")
+    enlarged = _declare_returned(pd.concat([inputs, unmatched, unmatched]), "plot_inputs")
+    assert _checked(enlarged, area).admitted == key
+
+
+@pytest.mark.parametrize("invalid", [float("inf"), 0, -1, complex(1, 2), True])
+def test_returned_cut_requires_finite_positive_real_area(invalid):
+    inputs, area = _matched_fixture()
+    bad = _checked(inputs, area.assign(Area=invalid))
+    assert bad.status == "checked" and not bad.admitted
+    assert bad.invalid_area == {("12003", "2_1")}
+
+
+def test_walk_source_and_scope_are_distinct_checks():
+    inputs, area = _matched_fixture()
+    assert _checked(inputs, _declare_returned(area.copy(), "plot_features", source=FAKE_B)).status == (
+        "different_source_or_walk")
+    assert _checked(inputs, _declare_returned(area.copy(), "plot_features", moved="4")).status == (
+        "different_source_or_walk")
+    assert _checked(inputs, _declare_returned(area.copy(), "plot_features", injective=False)).status == (
+        "noninjective_walk")
+    assert _checked(inputs, area.assign(country="Mali")).status == "unproved_scope"
+    bad_country = area.copy()
+    bad_country.attrs["country"] = pd.NA
+    assert _checked(inputs, bad_country).status == "unproved_scope"
+    legacy = area.copy()
+    _get(legacy).pop(carrier._RETURNED)
+    assert _checked(inputs, legacy).status == "unproved_returned_cut"
+
+
+def test_feature_holds_keys_changed_after_receipt_and_checks_the_output_multiset():
+    inputs, area = _matched_fixture()
+    scope = dict(country="Mali", table="plot_inputs")
+    held = carrier.capture_feature_piece(inputs, **scope)
+    source = pd.concat({"Mali": inputs}, names=["country"])
+    changed = source.rename(index={"12003": "999"}, level="i")
+    carrier.attach_feature(changed, [changed], {id(changed): held}, table="plot_inputs")
+    assert carrier._RETURNED not in _get(changed)
+    wrong_final = pd.concat([source, source])
+    carrier.attach_feature(wrong_final, [source], {id(source): held}, table="plot_inputs")
+    assert carrier._RETURNED not in _get(wrong_final)
+    true_dup = source.copy()
+    carrier.attach_feature(wrong_final, [source, true_dup],
+                           {id(source): held, id(true_dup): held}, table="plot_inputs")
+    assert carrier._RETURNED in _get(wrong_final)
+    pooled_area = pd.concat({"Mali": area}, names=["country"])
+    cert = _checked(wrong_final, pooled_area)
+    assert cert.status == "checked" and cert.repeated_inputs == {("12003", "2_1")}
