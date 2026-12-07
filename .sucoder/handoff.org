@@ -1509,6 +1509,16 @@ Root Ethiopia #1917 counterpart =ethiopia-1917-shocks-documentary.YnKhS5k1/= sea
 
 Actual hosted development =881d9bb0d07ea0af1f80825422c20930fcfe8063= and zero open development PR. Prepared future evidence does not substitute private 95 for frozen 77 or grant the next long protected run. The eight-country goal remains active.
 
+** 2026-12-07 15:28 UTC -- landed #1922 checks and separate #1696 parcel provenance
+
+GitHub readback confirms #1922 MERGED at =881d9bb0d07ea0af1f80825422c20930fcfe8063= and post-merge run 47805837848 completed SUCCESS at that exact SHA. #1913 is CLOSED/COMPLETED. No new hosted validation or open development PR.
+
+The parcel specialist's exact hosted source addendum =fertilizer-1696-hosted-provenance.s0w9kjf1/= seal =ccce04f6dd47ee93bf1f69349f44c7446e8897f7adb003d40f9607e8cc6d399b= shows that the same transform blob still uses the mismatched default key split. Neither Country attrs nor Feature country/wave keys attest that both operands came from the same physical producer release and component. The separate provenance APIs describe the historic wave/source declarations, not result ancestry. Burkina Faso 2021-22 is an observable counterexample to such an inference. Its single wave covers both Panel and Cross_Section, while only the held Panel pair was verified in the prior review. Do not infer provenance from key punctuation, match rate or catalogue labels. Compatible pairs can still use explicit =on='plot'=. The six-cell default would require acceptance of the country-and-wave vocabulary assertion or a real paired source contract. No new decision, data read or product change. Additive OPEN GitHub readback =tracker-1696-hosted-provenance.ysq4CXgD/= seal =106a3d30e991e648381cc545841ec4f9df999dfc347882b06eb193bd094664d7= preserves the entire earlier record.
+
+Burkina #1276 source follow-up checked the current official 6277 Get Microdata documentation, which still requires signed-in access for the exact v02 release. The separate public World Bank Data Catalog API advertises file download but supplies no verified alternative resource mapping or entitlement for 6277. Nothing further was requested from the archive endpoint after the previously recorded HTTP 500. Keep the project signed-in original or verified project-storage archive as the dependency. Preserve Panel; no archive staged or published.
+
+Frozen 77 =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= still awaits the separate protected-run decision. The future 95 is not a replacement for that exact stack. Goal stays active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
