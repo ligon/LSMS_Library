@@ -2271,6 +2271,26 @@ def _overlay_stata_missing_map(frame, stream, option, release):
     return out
 
 
+_DVC_L1_STATA_CAPTURE = contextvars.ContextVar("_DVC_L1_STATA_CAPTURE", default=None)
+
+
+@contextmanager
+def _capture_dvc_l1_stata(fn: str | Path):
+    """Observe a named, successfully decoded L1 Stata object (GH #1696).
+
+    An empty result means the stock reader could not establish an identity.
+    The declaration is a selector, never evidence about the decoded bytes.
+    Only the exact opt-in call takes a snapshot. Do not persist the collector
+    itself on a DataFrame or use it as an availability or cache-generation gate.
+    """
+    result = {}
+    token = _DVC_L1_STATA_CAPTURE.set((os.path.abspath(fn), result))
+    try:
+        yield result
+    finally:
+        _DVC_L1_STATA_CAPTURE.reset(token)
+
+
 def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
@@ -2286,6 +2306,13 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
     fn = _resolve_data_path(fn)
+    capture = _DVC_L1_STATA_CAPTURE.get()
+    receipt = None
+    if capture is not None and os.path.abspath(fn) == capture[0]:
+        # A repeat read that cannot be attested cannot leave older evidence.
+        capture[1].clear()
+        if not categories_only and Path(fn).suffix.lower() == ".dta":
+            receipt = capture[1]
 
     def local_file(fn):
     # Is the file local?
@@ -2546,6 +2573,7 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 second.__cause__ = first
             raise
 
+    captured = None
     if local_file(fn):
         try:
             with open(fn,mode='rb') as f:
@@ -2569,7 +2597,18 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if cache_path is not None:
             try:
                 with open(cache_path, mode='rb') as f:
-                    df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)
+                    if receipt is not None:
+                        # Decode the very bytes that get compared, without
+                        # re-opening the source or trusting a sidecar alone.
+                        snapshot = f.read()
+                        df = read_file(io.BytesIO(snapshot),
+                                       convert_categoricals=convert_categoricals,
+                                       encoding=encoding)
+                        expected = cache_path.parent.name + cache_path.name
+                        if hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == expected:
+                            captured = hashlib.sha256(snapshot).hexdigest()
+                    else:
+                        df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)
             except (TypeError, ValueError) as first:  # Reader needs a filename, not a stream
                 df = retry_with_path(first, cache_path)
         else:
@@ -2636,7 +2675,10 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     # measurement rationale live in `null_read_audit`; see also its CACHE note
     # (this module's `get_dataframe` IS build-path, so its own source is
     # fingerprinted -- the audit module's is deliberately not).
-    return check_read(df, fn)
+    df = check_read(df, fn)
+    if captured is not None:
+        receipt["sha256"] = captured
+    return df
 
 #def regularize_string(s):
 

@@ -4709,3 +4709,16 @@ The sealed stock baseline found 1,043 and 1,161 repeated household/Preferred key
 but no repeated native household/item keys among eligible reports.
 Both item cards and the public label paths were exercised on invented pre-finalize rows for this change.
 This is not a native replay or an assessment of survey coverage beyond the two declared waves.
+
+* 2026-12-07 -- 2018-19 plot operands read the same S16A member (GH #1696)
+
+The 2018-19 area and parcel input builders name the same =s16a_me_mli2018.dta= member, but the area builder reads numeric codes while the input builder reads decoded labels.
+The household rows in the input table still come from S16B and its area fields do not turn those records into parcel inputs.
+Sharing a path and even the same household, field and parcel keys does not prove both builders consumed the same input bytes.
+
+The private Wave pilot places a receipt on each S16A operand only after the bytes read from the local content-addressed cache match their object address and the stock decoder succeeds.
+The receipt on =plot_inputs= describes only the parcel rows and does not cover =Farm-level=.
+An earlier parquet, an unsupported read route or an unverified object can still yield the ordinary frame without the receipt.
+Invented files show that both Wave outputs retain it on warm reads without access to the corresponding source, and that different bytes behind the same name and keys yield a different receipt.
+This does not cover the 2021-22 instrument, Country or Feature assembly, or any change to =fertilizer_rate=.
+See =.coder/ledger/1696-mali-s16a-wave-receipt.md=.
