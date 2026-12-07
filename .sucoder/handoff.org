@@ -1289,6 +1289,26 @@ Six clean composition orders preserve all donor bytes. Nine invented tests on th
 =isa-malawi-1288-future-stack-smoke.kbcyNz0C/= seal =c8c1d654a894fed40d52ffc13d61961482b61ab45cd79e0eda04f2fa67f8f58f=.
 Keep the already reviewed =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= frozen and separate. The one requested long hosted cycle is still waiting on that exact head. No new approval or protected action came in this turn.
 
+** 2026-12-07 12:55 UTC -- reconcile active interview-date routes and isolate Nigeria W5
+
+Hosted development remains =881d9bb0d07ea0af1f80825422c20930fcfe8063=, with no open development PR.
+The exact 77-path candidate =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= still awaits the same one normal protected hosted run approval. Nothing was added to it, pushed or run in CI.
+
+#1045 current exact source census found 31 physical interview-date producers across the eight ISA countries, 18 YAML/active hook and 13 script paths. All reach the shared parser in source and the script paths write report footers. This is not a broad runtime or global read-cast audit.
+Exact optional documents-only ledger =f0eeba2c18137a32c6e910664a3303ba4584e31a=, direct child of the actual landing and no ledger-path overlap with the frozen 77.
+Retain the original historical ledger bytes after the inserted section. Proof =isa-1045-interview-date-current-census.GZMOaYG2/= seal =e0cc6d712a34705eda45114769a7cde2d575cc327bb1696b53749281b3818483= and =isa-1045-current-inventory-ledger.Wfjr81vu/= seal =bd2e11449302e48eb47b90f7c5c196e4525a2f834534c82a5667438a6493cea3= bundle.
+
+The Uganda specialist verified all seven DOB-to-Age hooks on 98 invented cases. Keep reported-age priority and the nominal first-wave-year minus birth-year fallback. The day/month and dormant day-15 logic cannot affect served age without an interview date. Adding that date changes age policy and requires matching source grain and a decision.
+Separate W05 reported age, eight household date parsers and seven unpublished shock-month audits. Evidence =uganda-1045-kind5-stock-inventory.fQPky8SK/= seal =3533f57691c21c95b1839d5e3540236f5066c3a014f54f86b536d69ffb747a6a=.
+
+The Niger specialist proved 12 generated strict warm subset cases on actual stock paths. The two Wave setups produce six reports each; the generated Country/Feature selected wave gets six selected reports when stamped or zero when absent/explicit empty. Each returns the same two typed rows, no excluded-wave warning, no warm builder, and clears same-table residue only. This does not exercise a cold Country compiler or Nigeria's two logical quarters in one physical parquet.
+Evidence =niger-1045-warm-subset-stock.h38EO4WK/= seal =0ef66797cae341f2f71463bcc90a0def0481328dd271d7fd3c92b21cdd8e202d=.
+
+Nigeria W5 =2023Q3=/=2024Q1= both lack a configured interview-date producer. The prior exact v02 receipt has the input IDs and matching eight-label status cards already accepted by the existing mapper, but did not project the clock descriptor.
+NBS v01 and current WB v03 identify each own cover's =InterviewStart=. The current v03 cards describe character width 19 and 34/33 fields versus held v02 35/34. Do not infer the held encoding, substitute a prior-PP prefill, copy W4's native %tc path or adjust a clock.
+The Nigeria specialist is preparing a guard over only the two exact existing declared v02 cover descriptors, reusing the prior immutable custody. No new held open has been released or executed in this checkpoint. Review the sealed synthetic control and exact bounded scope first.
+#1045 stays OPEN, current tracker =tracker-1045-isa-date-reconciliation.iIDzCeoV/= seal =83280c0480964bd9dd8c266b84bd1800600a11463ecaf85b9a3723c60d9a2b59=.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
