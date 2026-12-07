@@ -2,6 +2,40 @@
 #+DATE: 2026-10-18
 #+AUTHOR: Phase-0 inventory agent (run 1 of #1045; charter =.coder/charter-1045-date-parser.md= §1 bullet 1, §2 box 1)
 
+* 2026-12-07 -- current Tanzania non-interview calendar routes
+
+Source pin =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+The October inspection below is retained as historical evidence.
+Where its Tanzania rows differ from this checkpoint, use the following current scope.
+
+- *Harvest-end month, not a full harvest date.*
+  The two modern drivers in =2019-20/_/crop_production.py= and =2020-21/_/crop_production.py= read numeric source codes on their own crop/module records.
+  Seasonal 4A uses =ag4a_24_2=.
+  Fruit 6A and other perennials 6B use =ag6a_07_4= and =ag6b_07_4=, the end month of their last completed production period.
+  The separate start and year fields are not operands of this output.
+  The maximum-month reduction in Kind 3 below is historical.
+  The #637 producer now preserves =production_obs= and refuses repeated native keys instead of reducing them.
+  =_/tanzania.py::_months_to_int= retains numeric month 1--12 and yields missing for zero, blank and out-of-range values.
+  #1535 carries the public month as nullable text without giving it year or day precision.
+  The [[https://microdata.worldbank.org/catalog/3885/variable/F42/V1436?name=ag4a_24_2][2019--20 4A card]] and [[https://microdata.worldbank.org/catalog/5639/variable/F43/V1448?name=ag4a_24_2][2020--21 4A card]] explicitly reserve zero for a harvest that has not finished.
+  Do not treat that valid response as a malformed or unknown month.
+  On invented 1, 12, zero, blank and 13, a shared month parse keeps the old output values but a direct sentinel substitution raises in strict mode even for the valid 1, 12, zero and blank subset.
+  A migration therefore has to preserve numeric operand admission and record structural absence separately from a parse defect, as well as carry audit receipts through Wave Make and Country replay.
+  This is a migration guard, not a claim of a newly observed native failure or a change to global strict policy.
+- *Reported ages are durations.*
+  The four UPD roster rounds copy =upd4_hh_b.hb_04= and the two recent rosters copy =hh_b04=.
+  Availability of separate birth-year/month fields in the [[https://microdata.worldbank.org/catalog/3814/data-dictionary/F2?file_name=upd4_hh_b.dta][UPD dictionary]], [[https://microdata.worldbank.org/catalog/3885/data-dictionary/F2][2019--20 roster]], and [[https://microdata.worldbank.org/catalog/5639/data-dictionary/F2?file_name=hh_sec_b][2020--21 roster]] does not create a date producer.
+  No Tanzania roster or age derivation uses those components.
+  The uncertain Kind 6e item =Tanzania 2019--20 assets.Age= is also a duration, as the [[https://microdata.worldbank.org/catalog/3885/data-dictionary/F28][HH_SEC_M dictionary]] identifies =hh_m02= as the age of the item.
+- *Community crosswalk dates are optional matching inputs.*
+  The public =community_cluster_xwalk= output does not contain either internal clock (=hh_a18= or =cm_start=).
+  The 2019--20 rule uses a 14-day window and the 2020--21 rule a 7-day window in their documented disambiguation routes.
+  Generated tests retain the inclusive boundaries and geography-only matches even with unavailable dates.
+  A direct strict parser substitution would fail those otherwise valid matches.
+  Keep the existing geography fallback and separate the choice of optional evidence reporting from any clock-encoding or precision decision.
+
+No source records were examined and no country producer, parser, or cache was changed for this checkpoint.
+
 * Method & coverage
 
 Clone: =/local/job40083775/elements1017/1045-date-parser/clone= at =bd643dc9d=
