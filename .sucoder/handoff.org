@@ -592,6 +592,25 @@ Updated #1840 to reflect the December 1 ruling and exact accepted private =34f33
 
 The conditional split of post-landing issue actions is documented in =isa-post-landing-dispositions-20261207.org= SHA =444ffb1d4c5e12863cb1a6b9e66483c682d97bdb1a3b52554102b5533c51aa07=. #1724/#1226/#1696/#449 first-gate slices remain partial. #1923 and #1840 can close only after independently verified protected landing of their exact scopes. No automatic closures or new approval. First hosted #1922 remains exact =3130f9e/1123ff27= OPEN/BLOCKED; the two independent #1710 native reviewers remain active with previously declared scope. No hosted CI, merge, changes to a PR or production publication this checkpoint.
 
+** 2026-12-07 00:56 UTC -- Burkina asset acceptance and specialist handoff
+
+Burkina #1710 exact =ec6508c43f55ca2cdf7631ca7e2b9d6ccc49ffaa= vs hosted =1123ff278a988a77447e02d8a1921cec8a3b6e23= independently passes stock Country and singleton Feature cold/fresh-warm.
+All 112,951 default rows and ordered typed payload/household coordinates survive, 1,617 old Preferred label collisions disappear, and unrelated warning causes hold.
+Explicit Aggregate has 110,938 groups, 79 all-missing, 1,271 true-zero and 1,617 multi-operand, and all 26 unmatched EMC codes remain verbatim on 50,461 rows.
+Only three held raw assets files (not 6277) and two exact Git crosswalks were used.
+No raw opens or cache rewrites on fresh warms and custody remained unchanged.
+Root verified =burkina-1710-independent-stock.abJFbCGD/receipt.json= SHA =a3982e81d417e5418d11bbeb7ae28e66bb85f7cbf446db99e553d9e2e026726e= and all six sealed files, manifest SHA =6d89922c4c5768c851ef1402a052ef039afdb698ec8501213705e76228c6aff4=.
+
+Mali's stock independent candidate cold Country passed 75,590 default rows, 2,204 old duplicate groups to zero and 72,811 Value-only Aggregate groups, including 16 all-missing and 1,825 true zeros.
+Both Mali Country fresh-warm routes passed with zero native opens or cache mutation, and the hosted singleton Feature cold passed.
+Mali reviewer still owns the candidate singleton and final cross-route checks; do not count it terminal on this checkpoint.
+Uganda =uganda_asset_census= replaced the finished Burkina slot for only the eight exact held Wave leaves and four projected columns each, no panel walk, Sample or Country/Feature.
+The specialist verified exact checkout and brief and cited stock vs expenditure and the prior historical 116,808/4,237 claim in the pinned country notes.
+Intake SHA =6b60032634383c31535a3b14f2ddec046d263da6c2d2ad8c2c88563ef02d6e11= and brief SHA =e07e380a50264e9a84ed491321272fbea3d6c517522c71b9282611c6f2d946df= under =uganda-1710-source-free-wave-contract.G9vc7Uyk/=.
+Root's synthetic eight-stock-leaf/object-and-categorical-owner check passed all 16 in a networkless pinned environment with no native I/O, result SHA =07f80093a1bf1241f078747038f8c7a2d6048b64e22b2e6157f1e5b309d8222b=.
+Next verify Mali's sealed terminal packet, then transfer that slot to bounded merge-lane reconciliation of the later private recipe, not CI or publication.
+#1922 still OPEN/BLOCKED at exact =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= against hosted =1123ff278a9=, with no new approval or run.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
