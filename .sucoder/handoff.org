@@ -696,6 +696,29 @@ Next maintainer choice is accepting this exact observed same-release association
 
 #1922 is exactly OPEN/BLOCKED and requested approval for test-only =09315f6= has no response. No PR, CI, product publication or provider action this checkpoint.
 
+** 2026-12-07 01:52 UTC -- Uganda serialized-unknown rejection and managed Stata dependency
+
+Reject exact Uganda #1710 =9e3e1465f= after independent ordinary stock 2005-06 execution. The three unresolved item codes serialize as =113.0=, =114.0=, =115.0= and inherited map rows 139-141 fold all into Other.
+The stock serialized leaf has 22,994 retained observations and 3,376 old collision groups, not 3,375 from the typed projection. The extra group contains exactly those three rows, separate from previously measured aliases. This alone does not explain the prior country-wide historical stage comparison.
+Both exact pins reproduce default collision with synthetic actual Country/Feature exercising stock parquet serialization; candidate explicit Aggregate sums unmatched Other in isolation but when later named Other is present Country raises and singleton Feature warns/returns empty.
+Root verified six files in =uganda-1710-independent-stock-hold.Y5NMh0Av/=, findings SHA =b00098df9811a17da8498f2bd4d0821ccb2047ee12e657378ca6c245e3629caf=, seal SHA =a344d8b543b330587b9381bc216570955bd8a0bf34aa6cff91bab63c794c047f=.
+Two hosted-baseline ordinary local attempts with the eight admitted sources each and exact stock walk stopped before full acceptance. No candidate native, no additional source, no strict Make, custody maintained and temporary data cleared.
+Original independent review passed integer test cases and did not exercise these decimal strings. Keep that evidence, but do not publish the exact rejected private Uganda stack =129a6b55e=; the earlier other-country =ff15820ae= remains intact.
+Exact Uganda repair =b2954a6459f83ea333c4a01a04ac99653c1e82d5= tree =b8ba2872dd4d52036aeffad05e16d4b86671411d= from rejected =9e3=; only ledger differs from tested product =1394f802b=.
+Root verified bundle =uganda-1710-decimal-stock-author.U1oHHIO9/candidate.bundle= SHA =84939404822e384c35e7b997cc46fb121957775811deb863b085711e7e03f709= and exact scope proof SHA =f5f9f1afa7f3e49180db53f1abf6b05d6f92c160ae64db17ff7d6b8ce5495035=.
+Independent source-free actual Country/Feature retest passed 24 arms and 74 focused tests, protecting exact all three Preferred decimals, unchanged bare integer behavior, and unknown-only/mixed named Other Value-only Aggregate including signed, zero and missingness. No native or tracked crosswalk contents read.
+=uganda-1710-decimal-independent-retest.Ws3B53kh/findings.org= SHA =2a2783400e60494f96aedbaa6a1b31b0f18bae45c80b879ccd9fdf6422e8bde9=, root-verified three-file seal SHA =2a56bb3188efcfa55dfad6c2d215ea66bcb5fe38bdb331ba4910c43b9530a6af=.
+Same reviewer resumes actual ordinary stock baseline =1123ff27= vs =b2954a6= on the eight previously admitted assets sources and two pinned Git crosswalks. No Sample or strict Country Make. Scope =uganda-1710-repaired-stock-intake.TQHyOGl0/scope.org= SHA =344a4ee1065334cc9a8b706de3e23ae660f5264b46b11507c26f6424f68ff76c=; native result still pending.
+Conditional repaired later composition =873d2e6556922208e826f7133b570e68a836e49c= tree =af7c33982763bc5c987f2242fcc1f466ba0a123a= with Niger S05 still held. Four-path exact verified, three identical author blobs and exact merged country notes. No native transfer. Bundle SHA =3fcad04dc93f17b9c78d259e2feef8550e735ba84169345eb4856d359d8ebb33= in =isa-later-uganda-decimal-repair.fxYgTxGx/=.
+Exact repaired combined focal suite 96 passed, 20 warnings; five-file seal SHA =8aa82fe328f8a43356057096552f42461f20128aee5d1cf18270e4078864e6b3=, log SHA =ada0bb1c40df94678ce184aedf71db763adf596dce27e5aa13f90198cdf641b9=.
+
+Niger S05: verified released LigonLibrary 0.2.4 wheel and tag/current master =acb850bdf79d281f51bc5c2bfc0db89ffba46562= still match installed 0.2.3 =from_dta= AST and fully decode record bytes before returning labels.
+New exact fabricated Stata format-115 fixture shows the released wheel reads observations and a seekable attachment reader returns identical dictionaries without those reads. No dependency/policy change and no native inputs opened.
+Upstream owner packet =niger-s05-reader-owner.qboRTemr/= seal SHA =063fab17ac12f6b4da1fce46e2bbe5d59f956cb72b0df385c07da05613e7b55b=, report SHA =fa7adff01cca6140f68038a98d81eeae158da8cd31b8e6fece57ffe8d3879fa5=. Includes a reproducible unsent issue. Advertised local tool-stewardship skill not found, exact primary owner source used instead.
+Additive #1226 OPEN readback =tracker-1226-stata-reader-format115.g0J4Zqz2/after.json= SHA =e74a0ddf1842af2f4fe605ea405e006469bc186c3840c6eca03d719c998e2d1a=; earlier 84,444 projected quote result unchanged, not stock cold.
+
+First #1922 remains at exact =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= OPEN/BLOCKED against hosted =1123ff27=. No new approval for =09315f6=, PR, protected CI or upstream action.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
