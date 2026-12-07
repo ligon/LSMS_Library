@@ -2133,6 +2133,13 @@ The source is unique on =(hhid, plot, cropid)= within each module and no key is 
 The collapse is gone: a repeated native record or a quantity without a crop code now raises instead of being reduced.
 Like Uganda's, the coordinate is not a panel entity: a code's token is stable across waves only because the crop-code list is.
 
+*Reported end-month codes (GH #1045).*  The two modern producers audit the numeric month in =ag4a_24_2=, =ag6a_07_4=, and =ag6b_07_4= separately.
+Only 4A defines 0 as an unfinished harvest, so it remains a missing end month even in strict mode.
+It is not a parse error, and it is distinct from a reported quantity of zero.
+There is no inferred year or day, and the native numeric values and public nullable text carrier (#1535) are unchanged.
+
+The seasonal routing is documented by the [[https://microdata.worldbank.org/catalog/3885/variable/F42/V1436?name=ag4a_24_2][2019-20]] and [[https://microdata.worldbank.org/catalog/5639/variable/F43/V1448?name=ag4a_24_2][2020-21]] codebooks.
+
 Sales follow the module.  =5A= asks about =4A='s crops, =7A= about =6A='s and =7B= about =6B='s, so each sale module attaches only to its own harvest module's rows, and the single-plot rule is applied within that module.
 Without this, a sale would be stamped on both rows of a code recorded in two modules.
 In the held sources every sale has a harvest row in its own module (0 orphans).

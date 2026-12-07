@@ -91,9 +91,12 @@ KINDS = ("date", "month", "year")
 #: tables declaring a calendar ``type`` in ``lsms_library/data_info.yml``.
 CALENDAR_TABLES = ("interview_date",)
 
-#: Internal operands for script-path features with no public calendar column.
+#: Internal operands for script-path features with no canonical calendar type.
+#: This includes survey-specific text carriers (Tanzania harvest months).
 #: Keep these at the exact country, logical wave and table, not CALENDAR_TABLES.
 _INTERNAL_MONTH_OPERANDS = {
+    ("Tanzania", "2019-20", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2020-21", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
     ("Uganda", "2009-10", "shocks"): ("h16q02a",),
     ("Uganda", "2010-11", "shocks"): ("h16q02a",),
     ("Uganda", "2011-12", "shocks"): ("h16q02a",),
@@ -156,6 +159,7 @@ _DATE_SCRIPT_RECEIPTS = "_LSMS_DATE_SCRIPT_RECEIPTS"
 
 class _StrictDateRequest(NamedTuple):
     country: str
+    table: str
     waves: frozenset[str]
     required: dict[str, str]
 
@@ -263,17 +267,27 @@ def _date_strict() -> bool:
     return os.environ.get(_DATE_STRICT_ENV, "").lower() in {"1", "true", "yes"}
 
 
+def _date_receipt_columns(country: str, table: str, folder: str) -> tuple[str, ...]:
+    if table == "interview_date" and folder in _LOGICAL_DATE_FOLDERS.get(country, ()):
+        return ("int_t",)
+    if (country, table) == ("Tanzania", "crop_production"):
+        return _INTERNAL_MONTH_OPERANDS.get((country, folder, table), ())
+    return ()
+
+
 @contextmanager
 def _strict_date_consumer(country: str, table: str, waves, folder_map):
     """Bind the ordinary Country request, not its possibly wider build union."""
-    folders = _LOGICAL_DATE_FOLDERS.get(country)
-    if table != "interview_date" or not folders or not _date_strict():
+    if not _date_strict():
         yield
         return
     labels = frozenset(map(str, waves))
     required = {w: folder_map.get(w, w) for w in labels
-                if folder_map.get(w, w) in folders}
-    token = _STRICT_DATE_REQUEST.set(_StrictDateRequest(country, labels, required))
+                if _date_receipt_columns(country, table, folder_map.get(w, w))}
+    if not required and not (table == "interview_date" and country in _LOGICAL_DATE_FOLDERS):
+        yield
+        return
+    token = _STRICT_DATE_REQUEST.set(_StrictDateRequest(country, table, labels, required))
     try:
         yield
     finally:
@@ -284,32 +298,67 @@ def _date_script_receipts(env, country: str, table: str, folder: str) -> None:
     """Ask only the paired build-time parser to pass its reports to the reader."""
     env.pop(_DATE_SCRIPT_RECEIPTS, None)
     request = _STRICT_DATE_REQUEST.get()
-    if (request is not None and request.country == country and table == "interview_date"
-            and folder in _LOGICAL_DATE_FOLDERS.get(country, ())):
+    if (request is not None and (request.country, request.table) == (country, table)
+            and _date_receipt_columns(country, table, folder)):
         env[_DATE_SCRIPT_RECEIPTS] = f"{country}/{table}/{folder}"
 
 
 def _date_report_is_deferred(report: dict) -> bool:
     country, table = report.get("country"), report.get("table")
-    if table != "interview_date":
+    if table != "interview_date" and (country, table) != ("Tanzania", "crop_production"):
         return False
     request = _STRICT_DATE_REQUEST.get()
-    if (request is not None and request.country == country
+    if (request is not None and (request.country, request.table) == (country, table)
             and report.get("wave") is not None and str(report["wave"]) not in request.waves):
         return True  # still file a rebuilt sibling's report for later reads
     folder = report.get("wave_folder")
     return (not report.get("from_cache") and report.get("site") == "parse_datetime"
-            and report.get("column") == "int_t"
-            and folder in _LOGICAL_DATE_FOLDERS.get(country, ())
+            and report.get("column") in _date_receipt_columns(country, table, folder)
+            and (table == "interview_date" or (
+                report.get("wave") == folder
+                and report.get("kind") == "month" and report.get("calendar") == "gregorian"))
             and os.environ.get(_DATE_SCRIPT_RECEIPTS) == f"{country}/{table}/{folder}")
+
+
+def _valid_date_report_counts(report: dict) -> bool:
+    return (all(type(report.get(k)) is int and report[k] >= 0
+                for k in ("n", *_PARTITION, *_SUBSETS))
+            and sum(report[k] for k in _PARTITION) == report["n"]
+            and all(report[k] <= report["n"] for k in _SUBSETS))
+
+
+def _require_tanzania_crop_month_reports(reports, demanded: dict[str, str]) -> None:
+    """Require exactly one complete report per scoped crop operand."""
+    country, table = "Tanzania", "crop_production"
+    reports = reports if isinstance(reports, list) else ()
+    unproved = []
+    for wave, folder in sorted(demanded.items()):
+        for column in _date_receipt_columns(country, table, folder):
+            matches = [r for r in reports if isinstance(r, dict)
+                       and r.get("country") == country and r.get("table") == table
+                       and r.get("wave") == wave and r.get("wave_folder") == folder
+                       and r.get("column") == column]
+            if (len(matches) != 1 or matches[0].get("site") != "parse_datetime"
+                    or matches[0].get("kind") != "month"
+                    or matches[0].get("calendar") != "gregorian"
+                    or not _valid_date_report_counts(matches[0])
+                    or any(matches[0][k] for k in _SUBSETS)):
+                unproved.append(f"{wave}/{column}")
+    if unproved:
+        raise DatetimeParseError(
+            f"{country}/{table}: no unique usable month-parse report for "
+            f"{', '.join(unproved)}; cannot verify scope under LSMS_DATE_STRICT.")
 
 
 def _require_scoped_date_reports(reports, country, table, keep):
     request = _STRICT_DATE_REQUEST.get()
-    if request is None or request.country != country or table != "interview_date":
+    if request is None or (request.country, request.table) != (country, table):
         return
     demanded = {w: f for w, f in request.required.items() if keep is None or w in keep}
     if not demanded:
+        return
+    if table == "crop_production":
+        _require_tanzania_crop_month_reports(reports, demanded)
         return
     witnessed = set()
     for report in reports if isinstance(reports, list) else ():
@@ -321,10 +370,7 @@ def _require_scoped_date_reports(reports, country, table, keep):
                 or report.get("site") != "parse_datetime" or report.get("column") != "int_t"
                 or report.get("kind") != "date" or report.get("calendar") != "gregorian"):
             continue
-        if (all(type(report.get(k)) is int and report[k] >= 0
-                for k in ("n", *_PARTITION, *_SUBSETS))
-                and sum(report[k] for k in _PARTITION) == report["n"]
-                and all(report[k] <= report["n"] for k in _SUBSETS)):
+        if _valid_date_report_counts(report):
             witnessed.add(w)
     missing = demanded.keys() - witnessed
     if missing:
@@ -396,6 +442,19 @@ def _emit_datetime_report(report: dict[str, Any]) -> None:
 def _record_datetime_report(report: dict[str, Any]) -> None:
     _file_datetime_report(report)
     _emit_datetime_report(report)
+
+
+def _record_empty_tanzania_crop_month(data: pd.Series, wave: str, column: str) -> None:
+    """Witness an opened, declared crop month operand with no source rows."""
+    country, table = "Tanzania", "crop_production"
+    if len(data) or column not in _date_receipt_columns(country, table, wave):
+        return
+    _record_datetime_report({
+        **dict.fromkeys(("n", *_PARTITION, *_SUBSETS), 0),
+        "site": "parse_datetime", "country": country, "table": table,
+        "column": column, "wave": wave, "wave_folder": wave,
+        "kind": "month", "calendar": "gregorian",
+    })
 
 
 def datetime_reports(country: str | None = None,

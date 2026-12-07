@@ -90,6 +90,7 @@ from .datetime_parse import (
     replay_datetime_audit, spec_source_vars, wave_datetime_audit,
     _date_script_receipts, _strict_date_consumer, _date_strict,
     _LOGICAL_DATE_FOLDERS, _require_scoped_date_reports,
+    _require_tanzania_crop_month_reports,
 )
 from .null_index_audit import check_index_levels
 # Site I's family, reused by _add_market_index for the `m` level it mints.
@@ -217,6 +218,7 @@ def _script_subprocess_env(*extra_pythonpath: str | Path) -> dict[str, str]:
     # A nested compiler must not inherit its caller's output handoff.
     env.pop(_WAVE_RESULT, None)
     env.pop(_WAVE_RESULT_PARENT, None)
+    env.pop(_datetime_parse._DATE_SCRIPT_RECEIPTS, None)
 
     env.setdefault("PYTHON", sys.executable)
     env["LSMS_DATA_DIR"] = str(data_root())
@@ -7454,6 +7456,7 @@ class Country:
                 return map_index(frame), _OrdinaryCountryProducer.OWNED_STANDALONE
 
         nigeria_date_make_inputs = None
+        tanzania_crop_make_inputs = None
 
         def run_make_target(method_name: str, wave: str | None = None, *,
                             strict_country_make: bool = False,
@@ -7561,10 +7564,12 @@ class Country:
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
 
-            private_date_make = (
-                nigeria_date_make_inputs is not None and strict_country_make
-                and method_name == 'interview_date' and build_root is not None and _path_only
-            )
+            private_date_make = None
+            if strict_country_make and build_root is not None and _path_only:
+                if nigeria_date_make_inputs is not None and method_name == 'interview_date':
+                    private_date_make = 'LSMS_NIGERIA_DATE_PRIVATE_MAKE=1'
+                elif tanzania_crop_make_inputs is not None and method_name == 'crop_production':
+                    private_date_make = 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE=1'
 
             def build_env() -> dict[str, str]:
                 # `repo_root` is countries_root(), which is NOT importable as
@@ -7623,7 +7628,7 @@ class Country:
                         make_cmd.extend([f'LSMS_DATA_ROOT={build_root}',
                                          f'VAR_DIR={managed_country / "var"}'])
                     if private_date_make:
-                        make_cmd.append('LSMS_NIGERIA_DATE_PRIVATE_MAKE=1')
+                        make_cmd.append(private_date_make)
                     make_cmd.append(str(target))
                     make_env = build_env()
                     # GH #381: classify a proven missing requested target
@@ -9140,6 +9145,9 @@ class Country:
                     if nigeria_date_make_inputs is not None and _date_strict():
                         dates = _nigeria_prepared_date_reports(
                             root, prepared, nigeria_date_make_inputs, waves)
+                    elif tanzania_crop_make_inputs is not None:
+                        dates = _tanzania_prepared_crop_month_reports(
+                            root, prepared, tanzania_crop_make_inputs)
                     else:
                         dates = reports(read_parquet_datetime_audit)
                     drops = reports(read_parquet_build_drops)
@@ -9200,6 +9208,20 @@ class Country:
                                         for folder in known}
                                     and all(not yaml_path for _, yaml_path in declared.values())):
                                 nigeria_date_make_inputs = declared
+                                with _strict_date_consumer(self.name, method_name,
+                                                           waves, self.wave_folder_map):
+                                    return fresh_make_country()
+                        if (self.name == 'Tanzania' and method_name == 'crop_production'
+                                and _date_strict() and _tanzania_private_crop_make(self.file_path)):
+                            declared = self._make_wave_inputs(method_name)
+                            known = {'2019-20', '2020-21'}
+                            if (any(str(w) in known for w in waves)
+                                    and set(declared) == {
+                                        Path(self.name) / folder / '_' / 'crop_production.parquet'
+                                        for folder in known}
+                                    and all(not yaml_path and tuple(logical) == (path.parts[1],)
+                                            for path, (logical, yaml_path) in declared.items())):
+                                tanzania_crop_make_inputs = declared
                                 with _strict_date_consumer(self.name, method_name,
                                                            waves, self.wave_folder_map):
                                     return fresh_make_country()
@@ -11511,6 +11533,45 @@ def _replay_grain_audit(reports: Any, country: str, table: str,
         # what a session lost, whether the loss happened during THIS process's cold
         # build or during some earlier one whose parquet we are now serving.
         _record_grain_report(report)
+
+
+def _tanzania_private_crop_make(country_path: Path) -> bool:
+    """Only the reviewed Makefile opts into prepared Tanzania crop inputs."""
+    make_dir = country_path / '_'
+    try:
+        for name in ('GNUmakefile', 'makefile'):
+            try:
+                (make_dir / name).lstat()
+            except FileNotFoundError:
+                continue
+            return False  # GNU Make would not run the reviewed default file.
+        makefile = (make_dir / 'Makefile').read_text(encoding='utf-8')
+    except (OSError, UnicodeError):
+        return False
+    return ('ifeq ($(origin LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE):'
+            '$(LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE),command line:1)') in makefile.splitlines()
+
+
+def _tanzania_prepared_crop_month_reports(root, prepared, ownership):
+    """Use only receipts on the prepared Wave owning the named operand."""
+    dates = []
+    seen = set()
+    for path in prepared:
+        relative = path.relative_to(root)
+        logical, _ = ownership[relative]
+        folder = relative.parts[1]
+        visits = set(map(str, logical))
+        stamp = [r for r in read_parquet_datetime_audit(path) or ()
+                 if isinstance(r, dict) and r.get('country') == 'Tanzania'
+                 and r.get('table') == 'crop_production'
+                 and r.get('wave_folder') == folder and str(r.get('wave')) in visits]
+        _require_tanzania_crop_month_reports(stamp, dict.fromkeys(visits, folder))
+        seen.add(relative)
+        dates.extend(stamp)
+    if seen != set(ownership):
+        raise _datetime_parse.DatetimeParseError(
+            'Tanzania/crop_production: prepared Wave month evidence is incomplete.')
+    return dates
 
 
 def _nigeria_prepared_date_reports(root, prepared, ownership, waves):
