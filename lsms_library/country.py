@@ -2433,7 +2433,14 @@ class Wave:
                 # The block used to select the route predates this snapshot;
                 # reread it so an older block cannot build under a newer hash.
                 started_hash = self._input_hash(request)
-                data_info = self.resources.get(request, None)
+                try:
+                    build_resources = self.resources
+                except FileNotFoundError as exc:
+                    raise WaveInputGenerationError(
+                        f"{self.name}/{request}: YAML disappeared while binding "
+                        "inputs before Wave build; refusing to publish its cache"
+                    ) from exc
+                data_info = build_resources.get(request, None)
                 if started_hash is None or not data_info:
                     raise WaveInputGenerationError(
                         f"{self.name}/{request}: could not bind YAML inputs "
