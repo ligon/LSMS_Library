@@ -7543,7 +7543,9 @@ class Country:
                                 and isinstance(wave_result, pd.DataFrame)
                                 and len(wave_result) == 0)
                             direct_empty = (method_name == 'food_acquired'
-                                            and successful_empty and origin == 'memory')
+                                            and successful_empty and origin == 'memory'
+                                            and getattr(getter, '__func__', None) is Wave.food_acquired
+                                            and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                         else:
                             wave_result = getter()
                         completed = successful_empty or (
@@ -7950,7 +7952,7 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
-            def finish_ordinary_waves(df, completed_waves, direct_empty):
+            def finish_ordinary_waves(df, completed_waves, direct_empty, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
                 receipt = None
@@ -7984,6 +7986,10 @@ class Country:
                                build_drops=build_drops,
                                **({'_food_acquired_direct_empty_waves': receipt} if receipt else {}))
                     _mark_degraded_written((self.name, method_name), build_drops)
+                    if manual:
+                        logger.debug(f"v0.7.0 cache write (DVC fallback): {method_name} to {cache_path}")
+                    else:
+                        logger.debug(f"Writing {method_name} to cache {cache_path}")
                     df = self._restrict_to_waves(df, waves)
                     if (_food_empty_evidence is not None and receipt
                             and _food_empty_evidence.requested <= set(receipt)
@@ -8351,7 +8357,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                return finish_ordinary_waves(*load_ordinary_waves())
+                return finish_ordinary_waves(*load_ordinary_waves(), manual=True)
             finally:
                 if repo is not None:
                     repo.close()

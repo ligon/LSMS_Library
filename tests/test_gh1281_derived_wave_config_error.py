@@ -13,8 +13,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library.country import LegacyFallbackWarning
-from lsms_library.local_tools import (_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY,
-                                      read_parquet_cache_hash,
+from lsms_library.local_tools import (read_parquet_cache_hash,
                                       read_parquet_cache_waves, to_parquet)
 from lsms_library.paths import countries_root, data_root
 
@@ -199,6 +198,7 @@ def test_healthy_and_undeclared_food_keep_their_existing_results(fixture_root, m
 
 
 LATE = WAVES[-1:]
+_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY = b'lsms_food_acquired_direct_empty_waves_v1'
 
 
 def _late_fixture(root, mode='empty'):
@@ -463,3 +463,38 @@ def test_an_equal_key_cache_read_cannot_attest_a_different_frame(fixture_root, m
     actual = read.food_expenditures(waves=LATE, basis='total')
     assert replaced == [True]
     assert actual.Expenditure.sum() == 2000.
+
+
+def test_a_late_generation_change_cannot_relabel_an_earlier_food_receipt(fixture_root, monkeypatch):
+    from lsms_library import country as module
+    country, managed = _late_fixture(fixture_root)
+    wave = country[LATE[0]].file_path
+    late_yaml = wave / '_/data_info.yml'
+    (wave / 'Data/good.csv').write_text('cluster,household,item,unit,source,quantity,cost\n'
+                                       'TanzaniaV,a,Rice,kg,purchased,2,31\n')
+    canonical = managed.with_name('food_acquired.parquet')
+    checked = country._table_cache_hash('food_acquired', WAVES)
+    actual_writer = module.to_parquet
+    touched = []
+
+    def swap(frame, path, *args, **kwargs):
+        if Path(path) == canonical and not touched:
+            assert kwargs['cache_hash'] == checked
+            assert kwargs['_food_acquired_direct_empty_waves'] == LATE
+            edit = late_yaml.with_name('replacement.yml')
+            stat = late_yaml.stat()
+            edit.write_text(late_yaml.read_text().replace('food.csv', 'good.csv'))
+            os.utime(edit, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+            os.replace(edit, late_yaml)
+            assert late_yaml.stat().st_size == stat.st_size
+            touched.append(True)
+        return actual_writer(frame, path, *args, **kwargs)
+
+    monkeypatch.setattr(module, 'to_parquet', swap)
+    assert country.food_acquired(waves=WAVES).Expenditure.sum() == 30.
+    assert touched == [True]
+    assert read_parquet_cache_hash(canonical) == checked
+    assert _FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY in pq.read_schema(canonical).metadata
+    assert ll.Country('Tanzania')._table_cache_hash('food_acquired', LATE) != checked
+    assert ll.Country('Tanzania').food_expenditures(waves=LATE, basis='total').Expenditure.sum() == 31.
+    assert _FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY not in pq.read_schema(canonical).metadata
