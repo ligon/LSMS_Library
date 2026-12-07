@@ -11,7 +11,8 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
-from lsms_library import derivations, local_tools
+from lsms_library import local_tools
+from lsms_library.derivations import _resolve_module
 from lsms_library.paths import countries_root, data_root
 
 
@@ -53,7 +54,7 @@ def uganda_sources(tmp_path, monkeypatch):
     }.items():
         monkeypatch.setenv(key, value)
     monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
-    for clear in (countries_root.cache_clear, data_root.cache_clear, derivations._resolve_module.cache_clear):
+    for clear in (countries_root.cache_clear, data_root.cache_clear, _resolve_module.cache_clear):
         clear()
 
     def write(relative, fields):
@@ -85,7 +86,7 @@ def uganda_sources(tmp_path, monkeypatch):
     finally:
         countries_root.cache_clear()
         data_root.cache_clear()
-        derivations._resolve_module.cache_clear()
+        _resolve_module.cache_clear()
 
 
 def test_registered_ea_inputs_and_replay_follow_the_current_org(uganda_sources, monkeypatch):
