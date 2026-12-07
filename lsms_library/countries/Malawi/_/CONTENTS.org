@@ -6420,6 +6420,13 @@ rows, identifiers, eligibility, quantities, costs, units or scientific defaults.
 No actual source/API/build parity or whole-GH1288 closure follows from the
 source-only controls; see =.coder/ledger/1288-malawi-source-literals.md=.
 
+* 2026-12-07 -- 2016-17 restricted Module D declaration (GH #1288 / #1275)
+
+The 2016-17 =plot_inputs= driver declares its cross-sectional Module D path relative to the driver, so both Wave hashing and strict Country Make reach its tracked sidecar.
+The former countries-root-relative spelling still read the right resident file outside strict Make, but the private Make source collector rebased it to a nonexistent path.
+The driver now uses the same =read_module_d_columns= helper as =crop_production= with its own unchanged column list.
+The Latin-1 exception remains, and neither the =plot_features= nor the =plot_labor= reader changes.
+
 * 2026-11-09 -- Livestock country-cache ID stage (GH #1288)
 
 The 2026-10-28 entry says the compiler “continues to concatenate raw wave IDs

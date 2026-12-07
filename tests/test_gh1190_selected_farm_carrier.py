@@ -438,12 +438,17 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
-        assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        if baseline:
+            assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        else:
+            assert Path(path).resolve() == MW/'2016-17/Data/Cross_Sectional/ag_mod_d.dta'
         return driver_inputs(wave,'Cross_Sectional')[0].copy(deep=True)
     def capture_write(frame,path):
         assert path=='plot_inputs.parquet';written.append(frame.copy(deep=True))
     monkeypatch.setattr(lt,'get_dataframe',invented_reader)
     monkeypatch.setattr(lt,'to_parquet',capture_write)
+    if wave == '2016-17' and not baseline:
+        monkeypatch.setattr(mw,'read_module_d_columns',invented_restricted)
     monkeypatch.setitem(sys.modules,'malawi',mw)
     ns={'__file__':str(script),'__name__':'invented_actual_driver','_read_usecols':invented_restricted}
     with warnings.catch_warnings():

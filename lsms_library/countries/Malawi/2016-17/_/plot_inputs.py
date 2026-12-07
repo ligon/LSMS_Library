@@ -21,7 +21,7 @@ crop_code in both.
 
 The Cross_Sectional ag_mod_d.dta has a latin-1 bad byte in an unused
 free-text column that breaks a full read; we read only the columns we
-need via the _read_usecols helper (same recipe as plot_features 2016-17).
+need via read_module_d_columns, as in the sibling crop_production driver.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
 planted Quantity/Applied and all legacy attached fields remain NA on those rows.
 A Module G seed line coded 48 OTHER (SPECIFY) carries the label its
@@ -30,24 +30,19 @@ crop_production harvest line carries: the plot's single Module D question-20
 COWPEAS is served ``Cowpea (Khobwe)``; the D20 columns join the restricted read.
 See lsms_library/countries/Malawi/_/malawi.py.
 """
-import os
+from pathlib import Path
 import sys
-import tempfile
 
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-import pyreadstat
 
-from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
-                                       DVCFS, _ensure_dvc_pulled,
-                                       _dvc_working_directory, _COUNTRIES_DIR,
-                                       _dvc_cache_path)
+from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     _seed_block, _seed_purchase_block, _seed_gift_block,
                     assemble_plot_inputs, _seed_source_reference,
                     _seed_acquisition_block, _append_seed_acquisitions,
-                    attach_module_d_text, D20_COLUMNS, D20_TEXT_COL)
+                    attach_module_d_text, read_module_d_columns, D20_COLUMNS, D20_TEXT_COL)
 
 
 WAVE = '2016-17'
@@ -66,32 +61,6 @@ _D_USECOLS = ['case_id', 'y3_hhid', 'gardenid', 'plotid',
               'ag_d41d', 'ag_d41e', 'ag_d41f',
               # GH #1228: question 20's crop slots and "Other Crop" text.
               *[c for c in D20_COLUMNS if c not in ('gardenid', 'plotid')]]
-
-
-def _read_usecols(countries_rel, usecols):
-    """Read only ``usecols`` from a DVC-tracked .dta that a full read
-    cannot decode (latin-1 bad byte in an unused column)."""
-    _ensure_dvc_pulled(countries_rel)
-    # Reuse get_dataframe's sidecar-resolved L1 fast path. DVCFS.open builds
-    # the repository-wide storage index even when this blob is already held.
-    # Keep the restricted decoder and its temporary-file lifetime unchanged.
-    cache_path = _dvc_cache_path(countries_rel)
-    if cache_path is not None:
-        with open(cache_path, 'rb') as f:
-            data = f.read()
-    else:
-        with _dvc_working_directory(_COUNTRIES_DIR):
-            with DVCFS.open(countries_rel) as f:
-                data = f.read()
-    with tempfile.NamedTemporaryFile(suffix='.dta', delete=False) as tmp:
-        tmp.write(data)
-        tmp_path = tmp.name
-    try:
-        df, _ = pyreadstat.read_dta(tmp_path, usecols=usecols,
-                                    apply_value_formats=False)
-        return df
-    finally:
-        os.unlink(tmp_path)
 
 
 def _plotkey(df):
@@ -145,8 +114,9 @@ def _half(d, g, h, hh_of, seed_qty, seed_unit, seed_value, source_ref, source_ha
 all_pieces, all_seed_purchase, all_seed_gift = [], [], []
 
 # --- Cross-sectional half (cs-17 prefix) ---
-d_xs = _read_usecols('Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta',
-                     _D_USECOLS)
+# Keep a driver-relative literal for Wave hashing and strict Country Make.
+d_xs = read_module_d_columns(
+    Path(__file__).resolve().parent / '../Data/Cross_Sectional/ag_mod_d.dta', _D_USECOLS)
 g_xs = get_dataframe(G_XS_SOURCE,
                      convert_categoricals=False)
 h_xs = get_dataframe(H_XS_SOURCE,
