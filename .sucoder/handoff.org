@@ -1719,6 +1719,45 @@ Merge lane has read-only future overlap review, no frozen-ref changes.
 No hosted product/protected CI and frozen 77 unchanged.
 Full goal active.
 
+** 2026-12-07 18:22 UTC -- Malawi #1275 native Wave and 15 held deletions verified, future stack recoverable
+
+Exact eight owned v01 D/G/H and own-cover independent counts-only projection =malawi-1275-dgh-held-aggregate.ORVhQfkS/= seal =ff297df123b963aee65515bc839782948fb7ddda64223e46556682e3383683c6=.
+12,888 IHS6 owns, 1,948 distinct retained IHPS owns; 815 shared IHPS copies suppressed (1,306 D, 2,179 G, 1,673 H records).
+Independent 24,173 D groups and 36,405 owned G plus 18,582 H components (12,910 purchase, 5,672 gift).
+All 15 historical no-payload G deletions actually occur in owned IHS6; none retained in IHPS.
+No D deletion.
+All 6,077 typed second fertilizer slots actually answer Yes, and one IHS6 first slot positive native quantity has blank enumerator total and must stay blank.
+No raw responses, positions or keys exported; a rejected preliminary D37b header assertion was corrected using both releases' exact organic-unit metadata (label UNIT plus five attached codes).
+
+Final private author =8cc9ce0211189cb4311eeaf01409596a605fd4ad= tree =0b9a8ddbf402511107ea228f09ab20768e7571b8=, product =a280d3b040cecaa89c89b3e960064ac60f02bdf2= on ledger =575fe97a0f2d577e7b3ac838431655d3671f88ff=.
+170 focused generated tests pass, 14 native deselected, plus actual generated writer/Country/Feature with the Sample witness.
+Author =malawi-1275-plot-inputs-generated-author.TWAtmYYm/= seal =963992002af95c9572894b1d72f2ab66cd142533aa803fe167745cfdea060c3c=.
+Root actual projected compiler and public registry =malawi-1275-projected-compiler.UCIzIOvG/= seal =b598fbf1bdcfafc2598e38fb19f14d165ec67795f7ca7f385f2847504a35590d=.
+Exact all G/H original coordinates and tested payloads, D group count and blank-total control, stock finalization 79,160 to 79,145 with an explicit witness v join.
+Registered replay contains exactly the same independent 15 original seed lines.
+Not ordinary native Country or Feature with genuine Sample.
+
+Actual standalone cold Wave/registry with native reader/writer and true held read-only L1 =malawi-1275-native-wave.8391hfU6/= seal =4dfaab6bd516f49a791e1de8edff9214cb9930e646f459dd337e61329fd4d54e=.
+79,160 Wave rows, exact D/G/H counts and same 15 original replay lines.
+Only eight native objects, and actual parquet output was ephemeral tmpfs, no actual cache or package modifications.
+The initial Wave proof test used sum on an Arrow-backed mask after successful product build, corrected in proof only.
+
+Exact scoped key census =malawi-1275-provenance-key-census.gCSNSWgy/= seal =023de76b70e70a26b1e6c214b7fdd5d4d49ddeb97dc3587fb11b78d0c3ff57d7=.
+All 26 existing Malawi Country and 108 declared Wave keys change, 2024-25/plot_inputs adds one, and 3 Tanzania Country, 18 Tanzania Wave control and 26 framework keys remain unchanged.
+Prefer one compatible later Malawi cache-key change with the cover memo and Module L, not an independent blanket clear.
+
+Independent static ACCEPT and both-direction structural =malawi-1275-plot-inputs-future-structure.u6yx8FFr/= seal =e5cc8b95d801db95a2e4c1fbd66add4a96116da6c9c183f2aea06c9ea4cd46ec=.
+Private 92-path transport =222ea64070936a6ed61bbcfc206309450dbfd329= tree =915c94fbf7e74e72a6b85b18288de1384908faf5=.
+Optional 117-path =8511c901b1d4d6c8a1cf2bebc6d4b2b279e00c61= tree =84030ee7a936a75d14e3f835de2874caa0aaf44d= preserves the disjoint shared Malawi cover-generation suffix and every Module L blob.
+Exact 117-tree genuine native Wave/registry yields byte-identical aggregate results to standalone.
+Packet =malawi-1275-native-composed.bnXxXdW4/= seal =9a36c8f0bc69c263d5bcebcd1a070ab211a4e7d551f10ef7b513e0815b877bc0= bundle SHA-256 =5406ada4bc745ad2fa9a62286f1e537a1e302cc681446ca363333034b2fc45ce=.
+Fresh receiver with only hosted basis and no alternates reproduced both heads, ordered parents and full-index diffs.
+
+#1275 additive verified OPEN =tracker-1275-plot-inputs-held-wave.S2qpl5Tm/= seal =8ce3f4f196aaef8cda70db20740158b809b9baf912bbe2c7ee430b031d02a9cc=.
+Next exact ordinary Country/warm Feature with genuine Sample, plus separate all-wave strict Make acceptance, no claim on dry-season, P/Q, or global ABA.
+No hosted changes or protected CI, frozen 77 unchanged and separately pending.
+Full ISA goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
