@@ -526,3 +526,14 @@ to_parquet(pd.DataFrame({'Quantity': [6.], 'Expenditure': [73.]}, index=index),
     warm = ll.Country('Tanzania').food_expenditures(waves=LATE, basis='total')
     assert warm.Expenditure.sum() == 2000.
     assert legacy.read_bytes() == prior
+
+
+def test_repeated_empty_request_normalizes_only_its_receipt(fixture_root):
+    country, legacy = _late_fixture(fixture_root)
+    canonical = legacy.with_name('food_acquired.parquet')
+    requested = WAVES + LATE
+    assert country.food_acquired(waves=requested).Expenditure.sum() == 30.
+    assert read_parquet_cache_waves(canonical) == requested
+    receipt = pq.read_schema(canonical).metadata[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY]
+    assert receipt == b'["2020-21"]'
+    assert ll.Country('Tanzania').food_expenditures(waves=LATE, basis='total').empty

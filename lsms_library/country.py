@@ -7968,7 +7968,9 @@ class Country:
                     except Exception:
                         has_stage = True  # unknown producer: retain ordinary behavior
                     if not has_stage:
-                        receipt = direct_empty
+                        # Public requests preserve duplicates. This receipt is
+                        # a set of producer-owned labels, not ordered coverage.
+                        receipt = list(dict.fromkeys(direct_empty))
                 if _is_constructed_empty(df):
                     if (_food_empty_evidence is not None and receipt
                             and _food_empty_evidence.requested <= set(receipt)):
