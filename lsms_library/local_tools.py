@@ -3596,6 +3596,7 @@ _DATETIME_AUDIT_KEY = b"lsms_datetime_audit"
 # whose drops cost a REQUIRED column ``degraded``.  See
 # ``country._degraded_cache_verdict``.
 _BUILD_DROPS_KEY = b"lsms_build_drops"
+_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY = b"lsms_food_acquired_direct_empty_waves_v1"
 
 # Extensions treated as survey source data when scanning script-path
 # tables for literal file references.
@@ -3778,6 +3779,16 @@ class _CountryCacheFooter:
     def _country_coverage_manifest(self):
         waves = self._country_metadata_list(_CACHE_WAVES_KEY)
         return None if waves is None else [str(w) for w in waves]
+
+    def _country_food_acquired_direct_empty_waves(self):
+        try:
+            waves = self._country_metadata_list(_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY)
+        except UnicodeDecodeError:
+            return frozenset()
+        if (not waves or not all(isinstance(w, str) and w for w in waves)
+                or len(set(waves)) != len(waves)):
+            return frozenset()
+        return frozenset(waves)
 
     def _country_dropped_builds(self):
         return [d for d in self._country_metadata_list(_BUILD_DROPS_KEY) or () if isinstance(d, dict)] or None
@@ -4033,7 +4044,8 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         return False
 
 
-def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None) -> pd.DataFrame:
+def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
+               *, _food_acquired_direct_empty_waves: list[str] | None = None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4127,7 +4139,8 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         df = all
 
     fn = Path(fn)
-    if cache_hash is not None or grain_audit or cache_waves is not None or datetime_audit or build_drops:
+    if (cache_hash is not None or grain_audit or cache_waves is not None
+            or datetime_audit or build_drops or _food_acquired_direct_empty_waves):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
@@ -4148,6 +4161,10 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if _food_acquired_direct_empty_waves:
+            # Only the ordinary Country wave publisher supplies this receipt.
+            md[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY] = json.dumps(
+                _food_acquired_direct_empty_waves).encode()
         table = table.replace_schema_metadata(md)
         # A metadata rewrite of an old cache is not a producer handoff.
         _atomic_write_table(table, fn, capture_wave_result=True)

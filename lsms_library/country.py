@@ -58,6 +58,7 @@ from .local_tools import (
     _read_managed_parquet_cache,
     _read_open_country_parquet_cache,
     _CountryCacheFooter,
+    _BUILD_DROPS_KEY,
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
@@ -535,6 +536,21 @@ _U_SENTINEL_PROTECTED_METHODS = frozenset({'food_quantities', 'food_prices'})
 # ``sample`` frame fetched underneath it.
 # ---------------------------------------------------------------------------
 _LABEL_SELECTION: ContextVar = ContextVar("lsms_label_selection", default=None)
+
+
+@dataclass
+class _FoodAcquiredEmptyEvidence:
+    """A private receipt passed only to the canonical invocation that owns it."""
+
+    requested: frozenset[str]
+    frame: pd.DataFrame | None = None
+
+
+def _typed_food_acquired_empty(frame, scheme) -> bool:
+    return (isinstance(frame, pd.DataFrame) and frame.empty
+            and {'t', 'i', 'j'} <= set(frame.index.names)
+            and 'Expenditure' in frame.columns
+            and set(_required_scheme_columns(scheme)) <= set(frame.index.names) | set(frame.columns))
 
 
 @contextmanager
@@ -5618,7 +5634,8 @@ class Country:
 
     def _read_l2_country_cache(self, method_name: str, cache_path: Path,
                                waves: list[str], *, _recover_unreadable: bool = True,
-                               _borrowed_input: bool = False
+                               _borrowed_input: bool = False,
+                               _food_empty_evidence: _FoodAcquiredEmptyEvidence | None = None
                                ) -> tuple[pd.DataFrame | None, list[str] | None, str | None]:
         """The L2-country READ GATE: serve ``var/<table>.parquet`` or say why not.
 
@@ -5710,10 +5727,10 @@ class Country:
         with stream:
             return Country._inspect_l2_country_cache(
                 self, method_name, cache_path, waves, stream=stream,
-                borrowed_input=_borrowed_input)
+                borrowed_input=_borrowed_input, food_empty_evidence=_food_empty_evidence)
 
     def _inspect_l2_country_cache(self, method_name, cache_path, waves, *,
-                                  stream=None, borrowed_input=False):
+                                  stream=None, borrowed_input=False, food_empty_evidence=None):
         cache_expected_hash = self._table_cache_hash(method_name, waves)
         footer = None if stream is None else _CountryCacheFooter(stream)
         freshness = (cache_freshness(cache_path, cache_expected_hash) if footer is None
@@ -5762,10 +5779,11 @@ class Country:
         # built from a superset of the requested waves.  Unknown
         # coverage (a pre-#891 parquet with no hash to corroborate it)
         # is treated as "covers a full-waves request only".
+        explicit_coverage = None
         if footer is None:
             covered = self._cache_covers_waves(cache_path, waves, freshness)
         else:
-            covered = footer._country_coverage_manifest()
+            explicit_coverage = covered = footer._country_coverage_manifest()
             # Same legacy migration as _cache_covers_waves (#891).
             if covered is None and freshness == "fresh":
                 covered = list(self.waves)
@@ -5860,7 +5878,18 @@ class Country:
             # GH #891/#892: the parquet may cover MORE waves than
             # were asked for.  Requested-wave semantics are enforced
             # here, on the serve path -- nothing downstream filters.
-            return self._restrict_to_waves(cached_df, waves), covered, None
+            selected = self._restrict_to_waves(cached_df, waves)
+            if (food_empty_evidence is not None and method_name == 'food_acquired'
+                    and not borrowed_input and freshness == 'fresh' and footer is not None
+                    and explicit_coverage and food_empty_evidence.requested == frozenset(waves)
+                    and _BUILD_DROPS_KEY not in footer.metadata
+                    and b'lsms_make_inputs' not in footer.metadata
+                    and _typed_food_acquired_empty(selected, self._materialization_entry(method_name))):
+                proved = footer._country_food_acquired_direct_empty_waves()
+                if (food_empty_evidence.requested <= proved <= set(explicit_coverage)
+                        and proved <= set(self.waves)):
+                    food_empty_evidence.frame = selected
+            return selected, covered, None
 
         if stream is not None:
             # No policy/schema/index/audit exception is a decode miss.
@@ -6915,7 +6944,9 @@ class Country:
                         # alignment+concat into the parquet, not re-applied on read (#522, round-6)
     def _aggregate_wave_data(self, waves: list[str] | None = None, method_name: str | None = None,
                              currency: str | None = None,
-                             _make_wave_inputs_only=None) -> pd.DataFrame | dict[str, Any]:
+                             _make_wave_inputs_only=None,
+                             _food_empty_evidence: _FoodAcquiredEmptyEvidence | None = None
+                             ) -> pd.DataFrame | dict[str, Any]:
         """Aggregates data across multiple waves using a single dataset method.
 
         If the required `.parquet` file is missing, it requests `Makefile` to
@@ -7428,11 +7459,13 @@ class Country:
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
                             _with_coverage=False):
             completed_waves = []
+            direct_food_empty = []
 
             def result(value, coverage=None):
                 if not _with_coverage:
                     return value
-                return value, list(completed_waves if coverage is None else coverage)
+                return (value, list(completed_waves if coverage is None else coverage),
+                        direct_food_empty)
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7487,6 +7520,7 @@ class Country:
                 wave_has_table = method_name in wave_obj.data_scheme
                 wave_result = None
                 successful_empty = False
+                direct_empty = False
                 completed = not wave_has_table
 
                 if wave_has_table:
@@ -7508,6 +7542,8 @@ class Country:
                                 and origin in ('memory', 'parquet', 'materialized')
                                 and isinstance(wave_result, pd.DataFrame)
                                 and len(wave_result) == 0)
+                            direct_empty = (method_name == 'food_acquired'
+                                            and successful_empty and origin == 'memory')
                         else:
                             wave_result = getter()
                         completed = successful_empty or (
@@ -7528,7 +7564,7 @@ class Country:
 
                 # _parallel_waves keeps this second payload opaque. Proof is
                 # per invocation, not a worker-local mutable closure or attrs.
-                return wave_has_table, (wave_result, successful_empty, completed)
+                return wave_has_table, (wave_result, successful_empty, completed, direct_empty)
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
             # distinct make target (waves sharing a folder build serially in
@@ -7561,7 +7597,7 @@ class Country:
                         prebuilt[w], country=self.name, table=method_name)
                 else:
                     wave_has_table, outcome = build_wave(w)
-                wave_result, successful_empty, completed = outcome
+                wave_result, successful_empty, completed, direct_empty = outcome
 
                 # GH #1590: legacy fallbacks can all name the SAME country
                 # output. Run them only here, after primary workers have all
@@ -7623,6 +7659,8 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
+                if direct_empty and _typed_food_acquired_empty(wave_result, scheme_entry):
+                    direct_food_empty.append(w)
                 if wave_result is None and not wave_has_table:
                     continue
                 if isinstance(wave_result, pd.DataFrame) and wave_result.empty:
@@ -7712,7 +7750,7 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    return country_fallback, None
+                    return country_fallback, None, []
                 return result(country_fallback, waves)
 
             raise _rebuild_failure_error(self.name, method_name)
@@ -7810,7 +7848,10 @@ class Country:
             # own method, excluded from the build fingerprint (GH #908): it
             # decides WHETHER to serve the parquet, never what a build writes.
             cached_df, covered, miss_reason = (recovery_miss if recovery_miss is not None
-                else self._read_l2_country_cache(method_name, cache_path, waves))
+                else self._read_l2_country_cache(
+                    method_name, cache_path, waves,
+                    **({'_food_empty_evidence': _food_empty_evidence}
+                       if _food_empty_evidence is not None else {})))
             if miss_reason is None:
                 return cached_df
             # A coverage-short or bypassed cache may hold valid other-wave
@@ -7909,6 +7950,47 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
+            def finish_ordinary_waves(df, completed_waves, direct_empty):
+                # Do not promote a configured stage, any dropped build, or a
+                # legacy/opaque Wave hit into positive direct-source proof.
+                receipt = None
+                build_drops = _stampable_build_drops(self.name, method_name)
+                if direct_empty and not build_drops:
+                    try:
+                        has_stage = any(self._resolve_materialize_stages(method_name, [w])
+                                        for w in build_waves)
+                    except Exception:
+                        has_stage = True  # unknown producer: retain ordinary behavior
+                    if not has_stage:
+                        receipt = direct_empty
+                if _is_constructed_empty(df):
+                    if (_food_empty_evidence is not None and receipt
+                            and _food_empty_evidence.requested <= set(receipt)):
+                        if _no_cache():
+                            # No-cache bypassed the Wave generation check.
+                            ordinary_publication_hash()
+                        _food_empty_evidence.frame = df
+                    return df  # the constructed all-zero result is never stamped
+                if isinstance(df, pd.DataFrame):
+                    df = _enforce_rejected_column_spellings(df)
+                    if completed_waves is None:
+                        return self._restrict_to_waves(df, waves)
+                    cache_path.parent.mkdir(parents=True, exist_ok=True)
+                    to_parquet(df, cache_path,
+                               cache_hash=ordinary_publication_hash(),
+                               grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
+                               cache_waves=completed_waves,
+                               datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
+                               build_drops=build_drops,
+                               **({'_food_acquired_direct_empty_waves': receipt} if receipt else {}))
+                    _mark_degraded_written((self.name, method_name), build_drops)
+                    df = self._restrict_to_waves(df, waves)
+                    if (_food_empty_evidence is not None and receipt
+                            and _food_empty_evidence.requested <= set(receipt)
+                            and _typed_food_acquired_empty(df, scheme_entry)):
+                        _food_empty_evidence.frame = df
+                return df
+
             dvc_root = self.file_path.parent
 
             repo: Repo | None = None
@@ -7920,28 +8002,7 @@ class Country:
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
-                        df, completed_waves = load_ordinary_waves()
-                        if _is_constructed_empty(df):
-                            # GH #1218 / #1221 follow-up: absence of the
-                            # REQUESTED waves, constructed -- it must not be
-                            # stamped with the union coverage of build_waves.
-                            return df
-                        if isinstance(df, pd.DataFrame):
-                            df = _enforce_rejected_column_spellings(df)
-                            if completed_waves is None:
-                                return self._restrict_to_waves(df, waves)
-                            cache_path.parent.mkdir(parents=True, exist_ok=True)
-                            build_drops = _stampable_build_drops(self.name, method_name)
-                            to_parquet(df, cache_path,
-                                       cache_hash=ordinary_publication_hash(),
-                                       grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
-                                       cache_waves=completed_waves,
-                                       datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
-                                       build_drops=build_drops)
-                            _mark_degraded_written((self.name, method_name), build_drops)
-                            logger.debug(f"Writing {method_name} to cache {cache_path}")
-                            df = self._restrict_to_waves(df, waves)
-                        return df
+                        return finish_ordinary_waves(*load_ordinary_waves())
 
                     deduped_infos: list[StageInfo] = []
                     seen_refs: set[str] = set()
@@ -8290,27 +8351,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                df, completed_waves = load_ordinary_waves()
-                if _is_constructed_empty(df):
-                    return df  # never cached; see the no-stage write above
-                if isinstance(df, pd.DataFrame):
-                    df = _enforce_rejected_column_spellings(df)
-                    if completed_waves is None:
-                        return self._restrict_to_waves(df, waves)
-                    cache_path.parent.mkdir(parents=True, exist_ok=True)
-                    build_drops = _stampable_build_drops(self.name, method_name)
-                    to_parquet(df, cache_path,
-                               cache_hash=ordinary_publication_hash(),
-                               grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
-                               cache_waves=completed_waves,
-                               datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
-                               build_drops=build_drops)
-                    _mark_degraded_written((self.name, method_name), build_drops)
-                    logger.debug(
-                        f"v0.7.0 cache write (DVC fallback): {method_name} to {cache_path}"
-                    )
-                    df = self._restrict_to_waves(df, waves)
-                return df
+                return finish_ordinary_waves(*load_ordinary_waves())
             finally:
                 if repo is not None:
                     repo.close()
@@ -8553,7 +8594,12 @@ class Country:
                 # the issues tracker before the exception propagates.
                 _log_issue(self.name, method_name, waves, error)
                 raise
-        return finish_frame(df)
+        final = finish_frame(df)
+        if _food_empty_evidence is not None:
+            _food_empty_evidence.frame = (
+                final if (_food_empty_evidence.frame is df
+                          and _typed_food_acquired_empty(final, scheme_entry)) else None)
+        return final
 
     def _compute_panel_ids(self) -> None:
         """
@@ -8985,13 +9031,22 @@ class Country:
                     no_source = (subset_kg
                                  and self._proven_absent('food_acquired', waves))
                     derived = None
+                    proved_empty = False
                     try:
                         if subset_kg and not no_source:
                             with _read_audit_waves('food_acquired', waves):
                                 fa = self._aggregate_wave_data(None, 'food_acquired')
+                        elif (name == 'food_expenditures' and waves
+                              and set(waves) < set(self.waves)
+                              and not getattr(self, 'assume_cache_fresh', False)
+                              and os.getenv('LSMS_BUILD_BACKEND', 'dvc').lower() == 'dvc'):
+                            evidence = _FoodAcquiredEmptyEvidence(frozenset(waves))
+                            fa = self._aggregate_wave_data(waves, 'food_acquired',
+                                                           _food_empty_evidence=evidence)
+                            proved_empty = evidence.frame is fa and fa is not None
                         else:
                             fa = self._aggregate_wave_data(waves, 'food_acquired')
-                        if isinstance(fa, pd.DataFrame) and (no_source or not fa.empty):
+                        if isinstance(fa, pd.DataFrame) and (no_source or proved_empty or not fa.empty):
                             derived = transform_fn(fa, **transform_kwargs)
                             scheme_entry = self._materialization_entry(name)
                             derived = self._finalize_result(derived, scheme_entry, name,
