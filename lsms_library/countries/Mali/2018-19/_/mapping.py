@@ -516,10 +516,9 @@ def community_prices_s05(codes, labels):
         raise ValueError('s05 product code does not identify one Preferred item')
     # Ledger 1226 section 3: count all supplied product records, not only
     # positive prices. Repeats of one product still count as one variety.
-    multiple = base.groupby('j', sort=False)['SourceProductCode'].transform('nunique').gt(1)
-    base['variety'] = product.where(multiple, 'unknown_variety')
+    from lsms_library.ehcvm import community_price_slots, s05_preferred_variety
+    base['variety'] = s05_preferred_variety(base['j'], base['SourceProductCode'])
     rank = base.groupby(keys, sort=False, dropna=False).cumcount()
-    from lsms_library.ehcvm import community_price_slots
     out = community_price_slots(base, codes, ('s05q03', 's05q04'), rank)
     # Current map_index recognizes cluster tables (v and j without i).
     # No household identifier or household-ID walk belongs to this source.
