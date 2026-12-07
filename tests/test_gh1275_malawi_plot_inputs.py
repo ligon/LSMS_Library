@@ -198,7 +198,7 @@ def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, 
                 'cs-24-unknown-plot', 'retained-last'}
     assert set(disclosed.index.get_level_values('i')) == expected
     assert 'ag_g04b_oth' not in disclosed and 'ag_g04_1a__1' not in disclosed
-    assert disclosed.loc[disclosed['source'].str.startswith(PN)].index[0][-1].endswith(':2')
+    assert disclosed.loc[disclosed['source'].str.startswith(f'Data/{PN}/')].index[0][-1].endswith(':2')
 
     def grab(self, request, *, _with_origin=False):
         assert (self.name, request) == (f'Malawi/{WAVE}', 'plot_inputs')
