@@ -1841,6 +1841,37 @@ Merge lead sealed future-only conditional 128 recipe =95d414ecd55c156a0e1911a165
 Exact sealed =tanzania-1281-direct-zero-receipt.b2xUeO57/= SHA =e67ad164ecd0daed6ef9bcb7c45488e4df803362fdd8957740c4374bac1fd9d7=. 118 focused (32 public, 54 adjacency, 32 generation/snapshot), plus real two-worker relay, only late zero proof; warm no DVC/Make scan. Positive entirely empty declared request stays typed-zero even with managed legacy values. Actual opaque read-only Wave and Country-replacement negatives preserve prior legacy cold/warm. Before-parent generation change cannot publish current receipt; after-check change preserves old key. Same-descriptor replacements and same-key nested proof binding passed. #1281 OPEN additive =tracker-1281-guarded-positive-receipt.gwzmNrVX/= seal =252463a661b1e36cdd3cf8e14a8d54458ba06cd40f7621626111938a1d24c888=.
 Independent exact full metadata census from 4f72a32b to 94477c3d changes all 558 Country, 2,305 Wave-grid including all 1,330 declared, and 44 transform keys across 38 registered countries. Scope retained all 10,303 tracked input sidecars. Baseline maps byte-identically match the archived guarded census at each level. No successfully opened native tables or caches, no rewarm count. First census harness treated absent path probes as if files existed and gave incomplete maps, corrected with a no-present-file-open guard. Exact packet =tanzania-1281-positive-receipt-key-census.OMcNyqXo/= seal =bf3bbae3eaef3aab5f5ebed2a0fbc69e10885bb8daeffa4ade48f30830bcf85c=. Prefer a single coordinated #1281/#1831 rekey window on a future reviewed base, not two separate releases. Frozen authorization boundary and eight-country goal remain unchanged.
 
+** 2026-12-07 19:32 UTC -- #1831 Nigeria early custody and cooperative ordinary coverage
+
+Root verified #1831 tracker OPEN, held hosted development =881d9bb0d07ea0af1f80825422c20930fcfe8063=, no open development PR and froze no new protected work.
+The exact 77 approved candidate gate is unchanged.
+Independent merge specialist checked the six Nigerian sources and the new route separately.
+The Tanzania specialist proved and fixed a separate final-write overlap.
+
+Nigeria private =67589748fd9e6f43205b4b33fcc971ced126da2e= tree =36ce3b8213be048cc9f2eb0c836b69a590baaada= on guarded =94477c3d=.
+Product =47878ca2903dbf0a4513de2fd5736390ffe0e377= declares six standalone Country compilers, with actual producer opt-in, selected sibling temporary output, same input root and without early live eviction or write.
+A relevant configured single-wave stage or uncertainty retains legacy, custom Make fallback must remove the declaration, strict Make itself is unchanged.
+All 24 focused generated tests passed.
+Nine exact candidate and two stock generated compiler arms matched full public frames and pre-finalize file bytes for anthropometry and livestock (five rows each), proved both ordinary routes, two fresh warm paths per table, stale/peer custody, no-cache behavior, and no stamp on absent/no-output/drift controls.
+The four other scripts have AST-equivalent transformations and no canonical Make rules on the exact graph; they are not independently runtime-tested.
+The original #866 literal call-count failure was inherited from 94477; its test now verifies existing lexical bridge/eviction authority.
+Sealed =nigeria-1831-owned-country-candidate.yRH25MWf/= manifest =6aeb06031b5d26fba0b49528e6df009e0fe399fa0057906582ef81869cde173d=, independently recoverable bundle =f25b25f9bad3cbde81c16e0f18e6f0c132e9f4c505753674ccb6b3e0797bed7f=.
+
+Tanzania private =7d45a69fe8eaa046de7afb9a496b48edac613dc5= tree =7d21f342dc01a64d1c6a78be72eef7d56cafcf0e= fixes the ordinary Linux cooperative YAML writer race.
+Both real two-process routes reproduce on parent 94477 and preserve the wider whole-file manifest while returning each caller's own rows on the candidate.
+The candidate binds publication to the earlier generation, repeats validation after serialization, keeps exact ordered metadata even for repeated labels, and does not touch warm or explicit no-cache semantics.
+57 publication/generation/sibling and 86 receipt/legacy tests passed.
+Exact red packet =isa-1831-country-coverage-red.v0CrRbnl/= seal =c1cad12fa0fab707d90c83880b2418593d3bf3ff9733d2dcd9ab31aa701666c0=.
+Supplemental wider-zero warm replay and final metadata receipt in progress as of this checkpoint.
+Tracker additive readback =tracker-1831-owned-nigeria.o14z0tiJ/= seal =7596e5c8c44a1c07463f95f3a535f5b615ac6b34a75747c278bc4508a077014d=, OPEN and original content preserved.
+
+Merge specialist assembled private =5b20990404d6106d55b77e7de808c57853185c72= tree =c8519a63ba220f4156fdfedbc42956777478b920=, ordered Nigeria then cooperative YAML, 16 paths vs 94477, both orders identical and separate bare recovery succeeded.
+Exact generated composite smoke and sealing in progress at this checkpoint.
+Neither separate fix covers generic early Make/Wave or mixed/ABA writers; these exact scopes can validate together later but the scoped cooperating YAML writer does not govern the final Nigeria-script replacement.
+No actual survey, existing cache corpus, hosted product edit, provider access or protected action in this round.
+Next receive exact combined verification and supplemental census, then decide whether to extend explicit ownership to Nigeria's final admission before a single later grouped rekey.
+The eight-country goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
