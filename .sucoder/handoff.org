@@ -933,6 +933,7 @@ The isolated focused preflight passed 24 tests with both synthetic prior fingerp
 
 Only the original workflow attempt 1 from this push is active. Unit run/job =47780271328/146497263903=, native =47780271462/146497313901=, docs =47780271343/146497263326=.
 The authoritative scratch receipt is =isa-1922-873f-clear-blocker.ysxXDCm2/= in the campaign directory. Its read-only =monitor.py= checks exact event, run, job, head/base and merge tree and writes =monitor.log= and =terminal.json=. Raw data, logs and pytest traces are not part of the public result.
+Start-packet manifest SHA-256 =180f58273bc63bf9fc178595624e37fa5627562161065d647a63525b69b2d581=. The docs check passed and the PR body update was verified on the unchanged exact revision with no extra runs.
 Monitor both exact required contexts through actual test-step completion. Keep the later stack separate and do not retry, bypass, or enable automatic merge. The backlog skill reserves the actual merge for the human, absent explicit direction to perform it.
 
 Nigeria #1903 was paused before any new held bytes were opened. The synthetic C2 serving seam was independently sealed in =nigeria-1903-w5-c2-serving-seam.c7oF0iHU/=, and =nigeria-1903-w5-eight-header-plan.9PQG3kmK/= is the unqualified metadata draft. No additional provider or survey action in this checkpoint.
