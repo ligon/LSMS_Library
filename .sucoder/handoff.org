@@ -1234,6 +1234,31 @@ The November-era #1748 watch remains OPEN. Four already-completed #1922 protecte
 Exact independent readbacks and bounded sanitized check receipt =isa-1701-1748-live-reconciliation.ZxDnvgt4/= seal =167b489eb4716e21ca2c1396ba99276ca6a1e5b95e4f00d1973d47217663a082=.
 No fresh native rows, provider access, new PR or CI, or change to the global eight-country goal.
 
+** 2026-12-07 12:30 UTC -- reproduce Malawi refresh memo and prepare bounded repair
+
+Actual hosted development remains =881d9bb0d07ea0af1f80825422c20930fcfe8063= with no open development PR.
+The exact waiting =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= still awaits the same one normal protected run approval.
+No product push, hosted run or merge took place. #1913 reads back CLOSED.
+
+Two specialist lanes handled #1288. Nigeria's current =plot_inputs= and =plot_labor= cover 13 and 5 exact tracked source pointers in both country hash and strict Make dependency records.
+They have no opt-in Other-table same-call guard; this is between-call path coverage only. W5 plot labor is deliberately unwired, not stale.
+No Nigeria patch. Proof =nigeria-1288-plot-caller-closure.zkzpdxB8/= manifest =16447f1014884661764c6fc262b90357823a50e2781ef36ed9de4345163a3f0f=.
+
+On exact landed Malawi managed 2024–25 Wave Sample, an invented Panel sidecar's same-length and restored-mtime content change advanced the actual Wave hash but the root-only =_ihps24_refreshed= memo kept old ownership.
+Same-process rebuild read both B operands then wrote A's three rows with B's hash; fresh warm served those with zero reads. Fresh empty-cache B under the same hash gave four rows and no incorrect IHS6 carry.
+Both declared covers were in the Wave hash. No native data, real DVC acquisition, Country L2 result or concurrent publication was measured.
+The pinned diagnostic =malawi-1288-pinned-wave-freshness.Dfdxw5Vw/= manifest =9d04a0d7fc2e5277b25c58cd7d055ed4850fa6ae94998898b6d3675b36cf3007= and #1288 OPEN readback =tracker-1288-malawi-generation.DPTP4Rrr/= manifest =be8f5bfe3d23407d61fabe07d60ab8d6a7195e9008d152c441cff3f754e62b54= record that boundary.
+
+The user was shown the prior-art ledger before starting a narrow private repair.
+Ledger-only direct child =5d84c31e3f1d621ce014be431e23ee090b00dd19=, incremental bundle in =malawi-1288-refresh-generation-ledger.NM6MUwme/= seal =93a5bd26d5b1228b286ff679cb1beaecf472654d6b28c4ea89d16c5f348c15d2=.
+=malawi_freshness= authors the ownership memo sidecar-content key and the regression on a different isolated checkout. No cached ownership reuse with no readable pointer. Preserve survey identities, weighting and error behavior.
+=merge_1710_review= owns independent static preparation and will take exact sealed candidate on bounded independent review. Keep the possible cache invalidation census country-local and metadata-only. Do not change the frozen 77.
+
+Both five-path #1275 R1 options and the separate Tanzania #449 note compose structurally with the exact waiting 77 without any overlaps.
+The six merge-tree orders per arm leave all donor blobs exact and differ across arms only at the one 318 mapping choice. No arm was selected and no product runtime was run on the 83-path composed trees.
+=isa-malawi-tanzania-next-batch-proof.fd07wNSZ/= seal =a5914b147a268a63b37fc3285afdb03f04c4db3641cac376861ca79c63bfd257=.
+Both R1 variants call =_crop_2024_covers=, which in turn consults the same refresh memo and rejects inconsistent ownership. Account for that before a future real Malawi batch. The current review does not decide #1275's coding choice or authorize production data access.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
