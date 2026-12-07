@@ -830,6 +830,23 @@ Evidence =tracker-1903-paired-and-w5.oaG9AQif/=, =nigeria-1903-w5-operand-prefli
 #1831 is OPEN with a new exact stock witness for both ordinary no-stage routes: a permanent own-input change can assign the current hash to old output. A clean current rebuild gives a different value and the warm wrong frame does not descend. The existing scoped #1798 starter guard refuses the final stamp when enabled, but GNU Make has already written its untrusted hashless file.
 This is synthetic, distinct from the narrower-coverage race, and not a #1798 regression or a native finding. Root-verified =isa-1831-generation-witness.lqrK4ihm/= and tracker readback =tracker-1831-generation-witness.WrdpFFke/=. Continue with exact recipe/output authority, pre-build generation, and an atomic admission decision. Both intended ordinary routes need to be covered and serial union and caller-owned returns preserved. No product edit or CI for either lane.
 
+** 2026-12-07 06:04 UTC -- exact country follow-up and private POSIX proof
+
+#1922 remains OPEN/BLOCKED on =09315f697= against hosted =1123ff278= with the two required contexts completed red.
+The single approved rerun is already spent; no additional CI or merge is authorized by it.
+The reviewed six-line fixture repair is still private =873f778948e7c34820a6739a73a0366abaeda75f=.
+It only addresses the two Tanzania tests. The isolated DVC failure still needs actual protected evidence; do not broaden the patch from a shared failure run.
+=isa-decisions-0604.wAlPmMMA/NEXT-DECISIONS.org= supersedes the earlier decision register that describes the running CI.
+
+#1831 exact private POSIX correction =0f21b283fcb20ef0f040e1defa5ed421e9d48926= passed 103 Linux cases and independent non-mutation and identity review.
+The ten synthetic Nigeria composition arms repeated with only that helper substituted and with identical normalized outcomes.
+=isa-1831-posix-correction.ttkS5W7a/= and =isa-1831-composed-posix.cIMAKJrl/= are sealed in the campaign.
+The Windows adapter, shared or cross-host use, and generic writer coverage remain outside this evidence. Do not release or add to protected #1922.
+
+Uganda #1045 exact W19 =c8ef8b711261938bb0f15430c912cad81552c733= preserves the stock cover join and signed onset, including true duration zero, and audits just =s16q02a= without introducing a day.
+Author tested 38 cases; root matched 192 ordered typed synthetic rows and 20 edge outcomes. Root source-free receipt is =uganda-1045-w19-independent.vyvGG5xf/=.
+An independent check of only the two exact held W19 files was dispatched with read-only cold mounts, no source on warm and no export of records. Check the newest campaign entry for its result before changing the tracker or considering W19 for a later stack.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
