@@ -2171,6 +2171,28 @@ the 2014-15 refresh layout).  (Corrected 2026-10-19 after red team r1 R3; this
 paragraph used to say "6 keep the round-3 id", and that no renumbered id
 occurred on the other side at all.)
 
+** Exact held-cover check, December 7, 2026 (GH #1135)
+
+At development =881d9bb0=, the held UPD4 cover and committed =updated_ids.json= reproduce the public Sample keys and =v= for R2 through R4.
+For R2 to R3, *81 of the 82* distinct, reciprocal one-to-one ID changes differ only in the final digit, among 591 changed clusters on 2,904 matched household keys.
+The raw tracking-line side still gives 81 of 83 distinct pairs, from 1,565 changed lines among 7,082.
+All 82 served pairs occur in the raw tracking-line graph, but the two denominators are not interchangeable.
+
+The held R3 =ha_11= location field is nonmissing for all 2,904 matched keys.
+Of the 591 with changed =v=, 527 report the same location, 49 local tracking, and 15 distance tracking.
+Of the 2,313 with unchanged =v=, 357 still report local or distance tracking.
+The [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSHouseholdQY3.pdf#page=1][NBS R3 cover, A10--A11]] separates original versus split-off household from recorded location.
+The [[https://www.nbs.go.tz/nbs/takwimu/Statistical_Methods_and_Standards/TZNPS_2012-2013_BID-DEC2014.pdf#page=9][NBS basic information document, Tracking]] distinguishes whole-household relocation (T-1) from eligible-member tracking (T-2).
+Neither a changed =v= nor a tracking category alone determines that the whole household moved or that the physical EA changed.
+No net-of-movers estimate is entered.
+
+For R3 to R4, 556 served keys match; 521 carry =v= at both endpoints.
+Among the latter, all 35 apparent matches to R4 Refresh use identical native household-ID text across rounds but share no UPD4 tracking line.
+The independent R4 frame field classifies these endpoints as Refresh, not Extended.
+The 486 complete-v Extended matches have 73 changed IDs, with 55 changes and 398 unchanged IDs supported by a common UPHI line.
+This is a check of source support, not a new panel-link acceptance rule: the remaining Extended matches need the appropriate fielded linkage evidence, and a shared UPHI does not verify physical EA continuity.
+The current typed measurements, served data, household mapping and warning rules are unchanged.
+
 The count describes ID pairs, not household moves or unchanged physical EAs.
 The NBS [[https://microdata.worldbank.org/index.php/catalog/2252][Round 3 study description]] (Data collection, Field Work) says the fieldwork clusters grouped Round 2 households with nearby local and distance-tracking cases, including households outside the same EA.
 It does not identify which of the 82 pairs reflect operational regrouping, recoding, or actual changes in EA boundaries, or explain the last-digit edits.
