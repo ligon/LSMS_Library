@@ -894,6 +894,23 @@ Current two-wave plot audit found one and six repeated input groups and none in 
 The issue remains OPEN beyond that narrow no-change ruling. Exact current livestock cache footprint is under separate source-free review.
 See =tanzania-905-independent-reconciliation.7FoRvv1C/= and the verified tracker readbacks in the campaign.
 
+** 2026-12-07 07:56 UTC -- Malawi crop-slot boundary, Nigeria W5 harness, and pending metadata choice
+
+#1922 stays on 09315f697 / 1123ff278 OPEN and BLOCKED, with no new protected action.
+Current decision register =isa-decisions-0755.XUTUisoS/NEXT-DECISIONS.org=, operator =isa-post-landing-w11.3mctBHdK/DISPOSITIONS.org=.
+No exact signed-in Burkina v02 ZIP arrived. Keep the existing Panel untouched.
+
+Malawi #1724 now has exact producer and same-plot numeric evidence. All IHS6 G48/G49 and retained Panel G48 have one D20 numeric match. All 22 retained Panel G49 match the plot but none of the five ranked D20 fields.
+No write-in, auxiliary export, amount or extra module was read. Do not infer a relabel or substitute prior 3/11 unit rules for rainy G13/I02.
+See =malawi-1724-dg-numeric-terminal.ssW8EUzl/= and the two verified OPEN tracker entries.
+
+Nigeria W5 #1903 paired harness on invented data is ready: =nigeria-1903-w5-pair-harness.mDDJmZ5N/=.
+Stock defaults unchanged. Exact v02 household purchase bytes and visit-specific certified item/package anchors remain needed; do not substitute the active v03 catalog.
+
+#1577 private conditional decoded-code patch adds only Burkina 2014 and the two Nigeria W5 metadata tags if adopted.
+=isa-1577-decoded-option.pqKHDFoU/= has 95 focused passes and unchanged 699 Wave + 170 Country keys. Existing four-value policy stays active until decision.
+No hosted CI or PR changes this turn. Full receipts and blockers tracked in the current =campaign.org=.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
