@@ -10,7 +10,7 @@ import subprocess
 import pandas as pd
 import pytest
 
-from lsms_library import country as C
+from lsms_library import country as C, local_tools as L
 from lsms_library.paths import countries_root, data_root
 from tests.test_gh1196_parquet_index_policy import _exact
 
@@ -136,11 +136,12 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         assert stream.read() == b'invented producer-reader boundary'
         return deepcopy(frame), None
 
-    def stamp(path, country, request, wave_name):
+    def stamp(path, country, request, wave_name, *, footer):
+        assert footer is not None
         stamps.append((path, country, request, wave_name))
 
     monkeypatch.setattr(C, '_build_wave_script_target', producer)
-    monkeypatch.setattr(C, '_read_parquet_with_index_policy', reader)
+    monkeypatch.setattr(L, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_replay_wave_stamp', stamp)
     if mode == 'warm-script':
         output.parent.mkdir(parents=True)
@@ -154,7 +155,9 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         got, origin = wave.grab_data(TABLE, _with_origin=True)
         assert origin == 'parquet'
         _exact(got, before)
-        assert stamps == [(output, 'Mali', TABLE, year)]
+        # The mocked warm gate owns its replay. The actual cold reader
+        # supplies the footer along with the decoded producer output.
+        assert stamps == ([] if mode == 'warm-script' else [(output, 'Mali', TABLE, year)])
         assert reads == ([] if mode == 'warm-script' else [str(output)])
     assert builds == ([] if mode == 'warm-script' else [(
         wave.file_path.parent / '_', Path(year) / '_' / 'plot_inputs.parquet', False)])

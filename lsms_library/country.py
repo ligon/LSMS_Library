@@ -56,6 +56,7 @@ from .local_tools import (
     read_parquet_build_drops,
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
+    _read_script_wave_parquet,
     _read_open_country_parquet_cache,
     _CountryCacheFooter,
     _BUILD_DROPS_KEY,
@@ -2523,7 +2524,8 @@ class Wave:
         """The script-path READ GATE: path/frame and whether Make must force.
 
         An unreadable old cache is rejected once; the fresh output is read
-        strictly by grab_data. Returning the decoded hit avoids a second read.
+        strictly by grab_data. Returning the decoded hit avoids a second read,
+        and its audits are replayed from the same opened file.
         A missing path sends ``grab_data`` to Make.  A hashless candidate grades
         ``legacy`` and is selected -- the v0.8.0 upgrade path for parquets
         under ``data_root`` and exactly why an in-tree file must never be a
@@ -2558,12 +2560,15 @@ class Wave:
                         f"will rebuild via Make"
                     )
                     continue
-                frame, error, observed = _read_managed_parquet_cache(candidate)
+                frame, error, observed, footer = _read_script_wave_parquet(
+                    candidate, recover=True)
                 if error is not None:
                     if observed is not None:
                         _reject_unreadable_cache(candidate, observed, error)
                         force = True
                     continue
+                _replay_wave_stamp(candidate, self.country.name, request,
+                                   self.year, footer=footer)
                 return candidate, frame, force
         return None, None, force
 
@@ -3057,8 +3062,9 @@ class Wave:
                     df, _ = _read_parquet_with_index_policy(parquet_file)
                     if scope is not None:
                         owned_artifact = scope.consumed(self, request, parquet_fn, parquet_file)
+                    _replay_wave_stamp(parquet_fn, self.country.name, request,
+                                       self.year, footer=_CountryCacheFooter(parquet_file))
                 origin = 'parquet'
-                _replay_wave_stamp(parquet_fn, self.country.name, request, self.year)
             # NOTE: we deliberately do NOT trust-once-stamp script-path
             # wave parquets here.  They are written hashless by the
             # _/<table>.py scripts, so stamping the current hash onto a
@@ -11450,7 +11456,8 @@ def _replay_grain_audit(reports: Any, country: str, table: str,
         _record_grain_report(report)
 
 
-def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None) -> None:
+def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None,
+                       *, footer=None) -> None:
     """Replay the ``lsms_grain_audit`` stamp of a WAVE-level parquet (GH #868).
 
     Called at every place a wave parquet is read back instead of rebuilt --
@@ -11458,11 +11465,14 @@ def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | N
     and ``run_make_target``'s read -- because a report filed INSIDE a wave
     build (a ``df_edit`` hook's ``reduce_to_agreed``, or an out-of-process
     wave script's) exists in no other process and is re-detectable from no
-    other frame.  Footer-only read, ~1 ms.
+    other frame. Script Wave readers supply their already-opened snapshot
+    of the footer. Other callers retain the path-based read.
     """
-    _replay_grain_audit(read_parquet_grain_audit(path), country, table, wave=wave)
+    grain = read_parquet_grain_audit(path) if footer is None else footer._country_grain_stamp()
+    _replay_grain_audit(grain, country, table, wave=wave)
     # GH #1045: the build-time date-parse report rides in the same parquet.
-    replay_datetime_audit(read_parquet_datetime_audit(path), country, table, wave=wave,
+    dates = read_parquet_datetime_audit(path) if footer is None else footer._country_datetime_stamp()
+    replay_datetime_audit(dates, country, table, wave=wave,
                           waves=None if wave is None else [wave])
 
 
