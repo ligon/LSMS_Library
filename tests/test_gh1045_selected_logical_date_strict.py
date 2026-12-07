@@ -92,3 +92,51 @@ def test_private_child_deferral_does_not_soften_other_reports(strict, monkeypatc
             _parse(**change)
     with pytest.raises(dates.DatetimeSpecError):
         _parse(calendar=None)
+
+
+@pytest.mark.parametrize(
+    'country,wave,builder,yaml_owner,enabled,probed',
+    [
+        ('Tanzania', '2008-09', False, False, True, True),
+        ('Tanzania', '2008-09', True, False, False, True),
+        ('Tanzania', '2008-09', False, True, False, False),
+        ('Tanzania', '2019-20', False, False, False, False),
+        ('Nigeria', '2008-09', False, False, False, False),
+    ],
+)
+def test_explicit_make_scope_is_only_tanzania_wave_owner(
+    strict, monkeypatch, tmp_path, country, wave, builder, yaml_owner, enabled, probed,
+):
+    from types import SimpleNamespace
+    from lsms_library import Country
+
+    monkeypatch.setenv('LSMS_BUILD_BACKEND', 'make')
+    script = tmp_path/'2008-15/_/interview_date.py'
+    script.parent.mkdir(parents=True)
+    script.touch()
+    checks = []
+
+    class Route:
+        name = country
+        file_path = tmp_path
+        wave_folder_map = {'2008-09': '2008-15', '2019-20': '2019-20'}
+
+        def __getitem__(self, wave):
+            return SimpleNamespace(resources={'interview_date': yaml_owner})
+
+        def _has_country_builder(self, table):
+            checks.append(table)
+            return builder
+
+        def _proven_visit_candidates(self, table, selected):
+            return []
+
+        def _aggregate_wave_data(self, selected, table, currency=None):
+            return dates._STRICT_DATE_REQUEST.get()
+
+    scope = Country._serve_with_proven_empty_visits(Route(), [wave], 'interview_date')
+    assert (scope is not None) == enabled
+    if enabled:
+        assert scope.required == {'2008-09': '2008-15'}
+    assert checks == (['interview_date'] if probed else [])
+    assert dates._STRICT_DATE_REQUEST.get() is None
