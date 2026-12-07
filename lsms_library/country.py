@@ -8036,6 +8036,8 @@ class Country:
                 with _working_directory(dvc_root):
                     repo = Repo(str(dvc_root))
 
+                    # A failed stage inventory is not proof of ordinary ownership.
+                    stage_owned = True
                     stage_infos = self._resolve_materialize_stages(method_name, build_waves)
                     stage_owned = bool(stage_infos)
                     if not stage_infos:
