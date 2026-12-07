@@ -7566,7 +7566,10 @@ class Country:
 
                 # _parallel_waves keeps this second payload opaque. Proof is
                 # per invocation, not a worker-local mutable closure or attrs.
-                return wave_has_table, (wave_result, successful_empty, completed, direct_empty)
+                # Preserve the ordinary #1292 payload; append positive
+                # producer evidence only for a directly extracted food zero.
+                outcome = (wave_result, successful_empty, completed)
+                return wave_has_table, (*outcome, True) if direct_empty else outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
             # distinct make target (waves sharing a folder build serially in
@@ -7599,7 +7602,7 @@ class Country:
                         prebuilt[w], country=self.name, table=method_name)
                 else:
                     wave_has_table, outcome = build_wave(w)
-                wave_result, successful_empty, completed, direct_empty = outcome
+                wave_result, successful_empty, completed, *direct_empty = outcome
 
                 # GH #1590: legacy fallbacks can all name the SAME country
                 # output. Run them only here, after primary workers have all
