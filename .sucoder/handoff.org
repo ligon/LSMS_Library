@@ -644,6 +644,32 @@ Scope receipt SHA =ba2142552f7bab91961ff0c3431bece7411ea093357d4c7540f4993498b9c
 Updated conditional disposition sheet =isa-post-landing-dispositions-20261207-after-assets-review.org= SHA =9458b10e7cff0698e97da812cea9f54367d693b9885856d0c13d03f3c0ba6f70=.
 The goal remains active, first exact #1922 is still OPEN/BLOCKED and exact =09315f6= test-only rerun has no new authorization; no hosted CI, merge or product publication.
 
+** 2026-12-07 01:25 UTC -- exact S05 hold option, archive and provider provenance
+
+Private later alternative =ff15820aedbfdc8bc708ce507d14a590dfe1c11c= tree =5c264e3d0900cd66e28e96cbe8ae8adf510e6cac= directly atop =baa9c43a4= omits only the conditional projected Niger S05 helper, not Niger assets or any other later slice.
+Three staged paths exactly match their pre-helper Git objects or absence, all other paths are unchanged.
+Pinned offline actual cumulative asset fixtures and no-v policy passed 85 with 20 warnings.
+=isa-later-with-niger-s05-held.2KG4nHL0/= five-file seal SHA =0690855f0b49a4e3faeb8642c9a6e7702d1eccd23e05f81bd9c233b757f57632=, incremental bundle SHA =68516ef6e66e31619f0cb040dd8ef5e0b98325d320d3ad42f94a928d5f33369d=.
+Original full private option and the separately held =f2d4844= helper remain intact. Both later options require actual hosted re-anchor and verification after the first protected landing.
+
+#1451 Burkina Faso lookup provenance terminal: four official household workbooks have only generic label lists, no deployed =unitesTaillesValides= or revision marker.
+Need the per-passage exact metadata table and matching deployed revision/export, or equivalent INSD attestation on separate consumption/purchase menu paths for products 133/125, without assuming the separate Kg/Grand item.
+No provider contacted or conversion changed. =burkina-1451-public-provenance.lb1B8rXF/findings.org= SHA =fa252d117e955f96b2972d933327867a8407d0301823b68afc4c2d84c3298ac7=.
+Public additive #1451 readback SHA =0a50196d8619c77641bb78849bd08d74e8b82f4b5456c688f1781c776dd17219=, old body/title/OPEN preserved.
+
+#1281 exact historical Malawi archive: four ordinary Oct 15/19 promotion objects claim five-wave 3,235 rows; three have matching existing physical observations (204 in 2013-14) and fourth lacks physical wave counts but predates demonstration.
+Original Oct 23 test deliberately misspelled its primary dfs input in a private L2 root. No preserved original private test object or positive evidence of spontaneous shared contamination in this finite check.
+Root verified seven sealed files in =malawi-1281-historical-attribution.wNz6f2hc/=, manifest SHA =4f1452f467f1ab12219a0c7e63c03b1dc95feec29b4402ff2ed52b52d08b15a4=, review SHA =738d96f3e981f6faf6fca0bd8fd74d0ae781717cc96b9679a1ad7e50f9475bf6=.
+Additive #1281 readback SHA =538251524ea58535f7739eef766e60023cfc8b28a85abc151ca36257d117945f=, title, body history and OPEN preserved. No cache modification, repeated induced test or original raw open.
+
+Uganda exact frozen =9e3e1465f7df02f7f977793db0a2c652c48e3932= tree =df42df23d40c4ff9ea729c1d3a8737dd73b2fce3=, 146 source-free tests, strict API audit and 28 Uganda country / 224 wave keys.
+Root verified all 22 files under =uganda-1710-preferred-candidate.yxOnm5Qs/=, seal SHA =6a99140eb303e00854c7f5b2f2a25d67a6a15ef3dafd9f2eca94a2bf6a8e33aa= and receipt SHA =44cc5e648ab63a3c738831adba0ff99ad62d75c36b99745a277761905453e721=.
+Separate =burkina_asset_review= takes phase 1 Uganda independent source-free review only (eight projected cards read, native source access held).
+Future public review =uganda-1710-author-intake.6uXTMMg9/future-public-review.org= SHA =637cbd365fb23ca803adbd2f18e2b96e65ecf05a870eece63e9bc3234b72f945=; exact frozen crosswalk/Make/Wave input Git lineage SHA =3881156337a077501aa3db9a8a7ca80cbabe32eb4933c502c6ddceea319efa94=.
+
+First #1922 unchanged OPEN/BLOCKED. Completed annotations are only job-level and native artifacts list empty; receipt =isa-1922-existing-ci-metadata.GWEB6Gzx/= SHA manifest =3c9133f6b4d245bed0428c41b44610be298f5dcc800fe970e2905211cec2d4be=.
+Do not widen private CI output or rerun before approval of exact =09315f6=. No source publication or protected run.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
