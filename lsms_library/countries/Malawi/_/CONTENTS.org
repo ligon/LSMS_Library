@@ -5603,6 +5603,18 @@ households' observations merely because plot identity is missing. Missing-plot
 representation, other #1120/#637 scope and #1228/#1190/#1174/#1278 caveats remain
 separate; this checkpoint does not close the whole backlog.
 
+* IHS4 cross-sectional Module D declaration in plot_features and plot_labor (GH #1288)
+
+Use the wave-relative =../Data/Cross_Sectional/ag_mod_d.dta= binding for
+both drivers, as in =crop_production=, so the Wave hash and strict Country
+Make inventory see the actual DVC pointer.
+The older countries-root-relative literal let the ordinary restricted decode
+work while both build-input scanners looked for a different path.
+Use the existing =read_module_d_columns= exception for the file's unused
+Latin-1 text, retaining the exact columns and the original physical labor
+positions. The labor provenance helper resolves the same tracked source
+identity as before. No new survey values or taxonomy are inferred here.
+
 * 2016 plot_features restricted reader uses held cached bytes (GH #1287)
 
 The source-level fix from #1351 is now reused by =plot_features=: after
