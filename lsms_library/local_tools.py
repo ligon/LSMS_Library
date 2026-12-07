@@ -2387,7 +2387,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         finally:
             os.unlink(tmp_path)
 
-    def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding):
+    def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding, *,
+                  _stata_decoded=None):
         # ``.DAT`` with a sibling ``.DCT`` dictionary: read it through the
         # dictionary (see the block comment above ``_parse_dct``).  The
         # suffix test is a pure string compare, so every other file type
@@ -2491,6 +2492,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                     out = _redecode_cp1252(out, f)
                 if missing_map:
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
+                if _stata_decoded is not None:
+                    _stata_decoded.append(True)
                 return out
 
             try:
@@ -2601,11 +2604,17 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                         # Decode the very bytes that get compared, without
                         # re-opening the source or trusting a sidecar alone.
                         snapshot = f.read()
+                        stata_decoded = []
                         df = read_file(io.BytesIO(snapshot),
                                        convert_categoricals=convert_categoricals,
-                                       encoding=encoding)
+                                       encoding=encoding,
+                                       _stata_decoded=stata_decoded)
                         expected = cache_path.parent.name + cache_path.name
-                        if hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == expected:
+                        # A Stata-looking prefix can still precede other
+                        # formats accepted by the stock reader. Only the
+                        # canonical Stata decoder's success is evidence.
+                        if (stata_decoded
+                                and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == expected):
                             captured = hashlib.sha256(snapshot).hexdigest()
                     else:
                         df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)

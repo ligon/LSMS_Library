@@ -4716,7 +4716,7 @@ The 2018-19 area and parcel input builders name the same =s16a_me_mli2018.dta= m
 The household rows in the input table still come from S16B and its area fields do not turn those records into parcel inputs.
 Sharing a path and even the same household, field and parcel keys does not prove both builders consumed the same input bytes.
 
-The private Wave pilot places a receipt on each S16A operand only after the bytes read from the local content-addressed cache match their object address and the stock decoder succeeds.
+The private Wave pilot places a receipt on each S16A operand only after the bytes read from the local content-addressed cache match their object address and the canonical Stata decoder succeeds.
 The receipt on =plot_inputs= describes only the parcel rows and does not cover =Farm-level=.
 An earlier parquet, an unsupported read route or an unverified object can still yield the ordinary frame without the receipt.
 Invented files show that both Wave outputs retain it on warm reads without access to the corresponding source, and that different bytes behind the same name and keys yield a different receipt.

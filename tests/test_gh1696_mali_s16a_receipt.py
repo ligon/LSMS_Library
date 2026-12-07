@@ -121,6 +121,42 @@ def test_bad_stata_leaves_no_receipt_and_resets_capture(generated_cache):
     assert failure == {} and lt._DVC_L1_STATA_CAPTURE.get() is None
 
 
+def test_stock_can_decode_addressed_parquet_after_a_stata_looking_prefix(generated_cache):
+    p = generated_cache / "s16a_me_mli2018.dta"
+    parquet = generated_cache / "invented.parquet"
+    expected = pd.DataFrame({"Area": [1.5]})
+    expected.to_parquet(parquet)
+    content = parquet.read_bytes()
+    assert content.startswith(b"PAR1")
+    # The stock header guard can accept this old-format marker and the
+    # Parquet decoder can still use the genuine footer. The successful
+    # parse is allowed but never evidence of a Stata decode.
+    content = bytes((114, 2, 1, 0)) + content[4:]
+    assert lt._is_stata_dta(content[:4])
+    _register(p, content)
+    pd.testing.assert_frame_equal(lt.get_dataframe(p), expected)
+    with lt._capture_dvc_l1_stata(p) as evidence:
+        got = lt.get_dataframe(p)
+    pd.testing.assert_frame_equal(got, expected)
+    assert evidence == {}
+
+
+def test_alternate_stata_decoder_remains_available_without_a_receipt(generated_cache, monkeypatch):
+    p = generated_cache / "s16a_me_mli2018.dta"
+    _register(p, _fiction(8, generated_cache))
+
+    def primary_refuses(*args, **kwargs):
+        raise ValueError("invented unsupported primary decode")
+
+    monkeypatch.setattr(lt, "from_dta", primary_refuses)
+    stock = lt.get_dataframe(p)
+    with lt._capture_dvc_l1_stata(p) as evidence:
+        got = lt.get_dataframe(p)
+    assert list(got["s16aq29a1"]) == [8]
+    pd.testing.assert_frame_equal(got, stock, check_exact=True)
+    assert evidence == {}
+
+
 def test_repeat_read_that_cannot_be_attested_clears_the_old_receipt(generated_cache):
     p = generated_cache / "s16a_me_mli2018.dta"
     _register(p, _fiction(8, generated_cache))
