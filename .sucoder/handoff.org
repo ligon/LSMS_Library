@@ -875,6 +875,25 @@ Keep the stock three-character month prefix and inferred Year unchanged. The sep
 =uganda-1045-w09-independent-native.oDJPitxU/= is the sealed private evidence. The W09 transfer on the prior 74-path W10 conditional reference is under separate source-only review; see the newest campaign entry before use.
 #1922 remains the same blocked cut; none of these actions spent any further hosted CI.
 
+** 2026-12-07 07:33 UTC -- Uganda W11 standalone and Tanzania #905 reconciliation
+
+#1922 remains exact hosted OPEN/BLOCKED at 09315f697 on 1123ff278.
+No new hosted run, push or merge followed the previous one authorized red result.
+The privately verified six-line Tanzania fixture fix is separate from the remaining hosted-only DVC failure and all later stack work.
+For latest decisions, see the campaign entry and =isa-decisions-0714.v3gsZzHF/NEXT-DECISIONS.org=.
+No approved 6277 v02 archive has reached staging; preserve 6224 Panel, wait for the existing project signed-in original path.
+
+Uganda W11 standalone =4c376164885223634b0f82b97aa88e3d0d785af5= matches exact stock all eight cold and fresh-warm Country/singleton Feature views, 1,288 ordered rows by 11 columns.
+Its sole prejoin internal month audit parses 1,288 without imputation; no public date, day or derivation.
+Keep W11 strict full-month gate, different missing-cover failure and inferred year. W05 is year-only, with no active month path.
+See =uganda-1045-w11-independent-native.LxbAeke7/= and verified OPEN #1045 readback. All seven private month-bearing wave fixes have standalone acceptance only.
+W09 source-only transfer completed at 77 paths; W11 private transfer from that exact tree is under independent review; read the newest =campaign.org= before using it.
+
+Tanzania #905 now records #1314 livestock merge and the #1687 singleton paths as landed.
+Current two-wave plot audit found one and six repeated input groups and none in labor. Retain scalar repeated sums and the four-ULP limit; no pull request or cache warm for this measured tail.
+The issue remains OPEN beyond that narrow no-change ruling. Exact current livestock cache footprint is under separate source-free review.
+See =tanzania-905-independent-reconciliation.7FoRvv1C/= and the verified tracker readbacks in the campaign.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
