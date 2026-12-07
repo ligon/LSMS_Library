@@ -1259,6 +1259,16 @@ The six merge-tree orders per arm leave all donor blobs exact and differ across 
 =isa-malawi-tanzania-next-batch-proof.fd07wNSZ/= seal =a5914b147a268a63b37fc3285afdb03f04c4db3641cac376861ca79c63bfd257=.
 Both R1 variants call =_crop_2024_covers=, which in turn consults the same refresh memo and rejects inconsistent ownership. Account for that before a future real Malawi batch. The current review does not decide #1275's coding choice or authorize production data access.
 
+** 2026-12-07 12:35 UTC -- Malawi memo candidate recovered, independent review active
+
+Private candidate =bb9364a0946564edf1edf419df8047b913198c80=, tree =2f8c563456c66044d380314297b9a84586ff8bad= on the ledger child, adds one narrow runtime change and its tests.
+The small memo is now keyed by cover path and nonmissing exact sidecar digest, bypassing memoization without a readable sidecar. The getter and all ownership rules are unchanged.
+=malawi-1288-refresh-generation-candidate.rJQOl7WE/= manifest =560add3f4094eda86baa331439ab70a038235fb80e2bce843ee51e15c3539488=, bundle =938eb6300e869bfcf1f671b9081c224beddfb04476dcc5caae70582d9d4567f3= with verified local recovery.
+Two regressions red on stock, 76 focused passes on candidate. The exact Wave B rebuild and its fresh warm read agree with clean B, including byte-identical parquets, with no fabricated source read on warm.
+Measured Malawi footprint is 26 Country and 108 declared Wave keys, not actual rebuild counts or an outside-country claim.
+Independent reviewer completed phase 0 at =malawi-1288-independent-phase0.ZxEeoNCn/= manifest =243dcd1be7fc28fef23f3ad0ce1085123b7b09894e8f6d11a903ca17c81ff9cc= and was released on the exact sealed candidate for a narrow independent invented-data comparison.
+No native replay, live CI or change to the frozen 77. #1288 remains OPEN.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
