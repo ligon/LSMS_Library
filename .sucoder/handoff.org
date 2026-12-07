@@ -1323,6 +1323,21 @@ The first one-use attempt =nigeria-1045-w5-native-header-terminal.WNHzeSYz/= ret
 Stat-only check shows both same-owner regular Lustre files still match all six prior identity fields. First-stop boundary =nigeria-1045-w5-header-stop-boundary.Ywnzsk20/= seal =4db3b4cca84a9aa538cffcf1d71e21223e1ad92a04ac79f5ee40777dd39c5ba9=.
 The original BOOT and same-file read-only FD transport both succeed on invented matching-size header layouts on Lustre, so that filesystem is not an attribution. The candidate finite typed status wrapper is being sealed, still with identical range limits and strict guards. No blind repeat of the first attempt. Check the new packet and release only a separate one-use descriptor/typed-stop diagnostic if its bounds and generated controls verify.
 
+** 2026-12-07 13:16 UTC -- exact held Nigeria W5 clock metadata, both stored as text
+
+The typed-only qualification =nigeria-1045-w5-typed-stop-qualification.ymAKloSL/= seal =9ec4edfa48294be9c3a63aad33822cdba32f23de7b82f36532aaa28851b11f42= preserved the strict scanner and did not widen source reads.
+The one exact separately reviewed typed dispatch returned 73 =FORMAT_TAIL= at =nigeria-1045-w5-typed-native-terminal.cw9VHohO/= seal =b187d2cd54f921caad28e17ea9970e365e7961b21d9357762ee51de73655e7ab=. That attributes only the second dispatch, not a visit or the earlier generic refusal.
+A private observer correction uses the inherited Stata first-NUL format semantics while validating the requested prefix. It never decodes or exports unused padding, with both old and new read spans exactly identical. All other controller, plan, namespace and output bounds are unchanged.
+Candidate =nigeria-1045-w5-first-nul-format-candidate.ETNpGJtL/= seal =b10e47e69c8bad3de7386347c8a8647091d61a3dc575060b44d4cf0e7a9bbc16=.
+Fresh one-use exact completion =nigeria-1045-w5-cstring-native-terminal.vN8DCTM9/= exited 0, seal =7f28a725cf9cf31634703173ad7a1edd156d491281ecae43e5f80ccbb1050b6a=.
+On each exact own held v02 PP 2023Q3 and PH 2024Q1 cover, =InterviewStart= is present, Stata =str19=, display format =%9s=. It is not W4's decoded =%tc=. Those bounds touch only descriptor bytes and no respondent values. Report no inferred grammar, observed missingness or timezone.
+
+Superseding private docs-only ledger =8eec1e18bc43b76782bad2db13257b7b623fdb8d= on actual 881d9 records this metadata and the generated W3 replay. Use it instead of the older private =f0eeba2c=. Bundle =isa-1045-calendar-ledger-v02-clock.00kbF48L/= seal =936a21abcce5202f9ea2ef16baf963552d80e5114310468bbfd9db2aa0d03224=.
+Issue #1045 OPEN readback =tracker-1045-w5-exact-clock-header-and-w3-replay.N30HvgbV/= seal =55dd7a800405167cae038e2c093d859688a019cf2e298ed334b6908ed5a05908=.
+Nigeria specialist prepares a generated/reviewable grammar-only check: the exact 19 clock bytes per row only, no IDs, responses in other fields, observed values or examples in outputs. Audit exact verified stride and separate grammar counts before any native use. No such row read has been released.
+First proposed bound is 2,473 metadata bytes and 9,838 isolated 19-byte clock slots, 186,922 logical payload bytes. Require the old map evidence, exact full-stride tiling and synthetic no-adjacent-read controls before using those numbers as an action scope.
+The waiting 77 and protected cycle remain unchanged. No new approval, PR, CI or product change in this checkpoint.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
