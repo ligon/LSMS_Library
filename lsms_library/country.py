@@ -88,7 +88,8 @@ from .datetime_parse import (
     _DATETIME_LEDGER, _YEAR_LAST_DATE, apply_datetime_specs, is_datetime_spec,
     internal_month_operand_fingerprint,
     replay_datetime_audit, spec_source_vars, wave_datetime_audit,
-    _date_script_receipts, _strict_date_consumer,
+    _date_script_receipts, _strict_date_consumer, _date_strict,
+    _LOGICAL_DATE_FOLDERS, _require_scoped_date_reports,
 )
 from .null_index_audit import check_index_levels
 # Site I's family, reused by _add_market_index for the `m` level it mints.
@@ -7452,6 +7453,8 @@ class Country:
                 _replay_wave_stamp(selected, self.name, method_name, None)
                 return map_index(frame), _OrdinaryCountryProducer.OWNED_STANDALONE
 
+        nigeria_date_make_inputs = None
+
         def run_make_target(method_name: str, wave: str | None = None, *,
                             strict_country_make: bool = False,
                             _with_output: bool = False,
@@ -7558,6 +7561,11 @@ class Country:
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
 
+            private_date_make = (
+                nigeria_date_make_inputs is not None and strict_country_make
+                and method_name == 'interview_date' and build_root is not None and _path_only
+            )
+
             def build_env() -> dict[str, str]:
                 # `repo_root` is countries_root(), which is NOT importable as
                 # `lsms_library`; passing it alone left the child importing
@@ -7573,6 +7581,11 @@ class Country:
                                LSMS_MAKE_BUILD_STACK=json.dumps(
                                    json.loads(env.get('LSMS_MAKE_BUILD_STACK', '[]'))
                                    + [[self.name, method_name]]))
+                if private_date_make:
+                    # Only the declared Wave producer gets a Date receipt
+                    # request. Country concat must consume prepared inputs.
+                    _date_script_receipts(env, self.name, method_name,
+                                          wave_folder if wave_only else None)
                 return env
 
             def try_make(make_dir: Path) -> tuple[Path, bool] | None:
@@ -7609,6 +7622,8 @@ class Country:
                     if build_root is not None:
                         make_cmd.extend([f'LSMS_DATA_ROOT={build_root}',
                                          f'VAR_DIR={managed_country / "var"}'])
+                    if private_date_make:
+                        make_cmd.append('LSMS_NIGERIA_DATE_PRIVATE_MAKE=1')
                     make_cmd.append(str(target))
                     make_env = build_env()
                     # GH #381: classify a proven missing requested target
@@ -9122,7 +9137,11 @@ class Country:
                                     merged.append(report)
                         return merged or None
                     grain = reports(read_parquet_grain_audit)
-                    dates = reports(read_parquet_datetime_audit)
+                    if nigeria_date_make_inputs is not None and _date_strict():
+                        dates = _nigeria_prepared_date_reports(
+                            root, prepared, nigeria_date_make_inputs, waves)
+                    else:
+                        dates = reports(read_parquet_datetime_audit)
                     drops = reports(read_parquet_build_drops)
                     _replay_grain_audit(self._grain_reports_for_waves(grain, waves),
                                         self.name, method_name)
@@ -9169,6 +9188,21 @@ class Country:
                     df = load_from_waves(waves, country_builder=not prefer_make_backend)
                 else:
                     if has_data_scheme_entry and prefer_make_backend:
+                        if self.name == 'Nigeria' and method_name == 'interview_date':
+                            # The managed graph admits the reviewed physical
+                            # script owners only. Other configurations retain
+                            # their existing explicit Make policy.
+                            declared = self._make_wave_inputs(method_name)
+                            known = _LOGICAL_DATE_FOLDERS[self.name]
+                            if (any(self.wave_folder_map.get(w, w) in known for w in waves)
+                                    and set(declared) == {
+                                        Path(self.name) / folder / '_' / 'interview_date.parquet'
+                                        for folder in known}
+                                    and all(not yaml_path for _, yaml_path in declared.values())):
+                                nigeria_date_make_inputs = declared
+                                with _strict_date_consumer(self.name, method_name,
+                                                           waves, self.wave_folder_map):
+                                    return fresh_make_country()
                         return fresh_make_country()
                     df = run_make_target(
                         method_name,
@@ -11477,6 +11511,29 @@ def _replay_grain_audit(reports: Any, country: str, table: str,
         # what a session lost, whether the loss happened during THIS process's cold
         # build or during some earlier one whose parquet we are now serving.
         _record_grain_report(report)
+
+
+def _nigeria_prepared_date_reports(root, prepared, ownership, waves):
+    """Keep country date evidence tied to the prepared physical input."""
+    selected = set(map(str, waves))
+    dates = []
+    for path in prepared:
+        relative = path.relative_to(root)
+        logical, _ = ownership[relative]
+        visits = set(map(str, logical))
+        # The bare country concat is not an independent Wave reporter. An
+        # otherwise well-shaped report from the wrong physical input cannot
+        # certify a missing selected report.
+        stamp = [r for r in read_parquet_datetime_audit(path) or ()
+                 if isinstance(r, dict) and r.get('country') == 'Nigeria'
+                 and r.get('table') == 'interview_date'
+                 and r.get('wave_folder') == relative.parts[1]
+                 and str(r.get('wave')) in visits]
+        _require_scoped_date_reports(stamp, 'Nigeria', 'interview_date', selected & visits)
+        dates.extend(stamp)
+    # Require the full selected set even if a path was never prepared.
+    _require_scoped_date_reports(dates, 'Nigeria', 'interview_date', selected)
+    return dates or None
 
 
 def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None,

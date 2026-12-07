@@ -155,7 +155,16 @@ $(interview_date_w5): ../2023-24/_/interview_date.py
 	@:
 
 interview_date = $(shell find $(rounds) -name interview_date.py)
+# Only the verified private Country transaction passes this Make argument.
+# Its Wave preparation already owns the managed files. The ordinary Country
+# and relative Wave targets must still run their original recipes.
+ifeq ($(origin LSMS_NIGERIA_DATE_PRIVATE_MAKE):$(LSMS_NIGERIA_DATE_PRIVATE_MAKE),command line:1)
+interview_date_parquet := $(patsubst ../%/_/interview_date.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/interview_date.parquet,$(interview_date))
+$(filter-out $(interview_date_w5),$(interview_date_parquet)): $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/interview_date.parquet: ../%/_/interview_date.py
+	(cd $(<D); python $(<F))
+else
 interview_date_parquet := $(patsubst ../2023-24/_/interview_date.parquet,$(interview_date_w5),$(interview_date:.py=.parquet))
+endif
 
 $(VAR_DIR)/interview_date.parquet: interview_date.py $(interview_date_parquet)
 	python interview_date.py
