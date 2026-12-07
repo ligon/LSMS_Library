@@ -1,5 +1,7 @@
 """Source-free tests of admission at the ordinary YAML Wave write boundary."""
 import os
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import pandas as pd
@@ -203,3 +205,78 @@ def test_direct_script_route_does_not_take_the_yaml_publication_snapshot(fixture
     result, origin = fixture.wave.grab_data(TABLE, _with_origin=True)
     assert origin == 'parquet' and result['weight'].tolist() == [7]
     assert not fixture.output.exists()
+
+
+
+@pytest.mark.parametrize('public_country', [False, True])
+def test_yaml_disappearing_after_reread_exists_is_not_unavailable_source(
+        fixture, monkeypatch, caplog, public_country):
+    original_exists = Path.exists
+    original_hash = country.Wave._input_hash
+    armed = False
+    removed = []
+
+    def fingerprint(wave, request):
+        nonlocal armed
+        value = original_hash(wave, request)
+        # Country computes hashes before reaching Wave. Arm only after
+        # the cold generation snapshot made by the Wave caller itself.
+        if sys._getframe(1).f_code is country.Wave.grab_data.__code__:
+            armed = True
+        return value
+
+    def exists(path):
+        present = original_exists(path)
+        if armed and path == fixture.config and present and not removed:
+            path.replace(path.with_suffix('.moved'))
+            removed.append(path)
+        return present
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('a disappearing YAML must be refused before any producer')
+
+    monkeypatch.setattr(country.Wave, '_input_hash', fingerprint)
+    monkeypatch.setattr(Path, 'exists', exists)
+    monkeypatch.setattr(country, 'df_data_grabber', forbidden)
+    monkeypatch.setattr(country, '_build_wave_script_target', forbidden)
+    repo_paths = []
+    if public_country:
+        root = fixture.config.parents[3]
+        config = root / '.dvc' / 'config'
+        config.parent.mkdir()
+        config.write_text('[core]\n    no_scm = true\n')
+        original_repo = country.Repo
+
+        def repo(path):
+            result = original_repo(path)
+            repo_paths.append(Path(path))
+            return result
+
+        monkeypatch.setattr(country, 'Repo', repo)
+        call = lambda: fixture.wave.country.sample(waves=[WAVE])
+    else:
+        call = lambda: fixture.wave.grab_data(TABLE)
+
+    with pytest.raises(Exception, match='before Wave build') as caught:
+        call()
+    _expect_refusal(caught)
+    assert isinstance(caught.value.__cause__, FileNotFoundError)
+    assert Path(caught.value.__cause__.filename) == fixture.config
+    assert removed == [fixture.config]
+    if public_country:
+        assert repo_paths == [root]
+        assert 'Falling back to manual aggregation' not in caplog.text
+    assert not fixture.output.exists()
+    assert not (fixture.output.parents[2] / 'var' / 'sample.parquet').exists()
+
+
+def test_genuine_wave_operand_missing_remains_a_source_exception(fixture, monkeypatch):
+    missing = FileNotFoundError('invented Wave operand unavailable')
+
+    def reader(*args, **kwargs):
+        raise missing
+
+    monkeypatch.setattr(country, 'df_data_grabber', reader)
+    with pytest.raises(FileNotFoundError) as caught:
+        fixture.wave.grab_data(TABLE)
+    assert caught.value is missing and not fixture.output.exists()
