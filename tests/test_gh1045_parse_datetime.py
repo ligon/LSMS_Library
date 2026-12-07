@@ -697,14 +697,40 @@ class TestScopedTag:
             "country", "registered_dates",
         }
 
-    def test_receipt_dispatch_does_not_hide_the_physical_stamp_collectors(self):
+    @pytest.mark.parametrize("name", ["Nigeria", "Tanzania"])
+    def test_physical_stamp_collector_moves_only_its_country_key(self, monkeypatch, name):
+        owners = {"Nigeria": ("interview_date", "2023Q3", C._nigeria_prepared_date_reports),
+                  "Tanzania": ("crop_production", "2020-21", C._tanzania_prepared_crop_month_reports)}
         parts = R._closure_parts(C.Country._aggregate_wave_data, set())
         names = {part.split("=", 1)[0] for part in parts}
-        assert "lsms_library.country._nigeria_prepared_date_reports" in names
-        assert "lsms_library.country._tanzania_prepared_crop_month_reports" in names
-        assert not {name for name in names if
-                    name.startswith("lsms_library.datetime_parse.")
-                    or name == "lsms_library.country._LOGICAL_DATE_FOLDERS"}
+        assert not {entry for entry in names if entry.startswith("lsms_library.datetime_parse.")
+                    or entry == "lsms_library.country._LOGICAL_DATE_FOLDERS"}
+        keys = {}
+        for country, (table, wave, collector) in owners.items():
+            c = C.Country(country, preload_panel_ids=False)
+            assert f"{collector.__module__}.{collector.__qualname__}" not in names
+            keys[(country, "full")] = lambda c=c, t=table: c._table_cache_hash(t, c.waves)
+            keys[(country, "subset")] = lambda c=c, t=table, w=wave: c._table_cache_hash(t, [w])
+            keys[(country, "sample")] = lambda c=c: c._table_cache_hash("sample", c.waves)
+            keys[(country, "wave")] = lambda c=c, t=table, w=wave: c[w]._input_hash(t)
+        keys[("framework", "ALL")] = R.build_transforms_fingerprint
+        collector = owners[name][2]
+        try:
+            R.clear_caches()
+            initial = {key: digest() for key, digest in keys.items()}
+            original_norm = R._norm
+            with monkeypatch.context() as patch:
+                patch.setattr(R, "_norm", lambda fn: original_norm(fn) +
+                              ("#physical-owner-policy-edit" if fn is collector else ""))
+                R.build_transforms_fingerprint.cache_clear()
+                R.explicit_build_dependency_fingerprint.cache_clear()
+                changed = {key for key, digest in keys.items() if digest() != initial[key]}
+            assert all(initial.values())
+            for owner in owners:
+                assert initial[(owner, "full")] == initial[(owner, "subset")]
+            assert changed == {(name, "full"), (name, "subset")}
+        finally:
+            R.clear_caches()
 
     def test_interview_receipt_owner_map_is_a_scoped_parser_input(self, monkeypatch):
         # A future change in eligible physical receipt owners must remain an

@@ -12,11 +12,11 @@ On the optional ISA stack, a future date-parser edit must invalidate the tables 
 
 ## §3 Invariants
 
-Every successful build retains row values, source roles, grain, declared coverage, and the same report bytes. A scoped parser or report-construction edit still invalidates its actual producer. A changed check must still run against current cold or warm evidence. Country prepared-file collectors, their stored evidence, and the genuine empty Tanzania report producer remain fingerprinted. No additional trust in a missing, wrong-owner, malformed or synthetic receipt is introduced.
+Every successful build retains row values, source roles, grain, declared coverage, and the same report bytes. A scoped parser or report-construction edit still invalidates its actual producer. A changed check must still run against current cold or warm evidence. Country prepared-file collectors remain explicitly fingerprinted at their L2-country owner keys. Their stored evidence and the genuine empty Tanzania report producer stay bound to the appropriate build. No additional trust in a missing, wrong-owner, malformed or synthetic receipt is introduced.
 
 ## §4 Reuse and acceptance
 
-Use the established callable boundary for runtime strict-mode selection, subprocess receipt transport and check-only validation. Do not suppress the true parser or remove report construction from a build owner's fingerprint. Preserve default, explicit Make, requested-vs-physical selection, nonstrict reports and negative promotion controls. Run both original scoped-tag assertions without relaxing them. Compare real fingerprints and document the one-time edit separately from future parser/validation edits.
+Use the established callable boundary for runtime strict-mode selection, subprocess receipt transport and check-only validation. Do not suppress the true parser or remove report construction from a build owner's fingerprint. Preserve default, explicit Make, requested-vs-physical selection, nonstrict reports and negative promotion controls. The original Wave supplying a report cannot be reconstructed from a flattened footer, so register the physical collector under the exact country/table hash irrespective of the current request backend or subset. Run both original scoped-tag assertions without relaxing them. Compare real fingerprints and document the one-time edit separately from future parser/validation edits.
 
 ## §5 Open release work
 

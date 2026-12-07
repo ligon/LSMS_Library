@@ -79,7 +79,10 @@ from .build_transforms import build_context
 from .errors import (CountryInputGenerationError, DeclaredWaveConfigError,
                      LabelUnavailableError, UnitsUnavailableError,
                      UnregisteredCountryError, WaveInputGenerationError)
-from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
+from ._build_registry import (
+    build_transform, build_transforms_fingerprint,
+    explicit_build_dependency_fingerprint, framework_imports_fingerprint,
+)
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
 from .datetime_parse import (
@@ -5727,6 +5730,19 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
+            # The prepared-Wave collectors choose which physical evidence
+            # becomes the Country footer. A later warm read can validate the
+            # report fields, but cannot reconstruct that original path.
+            # Fingerprint the exact collector for its owner even when the
+            # current caller uses a different backend or wave subset.
+            if (self.name, method_name) == ("Nigeria", "interview_date"):
+                country_parts.append("prepared-date-receipts=" +
+                                     explicit_build_dependency_fingerprint(
+                                         _nigeria_prepared_date_reports))
+            elif (self.name, method_name) == ("Tanzania", "crop_production"):
+                country_parts.append("prepared-date-receipts=" +
+                                     explicit_build_dependency_fingerprint(
+                                         _tanzania_prepared_crop_month_reports))
             # Wave._input_hash does not see country-script source literals
             # (GH #1288). Keep the Make closure separate: it also hashes
             # Other tables, which can themselves call this method.
