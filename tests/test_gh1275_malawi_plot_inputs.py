@@ -208,7 +208,7 @@ def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, 
     sample = pd.DataFrame({'t': WAVE, 'i': in_wave.index.unique('i'), 'v': 'invented-v'}).set_index(['t', 'i'])
     monkeypatch.setattr(Country, 'sample', lambda self: sample, raising=False)
     served = country.plot_inputs(waves=[WAVE])
-    pooled = Feature('plot_inputs')(['Malawi'], waves=[WAVE])
+    pooled = Feature('plot_inputs')(['Malawi'], currency=None, waves=[WAVE])
     gone = set(in_wave.index.get_level_values('input_obs')) - set(served.index.get_level_values('input_obs'))
     assert gone == set(disclosed.index.get_level_values('input_obs'))
     assert set(pooled.index.get_level_values('input_obs')) == set(served.index.get_level_values('input_obs'))
