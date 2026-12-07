@@ -115,7 +115,13 @@ def public_owner(tmp_path, monkeypatch):
             scoped.setitem(sys.modules, 'mapping', mapping)
             spec.loader.exec_module(mapping)
             scoped.setattr(L, 'get_dataframe', extract)
-            runpy.run_path(str(path))
+            # A real script runs in a fresh interpreter. Do not reuse
+            # another fixture's cached filename-to-country redirect.
+            L._resolve_data_path.cache_clear()
+            try:
+                runpy.run_path(str(path))
+            finally:
+                L._resolve_data_path.cache_clear()
         persisted = data_root(name)/WAVE/'_'/f'{TABLE}.parquet'
         assert persisted.is_file()
 
@@ -162,7 +168,7 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner):
             feature = Feature(TABLE)(['Mali'], trust_cache=False, labels=selector, **options)
             assert opt.index.is_unique and feature.index.is_unique and len(opt) == len(frame)
             idx = opt.index.to_frame(index=False)
-            assert set(idx.loc[idx.j.eq('x'), 'variety']) == {'101', '102', '103'}
+            assert set(idx.loc[idx.j.eq('x'), 'variety']) == {'5', '6', '101', '102', '103'}
             pd.testing.assert_frame_equal(
                 opt.reset_index(drop=True), frame.reset_index(drop=True), check_exact=True)
             pd.testing.assert_frame_equal(
