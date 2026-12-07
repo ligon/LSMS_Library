@@ -5,13 +5,16 @@ No survey data, credentialed reader or network is required.
 """
 from __future__ import annotations
 
+import os
+import time
 import warnings
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from lsms_library import country as C
+from lsms_library import _parallel_waves, country as C
+from lsms_library.errors import DeclaredWaveConfigError
 from lsms_library.local_tools import read_parquet_cache_hash, to_parquet
 from lsms_library.paths import countries_root, data_root
 
@@ -86,7 +89,45 @@ def test_declared_wave_keyerror_aborts_before_partial_cache(
     fake_country.misspell(field)
     with pytest.raises(RuntimeError, match=r"Testland1281/2001.*facts.*KeyError") as exc:
         fake_country.load()
+    assert type(exc.value) is DeclaredWaveConfigError
     assert isinstance(exc.value.__cause__, KeyError)
+    assert not fake_country.cache.exists()
+
+
+def test_declared_wave_error_keeps_worker_type_and_traceback(
+    fake_country, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("LSMS_BUILD_WORKERS", "2")
+    if _parallel_waves.build_workers(2) != 2:
+        pytest.skip("needs two available Linux fork workers")
+
+    fake_country.misspell()
+    original = C.Wave.grab_data
+    parent_pid = os.getpid()
+    receipts = [tmp_path / "worker-2000.pid", tmp_path / "worker-2001.pid"]
+
+    def observe(self, request, **kwargs):
+        if request == "facts":
+            assert os.getpid() != parent_pid
+            receipt = tmp_path / f"worker-{self.year}.pid"
+            receipt.write_text(str(os.getpid()))
+            # Each wave must reach the real loader in a different child.
+            # The rendezvous uses private files, not a shared-memory mount.
+            deadline = time.monotonic() + 10
+            while not all(p.is_file() for p in receipts):
+                assert time.monotonic() < deadline, "second wave worker did not arrive"
+                time.sleep(0.01)
+        return original(self, request, **kwargs)
+
+    monkeypatch.setattr(C.Wave, "grab_data", observe)
+    with pytest.raises(DeclaredWaveConfigError, match=r"Testland1281/2001.*facts.*KeyError") as exc:
+        fake_country.load()
+    pids = {int(p.read_text()) for p in receipts}
+    assert len(pids) == 2 and parent_pid not in pids
+    assert exc.value.__cause__ is None
+    note, = exc.value.__notes__
+    assert "Testland1281/2001/facts in a parallel wave worker" in note
+    assert "KeyError" in note and "typo_1281" in note
     assert not fake_country.cache.exists()
 
 
