@@ -343,6 +343,82 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
 _PROVEN_WAVE_OUTPUTS: ContextVar = ContextVar("lsms_proven_wave_outputs", default=None)
 
 
+def _wave_leaf_make_digest(path: Path) -> str | None:
+    """Fingerprint the reviewed operational Make text, not inert comments."""
+    # Ordinary GNU Make selects either of these before Makefile. Even an
+    # unreadable or nonregular alternate is not the reviewed control file.
+    for name in ('GNUmakefile', 'makefile'):
+        try:
+            path.with_name(name).lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        return None
+    try:
+        if path.is_symlink():
+            return None
+        lines = path.read_bytes().splitlines(keepends=True)
+    except OSError:
+        return None
+    digest = hashlib.sha256()
+    continued = False
+    for line in lines:
+        ends_continuation = line.rstrip(b'\r\n').endswith(b'\\')
+        # Recipe comments and comments inside a logical continued line can
+        # affect shell execution. Do not normalize those or any executable text.
+        if continued or ends_continuation or not line.startswith(b'#'):
+            digest.update(line)
+        continued = ends_continuation
+    return digest.hexdigest()
+
+
+def _owned_wave_identity(info):
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
+@dataclass
+class _OwnedWaveScope:
+    """One Country request's admitted leaves, opening key and retained files."""
+
+    country: Country
+    table: str
+    opening_key: str
+    make_digest: str
+    scripts: dict[str, str]
+    retained: dict[Path, tuple]
+
+    def admits(self, wave, table, script):
+        digest = self.scripts.get(wave.wave_folder)
+        return (self.country is wave.country and self.table == table
+                and digest is not None and not script.is_symlink()
+                and _wave_leaf_make_digest(self.country.file_path / '_' / 'Makefile') == self.make_digest
+                and cached_file_hash(script) == digest)
+
+    def record(self, retained):
+        try:
+            if not retained.is_symlink() and retained.is_file():
+                self.retained[retained] = _owned_wave_identity(retained.stat())
+        except OSError:
+            pass  # absent or unreadable retained output is not authority
+
+    def consumed(self, wave, table, retained, opened):
+        return (self.country is wave.country and self.table == table
+                and self.retained.get(Path(retained)) == _owned_wave_identity(os.fstat(opened.fileno())))
+
+
+_OWNED_WAVE_SCOPE: ContextVar[_OwnedWaveScope | None] = ContextVar(
+    "lsms_owned_wave_scope", default=None)
+
+
+def _run_retained_wave_leaf(script, retained, config_root=None):
+    """The #1748 direct-child launch, with the immediate parent bound."""
+    env = _script_subprocess_env(*(() if config_root is None else (config_root,)))
+    env.update({_WAVE_RESULT: str(retained), _WAVE_RESULT_PARENT: str(os.getpid())})
+    subprocess.run([sys.executable or "python3", str(script)], cwd=script.parent,
+                   check=True, env=env)
+
+
 def _handed_wave_output(country: str, request: str, candidates):
     """This request's retained wave output for *candidates*, or ``None``.
 
@@ -545,6 +621,7 @@ class _OrdinaryCountryProducer(Enum):
 
     YAML_WAVES = "yaml-waves"
     OWNED_STANDALONE = "owned-standalone"
+    OWNED_WAVE_LEAVES = "owned-wave-leaves"
 
 
 @dataclass
@@ -2849,44 +2926,54 @@ class Wave:
             # still decided here (_script_parquet_candidates is build logic).
             parquet_fn, df, unreadable_cache = self._fresh_script_parquet(request, candidates)
 
-            if parquet_fn is None:
-                # GH #1468: crosswalk publishers are maintainer tools, never
-                # runtime fallbacks. YAML-derived and readable cached maps
-                # retain their ordinary paths above.
-                if request in JSON_CACHE_METHODS:
+            with ExitStack() as held:
+                scope = _OWNED_WAVE_SCOPE.get()
+                if parquet_fn is None:
+                    # Crosswalk publishers are offline; leave the script path alone.
+                    if request in JSON_CACHE_METHODS:
+                        return result(pd.DataFrame(), 'missing')
+                    makefile_path = self.file_path.parent / '_' / 'Makefile'
+                    if not makefile_path.exists():
+                        warnings.warn(f"Makefile not found in {makefile_path.parent}. Unable to generate required data.")
+                        return result(pd.DataFrame(), 'missing')
+                    cwd_path = self.file_path.parent / '_'
+                    relative_parquet_path = make_target_intree.relative_to(cwd_path.parent)
+                    script = make_target_intree.with_suffix('.py')
+                    if (scope is not None and candidates and not intree_artefact
+                            and scope.admits(self, request, script)):
+                        public = candidates[0]
+                        public.parent.mkdir(parents=True, exist_ok=True)
+                        retained = Path(held.enter_context(tempfile.TemporaryDirectory(
+                            prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent.absolute()))) / public.name
+                        _run_retained_wave_leaf(script, retained)
+                        scope.record(retained)
+                        if retained in scope.retained:
+                            parquet_fn = retained
+                    else:
+                        # #803/#964/#968: keep Make, force and interpreter policy
+                        # on every path without positive independent-leaf authority.
+                        _build_wave_script_target(cwd_path, relative_parquet_path,
+                                                  force=intree_artefact or unreadable_cache)
+                        logger.info(f"Makefile executed successfully for {self.name}. Rechecking for parquet file...")
+                    if parquet_fn is None:
+                        for candidate in candidates:
+                            if candidate.exists():
+                                parquet_fn = candidate
+                                break
+
+                if parquet_fn is None:
+                    logger.warning(f"Parquet file for {request} still missing after running Makefile.")
                     return result(pd.DataFrame(), 'missing')
-                makefile_path = self.file_path.parent /'_'/ "Makefile"
-                if not makefile_path.exists():
-                    warnings.warn(f"Makefile not found in {makefile_path.parent}. Unable to generate required data.")
-                    return result(pd.DataFrame(), 'missing')
 
-                cwd_path = self.file_path.parent / "_"
-                relative_parquet_path = make_target_intree.relative_to(cwd_path.parent)
-                # GH #803 write side (the child imports THIS package), -B for
-                # an in-tree artefact, the jobs flag, the POSIX target (#964)
-                # and the no-make fallback (#968) all live in the helper, which
-                # is kept out of the build fingerprint.
-                _build_wave_script_target(cwd_path, relative_parquet_path,
-                                          force=intree_artefact or unreadable_cache)
-                logger.info(f"Makefile executed successfully for {self.name}. Rechecking for parquet file...")
-
-                for candidate in candidates:
-                    if candidate.exists():
-                        parquet_fn = candidate
-                        break
-
-            if parquet_fn is None:
-                logger.warning(f"Parquet file for {request} still missing after running Makefile.")
-                return result(pd.DataFrame(), 'missing')
-
-            if df is None:
-                # New output: no recovery loop around producer defects.
-                with open(parquet_fn, 'rb') as parquet_file:
-                    df, _ = _read_parquet_with_index_policy(parquet_file)
-            origin = 'parquet'
-            # GH #868: the wave script ran out of process; whatever its
-            # reducer reported lives only in the stamp it wrote.
-            _replay_wave_stamp(parquet_fn, self.country.name, request, self.year)
+                owned_wave = False
+                if df is None:
+                    # The descriptor used by the actual decoder is the receipt.
+                    with open(parquet_fn, 'rb') as parquet_file:
+                        df, _ = _read_parquet_with_index_policy(parquet_file)
+                        owned_wave = scope is not None and scope.consumed(
+                            self, request, parquet_fn, parquet_file)
+                origin = 'owned-wave-parquet' if owned_wave else 'parquet'
+                _replay_wave_stamp(parquet_fn, self.country.name, request, self.year)
             # NOTE: we deliberately do NOT trust-once-stamp script-path
             # wave parquets here.  They are written hashless by the
             # _/<table>.py scripts, so stamping the current hash onto a
@@ -6785,6 +6872,35 @@ class Country:
             verify()
             yield root, expected, verify, others, declared_inputs
 
+    def _owned_wave_contract(self, method_name):
+        """Recognize only explicitly reviewed independent Make/producer pairs."""
+        resources = self.resources
+        records = resources.get('Independent Wave Leaves') if isinstance(resources, dict) else None
+        entry = records.get(method_name) if isinstance(records, dict) else None
+        if (not isinstance(entry, dict) or _no_cache()
+                or sys.platform != 'linux' or hasattr(Wave, method_name)
+                or any(os.getenv(k) for k in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))):
+            return None
+        digest, scripts = entry.get('make'), entry.get('scripts')
+        if (not isinstance(digest, str) or not isinstance(scripts, dict) or not scripts
+                or _wave_leaf_make_digest(self.file_path / '_' / 'Makefile') != digest):
+            return None
+        env = _script_subprocess_env()
+        path = env.get('PATH')
+        python = shutil.which('python', path=path)
+        make = shutil.which('make', path=path)
+        if not make or not python or Path(python).resolve() != Path(sys.executable).resolve():
+            return None
+        try:
+            version = subprocess.run([make, '--version'], env=env,
+                                     capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if (version.returncode or not isinstance(version.stdout, bytes)
+                or not version.stdout.startswith(b'GNU Make ')):
+            return None
+        return digest, scripts
+
     def _serve_with_proven_empty_visits(self, waves, method_name: str,
                                         currency: str | None = None):
         """Answer a table request; a wholly proven-empty one needs no builder (GH #1829).
@@ -6825,7 +6941,14 @@ class Country:
         if not candidates:
             return self._aggregate_wave_data(selected, method_name, currency=currency)
         outputs: dict = {}
+        scope = None
+        contract = self._owned_wave_contract(method_name)
+        if contract:
+            opened = self._table_cache_hash(method_name, selected)
+            if opened is not None:
+                scope = _OwnedWaveScope(self, method_name, opened, *contract, {})
         token = _PROVEN_WAVE_OUTPUTS.set(outputs)
+        owned_token = _OWNED_WAVE_SCOPE.set(scope)
         try:
             with ExitStack() as held:
                 try:
@@ -6839,6 +6962,7 @@ class Country:
                     return self._finish_proven_empty(method_name, selected, proven, currency)
                 return self._aggregate_wave_data(selected, method_name, currency=currency)
         finally:
+            _OWNED_WAVE_SCOPE.reset(owned_token)
             _PROVEN_WAVE_OUTPUTS.reset(token)
 
     def _proven_visit_candidates(self, method_name: str, waves) -> list[str]:
@@ -6988,15 +7112,15 @@ class Country:
             public.parent.mkdir(parents=True, exist_ok=True)
             retained = Path(held.enter_context(tempfile.TemporaryDirectory(
                 prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent.absolute()))) / public.name
-            # The direct run Make's wave rule performs (see
-            # _build_wave_script_target), as run_make_target's try_script does.
-            env = _script_subprocess_env(self.file_path.parent)
-            env.update({_WAVE_RESULT: str(retained),
-                        _WAVE_RESULT_PARENT: str(os.getpid())})
-            subprocess.run([sys.executable or "python3", str(script)],
-                           cwd=script.parent, check=True, env=env)
+            # This is still the existing #1829 direct dispatch, including
+            # for scripts that do not admit a new Country publication proof.
+            scope = _OWNED_WAVE_SCOPE.get()
+            admitted = scope is not None and scope.admits(owner, method_name, script)
+            _run_retained_wave_leaf(script, retained, self.file_path.parent)
             if not retained.is_file():
                 continue
+            if admitted:
+                scope.record(retained)
             outputs[(self.name, method_name, str(public.absolute()))] = retained
             with open(retained, 'rb') as stream:
                 frame, _ = _read_parquet_with_index_policy(stream)
@@ -7018,7 +7142,7 @@ class Country:
                     ) from error
                 present = (set(map(str, visit.columns))
                            | {n for n in visit.index.names if n is not None})
-                if (origin != 'parquet' or not isinstance(visit, pd.DataFrame)
+                if (origin not in ('parquet', 'owned-wave-parquet') or not isinstance(visit, pd.DataFrame)
                         or len(visit) or any(c not in present for c in required)):
                     continue
                 # load_from_waves' per-wave stage 2, on a frame with no rows to walk.
@@ -7658,6 +7782,7 @@ class Country:
                 successful_empty = False
                 direct_empty = False
                 primary_yaml = False
+                primary_owned_wave = False
                 completed = not wave_has_table
 
                 if wave_has_table:
@@ -7680,6 +7805,9 @@ class Country:
                             successful_empty = yaml_frame and len(wave_result) == 0
                             primary_yaml = (yaml_frame and _with_coverage
                                             and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
+                            primary_owned_wave = (_with_coverage and origin == 'owned-wave-parquet'
+                                                  and not wave_obj.resources.get(method_name)
+                                                  and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
                                             and getattr(getter, '__func__', None) is Wave.food_acquired
@@ -7709,6 +7837,8 @@ class Country:
                 outcome = (wave_result, successful_empty, completed)
                 if direct_empty:
                     return wave_has_table, (*outcome, 'direct-food-empty')
+                if primary_owned_wave:
+                    return wave_has_table, (*outcome, 'owned-wave-leaf')
                 return wave_has_table, (*outcome, 'yaml') if primary_yaml else outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
@@ -7733,6 +7863,8 @@ class Country:
             empty_witnesses = []
             barren_outcomes = []
             only_yaml_wave_attempts = True
+            cooperative_waves = True
+            saw_owned_wave = False
             for w in waves:
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
@@ -7757,6 +7889,10 @@ class Country:
 
                 if wave_has_table and (use_legacy or not producer):
                     only_yaml_wave_attempts = False
+                    cooperative_waves = False
+                elif producer == ['owned-wave-leaf']:
+                    only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
+                    saw_owned_wave = True
                 if use_legacy:
                     wave_result, completed = run_make_target(
                         method_name, wave=w, _with_output=True)
@@ -7833,7 +7969,8 @@ class Country:
                 non_empty_df = {k: df for k, df in results.items() if not df.empty}
                 if not non_empty_df:
                     return result(pd.DataFrame())
-                provenance = _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None
+                provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if cooperative_waves and saw_owned_wave
+                              else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
                 if len(non_empty_df) > 1:
                     return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
                                   provenance=provenance)
@@ -8097,17 +8234,46 @@ class Country:
             ordinary_started = False
 
             def load_ordinary_waves():
-                nonlocal ordinary_started, ordinary_started_hash
+                nonlocal ordinary_started, ordinary_started_hash, started_hash
+                contract = self._owned_wave_contract(method_name) if not stage_owned else None
+                if contract:
+                    try:
+                        # #1829 checks requests. The actual union can contain
+                        # a cached-only visit with its own configured stage.
+                        if any(self._resolve_materialize_stages(method_name, [w])
+                               for w in dict.fromkeys(build_waves)):
+                            contract = None
+                    except Exception:
+                        contract = None  # unknown stage inventory is not authority
+                # Losing final ownership eligibility cannot move the opening
+                # key of earlier owned bytes that the legacy handoff may read.
+                early = _OWNED_WAVE_SCOPE.get()
+                if (early is not None and (early.country is not self or early.table != method_name
+                                           or not any(p.is_file() for p in early.retained))):
+                    early = None
                 if not ordinary_started:
-                    # Keep the first observed generation if a failed Repo
-                    # attempt continues through manual wave aggregation.
-                    ordinary_started_hash = (
-                        started_hash if has_declared_dependencies
-                        else self._table_cache_hash(method_name, build_waves)
-                    )
+                    # Keep the first observed generation across manual retry.
+                    # #1829's admitted retained bytes were already produced
+                    # before the ordinary Wave descent, under its earlier key.
+                    if early is not None:
+                        ordinary_started_hash = early.opening_key
+                        if has_declared_dependencies:
+                            started_hash = early.opening_key
+                    else:
+                        ordinary_started_hash = (
+                            started_hash if has_declared_dependencies
+                            else self._table_cache_hash(method_name, build_waves)
+                        )
                     ordinary_started = True
-                return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                       _with_coverage=True)
+                scope = early if contract else None
+                if scope is None and contract and ordinary_started_hash is not None:
+                    scope = _OwnedWaveScope(self, method_name, ordinary_started_hash, *contract, {})
+                token = _OWNED_WAVE_SCOPE.set(scope)
+                try:
+                    return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
+                                           _with_coverage=True)
+                finally:
+                    _OWNED_WAVE_SCOPE.reset(token)
 
             def ordinary_publication_hash():
                 if started_hash is not None:
@@ -8157,7 +8323,8 @@ class Country:
                         options['_food_acquired_direct_empty_waves'] = receipt
                     publication = None
                     cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
-                                   or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE)
+                                   or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE
+                                   or provenance is _OrdinaryCountryProducer.OWNED_WAVE_LEAVES)
                     if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():
