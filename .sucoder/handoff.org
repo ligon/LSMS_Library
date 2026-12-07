@@ -1269,6 +1269,26 @@ Measured Malawi footprint is 26 Country and 108 declared Wave keys, not actual r
 Independent reviewer completed phase 0 at =malawi-1288-independent-phase0.ZxEeoNCn/= manifest =243dcd1be7fc28fef23f3ad0ce1085123b7b09894e8f6d11a903ca17c81ff9cc= and was released on the exact sealed candidate for a narrow independent invented-data comparison.
 No native replay, live CI or change to the frozen 77. #1288 remains OPEN.
 
+** 2026-12-07 12:43 UTC -- accept the private Malawi memo review and qualify stacking
+
+The exact private #1288 memo candidate =bb9364a0946564edf1edf419df8047b913198c80= passed independent review.
+Stock failed with the same-root stale memo. Candidate separately passed same-size and same-mtime B, identical pointer contents with changed mtime, identical digest at a different root, absent and unreadable pointer, and preserved getter refusal.
+Two exact Uganda control keys stayed unchanged. The author's 26 Country and 108 Wave Malawi values are metadata changes, not measured rebuilds or a census of other countries.
+Root independently bound each original generated B parquet to its named warm and clean role. Both were 7,422 bytes, identical on direct comparison, and tied to the sealed JSON receipts with zero warm fixture reads.
+No need to rerun the candidate Wave sequence for that evidence. No managed Country L2 failure, concurrent writer, native replay or shared state.
+Independent =malawi-1288-independent-candidate.Ncnh9cI2/= seal =38f8a92ebf7407bd9ee4e3e58fb6007c8dae1a786fa6fdcd87560541fd0e25a6=, direct original-role hash check =malawi-1288-original-wave-label-audit.yx4kLcRc/= seal =1cae08b49e4b98cf5bc0d8c2ebdedaa644bd1f7e9a41db653c805303ad7ecfd3=.
+Updated #1288 OPEN readback =tracker-1288-malawi-reviewed-candidate.vBIIu6EI/= manifest =332a4d0ac56a96e9bc0c87ce0ab546e80446a25afddfbd241657972a8dc39df6=.
+
+Both exact #1275 R1 arms compose with the memo fix on actual landing and pass the unchanged 15-test invented suite per arm with readable sidecars.
+Retain =65338525e2a593171403ff627cfc8cb91e462f62= and omit =32d1dc74aa79ddfa8e7081a7807beffb57de5995= local tested trees still differ only by the code 318 driver map row.
+No changed-generation or missing-sidecar R1 evidence, native result or policy selection. Group in a later Malawi re-warm window if the choice and exact native validation permit.
+=malawi-1288-r1-invented-composition.WjuRLylv/= seal =c1690f263da952b68803203ae321fc6e9dc0e7f9218169c74b0e9b0cfb36c321=, #1275 OPEN readback =tracker-1275-r1-memo-compatible.iBauSUvK/= manifest =8f52dcae8da9238827b68d7d53895a4da07d0780ccffe67e01290de34b758997=.
+
+Root separately verified a review-only 81-path merge tree =f15803dc1b10bd905df2190b0c584de49d478f13= with memo plus #449 doc over the exact waiting 77.
+Six clean composition orders preserve all donor bytes. Nine invented tests on the exact projected package passed. No R1 arm in that probe, no promoted branch or CI request.
+=isa-malawi-1288-future-stack-smoke.kbcyNz0C/= seal =c8c1d654a894fed40d52ffc13d61961482b61ab45cd79e0eda04f2fa67f8f58f=.
+Keep the already reviewed =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= frozen and separate. The one requested long hosted cycle is still waiting on that exact head. No new approval or protected action came in this turn.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
