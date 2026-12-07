@@ -948,6 +948,17 @@ Next is human merge. Once actually merged, verify hosted development content/anc
 
 While hosted CI ran, #1903 synthetic metadata and fixed-stride type qualification passed with no native reads. The metadata plan above supersedes its draft with manifest =cb579feafb72b989e2a36c1b32d08afefa4682b9b3ad497dfbda0e4e125753ed=. The ten-case type qualification is =nigeria-1903-projected-type-qualification.P5g25VrZ/=, manifest =1ce36d5706470a83aabb8f969cab11ea5e2a20e89dd7871a4e192de7b4abfe17=. Exact held-file scopes are still gated.
 
+** 2026-12-07 10:20 UTC -- next stack rehearsed and Nigeria W5 actual header gates passed
+
+#1922 remains OPEN/CLEAN at =873f778948e7c34820a6739a73a0366abaeda75f= on actual hosted development =1123ff278a988a77447e02d8a1921cec8a3b6e23=. Await human merge, not an additional CI rerun.
+The merge specialist proved an exact transfer of the reviewed 80-path content delta onto the green input tree, preserving the six-line Tanzania test repair and no new paths. Private rehearsal =00107a2eb4ecb99c89d38f02eb7f0f8cd9dc8875=, tree =38ea1b8b89d457744ddc664a81d8787602a4ab0e=. Seal =isa-1922-green-80-path-transfer.O3VzWCa8/= SHA =abca4d5a931636d04148d140ce6bb6d99bd4151bb1652f243f80c1693c75eedf=.
+Use the exact reviewed delta, not the old W11 private branch graph. Git merge base is =1123ff278=, not the comparison baseline =09315f697=. Repeat on the actual protected landing and verify compatible scopes before any combined hosted run. The Niger stock S05 hold and protected workflow/lock/reader scopes are unchanged.
+
+#1903 Nigeria exact eight-role custody and new headers passed under separate root releases. Reused three exact custody receipts, digested five exact files, and parsed only approved metadata in all eight. No respondent record, free text or strL decoded. Receipt =nigeria-1903-w5-eight-header-plan.9PQG3kmK/= has custody SHA =56f06519b9acb4283bcd7e1cfb93089de7dfa7aea3e9a88521b1bec7aea40252= and headers SHA =0d3851756e6f8153c19e57dd8faaf4bd9d6394717e8c9d988a4223ce6a985426=.
+PP C2 matches all 17 captured descriptors and four cards. PH exact attached code 2 agrees with the original-dwelling rule. PP roster physically lacks sector and strata, PH roster lacks strata. Both purchase IDs are Stata long. Tracker =tracker-1903-w5-eight-header.xFZETkfE/= verified OPEN and no default or result change.
+Six-role generated composition passed five cases on the exact stock checkout. The scope-only adapter qualified 47 numeric slots, 2,684,045 logical response bytes inferred from storage, and zero C1 candidates in consumed cards. It normalizes only canonical attached label integer keys after JSON and does not open any held file. Seal =nigeria-1903-w5-six-role-composition.uASO4aRX/= SHA =78aff41e34dd2df6959d8426d46af61feffc48f7ffed26e0ab94ccaba174468e=.
+Next build the independently reviewed native per-file custody bind, C2 authority adapter and counts-only boundary for six quote/Sample roles before separately considering purchase rows. See =nigeria-1903-w5-six-independent-review.kfzAwn2n/REVIEW.org=. The current synthetic binder is not a substitute for native authority. No publication, Slurm burst, or hosted CI this turn.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
