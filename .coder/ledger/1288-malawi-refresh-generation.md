@@ -66,3 +66,24 @@ Do not include the fix in an already frozen hosted candidate.
 Pending an isolated patch and independent review. The generated Wave
 witness is not a fresh native build, a Country L2 test or a general race
 proof.
+
+- The exact stock parent fails both new regressions. The sample rebuild
+  wrongly drops the newly retained Panel record, and unreadable-pointer
+  lookup erroneously reuses the previous ownership map. An old generation
+  stamp and an unchanged-generation, reused memo are different conditions.
+- The candidate passes both new controls and 76 focused tests total
+  (two existing behavior warnings). Both finite pointer transitions and
+  unchanged-generation reuse are measured with invented inputs. Missing or
+  unreadable pointers do not consult an old entry, and a distinct root
+  does not reuse one with the same digest.
+- The independent candidate sequence confirms four correctly owned rows
+  after the same-process B rebuild, compared with three on stock. A fresh
+  process serves B with no reread. Its stamped Wave parquet is byte-equal
+  to the result of a fresh B rebuild in a separate empty root.
+- A metadata-only comparison on the same private scoped checkouts moves
+  all 26 Malawi Country fingerprints and all 108 declared Wave/table
+  fingerprints (9, 21, 22, 22, 23, 11 by chronological wave). Existing
+  country-module hashing is deliberately broad. These are next-access
+  keys, not observed cache builds, a corpus census, or a performance
+  estimate. No unscoped invalidation tuning, DVC data read, native decode,
+  shared cache mutation, hosted CI, or Country L2 proof.

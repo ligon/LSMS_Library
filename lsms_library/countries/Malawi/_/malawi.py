@@ -6224,13 +6224,21 @@ def ihps24_refreshed():
     their IHS6 ``case_id`` where it holds the IHS3 baseline id for the retained
     half.  Read from the cover so that the set follows the release.
     """
+    from lsms_library.local_tools import cached_file_hash
     from lsms_library.paths import countries_root
-    return _ihps24_refreshed(str(countries_root()))
+
+    cover = countries_root() / 'Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta'
+    generation = cached_file_hash(cover.with_suffix('.dta.dvc'))
+    # A Wave rebuild can see a new sidecar at the same root. Without a
+    # readable sidecar, just use the normal reader without memoizing it.
+    if generation is None:
+        return _ihps24_refreshed.__wrapped__(str(cover), generation)
+    return _ihps24_refreshed(str(cover), generation)
 
 @functools.lru_cache(maxsize=2)
-def _ihps24_refreshed(root):
+def _ihps24_refreshed(cover_path, _generation):
     from lsms_library.local_tools import get_dataframe
-    cover = get_dataframe(f'{root}/Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta')
+    cover = get_dataframe(cover_path)
     blank = cover['y4_hhid'].map(format_id).isna()
     return dict(zip(cover.loc[blank, 'y5_hhid'].map(format_id),
                     cover.loc[blank, 'case_id'].map(format_id)))
