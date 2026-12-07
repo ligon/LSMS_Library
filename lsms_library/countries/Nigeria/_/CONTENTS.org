@@ -3561,13 +3561,14 @@ prerequisite even though both are in the cache hash.
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,
-but the date is stored three ways:
+but the date is stored differently by wave:
 
 | wave | variables | as read by =df_data_grabber= |
 |-+-+-|
 | W1, W2 | =saq13d/m/y= | numeric day / month / year |
 | W3 | =saq13d/m/y= (+ =saq13= =ddmmyyyy= text, PH only) | *month is the Stata LABEL* (='9. SEPTEMBER'=) under the default read; the script reads codes (=convert_categoricals=False=) since 2026-10-19 |
 | W4 | =InterviewStart= | =datetime64[ms]=, time of day included |
+| W5 | =InterviewStart= | text =YYYY-MM-DDTHH:MM:SS=, time of day included |
 
 *W4 (fixed 2026-10-18).*  The script stored =pd.to_datetime(x).date= without
 the call --- the text of a bound method --- so every W4 row parsed to NaT at
@@ -3582,9 +3583,21 @@ level) and were served =(t, i)= only through =local_tools.map_index='s legacy
 j->i swap.  They now write =i=, as =data_scheme.yml= declares; W1/W2's served
 rows are byte-identical.
 
-The country-level =_/interview_date.py= only concatenates the four wave
-parquets, which the framework also does --- a GH #788 retirement candidate,
-not touched here.
+The country-level =_/interview_date.py= only concatenates the physical wave
+parquets, which the framework also does --- a GH #788 retirement candidate.
+
+** W5 household covers carry their own visit timestamps (GH #1045)
+
+W5 v02's two household covers record =InterviewStart= to the second in
+Gregorian =YYYY-MM-DDTHH:MM:SS= text.
+The post-planting cover belongs to =2023Q3= and the post-harvest cover
+belongs to =2024Q1= regardless of the recorded civil date.
+The release's [[https://microdata.worldbank.org/index.php/catalog/6410#data_collection][data collection notes]] document follow-up past both nominal quarters.
+The date producer does not use a prefill from the other visit or assume W4's clock.
+It preserves the naive timestamp with no date floor, fieldwork-window filter or time zone.
+The included =InterviewResult= still describes the visit and does not gate admission.
+A blank clock does not yield a date row, even if a result was recorded.
+The shared physical output carries a separate build audit for each logical visit.
 
 ** DONE W3 (2015Q3 / 2016Q1) served NO rows: its month arrived as label text
    CLOSED: [2026-10-19]
@@ -3645,7 +3658,7 @@ carry a PP-round row at all is a decision (drafted as a residual under GH
 
 ** W4 =InterviewStart= time of day is probably NOT local Nigerian time
 
-W4 is the only wave with a time of day (CAPI timestamp, minutes non-zero on
+Among W1--W4, only W4 carries a CAPI timestamp (minutes non-zero on
 98% of rows).  W1--W3 record a paper start hour (=saq14ah=), which is local.
 Measured 2026-10-19 on the raw cover pages:
 
@@ -3698,7 +3711,8 @@ So =interview_date= is a *visit* date, not an interview date, for 419 rows
 /Rulings (@ligon, 2026-11-04)/: keep the dated non-interview rows and add
 =InterviewResult=; do not gate the roster on it.
 
-*Which tables carry it: =interview_date= (eight rounds) and =sample= (all ten).*
+*Which tables carry it when #1096 landed: =interview_date= (eight rounds) and =sample= (all ten).*
+The W5 date producer above also uses this vocabulary.
 The declarations are =Columns > interview_date > InterviewResult= and =Columns >
 sample > InterviewResult= (=str=, =optional=) in the canonical =data_info.yml=, and
 =InterviewResult: str= in this country's =data_scheme.yml=.  =household_roster= does
@@ -3758,7 +3772,7 @@ crosswalk uses =HHTrack= in W2 and W3.  The 5 are =HHTrack= 5 "tracked and
 interviewed" with a cover saying other (2012Q3, 3) or refused (2016Q1, 2).  That is
 why 419 here is 414 of the 942 plus these 5.
 
-*What the column does not reach*, of the 942:
+*What the column did not reach at the 2026-11-04 ruling*, of the 942:
 
 | | household-rounds |
 |-+-|
@@ -3769,8 +3783,9 @@ why 419 here is 414 of the 942 plus these 5.
 
 That table is =interview_date=.  /Ruling (@ligon, 2026-11-04): =sample= carries the
 column too./  =sample()= reaches 919 of the 942: everything above except the 23 on no
-cover, whose =sample= row serves NA.  Whether W5 should have an =interview_date= is a
-residual.  =sample= serves every cover row, dated or not, on all 49,089 rows:
+cover, whose =sample= row serves NA.
+W5's dated rows were outside the date table at that ruling.
+=sample= serves every cover row, dated or not, on all 49,089 rows:
 
 | =InterviewResult= | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
 |-+-+-+-+-+-+-+-+-+-+-|
