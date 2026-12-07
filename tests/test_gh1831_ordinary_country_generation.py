@@ -1,5 +1,6 @@
 """Source-free admission tests for the two ordinary Country publishers."""
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -129,16 +130,16 @@ def test_late_wave_stamp_is_not_authority_for_country(setup, monkeypatch, caplog
 def test_edit_after_country_check_uses_the_earlier_key(setup, monkeypatch):
     u = setup.new()
     a_key = u._table_cache_hash(TABLE, [TARGET])
-    published = country.to_parquet
+    replace = os.replace
 
-    def write(frame, path, *args, **kwargs):
-        if path == setup.parent:
-            assert kwargs['cache_hash'] == a_key and ea(frame) == ['41']
+    def late_replace(candidate, target):
+        if Path(target) == setup.parent:
+            assert local_tools.read_parquet_cache_hash(candidate) == a_key
             swap(setup)
-        return published(frame, path, *args, **kwargs)
+        return replace(candidate, target)
 
     with monkeypatch.context() as scoped:
-        scoped.setattr(country, 'to_parquet', write)
+        scoped.setattr(os, 'replace', late_replace)
         assert ea(u.sample(waves=[TARGET])) == ['41']
     assert local_tools.read_parquet_cache_hash(setup.parent) == a_key
     assert u._table_cache_hash(TABLE, [TARGET]) != a_key
@@ -213,13 +214,89 @@ def test_serial_union_and_warm_hash_budget(setup, monkeypatch):
 
     monkeypatch.setattr(u, '_table_cache_hash', fingerprint)
     assert ea(u.sample(waves=[TARGET])) == ['41']
+    from lsms_library._country_publication import supports_cooperative_publication
     # The existing full-wave eligibility probe runs first, even for a subset.
-    assert fingerprints == [(TABLE, [TARGET, PEER])] + [(TABLE, [TARGET])] * 2
+    guard_checks = 2 if supports_cooperative_publication() else 0
+    assert fingerprints == [(TABLE, [TARGET, PEER])] + [(TABLE, [TARGET])] * (2 + guard_checks)
     fingerprints.clear()
     assert ea(u.sample(waves=[PEER])) == ['41']
     # The existing eligibility probe and the new start/finish all see the union.
-    assert fingerprints == [(TABLE, [PEER])] + [(TABLE, [TARGET, PEER])] * 3
+    assert fingerprints == [(TABLE, [PEER])] + [(TABLE, [TARGET, PEER])] * (3 + guard_checks)
     assert local_tools.read_parquet_cache_waves(setup.parent) == [TARGET, PEER]
     fingerprints.clear()
     assert ea(u.sample(waves=[TARGET])) == ['41']
     assert fingerprints == [(TABLE, [TARGET])], fingerprints
+
+
+def test_guard_refuses_generation_change_during_country_serialization(setup, monkeypatch):
+    from lsms_library._country_publication import supports_cooperative_publication
+    if not supports_cooperative_publication():
+        pytest.skip('requires the cooperative Linux publication route')
+    u = setup.new()
+    write = country.to_parquet
+
+    def during_serialization(frame, path, *args, **kwargs):
+        if path == setup.parent:
+            assert kwargs['_publish_prepared_country']
+            swap(setup)
+        return write(frame, path, *args, **kwargs)
+
+    monkeypatch.setattr(country, 'to_parquet', during_serialization)
+    refuse(lambda: u.sample(waves=[TARGET]))
+    assert not setup.parent.exists()
+    assert not list(setup.parent.parent.glob('*.tmp.*'))
+
+
+def test_explicit_no_cache_still_writes_narrower_coverage(setup, monkeypatch):
+    from lsms_library import _country_publication as publisher
+    both = [TARGET, PEER]
+    assert len(setup.new().sample(waves=both)) == 2
+    assert local_tools.read_parquet_cache_waves(setup.parent) == both
+    old = local_tools.read_parquet_cache_hash(setup.parent)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('deliberate no-cache rewrite must not consult ordinary admission')
+
+    monkeypatch.setattr(publisher, 'publish', forbidden)
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    actual = setup.new().sample(waves=[TARGET])
+    assert ea(actual) == ['41']
+    assert local_tools.read_parquet_cache_waves(setup.parent) == [TARGET]
+    assert local_tools.read_parquet_cache_hash(setup.parent) == old
+
+
+def test_unselected_platform_keeps_prior_write_path(setup, monkeypatch):
+    from lsms_library import _country_publication as publisher
+    monkeypatch.setattr(publisher, 'supports_cooperative_publication', lambda: False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('unselected platform must not consult guarded ordinary admission')
+
+    monkeypatch.setattr(publisher, 'publish', forbidden)
+    assert ea(setup.new().sample(waves=[TARGET])) == ['41']
+    assert local_tools.read_parquet_cache_waves(setup.parent) == [TARGET]
+    assert not setup.parent.with_name(setup.parent.name + '.publish.lock').exists()
+
+
+def test_live_native_contention_leaves_caller_and_incumbent_intact(setup):
+    from lsms_library._country_publication import supports_cooperative_publication
+    from os import O_RDWR, close, open as open_descriptor
+    if not supports_cooperative_publication():
+        pytest.skip('requires the cooperative Linux publication route')
+    import fcntl
+
+    assert ea(setup.new().sample(waves=[TARGET])) == ['41']
+    path = setup.parent
+    earlier = (path.stat().st_ino, path.read_bytes())
+    lock = path.with_name(path.name + '.publish.lock')
+    fd = open_descriptor(lock, O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert ea(setup.new().sample(waves=[PEER])) == ['41']
+        assert (path.stat().st_ino, path.read_bytes()) == earlier
+        assert local_tools.read_parquet_cache_waves(path) == [TARGET]
+        assert not list(path.parent.glob('*.tmp.*'))
+    finally:
+        close(fd)
+    assert ea(setup.new().sample(waves=[PEER])) == ['41']
+    assert local_tools.read_parquet_cache_waves(path) == [TARGET, PEER]
