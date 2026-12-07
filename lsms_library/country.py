@@ -102,6 +102,7 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
+from . import _parcel_operand
 from . import _parallel_waves
 from .population import attach as attach_population, population_records
 from .sampling import (attach as attach_sampling, check_cluster_identity,
@@ -5416,6 +5417,7 @@ class Country:
             # Record the country so a later standalone convert() can recover it
             # (Feature output instead carries `country` in the index).
             df.attrs['country'] = self.name
+            _parcel_operand.project_country(df, country=self.name, table=method_name)
 
             # GH #931: the country's DECLARED unit masses, for the crop kg
             # ladder (`transformations.harvest_kg_factors`), which is an
@@ -7942,6 +7944,7 @@ class Country:
                 direct_empty = False
                 primary_yaml = False
                 primary_owned_wave = False
+                primary_parcel_operand = False
                 completed = not wave_has_table
 
                 if wave_has_table:
@@ -7967,6 +7970,12 @@ class Country:
                                                   and isinstance(wave_result, pd.DataFrame)
                                                   and not wave_obj.resources.get(method_name)
                                                   and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
+                            primary_parcel_operand = (
+                                _parcel_operand.is_pilot(self.name, method_name, w)
+                                and origin == 'parquet'
+                                and not wave_obj.resources.get(method_name)
+                                and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data
+                            )
                             successful_empty = (yaml_frame or primary_owned_wave) and len(wave_result) == 0
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
@@ -7999,6 +8008,8 @@ class Country:
                     return wave_has_table, (*outcome, 'direct-food-empty')
                 if primary_owned_wave:
                     return wave_has_table, (*outcome, origin)
+                if primary_parcel_operand:
+                    return wave_has_table, (*outcome, 'parcel-operand-parquet')
                 return wave_has_table, (*outcome, 'yaml') if primary_yaml else outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
@@ -8048,6 +8059,7 @@ class Country:
                         unqualified = True
                 return unqualified
             results = {}
+            parcel_operand_parts = {}
             empty_witnesses = []
             barren_outcomes = []
             only_yaml_wave_attempts = True
@@ -8110,7 +8122,8 @@ class Country:
                             f"{self.name}/{method_name}/{w}: conflicting owned Wave artifacts "
                             f"for physical folder {artifact.folder}; refusing to publish its cache")
                 only_owned_wave_attempts &= owned
-                if wave_has_table and (use_legacy or not producer or owned):
+                primary_parcel_operand = producer == ['parcel-operand-parquet']
+                if wave_has_table and (use_legacy or not producer or owned or primary_parcel_operand):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
                 if use_legacy:
                     if suspect_empty:
@@ -8165,14 +8178,17 @@ class Country:
                               and _typed_food_acquired_empty(wave_result, scheme_entry))
                 has_result = (wave_result is not None
                               and (not isinstance(wave_result, pd.DataFrame) or not wave_result.empty))
+                proved_parcel_operand = not use_legacy and (primary_parcel_operand or
+                    (owned and _parcel_operand.is_pilot(self.name, method_name, w)))
                 staged[pos] = (wave_has_table, wave_result, successful_empty,
-                               completed, food_empty, has_result)
+                               completed, food_empty, has_result, proved_parcel_operand)
 
             # Both the coverage vector and frame (including earlier deferred
             # positive recovery and duplicate requests) follow requested
             # positions rather than stage-2 execution order.
             for pos, w in enumerate(waves):
-                wave_has_table, wave_result, successful_empty, completed, food_empty, has_result = staged[pos]
+                (wave_has_table, wave_result, successful_empty, completed,
+                 food_empty, has_result, proved_parcel_operand) = staged[pos]
                 # Coverage is producer evidence, not the surviving t values.
                 # An unsupported wave and a proven zero-row result complete;
                 # a declared wave with no produced output does not (GH #1590).
@@ -8186,6 +8202,10 @@ class Country:
                     direct_food_empty.append(w)
                 if has_result:
                     results[w] = wave_result
+                    if proved_parcel_operand:
+                        parcel_operand_parts[w] = wave_result
+                    else:
+                        parcel_operand_parts.pop(w, None)
 
             if results:
                 if method_name in JSON_CACHE_METHODS:
@@ -8208,6 +8228,9 @@ class Country:
                     combined = safe_concat_dataframe_dict(non_empty_df)
                 else:
                     combined = pd.concat(non_empty_df.values(), axis=0, sort=False)
+                _parcel_operand.attach_country_build(
+                    combined, non_empty_df, country=self.name, table=method_name,
+                    proved=parcel_operand_parts)
                 if unproved_empty_waves:
                     logger.warning(
                         f"{self.name}/{method_name}: not caching the selected build because "
