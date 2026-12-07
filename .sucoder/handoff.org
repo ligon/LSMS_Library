@@ -719,6 +719,32 @@ Additive #1226 OPEN readback =tracker-1226-stata-reader-format115.g0J4Zqz2/after
 
 First #1922 remains at exact =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= OPEN/BLOCKED against hosted =1123ff27=. No new approval for =09315f6=, PR, protected CI or upstream action.
 
+** 2026-12-07 02:13 UTC -- Uganda accepted on stock; separate merge and Niger specialists
+
+Standalone Uganda #1710 =b2954a6459f83ea333c4a01a04ac99653c1e82d5= passes all eight pin/API/single-worker cold and fresh-warm phases against hosted =1123ff27=.
+Both ordinary =Country.assets()= and singleton =Feature("assets")= retain all 116,808 ordered, typed default rows, numeric payload and panel links while moving 4,236 measured old Preferred duplicate groups to zero.
+The 4,235 typed groups plus one verified serialized unknown-code group account for 4,236, not the historical 4,237.
+Explicit Aggregate matches 112,571 Value-only groups, including 4,236 multi-operand groups, and preserves the three decimals' former Other allocation.
+All four warm runs open or attempt zero native assets files and leave cache objects unchanged; custody unchanged.
+Ten verified artifacts in =uganda-1710-repaired-independent-stock.AUZDQFsy/=, seal SHA =0839f77a3c4124f09c61832fca302a1d5e07fa93cb183901f68681c9f878a7dc= and findings SHA =ff3c8c47b51d06b344f4791cc66db341a160b63b3a715026fe1d751c64d4915d=.
+All four ISA asset fixes now have private standalone ordinary stock acceptance; combined =873d2e655= has 96 focused offline passes, not combined stock acceptance.
+Additive public #1710 OPEN readback =tracker-1710-uganda-stock-accepted.bfHr2VvD/after.json= SHA =9569504d0014bef0a9b639356c7db35bc22097c1470d5f83fee44de397caef7f=.
+Original non-ISA #1710 countries and global warning remain in scope for their own dispositions.
+Country author and independent reviewer terminal; merge specialist =merge_1710_review= independently owns exact transfer and cache-cost review, and will plan a net-delta composition only on the actual post-#1922 protected base.
+Independent static transfer passes for all four countries, exact net later scope 62 paths versus =09315f6=, including exclusion of the Niger S05 product/test/ledger delta.
+Guarded broad hash probe did not finish, and an exact global invalidation count is not confirmed.
+No publication, merge or protected CI.
+
+Niger #1226 owner-only private patch verified against 0.2.4 exact upstream source, 43 focused and five neighbor passes, with no package changes.
+Its metadata-only parser no longer reads or decodes invented observations, but the unchanged LSMS wrapper does so first during the Parquet probe.
+Exact patched owner + generated local-file path proof =niger-s05-wrapper-exact-owner-candidate.h773niz5/= seal SHA =3fd55c2310c3cb1a0c5cffc58f467608e32d7ac26d47ccf253296434ab09bf21=.
+Root-verified private two-file owner patch =niger-s05-owner-private-candidate.MIQcf4im/= seal SHA =20cc2a910a354ea9855fea73e873e377496b87ae47cfea81a44eb61228ff14d7= and patch SHA =007a3d829cdb6b64fe33ce29af5ef822fd63a0c87ad12d0bc0fbf439930ed2fd=.
+The same 65,256 record-byte overlap reproduced through genuinely registered synthetic DVC2 local L1; isolated synthetic no-Parquet control yields the same maps, no record-span requests.
+=niger-s05-wrapper-synthetic-L1.FePY0WuE/= seal SHA =d3952ababae1684cd404de0791e29aa643a83564b1f9c2d8a649d60c42fe8580=, cases SHA =5f88ce609df259079d3b1c0e26c3cae6d6f4c56f42f224164fff798dd946f28c=.
+No native or remote test, upstream contact, public dependency change or corpus-wide loader patch.
+Additive public #1226 OPEN readback =tracker-1226-wrapper-probe.LQER5sSv/after.json= SHA =56c6d2e4edc6de9023ff1e928056a4298c644f39bab4406e60654f86c307612f=.
+Separate country specialist =niger_reader_review= owns narrow synthetic/read-only design review; keep S05 out of assets composition.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
