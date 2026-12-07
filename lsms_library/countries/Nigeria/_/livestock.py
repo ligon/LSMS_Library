@@ -45,7 +45,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import PP_QUARTER, _species_labels, livestock_for_wave
 
 species_labels = _species_labels()
@@ -81,4 +81,4 @@ for (wave, f, code, owned, head_now, head_acq, head_sold, value) in SPECS:
 df = pd.concat(pieces, axis=0)
 df = df.sort_index()
 
-to_parquet(df, '../var/livestock.parquet')
+to_parquet(df, country_script_output('../var/livestock.parquet', sys.argv))

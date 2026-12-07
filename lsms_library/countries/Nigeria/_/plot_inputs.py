@@ -50,7 +50,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
                      fert_rows_long_typed, fert_rows_wide_typed, chem_rows,
                      assemble_plot_inputs, INPUT_NPK, INPUT_UREA,
@@ -266,4 +266,4 @@ pieces.append(assemble_plot_inputs(t, parts))
 df = pd.concat(pieces, axis=0)
 df = df.sort_index()
 
-to_parquet(df, '../var/plot_inputs.parquet')
+to_parquet(df, country_script_output('../var/plot_inputs.parquet', sys.argv))

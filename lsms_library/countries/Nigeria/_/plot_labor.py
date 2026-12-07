@@ -48,7 +48,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import (PH_QUARTER, plot_labor_wide, plot_labor_split)
 
 pieces = []
@@ -89,4 +89,4 @@ pieces.append(plot_labor_split(t, fam, hire))
 df = pd.concat(pieces, axis=0)
 df = df.sort_index()
 
-to_parquet(df, '../var/plot_labor.parquet')
+to_parquet(df, country_script_output('../var/plot_labor.parquet', sys.argv))

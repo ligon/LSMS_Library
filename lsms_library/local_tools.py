@@ -4044,6 +4044,27 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         return False
 
 
+_COUNTRY_SCRIPT_OUTPUT = "--lsms-country-script-output"
+_COUNTRY_SCRIPT_PREFIX = ".lsms-country-script-"
+
+
+def country_script_output(canonical: str, argv: list[str]) -> str:
+    """A standalone country compiler's explicit parent-owned output slot.
+
+    A normal direct or Make invocation still writes the usual relative path
+    through to_parquet. Only the selected producer receives this argument.
+    """
+    if argv[1:2] != [_COUNTRY_SCRIPT_OUTPUT]:
+        return canonical
+    if len(argv) != 3:
+        raise ValueError(f"{_COUNTRY_SCRIPT_OUTPUT} requires exactly one destination")
+    selected = Path(argv[2])
+    if (not selected.is_absolute() or selected.name != Path(canonical).name
+            or not selected.parent.name.startswith(_COUNTRY_SCRIPT_PREFIX)):
+        raise ValueError(f"Invalid {_COUNTRY_SCRIPT_OUTPUT} destination")
+    return argv[2]
+
+
 def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None) -> pd.DataFrame:
     """

@@ -91,7 +91,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, source_fingerprint, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, source_fingerprint, to_parquet
 from nigeria import (PH_QUARTER, W3_HARVEST_UNIT_OVERRIDE, crop_production_for_wave,
                      crop_production_w2,
                      _crop_labels, format_id, hh_crop_sale_records)
@@ -279,4 +279,4 @@ df['perennial'] = df['perennial'].astype('boolean')
 df['Value_harvested'] = pd.to_numeric(df['Value_harvested'],
                                       errors='coerce').astype('float64')
 
-to_parquet(df, '../var/crop_production.parquet')
+to_parquet(df, country_script_output('../var/crop_production.parquet', sys.argv))

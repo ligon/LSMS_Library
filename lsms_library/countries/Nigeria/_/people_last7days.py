@@ -34,7 +34,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import (PP_QUARTER, PH_QUARTER,
                      people_last7days_from_s3q, people_last7days_from_s4aq)
 
@@ -90,4 +90,4 @@ pieces.append(people_last7days_from_s4aq(t, raw))
 df = pd.concat(pieces, axis=0)
 df = df.sort_index()
 
-to_parquet(df, '../var/people_last7days.parquet')
+to_parquet(df, country_script_output('../var/people_last7days.parquet', sys.argv))

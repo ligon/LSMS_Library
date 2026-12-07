@@ -7061,6 +7061,42 @@ class Country:
             return (stat.st_dev, stat.st_ino, stat.st_size,
                     stat.st_mtime_ns, stat.st_ctime_ns)
 
+        def warm_script_sources(method_name: str, wave: str | None = None) -> None:
+            # Same best-effort L1 warmup as the legacy Make/script route.
+            try:
+                from .local_tools import _warm_dvc_cache_for_feature
+                _warm_dvc_cache_for_feature(self, method_name, wave=wave)
+            except DVCMetadataCompatibilityError:
+                raise
+            except Exception:
+                # The existing downstream reader keeps its own fallback.
+                pass
+
+        def run_owned_country_script(method_name: str) -> pd.DataFrame:
+            """Read only the standalone producer's selected private result."""
+            from .local_tools import _COUNTRY_SCRIPT_OUTPUT, _COUNTRY_SCRIPT_PREFIX
+
+            script = self.file_path / "_" / f"{method_name}.py"
+            canonical = data_root(self.name) / "var" / f"{method_name}.parquet"
+            if not script.is_file():
+                raise RuntimeError(f"{self.name}/{method_name}: missing declared "
+                                   f"Country fallback script {script}")
+            warm_script_sources(method_name)
+            canonical.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=_COUNTRY_SCRIPT_PREFIX,
+                                             dir=canonical.parent) as work:
+                selected = Path(work).absolute() / canonical.name
+                subprocess.run([sys.executable or "python3", str(script),
+                                _COUNTRY_SCRIPT_OUTPUT, str(selected)],
+                               cwd=script.parent, check=True,
+                               env=_script_subprocess_env(self.file_path.parent))
+                if selected.is_symlink() or not selected.is_file():
+                    raise RuntimeError(f"{self.name}/{method_name}: declared "
+                                       "Country fallback script did not write its own output")
+                frame = get_dataframe(str(selected))
+                _replay_wave_stamp(selected, self.name, method_name, None)
+                return map_index(frame)
+
         def run_make_target(method_name: str, wave: str | None = None, *,
                             strict_country_make: bool = False,
                             _with_output: bool = False,
@@ -7294,16 +7330,8 @@ class Country:
             # contends on ``.dvc/tmp/lock``.  Best-effort: any failure
             # falls through to the per-process retry loop in
             # ``_ensure_dvc_pulled`` (defense in depth).
-            try:
-                from .local_tools import _warm_dvc_cache_for_feature
-                if build_root is None:
-                    _warm_dvc_cache_for_feature(self, method_name, wave=wave)
-            except DVCMetadataCompatibilityError:
-                raise
-            except Exception:
-                # Pre-warm must never break a build.  The retry loop
-                # downstream is the safety net.
-                pass
+            if build_root is None:
+                warm_script_sources(method_name, wave=wave)
 
             def read_output(output: tuple[Path, bool]):
                 output_path, output_produced = output
@@ -7736,15 +7764,23 @@ class Country:
             # the country script) or has one and must actually run the recipe.
             # Gated by the caller: see `evict_country_cache` in
             # `load_dataframe_with_dvc`.
-            if evict_country_cache:
-                self._evict_stale_country_cache(method_name)
-
-            if _with_coverage:
-                country_fallback, produced = run_make_target(
-                    method_name, wave=None, _with_output=True)
+            declared_scripts = (self.resources or {}).get("Country Fallback Scripts")
+            if (_with_coverage and isinstance(declared_scripts, list)
+                    and method_name in declared_scripts):
+                # An author declares this independent producer, not just
+                # the existence of a script or a plausible Make graph.
+                # The parent is the only publisher of the selected live file.
+                country_fallback = run_owned_country_script(method_name)
+                produced = True
             else:
-                country_fallback = run_make_target(method_name, wave=None)
-                produced = True  # this caller does not publish coverage
+                if evict_country_cache:
+                    self._evict_stale_country_cache(method_name)
+                if _with_coverage:
+                    country_fallback, produced = run_make_target(
+                        method_name, wave=None, _with_output=True)
+                else:
+                    country_fallback = run_make_target(method_name, wave=None)
+                    produced = True  # this caller does not publish coverage
             # A country builder that produced an output remains responsible
             # for its whole request. Its internal concatenation is opaque
             # here (GH1287/1292); never infer completion from observed t.

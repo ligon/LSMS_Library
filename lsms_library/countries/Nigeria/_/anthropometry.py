@@ -49,7 +49,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
 from nigeria import PH_QUARTER, anthropometry_for_wave
 
 # (wave, anthro file, [weight cols], [height cols], roster file, age col)
@@ -91,4 +91,4 @@ for (wave, anthro_f, wcols, hcols, roster_f, age_col) in SPECS:
 
 df = pd.concat(pieces, axis=0).sort_index()
 
-to_parquet(df, '../var/anthropometry.parquet')
+to_parquet(df, country_script_output('../var/anthropometry.parquet', sys.argv))
