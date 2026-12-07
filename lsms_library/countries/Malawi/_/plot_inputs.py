@@ -7,8 +7,8 @@ concatenates them.  Cross-wave id_walk (panel-id chaining) and the join of
 the cluster id ``v`` are applied by the framework at API time in
 _finalize_result.
 
-Only the four IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
-2019-20) -- the same waves as crop_production / plot_features.  2004-05
+The five IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
+2019-20, 2024-25).  2004-05
 (IHS2) is DEFERRED: its agricultural file is household-level aggregated,
 with no plot-level input roster.
 """

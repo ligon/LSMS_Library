@@ -327,10 +327,10 @@ Data Scheme:
     perennial: bool
     materialize: make
   plot_inputs:
-    # input_obs: original G release-row identity across all four waves;
+    # input_obs: original G release-row identity across all five waves;
     # Module D remains unresolved_observation with its existing reducer.
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
-    # for the four IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20);
+    # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
     # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows.
     # Module D (ag_mod_d) -- inorganic fertilizer in two slots (type +
     # applied quantity + unit), organic-fertilizer use/quantity/unit
