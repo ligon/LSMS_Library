@@ -6,6 +6,14 @@ import it without a circular reference.
 from __future__ import annotations
 
 
+class DeclaredWaveConfigError(RuntimeError):
+    """A declared wave's table build failed with a configuration KeyError.
+
+    Retains RuntimeError compatibility without treating this contextual
+    failure as a bare RuntimeError eligible for legacy derived fallback.
+    """
+
+
 class LabelUnavailableError(KeyError):
     """A country cannot honour a ``labels=X`` relabeling request.
 

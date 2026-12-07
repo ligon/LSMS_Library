@@ -74,8 +74,8 @@ from .currency import attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
-from .errors import (LabelUnavailableError, UnitsUnavailableError,
-                     UnregisteredCountryError)
+from .errors import (DeclaredWaveConfigError, LabelUnavailableError,
+                     UnitsUnavailableError, UnregisteredCountryError)
 from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
@@ -6853,7 +6853,7 @@ class Country:
                 except KeyError as error:
                     # As build_wave does for the same call (GH #1281 ledger, section 4):
                     # a declared wave's config failure is not absence.
-                    raise RuntimeError(
+                    raise DeclaredWaveConfigError(
                         f"{self.name}/{w}: declared table {method_name!r} "
                         f"failed with KeyError: {error}. Check this wave's "
                         "configuration and source columns."
@@ -7490,7 +7490,7 @@ class Country:
                         # GH #1281 (ledger §4): a declared wave's config or
                         # hook failure is not absence. Stop before concat can
                         # cache the remaining waves under the current hash.
-                        raise RuntimeError(
+                        raise DeclaredWaveConfigError(
                             f"{self.name}/{w}: declared table {method_name!r} "
                             f"failed with KeyError: {error}. Check this wave's "
                             "configuration and source columns."
