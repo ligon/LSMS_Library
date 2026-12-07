@@ -611,6 +611,39 @@ Root's synthetic eight-stock-leaf/object-and-categorical-owner check passed all 
 Next verify Mali's sealed terminal packet, then transfer that slot to bounded merge-lane reconciliation of the later private recipe, not CI or publication.
 #1922 still OPEN/BLOCKED at exact =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= against hosted =1123ff278a9=, with no new approval or run.
 
+** 2026-12-07 01:08 UTC -- Mali and Uganda verification, merge review active
+
+Exact Mali =939ddce3c9c9e64f6d04f5bfab8bf47db070332b= independently passed all eight Country/Feature old/new cold and fresh-warm stock phases at hosted comparison =1123ff278a9=.
+It retains 75,590 ordered typed default rows and the genuine 2021 household walk, eliminates 2,204 old Preferred collision groups and serves 72,811 explicit Value-only Aggregate groups (16 all-missing, 1,825 true-zero, XOF preserved).
+All warm routes show zero native opens or attempts or cache changes and exact two-stock-source custody.
+Root verified all ten =mali-1710-independent-stock.Z9ZaGkER/= files, manifest SHA =7dafadd6b9d395b15b166551fe3c16d686eda5e5e4d1e016b50746e11e45de7b= and =REVIEW.md= SHA =d0a489d35e7aff45dac3da8344c907fcf23351328580c74dbe74841939242027=.
+
+#1710 now records both independent Burkina and Mali results in place; full old body, title and OPEN state verified at =tracker-1710-burkina-mali-native.fjYHnTsN/after.json= SHA =d6455286eb49df68635d036d5aa4c484f5e1e90f38ffd6ebb6ae48f0111e9871=.
+Both are standalone, not combined/hosted, and do not retire the warning.
+=merge_1710_review= independently accepts a compatible three-country later asset tranche on exact private =baa9c43a4=, conditional on exact re-anchoring after actual first protected landing.
+Brief =isa-later-1710-merge-intake.b6H7Jiou/scope.org= SHA =04edd805fe526e66f4f85dac0140e5a1e747ae143c98ae3c35eebb0b09116621=.
+Final review finds only #1045's explicitly Uganda W13 shocks-guarded import/input hash difference in shared =country.py= since accepted Niger composition, same shared vocabulary and Feature code.
+Guarded review metadata also shows the Burkina/Mali asset-map edits invalidate sampled same-country non-asset keys (Sample, shocks and plot_inputs), with Niger, Uganda and Cote d'Ivoire controls unchanged; batch with local parcel work rather than claiming asset-only cache reach.
+Comparing each independently reviewed standalone pin with the combined tree moves all three stock asset country keys and their nine declared asset wave keys, so do not assume native warm caches or exact combined native acceptance transfer.
+Root verified all 12 files in =isa-1710-independent-merge-review.G2PnD8u7/=, seal SHA =372c0f9717a46337bb2830f0dd2b365d13877fd7cf2241471cc98a2ffec6faa0=, review SHA =c7d3aa668bd60da313284c01f9ddbe929f59ca147f1bea02332bfe744ab08ef6=.
+Niger #1226 S05 stock cold path remains conditional because the installed metadata-returning Stata route actually decodes household records. It is not evidence for the asset tranche. Do not replay the entire private merge DAG on hosted development.
+
+Uganda passed the exact eight-source, four-column Wave-only native census under two independent projected readers and captured stock Wave leaves.
+570,678 rows examined, 116,808 retained, no incomplete/duplicate coded or decoded keys, but 4,235 old Preferred groups (8,470 rows) before any panel walk, of which 4,098 have differing reported Values.
+Unlabelled 2005 codes 113, 114 and 115 remain separate and guessed meaning is prohibited.
+The historical 4,237 count is a different public/compiler stage.
+The final kernel trace confirms four read-only opens on each exact source, no foreign sources, crosswalks or network and no changed custody; the targeted strL read and prior stops are documented.
+=uganda-1710-native-census.xBCtkCbv/report.org= SHA =354d3962c926505e86c19f053cddf0485121b6782959bf0c0162beabd0751e88=; root verified all 15 files against manifest SHA =7c063524af00e2238328903a4af2cdad61315960b6e51392abe332f7d389635c=.
+Same specialist switched to private country-local Preferred/Aggregate authoring from =38d7c9c8e=, no native reopen, sealed brief =uganda-1710-author-intake.6uXTMMg9/scope.org= SHA =1c88e69f3190b4f2fc513df9905169877ca602a70350664db3964474244e73be=.
+Actual Country/Feature after walk remain separate and unverified for Uganda.
+
+Current fully paginated snapshot =isa-live-inventory-refresh.iUIwCiCk/= confirms 148 open issues, sole PR #1922, #1923 the only new issue incurred since the 149 intake, and #1909/#1911 absent after verified closures.
+Requested #1913 separately verified closed completed; seven cross-scope open records remain in their existing non-ISA/residual lanes.
+The neighboring Nigeria yield replay #1701 is independently read back closed December 2, with maintained reported numbers; no new W1-W5 replay or area decision belongs inside #1460.
+Scope receipt SHA =ba2142552f7bab91961ff0c3431bece7411ea093357d4c7540f4993498b9c3e3=.
+Updated conditional disposition sheet =isa-post-landing-dispositions-20261207-after-assets-review.org= SHA =9458b10e7cff0698e97da812cea9f54367d693b9885856d0c13d03f3c0ba6f70=.
+The goal remains active, first exact #1922 is still OPEN/BLOCKED and exact =09315f6= test-only rerun has no new authorization; no hosted CI, merge or product publication.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
