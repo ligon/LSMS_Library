@@ -806,6 +806,20 @@ Independent review =tanzania-1922-independent-causal.ErkmH8g0/= SHA seal =9fe7e1
 =nigeria_cache_paths= owns exact source-free #1032 test diagnosis before any proposal for another expensive run.
 Do not assume the fixture-only private pin clears all three protected failures or reopen the already merged #1032 defect without causal evidence.
 
+** 2026-12-07 05:05 UTC -- residual DVC failure remains unclassified
+
+Live #1922 still OPEN/BLOCKED at =09315f697= against =1123ff278a= with both required checks terminal red and none queued.
+The PR description was corrected in place to lead with those exact results. Head, base, title, and run IDs did not change.
+The private =873f7789= bundle was reverified and is still the only reviewed test-only repair candidate for the two Tanzania cases.
+
+The DVC specialist could not reproduce the separately named fixture failure on the exact revision, including plain assertions, an isolated eligibility-marker control, and targeted worker order replay (43 passed, 3 skipped in the latter).
+The test, runtime, and dependency lock are unchanged across the compared commits. This is not proof that the full hosted test will pass. Do not reopen #1032 or patch DVC from this locator alone.
+=isa-1922-gh1032-diagnosis.k9M03Oco/FINDINGS.org= records exact scope and reproduction. Public output retains only the vetted test identity and does not retain the failing assertion. No existing protected test selector is available.
+
+The scratch-only diagnostic successor =isa-1922-gh1032-private-phase-v2.v2NAnOpE/= was independently checked. Packet manifest SHA =a74d599b66cad7ba4b9ec436680d3dd03da2be525c07cd5861685f5640b61216=.
+Keep it private and out of #1922. It would give only a prospective fixed phase from a trusted writer and cannot explain the prior result. No workflow or product change was made.
+Do not push, retry, merge, or stack additional fixes on the public branch under the previous one-run authorization. Resume from fresh live refs and an explicit decision on a new protected run. Keep later batches private until the first gate is green and lands.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
