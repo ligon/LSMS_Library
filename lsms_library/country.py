@@ -427,9 +427,12 @@ class _OwnedWaveScope:
                     or self.table not in wave.data_scheme or wave.resources.get(self.table)):
                 continue
             public = wave._script_parquet_candidates(self.table)[0].absolute()
-            public.parent.mkdir(parents=True, exist_ok=True)
-            directory = held.enter_context(tempfile.TemporaryDirectory(
-                prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent))
+            try:
+                public.parent.mkdir(parents=True, exist_ok=True)
+                directory = held.enter_context(tempfile.TemporaryDirectory(
+                    prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent))
+            except OSError:
+                continue  # no shared custody; ordinary Wave handling can still read
             self.slots[folder] = Path(directory) / public.name
 
     def open_ordinary_sibling(self, wave, table, held):
@@ -2977,7 +2980,7 @@ class Wave:
             # still decided here (_script_parquet_candidates is build logic).
             with ExitStack() as held:
                 scope = _OWNED_WAVE_SCOPE.get()
-                parquet_fn, opened = ((None, None) if scope is None
+                parquet_fn, opened = ((None, None) if scope is None or intree_artefact
                                       else scope.open_ordinary_sibling(self, request, held))
                 df = None
                 if opened is None:
@@ -7786,7 +7789,7 @@ class Country:
                                                   and isinstance(wave_result, pd.DataFrame)
                                                   and not wave_obj.resources.get(method_name)
                                                   and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
-                            successful_empty = (yaml_frame or primary_owned_wave) and wave_result.empty
+                            successful_empty = (yaml_frame or primary_owned_wave) and len(wave_result) == 0
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
                                             and getattr(getter, '__func__', None) is Wave.food_acquired
