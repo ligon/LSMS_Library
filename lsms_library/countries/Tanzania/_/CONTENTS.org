@@ -1732,6 +1732,19 @@ sibling would have written (line 6; measured traceback, red team r1).  If one ev
 they are the only three of ~620 =to_parquet= call sites in the corpus with that
 spelling.  Retiring them is a separate change (#788 ruling).
 
+/Resolved 2026-12-07 (#1281, applying #788):/ the three obsolete scripts
+named above were retired. Only the canonical read-time =food_acquired=
+derivation serves these tables. With a malformed Wave declaration, the
+obsolete route could write an unserved in-tree result from two old relative
+operands. With a separately planted managed result, it could also return
+the unchanged stale result despite its cache warning. These were invented
+replays, not evidence of an affected production cache. After retirement
+the original declaration error reaches Country and the usual Feature
+build-failure warning, without probing a legacy result. A truly undeclared
+subset remains empty. Tanzania's Makefile, live Wave bindings and all
+food estimands are unchanged; the historical examples below describe their
+earlier configurations.
+
 *** Test...
 #+begin_src python :results output
 import pandas as pd

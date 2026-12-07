@@ -285,7 +285,12 @@ class TestLegacyCanBuild:
         assert self._country('CotedIvoire')._legacy_can_build('food_expenditures', ['1985-86'])
 
     def test_a_country_script_is_a_route(self):
-        assert self._country('Tanzania')._legacy_can_build('food_expenditures', None)
+        assert self._country('Nigeria')._legacy_can_build('food_quantities', None)
+
+    @pytest.mark.skipif(shutil.which('make') is None, reason='needs make')
+    @pytest.mark.parametrize('table', ['food_expenditures', 'food_quantities'])
+    def test_tanzania_does_not_offer_retired_legacy_routes(self, table):
+        assert not self._country('Tanzania')._legacy_can_build(table, None)
 
     @pytest.mark.skipif(shutil.which('make') is None, reason='needs make')
     def test_nothing_is_no_route(self):
