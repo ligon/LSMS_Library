@@ -7664,7 +7664,7 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
-                if direct_empty and _typed_food_acquired_empty(wave_result, scheme_entry):
+                if direct_empty == [True] and _typed_food_acquired_empty(wave_result, scheme_entry):
                     direct_food_empty.append(w)
                 if wave_result is None and not wave_has_table:
                     continue
