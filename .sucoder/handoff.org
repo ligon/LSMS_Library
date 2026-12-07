@@ -863,6 +863,18 @@ Malawi #1275 private R1 options leave the code-318 decision open. The specialist
 The list-only Make addition moves 26 Malawi Country cache keys, no tested old-wave hashes. It cannot be shipped without the wave writer.
 See =malawi-1275-make-cost-preflight.5Bd6iL0f/= and the exact held v01 witness. Do not substitute Panel v02, adopt an Other policy, or carry #1922-only helper assumptions onto current hosted development.
 
+** 2026-12-07 07:06 UTC -- Burkina exact archive resource and Uganda W09
+
+The supported World Bank NADA 5.9 study resource metadata now identifies 6277 v02 Stata ZIP =BFA_2021_EHCVM-2_v02_M_Stata.zip=, resource 100381.
+Public and project-key metadata return HTTP 200 via =/catalog/{IDNo}/resources=. Official archive HEAD and one authorized GET via the same exact link returned HTTP 500 and no ZIP bytes.
+The user was asked for the exact ZIP obtained via the existing signed-in project account. Work only from a verified project copy or the official granted route, and use fresh empty private Cross_Section staging. No Panel or source-marker changes.
+=burkina-1276-catalog-v59.ZO0VSe28/= contains access evidence and =burkina-1276-exact-inventory-plan.a1cxPEGl/= contains the guarded 55-member directory check. Public #1276 remains OPEN.
+
+Uganda W09 =8277e3a794b4e7ed90fb6e213c20f15a043b6893= native standalone parity preserves 2,667 ordered rows in both ordinary APIs and source-free fresh warm caches.
+Keep the stock three-character month prefix and inferred Year unchanged. The separate report only audits h16q02a and does not add a date or derivation.
+=uganda-1045-w09-independent-native.oDJPitxU/= is the sealed private evidence. The W09 transfer on the prior 74-path W10 conditional reference is under separate source-only review; see the newest campaign entry before use.
+#1922 remains the same blocked cut; none of these actions spent any further hosted CI.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
