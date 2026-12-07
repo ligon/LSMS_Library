@@ -58,6 +58,7 @@ from .local_tools import (
     _read_managed_parquet_cache,
     _read_open_country_parquet_cache,
     _CountryCacheFooter,
+    _BUILD_DROPS_KEY,
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
@@ -74,8 +75,9 @@ from .currency import CURRENCY_LEVEL, attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
-from .errors import (LabelUnavailableError, UnitsUnavailableError,
-                     UnregisteredCountryError)
+from .errors import (CountryInputGenerationError, DeclaredWaveConfigError,
+                     LabelUnavailableError, UnitsUnavailableError,
+                     UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
@@ -106,6 +108,7 @@ import importlib.util
 import hashlib
 import inspect
 import logging
+from enum import Enum
 import os
 import re
 import stat
@@ -535,6 +538,28 @@ _U_SENTINEL_PROTECTED_METHODS = frozenset({'food_quantities', 'food_prices'})
 # ``sample`` frame fetched underneath it.
 # ---------------------------------------------------------------------------
 _LABEL_SELECTION: ContextVar = ContextVar("lsms_label_selection", default=None)
+
+
+class _OrdinaryCountryProducer(Enum):
+    """Known producer custody, distinct from completed waves or food receipts."""
+
+    YAML_WAVES = "yaml-waves"
+    OWNED_STANDALONE = "owned-standalone"
+
+
+@dataclass
+class _FoodAcquiredEmptyEvidence:
+    """A private receipt passed only to the canonical invocation that owns it."""
+
+    requested: frozenset[str]
+    frame: pd.DataFrame | None = None
+
+
+def _typed_food_acquired_empty(frame, scheme) -> bool:
+    return (isinstance(frame, pd.DataFrame) and frame.empty
+            and {'t', 'i', 'j'} <= set(frame.index.names)
+            and 'Expenditure' in frame.columns
+            and set(_required_scheme_columns(scheme)) <= set(frame.index.names) | set(frame.columns))
 
 
 @contextmanager
@@ -2424,6 +2449,7 @@ class Wave:
         # (see CLAUDE.md "Cache Behavior"): no automatic invalidation; force
         # a rebuild with LSMS_NO_CACHE=1 or by deleting the parquet.
         cache_path = None
+        started_hash = None
         if data_info:
             cache_path = (data_root(self.country.name) / self.year / '_'
                           / f'{request}.parquet')
@@ -2434,6 +2460,23 @@ class Wave:
             df_cached = self._read_l2_wave_cache(request, cache_path)
             if df_cached is not None:
                 return result(df_cached, 'parquet')
+            if not _no_cache():
+                # #1831: bind an ordinary YAML miss to its starting inputs.
+                # The block used to select the route predates this snapshot;
+                # reread it so an older block cannot build under a newer hash.
+                started_hash = self._input_hash(request)
+                try:
+                    build_resources = self.resources
+                except FileNotFoundError as exc:
+                    raise WaveInputGenerationError(
+                        f"{self.name}/{request}: YAML disappeared while binding "
+                        "inputs before Wave build; refusing to publish its cache"
+                    ) from exc
+                data_info = build_resources.get(request, None)
+                if started_hash is None or not data_info:
+                    raise WaveInputGenerationError(
+                        f"{self.name}/{request}: could not bind YAML inputs "
+                        "before Wave build; refusing to publish its cache")
 
         def check_adding_t(df):
             index_list = df.index.names
@@ -2861,11 +2904,19 @@ class Wave:
         df = check_adding_t(df)
         df = df[df.index.get_level_values('t') == self.year]
 
+        # Check even empty YAML results: Country can certify a completed
+        # Wave without a Wave artifact. Keep refusal outside the write-error
+        # handler, and stamp only the captured generation after this check.
+        if started_hash is not None and self._input_hash(request) != started_hash:
+            raise WaveInputGenerationError(
+                f"{self.name}/{request}: inputs changed during Wave build; "
+                "refusing to publish its cache")
+
         # --- L2-wave cache write (YAML-path only) ---
         # See the matching read at the top of this method for rationale.
         # Write failures warn but don't propagate — the caller gets a
         # correct DataFrame either way.
-        if (cache_path is not None
+        if (started_hash is not None
                 and not _no_cache()
                 and isinstance(df, pd.DataFrame)
                 and not df.empty):
@@ -2877,7 +2928,7 @@ class Wave:
                 # does not run -- still stamps them into the country parquet.
                 wave_drops = _wave_build_drops(self.country.name, request, self.year)
                 df = to_parquet(df, cache_path, absolute_path=True,
-                                cache_hash=self._input_hash(request),
+                                cache_hash=started_hash,
                                 grain_audit=_wave_grain_audit(
                                     self.country.name, request, self.year),
                                 datetime_audit=wave_datetime_audit(
@@ -5685,7 +5736,8 @@ class Country:
 
     def _read_l2_country_cache(self, method_name: str, cache_path: Path,
                                waves: list[str], *, _recover_unreadable: bool = True,
-                               _borrowed_input: bool = False
+                               _borrowed_input: bool = False,
+                               _food_empty_evidence: _FoodAcquiredEmptyEvidence | None = None
                                ) -> tuple[pd.DataFrame | None, list[str] | None, str | None]:
         """The L2-country READ GATE: serve ``var/<table>.parquet`` or say why not.
 
@@ -5777,10 +5829,10 @@ class Country:
         with stream:
             return Country._inspect_l2_country_cache(
                 self, method_name, cache_path, waves, stream=stream,
-                borrowed_input=_borrowed_input)
+                borrowed_input=_borrowed_input, food_empty_evidence=_food_empty_evidence)
 
     def _inspect_l2_country_cache(self, method_name, cache_path, waves, *,
-                                  stream=None, borrowed_input=False):
+                                  stream=None, borrowed_input=False, food_empty_evidence=None):
         cache_expected_hash = self._table_cache_hash(method_name, waves)
         footer = None if stream is None else _CountryCacheFooter(stream)
         freshness = (cache_freshness(cache_path, cache_expected_hash) if footer is None
@@ -5829,10 +5881,11 @@ class Country:
         # built from a superset of the requested waves.  Unknown
         # coverage (a pre-#891 parquet with no hash to corroborate it)
         # is treated as "covers a full-waves request only".
+        explicit_coverage = None
         if footer is None:
             covered = self._cache_covers_waves(cache_path, waves, freshness)
         else:
-            covered = footer._country_coverage_manifest()
+            explicit_coverage = covered = footer._country_coverage_manifest()
             # Same legacy migration as _cache_covers_waves (#891).
             if covered is None and freshness == "fresh":
                 covered = list(self.waves)
@@ -5927,7 +5980,18 @@ class Country:
             # GH #891/#892: the parquet may cover MORE waves than
             # were asked for.  Requested-wave semantics are enforced
             # here, on the serve path -- nothing downstream filters.
-            return self._restrict_to_waves(cached_df, waves), covered, None
+            selected = self._restrict_to_waves(cached_df, waves)
+            if (food_empty_evidence is not None and method_name == 'food_acquired'
+                    and not borrowed_input and freshness == 'fresh' and footer is not None
+                    and explicit_coverage and food_empty_evidence.requested == frozenset(waves)
+                    and _BUILD_DROPS_KEY not in footer.metadata
+                    and b'lsms_make_inputs' not in footer.metadata
+                    and _typed_food_acquired_empty(selected, self._materialization_entry(method_name))):
+                proved = footer._country_food_acquired_direct_empty_waves()
+                if (food_empty_evidence.requested <= proved <= set(explicit_coverage)
+                        and proved <= set(self.waves)):
+                    food_empty_evidence.frame = selected
+            return selected, covered, None
 
         if stream is not None:
             # No policy/schema/index/audit exception is a decode miss.
@@ -6947,7 +7011,7 @@ class Country:
                 except KeyError as error:
                     # As build_wave does for the same call (GH #1281 ledger, section 4):
                     # a declared wave's config failure is not absence.
-                    raise RuntimeError(
+                    raise DeclaredWaveConfigError(
                         f"{self.name}/{w}: declared table {method_name!r} "
                         f"failed with KeyError: {error}. Check this wave's "
                         "configuration and source columns."
@@ -6982,7 +7046,9 @@ class Country:
                         # alignment+concat into the parquet, not re-applied on read (#522, round-6)
     def _aggregate_wave_data(self, waves: list[str] | None = None, method_name: str | None = None,
                              currency: str | None = None,
-                             _make_wave_inputs_only=None) -> pd.DataFrame | dict[str, Any]:
+                             _make_wave_inputs_only=None,
+                             _food_empty_evidence: _FoodAcquiredEmptyEvidence | None = None
+                             ) -> pd.DataFrame | dict[str, Any]:
         """Aggregates data across multiple waves using a single dataset method.
 
         If the required `.parquet` file is missing, it requests `Makefile` to
@@ -7096,6 +7162,48 @@ class Country:
                 return None
             return (stat.st_dev, stat.st_ino, stat.st_size,
                     stat.st_mtime_ns, stat.st_ctime_ns)
+
+        def warm_script_sources(method_name: str, wave: str | None = None) -> None:
+            # Same best-effort L1 warmup as the legacy Make/script route.
+            try:
+                from .local_tools import _warm_dvc_cache_for_feature
+                _warm_dvc_cache_for_feature(self, method_name, wave=wave)
+            except DVCMetadataCompatibilityError:
+                raise
+            except Exception:
+                # The existing downstream reader keeps its own fallback.
+                pass
+
+        def run_owned_country_script(method_name: str) -> tuple[pd.DataFrame, _OrdinaryCountryProducer]:
+            """Read only the standalone producer's selected private result."""
+            from .local_tools import (_COUNTRY_SCRIPT_MARKER, _COUNTRY_SCRIPT_OUTPUT,
+                                      _COUNTRY_SCRIPT_PREFIX)
+
+            script = self.file_path / "_" / f"{method_name}.py"
+            canonical = data_root(self.name) / "var" / f"{method_name}.parquet"
+            try:
+                source = script.read_bytes()
+            except FileNotFoundError as error:
+                raise RuntimeError(f"{self.name}/{method_name}: missing declared "
+                                   f"Country fallback script {script}") from error
+            if _COUNTRY_SCRIPT_MARKER not in source.splitlines():
+                raise RuntimeError(f"{self.name}/{method_name}: declared Country fallback "
+                                   "script has not opted into private output")
+            warm_script_sources(method_name)
+            canonical.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=_COUNTRY_SCRIPT_PREFIX,
+                                             dir=canonical.parent) as work:
+                selected = Path(work).absolute() / canonical.name
+                subprocess.run([sys.executable or "python3", str(script),
+                                _COUNTRY_SCRIPT_OUTPUT, str(selected)],
+                               cwd=script.parent, check=True,
+                               env=_script_subprocess_env(self.file_path.parent))
+                if selected.is_symlink() or not selected.is_file():
+                    raise RuntimeError(f"{self.name}/{method_name}: declared "
+                                       "Country fallback script did not write its own output")
+                frame = get_dataframe(str(selected))
+                _replay_wave_stamp(selected, self.name, method_name, None)
+                return map_index(frame), _OrdinaryCountryProducer.OWNED_STANDALONE
 
         def run_make_target(method_name: str, wave: str | None = None, *,
                             strict_country_make: bool = False,
@@ -7330,16 +7438,8 @@ class Country:
             # contends on ``.dvc/tmp/lock``.  Best-effort: any failure
             # falls through to the per-process retry loop in
             # ``_ensure_dvc_pulled`` (defense in depth).
-            try:
-                from .local_tools import _warm_dvc_cache_for_feature
-                if build_root is None:
-                    _warm_dvc_cache_for_feature(self, method_name, wave=wave)
-            except DVCMetadataCompatibilityError:
-                raise
-            except Exception:
-                # Pre-warm must never break a build.  The retry loop
-                # downstream is the safety net.
-                pass
+            if build_root is None:
+                warm_script_sources(method_name, wave=wave)
 
             def read_output(output: tuple[Path, bool]):
                 output_path, output_produced = output
@@ -7495,11 +7595,13 @@ class Country:
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
                             _with_coverage=False):
             completed_waves = []
+            direct_food_empty = []
 
-            def result(value, coverage=None):
+            def result(value, coverage=None, *, direct_empty=(), provenance=None):
                 if not _with_coverage:
                     return value
-                return value, list(completed_waves if coverage is None else coverage)
+                return (value, list(completed_waves if coverage is None else coverage),
+                        list(direct_empty), provenance)
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7554,6 +7656,8 @@ class Country:
                 wave_has_table = method_name in wave_obj.data_scheme
                 wave_result = None
                 successful_empty = False
+                direct_empty = False
+                primary_yaml = False
                 completed = not wave_has_table
 
                 if wave_has_table:
@@ -7570,11 +7674,16 @@ class Country:
                             supports_origin = False
                         if supports_origin and method_name not in JSON_CACHE_METHODS:
                             wave_result, origin = getter(_with_origin=True)
-                            successful_empty = (
-                                bool(wave_obj.resources.get(method_name))
-                                and origin in ('memory', 'parquet', 'materialized')
-                                and isinstance(wave_result, pd.DataFrame)
-                                and len(wave_result) == 0)
+                            yaml_frame = (bool(wave_obj.resources.get(method_name))
+                                          and origin in ('memory', 'parquet', 'materialized')
+                                          and isinstance(wave_result, pd.DataFrame))
+                            successful_empty = yaml_frame and len(wave_result) == 0
+                            primary_yaml = (yaml_frame and _with_coverage
+                                            and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
+                            direct_empty = (method_name == 'food_acquired'
+                                            and successful_empty and origin == 'memory'
+                                            and getattr(getter, '__func__', None) is Wave.food_acquired
+                                            and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                         else:
                             wave_result = getter()
                         completed = successful_empty or (
@@ -7584,7 +7693,7 @@ class Country:
                         # GH #1281 (ledger §4): a declared wave's config or
                         # hook failure is not absence. Stop before concat can
                         # cache the remaining waves under the current hash.
-                        raise RuntimeError(
+                        raise DeclaredWaveConfigError(
                             f"{self.name}/{w}: declared table {method_name!r} "
                             f"failed with KeyError: {error}. Check this wave's "
                             "configuration and source columns."
@@ -7595,7 +7704,12 @@ class Country:
 
                 # _parallel_waves keeps this second payload opaque. Proof is
                 # per invocation, not a worker-local mutable closure or attrs.
-                return wave_has_table, (wave_result, successful_empty, completed)
+                # The ordinary #1292 triple remains the unmarked result.
+                # YAML path ownership is weaker than a direct food zero.
+                outcome = (wave_result, successful_empty, completed)
+                if direct_empty:
+                    return wave_has_table, (*outcome, 'direct-food-empty')
+                return wave_has_table, (*outcome, 'yaml') if primary_yaml else outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
             # distinct make target (waves sharing a folder build serially in
@@ -7618,6 +7732,7 @@ class Country:
             results = {}
             empty_witnesses = []
             barren_outcomes = []
+            only_yaml_wave_attempts = True
             for w in waves:
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
@@ -7628,7 +7743,7 @@ class Country:
                         prebuilt[w], country=self.name, table=method_name)
                 else:
                     wave_has_table, outcome = build_wave(w)
-                wave_result, successful_empty, completed = outcome
+                wave_result, successful_empty, completed, *producer = outcome
 
                 # GH #1590: legacy fallbacks can all name the SAME country
                 # output. Run them only here, after primary workers have all
@@ -7640,6 +7755,8 @@ class Country:
                     or (isinstance(wave_result, pd.DataFrame) and wave_result.empty)
                 )
 
+                if wave_has_table and (use_legacy or not producer):
+                    only_yaml_wave_attempts = False
                 if use_legacy:
                     wave_result, completed = run_make_target(
                         method_name, wave=w, _with_output=True)
@@ -7690,6 +7807,8 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
+                if producer == ['direct-food-empty'] and _typed_food_acquired_empty(wave_result, scheme_entry):
+                    direct_food_empty.append(w)
                 if wave_result is None and not wave_has_table:
                     continue
                 if isinstance(wave_result, pd.DataFrame) and wave_result.empty:
@@ -7714,9 +7833,12 @@ class Country:
                 non_empty_df = {k: df for k, df in results.items() if not df.empty}
                 if not non_empty_df:
                     return result(pd.DataFrame())
+                provenance = _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None
                 if len(non_empty_df) > 1:
-                    return result(safe_concat_dataframe_dict(non_empty_df))
-                return result(pd.concat(non_empty_df.values(), axis=0, sort=False))
+                    return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
+                                  provenance=provenance)
+                return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
+                              direct_empty=direct_food_empty, provenance=provenance)
 
             if (empty_witnesses and all(barren_outcomes) and requested_wave_set
                     and requested_wave_set < {str(w) for w in self.waves}
@@ -7729,7 +7851,7 @@ class Country:
                 # checks it. Never fabricate declared payload columns here.
                 witness = pd.concat(empty_witnesses, axis=0, sort=False)
                 witness.attrs[_CONSTRUCTED_EMPTY_ATTR] = True
-                return result(witness)
+                return result(witness, direct_empty=direct_food_empty)
 
             # GH #1039 (red team r1): the make backend came here because
             # `_has_country_builder` found NO country-level rule or script, so
@@ -7759,15 +7881,37 @@ class Country:
             # the country script) or has one and must actually run the recipe.
             # Gated by the caller: see `evict_country_cache` in
             # `load_dataframe_with_dvc`.
-            if evict_country_cache:
-                self._evict_stale_country_cache(method_name)
-
-            if _with_coverage:
-                country_fallback, produced = run_make_target(
-                    method_name, wave=None, _with_output=True)
+            declared_scripts = (self.resources or {}).get("Country Fallback Scripts")
+            use_owned_script = (_with_coverage and isinstance(declared_scripts, list)
+                                and method_name in declared_scripts)
+            if use_owned_script:
+                try:
+                    # A lookup for the whole request is all-or-none, so it
+                    # can miss a configured stage for only some of its waves.
+                    use_owned_script = not any(self._resolve_materialize_stages(method_name, [w])
+                                               for w in dict.fromkeys(waves))
+                except Exception:
+                    use_owned_script = False  # uncertain stage route: keep legacy fallback
+            fallback_provenance = None
+            if use_owned_script:
+                # An author declares this independent producer, not just
+                # the existence of a script or a plausible Make graph.
+                # The parent is the only publisher of the selected live file.
+                country_fallback, owned_provenance = run_owned_country_script(method_name)
+                # Ownership of this child result cannot fence an earlier
+                # opaque Wave fallback that may have written the live name.
+                if only_yaml_wave_attempts:
+                    fallback_provenance = owned_provenance
+                produced = True
             else:
-                country_fallback = run_make_target(method_name, wave=None)
-                produced = True  # this caller does not publish coverage
+                if evict_country_cache:
+                    self._evict_stale_country_cache(method_name)
+                if _with_coverage:
+                    country_fallback, produced = run_make_target(
+                        method_name, wave=None, _with_output=True)
+                else:
+                    country_fallback = run_make_target(method_name, wave=None)
+                    produced = True  # this caller does not publish coverage
             # A country builder that produced an output remains responsible
             # for its whole request. Its internal concatenation is opaque
             # here (GH1287/1292); never infer completion from observed t.
@@ -7779,8 +7923,8 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    return country_fallback, None
-                return result(country_fallback, waves)
+                    return country_fallback, None, [], None
+                return result(country_fallback, waves, provenance=fallback_provenance)
 
             raise _rebuild_failure_error(self.name, method_name)
 
@@ -7877,7 +8021,10 @@ class Country:
             # own method, excluded from the build fingerprint (GH #908): it
             # decides WHETHER to serve the parquet, never what a build writes.
             cached_df, covered, miss_reason = (recovery_miss if recovery_miss is not None
-                else self._read_l2_country_cache(method_name, cache_path, waves))
+                else self._read_l2_country_cache(
+                    method_name, cache_path, waves,
+                    **({'_food_empty_evidence': _food_empty_evidence}
+                       if _food_empty_evidence is not None else {})))
             if miss_reason is None:
                 return cached_df
             # A coverage-short or bypassed cache may hold valid other-wave
@@ -7916,8 +8063,9 @@ class Country:
             # A declared sibling can change after the producer consumed it
             # but before the parent stamps its output. Never stamp the new
             # hash on values built against the old declared inputs.
+            has_declared_dependencies = method_name in self._country_cache_dependencies
             started_hash = (self._table_cache_hash(method_name, build_waves)
-                            if method_name in self._country_cache_dependencies else None)
+                            if has_declared_dependencies else None)
 
             def publication_hash():
                 current = self._table_cache_hash(method_name, build_waves)
@@ -7945,40 +8093,118 @@ class Country:
                 {str(w) for w in build_waves} >= {str(w) for w in self.waves}
             )
 
+            ordinary_started_hash = None
+            ordinary_started = False
+
+            def load_ordinary_waves():
+                nonlocal ordinary_started, ordinary_started_hash
+                if not ordinary_started:
+                    # Keep the first observed generation if a failed Repo
+                    # attempt continues through manual wave aggregation.
+                    ordinary_started_hash = (
+                        started_hash if has_declared_dependencies
+                        else self._table_cache_hash(method_name, build_waves)
+                    )
+                    ordinary_started = True
+                return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
+                                       _with_coverage=True)
+
+            def ordinary_publication_hash():
+                if started_hash is not None:
+                    # Retain the earlier opted-in sibling guard and error.
+                    return publication_hash()
+                if ordinary_started_hash is None:
+                    raise CountryInputGenerationError(
+                        f"{self.name}/{method_name}: no starting inputs fingerprint "
+                        "for the ordinary Country build; refusing to publish its cache")
+                if self._table_cache_hash(method_name, build_waves) != ordinary_started_hash:
+                    raise CountryInputGenerationError(
+                        f"{self.name}/{method_name}: inputs changed during the ordinary Country build; "
+                        "refusing to publish its cache")
+                return ordinary_started_hash
+
+            def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, *, manual=False):
+                # Do not promote a configured stage, any dropped build, or a
+                # legacy/opaque Wave hit into positive direct-source proof.
+                receipt = None
+                build_drops = _stampable_build_drops(self.name, method_name)
+                if direct_empty and not build_drops:
+                    try:
+                        has_stage = any(self._resolve_materialize_stages(method_name, [w])
+                                        for w in build_waves)
+                    except Exception:
+                        has_stage = True  # unknown producer: retain ordinary behavior
+                    if not has_stage:
+                        # Public requests preserve duplicates. This receipt is
+                        # a set of producer-owned labels, not ordered coverage.
+                        receipt = list(dict.fromkeys(direct_empty))
+                if _is_constructed_empty(df):
+                    if (_food_empty_evidence is not None and receipt
+                            and _food_empty_evidence.requested <= set(receipt)):
+                        if _no_cache():
+                            # No-cache bypassed the Wave generation check.
+                            ordinary_publication_hash()
+                        _food_empty_evidence.frame = df
+                    return df  # the constructed all-zero result is never stamped
+                if isinstance(df, pd.DataFrame):
+                    df = _enforce_rejected_column_spellings(df)
+                    if completed_waves is None:
+                        return self._restrict_to_waves(df, waves)
+                    cache_path.parent.mkdir(parents=True, exist_ok=True)
+                    checked_hash = ordinary_publication_hash()
+                    options = {}
+                    if receipt:
+                        options['_food_acquired_direct_empty_waves'] = receipt
+                    publication = None
+                    cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
+                                   or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE)
+                    if cooperative and not stage_owned and not _no_cache():
+                        from . import _country_publication as guarded
+                        if guarded.supports_cooperative_publication():
+                            def promote(candidate, target):
+                                nonlocal publication
+                                publication = guarded.publish(
+                                    candidate, target, admission=guarded.Generation(checked_hash),
+                                    current_hash=ordinary_publication_hash,
+                                    completed_waves=completed_waves, declared_waves=self.waves)
+                            options['_publish_prepared_country'] = promote
+                    to_parquet(df, cache_path,
+                               cache_hash=checked_hash,
+                               grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
+                               cache_waves=completed_waves,
+                               datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
+                               build_drops=build_drops, **options)
+                    if publication in (None, 'published'):
+                        _mark_degraded_written((self.name, method_name), build_drops)
+                    if publication in ('kept', 'unavailable'):
+                        logger.debug(f"Country cache publication {publication}: {method_name} at {cache_path}")
+                    elif manual:
+                        logger.debug(f"v0.7.0 cache write (DVC fallback): {method_name} to {cache_path}")
+                    else:
+                        logger.debug(f"Writing {method_name} to cache {cache_path}")
+                    df = self._restrict_to_waves(df, waves)
+                    if (_food_empty_evidence is not None and receipt
+                            and _food_empty_evidence.requested <= set(receipt)
+                            and _typed_food_acquired_empty(df, scheme_entry)):
+                        _food_empty_evidence.frame = df
+                return df
+
             dvc_root = self.file_path.parent
+            stage_owned = False
 
             repo: Repo | None = None
             try:
                 with _working_directory(dvc_root):
                     repo = Repo(str(dvc_root))
 
+                    # A failed stage inventory is not proof of ordinary ownership.
+                    stage_owned = True
                     stage_infos = self._resolve_materialize_stages(method_name, build_waves)
+                    stage_owned = bool(stage_infos)
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
-                        df, completed_waves = load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                                              _with_coverage=True)
-                        if _is_constructed_empty(df):
-                            # GH #1218 / #1221 follow-up: absence of the
-                            # REQUESTED waves, constructed -- it must not be
-                            # stamped with the union coverage of build_waves.
-                            return df
-                        if isinstance(df, pd.DataFrame):
-                            df = _enforce_rejected_column_spellings(df)
-                            if completed_waves is None:
-                                return self._restrict_to_waves(df, waves)
-                            cache_path.parent.mkdir(parents=True, exist_ok=True)
-                            build_drops = _stampable_build_drops(self.name, method_name)
-                            to_parquet(df, cache_path,
-                                       cache_hash=publication_hash(),
-                                       grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
-                                       cache_waves=completed_waves,
-                                       datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
-                                       build_drops=build_drops)
-                            _mark_degraded_written((self.name, method_name), build_drops)
-                            logger.debug(f"Writing {method_name} to cache {cache_path}")
-                            df = self._restrict_to_waves(df, waves)
-                        return df
+                        return finish_ordinary_waves(*load_ordinary_waves())
 
                     deduped_infos: list[StageInfo] = []
                     seen_refs: set[str] = set()
@@ -8327,28 +8553,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                df, completed_waves = load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                                      _with_coverage=True)
-                if _is_constructed_empty(df):
-                    return df  # never cached; see the no-stage write above
-                if isinstance(df, pd.DataFrame):
-                    df = _enforce_rejected_column_spellings(df)
-                    if completed_waves is None:
-                        return self._restrict_to_waves(df, waves)
-                    cache_path.parent.mkdir(parents=True, exist_ok=True)
-                    build_drops = _stampable_build_drops(self.name, method_name)
-                    to_parquet(df, cache_path,
-                               cache_hash=publication_hash(),
-                               grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
-                               cache_waves=completed_waves,
-                               datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
-                               build_drops=build_drops)
-                    _mark_degraded_written((self.name, method_name), build_drops)
-                    logger.debug(
-                        f"v0.7.0 cache write (DVC fallback): {method_name} to {cache_path}"
-                    )
-                    df = self._restrict_to_waves(df, waves)
-                return df
+                return finish_ordinary_waves(*load_ordinary_waves(), manual=True)
             finally:
                 if repo is not None:
                     repo.close()
@@ -8591,7 +8796,12 @@ class Country:
                 # the issues tracker before the exception propagates.
                 _log_issue(self.name, method_name, waves, error)
                 raise
-        return finish_frame(df)
+        final = finish_frame(df)
+        if _food_empty_evidence is not None:
+            _food_empty_evidence.frame = (
+                final if (_food_empty_evidence.frame is df
+                          and _typed_food_acquired_empty(final, scheme_entry)) else None)
+        return final
 
     def _compute_panel_ids(self) -> None:
         """
@@ -9023,13 +9233,22 @@ class Country:
                     no_source = (subset_kg
                                  and self._proven_absent('food_acquired', waves))
                     derived = None
+                    proved_empty = False
                     try:
                         if subset_kg and not no_source:
                             with _read_audit_waves('food_acquired', waves):
                                 fa = self._aggregate_wave_data(None, 'food_acquired')
+                        elif (name == 'food_expenditures' and waves
+                              and set(waves) < set(self.waves)
+                              and not getattr(self, 'assume_cache_fresh', False)
+                              and os.getenv('LSMS_BUILD_BACKEND', 'dvc').lower() == 'dvc'):
+                            evidence = _FoodAcquiredEmptyEvidence(frozenset(waves))
+                            fa = self._aggregate_wave_data(waves, 'food_acquired',
+                                                           _food_empty_evidence=evidence)
+                            proved_empty = evidence.frame is fa and fa is not None
                         else:
                             fa = self._aggregate_wave_data(waves, 'food_acquired')
-                        if isinstance(fa, pd.DataFrame) and (no_source or not fa.empty):
+                        if isinstance(fa, pd.DataFrame) and (no_source or proved_empty or not fa.empty):
                             derived = transform_fn(fa, **transform_kwargs)
                             scheme_entry = self._materialization_entry(name)
                             derived = self._finalize_result(derived, scheme_entry, name,

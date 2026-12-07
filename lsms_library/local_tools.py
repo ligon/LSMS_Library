@@ -3596,6 +3596,7 @@ _DATETIME_AUDIT_KEY = b"lsms_datetime_audit"
 # whose drops cost a REQUIRED column ``degraded``.  See
 # ``country._degraded_cache_verdict``.
 _BUILD_DROPS_KEY = b"lsms_build_drops"
+_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY = b"lsms_food_acquired_direct_empty_waves_v1"
 
 # Extensions treated as survey source data when scanning script-path
 # tables for literal file references.
@@ -3715,7 +3716,8 @@ def _publish_parquet(tmp: Path, fn: Path) -> None:
     os.replace(tmp, fn)
 
 
-def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False,
+                        publish_prepared=None) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3723,7 +3725,12 @@ def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> 
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        if capture_wave_result:
+        if publish_prepared is not None:
+            # The qualified publisher sees only complete, private serialized bytes.
+            # It may keep the incumbent and leave our candidate unpromoted.
+            publish_prepared(tmp, fn)
+            tmp.unlink(missing_ok=True)
+        elif capture_wave_result:
             _publish_parquet(tmp, fn)
         else:
             os.replace(tmp, fn)
@@ -3778,6 +3785,16 @@ class _CountryCacheFooter:
     def _country_coverage_manifest(self):
         waves = self._country_metadata_list(_CACHE_WAVES_KEY)
         return None if waves is None else [str(w) for w in waves]
+
+    def _country_food_acquired_direct_empty_waves(self):
+        try:
+            waves = self._country_metadata_list(_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY)
+        except UnicodeDecodeError:
+            return frozenset()
+        if (not waves or not all(isinstance(w, str) and w for w in waves)
+                or len(set(waves)) != len(waves)):
+            return frozenset()
+        return frozenset(waves)
 
     def _country_dropped_builds(self):
         return [d for d in self._country_metadata_list(_BUILD_DROPS_KEY) or () if isinstance(d, dict)] or None
@@ -4033,7 +4050,31 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         return False
 
 
-def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None) -> pd.DataFrame:
+_COUNTRY_SCRIPT_MARKER = b"# LSMS_COUNTRY_FALLBACK: owned-output-v1"
+_COUNTRY_SCRIPT_OUTPUT = "--lsms-country-script-output"
+_COUNTRY_SCRIPT_PREFIX = ".lsms-country-script-"
+
+
+def country_script_output(canonical: str, argv: list[str]) -> str:
+    """A standalone country compiler's explicit parent-owned output slot.
+
+    A normal direct or Make invocation still writes the usual relative path
+    through to_parquet. Only the selected producer receives this argument.
+    """
+    if argv[1:2] != [_COUNTRY_SCRIPT_OUTPUT]:
+        return canonical
+    if len(argv) != 3:
+        raise ValueError(f"{_COUNTRY_SCRIPT_OUTPUT} requires exactly one destination")
+    selected = Path(argv[2])
+    if (not selected.is_absolute() or selected.name != Path(canonical).name
+            or not selected.parent.name.startswith(_COUNTRY_SCRIPT_PREFIX)):
+        raise ValueError(f"Invalid {_COUNTRY_SCRIPT_OUTPUT} destination")
+    return argv[2]
+
+
+def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
+               *, _food_acquired_direct_empty_waves: list[str] | None = None,
+               _publish_prepared_country=None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4127,7 +4168,8 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         df = all
 
     fn = Path(fn)
-    if cache_hash is not None or grain_audit or cache_waves is not None or datetime_audit or build_drops:
+    if (cache_hash is not None or grain_audit or cache_waves is not None
+            or datetime_audit or build_drops or _food_acquired_direct_empty_waves):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
@@ -4148,9 +4190,15 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if _food_acquired_direct_empty_waves:
+            # Only the ordinary Country wave publisher supplies this receipt.
+            md[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY] = json.dumps(
+                _food_acquired_direct_empty_waves).encode()
         table = table.replace_schema_metadata(md)
         # A metadata rewrite of an old cache is not a producer handoff.
-        _atomic_write_table(table, fn, capture_wave_result=True)
+        _atomic_write_table(table, fn, capture_wave_result=True,
+                            **({'publish_prepared': _publish_prepared_country}
+                               if _publish_prepared_country is not None else {}))
     else:
         tmp = _tmp_sibling(fn)
         try:
