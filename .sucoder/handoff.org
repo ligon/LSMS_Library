@@ -911,6 +911,20 @@ Stock defaults unchanged. Exact v02 household purchase bytes and visit-specific 
 =isa-1577-decoded-option.pqKHDFoU/= has 95 focused passes and unchanged 699 Wave + 170 Country keys. Existing four-value policy stays active until decision.
 No hosted CI or PR changes this turn. Full receipts and blockers tracked in the current =campaign.org=.
 
+** 2026-12-07 08:14 UTC -- exact W5 originals and both cards, numeric Malawi Panel witness
+
+The first protected batch is still #1922 blocked on 09315f697 / 1123ff278, with no further protected authority or run.
+Current =isa-decisions-0814.M1I0g1dS/NEXT-DECISIONS.org= and the 80-path =isa-post-landing-w11.3mctBHdK/DISPOSITIONS.org= preserve that boundary. Burkina exact signed-in v02 archive is still missing.
+
+Nigeria #1903 exact v02 PP/PH purchases were found in the project DVC v3 layout, MD5/size authenticated and staged privately, not from v03.
+=stage.path= in =nigeria-1903-dvc-stage.rQ4vMUH8/= points to disposable node-local storage; use exact project remote pins if it must be recreated.
+Own-visit household and both community header cards are authenticated, no respondent data decoded. Actual package support and like price basis are unmeasured.
+Next qualify the private eight-field C2 stock serving seam on generated data without padding, and exact geography/key metadata before any paired run. See =nigeria-1903-w5-independent-projection.EkeDxCQk/=.
+
+Malawi #1724 confirms all 22 retained G49 have positive parallel ag_d20__49 while 2,781 other D plots with G have zero.
+At the reported positive ordinal the literal published field is blank/nonpositive. This is numeric evidence, not an original-rank or either write-in crosswalk.
+=malawi-1724-panel49-aux-terminal.SpnNV5xh/= and both updated OPEN trackers are in the campaign. Keep the text decision and protected P/Q separate.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
