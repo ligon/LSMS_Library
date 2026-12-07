@@ -1957,6 +1957,22 @@ Specialist and merge reviewer active, next receive terminal exact receipts and r
 Hosted development still =881d9bb0d07ea0af1f80825422c20930fcfe8063=, no open development PR.
 No hosted product/CI, frozen 77 untouched, and full eight-country goal active.
 
+** 2026-12-07 20:11 UTC -- #1831 housing positive fix sealed, mixed-visit followup delegated
+
+Exact standalone =2a763232e16e514e3db32f81ee0a20b16746b875= tree =2845c9bc11f9a68febfb5eb6a4cb66afe9b866b6= is independently accepted for cooperative invocation-owned positive Wave coverage only.
+Author terminal packet =isa-1831-owned-housing-author.DLK0Slu4/= seal =57696c0561d911ed15c389b443d8a7bbbdb5b7a8938fcc8f28c47b8bf757b32a= verified 59 files. All 11 generated integration arms and 20 focused tests passed. The separate inherited missing-W2 strict Make check timed out and is not counted.
+Independent terminal addendum =isa-1831-owned-housing-independent-terminal.Ob5qSOCv/= seal =76714b3bbf3b058b11af92346f18e7f7f09196630b9cdbbdcfd75ba16702054f= links standalone acceptance to the remaining broad failure.
+
+Private optional 151 =666ba5b0159c89eb781f215fb4793c83afdba69e= tree =24935fb583fb76b5c178dede93c98c9f4e51f553=. Its sole change above exact merge =afc400ef8b3d2593429ff6e14340ff6f7b86f523= is one Make digest token, justified by the earlier five-leaf and six-command graph audit. The merge's ordered parents are optional 149 =904c33909761e6b3f62fee65e6ac7842adefdcf4= and exact standalone =2a763232e=.
+Root packet =isa-optional-151-housing-rebound.bRYxLVdm/= verified 33 files, seal =1a142ea510ab069362ba67d2ce51c320bf29a3d403b4bf7ec95f1c02c317f851=, two-parent thin bundle =b1efa9ba3171ddc8368b56274d14ad30c6384cf984cb97a1a401a33cd3b29589= independently recovered and diff/connectedness checked.
+Full logical registry with positive W1/W2 PH under initialized Repo/no stages exercised real guarded compiler in both processes, both returned correct rows and the slower narrow writer retained the same wider file. Subsequent warm read ran neither a leaf nor Make. Reduced two-label unbound control ran legacy Make and shrank two to one, not a matched A/B.
+Metadata-only like-projection 149/151 arms have 38 countries and 10,303 Data sidecar paths each, zero errors. Projected 149 hashes are byte-identical to the former complete archive arm, despite a different non-Data sidecar inventory. All 559 Country, 2,315 Wave-grid (1,336 declared), and 45 framework keys change against exact 149. No cache-file or actual rebuild count.
+
+On exact 151, real generated all-ten mixed opposite-visit coverage still runs ordinary Make and shrinks the same-key manifest 10 to 2 after both calls return correct rows. Root RED =isa-1831-housing-mixed-ten-red.N0XtNaKf/= seal =31b1144a59bcea1ee13c0cc0a5c9c04bd179afc8b4aec051442cdbff4425958e=. Additive tracker readback =tracker-1831-housing-owned-rebound.LJL4hS16/= seal =8bf3b5630352f338f4c701bd37bbf2c72524e17d1d945f2cf324d34f10044cb6= confirms OPEN.
+Nigeria specialist asked to baseline and fix the mixed residual privately on exact 2a763232e using artifact-derived empty sibling proof, not inferring from missing rows or unfamiliar cache provenance. Preserve prior controls. No hosted merge or CI, frozen 77 unchanged, goal active.
+
+Cache-network question. Healthy warm Country parquet reads and hits on local L1 DVC blobs are local. Existing stock exceptions are first-import authentication when no configured reader file is present, S3 fetch on local-blob miss, and an existing one-per-process degraded-cache heal probe for previously unavailable sources which can use the same S3 route. World Bank validation/download is an existing access/fallback path, not the warm parquet reader. The current Nigeria patch adds local Python leaf and GNU Make version subprocess calls, no network client. Generated replays use no-network namespaces and no provider or resident cache access, and stock acquisition wasn't exercised. Earlier harness report did not identify a triggering call. Routine direct reads of the project's own cache remain in scope.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
