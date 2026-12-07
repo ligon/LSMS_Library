@@ -586,6 +586,12 @@ Private exact frozen combined rehearsal =baa9c43a4cd6930db86e73aed592f3bde65433c
 
 Exact combined =baa9c43a4=/=263fdcfc= source-free check now terminal 29 passed, 13 warnings in 43.63s. Tests are both countries' actual synthetic warm Country/Feature fixtures and the no-v schema guard. Offline, pinned import, separate private roots, tracked-clean. Scope only synthetic, not the independent native reviews or the protected test gate. In the same rehearsal directory, =source-free-combined-tests.json= SHA =f4e6f1a969efcba3f6e3988ea3caff297e02872c25c407a308a07b3247ec8421= and exact log SHA =d1f7bd8084fbcea79b756db9e2cfe1ac230c62407983f3892312da8c5c2c64c0=.
 
+** 2026-12-07 00:42 UTC -- tracker scope corrections, no protected action
+
+Updated #1840 to reflect the December 1 ruling and exact accepted private =34f337ac= public W4 opt-in evidence (380,018 rows). New title is about landing, no longer deciding whether to build it. #1696 now includes terminal held Burkina native public Sample and dtype qualifications, not the default route or 6277. #1045 records the exact Uganda W13 internal month step, not later phases or time-of-day. Titles of #1696 and #1045 are unchanged. All three OPEN and exact previous bodies retained. Readbacks =tracker-1840-1696-1045-verified.9f4ettSA/= SHA-256 in issue order =f997d7cb73766a0ea788bb4084a86f30ec318942a94395b0ead2533fe30735f8=, =70d79aec6fd51dc362df6922cd620b3fc149716ba02a34179c5d38ca2a28307a= and =4d1997b517798369c33825570e1b405ecafb1cfb90667b2a9d06b00d85816dff=.
+
+The conditional split of post-landing issue actions is documented in =isa-post-landing-dispositions-20261207.org= SHA =444ffb1d4c5e12863cb1a6b9e66483c682d97bdb1a3b52554102b5533c51aa07=. #1724/#1226/#1696/#449 first-gate slices remain partial. #1923 and #1840 can close only after independently verified protected landing of their exact scopes. No automatic closures or new approval. First hosted #1922 remains exact =3130f9e/1123ff27= OPEN/BLOCKED; the two independent #1710 native reviewers remain active with previously declared scope. No hosted CI, merge, changes to a PR or production publication this checkpoint.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
