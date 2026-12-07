@@ -450,6 +450,33 @@ code 50 directly names =Cowpea (Khobwe)=. Neither D text nor the legacy
 unit-text recodes are used. No conversion, sampling-weight, or historical
 crop decisions follow from this coverage.
 
+* 2026-12-06 -- 2024-25 perennial harvest and sales (GH #1724)
+
+The 2026-12-02 ruling adds Modules P and Q without changing rainy G and I or adding dry-season coverage.
+P and Q follow the same IHS6-first interview ownership as G and I.
+P names its crop =ag_p0c= in the IHS6 cross-section and =crop_code= in IHPS, while both Q sources use =crop_code=.
+Published marginal missing counts do not identify which answers fall on the same row.
+A coded P harvest without a usable plot keeps =unknown_plot=, while an amount without a crop code fails rather than acquiring a guessed crop.
+
+The held v01 P sources repeat 177 household-plot-crop keys (164 cross-sectional and 13 panel) with no identical full rows.
+Nineteen groups differ in recovered unit, and =ag_p0_crops= is not unique within the repeated keys in either half.
+The native review found 237 excess lines at the canonical grain and four positive Q records with one P plot and several P lines in the sale's recovered unit.
+These counts come from the independent aggregate review of =8a274b4f0947=, which stopped at the previous P uniqueness guard before writing.
+As in older waves, every admitted P line contributes to one row per full canonical key, including plot, =reported:P:<original code>=, recovered unit and condition.
+The quantities of same-key lines are summed, with an all-blank group left blank and a recorded zero retained, and dates keep the first nonmissing response.
+Neither the native crop key nor the whole row is used to deduplicate the reported lines.
+
+P harvest has no reported shelled/unshelled state for the ladder, and its Fresh/Dry answer is not one.
+After P lines are consolidated, each compatible same-unit Q sale attaches once through =sale-basis-unknown-wildcard= on the single known P plot, using Q's own state.
+A blank sale quantity or value stays blank under this attachment, while an explicit zero stays zero.
+The rule does not add the separate different-unit fallback to modern Q, and a Q sale that cannot attach stays on its own Farm-level row.
+P and Q recover only the existing exact code-13 unit-text matches from their own =ag_p09b_oth= and =ag_q02b_oth= respectively.
+Both the unit and its specify-text column must be present in each P and Q source, even when their cells are blank.
+On admitted P and Q observations, a reported code outside the unit map fails before matching and is not treated as a blank answer.
+Two genuinely blank unit cells retain the older wildcard behavior.
+Do not infer crop identity from specify text, infer a season, or use later IHPS release metadata as proof of the held v01 source contents.
+See =.coder/ledger/1724-malawi-2024-perennial-reconstruction.md= for the held sources and verification scope.
+
 * 2026-11-13 -- plot_inputs: the six all-null native Module H columns dropped (GH #1712)
 
 GH #1190's carrier copied every native =ag_h*= column of the H file onto the acquisition

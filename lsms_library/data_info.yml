@@ -107,6 +107,10 @@ Index Info:
     food_acquired: (t, v, i, j, u, s)
     interview_date: (t, v, i, visit)
     shocks: (t, i, Shock)
+    # GH #449: GPS-derived covariates keep their interviewed geovar grain.
+    # Survey cluster linkage is a separate explicit join to sample().
+    household_geovariables: (t, i)
+    plot_geovariables: (t, i, plot_id)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -438,6 +442,57 @@ Join v from sample:
 # runtime maps to the canonical form.  The canonical values are simply
 # spellings.keys().
 Columns:
+  household_geovariables:
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name. Identifies a source row even when all covariates are missing.
+    DistanceToMajorRoad:
+      type: float
+      note: Kilometres to the nearest major road.
+    DistanceToPopulationCentreOver20000:
+      type: float
+      note: Kilometres to the nearest population centre over 20,000.
+    DistanceToMarket:
+      type: float
+      optional: true
+      note: Kilometres to the nearest market (Tanzania W1).
+    DistanceToAgriculturalMarket:
+      type: float
+      optional: true
+      note: Kilometres to the nearest agricultural market (Tanzania W2 and W3).
+    DistanceToBorderCrossing:
+      type: float
+      note: Kilometres to the nearest border crossing.
+    DistanceToDistrictHeadquarters:
+      type: float
+      note: Kilometres to the headquarters of the district of residence.
+    HouseholdElevation:
+      type: float
+      note: Source elevation in metres.
+    HouseholdSlope:
+      type: float
+      note: Source slope in percent, not degrees.
+  plot_geovariables:
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name, retained even on observations with missing measurements.
+    PlotDistanceToHousehold:
+      type: float
+      note: Plot-to-household distance in kilometres.
+    PlotSlope:
+      type: float
+      optional: true
+      note: Source plot slope in percent, not degrees.
+    PlotElevation:
+      type: float
+      optional: true
+      note: Source plot elevation in metres.
+    PlotWetnessIndex:
+      type: float
+      optional: true
+      note: Source potential wetness index, dimensionless.
   household_roster:
     # Kinship decomposition (Kroeber 1909; Romney & D'Andrade 1964).
     # Sex x Generation x Distance x Affinity recovers all conventional

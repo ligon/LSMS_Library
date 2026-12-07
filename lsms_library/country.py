@@ -615,6 +615,63 @@ def _split_labels_arg(labels) -> tuple:
         f"{{target: variant}} dict; got {type(labels).__name__}")
 
 
+def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
+    """Keep distinct Mali 2018-19 products in a non-Preferred j view (#1226).
+
+    Ledger 1226 section 4: the product code discriminates the whole optional
+    item group, not just rows with otherwise-identical observation keys.
+    Only replace variety, by position. In particular obs is the recorded
+    quote-slot coordinate and cannot be used to repair the collision.
+    """
+    index = df.index
+    s05 = index.get_level_values('t').isin(['2018-19'])
+    if not s05.any():
+        return df
+
+    rows = np.flatnonzero(s05)
+    j = pd.Series(index.get_level_values('j')[rows])
+    variety = pd.Series(index.get_level_values('variety')[rows], dtype='string')
+    if 'SourceProductCode' in df:
+        provenance = df['SourceProductCode'].iloc[rows].reset_index(drop=True).astype('string')
+    else:
+        provenance = pd.Series(pd.NA, index=variety.index, dtype='string')
+
+    # Old s05 files have no provenance column but always use the native code
+    # as variety. A new sentinel with no provenance cannot identify a product.
+    product = provenance.fillna(variety)
+    disagrees = provenance.notna() & variety.ne('unknown_variety') & variety.ne(product)
+    if (j.isna().any() or not product.str.fullmatch(r'-?[0-9]+', na=False).all()
+            or variety.isna().any() or disagrees.any()):
+        raise ValueError('Mali 2018-19 community_prices: invalid native product provenance')
+
+    multiple = product.groupby(j, sort=False).transform('nunique').gt(1)
+    changed = multiple & variety.ne(product)
+    if changed.any():
+        var_pos = index.names.index('variety')
+        labels = index.levels[var_pos]
+        replacements = pd.Index(product[changed])
+        if isinstance(labels, pd.CategoricalIndex):
+            # A restored index can carry only the Preferred sentinel as a
+            # category. Casting before extending would turn new codes into NA.
+            categories = replacements[~replacements.isin(labels.categories)].unique()
+            labels = labels.add_categories(categories)
+        added = replacements[~replacements.isin(labels)].unique()
+        labels = labels.append(pd.Index(added, dtype=labels.dtype))
+        positions = labels.get_indexer(replacements)
+        if (positions < 0).any():
+            raise ValueError('Mali 2018-19 community_prices: unrepresentable product varieties')
+        codes = np.asarray(index.codes[var_pos], dtype=np.intp).copy()
+        codes[rows[changed.to_numpy(dtype=bool)]] = positions
+        index = index.set_levels(labels, level='variety').set_codes(codes, level='variety')
+    if not index[s05].is_unique:
+        raise ValueError('Mali 2018-19 community_prices: duplicate optional observation keys')
+    if index is df.index:
+        return df
+    result = df.copy(deep=False)
+    result.index = index
+    return result
+
+
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True) -> dict:
@@ -3027,7 +3084,14 @@ class Country:
             )
             assume_cache_fresh = True
         self.assume_cache_fresh = assume_cache_fresh
-        scheme_map = self.resources.get("Data Scheme") if isinstance(self.resources, dict) else {}
+        resources = self.resources
+        if not isinstance(resources, dict):
+            resources = {}
+        scheme_map = resources.get("Data Scheme")
+        # An opt-in comes from the scheme already loaded here. Wave lookup
+        # must not add a resources lookup to module or directory resolution.
+        logical_table_waves = resources.get("Logical Table Waves")
+        self._has_logical_table_waves = isinstance(logical_table_waves, dict) and bool(logical_table_waves)
         has_panel_ids = isinstance(scheme_map, dict) and "panel_ids" in scheme_map
         if preload_panel_ids and has_panel_ids:
             logger.info(f"Preloading panel_ids for {self.name}...")
@@ -3583,6 +3647,9 @@ class Country:
         # Ensure the year is one of the available waves
         if year in self.waves:
             wave_folder = self.wave_folder_map.get(year, year)
+            if self.__dict__.get('_has_logical_table_waves'):
+                from ._logical_waves import LogicalTableWave
+                return LogicalTableWave(year, wave_folder, self)
             return Wave(year, wave_folder, self)
         else:
             raise KeyError(f"{year} is not a valid wave for {self.name}")
@@ -9088,6 +9155,18 @@ class Country:
                             and 'j' in (value.index.names or [])):
                         reagg = name in {'food_expenditures', 'food_quantities'}
                         value = self._relabel_j(value, j_labels, reaggregate=reagg)
+                        if name == 'community_prices' and self.name == 'Mali':
+                            # An all-wave parquet also has the s05-only column
+                            # on older rows, where it is entirely missing.
+                            # Keep historical subset reads independent of cache
+                            # coverage, without changing the stored parquet.
+                            if (waves is not None and '2018-19' not in waves
+                                    and 'SourceProductCode' in value
+                                    and value['SourceProductCode'].isna().all()):
+                                value = value.drop(columns='SourceProductCode')
+                            if (j_labels is not None
+                                    and j_labels.removesuffix(' Label') != 'Preferred'):
+                                value = _preserve_mali_s05_variety(value)
                     if market is not None and isinstance(value, pd.DataFrame) and not value.empty:
                         value = self._add_market_index(value, column=market, table=name)
                     if numeraire is not None and isinstance(value, pd.DataFrame) and not value.empty:

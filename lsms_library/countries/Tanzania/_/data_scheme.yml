@@ -1,5 +1,10 @@
 Country: Tanzania
 
+# These scripts share a physical folder with R4, where no geo module exists.
+Logical Table Waves:
+  household_geovariables: ['2008-09', '2010-11', '2012-13']
+  plot_geovariables: ['2008-09', '2010-11', '2012-13']
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -8,6 +13,41 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  household_geovariables:
+    # Named original WB releases only. No coordinates or sample v.
+    index: (t, i)
+    SourceMember: str
+    DistanceToMajorRoad: float
+    DistanceToPopulationCentreOver20000: float
+    DistanceToMarket:
+      type: float
+      optional: true  # W1 only
+    DistanceToAgriculturalMarket:
+      type: float
+      optional: true  # W2/W3 only
+    DistanceToBorderCrossing: float
+    DistanceToDistrictHeadquarters: float
+    HouseholdElevation: float
+    HouseholdSlope: float
+    materialize: make
+
+  plot_geovariables:
+    # Rainy-season GPS-visited subset in W2/W3 (not all roster plots).
+    # W1's revised2 supplies distance, but precise fieldwork coverage is open.
+    index: (t, i, plot_id)
+    SourceMember: str
+    PlotDistanceToHousehold: float
+    PlotSlope:
+      type: float
+      optional: true  # W3 only
+    PlotElevation:
+      type: float
+      optional: true  # W3 only
+    PlotWetnessIndex:
+      type: float
+      optional: true  # W3 only
+    materialize: make
 
   cluster_features:
     index: (t, v)

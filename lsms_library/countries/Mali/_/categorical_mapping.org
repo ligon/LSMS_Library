@@ -622,9 +622,9 @@ accented cover labels pass through unchanged.
 # a synthetic `Code` per slot (identical across waves, hence one shared
 # column), and this table maps it to the canonical Preferred Label.  The
 # Code IS the cross-wave join key; both EACI waves emit every slot.
-# EHCVM 2018-19 emits only `inorganic_fertilizer`, for its s16a parcel
-# use answer (GH #1696); its parcel type rows and its s16b Farm-level
-# rows carry s16b's own public labels and no Code here.
+# EHCVM 2018-19 uses the applicable codes for s16a answers and its manure
+# and phytosanitary amount slots (GH #1696). The inorganic amounts and s16b
+# Farm-level rows carry s16b's own public labels and use no Code here.
 #+name: harmonize_input
 | Code                 | Preferred Label         | 2014-15 | 2017-18 | 2018-19 |
 |----------------------+-------------------------+---------+---------+---------|
@@ -633,15 +633,16 @@ accented cover labels pass through unchanged.
 | dap                  | DAP                     | x       | x       | ---     |
 | npk                  | NPK                     | x       | x       | ---     |
 | other_inorganic      | Other inorganic         | x       | x       | ---     |
-| manure               | Manure                  | x       | x       | ---     |
+| manure               | Manure                  | x       | x       | x       |
+| manure_use           | Manure?                 | ---     | ---     | x       |
 | compost              | Compost                 | x       | x       | ---     |
 | other_organic        | Other organic           | x       | x       | ---     |
-| pesticide            | Pesticide               | x       | x       | ---     |
-| fungicide            | Fungicide               | x       | x       | ---     |
-| herbicide            | Herbicide               | x       | x       | ---     |
-| other_phytosanitary  | Other phytosanitary     | x       | x       | ---     |
+| pesticide            | Pesticide               | x       | x       | x       |
+| fungicide            | Fungicide               | x       | x       | x       |
+| herbicide            | Herbicide               | x       | x       | x       |
+| other_phytosanitary  | Other phytosanitary     | x       | x       | x       |
 | inorganic_fertilizer | Inorganic Fertilizer?   | x       | x       | x       |
-| phytosanitary        | Phytosanitary products? | x       | x       | ---     |
+| phytosanitary        | Phytosanitary products? | x       | x       | x       |
 
 # harmonize_species — the animal-identity (`animal` index level) taxonomy
 # for livestock (GAP 4, parity loop).  Source: the EACI livestock roster

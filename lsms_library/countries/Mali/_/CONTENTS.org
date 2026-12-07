@@ -4605,11 +4605,8 @@ own group, and =fertilizer_rate= joins area on the plot key, which =Farm-level= 
 Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=;
 that predates this change and is left as it was.
 
-*Not served yet:* the s16a manure amount (16A.22-24, its own unit card with carts), the
-household-refuse answer (16A.25-26, no amount), the phytosanitary amounts (16A.30-31) and
-16A.28, in 2018-19; all of 2021-22's s16a.  The maintainer ruled (2026-12-01, as relayed by the
-coordinator) that the manure (16A.22-24) and pesticide (16A.30-31) blocks follow, then Mali 2021-22,
-Burkina Faso and Niger, on a later branch.
+*At this checkpoint*, the next work was manure (16A.22-24) and phytosanitary amounts (16A.30-31) in 2018-19.
+The Dec 6 entry below records that increment separately from this inorganic comparison.
 
 *What summing would do (review of GH #1696, re-measured on the cold build).*  Adding the
 =Farm-level= and parcel groups of =nitrogen_kg= over 2018-19 households raises the total from
@@ -4622,3 +4619,39 @@ of =nitrogen_kg= and =fertilizer_rate= now say the same.
 =Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
 (2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
 =QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.
+
+* 2026-12-06 -- plot_inputs: 2018-19 s16a manure and phytosanitary records (GH #1696)
+
+The Dec 1 and Dec 2 rulings add =Manure?= (16A.22), =Manure= amounts (16A.24), =Phytosanitary products?= (16A.30), and the four own 16A.31 amount slots to the 2018-19 parcel rows.
+The two questions independently code 1 =Oui= and 2 =Non= in the v02 release.
+Each recorded answer has its own row with =Applied= True or False, no quantity, and =u= =Unknown=.
+Amounts have =Applied= NA and retain recorded zeros without implying product application.
+A blank unit on a recorded amount serves =Unknown=, and a unit alone creates no amount row.
+
+The exact v02 aggregate receipt (SHA-256 =1e5507d7a53390bbc1faecb8a79764e0bdf75cb4294412169c9c2cf0836d87b4=) reported 2,354 Q22 Yes answers, five without a manure amount, and 4,969 No.
+It reported 2,481 Q30 Yes and 4,842 No.
+There are 2,481 amounts per Q31 slot, including 6,497 recorded zeros with blank units across the four slots.
+The five Q24b units without an amount add no amount rows.
+Q23 is principal acquisition mode, not a purchase indicator.
+Its 24 unlabelled responses are not interpreted and no purchase or gift is inferred.
+
+The own Q24b card explicitly sizes three sacks at 100, 50 and 25 kg, served as =Sac (100 Kg)=, =Sac (50 Kg)= and =Sac (25 Kg)=.
+The donkey and ox carts remain distinct, with no factor for either cart, bucket, basket, other or dump truck.
+The Q31 unit fields each distinguish grams, kilograms, litres and sachets.
+Neither the generic Q29 sacks nor any s16b use/gift/purchase unit changes.
+The s16b household rows and the inorganic parcel rows keep their pre-existing values and order, with the new parcel blocks appended before the guarded two-grain write.
+=Applied= remains required for Mali.
+The literal DAP catch-all share remains 0.18, and there is no change to the pre-existing =fertilizer_rate(on='parcel')= limitation.
+
+The author's verification uses invented records and aggregate instrument counts, not a native build or native conversion comparison.
+Mali 2021-22 s16a, Burkina Faso and Niger are separate rollout steps.
+Mali 2018-19's household-refuse answer (16A.25-26) and inorganic application count (16A.28) are not projected.
+
+* 2018-19 community price keys under optional item labels (GH #1226)
+
+=SourceProductCode= keeps the recorded =s05q01= product code, not an optional label and not the household crosswalk's =Code= column.
+Under the Preferred view, =variety= is the native code when distinct s05 products share =j= and is =unknown_variety= otherwise.
+The optional =2018-19= selector can rename different Preferred items to the same coverage flag, such as =x=.
+Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
+The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
+This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.

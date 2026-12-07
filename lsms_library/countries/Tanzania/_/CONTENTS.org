@@ -1169,7 +1169,8 @@ Source: NPS 2020/21 Basic Information Document, pp. 7--8.
 
 ** TODO Wire WB geovariables (weather/distance/soil) for older NPS waves (#449)
 
-Held since 2026-11-04 in =2008-15/Data/NPS-R{1,2,3}/=; see that dated entry.  No table reads them.
+The dated entry for 2026-11-04 records the geovariables held in =2008-15/Data/NPS-R{1,2,3}/=.
+The two adapters below have since been verified with invented inputs, but native acceptance remains open.
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]]
 
@@ -3681,3 +3682,73 @@ pooled =hr_01= and the =hh_r01= labels; the standalone R4 dictionary's five
 years conflicts with the form, see the note above).  Counts are therefore not
 comparable across rounds.  R1 and R2 have no coping in this release (GH
 #1733), so =HowCoped*= is NA on every row there.
+
+* 2026-12-06 -- GH #449 source-free geovariables reconstruction
+
+The [[https://github.com/ligon/LSMS_Library/issues/449#issuecomment-7323197628][December 1 ruling]] selects the WB1050 =HH.Geovariables_Y2= household member and separate household and plot grains with no coordinates.
+The named WB1050 =Plot.Geovariables_Y2= member is independently grounded by F120, the official R2 cleaner and its distinct held pointer.
+Identical field names and earlier row counts do not tie the national plot card to either archived member or establish which WB variant supersedes the other.
+The excluded alternates remain held and are not fallback inputs.
+The WB2252 household dictionary reverses the WB76 and WB1050 =dist04=/=dist05= fields: W3 uses =dist04= for district headquarters and =dist05= for the border.
+W1 =dist03= refers to the nearest market, whereas W2 and W3 refer to the nearest agricultural market.
+
+The country-local =tanzania_geovariables.py= now has a six-source manifest, a coordinate-free field projection and the exact round-qualified UPD cover bridge.
+Repeated UPHI cover lines assert the same interviewed household membership and never multiply a source row.
+Rows whose source keys are malformed, duplicated, unmatched or ambiguous stay reviewable by position in the projected source frame.
+The bridge emits raw =r_hhid= and leaves the committed ID walk and any join to =sample().v= to the existing framework.
+No native source has been opened to test this implementation, and neither table is registered or served.
+
+W2 and W3 document rainy-season plots visited for GPS area measurement, not the full roster.
+W1 =Plot.Geovariables_Y1_revised2= is keys-only at this stage because precise member-level coverage and the distance unit are not authenticated.
+The 2008-15 physical folder backs R4 as well as R1-R3, so a script in that folder alone is not a valid declaration of eligibility.
+See =.coder/ledger/449-tanzania-geovars-reconstruction.md= for the source seals, invented-data verification and remaining serving work.
+
+** 2026-12-06 -- Public adapters staged, native review outstanding
+
+=Country('Tanzania').household_geovariables()= serves =(t,i)= and =plot_geovariables()= serves =(t,i,plot_id)= in the staged implementation, with the usual Country index ordering.
+Both are also registered in =Feature= with a =country= index level.
+Only W1-W3 declare these tables, even though they share a physical folder with W4.
+An eligible read may build the shared W1-W3 script output before selecting the requested logical waves.
+Neither table reads =sample()= or serves =v=.
+An analyst can explicitly join to =sample()= on =(t,i)= to obtain sampling cluster membership.
+
+Households carry the vetted WB distances in kilometres, elevation in metres and slope in percent.
+The nearest market (W1) and nearest agricultural market (W2/W3) remain distinct columns.
+Plots carry distance in kilometres in W1-W3 and slope in percent, elevation in metres and potential wetness index in W3.
+This is the rainy-season GPS-visited subset where documented (W2/W3), not the full plot roster.
+The exact W1 revised2 member's own Stata header confirms =dist01= is plot-to-household distance in kilometres.
+That header does not establish which plots were visited or bind the member to a similarly named questionnaire field, so precise W1 coverage remains unverified.
+=SourceMember= identifies a source observation even when it has no nonmissing measurements.
+Other geovariables, including climate and crop windows, soil quality, land-cover fields, EA and coordinates, are not enabled by this change.
+
+Each build reads one exact WB3814 cover projection (=round, r_hhid=) and the matching three pinned geo members for its grain.
+The cover spans all four UPD rounds but does not grant eligibility outside W1-W3.
+Before the existing once-only household ID walk, zero or ambiguous exact matches and malformed or duplicate source keys are withheld and counted by reason without logging household identifiers.
+Private review positions remain available from the extractor and bridge.
+The exact UPD construction manifest and the reason for the historically unmatched W3 households remain open.
+See the #449 ledger for the independent, aggregate-only native acceptance plan.
+
+** 2026-12-06 -- Independent native acceptance, integration pending
+
+Independent verification of the exact serving candidate =7221990e5339= used the six release geovariable members and one sealed WB3814 UPD cover.
+It matched each admitted source row's final key, measurements, missingness and provenance through cold Country and Feature, fresh warm reads and scoped Make.
+
+| Wave    | Household admitted | Plot admitted |
+|---------+--------------------+---------------|
+| 2008-09 |              2,990 |           862 |
+| 2010-11 |              3,917 |         4,724 |
+| 2012-13 |              4,986 |         5,406 |
+|---------+--------------------+---------------|
+| Total   |             11,893 |        10,992 |
+
+Two valid W3 household-table keys had no exact same-round UPD cover key.
+All 2,689 valid W3 plot household keys matched.
+The earlier distinct-key tally of 2,689/2,690 counted a blank token, not an unmatched valid plot household.
+All 47 excluded W3 plot records have both key fields blank and no measurements in the four projected covariates.
+
+Each eligible cold wave applied the committed household ID mapping once.
+The fresh warm paths neither reread sources nor reapplied the mapping.
+W4 invoked neither producer.
+The exact W1 revised2 header documents kilometres without resolving the W1 GPS-visit universe.
+The two W3 household misses, exact UPD input manifest and W2 alternate provenance remain open.
+The review did not use the modern Sample covers, geographic coordinates in its independent projection, or #450 data.
