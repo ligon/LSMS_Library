@@ -1,0 +1,87 @@
+"""Tanzania's crop end month is a code, not a derived date (GH #1045)."""
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from lsms_library import _build_registry as registry
+from lsms_library import datetime_parse as dates
+from lsms_library.country import Country
+
+
+@pytest.fixture
+def tz():
+    root = Path(__file__).resolve().parents[1]
+    spec = spec_from_file_location("tanzania_month_test",
+        root / "lsms_library/countries/Tanzania/_/tanzania.py")
+    mod = module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    dates._clear_datetime_reports()
+    yield mod
+    dates._clear_datetime_reports()
+
+
+@pytest.mark.parametrize("wave", ["2019-20", "2020-21"])
+def test_seasonal_unfinished_is_a_missing_month_not_an_error(tz, monkeypatch, wave):
+    monkeypatch.setenv("LSMS_DATE_STRICT", "1")
+    # Legacy numeric admission rejects names but accepts numeric text.
+    raw = pd.Series(["1", 0, "12", None, "JUNE"], index=[4, 3, 2, 1, 0])
+    result = tz._months_to_int(raw, wave=wave, module="4A", column="ag4a_24_2")
+    pd.testing.assert_series_equal(result, pd.Series(
+        pd.array([1, pd.NA, 12, pd.NA, pd.NA], dtype="Int64"), index=raw.index))
+    report, = dates.datetime_reports("Tanzania", "crop_production")
+    assert (report["kind"], report["column"], report["wave"]) == ("month", "ag4a_24_2", wave)
+    assert (report["parsed"], report["missing"], report["sentinel"],
+            report["imputed_day"], report["imputed_month"]) == (2, 3, 0, 0, 0)
+
+
+@pytest.mark.parametrize("module,column,value", [
+    ("4A", "ag4a_24_2", 13),
+    ("6A", "ag6a_07_4", 0),
+    ("6B", "ag6b_07_4", 0),
+])
+def test_other_non_month_codes_report_out_of_range(tz, monkeypatch, module, column, value):
+    monkeypatch.delenv("LSMS_DATE_STRICT", raising=False)
+    kwargs = dict(wave="2020-21", module=module, column=column)
+    with pytest.warns(dates.DatetimeParseWarning, match="out_of_range=1"):
+        assert tz._months_to_int(pd.Series([value]), **kwargs).isna().all()
+    assert dates.datetime_reports("Tanzania", "crop_production")[0]["sentinel"] == 0
+    monkeypatch.setenv("LSMS_DATE_STRICT", "1")
+    with pytest.raises(dates.DatetimeParseError, match="out_of_range=1"):
+        tz._months_to_int(pd.Series([value]), **kwargs)
+
+
+def test_fractional_code_remains_a_failed_numeric_cast(tz):
+    with pytest.raises(TypeError):
+        tz._months_to_int(pd.Series([6.5]), wave="2020-21", module="4A",
+                          column="ag4a_24_2")
+
+
+def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
+    t = Country("Tanzania", preload_panel_ids=False)
+    m = Country("Malawi", preload_panel_ids=False)
+    readers = {
+        "SDD": lambda: t["2019-20"]._input_hash("crop_production"),
+        "W5": lambda: t["2020-21"]._input_hash("crop_production"),
+        "TZA": lambda: t._table_cache_hash("crop_production", t.waves),
+        "UPD": lambda: t["2014-15"]._input_hash("crop_production"),
+        "other table": lambda: t["2019-20"]._input_hash("plot_features"),
+        "other country": lambda: m["2019-20"]._input_hash("crop_production"),
+        "other country aggregate": lambda: m._table_cache_hash("crop_production", m.waves),
+        "global crop": lambda: registry.build_transforms_fingerprint("crop_production"),
+    }
+    registry.clear_caches()
+    before = {name: read() for name, read in readers.items()}
+    norm = registry._norm
+    monkeypatch.setattr(registry, "_norm",
+        lambda fn: norm(fn) + ("# edited" if fn is dates.parse_datetime else ""))
+    registry.build_transforms_fingerprint.cache_clear()
+    registry.explicit_build_dependency_fingerprint.cache_clear()
+    try:
+        after = {name: read() for name, read in readers.items()}
+        assert all(before.values())
+        assert {name for name in before if before[name] != after[name]} == {"SDD", "W5", "TZA"}
+    finally:
+        monkeypatch.undo()
+        registry.clear_caches()

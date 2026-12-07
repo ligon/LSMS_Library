@@ -91,9 +91,12 @@ KINDS = ("date", "month", "year")
 #: tables declaring a calendar ``type`` in ``lsms_library/data_info.yml``.
 CALENDAR_TABLES = ("interview_date",)
 
-#: Internal operands for script-path features with no public calendar column.
+#: Internal operands for script-path features with no canonical calendar type.
+#: This includes survey-specific text carriers (Tanzania harvest months).
 #: Keep these at the exact country, logical wave and table, not CALENDAR_TABLES.
 _INTERNAL_MONTH_OPERANDS = {
+    ("Tanzania", "2019-20", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2020-21", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
     ("Uganda", "2009-10", "shocks"): ("h16q02a",),
     ("Uganda", "2010-11", "shocks"): ("h16q02a",),
     ("Uganda", "2011-12", "shocks"): ("h16q02a",),

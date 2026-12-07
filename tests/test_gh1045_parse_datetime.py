@@ -490,7 +490,11 @@ class TestScopedTag:
             roots / c / w / "_" / f"{t}.py": ((c, w, t), operands)
             for (c, w, t), operands in DP._INTERNAL_MONTH_OPERANDS.items()
         }
+        crop_fields = ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4")
+        crop_helper = roots / "Tanzania/_/tanzania.py"
         assert DP._INTERNAL_MONTH_OPERANDS == {
+            ("Tanzania", "2019-20", "crop_production"): crop_fields,
+            ("Tanzania", "2020-21", "crop_production"): crop_fields,
             ("Uganda", "2009-10", "shocks"): ("h16q02a",),
             ("Uganda", "2010-11", "shocks"): ("h16q02a",),
             ("Uganda", "2011-12", "shocks"): ("h16q02a",),
@@ -503,8 +507,33 @@ class TestScopedTag:
         for p in modules:
             src = p.read_text(errors="ignore")
             calls = _script_parser_calls(src)
+            if p == crop_helper:
+                (_, call), = calls
+                keywords = {k.arg: ast.unparse(k.value) for k in call.keywords}
+                assert keywords == dict(calendar="'gregorian'", kind="'month'",
+                    country="'Tanzania'", table="'crop_production'",
+                    wave="wave", column="column")
+                continue
             if p in internal:
-                _assert_internal_script_call(calls, *internal[p])
+                (_, wave, table), fields = internal[p]
+                if table == "crop_production":
+                    assert not calls
+                    tree = ast.parse(src)
+                    mapping, = [node.value for node in tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(t, ast.Name) and t.id == "colmaps"
+                                        for t in node.targets)]
+                    month_keys = {kw.arg: next(ast.literal_eval(k.value)
+                                  for k in kw.value.keywords if k.arg == "harvest_month")
+                                  for kw in mapping.keywords
+                                  if kw.arg in ("seasonal", "fruit", "perennial")}
+                    assert tuple(month_keys[k] for k in ("seasonal", "fruit", "perennial")) == fields
+                    builds = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                              and isinstance(n.func, ast.Name)
+                              and n.func.id == "crop_production_for_wave"]
+                    assert [ast.literal_eval(n.args[0]) for n in builds] == [wave]
+                else:
+                    _assert_internal_script_call(calls, *internal[p])
                 continue
             # An allowed calendar-table filename is not another permission
             # to identify the call as this noncalendar consumer.
