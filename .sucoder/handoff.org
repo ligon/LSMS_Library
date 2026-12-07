@@ -1117,6 +1117,61 @@ The merge specialist is preparing its eight-role metadata-only scope to reuse th
 The full 80-path comparison remains a distinct #1710 lane with its own reviewed scope and no public digest.
 The exact global goal is active and the later hosted cycle has not started.
 
+** 2026-12-07 11:45 UTC -- Uganda relabeling changes the existing asset reference
+
+The absent-DVC mount repair is sealed at =uganda-1710-windows-asset-pin-exec-dvc-absent.KcugQZkO/= SHA =3710875e914e9a3c10f823c4a79dccc588905da2133693c29b795c17a34b0117=.
+It removes only an impossible bind to the absent .dvc child of the read-only source tree and refuses if that path exists on either side of the mount.
+The exact repaired kernel route passed all eight invented waves and both read audits, with 19 source-only controls.
+Root independently checked the sealed roles, original guards, unchanged launcher, cleared-environment metadata, and missing-GO refusal before one fresh admission.
+
+The exact complete 80-path candidate =a48d484eb0d9ca87a0ea170b633fadd58f7bd54c= completed both real guarded cold Uganda asset builds from 11:42:52 to 11:45:33 UTC.
+Both returned 116,808 assets in eight waves and gave identical comparison values, but did not match the existing public Windows asset reference.
+The old installed Windows reference was already confirmed on the actual landed baseline in job =146583408697=.
+Receipt =uganda-1710-windows-assets-go.D9qb1iqX/= SHA =c727319bb6afbc9e8b65e0db3d5e94a3e15b15aadacabd8c7a94db2c6a1490af=, allowlisted aggregate SHA =ab8395bad9a8008b3e07cc0bc1fb12f7f6fafff9d8890cb1b288dcfbf6199585=.
+No newly measured digest was retained or disclosed and no CI configuration was touched.
+Issue #1710 read back OPEN with the established mismatch at =tracker-1710-uganda-reproducible-old-pin-mismatch.RafyxomJ/= manifest =6b5fc64b8e830f8e2337d4fc4d55583d1bcfab1cd0df466ecaa132e9d9b9d631=.
+
+This is a proved reason to hold the Uganda default relabeling from the current batch, not an abandonment of the Uganda lane.
+Separate unchanged-privacy reference choices are in =uganda-1710-assets-reference-decision.mRpOlLtW/= manifest =b1528e2eb43955c4b5b0f3b658006458effdb7639a06dfbb95a7ccf05d77a525=.
+The merge lead sealed exact 77-path fallback asset-only intake =uganda-1710-fallback-assets-old-pin-intake.DvK800iW/= SHA =5851660c3aaba2d1476332c44844033fb9505d5dc960788426943f32a4097702= and scope SHA =81453e166f1c083e66b34e417ec4530dba5faecdae00609269c576b13b598f56=.
+Its separate one-cold old-reference executable is being prepared from the repaired mount and unchanged guard.
+Both fallback references must be qualified on that exact child before requesting the one shared protected run.
+Tanzania #449 has a separate bounded documentary lane to advance the remaining W3 link / W1 visit / UPD provenance questions without held rows or a provider request.
+No hosted follow-up PR, new pin, protected rerun, or merge has occurred here.
+
+** 2026-12-07 11:52 UTC -- W1 public GPS companion and exact fallback asset admission
+
+Tanzania #449's W1 BID explicitly names =SEC_PLOTGPS.dta= as a GPS companion.
+The field manual distinguishes household GPS from designated plot-measurement scope, passes plot designation to replacements when an interview household is replaced, does not replace a designated household just because it has no agricultural activity, and records agricultural household and plot IDs on the GPS form.
+This establishes field procedure, not exact membership in the released =Plot.Geovariables_Y1_revised2= plot subset.
+The next documentary artifact is a release-specific codebook, input manifest or aggregate reconciliation tying the source companion to revised2 and separating assignments, realized measurements and exported plot coverage.
+Do not use the 862 served rows to infer the field universe, substitute UPHI for round-qualified r_hhid, request raw coordinates, or alter the W2 producer ruling or separate two W3 household misses.
+Exact public PDFs and seven passing page anchors are in =tanzania-449-w1-public-gps-method.vtmbi58R/= SHA =5972853a3b0d3b708f7981fe4c1f88dcd178fdbe66bc8244ccda999dd7c33b7b=.
+Root independently repeated all seven page checks offline before the #449 tracker update, verified OPEN in =tracker-449-w1-gps-companion.ZqeRVijn/= SHA =f8b6ac56a84ab1cc159b2feb5e2c4d77d14393c8f6c4b7479bff756dbd44815c=.
+No held Tanzanian records, code or hosted CI were touched.
+
+The one-cold default Uganda assets fallback executable =uganda-1710-fallback-assets-one-cold-exec.8IawNKxO/= is sealed at SHA =76bc1932560d717c302930840350fbdd993061e626b82ed23cc81e11db243082=.
+It uses the exact repaired kernel and audit routines from the completed full 80 comparison, with six byte-identical files and nine byte-identical controller functions.
+Root independently compared those artifacts and validated the exact 77 scope, current custody, actual protected parent, and no-GO refusal before the fresh =uganda-1710-fallback-old-assets-go.ZqwvxYCt/= admission.
+This is one default Country call and a counts/old-expectation Boolean only.
+No second fallback cold run, base reread, new pin, repo secret, or hosted change is authorized by the local grant.
+
+** 2026-12-07 11:54 UTC -- both fallback references match and one hosted cycle is ready for approval
+
+The exact private 77-path fallback =aadffdfd8d5e34cae77b7ee924f106d5813a8df2= passed the single guarded ordinary cold Uganda assets call.
+All 116,808 rows over eight waves matched the current Windows asset comparison reference, with all eight literal source opens, both audits and no actual digest output.
+Allowlisted result SHA =f3944e0ec0c2f38f9320d2dff57cf31af5a829a72ef4fa4fc7faf463e9e929c6= and run =uganda-1710-fallback-old-assets-go.ZqwvxYCt/= manifest SHA =329f4be6ce250e6e33254a84cc8aa8387454e080ea8ab94c400ab5c5840c658d=.
+Combined with the separate positive 14,459-row eight-wave shocks check, this proves both old reference matches in the local Linux guard on the exact private fallback.
+It does not claim a candidate Windows run or protected CI result.
+Issue #1710 OPEN readback =tracker-1710-fallback-asset-reference-matched.RnU32VU/= manifest =2b2c2d193fcd005b8ad83f003965fb2aba0b21d30e0c7fc94ae85e096839d4b4=.
+The full 80-path relabeling is still open separately and must not be mistaken for this passing fallback.
+
+Exact review and single normal hosted PR option =isa-77-path-ready-for-protected-decision.D2YCU4iu/= manifest =0216fc49f2e7626e4c162c6b85c98b5d6c4fd77a4687e84df2124c73dbba4751=.
+Current hosted development was re-read as =881d9bb0d07ea0af1f80825422c20930fcfe8063= with no competing development PR and strict required unit-tests and pr-data-validation.
+Ask once for one ordinary same-repository non-draft PR and its one full hosted validation cycle on that exact unchanged head/parent pair.
+The comparable first full required check took about 102 minutes.
+No authorization for the new hosted cycle has been received as of this handoff, and no PR, run, new asset digest, pin, workflow or merge has been published.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
