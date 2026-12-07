@@ -774,6 +774,20 @@ Exact live separate owner repo =ligon/LigonLibrary= master =acb850bdf79d281f51bc
 Unsent draft =niger-1226-upstream-review-draft.xvSWE7fT/= seal SHA =dc1ee580f244d6a3c0a2643f24562caa5f28abcde74eba5cf83205ed31912106=; no authorization response yet.
 Do not publish, release, upgrade downstream or reopen native input.
 
+** 2026-12-07 02:53 UTC -- #1922 exact authorized rerun live
+
+The user answered "Yes, let's get that blocker cleared" to the exact one-push and two-check monitoring proposal.
+After live head/base and ancestry checks, exactly one ordinary fast-forward advanced GitHub #1922 from =3130f9ebd61135cb8c4324a4c1d3acff96f3324e= to =09315f697145949befb028a68add1c6f132cecd8=.
+Only the two reviewed test files changed. Hosted base =1123ff278a988a77447e02d8a1921cec8a3b6e23= is unchanged.
+Actual synthetic merge =8fa71cf3ce8a156bb65bb7dafae9bafcbc785550= has expected ordered parents and tree =af1e701440a68677d684188e4be486b016f7f23b=.
+Evidence and read-only monitor are in campaign child =isa-1922-09315-protected.UAIt2A2y/=.
+Required unit =47738384990/146363674065= and protected data =47738384988/146363701131=, advisory docs =47738384956/146363673593=.
+All three were running on exact PR and event pins at 02:52 UTC.
+Monitor of record =python3 -u monitor.py= in that packet; its =*-latest.json= and eventual =terminal.json= contain only safe GitHub job metadata, not native logs.
+If resuming, check live exact handles/metadata before starting any read-only observer. Never push or retry an existing run because a poll timed out.
+No other push, merge, protected run or upstream action was authorized.
+Keep the four asset fixes and W15 outside this run, retain the same acceptance standard and continue through both terminal required contexts.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
