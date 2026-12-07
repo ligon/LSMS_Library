@@ -120,6 +120,7 @@ import tempfile
 import json
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
+from itertools import chain
 from sys import stderr
 import sys
 from ._dvc_runtime import DVCMetadataCompatibilityError, RuntimeDVCRepo as Repo
@@ -7948,19 +7949,51 @@ class Country:
             # ``grab_data`` uses for its make target).  ``getattr`` with the wave
             # itself as fallback: tests stub ``__getitem__`` with bare
             # namespaces that carry no ``wave_folder``.
+            targets = {w: getattr(self[w], 'wave_folder', w) for w in waves}
             prebuilt = _parallel_waves.prebuild(
-                build_wave, waves,
-                {w: getattr(self[w], 'wave_folder', w) for w in waves},
-                country=self.name, table=method_name,
-            )
+                build_wave, waves, targets, country=self.name, table=method_name)
+            owned_scope = _OWNED_WAVE_SCOPE.get()
+            target_positions: dict[str, list[int]] = {}
+            if owned_scope is not None:
+                for pos, w in enumerate(waves):
+                    target_positions.setdefault(targets[w], []).append(pos)
+            seen_primary, deferred, staged = {}, [], {}
+
+            def sibling_positions(pos):
+                w = waves[pos]
+                return (peer for peer in target_positions.get(targets[w], ()) if waves[peer] != w)
+
+            def has_unqualified_sibling(pos, artifact):
+                unqualified = False
+                for peer in sibling_positions(pos):
+                    if prebuilt is not None:
+                        # Inspect, do not replay another wave's warnings or
+                        # failure ahead of its normal ordered turn.
+                        payload = prebuilt[waves[peer]]
+                        if payload.get('error'):
+                            return False  # its actual failure wins, no legacy retry
+                        outcome = payload['result']
+                    else:
+                        outcome = seen_primary[peer][1]
+                    evidence = outcome[3] if len(outcome) > 3 else None
+                    if isinstance(evidence, _OwnedWaveArtifact):
+                        if evidence != artifact:
+                            return False  # ordered pass raises the existing conflict
+                    else:
+                        unqualified = True
+                return unqualified
             results = {}
             empty_witnesses = []
             barren_outcomes = []
             only_yaml_wave_attempts = True
             only_owned_wave_attempts = bool(waves)
-            owned_scope = _OWNED_WAVE_SCOPE.get()
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
-            for w in waves:
+            unproved_empty_waves = []
+            # Stage 1 and ordinary Stage 2 stay in requested order. The
+            # serial second pass visits only earlier owned empties which
+            # needed another selected sibling's already-captured result.
+            for pos in chain(range(len(waves)), deferred):
+                w = waves[pos]
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
                     # before its post stage, so the parent-side order of
@@ -7968,9 +8001,26 @@ class Country:
                     # wave's exception (original type) if it failed.
                     wave_has_table, outcome = _parallel_waves.relay(
                         prebuilt[w], country=self.name, table=method_name)
+                elif pos in seen_primary:
+                    wave_has_table, outcome = seen_primary[pos]
                 else:
                     wave_has_table, outcome = build_wave(w)
+                    if owned_scope is not None:
+                        seen_primary[pos] = (wave_has_table, outcome)
                 wave_result, successful_empty, completed, *producer = outcome
+                artifact = producer[0] if producer and isinstance(producer[0], _OwnedWaveArtifact) else None
+                if (artifact is not None and successful_empty and prebuilt is None
+                        and any(peer not in seen_primary for peer in sibling_positions(pos))):
+                    deferred.append(pos)
+                    continue
+                suspect_empty = (artifact is not None and successful_empty
+                                 and has_unqualified_sibling(pos, artifact))
+                if suspect_empty:
+                    # The exact empty from A cannot complete a cohort with
+                    # opaque sibling bytes. Recover through the old Wave
+                    # path if possible, without treating it as confirmation.
+                    unproved_empty_waves.append(w)
+                    successful_empty = completed = False
 
                 # GH #1590: legacy fallbacks can all name the SAME country
                 # output. Run them only here, after primary workers have all
@@ -7982,7 +8032,6 @@ class Country:
                     or (isinstance(wave_result, pd.DataFrame) and wave_result.empty)
                 )
 
-                artifact = producer[0] if producer and isinstance(producer[0], _OwnedWaveArtifact) else None
                 owned = artifact is not None and not use_legacy
                 if owned:
                     # #797 may retry just one failed logical label in the
@@ -7999,8 +8048,16 @@ class Country:
                 if wave_has_table and (use_legacy or not producer or owned):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
                 if use_legacy:
-                    wave_result, completed = run_make_target(
-                        method_name, wave=w, _with_output=True)
+                    if suspect_empty:
+                        wave = self[w]
+                        script = wave.file_path / '_' / f'{method_name}.py'
+                        if (owned_scope.admits(wave, method_name, script)
+                                and any(p.is_file() for p in wave._script_parquet_candidates(method_name))):
+                            wave_result, _ = run_make_target(
+                                method_name, wave=w, _with_output=True, wave_only=True)
+                    else:
+                        wave_result, completed = run_make_target(
+                            method_name, wave=w, _with_output=True)
                     # GH #535: run_make_target reads the whole shared folder's
                     # script output, so for a country whose ``waves`` splits one
                     # folder into several quarter-waves (Nigeria PP/PH share one
@@ -8039,6 +8096,18 @@ class Country:
                     wave_result = _normalize_dataframe_index(wave_result, scheme_entry, w, method_name,
                                                             country=self.name)
 
+                food_empty = (producer == ['direct-food-empty']
+                              and _typed_food_acquired_empty(wave_result, scheme_entry))
+                has_result = (wave_result is not None
+                              and (not isinstance(wave_result, pd.DataFrame) or not wave_result.empty))
+                staged[pos] = (wave_has_table, wave_result, successful_empty,
+                               completed, food_empty, has_result)
+
+            # Both the coverage vector and frame (including earlier deferred
+            # positive recovery and duplicate requests) follow requested
+            # positions rather than stage-2 execution order.
+            for pos, w in enumerate(waves):
+                wave_has_table, wave_result, successful_empty, completed, food_empty, has_result = staged[pos]
                 # Coverage is producer evidence, not the surviving t values.
                 # An unsupported wave and a proven zero-row result complete;
                 # a declared wave with no produced output does not (GH #1590).
@@ -8048,16 +8117,10 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
-                if producer == ['direct-food-empty'] and _typed_food_acquired_empty(wave_result, scheme_entry):
+                if food_empty:
                     direct_food_empty.append(w)
-                if wave_result is None and not wave_has_table:
-                    continue
-                if isinstance(wave_result, pd.DataFrame) and wave_result.empty:
-                    continue
-                if wave_result is None:
-                    continue
-
-                results[w] = wave_result
+                if has_result:
+                    results[w] = wave_result
 
             if results:
                 if method_name in JSON_CACHE_METHODS:
@@ -8077,10 +8140,20 @@ class Country:
                 provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if only_owned_wave_attempts
                               else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
                 if len(non_empty_df) > 1:
-                    return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
-                                  provenance=provenance)
-                return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
-                              direct_empty=direct_food_empty, provenance=provenance)
+                    combined = safe_concat_dataframe_dict(non_empty_df)
+                else:
+                    combined = pd.concat(non_empty_df.values(), axis=0, sort=False)
+                if unproved_empty_waves:
+                    logger.warning(
+                        f"{self.name}/{method_name}: not caching the selected build because "
+                        f"{', '.join(dict.fromkeys(unproved_empty_waves))} had an unqualified physical sibling")
+                    return combined, None, [], None  # answers, not a coverage stamp
+                return result(combined, direct_empty=direct_food_empty, provenance=provenance)
+
+            if unproved_empty_waves:
+                raise CountryInputGenerationError(
+                    f"{self.name}/{method_name}: no usable rows after an unqualified physical sibling "
+                    f"for {', '.join(dict.fromkeys(unproved_empty_waves))}; refusing to publish its cache")
 
             if only_owned_wave_attempts and empty_witnesses:
                 witness = pd.concat(empty_witnesses, axis=0, sort=False)
