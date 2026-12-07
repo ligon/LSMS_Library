@@ -981,6 +981,31 @@ Recommend keeping the current base-unit default on W5 evidence. Next assess each
 
 #1922 remains OPEN/CLEAN at =873f7789= over hosted =1123ff278=, awaiting human merge. No new CI or later stack publication. The full ISA goal remains active.
 
+** 2026-12-07 11:01 UTC -- #1922 landed through protected development
+
+After the user directed clearing the blocker, one ordinary, immediate, head-matched GitHub merge landed #1922 at =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+No admin override, auto-merge, branch deletion, manual CI rerun or direct development push was used.
+Readback confirmed MERGED and the actual hosted development tip with ordered parents =1123ff278a988a77447e02d8a1921cec8a3b6e23= and =873f778948e7c34820a6739a73a0366abaeda75f=.
+The landed tree =f57e5f5f0a36cb6a26d8f623fa47e557b23ac8c3= equals the previously verified protected test tree.
+The ordinary development push workflow =47805837848= started automatically after the merge.
+The landing seal =isa-1922-protected-landing.keEdKFid/= has manifest SHA =05822a6781d42b8dcd698cf2ef1bf63a266a6cc5ee99e535043cb3db0f37a32d=.
+
+The merge lead and tracker reviewer independently checked the landing and residual boundaries.
+The four issues #1724, #1226, #1696 and #449 were narrowed, with earlier evidence preserved, and read back OPEN.
+Tracker receipts =tracker-1922-landed.Gy0cyRU4/= manifest =288302f4d4f55f4f38e8e8384bbc68907af249706d5a7b2ab7fad1d28b596dd1= and =tracker-1724-ruling-reconciliation.NHPXFW1w/= manifest =3b6e94d1984a1d6f5fbdb2bb7d614f1028c8000ff146614fb3b55790346d1bd8=.
+For #1724, the existing rulings keep dry-season unserved and the old rule and disclosure unchanged for the 29 two-text plots.
+The Tanzania country notes still include a historical #449 wiring TODO, which the native and hosted results supersede.
+
+The merge lead applied the reviewed 80-path content delta to the actual hosted landing, not the prior private branch graph.
+The private direct child =a48d484eb0d9ca87a0ea170b633fadd58f7bd54c= has exact predicted tree =38ea1b8b89d457744ddc664a81d8787602a4ab0e=.
+The landed base's six-line Tanzania fixture fix and the stock Niger S05 path are preserved.
+No later stack has been published, and no combined protected validation has run on it.
+
+Separate #1903 follow-up remains pending.
+Both release-matched W5 printed forms and supervisor manuals support a conditional one-selected-unit assumption, not case-level compliance.
+Exact source evidence =nigeria-1903-w5-official-form-audit.gnF6YQuB/= and independently reviewed source-free operator =nigeria-1903-w5-form-runner.QpI2nu8R/= manifest =d9c90e9f91fc9b1fbed60825160d9800fd0134678317c312615341de659b3a2e=.
+No native form-only run occurred in this checkpoint.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
