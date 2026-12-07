@@ -1172,6 +1172,43 @@ Ask once for one ordinary same-repository non-draft PR and its one full hosted v
 The comparable first full required check took about 102 minutes.
 No authorization for the new hosted cycle has been received as of this handoff, and no PR, run, new asset digest, pin, workflow or merge has been published.
 
+** 2026-12-07 12:02 UTC -- Malawi R1 options now rest on landed #1922
+
+Neither the exact 77-path approval scope nor the current hosted base changed.
+Current scoped next-decision register =isa-post-1922-verified-decision-register.9da6dgCJ/= SHA =1e57c3ebef7f298bb0bb93ce857f9d83826b808fb224585b7e1960d549781be0= supersedes the old red #1922 queue section.
+The live paginated repository snapshot =isa-post-1922-live-queue-refresh.qq5WumBD/= SHA =477d331754b5f9ee3efb426ed81b59ce155e2bd61265c3831aa4ca519cfe953b= had 148 open library issue numbers, the same as the old 148-number snapshot, and no open PR.
+Twenty-three issue title/body records moved by that capture; the number is not a count of resolutions or eight-country-only issues.
+The 77-path batch still awaits the same single normal protected run approval and was neither pushed nor rerun.
+
+Malawi #1275 depends on the cover ownership helpers already shipped by #1922 at actual =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+Both conditional R1 options have been transferred as exact five-path direct children, =1367c628c4b2c3a00e8761711a22df5e590092ee= retain and =1b23ebd6324031ba711b0fac24f7540f534c9abf= omit.
+The only parent-tree difference from the previously tested prototypes is the six-line Tanzania warm-fixture repair, with no option path overlap and exact Malawi package bytes unchanged.
+The two re-anchored options continue to differ in exactly one 318 mapping entry.
+Source-only Git transfer and independent thin-bundle recovery =malawi-1275-r1-after-1922.Y1Ru8C5Q/= manifest =8d2423f931df83d1f28e0e62bcadadbc3a5029ab7335fd5a1b18e6a6df280d65= and recovery manifest =55133ebf89930c488980b1ba5adee6b21aea9ded6c1f3916394641dd4ef55f40=.
+The previous 58 focused cases per arm carry as exact package evidence, not a fresh test or any native build.
+No species policy was selected and no native source, protected run or modification of the waiting 77-path batch occurred.
+#1275 is OPEN with the stale not-landed dependency corrected and both options retained privately, exact tracker readback =tracker-1275-r1-reanchored.zgOQilCC/= SHA =1fd6fc0da41001e1dbaea4be64a845b29b56513ff7e535a1b13a2b5d05f91100=.
+The earlier decision request on the three eligible Other (Specify) records remains distinct, followed by exact four-file native validation of whichever option is chosen.
+
+Tanzania #449 now explicitly distinguishes the two valid W3 household geo exclusions from any cross-round exact recurrence, which was zero in the sealed original witness.
+Of 4,988 distinct valid W3 household geo keys, 4,986 joined round 3; all valid W3 plot households matched, separate from 47 blank-key plot records without measurement.
+Exact landed SOURCE.org and Git inventory show the original same-release WB2252 F34 household cover is absent from registered W3 holdings; only the two geovars members are held besides the UPD files.
+The 5,010 cover cases in the producer dictionary and 5,010 distinct UPD round-3 keys do not establish set equality.
+Next evidence is an attributable UPD input manifest or an exact original W3 cover from the authorized holder and a separately reviewed private key-only membership check, not another rerun of the existing two inputs or an inferred mapping.
+No request, archive or native rows were accessed.
+Exact prior witness =tanzania-449-independent-7221990e/= SHA =427eef8de28a502c52cf81aa1483a344f4c2ec3d759a5b7e2255bdfd3e33205e= and narrowed plan with independently repeated synthetic guard =tanzania-449-w3-key-only-plan.hDfiMfVZ/= final manifest =685aa001f2bf16f444bf25b9c7330c1b64b04a5f32174cbfbf13dbdfc9640e9d=.
+Tracker #449 OPEN exact readback =tracker-449-w3-original-cover-gap.BQJSSflJ/= SHA =5e34946ee01cba5a95ff06401e5d93ef368a8eb9f888b498e2410865072d039c=.
+
+Niger #1226 now has an independent source-free cold transport witness on actual landed code and pinned installed libraries.
+On the generated 901,125-byte Stata fixture, ordinary writable L1 warming and the read-only wave-relative virtual DVC sniff each consumed the full SDK body, including 900,000 generated observation bytes.
+A three-byte virtual read still did so with no-cache options; the absolute ordinary S07B path instead stopped before any payload request in the read-only fixture.
+The direct DVC-selected seekable stream obtained all three labels in 1,128 bytes across 53 conforming test ranges and zero observation bytes, but consumed the full body if the simulated endpoint ignored Range.
+This separates acquisition, transport buffering and parser decode, with no measurement of a real provider, held data or a released parser change.
+For a strict metadata operation use only already authenticated L1 unless the maintainer separately approves whole staging or a provider-qualified and response-validating exact range policy.
+Agent verified Niger CONTENTS S05/S07B preserve attachments by household code and original S05 Description even where the table names agree; no quote or visit policy changes.
+Evidence =niger-1226-cold-transport.IAZXqsEQ/= manifest =a8b8a0851b1bb39762b7ea5f6cd5509a1849d40cce33d4bce5568fae9eaad505=, public #1226 OPEN readback =tracker-1226-cold-transport.o4AutSQ1/= SHA =44461b98a561d823de4f3b5a6dc2589c2a92ae8b391430364fc61b70fe6f221f=.
+Neither this nor other independent evidence changed the waiting protected-combined scope; no CI, merge or upstream publication started.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
