@@ -2646,6 +2646,7 @@ def concat_wave_parquets(table, waves=None):
 
     country = Country('Niger')
     pieces = []
+    parcel_parts = []
     seen_physical, seen_logical = set(), set()
     for t in country.waves if waves is None else waves:
         wave = country[t]
@@ -2668,5 +2669,12 @@ def concat_wave_parquets(table, waves=None):
                 f'but its parquet was not built; refusing '
                 f'to concatenate the other waves without it (GH #1123).  Run that '
                 f'wave script and read its error.')
-        pieces.append(tools.get_dataframe(fn))
-    return pd.concat(pieces)
+        piece = tools.get_dataframe(fn)
+        pieces.append(piece)
+        if table == 'plot_inputs':
+            parcel_parts.append((t, piece))
+    result = pd.concat(pieces)
+    if table == 'plot_inputs':
+        from lsms_library._parcel_operand import attach_country_build
+        attach_country_build(result, parcel_parts, country=country.name, table=table)
+    return result

@@ -11,6 +11,7 @@ import sys
 
 sys.path.append('../../_/')
 from lsms_library.ehcvm import served_unit_labels
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                       get_categorical_mapping, format_id)
 from burkina_faso import (i, ehcvm_s16a_plot_inputs,
@@ -24,10 +25,15 @@ def _write_wave(frame, filename):
         labels = frame[column].dropna().unique()
         frame[column] = frame[column].replace(dict(zip(
             labels, served_unit_labels('Burkina_Faso', labels))))
-    parcel_source = get_dataframe('../Data/Panel/s16a_me_bfa2021.dta', convert_categoricals=False)
+    with capture_wave('../Data/Panel/s16a_me_bfa2021.dta', country='Burkina_Faso',
+                      wave='2021-22', table='plot_inputs') as source_evidence:
+        parcel_source = get_dataframe('../Data/Panel/s16a_me_bfa2021.dta', convert_categoricals=False)
     parcels = ehcvm_s16a_plot_inputs(parcel_source, '2021-22')
     # Keep sanctioned caller inference in this wave, not the country helper.
-    return to_parquet(ehcvm_plot_inputs_with_parcels(frame, parcels), filename)
+    frame = ehcvm_plot_inputs_with_parcels(frame, parcels)
+    attach_wave(frame, source_evidence, country='Burkina_Faso',
+                wave='2021-22', table='plot_inputs')
+    return to_parquet(frame, filename)
 
 
 build_s16b_candidate(read=get_dataframe, write=_write_wave,

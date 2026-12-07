@@ -18,6 +18,7 @@ failure must propagate before any country write (GH #1287).
 import pandas as pd
 
 from lsms_library import Country
+from lsms_library._parcel_operand import attach_country_build
 from lsms_library.local_tools import get_dataframe, to_parquet
 
 
@@ -31,11 +32,12 @@ for t in country.waves:
         continue
     fn = f'../{wave.wave_folder}/_/plot_features.parquet'
     df = get_dataframe(fn)
-    pieces.append(df)
+    pieces.append((t, df))
 
 assert pieces, "plot_features: no wave-level parquets found"
 
-p = pd.concat(pieces)
+p = pd.concat([df for _, df in pieces])
+attach_country_build(p, pieces, country=country.name, table='plot_features')
 
 assert p.index.is_unique, "Non-unique (t, i, plot_id) after concat"
 

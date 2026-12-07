@@ -4475,3 +4475,11 @@ The independently sealed slot census, before native key admission, counts 20,052
 The 2021-22 quantities exclude the 284 unknown manure amounts.
 The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
 The author's tests use invented records and do not establish served counts or native plot linkage.
+
+* 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
+
+The two EHCVM plot builders use the same own S16A member at each wave and the same raw =E_= household and field/parcel spelling.
+The private release receipt nevertheless uses each wave's independent pinned object address.
+An ordinary output from a different address or from another decoder is not proof for that release.
+The two older ECVMA waves, and =Farm-level= rows in either EHCVM wave, cannot acquire the parcel receipt from their siblings.
+The receipt does not certify the later public household identity or change the parcel-rate default.

@@ -2275,16 +2275,18 @@ _DVC_L1_STATA_CAPTURE = contextvars.ContextVar("_DVC_L1_STATA_CAPTURE", default=
 
 
 @contextmanager
-def _capture_dvc_l1_stata(fn: str | Path):
+def _capture_dvc_l1_stata(fn: str | Path, *, expected_address: str | None = None):
     """Observe a named, successfully decoded L1 Stata object (GH #1696).
 
     An empty result means the stock reader could not establish an identity.
     The declaration is a selector, never evidence about the decoded bytes.
+    A caller may bind its own previously registered raw address. The address
+    selected by the current sidecar must then also match that registration.
     Only the exact opt-in call takes a snapshot. Do not persist the collector
     itself on a DataFrame or use it as an availability or cache-generation gate.
     """
     result = {}
-    token = _DVC_L1_STATA_CAPTURE.set((os.path.abspath(fn), result))
+    token = _DVC_L1_STATA_CAPTURE.set((os.path.abspath(fn), result, expected_address))
     try:
         yield result
     finally:
@@ -2308,11 +2310,13 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     fn = _resolve_data_path(fn)
     capture = _DVC_L1_STATA_CAPTURE.get()
     receipt = None
+    expected_address = None
     if capture is not None and os.path.abspath(fn) == capture[0]:
         # A repeat read that cannot be attested cannot leave older evidence.
         capture[1].clear()
         if not categories_only and Path(fn).suffix.lower() == ".dta":
             receipt = capture[1]
+            expected_address = capture[2]
 
     def local_file(fn):
     # Is the file local?
@@ -2600,7 +2604,10 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if cache_path is not None:
             try:
                 with open(cache_path, mode='rb') as f:
-                    if receipt is not None:
+                    address = (cache_path.parent.name + cache_path.name
+                               if receipt is not None else None)
+                    if (receipt is not None
+                            and (expected_address is None or address == expected_address)):
                         # Decode the very bytes that get compared, without
                         # re-opening the source or trusting a sidecar alone.
                         snapshot = f.read()
@@ -2609,12 +2616,11 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                                        convert_categoricals=convert_categoricals,
                                        encoding=encoding,
                                        _stata_decoded=stata_decoded)
-                        expected = cache_path.parent.name + cache_path.name
                         # A Stata-looking prefix can still precede other
                         # formats accepted by the stock reader. Only the
                         # canonical Stata decoder's success is evidence.
                         if (stata_decoded
-                                and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == expected):
+                                and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == address):
                             captured = hashlib.sha256(snapshot).hexdigest()
                     else:
                         df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)

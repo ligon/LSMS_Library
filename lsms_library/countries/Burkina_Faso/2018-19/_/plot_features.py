@@ -17,13 +17,16 @@ The previous default (the country-level 3-digit i()) stranded ~30% of
 import sys
 
 sys.path.append('../../_/')
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from burkina_faso import plot_features_for_wave, ehcvm_i
 
 
 # convert_categoricals=False keeps the integer s16a codes that the
 # categorical_mapping.org harmonize_* tables key on.
-src = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
+with capture_wave('../Data/s16a_me_bfa2018.dta', country='Burkina_Faso',
+                  wave='2018-19', table='plot_features') as source_evidence:
+    src = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
 
 colmap = dict(
     grappe        = 'grappe',
@@ -45,4 +48,6 @@ df = plot_features_for_wave('2018-19', src, colmap, id_fn=ehcvm_i)
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2018-19"
 assert len(df) > 0, "plot_features 2018-19 produced no rows"
 
+attach_wave(df, source_evidence, country='Burkina_Faso',
+            wave='2018-19', table='plot_features')
 to_parquet(df, 'plot_features.parquet')

@@ -9,11 +9,14 @@ See lsms_library/countries/Niger/_/niger.py:plot_features_for_wave.
 import sys
 
 sys.path.append('../../_/')
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import plot_features_for_wave
 
 
-src = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
+with capture_wave('../Data/s16a_me_ner2021.dta', country='Niger',
+                  wave='2021-22', table='plot_features') as source_evidence:
+    src = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
 
 colmap = dict(
     grappe        = 'grappe',
@@ -37,4 +40,6 @@ df = plot_features_for_wave('2021-22', src, colmap)
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2021-22"
 assert len(df) > 0, "plot_features 2021-22 produced no rows"
 
+attach_wave(df, source_evidence, country='Niger',
+            wave='2021-22', table='plot_features')
 to_parquet(df, 'plot_features.parquet')

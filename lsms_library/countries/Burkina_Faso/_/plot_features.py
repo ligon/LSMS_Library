@@ -20,6 +20,7 @@ of an existing output.
 import pandas as pd
 
 from lsms_library import Country
+from lsms_library._parcel_operand import attach_country_build
 from lsms_library.local_tools import get_dataframe, to_parquet
 from lsms_library.paths import data_root
 
@@ -40,11 +41,12 @@ for t in country.waves:
             f'but its parquet was not built; refusing to concatenate the '
             f'other waves without it (GH #1287). Run that wave script and '
             f'read its error.')
-    pieces.append(get_dataframe(fn))
+    pieces.append((t, get_dataframe(fn)))
 
 assert pieces, "plot_features: no wave-level parquets found"
 
-p = pd.concat(pieces)
+p = pd.concat([df for _, df in pieces])
+attach_country_build(p, pieces, country=country.name, table='plot_features')
 
 assert p.index.is_unique, "Non-unique (t, i, plot_id) after concat"
 

@@ -4549,3 +4549,12 @@ The normal unmatched-label warning and =attrs['labels_unmatched']= disclose them
 This is not a change to any asset source, household ID, survey weight, or the library-wide collision warning.
 
 Ledger: =.coder/ledger/1710-burkina-asset-labels.md=.
+
+* 2026-12-07 -- The new S16A receipt is Panel-only in 2021-22 (GH #1696)
+
+The private release receipt for 2021-22 is bound to the previously verified held Panel object at the registered =Data/Panel/= address.
+A different file with the same basename is not proof of that Panel release, even when it has the same parcel identifiers.
+This does not extend to catalog 6277 Cross_Section or to a newer Panel release.
+Both 2021-22 leaves use the country household formatter, whereas 2018-19 uses the EHCVM formatter with its explicit zero separator.
+The receipt identifies that raw keyspace and the parcel source, not which household ID walk an already-served result applied.
+It does not change the default rate or allocate any =Farm-level= record.

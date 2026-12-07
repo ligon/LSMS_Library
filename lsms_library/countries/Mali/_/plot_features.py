@@ -21,6 +21,7 @@ collisions) consistently with every other Mali table.
 import pandas as pd
 
 from lsms_library import Country
+from lsms_library._parcel_operand import attach_country_build
 from lsms_library.local_tools import get_dataframe, to_parquet
 
 
@@ -38,11 +39,12 @@ for t in country.waves:
         raise RuntimeError(
             f'Mali/{t}/plot_features: declared wave parquet could not be read: {fn}'
         ) from exc
-    pieces.append(df)
+    pieces.append((t, df))
 
 assert pieces, "plot_features: no wave-level parquets found"
 
-p = pd.concat(pieces)
+p = pd.concat([df for _, df in pieces])
+attach_country_build(p, pieces, country=country.name, table='plot_features')
 
 assert p.index.is_unique, "Non-unique (t, i, plot_id) after concat"
 
