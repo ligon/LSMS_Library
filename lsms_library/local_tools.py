@@ -4643,7 +4643,7 @@ def _walk_partition(mapping: dict[str, str]) -> tuple[frozenset, frozenset, froz
 
 def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: str = 'i',
             state: str = 'unknown', *,
-            _parcel_walks: dict[str, str | None] | None = None) -> pd.DataFrame:
+            _parcel_walks: dict[str, tuple[str, bool] | None] | None = None) -> pd.DataFrame:
     '''Re-key household ids into the panel's canonical ids, EXACTLY ONCE.
 
     Parameters:
@@ -4765,8 +4765,13 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
         if witnessed and not n_walked and tuple(df_wave.index.get_level_values(hh_index)) == tuple(
                 mapping.get(i, i) for i in before):
             moves = sorted((a, b) for a, b in mapping.items() if a != b)
-            _parcel_walks[wave] = hashlib.sha256(json.dumps(
+            digest = hashlib.sha256(json.dumps(
                 ["one-pass-household-map-v1", moves], separators=(',', ':')).encode()).hexdigest()
+            # n_walked == 0 excludes fixed moved targets (V - K) from the
+            # witnessed raw domain. An unmoved row thus cannot collide with a
+            # moved row. Distinct moved targets rule out the remaining overlap
+            # even across TWO independently admitted operand frames.
+            _parcel_walks[wave] = (digest, len({b for _, b in moves}) == len(moves))
         dfs[wave] = df_wave
     df = pd.concat(dfs.values(), axis=0)
     df.attrs['id_converted'] = True

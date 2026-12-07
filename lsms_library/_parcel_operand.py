@@ -21,6 +21,7 @@ _BOUND_WAVE_ATTR = "_pinned_s16a_operand"
 _RAW_WAVE_ATTR = "_raw_s16a_parcel_keys_v1"
 ATTRS_KEY = "_parcel_operand_sources"
 _HOUSEHOLD_MAP = "household_map_sha256"
+_MAP_INJECTIVE = "household_map_injective_on_admitted_ids"
 _PREWALK = "raw_households_pending"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -165,6 +166,14 @@ def _walk_digest(value):
     return value if isinstance(value, str) and _HEX.fullmatch(value) else None
 
 
+def _write_applied_walk(record, observed):
+    if (type(observed) is tuple and len(observed) == 2
+            and _walk_digest(observed[0]) is not None and type(observed[1]) is bool):
+        record[_HOUSEHOLD_MAP], record[_MAP_INJECTIVE] = observed
+        return True
+    return False
+
+
 def _normal_record(record, *, country, wave, table, leaf=False):
     if (country, wave) == (_COUNTRY, _WAVE):
         digest = _digest(record, table)
@@ -184,6 +193,8 @@ def _normal_record(record, *, country, wave, table, leaf=False):
         walk = _walk_digest(record.get(_HOUSEHOLD_MAP))
         if walk is not None and _PREWALK not in record:
             normal[_HOUSEHOLD_MAP] = walk
+            if type(record.get(_MAP_INJECTIVE)) is bool:
+                normal[_MAP_INJECTIVE] = record[_MAP_INJECTIVE]
         elif _HOUSEHOLD_MAP not in record and (raw := _walk_digest(record.get(_PREWALK))):
             normal[_PREWALK] = raw
     return normal
@@ -242,11 +253,10 @@ def attach_country_build(frame, parts, *, country, table, proved=None,
                 and not any(_parcel_rows(piece, **target) for t, piece in items if t != w)):
             record = _leaf_receipt(wave, table=table, **target)
             if record is not None:
-                walk = _walk_digest(applied_walks.get(w)) if applied_walks is not None else None
-                if walk is not None:
-                    record[_HOUSEHOLD_MAP] = walk
-                elif (raw_households and (raw := _verified_raw_leaf(wave, country, w, record))
-                      and raw == _raw_key_digest(frame, country, w, record)):
+                observed = applied_walks.get(w) if applied_walks is not None else None
+                if (not _write_applied_walk(record, observed) and raw_households
+                        and (raw := _verified_raw_leaf(wave, country, w, record))
+                        and raw == _raw_key_digest(frame, country, w, record)):
                     record[_PREWALK] = raw
                 records[w] = record
     _write(frame, {country: records} if records else {})
@@ -297,9 +307,9 @@ def walk_country(frame, updated_ids, stock, *, country, table):
     for w, old in before.items():
         if not _parcel_rows(result, country=country, wave=w) or not _scoped_ids(result, w).equals(old):
             records[w].pop(_HOUSEHOLD_MAP)
+            records[w].pop(_MAP_INJECTIVE, None)
     for w, walk in requested.items():
-        if _walk_digest(walk) is not None:
-            records[w][_HOUSEHOLD_MAP] = walk
+        _write_applied_walk(records[w], walk)
     _write(result, {country: records})
     return result
 

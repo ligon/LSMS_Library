@@ -110,6 +110,7 @@ def test_actual_ordinary_country_and_feature_carry_only_selected_mali(estate, ro
     assert _get(whole)["sha256"] == digest
     assert _get(whole)["role"] == role
     assert len(_get(whole)["household_map_sha256"]) == 64
+    assert _get(whole)[carrier._MAP_INJECTIVE] is True
     assert carrier._WAVE_ATTR not in whole.attrs
     assert carrier._RAW_WAVE_ATTR not in whole.attrs
     cache = data_root("Mali") / "var" / f"{role}.parquet"
@@ -161,12 +162,14 @@ def test_real_country_script_consolidates_and_warm_subset_keeps_receipt(estate):
     loaded = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
     first = _get(loaded.plot_inputs(waves=[WAVE]))
     assert len(first["household_map_sha256"]) == 64
+    assert first[carrier._MAP_INJECTIVE] is True
     assert "raw_households_pending" not in first
     (estate / "Mali/_/updated_ids.json").write_text(json.dumps({WAVE: {"12003": "88001"}}))
     revised = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
     walked = revised.plot_inputs(waves=[WAVE])
     assert walked.index.get_level_values("i").tolist() == ["88001"]
     assert _get(walked)["household_map_sha256"] != first["household_map_sha256"]
+    assert _get(walked)[carrier._MAP_INJECTIVE] is True
     assert _get(walked)["sha256"] == first["sha256"]
     assert file.read_bytes() == before and _get(pd.read_parquet(file)) == _get(payload)
 
@@ -289,17 +292,54 @@ def test_id_walk_receipt_only_for_actual_typed_explicit_scope():
     frame = _frame(WAVE, "plot_inputs")
     seen = {WAVE: None}
     plain = id_walk(frame, {WAVE: {}}, state="raw", _parcel_walks=seen)
-    identity = seen[WAVE]
-    assert len(identity) == 64 and plain.index.equals(frame.index)
+    identity, injective = seen[WAVE]
+    assert len(identity) == 64 and injective is True and plain.index.equals(frame.index)
     id_walk(frame, {}, state="raw", _parcel_walks=seen)
     assert seen == {WAVE: None}
     mapping = {WAVE: {"12003": "88001"}}
     mapped = id_walk(frame, mapping, state="raw", _parcel_walks=seen)
-    moved = seen[WAVE]
-    assert moved != identity and len(moved) == 64
+    moved, injective = seen[WAVE]
+    assert moved != identity and len(moved) == 64 and injective is True
     assert mapped.index.get_level_values("i").tolist() == ["88001"]
     id_walk(mapped, mapping, state="raw", _parcel_walks=seen)
     assert seen == {WAVE: None}
+
+
+def test_shared_applied_map_can_be_noninjective_across_two_operands():
+    target = dict(country="Mali", table="plot_inputs")
+    left = _frame(WAVE, "plot_inputs")
+    right = left.rename(index={"12003": "12004"}, level="i")
+    left_seen, right_seen = {WAVE: None}, {WAVE: None}
+    mapping = {WAVE: {"12003": "88001", "12004": "88001"}}
+    left_out = id_walk(left, mapping, state="raw", _parcel_walks=left_seen)
+    right_out = id_walk(right, mapping, state="raw", _parcel_walks=right_seen)
+    assert left_out.index.equals(right_out.index)
+    assert left_seen == right_seen and left_seen[WAVE][1] is False
+
+    carrier.attach_wave(left_out, {"sha256": FAKE_A}, wave=WAVE, **target)
+    combined = left_out.copy()
+    carrier.attach_country_build(combined, {WAVE: left_out}, applied_walks=left_seen, **target)
+    assert _get(combined)[carrier._MAP_INJECTIVE] is False
+    assert _get(combined)[carrier._HOUSEHOLD_MAP] == left_seen[WAVE][0]
+    carrier.project_country(combined, **target)
+    assert _get(combined)[carrier._MAP_INJECTIVE] is False
+
+
+def test_only_typed_injectivity_on_an_applied_map_survives_projection():
+    target = dict(country="Mali", table="plot_inputs")
+    frame = _frame(WAVE, "plot_inputs")
+    for value in (1, "true", None):
+        record = {**_receipt("plot_inputs", FAKE_A), "keyspace": carrier._KEYSPACE,
+                  carrier._HOUSEHOLD_MAP: "5" * 64, carrier._MAP_INJECTIVE: value}
+        frame.attrs[carrier.ATTRS_KEY] = {"Mali": {WAVE: record}}
+        carrier.project_country(frame, **target)
+        assert carrier._MAP_INJECTIVE not in _get(frame)
+        assert _get(frame)[carrier._HOUSEHOLD_MAP] == "5" * 64
+    record = {**_receipt("plot_inputs", FAKE_A), "keyspace": carrier._KEYSPACE,
+              carrier._MAP_INJECTIVE: True}
+    frame.attrs[carrier.ATTRS_KEY] = {"Mali": {WAVE: record}}
+    carrier.project_country(frame, **target)
+    assert carrier._MAP_INJECTIVE not in _get(frame)
 
 
 @pytest.mark.parametrize("change", ["old-source-only", "rekeyed", "duplicate", "source", "null"])
@@ -336,10 +376,12 @@ def test_later_walk_that_changes_scoped_ids_withholds_old_token():
     source.attrs[carrier._WAVE_ATTR] = _receipt("plot_inputs", FAKE_A)
     stored = source.copy()
     carrier.attach_country_build(stored, {WAVE: source}, country="Mali", table="plot_inputs",
-                                 applied_walks={WAVE: "5" * 64})
+                                 applied_walks={WAVE: ("5" * 64, True)})
     still = carrier.walk_country(stored, {WAVE: {}}, id_walk, country="Mali", table="plot_inputs")
     assert _get(still)["household_map_sha256"] == "5" * 64
+    assert _get(still)[carrier._MAP_INJECTIVE] is True
     changed = carrier.walk_country(stored, {WAVE: {"12003": "88001"}}, id_walk,
                                    country="Mali", table="plot_inputs")
     assert "household_map_sha256" not in _get(changed)
+    assert carrier._MAP_INJECTIVE not in _get(changed)
     assert _get(changed)["sha256"] == FAKE_A

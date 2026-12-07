@@ -132,8 +132,10 @@ def _public_scope(country, wave, selected, household):
         assert getattr(current[wave], table)().attrs[proof._BOUND_WAVE_ATTR] == expected
         normal = getattr(current, table)(waves=[wave])
         public = normal.attrs[proof.ATTRS_KEY][country][wave]
-        assert {k: v for k, v in public.items() if k != proof._HOUSEHOLD_MAP} == expected
+        assert {k: v for k, v in public.items()
+                if k not in (proof._HOUSEHOLD_MAP, proof._MAP_INJECTIVE)} == expected
         assert len(public[proof._HOUSEHOLD_MAP]) == 64
+        assert public[proof._MAP_INJECTIVE] is True
         applied.add(public[proof._HOUSEHOLD_MAP])
         assert proof._BOUND_WAVE_ATTR not in normal.attrs
         assert proof._RAW_WAVE_ATTR not in normal.attrs
