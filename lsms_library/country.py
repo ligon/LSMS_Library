@@ -119,6 +119,7 @@ import tempfile
 import json
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
+from itertools import chain
 from sys import stderr
 import sys
 from ._dvc_runtime import DVCMetadataCompatibilityError, RuntimeDVCRepo as Repo
@@ -7858,30 +7859,28 @@ class Country:
             prebuilt = _parallel_waves.prebuild(
                 build_wave, waves, targets, country=self.name, table=method_name)
             owned_scope = _OWNED_WAVE_SCOPE.get()
-            siblings = {
-                w: tuple(peer for peer in dict.fromkeys(group) if peer != w)
-                for group in _parallel_waves.group_waves_by_target(waves, targets) for w in group
-            } if owned_scope is not None else {}
-            seen_primary, pending_primary = {}, {}
+            target_positions: dict[str, list[int]] = {}
+            if owned_scope is not None:
+                for pos, w in enumerate(waves):
+                    target_positions.setdefault(targets[w], []).append(pos)
+            seen_primary, deferred, staged = {}, [], {}
 
-            def has_unqualified_sibling(w, artifact):
+            def sibling_positions(pos):
+                w = waves[pos]
+                return (peer for peer in target_positions.get(targets[w], ()) if waves[peer] != w)
+
+            def has_unqualified_sibling(pos, artifact):
                 unqualified = False
-                for peer in siblings.get(w, ()):
+                for peer in sibling_positions(pos):
                     if prebuilt is not None:
                         # Inspect, do not replay another wave's warnings or
                         # failure ahead of its normal ordered turn.
-                        payload = prebuilt[peer]
+                        payload = prebuilt[waves[peer]]
                         if payload.get('error'):
                             return False  # its actual failure wins, no legacy retry
                         outcome = payload['result']
-                    elif peer in seen_primary:
-                        outcome = seen_primary[peer]
                     else:
-                        # Only an actual owned empty needs early knowledge of
-                        # its pending same-folder sibling on a serial build.
-                        if peer not in pending_primary:
-                            pending_primary[peer] = build_wave(peer)
-                        outcome = pending_primary[peer][1]
+                        outcome = seen_primary[peer][1]
                     evidence = outcome[3] if len(outcome) > 3 else None
                     if isinstance(evidence, _OwnedWaveArtifact):
                         if evidence != artifact:
@@ -7896,7 +7895,11 @@ class Country:
             only_owned_wave_attempts = bool(waves)
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
-            for w in waves:
+            # Stage 1 and ordinary Stage 2 stay in requested order. The
+            # serial second pass visits only earlier owned empties which
+            # needed another selected sibling's already-captured result.
+            for pos in chain(range(len(waves)), deferred):
+                w = waves[pos]
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
                     # before its post stage, so the parent-side order of
@@ -7904,16 +7907,20 @@ class Country:
                     # wave's exception (original type) if it failed.
                     wave_has_table, outcome = _parallel_waves.relay(
                         prebuilt[w], country=self.name, table=method_name)
-                elif w in pending_primary:
-                    wave_has_table, outcome = pending_primary.pop(w)
+                elif pos in seen_primary:
+                    wave_has_table, outcome = seen_primary[pos]
                 else:
                     wave_has_table, outcome = build_wave(w)
-                if owned_scope is not None:
-                    seen_primary[w] = outcome
+                    if owned_scope is not None:
+                        seen_primary[pos] = (wave_has_table, outcome)
                 wave_result, successful_empty, completed, *producer = outcome
                 artifact = producer[0] if producer and isinstance(producer[0], _OwnedWaveArtifact) else None
+                if (artifact is not None and successful_empty and prebuilt is None
+                        and any(peer not in seen_primary for peer in sibling_positions(pos))):
+                    deferred.append(pos)
+                    continue
                 suspect_empty = (artifact is not None and successful_empty
-                                 and has_unqualified_sibling(w, artifact))
+                                 and has_unqualified_sibling(pos, artifact))
                 if suspect_empty:
                     # The exact empty from A cannot complete a cohort with
                     # opaque sibling bytes. Recover through the old Wave
@@ -7995,6 +8002,18 @@ class Country:
                     wave_result = _normalize_dataframe_index(wave_result, scheme_entry, w, method_name,
                                                             country=self.name)
 
+                food_empty = (producer == ['direct-food-empty']
+                              and _typed_food_acquired_empty(wave_result, scheme_entry))
+                has_result = (wave_result is not None
+                              and (not isinstance(wave_result, pd.DataFrame) or not wave_result.empty))
+                staged[pos] = (wave_has_table, wave_result, successful_empty,
+                               completed, food_empty, has_result)
+
+            # Both the coverage vector and frame (including earlier deferred
+            # positive recovery and duplicate requests) follow requested
+            # positions rather than stage-2 execution order.
+            for pos, w in enumerate(waves):
+                wave_has_table, wave_result, successful_empty, completed, food_empty, has_result = staged[pos]
                 # Coverage is producer evidence, not the surviving t values.
                 # An unsupported wave and a proven zero-row result complete;
                 # a declared wave with no produced output does not (GH #1590).
@@ -8004,16 +8023,10 @@ class Country:
                     (not wave_has_table and wave_result is None) or successful_empty)
                 if successful_empty:
                     empty_witnesses.append(wave_result)
-                if producer == ['direct-food-empty'] and _typed_food_acquired_empty(wave_result, scheme_entry):
+                if food_empty:
                     direct_food_empty.append(w)
-                if wave_result is None and not wave_has_table:
-                    continue
-                if isinstance(wave_result, pd.DataFrame) and wave_result.empty:
-                    continue
-                if wave_result is None:
-                    continue
-
-                results[w] = wave_result
+                if has_result:
+                    results[w] = wave_result
 
             if results:
                 if method_name in JSON_CACHE_METHODS:
