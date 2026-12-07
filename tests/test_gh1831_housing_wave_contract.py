@@ -53,6 +53,8 @@ def test_actual_housing_pairs_match_but_changed_leaf_or_make_override_does_not(t
     text = (common/'Makefile').read_text()
     (common/'Makefile').write_text('# another inert note\n'+text)
     assert obj._owned_wave_contract('housing') == contract
+    shutil.copyfile(SOURCE / wave.wave_folder / '_/housing.py', script)
+    assert scope.admits(wave, 'housing', script)
     for name in ('GNUmakefile', 'makefile'):
         alternate = common / name
         alternate.mkdir()
