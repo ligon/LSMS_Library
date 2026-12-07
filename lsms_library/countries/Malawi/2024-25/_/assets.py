@@ -5,11 +5,12 @@ the record and its attached labels. No purchase or ownership screen is
 inferred from L01, and L07 is the reported total, not a unit price.
 """
 from pathlib import Path
+from stat import S_ISREG
 import sys
 
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.local_tools import cached_file_hash, get_dataframe, to_parquet
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
 from malawi import CS_24, _crop_2024_ids
@@ -20,6 +21,7 @@ XS_COVER = '../Data/Cross_Sectional/hh_mod_a_filt.dta'
 PN_COVER = '../Data/Panel/hh_mod_a_filt_24.dta'
 XS_ASSETS = '../Data/Cross_Sectional/hh_mod_l.dta'
 PN_ASSETS = '../Data/Panel/hh_mod_l_24.dta'
+SOURCES = (XS_COVER, PN_COVER, XS_ASSETS, PN_ASSETS)
 ITEM_CODES = frozenset(range(501, 536)) | {5081}
 FIELDS = {
     'hh_l03': 'Quantity',
@@ -28,6 +30,29 @@ FIELDS = {
     'hh_l06': 'Purchased Recently',
     'hh_l07': 'Purchase Price',
 }
+
+
+def _source_generation(path):
+    """Track the declared pointer only, never hash a survey payload."""
+    sidecar = Path(path + '.dvc')
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+
+    def identity():
+        st = sidecar.stat()
+        if not S_ISREG(st.st_mode):
+            raise OSError('not a regular sidecar')
+        # ctime catches a change-and-restore even when the bytes and mtime
+        # are back at their original values before the decoder returns.
+        return tuple(getattr(st, field) for field in fields)
+
+    try:
+        before = identity()
+        digest = cached_file_hash(sidecar)
+        if digest is not None and before == identity():
+            return digest, before
+    except OSError:
+        pass
+    raise ValueError(f'Malawi 2024-25 assets: unavailable or unstable source sidecar for {path}') from None
 
 
 def _require(frame, fields, role):
@@ -54,8 +79,8 @@ def _owners(xs_cover, panel_cover):
     return xs, panel, panel.loc[copy]
 
 
-def _attached(path):
-    card = get_dataframe(path, categories_only=True)
+def _attached(read, path):
+    card = read(path, categories_only=True)
     items = card.get('hh_l02') if isinstance(card, dict) else None
     recent = card.get('hh_l06') if isinstance(card, dict) else None
     if (not isinstance(items, dict) or items.keys() != ITEM_CODES
@@ -68,8 +93,8 @@ def _attached(path):
     return items, recent
 
 
-def _module(path, id_field, cover, *, prefix='', omit=()):
-    raw = get_dataframe(path, convert_categoricals=False)
+def _module(read, path, id_field, cover, *, prefix='', omit=()):
+    raw = read(path, convert_categoricals=False)
     _require(raw, (id_field, 'hh_l02', *FIELDS), 'Module L')
     ids = _ids(raw, id_field)
     if ids.isna().any() or not ids.isin(cover).all():
@@ -84,7 +109,7 @@ def _module(path, id_field, cover, *, prefix='', omit=()):
     recent = raw['hh_l06']
     if not (recent.isna() | recent.isin((1, 2))).all():
         raise ValueError('Malawi 2024-25 assets: unknown observed purchase recode')
-    item_labels, purchase_labels = _attached(path)
+    item_labels, purchase_labels = _attached(read, path)
     # One whole owner. Do not match the releases on decoded text or replace
     # any missing IHS6 response with a nonmissing answer from its Panel copy.
     keep = ~ids.isin(omit)
@@ -95,15 +120,33 @@ def _module(path, id_field, cover, *, prefix='', omit=()):
 
 
 def build_assets():
+    # The ordinary loader resolves the DVC pointer independently on each
+    # call. Reject drift between the raw and dictionary reads or across
+    # the complete four-source owner projection (ledger §4).
+    generations = {path: _source_generation(path) for path in SOURCES}
+
+    def check(path):
+        if _source_generation(path) != generations[path]:
+            raise ValueError(f'Malawi 2024-25 assets: source generation changed for {path}') from None
+
+    def read(path, **options):
+        check(path)
+        try:
+            return get_dataframe(path, **options)
+        finally:
+            check(path)
+
     xs, panel, refresh = _owners(
-        get_dataframe(XS_COVER, convert_categoricals=False),
-        get_dataframe(PN_COVER, convert_categoricals=False),
+        read(XS_COVER, convert_categoricals=False),
+        read(PN_COVER, convert_categoricals=False),
     )
-    frames = (_module(XS_ASSETS, 'case_id', xs, prefix=CS_24),
-              _module(PN_ASSETS, 'y5_hhid', panel, omit=refresh))
+    frames = (_module(read, XS_ASSETS, 'case_id', xs, prefix=CS_24),
+              _module(read, PN_ASSETS, 'y5_hhid', panel, omit=refresh))
     out = pd.concat(frames)
     if not out.index.is_unique:
         raise ValueError('Malawi 2024-25 assets: duplicate native output key')
+    for path in SOURCES:
+        check(path)
     return out
 
 

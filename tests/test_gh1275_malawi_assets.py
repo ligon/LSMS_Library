@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -83,13 +84,21 @@ def source(tmp_path, monkeypatch, assets):
                            'hh_l06': {1: 'YES', 2: 'NO'}},
     }
 
+    from lsms_library import local_tools
+    cache = tmp_path / 'direct-cache'
+    monkeypatch.setattr(local_tools, '_DVC_CACHE_DIR', cache / 'dvc-cache')
+
     def emit():
+        generated = {}
         for f, frame in data.items():
-            out = cwd / f
+            out = tmp_path / 'invented' / f.removeprefix('../')
             out.parent.mkdir(parents=True, exist_ok=True)
             frame.to_stata(out, write_index=False, version=118, value_labels=pin.get(f))
             if f==assets.PN_ASSETS:
                 _rebind_generated_card(out)
+            _invented_dvc(out, Path(f + '.dvc'), cache)
+            generated[f] = out
+        return generated
 
     return data, pin, emit
 
@@ -173,11 +182,146 @@ def _invented_dvc(raw, pointer, cache):
     pointer.write_text(f'outs:\n- md5: {digest}\n  size: {len(blob)}\n  path: {raw.name}\n')
 
 
+def _swap_pointer(pointer, replacement, stamp):
+    assert len(replacement) == pointer.stat().st_size
+    pointer.write_bytes(replacement)
+    os.utime(pointer, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert pointer.stat().st_mtime_ns == stamp.st_mtime_ns
+
+
+@pytest.mark.parametrize('role,restore', [('XS_ASSETS', False), ('PN_ASSETS', False),
+                                         ('XS_ASSETS', True)])
+def test_two_valid_generations_cannot_make_one_row(assets, source, monkeypatch, tmp_path, role, restore):
+    data, cards, emit = source
+    emit()
+    declared = getattr(assets, role)
+    path = Path(declared + '.dvc')
+    a = path.read_bytes()
+    stamp = path.stat()
+    card_b = {var: table.copy() for var, table in cards[declared].items()}
+    original_label = card_b['hh_l02'][529]
+    new_label = 'X' + original_label[1:]
+    assert new_label != original_label
+    card_b['hh_l02'][529] = new_label
+    raw_b = tmp_path / 'replacement' / Path(declared).name
+    raw_b.parent.mkdir()
+    data[declared].to_stata(raw_b, write_index=False, version=118, value_labels=card_b)
+    if declared == assets.PN_ASSETS:
+        _rebind_generated_card(raw_b)
+    pointer_b = raw_b.with_suffix('.dta.dvc')
+    _invented_dvc(raw_b, pointer_b, tmp_path / 'direct-cache')
+    b = pointer_b.read_bytes()
+    assert a != b and len(a) == len(b)
+
+    normal = assets.get_dataframe
+    seen = []
+
+    def read(path_arg, **opts):
+        if path_arg != declared:
+            return normal(path_arg, **opts)
+        if opts == {'convert_categoricals':False}:
+            ans = normal(path_arg, **opts)
+            assert path.read_bytes() == a
+            seen.append('raw_a')
+            return ans
+        assert opts == {'categories_only':True}
+        _swap_pointer(path, b, stamp)
+        ans = normal(path_arg, **opts)
+        assert ans['hh_l02'][529] == new_label
+        seen.append('card_b')
+        if restore:
+            _swap_pointer(path, a, stamp)
+        return ans
+
+    monkeypatch.setattr(assets, 'get_dataframe', read)
+    with pytest.raises(ValueError, match='source generation changed'):
+        if role == 'XS_ASSETS' and not restore:
+            # Also exercise the actual CLI boundary: no writer may be reached
+            # after a rejected generation, regardless of its caller.
+            from lsms_library import local_tools
+
+            def no_publish(*args, **opts):
+                pytest.fail('a rejected mixed generation must not reach the writer')
+
+            monkeypatch.setattr(local_tools, 'get_dataframe', read)
+            monkeypatch.setattr(local_tools, 'to_parquet', no_publish)
+            runpy.run_path(str(MODULE), run_name='__main__')
+        else:
+            assets.build_assets()
+    assert seen == ['raw_a', 'card_b']
+    assert path.read_bytes() == (a if restore else b)
+    assert path.stat().st_size == stamp.st_size
+    assert path.stat().st_mtime_ns == stamp.st_mtime_ns
+    if restore:
+        assert path.stat().st_ctime_ns != stamp.st_ctime_ns
+
+
+@pytest.mark.parametrize('cover', ['XS_COVER', 'PN_COVER'])
+def test_cover_generation_changed_during_its_read(assets, source, monkeypatch, cover):
+    _, _, emit = source
+    emit()
+    declared = getattr(assets, cover)
+    normal = assets.get_dataframe
+    seen = []
+
+    def read(path_arg, **opts):
+        ans = normal(path_arg, **opts)
+        seen.append(path_arg)
+        if path_arg == declared:
+            sidecar = Path(declared + '.dvc')
+            stamp = sidecar.stat()
+            a = sidecar.read_bytes()
+            digest = a.splitlines()[1].split(b': ',1)[1]
+            _swap_pointer(sidecar, a.replace(digest, b'f'*32, 1), stamp)
+        return ans
+
+    monkeypatch.setattr(assets, 'get_dataframe', read)
+    with pytest.raises(ValueError, match='source generation changed'):
+        assets.build_assets()
+    assert seen[-1] == declared
+    assert not set(seen).intersection((assets.XS_ASSETS, assets.PN_ASSETS))
+
+
+def test_final_recheck_detects_earlier_role_drift(assets, source, monkeypatch):
+    _, _, emit = source
+    emit()
+    normal = assets.get_dataframe
+    seen = []
+
+    def read(path_arg, **opts):
+        ans = normal(path_arg, **opts)
+        seen.append(path_arg)
+        if path_arg == assets.PN_ASSETS and opts == {'categories_only':True}:
+            sidecar = Path(assets.XS_COVER + '.dvc')
+            stamp = sidecar.stat()
+            a = sidecar.read_bytes()
+            digest = a.splitlines()[1].split(b': ',1)[1]
+            _swap_pointer(sidecar, a.replace(digest, b'f'*32, 1), stamp)
+        return ans
+
+    monkeypatch.setattr(assets, 'get_dataframe', read)
+    with pytest.raises(ValueError, match='source generation changed'):
+        assets.build_assets()
+    assert seen == [assets.XS_COVER, assets.PN_COVER, assets.XS_ASSETS,
+                    assets.XS_ASSETS, assets.PN_ASSETS, assets.PN_ASSETS]
+
+
+def test_requires_all_four_declared_sidecars_before_decoding(assets, source, monkeypatch, tmp_path):
+    _, _, emit = source
+    emit()
+    Path(assets.PN_ASSETS + '.dvc').rename(tmp_path / 'removed-invented-pointer')
+    def no_read(*args, **opts):
+        pytest.fail('source must not decode without all four required pointers')
+    monkeypatch.setattr(assets, 'get_dataframe', no_read)
+    with pytest.raises(ValueError, match='unavailable or unstable source sidecar'):
+        assets.build_assets()
+
+
 @pytest.fixture
 def mini_public(tmp_path, assets, source):
     """Exact wave script and stock Make with four invented DVC objects."""
     _, _, emit = source
-    emit()
+    generated = emit()
     country = tmp_path / 'config/Malawi'
     wave = country / '2024-25'
     old = country / '2019-20'
@@ -196,7 +340,7 @@ def mini_public(tmp_path, assets, source):
     (old / '_/data_info.yml').write_text('Country: Malawi\nWave: 2019-20\n')
     cache = tmp_path / 'cache'
     for f in (assets.XS_COVER, assets.PN_COVER, assets.XS_ASSETS, assets.PN_ASSETS):
-        _invented_dvc(Path(f), (wave / f.removeprefix('../')).with_suffix('.dta.dvc'), cache)
+        _invented_dvc(generated[f], wave / (f.removeprefix('../') + '.dvc'), cache)
 
     guard = tmp_path / 'guard'
     guard.mkdir()
@@ -214,7 +358,7 @@ def mini_public(tmp_path, assets, source):
            'LSMS_COUNTRIES_ROOT': str(country.parent), 'LSMS_DATA_DIR': str(cache),
            'LSMS_SKIP_AUTH': '1', 'LSMS_BUILD_WORKERS': '1', 'OPENBLAS_NUM_THREADS': '1',
            'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1', 'PYTHONDONTWRITEBYTECODE': '1',
-           'XDG_CONFIG_HOME': str(users_home)}
+           'XDG_CONFIG_HOME': str(users_home), 'XDG_CACHE_HOME': str(tmp_path / 'xdg-cache')}
     return env, wave, cache
 
 
