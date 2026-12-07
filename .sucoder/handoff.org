@@ -847,6 +847,22 @@ Uganda #1045 exact W19 =c8ef8b711261938bb0f15430c912cad81552c733= preserves the 
 Author tested 38 cases; root matched 192 ordered typed synthetic rows and 20 edge outcomes. Root source-free receipt is =uganda-1045-w19-independent.vyvGG5xf/=.
 An independent check of only the two exact held W19 files was dispatched with read-only cold mounts, no source on warm and no export of records. Check the newest campaign entry for its result before changing the tracker or considering W19 for a later stack.
 
+** 2026-12-07 06:37 UTC -- exact Uganda later-batch and Malawi decision-free preparation
+
+#1922 remains blocked at the same hosted head and base. No additional protected run was authorized, queued or run.
+The reviewed six-line fixture repair and residual DVC test are separate from all later work below.
+
+Uganda #1045 standalone native reviews preserve 1,252 ordered rows for W19, 1,472 for W18, and 1,541 for W10.
+The prejoin W18 audit counts 1,474 and W10 counts 1,544; neither is the served denominator.
+Those three aggregate statuses were verified on the OPEN tracker, in addition to earlier W13/W15; none has landed.
+W18 and W19 safe private transfers are stacked on the exact W15 reference. The current 71-path conditional tree is =1f492e2d0fd8f193b5bb4d3d79e648449585c929=, not hosted ancestry or combined native acceptance.
+See =isa-post-landing-w18.iE8zzZku/DISPOSITIONS.org=. W10 exact =cc7720c1c9958cbc762d35fcf093f4828c6d3acc= has standalone acceptance only; a future W10 transfer must retain every earlier wave and asset fix.
+W09 prefix parsing and W11 missing-cover policy are distinct, and W05 has no active month producer.
+
+Malawi #1275 private R1 options leave the code-318 decision open. The specialist is preparing both exact alternatives on the 09315 first-cut parent without reading native R1 or using free-text fields.
+The list-only Make addition moves 26 Malawi Country cache keys, no tested old-wave hashes. It cannot be shipped without the wave writer.
+See =malawi-1275-make-cost-preflight.5Bd6iL0f/= and the exact held v01 witness. Do not substitute Panel v02, adopt an Other policy, or carry #1922-only helper assumptions onto current hosted development.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
