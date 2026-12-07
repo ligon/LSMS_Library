@@ -232,3 +232,49 @@ def test_owned_result_preserves_explicit_bypass(tmp_path, monkeypatch, mode):
     assert result.HeadCount.tolist() == [3]
     assert local_tools.read_parquet_cache_waves(live) == (WAVES[:1] if mode == 'no-cache' else WAVES)
     assert _snapshot(live) != prior
+
+
+def test_owned_country_fallback_does_not_guard_after_an_opaque_wave_legacy_attempt(tmp_path, monkeypatch):
+    # This custom PH Wave getter cannot prove emptiness. Its ordinary Wave
+    # fallback executes the Country script at the legacy live destination,
+    # and then discards that PP-only payload for the requested PH wave.
+    pp_only = LEAF.replace("('2010Q3', '21', 'Goat'), ('2011Q1', '22', 'Goat')",
+                           "('2010Q3', '21', 'Goat')").replace('[3., 4.]', '[3.]')
+    script, live = _fixture(tmp_path, monkeypatch, has_repo=True, source=pp_only)
+    u = Country('Nigeria', preload_panel_ids=False)
+    ph = WAVES[1:]
+    (u[ph[0]].file_path / '_/data_info.yml').write_text('livestock: {}\n')
+    grab_data = country.Wave.grab_data
+    run = subprocess.run
+    calls = []
+
+    def custom(wave, name, *, _with_origin=False):
+        if wave.year == ph[0] and name == TABLE:
+            empty = pd.DataFrame()
+            return (empty, 'missing') if _with_origin else empty
+        return grab_data(wave, name, _with_origin=_with_origin)
+
+    def track(args, *a, **kw):
+        if not isinstance(args, str) and len(args) >= 2 and str(args[1]) == str(script):
+            before = _snapshot(live)
+            completed = run(args, *a, **kw)
+            if len(args) == 2:
+                calls.append('legacy-wave-live')
+                assert before != _snapshot(live)
+                assert local_tools.read_parquet_cache_hash(live) is None
+            else:
+                calls.append('owned-country-private')
+                assert args[2] == '--lsms-country-script-output' and Path(args[3]).is_file()
+                assert before == _snapshot(live)
+            return completed
+        return run(args, *a, **kw)
+
+    monkeypatch.setattr(country.Wave, 'grab_data', custom)
+    monkeypatch.setattr(country.subprocess, 'run', track)
+    _forbid_guard(monkeypatch)
+    assert u.livestock(waves=ph).empty
+    assert calls == ['legacy-wave-live', 'owned-country-private']
+    assert local_tools.read_parquet_cache_hash(live) == u._table_cache_hash(TABLE, ph)
+    assert local_tools.read_parquet_cache_waves(live) == WAVES  # old rejected cache supplied PP union
+    assert Country('Nigeria', preload_panel_ids=False).livestock(waves=ph).empty
+    assert calls == ['legacy-wave-live', 'owned-country-private']
