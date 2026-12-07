@@ -938,6 +938,16 @@ Monitor both exact required contexts through actual test-step completion. Keep t
 
 Nigeria #1903 was paused before any new held bytes were opened. The synthetic C2 serving seam was independently sealed in =nigeria-1903-w5-c2-serving-seam.c7oF0iHU/=, and =nigeria-1903-w5-eight-header-plan.9PQG3kmK/= is the unqualified metadata draft. No additional provider or survey action in this checkpoint.
 
+** 2026-12-07 10:08 UTC -- #1922 checks green, ready for human merge
+
+Exact =873f778948e7c34820a6739a73a0366abaeda75f= on hosted development =1123ff278a988a77447e02d8a1921cec8a3b6e23= passed both required contexts and their actual test steps on the one approved synchronize attempt.
+Unit =47780271328/146497263903= passed 16,853 with no failures. Protected =47780271462/146497313901= passed the full route with 20,152 passes, no failures or errors, and 2,872 skips. The separate earlier DVC failure did not recur, but its historical phase is still unknown. Docs also passed.
+Verified exact synthetic merge =ddb790f138ece4c914b25515d023a1a6d6228050=, approved tree =f57e5f5f0a36cb6a26d8f623fa47e557b23ac8c3=, and live PR OPEN/CLEAN/MERGEABLE. The PR body's terminal result was written and verified without another run. No merge, auto-merge, tracker disposition or later stack publication occurred.
+Terminal packet =isa-1922-873f-clear-blocker.ysxXDCm2/=, manifest SHA-256 =a84c0ffd0191def79cfc833700b0ddad704ebb6f3eaebe91af8430601186a09b=.
+Next is human merge. Once actually merged, verify hosted development content/ancestry before crediting only the partial #1724, #1226, #1696 and #449 increments. Re-anchor the separate later stack on the actual landed tip. The eight-country goal remains active.
+
+While hosted CI ran, #1903 synthetic metadata and fixed-stride type qualification passed with no native reads. The metadata plan above supersedes its draft with manifest =cb579feafb72b989e2a36c1b32d08afefa4682b9b3ad497dfbda0e4e125753ed=. The ten-case type qualification is =nigeria-1903-projected-type-qualification.P5g25VrZ/=, manifest =1ce36d5706470a83aabb8f969cab11ea5e2a20e89dd7871a4e192de7b4abfe17=. Exact held-file scopes are still gated.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
