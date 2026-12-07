@@ -1209,6 +1209,31 @@ Agent verified Niger CONTENTS S05/S07B preserve attachments by household code an
 Evidence =niger-1226-cold-transport.IAZXqsEQ/= manifest =a8b8a0851b1bb39762b7ea5f6cd5509a1849d40cce33d4bce5568fae9eaad505=, public #1226 OPEN readback =tracker-1226-cold-transport.o4AutSQ1/= SHA =44461b98a561d823de4f3b5a6dc2589c2a92ae8b391430364fc61b70fe6f221f=.
 Neither this nor other independent evidence changed the waiting protected-combined scope; no CI, merge or upstream publication started.
 
+** 2026-12-07 12:20 UTC -- closeout provenance and the waiting batch's notes
+
+The protected release gate is unchanged.
+Readback shows #1922 MERGED at hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= with no open development PR.
+Exact private next batch =aadffdfd8d5e34cae77b7ee924f106d5813a8df2=, tree =0bb18a11410d2e656b22cdd131fba04f82dc2190=, still awaits the one requested normal hosted run approval.
+Do not substitute the old #1922 approval, and do not initiate another CI action from this checkpoint.
+
+Merge specialist verified the earlier Ethiopia #833 accepted 29-line ESS3 note is present once, byte-for-byte, in the exact waiting candidate.
+The landed parent contains only the earlier annex comparison; #1923 is the only other new text in Ethiopia's country notes and the accepted #1577 caveat is unchanged.
+Keep #833 open for named commodity physical-state authority, not new code or another native read.
+Independent proof =ethiopia-833-waiting77-exact-note.rkfBddQz/= seal =206b386fa32586e7059e28f0d21ac1ddcc7c0783bdaa59a72b3a64feee417d54=.
+The additive PR draft scope disclosure =isa-77-exact-doc-scope-supplement.m3JXp7KY/= seal =fc6dbc1f184e2559d9e77026ac1d06f34df32c4d35df2954ddfb825a6a000e43= changes only the proposed explanation of already-present documentation.
+Exact head, parent, 77 paths, prior evidence and old packet remain unchanged.
+
+Tanzania specialist prepared private direct child =66df874a7b62211bdd9deccf48b7e32e94de55b0= of the actual landing, tree =09479c0e259840102d12b3bc402061010c1342cc=.
+Only =Tanzania/_/CONTENTS.org= changes, separating completed #449 coordinate-free wire-up from the remaining W1/W3 coverage and source provenance, and preserving the historical catalogue notes.
+The original W3 cover or producer manifest is still required. #1135 is untouched.
+Root verified the incremental bundle, diff scope and manifest =c1de9008986d11db88f46665e27e8fe572343f7ea9486d765ec2a84e6cd964a0= in =tanzania-449-landed-doc-status.2zyoBaeo/=.
+The two trees compose locally without conflicting paths, but this note is separate future batch work, not a reason to change the waiting CI head or start CI by itself.
+
+The Nigeria #1701 issue body now points to the maintainer's existing historical/current replay and reads back CLOSED with the original closure and prior text intact.
+The November-era #1748 watch remains OPEN. Four already-completed #1922 protected runs contain no attributable sample coverage recurrence, with the earlier unmapped failures explicitly inconclusive.
+Exact independent readbacks and bounded sanitized check receipt =isa-1701-1748-live-reconciliation.ZxDnvgt4/= seal =167b489eb4716e21ca2c1396ba99276ca6a1e5b95e4f00d1973d47217663a082=.
+No fresh native rows, provider access, new PR or CI, or change to the global eight-country goal.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
