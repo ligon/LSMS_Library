@@ -1006,6 +1006,37 @@ Both release-matched W5 printed forms and supervisor manuals support a condition
 Exact source evidence =nigeria-1903-w5-official-form-audit.gnF6YQuB/= and independently reviewed source-free operator =nigeria-1903-w5-form-runner.QpI2nu8R/= manifest =d9c90e9f91fc9b1fbed60825160d9800fd0134678317c312615341de659b3a2e=.
 No native form-only run occurred in this checkpoint.
 
+** 2026-12-07 11:10 UTC -- #1903 conditional result and next stack's Windows gate
+
+Nigeria #1903 passed one independently reviewed private form-only invocation on the exact prior paired stock =1123ff278a988a77447e02d8a1921cec8a3b6e23=.
+The negative run stopped at =scope_authority= before any held read, seal =nigeria-1903-w5-form-no-go.d6foMaQ6/= SHA =8193443ba3566d90cdc43bc9dcd3af61e3422ee9241f66c1a1264fe4db4b8693=.
+The fresh authorization permitted only the same eight exact roles and their 62 numeric slots, with independent data and form GO files.
+The native run reconciled both complete prior paired aggregates before computing the additional conditional arm.
+No unselected string or strL was decoded, and no respondent payload, source write, provider request, shared cache use or product/default change was emitted.
+The exact form aggregate =nigeria-1903-w5-pair-native-go.bDKLfKr4/form-aggregate.json= has SHA =ef37fc6094dcdc55da11228b259d327f62d869a5da24473ee1f3c198e8512e2b= and run manifest =d31523c02fb4f46189d49d56cefd84e24dd4e439fd1cfd5193dc2ff6a6c22666=.
+
+The unchanged-price conditional kg/litre comparison has 476 PP and 383 PH matched cells, with median quote-to-paid-unit-value ratio 1.00 in both and 87.2% and 90.6% within factor two.
+The separately reported declared bag of 20 sachets has 298 PP and 167 PH cells, medians 1.00, with 98.0% and 99.4% within factor two.
+All 1,324 conditional cells have a genuinely blank size, so they do not test adding ordinal size to the public price key.
+The recorded-one arm remains one PP and zero PH, with no ratio reported, no pooling with the form arm, and no imputation.
+Keep the current base-unit default and the joint issue open.
+Tracker =tracker-1903-w5-form.chHMpTfb/= verified OPEN with the four exact document citations and aggregate result, manifest =69cdb5606ddfd9e2a8ea4a2d1fa78dd232d12745f03e1efe6871bf4de2c5e7be=.
+
+The merge lead sealed private =a48d484eb0d9ca87a0ea170b633fadd58f7bd54c= on hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063=, tree =38ea1b8b89d457744ddc664a81d8787602a4ab0e=.
+The 80-path transfer recovered exactly and passed 28 focused generated cases offline at one CPU.
+The first five failures came from a sparse test view missing exact tracked Documentation/SOURCE markers, confirmed independently on both checkout imports, not from a product defect.
+Seal =isa-post-1922-80-path-reanchor.CkLcSjDR/= SHA =c21c566ec285323cc055e54fd9ca7a8930660671317a2ee188d90448f366b0f3= and focused log SHA =ccd63b73e7f2e8037a1ecc98c764dcaa0394f74be1646cdfe96d5ee4b6eaa6fc=.
+Do not treat this as combined native acceptance or a full cache cost census.
+
+Independent workflow review found another integration gate before publication.
+Development push runs the credentialed Windows cold probe on default Uganda shocks and assets, unlike the PR Windows smoke job.
+That job already completed SUCCESS at the actual #1922 landing in run =47805837848=.
+Its checked-in EXPECT asset digest covers the served labels, which #1710 intentionally changes while conserving all 116,808 assets.
+Check the exact asset pin privately against the actual landed and candidate defaults, separately assess the #1045 shocks output, and review narrowly approved re-pin vs a verified reduced stack before requesting hosted validation.
+Do not infer an actual candidate digest from row count or print unknown survey-derived hashes.
+The merge lead owns compatible split analysis, and the Uganda specialist owns the guarded exact Linux pin plan.
+No hosted follow-up PR, workflow change or manually requested CI run has started.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
