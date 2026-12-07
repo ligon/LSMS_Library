@@ -8520,9 +8520,10 @@ class Country:
                             # their existing explicit Make policy.
                             declared = self._make_wave_inputs(method_name)
                             known = _LOGICAL_DATE_FOLDERS[self.name]
-                            if (set(declared) == {
-                                    Path(self.name) / folder / '_' / 'interview_date.parquet'
-                                    for folder in known}
+                            if (any(self.wave_folder_map.get(w, w) in known for w in waves)
+                                    and set(declared) == {
+                                        Path(self.name) / folder / '_' / 'interview_date.parquet'
+                                        for folder in known}
                                     and all(not yaml_path for _, yaml_path in declared.values())):
                                 nigeria_date_make_inputs = declared
                                 with _strict_date_consumer(self.name, method_name,
