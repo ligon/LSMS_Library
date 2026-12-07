@@ -154,14 +154,20 @@ def test_cover_read_refuses_pointer_drift_without_memoizing(monkeypatch, tmp_pat
     memo = malawi._ihps24_refreshed
     memo.cache_clear()
     reads = []
+    replacements = {'a': [], 'b': []}
+    if change != 'in-place-aba':
+        # Allocate every replacement while the original inode is still live
+        # so rapid unlink/recreate cannot recycle it in the atomic ABA test.
+        for n, generation in enumerate(('a', 'a', 'b')):
+            temporary = source.parent / f'swap-{n}' / source.name
+            replacements[generation].append(_write_pointer(temporary, generation))
 
     def change_pointer(generation):
         if change == 'in-place-aba':
             _write_pointer(source, generation)
             assert sidecar.stat().st_ino == original.st_ino
         else:
-            temporary = source.parent / 'swap' / source.name
-            _write_pointer(temporary, generation).replace(sidecar)
+            replacements[generation].pop().replace(sidecar)
         os.utime(sidecar, ns=(original.st_atime_ns, original.st_mtime_ns))
         assert sidecar.stat().st_size == original.st_size
         assert sidecar.stat().st_mtime_ns == original.st_mtime_ns
