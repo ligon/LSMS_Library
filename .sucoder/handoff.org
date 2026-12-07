@@ -670,6 +670,32 @@ Future public review =uganda-1710-author-intake.6uXTMMg9/future-public-review.or
 First #1922 unchanged OPEN/BLOCKED. Completed annotations are only job-level and native artifacts list empty; receipt =isa-1922-existing-ci-metadata.GWEB6Gzx/= SHA manifest =3c9133f6b4d245bed0428c41b44610be298f5dcc800fe970e2905211cec2d4be=.
 Do not widen private CI output or rerun before approval of exact =09315f6=. No source publication or protected run.
 
+** 2026-12-07 01:36 UTC -- Uganda independent stock review and combined check
+
+Uganda #1710 exact =9e3e1465f= passes independent phase 1, 73 replayed offline tests plus one independent actual synthetic Country/Feature omitted-default-currency and signed Value-only control.
+All 62 local edges preserve old buckets, all eight source cards are injective, five uncurated literals unchanged, no native or tracked crosswalk opened.
+Root verified all four =uganda-1710-independent-phase1.iA6nX4oN/= files, manifest SHA =57fe94928949005b03d686b38ca37eed76b2d320b676ddf70d02f9f5f43ed486= and findings SHA =92e9ac0095b7c9786d0b9daefcad200ce5efd9942544f4592632471bd114e5e5=.
+Reactivated independent reviewer for ordinary standalone stock Country and singleton Feature cold/fresh-warm vs exact hosted =1123ff27= on the eight authenticated assets objects and two exact tracked Uganda ID files only.
+Stock-internal exact Wave asset Make prerequisites are allowed, separate strict Country Make, Sample, #1441 cover inputs and other sources are not. No native actual result yet.
+
+Private cumulative recipe =129a6b55ec5e966499da97b89725a78b70cc5b1f= tree =e6ad6b888619511465f8cba3a9a33349f0a9af82= atop S05-held =ff15820ae= adds the exact four authored Uganda paths, with three byte-exact author files and valid exact three-way merge preserving both Uganda notes.
+95 focused offline tests passed in 70.53s, 20 warnings, including all four local asset mappings and shared/compile/no-v guards. Not combined native verification.
+=isa-later-with-uganda-1710.xSqoPcHP/= ten-file seal SHA =3e3ceec9c18eb686105a6b9d8b17574aa7f1be16d5fb49ce373ebb6fd9d0e23d=, report SHA =3a32d02da1b24e506d7a7b6597461894f326b85a7108d8b7fadd31cfe504ace6=.
+Guarded metadata delta SHA =baf3e4ca164e70ab265ff7015e7f3bf1e76883be026067949de15ab42eb44cc1= shows all 31 checked Uganda wave keys across four sampled families move vs prior, no control-country key moves, and only 2013-14 wave keys plus four country keys move when comparing future recipe to standalone author.
+Do not reuse standalone warm caches as combined proof or consider this protected-ready before actual first landing/re-anchor.
+
+Independent #1441 exact two-held-source diagnosis sees GSEC1 text HHID and AGSEC1 int32 HHID, zero literal and certified exact numeric-rendered matches, not proof of no common households.
+Raw code-only support is 102/104 GSEC1 codes with one AGSEC1 interview name, no code/name ambiguity within observed interview data, and no evidence for residence-vs-interview concordance on this identifier.
+Root verified all 14 entries in =uganda-1441-own-cover-diagnostic.o4B2ceLi/=, seal SHA =e16d6c5517d032a3f4c8a8d96da68c58dece68a72ee33232a969bddd1e559cb3=, report SHA =cdb73ebf427fc027827a0fb796dd70775143e3c735f76b637b5c9c3c67cf4762=.
+Official F2/V18 identifies a distinct same-wave character =AGSEC1.hh= field. Its separate literal comparison matches all 2,495 agricultural households to GSEC1 with exact recorded district-code agreement and one nonblank name per matched record.
+The 624 household-cover-only records did not directly link; the 102/104 supported cover-code domain is not a tally of coverage for these records. Two residence codes have no observed name in AGSEC1.
+Root verified 13 files under =uganda-1441-current-id-diagnostic.JQMB42od/=, seal SHA =0fbd26d014b35dc8c316ace4b09970d1ff5d9f6f6de610aebdf39b2dee0eec11=, report SHA =36591f58b349655a0c695ff77612d46727b931a12782018b489cb32a4cbe6dda=.
+Separate scope SHA =c97a66e5c5c0acbd18009ac407e3748e41952ea139cc4a3f07d2f96c404119b4= and initial negative packet independently sealed.
+Additive #1441 readback SHA =8043e3f518009c3d2fa5a192ec983f0d057b80bfbd2609dd4ae6ac634cfba202=, full old body/title/OPEN state preserved.
+Next maintainer choice is accepting this exact observed same-release association as a Wave-local display lookup, not authority to relabel the other two codes, fill missing district, change raw codes or weight/geography/panel policy. Tanzania remains separate.
+
+#1922 is exactly OPEN/BLOCKED and requested approval for test-only =09315f6= has no response. No PR, CI, product publication or provider action this checkpoint.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
