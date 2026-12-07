@@ -74,8 +74,9 @@ from .currency import attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
-from .errors import (LabelUnavailableError, UnitsUnavailableError,
-                     UnregisteredCountryError, WaveInputGenerationError)
+from .errors import (CountryInputGenerationError, LabelUnavailableError,
+                     UnitsUnavailableError, UnregisteredCountryError,
+                     WaveInputGenerationError)
 from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
@@ -7848,8 +7849,9 @@ class Country:
             # A declared sibling can change after the producer consumed it
             # but before the parent stamps its output. Never stamp the new
             # hash on values built against the old declared inputs.
+            has_declared_dependencies = method_name in self._country_cache_dependencies
             started_hash = (self._table_cache_hash(method_name, build_waves)
-                            if method_name in self._country_cache_dependencies else None)
+                            if has_declared_dependencies else None)
 
             def publication_hash():
                 current = self._table_cache_hash(method_name, build_waves)
@@ -7877,6 +7879,36 @@ class Country:
                 {str(w) for w in build_waves} >= {str(w) for w in self.waves}
             )
 
+            ordinary_started_hash = None
+            ordinary_started = False
+
+            def load_ordinary_waves():
+                nonlocal ordinary_started, ordinary_started_hash
+                if not ordinary_started:
+                    # Keep the first observed generation if a failed Repo
+                    # attempt continues through manual wave aggregation.
+                    ordinary_started_hash = (
+                        started_hash if has_declared_dependencies
+                        else self._table_cache_hash(method_name, build_waves)
+                    )
+                    ordinary_started = True
+                return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
+                                       _with_coverage=True)
+
+            def ordinary_publication_hash():
+                if started_hash is not None:
+                    # Retain the earlier opted-in sibling guard and error.
+                    return publication_hash()
+                if ordinary_started_hash is None:
+                    raise CountryInputGenerationError(
+                        f"{self.name}/{method_name}: no starting inputs fingerprint "
+                        "for the ordinary Country build; refusing to publish its cache")
+                if self._table_cache_hash(method_name, build_waves) != ordinary_started_hash:
+                    raise CountryInputGenerationError(
+                        f"{self.name}/{method_name}: inputs changed during the ordinary Country build; "
+                        "refusing to publish its cache")
+                return ordinary_started_hash
+
             dvc_root = self.file_path.parent
 
             repo: Repo | None = None
@@ -7888,8 +7920,7 @@ class Country:
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
-                        df, completed_waves = load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                                              _with_coverage=True)
+                        df, completed_waves = load_ordinary_waves()
                         if _is_constructed_empty(df):
                             # GH #1218 / #1221 follow-up: absence of the
                             # REQUESTED waves, constructed -- it must not be
@@ -7902,7 +7933,7 @@ class Country:
                             cache_path.parent.mkdir(parents=True, exist_ok=True)
                             build_drops = _stampable_build_drops(self.name, method_name)
                             to_parquet(df, cache_path,
-                                       cache_hash=publication_hash(),
+                                       cache_hash=ordinary_publication_hash(),
                                        grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                        cache_waves=completed_waves,
                                        datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),
@@ -8259,8 +8290,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                df, completed_waves = load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                                      _with_coverage=True)
+                df, completed_waves = load_ordinary_waves()
                 if _is_constructed_empty(df):
                     return df  # never cached; see the no-stage write above
                 if isinstance(df, pd.DataFrame):
@@ -8270,7 +8300,7 @@ class Country:
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     build_drops = _stampable_build_drops(self.name, method_name)
                     to_parquet(df, cache_path,
-                               cache_hash=publication_hash(),
+                               cache_hash=ordinary_publication_hash(),
                                grain_audit=_GRAIN_LEDGER.get((self.name, method_name)),
                                cache_waves=completed_waves,
                                datetime_audit=_DATETIME_LEDGER.get((self.name, method_name)),

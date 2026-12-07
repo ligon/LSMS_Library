@@ -150,6 +150,14 @@ class UnregisteredCountryError(ValueError):
         )
 
 
+class CountryInputGenerationError(Exception):
+    """An ordinary Country result could not be bound to its starting inputs.
+
+    A refusal to publish is not a missing source or an invitation to try a
+    legacy producer.
+    """
+
+
 class WaveInputGenerationError(Exception):
     """A YAML Wave build could not stay bound to its starting inputs.
 
