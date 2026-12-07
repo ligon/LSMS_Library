@@ -92,3 +92,18 @@ A truly unavailable fingerprint must never produce a hashless
 managed artifact on the new guarded path. Quantify conservative code
 fingerprint movement without opening actual caches or native input.
 Independent review and hosted authorization remain separate.
+
+### Reread disappearance follow-up
+
+The new second resource load, after capturing the starting Wave hash,
+uses the existing Wave.resources property. That property first checks
+existence and then opens data_info.yml. A removal between those calls
+produces FileNotFoundError, which the ordinary Country Repo branch
+interprets as unavailable storage and may retry. Protect only the
+new cold reread: chain the original FileNotFoundError into the same
+WaveInputGenerationError used when a formerly selected YAML block is
+now absent. Do not catch the earlier resource read, source acquisition,
+ordinary writer errors, or configure Country to handle FileNotFoundError
+differently. Force the file disappearance after the reread existence
+check, not after initial route selection or before the existence check.
+Retain the earlier Wave product as the parent of the private successor.
