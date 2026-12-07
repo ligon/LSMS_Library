@@ -7638,7 +7638,7 @@ class Country:
             results = {}
             empty_witnesses = []
             barren_outcomes = []
-            ordinary_yaml = True
+            only_yaml_wave_attempts = True
             for w in waves:
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
@@ -7662,7 +7662,7 @@ class Country:
                 )
 
                 if wave_has_table and (use_legacy or not producer):
-                    ordinary_yaml = False
+                    only_yaml_wave_attempts = False
                 if use_legacy:
                     wave_result, completed = run_make_target(
                         method_name, wave=w, _with_output=True)
@@ -7739,7 +7739,7 @@ class Country:
                 non_empty_df = {k: df for k, df in results.items() if not df.empty}
                 if not non_empty_df:
                     return result(pd.DataFrame())
-                provenance = _OrdinaryCountryProducer.YAML_WAVES if ordinary_yaml else None
+                provenance = _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None
                 if len(non_empty_df) > 1:
                     return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
                                   provenance=provenance)
@@ -7803,7 +7803,11 @@ class Country:
                 # An author declares this independent producer, not just
                 # the existence of a script or a plausible Make graph.
                 # The parent is the only publisher of the selected live file.
-                country_fallback, fallback_provenance = run_owned_country_script(method_name)
+                country_fallback, owned_provenance = run_owned_country_script(method_name)
+                # Ownership of this child result cannot fence an earlier
+                # opaque Wave fallback that may have written the live name.
+                if only_yaml_wave_attempts:
+                    fallback_provenance = owned_provenance
                 produced = True
             else:
                 if evict_country_cache:
