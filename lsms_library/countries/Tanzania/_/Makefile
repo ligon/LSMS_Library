@@ -105,6 +105,13 @@ $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py $(plot_inputs_parquet)
 
 livestock = $(shell find $(rounds) -name livestock.py)
 livestock_parquet := $(livestock:.py=.parquet)
+# The private Country runner has already prepared these two Wave outputs.
+# Keep relative prerequisites for direct Make and any additional scripts.
+ifeq ($(origin LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE):$(LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE),command line:1)
+ifeq ($(sort $(livestock)),../2019-20/_/livestock.py ../2020-21/_/livestock.py)
+livestock_parquet := $(patsubst ../%/_/livestock.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/livestock.parquet,$(livestock))
+endif
+endif
 
 $(VAR_DIR)/livestock.parquet: livestock.py $(livestock_parquet)
 	python livestock.py

@@ -7479,7 +7479,8 @@ class Country:
                             _with_output: bool = False,
                             build_root: Path | None = None,
                             wave_only: bool = False,
-                            _path_only: bool = False):
+                            _path_only: bool = False,
+                            _prepared_livestock: bool = False):
             """
             Execute legacy Makefile targets either at the country level or for a specific wave.
 
@@ -7645,6 +7646,8 @@ class Country:
                                          f'VAR_DIR={managed_country / "var"}'])
                     if private_date_make:
                         make_cmd.append(private_date_make)
+                    if _prepared_livestock:
+                        make_cmd.append('LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE=1')
                     make_cmd.append(str(target))
                     make_env = build_env()
                     # GH #381: classify a proven missing requested target
@@ -9122,8 +9125,13 @@ class Country:
                 # Only the selected PRIVATE output is removed before the actual
                 # country build. Live prerequisites remain byte-for-byte intact.
                 target.unlink(missing_ok=True)
+                prepared_livestock = (
+                    self.name == 'Tanzania' and method_name == 'livestock'
+                    and _tanzania_private_livestock_make(
+                        self.file_path, root, prepared, self._make_wave_inputs(method_name)))
                 output = run_make_target(method_name, strict_country_make=True,
-                                         build_root=root, _path_only=True)
+                                         build_root=root, _path_only=True,
+                                         _prepared_livestock=prepared_livestock)
                 if (output is None or not output.is_file() or output.is_symlink()
                         or not output.resolve().is_relative_to(root.resolve())):
                     raise RuntimeError(f'{self.name}/{method_name}: country Make '
@@ -11551,8 +11559,8 @@ def _replay_grain_audit(reports: Any, country: str, table: str,
         _record_grain_report(report)
 
 
-def _tanzania_private_crop_make(country_path: Path) -> bool:
-    """Only the reviewed Makefile opts into prepared Tanzania crop inputs."""
+def _tanzania_private_make_flag(country_path: Path, flag: str) -> bool:
+    """Look for a command-line-only selector in the active default Makefile."""
     make_dir = country_path / '_'
     try:
         for name in ('GNUmakefile', 'makefile'):
@@ -11564,8 +11572,22 @@ def _tanzania_private_crop_make(country_path: Path) -> bool:
         makefile = (make_dir / 'Makefile').read_text(encoding='utf-8')
     except (OSError, UnicodeError):
         return False
-    return ('ifeq ($(origin LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE):'
-            '$(LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE),command line:1)') in makefile.splitlines()
+    return f'ifeq ($(origin {flag}):$({flag}),command line:1)' in makefile.splitlines()
+
+
+def _tanzania_private_crop_make(country_path: Path) -> bool:
+    """Only the reviewed Makefile opts into prepared Tanzania crop inputs."""
+    return _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE')
+
+
+def _tanzania_private_livestock_make(country_path, root, prepared, ownership) -> bool:
+    """The #1288 Country recipe may consume these two prepared script leaves."""
+    known = {Path('Tanzania') / folder / '_' / 'livestock.parquet': ([folder], False)
+             for folder in ('2019-20', '2020-21')}
+    return (ownership == known and len(prepared) == len(known)
+            and set(prepared) == {root / path for path in known}
+            and not any(os.getenv(key) for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
+            and _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE'))
 
 
 def _tanzania_prepared_crop_month_reports(root, prepared, ownership):
