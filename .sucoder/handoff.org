@@ -1354,6 +1354,22 @@ Use explicit Gregorian =%Y-%m-%dT%H:%M:%S= and the existing date/result helpers.
 
 Actual hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= has no open development PR. The 77 still awaits the same one protected run approval. None of the W5 work changes that batch or starts hosted CI.
 
+** 2026-12-07 13:39 UTC -- Nigeria W5 private candidate and clean future composition
+
+#1922 is MERGED at =881d9bb0d07ea0af1f80825422c20930fcfe8063=, still hosted development, with the post-merge CI run successful. #1913 stays CLOSED/COMPLETED. No open development PR.
+Independent phase-0 evidence =nigeria-1045-w5-wiring-review-phase0.yP9GkA00/= seal =2bc6eaa1a4b7e5913e289d14a00b98aa388a7dba33a61cb6368093cb09bc54a7=. Contains the generated ten-row expectation, including each result label, same fictional household key across visits, dated refusals, blank clocks and a malformed PH variant. Contains no native record data or execution results.
+
+The producer implementation is sealed at =553fa5fa3a357f27c12cfe4bf9d41bef2c0ab509=, tree =774fc8ff701999018fd65fbb41155b19078fdc1a=, direct child of the prior ledger =ce8bf0dceeb153e518ac5c8b8f3195e760c497f2=.
+Its six paths are one Nigeria physical W5 producer, the Nigeria country Makefile, legacy concatenator and notes, and two Nigeria test files. The earlier ledger makes seven paths from hosted development.
+Author artifact =nigeria-1045-w5-implementation.c6Bi1GCQ/= seal =3025e12614ef5e0e7e36fd398067d664a0a51e0db2ad23fed4c9bdb6b76fa335=. The local incremental bundle checksum is =952c49cae89f78fd6021043ea97be7edf0fb915e3563636f631a3c8ad02ebee3=.
+The Make control reproduced duplicate W5 writer entry using the old relative prerequisite even when the managed file already existed. The new exact W5-only managed prerequisite has the existing legacy target spelling as an alias. W1--W4 rules are unchanged. The author reports 63 targeted passes, 21 native cases deselected, including exact invented owner behavior and the real GNU Make prepared-file control.
+
+The synthetic full public Country transaction is not yet evidence. The initial wide-config attempt timed out before either invented cover read in repeated country-module compilation. The author is retrying with exact date owners and isolated private bytecode/config. The independent agent has the exact bundle and is doing a separate generated review of the producer and logically scoped warm audit. No native call, hosted job or push started. #1045 remains open.
+
+Future composition only =nigeria-w5-after-77-composition.inw6gvyb/= receipt =e1f8954dc290a59d3bd32ab5cc7e20bc0b463c4c86546d59527e6022b4c94b0a=.
+Git cleanly combined both exact branches in either order into tree =ef68ecbb9e8aec10e830bf583fc14d25f804665c= (82 paths from the common base). Nigeria =_/CONTENTS.org= and =_/Makefile= are the only overlaps, and their resulting line changes are exactly the sum of the two independent patches. Every unshared changed blob is byte-identical to its original branch. This is a tree-only proof, not a tested or approved combined stack.
+Keep the frozen 77 exact head and one separately pending hosted run unchanged. Preserve Nigeria W5 as a possible later stacked follow-up, after wrapper and independently scoped checks. The raw clock receipt does not establish served counts.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
