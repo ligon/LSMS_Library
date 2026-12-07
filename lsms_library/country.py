@@ -7043,8 +7043,19 @@ class Country:
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
         # Default Country is the report consumer. #891's ordinary cold
         # union can load additional logical waves without asking to serve them.
-        scoped_date = (method_name == "interview_date"
-                       and os.getenv("LSMS_BUILD_BACKEND", "dvc").lower() == "dvc")
+        backend = os.getenv("LSMS_BUILD_BACKEND", "dvc").lower()
+        scoped_date = method_name == "interview_date" and backend == "dvc"
+        if (method_name == "interview_date" and self.name == "Tanzania"
+                and backend == "make" and _datetime_parse._date_strict()):
+            # This is the #1039 Wave-only Make route, not the Country
+            # Make transaction with its expanded private preparation.
+            # Reuse the same Wave report consumer without adding L2-country.
+            requested = self.waves if selected is None else selected
+            shared = [w for w in requested if self.wave_folder_map.get(w, w) == "2008-15"]
+            scoped_date = (bool(shared)
+                           and (self.file_path / "2008-15/_/interview_date.py").is_file()
+                           and not any(self[w].resources.get(method_name) for w in shared)
+                           and not self._has_country_builder(method_name))
         with (_strict_date_consumer(self.name, method_name,
                                     self.waves if selected is None else selected,
                                     self.wave_folder_map) if scoped_date else nullcontext()):
