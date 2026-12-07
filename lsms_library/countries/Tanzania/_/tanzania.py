@@ -7,7 +7,7 @@ import sys
 sys.path.append('../../_')
 sys.path.append('../../../_')
 from lsms_library.local_tools import format_id, id_walk, RecursiveDict, get_dataframe, update_id, DVCFS
-from lsms_library.datetime_parse import parse_datetime
+from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime
 from lsms_library.transformations import U_UNKNOWN
 from collections import defaultdict
 
@@ -1228,7 +1228,12 @@ def crop_production_for_wave(t, seas, fruit, peren, sales, colmaps):
 
     def _block(df, cm, perennial, module):
         """One harvest module -> tidy (i, plot_id, code, fields) frame."""
-        if df is None or len(df) == 0:
+        if df is None:
+            return None
+        month_column = cm['harvest_month']
+        if len(df) == 0:
+            if month_column in df:
+                _record_empty_tanzania_crop_month(df[month_column], t, month_column)
             return None
         out = pd.DataFrame(index=df.index)
         out['i'] = df[cm['hhid']].apply(format_id)
@@ -1248,7 +1253,6 @@ def crop_production_for_wave(t, seas, fruit, peren, sales, colmaps):
         out['Quantity'] = qty
         out['u'] = pd.Series(['kg'] * len(df), index=df.index, dtype='string')
         out['u'] = out['u'].where(qty.notna(), pd.NA)
-        month_column = cm['harvest_month']
         out['harvest_month'] = _months_to_int(
             df[month_column], wave=t, module=module, column=month_column,
         ).values
