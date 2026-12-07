@@ -117,7 +117,7 @@ import shutil
 import subprocess
 import tempfile
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from sys import stderr
 import sys
@@ -386,24 +386,82 @@ class _OwnedWaveScope:
     make_digest: str
     scripts: dict[str, str]
     retained: dict[Path, tuple]
+    artifacts: dict[str, Path] = field(default_factory=dict)
+    slots: dict[str, Path] = field(default_factory=dict)
 
     def admits(self, wave, table, script):
         digest = self.scripts.get(wave.wave_folder)
         return (self.country is wave.country and self.table == table
                 and digest is not None and not script.is_symlink()
+                and not any(os.getenv(k) for k in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
                 and _wave_leaf_make_digest(self.country.file_path / '_' / 'Makefile') == self.make_digest
                 and cached_file_hash(script) == digest)
 
-    def record(self, retained):
+    def record(self, wave, retained):
+        # A folder cannot combine evidence from two producer invocations.
+        folder = wave.wave_folder
+        if folder in self.artifacts:
+            return
         try:
             if not retained.is_symlink() and retained.is_file():
                 self.retained[retained] = _owned_wave_identity(retained.stat())
+                self.artifacts[folder] = retained
         except OSError:
             pass  # absent or unreadable retained output is not authority
 
     def consumed(self, wave, table, retained, opened):
         return (self.country is wave.country and self.table == table
-                and self.retained.get(Path(retained)) == _owned_wave_identity(os.fstat(opened.fileno())))
+                and self.artifacts.get(wave.wave_folder) == Path(retained)
+                and self.retained.get(Path(retained)) == _owned_wave_identity(os.fstat(opened.fileno()))
+                and self.admits(wave, table, wave.file_path / '_' / f'{table}.py'))
+
+    def hold_shared_slots(self, waves, held):
+        """Parent-cleaned #1748 destinations for grouped ordinary siblings."""
+        groups = _parallel_waves.group_waves_by_target(waves, self.country.wave_folder_map)
+        for visits in groups:
+            if len(visits) < 2:
+                continue
+            wave = self.country[visits[0]]
+            folder = wave.wave_folder
+            if (folder in self.artifacts or folder not in self.scripts
+                    or self.table not in wave.data_scheme or wave.resources.get(self.table)):
+                continue
+            public = wave._script_parquet_candidates(self.table)[0].absolute()
+            public.parent.mkdir(parents=True, exist_ok=True)
+            directory = held.enter_context(tempfile.TemporaryDirectory(
+                prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent))
+            self.slots[folder] = Path(directory) / public.name
+
+    def open_ordinary_sibling(self, wave, table, held):
+        """Decode the same private file, not whatever the public name serves."""
+        if self.country is not wave.country or self.table != table:
+            return None, None
+        folder = wave.wave_folder
+        path = self.slots.get(folder)
+        if path is None or self.artifacts.get(folder) != path:
+            return None, None
+        try:
+            opened = held.enter_context(path.open('rb'))
+        except OSError:
+            return None, None
+        return (path, opened) if self.consumed(wave, table, path, opened) else (None, None)
+
+    def valid_physical_frame(self, wave, frame):
+        """The completed physical output, before fabricating t or slicing a visit."""
+        scheme = self.country._materialization_entry(self.table)
+        index = list(frame.index.names)
+        present = set(index) | set(map(str, frame.columns))
+        required_index = set(_declared_index_levels(scheme)) | {'t'}
+        return (not frame.empty and required_index <= set(index)
+                and set(_required_scheme_columns(scheme)) <= present
+                and all(frame.index.get_level_values(level).notna().all()
+                        for level in required_index)
+                and frame.index.get_level_values('t').isin(
+                    _logical_folder_visits(self.country, wave.wave_folder)).all())
+
+
+def _logical_folder_visits(country, folder):
+    return {str(w) for w in country.waves if country.wave_folder_map.get(w, w) == folder}
 
 
 _OWNED_WAVE_SCOPE: ContextVar[_OwnedWaveScope | None] = ContextVar(
@@ -2917,10 +2975,13 @@ class Wave:
             # script-path READ GATE, in its own method and excluded from the
             # build fingerprint (GH #1040).  Which paths are candidates is
             # still decided here (_script_parquet_candidates is build logic).
-            parquet_fn, df, unreadable_cache = self._fresh_script_parquet(request, candidates)
-
             with ExitStack() as held:
                 scope = _OWNED_WAVE_SCOPE.get()
+                parquet_fn, opened = ((None, None) if scope is None
+                                      else scope.open_ordinary_sibling(self, request, held))
+                df = None
+                if opened is None:
+                    parquet_fn, df, unreadable_cache = self._fresh_script_parquet(request, candidates)
                 if parquet_fn is None:
                     # Crosswalk publishers are offline; leave the script path alone.
                     if request in JSON_CACHE_METHODS:
@@ -2933,13 +2994,16 @@ class Wave:
                     relative_parquet_path = make_target_intree.relative_to(cwd_path.parent)
                     script = make_target_intree.with_suffix('.py')
                     if (scope is not None and candidates and not intree_artefact
+                            and self.wave_folder not in scope.artifacts
                             and scope.admits(self, request, script)):
-                        public = candidates[0]
-                        public.parent.mkdir(parents=True, exist_ok=True)
-                        retained = Path(held.enter_context(tempfile.TemporaryDirectory(
-                            prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent.absolute()))) / public.name
+                        retained = scope.slots.get(self.wave_folder)
+                        if retained is None:
+                            public = candidates[0]
+                            public.parent.mkdir(parents=True, exist_ok=True)
+                            retained = Path(held.enter_context(tempfile.TemporaryDirectory(
+                                prefix=_WAVE_HANDOFF_PREFIX, dir=public.parent.absolute()))) / public.name
                         _run_retained_wave_leaf(script, retained)
-                        scope.record(retained)
+                        scope.record(self, retained)
                         if retained in scope.retained:
                             parquet_fn = retained
                     else:
@@ -2961,10 +3025,10 @@ class Wave:
                 owned_wave = False
                 if df is None:
                     # The descriptor used by the actual decoder is the receipt.
-                    with open(parquet_fn, 'rb') as parquet_file:
-                        df, _ = _read_parquet_with_index_policy(parquet_file)
-                        owned_wave = scope is not None and scope.consumed(
-                            self, request, parquet_fn, parquet_file)
+                    parquet_file = opened or held.enter_context(open(parquet_fn, 'rb'))
+                    df, _ = _read_parquet_with_index_policy(parquet_file)
+                    owned_wave = scope is not None and scope.consumed(
+                        self, request, parquet_fn, parquet_file)
                 origin = 'owned-wave-parquet' if owned_wave else 'parquet'
                 _replay_wave_stamp(parquet_fn, self.country.name, request, self.year)
             # NOTE: we deliberately do NOT trust-once-stamp script-path
@@ -2981,8 +3045,16 @@ class Wave:
         if isinstance(df, pd.DataFrame):
             df = map_index(df)
 
+        # Only a nonempty, well-formed owned physical frame can prove the
+        # missing opposite slice. Validate BEFORE check_adding_t could mint t.
+        if origin == 'owned-wave-parquet' and not scope.valid_physical_frame(self, df):
+            origin = 'parquet'
         df = check_adding_t(df)
         df = df[df.index.get_level_values('t') == self.year]
+        if origin == 'owned-wave-parquet' and df.empty:
+            logical = _logical_folder_visits(self.country, self.wave_folder)
+            if len(logical) != 2 or self.year not in logical:
+                origin = 'parquet'  # only a declared opposite (a two-visit folder)
 
         # Check even empty YAML results: Country can certify a completed
         # Wave without a Wave artifact. Keep refusal outside the write-error
@@ -7026,12 +7098,12 @@ class Country:
             if not retained.is_file():
                 continue
             if admitted:
-                scope.record(retained)
+                scope.record(owner, retained)
             outputs[(self.name, method_name, str(public.absolute()))] = retained
             with open(retained, 'rb') as stream:
                 frame, _ = _read_parquet_with_index_policy(stream)
             produced = map_index(frame)
-            own = {str(w) for w in self.waves if self.wave_folder_map.get(w, w) == folder}
+            own = _logical_folder_visits(self, folder)
             if ('t' not in (produced.index.names or [])
                     or not set(map(str, produced.index.get_level_values('t'))) <= own):
                 continue  # rows outside this folder's own visits prove nothing
@@ -7708,12 +7780,13 @@ class Country:
                             yaml_frame = (bool(wave_obj.resources.get(method_name))
                                           and origin in ('memory', 'parquet', 'materialized')
                                           and isinstance(wave_result, pd.DataFrame))
-                            successful_empty = yaml_frame and len(wave_result) == 0
                             primary_yaml = (yaml_frame and _with_coverage
                                             and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                             primary_owned_wave = (_with_coverage and origin == 'owned-wave-parquet'
+                                                  and isinstance(wave_result, pd.DataFrame)
                                                   and not wave_obj.resources.get(method_name)
                                                   and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
+                            successful_empty = (yaml_frame or primary_owned_wave) and wave_result.empty
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
                                             and getattr(getter, '__func__', None) is Wave.food_acquired
@@ -7769,8 +7842,7 @@ class Country:
             empty_witnesses = []
             barren_outcomes = []
             only_yaml_wave_attempts = True
-            cooperative_waves = True
-            saw_owned_wave = False
+            only_owned_wave_attempts = bool(waves)
             for w in waves:
                 if prebuilt is not None:
                     # Replays this wave's captured warnings and ledger entries
@@ -7793,12 +7865,10 @@ class Country:
                     or (isinstance(wave_result, pd.DataFrame) and wave_result.empty)
                 )
 
-                if wave_has_table and (use_legacy or not producer):
-                    only_yaml_wave_attempts = False
-                    cooperative_waves = False
-                elif producer == ['owned-wave-leaf']:
+                owned = producer == ['owned-wave-leaf'] and not use_legacy
+                only_owned_wave_attempts &= owned
+                if wave_has_table and (use_legacy or not producer or owned):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
-                    saw_owned_wave = True
                 if use_legacy:
                     wave_result, completed = run_make_target(
                         method_name, wave=w, _with_output=True)
@@ -7875,13 +7945,18 @@ class Country:
                 non_empty_df = {k: df for k, df in results.items() if not df.empty}
                 if not non_empty_df:
                     return result(pd.DataFrame())
-                provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if cooperative_waves and saw_owned_wave
+                provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if only_owned_wave_attempts
                               else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
                 if len(non_empty_df) > 1:
                     return result(safe_concat_dataframe_dict(non_empty_df), direct_empty=direct_food_empty,
                                   provenance=provenance)
                 return result(pd.concat(non_empty_df.values(), axis=0, sort=False),
                               direct_empty=direct_food_empty, provenance=provenance)
+
+            if only_owned_wave_attempts and empty_witnesses:
+                witness = pd.concat(empty_witnesses, axis=0, sort=False)
+                witness.attrs[_CONSTRUCTED_EMPTY_ATTR] = True
+                return result(witness, provenance=_OrdinaryCountryProducer.OWNED_WAVE_LEAVES)
 
             if (empty_witnesses and all(barren_outcomes) and requested_wave_set
                     and requested_wave_set < {str(w) for w in self.waves}
@@ -8171,15 +8246,24 @@ class Country:
                             else self._table_cache_hash(method_name, build_waves)
                         )
                     ordinary_started = True
-                scope = early if contract else None
-                if scope is None and contract and ordinary_started_hash is not None:
-                    scope = _OwnedWaveScope(self, method_name, ordinary_started_hash, *contract, {})
-                token = _OWNED_WAVE_SCOPE.set(scope)
-                try:
-                    return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
-                                           _with_coverage=True)
-                finally:
-                    _OWNED_WAVE_SCOPE.reset(token)
+                # Preallocate the shared-slot directories in the calling
+                # process. #797 keeps each folder's logical siblings in one
+                # worker; the parent retains and cleans the slot after join.
+                with ExitStack() as held:
+                    scope = None
+                    if contract and ordinary_started_hash is not None:
+                        scope = _OwnedWaveScope(
+                            self, method_name, ordinary_started_hash, *contract,
+                            dict(early.retained) if early else {},
+                            artifacts=dict(early.artifacts) if early else {},
+                        )
+                        scope.hold_shared_slots(build_waves, held)
+                    token = _OWNED_WAVE_SCOPE.set(scope)
+                    try:
+                        return load_from_waves(build_waves, evict_country_cache=evict_country_cache,
+                                               _with_coverage=True)
+                    finally:
+                        _OWNED_WAVE_SCOPE.reset(token)
 
             def ordinary_publication_hash():
                 if started_hash is not None:
@@ -8211,6 +8295,8 @@ class Country:
                         # a set of producer-owned labels, not ordered coverage.
                         receipt = list(dict.fromkeys(direct_empty))
                 if _is_constructed_empty(df):
+                    if provenance is _OrdinaryCountryProducer.OWNED_WAVE_LEAVES:
+                        ordinary_publication_hash()
                     if (_food_empty_evidence is not None and receipt
                             and _food_empty_evidence.requested <= set(receipt)):
                         if _no_cache():
