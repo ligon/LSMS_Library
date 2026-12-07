@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import time
 
 import pandas as pd
 import pytest
@@ -172,6 +173,10 @@ def test_cover_read_refuses_pointer_drift_without_memoizing(monkeypatch, tmp_pat
             if change == 'gone':
                 sidecar.unlink()
             else:
+                if change == 'in-place-aba':
+                    # Give filesystems with coarser ctime than nanoseconds
+                    # a chance to distinguish this write from fixture setup.
+                    time.sleep(0.02)
                 change_pointer('b')
                 if change.endswith('aba'):
                     change_pointer('a')
