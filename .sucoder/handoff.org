@@ -1309,6 +1309,20 @@ NBS v01 and current WB v03 identify each own cover's =InterviewStart=. The curre
 The Nigeria specialist is preparing a guard over only the two exact existing declared v02 cover descriptors, reusing the prior immutable custody. No new held open has been released or executed in this checkpoint. Review the sealed synthetic control and exact bounded scope first.
 #1045 stays OPEN, current tracker =tracker-1045-isa-date-reconciliation.iIDzCeoV/= seal =83280c0480964bd9dd8c266b84bd1800600a11463ecaf85b9a3723c60d9a2b59=.
 
+** 2026-12-07 13:09 UTC -- Nigeria shared-quarter replay and first exact W5 header stop
+
+Hosted development still =881d9bb0d07ea0af1f80825422c20930fcfe8063=, no open development PR.
+The exact frozen 77 case and pending one protected cycle are unchanged. No new PR, hosted run or merge.
+
+Nigeria W3 checks passed six scoped public warm Country/singleton Feature admissions through the same generated current Country parquet. The source is the exact physical 2015–16 producer on two invented covers, then a deliberate warm Country seed with both logical-quarter stamps. It does not exercise a cold Country compilation or a warm Wave fallback.
+Strict PP remains usable even with bad PH in the shared stamp. Selecting PH raises the existing direct Country error and warns/skips under singleton Feature. Ledger evidence is quarter-local. Retain the late calendar date's original PP tag and distinguish Feature's documented null =visit= axis from Country.
+=nigeria-1045-w3-warm-stock.KUT1MfMw/= seal =aa19c8590f2d00810080ecd61d6f196b5476a60e5223ef8fc306d2cf342f9d49=. No patch needed for this route.
+
+W5's two exact v02 cover descriptor plan =nigeria-1045-w5-exact-interviewstart-header.xKZOJRnU/= seal =bc8fceffa24fa1c2bd776e8950b95546a7169a2fa43775697d4e3c65cd22026c= permits only fixed names and the selected type/display-format bytes, at most 2,379 metadata bytes total. Each exact O_PATH file is rebound read-only into the observer and there is no provider route, raw observation read or full copy.
+The first one-use attempt =nigeria-1045-w5-native-header-terminal.WNHzeSYz/= returned 1 and zero bounded stdout. The outer wrapper could only say the isolated observer refused. Do not infer that the field is absent or assign a storage format or root cause.
+Stat-only check shows both same-owner regular Lustre files still match all six prior identity fields. First-stop boundary =nigeria-1045-w5-header-stop-boundary.Ywnzsk20/= seal =4db3b4cca84a9aa538cffcf1d71e21223e1ad92a04ac79f5ee40777dd39c5ba9=.
+The original BOOT and same-file read-only FD transport both succeed on invented matching-size header layouts on Lustre, so that filesystem is not an attribution. The candidate finite typed status wrapper is being sealed, still with identical range limits and strict guards. No blind repeat of the first attempt. Check the new packet and release only a separate one-use descriptor/typed-stop diagnostic if its bounds and generated controls verify.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
