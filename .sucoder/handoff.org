@@ -971,6 +971,16 @@ The independent method seal =nigeria-1903-w5-package-basis.a9NMYgyO/= passed 88 
 
 #1922 was rechecked OPEN/CLEAN on the same green first-batch head and protected base, not merged. No new hosted run or later stack publication.
 
+** 2026-12-07 10:46 UTC -- Nigeria W5 same-visit paired native measurement
+
+One independently reviewed private eight-role invocation revalidated the exact stock quote/Sample evidence at =1123ff278a988a77447e02d8a1921cec8a3b6e23=, added only PH raw quantity and each own seven-field household purchase projection, and ran the paired aggregate comparator. It passed on both visits with 62 fixed numeric slots, 25,760,777 logical selected bytes, and 1,038,690 purchase rows. No row, key, price amount, warning payload, provider request, product change or hosted CI was emitted.
+Sealed run =nigeria-1903-w5-pair-native-go.ut63qX7f/=, manifest =232b7e93722968b01f7e3a1dd59acfb3a4aae9b0e5617046cf83a24bfe749233=, aggregate =c206f584f2dccad947fa2c869354931bdf6ca9c6cdc29eeae25e310a0e60af23=. Root runner =nigeria-1903-w5-pair-runner.d4qc30vY/= SHA =34302368c4221ba6560e3fab571e21726d3193a9cde1b3b333d92c784d2bbbf8= with six composed invented passes and a no-GO refusal. The adapter passed 15 generated tests and the comparator passed 16 scenarios, 30 integrity cases, 24 independent randomized oracles and one generated scale replay. Operator receipt pins both independent specialist seals.
+
+Recorded-one direct seed matches were one PP and zero PH, so neither direct ratio is disclosed. Base alias sensitivity matched 17 PP and three PH and is not direct same-package evidence. The two arms had the same household operands on their one shared PP quote. Literal ordinal/metric/blank support gave 9,164 PP and 8,734 PH matched quotes, coverage only. The otherwise eligible strict seed matches with quantity blank were 774 PP and 550 PH, counts only under a separate form-only lane.
+Recommend keeping the current base-unit default on W5 evidence. Next assess each visit's exact one-unit instrument authority when the field is missing, and report any authorized form assumption separately. Leave the joint decision open. Tracker =tracker-1903-w5-paired-native.i8JafZwt/= verified OPEN with actual aggregate results, manifest =d774ea2740c8ef51e9e03a732e1d1f37b11ee5b75247fbb7954abb7f5d0e292e=.
+
+#1922 remains OPEN/CLEAN at =873f7789= over hosted =1123ff278=, awaiting human merge. No new CI or later stack publication. The full ISA goal remains active.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
