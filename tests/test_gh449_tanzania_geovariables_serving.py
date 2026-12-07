@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from lsms_library import Country, Feature, country, countries, local_tools
+from lsms_library import _build_registry
 from lsms_library._logical_waves import LogicalTableWave
 from lsms_library.countries.Tanzania._ import tanzania_geovariables as geo
 from lsms_library.paths import countries_root
@@ -138,7 +139,12 @@ def invented_leaves(tmp_path, monkeypatch):
             encoding="utf-8")
         m.setenv("PYTHONPATH", os.pathsep.join(map(str, (REPO, fixture_dir))))
         _install_invented_leaves(m)
+        # The panel-ID stub changes the build closure. Match a new
+        # sitecustomize process instead of using a memo from earlier tests.
+        _build_registry.clear_caches()
         yield log, tmp_path / "parquets"
+    # Do not leave fingerprints of the mocked closure for later tests.
+    _build_registry.clear_caches()
 
 
 def _calls(log):
