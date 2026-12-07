@@ -6790,7 +6790,8 @@ class Country:
                                      capture_output=True, timeout=5)
         except (OSError, subprocess.SubprocessError):
             return None
-        if version.returncode or not version.stdout.startswith(b'GNU Make '):
+        if (version.returncode or not isinstance(version.stdout, bytes)
+                or not version.stdout.startswith(b'GNU Make ')):
             return None
         return digest, scripts
 
@@ -8138,9 +8139,11 @@ class Country:
                             contract = None
                     except Exception:
                         contract = None  # unknown stage inventory is not authority
-                early = _OWNED_WAVE_SCOPE.get() if contract else None
+                # Losing final ownership eligibility cannot move the opening
+                # key of earlier owned bytes that the legacy handoff may read.
+                early = _OWNED_WAVE_SCOPE.get()
                 if (early is not None and (early.country is not self or early.table != method_name
-                                           or not early.retained)):
+                                           or not any(p.is_file() for p in early.retained))):
                     early = None
                 if not ordinary_started:
                     # Keep the first observed generation across manual retry.
@@ -8156,7 +8159,7 @@ class Country:
                             else self._table_cache_hash(method_name, build_waves)
                         )
                     ordinary_started = True
-                scope = early
+                scope = early if contract else None
                 if scope is None and contract and ordinary_started_hash is not None:
                     scope = _OwnedWaveScope(self, method_name, ordinary_started_hash, *contract, {})
                 token = _OWNED_WAVE_SCOPE.set(scope)
