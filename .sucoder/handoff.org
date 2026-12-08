@@ -3672,6 +3672,36 @@ No native input or new hosted CI this checkpoint. Full eight-country backlog goa
 
 -- Sue
 
+** 2026-12-08 13:04 UTC -- three ordinary crop-month owners and independent completion guards
+
+Prior =420870ba342cfb5218d59e7fc4a577f3c8d15158= was published on shared development.
+#1924 tested =ca70c41596ff1271aecc51afb731b5fed561bbe0= against =881d9bb0d07ea0af1f80825422c20930fcfe8063= stays OPEN/CLEAN with the two required checks green and no review decision or merge commit.
+#1923/#1840 still require verified actual protected landing; no new hosted jobs, branch changes or issue closures.
+
+=isa-crop-month-ordinary-owners.8T42ekYQ/= seal =ab777c9530b2ffd9c531e097edbb57aab288e32dd88ff2c9e18e90417e559c81=.
+Exact private =318a8b732203b5705dbd121612df0ad0f508a0b9= tree =04209b0c17c7a43bd58f32a1da2237641d5c26f6= combines Ethiopia leaf 464e577b and ordinary a25e871 evidence with exact prior Mali/Niger 70bbdb9e.
+Original producer leaf and helper blobs and the Ethiopia tests that did not need extension match; shared caller and validator scopes reconcile without altering existing Mali/Niger explicit-prepared authority or scientific value semantics.
+The preliminary exact =bf8e79b2be6b425654d72f56da4bfe56926603a6= had two independently reproduced defects, not a release tip.
+A current-key nonstrict generic Make Country footer was accepted as ordinary strict proof even with assume freshness, and a declared selected Wave that returned no artifact could permit a one-Wave result and publication for a two-Wave request.
+=independent/= subpacket seal =60a7572ec31ba3821220134787dcd61865daade2fac84ef0b53f33c27256fa99= authenticates the two detached checkouts, four initial controls, and five corrected controls (including separately recognized zero witnesses).
+Corrected strict ordinary discards the known Make-marker provenance before decoding and rebuilds only requested ordinary coverage; all selected Wave evidence is checked before any success, without legacy/compiler fallback.
+The genuine opened-zero operand remains valid; an independent mixed zero-row-Wave result does retain both genuine reports but does not persist that empty Wave in coverage. Keep that separate completion behavior explicit.
+The no-artifact trial gets the typed date refusal and no Country write, with one incidental nonstrict grain warning from normalization.
+
+146 distinct focused JUnit passes, strict API audit, seven exact generated Ethiopia ordinary/refusal results, five Mali prepared Make exact generated results, and two unchanged Niger labor payload signatures.
+Current exact source-only census moves all 559 Country, 2,315 Wave-grid, 1,336 declared Wave and 45 shared hashes from 70bbdb9e. Both already move all common keys from the protected predecessor; one transition, never sequential rekeys.
+Separate future policy-only probes for each original-owner and validator root move only three Country crop keys over the sampled grid, without Wave or shared fingerprint changes.
+Independent thin bundle =75a6d1e04028bdb487424a8e456a2b16a558c945420ae977c23bd6fba5501b1d= recovered from exact 70bbdb9e. =route/= seal =2180bf02e01d6cee921b65b80fa11460eac183f219a0190f926b70f8389ff193= verifies 247 review paths in the exact conditional topology, clean only in the simulated merge shape and 13 naive post-squash conflicts.
+#1045 remains OPEN after exact additive update, tracker manifest =6b4c62efaca0669f686f41ee63d24a23d4470967d850ade20df50287184dbfcc=.
+No native, Windows, full-suite, or protected verdict from these generated checks.
+
+Ethiopia specialist continues the separately scoped five-leaf prepared explicit Make implementation on private =f9db8426= above a25e871, not above this integrated tip.
+At the checkpoint the one-core generated proof is active and not a published or verified delivery. Country, local_tools and private Make marker edits will overlap the current combined gates on later composition; reconcile authorization by backend, not newest file.
+Next authenticate the explicit Make packet, review marker/empty/selected proof and the generated regressions on the exact combined option, and keep the unrelated full eight-country backlog active.
+If #1924 actually lands, use the exact readback and closeout matrix before re-anchoring one checked successor. No speculative CI or additional approval request.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
