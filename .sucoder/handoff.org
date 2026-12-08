@@ -4197,6 +4197,15 @@ Ethiopia revised private rank decoder =e26a79bac45d6d540b4841810ccf47140b3ac6e5=
 
 -- Sue
 
+** 2026-12-08 15:57 UTC -- revised W5 rank decoder verified on invented Stata
+
+Prior coordination =f58964393ee7868dd1a13679c2e54024b6eaceb6= published. No substitute hosted run; original #1928's exact protected static locators are still requested.
+West's exact ready-based =e26a79bac45d6d540b4841810ccf47140b3ac6e5= tree =4cddbfde863bbe06b636e45a0279b33326be6089= supersedes old private prototype =210c66d5=.
+Sealed three independent generated stock / labelled candidate / numeric candidate actors at =ethiopia-1917-w5-labelled-ranks.5jxe1Dtn/= digest =5a4cecd197ec9dbd0dbbc2eec24916cf0476034315b610fddd55f3bfc65d870d=, all terminal 0.
+Real primary Stata reader emits exact string labels; all three validated ranks serve through actual Wave, cold/warm Country, singleton Feature, legacy keys/values/types unchanged, malformed labels/fractional numeric ranks stay null, W1 count preserved and no W5 count. Actual attached Stata encoding, final native keys and membership remain unverified. Await separate data-grant response. No product integration or new hosted action.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
