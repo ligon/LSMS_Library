@@ -3469,6 +3469,44 @@ Full eight-country goal remains active. Continue independent scope and verify ac
 
 -- Sue
 
+** 2026-12-08 11:59 UTC -- Niger receipt reviews and one successor rekey
+
+Exact protected #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= remains OPEN and green at the latest read.
+No new hosted run, hosted branch, protected merge or closure.
+Continue only from verified actual protected development when that changes.
+
+Niger #1045 separate author option =ccb8659ce053dbaf21f0a2944cad8c058ff46e0f=, tree =04bc92fa4af15a921e023637ea5a178ad9d80ec8=, has 20 focused passes.
+Shipped strict explicit Make serves selected 2018-19 cold and warm without a calendar warning, retaining the bad unselected 2014-15 evidence and later refusing that selected bad warm report.
+Ambient unproved cold and missing warm receipts refuse, and a foreign context cannot waive a missing exact Wave receipt.
+Bare bad cold Wave still propagates the existing subprocess wrapper and does not write an output.
+=niger-1045-month-receipts.ng7VVAki/= seal =044f34923c419f3c526e5e34b93ccf5eb7d4a8ad99dd88534bf661fc69c61968=.
+=niger-1045-ccb-independent-make.4iIo20U3/= seal =b600456ab6c2ca18c15f4f6281b51730996a62d3c4712212e5ed4d5795e664d0=.
+Independent exact author control passed actual strict selected 2014-15 cold plus normal fresh and ambient Make fresh warm.
+Each clean result has six invented rows, one month report with four parsed and two missing, and no invalid receipt fields or calendar warnings.
+Warm refuses any subprocess, Wave load or rebuild, with unchanged bytes and file identity.
+=tracker-1045-niger-receipt-proof.PWFlOmjq/= seal =8fed4884cd4522c9501f134c7ab996aa74aee67a0bf287d32be6a963d8b6f0f1=. #1045 OPEN, exact Niger paragraph expansion only.
+
+=niger-1045-closure-attribution.QjN9Fsk3/= seal =0196aaae0cf540c1ac795508eb25514468144e2236073c61dc49725a967b65a6=. Two global transform roots incorporate the same changed ALL-scoped normalized orchestration AST.
+The separate date-parser closure and the Tanzania-owned collector and month token also change.
+An exclusion of the new collector alone cannot scope the current deployment to Niger.
+
+=isa-release-option-key-scope.fVHykbmk/= seal =383707a961324bec3e66ff9ee549fe6385735737eae4067f1445acc001edf2a1=.
+Exact tested #1924 tree against each unchanged successor =724a2073=/=0670dd8b= moves 559/559 existing Country, 2315/2315 Wave-grid, 1332/1332 common declared Wave and 45/45 framework fingerprints, across 38 registered countries.
+Each successor adds four declared cells and uses the same 11,621 sidecar names.
+The two successors also differ on all resulting keys, including 1336/1336 declared waves.
+This is expected freshness metadata, not actual cache rebuild or CI cost. Choose one successor and avoid a separate rekey for Niger.
+
+Optional private compatibility children =9fbe58102aabc666f2cd605cae1b44d1b6da76= and =a2c9c15d20e218d0923bc1faf3bc4465a52adc1c= apply the same nine-path patch after those original respective options.
+Each exact tree passes 16 focused tests and strict API audit.
+Integrated narrower child independently passed generated strict Make selected-2018-19 cold/warm and bad-2014-15 selected refusal.
+The earlier wide local runner timed out before summary and is not a passing result.
+=niger-1045-optional-broad-rehearsal.GydcTzfg/= seal =7143df3723961e9adec06061974198485c5b45fa2cde0dac5190a3cf9709c808=. both thin bundles independently restored from their own shallow exact anchor.
+Keep original options intact and do not select the other schema or generation policies by implication.
+No native incident count, whole-suite certification, cache warm or separate future CI is authorized by this evidence.
+The full eight-country backlog goal stays active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
