@@ -4206,6 +4206,32 @@ Real primary Stata reader emits exact string labels; all three validated ranks s
 
 -- Sue
 
+** 2026-12-08 16:04 UTC -- narrow failure triage and two country source boundaries
+
+Prior coordination =aeb2d6aa496376cae70ea027a092617f26b12c57= durable.
+Actual #1928 head =78fa6abc5cb5267f91600df0554b9d52202bfbc2= and protected base =2fd06c5d13232012c6d48b4ed234e2c83e0454e2= unchanged. Both first required contexts failed.
+Protected archived exact =48076647795/147513363612= summary and text empty in check metadata, with only generic exit annotations. No protected raw-log access attempted, no rotated job, no new CI.
+Await only the published fixed wrapper/JUnit lines requested from the maintainer before choosing the one grouped synchronization. No response for the separate Niger upstream draft or Ethiopia native-read request.
+
+Prepared static intake =isa-1928-static-triage.qiiZXG6P/= seal =22e36a8e7ad5196a8ff321e20986a9edae4629e0bd5f336a474f00448ba095a3=.
+It derives all 16 checked-in names / 18 failures / 64 errors from the two sealed exact original LOCAL reds, and passes 12 invented classifier controls.
+It never downloads raw logs or accepts/echoes parameters or traces. New locators, count drift, unmapped cases or absent JUnit require distinct handling. Matching complete static counts would only support considering the test-only synchronization, not protected acceptance.
+Additive #1928 body documents both red checks and the private repair, past body exact, no auto-closure token and same event parents on readback. =PR.SHA256SUMS= seal =1d725315560e294a70c8508f181af529189e82c5f30f2dba60db5f1a918ec2a8=.
+
+Future-only private CI notice proposal =57feb26dfc7cb6910aeb9a5fc7b54ad65200cecb= on exact repaired predecessor 5209 via its own ledger commit.
+The existing opted-in protected data-test failure summary is emitted as one fixed-title JSON notice with the same public strings. No additional child content, permission, trigger, runner, workflow or status changes. 96 source-free tests pass.
+The later private 8ee port needed precise reconciliation in wrapper main; scratch model =b3bc0c1ba42556d9cdef2221cefe6de45a2ff1b3= passed 130 existing and added tests in invented GitHub context, preserving Windows helper bodies, verifier, workflows and lock.
+=isa-protected-static-annotation.oOdpXWMX/= seal =7ba5b0cad3e317b01ade03ea66b15dab30c1d1dd4005993fc3274611a1adc2cb=. No hosted annotation round trip, not attached to #1928 test-only repair or the Uganda exact reference candidate. Cannot backfill an already-failed run.
+
+East #1903 used all four byte-matched Nigeria W1 PP/PH official public forms, corroborated with named v03 public cards. =nigeria-1903-w1-form-readiness.1AtAJCDT/= seal =6b2931ad77cfd2f2f3235d49d1f1bc80a64052f93b299a5b1096e98cdfb2857c=.
+PP community tomato unit 1 is 87g cup, household unit 1 kg, even on same item. Household Other text is published as a field but not used by stock or verified. PH publishes full milk tins / drink variants only for community quotes; household totals cannot select the package. Preserve full PH variety and current default; no price-division, cross-wave or package rule.
+West #1724 exact wave public forms and archived DDI bound Malawi IHS4 sales I to household-crop, no garden/plot or crop-write-in export despite paper instruction to list names. IHS4 I1/I2 dry-season gardens aren't sales link files. Panel missing D slot differs from XS exact-text exclusion. Old I crop write-in is IHS3, not IHS4.
+IHS4/IHS5 historical Q written units belong to signed source Q02, not buyer Q05. Own menus omit 3/11 with 13 Other, no text classification, conversion or product claim.
+=malawi-1724-ihs4-d-i-documentary.t11Qfygr/= seal =25dc39558ff7d52cb190d413dee07cf82a79de85b43590523c2651acae609d83=.
+Both trackers additive and reread OPEN with original bodies intact =isa-doc-nigeria-malawi-tracker.xSQmdSeQ/= seal =774e5930266825de26761f4697df1708815ba0f1ed378a6be1bc949a2bb0ff6f=. No native object or source-row access, no defaults or product changes.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
