@@ -2658,6 +2658,22 @@ Delegated exact design =isa-1831-yaml-generation-design.2g2WoFYW/= seal =bc600cd
 
 -- Sue
 
+** 2026-12-08 07:49 UTC -- verified private #1831 ordinary YAML generation guard
+
+Author succession: exact optional base =c1eed0224fb8c81ddd0a51877464cb4047987a73=, ledger =51d23107e9c4ac49efd55035ecbff3dd69563a09=, first mechanism =a2084519dab2eea08214d546341b86c00c0db4a7=, accepted scoped successor =26d9478a36477fc9d4e569a5b2981ff0f7ef104c= tree =905da7b9a2b5f4379d9919c6d276723400ece823=.
+Retain Wave keys from the actual opening Country digest. Compare actual owned YAML contribution keys from end-validated Wave memory (normal/no-cache) or the decoded producer-marked descriptor, through actual fork/manual handoff. Reject recognized mismatches before either an ordinary Country stamp or using an unstamped answer. No warm Country digest, durable cache format or unknown-origin promotion added.
+First mechanism rejected marked B swapped before open and correctly accepted actual opened A, but let an observed wrong-generation constructed zero escape normal/no-cache Sample, and normal Tanzania food expenditure authorized the false direct zero. This is why =a208= is held and not the candidate.
+Independent exact successor replay before/after open and both public Sample zero arms all green, no false refusal of actual opened A and frame-exact warm with no Wave. =isa-1831-generation-successor-independent.dLLhRHUD/= seal =d307149305f82b0a2127b6aa63c4de473d272772eaba31d9fe7482680c79e7b8=.
+Root separately seeded real same-key Country PEER incumbent and built TARGET + PEER as a two-of-three strict union. Parent overwrites on both ordinary paths, successor typed refusal preserves bytes, inode and original coverage on both. =isa-1831-incumbent-independent.c4SH2eKW/= RED seal =36121ece5d70a50dc0f6f4abe551e045eca89d839524f8a5ee968567abca2787=, exact accepted =isa-1831-incumbent-successor.kX357UDV/= seal =161b86a9fc0f7262a6117e85f3235910f26cba9c35d4802b34812e0c80dcf393=.
+Exact author portable broader gate =81 passed=, no skips/failures; includes actual fork, authored Tanzania derived food and past focused controls. =isa-1831-yaml-coverage-final.kNAlig4r/= seal =535888edfa8f67dbd80dc92525c52d1e39df775ee16f6aeea04a2830683e437b=.
+Root independently unbundled with only the exact base history and no candidate previously visible; flattening local alternates solved depth limits on a separate scratch object store. Exact tree, parent, 5 paths and diff-check =isa-1831-bundle-readback.WaIzRLp3/= seal =858bf186394e46d3831fc25e470ce977e18cd797b1f530e064166a1fe61419f7=.
+
+Root metadata key baseline identical to prior combined doc arm. Exact successor changes all sampled 13 Country, 16 Wave and 4 framework keys over c1eed; all 33 also change over abandoned a208. =isa-1831-generation-key-scope.pUIodw0N/SUCCESSOR-SHA256SUMS= seal =49fd6748a34724fa8ca4c8c1edc050ecc9c5797c0d81aa0a35d18958a217c5a7=. 10,303 metadata sidecars, no cached bytes, actual rebuild or runtime-cost claim. Use one later compatible shared rekey window, not a new independent protected CI cycle for each version.
+#1831 additive exact OPEN tracker =tracker-1831-yaml-generation-candidate.K98sfwe7/= seal =f014f74f46e13c198f247d70f995669d8ad4ae209dcab25b7399b41a5e1407bc=. Unresolved within-one-Wave changes, opaque/unmarked writers, configured stages, other platforms and full-union eviction stay explicit.
+Only private candidate, not yet on either draft, no native or hosted CI. Exact #1924 still OPEN/CLEAN =881d9bb0=/=ca70c415=, required checks previously green, awaiting human merge. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
