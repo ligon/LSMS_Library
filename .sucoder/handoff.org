@@ -2262,6 +2262,39 @@ Wider opaque winner/cooperative prior RED =isa-1742-country-publication-review.5
 
 No further publishing, background local testing, schedule, PR edits or merge left active. GitHub's already-triggered checks continue independently. Full eight-country goal remains intact, paused at user's request. Separate unpublished LigonLibrary owner parser and held acquisition/policy alternatives are not GitHub branches from this handoff.
 
+** 2026-12-08 00:41 UTC -- #1926 verified locally and #1925 composition rehearsed
+
+Resumed local work only at user's request.
+Exact draft #1926 =66af5367f8dafae81fe489e50247520f0aa9f09e=, tree =cd0d8c25688f6e474c8f953fd3aa2097d672524c=, passed 29 focused, 46 adjacent, and 288 mechanism tests (two warm-dependent skips and three S3 cases deselected in the adjacent group).
+
+- Mali cooperative proof on exact draft: =isa-1742-cooperative-red-green.QNOk8IiB/= manifest =0ed25bd2b5ce9826c6b18dfaed81a8d70de8f40ba3acd0b210f436fdff4d136b=.
+  Both ordinary routes, manual/no-Repo and Repo/no-stage, pass serial widening and the actual stock guarded wider-published/narrower-kept race.
+  Same-file verified evidence returns the four-column early subset after warming.
+  Removing only the generated Wave marker from otherwise identical Parquets gives the six-column row-only fallback.
+  A different-generation replacement cannot contribute its proof, and assumed-fresh and borrowed paths remain row-only.
+  Protected warm phases opened zero raw fixtures.
+- Burkina ownership on exact draft: =isa-1742-burkina-combined-verified.I24RI5Jn/= manifest =4071258245ccd350a0481f73aa0a8044621f94dd4ddf9c5e9cef681d3f866ecc=.
+  Both real crop scripts on invented inputs reproduced independent cold values, axes, dtypes, genuine all-null sold columns, attrs, and Sample joins.
+  Pooled result equals first parent =03c664102fff11537334e9d78bb3ba18085ca4c1=.
+  Managed reread and pre-open replacement withhold proof, a post-open replacement cannot change the retained descriptor's evidence, and exact typed persistent input drift refuses Country publication.
+  Configured-stage inventory withholds authority, but no stage execution was tested.
+  Registry-only sample moves 3/3 Burkina Country keys and 0/9 Wave or 0/3 framework keys.
+- Local #1925 + #1926 merge rehearsal =9acd02ad8a75bc0be1061590ff11c5486d7eb15f= above exact drafts =1ac03e0e= and =66af5367=, tree =f2f6238bc469abc4e088c027cac9093411a38537=.
+  All four overlapping hunks in =country.py= preserve the parcel and Wave column evidence independently through one staged result and clear each superseded witness.
+  Another 29 focused, 46 adjacent, and 120 cross-stack tests pass.
+  Both ordinary routes and all four generated marked/opaque Mali replay arms pass again on this exact tree.
+  Sample relative to #1925 changes 10/10 Country, 13/13 Wave, and 3/3 framework keys across the eight-country sample, not a measured cache rebuild.
+  =isa-1925-1926-local-composition.OHKWzTd8/= manifest =a6a84d9b85384d211104c78e50378f7fb52b42111ed379f487aebaace551e7d0=; thin bundle =510757c110022708b636152e74f9925aa428b011f73782f9313706d773a17781= needs the two draft heads.
+
+No hosted writes, new CI, native/provider actions, or shared cache changes.
+No #1742 rollout choice made.
+Keep both drafts separate until the public schema policy and shared rekey are selected.
+If the combination is selected, re-anchor after #1924's protected landing and repeat checks at the new actual head.
+The recorded #1924 run was not polled in this local checkpoint.
+The persisted goal still reports paused, while current user instructions authorized the local verification above.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
