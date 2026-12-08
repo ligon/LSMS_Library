@@ -2391,6 +2391,26 @@ All three hosted runs remain live. No code branch retarget, PR merge, issue chan
 
 -- Sue
 
+** 2026-12-08 06:03 UTC -- Burkina provenance transplant and two specialist lanes
+
+Root restored the exact private #1925/#1926 composition from its sealed bundle.
+The reviewed #1276 Panel v01-by-content clarification is now bundled as a single SOURCE.org change on both current review surfaces.
+- Exact #1925 =446554ae= -> =2f6e34d8d4adcdf22d002e328624c452d93f6c73=; private combined =920ac823= -> =3cf4c5fb93edcfbc33ec401dab5024584d62c509=.
+- Actual isolated metadata parser, local heading link, 6224 Panel / 6277 Cross_Section routing, 53/3 unchanged sidecars and four exact Wave/Country fingerprint pairs (sample, cluster_features, interview_date, plot_geodata) verified.
+  =burkina-1276-doc-reanchor-current.JWWoae8u/= manifest =0064442ddbada8fb5d2c2389dcc36ddd90ee23a7e52074ce5b5e57b2664e57a6= contains both private bundles and reproducible comparisons.
+  No native source data, provider retry, hosted changes or CI. Keep #1276 OPEN for the exact complete Cross_Section v02 archive. This doc change can join a compatible existing release batch.
+
+The Nigeria specialist stopped generated launcher v3 before its genuine children and invalidated its proposed GO.
+Generated v4 =/local/job42516394/nigeria-1925-strict-operator-v4.lUybSZUx=, session =63180=, now ends raw copy interception before stock harmonized parquet snapshots and strips Date authority around the genuine nested Sample join.
+Do not admit a native run unless the revised exact generated operator and audit semantics pass. No native open here.
+Slot two =/root/mali_1696_pair= now handles an independent generated Malawi #1275 rainy Module C own-cover preflight on exact #1925, using the corrected held Panel dictionary as prior evidence.
+No additional native source, provider, policy or product authorization in that brief.
+
+Readback confirmed exact #1924 protected =47989879988/147219324112= in its full test step, and #1925/#1926 ordinary =47996421483/147240752949= and =47996420950/147240751909= in their test steps.
+Do not rerun, merge or close an issue on this nonterminal evidence. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
