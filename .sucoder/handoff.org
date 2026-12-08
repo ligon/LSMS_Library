@@ -2373,6 +2373,24 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 05:56 UTC -- current draft composition and Nigeria strict custody
+
+Goal continued from =0d5fa7a29=. That turn changed the two actual review heads and started ordinary CI; this tranche did not repeat either push or protected validation.
+Live #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0=, unit success and exact protected =47989879988/147219324112= in the full test step. Live #1925 =446554ae= unit =47996421483/147240752949= and #1926 =a47ba1b8= unit =47996420950/147240751909= were confirmed in progress.
+Exact corrected #1924 differs from frozen aadffdfd by two test files only. The five source/registry/Make/test objects bridging #1923 and #1840 to their previously verified behavior are unchanged. All 79 paths checked without raw input files. Both issues remain OPEN until normal protected landing and independent actual-development readback. Packet =isa-1924-closure-prerequisites.9S459USC/= manifest =e7cf9138b1ff63ce3cb0683aa999d6d26b08afee36606722525b0dc99b48d452=.
+
+- Current exact #1925 and #1926 merged both ways in private =920ac823ef4db595a7f36924f3b2f8e18ce98ed1= tree =baded4d6a77cb83a06eb072602449961739ad924=. Git recursive base has two best ancestors =61dff2b1= and =ca70c415=, not just old checkpoint =1a0d86bbc=. The same four exact old country.py overlap hunks reconcile without dropping either witness; local_tools merges cleanly. All unilateral files survive, along with the two fixture fixes, common currency-root repair and serve-only fallback. 137 targeted executions passed and exact bundle independently recovered.
+  =isa-current-draft-composition.n0xav5Hm/= manifest =515a996e8e603b801a510fcc243ec64cef817272c36c2d8cd997c004c357155c=. No proposed roll-in of shell commands, native/census claim or choice to deploy #1742 implied.
+- Root ancestry model =isa-post-1924-current-reanchor.v0bYHDLm/= manifest =50c4e944a78ea2d87be85bc0b8526edfb98b3c15f84cba707e73ae5db9444b12=. If #1924 lands with the exact two tested parents and tree, either current draft can add its ancestry without changing its candidate tree and patch vs the tested batch. #1925 keeps a 171-path review; #1926 against development would expand its 22-path checkpoint review to 98 paths (78 extra, and two already in #1924). Do not retarget #1926 by itself. Reverify actual landing and required exact-head checks when admitted.
+- Root updated only the stale description of OPEN draft #1926 to reflect present experiment scopes and the verified local composition. Head, base, title, readiness and ordinary unit job identity unchanged on readback. No closing keyword or protected trigger. =isa-1926-review-readback.8MRXbrLB/= manifest =a136ef7b765fa0127149a31c1c6201cd34309a7e160ad769e0fd174f0b431be3=.
+- Nigeria W5 on exact #1925 =446554ae= tree =fb278a1c=. Root lstat-only compared all 21 formerly admitted native role paths and currently tracked pointers. All 21 exact stat tuples and pointer bytes agree, 10 in Date subset, including distinct W2 same-basename roles. Zero held opens/copies. =nigeria-1925-strict-role-stat.bGMWW5Iq/= manifest =6dec5607ca7b45ca28470123ced44b1239ebc58f1d542921faf01a03c4eb61d9=.
+  The real generated Make transaction copied ten and only ten invented Date covers, using both local blob layouts, and stock reader resolved all ten scoped private aliases. All 11 Sample-only roles stayed out, and 16 adverse alias controls refused. One tracked nonresolving string-format placeholder is not an input. =nigeria-1925-strict-alias-qualification.BHxK3x5T/= manifest =2d50aa3fae61d483f15866c6c68a71c4d13d063cdbe957c098a59baae502897d=.
+  Specialist =/root/merge_1710_review= is live preparing the strict operator candidate against generated real children. Prior default GO does not admit private Date aliases or prove strict warm Sample is raw-free. No held source opens, retrieval or native launch authorized on this turn. Next inspect candidate guard and egress, then consider the exact one-CPU, 21-role native replay if correct.
+
+All three hosted runs remain live. No code branch retarget, PR merge, issue change, bypass, new CI or provider access in this tranche. Full goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
