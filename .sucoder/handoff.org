@@ -3814,6 +3814,47 @@ On actual approved #1924 landing authenticate the existing readback and disposit
 
 -- Sue
 
+** 2026-12-08 14:02 UTC -- #1924 landed and successor #1928 queued
+
+Previous coordination =4048d20338a1e3ae9ac1d19071085a74d6eae2ac= was durable.
+#1924 actual protected merge =2fd06c5d13232012c6d48b4ed234e2c83e0454e2= has ordered parents =881d9bb0d07e= and =ca70c41596ff= and the protected tested tree =cce134f1c677e2d9392859ac85f9536316c7c482=.
+Exact live verifier authenticated protected unit and data success and the same-tree attachment.
+Verified and marked CLOSED/COMPLETED #1923 (Ethiopia W1 mixed stands) and #1840 (Nigeria W4 optional own/gift seven-day).
+Verified additive partial delivery notes with OPEN status for #1045, #1696, #1710, #833 and #1281.
+Independent fresh inventory =147= open repo-wide, including non-ISA; all seven scoped dispositions reconciled.
+=isa-1924-landed-disposition.n8XnKin0/= closeout manifest =5ad310657510be73bca23eef70a16a85e11f67ee028985de63968198189ce481=.
+
+Ready [[https://github.com/ligon/LSMS_Library/pull/1928][#1928]] is the single hosted country/cache successor on actual protected base =2fd06c5d=.
+Exact head =78fa6abc5cb5267f91600df0554b9d52202bfbc2=, tree =23d5514341b8880ad8f3a5dee9dd4365d1d7be57=.
+Parents are the real protected merge and exact #1925 draft =446554ae5884=.
+Actual two-dot and three-dot binary patches identical and hosted 270-path readback matches.
+No workflow/dependency lock/DVC pointer/survey change. No #1742 rollout.
+Strict API audit and all 160 focused tests passed on this attached head, no skips.
+Earlier setup attempts hit missing Poetry in the isolated PATH and a mistyped test path; both preserved, no product change.
+Exact full metadata grid vs actual tested #1924 changes 559/559 Country, 2315/2315 Wave-grid, 1332/1332 comparable declared Wave plus four new, and 45/45 framework across 38 registries. No warmup measured.
+=actual-successor.bundle= SHA =ad81130ba8f1dca4ba0bd0ded82f1342d71236ba74bc17e3aa13cab7732e966f= requires the two exact real parents.
+=SUCCESSOR.SHA256SUMS= digest =8e5e4de5faaa9db52c76f4eaf221aa329b5302dd2899efb1582d7f32f58e6825= in the disposition packet.
+One ready PR opening, no rerun or change to #1925/#1926, which remain ordinary unit/Windows green drafts. Initial #1928 unit/Windows progressing, classification success, protected data queued.
+Next check exact first attempts at this head/base and protected synthetic tree. Human merges if approved; do not start another hosted run simply to repeat this candidate.
+
+Uganda #1281/#1288 exact source-loss follow-up =3a1e11b1424631c030b6f5ada98eaadd4c20fda4= is included in #1928.
+Stock 2019-20 ordinary Country cached two invented season-A rows under the same key as the stock-clean four A+B rows; restoring B left the same warm bytes.
+New seven producers require their four existing declarations. Missing harvest and malformed roster refuse without Wave/Country publication; genuinely empty B remains valid.
+Healthy exact typed frames match cold stock, fresh warm, upgraded partial and explicit wave-only Make. 68 distinct focused local tests pass.
+Initialized repo missing arm hit a DVC configuration stop, not configured-stage cause proof. Direct old hashless Wave still serves the genuine partial, a distinct unlanded legacy-admission issue.
+Incremental 28 Country / 196 Wave-grid / 135 declared-Wave, Uganda only, no framework changes or new source.
+=uganda-1281-crop-source-loss.5JXZ1OSp/= seal =b98201f74da2d799781690327be3efd6204183756fed891c46fe4a472f29e6b1=; independently recovered thin bundle =0f85f972714b90a90aed653b3bd1777306f2e25692053d32edf6b0e5059fbc99=.
+
+Keep private Malawi 2016 admission option =1caec7ed8d99b0843e1885fecac0af086c823b0d= out of #1928.
+=malawi-1045-2016-ordinary-admission.efKllfQY/= seal =ef3de5078907d5270b761d2f03101c022603369e403b82a6ce6a9a098a7ece2d=, 83 focused and four actual invented Country controls. Strict original proof, no unowned waves or explicit Make extension.
+Optional local transport on 486066 =076d0918c64a9fcce52eab1b686394576ba17af4= has an exact source-only apply receipt but no integrated regression claim.
+Mali #1288 held-Country housing mapping staleness independently reproduced and private fix green at =403a8e57659a5310d9209d7d099a821255c6876b=, 54 targeted tests.
+=mali-1288-housing-categories.2OuRpwjx/= seal =c6b7c42170e7e6bd91c39a8b72dd258fbd1d996933ebda60ad4bf0c96a6c36ad=.
+All measured cache keys move. Isolated repeated memo hit is costlier, so keep as review-only and outside #1928.
+The full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
