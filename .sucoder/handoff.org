@@ -4121,6 +4121,37 @@ Niger upstream draft remains ready and not sent; no authorization reply yet.
 
 -- Sue
 
+** 2026-12-08 15:41 UTC -- Ethiopia W5 serving witness, Tanzania W1 margins, Uganda custody rehearsal
+
+Previous coordination =a12ee41085d27191096f130bab079f1f2d0c62cd= durable.
+At 15:39 UTC the original #1928 protected job =48076647795/147513363612= remained in the full suite (started 14:08:19 UTC).
+No synchronization, rerun, repair push, merge or disposition change. Exact test-only candidate =5209d69234bf36574cc9142bef95dc089e3360c7= stays private until the original protected terminal evidence is assessed.
+
+Live queue comparison before today's two additive notes had the same 147 open issue IDs and no title changes from the sealed 14:41 inventory. Four prior tracked note changes only, #1288/#1710/#1742/#1917.
+Verified readiness overlay =isa-goal-queue-delta.mXhoq2gm/= seal =4b4359e801149ccd82b8d8ef1e2fdd98fca79e17f01d920629c49b6d8fbbdffd=.
+
+East agent confirmed the stock Uganda actor exports verified counts and keyed equality only, not the recoverable private comparator fields, and has no stock private result channel.
+Verified interface =uganda-1710-synthetic-handoff-interface.NgMM3EIq/= seal =0e4e7deef19f86f4d66264d8897d41b0e4028af9089272393a4c15bb7b81a525=.
+New source-free two-process adapter =uganda-1710-after-exit-adapter.5gxDgtsB/= seal =7a2d0e11d55085518bbbe7b082f898bffb1e140df215ab998edad250377c7a55= passed 48 one-CPU cases.
+It requires both clean exits, two independent invented custody/count proofs, distinct reader channels and stable actual root identities before private equality and a single fake write. Missing/wrong proof, channel, generation, root drift, malformed or unequal envelopes block writing.
+Only the prebound invented eight-row/eight-wave plan executes. The live 116,808-row/eight-wave shape remains fixed and cannot execute on it.
+Stock guards/actor and the previous West primitive seals are unchanged. Real launcher transport, independent post-exit auditors and the already reviewed exact candidate/runtime binding are still needed. No real reference, actor change, hosted action or verification claim.
+
+West agent proved Ethiopia #1917 on exact ready =78fa6abc5cb5267f91600df0554b9d52202bfbc2= with real ordinary W5 YAML Wave, cold Country and the same warm generated parquet, using two invented source reads only. =ethiopia-1917-w5-readiness.TBOjerjP/= seal =71cd82671b231652b331f2a04fdb23fc0e44e4f9be6117d6700b21bc71b02d0c=.
+Wave/generated parquet have six invented keys. Country drops Yes with no follow-up, Yes with rank alone (unwired) and bare No. It keeps ranked Yes with effects, No with recorded False effect, and missing screen with coping.
+Separate in-memory control kept old keys/values/dtypes, confirmed nullable Experienced and Rank and that a bare No would survive if given False without a membership rule. W5-only Occurrence absent, older count preserved and W5 null in mixed control.
+This reproduces serving mechanics, not the held data's achieved skip or native incidence. No product schema or membership ruling implied.
+W1 uses W1 Q5 episodic 12-month counts after its own follow-up gate with no date. The archived W5 v03 s9q02 severity-rank field corrects the narrow older country inventory, not the lack of W5 counts.
+
+Tanzania #449 W1 v03 primary WB English-label plot cards publish 856 valid GPS areas in long-rainy 2A and 12 in short-only 2B. Long minimum is zero. The parallel Swahili rosters omit the GPS area variable.
+The 862 known revised2 plot rows match neither 856 alone nor 868 combined before matching keys. Do not treat that arithmetic as a six-key difference or infer achieved GPS-visit membership from nonmissing area.
+Producer design sampled about one quarter of farming households and aimed at all their plots. Need exact English-label archive members or release manifest and a scoped key-only aggregate reconciliation, keeping missing/zero/positive GPS areas distinct. No native rows or coordinates opened, no change to distance, table grain or W2 ruling.
+
+Recorded and reread additive #449 and #1917 tracker findings at 15:40-15:41 UTC. Both OPEN and original bodies intact. =tanzania-449-w1-plot-margins.SGcwIZQe/= public notes seal =2fa6beb240d38f6d5c76183a1530e518ffb99cabfc4ac2e6a7c716ae375f3447=, before/after tracker seal =133b9fb983271972330c339179761b6770874fc5df75e9975fa058f43e00accc=.
+No reply yet regarding the separate LigonLibrary upstream draft for #1226. Do not publish upstream until answered.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
