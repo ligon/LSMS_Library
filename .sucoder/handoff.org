@@ -3117,6 +3117,60 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 10:07 UTC -- fixed Tanzania household crosswalk grammar on both release choices
+
+#1924 exact =881d9bb0d07e=/=ca70c41596ff= remains OPEN/CLEAN, both required jobs green, no merge or approval.
+#1925 was not retargeted or pushed. No protected run or issue closure.
+
+Exact ordinary source route for #1045 uses the same modern Tanzania HH cover =hh_a18= as the public Wave interview date in both country waves.
+Both actual stock driver/public Wave pairs used the same invented Stata household bytes.
+Ambiguous slash text is unparsed by public Date but can falsely resolve a unique community-to-cluster link among two geographic candidates.
+Reversing the same rows reverses stock admissibility, and a valid ISO edge clock can be lost after a slash clock sets the batch format.
+=tanzania-1045-xwalk-clock-admission.AuCl3xeq/= seal =3bb8c9039825737d0ff58d2e099fcbdcacb85cd408927db0cab6e423116e3459=.
+
+Author ledger first =786394118488= then runtime =4b7292af1aa5= and test-name-only =0b6635ba65eea866c0cc15b9dfabfdf1c94b85b7= tree =05a13a1a620b343c56e93ca955705cf47cfa56d6= atop =a43bd293=.
+Fixed trim plus exact declared HH text format, not the public Date plausibility range, output precision, strict/reporting or timezone policy.
+Decoded timestamps keep their original precision and offsets, no CM parser, 14/7-day window, geography rule, reported measure, Age or FX change.
+Geography-only and no-candidate controls preserved. Bad HH evidence does not remove a household from geographic candidates or trigger a new public strict failure.
+Four exact targeted tests passed on each final test-bearing variant.
+Author seal =01e730464962a5853a5bda0b7c7b62eb460af7fe4177ac527f106aa02518307c= in =tanzania-1045-xwalk-hh-grammar-author.EiFRdUJp/=.
+Independent technical ACCEPT bounded to grammar, not full public Date parity =tanzania-1045-xwalk-household-review.IJuowpP0/= seal =d70949a16cd34164c4881e464f31db8c5eea24e9d65b3ea030ee335649f9f9b4=.
+
+Root cold ordinary Country, warm Country and singleton Feature on stock =a43=, broad runtime =4b= and narrow runtime =7a7f8bed= agree by public key and typed payload within each arm.
+Actual GNU Make builds use four invented inputs and two Wave outputs, ten public rows per arm.
+Both candidate variants correct both malformed cases and both valid inclusive-boundary omissions.
+Byte-stable Country parquet on warm, zero renewed Wave reader opens, eight generated-file fingerprint opens in parent across two warm calls.
+Do not assert zero payload opens for this sidecar-less fixture, real native incidence, strict Country Make, or configured-stage verification.
+=tanzania-1045-xwalk-country-feature.SSYzoE4I/= seal =ea6b40d5de27595ce20550f500ee8dd04b6d647b8115f857fa755ebca3307cc6=.
+Across 38 registered countries and 11621 unchanged sidecar paths, 27/559 Country, 162/2315 Wave-grid and 89/1336 declared Wave keys move, all Tanzania, 0/45 framework.
+No observed shared-cache rebuild. =tanzania-1045-xwalk-key-delta.HIDrp2Vj/= seal =ff2055ebe82e2baeecfba2ba641b2b48bc1bd88581a640e3b36ec4014f9ecef0=.
+#1045 exact additive still OPEN =tracker-1045-tanzania-xwalk.orWox4av/= seal =8ad4eb024eb0efcfe6151a7ea125ae24671613b4937aea1e8041c9da9ada168d=.
+
+Country-only reviewed =48558bd390d570bb4cbdfa5210740bbca411e9f0= tree =218982f4ef03af7246f4186e749eeba06377c4fa= pins the byte-identical three-path Tanzania patch on =7dde6bca= and passes all four targeted tests.
+=tanzania-1045-xwalk-two-release-options.WGDJ04CA/= seal =29b8be6b1fd4d91f306fb5b7bbbcb0bf3163a36504f2d156490b6cf23d2e5071=.
+Preferred country-only transport adds the already-reviewed identical Ethiopia ESS2 CONTENTS blob, no other code/test changes.
+=9c88fcecf947bebc2a1b029ea20313749dcb6214= tree =8953a267e263a5f1bb20523a3a1d7d28d4c82eb7=, four commits from exact =7dde=, separate recovery with end absent before unbundle.
+=isa-country-option-crosswalk-and-ess2.IWZVHh83/= seal =730065cc0db23e45c68bb32ef029d7f5275eef79d02cf7429e8d2ce5122a92f3=, bundle SHA =124f05eb22acdb72dec5d7b21c83435d37c94b06507ebe69e45aecc853e313f8=.
+Both final release choices carry the same Ethiopia note and Tanzania work without adopting #1742.
+
+Root exact same-tree merge/squash models for the three earlier payloads and final two prove ordinary squash-side merging can conflict despite identical batch contents.
+Final 196-path narrow and 202-path broad keep identical review patch under the verified ancestry bridge. Naive merges after modeled squash each conflict on 13 paths.
+Actual protected earlier tree and current approved head must match before any such move. Different-tree control refuses, never publish modeled objects.
+Strict development checks remain unit-tests and pr-data-validation, exact-base admission separate. #1926 remains on its review base.
+Topological packet =isa-1924-current-route-model.6mxxSHHg/= seal =38922e1e7ff71bd98b26f08f47210c4d925c36bcfd8852973beb3115f201eb13=.
+Initial exact 7dde and a43 strict API audits pass, =isa-1925-composed-api-audit.AKIci2Q3/= seal =c1392e0d3c8eb0a54abcf8019452e5ed0a9891074686235111377537580effb4=.
+
+Nigeria integration exact =a43= has three real-invocation generated process races under ordinary ownership: people_last7days manual/Repo, housing Repo.
+In each, late narrower caller gets its own rows and wider same-key ten-visit file is unchanged. Five additional focused checks pass.
+This is not new runtime evidence for crop_production, plot_inputs or plot_labor, and not arbitrary mixed-writer coverage.
+=nigeria-1831-post-port-gate.UBciuAGg/= seal =e5815ab7cba63bce78ccc93b8093c52c8362f52d1e6ebc8d3a883a2fea657d80=.
+#1831 exact additive remains OPEN =tracker-1831-current-nigeria.ibiIw3xU/= seal =d6a7a94c1bad292a0ba96693001fdcaf50365afd2da32db3e8d1d8831507578c=.
+
+Next authenticate actual #1924 landing before its exact closeout and re-anchor the selected stack on the actual protected tip. No automatic action on pending science or schema choices.
+Continue remaining independent ISA lanes while review is pending. Full eight-country goal stays active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
