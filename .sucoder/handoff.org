@@ -2413,6 +2413,36 @@ Do not rerun, merge or close an issue on this nonterminal evidence. Full ISA goa
 
 -- Sue
 
+** 2026-12-08 06:13 UTC -- ordinary #1926 success, release key evidence and Malawi C
+
+Exact OPEN draft #1926 =a47ba1b8d30ae1de90a1b1ba64634d742bd71273= against unchanged =1a0d86bbc= passed unit =47996420950/147240751909= (attempt 1, actual Run tests step) and Windows smoke.
+No protected validation on that draft. =isa-1926-unit-success-exact.LOzA5SVw/= seal =bb2c58b291580dd23ea8fb3dd01eed64d29eef8d8bbc3f8e0cf2776ae4da3ae2=.
+#1924 protected =47989879988/147219324112= still in full test step; exact draft #1925 unit =47996421483/147240752949= still testing. No retries, merge, ready action or issue closure.
+
+Exact cache transition sample across all eight countries on five private stages.
+From the #1924 tree to either individual draft or the combined tree, all 13 sampled Country, 16 Wave and four framework keys move; all 33 also move again from either individual draft to the combined tree.
+That favors a single protected batch if both scopes are accepted: direct to combined changes these expected keys once, and the doc-only Burkina patch changes none on top.
+Not an observed rewarm or actual corpus census; the broader bounded metadata attempts expired and are not claimed.
+=isa-current-release-key-sample.PzgbrUl8/= seal =b882adae07c5034182e69743cf13566fcdfc687b0b8e6da5297a82d50036f3b8=. No #1742 rollout decision, no draft mutation.
+
+Malawi #1275 exact generated =446554ae= own-cover actor passed and independent rerun was byte-identical, with nine invented IHS6, three retained IHPS and two excluded refresh alternate rows.
+Preserves zero vs missing and two separate measurements; refuses ambiguous, repeated or rendered-colliding keys. No Area preference or native incidence claim.
+=malawi-1275-module-c-generated-preflight.eBtV8T3j/= seal =ba124ee5804281404d513a0041699e33c62d3ffdead3834deb5ac9d27c0f5a50=; independent =malawi-1275-module-c-independent-readback.uqBba4yw/= seal =6e0f8499d0ec40edc7e28c35b2f9d00fd971c4b05a9dda5ed1684db93e428bee=.
+Root authenticated only held IHS6 Module C metadata on the exact 8507 v01 cache object. Both exact C halves attach codes 1 acre, 2 hectare, 3 square metres, 4 Other and no label 5. IHS6 does not have the exact Panel field name =ag_c05c=.
+Questionnaire MD5 is =f3c38eb7151bc09285a165ce8e7b8512= in both its sidecar and prior PDF terminal, correcting the data digest mistakenly used in the prior report prose.
+=malawi-1275-ihs6-c-exact-header.8WBChYK2/= seal =5c6a40384fce4767faa6c13d431199ddd26ba3c3686f89429792897053ca4275=. No record decoded or provider used.
+Updated #1275 in place with matched dictionaries and exact remaining step, read back OPEN with all previous body text unchanged.
+=tracker-1275-module-c-exact-dictionaries.KyutAjQF/= seal =b92160fae2100f1bf2249baf5548784ad552212bd14e390f6962882120316bc2=. Slot two is preparing the four-role generated count-only plan, no native read authorized in that assignment.
+
+Nigeria v4 generated strict stopped after Date and genuine Sample on descriptor-relative owned-directory teardown, not product behavior.
+V5 micro real cleanup passed but the generated full attempt refused entry bootstrap before any operand read; observer required a Python frame for an audit open emitted by C.
+Reviewed minimal V5.1 generated rerun authorized after microcontrols, live session =31803= in =/local/job42516394/nigeria-1925-strict-operator-v51.Zxua8fbY=.
+No native GO. Only review an exact sealed terminal candidate. No protected reruns or policy shortcuts.
+
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
