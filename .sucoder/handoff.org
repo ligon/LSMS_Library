@@ -4724,6 +4724,25 @@ Next #1742: exact =observe_restored_local_source.py= confirms that after a Count
 -- Sue
 
 
+** 2026-12-08 21:42 UTC -- Tanzania warm-local recovery and Nigeria/Uganda helper freshness verified
+
+Previous root coordination =558a4877c781d275186d8e527012d3ee49eff813=.
+Latest local-only release twins =721507d515d7709be68d5a26c5bab00745038159= tree =57220f31b38ee8b213e136d8a4d84dc3d04520ca= and annotated =ee014aea6405366bece2146e6c4d5051ebee099c= tree =ff29c55a10daf8c1a114cea9650ba28eb74f8865=.
+Both 120 paths versus their modeled protected predecessor; same package tree =f03400c2ccae3556870c782604a1edd9d003da47=, 19 changed paths versus the previous private runtime variant, three unchanged known transport differences between variants.
+Independent restore of =isa-warm-helpers-guarded.gaP0NbEk/release-models.bundle= SHA =c840405f11a62de53df31a3438899087c87a0c7b5ef931e384321f41c2e744c5= recovered both variants and two separate, identical eight-path narrative patches; trusted classifier says docs.
+Packet =isa-warm-helpers-guarded.gaP0NbEk/= seal =1b8283fe6c7b60d86b281d8a335155915240604f4eb79d596a9c609b99e15f64=, 198 exact focused passes, 0 skips, strict API audit green. Metadata only: 559 Country, 2315 Wave-grid, 1336 declared Wave and 45 framework keys move, with no membership additions or losses and no measured rewarm.
+
+East #1742 =87c07ce4de002bcb3a32090773950f895198534a= positively reconciles an already-current opaque Tanzania Country hit for a singleton or both exact modern visits once their local source is restored. Typed output and ordered columns match independent generated cold. R3 stays wide, Country and Wave files stay unchanged, no sibling producer, fallback Make, or provider contact. Missing or partial availability, stage or custom authority, and all-empty-only outcomes do not gain new authority. A real eligible local Stata decode error propagates.
+West identified contradictory metadata in a different covered visit: overlap, nonexistent claimed column and claimed absence with stored rows reproduced exact negative controls. Final gate checks disjoint scopes, actual stored columns and row support from the same opened frame only for possible recovery; duplicate coverage rejected and a good sibling receipt still permits recovery. Independent clearance =isa-warm-helpers-malformed-receipt-followup.adUN9JiH/= seal =362fff7fb87eefde46ba3351b46a0c4f794752c77a302692e2bd0c554c25cf5e=.
+
+#1288 extends the Ethiopia nested Age repair with five Nigeria roster script entrypoints and seven Uganda age adapters plus two Uganda education calls, using the same declared-source executor. Actual stock producer paths on invented files exposed stale same-size/same-mtime helpers despite changed keys. Verified independently typed clean-cold, held and warm agreement on the fix, Nigeria logical W4 planting/harvest and Uganda's unchanged canonical education response. Neither scientific inputs nor policy modified, not native acceptance.
+#1742 and #1288 tracker bodies updated and verified OPEN; readback seal =e937ea2505dfc8a93455a39c519d90ada1af81e81ed2d702742c89464413090a=. No product code pushed to GitHub.
+
+#1928 exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2= remains OPEN and blocked, ordinary and protected required checks failed. West owns integration and CI. Local ordinary repair =5209d692= passed 214 affected tests, and that does not establish the protected cause. No authorization for the single roughly 105-minute retry yet. If authorized and matching original sanitized failure locators remain unavailable, West should recheck exact old remote refs then perform one fast-forward of =57feb26d= with static annotations and monitor both checks. Do not add later product to that retry, leave #1925 and #1926 drafts. Re-anchor the later train only on observed protected delivery. A new independently verified Windows Uganda assets reference must bind to the selected final runtime after re-anchor.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
