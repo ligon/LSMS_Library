@@ -4580,6 +4580,15 @@ For #1926, West compared all 22 reviewed paths against current =b5ea5385= and =a
 -- Sue
 
 
+** 2026-12-08 19:57 UTC -- Tanzania modern crop publication residual reproduced
+
+Tanzania specialist =tanzania-1831-crop-ordinary.WypidDEu/= verified seal =eef983cf1a7508d79cc870e65521c5a4cda31d99a231e6cc7448812a50711e78=. Exact =b5ea5385=, all six stock Country wave declarations retained, requested pair uses 2019-20 Extended / 2020-21 Refresh separate physical folders, with historical single-folder UPD #114 distinct. Invented inputs drove actual crop leaves, ordinary Country manual/no-stage path, existing publication and fake warm Sample response. In the stock race both callers returned correct 3/6 rows (60/210 kg) under one Country key. Wider published first; later narrower replaced it with one-wave cache. Fixture-only reviewed Make/leaf digests enroll both real decoded leaves, selecting existing cooperative publication. Narrow still returns its three rows and wider remains byte-identical. Same complete caller frames across arms, leaves remain hashless. No native, configured stage, explicit Make, all-six/wider-scope or Windows claim. [[https://github.com/ligon/LSMS_Library/issues/1831][#1831]] additive OPEN readback =isa-1831-tanzania-crop-tracker.JmUThuh9/= seal =338f9112dc08f64f3269e7f5d086dd88e384a3b7d345323df46e8f3e76c7e244=.
+
+Tanzania author continues bounded isolated branch implementation at =/local/job42516394/tanzania-1831-modern-crop-candidate.yEwHJ0DV/exact=, outbound packet =tanzania-1831-modern-crop-candidate.uc3h3vIj/=. Ledger then exact modern-only Tanzania scheme entry and test, no framework, Make recipe, dates, producer, panel, native or hosted changes. Check stock red vs exact candidate, full all-six fallback, strict/explicit Make dispatch, changed digest, no cache and stage behavior. West separately preflights later train, including exact prior crop-month runtime/digest conflicts. Do not repeat either assignment. Root next check exact sealed candidate, map change scopes, compose both later twins only if compatible. #1928's isolated repair and present authorization remain unchanged.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
