@@ -3595,6 +3595,48 @@ Keep existing release pins and held policy decisions intact. No hosted run, prod
 
 -- Sue
 
+** 2026-12-08 12:42 UTC -- exact routing preflight and country specialist results
+
+Previous handoff =247dc34794374c9d504ef74464a63a78f904c7a0= is in the shared mirror.
+#1924 remains OPEN on exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= against =881d9bb0d07ea0af1f80825422c20930fcfe8063= with both required checks green and no recorded approval or merge.
+Do not change either draft or start another hosted cycle.
+
+=isa-d6b-routing-per-file-verdicts.QNdhhIh0/= seal =be8e1bb59e9e07fff621248c23fea97e6dfeb2f306daa18ce60c9155ac90753f=.
+The exact eight previously timed-out modules on =d6b95b95079a8743c05042034da4d2cd1edec4fa= were collected and partitioned into 13 private shards with phase receipts and complete JUnit, all terminal 0 and with a clean exact checkout.
+657 pass and 11 skip in this initial split, with one of those skips passing the separate two-CPU fork control.
+Final routing verdict is 658 distinct passes and ten warm-cache-dependent skips.
+With the independently disjoint earlier 414 JUnit passes, the exact focused total is 1,072 distinct passes and ten skips.
+The earlier 216-case calendar suite had a complete passing summary and JUnit, but its outer command remained a timeout.
+No whole-suite, native, protected or Windows verdict is inferred.
+
+=niger-1927-working-age-doc-option.ClU6rRI4/= seal =f1e72e4af385a3f42e713ef0d74d43004e623c0efd00b248e7d5594ac745f1b1=.
+Private doc child =44ffe2f4dcf971fa84e159263410a3884dc89583= tree =721ce19f0bc6e9a921854448db3a5067cda085bf= over exact =d6b95b95= distinguishes the six-year served flag and DOB fallback from the published EHCVM Part 4A eligibility rule.
+Only Niger's country notes, schema comment and helper comments/docstring change.
+The executable AST, composed YAML and Wave scripts match, and two generated age/fallback controls match every published value and dtype.
+The child bundle independently recovered with the exact parent and tree.
+25 of 559 Country keys, 100 of 2,315 Wave grid keys, 64 of 1,336 declared Wave keys and none of 45 framework keys move; all moves are Niger-only and are metadata, not a rewarm.
+Conditional same-tree model adds one path to the narrow review (229) with no conflict.
+Keep this an optional doc-only addition in a single planned rekey, not a separate hosted run or a policy choice.
+=tracker-1927-working-age-clarification.08jkEAwq/= exact public-body readback seal =7c813a32e67351c4618bbfc6c59a22f50a15f1c5a88d1fa8b7f307cc9eadd87e=.
+#1927 remains OPEN pending the eligibility-field/2021 membership decision.
+
+=ethiopia-1045-phase3-wave-leaf.aPKGCd9G/= seal =c8fd0ea9ed1bb156c406fb18521672c0a0bff1830f2e6aeb125ac7d667693de7= root verified.
+Specialist producer-only =464e577be57febfd65fbf19ff9647cc59458ea91= tree =511e9ffadc59097228e3ed1c1ffe2980573e8b57= is a private option over =d6b95b95=, not a release change.
+All five leaf writers own Ethiopian planting and harvest receipts, including zero opened input without inventing a receipt on missing input.
+84 focused passes and generated 2011-12 and 2018-19 exact stock payload parity confirm existing first-key planting, existing month display, bad strict rejection with no new output, and fresh warm replay.
+Ordinary strict Country selection with receipt union and the five-leaf explicit prepared Country Make route remain to be implemented.
+
+Mali #1045 specialist corrected private explicit-Make preparation to request the existing reviewed relative native Wave target, retaining safe refusal if shadowed.
+=1808accaa2fb9363d31f546a777b45d90a308e64= tree =3df734f9ba0940d4d4bb9371544a850349974a0f= has 31 focused Mali/Niger/Tanzania passes and is awaiting actual scoped Make controls at checkpoint.
+Keep the first false absolute-target attempt in the record.
+Do not claim sealed Mali Make success until the actual mixed and selected-route controls finish and are independently reviewed.
+
+Next verify Mali packet and shared owner requirements, then integrate Ethiopia Country/Make in a separate private option, comparing cache-key scope before selecting one successor.
+On actual protected #1924 landing verify the exact tree, applicable closeouts and successor ancestry before changing any hosted state.
+Full eight-country backlog goal stays active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
