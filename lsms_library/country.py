@@ -59,6 +59,7 @@ from .local_tools import (
     _read_open_country_parquet_cache,
     _CountryCacheFooter,
     _BUILD_DROPS_KEY,
+    _CACHE_HASH_KEY,
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
@@ -2498,8 +2499,21 @@ class Wave:
                 wave_drops, (self.country.name, request, self.year))
             if (cache_freshness(cache_path, expected_wave_hash) != "stale"
                     and degraded_verdict != "rebuild"):
+                evidence = _wave_column_schema.WAVE_READ_EVIDENCE.get()
+                inspect_metadata = None
+                if (evidence is not None and expected_wave_hash is not None
+                        and (evidence.country, evidence.table, evidence.wave)
+                            == (self.country.name, request, self.year)):
+                    def inspect_metadata(frame, metadata):
+                        if (metadata.get(_CACHE_HASH_KEY) == expected_wave_hash.encode()
+                                and _BUILD_DROPS_KEY not in metadata
+                                and _wave_column_schema.matches_wave_record(
+                                    metadata.get(_wave_column_schema.WAVE_KEY), frame,
+                                    self.country.name, request, self.year)):
+                            evidence.frame = frame
                 df_cached, read_error, observed = _read_managed_parquet_cache(
-                    cache_path, open_errors=(OSError,))
+                    cache_path, open_errors=(OSError,),
+                    **({'inspect_metadata': inspect_metadata} if inspect_metadata is not None else {}))
                 if read_error is not None and observed is not None:
                     _reject_unreadable_cache(cache_path, observed, read_error,
                                              require_removal=False)
@@ -2616,9 +2630,18 @@ class Wave:
             # build fingerprint (GH #1040): it decides WHETHER to serve the
             # parquet an earlier build wrote, never what a build writes.  A
             # hit is returned as stored -- no map_index, no t filter, no write.
-            df_cached = self._read_l2_wave_cache(request, cache_path)
+            evidence = (_wave_column_schema.WaveReadEvidence(
+                self.country.name, request, self.year) if _with_origin else None)
+            token = _wave_column_schema.WAVE_READ_EVIDENCE.set(evidence) if evidence is not None else None
+            try:
+                df_cached = self._read_l2_wave_cache(request, cache_path)
+            finally:
+                if token is not None:
+                    _wave_column_schema.WAVE_READ_EVIDENCE.reset(token)
             if df_cached is not None:
-                return result(df_cached, 'parquet')
+                origin = (_wave_column_schema.DirectYAMLSchemaOrigin('parquet')
+                          if evidence is not None and evidence.frame is df_cached else 'parquet')
+                return result(df_cached, origin)
             if not _no_cache():
                 # #1831: bind an ordinary YAML miss to its starting inputs.
                 # The block used to select the route predates this snapshot;
@@ -3109,15 +3132,18 @@ class Wave:
                 # a country rebuild from warm wave parquets -- where the hook
                 # does not run -- still stamps them into the country parquet.
                 wave_drops = _wave_build_drops(self.country.name, request, self.year)
+                columns = (_wave_column_schema.wave_record(df, self.country.name, request, self.year)
+                           if not wave_drops else None)
                 df = to_parquet(df, cache_path, absolute_path=True,
                                 cache_hash=started_hash,
                                 grain_audit=_wave_grain_audit(
                                     self.country.name, request, self.year),
                                 datetime_audit=wave_datetime_audit(
                                     self.country.name, request, self.year),
-                                build_drops=wave_drops)
+                                build_drops=wave_drops,
+                                **({'_yaml_wave_columns': columns} if columns is not None else {}))
                 origin = (_wave_column_schema.DirectYAMLSchemaOrigin('materialized')
-                          if not wave_drops else 'materialized')
+                          if columns is not None else 'materialized')
                 _mark_degraded_written(
                     (self.country.name, request, self.year), wave_drops)
             except (OSError, ValueError, ArrowInvalid) as exc:

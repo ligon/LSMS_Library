@@ -2148,7 +2148,7 @@ def _restore_parquet_index_string_policy(df, pandas_metadata):
     return df
 
 
-def _read_parquet_with_index_policy(f, *, read_errors=(), **kwargs):
+def _read_parquet_with_index_policy(f, *, read_errors=(), inspect_metadata=None, **kwargs):
     """Read an already-open parquet stream and its same-file index policy.
 
     Return (frame, None), or (None, error) for only the caller's existing
@@ -2161,11 +2161,15 @@ def _read_parquet_with_index_policy(f, *, read_errors=(), **kwargs):
     except read_errors as error:
         return None, error
     import pyarrow.parquet as pq
-    metadata = pq.read_schema(f).pandas_metadata
-    return _restore_parquet_index_string_policy(df, metadata), None
+    schema = pq.read_schema(f)
+    df = _restore_parquet_index_string_policy(df, schema.pandas_metadata)
+    if inspect_metadata is not None:
+        inspect_metadata(df, schema.metadata or {})
+    return df, None
 
 
-def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engine=None):
+def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engine=None,
+                                inspect_metadata=None):
     """Read one caller-owned cache, separating payload failure from policy.
 
     Only initial pd.read_parquet OSError/ArrowInvalid is recoverable1071.
@@ -2184,7 +2188,8 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
         identity = os.fstat(stream.fileno())
         frame, error = _read_parquet_with_index_policy(
             stream, read_errors=(OSError, ArrowInvalid),
-            **({'engine': engine} if engine is not None else {}))
+            **({'engine': engine} if engine is not None else {}),
+            **({'inspect_metadata': inspect_metadata} if inspect_metadata is not None else {}))
     if error is not None:
         return None, error, identity
     if check_null:
@@ -4042,6 +4047,7 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         md[_CACHE_HASH_KEY] = expected_hash.encode()
         # A new stamp does not prove what the actual per-wave producer emitted.
         md.pop(_wave_column_schema.KEY, None)
+        md.pop(_wave_column_schema.WAVE_KEY, None)
         if coverage is not None:
             md[_CACHE_WAVES_KEY] = coverage
         if inputs is not None:
@@ -4081,7 +4087,8 @@ def country_script_output(canonical: str, argv: list[str]) -> str:
 def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None,
                _publish_prepared_country=None,
-               _country_wave_columns: dict[str, list[str]] | None = None) -> pd.DataFrame:
+               _country_wave_columns: dict[str, list[str]] | None = None,
+               _yaml_wave_columns: dict | None = None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4197,6 +4204,10 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if (_yaml_wave_columns and cache_hash is not None and cache_waves is None
+                and not build_drops
+                and _yaml_wave_columns.get('columns') == df.columns.tolist()):
+            md[_wave_column_schema.WAVE_KEY] = json.dumps(_yaml_wave_columns).encode()
         if (_country_wave_columns and cache_hash is not None and cache_waves
                 and not build_drops
                 and _country_wave_columns.keys() <= set(map(str, cache_waves))):

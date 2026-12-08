@@ -9,7 +9,7 @@ import pytest
 
 from lsms_library import Country, country, local_tools
 from lsms_library.paths import data_root
-from lsms_library._wave_column_schema import KEY, decode, select
+from lsms_library._wave_column_schema import KEY, WAVE_KEY, decode, select
 
 EARLY = '2010-11'
 LATE = '2011-12'
@@ -102,6 +102,11 @@ def test_public_full_then_warm_subset_matches_own_cold_columns(scope, monkeypatc
 def test_existing_yaml_wave_file_cannot_mint_new_country_receipt(scope, monkeypatch):
     wave = scope.new()[EARLY]
     assert len(wave.grab_data('sample')) == 1
+    path = scope.root / 'Uganda' / EARLY / '_' / 'sample.parquet'
+    body = pq.read_table(path)
+    meta = dict(body.schema.metadata)
+    assert meta.pop(WAVE_KEY)
+    pq.write_table(body.replace_schema_metadata(meta), path)
     scope.new().sample()
     stamp = decode(pq.read_schema(scope.cache).metadata[KEY])
     assert set(stamp) == {LATE}
