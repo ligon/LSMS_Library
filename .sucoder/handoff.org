@@ -4105,6 +4105,22 @@ Ready sealed files =niger-1226-upstream-draft-ready.XmYu5vqI/= digest =0de832210
 
 -- Sue
 
+** 2026-12-08 15:31 UTC -- release topology rehearsed without CI
+
+Previous coordination =3f85ea26b44ab044346ec500563f1486d899beb5= durable. Exact first #1928 unit remains failed, and original protected =48076647795/147513363612= was still in its full suite at 15:30 UTC. No synchronization, new suite, merge or closure.
+
+Reconciled the exact test-only #1928 repair's four files and the exact later 8ee train's 47-path delta. Source-only proof =isa-later-protected-topology.nCc8bsQk/= digest =cb9799c08b2b8e318eca29185026ee6ebe5fc75a2734fc3cf6fdd4d32d2523d043= and verified reviewer note seal =260ec4ed3ff0f01de76c0c118689a9b3ce69a8086c0892d6fdd4d32d2523d043=.
+Both local models used the repaired predecessor's exact tree. A natural merge against a merge-shaped predecessor works. Against a tree-identical squash it conflicts on 14 paths. The explicit 47-path transaction recovers exact tree =389acd214e98d996891688992fc1b1fc128eccbd= and descends from either modeled protected tip. Never publish the fabricated commits. Apply only after an actual verified landing whose tree matches the prerequisite, otherwise reconcile and revalidate real changes first. GitHub allows all three merge methods, although the current actual #1924 landing retained both parents.
+Metadata-only exact key comparison in =isa-window-stack-exact-keys.e52yNv25/= verifies the full exact 8ee option moves all compared 559 Country, 2,315 Wave, 1,336 declared Wave and 45 framework keys relative to 5209 or 7e6. Both independent exact arms finished. Same 38 tracked registries and 11,621 sidecars, zero scan errors, no populated cache measured. Seal =e39d51511e7c868c05caea98063b3c05c7bebfdcdecad391cdb2ab3bc55ebf55=. Group later changes for one transition rather than warming the intervening local option.
+
+East's Uganda two-cold invention exposed two shipped package imports missing from the initial sparse source projection, not two native inputs. Rebinding the exact tracked code and restoring all eight synthetic sidecar identity fields left the source roles and guards unchanged.
+Both final invented cold roots on exact wire 8ee passed the inherited audit, each with 8 invented assets/8 waves, 8 scoped reads, 8 Wave Make targets, 9 Python receipts, zero denials, and equal full-comparator outputs. =uganda-1710-wired-invented-cold.iyivfgup/= seal =11107aa8bc49c8f58b308538934f6a1a7a72a03956bb5e01f670c40d4fc66add=. The three needed imported Git modules are =_wave_column_schema.py=, =_parcel_operand.py= and =_country_publication.py=, no raw-role expansion. Early package and audit-envelope failures remain historical. This is the exact guarded Linux rehearsal, not installed Windows or native.
+West independent synthetic write-only handoff =uganda-1710-commissioning-rehearsal.cdlyMgzd/= seal =1a59efab384e6b71f06721710045645d30528f3748b7a83c5c9de3176c72fdb4=. All 40 cases passed; exact two independent worker envelopes before choosing at most one fake sink call, fixed verdict egress only and no residue. An attempted write with lost acknowledgement is indeterminate, not an automatic retry. No live adapter/operator change, native/reference values, credentials, provisioning or hosted action.
+East now checking the remaining synthetic adapter seam between those separately passed legs, without any old operator/guard mutation or bypass. If the existing guard cannot accommodate a separately reviewed synthetic private channel, report exact interface limitation. Real source/reference/sink and protected acceptance remain separate.
+Niger upstream draft remains ready and not sent; no authorization reply yet.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
