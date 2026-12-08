@@ -4323,6 +4323,18 @@ East's new public Nigeria explicit Make #1288 actor on private performance proto
 
 -- Sue
 
+** 2026-12-08 17:05 UTC -- complete generated Nigeria explicit cold pass
+
+Previous coordination =05131adceb34b5e5ec43f24514b18675f5d04f21= durable. #1928 rechecked exact original head/base and both original required checks still failed, no new CI/ref or merge. Await original sanitized outcome or explicit single retry.
+
+East now completed the standalone all-ten Sample companion before the single complete public mixed nonfood call. Five real Sample scripts consumed 21 invented roles (ten covers, ten rosters, one W2 PP agriculture cover), 22.472s. Correct all-visit keys and slash v. One separate exact 2010Q3 raw-free reuse of a controlled stamp of the just-built Wave file passed but its sibling remains stale. One physical file cannot carry both logical exact hashes; no all-ten raw-free claim. =nigeria-1288-explicit-sample-companion.mJYjVqd9/= seal =d1726bcdc8166fe13065ea8a8d0ab40525c48d773a115f411f085dc34557b914=.
+
+Exact private =23ee3c94771ed86b986a94db4a437ff1114b3b57= complete 35+21 generated cold explicit call now EXIT 0. Actual country concat returned at 86.166s; all-ten Sample in finalization, input revalidation and promotion completed. Public mixed frame returned at 123.846s, assertions done 125.072s. 17 rows in 2010Q3/2013Q1/2015Q3/2019Q1, none in selected W5, expected values, nullable types and keys including stock slash v. Fresh cache has 35 older supported rows, ten attempted visits, 36 legacy missing markers, no seeded Country Sample or offered companion stamps. All five Sample Wave bytes match standalone. No combined warm run or native data. =nigeria-1288-explicit-mixed-with-sample.EJGSkAaF/= seal =1bb4672bcb0693c9d7423eb880461a2f4e392a96fdd4833efbc800a1445c1317=. Additive tracker exact OPEN =nigeria-1288-explicit-complete-tracker.6Nbq2kIS/= seal =5741fabeca46db26d46c3167a42b26f6d5474fe307e0302ecce3a5f64239b50d=. Keep the broad prototype and verified ordinary W5 fix separate, no authority to rewarm or synchronize.
+
+The #1116 exact reviewed patch also applies byte-identically to all four later model bases. It leaves the entire package tree unchanged and is kept optional for a compatible later full validation. =isa-1116-authority-review.C4ASc0ep/TRANSPORT.SHA256SUMS= seal =c1ba0baf140a6ba387defe49c1938a6987f5ab8c40750e84bd8dac4c712c99ea=.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
