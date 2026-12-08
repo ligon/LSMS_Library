@@ -3246,6 +3246,35 @@ This shared Country code increment belongs with one broad generation change and 
 
 -- Sue
 
+** 2026-12-08 10:38 UTC -- Nigeria nominal roster age robustness and Tanzania dedup
+
+#1924 exact =ca70c41596ff= against protected =881d9bb0d07e= remains OPEN and unmerged with both required checks green. No fresh review, hosted CI, product push or protected mutation.
+
+Tanzania #1281 obsolete food scripts =faa0fe73508= already inherited on the prior exact narrow and broad pins. All three scripts remain absent, focused generated 11/11 on each, and the prepared crop/livestock and Sample routes remain.
+=tanzania-1281-current-dedup.JTkgDmUG/= seal =cbbd02f3402f0f29b25bddbc0bb7727caf71e09ec8778f4448dc6f00af4294b3=.
+Broad exact =13a4ef3b= already carries the separately verified typed declaration error and authoritative-empty receipt at =4a12b09= and =94477c3d=. 45 distinct focused generated cases, including the two worker checks.
+Direct-zero provenance and same-descriptor admission, #1831 and Malawi boundary checked. No reapplication or release cost.
+=isa-1281-broad-reconciliation.6rXSCFqR/= seal =294b7948be0e1d049305fabbbfeb5976f665de4dd8d40d279c45a481d0e1d347=.
+
+Nigeria #1045 all five callers use the first physical wave year for both logical visits, no interview date, so birth day and month do not enter the age calculation.
+Real generated W2 Stata driver and public Wave GNU Make fail on stock at nonfinite text birth day. Actual generated direct driver also fails on a nonfinite birth year.
+Existing usable reported age and otherwise nominal year minus birth year remain. The private change stops parsing unused components and handles nonfinite age/year as unusable. No new raw column, source policy, age precedence, fractional finite coercion, clock or derivation choice.
+Independent reviewer traced all five callers and absence of other private coercion call sites. Exact public candidate matches all eight stock-clean typed rows, index and payload with invented malformed day/month, and warm request leaves the artifact unchanged. Final narrow 41 focused pass, including shared Age and Nigeria helper hash.
+
+Narrow =6507075f2ad39ede35f76ceba3992e7b869b22fc= tree =6f7ecb2d62f4ac8d476bbc69df2ea334446a58f8=.
+Broad =722fb89cb760f89b50a6abb1954a6b71d79d7367= tree =447bef92597bf8713bfb014f0ad045ac1c412065=.
+Identical four-path increments on earlier =c44d2373= and =13a4ef3b=, separately recovered both commits and trees from exact draft =446554ae5884= only.
+=nigeria-1045-nominal-roster-age.9S5Pgqsu/= seal =f08ec1ca507d6ec939ecba9d5e030776e7767ef0b2d581189c3fc5b60cddd5b8=, grouped bundle SHA =b9285b45de9f0a5a110001583ab72de0d648342cb779c043cdd457cec5eda03a=.
+Nigeria only 25/559 Country, 250/2315 Wave-grid, 120/1336 declared Wave and 0/45 framework keys move, across 38 metadata-only country inventories and 11621 unchanged sidecars. Runtime pin =7074b6b5=, final delta test/CONTENTS only. No actual rewarm.
+Key seal =eeccac9d40a58aa011baae53a772d7c62440a8af4da374f5ae3ed89c5c45676d=.
+Latest topology rehearsal 202 narrow and 210 broad paths against the tested predecessor tree; same-tree bridge previously verified, ordinary modeled squash still 13 conflicts each. Never publish modeled objects.
+Route seal =cd476134e69b8de0fd2368087fa766bb63a267b8f16ce0657c1c4f2ccf3ad45d=.
+#1045 tracker change additive and exact OPEN readback, Phase 4/derivation/time questions remain. No real roster read.
+
+Continue independent actionable country work while waiting on the human merge. Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
