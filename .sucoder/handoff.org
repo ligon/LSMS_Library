@@ -4622,6 +4622,30 @@ Supersedes the immediately preceding pending tests line, not the scope boundary.
 -- Sue
 
 
+** 2026-12-08 20:45 UTC -- Tanzania old-only crop fallback isolated and verified locally
+
+Handoff parent =52e88ff696979a3324444c96522af598362fb360=.
+Private candidate =9f26a646280bc81233852c5247c60416a99cc5f2=, tree =ad6ee6a92e6e10835580c4369eb2d7e521d1057b=.
+Only owned old-only ordinary Linux requests enter the real nonstrict compiler before the normal shared Wave eviction, in a private answer-only root, with no shared crop write.
+Returns the existing restricted, finalized typed empty result, still joins normal Sample, and propagates genuine modern source failures.
+Graph authority covers exactly the two real modern leaves, reviews the live declarations, stage absence, literal Make root names and exact discovered scripts, including the stock auxiliary =2014-15-EXT= and =2016-FTFISS= roots that supply no crop producer.
+Refuses nested/extra scripts, alternate modern YAML, ambiguous directory graph, changed generation or unreviewed input authority.
+Native or configured stage, Windows, cross-node, explicit direct/fallback and unknown routes are not newly certified.
+
+Exact final focused replay 7 passed, 2 deselected, using invented inputs, ordinary Country, actual GNU Make and one dedicated CPU.
+Both generated races preserved the wider crop file, including independently changed Sample bytes. The preceding positive graph pin passed 7/7 including actual typed parity and bad source propagation. Independent earlier explicit normal/strict Month 2/2 on =bfd22440=, with executable AST equality outside the ordinary-only tightened predicate proved for the final delta. This is not fresh native explicit testing.
+Exact manifests show 45 framework, 559 Country, 2315 computed Wave and 1336 declared Wave hashes moved versus d12, but zero additional or removed membership versus the existing one-batch planned transition. Metadata comparison only, no rewarm claim.
+
+Verified later 77-path private twins =9f26a646280bc81233852c5247c60416a99cc5f2= and =640913a4ddbab9146b54860e1f9b6f386a9ffd3c=, separately replayed eight-path docs and strict API audit passed.
+Packet =isa-1831-tanzania-old-answer-verified.nxRe4tSU/= seal =c198a3dfab8e5e4fc9cb30d85ef25d5ebe93add6c6c7a4b0f7aef7aff107b8b4=.
+Portable bundle SHA =5c7032c809c53ccaa1e05e2ff489db2033045b9b25d2eed17aa231a6047abe2c=, exact JUnit SHA =63589cc01d9e6b6e15da592026a17e4f219b68b14701750e515a8f9f2ebd35c5=.
+#1831 body-only update verified OPEN, exact readback SHA =288bc8c435660481c1bc195eb6ec0e0712c282ded0c7bb974ade2862d6a1c348=. No code pushed to GitHub.
+
+#1928 rechecked unchanged =78fa6abc= on expected =2fd06c5d=, both required contexts failed. West is the dedicated CI and merge owner. No user authorization arrived for the one approximately 105-minute protected retry. If authorized, West should verify the exact unchanged remote head and base, then carry the one annotated repair =57feb26d= through both terminal checks. Do not add this later Tanzania product to #1928. Hold #1925 and #1926, and use the next combined candidate after actual protected predecessor delivery.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
