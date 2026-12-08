@@ -4254,6 +4254,27 @@ Additive #1927 OPEN exact readback =niger-1927-membership-tracker.Y9Mqy9AK/= sea
 
 -- Sue
 
+** 2026-12-08 16:27 UTC -- Nigeria W5 repair verified with regression tests
+
+Prior coordination =1bc83c7a90dbe02612cf5603f1c40b5b82f74bf7= durable.
+Exact original #1928 remains OPEN/BLOCKED at =78fa6abc5cb5267f91600df0554b9d52202bfbc2= against =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=. Both first required runs remain terminal FAILURE. No unavailable raw protected log attempt or new CI.
+No reply yet with the sanitized original protected failure lines. After independent receipt/ref/ancestry/workflow checks, asked whether to use one ~105-minute protected run with known test repair plus safe static check annotations if that summary is unavailable.
+=isa-1928-one-retry-ready.bI81Q0b3/= seal =e4ee1f9f4ffa9c53f2a3cb83a676fc3824536618ec242f48ec8b00d88ad8278b=.
+Prefer plain =5209d69234bf36574cc9142bef95dc089e3360c7= when exact complete original locators match. With explicit one-run fallback choice and evidence unavailable, exact =57feb26dfc7cb6910aeb9a5fc7b54ad65200cecb= adds the tested static annotation transport only. No library, workflow, lock, reference, Uganda or later work in it. Recheck expected old head/base and perform just one fast-forward if authorized, no force or manually duplicated workflow. No answer on Niger upstream proposal or Ethiopia native grant.
+
+Nigeria #1288 private runtime =23b132e27828bd0fbb7609f6040b371c3941119f= tree =e557e6433abe7161043bb5132560891e37c1a724= atop exact 8ee, two runtime paths only.
+Use actual Nigeria concat's literal physical-folder support and guarded ordinary request dispatcher outside the hashed builder. Selected W5 Wave/stage, explicit Make, override Make and assume-fresh can still take their existing route. A temporary empty served schema preserves nullable v before normal finalization, so even Sample isn't needed. No receipt/cache rewrite, no producer-backed schema proof, no new claim on actual W5 fielding. Reviewer rejected the brittle Make grammar parser prototype.
+=nigeria-1288-w5-structural-empty.AeVcfKN5/= seal =4f06b72829d1e65eb49adbd512d15fcc8194ca8bc7c14a3561dbe61b2ca812f7=. All 12 final synthetic controls pass with stock W1-W4/direct/warm/mixed Feature and selected missing-owner refusal.
+Independent generated legacy incumbent actor found original W5 warm serving still calls Sample even with no old input reads, while exact typed candidate returns all three W5 selections without Sample or rewriting the old W5-only artifact. Stock wider parity identical index level types, names and columns in all three currency modes, deliberate constructed-empty provenance distinct. =nigeria-1288-w5-poisoned-incumbent.NO9XOjad/= seal =3398325d5ba6a8438d01d366bf7bfd19fd76fccbc9096819f4e4101f3a9551bc= and durable invented-only artifacts =GENERATED.SHA256SUMS= seal =cb84345b839d10c7df039f2af5bf7eaa9389a5d2ffc353163de1caaadf666da1=.
+Full exact source metadata comparison from 8ee: 25/559 Country, 250/2315 Wave and 120/1336 declared Wave keys changed, Nigeria only. 0/45 framework changes. =isa-nigeria-1288-exact-key-scope.3XwtYkWm/= seal =naf45aeb8e4638578ccf80957ea8bcf1893dab027986222377bbe8b58102d14c6=. No rewarm. Fold into the coordinated next cache transition, not current #1928 or the fixed 8ee reference candidate without its eventual exact rebind.
+
+New test-only private child =f45711673a65342168304c935af232a5d15eb53a= tree =adfc10294494c21ec56b19183f55913fbce6b049=. Both runtime blobs exact. New checked-in fixture: three real public W5 selection tests fail at intended stock aggregation tripwire on original 8ee. On private runtime, 8 new and 52 neighbor tests pass. Actual temporary DVC single/country-stage routing controls, no heavy or hosted jobs.
+=nigeria-1288-w5-checked-in-tests.LfshnmX7/= seal =0883293feadc6e4b33938290aa99db7484f2abd156d07dbf07ba007848c8e148=.
+Combined three-path exact private runtime plus test bundle =nigeria-1288-w5-ready-local-bundle.wGADswOa/= seal =45aad86fc0cfaa613f7da22e3016bfc5cc0904b96c5801f187b0e42017a49536=. No publication or integration.
+Additive #1288 privately verified tracker readback OPEN =nigeria-1288-verified-remediation-tracker.PLpJmJck/= seal =1bec7fad555aff93e417bc9bb441246c3af7b9637d2ade2500a65ef3c542d5ec=. Explicit Make, pooled recall and umbrella remain separate.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
