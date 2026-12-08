@@ -3908,6 +3908,40 @@ The eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 14:23 UTC -- Mali same-byte capture and local Uganda composition
+
+Previous coordination =0bf1950987bd3d21afa0c9f236d731bbf880a64e= durable.
+#1928 unchanged OPEN on =78fa6abc5cb5= against =2fd06c5d1323=.
+Exact 14:22 observation in =isa-1928-protected-receipt.BJ3UBVPo/= kept ordinary unit and full protected pytest in progress on their first jobs.
+No hosted CI, rerun, ref change, merge or closure in this checkpoint.
+
+Mali #1288 exact prior private =403a8e57659a= has a newly reproduced cache of the wrong mapping under the correct key.
+A controlled B-C-B atomic file replacement between checking the bytes and the parser leaves the held Country serving Alt-Roof although the stable map and fresh Country say New-Cast.
+The generated actual ordinary warm reads hold the same managed parquet bytes and inode after removing the invented L1 blob.
+The held raw Roof carrier, other payload and keys are not wrong.
+
+Private =dc3a119f8c16ab89f1a19aa36f8b29fde75939f6= captures bytes, codec qualification and source identity together and sends the same selected bytes to the already used Org parser.
+On the exact earlier private option the new controlled unit case fails with Alt-Roof. Now both held and fresh actual Country calls agree on New-Cast on the unchanged cached frame.
+Do not infer a transaction across multiple distinct mapping files, a native incidence count, or a change to curation policy.
+Separate intermediate focused run had 153 passes and one expected import-guard skip, while the exact private composition below exercises the actual import identity with no skips.
+
+Private composed =82a55488fcd1d9156633517295cff87feda7816b= tree =05e38549719ff87ce8088e4efb933b719449c4b3= over Uganda =b4f01d15a2e8=.
+New scope exact five paths, no Uganda producer, site, declaration or regression edits relative to that parent.
+All 200 focused tests, strict API audit, and exact generated integrated Mali public call passed. Independent thin bundle =b92c55d1cbd76daa6a13b51a0f10b8dfafd547600ec50c612e6f2ee9bf9e922c= restores the same tree.
+Metadata-only against exact #1928 or Uganda alone changes 559/559 Country, 2315/2315 Wave-grid, 1336/1336 declared and 45/45 framework, same 38 registries and 11621 sidecar names.
+Keep for review in one later compatible generation change, not a stand-alone rebuild or a change to #1928.
+=mali-1288-public-housing-profile.SbsyFrMd/= correctness and composition seal =ddfaf54cdba4b824114b6032dad318082f9ab68f603bdf51917f330ff2d98cf5=.
+Scoped additive #1288 confirmed OPEN seal =672b24dcb02a38f8cebee45b58dfb3d07d1c83deabf814985a949a47c0d7a9b9=.
+Initial synthetic two-row API matched-pair seal =e01d27ef1654ca750e67f78d8f0816185ff49dd384dba312d765849413a51a73=.
+Completed two-row ABBA detail =PROFILE-TWO-ROW.SHA256SUMS= digest =313d27fe1fb5451786ca10541c3e74cc5436620448eac59615088858d47df379=.
+Held wall replicate medians 208/216 ms stock and 207/215 ms earlier fix. cProfile attributes about 1.7 ms to the earlier option's mapping call. No measurable total slowdown at this workload and noise level, not a native performance claim.
+Additional larger generated ABBA process =9858= remains live. Poll it before any retry.
+
+Separate #1831 delegate's Ethiopia country-only fallback race remained a source hypothesis; the harness flagged and ended that delegated turn. No verified reproduction or product action. Do not repeat the flagged operation.
+Eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
