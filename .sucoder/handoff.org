@@ -3275,6 +3275,35 @@ Continue independent actionable country work while waiting on the human merge. F
 
 -- Sue
 
+** 2026-12-08 10:51 UTC -- Uganda and shared roster fixes, Niger labor source gate
+
+#1924 exact =ca70c41596ff= against =881d9bb0d07e= remains OPEN and unmerged, both required checks green on the verified live read. No new hosted CI or product branch mutation.
+
+Uganda #1045 seven DOB-driven Wave formatters commit only five OverflowError catches in the country helper. The true generated W2018 roster now handles the unused nonfinite labelled birth component, the finite four-component interface and nominal-year behavior are unchanged, and W2005's separate direct scalar route still passes.
+Final narrow =56a2e1a593c0312c9e2d4388f5f9df0ce6ff6211= tree =85ef9849fed29d6a9e3da2ce1d604bdacf940b02=. Nine tests and exact earlier 98 finite/nominal controls pass. Sampled key movement touches Uganda, with Niger and Nigeria controls unchanged.
+=uganda-1045-roster-nonfinite.97Arli7N/= seal =3d62406b00123a246cd67e1f602bace2acb1901302eb40bfe5fbd334e680f7a8=.
+
+Shared #1045 exact =817a7fc8968b74083638036af14b658654a519ea= tree =393388903794b7c6a1228db5643eb44d6dc39ead= catches OverflowError only in two existing scalar validity checks.
+Real generated Mali and Niger W2021-22 public Waves fail on old code and match six-row typed sentinel controls in new, both strict-date receipt and unchanged immediate-warm file verified. 65 focused checks pass.
+Independent review confirms Niger W2018 and Burkina W2018/W2021 still have redundant pre-casts that can throw before the shared function. Verification and a finite-preserving correction for those exact wrappers are a separate next action, not part of this fix.
+=isa-1045-shared-age-review.CUMyNpo5/= seal =0508210398082d28c71058aa22e0a70e5c86c103a9d4e026ef181942111c975e=.
+Shared metadata-only movement 263/559 Country, 869/2315 Wave grid, 543/1336 declared Wave, 0/45 framework, exactly 11 countries. No observed warmup.
+=isa-1045-shared-age-finite.nUDED8j1/= seal =f5987d7d1ed5b4f6996550530ca5081cf64dcb2d908b1d2f659a09ac29460d39=.
+
+Exact broad =a74b5efa237521314f437af858fb65392f5da3f8= tree =8684e7f12a38a8df8c4ced2de8779350e8b9e663= includes that shared guard and a byte-identical Uganda increment. All 74 focused tests pass on broad.
+Grouped exact narrow and broad independently recovered from only =446554ae5884= with both absent initially. Bundle SHA =1648e93eee7d15fefb215b8a08e984d6ce3a2d5214c7412dba9499ded7b771f7=.
+=isa-1045-roster-finite-stacks.2dusk0DY/= seal =40d85034ece6d11721a13160ca8c66a180d07bc84747ec5b8075489bc5e002ca=. #1045 additive exact OPEN tracker preserved in same packet.
+Same-tree protected model 205 paths narrow, 215 broad, 13 naive squash conflicts, exact conditional bridges. Modeled objects not publishable.
+
+Niger #1927 new OPEN exact readback. The two existing EHCVM labor scripts use nominal/stated age and six, while both public 2018 Section 4A CAPI exports use five and their own =AgeAnnee=, distinct from the six-year fishing respondent check. Annex E uses completed age from own first-contact date with explicit missing-component branches and passage differences.
+Both 2021-22 exact tracked published PDFs say five, not executable recipe proof. No actual eligibility, any person's data or deployed implementation inferred. Generated linked Wave and labor inputs reproduce discrepancies with rounded roster Age in both directions. Do not change labor thresholds, substitute roster Age or exclude rows without the scoped next design/retained-source validation.
+=niger-1045-labor-age-parity.VUDGdZqW/= seal =0a283ea33021ed6d2b630d2197f670f8b1c748c95ef0232493d32d9432c7f8ae=.
+=niger-s04-age-instrument.XqCQOFps/= document seal =355ce19488897e472f5ba17fb6f2968b1cfb06766f081719f8994208283a5da2= and tracker seal =b64d29c48050f486428955fa5c2eafc60e5243314bcda80b75d8ddb1e7cc6c61=.
+
+Full eight-country goal remains active. Continue independent scopes and verify actual protected #1924 landing before any closeout, re-anchor, or additional hosted cost.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
