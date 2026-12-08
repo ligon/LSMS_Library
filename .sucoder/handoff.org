@@ -4681,6 +4681,31 @@ Verified #1288 and #1742 body-only updates remain OPEN. No survey data, CI, code
 -- Sue
 
 
+** 2026-12-08 21:13 UTC -- Declared Python source and no-cache proof integrated on the later stack
+
+Previous durable handoff =b4a81b1a45381a64ac4b7927fb9b13620742db28=.
+#1288 distinct top-level loader RED: on exact prior =7c0cfcd4= the stock ordinary Tanzania 2019-20 public Sample used unchanged timestamp pyc after a same-size, same-mtime formatter edit.
+Held, fresh warm, and fresh cold with old pyc all served the old invented cluster marker and stamped the new B Wave and Country keys. Only clean B gave the new marker. Separately the actual stock Country wave-folder lookup kept the old physical alias after its owner file changed.
+The exact source-byte donor =cd6e8c9ece5e86e5aa5cea2265da378acc5ac5d6= uses the standard spec, origin and actual bytes; caches compiled code, not an executed namespace. New or unrelated custom loaders retain their execution path. Scientific sources, values and policies are untouched.
+=isa-source-module-freshness.LBT4BrpE/= seal =56f33159e7cbff615ccb14a7ab1a2fd62616e29830d58f4116c142ba779f2c03=: 76 focused and 301 independent cross-lane passes, two marked native deselections in the former. Focused metadata-only timing 0.593/0.138 ms, not a whole-workload performance claim.
+Independent exact donor public GREEN =tanzania-1288-formatter-top-level-pyc.XsErsAb5/= seal =3763dc0ee319d0fe6eae7f3b5b7fea7d84e739588f1f0b8d5de67ded7118f692=. All B processes now match the clean output exactly by frame and attrs; warm bytes, inode and mtime preserved. Original timestamp pyc left in place. #1288 exact additive OPEN readback =af4dd3699c52411ec074004634a9b95a3e53012d03b0f97880765684565a3f75= TRACKER.SHA256SUMS.
+
+#1742 two exact stock REDs =tanzania-1742-stock-opaque-shocks.cEyehykA/= seal =05c721b043fd3b2201f5673f0fac74bdff7654c61198b3fa36c74fddb7b2d5d0=.
+Ordinary default mixed R3 plus modern shocks under =LSMS_NO_CACHE=1= wrote a current Country file without proof. Removing the flag served the extra all-null third coping position while selected cold did not. Exact alternate relative Wave Make -> public Wave trust-once restamp -> normal Country produces the same discrepancy. No artificial proof stripping, native data or arbitrary custom tables.
+East donor =ba5cdf84134c9a545a389f0780ad252998c5f81c=, =isa-1742-no-cache-yaml.ouA3Bk8h/= seal =78c9f3ec775ee66431a3c66a97d0414cd49cfd2029dbc6e28fc703c44eca21d7=, 119 passes. Exact stock writers now record at most the proven transient direct positive, typed-empty or matching structural absences with bound Wave and Country opening generations; no new YAML Wave file. Existing coverage choice, reads bypassed by no-cache, or prior file custody are unchanged. Captures only recognized stock ordinary routes and rechecks recognized stage state at footer preparation.
+An unproved legacy Wave remains separate. Do not promote today's hash, nullness, a copied marker or a different build route to a cold YAML receipt. Historical hashless-wave acceptance is unchanged. No general realtime custom dispatch, warm stage/override recheck or atomic stage-map claim.
+#1742 exact additive continued OPEN readback SHA =a9f29550c0500a56b2114e36b6312ba92b1cae9e9bd3fcfa3cfaab01ff3c92f4d=.
+
+Combined later private =b49c2d08ea475549329ab9a37eb92b6bf1f78c48= tree =2ffed2f348cc067cedf664daebcc76521f880a2e=, annotated =325473b2a39dad22df18bda68ddbb224ebd93f29= tree =18920cfcf28bb76c1c74a2e846f2050f0aa3aff6=. Both 94 paths versus respective protected repair models.
+Nine increment paths only, runtime changes in =country.py=, =local_tools.py= and =_wave_column_schema.py=. Strict API audit, separate unchanged eight narrative paths, trusted docs classifiers, and independent bundle recovery all passed.
+=isa-provenance-continuation.XDwUqAuy/= seal =0be8b643ec7eb5f86ec68cd6a77422cd6e70d532e69d523cd61b71f7b543f41c=, bundle =c7dd3b9e307fc344ed9a1c11f8ecef600f1c992843bf1fb2304b93dafeed91b3=.
+Exact combined 151 focused passed, two native-marked deselected, plus six independent crop reference/ordinary guard passes. Metadata-only cohort =ed1a4eb330529261f350b0b8f82992fb48a96d47f7b25db970da798b9f00c1b5=, all 45/559/2315/1336 keys move from the immediate private model with zero added or removed membership in the single already modeled protected-to-later transition. No measured rewarm.
+West reviewed the stable ordinary route and keeps ownership of actual CI/merge. Keep both new slices out of #1928. No native/hosted code/checks in this turn; #1928 still OPEN/BLOCKED on =78fa6abc= with both required contexts terminal failed. Prepared exact retry awaits user authorization.
+Next: preserve the still-reproducible legacy Wave restamp as its own #1742 ownership problem. Re-anchor after actual protected predecessor, then bind the approved new Uganda asset reference to the exact later product before normal validation. No narrative contamination or extra separate cache transition.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
