@@ -4005,9 +4005,9 @@ class Country:
         """Join cluster identity ``v`` from sample() onto *df*.
 
         Only call when ``sample`` is in ``data_scheme`` and *df* has
-        ``i`` and ``t`` in its index but not ``v``.  The sample()
-        result is cached on the Country instance for reuse across
-        features.
+        ``i`` and ``t`` in its index but not ``v``.  Let the Sample
+        reader check freshness on each join.  An instance-level lookup
+        could retain old clusters after a cover or its cache changed.
 
         **The join reads every wave's ``sample`` (GH #1897, kept by ruling
         2026-12-01).**  ``self.sample()`` is called with no ``waves=``, so a
@@ -4027,24 +4027,15 @@ class Country:
         ``AttributeError`` and log them at INFO, which served every household
         table of a country with no ``v`` when a guard fired or a hook had a bug.
         """
-        cache = getattr(self, '_sample_v_cache', None)
-        if cache is None:
-            try:
-                s = self.sample()
-            except FileNotFoundError as exc:
-                cache = False
-                self._sample_v_gap = f"sample() could not read a source ({exc})"
-            else:
-                if 'v' in s.columns:
-                    cache = s[['v']].copy()
-                else:
-                    cache = False
-                    self._sample_v_gap = "sample() has no `v` column"
-            self._sample_v_cache = cache
-        if cache is False:
+        try:
+            sample = self.sample()
+        except FileNotFoundError as exc:
+            gap = f"sample() could not read a source ({exc})"
+        else:
+            gap = None if 'v' in sample.columns else "sample() has no `v` column"
+        if gap is not None:
             warnings.warn(
-                f"{self.name}: served without `v`: "
-                f"{getattr(self, '_sample_v_gap', 'sample() is unavailable')}.  A later "
+                f"{self.name}: served without `v`: {gap}.  A later "
                 f"groupby on `v`, and any cluster-level table, will not see these rows "
                 f"by cluster.",
                 SampleUnavailableWarning, stacklevel=2)
@@ -4056,7 +4047,7 @@ class Country:
         for key in ['i', 't']:
             if key in flat.columns:
                 flat[key] = flat[key].astype(str)
-        v_lookup = cache.reset_index()
+        v_lookup = sample[['v']].reset_index()
         v_lookup['i'] = v_lookup['i'].astype(str)
         v_lookup['t'] = v_lookup['t'].astype(str)
 

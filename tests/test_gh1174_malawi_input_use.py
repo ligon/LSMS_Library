@@ -80,7 +80,7 @@ def test_reported_use_with_no_amount_survives_country_finalization(malawi):
     country._updated_ids_cache = {}
     country._panel_ids_attempted = True
     country._categorical_mapping_cache = {}
-    country._sample_v_cache = pd.DataFrame(
+    country.sample = lambda: pd.DataFrame(
         {'v': ['c1', 'c1']}, index=pd.MultiIndex.from_tuples(
             [('0', '2010-11'), ('1', '2010-11')], names=['i', 't']))
 

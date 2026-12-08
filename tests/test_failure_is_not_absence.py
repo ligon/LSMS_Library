@@ -515,13 +515,13 @@ class TestVJoin:
                 country._join_v_from_sample(_frame())
         assert len(calls) == 2
 
-    def test_a_missing_source_warns_on_every_table_and_reads_once(self, monkeypatch):
+    def test_a_missing_source_warns_on_every_table_and_can_retry(self, monkeypatch):
         country, calls = self._country(monkeypatch, FileNotFoundError('gone'))
         for _ in range(2):
             with pytest.warns(SampleUnavailableWarning, match='gone'):
                 out = country._join_v_from_sample(_frame())
             pd.testing.assert_frame_equal(out, _frame())
-        assert len(calls) == 1
+        assert len(calls) == 2
 
     def test_a_sample_with_no_v_warns(self, monkeypatch):
         sample = pd.DataFrame({'weight': [1.0]}, index=_frame().index)
