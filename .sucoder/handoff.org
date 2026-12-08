@@ -3997,6 +3997,30 @@ The full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 14:50 UTC -- Nigeria W4 caller accepted, Uganda authority qualified
+
+Previous coordination =4724f612056fad189caeb60605c713cdbcd8ee4d= durable.
+Verified actual #1928 exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= unit failure and protected first run =48076647795/147513363612= still in its full-suite step at 14:50 UTC.
+Drafts #1925 and #1926 have no currently failed or running check in the observed rollup.
+Keep the 214-pass exact test-only repair =5209d69234bf36574cc9142bef95dc089e3360c7= local until this first protected result is terminal.
+Do not expand the next hosted repair with unrelated documentation or restart work already verified.
+
+Nigeria generated W4 nonfood evidence =nigeria-1288-w4-runtime.UWFGJV1T/= seal =2f4317eb19a2d1465513492f2c90cee830b4985dc6377d20f8e62cf0299113b3=, all manifest entries verified.
+Real relative Make emits 4 PH + 3 PP on both exact pins. Cold Country, fresh warm Country and singleton Feature give the exact three requested PP rows when the documented all-waves Sample prerequisite is represented by an independently valid invented cache.
+All seven pointer perturbations move the W4/Country keys but not W3. A withheld PH or PP input rejects the target with no output. The actual warm route works without the CSV bytes and physical wave parquet. This accepts only the generated W4 caller, not native data, full country Make or recall.
+Additive #1288 issue-body section verified after write, exact previous body preserved, state OPEN. Tracker before/after receipt =isa-1288-w4-tracker.8OO3QAHY/=. No product change.
+
+Uganda exact 2005 and 2019 public source forms, manual and study guide =uganda-questionnaire-authority.IsAG2PHj/= seal =cbe6789789ac5edec685bac182b4292e39e8c4f0ca2e147eaaa4340d3e43fcff=, all 15 entries verified.
+2005 14C three-channel annual durable flow and 14D non-consumption payments are distinct. 2019 D prints UGX for three channels, E prints no currency or multiplier, and both have No-to-next-item gates.
+The study guide documents separate household-item keys without proving native uniqueness. Public amount marginals and the collision at item code 801 prohibit assuming Yes gives an amount, collapsing zero and missing, or cross-joining the item namespaces.
+Docs-only private candidate =34840677fb6d26b0f7ff5bb3a73fc3d0ff46e926= on protected =2fd06c5d=, one Uganda CONTENTS section, no serving or scientific decision.
+=uganda-annual-docs-candidate.KYRYNlAd/= patch and Org parse check seal =03bafdca8e6bf102ff691ab98230a24f1adfb04b29c59119b8a5b5f4939ec5c8=. Verified clean application to the exact unit candidate without applying it there.
+Actual grain, numeric scale and conditional skips, registration and API remain unbound. No survey rows read. Keep for a later group.
+
+East agent now bounds Ethiopia #1917 W1/W5 documentary authority, not native. The held v03 W5 generated DDI reportedly names =s9q02= rank as well as =s9q01= yes/no, contradicting the old narrow W5 inventory, while episode count remains absent. Wait for sealed exact evidence before any disposition, and do not transfer the W5 finding to W4.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
