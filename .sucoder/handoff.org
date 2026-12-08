@@ -2589,6 +2589,34 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 07:21 UTC -- Burkina archive check, Nigeria W5 shock instrument and protected watch
+
+#1276 exact filename search finished read-only in five named project roots (working clone, durable mirror, campaign, LSMS data and LSMS cache), with no candidate or search error.
+The exact hosted Burkina tracked path inventory also contains no named archive. It was not an opaque blob or unrelated storage search.
+=burkina-1276-exact-local-archive-census.ExmTvvMm/= seal =1e5c7bc2f3cde7fb8cdacbc75a107b437de20af2005b183ee9ee2fc56c70b0bc=.
+#1276 top note now records the bounded result and remains OPEN, prior evidence unchanged.
+=tracker-1276-archive-namespace.psrmdRIG/= seal =ec71bd5206a7cf707ee338904c18ffa03696a3fc28f577b3946a686cf55bfc7d=.
+Exact catalog 6277 Cross_Section archive =BFA_2021_EHCVM-2_v02_M_Stata.zip=, resource 100381, still needed through project access or verified custody. No provider retry, source change, Panel touch or bytes opened.
+
+Delegated Nigeria #1917 documentary specialist verified exact held document-only bytes for W2/W3/W5 PP/PH forms and W5 manuals.
+W2/W3 PH Section 15A recall differs (past five years versus since 2014). Separate printed severity rank and four coping actions, with no printed top-three gate. This does not prove deployed follow-up.
+W5 PH Section 12 is a distinct from-January-2022 shock roster, Q2-Q5 for each Yes per manual, four importance-ordered actions, code 22 Did Nothing and 96 Other versus W2/W3 21 and 22.
+Printed loss-plus-Did-Nothing filter is on Q6, while the manual's description omits loss. PH Section 10 and the contextual PP migration shock prompt are distinct.
+Exact hosted code declares no W5 shocks producer and has the PH household =sect12_harvestw5.dta.dvc= pointer, not a disclosure or data availability finding. No native header or payload opened.
+=nigeria-1917-w235-forms.MlF4UKJf/= seal =f1084c8520c57ade1fc79781ca3e199b94398fd0285b12332b24671e2e7edb7f=, independently verified seven members.
+#1917 exact additive tracker readback =tracker-1917-nigeria-w235.ZZ9Apvmv/= seal =4c08e0464c157971aad3719ae0cbd1f672691d9e930a21420f1002755d062a9a=, OPEN.
+Next: release-matched public W5 PH Section 12 dictionary or separately admitted header metadata only, for grain and exact attached action labels. Keep W1/W4 native routing, PH Section 10 and any public API choice separate.
+
+Private optional docs-only =c1eed0224fb8c81ddd0a51877464cb4047987a73= tree =bc1e2504fc102cbadc13325984f8f5bb84555f55= on =3cf4c5fb= (candidate composition plus separate Burkina note).
+Only Nigeria =_/CONTENTS.org= changes. Checked exact Country/Wave Org-hash exclusion, no rekey census claimed. Thin candidate bundle and scope =nigeria-1917-w5-doc-candidate.BlWwjCFl/= seal =b886e660f41fe3bc0421237d5141a47ac2686bb6c3508d7a55b7b987e8f87d87=. No separate CI or public branch.
+
+Delegated #1748 CI watcher found exact #1924 protected first attempt, including full pytest step, PASS. Existing safe receipts have no aggregate or per-case outcomes for that attempt. No claim that the specific Sample cases ran, skipped or passed, and no new attributable recurrence.
+=isa-1748-1924-watch.dLVvzdNW/= seal =e9dc9c52fa7eaa77c453f482454520af38e6229e13fa819acaae850db85cf01a=. Keep #1748 OPEN for a naturally occurring protected run, no rerun or tracker change.
+#1924 exact hosted base/head =881d9bb0=/=ca70c415= still OPEN/CLEAN and required checks green, awaiting human merge approval. #1925/#1926 remain drafts. Existing Malawi nine-row GPS-zero choice remains unanswered.
+No production source change, merge, closure, provider request, or new hosted CI. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
