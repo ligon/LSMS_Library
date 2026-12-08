@@ -3304,6 +3304,46 @@ Full eight-country goal remains active. Continue independent scopes and verify a
 
 -- Sue
 
+** 2026-12-08 11:03 UTC -- EHCVM Wave guards grouped, Niger published labor operands checked
+
+#1924 exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= against hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= was OPEN and unmerged in the live check, with both required jobs green.
+No review or protected merge was recorded and no new hosted run or branch update was made.
+
+Delegated Burkina and Niger #1045 work focused on the three Wave sentinel pre-conversions the shared helper cannot catch.
+Burkina author =d1a2309e868cf2899b7b8bf62943c25d84f3713a= fixes W2018-19 and W2021-22, and generated W2021 covers both Panel and Cross_Section.
+Niger author =d69c544dd15d2a1a75a0462988e4cdc2f2ec34b0= fixes only W2018-19.
+Each adds OverflowError to the existing invalid scalar route without a finite age or clock change.
+Four real generated Wave cases fail for OverflowError without the guards and pass with them.
+Finite age and strict interview-date receipts, including warm replay, still pass.
+No native data was read or cache rewarmed.
+
+The integrated binary patch is identical on both options.
+Current narrow =0242c1e4bead23674e43ff2e7b2dae5d7216e4f2= tree =1160e41061d96cf9a25150aefd5b31a9c85ed0ec= has 57 focused passes.
+Current broad =f610cfd7cfff307b5d0d800987f6dbb26e738e48= tree =9b32fc14c396795ba4301910fe91b8f7e6a71249= has 82 focused passes.
+Both exact tips were independently restored from a shallow copy of draft =446554ae588468b09d38b145f7836483adf17215=.
+The incremental narrow metadata-only audit moved 50/559 Country, 75/2315 Wave grid, 50/1336 declared Wave and 0/45 framework keys.
+Only Burkina and Niger changed, with Wave movement confined to those three surveys on 11,621 unchanged sidecar paths.
+Exact #1045 additive body readback retained the prior body and OPEN state. The rest of #1045 is not resolved.
+=isa-1045-local-roster-guards.eUXXxr6B/= seal =5cbe71e21482b57c877d8d2a32e1b095d98a29e921dd1ac81a4f5056553b8940= and bundle SHA-256 =702bc97ca4bb169a3883557ec2edcb06a6ba295717384c390cc980c8d4732b26=.
+Current grouped review is 212 paths narrow and 222 broad.
+Conditional same-tree models preserve the exact diff for either merge shape and refuse wrong trees.
+Ordinary merging after a squash instead hits 13 conflicts on either full option.
+No modeled object is a protected landing or a publishable head.
+
+Niger #1927 now includes the public INS 2021 Designer export.
+Part 4A p. 58 combines =AgeAnnee>=5= with =$membre_du_menage=, after household =visite3==3=; Annex E p. 340 anchors to the household first contact =s00q23a=.
+An isolated 19-case synthetic age oracle passes, taking membership as an input rather than guessing its expansion or how this specimen applied to both passages.
+The exact pinned 2018 v02 DDI documents =s01q03a= birth day and =s00q23a=, while the compared public downloads expose newer v03 (2018) and v02 (2021) schemas without the birth day operand.
+The so-called 2018 v02 and 2021 v01 public archive endpoints returned those newer revisions, not the pinned files.
+This establishes a version-specific source limit, not the native incidence or a safe replacement for the Designer age or membership rule.
+Tracker OPEN and exact addition read back with no code or threshold change.
+=niger-1927-age-operand-schema.pTPZkZ8G/= seal =c827656717837ad9262078a7e8440ac0158f2dbfa862518e5c01be07ad9709ce=.
+Next #1927 evidence is the exact tracked 2021 v01 dictionary/Designer membership definition and passage-specific validation when legitimately available.
+Continue other independent ISA slices without waiting for that source.
+For public integration, verify #1924 actually landed before any closeout or re-anchor, and use one reviewed batch for the current release options to limit hosted work.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
