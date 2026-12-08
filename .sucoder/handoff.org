@@ -4615,6 +4615,13 @@ West remains #1928 CI owner. No user authorization received for the prepared one
 -- Sue
 
 
+** 2026-12-08 20:29 UTC -- Tanzania mixed publication locally verified
+
+Supersedes the immediately preceding pending tests line, not the scope boundary. Exact d12 has independent full generated replay 9 passed, 0 skips, 291.90 s, including actual normal and strict MONTH Make. =tanzania-1831-alias-exact-replay.Q0zRB1sL/= seal =f4b4a0e31bff83bd4ce49ed46daeb566dcf8ed5cb9fb68ea400c6060b627c615=. Root later 75-path acceptance =isa-1831-tanzania-alias-merge.dDMkpA6P/= seal =cf9a0e93e06617a373cb93882fdc542b5625437125079256decc3c90dc9e8a31=, still private and separate from held #1928. Exact additive #1831 OPEN readback =444d6c680f1744c01a80469b69829438322667e613ec6887cdc386759bb907f6=. The distinct old-only early hashless write remains the next bounded implementation lane, with actual public legacy fallback behavior to preserve. No hosted product, CI, merge, or closure.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
