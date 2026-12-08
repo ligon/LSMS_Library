@@ -57,6 +57,7 @@ See ``CLAUDE.md`` for the full anti-pattern list and data-access rules.
 """
 from __future__ import annotations
 
+from . import _wave_column_schema
 from ._build_registry import build_transform
 from ligonlibrary.dataframes import from_dta
 import pyreadstat
@@ -3786,6 +3787,9 @@ class _CountryCacheFooter:
         waves = self._country_metadata_list(_CACHE_WAVES_KEY)
         return None if waves is None else [str(w) for w in waves]
 
+    def _country_wave_columns(self):
+        return _wave_column_schema.decode(self.metadata.get(_wave_column_schema.KEY))
+
     def _country_food_acquired_direct_empty_waves(self):
         try:
             waves = self._country_metadata_list(_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY)
@@ -4036,6 +4040,8 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
                 and all(md.get(key) == value for key, value in audits.items())):
             return True
         md[_CACHE_HASH_KEY] = expected_hash.encode()
+        # A new stamp does not prove what the actual per-wave producer emitted.
+        md.pop(_wave_column_schema.KEY, None)
         if coverage is not None:
             md[_CACHE_WAVES_KEY] = coverage
         if inputs is not None:
@@ -4074,7 +4080,8 @@ def country_script_output(canonical: str, argv: list[str]) -> str:
 
 def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None,
-               _publish_prepared_country=None) -> pd.DataFrame:
+               _publish_prepared_country=None,
+               _country_wave_columns: dict[str, list[str]] | None = None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4190,6 +4197,10 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if (_country_wave_columns and cache_hash is not None and cache_waves
+                and not build_drops
+                and _country_wave_columns.keys() <= set(map(str, cache_waves))):
+            md[_wave_column_schema.KEY] = json.dumps(_country_wave_columns).encode()
         if _food_acquired_direct_empty_waves:
             # Only the ordinary Country wave publisher supplies this receipt.
             md[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY] = json.dumps(

@@ -81,6 +81,7 @@ from .errors import (CountryInputGenerationError, DeclaredWaveConfigError,
 from ._build_registry import build_transform, build_transforms_fingerprint, framework_imports_fingerprint
 from .null_read_audit import check_declared_columns
 from . import datetime_parse as _datetime_parse
+from . import _wave_column_schema
 from .datetime_parse import (
     DatetimeCoercionWarning, DatetimeAmbiguityWarning, DatetimeParseWarning,  # noqa: F401  (re-exported)
     DatetimeParseError, DatetimeStringAtReadWarning, datetime_reports,       # noqa: F401
@@ -1876,6 +1877,7 @@ class Wave:
                     return self.grab_data(method_name)
                 method.__doc__ = f"Return {method_name} for wave {self.year}."
                 method.__name__ = method_name
+                method._ordered_column_supplier = _wave_column_schema.DirectYAMLSchemaOrigin
                 return method
             raise AttributeError(f"'{type(self).__name__}' has no attribute '{method_name}'")
         finally:
@@ -3114,7 +3116,8 @@ class Wave:
                                 datetime_audit=wave_datetime_audit(
                                     self.country.name, request, self.year),
                                 build_drops=wave_drops)
-                origin = 'materialized'
+                origin = (_wave_column_schema.DirectYAMLSchemaOrigin('materialized')
+                          if not wave_drops else 'materialized')
                 _mark_degraded_written(
                     (self.country.name, request, self.year), wave_drops)
             except (OSError, ValueError, ArrowInvalid) as exc:
@@ -6161,6 +6164,14 @@ class Country:
             # were asked for.  Requested-wave semantics are enforced
             # here, on the serve path -- nothing downstream filters.
             selected = self._restrict_to_waves(cached_df, waves)
+            if (freshness == 'fresh' and footer is not None and not borrowed_input
+                    and explicit_coverage
+                    and set(waves) < set(self.waves)
+                    and set(explicit_coverage) <= set(self.waves)
+                    and _BUILD_DROPS_KEY not in footer.metadata
+                    and b'lsms_make_inputs' not in footer.metadata):
+                selected = _wave_column_schema.select(
+                    selected, waves, explicit_coverage, footer._country_wave_columns())
             if (food_empty_evidence is not None and method_name == 'food_acquired'
                     and not borrowed_input and freshness == 'fresh' and footer is not None
                     and explicit_coverage and food_empty_evidence.requested == frozenset(waves)
@@ -7815,11 +7826,11 @@ class Country:
             completed_waves = []
             direct_food_empty = []
 
-            def result(value, coverage=None, *, direct_empty=(), provenance=None):
+            def result(value, coverage=None, *, direct_empty=(), provenance=None, columns=None):
                 if not _with_coverage:
                     return value
                 return (value, list(completed_waves if coverage is None else coverage),
-                        list(direct_empty), provenance)
+                        list(direct_empty), provenance, columns)
 
             empty = absent_subset_frame()
             if empty is not None:
@@ -7932,9 +7943,18 @@ class Country:
                 outcome = (wave_result, successful_empty, completed)
                 if direct_empty:
                     return wave_has_table, (*outcome, 'direct-food-empty')
+                stock_supplier = (wave_has_table
+                                  and getattr(getter, '_ordered_column_supplier', None)
+                                  is _wave_column_schema.DirectYAMLSchemaOrigin)
                 if primary_owned_wave:
+                    if stock_supplier:
+                        return wave_has_table, (*outcome, origin, 'owned-schema')
                     return wave_has_table, (*outcome, origin)
-                return wave_has_table, (*outcome, 'yaml') if primary_yaml else outcome
+                if primary_yaml:
+                    emitted = stock_supplier and isinstance(
+                        origin, _wave_column_schema.DirectYAMLSchemaOrigin)
+                    return wave_has_table, (*outcome, 'direct-yaml-schema' if emitted else 'yaml')
+                return wave_has_table, outcome
 
             # GH #797: fan stage 1 out over a fork pool, one worker per
             # distinct make target (waves sharing a folder build serially in
@@ -7989,6 +8009,7 @@ class Country:
             only_owned_wave_attempts = bool(waves)
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
+            wave_columns = {}
             # Stage 1 and ordinary Stage 2 stay in requested order. The
             # serial second pass visits only earlier owned empties which
             # needed another selected sibling's already-captured result.
@@ -8100,14 +8121,25 @@ class Country:
                               and _typed_food_acquired_empty(wave_result, scheme_entry))
                 has_result = (wave_result is not None
                               and (not isinstance(wave_result, pd.DataFrame) or not wave_result.empty))
+                schema = None
+                if (_with_coverage and has_result and not use_legacy
+                        and ((owned and producer[1:] == ['owned-schema'])
+                             or producer == ['direct-yaml-schema'])
+                        and isinstance(wave_result, pd.DataFrame)):
+                    # Inspect the actual normalized result before concat; the
+                    # writer uses the same spelling pass on the combined frame.
+                    if _wave_column_schema.capture(wave_result, w) is not None:
+                        normalized = _enforce_rejected_column_spellings(wave_result.iloc[:0])
+                        if normalized.columns.is_unique:
+                            schema = normalized.columns.tolist()
                 staged[pos] = (wave_has_table, wave_result, successful_empty,
-                               completed, food_empty, has_result)
+                               completed, food_empty, has_result, schema)
 
             # Both the coverage vector and frame (including earlier deferred
             # positive recovery and duplicate requests) follow requested
             # positions rather than stage-2 execution order.
             for pos, w in enumerate(waves):
-                wave_has_table, wave_result, successful_empty, completed, food_empty, has_result = staged[pos]
+                wave_has_table, wave_result, successful_empty, completed, food_empty, has_result, schema = staged[pos]
                 # Coverage is producer evidence, not the surviving t values.
                 # An unsupported wave and a proven zero-row result complete;
                 # a declared wave with no produced output does not (GH #1590).
@@ -8121,6 +8153,11 @@ class Country:
                     direct_food_empty.append(w)
                 if has_result:
                     results[w] = wave_result
+                    # Match results[w]'s last positive output, not an earlier
+                    # proof from another attempt for the same logical wave.
+                    wave_columns.pop(str(w), None)
+                    if schema:
+                        wave_columns[str(w)] = schema
 
             if results:
                 if method_name in JSON_CACHE_METHODS:
@@ -8147,8 +8184,9 @@ class Country:
                     logger.warning(
                         f"{self.name}/{method_name}: not caching the selected build because "
                         f"{', '.join(dict.fromkeys(unproved_empty_waves))} had an unqualified physical sibling")
-                    return combined, None, [], None  # answers, not a coverage stamp
-                return result(combined, direct_empty=direct_food_empty, provenance=provenance)
+                    return combined, None, [], None, None  # answers, not a coverage stamp
+                return result(combined, direct_empty=direct_food_empty,
+                              provenance=provenance, columns=wave_columns)
 
             if unproved_empty_waves:
                 raise CountryInputGenerationError(
@@ -8481,7 +8519,7 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
-            def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, *, manual=False):
+            def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, wave_columns, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
                 receipt = None
@@ -8515,6 +8553,8 @@ class Country:
                     options = {}
                     if receipt:
                         options['_food_acquired_direct_empty_waves'] = receipt
+                    if wave_columns and not build_drops and not stage_owned and not _no_cache():
+                        options['_country_wave_columns'] = wave_columns
                     publication = None
                     cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
                                    or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE
@@ -8544,6 +8584,8 @@ class Country:
                     else:
                         logger.debug(f"Writing {method_name} to cache {cache_path}")
                     df = self._restrict_to_waves(df, waves)
+                    if '_country_wave_columns' in options:
+                        df = _wave_column_schema.select(df, waves, completed_waves, wave_columns)
                     if (_food_empty_evidence is not None and receipt
                             and _food_empty_evidence.requested <= set(receipt)
                             and _typed_food_acquired_empty(df, scheme_entry)):
