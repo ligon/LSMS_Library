@@ -8309,7 +8309,7 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    return country_fallback, None, [], None
+                    return country_fallback, None, [], None, None
                 return result(country_fallback, waves, provenance=fallback_provenance)
 
             raise _rebuild_failure_error(self.name, method_name)
