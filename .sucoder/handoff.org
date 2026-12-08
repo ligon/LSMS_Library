@@ -4508,6 +4508,26 @@ Root two-mode modeled product replay =isa-two-outcome-stock-wrappers-and-docs.yl
 
 -- Sue
 
+** 2026-12-08 19:12 UTC -- Panel producer evidence and exact later-train qualification
+
+Previous coordination =5d2b5e005f77728479ed43123344e89912c936fc= durable.
+West retains the dedicated merge lane and sealed =isa-1928-merge-readback.6Vwc2kQy/=, SHA-256 =efcbda89052f9328ae14ee17261a206ac50920f5bcb1d4d3e2ce5803c4265049=.
+Live #1928 remains OPEN/BLOCKED and not draft on original =78fa6abc5cb5267f91600df0554b9d52202bfbc2= against actual =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+Both required checks remain terminal FAILURE. The protected check summary/text are empty, annotations are generic exit failures, and the posted 214/45 counts describe local tests only. No protected diagnostics, new run or write. The pending original static/JUnit locators or explicit single-run choice remain the next actions. Hold #1925 until actual verified protected delivery even though its exact head is in both proposed repairs. #1926 remains draft against its review base.
+
+#1275 =malawi-1275-panel-primary-processing.Bz3sBGRc/= source seal =ebc8c109a5adcf72bd21ec90a00b0886fa39e2b4a3b13f3b6058c89f2c92cf6a= and exact additive OPEN issue readback =a64cbaafbf8182d1bc12344f0bd58629899035a76638b4b5166dc5146a179672=.
+The [[https://microdata.worldbank.org/catalog/8520/download/359668#page=37][NSO Panel 2024 BID Version 1, July 2026, PDF pp.37--38]] independently records daily Stata diagnostics, headquarters Stata and R checks and the subsequent range/consistency review. It does not document what those operations did to C04c. The p.42 confidentiality note describes coordinate removal, not a rule for acreage. The original stock Survey Solutions missing convention does not use zero. This is not evidence that the nine actual recorded zeros are good measurements or a release-specific sentinel.
+Keep the numeric zero distinct from missing. Still seek the actual fielded C04c enable, range, rounding and override rules and the relevant export/cleaning operation for IHS6 v01 =ag_mod_c.dta= and IHPS v01 =ag_mod_c_24.dta= separately, or an authoritative equivalent. The Area decision, hours-only decision and v01 ownership stay unchanged. No contact or native read. East's independent stock/IHS6 source scope =malawi-1275-c04c-export-authority.1Vc0kIED/= manifests =a7d53969fb59b32721db0013ba743e391382f33e7bb4b360ac33f031ad1a357c= and =6ad14fd44113cb512411f86ec88fd6d80687d9235f6bd5a05b0dee16acc13560=. The instrument MD5 prose correction was already recorded near the earlier packet; the authenticated questionnaire is unchanged.
+
+Added only that new Malawi paragraph to both already modeled eight-country narrative tails in =isa-malawi-panel-narrative.BoJpcAt2/= seal =88f038f020ad1bb0228767a875590b7cd0507dfc1f1b48d166c80741b95d0f94=. Exact narrative trees =305e4fb4451445b880868d8120c6efeb028b62ff= and =fb24017fc9f457c34d1f45d048fdc02f91431d66=. Seven other narratives and two product trees byte-identical. Direct patches and independent bundle recovery on four exact prerequisite snapshots agree. Both protected classifier routes are =docs=, the heading and links parse, and strict API audit passes. Keep these narratives outside the future selected Windows product pin.
+
+#1742 exact later pin =7bcca6c229f2e90be33e65abb1e8ec2c71b2c6bf= cohort =isa-1742-wrapper-cache-cohort.H10Vlkwh/= seal =cc11e84d761554e2be09c9b32c1e43de6e1b028b999e0125b7822630e6b8a2f0=. All 45 framework, 559 Country, 2,315 computed Wave and 1,336 declared Wave keys differ from =42a391f1=. Relative to the already-planned transition from either modeled protected package the affected cohort is identical, with no additions or removals. Do not deploy both generations. Old strict #1926 Make precedence still unchanged.
+Mali downstream =isa-1742-mali-consumer-invariance.jbmG1HZ7/= seal =82c06b0d31df171e83de2d452cb6b40e8e1d9e3a14fa09fd23f8978d3cf48dc7=: actual tracked configs with invented decoded inputs and invented Sample operand, six actors exit 0. Twenty-four selected-own-width vs wider-warm and twelve old vs new consumer comparisons agree exactly. The tested purchase/total, native quantities, native unit value, expected unavailable reported-price behavior and singleton Feature retain rows, dtypes, attrs and warning behavior. The fixture's reviewed 2021-22 #828 scope still reports one produced and one in-kind valuation gap. Neither native parity nor any scope expansion or conversion change is asserted.
+
+#1710 West =isa-1710-windows-comparability.sNEtg7td/= seal =10c8afa8a8786993841a12d75d2b261ffa4685416cc3f79c2f334bfdcc03dfb5=. Both private product packages use the same Windows comparator. Ten generated controls pass. Windows resolves dependency ranges rather than installing Poetry's lock. Capture the actual runtime and clean-root/path facts in the existing receipt at exact commissioning, keeping the full comparison and no invented version-equality gate. No actual reference access, commissioning, or hosted CI this turn.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
