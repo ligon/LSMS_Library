@@ -112,12 +112,13 @@ hashed or downloaded). When the library can compute the expected hash,
 a match passes the freshness check and a mismatch triggers a rebuild.
 For a parquet with no embedded hash, the outcome depends on the reader.
 
-When the expected hash can be computed, the two ordinary hashless read paths
-have different outcomes:
+When the expected hash can be computed, the outcome depends on the reader
+and, at Country level, the publication path:
 
 | Hashless parquet | Rows returned on the first read | Hash after the read |
 | --- | --- | --- |
-| Country | Rebuilt | Current |
+| Country (cooperative Linux publisher) | Rebuilt | Missing |
+| Country (ordinary unguarded publisher) | Rebuilt | Current |
 | YAML wave | Cached | Current |
 
 - **Matching stored hash.** The parquet is eligible to serve. Coverage and
@@ -126,6 +127,10 @@ have different outcomes:
 - **No stored hash, with a computable expected hash.** The route matters:
     - **L2-country, ordinary read gate.** Reject it as stale and rebuild
       (GH #809). The reader must not stamp an unverified country output as fresh.
+      The cooperative Linux publisher keeps an opaque incumbent because it
+      cannot compare its generation, but the call still serves the newly
+      rebuilt rows (GH #1831). An ordinary unguarded publication writes the
+      verified rebuild under its current hash.
     - **L2-wave, YAML producer.** A valid hit is trusted once and stamped with
       the expected hash, so the next read can compare it.
     - **L2-wave, script producer.** The gate can reuse a readable hashless
