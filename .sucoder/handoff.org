@@ -2829,6 +2829,60 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 08:51 UTC -- sampling wiring reconciliation and Malawi residuals
+
+Hosted development remains =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+#1924 exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= remains OPEN/CLEAN, not merged.
+#1925 =446554ae= and #1926 =a47ba1b8= remain drafts without a new protected run.
+No new branch or commit published to GitHub.
+
+#1136 historical missing-strata list contained eight zero cells in Burkina Faso, Mali and Niger.
+Current exact YAML and sampling records show six already declared and tagged EHCVM Region x milieu constructions, one released Niger 2014-15 stratum route, and one deliberately absent Mali 2014-15 cell.
+Separately Mali 2017-18 already reads =EACI17_ECHANTILLON.dta::strate= and carries a native-code tag.
+#1574 needs its producer's official 51-code interpretation, not a second wiring.
+No native count refresh or design inference.
+Seven ISA countries have a sampling.yml and Malawi still does not.
+Exact nine-cell record =isa-1136-strata-wiring-reconciliation.kJ5ORhP2/= seal =7aa14fb006c1419736967ea69344f7909c57c7607bb8fb69059b185c1822c04a=.
+Narrowed only #1136's active strata bullet, keeping non-ISA, the prior criteria and design sequencing.
+=tracker-1136-strata-wiring-reconciliation.ob9bMda6/= seal =95751254446db3eef5325edb0f23231804b84d3fe88c625e4bee3cb6b5dafd6=, OPEN.
+
+Updated active #1275 checklist after exact #1922 and both drafts.
+Perennial P/Q has landed, dry-season stays unserved, modern assets and D/G/H plot inputs including 2024-25 #1174 replay are in drafts only.
+No repeat acquisition or coding rules implied.
+Module C measurement, R1 code 318, modern hours/industry and geography remain distinct.
+=tracker-1275-current-module-queue.5gAa3dKc/= seal =8711d74ac666387a67cdd72cb7ced6a49681d0ef108e9419128c64d32df9acbd=.
+
+Delegated Malawi generated actual panel/Sample matrix =malawi-1275-panel-json-fallback.r2BEBku2/= seal =66954a8aebf06708070eebbbf3436a1e1aa324d7c78456a57b7e64a2061215cc=.
+Primary absence can reach unguarded DataFrame construction even when a companion is present or invalid, and a later split reissued an older ID in public invented Sample.
+Valid primary plus missing companion fails, selected syntactically invalid JSON raises, and a higher-priority custom managed pair can bypass the guarded tracked pair without using the fallback.
+No confirmed default shipped or real reissue.
+Both tracked JSON roles are present for all eight countries and none of the 16 exact managed-path candidates exists in the checked configured data root.
+Metadata only =isa-1275-crosswalk-companion-stat.dEFEFpSW/= seal =a8cce38c7ccad35687e35281c7c7b22d13c1f55084e76aa4a98213ed327ee9f5=, no crosswalk contents opened.
+#1275 old fallback wording corrected while retaining prior body and OPEN =tracker-1275-panel-crosswalk-residual.aokAQHzy/= seal =4034f5cd63df8deadacbb3a92b4a229afbe03041dfe78853c6709beab8d845eb=.
+The F3 guard remains limited to the offline committed writer.
+Do not infer authority to change pair precedence, refusal or the runtime splitter.
+
+Optional private docs-only =d53af547525b6c29bd6f71279824b0c89dad831b= tree =0a8dc6eb874ae39c5e73b254e5844e8d5d4a0d4b= on verified combined =daf0988ec0facf1f888a38df1cbf740a2cbfe2bc= corrects the Malawi CONTENTS reversibility notes.
+One path only, no code or map change.
+All 25 Malawi Country, 150 Wave-grid and one Niger control metadata keys identical.
+=native= or published artifact parity not claimed.
+=malawi-1275-panel-fallback-doc.LQXfXEIz/= seal =c04d0e0e017a94f7639202c5ed7a10cfd667993a9c68c8fa9891947090a147f1= with independently unbundled exact incremental docs bundle SHA =6b80c83fd5c5b8f69e09cb0a742a64287781d6de25cf5e3570938f594eb235ef=.
+
+Delegated hours gate =malawi-1275-hours-readiness.3js6HXT5/= seal =96a1d1d3baef09ac4f1d1ea080ad20975c9b0fd0e481656a9ff80ff4b93a123c=.
+Actual Wave/Country/singleton Feature with an invented modern frame and exact old script preserve three existing sums, working_age and typed unavailable industry.
+Existing eligible-versus-under-five distinction, uncapped partials, zeros and old cold versus mixed-warm output preserved.
+Six modern Wave rows, five Country/Feature due to wholly blank unknown age.
+Optional raw Age leaves older-only columns differing from eight cold to nine mixed-warm.
+Not an actual modern compiler, native test or strict Make result.
+Await the requested scope choice between three hours sums plus eligibility now with age in the roster and stock blank-line omission, or a stable numeric-age/full-grid view.
+Keep separate 12-month industry unavailable and preserve whole IHS6 ownership as ruled, not field-wise coalescing or implying an invariant that real copies must always agree.
+#1275 evidence additive OPEN =tracker-1275-hours-readiness.icFIdHZR/= seal =756cba64162bfa93554a6a8252a844d404f45bb6470f3441c8b8f1f7bcbfe493=.
+
+No native survey bytes, new protected CI, issue closure, production defaults or merges changed.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
