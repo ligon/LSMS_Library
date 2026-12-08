@@ -3402,7 +3402,7 @@ A real invented Stata Wave script and registered inputs prove two old fraction-d
 Both corrected, all six invented sales preserve exact quantities, kilos, values and unit.
 The prior lone-hollow exception and valid month-only control stay.
 Independent static review ACCEPT, plus exact author 13 generated passes. The older held-test oracle remains independent (range plus modulo), not a call of production selector.
-Same public Float64, no date strict/receipt enrollment, other crop/area rules, source data or native incidence claim.
+Unchanged Wave Float64 and canonical Country nullable text, no date strict/receipt enrollment, other crop/area rules, source data or native incidence claim.
 =niger-1045-harvest-start.nw1aa7OR/= seal =7e0b5234d0c2fc21bbc5baf47cfba21d737d281ef868e95e562291c42632463e=, thin bundle SHA =ffdac9d59eb28f80185fd245a049b9e1e67b546d968dfd88c63ec74b7e18ceca=.
 
 Tanzania public 3885 v06 and 5639 v02 dictionaries establish a 19-character community start field, but neither the exact grammar nor timezone.
@@ -3425,9 +3425,47 @@ Local topology model retains exact 223/233 reviewed paths if the actual protecte
 
 Separately, the previous Ethiopia-headed options both pass the strict API audit.
 Expanded changed-test selection on the exact previous narrow passed 215, with two skipped and seven deselected.
-=isa-current-stack-api-and-date-tests.lhTtkrl0/= stores its output. Expanded predecessor broad still running in handle =39523= at checkpoint. Do not restart or report full outcome until inspection.
+=isa-current-stack-api-and-date-tests.lhTtkrl0/= stores its output. Expanded predecessor broad terminal: 365 passed, two skipped and seven deselected. Both prior audits and results sealed there with =81fdebb843ae360f6f10a20da12fc3f107ed1cc760933416c5c24aa53fc987fc=. Handle =39523= is terminal; do not rerun.
 
 Full eight-country goal stays active. Keep the current grouped work together and verify the actual approved protected landing before any closeout or one coordinated successor submission.
+
+-- Sue
+
+** 2026-12-08 11:44 UTC -- Tanzania community clock format verified and stacked
+
+Latest exact #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= still OPEN, both required checks green, no review or merge.
+No new hosted check, ref update, retarget or closeout.
+
+Tanzania #1045 own registered =CM_SEC_A.dta= WB3885 v06 and =cm_sec_a.dta= WB5639 v02 each matched metadata size and MD5 pre/post, on one projected verified read-only descriptor each.
+Only =cm_start= was decoded, no source output, no household source, no join. All 97/99 and 484/488 nonblank strings are ISO literal-T seconds under =%19s=, with two and four blanks.
+Exact and old inferred parsing are value- and dtype-identical on each whole checked field. This settles exact released syntax, not timezone or equivalence to the household clock.
+=tanzania-1045-cm-exact-format.GcJMWb4T/= seal =a33184bba1d3ae2db89f193dead19fad0b6383c2199401debdafc8d68b974e5a=.
+
+Final author donor =9e173e32989c4a68e8ecf2755d81230a502d3147= tree =16d12789ab2719d52bff3017870b01fb24afbc79=, 68 focused passes.
+Do not use provisional =32b81f6e=, which showed formatted pandas clock rollover for malformed seconds.
+Final exact lexical and civil-component checks reject that rollover and preserve decoded date/timestamp precision, independent HH admission, 14/7-day windows and actual geographic/two-hit/no-candidate rules.
+Author's ordinary generated Country/Make and warm Country/Feature pass both orders; independent root exact GNU Make, Country and singleton Feature with strict Date on return the same 14 typed keyed results in both orders.
+Scope of native proof is only the two released community timestamp columns, not any native cluster-link change or native matching replay.
+=tanzania-1045-cm-clock-fix.gaIphf0o/= seal =203211a8a350f8a5c226f57e1ca2a2fdb20a174656b95641a0e8acb4facfb9fd=.
+=tanzania-1045-cm-independent-final.W4dh0dRn/= seal =456f7c69a35a249b4972bafe15ad5b0e35224198a3943bcccbd93c93bcfd0398=.
+
+Final integrated narrow =724a20732f9e5e522d0deb28443603a02e5c6bb1= tree =16d12789ab2719d52bff3017870b01fb24afbc79=.
+Final integrated broad =0670dd8b48a716bb4d4d0943387c13c832f1d28d= tree =7a426e7b07869d9af5c3875f1fa2518c37bd0a60=.
+Same exact four-path binary delta, both groups 20 focused passes, seven source-bound deselections, strict API audits green.
+Full incremental metadata comparison on narrow-identical donor tree moves 27/559 Country, 162/2315 Wave grid, 89/1336 declared Wave, 0/45 framework keys, all Tanzania.
+Both tips independently recovered from original exact shallow draft =446554ae588468b09d38b145f7836483adf17215=, starting with heads absent.
+=isa-1045-tanzania-cm-format-final.0nWOvrmA/= seal =586f218dc17dd85e66168cca38ba0944a03b4558a4bfe974e91f116db0f48a3d= and bundle SHA =0922e43a78647976ba5db6ffd890aa40319e3b17ea08d255aee9de8d5221bced=.
+#1045 remains OPEN, exact tracker readbacks show only active Tanzania paragraph changed.
+Conditional local topology keeps 224/234 exact review paths on same-tree protected landing, refuses different trees. Ordinary merge from modeled squash shows 13 conflicts per option.
+
+Separate Niger #1045 preliminary month-receipt prototype =/local/job42516394/niger-1045-month-receipts.CLImmt04/prototype=, evidence =niger-1045-month-receipts.ng7VVAki/=.
+Exact ordinary default no-report baseline has Wave Float64 and canonical Country text =1.0=/=12.0=.
+With private report plumbing generated W2 Wave passes cold/fresh warm, exact owned report count six (two parsed/two missing/two out-of-range).
+Nonstrict Country seed with malformed 2014 followed by strict 2018-only default succeeds with sibling report retained; selected malformed 2014 refuses, clean selected cold/warm pass. Actual explicit strict 2018-only GNU Make also passed, did not publish Wave outputs and kept the checked 2014 footer.
+Further prepared footer negatives, selected/fresh-warm Make and direct-Wave missing-report test are separate in-progress evidence at this checkpoint. General direct legacy Wave after source drift is not promised.
+Do not compose that prototype with Tanzania or infer shared framework validation.
+
+Full eight-country goal remains active. Continue independent scope and verify actual approved protected landing before closeout and one coordinated successor submission.
 
 -- Sue
 
