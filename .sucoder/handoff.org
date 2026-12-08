@@ -3344,6 +3344,52 @@ For public integration, verify #1924 actually landed before any closeout or re-a
 
 -- Sue
 
+** 2026-12-08 11:14 UTC -- Ethiopia roster and crop months grouped, Nigeria W5 next gate
+
+Exact protected #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= against hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= remains OPEN/CLEAN, both required jobs SUCCESS, no merge, no review decision.
+No approval change or new hosted job, branches, merge or issue closure.
+
+Ethiopia #1045 exact roster donor =5fc3d2f12c0bfb6a014a6d3bdbc92e5d97d84e5a= tree =0c8f538fccb0d7d8a39bd3ae63a4130344c5b807=.
+Ten invented decoded inputs used by the actual three early Wave formatters otherwise raise OverflowError.
+Finite controls, invalid fallbacks, ESS1/ESS3 reported age, ESS2 Ethiopian DOB conversion and nominal day remain as before.
+Existing shared guard alone cannot catch the local pre-conversions.
+75 plus 44 distinct focused generated/metadata tests pass.
+No Stata infinity or native record claimed.
+=ethiopia-1045-roster-nonfinite.lIAGnwWz/= seal =c4ccf4d57fc4d5f40138137ea849ca0f65f73809edaa00481d661505f5a7d90c=.
+
+Ethiopia crop donor =0a2844178b6967dda7ff38c70a99e830c4cdbe68= tree =fb59d43d9c49e9418f47f64470a963edb9e7f781=.
+Move the existing lookup before the output cast, retaining all 13 valid parsed codes and the already lossy 1/13-to-September rule.
+Eight focused red operand cases become green, 104 tests passed with 49 source-dependent deselected on the donor.
+Actual W1 GNU Make on five invented Stata inputs fails in old stock on fractional planting and harvest independently, and both new builds match the stock typed blank fixture exactly, including crop and sale values.
+The Infinity writer preflight stopped before Make and is retained only as a format constraint. Infinity is a direct producer-boundary control.
+No actual timing or planting-row ownership changes.
+=ethiopia-1045-crop-month.aPRjrUgJ/= seal =723026cc3b612206d2c267e36630fd93955c4340c971914ba4bce53a165341dd=.
+
+Independent review accepted both. The two products occupy seven disjoint paths and append the same binary patch to both release options.
+New narrow =035e6f1fc344c07832240a4522c53f007e282122= tree =dcb35727c6c21fc1519af217d803043d8c25c3bf= 174 focused passes.
+New broad =b4ba84c5c298c9bc6d7366cdf7f765a064408511= tree =aac2c0e8cc67c252355bc1b37a51216bd663c5dd= 199 focused passes.
+Both have 49 source-dependent deselections, not failures.
+The combined incremental full 38-country metadata audit has the exact same movement set as the crop-only increment, 25/559 Country, 125/2315 Wave grid, 86/1336 declared Wave and 0/45 framework, only Ethiopia.
+Both exact tips independently recovered from shallow exact draft =446554ae588468b09d38b145f7836483adf17215= with both absent at start.
+=isa-1045-ethiopia-guards.eeMrWvCw/= seal =4bc50dd3cfdbe5e58bff1898ae2dbe362b0ace6172301d27e5923b993ef3b3dc=, grouped bundle SHA =b98647dfbab33f2af8c69568271ca84f3a194c10f378b76685122caeb001d156=.
+Conditional model proves 219/229 paths with exact same-tree re-anchor and wrong-tree refusal for both landing shapes, and 13 ordinary conflicts on convenience squash merges.
+No change to the verified current protected base.
+#1045 remains OPEN, exact additive readback in the grouped packet.
+Do not conflate this with deciding ESS2 real clock/FX, ESS3 mixed DOB or later planting-line authority.
+
+Nigeria #1917 existing raw-four-slot compatibility is verified only on invented W5 Country/Feature and no W5 product commit exists.
+It needs no new schema for four coping responses but still needs the exact registered 2024Q1 v02 DTA (MD5 =04a7ecd636763606441a82c9201cd2c0=, 19,310,897 bytes) and attached label maps.
+No file at the two probed standard local L1 paths, not a complete holding search.
+No access, download or current registry changes.
+The prototype reads the PH input in cold PP before returning nothing, and does not represent all experienced shocks.
+Neither the v02 public metadata drift nor the v03 card licenses native label inference, and Q6, occurrence membership and improving the cold PP read remain separate.
+=nigeria-1917-w5-scope-reconciliation.0AFWY7Po/= seal =e1a40a3ae4afed3bc78e16543932b82ae2e5376d5f073bf30206ea463363c86c=.
+#1917 exact OPEN additive =tracker-1917-w5-rehearsal-and-source-gate.Ze61uRGF/= seal =b22b9ccc084f1a2485a91a5c15a3e6b6089c39f3114001b20b305ef7415c6b92=.
+
+Full goal remains active. Continue independent scopes and wait for actual approved protected landing before the exact closeout and one successor submission.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
