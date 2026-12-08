@@ -4089,6 +4089,22 @@ Once the later stack is exact, follow scoped secure commissioning and genuine Wi
 
 -- Sue
 
+** 2026-12-08 15:27 UTC -- private Windows wiring verified locally
+
+Previous coordination =2a41ba8c38d7b8585a1c42d7b020e7b739a44a93= durable. Original #1928 exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on protected =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=. First original ordinary check still failed, first protected =48076647795/147513363612= still active in full suite at 15:26 UTC. No head/CI rerun/merge mutation. Keep exact test-only repair private until original protected terminal.
+
+Uganda #1710 product layer =6c1f05216b0ded22de893ba24e221502ff6cff55= unchanged. West protocol-only =92ad4a7098f8bf74e6add57ee215a1ed58e08596= independently sealed =uganda-1710-private-windows-protocol.XyOMXOSv/= digest =9ec7c22b11ebc36565b51fc924694414a9f6a23dba510657da20e89754303ecf=. Exact donor scripts preserved on the wire.
+Root workflow-only parent =7224a5930ab9eae123b7099caf381915ebb3b07e= changes only the existing credentialed Windows cold-compare step. It binds =LSMS_UGANDA_ASSETS_WINDOWS_V2= only at that step and calls =--private-uganda-windows-pins= without caller-supplied child argv. Parsed equality outside the step run/reference env. No trigger, credentials, runner, installer/tool check, legacy shocks comparison or table-pair change. No credential value or actual provision.
+Combined =4a6ea1a2273dd16b33e0a60c73f0d30b68e54e3d= passed 143 source-free tests. Independent read-only review found a generated Windows CRLF fixture would translate its already explicit CRLF twice; fix writes verbatim bytes and leaves the production parser unchanged. Marked historical Windows asset comment and aligned ledger with local wire.
+Exact final local wire =8ee0d8a7ff1f4938967618add08551ee0ff68d48= tree =389acd214e98d996891688992fc1b1fc128eccbd= repeats 143 source-free passes. No code changes to either reviewed script after the initial combined head and no workflow semantic change. =isa-1710-windows-wire-final.LLL717Pw/= seal =6fd532368fe4801cc4a6967d95d103c87cddfcd16c0a6ff27e4a7a1f785d1274=, independently recovered bundle SHA =b43ca4d71ac0ea3a2b86a62fbbacc0a98291ecda72ea4b7a29f0b2947f3904d1=. No installed Windows/native/hosted outcome. Don't expose or provision any value yet.
+East has exact metadata for eight assets roles and 24 previous Git scope objects on 6c: =uganda-1710-commissioning-readiness.KgKCWqjY/= seal =148a1a21d262482fb0b28ff2efa0cb107f7f68f7c293c467f6aec68df784c2ce=. Rebind eventual protected candidate and exact installed dependency/runtime before a guarded two-cold measurement, not older runtime evidence. Earlier shocks match cannot carry across changed later W05 shocks/engine although four-path label delta changes no shock source. Keep its old comparison, and verify actual match independently.
+East is rehearsing the final-wire invented eight-role actor only. West rehearses framed invented two-observation/write-only handoff with fake sink, no real reference, native data, provisioning or hosted actions.
+
+Niger #1226: official upstream =ligon/LigonLibrary:master= still =acb850bdf79d281f51bc5c2bfc0db89ffba46562= and only open PRs #14/#15/#16 dependency bumps, no equivalent parser review. Asked separately about opening the draft in that upstream repo. Wait for reply before any push or PR. Ready local ref =sue/stata-labels-only-metadata= at previously verified =43a3872ad58634c697761efdb023ba1aed716fe1= (two paths, exact upstream parent).
+Ready sealed files =niger-1226-upstream-draft-ready.XmYu5vqI/= digest =0de83221060ed9885ea429d946444c23818a092eb153e328acb8ed630d46795f=. No hosted actions yet. Upstream parser review is distinct from releasing a package or selecting the LSMS ordinary cold adapter/custody policy.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
