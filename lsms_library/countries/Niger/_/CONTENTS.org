@@ -710,10 +710,8 @@ After this fix landed (2018-19):
 - =food_acquired()= index level =u=: 44/44 clean (was 37/44).
 - =food_acquired()= index level =j=: 135/135 clean (was 86/135).
 
-The 2021-22 wave was already clean: 34/34 =u= values and 154/154
-=j= values were free of mojibake at extraction time, so its
-=mapping.py= keeps the bare =food_acquired = food_acquired_to_canonical=
-alias.
+The 2021-22 wave was already clean at that measurement (34/34 =u= values and 154/154 =j= values).
+Its current =mapping.py= uses the NSU-weighted reshape and fills missing units, without the 2018-19 mojibake hook.
 
 Cache caveat: anyone with cached parquets predating this commit must
 run =lsms-library cache clear --country Niger= to pick up the fix on
@@ -748,6 +746,15 @@ stem for a differently punctuated label, allowing a stem match which
 otherwise does not occur. This shows a code-path dependency, not a
 measured release match. Do not infer that a raw row is unused from clean
 default output alone.
+
+*Held-release check, 2026-12-07 (GH #926).*
+All 49 retained damaged product keys occur in the registered 2018-19 S07B, on 35,460 of 107,269 source records.
+Deleting those rows removes those exact lookup hits but leaves the product-label projection after the 2018-19 decode unchanged.
+The registered 2021-22 S07B has no product string changed by that decoder, but the country-wide reverse =Original= lookup still selects 29 of the older damaged spellings on its actual preferred product inputs (13,912 positive-consumption source records).
+The same projection selects 34 such spellings in 2018-19 (12,963 positive-consumption source records).
+These are source-record projections, not counts of served rows after reshape and aggregation.
+The older-wave NSU release comparison found no changed factor when those 49 keys or the one key in the invented stem case were omitted.
+Neither result changes the encoding or the supported =Original= display.
 
 * The =u= sentinel: a quantity recorded with no unit (GH #842 / #847)
 
@@ -1477,10 +1484,10 @@ fingerprints, 92 of 2,109 wave hashes (Niger only, all four waves) -- one
 Niger re-warm.  No canonical =data_info.yml= edit was needed: =Derivation=
 was already declared optional for =community_prices= (Nigeria #834).
 
-*Still not done.*  The coverage snapshot =.coder/coverage/latest.csv= still
-grades 2018-19 =absent= until the next =make matrix=.  =food_acquired.u=
-carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join
-household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
+*Coverage checkpoint (2026-12-07).* The =.coder/coverage/latest.csv= snapshot at =881d9bb0d= lists 2018-19 =community_prices= as declared, with 84,444 rows and its existing warnings.
+This supersedes the older =absent= entry and does not establish that a cold S07B label read avoids household observations (GH #1226).
+
+=food_acquired.u= carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
 
 ** CS07's =Quantity= is a WEIGHT, and sometimes in the wrong unit
 
