@@ -2617,6 +2617,28 @@ No production source change, merge, closure, provider request, or new hosted CI.
 
 -- Sue
 
+** 2026-12-08 07:30 UTC -- Nigeria W5 versioned code map and real public-route rehearsal
+
+#1917 W5 registered source v02 now has a release-matched National Bureau of Statistics dictionary, preserved by IHSN 12624 F81. NBS catalog 82 itself is v01. Current World Bank 6410 is v03, 18 columns vs v02 20 (two free-text fields absent), so its live card cannot replace v02.
+All three publish 136,735 cases, not record or byte equivalence. V02 registers household-by-shock =hhid,shock_cd= and 29 codes with 4,715 records each, not a verified unique key.
+Q1 Yes 12,238, action valid counts 12,238/6,601/3,242/1,118. Same counts do not prove joint membership. Action 21 Insurance (2 slots), 22 Did Nothing (1,849 first slots) and 96 Other (43 slots). Q6 valid 1,124 gives a lower bound of 725 first-slot Did Nothing records with no valid Q6, not causal or deployed routing evidence.
+=nigeria-1917-w5-v02-dictionary.wZsw9wBk/= seal =3b53c08fd3bb63865a75b8de58bbdc7f950e21111e2bead6f1480dbfd6b6b905=. Verified public category totals and exact source declarations, no native or header open.
+#1917 additive open tracker =tracker-1917-nigeria-w5-v02.vpeQww5Q/= seal =aa868bc2861028667ccc53cea9693d27c5f992a7a98bb441c82a391eae18f15b=, old issue body/title preserved.
+
+Delegated transport audit =nigeria-1917-w5-existing-shape.Ai7zvTdQ/= seal =e633eb95a1d62b47c7dc5dcab795bce67493e6c9580b331f47d45db9656324b4= tested the exact label decision on hosted library source.
+Root independent real generated Stata Country and singleton Feature rehearsal =nigeria-1917-w5-public-route.1gZUWoxp/= seal =f918b559f8f21f8244eddc65c31536c766bfd65e17230f297c6600de6a217d44=.
+Both isolated invented arms give five PH rows and zero cold PP rows while cold PP still opens the same invented PH file. The existing PP/PH skill documents that physical-folder read tradeoff. A new Country instance's PH warm read opens zero sources and equals its own cold frame.
+Feature shares keyed typed values, reorders index and drops fully-null =HowCoped2= in this fixture. Do not claim full cross-interface schema or index identity.
+The W5-scoped prefixed alias removes Did Nothing from the mixed set, while keeping both ordered positions, lone Did Nothing, gaps, insurance and Other. Plain prefix-free existing label remains the independent specialist's control. The invented No-with-coping and Yes-without-coping counterexamples remain under either arm.
+Initial import stopped before actual build until stock =LSMS_SKIP_AUTH= was added; three literal comparator stops preserved. Final both pass with private empty roots and blocked network connects. No native approval, strict Country Make, product candidate or hosted CI implied.
+
+Private prior-art ledger =4913f6aa651d93f170e84917e1de0999943d9c04= tree =f02ed749843787a80867eb2a1d70ab7dd1f82a3e= on the exact optional =c1eed022= docs-only note. No other file changes.
+Thin bundle and bounded stat checks =nigeria-1917-w5-v02-dictionary.wZsw9wBk/LEDGER-SHA256SUMS= seal =3df43bcf381c9b2465b8e9ef937da93c2eba2b469506256dc23425181077f493=. Source object not named at exact checkout paths or either conventional project L1 layout, not a census of other storage. No provider attempt.
+Next W5 gate is exact v02 source custody and admitted label/grain verification before an existing-shape candidate. Broader occurrence/fields stay separate. No assumption that the approval for Malawi or Burkina covers Nigeria.
+#1924 remains exact OPEN/CLEAN =881d9bb0=/=ca70c415= with both required checks already green, awaiting human merge. No rerun, public branch mutation, issue closure, or raw data action. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
