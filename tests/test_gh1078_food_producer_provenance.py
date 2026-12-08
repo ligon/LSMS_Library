@@ -233,3 +233,29 @@ def test_food_producer_is_versioned_for_its_actual_table():
             if not scope or table in scope:
                 R._closure_parts(entry, seen)
         assert (name in seen) == (table == 'food_acquired')
+
+
+
+def test_only_food_fingerprint_observes_a_change_to_the_producer(monkeypatch):
+    original = C.Wave.food_acquired
+    name = 'lsms_library.country.Wave.food_acquired'
+
+    def changed(self, *, _with_origin=False):
+        return 'a different producer implementation'
+
+    # Keep the registration identity and scope. Change only the body used
+    # for the real per-table transforms fingerprint.
+    changed.__module__ = original.__module__
+    changed.__qualname__ = original.__qualname__
+    current = R.build_transforms_fingerprint
+    current.cache_clear()
+    try:
+        food, roster = current('food_acquired'), current('household_roster')
+        with monkeypatch.context() as scoped:
+            scoped.setattr(C.Wave, 'food_acquired', changed)
+            scoped.setitem(R._BUILD_TRANSFORMS, name, (changed, ('food_acquired',)))
+            current.cache_clear()
+            assert current('food_acquired') != food
+            assert current('household_roster') == roster
+    finally:
+        current.cache_clear()
