@@ -2344,6 +2344,35 @@ The held Panel dictionary no longer blocks the area decision. Any later audit of
 
 -- Sue
 
+** 2026-12-08 05:45 UTC -- ISA goal resumed; common draft CI repair and Nigeria strict Make
+
+User reactivated the full goal and asked to carry on rather than dwell on Malawi. No Malawi behavior or tracker change here.
+#1924 ready still exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= on hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+Ordinary unit =47989879990/147219294429=, docs and Windows success. Existing protected =47989879988/147219324112= confirmed in the full data test step, still running.
+Exact read-only current synthetic/event/checkout, required steps and strict branch rules packet =isa-1924-readback.oE8oVjW5/= manifest =90fefdb3fed5da1f21a31f6da22916a74b0531f9372c58a21a3a56bc69e425cd=.
+No retry or merge. Continue exact terminal receipt review on this same head; do not use an earlier failed attempt as success or close #1923/#1840 before verified protected landing.
+
+The previous draft runs otherwise passed but #1925 failed only Mali livestock SalesValue and #1926 only Uganda livestock ValuePerAnimal.
+The CI agent reproduced each precise order and fixed both country-qualified currency caches to key by the effective scheme file, including relative overrides from different working directories.
+Same-root memorization and the global table remain unchanged. The fix is not another case-specific fixture bypass.
+Authored separate product/test delta =5dbf5e3eb54e277bec2f6664cba1ddead18dd138=, exact broader 112/117 ordered passes, zero sampled key movement, sealed =isa-ci-currency-root-verified.EeoWLg6r/= manifest =6404f23fff93400051c230decac46e2b29e829eceebcdb4dab07c446ff8a050f=.
+Independently transported exact blobs and verified 94 / 107 ordered passes plus unchanged Nigeria/ISA sample of 13 Country, 16 Wave and 4 framework keys per draft, including Uganda/Mali/Ethiopia livestock.
+- Draft #1925 now =446554ae588468b09d38b145f7836483adf17215= tree =fb278a1c9a91f5829d55f7d1242962fe12bb4497=, same #1924 base =ca70c415=. Only ordinary =47996421483/147240752949= running.
+- Draft #1926 now =a47ba1b8d30ae1de90a1b1ba64634d742bd71273= tree =9a57d32f6228fade34ff2d9ae6f9be7f5e4aedcd=, unchanged review base =1a0d86bbc=. Only ordinary =47996420950/147240751909= running.
+=isa-currency-path-integration.4cPiwydl/= manifest =c3e7c0ffab66b61616774101feae91932132fd944b99d8b9156c446fee1a9ece= includes exact bundles, tested gate and hosted readback. Both updates were fast-forward, no base/draft changes and no new protected checks.
+Repository-wide issue open list unchanged at 148 IDs and titles relative to the last saved inventory. Seven update timestamps changed; no dispositions or issue writes here.
+
+Nigeria #1045/#1288 new exact fd7a strict Make generated proof =nigeria-1925-strict-current.R9NpDLDl/= manifest =b4c281f95083257c4b7ac072a5e7141750faaf2ad22d170a094b7166a7600033=.
+Mixed W3 PP/W5 PP served the expected typed date/status/v over two physical folders with W5 PH deliberately malformed; full-ten date manifest and five private date children.
+Fresh warm strict singleton Feature matched by named axes and reused its Date artifact unchanged, with zero date reads/commands, while Sample still performed 68 generated reads across all 21 admitted roles in both modes. Selecting the bad W5 PH warm raised the expected typed DateParse error before Date or Sample work.
+Original overstrong W1-fixture and raw Feature axis-order assertion logs are retained, superseded only by the specified independent typed/named-axis comparison; no blanket suite result.
+Latest =446554ae= differs only in currency code/tests, so the scoped Nigeria, Date and Sample source bytes are unchanged but this runtime was not repeated on the successor.
+Do not transfer the old native default build or raw-free warm guarantee to strict Make. Before a future exact strict native replay, qualify the claimed ephemeral copied Date aliases with the existing 21-role read-only plan, and separate warm Date reuse from cold Sample. No native or provider action in this checkpoint.
+
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
