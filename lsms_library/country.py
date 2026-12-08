@@ -7944,7 +7944,10 @@ class Country:
                             successful_empty = (yaml_frame or primary_owned_wave) and len(wave_result) == 0
                             direct_empty = (method_name == 'food_acquired'
                                             and successful_empty and origin == 'memory'
-                                            and getattr(getter, '__func__', None) is Wave.food_acquired
+                                            # The registered food producer supplies the food-only
+                                            # build fingerprint; this identity check is not a shared
+                                            # dependency on its implementation.
+                                            and getattr(getter, '__func__', None) is getattr(Wave, method_name)
                                             and getattr(wave_obj.grab_data, '__func__', None) is Wave.grab_data)
                         else:
                             wave_result = getter()
