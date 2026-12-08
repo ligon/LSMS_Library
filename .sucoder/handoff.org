@@ -3967,6 +3967,36 @@ The larger synthetic Mali profiling handle =9858= was still live on latest check
 
 -- Sue
 
+** 2026-12-08 14:41 UTC -- six-module unit replay and eight-country queue refresh
+
+Previous coordination =a66bee690c0b9eb05d7153d25074ee773ce7b91b= durable.
+Hosted #1928 remains exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+First ordinary unit failed; exact first protected =48076647795/147513363612= remains active in full suite. No rerun, synchronize, cancellation, merge or closure.
+
+Full *affected module* replay on exact test-only =5209d69234bf36574cc9142bef95dc089e3360c7= is now terminal in three bounded groups.
+Tanzania 78 passed; date tests 85 passed and two exact missing interview-date cache skips; Mali 51 passed and 43 S3-dependent skips. No failures/errors, all six implicated files covered, 214 passes plus 45 expected skips.
+=isa-1928-unit-first-failure.ICGTHKyO/full-affected-replay.ayJrQKbm/= digest =b2ac95dec32c130788b4faad1b1a74da6321ba3a476c06461bde22ab861eb98e=.
+This supersedes the inference limit of the first combined timeout for those six files, not the held exact original protected scope or a whole-suite hosted success claim.
+
+Eight-country exact scope refresh =isa-eight-country-scope-refresh.9ypmSXBE/= digest =d388a9a91cdd509f88f17fd19dd3d8b5c8a26f46ed53666ce215e8603df58fc6=.
+147 live open repo issues, 59 intersecting the 61-ID expanded seed; some are shared umbrellas with ISA delivered or deferred, not 59 actionable ISA defects.
+Only new live ID since the December 6 inventory is #1927; #1840/#1923 verified closed after #1924. Earlier #1909/#1911/#1913 still closed.
+Independent East =7ef1f7013d14e770396cf3b03e798f777e24d2ea6b8cca6b439807309ab18c55= and West =02c8c9f7710afb3a1144591cbc856d36f0a4be646b9b553e30a3b7b78e54b956= anchor country states.
+Supersede stale P/Q recovery (#1724), Tanzania callback work (#905), resolved #1696 held parcel deliveries, and historical Uganda null-groupby diagnosis. No foreign-country umbrella closure.
+Shared matrix states the live prerequisite or decision, not new scope or a substitute for the post-landing disposition matrix.
+
+For #1080 and the optional Mali same-byte work, three exact data-free snapshots =2fd06c5d=, =78fa6abc=, and =9b55a433= each have 50 ISA/global levels, 15 mapping files, 147 named tables, no empty/all-missing table. Zero parsed table or effective country-map changes across the three, on this specific tracked scope. The invalid Burkina display-spelling fixture stop was corrected. Generic #1080 remains open.
+Completed larger Mali profiling previous handle =9858= terminal 0; full seal =6777466caae44b8ccbb0d386efb1b9ad542d5401fb1f980497bd31894c54ef00=. At 6000 synthetic rows stock held medians 268/272 ms versus earlier mapping fix 270/274 ms. Not native, not a claim of regression absence at arbitrary workloads, and separate from the final same-byte fix.
+
+Nigeria #1288 independent generated W4 nonfood route in =nigeria-1288-w4-runtime.UWFGJV1T/= is active. Relative Make passed both exact pins with three PP/four PH rows; perturbing each of the seven declared sidecars moves both logical keys and the Country key, not W3. The prior expected full-Sample access remains an explicitly retained dependency, and verified warm/Feature and absence arms are pending. No production fix indicated so far.
+Uganda Part D/E tracked-member ledger =uganda-annual-expenditure-metadata.cSfNEFBz/= digest =d4ad58e7b9a88fad0fd96e473bc7f72f893bcac8b0ed31e802a451c1dc6244c7=: eight producer dirs, seven tracked study IDs, 16 pointers and 14 distinct declared digests. Both 2019-20 Data/Data1 pairs match by declarations, with no byte or source-choice claim.
+Independent public file cards give the roles previously left open in the metadata-only ledger: 1001 v03 2005 GSEC14C is annual durables and GSEC14D is non-consumption; 3902 v03 GSEC15D's CED03/04/05 and separate GSEC15E CEE03 are distinct monetary questions.
+Public supplement =UGANDA-DDI.SHA256SUMS= digest =3fe0d5742897a7aaa76d9c901dbc3f0649b25c485750242f416bea3191fad3f8= in the refreshed scope packet. See its producer catalogue links.
+This qualifies source roles for generated intake design, not data digest equivalence, routing, zero or currency definitions, aggregation, release selection, or a new API/default. No source record opened. These lanes are separate from #1928 and no new hosted cycle was started.
+The full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
