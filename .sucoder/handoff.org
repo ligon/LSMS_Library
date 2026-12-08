@@ -3567,6 +3567,34 @@ Full eight-country backlog goal stays active.
 
 -- Sue
 
+** 2026-12-08 -- exact narrow preflight and next crop-month owners
+
+The prior Malawi and Niger handoff =1a179b4f3a0bc5353447f51a7157c5f197a5b2c5= reached the shared mirror.
+#1924 remains OPEN on the exact tested pair, both required checks green, no merge or newer authority as of the recorded live checks.
+=isa-1924-actual-landing-verifier.Kupzz756/= seal =384caf1657f8bc2e619122eece755976b148577bf73eea8344d2ef4345355da2=. Read-only actual-landing verifier, 11 calibrated cases. It distinguishes verified issue closeout from same-tree re-anchor eligibility if protected development advances.
+It does not merge, edit, retarget or launch CI. Use the existing seven-scope closeout matrix after an actual verified landing.
+
+=isa-d6b-exact-release-preflight.hvinQL4y/= seal =995408f27f783d2d7ce0d2813c57f65a119a88674d3127fdfec09697b31f68db=. Exact optional narrow =d6b95b95079a8743c05042034da4d2cd1edec4fa= tree =fc436a2e750cbd0e9ccfa8b69cfee0b107735342=.
+228 review paths compared with the exact tested #1924 head, eight country directories, no data pointer, workflow or lockfile change.
+48 test modules selected, 47 of the 76 changed modules. There are 414 distinct passing JUnit case records and no recorded fail/error/skip.
+Country tables exit 0 with 147 and owned-routing exit 0 with 51. Calendar emitted complete 216-pass JUnit plus a summary, then the outer command returned 124.
+The unsplit routing and the eight-module other split hit their limits before any summary; don't count their dots or treat them as reported failures. Both private checkouts remain clean.
+No native, Windows, whole-suite, hosted or protected claim. Do not repeat the observed timeouts blindly.
+
+=ethiopia-1045-phase3-month-review.jKlhr4W0/= seal =bf00842caf3e8c383d364c8acf6dcc0d0a9a9c376ba27c64c331f08bb35d0180=. Ethiopia independently identified 10 native crop month operands across five Waves with no receipt.
+Generated input validates all 13 Ethiopian codes and retains exact public mapping including 1/13 to September and the first keyed planting line. Wave writer test round-trips the two invented reports.
+Strict existing crop receipt validation and empty helper assume Gregorian. Calendar-aware owner admission and the five-leaf prepared Make route are separate remaining product work; preserve ESS2/ESS3 and planting-line holds.
+=tracker-1045-ethiopia-month-ownership.gThPMV46/= seal =0a95b3c181243a5b251cdfc1953e5a74b5083e7e2740d509c0ab03db80388f76=. Public #1045 exact Ethiopia evidence paragraph, OPEN.
+
+=mali-1045-eaci-receipts.s9CjHh3e/= seal =a44a59d6956b780312ad472382131814ae77d0c24f54642971664803d4ba5fca=. Mali private producer-only =175b9f9eb2d08f373ec94a47f91ab68117879ca3= and scoped default-admission =91340e1d0b411c7caea345a20bdf6d1a849fc2d8=, each independently recovered.
+All four exact EAC-I reports, output parity and clean versus malformed warm Wave/default Country behavior demonstrated on generated data, EHCVM structural blanks kept.
+The selected 2018 request retains the unselected bad 2014 report; a selected malformed or footer-stripped owning route refuses. Four targeted passes.
+Exact explicit Make and expanded pytest did not complete at the 100-second bound; no supported Make verdict or bare-cold typed transport beyond the prior Niger scope. Neither donor is staged. Shared calendar dependency moves other audited keys, so measure/refine before one release.
+=isa-1045-crop-month-owner-plan.HoHOWU3d/= seal =894149b4f757031cc10feae34e3fb03dd13840ba0fd1a3ae37defd241eeb6bfa=. Shared ownership/acceptance plan for all fourteen still-unstamped Mali/Ethiopia operands.
+Keep existing release pins and held policy decisions intact. No hosted run, product publication, protected merge, issue closure or change of goal scope.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
