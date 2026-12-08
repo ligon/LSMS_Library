@@ -3763,6 +3763,33 @@ Keep the full eight-country backlog active. On actual merger of #1924, authentic
 
 -- Sue
 
+** 2026-12-08 13:33 UTC -- integrated regression repair, released Malawi month evidence
+
+Previous coordination commit =eecb941ca09e199d5c6757602c34d196efe95fee= published.
+#1924 tested =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= remains OPEN/CLEAN with unit and protected data success, no merge or approval.
+The live issue inventory is 149, up from 148 on the last broad snapshot due only to already-triaged #1927. No release or new hosted CI.
+
+=isa-final-generation-crosscheck.tstDgLaj/= 44-member seal =749d0b664eba4692e8ca8773b4a7e0889f90de61fbc2c729e2faff83c6f2bec0=.
+Two formerly green-looking, older housing tests failed on integrated =cb831e2= because their injected callbacks did not accept the now-correct =physical_rows= keyword. No runtime bug shown. Test-only =661d8826e837e89d79ace0675a93bd0e22a1577e= tree =5e18d6d7aa9bb5c8ae87fea165205becc0cd874b= retains the actual one-row assertion, early failure/order witnesses and late replacement path. Entire product subtree identical.
+Corrected group 39 passes. Four split adjacent files 57 passes and one skip; exact two-core replay of that skip passes. 97 distinct fixture passes after dedup. The original post-run timeout with no outcome and two original callback failures remain in the packet. No full suite, native validation or hosted verdict.
+Thin =housing-fixture.bundle= SHA =9ceea1a623adc76ffadd6e88e69e9961ebcba27d5d577f826ce14a82d9e6574a= independently recovered exact tree and binary diff from cb.
+
+Independent merge-review =isa-merge-three-donor-carry.rYhqwYbQ/= seal =7fc8f43c48c93c339cbb72d52d2b844e30f4dc0b279f0f9f1ee2f5f21a29638b=.
+Exact cb includes Uganda #1288 =b878f3d87d8a= source, test and ledger, and the three examined Nigeria #1831 standalone compiler products, literal pointers, launcher and cooperative publication AST.
+Do not cherry-pick those again. The separate ordinary YAML Wave recipe/sidecar observation and Malawi =b0562e8d= positive-only plot publisher are not in cb or the narrow/draft options. The broad option carries them. Do not imply that cb addresses those residuals or make their releases depend on an unrelated #1742 schema decision.
+
+Nigeria =nigeria-1831-people-last7days-shape.vOHHiRIG/= root-verified seal =177905c46d93caeab2962153a6901fc464d5496e83133ef80a9c2179d9aeec21=.
+Exact =a43bd293cb92ad963004c7d7b80056d905d07045= complement to pre-existing both-route farm-only witness. An actual initialized no-stage Repo with five invented rosters and an invented Sample merge verifies 10x8 private producer shape and real canonical key and dtype conversion. Narrow W1 PP + W5 PP returns two W1 people and leaves the same-key wider artifact's bytes/inode. Warm frame exactly equal after disabling all five inputs, no producer/guard. W1/2 job-hour rules, W3/4 direct hours and W5 PH/Fishing, retained five working-age-zero rows and missing/duplicate pid exclusions observed. No native or cross-node claim.
+#1831 remains OPEN exact additive readback at =tracker-1831-nigeria-people-release-gate.*= seal =c185741b28d4f6a37dcf1b3ec08e0429bfc4e288e06d74092516d36d262114a6=; use pointer in root packet.
+
+Malawi =malawi-1045-crop-month-authority.ivJoxwzL/= seal =77d75d1010d9ac03a27db4fe866b259e483c9f978edbf71be113df3624ad6530=.
+Exact IHS6 v01 and held-version IHPS v01 public cards list unlabeled numeric 13 separate from system missing in rainy end month G12b, 2,432 and 346 release-file occurrences, not retained sample counts. The checked public joint form p.24/57 only lists calendar codes 1--12. P06 production end and G planting use different own fields. Earlier 2019 v06 Panel card separately lists 96 =a= entries, not equivalence. Do not claim the coded 13 is malformed, unfinished, or a documented sentinel.
+The exact modern producer in two generated controls retains both records with blank month and no receipt under either strict setting, a true zero harvest amount, eight positive P end months, and existing Refresh exclusion. A control's overly strict initial roundtrip index string storage assertion is retained; corrected row-key and typed-month roundtrip passes. No raw rows or native incidence claimed.
+Optional single =Malawi/_/CONTENTS.org= child =55e17fe45ce6e9ad07177d66fc46c0455c396f2d= tree =82fcccecc9a10655c482f4be49e7ca49d1b706b5= over =661d8826=. No parser change; 61 equal sample cache keys. Independently recovered note bundle SHA =e0071446057371e9dad706079744bed7bb4feaeaa87c80092d99aa1516419c70=.
+#1045 stays OPEN after exact additive readback, nested seal =94cf0f4cdb4f1a0652ae54b1217182c308579c9d0419203c2570342519d0d59e=. The actionable independent next checks are the source-authorized historical Malawi month roles and the broad-vs-current Malawi/YAML transport boundary. On actual approved #1924 merge verify receipt and exact closeout matrix. Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
