@@ -2500,6 +2500,31 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 06:39 UTC -- exact closeout map, Nigeria V6 localization, Uganda option
+
+#1924 still OPEN/CLEAN on exact =ca70c415= / =881d9bb0=, no merge or changed approval. The current closeout map verifies all 79 paths and the two full post-landing dispositions (#1923, #1840) versus five partial scope updates (#1045, #1696, #1710, #833, #1281). No issue writes or closures before the actual approved same-tree landing.
+Rechecked 148 repository-wide open IDs/titles, identical to previous inventory. Scope-specific canaries confirm old Uganda Preferred map and W05 shocks, no Burkina SOURCE addition to the ready batch, no Niger S05 path diff, and no DVC pointer or workflow changes.
+Nigeria W1 education executable AST and parsed wave YAML are unchanged by the #1281 annotations. =isa-1924-closeout-matrix-current.2xHfp6kd/= seal =669db1c143ce45445e9f7a3ba22fb3844171b003e138c7cccdabfde4db75177e=.
+
+Exact Nigeria V6 single native launch ended with fixed carrier/actor refusal 75 at 307.8 seconds, not the 390-second watchdog.
+All five Date and all five Sample children entered, ten aliases and 21 Sample roles accounted, and the real Sample join and private cleanup completed. No guard denial or typed result; all 21 source stats still matched.
+After cleanup there were zero audited driver source reads, including the two selected own-W5 oracle projections. Prior failure is somewhere before those projection opens, not a proven specific assertion, product defect or timing issue. No raw open during review, no reuse or retry on spent stage.
+=nigeria-1925-v6-native-terminal.Gut3suEu/= seal =1263a77e3e4304dc078606c8b8c5136246460176390392ae4884daa1ff91d5e3=; its oracle-addendum seal =fd38cd235c59c14690ac0c13b9770e3c6582f8fe606412cecdb4f5fc6d468752=.
+V7 specialist generated micro qualification has 26 successful count-free/fixed-phrase relay controls while preserving measurement AST (except phase markers), watchdog and custody.
+=nigeria-1925-v7-stage-relay.Xmdtfl0v/= seal =c2b7729245d6246286a9194304ead4efb63d09b52a301d304039ee746f78c2d3=. Exact no-GO stage =/local/job42516394/nigeria-1925-stage-relay-v7.aiQuddJT=, inactive proposal SHA =04f6d1598d0a82f1fd841d108035314ba391250391b40512f0aa9083b69490dc=. No further native grant or run.
+
+Updated #1925 body only, including final corrected factual statement that the ten children entered and real Sample join/cleanup completed. Records ordinary CI success, 137 and 63 exact local composition checks, and why Nigeria strict native parity is still not verified. Verified unchanged head/base/draft/status checks. No new CI.
+=isa-1925-current-evidence-correction.yPaEiRzs/= seal =f48c1b704fd9dd0a1c894498cc2ddfd4be1a14e257acf96a012f2d27a303d745=, superseding wording in =isa-1925-current-evidence-body.I99uFbwA/=.
+
+Uganda #1710 optional exact transplant =520e087fadcae3b78e23c1412a61703bd7087a70= tree =1317424b151f97d7036f1eaa134df9ed72863b98= privately rests on =3cf4c5fb=. Its patch matches the old four reviewed paths byte-for-byte. All 40 generated focused cases passed and the exact bundle independently restored.
+=uganda-1710-current-optional-transport.ToKRcH9f/= seal =5babab82527b44ef70dc1ef74cb18829630c61c1d5641562822982f3da621bbc=; bundle SHA =e8bd73c3b2f3b0fea7bff75a6de05be0ec13ec8d7fd353d5102809ce1240b717=.
+Old-map-equivalent optional endpoints now change assets and shocks framework/Country and both 8/8 Wave key sets. Current map-only addition changes the Uganda Country/Wave keys for both tables, with neither framework key moving. That is fingerprint fan-out, not proof of changed shocks output.
+Keep this outside the ready and normal combined release until separately scoped exact private asset-reference ownership and installed Windows verification. No shocks re-pin, stored private value or native pass claimed.
+
+No merge/closure, provider, hosted run, additional native attempt, or Malawi policy ruling. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
