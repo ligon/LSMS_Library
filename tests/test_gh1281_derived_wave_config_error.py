@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 import pytest
 
 import lsms_library as ll
+from lsms_library import currency
 from lsms_library.country import LegacyFallbackWarning
 from lsms_library.local_tools import (read_parquet_cache_hash,
                                       read_parquet_cache_waves, to_parquet)
@@ -57,13 +58,17 @@ def fixture_root(tmp_path, monkeypatch):
     for key in ('LSMS_NO_CACHE', 'LSMS_GRAIN_STRICT', 'LSMS_READ_STRICT',
                 'LSMS_QUANTITY_STRICT'):
         monkeypatch.delenv(key, raising=False)
-    countries_root.cache_clear()
-    data_root.cache_clear()
+    # Stock Feature currency presentation can cache the temporary
+    # Ethiopia/Tanzania schemes by name. Restore those dependent caches too.
+    caches = (countries_root, data_root, currency._load_country_scheme,
+              currency._monetary_columns, currency._all_monetary_columns)
+    for cache in caches:
+        cache.cache_clear()
     try:
         yield tmp_path
     finally:
-        countries_root.cache_clear()
-        data_root.cache_clear()
+        for cache in caches:
+            cache.cache_clear()
 
 
 def _fixtures(root, mode):
