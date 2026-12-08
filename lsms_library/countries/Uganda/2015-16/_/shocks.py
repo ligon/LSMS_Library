@@ -13,6 +13,7 @@ one ``hh`` refuse, and a key neither cover records keeps that key with a warning
 On all 2,622 households both covers hold, ``AGSEC1``'s ``HHID`` and interview date
 equal ``gsec1``'s wherever both are recorded.
 """
+from lsms_library.datetime_parse import parse_datetime, wave_datetime_audit
 from lsms_library.local_tools import to_parquet, get_dataframe
 
 from calendar import month
@@ -44,7 +45,15 @@ date = date[date.set_index('hh').index.isin(df.set_index('HHID').index)]
 
 
 #calculate shock onset 
-df['h16q02a'] = pd.to_datetime(df.h16q02a, format='%B').dt.month
+# Keep the cooked shock-month admission and leave cover-month assembly alone.
+# Unlike the public cover-date parser, this operand must not fill any month.
+legacy_month = pd.to_datetime(df.h16q02a, format='%B').dt.month
+shock_month = parse_datetime(
+    legacy_month, calendar='gregorian', kind='month', country='Uganda',
+    wave='2015-16', table='shocks', column='h16q02a')
+if not shock_month.values.equals(legacy_month.astype('Int64')):
+    raise ValueError('Uganda 2015-16 shock month disagrees with the recorded month')
+df['h16q02a'] = shock_month.values.astype(legacy_month.dtype)
 
 df['start_date'] = pd.to_datetime(df.rename(columns={'h16q2y': 'year', 'h16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
@@ -88,4 +97,5 @@ shocks = shocks.astype({'Shock': 'category',
 shocks.insert(1, 't', '2015-16')
 shocks = shocks.set_index(['i','t','Shock'])
 
-to_parquet(shocks, 'shocks.parquet')
+to_parquet(shocks, 'shocks.parquet',
+           datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2015-16'))

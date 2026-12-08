@@ -4381,3 +4381,97 @@ Ask INS for the deployed questionnaire revision(s) and the checklist/detail-to-l
 The separate [[https://datacatalog.ihsn.org/catalog/12263/data-dictionary/F29?file_name=s16a_me_ner2021][released s16a parcel roster]] asks about manure and NPK quantities at the parcel level.
 Representing those observations is a separate question (GH #1696).
 It does not justify splitting any s16b household amount among parcels.
+
+* 2026-12-06 -- Assets distinguish surveyed items from value buckets (GH #1710)
+
+The [[https://github.com/ligon/LSMS_Library/issues/1710#issuecomment-7323198308][December 1 ruling]] keeps the default =assets()= at item grain and makes the old coarse labels available through =assets(labels='Aggregate')= on both Country and Feature.
+In Aggregate only =Value= is added within the full key.
+A group with all values missing remains missing, and an actual zero remains zero.
+=Quantity=, =Age= and =Purchase Price= remain item-level measurements and are not returned as attributes of the aggregate.
+Niger's ECVMA occurrences read current value from Section 07 question 06 and purchase price from question 05, and the EHCVM occurrences read current value from Section 12 question 09 and purchase price from question 08.
+
+** Own cards, not a common set of numeric codes
+
+#+name: tab:niger-asset-item-cards
+| Wave    | Registered release              | Item field | Card codes | Retained raw rows | Old duplicate groups |
+|---------+---------------------------------+------------+------------+-------------------+----------------------|
+| 2011-12 | NER_2011_ECVMA_v01_M             | ms07q01    |         33 |            19,506 |                1,890 |
+| 2014-15 | NER_2014_ECVMA-II_v02_M          | MS07Q01    |         34 |            17,267 |                1,374 |
+| 2018-19 | NER_2018_EHCVM_v02_M             | s12q01     |         45 |            26,566 |                  565 |
+| 2021-22 | NER_2021_EHCVM-2_v01_M           | s12q01     |         45 |            31,139 |                  655 |
+
+These are counts from the separate exact-header and aggregate co-report receipts at =76b0a181d=, not a candidate replay of native data.
+Every retained raw household/code key in the four receipts is complete and unique.
+The 2014-15 native key includes =EXTENSION=, and a split-off remains a different household under GH #679.
+The 2011-12 card leaves code 166 unlabelled, but 259 retained rows report it.
+It is =Unlabelled Asset (2011-12 Code 166)= at Preferred and =Other= at Aggregate.
+The next wave labels code 166 =Bicyclette=, which does not establish the earlier code's meaning.
+The 2021-22 evidence is from the held v01 release, not the current catalog's v02.
+
+** Preferred and Aggregate decisions
+
+The country =harmonize_assets= table covers 100 exact source labels across the four cards and code 166, with 71 Preferred labels.
+Every own card has distinct Preferred labels for all of its own codes, and every source label has exactly its previous effective coarse target in Aggregate.
+Different wave labels are joined only where they express the same item, such as =Armchair=/=Fauteuil=, =Bed and mattress=/=Lit + Matelas=, and the dining sets that specify a table and chairs.
+The two French =Salon= variants specify the same armchairs and coffee table, so they share a name, but the less specific English =Living room set= is kept separate.
+A combined bed and mattress is not a simple bed, and the dining set is not a standalone table or chair.
+
+ECVMA separately lists the gas hotplate and gas cooker.
+The EHCVM card distinguishes the gas-or-electric cooker, the gas-or-electric hotplate, the microwave-or-electric oven and the improved stove.
+Each of those responses remains its own item rather than an inference about a fuel or component.
+EHCVM codes 31, 32 and 39 report a still camera, a camcorder and a video camera respectively.
+All three pairs are co-reported in the 2021-22 receipt, so the two video labels cannot be collapsed as translations.
+The receipts also distinguish a tablet from a computer.
+Do not apply a card's qualifier to another card that does not record it, as with a pedestal fan versus a fan and a portable air conditioner versus an air conditioner or a split system.
+Keep =Refrigerator / Freezer= separate from the EHCVM refrigerator and from the EHCVM freezer.
+Similarly, an English tape player is not necessarily the French video recorder, and the private car, personal car and excluded-use/company-car responses are retained as printed distinctions.
+
+The map and documentation edit does not change any raw source declaration or an identifier rule.
+On invented data the public APIs preserve the default rows, order, household keys and payload, and recover the old coarse Value totals.
+An independent native API replay remains separate, and the warning continues to apply while its other countries are unverified.
+
+** Evidence and cache footprint
+
+- Own item cards :: =assets-1710-niger-four-wave-codebook-seal.json=, SHA-256 =4614e75ab8c22344f39e0d125f42d120a3c86f92a1631e622701bcd00ed81283=.
+- Aggregate co-reports :: =assets-1710-niger-four-wave-native-cooccurrence.json=, SHA-256 =50a19e7f57764176022eb6afe9e4d7b7ed51ed460e9b03abb19dbffb30674c66=.
+- Metadata-only comparison :: 25 of 556 country/table and 100 of 2,323 wave/table hash slots changed, all Niger with 25 per wave.
+  No shared build-transform fingerprint (0 of 42) or framework-import fingerprint (0 of 38) changed.
+  The shared Org table and every other country's Org mapping are unchanged.
+
+* 2026-12-06 -- EHCVM parcel inputs beside household inputs (GH #1696)
+
+The Dec 1/2 rulings add the own 2018-19 and 2021-22 s16a observations to =plot_inputs= without allocating or matching any household quantity to a parcel.
+All prior inputs, including the independent ECVMA 2011-12 rainy 2C and dry 3C slots and the 2014-15 EXTENSION key, now have =plot_id= =Farm-level=.
+The existing household presentation of use quantities, purchase, gift, units, seed crops and =input_obs= is unchanged.
+The parcel identifier is =s16aq02_s16aq03= inside the same =E_= household key as =plot_features= and comes from the same source file.
+The earlier statement that parcel observations were "a separate question" is the preceding checkpoint, not a second allocation rule.
+
+=Manure?= (Q22), =Inorganic Fertilizer?= (Q27) and =Phytosanitary products?= (Q30) carry explicit Yes/No as optional =Applied= with no amount and =u= =Unknown=.
+The Q24, Q29 and Q31 amounts are separate from the use answers and from each other.
+A recorded zero is retained, a missing amount with a unit does not create a row, and an amount without its own unit serves =Unknown=.
+The parcel rows do not infer household gift or purchase from principal acquisition mode Q23.
+Household refuse Q25-26 and application counts are not projected.
+The code 6 catch-all and corresponding parcel amount retain Niger's existing =DAP= convention without changing its nominal nitrogen basis.
+For parcel rates specify =on='plot'= and do not mix =Farm-level= with the plots.
+
+** Own cards and reported uncertainty
+
+- 2018-19 Q24b :: 100, 50 and 25 kg are explicit on the three manure sack labels.
+  Q29's generic sack has no stated mass.
+- 2021-22 Q24a and Q24b :: Both own passage forms, PDF p. 72, prescribe 98 for unknown manure quantity under corralling.
+  The held-mask receipt finds 284 such quantities, all with Q22 Yes and a blank unit.
+  Those records retain the use answer only.
+  The sack size labels in this Q24b card carry no stated kg, and no Burkina amount rule is applied.
+- 2021-22 Q29 :: Each own inorganic amount/unit slot has explicitly labelled 5, 10, 25 and 50-kg sacks.
+  The wording of one section does not supply a mass to a sack in another.
+- Both s16b cards :: The 50/100-kg sacks were already explicitly recorded and mapped for used, gifted and purchased units.
+  No new household factors or unit labels are introduced.
+  Sacks without stated mass, carts and baskets do not acquire an invented factor.
+
+The own-card receipt and the exact scalar check distinguish pandas object containers from Stata storage.
+The two phosphate amount fields are Stata int8 and 2021-22's fungicide amount is int16.
+Their integer observations, including recorded zeros, need no text parser.
+The independently sealed slot census, before native key admission, counts 20,052 / 17,187 explicit answers and 10,161 / 6,333 quantitative slots (5,103 / 3,194 zeros).
+The 2021-22 quantities exclude the 284 unknown manure amounts.
+The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
+The author's tests use invented records and do not establish served counts or native plot linkage.

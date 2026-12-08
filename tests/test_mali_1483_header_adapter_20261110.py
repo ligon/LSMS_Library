@@ -479,19 +479,19 @@ def test_public_missing_unit_empty_and_collision_controls(adapter):
 
 @pytest.mark.parametrize('wave,year', [('2018-19', '2018'), ('2021-22', '2021')])
 @pytest.mark.parametrize('duplicate', [False, True])
-def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before_write(adapter, wave, year, duplicate):
+def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adapter, wave, year, duplicate):
     module, formatters = adapter
     raw = public_native(wave)
     if duplicate:
         raw = pd.concat([raw.iloc[[0]], raw.iloc[[0]]], ignore_index=True)
     reads, writes = [], []
-    # GH #1696: 2018-19 also reads its own s16a parcel module (decoded) and
-    # appends parcel rows; invented stand-ins keep this control provider-free.
+    # GH #1696: each wave reads its own s16a after the s16b adapter. This
+    # control isolates the household producer and its refusal-before-write.
     parcel_source, parcel_rows, parcel_reads = object(), object(), []
 
     def getter(path, *, convert_categoricals):
-        if wave == '2018-19' and path == '../Data/s16a_me_mli2018.dta':
-            assert convert_categoricals is True
+        if path == '../Data/s16a_me_mli' + year + '.dta':
+            assert convert_categoricals is (wave == '2018-19')
             parcel_reads.append(path)
             return parcel_source
         assert path == '../Data/s16b_me_mli' + year + '.dta'
@@ -504,7 +504,7 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         writes.append(frame.copy(deep=True))
 
     def parcels(source):
-        assert source is parcel_source and wave == '2018-19'
+        assert source is parcel_source
         return parcel_rows
 
     def combine(household, got_parcels):
@@ -514,7 +514,8 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
     path = COUNTRY / wave / '_/plot_inputs.py'
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
-        'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_plot_inputs_with_parcels': combine})
+        'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_2021_parcel_inputs': parcels,
+        'ehcvm_plot_inputs_with_parcels': combine})
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
@@ -525,9 +526,8 @@ def test_actual_driver_extraction_uses_one_numeric_own_source_and_refuses_before
         expected = module.s16b_plot_inputs_for_wave(raw, wave, household_id=formatters[wave])
         pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
         assert writes[0].attrs == expected.attrs
-    # s16b refuses a repeated key before s16a is read; otherwise 2018-19 reads it once.
-    assert parcel_reads == (['../Data/s16a_me_mli2018.dta']
-                            if wave == '2018-19' and not duplicate else [])
+    # s16b refuses a repeated key before s16a is read; otherwise read it once.
+    assert parcel_reads == (['../Data/s16a_me_mli' + year + '.dta'] if not duplicate else [])
     assert reads == ['../Data/s16b_me_mli' + year + '.dta']
 
 

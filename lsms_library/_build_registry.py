@@ -363,7 +363,8 @@ _EXCLUDED_CALLABLES = frozenset({
     #     ``spec_source_vars``) would recurse into them and fold the parser into
     #     EVERY table, so a parser edit would re-warm the corpus (decision 1,
     #     #1045).  Pinned by tests/test_gh1045_parse_datetime.py, which also
-    #     pins that every table using a spec or a script call is on the list.
+    #     checks calls against the public table list or the exact explicit
+    #     internal month consumer.
     "lsms_library.datetime_parse.parse_datetime",
     "lsms_library.datetime_parse.assign_datetime",
     "lsms_library.datetime_parse.spec_source_vars",
@@ -468,6 +469,7 @@ def clear_caches() -> None:
     _module_classes.cache_clear()
     build_transforms_fingerprint.cache_clear()
     framework_imports_fingerprint.cache_clear()
+    explicit_build_dependency_fingerprint.cache_clear()
 
 
 def _import_map(fn) -> dict:
@@ -653,6 +655,20 @@ def build_transforms_fingerprint(table: str | None = None) -> str:
         if table is not None and tables and table not in tables:
             continue
         parts += _closure_parts(fn, seen)
+    return hashlib.sha256("\x1f".join(sorted(set(parts))).encode()).hexdigest()
+
+
+@functools.lru_cache(maxsize=None)
+def explicit_build_dependency_fingerprint(fn: Callable) -> str:
+    """Hash an explicitly selected build root and its ordinary closure.
+
+    The selection is the caller's scope, not a global table tag. In
+    particular, a root excluded from incidental recursion can be selected
+    here without lifting that exclusion for its other callers.
+    """
+    parts = _closure_parts(fn, set())
+    if not parts or parts[0].partition("=")[2].startswith("<unsourced "):
+        raise TypeError("Explicit build dependency must be a source-backed callable")
     return hashlib.sha256("\x1f".join(sorted(set(parts))).encode()).hexdigest()
 
 

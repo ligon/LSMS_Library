@@ -357,8 +357,10 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
 
     def read(path, **kwargs):
         calls.append(('read', path, kwargs))
-        assert path == '../Data/Panel/s16b_me_bfa2021.dta'
         assert kwargs == {'convert_categoricals': False}
+        if path == '../Data/Panel/s16a_me_bfa2021.dta':
+            return 'invented parcel source'
+        assert path == '../Data/Panel/s16b_me_bfa2021.dta'
         return _source()
 
     def get_map(*, tablename, idxvars, **kwargs):
@@ -382,6 +384,16 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
         calls.append(('serve_labels',))
         return list(units)
 
+    def project_parcels(source, wave):
+        assert source == 'invented parcel source' and wave == '2021-22'
+        calls.append(('project_parcels',))
+        return 'invented parcel result'
+
+    def combine(household, parcels):
+        assert parcels == 'invented parcel result'
+        calls.append(('combine',))
+        return household
+
     # Execute the actual serving wrapper's final call with only injected leaves.
     # No package imports, sys.path changes or source-provider code executes.
     wrapper = COUNTRY / '2021-22' / '_' / 'plot_inputs.py'
@@ -399,7 +411,8 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     namespace = dict(build_s16b_candidate=adapter.build_s16b_candidate,
                      get_dataframe=read, to_parquet=write, get_categorical_mapping=get_map,
                      i=bindings[0]['id_fn'], format_id=bindings[1],
-                     served_unit_labels=served_labels)
+                     served_unit_labels=served_labels, ehcvm_s16a_plot_inputs=project_parcels,
+                     ehcvm_plot_inputs_with_parcels=combine)
     exec(compile(ast.Module(body=[writer, call], type_ignores=[]), str(wrapper), 'exec'), namespace)
     got = writes[0]
     assert len(writes) == 1
@@ -408,7 +421,8 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     assert got['Quantity_purchased'].isna().tolist() == [False, False, True, False]
     assert got['Quantity_purchased'].iloc[0] == 111.
     assert got['s16bq09c'].iloc[0] == 11100
-    assert [x[0] for x in calls] == ['map'] * 10 + ['read', 'serve_labels', 'serve_labels', 'write']
+    assert [x[0] for x in calls] == ['map'] * 10 + [
+        'read', 'serve_labels', 'serve_labels', 'read', 'project_parcels', 'combine', 'write']
     writes.clear()
     with pytest.raises(adapter.S16b2021Error, match='duplicate native'):
         adapter.build_s16b_candidate(

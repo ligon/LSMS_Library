@@ -82,16 +82,17 @@ shocks:
 
 individual_education:
     # GH #171: highest education level completed per household member.
-    # Post-harvest section 2 (sect2a_harvestw1) records s2aq9 ("highest
-    # level completed") only for members who had LEFT school -> low
-    # coverage (~640 rows) in W1.  Raw labels mapped onto the canonical
-    # ordinal vocabulary via the row-additive harmonize_education table
-    # (global base + Nigeria delta in _/categorical_mapping.org).
+    # Post-harvest section 2A (sect2a_harvestw1) records highest level
+    # completed in s2aq9, not highest qualification attained (s2aq10).
+    # Of 643 attainment answers, 274 are on rows labelled YES to presently
+    # in school, and 158 are on rows labelled NO to new household membership.
+    # These are export counts, not printed skip rules (GH #1281).
+    # harmonize_education maps the labels (global base + Nigeria delta).
     # GH #1713 (ruling @ligon 2026-11-13, "Wire W1/W2 PP + verdicts"): the
     # POST-PLANTING round fields its own full Section 2 (sect2_plantingw1,
     # 23,321 members; s2q7 "highest educational level completed" on 17,116),
-    # served under its own t = 2010Q3.  Distinct series, never pooled with
-    # the PH new-member block.
+    # served under its own t = 2010Q3. It is never pooled with the PH series.
+    # This YAML binding takes precedence over the legacy PH-only script.
     file:
         - Post Harvest Wave 1/Household/sect2a_harvestw1.dta:
             t: '2011Q1'

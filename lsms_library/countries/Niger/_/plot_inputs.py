@@ -1,10 +1,11 @@
 """Concatenate wave-level plot_inputs for Niger (GAP 2, item-level).
 
 Each wave's ``Niger/<wave>/_/plot_inputs.py`` writes a parquet indexed by
-``(t, i, input, crop, u, input_obs)`` with the reported per-input columns.  This
+``(t, i, plot_id, input, crop, u, input_obs)`` with the reported per-input columns. This
 script concatenates the four waves (2011-12, 2014-15, 2018-19, 2021-22),
-each of which has a household agricultural-input roster.  ``v`` is NOT
-baked in -- the framework joins it from ``sample()`` at API time.
+each of which has a ``Farm-level`` household agricultural-input roster.
+The EHCVM waves also have separate s16a parcel records (GH #1696).
+``v`` is NOT baked in -- the framework joins it from ``sample()`` at API time.
 
 As in the crop_production / plot_features siblings, this does NOT apply
 ``id_walk`` here; the framework runs it in ``_finalize_result`` on every

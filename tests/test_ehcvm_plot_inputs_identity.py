@@ -118,6 +118,17 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
         return out
 
     def source(filename, convert_categoricals=True, **kwargs):
+        if country == 'Niger' and Path(filename).name in {
+            's16a_me_ner2018.dta', 's16a_me_ner2021.dta',
+        }:
+            # This older guard exercises s16b only. An empty parcel supply
+            # puts no additional rows through the new independent branch.
+            assert convert_categoricals is False
+            from niger import _PARCEL_AMOUNTS, _PARCEL_USES
+            cols = ['grappe', 'menage', 's16aq02', 's16aq03', *_PARCEL_USES]
+            cols.extend(c for amount, (unit, _) in _PARCEL_AMOUNTS.items()
+                        for c in (amount, unit))
+            return pd.DataFrame(columns=cols)
         assert Path(filename).name == Path(case['source']).name
         return (labelled if convert_categoricals else numeric).copy()
 
@@ -247,6 +258,8 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
             raw['grappe'], raw['menage'], ic, qty, purchased, qpur, gift, qgift, keep) if k)
 
     api = built(country)
+    if country == 'Niger':
+        api = api.xs('Farm-level', level='plot_id')
     api = api.loc[api.index.get_level_values('t') == wave].reset_index()
     assert len(api) == SERVED[(country, wave)] == sum(expected.values())
     got = collections.Counter(

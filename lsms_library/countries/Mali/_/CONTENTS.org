@@ -4655,3 +4655,57 @@ The optional =2018-19= selector can rename different Preferred items to the same
 Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
 The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
 This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.
+
+* 2026-12-06 -- plot_inputs: own 2021-22 s16a parcel blocks (GH #1696)
+
+Mali 2021-22 uses its own v01 cards for 16A.22/24, 16A.27/29 and 16A.30/31.
+The source is read with numeric codes because the answer and unit labels carry numeric prefixes and Q24a has a partial value-label card.
+In the two exact household questionnaires (catalog 6275, PDF pages 76-77), =98= on Q24a means the manure quantity is unknown.
+It contributes no amount row, even when Q24b records a unit, and does not suppress the independent =Manure?= Yes.
+Q23 is principal acquisition mode and is not served as a purchase, quantity or gift.
+Recorded zeros in Q29 and Q31 remain zeros, and no Burkina missing code is applied.
+
+Q24b distinguishes =Gros sac=, =Sac moyen= and =Petit sac= without stating a weight.
+It identifies =Camion benne= at code 9 and =Autre= at code 10.
+Neither these bags nor Q29's generic =Sac= get a kilogram factor.
+This differs from the independently sized 2018-19 Q24b bags.
+Each Q31 type uses its own unit field, even though the four unit cards use the same menu.
+
+Each s16a parcel keeps its raw =EHCVM21_= household ID and the ={s16aq02}_{s16aq03}= plot key used by =plot_features=.
+The normal framework ID walk can map only approved panel household links back to the earlier wave's household key.
+The s16b household rows still use =Farm-level= and retain their own native use, gift and purchase answers.
+They are neither summed with nor allocated to s16a parcels.
+=Applied= remains required for Mali, and the literal DAP catch-all retains the documented 0.18 modelling choice.
+The 2018-19 writer and default =fertilizer_rate(on='parcel')= route are unchanged.
+
+The held-release aggregate receipts count 6,638 complete distinct parcels and 3,286 placeholders.
+The release marginals predict 19,914 use answers and 22,881 measurable amounts, including 13,125 recorded zeros.
+These are expectations for the native replay, not measurements of this implementation.
+The source-free verification uses invented records and does not authenticate a candidate native build.
+See =.coder/ledger/1696-mali-2021-parcel-inputs.md=.
+
+
+* 2026-12-07 -- Assets preserve questionnaire items in Preferred (GH #1710)
+
+The stock =assets= declarations cover EHCVM 2018-19 and 2021-22 only.
+The older EAC-I 2014-15 and 2017-18 waves have no stock =assets= declaration.
+In both EHCVM waves the household is =(grappe, menage)= without =vague=,
+and the item ID is =s12q01=.
+The earlier note that EHCVM IDs "stay bare" does not describe the 2021-22 wave after GH #1494.
+The =EHCVM21_= namespace and the existing approved panel links are unchanged.
+
+The two wave cards each name 45 items.
+Their union has 47 source labels, including the different wording of code 25 and code 30 in the two releases.
+The 2021-22 split-system air conditioner is described as portable, and the later bicycle category also names racing bicycles.
+Neither is made synonymous with its earlier same-code label.
+Compound native items such as the living-room set and the gas-or-electric hotplate keep their stated scope.
+
+The default =assets()= uses the item-level Preferred labels.
+It does not combine reported items and retains =Quantity=, =Age=, =Value= and =Purchase Price=.
+Ask for =assets(labels='Aggregate')= to use the old broad buckets with =Value= as the only additive measure.
+An unreported value contributes no operand, and an observed zero remains zero.
+
+The sealed stock baseline found 1,043 and 1,161 repeated household/Preferred keys in 2018-19 and 2021-22, respectively,
+but no repeated native household/item keys among eligible reports.
+Both item cards and the public label paths were exercised on invented pre-finalize rows for this change.
+This is not a native replay or an assessment of survey coverage beyond the two declared waves.

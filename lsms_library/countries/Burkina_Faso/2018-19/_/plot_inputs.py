@@ -5,7 +5,7 @@ niger``): helpers inlined; the input / unit / seed-crop maps read from
 Burkina's own categorical_mapping.org (harmonize_input, u,
 harmonize_seed_crop — copied from Niger).
 
-Single source file: s16b_me_bfa2018.dta — the household agricultural-input
+Household source: s16b_me_bfa2018.dta — the household agricultural-input
 roster, one row per input-type the household was asked about.  Columns:
   s16bq01   input type (organic / inorganic fert / phyto / seeds-by-crop)
   s16bq02   USED this input? (1=Oui) — application gate (all Oui in 2018)
@@ -20,7 +20,8 @@ The EHCVM roster has NO crop column — the seed's crop is embedded in the
 input-type label ('Semences de petit mil'), resolved to the harmonize_food
 crop label via harmonize_seed_crop.  Non-seed input rows carry the CROP_NA
 sentinel.  i = EHCVM composite via burkina_faso.ehcvm_i (reconciles 100%
-with sample()).  No plot column; grain is (t, i, input, crop, u).
+with sample()). The s16b grain has no parcel; the combined table stamps it
+Farm-level and adds own reported s16a parcel rows (GH #1696).
 """
 import sys
 
@@ -30,7 +31,8 @@ import pandas as pd
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                        get_categorical_mapping)
-from burkina_faso import ehcvm_i
+from burkina_faso import (ehcvm_i, ehcvm_s16a_plot_inputs,
+                          ehcvm_plot_inputs_with_parcels)
 
 
 # Sentinel for the `crop` index level on input rows that are NOT
@@ -153,4 +155,6 @@ assert dups.empty, (
     f"Burkina_Faso plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
-to_parquet(df, 'plot_inputs.parquet')
+parcel_source = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
+parcels = ehcvm_s16a_plot_inputs(parcel_source, '2018-19')
+to_parquet(ehcvm_plot_inputs_with_parcels(df, parcels), 'plot_inputs.parquet')

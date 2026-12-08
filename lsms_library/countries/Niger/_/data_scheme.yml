@@ -306,11 +306,10 @@ Data Scheme:
     # only: seed_kg / nitrogen_kg / inorganic_fertilizer any-use flags /
     # fertilizer totals are TRANSFORMATIONS over these rows, never columns.
     #
-    # GRAIN NOTE: this table serves the HOUSEHOLD x input rosters
-    # (ECVMA additionally x crop), not a plot x input table. The separate
-    # EHCVM s16a parcel source has some fertilizer responses (GH #1696);
-    # they are not supplied by these rosters. Do not allocate s16b amounts
-    # to plots by area. There is no `plot_id` in the Country table index.
+    # GRAIN: every pre-existing household input row has plot_id=Farm-level.
+    # EHCVM adds separate s16a answers and amounts on {field}_{parcel}, the
+    # plot_features key (GH #1696). Never sum both grains or allocate the
+    # household totals to parcels. Only use rows carry an Applied answer.
     #
     # All four waves have a household input roster (script-path):
     #   2011-12 ecvmaas2c_p1   (hid, crop, input)  qty/unit + purchased
@@ -332,7 +331,7 @@ Data Scheme:
     # used to be the French 'Manquant').
     # input_obs preserves ECVMA recorded slots, qualified by source release.
     # EHCVM retains unresolved_observation and its existing native grain.
-    index: (t, i, input, crop, u, input_obs)
+    index: (t, i, plot_id, input, crop, u, input_obs)
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
@@ -351,6 +350,9 @@ Data Scheme:
       optional: true
     Unit_received_as_gift:
       type: str
+      optional: true
+    Applied:
+      type: bool
       optional: true
     materialize: make
 

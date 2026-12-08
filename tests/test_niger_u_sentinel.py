@@ -399,8 +399,7 @@ class TestNoNullUnitIsServed:
     def test_sentinel_counts_are_the_measured_ones(self, table):
         flat = self._serve(table)
         if table == "plot_inputs":
-            oracle = _plot_input_source_oracle()
-            oracle._assert_plot_input_counts(flat, oracle._expected_plot_inputs())
+            _assert_plot_input_grains(flat)
             return
         assert len(flat) == EXPECTED_ROWS[table], (
             f"{COUNTRY}.{table}() has {len(flat)} rows, measured "
@@ -419,8 +418,7 @@ class TestNoNullUnitIsServed:
         got = (flat.assign(_s=flat["u"].astype("string") == SENTINEL)
                    .groupby("t")["_s"].sum().astype(int).to_dict())
         if table == "plot_inputs":
-            oracle = _plot_input_source_oracle()
-            oracle._assert_plot_input_counts(flat, oracle._expected_plot_inputs(), by_wave=True)
+            _assert_plot_input_grains(flat, by_wave=True)
             return
         assert got == EXPECTED_SENTINEL_BY_WAVE[table], (
             f"{COUNTRY}.{table}() sentinel counts by wave are {got}, measured "
@@ -437,3 +435,105 @@ def _plot_input_source_oracle():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _assert_plot_input_grains(flat, *, by_wave=False):
+    # GH #1696 adds reported parcels, not an allocation of the established
+    # household roster. Test each grain independently so losses cannot cancel.
+    plot_id = flat["plot_id"]
+    assert plot_id.notna().all(), "plot_inputs lost a household or parcel origin"
+    is_farm = plot_id.eq("Farm-level")
+    oracle = _plot_input_source_oracle()
+    oracle._assert_plot_input_counts(
+        flat.loc[is_farm], oracle._expected_plot_inputs(), by_wave=by_wave)
+    _assert_plot_parcel_counts(
+        flat.loc[~is_farm], _expected_plot_parcel_counts(), by_wave=by_wave)
+
+
+def _expected_plot_parcel_counts(read=None):
+    """Independent own-release slot count, not a production projection."""
+    if read is None:
+        from lsms_library.local_tools import get_dataframe
+
+        def read(wave, name):
+            path = countries_root() / COUNTRY / wave / "Data" / name
+            return get_dataframe(str(path), convert_categoricals=False)
+
+    expected = {}
+    for wave, name in (("2018-19", "s16a_me_ner2018.dta"),
+                       ("2021-22", "s16a_me_ner2021.dta")):
+        src = read(wave, name)
+        # Q22/Q27/Q30 explicit Yes and No are separate unitless observations.
+        use = src[["s16aq22", "s16aq27", "s16aq30"]]
+        assert (use.isna() | use.isin([1, 2])).all(axis=None), "unknown parcel use code"
+        total = unknown = int(use.notna().sum().sum())
+        # Q24a and the eight Q29/Q31 amounts use their own unit, not a
+        # household or neighboring slot. Every nonmissing own unit on
+        # these cards is named. An orphan unit does not create a row.
+        slots = [("s16aq24a", "s16aq24b")]
+        slots += [(f"s16aq{q}{p}1", f"s16aq{q}{p}2") for q in (29, 31) for p in "abcd"]
+        for amount, unit in slots:
+            observed = src[amount].notna()
+            if wave == "2021-22" and amount == "s16aq24a":
+                observed &= ~src[amount].eq(98).fillna(False)  # own corralling code
+            total += int(observed.sum())  # recorded zero is observed
+            unknown += int((observed & src[unit].isna()).sum())
+        expected[wave] = (total, unknown)
+    return expected
+
+
+def _assert_plot_parcel_counts(parcel, expected, *, by_wave=False):
+    def counts(rows):
+        return len(rows), int(rows["u"].eq(SENTINEL).sum())
+
+    if by_wave:
+        got = {wave: counts(rows) for wave, rows in parcel.groupby("t")}
+        assert got == expected, f"{COUNTRY} parcel rows and Unknown units by wave"
+    else:
+        assert counts(parcel) == tuple(map(sum, zip(*expected.values()))), (
+            f"{COUNTRY} parcel rows and Unknown units")
+
+
+def test_plot_parcel_count_oracle_uses_own_slots_and_wave_specific_unknown():
+    calls = []
+
+    def read(wave, name):
+        calls.append((wave, name))
+        src = pd.DataFrame({
+            "s16aq22": [1., 2., None], "s16aq27": [None, None, None],
+            "s16aq30": [None, 1., None], "s16aq24a": [98., 0., None],
+            "s16aq24b": [None, 1., 1.],
+        })
+        for q in (29, 31):
+            for p in "abcd":
+                src[f"s16aq{q}{p}1"] = [None, None, None]
+                src[f"s16aq{q}{p}2"] = [None, None, None]
+        src["s16aq29b1"] = [0., None, 4.]
+        src["s16aq29b2"] = [None, None, 1.]
+        src["s16aq31d1"] = [98., None, None]  # never the Q24a code
+        src["s16aq31d2"] = [1., None, None]
+        return src
+
+    assert _expected_plot_parcel_counts(read) == {"2018-19": (8, 5), "2021-22": (7, 4)}
+    assert calls == [("2018-19", "s16a_me_ner2018.dta"), ("2021-22", "s16a_me_ner2021.dta")]
+
+
+@pytest.mark.parametrize("mutation", [None, "drop-row", "lost-unknown", "wrong-wave"])
+def test_plot_parcel_count_assertions_enforce_totals_and_each_wave(mutation):
+    parcel = pd.DataFrame({
+        "t": ["2018-19", "2018-19", "2021-22"],
+        "u": ["Unknown", "Kg", "Unknown"],
+    })
+    expected = {"2018-19": (2, 1), "2021-22": (1, 1)}
+    if mutation is None:
+        for by_wave in (False, True):
+            _assert_plot_parcel_counts(parcel, expected, by_wave=by_wave)
+        return
+    if mutation == "drop-row":
+        parcel = parcel.iloc[[0, 2]]
+    elif mutation == "lost-unknown":
+        parcel.loc[0, "u"] = "Kg"
+    else:
+        parcel.loc[0, "t"] = "2021-22"
+    with pytest.raises(AssertionError, match="parcel rows and Unknown units"):
+        _assert_plot_parcel_counts(parcel, expected, by_wave=mutation == "wrong-wave")

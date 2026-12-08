@@ -116,6 +116,25 @@ Data Scheme:
     Quantity: float
     Expenditure: float
     materialize: make
+  food_own_gift_7d:
+    # Opt-in W4 only (#1840). Own production and gifts/other consumed over
+    # seven days, not all consumption or the 30-day-last-purchase event.
+    # The physical 2018-19 producer requires both releases when cold.
+    index: (t, i, j, u, s)
+    Quantity: float
+    Quantity_kg:
+      type: float
+      optional: true
+    RecallDays: int
+    ConsumptionSource: str
+    Operand: str
+    QuantityStatus: str
+    UnitStatus: str
+    MetricStatus: str
+    FactorStatus: str
+    TotalStatus: str
+    ItemStatus: str
+
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register
   # them here.  Explicit declarations with a non-canonical index spec
@@ -145,8 +164,8 @@ Data Scheme:
     # the PP quarter (GH #1713, ruling @ligon 2026-11-13); W3-W5 PP do not
     # ask it ("2. EDUCATION ... PH ONLY", W3 PP questionnaire), recorded as
     # correctly-empty verdicts in .coder/coverage/absent_verdicts.csv.  The
-    # PP and PH series are different questions to different members and are
-    # not pooled.  Three W2 PP cells hold a code their value labels do not
+    # PP and PH series are visit-specific and are not pooled.
+    # Three W2 PP cells hold a code their value labels do not
     # define (4, 19, 20): served 'Unknown' (2012-13/_/mapping.py, D4).
     # Quarter t values label logical visits; PH fieldwork can extend
     # beyond calendar Q1.
@@ -155,11 +174,12 @@ Data Scheme:
     # (sect2_harvestw5).  Raw "NN. LEVEL" / cased labels are harmonized
     # onto the canonical ordinal vocabulary via the row-additive
     # harmonize_education table (global base + Nigeria delta in
-    # _/categorical_mapping.org). W1 coverage is low (~640 rows); the
-    # held W2 file has 313 answers from new members aged 5+ who ever
-    # attended school, including 175 current students (CONTENTS.org, #1292).
-    # This contradicts the W2 left-school-only explanation. W1 and the
-    # exact printed W2 skip sequence remain unverified.
+    # _/categorical_mapping.org). The W1 PH export has 643 attainment
+    # answers, including 274 labelled YES to presently being in school and
+    # 158 labelled NO to new household membership (CONTENTS.org, #1281).
+    # W2 PH has 313 answers on rows labelled YES to new membership, age 5+
+    # and ever attended school, including 175 labelled YES to currently
+    # being in school (#1292). These export patterns are not skip rules.
     index: (t, i, pid)
     Educational Attainment: str
 

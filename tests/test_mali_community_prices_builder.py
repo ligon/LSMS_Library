@@ -209,6 +209,43 @@ def test_product_provenance_does_not_leak_to_2014_15(private_route, native, monk
     _equal(country.community_prices(), warm_full)
     assert (calls, path.read_bytes(), path.stat().st_mtime_ns) == before
 
+    # The shared accessor also dispatches #1710's asset label views. Exercise
+    # both views between reads of the real synthetic all-wave Mali cache.
+    asset_waves = ['2011-12']
+    asset_raw = pd.DataFrame(
+        {'Value': [14.0, 26.0], 'Quantity': [2.0, 4.0],
+         'Age': [3.0, 5.0], 'Purchase Price': [17.0, 19.0]},
+        index=pd.MultiIndex.from_tuples(
+            [('2011-12', 'invented', 'Armchair'), ('2011-12', 'invented', 'chair')],
+            names=['t', 'i', 'j']))
+    asset_raw.attrs['id_converted'] = True
+    read = C.Country._read_l2_country_cache
+
+    def supply_asset_rows(self, method, cache, waves):
+        if self.name == 'Niger' and method == 'assets':
+            assert list(waves) == asset_waves
+            return asset_raw.copy(deep=True), None, None
+        return read(self, method, cache, waves)
+
+    monkeypatch.setattr(C.Country, '_read_l2_country_cache', supply_asset_rows)
+    niger = C.Country('Niger')
+    preferred = niger.assets(waves=asset_waves)
+    aggregate = niger.assets(waves=asset_waves, labels='Aggregate')
+    assert preferred.index.get_level_values('j').tolist() == ['Armchair', 'Chair']
+    pd.testing.assert_frame_equal(preferred.reset_index(drop=True),
+                                  asset_raw.reset_index(drop=True),
+                                  check_dtype=False, check_exact=True)
+    assert aggregate.index.get_level_values('j').tolist() == ['Furniture']
+    assert list(aggregate) == ['Value'] and aggregate['Value'].tolist() == [40.0]
+    for labels, expected in [(None, preferred), ('Aggregate', aggregate)]:
+        pooled = Feature('assets')(['Niger'], waves=asset_waves, labels=labels, currency=None)
+        pd.testing.assert_frame_equal(
+            pooled.xs('Niger', level='country').reorder_levels(expected.index.names),
+            expected, check_exact=True)
+
+    _equal(country.community_prices(waves=['2014-15']), warm_old)
+    assert (calls, path.read_bytes(), path.stat().st_mtime_ns) == before
+
 
 @pytest.mark.parametrize('backend', ['dvc', 'make'])
 @pytest.mark.parametrize('waves', UNSUPPORTED)

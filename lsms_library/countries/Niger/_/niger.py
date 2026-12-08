@@ -1257,10 +1257,13 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
             + numeric.astype('Int64').astype('string'))
 
 
+_PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
+
+
 def _finish_plot_inputs(df, t):
     """Common tail for the wave-level plot_inputs scripts: coerce numeric
     columns, guarantee the full schema column set, build the
-    (t, i, input, crop, u, input_obs) index. Mirrors _finish_crop_production.
+    (t, i, plot_id, input, crop, u, input_obs) index.
 
     Drops rows with no input identity (input NA) — a roster placeholder
     line, not a reported input.  The `crop` index level is filled with the
@@ -1275,7 +1278,12 @@ def _finish_plot_inputs(df, t):
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
+    if 'Applied' not in df.columns:
+        df['Applied'] = pd.NA
+    df['Applied'] = df['Applied'].astype('boolean')
     df['t'] = t
+    if 'plot_id' not in df.columns:
+        df['plot_id'] = FARM_LEVEL
     df['input'] = df['input'].astype('string')
     if 'crop' not in df.columns:
         df['crop'] = pd.NA
@@ -1292,11 +1300,136 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = ['t', 'i', 'input', 'crop', 'u', 'input_obs',
-            'Quantity', 'Purchased', 'Quantity_purchased']
-    df = df[[c for c in keep if c in df.columns]]
-    df = df.set_index(['t', 'i', 'input', 'crop', 'u', 'input_obs'])
-    return df
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased', 'Applied']
+    return df[keep].set_index(_PLOT_INPUT_KEYS)
+
+
+# Each input pair reads its own numeric unit field. These menus are shared
+# only where both own cards actually have the same codes (ledger #1696, sec. 3).
+_PARCEL_USES = {'s16aq22': 'Manure?', 's16aq27': 'Inorganic Fertilizer?',
+                's16aq30': 'Phytosanitary products?'}
+_PARCEL_AMOUNTS = {
+    's16aq24a': ('s16aq24b', 'Organic manure'),
+    's16aq29a1': ('s16aq29a2', 'Urea'),
+    's16aq29b1': ('s16aq29b2', 'Phosphate'),
+    's16aq29c1': ('s16aq29c2', 'NPK'),
+    's16aq29d1': ('s16aq29d2', 'DAP'),
+    's16aq31a1': ('s16aq31a2', 'Pesticide'),
+    's16aq31b1': ('s16aq31b2', 'Fungicide'),
+    's16aq31c1': ('s16aq31c2', 'Herbicide'),
+    's16aq31d1': ('s16aq31d2', 'Other phytosanitary'),
+}
+_PARCEL_Q24_CORE = {1: 'Kg', 5: 'Charrette asine', 6: 'Charrette bovine',
+                    7: 'Seau', 8: 'Panier'}
+_PARCEL_Q24_UNIT = {
+    '2018-19': _PARCEL_Q24_CORE | {
+        2: 'Sac de 100 kg', 3: 'Sac de 50 kg', 4: 'Sac (25 Kg)', 9: 'Autre'},
+    '2021-22': _PARCEL_Q24_CORE | {
+        2: 'Gros sac', 3: 'Sac Moyen', 4: 'Petit sac', 9: 'Camion benne', 10: 'Autre'},
+}
+_PARCEL_Q29_UNIT = {
+    '2018-19': {1: 'Kg', 2: 'Tonne', 3: 'Sac', 4: 'Autre'},
+    '2021-22': {1: 'Kg', 2: 'Sac de 5 kg', 3: 'Sac de 10 kg', 4: 'Sac (25 Kg)',
+                5: 'Sac de 50 kg', 6: 'Tiya', 7: 'Tas', 9: 'Autre'},
+}
+_PARCEL_Q31_UNIT = {1: 'Gramme', 2: 'Kg', 3: 'Litre', 4: 'Sachet'}
+
+
+def _parcel_source_numbers(values, context):
+    """Require numeric observations, including integers in object containers."""
+    if (not pd.api.types.is_numeric_dtype(values.dtype)
+            or pd.api.types.is_bool_dtype(values.dtype)):
+        if pd.api.types.infer_dtype(values, skipna=True) not in (
+                'integer', 'floating', 'mixed-integer-float', 'empty'):
+            raise ValueError(f'{context} requires numeric source values')
+    try:
+        numbers = pd.to_numeric(values, errors='raise').astype('Float64')
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f'{context} requires numeric source values') from None
+    if not np.isfinite(numbers.dropna()).all():
+        raise ValueError(f'{context} requires finite source values')
+    return numbers
+
+
+def _parcel_input_quantity(values, wave, field):
+    quantity = _parcel_source_numbers(values, f'Niger plot_inputs {wave} s16a {field}')
+    if wave == '2021-22' and field == 's16aq24a':
+        # Both own questionnaires p. 72: 98 means unknown under corralling.
+        # It affects only this amount, never the independent Q22 answer.
+        quantity = quantity.mask(quantity.eq(98))
+    return quantity
+
+
+def ehcvm_parcel_plot_inputs(src, wave):
+    """Project own s16a records; never use s16b acquisition, area or a reducer."""
+    context = f'Niger plot_inputs {wave} s16a'
+    identities = ['grappe', 'menage', 's16aq02', 's16aq03']
+    columns = identities + list(_PARCEL_USES) + [
+        col for amount, (unit, _) in _PARCEL_AMOUNTS.items() for col in (amount, unit)]
+    if not src.columns.is_unique:
+        raise ValueError(f'{context} repeats a source column')
+    if missing := [column for column in columns if column not in src]:
+        raise ValueError(f'{context} lacks {missing}')
+    src = src.loc[:, columns].reset_index(drop=True)
+
+    answers = {field: _parcel_source_numbers(src[field], f'{context} {field}')
+               for field in _PARCEL_USES}
+    for field, value in answers.items():
+        if (value.notna() & ~value.isin((1, 2))).any():
+            raise ValueError(f'{context} {field} requires own use codes 1/2')
+    quantities = {field: _parcel_input_quantity(src[field], wave, field)
+                  for field in _PARCEL_AMOUNTS}
+    content = pd.DataFrame({**answers, **quantities}).notna().any(axis=1)
+    key = src.loc[content, identities].copy()
+    for field in identities:
+        values = _parcel_source_numbers(key[field], f'{context} {field}')
+        if not (values.notna() & values.gt(0) & values.mod(1).eq(0)).all():
+            raise ValueError(f'{context} {field} requires a positive integer parcel key')
+
+    # The same keys and formatting as plot_features_for_wave, not another
+    # identity inferred from the household roster or from plot area.
+    household = (key[['grappe', 'menage']].apply(i, axis=1).astype('string') if len(key)
+                 else pd.Series(index=key.index, dtype='string'))
+    plot = key['s16aq02'].map(tools.format_id).astype('string') + '_' + (
+        key['s16aq03'].map(tools.format_id).astype('string'))
+    ids = pd.DataFrame({'i': household, 'plot_id': plot})
+    if ids.duplicated().any():
+        raise ValueError(f'{context} repeats a parcel key')
+
+    pieces = []
+    for field, name in _PARCEL_USES.items():
+        answer = answers[field].dropna()
+        pieces.append(ids.loc[answer.index].assign(
+            input=name, Applied=answer.map({1: True, 2: False}).astype('boolean')))
+    for field, (unit, name) in _PARCEL_AMOUNTS.items():
+        quantity = quantities[field].dropna()
+        codes = _parcel_source_numbers(src.loc[quantity.index, unit], f'{context} {unit}')
+        card = (_PARCEL_Q24_UNIT[wave] if unit == 's16aq24b' else
+                _PARCEL_Q29_UNIT[wave] if unit.startswith('s16aq29') else _PARCEL_Q31_UNIT)
+        if (codes.notna() & ~codes.isin(card)).any():
+            raise ValueError(f'{context} {unit} contains a code outside its own unit card')
+        pieces.append(ids.loc[quantity.index].assign(
+            input=name, Quantity=quantity, u=codes.map(card).astype('string')))
+
+    parcels = _finish_plot_inputs(pd.concat(pieces, ignore_index=True), wave)
+    if not parcels.index.is_unique:
+        raise ValueError(f'{context} repeats a parcel/input key')
+    return parcels
+
+
+def ehcvm_plot_inputs_with_parcels(household, parcels):
+    """Append parcel records beside the old household roster, without a join."""
+    if (not household.index.get_level_values('plot_id').isin([FARM_LEVEL]).all()
+            or parcels.index.get_level_values('plot_id').isin([FARM_LEVEL]).any()
+            or household.index.names != parcels.index.names
+            or set(parcels.columns) - set(household.columns)):
+        raise ValueError('Niger plot_inputs cannot combine invalid household or parcel grains')
+    parcels = parcels.reindex(columns=household.columns).astype(household.dtypes.to_dict())
+    combined = pd.concat([household, parcels])
+    if not combined.index.is_unique:
+        raise ValueError('Niger plot_inputs household and parcel rows repeat an input key')
+    combined.attrs = dict(household.attrs)
+    return combined
 
 
 # ---------------------------------------------------------------------------
