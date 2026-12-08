@@ -4152,6 +4152,37 @@ No reply yet regarding the separate LigonLibrary upstream draft for #1226. Do no
 
 -- Sue
 
+** 2026-12-08 15:50 UTC -- cheap documentation route and Ethiopia W5 prototype
+
+Previous coordination =46dc937755381a1b9488fdb97d119b85f78c0295= durable.
+Actual #1928 still =78fa6abc5cb5267f91600df0554b9d52202bfbc2= against =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+Original protected =48076647795/147513363612= remains in the first full suite, started at 14:08:19 UTC.
+No head change, repeat run or merge. Test-only =5209d69234bf36574cc9142bef95dc089e3360c7= remains local for one grouped synchronization after scope of first terminal evidence is known.
+
+East's private =d05fb0923dd1ff6aefd2519474a786d5146443b0= is a docs-only child of the repaired baseline. Its exact synthetic merge =49bb9e3cf36c0e3e983f0c5d1f844aa874b9d286= classifies =docs= by the unmodified immutable policy.
+Only Uganda, Ethiopia and Tanzania CONTENTS files. Six API tests, three Org parses and strict API audit pass, no MkDocs site build because the mounted venv does not have MkDocs/Material/mkdocstrings. No dependency or provider action.
+Bundle packet =isa-three-country-docs-only.WTEnRUVp/= seal =f460d668e8aa1a68d45dadeedabfc7292a42233f0f9ff08b8303c2fc1177973c=.
+Root exact trusted routing and checkout/event policy from protected and repaired are byte-identical on the checked files. 94 standard invented-policy tests pass with mounted Python 3.11 and both exact workflow files projected. =isa-docs-lane-preflight.BU0QfYhU/= seal =d42b187d9ab4a9a9e7dad3b05a08bb26951e133e08f592bb831a38c1ce47b91a=.
+Historical first local replay missed ci.yml and used Rocky's old system python3 inside the workflow's shell. Both corrected in replay without source edits. A future docs PR still runs the ordinary required unit check.
+
+Both three-way composition orders with private later product 8ee produce tree =2094d5870e1d771c1a87d8fb7d8a98e550be44c2= without conflict. Exact Ethiopia W1/W5 and Uganda expenditure notes already ride in 8ee. Only Tanzania's new narrative needs carrying afterward, with a byte-identical one-file patch that classifies docs against the later tree.
+Exact metadata-only comparison of the Tanzanian tail against 8ee moves zero of 559 Country, 2315 Wave, 1336 declared Wave and 45 framework keys (38 registries, 11621 sidecars unchanged, no source payload or native rebuild).
+Order evidence =isa-docs-product-order.b92eTYuZ/= seal =42dfbeeaed474705128e5c06785ff5a4c67f8faaef8b187f867c50133ac3f638=, review seal =85d8fbdf0c1bff1d6ff9627f99427d39c9db92c9655aa54e1d72243b2d30d664=. Tail census =isa-docs-tail-exact-keys.JvU0io5r/= seal =2a0889a7340f298eddafc43e0d6fa6df8f365d8a3b2d0c6aed0b8bf00a214259=.
+Keep the exact executable/Windows candidate untouched pending predecessor validation and deliberate final re-anchor. Tanzania may join at the exact pre-commissioning freeze or follow on docs-only route. Don't open a duplicate three-country PR or publish model commits.
+
+West's private W5-only prototype =210c66d56a1c19ad2acb76c4da212ac253a3046d= (tree =f2dbbeaf5cb78f664ae224125b0a49502b4bd18f= on exact original ready 78fa) uses two W5 paths and the existing optional Experienced/Rank columns.
+Real invented YAML Wave, cold/warm Country and singleton Feature preserve the stock keys, values and dtypes and add exactly three generated Yes cases. A generated W1/W5 request preserves W1 count and no W5 count. Rank-only non-Yes and invalid-effect-only controls remain excluded; duplicate Wave keys and absent operand are rejected. The Wave duplicate guard is before Country id_walk; final-key uniqueness and actual attached v03 encodings remain unproved. No product stack, publication or native work.
+Packet =ethiopia-1917-w5-prototype.BPWLpMjU/= seal =da31b458b720d5041939ba4e0cf09d58867e67d96a8c98f6f4ef577f9dfde7f1=.
+Older indexed public WB2053 v02-labelled W1 Section 8 card lists both hh_s8q01/02. Current live cards identify v03 and cannot authenticate v02 bytes. =ethiopia-1917-w1-public-snapshot.Zidm07Yp/= seal =9c34c46f7b0727e782be2f3f7f5c501d2509932a1dfc73eb243fdc67ec44ebac=.
+Asked maintainer to use only the two held W1/W5 ETH files for offline counts-only #1917 validation, no download, row output or shared cache changes. Await answer, then enforce exact source and final-key plan if affirmative.
+New rehashed archived W5 v03 DDI variable-detail pages 364-365 report the exact published =1. YES= / =2. NO= screen and severity labels =1. 1st Severe=, =2. 2nd Severe=, =3. 3rd Severe=.
+They report 6593 Yes versus 5823 valid ranks, so at least 770 Yes lack a valid rank on the same-file margins. No implication about effect/coping overlap, achieved skip, held Stata bytes or which keys Country omits.
+=ethiopia-1917-w5-ddi-ranks.5RIrEWrh/= public two-field extract seal =d1d7abdd84077cd213112a457460a773b84b0c305c10e6ada81ce7538cba7c35=. #1917 additive OPEN with exact prior body untouched, tracker seal =a3bbcf0cee15fa5bbebd20060451cf9e6a5f44dd93bef190cb659e7b69588bcc=.
+This exposes an under-tested prototype rank branch: the first private patch accepts only numbers, so it must be corrected for the exact documented labelled categorical representations. West is verifying the bounded revision and real generated Stata decoding, no source or stack access. Do not use the earlier prototype as product.
+Still no answer for separate Niger/LigonLibrary upstream draft (#1226), no upstream publication.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
