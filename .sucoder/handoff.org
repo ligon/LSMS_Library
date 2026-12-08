@@ -2978,6 +2978,54 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 09:24 UTC -- scoped Mali and Burkina roster clocks checked
+
+#1924 exact =881d9bb0d07e=/=ca70c41596ff= remains OPEN/CLEAN/unmerged, no fresh approval.
+No new hosted branch, run, protected merge, issue closure or release.
+
+Complete pre-roster grouped private transport from exact #1924 head =ca70c41596ff= to =af27564477ef5051b238bd0dfdbf9c435cd7797e= was independently recovered with end absent at start.
+Both draft heads remain actual ancestors.
+208 commits, 192 net paths. Do not confuse that composition with a single hosted change already tested.
+=isa-current-grouped-release-transport.fdl2tAeB/= seal =f73c70d00b0e2e072e80e39bfc1b134df39682236e79e13cbafadaae1febd45c=, bundle =761af1519cdb34cc275b27c445114680edae7022a5af90cd1a21d1b62706537d=.
+Carry the actual selected release through the normal gate only after predecessor lands.
+
+Mali exact hosted and pre-roster integrated RED were identical via invented Stata and ordinary Wave/Country.
+Public visit-1 parser refused the slash text while stock Country served Ages 17/20 rather than own nominal 18/21.
+Valid naive ISO civil-day result, reported age priority, 2018 DOB truncated French labels, 2021 full labels, and old reported-only controls remain.
+=mali-1045-ehcvm-roster-clock-red.TEBXeGAk/= seal =3554e0c395f1252abfbcd9a6bf23fb48140e85954a4c8d232be4cefd6b420e3d=.
+Exact location increment =ba11185e9f743f7be4f2a6ac0a5a8cbcd32a9a0b= uses own =df_cover= and =df_temp= with two stock public day/Manquant specs.
+Author Wave, Country and singleton Feature checked same exact Age after aligning level layouts.
+=mali-1045-ehcvm-roster-clock-author.MxFX1XhW/= seal =06b8abff00558a12275cd2a7c61e6f85ec0b191e632b7fdfc0da07a7cde53998=.
+
+Burkina exact two stock RED revisions have identical generated Wave outcomes.
+2018 uses one own cover and 2021 uses separate Panel and Cross_Section covers.
+Opposite clean/bad invented clocks with equal raw keys verified the =CS_= override and no component crossover.
+Legacy EMC direct B4 Age, reported age and the separate leaver flag stay outside the clock path.
+=burkina-1045-roster-clock-independent.CuhC0fnr/= seal =b6c33ac8a212e7c77e516cf517479fc233c3155dd5af0b4b6c5eee27b74d923c=.
+Exact local =a55350ece005d0d3e937060b55608b030bde2a89= copies the two released public grammar specs into old =df_cover= slots without changing either file list or per-file override.
+Three invented Wave checks pass, two intended failures and one passing control on parent.
+=burkina-1045-roster-clock-author.iIn97Mhf/= seal =eee3934373e161ffea6b6174fb1432592903faa0096b24cf714fe66481554a30=.
+
+Combined =4baa5431f6b44acdaca73bb6d2dc90dbf8391085= tree =536eb99d37fe545b646d287c2c202499facf6694= atop =af275644= reuses the existing Niger-owned internal Date dependency and requested-only strict context.
+The declaration audit matches subframe, ordered covers, per-file override and exact same public grammar.
+Parser scope is not a new stamp or a claim of per-component raw-file custody.
+No DOB estimator, public clock, timezone or age rule moved.
+Four actual default Country strict controls test cold/warm coverage expansion, retained audits, selected refusal and fresh warm no source opens.
+Exact final 8 passes including both source authors plus two separate explicit Make Wave-only checks.
+Broader product-identical earlier =0bb24499= run had 94 pass, two uncached native skips and one intended-to-correct Mali comparator mismatch.
+Final diff from that pin is only the Feature level-order test correction, which passed on final.
+The direct key census on identical product files is 54/86 Country, 108/275 Wave and one interview_date framework of 38.
+This includes all touched-wave YAML hashes and remaining Date callers. Future parser AST mutation scope is separately verified by the broadened focused test.
+No observed shared rebuilds, no native parity inference.
+
+Bundle =isa-1045-ehcvm-roster-scope-combined.PSxxuqY1/isa-internal-roster-clocks.bundle= SHA =7df7dafebf0179588ddd7509628f1517b3785aba93e664d85575a72e63e82275=, eight commits and 16 paths; two-step recovery from #1924 independently verified with end absent before unbundle.
+Full packet seal =6ae1812cb8cfe492e8bf42bf954236d4cd5cd7ca7a756ba4745a8787c9fee338=.
+#1045 exact additive OPEN =tracker-1045-ehcvm-roster-clocks.3Vy10RZr/= seal =6f7b310aea457336bae8b4a4f02848a130f91d57874728ab7785bbb6ccf5e19d=.
+Nigeria W4 alias decision pending; no unrelated parser or governance inference.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
