@@ -2525,6 +2525,28 @@ No merge/closure, provider, hosted run, additional native attempt, or Malawi pol
 
 -- Sue
 
+** 2026-12-08 06:53 UTC -- native Nigeria localized and exact Tanzania checks
+
+The authoritative hosted #1924 pair still reads OPEN/CLEAN =ca70c415=/=881d9bb0= with no merge commit. No new merge approval or Malawi Module C choice.
+On the exact private combination plus Burkina note =3cf4c5fb93edcfbc33ec401dab5024584d62c509=, six Tanzania modules passed 44 cases, zero skips/errors/failures, with no survey inputs.
+Includes Sample join freshness, prepared livestock Make, harvest-month and crop target, legacy food and geovariables controls.
+=isa-next-batch-tanzania-exact-tests.wGVzW3cV/= seal =f2b20c925d5d963ec07b83318a673cd28756b3411dc209042cc8b71539edbfe5=. No new hosted CI or branch/issue change.
+
+Root qualified exact V7 source-only diagnostic left by prior turn: 199 Git blobs, all 21 original stat identities, five unchanged other actors and same main measurement AST excluding five markers.
+=nigeria-1925-v7-root-admission.73GScKq6/= seal =d741665cd733115e83a00553811541edf14a6bdb60c30a5f98eeeaccc5c9e6d8=. One approved 390+4s mounted Python 3.11.6 native attempt exited 77 =COUNTRY_RETURN_FRAME= in 307.7 s, not timeout. Five Date and five Sample children entered, 10/21 roles, Sample join/cleanup done, no guard denies, no W5 independent opens, no typed acceptance.
+=nigeria-1925-v7-native-terminal.YNRd7eXi/= seal =920a8627840ceffe9ff62b08c74fe7422d2d0500d6d2091ead1c5589815aac29=. Static source and single lstat showed selected pre-promotion finalization and promoted file before cleanup; final public return or immediate frame predicates remain the located scope. Addendum seal =a080a71e245b8460a9deabbea91ee5952dc018f8b70c62ca5087719777b40ce0=.
+Root bounded framing/footer-only comparison of that exact private promoted artifact versus the passing generated V5.1 artifact found only native has =Derivation=, both have naive us lowercase pre-finalize =int_t=, zero stored datetime nulls, all ten Date reports/coverage and no build drops. No row group data, raw/native role, or native diagnostic log opened.
+=nigeria-1925-v7-promoted-footer.OPMyLw6J/= seal =65b158f92428c724fc60920d973b0507629e643df6eabef1905e15c870274188=. Initial uppercase field assumption was corrected; both producers write lowercase.
+Exact W1-W3 Date writers conditionally retain =Derivation= and W5 does not. All-five concat can therefore pass an all-null extra column to W5 after filtering, contradicting the actor's two-column check without implying bad timestamps or rows. Specialist is testing this specific hypothesis using generated sources on exact #1925. Do not rerun native or decide #1742 behavior on footer structure alone.
+
+Separate #1742 Mali native witness planned four known exact RO roles for 2014-15 then 2014-15 + 2018-19, same early ordinary warm, over actual =881d9bb0= and exact draft =a47ba1b8=.
+Plan =isa-1742-mali-native-ready.IFWNd9iW/= seal =06854f1637acbe4bda37e54f6e251908d40bbf5bc71b2e28d527ed7e7718452f=; root admission =isa-1742-mali-native-root-admission.SC4lp0V5/= seal =d48420cd2755ef2d07f1bacfddae38e4aca0ccf191add2738ec332b797db09b4=.
+One authorized fixed-scope invocation admitted all four source identities and refused on hosted cold =KeyError=. The draft did not start, no admitted result or diagnosis, no retry/source extension. =isa-1742-mali-native-fixed-refusal.tLhJzxp3/= seal =daf93d7d828e9fe7ee2fe36037d6bddd22ae4c9edacc40cd26227ad1b4e721c8=.
+
+No new hosted action, issue closure, approval, provider or raw egress. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
