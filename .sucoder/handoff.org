@@ -3637,6 +3637,41 @@ Full eight-country backlog goal stays active.
 
 -- Sue
 
+** 2026-12-08 12:54 UTC -- independent crop-month owner review and repair
+
+Previous handoff =2151eb7ef8add4886fb1dd8f46e164eefddbbc70= reached shared development.
+Readback #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= is OPEN/CLEAN, no merge commit or approved review.
+Do not alter the protected head, reopen #1913, close #1923/#1840 before an actual verified landing, or trigger another hosted cycle for these private options.
+
+=isa-d6b-mali-make-and-niger-docs.6KYNd9FS/= seal =dff02b26ae8cdbb79a78124df1c18593d5632716977584d1a375fe44d6f8c82c=.
+Private =42221d67d02032ee6eeb931df1b37ec08d7e9e47= tree =794af432374a3b6f55bf78e5286ea7e0e05cc0ae= combines the net Mali prepared Make donor and Niger doc option in 14 paths directly above =d6b95b95=.
+Exact prepared Make matrix and Niger generated parity pass; combined broad six-module pytest session 59531 timed out at 124 with no JUnit.
+Independent =isa-mali-1045-ordinary-owner-red.DFDyeAwZ/= seal =b44da4e3873d6bd7d626a29231872f796f875e7b87bba239c41cc3a877b0c8bf= demonstrated in real generated Country that both strict and nonstrict ordinary reuse could normalize a foreign month report into local evidence and later wrongly accept that sibling under strict.
+
+Final private child =70bbdb9ee04a911d88a02dcd8b3a7cd13b6dfd8e= tree =acd5c5816dac54981ef614f90564e080edfb746d= checks original same-open Mali and Niger Wave completeness before replay in either mode.
+Generated public strict/nonstrict controls serve the requested eight Mali rows, keep both coverage labels and typed-refuse the unproved sibling when it is subsequently selected.
+The genuine malformed own sibling retains both reports and gives the underlying strict date refusal when selected.
+51 focused JUnit passes, plus exact final generated cold/fresh warm prepared Make and narrowed EHCVM warm replay all terminal 0.
+The explicit assume_cache_fresh override is outside generation verification.
+Exact owner-only change moves the two Mali/Niger crop Country keys and zero Wave-grid, declared-Wave or shared keys, while the underlying optional Make composition itself moves every current common predecessor key, already true of the unaugmented d6 option.
+The repaired thin bundle =65c6478caa35f8732839b812b4b9fd8426b5d512fee4f49b645aefefb6eb6de0= independently recovers from exact 42221d67; the composition bundle =6ff539280489c5f084e47430ade62a79ff4652b4abf9b0fa3c9196ab871423ea= independently recovers from d6.
+=owner-route/= seal =41773879dcf7515e13992537cc0154820ecf4cfe5bbf2688cc3476b845861a73= models 237 review paths and 13 naive squash conflicts; no modeled ref is publishable.
+#1045 additive exact OPEN readback is the root packet's tracker subdir, manifest =601b0ed12e66a5df66336b8a7d4412b0d33f8287c32ae7adbc68259244f248f0=.
+
+Independent delegated Ethiopia ordinary-only =a25e8718b9a3928d2b4568dae12d3c044e2232ea= tree =2c93407d39462071298e50ae901be9eabddd32cc= on producer-only =464e577b=.
+=ethiopia-1045-phase3-ordinary.pQYNjSRs/= seal =324b81dd4f0ceaf27b8761e217f61a167627e338f16c7f382589b34a1972f4b0= root verified; bundle =4b29c9d77218637905a03e50545e33008eb4c954f810621b0d7b55cc77c5f0c2=.
+109 focused passes plus actual generated ordinary mixed cold and warm requests retained the bad unselected report and submitted clean selected Wave results, then typed-refused selected bad and missing evidence.
+Opened-empty W1 writes valid zero proof; missing input does not.
+Ethiopia ordinary child moves 59/559 Country, 232/2315 Wave grid, 176/1336 declared Wave and 2/45 shared fingerprints, not a cache rewarm.
+The observed initial token transition makes older Ethiopia proof stale; a simulated future filter-only edit does not move those keys. Its scope may merit an explicit country-owned collector dependency when composing.
+Strict explicit Make remains unimplemented/unsupported for Ethiopia and does not gate #1924 or otherwise selected successors.
+
+Next reconcile the two independently reviewed ordinary evidence implementations in one private integration and measure it before selection; test Ethiopia's own prepared explicit Make separately.
+After actual protected #1924 landing verify tested tree/ancestor and the existing closeout matrix, then take one coordinated successor path rather than successive rekeys and CI runs.
+No native input or new hosted CI this checkpoint. Full eight-country backlog goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
