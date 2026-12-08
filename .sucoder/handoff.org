@@ -4589,6 +4589,17 @@ Tanzania author continues bounded isolated branch implementation at =/local/job4
 -- Sue
 
 
+** 2026-12-08 20:09 UTC -- #1928 CI owner and provisional Tanzania twins
+
+User flagged #1928. West owns its exact CI through both required green checks. Original =78fa6abc= on protected =2fd06c5d= still has both failures, and no usable sanitized locations in published evidence. The checkout, Uganda build and finalization passed, full protected suite and verdict failed. Ordinary 18 failures/64 errors have four local test repairs =5209d692=, with 214 passes/45 expected skips. Do not infer identical protected cause. West fresh decision =isa-1928-ci-owner-readiness.B8BJ0m6V/= seal =9cef1c68756966d7bb6ed59ae3c3dbe4b17af86ec5f605704436586950201bed=. Recommend one normal fast-forward to =57feb26dfc7cb6910aeb9a5fc7b54ad65200cecb= with tested static failure annotations and no package/workflow/lock/reference change. Asked user for single protected synchronize/retry authorization (~105 minutes) versus original sanitized summary; no answer yet. No push, repeat run or raw protected access. If authorized, recheck exact old head/development, one synchronization, no duplicate workflow, and West monitors the exact event. Plain is only for complete matching original diagnostics.
+
+Tanzania #1831 provisional =a0dcf8b6a2bbf616d29b295ada285f1fca266fe5= tree =f218a547de65137bcbb6c9011b4e74ee6a55072f=. Stock exact same-key race test failed only when a late narrow write replaced a wider manifest. Six candidate ordinary controls green: preserves both wider modern and wider conservative all-six files, alias-union case conservative, wrong digests/no-cache preserve legacy routes. Full explicit normal returned correct rows and amounts, initial fixture expected integer where documented public month is a string. Exact full baseline and strict controls still running. West source =tanzania-1831-merge-preflight.aAGc7LJu/= seal =ddd4e4fb40403f88fb0a48c8482d436b7455e6767d2498ad3bca1f3fd694b572=.
+
+Root =isa-1831-tanzania-crop-merge.IAlJGXO4/= provisional seal =5cde1d1ee4207cb1e855377eba9c78c4eee2582bb1c16c74ebd98f0904b0426a=. Exact decoded registry oracle changes just the modern Tanzania crop admission entry and passes strict API audit. 32 adjacent b5ea passes, candidate JUnit 34 passes before wrapper fault, then two exact whole typed warm controls independently exit 0 with no source or write. Census =756e4c5d7dfd585245d4ba9b04b31c76b507045455348afd9dbdcf35268b67e6= moves 27 Tanzania Country keys only, no Wave/framework keys or additions to the planned protected-to-later cohort. Both 73-path runtime twins and unchanged narrative tails independently recovered. Annotated =393d04aa443b06571ed1d6d668381a244cf72bff= tree =e6d41962e873c317c003b8d092033b26257ef663=, bundle SHA =1e4bd093f759d7d4a06744175fc552b798d55ee59108e9bec9fd81531820a781=. Await final test pin, rebind identical library tree and recompose if needed. Do not put Tanzania into #1928.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
