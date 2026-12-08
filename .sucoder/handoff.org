@@ -2547,6 +2547,27 @@ No new hosted action, issue closure, approval, provider or raw egress. Full ISA 
 
 -- Sue
 
+** 2026-12-08 07:02 UTC -- actual Mali #1742 witness, Nigeria gate reproduction
+
+#1924 remains OPEN/CLEAN =ca70c415=/=881d9bb0= awaiting human approval; no merge or closure. Exact combined + Burkina note =3cf4c5fb= passed 87 additional cases in the six EHCVM #1696 receipt, nutrient and Burkina/Mali/Niger parcel suites, zero skips/errors/failures, two CPU generated only.
+=isa-next-batch-ehcvm-exact-tests.AFR0imVt/= seal =928d1af74fe906075c277611ca1a1d24bcf4bfaf332aaddb5185f99fa6a5897a=. No routine new hosted CI or fresh rollout policy.
+
+Exact #1925 generated strict Country Make with a stock W3 day imputation returns W5 corpus =Int_t, InterviewResult, Derivation=, with Derivation all null on selected W5. Fresh own-W5 Wave through the same selected stock finalizer has the two core columns, with exact common typed frame including order and fixture Sample. Literal V7 44 false / 45-46 true versus all true on reference. One actual Country Make concat and promoted ten reports, no claim of full Wave subprocess/native custody from fixtures. Prior native footer makes this a sufficient concrete explanation of line 44, not direct observation of V7's returned frame.
+=nigeria-1925-derivation-line44.4KiUIzBT/= seal =e857717079e4fb55f15978d270c6a159dbbdfb8aad82ef21de13fd38b6e751ab=. Added exact generated cold selection scope to #1742, separately from warm-only and actual equality choices; OPEN, title/history preserved. =tracker-1742-nigeria-cold-strict-shape.6BaEwRCW/= seal =9acf6bc4bbf82dcd2c1624022dc1b68c6ae00b2dc4ce95252fb52d4569789d0a=.
+
+V8 diagnostic-only accepts ordered core or exactly those plus one all-null selected Derivation and a fixed terminal boolean. Type/clock/index/own-cover/Sample/ten reports/trace/custody gates remain, 24 generated micro controls, no product or #1742 policy change.
+=nigeria-1925-v8-null-derivation-guard.e9UAxAwK/= seal =ca5cb6c343e999c861398e869e6220056b61c09b562b4d83ddcfc45d7fc7fafb=. Root independent exact 199-file/21-role/predicate review =nigeria-1925-v8-root-admission.TDX3gBGN/= seal =839028601bea5619f68e51bd3a64728f8a0db68db11cfb2f3d5cfc12ffa8af0d=, GO =f8d796bad8874b5edda1c25c2648001a993ce6e0ab0e240ee71a6305aac42300=.
+One cold V8 is live on exec =27718= with =/root/merge_1710_review=, mounted host Python 3.11.6, same 390+4s, 21 RO roles/ten private Date aliases, no warm, Feature, network, shared-cache or retry. Reserved receipt =nigeria-1925-v8-native-terminal.evVNZRTa/=, no accepted result yet.
+
+Mali #1742 first hosted-cold KeyError reproduced without payloads and attributed to source stage omitting all four =Documentation/SOURCE.org= discovery markers (no Country wave override), before Sample IO. Sealed diagnosis =isa-1742-mali-generated-refusal-diagnostic.LLnkLS2U/= SHA =7b8b97b76fd3bdcac445d98cf41fa6d5927b5577678602e37b59cd11b383b166=.
+Sibling adds only the exact four Git markers per pin and stock wave guard before reads. Old bytes/runner/role list/data path unchanged. =isa-1742-mali-native-discovery-ready.X0KA0HEN/= seal =cbe3fbab2b86a22f135a1e47c4d0285c40993207fd46ee52685c0d625d94afbf=, root scoped admission =isa-1742-mali-discovery-root-approval.OUsjNFU6/= seal =5b754f854172db88f6e7f1cb18ebfbe445aa30229e415ac223e005640270f3ee=.
+One corrected two-pin native run passed. Exact hosted =881d9bb0= has 3,804 cold early rows/four columns; after wider adds 6,602 proper late rows, warm early inherits all-null strata/Derivation. #1926 =a47ba1b8= warm early keeps its own exact typed keys/values/order and four cold columns. Wider genuine late values, reused early Wave, warm admitted unchanged Country read with zero Wave/raw opens, within-pin comparisons only. Candidate native Mali witness, not rollout.
+=isa-1742-mali-native-witness.oxGYSTrD/= seal =28e870ad3de3b1b83ce45b038a9ad9745319d8001bbe956559a08bc8e3101d92=. Root revalidated aggregates and updated #1742 in place, OPEN/title/previous text intact. =tracker-1742-mali-native-witness.YTwsG5qK/= seal =542ea4c7a79c3d8c6ebd073b2276fceda31a93022cd5a4baac0eb63d4529ba2c=.
+
+No production patch, merge/closure, provider, raw egress or hosted CI. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
