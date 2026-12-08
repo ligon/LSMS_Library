@@ -2926,6 +2926,58 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 09:12 UTC -- repaired Mali crop months and clarified Nigeria's harvest-start label
+
+#1924 hosted =881d9bb0d07e= to =ca70c41596ff= still OPEN/CLEAN and unmerged.
+#1925 and #1926 unmodified; no hosted workflow run or GitHub branch edit.
+Previous check advanced three trackers and this one advances verified product work.
+
+Mali #1045 exact 2017-18 EAC-I 3409 dictionaries bind =f=, =Ao= and =d= to 2, 8 and 12 in own =s7fq12b= harvest and =s11cq14b= planting.
+The 2014-15 fields use numeric month codes and named missing sentinels, no such abbreviations.
+The current stock reader preserves labels and the crop finalizer drops them.
+Associated public counts are dictionary marginals, not served-row counts.
+Separate broad MONTH substitute is inadmissible without scope review, since it admits unowned English aliases and rejects exact hosted crop truncation behavior.
+=mali-1045-eaci-month-boundary.Unq7oSoL/= seal =4701d28ecb68825afdeebcbcfaec24e04654c877700c03fb6023daea0a40acf9=.
+Fractional, nonfinite, EHCVM structural nulls and age/reference semantics unchanged.
+
+Private Mali exact =e7ed02fde620b22487b7f6eb87837c9dbb88ba6e= tree =173bdf6496a4bd5a6d8d962b749d6a62e62d360d= adds the three aliases only to the two owned 2017-18 script operands.
+Author =mali-1045-eaci17-crop-month-labels.ZAlA5B2L/= seal =08e72c0cb8ed4d11689f05f33321df43cb3e44955a1ce0e27c4622d0db0ba640=, 15 focused pytest and complete same-invented-Stata baseline/after frame comparison.
+Independent =mali-1045-crop-alias-independent.iRJQinUq/= seal =d54c0e072ffe2534609694d48e0ca136e18cba73b785df88f6d68966d0b90edf= baseline one intended failure plus one passing unchanged control.
+Independent exact candidate 2 pass =mali-1045-crop-alias-independent-green.lbaPej7N/= seal =50170a7bfaab858f6883c4bbd4cd903cf83d9b5fd6d478fcb2b8d1cd69e56528=.
+The 2014 rows, true three-month tree duration and 21 harvest, undated Farm-level sale, original nonmonth payload and keys stay exact on the tested fixture.
+
+Private stacked exact =af27564477ef5051b238bd0dfdbf9c435cd7797e= tree =a85439c4db24c938de2f3d2cf98cb95316f08f81= atop =7c3fa914b= adds four named paths.
+Three exact donor blobs and Mali CONTENTS additive patch match exactly.
+Independent same two tests passed on this exact stack.
+The crop-only fingerprint expectation was disproved: 23/23 sampled Mali Country keys and all 23 2017-18 Wave-grid keys of 92 move, no other Mali wave or Niger Sample control moves.
+Wave binp hashes every Python file in the wave build folder and Country folds those Wave keys.
+Hold for a compatible grouped refresh, not a separate new hosted run.
+=isa-mali-1045-crop-alias-integration.9NGzGQCx/= seal =0c7a8a67ec830f207cc909350de034f9772ee76359ba2b613700e76b61057f25=.
+Increment independently unbundled with candidate absent beforehand, SHA =faed2449280ef0a6fa9cef6c53deab39146fa9b3fb593066422a10c734eebc39=.
+
+Nigeria source-bound Phase 2 generated =nigeria-1045-crop-month-readiness.02TLaQmH/= seal =b371d94ac8b10bf0d19de8e3ef3e834ff4bb39103250688ed0e5d1f5786f0761=, 3 passing on each actual helper pin.
+Nine PH year-month pairs, no planting authority in W1/W2 or W3, original line identities and separate undated sales.
+Missing bound year column emits bare MM, a missing cell does not, in-range fractions abort, and the stock shared MONTH and DATE kinds either lose the year or add a day.
+Root checked official NBS W4 v03 annual and tree cards: the pair currently named =planting_month= describes harvest START in both.
+W5 public cards agree but now identify v03, not the registered held v02 bytes.
+No field change. Asked asynchronously about an explicit =harvest_start_month= with documented temporary alias versus documentation alone.
+Neither the independent parse policy nor the W4 device time-of-day question was changed.
+One additive OPEN tracker exact =tracker-1045-crop-owner-evidence.Iukqm0CN/= seal =e69d8f57b302d6cdcfe8f1232b8928817c388f6bb000447d2cd05519c3d2f0a1=.
+
+Uganda #833 exact hosted generated Country and singleton Feature lookup cannot express a wave-conditioned split by static Aggregate rows.
+A duplicate Preferred label is last-wins, and a global name falsely relabels both early controls.
+Explicit scopes preserve early unknown, split the later controls, and conserve purchases at invented 160.
+The 2009-10 public =h15bq2= form field is not an authenticated card for the compiler's =GSEC15b.dta::itmcd= field.
+Corrected public wording and left issue OPEN and mappings unchanged.
+One optional docs-only =7c3fa914b92228356c490601c97b92a51379b2c3= tree =a21de11477fd08ed592f001b6c8c6744d54c968e= on =d53af547= yields identical 27 Uganda Country, 216 Wave-grid and one Niger control keys.
+=uganda-833-wave-conditioned-labels.DwWUVMc9/= seal =1441999996364d7417bd84f31fc5f97474eb42ea70501758ecc6d92356bae723=, independently verified bundle SHA =ba463c360c5218cc11c5513645f90c7a0b03b11ab931286c3658f75726b8c6d6=.
+No change to Default, Nutrition, crop species, Rice or Millet.
+
+No native survey data, shared live caches, hosted runs, issue closure or merge.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
