@@ -4646,6 +4646,41 @@ Portable bundle SHA =5c7032c809c53ccaa1e05e2ff489db2033045b9b25d2eed17aa231a6047
 -- Sue
 
 
+** 2026-12-08 21:00 UTC -- Shocks helper freshness and Tanzania coping scope verified in the later release
+
+Previous durable handoff =aab146e6bd717e1fb89c0c40ef28f67cbc9a0f5e=.
+Root verified the immediately preceding =9f26a646= model in 301 cases across 13 exact test modules, no skips or failures.
+=isa-final-later-cross-lane.LcHAz5xJ/= seal =df09ad96ec66a72ab312c40b2631dd504ded09b874ad2ce239d516016a2d1311=.
+
+#1696 tracker corrected in place: #1924 already delivered the named Mali, Burkina Faso, and Niger producers on exact protected =2fd06c5d=.
+Burkina 2021-22 is Panel only. Cross_Section v02 #1276, result evidence pending #1928, and the separately unsettled default/known-only numerator policy remain.
+=isa-1696-landed-residual.pSx49m5y/= seal =6daaa8b94ef9123048a1d11fa5105f6b1d091380dbfab1347068457a7f7fda61=, exact readback OPEN, older evidence retained.
+
+#1288 exact generated Tanzania mixed Country RED proved the held process published old helper values under both new Wave and Country keys. A fresh warm process retained wrong bytes, while independent clean B read the same B keys and returned the new result.
+=tanzania-1288-shocks-transitive.hAEp0PpN/= seal =f9675427aa29192504391a621acb8328f334d7193b79f640668a78887d95665c=.
+Malawi complement =malawi-1288-shocks-formatter-origin.dzw0s3fB/= seal =5e797ecc978e6dda752107c9859d54faf12c15fbe626bdcfb4d1267f8cfaaf61= shows both different-root and same-size/mtime preserved same-process old payload.
+Both actual Malawi Wave YAML hook tests independently RED under the scoped installed layouts before patch.
+
+Tanzania donor =871513d7672de280f6a239b8d06e1ce9c5faaaee=, =tanzania-1288-shocks-helper.qZHuBspG/= seal =65cb8d4aea5135ffdb24e5e36b5b8d550f1a05af29f739ffb953245764f81346= has 22 generated passes plus independent scanner and real relative Make on its three physical targets.
+Exact Malawi adapter =6838d83e= on the existing product, tested with the byte-identical donor leaf, passed 36 generated and adjacent tests =malawi-1288-leaf-repair.NtklxMwI/= seal =4901bc0dca967992224452a8e5f5c7f54dd71f7631ea27950c75e110adc71ce0=.
+Explicit trusted helper path and captured bytes make generation local to these six adapters. Scientific leaf bytes unchanged. Not an arbitrary Python importer or within-build mutation contract.
+
+#1742 Tanzania's 2019-20 v06 and 2020-21 v02 dictionaries have two coping positions per ranked shock. Three ranks are a separate dimension.
+East =tanzania-1834-coping-slot-scheme.Tiqv6z3C/= seal =c55cbdb614f836a2eaec4ad977d842c31be63fe28348cbdb5373a8632bcff841=, exact donor =6b3f0f24=, passed 16 generated.
+Only Tanzania Country =HowCoped2= is made optional. Modern Country and singleton Feature omit a third column, proof-backed warm matches cold, pooled R3 retains the third and the script still fails when the raw third input is omitted. Opaque warm can still inherit the all-null third column, untouched.
+
+Latest combined private runtime =7c0cfcd4a9a3aa263414672c6dc3741efcb74988= tree =7ced5b65fe65bb7b1cf014586a45e8e01de48b72=, annotated =017447441296954dccdf5de06e0fe9a8ec7f8040= tree =a396d8aa7219afc9b7b19add898b334267f43e58=.
+Each 90 runtime paths against its modeled protected repair and the same 14 increment paths. Only earlier three diagnostics transport paths differ. Eight docs stay separate from Uganda reference scope.
+Exact 69 focused passes, two native-marked deselections, plus six ordinary old-crop/Make-graph regression passes. Strict API audit, trusted docs routes and independent bundle replay all pass.
+=isa-shock-later-integration.3jqkJaA7/= seal =de4d42c61cc6a76504f54313cb635cca9125d07ee47174ea3c67c6a5d072cc43=, bundle =66190aaf1bb8c7086a39469598b58af63e9746ae43a5bb44d5c919c77e5a6f48=.
+Incremental census seal =a7db3dcdcd85cc1097127868061fbc3519a06ccc75024f104086cb20543f9f5c=, zero framework, 53 Country, 318 Wave-grid and 193 declared Wave keys move only in Malawi/Tanzania, zero additional or removed membership in the one modeled protected-to-later transition. No actual rewarm measured.
+Verified #1288 and #1742 body-only updates remain OPEN. No survey data, CI, code publication, merge or closure in this turn.
+
+#1928 remains the independent protected predecessor blocker. West still owns the tested single-retry option, pending user authorization. Re-anchor the combined later tree after actual protected delivery before the exact Uganda Windows reference and any later hosted release.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
