@@ -4046,6 +4046,26 @@ West delegate is implementing the positive logical W5 Nigeria Date strict-Make p
 
 -- Sue
 
+** 2026-12-08 15:09 UTC -- schema counterexample and Uganda release preflight
+
+Previous coordination =381d7221ef4a1d2afef59aa7c4e27c41eb038f46= durable. Original protected #1928 =48076647795/147513363612= still running in the full suite. No new hosted CI, head synchronization or closure.
+Draft #1926 body now reflects the maintainer's #1742 decision. Exact draft, base, head, and checked rollup read back unchanged. Receipt =isa-1926-maintainer-ruling-readback.0qVtbKtG/= digest =86c33533d53eac61687b2db4d2e2194750cc8a73d56c29f50d02a8588f539e46=.
+Independent read-only red-team of d59 found no blocker for the proved nonempty ordinary path. It confirmed the parcel lists, generation gates and five-entry coverage returns survive the re-anchor. It did not endorse unsupported, all-empty, borrowed, legacy, assumed-fresh or strict Make parity.
+
+Two separately scoped actual generated variants (private DVC metadata repository and manual fallback) on exact d59 prove an additional *supported* empty ordinary defect.
+The early producer genuinely reads and emits its own typed zero frame. Cold early-only has five producer/finalizer columns, while warm from admitted full coverage returns a different four pooled columns. Cold mixed has the same actual key as warm but one fewer unrelated column. No warm producer call or rewrite. An unsupported control with no producer remains distinct.
+=isa-1742-supported-empty.IMtDezEc/= seal =646efe3a51dfa68134b8ab0405089c844cef8e8ccdb4a3988b7448bfb6b810d2=. Verified additive OPEN #1742 readback =isa-1742-supported-empty-tracker.JaeGIVaf/= seal =f4d357986732f1e0a9b95077b8f1dc0e546cf53b540afa2bc34c6a13895d250e=.
+Merge specialist now implementing separate positive same-generation direct-YAML empty-emission proof on a second private d59 checkout. Preserve cold mixed behavior, use actual typed empty schema only for proven all-selected-empty, and never infer emptiness/columns from a manifest or missing t. No native inputs or unsupported-path contract expansion.
+
+Strict Nigeria donor followed through private =74cc9e63d41d329cc2fd689cc1c97aa793133c85=, now clears an old same-generation W5 marker on actual unproved footer rewrite (preserves a true no-op).
+Exact final-pin single and both W5 generated controls passed, including cold/warm columns, typed payload, reports/Sample and no warm Date Make or cover reads. Wait for mixed/opaque controls and final unit/seal. Stage =isa-1742-strict-and-ordinary-plan.Y8e3NHy2/= is a clean private d59 clone, with only two overlapping paths previewed and no patch applied.
+
+Optional #1710 maintainer question sent for later stacked Uganda rollout with verified new Windows reference versus hold separately. No decision or reference presumed.
+Source-only preflight =uganda-1710-later-source-preflight.ZhGpDNsf/= seal =486f5b1b3168d2bc0c95ae696a13885b43be2b34a4dc2fc76e678a4d1716251c= confirms exact four paths from frozen 77 to 80, sixteen unchanged asset owner/control files (nine producers, configuration, workflows and comparators), and changed shared Country/local tools/build registry on later pins.
+Original Uganda asset map still matches frozen 77 at #1928 and d59. The old candidate's output receipt does not supply a new reference for the exact future stack. No native data, provisioning, pin/workflow update or disclosure.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
