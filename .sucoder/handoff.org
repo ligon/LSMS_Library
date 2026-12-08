@@ -4785,6 +4785,23 @@ User asked to proceed locally and skip potential cybersecurity triggers. No prov
 -- Sue
 
 
+** 2026-12-08 23:29 UTC -- #1928 repair dispatched and hosted checks underway
+
+The user asked to use =sucoder dispatch= to replace West on the #1928 integration lane.
+Claude Opus 5.5 dispatch =07c55a1ca0b4443cb4bb807346378483= / Slurm =42773637= verified the pinned bundles and made one normal fast-forward of =sue/isa-country-successor-20261208=.
+The worker reported that =/ship= was not installed and used the normal protected GitHub workflow.
+No duplicate check, review, merge or closure was triggered.
+
+The live #1928 head is =57feb26dfc7cb6910aeb9a5fc7b54ad65200cecb= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+GitHub's synthetic merge =551e5dfaf1a45c4866fbc3748dbcfb0096fbf8c2= has those exact parents in base/head order and tree =3eb4d7dc2e6cbca1d33e8c20225585b313218e77=.
+The two new required checks are =unit-tests= run/job =48186623508/147903249823= and =pr-data-validation= run/job =48186623517/147903290002=.
+Both were in progress.  The standard metadata watcher runs from =isa-1928-claude-ship.E48nm8KS/= under the campaign root and writes =ci-observations.jsonl= and, on completion or drift, =ci-watch-terminal.json=.
+The worker's =evidence/ship-receipt.md= records the completed push and bounded scope.
+
+Root owns follow-through.  On two successful exact checks, reconfirm the head, strict base and protection, merge normally pinned to the head, and verify the actual landing tree and protected ancestry.
+On a failure, read only the bounded published annotations for the exact attempt and diagnose the reported location, with no blind rerun.
+Keep #1925 disposition contingent on actual delivery, #1926 separate, and the later private runtime train outside #1928.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
