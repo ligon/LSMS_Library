@@ -2697,6 +2697,48 @@ Tracker #1831 updated and verified OPEN =tracker-1831-stata-sidecar-candidate.ML
 
 -- Sue
 
+** 2026-12-08 08:19 UTC -- verified exact YAML recipe and single-rekey bundle
+
+Exact =e2fa130d7= independently reproduced the second real YAML defect during a parse-memo miss.
+The Wave key first read A, the real memo parser read B into A's slot, then A was restored and extraction used the actual A source.
+Editing that actual source from 41 to 49 later left both old keys unchanged and warm Country returned 41, while the independent cold build returned 49.
+=isa-1831-yaml-memo-generation.VjLH08Xo/= RED seal =119ffce1c5209c3d749afffbab6059170f4b14be580d4e4c29dbe3248c837a5a=.
+Named UTF-8 text wrapper and SchemeLoader oracle =isa-1831-yaml-loader-audit.f6D1ctHZ/= seal =355fd9c9e1207014d42d8637521f70c414ca8a2c8b65ede5261073ad6cacb2c9=.
+
+Accept private =ff1032f6f8cd660b5f86c86d569494ee756077bd= tree =290f328df1b4da2153b9d9bdf0ed28ec1ee2be5b= for this local generated scope.
+The stock hash parses its captured bytes on a memo miss and the ordinary stock extractor consumes a private copy of the resulting matching recipe.
+Opaque extensions retain their prior routing with no fresh recipe or generation authorization from this change.
+True stock delegation still refuses if opening actually observed missing YAML, without an additional stat or hash.
+Held =9f4be9c= caused seven baseline-green errors in old hash/resource adapters, recorded under =isa-1831-yaml-9f4-independent-review.h1AeRUfq/= seal =ac4f4235108c84a44d3ffcd1719008885a6a2aa41d66f03c6abe9917beaddf21=.
+Those pass after preserving opaque dispatch, and the final successor additionally clears the real logical missing-physical-YAML control that failed on =baebdc94=.
+The existing Malawi fixture is unchanged in the net combined diff.
+
+Exact gate =96 + 100= targeted passes, zero failures or skips.
+Under =isa-1831-yaml-compat.9mOg0Nit/=, =final-compat.log= SHA =a6fb6f4a489ab409a5a9935ce52244a14e80c62ba6b1fb7fe8b3bda041eca171= and =final-core.log= SHA =ab14f416200f1d2e911da63c5a373e49abcd6cb84b3308093742bab0d41411ce=.
+Exact five isolated generated memo, warm and real logical controls pass again, returning 49 after the real source edit.
+Current steady warm fixture matches the baseline on both ordinary routes with one Country digest, three YAML and three CSV fingerprint opens, no Wave descent, unchanged cached bytes and typed frame parity.
+=isa-1831-yaml-exact-confirm.kEPXz310/= seal =fea1a5ca385aacf2e8dc50230e8761306c891c8be8c181096c7812a4a1e6678d=.
+Native and Windows execution are not established.
+
+All 33 representative keys move over both =c1eed022= and =e2fa130d=, comprising 13 Country, 16 Wave and four framework keys.
+Metadata only, using the existing 10,303 sidecars, with no cache or source-data reads and no inference of a rebuild.
+=isa-1831-generation-key-scope.pUIodw0N/bound-yaml-final-combined-delta.json= SHA =3473a3dc6dbb9151d36dd34d1602d24491718a198d3eb297119ae1c3b3f42374=.
+Independent incremental unbundle on exact =c1eed0224fb8c81ddd0a51877464cb4047987a73= had no candidate object before import and verified exact head, tree, 12 carried commits and nine net code, test and ledger paths.
+=isa-1831-one-rekey-final.884yQYtP/isa-1831-single-rekey.bundle= SHA =8ecc71f07835a1b76d58943f3407d766e6741261b91bc22ec3ef235d5a97e3b8=, packet seal =0329bc03a6bac9a806c6bb87b59b5d9202872ce14d6370c307810cfcb59a279e=.
+Use only as a private single-rekey option, after release order and the separate runtime scopes are approved.
+
+#1831 exact additive tracker readback =tracker-1831-exact-yaml.7q9HrgrE/after.json= SHA =011e97237df100c2e9cbf0b375af6f89bb8a3c2f614538190f9f645852a46c0d=, still OPEN.
+Other file readers, same-address payload replacement, opaque/configured stages, and unresolved publication ownership remain out of the acceptance.
+A delegated harness stop citing possible cybersecurity risk had no specified offending action.
+That step was left stopped and the user was informed before the normal independent local compatibility tests finished.
+
+#1924 exact hosted =881d9bb0=/=ca70c415= remains OPEN/CLEAN with protected checks green and awaits human merge.
+No hosted rerun, native scope, provider access, public branch edit, merge or issue closure.
+Return to actionable country lanes from the eight-country queue and keep the exact hosted merge/closure gate independent.
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
