@@ -2639,6 +2639,25 @@ Next W5 gate is exact v02 source custody and admitted label/grain verification b
 
 -- Sue
 
+** 2026-12-08 07:38 UTC -- release dedup and #1831 transient input generation
+
+Independent docs transport inventory =isa-release-docs-current-disposition.0mNTlCpo/= seal =a9e69cbd61522cada1e2a35a313f51f4ae12afeab4e202d801e26db097ca39e0=. Exact #1925 and #1926 both carry Malawi #1275 roster note and Tanzania #1135 note. Niger #926/#1226 note is already in #1925, optional only if #1926 is taken alone. Ethiopia #1045 age finding is a ledger-only ancestor, not a producer or country-note patch. All four previous donations merge to the unchanged =c1eed022= tree.
+The two net country docs above the =920ac823= runtime composite remain the Burkina #1276 and Nigeria #1917 notes. No repeat integration.
+Independent #1696 =isa-1696-nutrient-warning-dedup.bxFDAa9P/= seal =a655cdeb302b123d5bf70ef634d7aa5ae1a9717501007cc573559a73008f8ada=. Exact current ancestor =af09b9b1= carries the accepted =bbfc6752= patch ID and byte-identical transformation, regression and ledger blobs. No second transplant, tests or rekey increment.
+
+#1831 new exact generated Uganda Sample witness on private =c1eed022=.
+Both ordinary manual and initialized DVC Repo/no-stage routes capture the A Country key, read invented B via the real Wave after an atomic config edit, and restore the A YAML bytes/mtime before the parent returns. Actual B Wave carries B key and supplies ea=42. Parent stamps it under unchanged A key. Fresh ordinary warm returns 42 without Wave. Independent cold A returns 41. Both existing one-way-change controls still refuse, four terminal passes. No product patch, native data or actual concurrent operator.
+=isa-1831-aba-current-composite.AIfhOSd6/= seal =4e9dd636fd1cdea665500f9af00f19ed3a03b632863226721e01cc9c8486e91f=. Root-cache/marker problems in the thin harness were corrected before terminal interpretation.
+Exact separate =LSMS_NO_CACHE=1= cases reproduce both routes with no Wave artifact at all. Re-enabled normal warm returns 42 and independent cold 41. Initial ext4 recycle stop preserved; terminal keeps an fd open on original invented YAML to make replacement inode distinct. Four terminal passes including stock one-way controls.
+=isa-1831-aba-no-cache.AGqYrPWmc/= seal =263772b638d01ccd89f4705420404d5e37ce181379b339ed71d9125ca105af68=. No Wave-footer-only fix can cover this observed arm.
+#1831 OPEN additive base readback =tracker-1831-current-aba.NcyljAJb/= seal =5d2e7a2ead129224755392ffdac539a3a6d381813cdf3fff081aacb48f60e248= and exact no-cache text readback =tracker-1831-no-cache-qualification.C73t7lH9/= seal =dbc77cd7677ff2830b054dc392ac6494d8475a8b166434ffd37dd1039b783fec=.
+
+Next candidate should use the per-Wave digest vector already computed during Country's own opening hash, and verified generation from the actual owned fresh or decoded Wave handoff. Avoid a later mutable pathname read. In explicit no-cache the handoff must be in memory, preserving no Wave cache I/O, if claiming that arm. Keep older opaque and configured-stage routes separate. Candidate and real rekey scope still to verify.
+Delegated exact design =isa-1831-yaml-generation-design.2g2WoFYW/= seal =bc600cd1fa4032946db688e35ba2c92ddcdf158b8e6c360b1691eb5d2e21aa1e=. Reuse same-descriptor marked peers when actually decoded, normal fresh end-validated Wave key, and explicit in-memory no-cache proof. The exact source anchors, fork/manual relay and stale-marked-peer negative are in the memo. Tagged producer edits can move all-table keys, so measure and group the release.
+#1924 remains exact OPEN/CLEAN =881d9bb0=/=ca70c415=, awaiting human merge. #1913 remains CLOSED/COMPLETED. Neither draft nor CI changed. No active provider/data request, closure, merge or production code edit. Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
