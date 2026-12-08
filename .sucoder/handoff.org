@@ -4017,7 +4017,11 @@ Docs-only private candidate =34840677fb6d26b0f7ff5bb3a73fc3d0ff46e926= on protec
 =uganda-annual-docs-candidate.KYRYNlAd/= patch and Org parse check seal =03bafdca8e6bf102ff691ab98230a24f1adfb04b29c59119b8a5b5f4939ec5c8=. Verified clean application to the exact unit candidate without applying it there.
 Actual grain, numeric scale and conditional skips, registration and API remain unbound. No survey rows read. Keep for a later group.
 
-East agent now bounds Ethiopia #1917 W1/W5 documentary authority, not native. The held v03 W5 generated DDI reportedly names =s9q02= rank as well as =s9q01= yes/no, contradicting the old narrow W5 inventory, while episode count remains absent. Wait for sealed exact evidence before any disposition, and do not transfer the W5 finding to W4.
+Ethiopia #1917 W1/W5 documentary authority now sealed at =ethiopia-1917-endpoint-authority.WW6HOdNN/=, digest =a1de37839d87f93e69df32031853889423bea0ec1219fde0efce43d4d79d1bed=, independently verified.
+The matched v03 W5 generated DDI names =s9q02= rank as well as =s9q01= yes/no, contradicting the old narrow W5 inventory, while episode count and last date remain absent. Do not transfer the W5 finding to W4.
+The W1 printed top-three rule covers Q3/Q4 and both counts. Do not treat a blank as zero counts or a No screen. Exact v02 W1 DDI not found in inspected copies, so exact Q1/Q2 identities still need that object or a separately authorized header. The agent's =NATIVE-SPEC.md= is the unexecuted aggregate-only check for the two pinned sources.
+Additive #1917 issue body verified with exact previous body and OPEN state. Receipt =isa-1917-ethiopia-documentary-tracker.fz9BplHa/=.
+Docs-only successor =473048441421365cf4b4634a4d2a4c0d8bef191a= on the private Uganda doc. Ethiopia patch seal =604153dac446b713b46a98d86e7c759f36058b3a76c5fd25f112c460437afd43= in =ethiopia-1917-docs-candidate.WcRJSIkw/=. Org parse and clean patch application to the exact unchanged unit repair passed. No hosted changes beyond the tracker body.
 
 -- Sue
 
