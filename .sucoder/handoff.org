@@ -4275,6 +4275,23 @@ Additive #1288 privately verified tracker readback OPEN =nigeria-1288-verified-r
 
 -- Sue
 
+** 2026-12-08 16:39 UTC -- Nigeria Make bottleneck isolated and later train checked
+
+Previous coordination =db2f84dba0323d82edade678ff7f4dcedc3c37ad= durable.
+#1928 remains unchanged, with its first two required checks red. Await the original sanitized stage/JUnit lines or explicit one-run fallback choice documented above. No hosted mutation or new CI this interval.
+
+The ordinary Nigeria #1288 plus tested later train =f45711673a65342168304c935af232a5d15eb53a= passed 145 exact Linux contract tests covering #1742 receipts and #1710 Uganda labels and Windows/CI wiring. The earlier wider 210-second selection stopped at 64 completed test cases before the older W2 housing case completed; no terminal suite verdict from that selection.
+=isa-nigeria-next-compat.7GrJu4H7/= seal =618da1f001a126b9dc843dad8f1178a7357407fb4c01f76759cf381fe80399cb=.
+Test-only and annotated #1928 alternatives each rehearse to a deterministic 49-path next actual delta against merge/squash-shaped models. Respective later trees =adfc10294494c21ec56b19183f55913fbce6b049= and =9978c44aa7c2de61258702400f9e6f36020df491=. The difference between the later trees is only the static CI transport path, tests and ledger. Match actual protected tree after merge before using any next delta. Exact Uganda native Windows reference remains a separate acceptance step.
+=isa-two-outcome-topology.I4rEvuUO/= review seal =bb3b7dda28b42a92a8b58010c877dada42e8e39446e9b67fc71d19cee2f5a294=.
+
+East scoped and measured the separate explicit Nigeria Make #1288 pre-target delay. Three actual original literal Other registry sweeps each cost ~17s, mostly module and YAML reloads. The intentionally stopped trace excludes recipe and native data; it cannot assign the exact older full-actor timeout stack. =nigeria-1288-explicit-make-phase.ZRQMYzLN/= seal =3736e3671ba4cb60120b8fe4e46a01d78a8be20851721f8c92ab47cbc532b06d=.
+Root private literal-first prototype =23ee3c94771ed86b986a94db4a437ff1114b3b57=, tree =008573a6044304d98eaf1587b0d9e4ed03b099c4= on exact f457. West reviewed native Path case equality, exact-owner and .dvc precedence, encounter ordering and revalidation. No memoization or unknown computed owner guess. Nine exact synthetic controls passed, including literal Wave and computed Other. Baseline three expected inventory-trip failures and one path-case pass.
+Independent East generated same-fixture preparation reached stock first yield in 36.782s, all 35 blobs verified, exactly Sample offered and no literal Other; the three matched calls were ~0.4s each. Another 18.437s remaining in broader registry inventory, which still covers dynamic companions. Zero network events, no Make recipe or output. =nigeria-1288-literal-first-first-yield.JiuYuPLP/= seal =d7608156fe3b00bc0bcb288811c1fb633847f0106b6e1178a5369ab393af3a67=.
+Do not integrate the prototype in this stack. Metadata-only direct probe moved 45/45 framework, 5/5 sampled Country and 35/35 sampled Wave fingerprints, including non-Nigeria. Full projection timed out with no terminal counts, so do not report an exact corpus-wide key count. No broad invalidation or rewarm authorized. Keep bundle and review =nigeria-1288-literal-first.X17ctNbm/= seal =8323b59f97eae66d9a739af50aaa16133a74c10bad52fdf52d51c1c6993a3ee3=. Continue the ordinary verified fix without this performance change once #1928 clears and the later exact reference can be bound.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
