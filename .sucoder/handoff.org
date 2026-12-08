@@ -3942,6 +3942,31 @@ Eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 14:32 UTC -- #1928 unit failure repaired locally, protected attempt preserved
+
+Previous coordination =f29cf785e5461734711074d902ebd287745678a3= durable.
+Ready #1928 remains exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+Ordinary unit first attempt =48076647985/147513301239= finished FAILURE in Run tests: 17466 passed, 18 failed, 64 errors, 6173 skipped, 4 xfailed.
+The independent exact protected =48076647795/147513363612= is still running the full suite; no ref mutation, retry, cancellation, merge or closure.
+
+Independent exact RED and fixes split the 82 failures/errors across two delegates. Tanzania's 14 failures/64 errors were the stale inverse used by the historical reducer comparator after the additive external clock changes; actual inverse restores exact earlier whole-file bytes and frozen hash.
+Tanzania test helper only at =010c6269f05d= passes 137 focused, sealed =isa-1928-tanzania-unit-repair.2dEs8S2i/= digest =790227cb26efd2897c2abf5ccedebc53451be47c2e6200bca332e24c87f4bdfa=.
+Mali real GNU Make prerequisite check, same-open physical-row witness mocks, and strict Ethiopia-owned-month AST catalogue are three test-only files at =16f57a8145a5=, 200 passes and two native-cache skips.
+=isa-1928-unit-repair.4Rgz3QKc/= seal =f94c0bc166dc14c70e5e11f0f941ff7f2222ec1053122fa9f9b2c9963b366e5e= and neighbors seal =28f46c99352fc4bb80f1ca2637aeb36801db03b1e8684a1c89838c5bf18bc761=.
+
+Root composed test-only private =5209d69234bf36574cc9142bef95dc089e3360c7= tree =81929c7c221c89f9cb59428ad503e49585d969c6= changes exactly four test paths, no library, lock, workflow, pointer or supplier policy.
+Exact known-failure split terminal: 78 Tanzania and 14 other cases passed; the earlier whole six-module 125s limit is retained as a stop, not a pass. No test thresholds or expected production hashes weakened.
+Packet =isa-1928-unit-first-failure.ICGTHKyO/= seal =054b4317a1ebe5e3856eba36ca4ee8dc02f7b980fc318ba22f99694d89172b98=; recovered bundle =1381ac9f865eb9c2b6e690331447d2b9340bbcd7eb1d41e2f784c00bb78a63bf=.
+Keep local while original protected attempt runs. At terminal inspect only bounded project-approved mapped failure evidence, add any independent necessary repairs into the same reviewed option, then synchronize once against the live exact pair.
+
+Independent optional future =9b55a433097002ba810366117310ce51c404f87e= tree =fde0b117149820e4892ba3824228636f2c589732= combines exact Malawi 2016 strict ordinary admission with =82a55488= Mali/Uganda stack.
+Runtime =62cffedf= passed 105 focused and four actual invented GNU Make/Country cases. Clean four rows/six roles; selected malformed typed refusal without Country publication; unselected genuine reports carried; missing operand no invented coverage/report. Test-only child preserves runtime subtree and adds nine passing exact parser-scope/neighbor checks.
+=isa-optional-malawi-2016-composition.1ZZVUtbZ/= seal =c470752579b9d6d54ec150d32dac9e8e3a5399791699101178b92a4100a0463e=, recovered bundle =8307f73a888724799ed3c5c615dbcb455e7452454fb2120e55fbef72f13e2b41=.
+All comparable keys move relative to #1928 and to Mali/Uganda alone, same 38 registries and 11621 sidecar names. No measured rewarm, release selection, explicit Make extension or survey policy change. These three later repairs stay out of the open #1928.
+The larger synthetic Mali profiling handle =9858= was still live on latest check; poll it rather than restart. The eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
