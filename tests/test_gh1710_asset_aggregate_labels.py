@@ -7,7 +7,7 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 import pytest
 
-from lsms_library import Country, Feature, catalog, conversion, paths
+from lsms_library import Country, Feature, catalog, conversion, currency, paths
 from lsms_library.country import (AssetLabelCollisionWarning, LabelPassThroughError,
                                   LabelPassThroughWarning)
 from lsms_library.errors import LabelUnavailableError
@@ -71,8 +71,11 @@ def installed(tmp_path, monkeypatch):
     for option in ("LSMS_GRAIN_STRICT", "LSMS_NO_CACHE", "LSMS_LABELS_STRICT",
                    "LSMS_NULL_INDEX_STRICT"):
         monkeypatch.delenv(option, raising=False)
+    # Asset currency presentation also memoizes looked-up country schemes.
+    # The fake Mali scheme must not replace the packaged one for later tests.
     caches = (paths.countries_root, paths.data_root, catalog._country_dirs,
-              catalog._all_features)
+              catalog._all_features, currency._load_country_scheme,
+              currency._monetary_columns, currency._all_monetary_columns)
     for cache in caches:
         cache.cache_clear()
     for cname in ("Uganda", "Mali", "Niger"):
