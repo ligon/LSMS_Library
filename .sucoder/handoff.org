@@ -2568,6 +2568,27 @@ No production patch, merge/closure, provider, raw egress or hosted CI. Full ISA 
 
 -- Sue
 
+** 2026-12-08 07:10 UTC -- exact native Nigeria acceptance and control batch review
+
+Exact V8 Nigeria strict Country cold on #1925 =446554ae588468b09d38b145f7836483adf17215= tree =fb278a1c9a91f5829d55f7d1242962fe12bb4497= completed 0 at 329.5s.
+Independent own-cover keyed typed core Date/status and actual Sample geography parity for W5 2023Q3 (5,067 covers, 288 blank, 4,779 Date, 5,067 Sample) and 2024Q1 (4,771, 53, 4,718, 4,771).
+Ten owned Date aliases, all 21 Sample roles, exactly two approved post-cleanup own-oracle reads, no others, no denial, all ten artifact reports/coverage, verified terminal kernel/identity and cleanup. Fixed =selected_null_derivation_present=true=, so no schema equivalence, older Date payload, native strict warm/Feature or #1742 closure.
+=nigeria-1925-v8-native-terminal.evVNZRTa/= seal =65361051db052fa5862190e6bd982d03a8d37156ad25dd02bf8be83aca1b2067=, keyed-not-ordinal scope addendum seal =427070b4e705a34ed27271d3072e3e17a2e5c6d3c7f51610da7b5f505bf37f96=. Spent stage, not reusable, no retry.
+Root independently validated the terminal then updated the native-evidence paragraph on #1925 and prepended the scoped result to #1045. Draft exact head/base/rollup unchanged; #1045 OPEN/title/history intact.
+=nigeria-v8-public-scope-readbacks.PmXbB9m9/= seal =c2a9279819d8c5ed727f17c855c4b18fc24e56c0e629c614dde24ffe71208079=. No new CI.
+
+Mali #1742 native exact draft =a47ba1b8= does not transfer wholesale to =3cf4c5fb=. All four tracked pointers, two Sample YAMLs, registry/mapping/Derivation and discovery markers agree; changed Mali 2018 module function is unrelated s05, but active shared runtime/fingerprints differ.
+One generated actual-declaration Country cold, wider, normal warm replay on exact =3cf4c5fb= passed four-column typed early equality, informative later provenance, same stored admitted Country and no warm Wave/source access. This evidence is complementary to 137, not a native pass on composite.
+=isa-1742-mali-composite-transfer.YlhjRskq/= seal =0a4d9ba1810317a2ddd0d62f627674413fb9be0fc180eab7a1d9d7fef47d13f1=. Updated #1926 body with its native exact Mali result and generated composite limits, with unchanged exact head/base/draft/rollup. =isa-1926-native-and-composite-body.vEVsOyok/= seal =ade01b38ed0797306bd2ad84408fb604e036f2b5a08814e89ada44ca1864ba67=.
+
+Consolidated eight country dispatch gates with actual three PR pins and repository open-item readback before the V8 terminal and today's #1045 update.
+=isa-current-release-and-country-queue.iW48NoKO/= seal =f76bd367db3d393c96d4c41706d01eefd2a8cc92093c7bf7a017a35e4499f123=. Same 148 repository-wide open issue IDs/titles; at that observation only #1742 update timestamp moved since prior snapshot. The Nigeria in-flight entry is superseded by the PASS above. Public PyPI still lists LigonLibrary 0.2.4, insufficient per prior exact #1226 generated owner test; no upstream action.
+Live #1924 still OPEN/CLEAN =ca70c415=/=881d9bb0=, no merge. Existing human approval and nine-row Malawi area question unanswered. Both drafts remain ordinary-only green; no schema rollout, issue close, new CI, provider or production patch.
+
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
