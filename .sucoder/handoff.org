@@ -2785,6 +2785,50 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 08:40 UTC -- checked Niger roster clock and integrated the private rekey
+
+Niger #1045 standalone =22b12272f714c7e3e60e9a22e8f8e223792d9fa8= tree =48e0a8875c12b49dec6deee402abcee1886a5263=, ledger =050ecb623551e653771edeaba4d267f3ea650707= on =c1eed0224fb8c81ddd0a51877464cb4047987a73=.
+The two exact nested own =df_temp= cover bindings use their existing public visit-1 grammar for the internal clock only.
+The independent same parser roots explicitly version just these two physical roster Waves and the dependent Country aggregate rather than globally tagging roster.
+The declaration audit now follows actual named =dfs= siblings.
+The 2018 sentinel, 2021 blank-form authority, different DOB component handling, original age estimator, household IDs, and time-of-day basis remain distinct and unchanged.
+Do not claim native Age equivalence or an actual malformed native date.
+Four S00/S01 DVC registration Git blobs were unchanged over historical #1801, exact hosted 881d and c1eed.
+#1801's 12,646 exact first-visit S00 timestamps support prior grammar only, no S01 read or Age claim.
+
+Author exact 32 targeted passes =niger-1045-roster-clock-author.spgo0vdg/= seal =0177f8fbaae2575f371cd8424006be74b6c7702c73855b45ac2e811c3dd3f7b4=.
+Independent YAML-only strict trial failed four selected clean/early expansions by replaying or opening the unrequested bad Wave.
+Five exact checks on the standalone successor pass with retained bad-report evidence and still reject selected bad cold/warm.
+No script receipt authority or public calendar registry expansion, and no special Make path.
+=niger-1045-roster-independent-review.69JtvpL8/= seal =b3349d59a50c95e66c26379dbb6ce72c8d9c0856043e1f74630ab50559992de8=.
+Reviewer noted pre-existing script alias audit limits, deliberately not widened here.
+
+Root ordinary public compared exact c1eed, standalone and integrated.
+Genuine generated Sample ran on four waves (ten households), initial eight modern rows widened to ten and fresh warm Country/singleton Feature served the identical selected four with zero source opens.
+Most original fields and ages unchanged, and the two intentionally malformed clock examples use existing nominal fallback (17 to 18 and 20 to 21 in public Age) under strict declared grammar.
+The public Age carrier remains Float64, Country and Wave receipts survive expansion and selected replay, and actual geography is checked.
+Sampled initial key diff 27/31 Country (includes one unchanged-mechanism early query alias for the same new aggregate), 52/102 Wave-grid and one of five framework.
+Two early Niger changes are undeclared public Date cells, not early native roster or Sample.
+Tanzania crop-month and Uganda shock-month controls move because the parser report-deferral logic changes.
+With the prior generation changes bundled all 31/102/5 representative keys move, not a rebuild or a sole-parser mutation.
+=niger-1045-roster-public-replay.PwqvN2EU/= seal =d7f1444185b78c0a641ac0b2a976f120c1ba2e65e954555296ae3da52bd8a849=.
+
+Combined exact =daf0988ec0facf1f888a38df1cbf740a2cbfe2bc= tree =21e14e58cb623269a00f35cb98c9573508e31758= atop =ff1032f6f8cd660b5f86c86d569494ee756077bd=.
+Only overlapping hunk keeps the earlier Stata actual-registration capture and adds the independent DATE token.
+All other author paths match the standalone candidate byte for byte.
+92 focused tests, zero failures/skips, 187.55 s, plus separate actual public replay and five exact independent strict checks.
+=niger-1045-roster-strict-composite.fTwSdgiV/= seal =6cdf3c9ba6bb4f712ce2dd5c941519e563dcf5f7a92856c9f7f4bccb6ae41d8d=.
+The private bundle independently unbundled from exact c1eed with 14 commits and 16 net paths.
+=isa-calendar-and-generation-one-rekey.7blIvbqE/isa-one-rekey.bundle= SHA =0123a3dca32a49bcb957f67a5a3892a2f3011f4cea24e7cfa2c70400cf6e89e2=, packet seal =619baaf9997ce4e4b7b7f79673514ec934711023ae156985b3cf0ef2afaf5869=.
+Keep this private for one eventual rekey with compatible release work, not a published revision of either draft.
+
+#1045 additive verified OPEN =tracker-1045-niger-roster-candidate.W5J3U6xa/= seal =ff44541bf0dec86161983f0aca3425e6d2c97361b891edcc7cd7806069bcea74=.
+#1924 exact =881d9bb0=/=ca70c415= still OPEN/CLEAN without human merge, #1441 display decision unanswered.
+No protected run, product publication, raw source, issue closure or merge.
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
