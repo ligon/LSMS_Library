@@ -2739,6 +2739,52 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 08:28 UTC -- country lanes resume, S05 residual and two generated proofs
+
+Hosted development still =881d9bb0d07ea0af1f80825422c20930fcfe8063=, #1924 exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= OPEN/CLEAN without review approval, and #1925/#1926 unchanged drafts.
+Working mirror is not that hosted pin.
+The exact hosted object is readable from node-local =isa-niger-1226-independent-cold.hG04G1Vn/niger-doc-checkout= (previous private checkout), without mutating it.
+The constitution is interface harmonization, not substitution for country-specific data.
+Current node remains in Slurm =42516394= with 12 CPUs and 96G allocated.
+Two focused delegated lanes completed without new hosted CI or a Slurm burst.
+
+#1226 exact sharing reconciliation =isa-1226-shared-caller-disposition.vw5BGj2S/= seal =6ce06b2c0b763b30d56284dcf1503371ee403b11f040add9434c15c6529dc703=.
+Burkina adopted the common two-slot expander in #1374 and keeps the product plus unit-size key and ruled tomato-tin fold.
+Mali adopted it in #1922 with Preferred and optional label identity verified.
+Do not reap the private Mali-only =55d90934= extract into the active batch: no second caller, prior equivalent generated typed output, four sampled keys move including Sample.
+The sole remaining ISA slot caller is the private Niger =b2e0b628= equivalent.
+An owner-reviewed released Stata format-115 parser and agreed stock metadata dispatch and absent/read-only L1 policy still gate it.
+Niger's private 84,444 quote parity, Mali #821 fielding and the landed Guinea-Bissau source bridge are separate.
+Replaced only the live #1226 Remaining section, preserving all other evidence and OPEN.
+=tracker-1226-slot-disposition.G9wl3IL2/= seal =80e22ae58f0aec5500581f594801e3ff39ea521b51eb45b108b5a9ce10ebbf2c=.
+
+#1441 Uganda conditional display proof =uganda-1441-district-display-review.aqrn3f1K/= seal =07249c42879599aee5e5393e0968d8669fe4eeb6a06fa8e57cc312e248a113eb=.
+Actual generated Country and singleton Feature return seven equal rows, and only two supported fictional 2013-14 codes get labels.
+All original Sample data, order, keys and weight values are exact after removing the additional field.
+A non-integral raw code can normalize to the same existing District string as an integral code, so the new projection must use the pre-normalization =h1aq1a= value.
+The proposal is for the 102 observed code/name associations, not for assigning a location or proving an AGSEC1 contact on a cover-only household.
+No real map generated, no native read, unsupported codes and existing District/market are unchanged.
+A new otherwise visible Sample field can be a new generic market candidate, so preserve existing behavior and check whether an explicit opt-in route or intentional exclusion is needed before shipping.
+Asked the user about display-only adoption, with no response at this checkpoint.
+#1441 appended generated scope and verified OPEN =tracker-1441-uganda-display-control.CmlVHNCH/= seal =d3119c622cd9d5f58484efa776e0ded13fc7c3d636b1d080bec8bc5e70135523=.
+
+#1045 Niger EHCVM stock Wave clock comparison on exact hosted base.
+The same cover =s00q23a= is parsed under a declared ISO spec by interview_date but passed raw to the roster age handler.
+An invented slash date is unparsed in interview_date yet gives a fractional Age in roster, with no roster report.
+ISO, sentinel/blank, stated-age precedence when there is disagreement and source-free warm replay all checked in both waves.
+=niger-1045-roster-clock-diagnosis.Dafa4EBt/= seal =8a3d4ba2277c89891c9df9ecb42dd1e69cf66449a81d05ca0215733902312b94=, two passes.
+Two local YAML-only Wave tests show matching explicit grammar gives the existing nominal-year fallback and a typed warm roster report, without a new public clock column or age-estimator rewrite.
+One deliberately mutated parser restored afterwards moved three Date keys and zero Roster or Sample keys in the config trial.
+Do not promote that config alone. Use the established later country/wave-scoped calendar coupling and prove future parser changes version only the two owned roster Waves and the aggregate before reconsidering.
+=niger-1045-roster-clock-config-trial.q9nvBkMr/= seal =5caa57aafd03cefa3c6418c7e67425c9143c7eed5ba89f992510f96ec6ee0c36=.
+#1045 exact OPEN readback =tracker-1045-niger-roster-clock.bkoFJKd2/= seal =ebc2d99471aee9e2e47274c67feb535535f1a273dfebffee276aac5261c5bc2c=.
+No native age or non-ISO occurrence claim and no package release.
+
+No hosted run, product publication, issue closure or protected merge this checkpoint.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
