@@ -136,8 +136,9 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         assert stream.read() == b'invented producer-reader boundary'
         return deepcopy(frame), None
 
-    def stamp(path, country, request, wave_name, *, footer):
+    def stamp(path, country, request, wave_name, *, footer, physical_rows):
         assert footer is not None
+        assert physical_rows == len(frame)
         stamps.append((path, country, request, wave_name))
 
     monkeypatch.setattr(C, '_build_wave_script_target', producer)

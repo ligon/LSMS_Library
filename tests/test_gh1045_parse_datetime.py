@@ -545,7 +545,13 @@ class TestScopedTag:
         crop_fields = ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4")
         crop_helper = roots / "Tanzania/_/tanzania.py"
         mali_helper = roots / "Mali/_/eaci_crop_month.py"
+        ethiopia_helper = roots / "Ethiopia/_/ethiopia.py"
         assert DP._INTERNAL_MONTH_OPERANDS == {
+            ("Ethiopia", "2011-12", "crop_production"): ("ph_s9q13_b", "pp_s4q12_a"),
+            ("Ethiopia", "2013-14", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
+            ("Ethiopia", "2015-16", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
+            ("Ethiopia", "2018-19", "crop_production"): ("s9q08b", "s4q13a"),
+            ("Ethiopia", "2021-22", "crop_production"): ("s9q08b", "s4q13a"),
             ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
             ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
             ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
@@ -561,11 +567,55 @@ class TestScopedTag:
         }
         assert set(internal) <= set(modules)
         mali_consumers = {p for p, (key, _) in internal.items() if key[0] == "Mali"}
+        ethiopia_consumers = {p for p, (key, _) in internal.items() if key[0] == "Ethiopia"}
         for p in modules:
             src = p.read_text(errors="ignore")
             calls = _script_parser_calls(src)
             if p != mali_helper and "eaci_crop_month" in src:
                 assert p in mali_consumers, p
+            if p != ethiopia_helper and any(
+                    name in src for name in ("audit_months", "_audit_crop_month", "_greg_month")):
+                assert p in ethiopia_consumers, p
+            if p == ethiopia_helper:
+                # The excluded parser is reached only through the opted-in crop builder,
+                # not by other users of this country-local module.
+                tree = ast.parse(src)
+                functions = {node.name: node for node in tree.body
+                             if isinstance(node, ast.FunctionDef)}
+                audit = functions["_audit_crop_month"]
+                (_, call), = calls
+                (_, inner), = _script_parser_calls(ast.unparse(audit))
+                assert ast.dump(inner) == ast.dump(call)
+                assert ast.unparse(call) == "parse_datetime(operand, **owner)"
+                owner, = [node.value for node in audit.body if isinstance(node, ast.Assign)
+                          and any(isinstance(target, ast.Name) and target.id == "owner"
+                                  for target in node.targets)]
+                assert {kw.arg: ast.unparse(kw.value) for kw in owner.keywords} == dict(
+                    calendar="'ethiopian'", kind="'month'", country="'Ethiopia'",
+                    table="'crop_production'", wave="wave", wave_folder="wave", column="raw.name")
+
+                def calls_to(name, root):
+                    return [node for node in ast.walk(root) if isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Name) and node.func.id == name]
+
+                assert calls_to("_audit_crop_month", tree) == calls_to(
+                    "_audit_crop_month", functions["_greg_month"])
+                (bridge,) = calls_to("_audit_crop_month", tree)
+                assert ast.unparse(bridge) == "_audit_crop_month(series, codes, wave)"
+                builder = functions["crop_production_for_wave"]
+                assert calls_to("_greg_month", tree) == calls_to("_greg_month", builder)
+                assert [ast.unparse(node) for node in calls_to("_greg_month", builder)] == [
+                    "_greg_month(h[c['harvest_month']], wave=month_wave)",
+                    "_greg_month(planting[c['pl_month']], wave=month_wave)",
+                ]
+                defaults = {arg.arg: ast.literal_eval(value) for arg, value in
+                            zip(builder.args.kwonlyargs, builder.args.kw_defaults)}
+                assert defaults["audit_months"] is False
+                (enabled_wave,) = [node.value for node in builder.body if isinstance(node, ast.Assign)
+                                   and any(isinstance(target, ast.Name) and target.id == "month_wave"
+                                           for target in node.targets)]
+                assert ast.unparse(enabled_wave) == "t if audit_months else None"
+                continue
             if p == mali_helper:
                 (_, call), = calls
                 assert {k.arg: ast.unparse(k.value) for k in call.keywords} == dict(
@@ -607,6 +657,22 @@ class TestScopedTag:
                     assert admitted == (dict(s3aq07b="s3a", s1cq11b="s1c") if wave == "2014-15"
                                         else dict(s7fq12b="s7f", s11cq14b="s11c"))
                     assert set(admitted) == set(fields)
+                elif (country, table) == ("Ethiopia", "crop_production"):
+                    assert not calls
+                    tree = ast.parse(src)
+                    mapping, = [node.value for node in tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(t, ast.Name) and t.id == "colmap"
+                                        for t in node.targets)]
+                    bindings = {kw.arg: kw.value for kw in mapping.keywords}
+                    assert tuple(ast.literal_eval(bindings[k]) for k in
+                                 ("harvest_month", "pl_month")) == fields
+                    build, = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                              and isinstance(node.func, ast.Name)
+                              and node.func.id == "crop_production_for_wave"]
+                    assert ast.literal_eval(build.args[0]) == wave
+                    opt_in, = [kw.value for kw in build.keywords if kw.arg == "audit_months"]
+                    assert ast.literal_eval(opt_in) is True
                 elif (country, table) == ("Tanzania", "crop_production"):
                     assert not calls
                     tree = ast.parse(src)
