@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import os
 from pathlib import Path
 import re
@@ -278,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
     stage = "ci-check"
     counts = None
     wants_junit = False
+    wants_locations = False
     diagnostics = None
     wants_pins = False
     pins = None
@@ -299,6 +301,7 @@ def main(argv: list[str] | None = None) -> int:
         wants_junit = args.junit is not None
         if args.public_test_failures and not wants_junit:
             raise ValueError("public test locations require JUnit")
+        wants_locations = args.public_test_failures
         if args.public_pins and stage != _PIN_STAGE:
             raise ValueError("public pins belong to the Windows script build")
         wants_pins = args.public_pins
@@ -309,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         if not wants_junit and any("{junit}" in arg for arg in command):
             raise ValueError("JUnit placeholder requires --junit")
         source_root = Path(__file__).resolve().parents[1]
-        source_head = _source_head(source_root) if args.public_test_failures else None
+        source_head = _source_head(source_root) if wants_locations else None
         # One private directory contains both streams and optional XML. Never
         # forward child output, even on startup/parse/cleanup failures (§4).
         with tempfile.TemporaryDirectory(prefix="lsms-private-ci-") as private:
@@ -331,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
                 if os.name == "posix" and junit.is_file() and not junit.is_symlink():
                     junit.chmod(0o600)
                 counts = _junit_counts(junit)
-                if args.public_test_failures:
+                if wants_locations:
                     diagnostics = _junit_failure_locations(junit, source_root, source_head)
     except KeyboardInterrupt:
         status = 130
@@ -339,16 +342,23 @@ def main(argv: list[str] | None = None) -> int:
         # Includes startup, XML permissions, invalid arguments and cleanup.
         # If the command finished, its actual status remains authoritative.
         pass
-    print(f"private-ci-check stage={stage} exit={status}")
+    summary = [f"private-ci-check stage={stage} exit={status}"]
     if counts is not None:
-        print("junit " + " ".join(f"{key}={value}" for key, value in counts.items()))
+        summary.append("junit " + " ".join(f"{key}={value}" for key, value in counts.items()))
     elif wants_junit:
-        print("junit unavailable")
+        summary.append("junit unavailable")
     if diagnostics is not None:
         locations, unmapped = diagnostics
         for (outcome, path, function), count in sorted(locations.items()):
-            print(f"junit {outcome} {path}::{function} count={count}")
-        print("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
+            summary.append(f"junit {outcome} {path}::{function} count={count}")
+        summary.append("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
+    print("\n".join(summary))
+    if (wants_locations and stage == "data-tests" and status != 0
+            and os.environ.get("GITHUB_ACTIONS") == "true"):
+        # The check metadata gets exactly the existing public lines, not child
+        # output or JUnit fields. One line/notice avoids runner annotation caps.
+        print("::notice title=LSMS protected test summary::"
+              + json.dumps(summary, separators=(",", ":")))
     if wants_pins and pins is None:
         print("pin unavailable")
     for spec, (rows, digest), actual in pins or ():
