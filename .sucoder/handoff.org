@@ -3790,6 +3790,30 @@ Optional single =Malawi/_/CONTENTS.org= child =55e17fe45ce6e9ad07177d66fc46c0455
 
 -- Sue
 
+** 2026-12-08 13:46 UTC -- Ethiopia area freshness and Malawi positive publisher stacked
+
+Previous coordination =d6e315b039b7f61ec44c99ede8e571788b7a50b7= is durable.
+Exact #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= remains OPEN, with required tests and protected data success earlier this turn and no merge or review decision at the last read. #1913 independently still CLOSED. No hosted CI, protected publication, draft mutation or issue closure.
+
+Ethiopia #1288 exact donor =fb0641adebf5e52a7d21813101c5c5854e5b6ec0= tree =acab6ff0a98ef8ab6f21211cec99f124ee655f8b= arose from a new stock ordinary Country reproduction, not a source-only suspicion.
+An invented W1 factor update (same byte size/mtime) left stale 0.5 ha served. A clean build of the updated factor gave 1 ha. Four literal source declarations make the exact guarded ordinary request rebuild to the cold-B 1 ha, preserving other values and types, GPS precedence, native units, unsupported cases and W5. Private Make collector recognizes those four sources, no entire explicit Make run.
+=ethiopia-1288-area-key.JMPYFCvT/= verified seal =66cfddbe854c71f99de721bf3f75fcd612f253e0b5c8cea6147ee6eef555e3f7=, 14 targeted tests plus actual generated RED/GREEN. Derived installation moves 21/21 Ethiopia Country and 84/105 Wave-grid (68/86 declared); zero W5. Subsequent changed factor moves the two relevant keys on the six tested selectors. No actual native area, server or acquisition result.
+
+Malawi #1831 exact optional transport =e16ce489a80dfb07cd6af2f0ef9ac6311286b501= tree =05076da2d3cb07c4e8b966942e8f4813fe882b93= over =661d8826e837e89d79ace0675a93bd0e22a1577e=.
+=isa-malawi-positive-transport.34BAmeVf/= seal =37b87212751271704514ff0e2184cfe5e71ec01e3d80318efb8ca1f56f167c23=, 71 focused passes and three actual same-node generated subset/full races. Late narrower positive owner keeps exact wider bytes, inode and coverage while returning its own rows. No-cache, configured-stage, opaque, failed and explicit Make boundaries remain distinct. Exact scope excludes general YAML or #1742 policy. Initial extra harness root memo failure retained, then corrected locally.
+
+Root combined current private =486066ca625a2c22c7f6de3a3f2c176c3fc2a797= tree =d2b19c93125ce94077f67ba43921f37087f545cf= adds those two options and earlier Malawi note =55e17fe4=, no new product conflict resolution or Wave month authoring.
+=isa-malawi-positive-and-verified-note.t9JYb5wt/= 38-member seal =e37007e84e8a1e97c78541d1fe44e20bb97513d3f70be054c654684e2f6e4d50=. =combined.bundle= SHA =0ae01e0b19e9a51dba1233675fb406d33cd43cf7eeea20e70947dd3e3f5ce3c4= independently recovers from exact 661d with same tree and net binary diff. An initial transport cmp differed only on display abbreviation and passed once compared at the donor's full-index width. All 11 paths explicit.
+Exact integration passes 59 focused tests, strict API audit. Full metadata-only grid (38 registries, 11,621 unchanged sidecar names) moves all 559/2,315/1,336/45 keys from immediate private predecessor, but neither adds to nor restores previously affected common-protected keys. The documentation/test-only predecessor variants have identical full-grid values. One coordinated later transition, not multiple sequential rekeys. New #1288 and #1831 exact additive verified OPEN readbacks under =tracker-reconciliation.9Z4RsAAI/= seal =f3dc56901d6ebdaeb1ac875c43a5e58fafe1d5db0e70fef44813dec0cf2d1621=.
+
+Separate Malawi #1045 2016-17 producer-only private =3a304052e933bc3cb02dbceb46c21ef94c991973= tree =444414beee24eea9c1bd45d3aab99ca9d44eb56f= over the note option =55e17fe4=, deliberately not in 48606.
+=malawi-1045-2016-crop-month-leaf.aVSZwPA2/= 62-member seal =7beb0a8b6abe979a7f1baa7b5e6b7727c3fb16e3004667b0cfc8636653ea78d5=. Six exact IHS4 v04 and IHPS v06 month cards use 1--12 plus system missing. The own G planting, G rainy harvest end and P production-period end are distinct. 2010/2013 unknown numeric 0 and 20, 2019 panel =a= and modern 13 remain unchanged and do not establish common sentinels.
+Six actual generated Wave controls with real GNU Make where cold pass. Stock and candidate cold/fresh warm have four rows and 14 exactly equal typed columns, six distinct candidate source stamps, warm no producer and unchanged bytes. Invented invalid P month served missing nonstrict, typed warm refusal preserves bytes, and strict cold wrapper refuses without output. 58 focused and strict API pass; initial loose-file fixture and fixture-only errors retained. Key scan moves 85/259/198/2 from immediate parent including shared closure, no expanded common protected footprint. Thin bundle independently recovered SHA =72ecd9c28d66be558a260fa12a64c2ed396be0513d8304a91f9253e4dcb61987=. #1045 exact additive OPEN verified seal =774e45bd5b0c0a74745ae6438f9daa9cfbfe1958ed410c799abca3fb3ce30a01=.
+Malawi admission reviewer independently reproduced exact leaf strict reading a pre-existing unstamped 2016 Wave, no producer or rewrite. =malawi-1045-2016-admission-review.PEFJxTY5/= seal =972495fe7319071d9ea9e77e356dc5f46ff97ee7fe215762ca6c0dd3582c1a7c=. Assigned the separated original same-open validation, controlled unselected union, missing/legacy/stage refusal and exact footprint on a private successor. No current release change or explicit Country Make extension.
+On actual approved #1924 landing authenticate the existing readback and disposition matrix, then schedule one permitted coordinated successor validation. Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
