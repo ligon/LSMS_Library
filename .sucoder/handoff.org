@@ -3069,6 +3069,54 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 09:50 UTC -- validated the generation option without a Country schema decision
+
+Hosted =881d9bb0d07e= and ready #1924 =ca70c41596ff= remain unchanged, OPEN and CLEAN with both required checks green.
+No fresh human merge or approval.
+Draft #1925 exact =446554ae5884= is still based on #1924 and its original CI jobs remain =47996421483=.
+Its exact review body now documents the 114-pass country-only successor =7dde6bca= and the distinct #1742 policy.
+No head/base change, hosted run, issue closure or protected merge.
+=pr-1925-country-release-option.JdYTLHwT/= seal =46e69595ac4a648ad25dd4c685c033020cf2643d67e4f0497865b9314e263eaa=.
+
+Delegated integration exact =5bc1798ab71ddfcf12078ec8331403fcea7a46a6= tree =dd07c3f9ca00bef33517ff145d9e06571c4166e1= ports the checked #1831 ordinary Wave generation, exact YAML recipe and registered Stata sidecar selection.
+The same-open Wave-only producer marker is preserved without the #1742 Country column receipt, projection, toggle or Burkina /Independent Wave Leaves/ edit.
+Typed refusal remains scoped to admitted mismatched ordinary YAML generations, not a new claim for legacy, opaque, individual cross-process or wider-write routes.
+Author exact 70 focused plus 14 adjacent pass, one native-marked skip.
+=isa-1831-policy-neutral-extraction.LeCZy6oM/= seal =3c398843c4d4c882b3486d4068bb271c051b43d3b85888a14296f15bc388ef26=, bundle SHA =056d6454ce3f6343c72fc7e42373dc3579a55f92b127e519cbd672cc965f73fa=.
+
+Ethiopia specialist exact =999f520da06a2e3072abb1d293149181044ee330= is 12 added lines in =Ethiopia/_/CONTENTS.org= only.
+The note distinguishes nominal July 1, 2013 ESS2 roster Age from first household-form dates, overall visit 3 and Section 1 completion.
+It records the automatic FX effect for matched rows separately from any choice about Age, covers existing held aggregate evidence, and leaves both open.
+Eight metadata-only key controls identical.
+=ethiopia-1045-ess2-country-note.1NYb3O1X/= seal =407ce95795af5c70461a2d2ef3ba163e5ec05fbaf359b9a86010272a2926c29b=.
+
+Combined =a43bd293cb92ad963004c7d7b80056d905d07045= tree =151fb091431df5138d51d5a431dadc2dd98be029= differs from exact 5bc only by that Ethiopia file, exact donor blob.
+Independently recovered three commits from exact 7dde as shallow anchor with end absent at start.
+=isa-1925-generation-and-ess2.ucFH4pa7/= seal =62a0ba0823172209ebb0579a30a80ecda6ec586200d04629af12ad3cb514858e=, bundle SHA =883d1583a4d8e365545c378c419e012c6b67e4d8097d0b0682a313932a7aef64=.
+Exact a43 six generation validations and two independent schema checks pass.
+On 7dde, 5bc and a43, both actual ordinary warm Uganda subsets retain the union-only nullable column and no Country receipt.
+Optional =4baa5431= instead narrows columns on the same two generated routes and includes the Country receipt.
+The initial out-of-tree test did not clear the cached config root and reached the socket refusal, no connection.
+Corrected fixture explicitly selects its private root and denies DVC fallback at entry.
+=isa-1742-release-boundary.vl0SPqXQ/= seal =ddd620f52074595ec546cf8db6028f53a437a09d16b2a9eecf1bcb41fbf34ac0=.
+
+Comparable text-only census of 38 countries and 11,621 unchanged DVC sidecar paths.
+Draft to 7dde moves 102/559 Country, 293/2315 Wave-grid, 200/1336 declared Wave and 2/45 framework keys.
+Outside Mali, Niger and Burkina Faso only interview_date, Tanzania crop_production and Uganda shocks moved.
+7dde to 5bc moves every key in all four classes.
+Not an observed cache rebuild or native comparison.
+=isa-1925-neutral-exact-key-delta.DnoY57zM/= seal =444b027b3b5a8b31b18174a24f51901d73a78d0b5b74dee21c74129fd7543a35=.
+#1831 remains OPEN exact additive =tracker-1831-policy-neutral.irRWWxgo/= seal =6c43ff354dea9ae12c3b1d89018427743cef8f7f41445b2a2317637bbb31067a=.
+
+Keep both narrow and broad payloads available.
+If the generation portion is selected, combine it with the country payload before the one coordinated warmup and protected gate.
+Do not retarget #1926 or treat the fresh runtime discriminator as a schema ruling.
+After human merge of #1924, verify protected landing and exact disposition matrix before re-anchoring.
+Continue independent ISA lanes while review is pending.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
