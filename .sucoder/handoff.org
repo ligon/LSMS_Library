@@ -4743,6 +4743,19 @@ West identified contradictory metadata in a different covered visit: overlap, no
 -- Sue
 
 
+** 2026-12-08 21:51 UTC -- Exact Uganda installed comparator rehearsal and protected narrative decision
+
+Previous durable coordination =bde8376183fe3bdde3497e3753437edc826200fd=.
+Exact later runtime twins =721507d515d7709be68d5a26c5bab00745038159= and =ee014aea6405366bece2146e6c4d5051ebee099c= independently built as depth-one no-tag Linux PEP 517 wheels from the pinned local wheelhouse and installed outside both checkouts. Each matches 60 checked installed source blobs, including all eight Uganda asset program/pointer pairs and seven changed mapping modules.
+#1710 =isa-1710-guarded-installed.f6woL8vN/= seal =0185d4538c98d98a5302dcc8dc02ba913eeed5843896ab38ec96d780288e874f=. Each installed runtime used a separate fixture-only config projection containing the exact eight stock Uganda programs, Country Make route and invented companions and DVC operands. The eight generated L1 bytes match their own sidecar addresses. Four cold/fresh-warm calls returned matching full typed frames and the same exact Windows comparator result. No extra generated source reads or Country cache rewrite on warm. Preferred preserves 16 invented rows, Aggregate eight same-total rows, and default singleton Feature preserves the documented UGX level. Neighbor selection 65 passed. No survey source, native Windows, actual expected reference, or external provider. #1710 updated additively and verified OPEN, tracker seal =d234e550125a291247ef41504ae77f726f16df43872d9eb001bb7ff872403b80=.
+
+West exact protected docs audit =isa-protected-narrative-standalone.zGr8hvnS/= seal =78e78e2e8d4a54eae9231c631d85dbb35889ae881b3e58b2dd3c9fd9ba3197ad=. Six notes (Burkina Faso, Ethiopia, Mali, Niger, Tanzania, Uganda) apply unchanged to actual protected =2fd06c5d=; both independent note sides produce tree =071031f1e20e935b0cd02d6e8866ad1a7ee52cf2= and exact immutable classifier =docs/reviewed-narrative-edits=. Malawi and Nigeria fail there, including 3-way. Nigeria includes unpublished caller behavior. Standalone still runs normal required units and docs checks. It would advance the strict required base and invalidate the current #1928 repair pins. Leave all eight notes behind #1928 and outside the later runtime/reference freeze. #449 already accurately credits the landed three-wave release and keeps independent provenance gaps. No closure.
+
+#1928 still unchanged OPEN/BLOCKED on original =78fa6abc5cb5267f91600df0554b9d52202bfbc2= and protected =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=. Both required checks terminal FAILURE. West owns the exact single retry =57feb26d= if authorized, or plain =5209d692= only with complete matching original sanitized diagnostic locations. No authorization, no product push, no new CI in this turn. Retain the newer installed evidence as local rehearsal only, then re-anchor and bind both actual installed runtime and native Windows comparator/reference under reviewed custody after real protected delivery. No new gate is implied.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
