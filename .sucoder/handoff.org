@@ -3883,6 +3883,31 @@ The eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 14:13 UTC -- Uganda direct crop cache fix qualified for the next stack
+
+Previous coordination =a31c163c1ff1d14be73cea48e0627d9e31985826= durable.
+Hosted #1928 unchanged, exact first unit =48076647985/147513301239= and protected =48076647795/147513363612= both running.
+Protected eligibility, exact checkout and Uganda prerequisites succeeded, and the full pytest step is active.
+No rerun, branch change, CI dispatch or merge. Previous exact matrix still applies.
+
+Uganda private final =b4f01d15a2e8c6790bd207428f12ab5bdb0032e6= tree =15a77d50ea35daead86c9603266280d046954d7a= over product =109b710903dc5e71c3a762b400d699deecd72342=.
+Two final doc-only path diffs are normalized-AST-identical. 145 focused tests, no failures, errors or skips. Seven corrected producers stamp their pre/post-checked input generation.
+The direct Wave gate requires the stamp on the file actually decoded, not a cue from another opened path. Genuine old A-only upgrades to A+B, missing B does not replace it or serve it, an opened empty B remains A-only, scoped no-cache and pointer edits trigger a rebuild, and a contested post-Make hashless replacement refuses.
+Not an assurance for arbitrary same-generation ABA, the older Country path-only fallback, configured stage or native-source corpus.
+Incremental metadata changes are Uganda-only 28/559 Country, 196/2315 Wave-grid, 135/1336 declared, 0/45 framework; equal 38 registries and 11,621 sidecar names.
+Author =uganda-1281-legacy-wave-admission.qeYIPKDb/= seal =d58bb0b4fa49823a58722af19b6b82de1aa9e2b7fde2c511615da4530e327827=.
+Final bundle =b245acfb6fddff235695936aef0479962905c8c34bf531165294fdc4076c2690= independently restored on exact #1928.
+
+Independent root =uganda-1281-country-route-admission.tZry82tF/= seal =e04a45a3b82dd327fdeccdb309b69f28a9a0f7037792db209b3798b848d7dba5=.
+After actual old stock A-only fixtures, installed all seven updated scripts and regenerated correct four-row typed ordinary Country and explicit Make outputs.
+Stock #1928 explicit Make was already correct on this fixture. The root comparison showed five exact 4-by-8 cold/warm/upgrade frame+attrs pairs, no warm producer, positive ordinary managed coverage, no explicit Make managed file, plus exact ordinary warm singleton Feature payload.
+First Country stop was a fixture-only parent-prewarm monkeypatch key difference. Independent one-at-a-time controls confirmed the difference and both panel/join controls stayed key-neutral. Removed only the key-mutating hook and retained earlier diagnostic logs. No product regression inferred from the setup stop.
+Live #1281 has an additive exact OPEN readback with both upstream and root evidence, seal =fe0f4ed7e5d03d3f50f5420423dcc82b85a7364736e6b5dcee207aee5d99092e=.
+Keep this verified option outside #1928. Attach to a compatible future batch after current protected CI and verified actual landing, not a second hosted cycle now.
+The eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
