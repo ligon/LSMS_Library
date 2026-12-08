@@ -3702,6 +3702,36 @@ If #1924 actually lands, use the exact readback and closeout matrix before re-an
 
 -- Sue
 
+** 2026-12-08 13:13 UTC -- empty Ethiopia Wave completion and Nigeria plot-labor publication
+
+Prior checkpoint =dde0d4eee= published on shared development.
+Exact #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= remains OPEN, required unit and protected data green, no review or merge.
+No hosted CI, PR mutation, issue closure, or native replay in this checkpoint.
+
+=ethiopia-1045-ordinary-zero-wave.08QDnWYa/= seal =df39585baa368cb339da5800cd795a01a747f9e9e9210b152857ecb41a371edf=.
+Final private =b5df5c5741320be0f99657fc599ad5a03e82ea4c= tree =00e35d747d640e1227d4d66de0d37edb6eeabb7d= above =318a8b732203b5705dbd121612df0ad0f508a0b9= certifies an empty Ethiopia crop Wave only from the current stock getter's validated same-open physical zero and correct schema.
+The exact generated mixed result persists both coverage labels, even though one has no rows. Fresh warm empty selection does not descend or rewrite.
+All-empty typed API result retains the normal cluster/index shape and writes no Country cache.
+Selected no-output, wrong logical Wave and wrong empty schema typed-refuse without partial publication. No-output does not enter the compiler or normalize an absent frame as grain.
+8 public fixture controls, 7 actual generated early/modern recipe controls, 150 focused JUnit passes and strict API audit all pass on the final pin.
+The earlier all-empty actor stopped on an overstrong harness index assertion expecting no public v; final verified expected shape and dtypes separately and preserves original stop.
+Exact all-registry metadata difference from 318 moves 559 Country, 2,315 Wave-grid, 1,336 declared Wave and 45 framework keys. Both already move every common key against the protected predecessor; retain one planned transition, not sequential rekeys.
+Independently recovered thin two-layer bundle manifest member =b99626ad2d03870ebcebe0db28849fa6cd757432a3ba8e3b5b46d4c3130156e0= and binary diff verified from exact 318.
+#1045 OPEN, precise active zero-wave paragraph updated, exact tracker manifest =b0220c576b1c918708af67eee07f81ecfab51fedbdaecedd8982087d5f597279=.
+
+=nigeria-1831-plot-labor.MGLLsZvh/= root-verified delegate seal =6f453e6fb4b28da999fa6907451c4e1c4a11320cdeacbafec649e7bc58a3f1ce=.
+On exact generation option =a43bd293cb92ad963004c7d7b80056d905d07045=, tree =151fb091431df5138d51d5a431dadc2dd98be029=, five invented owned PH inputs, stock compiler and initialized Repo/no-stage path give an exact public two-writer and fresh third-process pass.
+The narrow request returns three 2011Q1 rows while preserving the wider keyed artifact's identity and bytes. The wider return has 12 rows from four supported PH visits and ten completed-request labels. Fresh warm with all five invented inputs disabled gives the original wider frame and dtypes, no compiler/publisher.
+No PP/W5 row-coverage, plot_inputs, crop_production, actual source, cross-node, or nonenrolled writer claim. Old helper all-five-wide comment is not authority.
+#1831 exact additive OPEN readback =tracker-1831-nigeria-plot-labor.lP4D70Nx/= manifest =43971f902f986f8b9f2b3d9512878d5f73a639afef0e2b0dc0126fbf91b25f53=.
+
+Ethiopia explicit prepared worker reports exact private =5c67d7950b4ed62c21564feda2ab860d7a9cab3c= tree =c7c08a440e32a5fa33fd533f67505545d00e34a5= standalone cold five leaves plus compiler, fresh warm, selected invalid typed refusal and zero operand replay have passed. 132 focused pass with five native-marked deselections. Await exact final standalone seal and key census before making an integrated product claim.
+Retain the observed ordinary =str= versus full prepared concat =string= storage in the u index. Values, index values/names and column dtypes matched in that control, not full dtype identity.
+Source-only overlap =merge-geometry/= seal =e36e76c9826505c72da20d2eecbc6d9e8bd99be437db16bb5aca9bb3a6d7837d= models 20 Country and three footer-write conflicts against b5; no prepared integration edited. Keep prepared selector ownership separate from ordinary generic Make refusal and retain Mali's own marker.
+Next authenticate prepared evidence, jointly reconcile shared guards with exact b5 and validate one combined successor. #1831's unverified plot_inputs/crop_production routes remain next candidates, not blanket ownership. Keep full eight-country goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
