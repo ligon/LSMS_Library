@@ -3390,7 +3390,48 @@ Full goal remains active. Continue independent scopes and wait for actual approv
 
 -- Sue
 
-* Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
+** 2026-12-08 11:26 UTC -- Niger harvest-start correctness and Tanzania clock evidence
+
+Protected #1924 checked live OPEN, exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+Both required jobs SUCCESS, no review decision or merge. #1925 and #1926 independently confirmed OPEN drafts on their prior stacked review bases, not directly on development.
+No new hosted check, publication, retarget or closure.
+
+Niger exact =682443e81beb5e85b4547a5e37d55e0e03b1d656= tree =7b33b40515dd07f16e865f40bcb9ffe7a8f8b2fd= fixes the 2014-15 =AS02EQ06A= harvest-START predicate in both the physical crop script and registered sale input replay.
+Authorized published v02 cards distinguish 0/no or not-yet-started and civil months 1-12. The unwired end field =AS02EQ06B= has the separate 99 unfinished code.
+A real invented Stata Wave script and registered inputs prove two old fraction-driven relocations: a sale should fallback to Farm-level instead of a fractional-month-only plot, and a different sale should attach to the only quantity-supported plot instead of Farm-level.
+Both corrected, all six invented sales preserve exact quantities, kilos, values and unit.
+The prior lone-hollow exception and valid month-only control stay.
+Independent static review ACCEPT, plus exact author 13 generated passes. The older held-test oracle remains independent (range plus modulo), not a call of production selector.
+Same public Float64, no date strict/receipt enrollment, other crop/area rules, source data or native incidence claim.
+=niger-1045-harvest-start.nw1aa7OR/= seal =7e0b5234d0c2fc21bbc5baf47cfba21d737d281ef868e95e562291c42632463e=, thin bundle SHA =ffdac9d59eb28f80185fd245a049b9e1e67b546d968dfd88c63ec74b7e18ceca=.
+
+Tanzania public 3885 v06 and 5639 v02 dictionaries establish a 19-character community start field, but neither the exact grammar nor timezone.
+The printed CA7 interview date is not mapped to =cm_start=, and =hh_a18= authority cannot be inherited.
+=tanzania-1045-cm-start-metadata.dJiVYMPB/= seal =8aa8f0c087071f56a56c7b42d0be210e32c7d8244a9552d8cc5831ade9d62011=.
+On exact prior household-fixed narrow, actual cold Country/Make with four invented Stata inputs and replay through warm Country/Feature shows that swapping only the first two community rows swaps the chosen synthetic match in each release.
+Geo-only, no candidate and one-second-past controls are stable. Four warm freshness probes per call are distinct from zero warm source-reader calls.
+Fix documentation only =acf9dc8321790c80db93f5bdc45a90c78d2b85c4=, tree =5be2fa8a2e94e8f011bec12460c6488d4bb5892e=. No matcher change. Nine sampled keys and the whole combined non-Niger census are unchanged.
+=tanzania-1045-cm-start-order-witness.Ba2ClL8I/= seal =ece4a396bd9c5076ac8dd11f396e04a724a8dc99be33030221407981a947ad71=.
+Next actual cm grammar work needs a release-specific export specification or separately approved format-only held evidence, not adopting the printed slash or household format.
+
+Both updated groups contain byte-identical seven-path Niger/Tanzania delta and match the two donor blobs.
+Narrow =a678db3bafc24eaa3bd6f29794644ac7417db53f= tree =df1e304019b9c49d3444d359768882bf1d90967c=.
+Broad =bda6fd1f9e23f259a07e10a59f152b755ca885ec= tree =806130f52bf689d91c9f90c1155f7394146e1d57=.
+Each exact updated group has 18 focused passes, seven source-dependent deselections and green strict API audit.
+Actual incremental metadata keys 25/559 Country, 100/2315 Wave grid, 64/1336 declared Wave, 0/45 framework, only Niger, on 11,621 unchanged sidecar paths.
+Bundle SHA =4e39afd494dfdf412951d1153bcc32e630340028a12a5d75fd5658b890ad363c=. Both tips and trees independently restored from shallow exact original draft =446554ae588468b09d38b145f7836483adf17215=.
+=isa-1045-niger-month-tanzania-clock.PzVYHIoF/= grouped seal =61fd52511a8213029f2c9dbf6c7f55ad992f57bbdf51483fd42e36144c2c1e78=. Exact additive #1045 OPEN with both scopes in same packet.
+Local topology model retains exact 223/233 reviewed paths if the actual protected landing is same-tree; 13 conflicts on each ordinary modeled squash merge. Refuses wrong-tree inputs. No modeled object is publishable.
+
+Separately, the previous Ethiopia-headed options both pass the strict API audit.
+Expanded changed-test selection on the exact previous narrow passed 215, with two skipped and seven deselected.
+=isa-current-stack-api-and-date-tests.lhTtkrl0/= stores its output. Expanded predecessor broad still running in handle =39523= at checkpoint. Do not restart or report full outcome until inspection.
+
+Full eight-country goal stays active. Keep the current grouped work together and verify the actual approved protected landing before any closeout or one coordinated successor submission.
+
+-- Sue
+
+ -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
 =feature.py=, =Index Info=, =bench/feature_audit/= and the =Feature=-facing
