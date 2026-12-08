@@ -3171,6 +3171,53 @@ Continue remaining independent ISA lanes while review is pending. Full eight-cou
 
 -- Sue
 
+** 2026-12-08 10:20 UTC -- Uganda baseline shocks and Malawi ordinary plot ownership
+
+Exact #1924 remains OPEN/CLEAN against =881d9bb0d07e= at =ca70c41596ff= with both required checks green, no merge or review decision.
+Do not retarget #1925, run another hosted check, close the #1924 issues, or act on the separate #1926 schema decision before the exact protected gate.
+
+Uganda #1288 stock 2005-06 only used =GSEC1= for a discarded local frame and commented-out Onset calculation.
+The private patch deletes that read and leaves the native =GSEC16.h16q5= Year, null Onset, coping, date rules and legitimate cover-dependent Sample untouched.
+Actual cold Wave/GNU Make RED needs the invented cover, with matched and wholly unmatched covers giving identical output.
+GREEN succeeds with only the invented module in both normal and date-strict modes, with exact typed stock parity and no date receipt.
+The old and new Wave shocks keys disagree about GSEC1 sidecar sensitivity, but both Sample keys still respond.
+The author gate passed three focused tests and the thin bundle recovered on its exact anchor.
+=uganda-1288-w05-shocks-cover.IZrBDfUv/= seal =07c04fabb8c7327a19d7fce3a215a303ff4ac01a73dbd58a26a922b06074b8ae=.
+
+Independent ordinary cold and warm Country and singleton Feature replay preserves the typed two-row output.
+Bare shocks have no =v= and work before a Sample seed. District uses a deliberately seeded eight-wave Sample and leaves it unchanged.
+Candidate opens only the invented GSEC16; neither warm route reopens a shock source. No native/provider evidence needed or claimed.
+=uganda-2005-shocks-cached-sample.SvQyRuFN/= seal =df000958ab6ebeadd2d3f27c400144c7f87f5713c566f800743c7e31ff4275e9=.
+Full narrow metadata census, all moving keys Uganda, 28/559 Country, 28/2315 Wave-grid and 14/1336 declared Wave, all moving Wave keys only 2005-06, 0/45 framework.
+38 registered countries with 11621 unchanged sidecar paths. No observed cache warmup.
+=uganda-2005-shocks-keys.78uLfxsw/= seal =371ad040da379d590dd6eed4a70c66bee04b97d4af61bfe67db14e3d9aa92807=.
+
+Both release options include the identical three-path increment.
+Narrow =c44d2373d81ea6de09d2d03e9fae29edf9a7af19= tree =e2e31fffbc1d13063a72b7cbcbfcd46faa8f3e53=.
+Broad =6059a800fcf8a6ee7f7ce84a654c360032782257= tree =2fd80e26b41d5aaf3c78ba6883a08d7d7b1e3159=.
+Exact broad three focused tests and independent ordinary replay pass, typed parity across all three public arms.
+Grouped bundle independently recovered both heads with only exact draft =446554ae588468b09d38b145f7836483adf17215= as prerequisite and both initially absent.
+38 and 47 paths against the draft respectively. Review full patch against the actual landed protected anchor later, not against this draft.
+=uganda-1288-two-options.HrrVNlGR/= seal =3d0e7444359cd6ddbc34ed0e5a13302297fc13b0fedd4b4f1117770424e41da7=, grouped bundle SHA =ca7ff81178c2f96363eb677cafd94a61e96d8f96613c94727e95a33b318ec3d1=.
+Nothing pushed to GitHub or closed for this Uganda part. #1288 retains broader scope.
+
+Malawi #1831 independent agent reproduced actual losing writes for =plot_inputs= and =plot_labor= on exact prior broad =0b6635ba= through both manual/no-Repo and initialized-Repo/no-stage ordinary routes.
+The left/wider and right/narrower API callers both returned correct invented rows. Later narrow same-key publication replaced the wider file and removed 2013-14 from both coverage and payload.
+=malawi-1831-own-plot-race.h2LNWayJ/= seal =b15f39b8a7cd002ffe063ec97ac2ef4b6af0174fd90342326445edfedc762945=.
+Exact static dry graph five input and four labor leaves, 18 relative/managed probes with one recipe each. Inputs in 2024 has eight sidecar prerequisites, labor absent. Both absent in 2004.
+=malawi-1831-leaf-authority.X0h4dygv/= seal =cda32d40210ac5e11c7d014552807ee10e5dd1e994b171c91d69f5aa788559c1=.
+
+Private Malawi author lane remains active following independent read-only review.
+Use separate positive-publication eligibility, genuine owned nonempty producer evidence, and exact reviewed no-attempt labels with real stock direct singleton Wave and checked intact configuration.
+An empty data scheme can mean a missing config directory or logical alias, not true absence.
+Do not alter constructive all-empty inference, legacy/opaque routes, configured stages, or undeclared/failed boundaries by inference alone.
+Default all-wave acceptance needs physically valid invented data for each actual declared producer, including distinct 2016 and 2024 rules, plus refusal controls.
+If this proof requires changing general cache semantics it stays off the country-only choice. Earlier Uganda bundles are valid independent of Malawi.
+
+Full eight-country backlog goal remains active. Next record exact Malawi GREEN only after its actual follow-up, and re-anchor a reviewed release only after verified #1924 landing.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
