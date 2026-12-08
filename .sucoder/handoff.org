@@ -3732,6 +3732,37 @@ Next authenticate prepared evidence, jointly reconcile shared guards with exact 
 
 -- Sue
 
+** 2026-12-08 13:22 UTC -- Ethiopia prepared and ordinary combined, Nigeria three ordinary compilers verified
+
+Prior coordination checkpoint =082407d57b896977bfdb4ddadb6e80951940d2c3= is already shared.
+Exact hosted #1924 =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= remains OPEN and both required checks green.
+There is no merge commit or formal review decision. No new hosted CI, PR mutation, issue closure, or native data replay.
+
+=isa-ethiopia-prepared-and-ordinary.Ca1TfpRm/= exact 98-member root seal =bc1eb201974ab9f965c8196c82c0874194e962d2fcc7220f286493eb1e92fa7a=.
+Exact final combined =cb831e299ec14988fbb6bccb70c0fb5c552d5dfd= tree =73940c855ad6846c841a0c96d8485819202801b8= over ordinary-only =b5df5c5741320be0f99657fc599ad5a03e82ea4c=.
+The product actor =93628ef14040f0c81207a1ef13fcb8b6c0dac5cc= has the identical library subtree. Final pin fixes only the projected test import and passes 166 disjoint focused tests and the strict API audit. The initial import collection error was retained in the packet.
+Standalone Ethiopia donor =5c67d7950b4ed62c21564feda2ab860d7a9cab3c= lives in =ethiopia-1045-phase3-prepared-make.F5lS3jpr/= seal =898017082b8b33bcf52826366d39ba05eaaff9379f23ac132b0dca5e91fda080=.
+Independent static transport review confirms the donor's owned graph, proof collector and marker, five Wave leaves and compiler, plus the previous Mali marker/collector/ownership and original ordinary physical/open provenance.
+All 24 actual generated controls exited zero: six ordinary Ethiopia recipe, eight same-open/zero and default-rejection, five explicitly prepared Ethiopia, five established explicitly prepared Mali.
+The Ethiopia cold run executes the five relative leaves and the private compiler, warm retains exact frame/bytes with no producing recipe, and selected malformed and ambient attempts refuse publication.
+Modes intentionally reject each other's proof and can rebuild one shared cache when alternated. Ordinary vs prepared u index labels agree, with ordinary =str= vs full concat =string= storage in the fixture; do not claim cross-mode index dtype identity.
+Exact metadata scan of 38 registries / 11,621 sidecar names moves 559 / 2,315 / 1,336 / 45 keys against private b5, but expands or restores none of the common protected-predecessor key set. One bundled future transition remains preferred; no rewarm cost measured.
+
+Thin =integrated-prepared.bundle= SHA =14952974cc560d0b8cfee42214062c0bb6b4003b1a25e5ce39f48758a14a6787= recovered twice on exact b5, with the same binary diff and final tree.
+Conditional =route/= seal =92039f9cd99361d807a438a8a73d10f302caf885260656aea4a2571b135ce21c= preserves 248 ordinary-only or 252 combined exact paths under an equal-tree landing. Naive squash replays produce 13 conflicted paths. The exact bridge rejects unrelated base trees. No simulated commit is publishable.
+#1045 stays OPEN with exact additive readback =tracker-1045.cTF8Pz5O/= seal =019e6c4797373b11af66c146a445ccfdcf36d453095031d2bd47fb85ce0d4e0d= inside the root packet.
+
+Nigeria's specialist completed all three scoped #1831 ordinary no-stage Country compiler races on the separate exact generation option =a43bd293cb92ad963004c7d7b80056d905d07045= tree =151fb091431df5138d51d5a431dadc2dd98be029=.
+The prior plot_labor receipt remains scoped to five invented PH inputs, 3 narrow and 12 wide rows, no W5/PP row claim.
+=nigeria-1831-plot-inputs.FoKGoWbb/= seal =dd3c63d406059867fbdbc0b3827cf13defac3bccfa06b2f3beb309c3508b0789= verifies 13 invented inputs, 3 narrow W1 PP and 16 wide across five PP labels, including distinct physical W5 cover practices under the existing PP API label. Warm matches verified fields and all dtype declarations, no builder/guard/writer.
+=nigeria-1831-crop-production.dJKfLV4L/= seal =5f49d7a3019e8209e01cd6c31d26699ea70a2f8c59548aeb12350f9402dad833= verifies 15 invented Stata inputs and one local invented W2 CSV, 1 narrow W1 PH and 9 wide across five PH labels, distinct harvest/sale units and the W5 sale-only Farm-level row. Warm matches complete frame and dtypes with sources disabled.
+Both preserve wider bytes and keyed identity after the narrower writer completes and do not establish other routes, real/native, or cross-node coverage.
+Exact additive OPEN #1831 readback =tracker-1831-nigeria-three-compilers.xwgfN6Qo/= seal =57524d2c219c9bf04a4d212bafebab58f09ff8200c173b45120cbed08d481b31=.
+
+Keep the full eight-country backlog active. On actual merger of #1924, authenticate landing and apply its closeout matrix before successor re-anchor. While waiting, continue independent actionable issues and do not start another hosted CI cycle solely to reprove this combined option.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
