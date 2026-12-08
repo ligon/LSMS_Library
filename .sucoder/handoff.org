@@ -3496,7 +3496,7 @@ Each successor adds four declared cells and uses the same 11,621 sidecar names.
 The two successors also differ on all resulting keys, including 1336/1336 declared waves.
 This is expected freshness metadata, not actual cache rebuild or CI cost. Choose one successor and avoid a separate rekey for Niger.
 
-Optional private compatibility children =9fbe58102aabc666f2cd605cae1b44d1b6da76= and =a2c9c15d20e218d0923bc1faf3bc4465a52adc1c= apply the same nine-path patch after those original respective options.
+Optional private compatibility children =9fbe58102aabc666f2cd605cae1b44d1b1d6da76= and =a2c9c15d20e218d0923bc1faf3bc4465a52adc1c= apply the same nine-path patch after those original respective options.
 Each exact tree passes 16 focused tests and strict API audit.
 Integrated narrower child independently passed generated strict Make selected-2018-19 cold/warm and bad-2014-15 selected refusal.
 The earlier wide local runner timed out before summary and is not a passing result.
@@ -3504,6 +3504,33 @@ The earlier wide local runner timed out before summary and is not a passing resu
 Keep original options intact and do not select the other schema or generation policies by implication.
 No native incident count, whole-suite certification, cache warm or separate future CI is authorized by this evidence.
 The full eight-country backlog goal stays active.
+
+-- Sue
+
+** 2026-12-08 12:07 UTC -- Uganda carry, updated draft review, and post-landing topology
+
+Live #1924 still OPEN at =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= with required checks green, no review decision or merge.
+Nothing advanced on the branch, draft, protection or approval gate.
+
+Uganda Sample provenance #1288 already has all three exact donor =b878f3d87d8a= blobs in both latest local optional successors and their original parents.
+There is no missing cherry-pick. Independent source review confirmed the module, ledger, regression, relevant declaration and existing donor precedence.
+Both exact latest children independently pass the same 45 generated Uganda tests, including the same-size same-mtime Org edit, three provenance selectors and both replay functions.
+No atomic mid-call Org promise, Wave semantics change, native parity or product landing.
+=uganda-1288-final-successor-readback.8ARkWESr/= seal =e5bad6e23427c69e9208d427297eb65dfaacbedd67718edbb3cc3b6b1a0332f2=.
+=tracker-1288-current-uganda-carry.BHXtLCFP/= seal =c5be5f98cdb94a800ffe155d9385b07fdb992d6baf71d5c87d71649a00fdb696=. The stale paragraph on #1288 now records the carried fix and remains OPEN for release and other callers.
+
+=pr-1925-current-single-transition-review.81yoULyk/= seal =4c0059af39f76368b9f5962f30a2833b0b8721c2aa8b6eca57883c30db72e33f=. Existing draft #1925 body now recommends one selected successor after actual #1924 landing, gives the exact valid narrow optional child =9fbe58102aabc666f2cd605cae1b44d1b1d6da76=, and distinguishes all-domain key movement from actual rebuilds.
+Exact hosted head, base, draft status and check rollups are unchanged. #1926 full checked state and body remain byte-identical. No hosted CI launched.
+
+=isa-1924-final-successor-route.l5XzabY1/= seal =50bfad062ab02ae62d949de707296d81501d1d2c88a391583763ddf9802009cf=. Conditional same-tree topology proof using current optional exact children.
+Retains all 227 country-oriented or 237 broad review paths with the optional Niger receipt patch, and 224/234 without it, for either simulated GitHub merge shape.
+Wrong trees refuse. Plain merge after a simulated squash conflicts at 13 paths for either optional child. No modeled commit is publishable. Both choices omit #1926's producer-backed schema module and receipt tests.
+Verify actual protected landing and check closeout scope before retargeting, publishing or spending one successor CI cycle.
+
+Separate delegated Niger #1045 follow-up checks typed bare strict cold outcomes on exact ccb.
+Existing wrapper is still the accepted baseline. The author is considering a bounded local POSIX error receipt using the existing parser report, with no stderr parsing and no rejected output publication.
+No product result or Windows assurance yet. Continue independently; do not hold Uganda or a reviewed successor solely on this edge.
+The full eight-country backlog goal remains active.
 
 -- Sue
 
