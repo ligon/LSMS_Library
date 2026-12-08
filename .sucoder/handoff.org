@@ -4360,6 +4360,22 @@ Together with the exact generated Nigeria cold/warm proof and full measured key 
 
 -- Sue
 
+** 2026-12-08 17:28 UTC -- stock W5 authority correction and Mali archive request
+
+Previous coordination =44f37308fb0a1ae3a399c5361b394257fe1b1922= durable. #1928 still OPEN/BLOCKED exact original =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2= and both first required checks terminal failed. No retry, CI, merge or hosted product mutation. Await sanitized original outcome or explicit one-run fallback. Prior Malawi hours-only, Niger upstream and Ethiopia held checks still pending user decisions.
+
+East sealed explicit Nigeria W5-only #1288 exact route =nigeria-1288-w5-explicit-readonly.xjo9veVI/= seal =fb840fb479c21e58a415a7f4a3145794cb90a27ca550c30c17fb9152087d9ea7=. Cold f457 finds no W5 owner but enters private country Make preparation for four W1--W4 physical owners. Admitted managed 23ee warm skips older nonfood producers and has zero prefinal rows, but still calls Sample with all ten logical visits, intercepted before recipe. No ruling found to change this explicit contract and no such runtime edit. Explicit and ordinary remain distinct.
+
+Found and fixed a separate real regression in the unpublished ordinary W5 shortcut. For a legitimate generated uppercase Makefile custom recipe, prior 8ee public default served one W5 row with value 17.25 and wrote the expected artifact. f457 returned empty before reaching it. Exact private final fix =b94a2a049cdd016a4fb27819e4da5b732ec8c9d5= tree =5705d68d0c84985693b4fe0ca95e06d555ccc37f= restores exact prior generated row and output. Use this stock authority follow-on if releasing the ordinary W5 shortcut, not uncorrected f457. Binds the reviewed operational uppercase Makefile (existing digest ignores only inert comments), country compiler and four Wave sources. An independently identified older custom Wave can otherwise introduce W5 t keys through the stock concat. Known stock PP/PH and both W5 still return typed empty without unnecessary I/O or stamp. No inspection or qualification of arbitrary existing unsafe Wave files, no survey fielding claim.
+
+Final 64 focused tests, 16 on exact combined optional performance model, three intended f457 red controls, plus generated former-vs-fixed output parity. Exact sampled metadata equality =45/39/322/191= framework/Country/Wave/declared Wave. Tested all Nigeria tables plus up to two in each other ISA country, not a corpus count. Eight clean locally modeled replays preserve unrelated Uganda/workflow/build files on both later release alternatives. Exact regular trees =5705d68d0c84985693b4fe0ca95e06d555ccc37f= and =fe3bcfcb726e0bfc053fd3e01a1f5e56d9a46342=; optional literal-first =77a46e550d6b1c5c0bf65c863c3ad9926cdedae6= and =b004479f492081534c2b9be37209e1badbb60f6f=. Bundle and stage proof =nigeria-1288-w5-stock-recipe-binding.Hs0SE6SY/= seal =7bc0df943d31293862f29ad78288cae9245bf5f0ce6106bf11f3d476f1582f40=. #1288 exact additive readback OPEN =nigeria-1288-stock-recipe-bound-tracker.T4bztQiR/= seal =9552af6aa38803e0986b83ca3273fb5baab528f22bcb08cca00eee9c10154abc=.
+
+Uganda #1710 installed source check now also on prior optional exact 23ee (before stock authority follow-on). Same shallow PEP 517 shape on Linux, install outside checkout, all 53 checked file blobs including the eight Uganda producer/pointer pairs match. No data build, native Windows check, reference, credentials or publication. Final exact chosen candidate still needs source/installed/native rebind. =uganda-1710-optional-make-wheel-source.cDqZfdtU/= seal =9906ef9c2335210dcc6ab2f9d531b5e7da7aa7bcba13a635a01c599eb9d130b0=.
+
+West combined Mali #821/#1179/#1574 into one French archival documentation request, segregated surveys, passages and fields. Verified official INSTAT NADA at contact@instat-mali.org and asks referral to CPS/SDR for the two EAC-I questions. Only forms, code lists, editing and release/fielding documentation, never survey rows. Draft and English scope =mali-instat-cps-documentation-requests.9hHwewrN/= seal =daf7c38fd3a0f4ea6f2e24b636100f654083e58822690e10f72bfa5ce74206fb=. Asked explicit permission to send to this address. Nothing sent.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
