@@ -3534,6 +3534,39 @@ The full eight-country backlog goal remains active.
 
 -- Sue
 
+** 2026-12-08 -- Malawi exact release recheck and optional Niger cold strict repair
+
+Current protected #1924 exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= on =881d9bb0d07ea0af1f80825422c20930fcfe8063= stays OPEN with both required checks green and no approval or merge.
+No hosted run, ref advance, retarget or closeout.
+The prior handoff =8769fa28a184e2a2292570659a26b8a6b32d7952= successfully reached the shared mirror; its former pending hook is terminal.
+
+Malawi #1275 exact current =9fbe58102aabc666f2cd605cae1b44d1b1d6da76= and =a2c9c15d20e218d0923bc1faf3bc4465a52adc1c= retain the previously approved asset and rainy-input/replay product blobs and whole-IHS6 ownership.
+Both exact options pass the same 63 generated tests. The broad option adds and passes ten distinct #1831 positive-publication guards.
+There are zero failures, errors or skips. The broad-only ownership declaration and nine active leaf fingerprints also match the exact checked source.
+This is not native parity, a new real race replay, or a ruling on the held GPS/time-use/R1 questions.
+=malawi-current-options-exact-audit.IMPoQtgl/= seal =5deca7aa939358294e0e4a0fe14a875a7411887db4f5843036dcbf74007ac154=.
+=tracker-1275-exact-current-malawi.Qt73vpbu/= seal =b9d5329da4558f71a1844f246f99021c06d39f00c28c01e5cf0b31f3fef23d52=. #1275 remains OPEN, exact existing stage line expanded only.
+
+Niger #1045 private donor =d7b021b62094c6b4d18073c1c83b40239a493873= narrows bare Linux strict cold reporting to the reviewed exact 2014-15 script.
+Its own 62 focused cases retained ordinary/foreign/ambient/unrelated-failure behavior. The same invented bad report now raises DatetimeParseError rather than CalledProcessError, leaving no Wave or Country artifact.
+=niger-1045-cold-typed.D9pWJ77k/= seal =bee30b3b69c203677aed81b41fc27c0afc2f462a62020cd0943919970c9ea5ac=.
+The donor's exact prepared all-wave Make attempt hit its 100-second cap twice; do not relabel either as green.
+
+=niger-1045-cold-typed-key-census.KGuVfyPm/= seal =987850966b4195f5ab7d1dd2cc8f9a46ff99364f649bd3a032ba438d32e3c7f4=.
+Independent full donor =ccb8659c= to =d7b021b= comparison moves 25/559 Country, 25/2315 Wave-grid, 14/1336 declared Wave and 0/45 framework keys.
+Only Niger moves and every changed Wave key is 2014-15. This is metadata on the same 38 registries and 11,621 sidecar names, not a rewarm or the existing full-rekey release comparison.
+
+The separate narrow compatibility child =d6b95b95079a8743c05042034da4d2cd1edec4fa= tree =fc436a2e750cbd0e9ccfa8b69cfee0b107735342= over =9fbe5810= has 76 focused passes and strict API audit.
+Independent exact bare RED/GREEN, valid cold and warm, and unsupported ambient Make all passed. A simulated Windows invocation preserves the original wrapper, not a Windows result.
+The separate exact integrated =d6b95b95= generated four-wave prepared-Make cold and warm selected-2018 success and selected-2014-15 warm refusal all passed under a 180-second cap. The 2014-15 report survives unselected, with zero published interim Wave outputs. =niger-1045-cold-typed-integrated-make.fvH5Z5Qh/= seal =0fa7717a669711c165c3876a105bd28fd0eb2137e46f483f1d58eb82411e788e=.
+=niger-1045-cold-typed-narrow-proof.kcHomOAI/= seal =7c58d65979da1b2931f9e3df6dcd4443d090b54c83f1f08e42e716e5a3c12422=. Thin bundle =84dbfcfb004212b4dd0ecc04c2b8298a0429c4576dbf8bb1596214bdafd9a020= independently recovered.
+=route.IuLKFlNb/= seal =ab53e4abd94d79367a5b0c6b0b555e730245a13e1c5df356e388155e0d29e531=. Exact conditional topology preserves 228 review paths under the two same-tree landing shapes and refuses a divergent actual tree; an ordinary modeled squash merge conflicts on 13 paths.
+=tracker-1045-niger-cold-typed.BcaxHlbv/= seal =7ed7e4977375680838becac1fe7474a801880bdfa34048db153ce507f1d0c721=. #1045 exact Linux evidence paragraph, OPEN. No product release, source incidence, Windows or extra protected CI.
+Keep prior choices intact. Verify actual protected landing and apply the existing narrow closeout matrix before authorizing one coordinated successor cycle.
+Full eight-country backlog goal stays active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
