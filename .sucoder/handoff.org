@@ -2883,6 +2883,49 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 08:58 UTC -- live recall, prepared-Make and Uganda label queue
+
+#1924 exact hosted pair =881d9bb0d07e= to =ca70c41596ff= remains OPEN/CLEAN and unmerged.
+#1925 =446554ae5884= and #1926 =a47ba1b8d30a= retain ordinary unit-tests and windows-smoke success.
+No additional hosted CI or change to a protected branch, release, or approval.
+
+Burkina #1148 specialist exact =burkina-1148-recall-disposition.UYnScGHu/= seal =8d79f0b6df6a4d85f2fb54460c50fab1eff84f5eeea2f6a0021867f41f7d7824=.
+Both drafts and current hosted tree already contain #851 via #1671 and the documentation through #1878.
+Six code/config/guide/test blobs match.
+Retain 28 days of declared Expenditure exposure and 7 Quantity from the retained files and the ordinary no-period and Contract B rules.
+Neither fielding nor household completion is settled.
+Keep the exact passage-4 food outcome binding, independent completion by household, passage and question family, and the unknown/conflicting mask open.
+GhanaLSS remains separate.
+Do not reimplement #851 or infer a normalized household denominator.
+
+Tanzania #1288 specialist =tanzania-1288-prepared-make-disposition.kuWGOaUU/= seal =1210dd21f2ecc6b08cae0186a1664b3eebbbfa1ec13d77c85f19107ab223d109=.
+Exact #1925 and both private composites named in the report retain the six relevant donor blobs and five actual Make orchestration links from =daca9300=.
+Hosted development, #1924 and #1926 do not.
+Prior exact test-bearing donor had 56 focused passes, actual strict generated 4 to 2 cold read reduction on both requested routes, zero warm reads, coverage and incumbent-safe refusal.
+This is not native timing or future integrated protected evidence.
+No second cherry-pick into #1925.
+After its predecessor lands, re-anchor the chosen grouped release and verify the actual links before the single normal rekey and verification.
+Separate key-neutral Sample freshness and other #1288 residuals still stand.
+
+Uganda #833 public producer evidence isolates the earliest two waves.
+Registered 2005-06 item dictionary counts 276 code-145 rows and names only Peas.
+The 2009-10 UBOS household form also leaves 145 unqualified and the public 2009 item field has no ordinary category labels.
+Later five exact release dictionaries explicitly distinguish 145 fresh from 162 dry.
+2018-19 UBOS's own published form does likewise but its public item field does not supply the categories.
+Exact hosted food mappings still pool both; keep early unknown Peas separate from any future review of confirmed fresh and dry, and preserve the four crop species.
+Rice 110 has no physical qualifier and 2019-20's white, brown and flour codelist entries all report zero.
+Its 3,059 code-110 roster items are not positive consumption counts and do not identify preparation.
+No authorization for a mapping or product change follows, and Millet and Ethiopia stand separately.
+The existing #1924 ESS3 disposition remains contingent on actual landing.
+
+All three issue bodies, state and titles read back exactly, still OPEN.
+The complete prior #833 body is preserved; only the current #1148 and #1288 status scopes were targeted.
+=isa-1148-1288-833-tracker-reconciliation.aWjhb4V5/= 9/9 seal =7841303c9c458aeb6ea3f8a057754535d9e5d5a67058edac3325554d9c863aac=.
+No new survey or cache data, package code, CI, issue closures, or merges.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
