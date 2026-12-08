@@ -4771,6 +4771,20 @@ Metadata census against prior product moves 55 Country, 250 Wave-grid and 174 de
 -- Sue
 
 
+** 2026-12-08 22:40 UTC -- Malawi formatter and Uganda Country compiler local release models verified
+
+Previous durable coordination =0eb3935d7f25894419e172c719148709d03a5ee2=.
+Malawi #1288 =ae13c2a5eb8959a01065e6e93d76f6b87517ab0d=, =malawi-1288-ihps-country-name.evDmBAld/= seal =c93f497bfd7c2d2d5bee365fe51000e71d4a24d078101b47fa3d776940a029de=. Exact generated ordinary IHPS 2013-14/2016-17/2019-20 showed old coordinates under changed keys with seven independent source cases. Current lexical configured source now supplies both existing status and thin geo call, with distinct IHS ownership, no survey choices, and identical country logic. 42 focused donor passes.
+
+Uganda's previous exact generated public Country Make assets reproduction published the prior invented ID under B while clean cold gave B's new ID. The explicit Country livestock compiler shares the bare final-walk import, but the older full livestock fixture did not establish a strict-route RED. Both actual compiler scripts now use the one configured country module already hashed by Country. This does not change the seven/eight declared Wave inputs, restamping, concat, one raw ID walk, flag or labels. New routine tests run actual compilers on invented typed Wave parquets and check the exact source binding, without repeating the longer failure-generation test. Independent review =uganda-1288-country-compiler-merge-review.5pm2HpEZ/= seal =ddb719b7df99d1005e0d53712fdcca3bdb369bcafdcb78cff33839321ef12d11=.
+
+Final private twins =2fe8e451c65b08ee05a991d14eb0de8bc1b32184= tree =35216101e207c3545c9772fb54a92fac6ddd09b7= and annotated =80316315adfe4aa5d5471bff9ec7143a47de7fea= tree =6977670540bf7e7cd3d60917f94eb8f225684bd0=. Packet =isa-malawi-and-compilers-final.dzvINmTd/= seal =82b639b781f86a9c76251d94461b07ca8ed432c9501179440efff10b4e61168c=, recovered bundle =db953ab7f0ef592aadb49b56f427fcb01f47273b9062a71afb62bdde192afa72=. 48 combined local passes, 21 native-marked deselections, strict API audit passes. Same package between variants and unchanged separate eight-path narrative tail. No fresh fingerprint census, native or Windows acceptance implied. The latest #1288 disposition text is prepared in the packet, not posted.
+
+User asked to proceed locally and skip potential cybersecurity triggers. No provider lookup, remote diagnostics, hosted CI or tracker/PR change followed that instruction. #1928's independent one-run path remains with West, pending the explicit authorization or matching sanitized original diagnostics. Keep this later product out of #1928. Re-anchor after observed protected delivery before measuring final cache footprint and binding the verified new Uganda Windows reference. Do not transfer the previous native comparison or installed prior-model evidence to this runtime.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
