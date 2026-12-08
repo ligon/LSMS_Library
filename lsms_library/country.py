@@ -3132,8 +3132,10 @@ class Wave:
                 # a country rebuild from warm wave parquets -- where the hook
                 # does not run -- still stamps them into the country parquet.
                 wave_drops = _wave_build_drops(self.country.name, request, self.year)
+                # Only actual Wave emissions, not external adapters calling
+                # this method unbound, can create per-producer evidence.
                 columns = (_wave_column_schema.wave_record(df, self.country.name, request, self.year)
-                           if not wave_drops else None)
+                           if isinstance(self, Wave) and not wave_drops else None)
                 df = to_parquet(df, cache_path, absolute_path=True,
                                 cache_hash=started_hash,
                                 grain_audit=_wave_grain_audit(
