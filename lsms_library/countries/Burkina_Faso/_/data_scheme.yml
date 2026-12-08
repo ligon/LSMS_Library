@@ -1,5 +1,15 @@
 Country: Burkina Faso
 
+# #1742: exact EHCVM crop producers only, for retained emitted columns.
+# 2014, other tables, opaque cache reads and configured stages are not owners.
+# Recheck both relative Make leaves and declared inputs before renewing a pin.
+Independent Wave Leaves:
+  crop_production:
+    make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
+    scripts:
+      '2018-19': e54890b246897cfe90085d6556beba63d401c9a76057f9ab1100f2380f554704
+      '2021-22': fc31dd1824fcd44e4a450bcb4195deadec9674a2a3d41001e8ebc67f35655d6d
+
 Data Scheme:
   sample:
     index: (i, t)
