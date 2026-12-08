@@ -3026,6 +3026,49 @@ Full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 09:39 UTC -- separate country fixes from the optional subset schema
+
+#1924 is still OPEN and CLEAN at protected base =881d9bb0d07e= and head =ca70c41596ff= with both required jobs passing.
+No fresh merge approval, hosted push, hosted run, protected merge or issue closure.
+#1925 is still draft =446554ae5884= and #1926 is still draft =a47ba1b8d30a= on its previous independent base.
+
+Private #1925 successor =7dde6bca4ab04ea52e0e73844b58ab24bd7b0f8f=, tree =55f169dd12d0b3a302d0a9a2578616b623705fe0=, carries six scoped EHCVM roster Date bindings for Niger, Mali and Burkina Faso, the Mali EAC-I crop month labels and integrality fix, and four already-reviewed source notes.
+The private 20-commit, 31-path port does not require the unchosen #1742 subset-column policy.
+It defers the later #1831 Wave-generation work currently composed on that policy, including its newer opening-source and recipe bindings, without removing the earlier protections in the #1925 base.
+Keep exact optional =4baa5431= and its separate author increment intact.
+29 of 31 ported paths exactly match the optional increment tip =43ae1bbb08a2=.
+=country.py= uses #1925's context around the same Date-only hooks.
+The only other difference is a test fixture working-directory correction.
+The #1742 receipt module, Burkina leaf declaration change and option branch are absent.
+The existing Tanzania Sample and livestock regression files are exact #1925 blobs.
+Exact final local checks passed in two isolated groups, 107 calendar and roster plus seven crop and Tanzania, with two skips because the native caches were absent.
+The first combined run had two setup failures finding the stock Mali mappings from the wrong working directory, now fixed in the test only, plus 112 passes and two skips.
+Bundle =isa-1925-policy-neutral-verified.2CiG0WO5/isa-1925-policy-neutral.bundle= SHA =896230bd7834d1a4e0fe80288e65fa28a855c08df3865ad9dbb07a20c8adacfb= and packet seal =9f7d865af36d60de51345497c3230b0d822be9e9a6c433f3242f385b0794cb32=.
+Independent recovery from only exact #1925 as a shallow anchor proved the candidate was absent before recovery and then reproduced the exact commit and tree.
+
+Mali specialist's exact =43ae1bbb08a2= from =4baa5431= changes only the local month finalizer plus tests and ledger.
+Parent accepts fractions as integer months and raises on infinities in 2014-15 and 2017-18 seasonal planting and harvest fields.
+Author 17 generated passes and original comparators verify that valid French labels, integral codes, alias translation, quantities, key and price basis, and tree duration stay unchanged.
+Known calendar codes are discrete and EHCVM structural missingness stays unchanged.
+The existing Mali country-module hash moves all sampled Mali Wave and Country crop and roster keys, 10 of 12 with unchanged Niger Sample controls.
+No native count, rebuild or product release claimed.
+Author packet =mali-1045-eaci-month-integrality.YyocUPaB/= seal =a0dfb2f1a3ae140f0631ed6bd4764c126617d8715526220628890a2fadfaf3df=.
+#1045 remains OPEN, exact additive tracker seal =7e7feaf9d6147d444852d2ecd6c5ec85b860e59c391bbcdd63d56f13cea9ca14=.
+
+CI specialist checked the existing Tanzania same-instance Sample replacement on exact =4baa5431= (1 pass) and =ca70c415= (1 intended failure returning the stale cluster).
+The complete join AST and its stock all-wave Sample admission are already present on #1925.
+No separate cherry-pick, rebuild, timing of stale resident artifacts or separate hosted CI is needed for it.
+The neighbouring prepared-Make livestock change remains distinct.
+Review =tanzania-1288-sample-v-grouped-disposition.pflzZLdx/= seal =4b6986a1f505c8069c9d5c88654504ecd0f26d8020d095dbb7cdbe998e4f7a63=.
+#1288 remains OPEN, exact tracker correction seal =69a81f67d86758d6ca13a35b6ffd1b6460a4b7a9cba1e1f41036aaf78750daa4=.
+
+Next after actual human merge of #1924, verify its protected tree, apply the narrow closeout matrix, then re-anchor the #1925 payload and the selected country increment in one reviewable group before spending protected CI.
+Do not retarget #1926 or conflate the group's tests with the protected gate.
+Continue the independent ISA lane work while review is pending.
+Full eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
