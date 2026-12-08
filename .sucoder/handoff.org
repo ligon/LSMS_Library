@@ -2443,6 +2443,39 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 06:22 UTC -- protected #1924 green, draft CI green, native country results
+
+#1924 exact =ca70c41596ff1271aecc51afb731b5fed561bbe0= on hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063= is OPEN/MERGEABLE/CLEAN.
+Successful unit =47989879990/147219294429= and protected =47989879988/147219324112= first attempts, including actual full suite, Uganda invariance steps and final selected-route check.
+Exact synthetic =5e3340bcc03eae51c6a78a20b9e5c8053a7e1cde= has ordered verified base/head and tested tree =cce134f1c677e2d9392859ac85f9536316c7c482=.
+=isa-1924-protected-green-exact.nEzCGynf/= seal =611576eba9ee428432ca2e9d981631ab0328dc5dbe6b7bdf1dfde57aaf417bea=.
+Added current merge evidence to #1924's body; exact head, base, readiness and checks unchanged.
+=isa-1924-readiness-body.KoHOG5Gf/= seal =72159a49ab0fea32572302e9562feccaed6bb1c82c67026c4945c19b9a3c7362=.
+As required by the backlog-workflow skill, asked the user for a normal head-matched merge or their own merge. No answer yet, no merge performed. If they approve, recheck exact live conditions before one ordinary merge commit. After actual same-tree ordered-parent landing, verify and close only #1923/#1840; other partial scopes remain open. GitHub has branch auto-delete enabled. Read #1925 base/head after actual landing before any re-anchor.
+
+Exact OPEN draft #1925 =446554ae= on unchanged #1924 base =ca70c415= passed ordinary unit =47996421483/147240752949= and Windows smoke. No protected scope on this draft.
+=isa-1925-unit-success-exact.i38pHjTz/= seal =721f4bbf28118a6826c48a33024718423774ed38d2e47850351840ce9b498be0=.
+#1926 remains separately ordinary green as recorded above. No change of ready state, base, additional CI or #1742 policy. The tested private both-draft combination and cache-impact sample remain available.
+
+Nigeria strict generated V5.1 completed with ten private aliases, 21 actual generated Sample roles, typed selected W5 equality, all ten Date reports, eleven exact cleanup directories and checked zero exits.
+=nigeria-1925-strict-operator-preflight.0XeR0ngD/= seal =d4e14b32186e8e472daf9724846cd6dd8aca20ccf28be02e7cc4fee78d256e2d=.
+Root independently verified all 199 stage Git blobs and 21 unchanged role stat identities and admitted exactly one native cold run under the existing 255-second carrier, no provider/no-network/no warm.
+=nigeria-1925-strict-native-admission.jhiwlzlY/= seal =07ed4a0a67dc949253e9d4b0bd62cf769b071d46d11df2a858df263b1e24e772=, node stage =nigeria-1925-strict-native-v51-proposed.ve3zCKC1=.
+That single native attempt returned fixed refusal 73 about 255.5 seconds after consuming GO. All five Date children/ten aliases and concat, four Sample children entered, no logged guard deny or typed terminal. Deadline-consistent, not proof of timeout or a product/source fault. No retry or raw egress, all 21 post-run stat identities unchanged.
+=nigeria-1925-strict-native-terminal.Zt52001s/= seal =22d6b80259a18dd62d790925771cbccc5913d145b5f667a756ec39c70101f40d=. Spent 0700 stage retains an incomplete transaction; do not move, reopen or reuse it. Do not claim native or warm success.
+
+Malawi #1275 actual same-cut owned C/cover check used the reviewed four roles and 16 selected fields; one no-net invocation passed and released aggregates only.
+21,654 owned rows with no missing, duplicate or rendered-colliding keys. 1,306 excluded Panel copy rows matched complete IHS6 coordinates (one way, not area equality).
+GPS positive 18,135, zero 9 (all with known-unit positive reported area), blank 3,510 (3,475 known-unit positive reported). Leave zero, blank and Other separate. No Area/AreaUnit choice or product wire.
+Review plan =malawi-1275-module-c-native-ready.o1vQuxqj/= seal =c62412ab80af1bcf3ca123f4ec647a876eae52599704e6546e9474745a9cdfa1= and independent =malawi-1275-module-c-exact-native-admission.ucyUFSWG/= seal =dd79f21a73c40424b62b7c94887b647e9d9987bd75d3dba4e4ed9bca502badd0=.
+Actual =malawi-1275-module-c-native-aggregate.1QeyXrHA/= seal =066bff52a09059f8ef2d01a7b9e8e7078c52a0ffff5cc453576e04d3f6243527=.
+Root independently reconciled the count claim and replaced only the earlier root-authored Module C status in #1275, preserving the prior issue and state OPEN.
+=tracker-1275-module-c-native.lFOWozhp/= seal =4acff4e9ec0239778771cb9d350b9674ffde81c482aa191641fb34560cb8c40a=.
+
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
