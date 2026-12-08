@@ -30,15 +30,22 @@ module asks no product-state question (2E.7a/7b/7c/7d are quantity, unit,
 kilograms, harvest finished), so ``condition`` is the ``unknown_condition``
 sentinel (GH #1436).
 """
+import json
+import os
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
+from lsms_library.country import _NIGER_COLD_MONTH_ERROR
+from lsms_library.datetime_parse import (
+    DatetimeParseError, _record_empty_crop_month, parse_datetime, wave_datetime_audit,
+)
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
                    _finish_crop_production, _na_exact,
-                   derive_hh_crop_sale_attachment, served_harvest_lines, stamp_hh_crop_sale)
+                   derive_hh_crop_sale_attachment,
+                   served_harvest_lines, stamp_hh_crop_sale)
 
 # "Don't know" codes of these modules, unlabelled in the .dta (GH #865) --
 # a DIFFERENT width from 2011-12's 999999.  Exact values only.  Raw counts:
@@ -76,9 +83,33 @@ field = srcn['AS02EQ01'].apply(format_id)
 parcel = srcn['AS02EQ03'].apply(format_id)
 plot = field.astype(str) + '_' + parcel.astype(str)
 
-# harvest start month: integer 1-12; 0 / >12 -> NaN
-hmonth = pd.to_numeric(srcn['AS02EQ06A'], errors='coerce')
-hmonth = hmonth.where((hmonth >= 1) & (hmonth <= 12))
+# The v02 numeric 00 means no harvest or not yet started. Preserve
+# missingness without classifying it as a warn-worthy malformed month.
+month = pd.to_numeric(srcn['AS02EQ06A'], errors='coerce').astype('float64')
+month = month.mask(month.eq(0))
+_record_empty_crop_month(month, '2014-15', 'AS02EQ06A', 'Niger')
+try:
+    hmonth = parse_datetime(
+        month, calendar='gregorian', kind='month', country='Niger',
+        table='crop_production', column='AS02EQ06A', wave='2014-15', wave_folder='2014-15',
+    ).values
+except DatetimeParseError:
+    # A bare strict Wave owns this anonymous result descriptor. Never open a
+    # path or make a rejected crop parquet available to relay the exception.
+    result = os.environ.get(_NIGER_COLD_MONTH_ERROR, "")
+    if 0 < len(result) < 96:
+        try:
+            fd, dev, ino = map(int, result.split(":"))
+            if fd >= 3:
+                st = os.fstat(fd)
+                if (st.st_dev, st.st_ino) == (dev, ino):
+                    reports = wave_datetime_audit('Niger', 'crop_production', '2014-15')
+                    payload = json.dumps(reports).encode("utf-8")
+                    if len(payload) <= 8192:
+                        os.write(fd, payload)
+        except (OSError, ValueError, OverflowError):
+            pass  # A broken handoff never replaces the original exception.
+    raise
 
 df = pd.DataFrame({
     'i':             hh.values,
@@ -148,4 +179,5 @@ assert df['Quantity_sold'].sum() == records['Quantity_sold'].sum(), 'a sold quan
 assert abs(float(df['Quantity_sold_kg'].sum()) - float(records['Quantity_sold_kg'].sum())) < 1e-6, \
     'a sold kilogram moved'
 assert len(df) > 0, 'crop_production 2014-15 produced no rows'
-to_parquet(df, 'crop_production.parquet')
+to_parquet(df, 'crop_production.parquet',
+           datetime_audit=wave_datetime_audit('Niger', 'crop_production', '2014-15'))

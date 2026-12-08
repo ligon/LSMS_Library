@@ -4511,6 +4511,14 @@ from the file and pins no count.
 *Cache.*  The wave script, =mali.py= and a =data_scheme.yml= comment: one Mali re-warm, the one GH #1749
 deferred this to.  =derivations.yml= and this file are not build inputs.  The hash census was not run.
 
+* 2026-12-08 -- crop_production: 2017-18 EAC-I planting and harvest month labels (GH #1045)
+
+The own catalog 3409 [[https://microdata.worldbank.org/catalog/3409/variable/F26/V871?name=s7fq12b][seasonal harvest]] (=eaci17_s7fp2.dta:s7fq12b=) and [[https://microdata.worldbank.org/catalog/3409/variable/F46/V1383?name=s11cq14b][cultivation]] (=eaci17_s11cp1.dta:s11cq14b=) operands label codes 2, 8 and 12 as =f=, =Ao= and =d=.
+The default Stata decoder returns those labels, which the common crop finalizer does not recognize.
+The 2017-18 script translates only these exact labels on its two month-of-year operands before the existing selection and grouping.
+This is separate from the 2018-19 EHCVM roster birth-month labels, from EAC-I tree harvest durations and from EHCVM crop months, which remain structurally null.
+The codebook counts describe the source files, not the served cohort, and verification used only invented Stata records.
+
 * shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" (positions are the
@@ -4709,3 +4717,24 @@ The sealed stock baseline found 1,043 and 1,161 repeated household/Preferred key
 but no repeated native household/item keys among eligible reports.
 Both item cards and the public label paths were exercised on invented pre-finalize rows for this change.
 This is not a native replay or an assessment of survey coverage beyond the two declared waves.
+
+* 2026-12-07 -- 2018-19 plot operands read the same S16A member (GH #1696)
+
+The 2018-19 area and parcel input builders name the same =s16a_me_mli2018.dta= member, but the area builder reads numeric codes while the input builder reads decoded labels.
+The household rows in the input table still come from S16B and its area fields do not turn those records into parcel inputs.
+Sharing a path and even the same household, field and parcel keys does not prove both builders consumed the same input bytes.
+
+The private Wave pilot places a receipt on each S16A operand only after the bytes read from the local content-addressed cache match their object address and the canonical Stata decoder succeeds.
+The receipt on =plot_inputs= describes only the parcel rows and does not cover =Farm-level=.
+An earlier parquet, an unsupported read route or an unverified object can still yield the ordinary frame without the receipt.
+Invented files show that both Wave outputs retain it on warm reads without access to the corresponding source, and that different bytes behind the same name and keys yield a different receipt.
+This does not cover the 2021-22 instrument, Country or Feature assembly, or any change to =fertilizer_rate=.
+See =.coder/ledger/1696-mali-s16a-wave-receipt.md=.
+
+* 2026-12-07 -- The new S16A receipt names the exact 2021-22 member (GH #1696)
+
+The two 2021-22 plot operands use the same pinned S16A member and the same raw =EHCVM21_= household formatter.
+The private V2 receipt checks the registered v01 object address in the same local-cache read that the canonical Stata decoder accepts.
+A different object can still be served without this receipt, even if it has the same file name and field/parcel ordinals.
+The earlier 2018-19 V1 pilot does not assert the V2 release pin and is not promoted to it.
+Neither version proves that two public results applied the same household ID walk or changes the current parcel-rate default.

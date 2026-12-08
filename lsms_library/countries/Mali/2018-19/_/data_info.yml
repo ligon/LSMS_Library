@@ -177,7 +177,13 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            # GH #1045: same own cover clock as the public Int_t below.
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                sentinels: [Manquant]
+                resolution: day
+                calendar: gregorian
     merge_on:
         - v
         - i

@@ -253,7 +253,7 @@ def test_actual_loader_fingerprints_the_same_literal_sources_it_reads(wave):
     reads = {n.targets[0].id[-1].upper(): ast.literal_eval(n.value.args[0])
              for n in tree.body if isinstance(n, ast.Assign)
              and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name)
-             and n.value.func.id == '_try' and n.targets[0].id in ('df5a', 'df5b')}
+             and n.value.func.id == 'get_dataframe' and n.targets[0].id in ('df5a', 'df5b')}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Name) and n.func.id == 'crop_production_for_wave']
     assert len(calls) == 1

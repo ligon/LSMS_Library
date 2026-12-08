@@ -22,6 +22,7 @@ import sys
 import pandas as pd
 
 sys.path.append('../../_/')
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from burkina_faso import plot_features_for_wave, i as country_i
 
@@ -33,7 +34,9 @@ def _old_i(grappe, menage):
 
 # convert_categoricals=False keeps the integer s16a codes that the
 # categorical_mapping.org harmonize_* tables key on.
-src = get_dataframe('../Data/Panel/s16a_me_bfa2021.dta', convert_categoricals=False)
+with capture_wave('../Data/Panel/s16a_me_bfa2021.dta', country='Burkina_Faso',
+                  wave='2021-22', table='plot_features') as source_evidence:
+    src = get_dataframe('../Data/Panel/s16a_me_bfa2021.dta', convert_categoricals=False)
 
 colmap = dict(
     grappe        = 'grappe',
@@ -57,4 +60,6 @@ df = plot_features_for_wave('2021-22', src, colmap, id_fn=_old_i)
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2021-22"
 assert len(df) > 0, "plot_features 2021-22 produced no rows"
 
+attach_wave(df, source_evidence, country='Burkina_Faso',
+            wave='2021-22', table='plot_features')
 to_parquet(df, 'plot_features.parquet')

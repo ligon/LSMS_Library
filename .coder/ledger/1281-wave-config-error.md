@@ -210,3 +210,34 @@ traceback-note transport limits remain in force. No acquisition, shared-cache
 clear, baseline JSON regeneration or country scientific policy change occurred.
 
 Sue / GPT-6
+
+### Derived-dispatch follow-up on hosted 881d9bb0 - 2026-12-07
+
+The historical fix above stops partial aggregation, but both contextual
+KeyError wrappers now emit a bare RuntimeError. The existing derived
+eligibility check (`_GENERIC_BUILD_FAILURES`, exact type membership) can
+therefore treat a malformed declared input as eligible for legacy lookup.
+The source-free Tanzania/Ethiopia fault injection found that a matching
+managed legacy output could replace the error even with explicit
+`basis='total'`, including when Make was modeled unavailable. Country
+returned legacy rows and pooled Feature counted Tanzania. This is distinct
+from the country-specific #788 script retirement, and neither substitutes
+for a policy decision about genuinely absent canonical data.
+
+Reuse the two existing wrappers with their exact wording and serial KeyError
+cause, but give them one dependency-free RuntimeError subclass named
+`DeclaredWaveConfigError`. The existing exact-type gate will propagate it
+without any changes to the generic fallback contract. Reuse the stock pickle
+and worker traceback-note relay. Worker exceptions retain their type and
+message and report the cause in the worker traceback, without an in-process
+`__cause__` chain. Do not reclassify generic errors or empty/unavailable
+inputs, change basis or Make rules, or alter other layers' exception handling.
+
+Acceptance is an identical synthetic Wave-to-Country-to-Feature carrier on
+hosted and candidate code with a cached artifact stamped by each code's own
+hash. Verify serial chaining, stock relay type and traceback note, generic
+fallback and true absence controls, and metadata footprint over nonempty
+Tanzania and comparison-country key sets. Both wave-aggregation helpers
+are fingerprinted or reached by the fingerprinted orchestrator. Measure
+the effects without exclusions, schema epoch changes, or any warm-cache
+mutation. The metadata-only measurements do not establish corpus health.

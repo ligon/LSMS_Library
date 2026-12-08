@@ -172,7 +172,8 @@ def _lines(wave, crops, walks):
     content = q.notna().to_numpy()
     if spec["hmonth"]:
         mo = pd.to_numeric(code[spec["hmonth"]], errors="coerce")
-        content = content | mo.between(1, 12).to_numpy()
+        whole_month = mo.where(mo.between(1, 12)).mod(1).eq(0)
+        content = content | whole_month.fillna(False).to_numpy(dtype=bool)
     if spec["hstand"]:
         content = content | lab[spec["hstand"]].astype("string").isin(["Association de cultures", "Pure"]).to_numpy()
     out = pd.DataFrame({"i": _household(code, wave).map(lambda x: m.get(x, x)).values,

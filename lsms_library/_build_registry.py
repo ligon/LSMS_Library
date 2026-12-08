@@ -349,8 +349,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library._parallel_waves.worker_make_jobs",
     "lsms_library._parallel_waves.group_waves_by_target",
     "lsms_library._parallel_waves._datetime_ledger",
-    # GH #1045, the build-time calendar parser.  TWO different reasons share
-    # this block, and the difference matters:
+    # GH #1045, the build-time calendar parser. Distinguish the parser
+    # and evidence writers from request-time reporting and checks:
     #
     # (a) The PARSER entry points DO determine content.  They are excluded
     #     from RECURSION only: each is also tagged
@@ -378,6 +378,31 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse.datetime_reports",
     "lsms_library.local_tools.read_parquet_datetime_audit",
     "lsms_library.country._replay_wave_stamp",  # wave-tier replay of the grain + date stamps: reporting only (#1045 r1 F3)
+    # (c) STRICT REQUEST transport and validation (#1045). These checks
+    #     decide whether completed evidence can be served or promoted, not
+    #     which values the parser computes. Explicit parser roots still
+    #     reach report behavior and the operand/ownership maps they use.
+    "lsms_library.datetime_parse._date_strict",
+    "lsms_library.datetime_parse._interview_date_script_folders",
+    "lsms_library.datetime_parse._date_script_receipts",
+    "lsms_library.datetime_parse._strict_date_consumer",
+    "lsms_library.datetime_parse._has_internal_yaml_date",
+    "lsms_library.datetime_parse._require_scoped_date_reports",
+    "lsms_library.datetime_parse._require_tanzania_crop_month_reports",
+    "lsms_library.datetime_parse._require_crop_month_reports",
+    # The empty receipt IS output evidence. Its explicit internal month
+    # token versions the two specific Wave producers, not every caller
+    # scanned through the shared Tanzania module's imports.
+    "lsms_library.datetime_parse._record_empty_tanzania_crop_month",
+    "lsms_library.datetime_parse._record_empty_crop_month",
+    # These collectors DO choose the evidence written to Country footers.
+    # Hash each explicitly from the owning Country/table key, not via the
+    # ALL-scoped orchestrator. A change can invalidate old flattened evidence
+    # on that route without touching Wave or other Country content keys.
+    "lsms_library.country._nigeria_prepared_date_reports",
+    "lsms_library.country._tanzania_prepared_crop_month_reports",
+    "lsms_library.country._niger_prepared_crop_month_reports",
+    "lsms_library.country._prepared_crop_month_reports",
 })
 
 

@@ -37,6 +37,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.ehcvm import served_unit_labels
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (i as niger_i, _input_maps, _input_labels,
                    _seed_crop_labels, _unit_labels, _finish_plot_inputs,
@@ -145,6 +146,11 @@ assert dups.empty, (
     f"Niger plot_inputs 2021-22: {len(dups)} duplicate tuple(s) on "
     "the household input key; distinct reported input identities collide"
 )
-parcel_source = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
-df = ehcvm_plot_inputs_with_parcels(df, ehcvm_parcel_plot_inputs(parcel_source, '2021-22'))
+with capture_wave('../Data/s16a_me_ner2021.dta', country='Niger',
+                  wave='2021-22', table='plot_inputs') as source_evidence:
+    parcel_source = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
+parcels = ehcvm_parcel_plot_inputs(parcel_source, '2021-22')
+df = ehcvm_plot_inputs_with_parcels(df, parcels)
+attach_wave(df, source_evidence, country='Niger',
+            wave='2021-22', table='plot_inputs')
 to_parquet(df, 'plot_inputs.parquet')

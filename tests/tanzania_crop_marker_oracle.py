@@ -55,6 +55,68 @@ def restore_labor_reduction(source):
     assert source.count(LABOR_SINGLETON_REDUCER) == 1
     return source.replace(LABOR_SINGLETON_REDUCER, LEGACY_LABOR_REDUCER, 1)
 
+# The independent #1045 crop-month audit lands after the #905 whole-module
+# source oracles. Reverse its exact text only in the historical comparator.
+_MONTH_AUDIT_IMPORT = (
+    'from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime\n'
+)
+_MONTH_AUDIT_EDITS = (
+    (
+        '''def _months_to_int(series, *, wave, module, column):
+    """Audit the numeric end month without adding a calendar date."""
+    # Retain the builder's numeric operand contract: names are not answers
+    # and a fractional code still fails the lossless Int64 cast.
+    m = pd.to_numeric(series, errors='coerce').astype('Int64')
+    if module == '4A' and column == 'ag4a_24_2':
+        # 4A alone records an unfinished harvest as 0, not a malformed month.
+        m = m.mask(m.eq(0))
+    return parse_datetime(
+        m, calendar='gregorian', kind='month', country='Tanzania',
+        table='crop_production', wave=wave, column=column,
+    ).values
+''',
+        '''def _months_to_int(series):
+    """Coerce a survey month column to nullable Int64 in 1..12; 0/blank -> NaN."""
+    m = pd.to_numeric(series, errors='coerce').astype('Int64')
+    return m.where((m >= 1) & (m <= 12), pd.NA)
+''',
+    ),
+    (
+        '''        if df is None:
+            return None
+        month_column = cm['harvest_month']
+        if len(df) == 0:
+            if month_column in df:
+                _record_empty_tanzania_crop_month(df[month_column], t, month_column)
+            return None
+''',
+        '''        if df is None or len(df) == 0:
+            return None
+''',
+    ),
+    (
+        '''        out['harvest_month'] = _months_to_int(
+            df[month_column], wave=t, module=module, column=month_column,
+        ).values
+''',
+        '''        out['harvest_month'] = _months_to_int(df[cm['harvest_month']]).values
+''',
+    ),
+)
+
+
+def restore_pre_month_audit(source):
+    """Restore the pre-#1045 context without changing the frozen digests."""
+    if _MONTH_AUDIT_IMPORT not in source:
+        return source
+    assert source.count(_MONTH_AUDIT_IMPORT) == 1
+    source = source.replace(_MONTH_AUDIT_IMPORT, '', 1)
+    for current, previous in _MONTH_AUDIT_EDITS:
+        assert source.count(current) == 1
+        source = source.replace(current, previous, 1)
+    return source
+
+
 def restore_original_function(source):
     """Restore exact old production text; #905 still checks its whole digest."""
     source = restore_labor_reduction(source)

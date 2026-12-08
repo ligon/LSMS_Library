@@ -9,6 +9,7 @@ from lsms_library.derivations import MULTI_SEP, union_keys
 from lsms_library.build_transforms import reduce_to_agreed
 from collections import defaultdict
 from copy import deepcopy
+from decimal import Decimal
 
 def i(value):
     '''
@@ -380,7 +381,7 @@ def _unit_labels(series):
 
 
 def _month_num(series):
-    """Coerce a month column (numeric code or French label) to 1-12 / NA."""
+    """Coerce an integral month code or French label to 1-12 / NA."""
     def conv(v):
         if pd.isna(v):
             return pd.NA
@@ -388,10 +389,15 @@ def _month_num(series):
         if s in ('Manquant', 'Manqant', 'NSP', '99', '99.0', ''):
             return pd.NA
         try:
-            n = int(float(s))
-            return n if 1 <= n <= 12 else pd.NA
+            n = float(s)
         except (TypeError, ValueError):
             return _FR_MONTHS.get(s.lower(), pd.NA)
+        if not 1 <= n <= 12:
+            return pd.NA
+        # Preserve the numeric text grammar without truncating fractions,
+        # including decimals that float rounds onto an integer.
+        month = int(n)
+        return month if Decimal(s) == month else pd.NA
     return series.map(conv).astype('Int64')
 
 

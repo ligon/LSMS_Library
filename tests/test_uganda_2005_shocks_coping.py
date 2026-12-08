@@ -1,4 +1,4 @@
-"""The Uganda baseline's GSEC16 driver must keep both previously omitted labels."""
+"""Uganda baseline shocks use GSEC16 alone and retain recorded coping ranks."""
 from pathlib import Path
 import runpy
 import sys
@@ -21,17 +21,19 @@ def test_uganda_2005_coping_keeps_recorded_answers_in_their_ranks(monkeypatch):
     grid = pd.DataFrame({
         "HHID": list(range(1, 6)),
         "h16q2": ["drought"] * 5,
-        "h16q5": [2004] * 4 + [None],
+        "h16q5": [2002, 2005, 2004, 2003, None],
         "h16q6": [1] * 5,
         "h16q7a": [child_raw, work_raw, None, "formal borrowing", child_raw],
         "h16q7b": [work_raw, child_raw, work_raw, "informal borrowing", work_raw],
         "h16q7c": [child_raw, None, work_raw, "improve technology", child_raw],
     })
-    cover = pd.DataFrame({"HHID": grid.HHID})
-    inputs = {"GSEC16.dta": grid, "GSEC1.dta": cover}
     written = {}
 
-    monkeypatch.setattr(local_tools, "get_dataframe", lambda path: inputs[Path(path).name].copy())
+    def read(path):
+        assert path == "../Data/GSEC16.dta", "the Year-only driver must not read a cover"
+        return grid.copy()
+
+    monkeypatch.setattr(local_tools, "get_dataframe", read)
     monkeypatch.setattr(local_tools, "to_parquet", lambda frame, path: written.update({path: frame}))
     monkeypatch.setattr(sys, "path", sys.path.copy())
     runpy.run_path(str(driver))
@@ -39,6 +41,9 @@ def test_uganda_2005_coping_keeps_recorded_answers_in_their_ranks(monkeypatch):
     x = written["shocks.parquet"]
     assert list(x.index.names) == ["i", "t", "Shock"]
     assert list(x.index.get_level_values("i")) == [1, 2, 3, 4]
+    assert x.Year.tolist() == [2002.0, 2005.0, 2004.0, 2003.0]
+    assert x.Onset.isna().all() and str(x.Onset.dtype) == "float64"
+    assert {path for path in local_tools.scan_script_data_refs(driver) if path.endswith(".dta")} == {"../Data/GSEC16.dta"}
     assert "HowCopedSet" not in x
     y = normalise_coping(x, "Uganda")
     credit = "Obtained credit"

@@ -1061,6 +1061,36 @@ households=, region fallback where =match != 'cluster'= --- is a separate
 consumer step (plausibly a =_FOOD_DERIVED=-style country transform, since
 it is "fill missing =food_prices= from another table").  Not yet wired.
 
+*** Community start-time provenance and order sensitivity (2026-12-08, #1045)
+
+The registered 2019-20 and 2020-21 release dictionaries declare the separately named community =cm_start= as a 19-character start-time field.
+They do not specify a separator, date order, locale, timezone, or observed precision.
+The community questionnaires' slash-marked CA7 interview-date item is separate and is not a declared format for the start time.
+The household =hh_a18= format is not evidence for this community field.
+See the [[https://microdata.worldbank.org/catalog/3885/data-dictionary/F61?file_name=CM_SEC_A][2019-20 community dictionary]] and [[https://microdata.worldbank.org/catalog/5639/data-dictionary/F30][2020-21 community dictionary]].
+
+On the private #1045 candidate with the household grammar fixed, reversing the first two invented community rows was enough to swap whether a slash-format timestamp or an ISO boundary timestamp supplied a unique date match.
+Both invented strings fit the reported width.
+In both waves, the one-candidate geographical match, the zero-candidate fallback and the timestamp one second past the boundary were unchanged.
+Cold and warm Country and singleton Feature agreed within each order.
+These are generated controls of the existing community parser, not evidence that either grammar occurs in either held release or that an actual assignment changes.
+
+The 2019-20 candidate key is region and ward with a 14-day window.
+The 2020-21 key includes region, ward, EA and cluster sequence. Its 7-day test breaks only residual collisions.
+Read the 2020-21 driver docstring's shorter description in light of this actual key.
+A later format-only check of the two exact registered community covers verified the tracked byte digests and decoded only =cm_start=.
+In 2019-20 (WB3885 v06) it found 97 =YYYY-MM-DDTHH:MM:SS= strings and 2 empty of 99.
+In 2020-21 (WB5639 v02) it found 484 such strings and 4 empty of 488.
+Both columns have the Stata =%19s= display format.
+The explicit and inferred parses agree in every position and have the same dtype in each separate cover.
+This is not a native household linkage rerun, new assignment count, or evidence of the clocks' timezones.
+
+The matcher now checks the ASCII civil clock shape before parsing with =%Y-%m-%dT%H:%M:%S=.
+Unrecognized text is not date evidence, and its order does not change admission of neighboring valid text.
+Already decoded dates and timestamps retain their existing interpretation, precision and timezone behavior.
+The household grammar, bounds, inclusive date windows, geographic priority and regional fallback remain unchanged.
+Neither clock becomes a public =interview_date= operand or a strict Date audit in this feature.
+
 *** GPS-aided extension attempt for 2019-20 (2026-06-14, transient — coords NOT stored)
 
 Tried to push 2019-20 past 51/99 using location.  Conclusion: **2019-20 is
@@ -1732,6 +1762,19 @@ sibling would have written (line 6; measured traceback, red team r1).  If one ev
 they are the only three of ~620 =to_parquet= call sites in the corpus with that
 spelling.  Retiring them is a separate change (#788 ruling).
 
+/Resolved 2026-12-07 (#1281, applying #788):/ the three obsolete scripts
+named above were retired. Only the canonical read-time =food_acquired=
+derivation serves these tables. With a malformed Wave declaration, the
+obsolete route could write an unserved in-tree result from two old relative
+operands. With a separately planted managed result, it could also return
+the unchanged stale result despite its cache warning. These were invented
+replays, not evidence of an affected production cache. After retirement
+the original declaration error reaches Country and the usual Feature
+build-failure warning, without probing a legacy result. A truly undeclared
+subset remains empty. Tanzania's Makefile, live Wave bindings and all
+food estimands are unchanged; the historical examples below describe their
+earlier configurations.
+
 *** Test...
 #+begin_src python :results output
 import pandas as pd
@@ -2120,6 +2163,13 @@ The source is unique on =(hhid, plot, cropid)= within each module and no key is 
 The collapse is gone: a repeated native record or a quantity without a crop code now raises instead of being reduced.
 Like Uganda's, the coordinate is not a panel entity: a code's token is stable across waves only because the crop-code list is.
 
+*Reported end-month codes (GH #1045).*  The two modern producers audit the numeric month in =ag4a_24_2=, =ag6a_07_4=, and =ag6b_07_4= separately.
+Only 4A defines 0 as an unfinished harvest, so it remains a missing end month even in strict mode.
+It is not a parse error, and it is distinct from a reported quantity of zero.
+There is no inferred year or day, and the native numeric values and public nullable text carrier (#1535) are unchanged.
+
+The seasonal routing is documented by the [[https://microdata.worldbank.org/catalog/3885/variable/F42/V1436?name=ag4a_24_2][2019-20]] and [[https://microdata.worldbank.org/catalog/5639/variable/F43/V1448?name=ag4a_24_2][2020-21]] codebooks.
+
 Sales follow the module.  =5A= asks about =4A='s crops, =7A= about =6A='s and =7B= about =6B='s, so each sale module attaches only to its own harvest module's rows, and the single-plot rule is applied within that module.
 Without this, a sale would be stamped on both rows of a code recorded in two modules.
 In the held sources every sale has a harvest row in its own module (0 orphans).
@@ -2170,6 +2220,28 @@ households (10, in 8 clusters) carry new-format IDs (11 or 12 characters,
 the 2014-15 refresh layout).  (Corrected 2026-10-19 after red team r1 R3; this
 paragraph used to say "6 keep the round-3 id", and that no renumbered id
 occurred on the other side at all.)
+
+** Exact held-cover check, December 7, 2026 (GH #1135)
+
+At development =881d9bb0=, the held UPD4 cover and committed =updated_ids.json= reproduce the public Sample keys and =v= for R2 through R4.
+For R2 to R3, *81 of the 82* distinct, reciprocal one-to-one ID changes differ only in the final digit, accounting for 591 household keys with changed cluster IDs out of 2,904 matched keys.
+The raw tracking-line side still gives 81 of 83 distinct pairs, from 1,565 changed lines among 7,082.
+All 82 served pairs occur in the raw tracking-line graph, but the two denominators are not interchangeable.
+
+The held R3 =ha_11= location field is nonmissing for all 2,904 matched keys.
+Of the 591 with changed =v=, 527 report the same location, 49 local tracking, and 15 distance tracking.
+Of the 2,313 with unchanged =v=, 357 still report local or distance tracking.
+The [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSHouseholdQY3.pdf#page=1][NBS R3 cover, A10--A11]] separates original versus split-off household from recorded location.
+The [[https://www.nbs.go.tz/nbs/takwimu/Statistical_Methods_and_Standards/TZNPS_2012-2013_BID-DEC2014.pdf#page=9][NBS basic information document, Tracking]] distinguishes whole-household relocation (T-1) from eligible-member tracking (T-2).
+Neither a changed =v= nor a tracking category alone determines that the whole household moved or that the physical EA changed.
+No net-of-movers estimate is entered.
+
+For R3 to R4, 556 served keys match; 521 carry =v= at both endpoints.
+Among the latter, all 35 apparent matches to R4 Refresh use identical native household-ID text across rounds but share no UPD4 tracking line.
+The independent R4 frame field classifies these endpoints as Refresh, not Extended.
+The 486 complete-v Extended matches have 73 changed IDs, with 55 changes and 398 unchanged IDs supported by a common UPHI line.
+This is a check of source support, not a new panel-link acceptance rule: the remaining Extended matches need the appropriate fielded linkage evidence, and a shared UPHI does not verify physical EA continuity.
+The current typed measurements, served data, household mapping and warning rules are unchanged.
 
 The count describes ID pairs, not household moves or unchanged physical EAs.
 The NBS [[https://microdata.worldbank.org/index.php/catalog/2252][Round 3 study description]] (Data collection, Field Work) says the fieldwork clusters grouped Round 2 households with nearby local and distance-tracking cases, including households outside the same EA.

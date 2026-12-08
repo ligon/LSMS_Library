@@ -2892,6 +2892,10 @@ _SALE_RAW_VARS = {'I': ['ag_i01', 'ag_i02a', 'ag_i02b', 'ag_i02c', 'ag_i03'],
                   'Q': ['ag_q01', 'ag_q02a', 'ag_q02b', 'ag_q02c', 'ag_q03']}
 
 
+# 2024-25 G/I and G/H agree on these held codes. Code 50 is not a text recode.
+_CROPS_2024 = {48: 'Other (Specify) 1', 49: 'Other (Specify) 2', 50: 'Cowpea (Khobwe)'}
+
+
 def _crop_2024_ids(frame, field):
     return frame[field].map(format_id).astype('string')
 
@@ -4222,6 +4226,12 @@ def _seed_crop_identity(series):
     return label, native
 
 
+def _crop_2024_seed_labels(label, native):
+    """Share the modern crop display names without changing native seed join keys."""
+    modern = native.map({str(code): name for code, name in _CROPS_2024.items()})
+    return modern.astype('string').fillna(label)
+
+
 def _seed_source_reference(data_path, *, script_path=None):
     """Bind release identity to the same literal source the driver reads.
 
@@ -4473,6 +4483,8 @@ SEED_LINE_NO_PAYLOAD = 'Malawi::plot_inputs::seed-line-no-payload'
 
 _H_SLOTS_PANEL = dict(q=['ag_h16a', 'ag_h26a'], u=['ag_h16b', 'ag_h26b'], v=['ag_h19', 'ag_h29'])
 _H_SLOTS_XS = dict(q=['ag_h07a'], u=['ag_h07b'], v=['ag_h10'])
+_H_2024_FIELDS = ('crop_code', 'ag_h07a', 'ag_h07b', 'ag_h10',
+                  'ag_h37', 'ag_h38a', 'ag_h38b')
 
 #: Modules G and H as the four plot_inputs wave scripts read them; those scripts
 #: stay the build's source of truth, and a test checks every name here is in them.
@@ -4525,8 +4537,9 @@ def _blank(series):
 def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
     """Literal quantity-bearing H components, without a plot/application claim.
 
-    Reuse the six existing source/field bindings (ledger 1190-selected-farm-carrier
-    §§2–5). First/second purchases retain their own nonzero recorded-value gate;
+    Reuse the historical bindings and the closed 2024-25 H07/H38 binding
+    (ledgers 1190-selected-farm-carrier and 1275-malawi-plot-inputs, §§2–5).
+    First/second purchases retain their own nonzero recorded-value gate;
     gift and third quantities retain contradictory/missing flags. No reduction.
     Raw H scalars stay under their native names, including source answers whose
     semantic binding is unresolved. H36_1 payers and transport are never values.
@@ -4534,7 +4547,16 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
     from lsms_library.paths import countries_root
     from lsms_library.transformations import U_UNKNOWN
 
-    bindings = [s for s in _SEED_LINE_SOURCES.get(t, []) if s['half'] == source_half]
+    modern = t == '2024-25'
+    if modern:
+        modern_paths = {
+            'Cross_Sectional': 'Data/Cross_Sectional/ag_mod_h.dta',
+            'Panel': 'Data/Panel/ag_mod_h_24.dta',
+        }
+        bindings = ([dict(h=modern_paths[source_half], hcrop='crop_code', **_H_SLOTS_XS)]
+                    if source_half in modern_paths else [])
+    else:
+        bindings = [s for s in _SEED_LINE_SOURCES.get(t, []) if s['half'] == source_half]
     if len(bindings) != 1:
         raise ValueError('Malawi H component requires a declared wave/source half')
     binding = bindings[0]
@@ -4553,6 +4575,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         raise ValueError('Malawi H component has duplicate native fields')
     raw = df.reset_index(drop=True)
     crop, native = _seed_crop_identity(raw[binding['hcrop']])
+    if modern:
+        crop = _crop_2024_seed_labels(crop, native)
     ident = raw['hhid'].astype('string')
     if ident.isna().any() or ident.str.strip().eq('').any():
         raise ValueError('Malawi H component lacks household identity')
@@ -4560,7 +4584,7 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
               'purchase:second' if q == 'ag_h26a' else 'purchase:first')
              for q, u, v in zip(binding['q'], binding['u'], binding['v'])]
     # The later XS releases do not declare this block. Do not invent one.
-    if source_half != 'Cross_Sectional':
+    if not modern and source_half != 'Cross_Sectional':
         source = 'ag_h35__0' if source_half == 'Panel' else 'ag_h35'
         slots.append(('ag_h36a', 'ag_h36b', None, 'ag_h34', source, 'purchase:third'))
     slots.append(('ag_h38a', 'ag_h38b', None, 'ag_h37', None, 'gift'))
@@ -4579,7 +4603,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
                  else pd.Series(pd.NA, index=raw.index, dtype='Int64'))
         unit = codes.map(_MWI_PURCH_UNIT_LABELS).astype('string')
         unit = unit.fillna('Seed unit code ' + codes.astype('string')).fillna(U_UNKNOWN)
-        status = 'existing_field_binding;raw_source_answers_uninterpreted'
+        status = ('held_v01_field_binding' if modern
+                  else 'existing_field_binding;raw_source_answers_uninterpreted')
         if t == '2013-14':
             status += ';own_paired_question_labels_truncated'
         if t == '2016-17' and qcol == 'ag_h38a':
@@ -4607,7 +4632,11 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         # No cross-wave source-name inference: only H35's closed binding above
         # supplies Acquisition_source; other source/payer/text answers remain raw.
         for name in raw:
-            if (name.startswith('ag_h') or name == binding['hcrop']) and name not in empty:
+            if modern:
+                admit = name in _H_2024_FIELDS
+            else:
+                admit = (name.startswith('ag_h') or name == binding['hcrop']) and name not in empty
+            if admit:
                 piece[name] = raw[name]
         pieces.append(piece.loc[keep])
     keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
@@ -4673,6 +4702,10 @@ def inputs_seed_line_no_payload(wave):
     Every column of the source line under its original name, plus ``source``.
     Re-reads the files through ``get_dataframe``; nothing is cached.
     """
+    if wave == '2024-25':
+        from lsms_library.derivations import resolve_callable
+        return resolve_callable(
+            'lsms_library.countries.Malawi.2024-25._.plot_inputs:inputs_seed_deletions')()
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     if wave not in _SEED_LINE_SOURCES:
@@ -6224,13 +6257,49 @@ def ihps24_refreshed():
     their IHS6 ``case_id`` where it holds the IHS3 baseline id for the retained
     half.  Read from the cover so that the set follows the release.
     """
+    from lsms_library.local_tools import cached_file_hash
     from lsms_library.paths import countries_root
-    return _ihps24_refreshed(str(countries_root()))
+
+    cover = countries_root() / 'Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta'
+    generation = cached_file_hash(cover.with_suffix('.dta.dvc'))
+    # A Wave rebuild can see a new sidecar at the same root. Without a
+    # readable sidecar, just use the normal reader without memoizing it.
+    if generation is None:
+        return _ihps24_refreshed.__wrapped__(str(cover), generation)
+    return _ihps24_refreshed(str(cover), generation)
+
+class RefreshCoverGenerationError(Exception):
+    """The cover was unstable; legacy fallbacks must not serve partial data."""
+
+
+def _refresh_pointer_identity(pointer):
+    try:
+        stat = pointer.stat()
+    except OSError:
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
 
 @functools.lru_cache(maxsize=2)
-def _ihps24_refreshed(root):
-    from lsms_library.local_tools import get_dataframe
-    cover = get_dataframe(f'{root}/Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta')
+def _ihps24_refreshed(cover_path, generation):
+    from pathlib import Path
+    from lsms_library.local_tools import cached_file_hash, get_dataframe
+
+    if generation is not None:
+        pointer = Path(cover_path).with_suffix('.dta.dvc')
+        identity = _refresh_pointer_identity(pointer)
+        if identity is None or cached_file_hash(pointer) != generation:
+            raise RefreshCoverGenerationError(
+                'Malawi 2024-25 IHPS cover pointer changed before refresh ownership read')
+
+    cover = get_dataframe(cover_path)
+    # #1288 ledger §§2,4: a changed inode or ctime can expose a replacement
+    # and restore even when the pointer bytes and mtime match again. Raise
+    # on this cache miss before lru_cache can admit the wrong map.
+    if generation is not None and (cached_file_hash(pointer) != generation
+                                   or _refresh_pointer_identity(pointer) != identity):
+        raise RefreshCoverGenerationError(
+            'Malawi 2024-25 IHPS cover pointer changed during refresh ownership read')
     blank = cover['y4_hhid'].map(format_id).isna()
     return dict(zip(cover.loc[blank, 'y5_hhid'].map(format_id),
                     cover.loc[blank, 'case_id'].map(format_id)))

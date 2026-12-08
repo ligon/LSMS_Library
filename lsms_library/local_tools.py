@@ -2191,6 +2191,26 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
     return frame, None, identity
 
 
+def _read_script_wave_parquet(path, *, recover=False):
+    """Script-Wave payload and audit metadata from one open file (GH #1045).
+
+    An old, managed candidate may reject its observed inode after initial
+    payload IO/ArrowInvalid. New and retained producer outputs stay strict.
+    Index-policy and audit exceptions do not authorize a cache rejection.
+    """
+    with open(path, 'rb') as stream:
+        if recover:
+            observed = os.fstat(stream.fileno())
+            frame, error = _read_parquet_with_index_policy(
+                stream, read_errors=(OSError, ArrowInvalid))
+            if error is not None:
+                return None, error, observed, None
+        else:
+            observed = None
+            frame, _ = _read_parquet_with_index_policy(stream)
+        return frame, None, observed, _CountryCacheFooter(stream)
+
+
 def _read_open_country_parquet_cache(path, stream):
     """Managed country payload from the same descriptor as its admission."""
     identity = os.fstat(stream.fileno())
@@ -2251,6 +2271,28 @@ def _overlay_stata_missing_map(frame, stream, option, release):
     return out
 
 
+_DVC_L1_STATA_CAPTURE = contextvars.ContextVar("_DVC_L1_STATA_CAPTURE", default=None)
+
+
+@contextmanager
+def _capture_dvc_l1_stata(fn: str | Path, *, expected_address: str | None = None):
+    """Observe a named, successfully decoded L1 Stata object (GH #1696).
+
+    An empty result means the stock reader could not establish an identity.
+    The declaration is a selector, never evidence about the decoded bytes.
+    A caller may bind its own previously registered raw address. The address
+    selected by the current sidecar must then also match that registration.
+    Only the exact opt-in call takes a snapshot. Do not persist the collector
+    itself on a DataFrame or use it as an availability or cache-generation gate.
+    """
+    result = {}
+    token = _DVC_L1_STATA_CAPTURE.set((os.path.abspath(fn), result, expected_address))
+    try:
+        yield result
+    finally:
+        _DVC_L1_STATA_CAPTURE.reset(token)
+
+
 def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
@@ -2266,6 +2308,15 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
     fn = _resolve_data_path(fn)
+    capture = _DVC_L1_STATA_CAPTURE.get()
+    receipt = None
+    expected_address = None
+    if capture is not None and os.path.abspath(fn) == capture[0]:
+        # A repeat read that cannot be attested cannot leave older evidence.
+        capture[1].clear()
+        if not categories_only and Path(fn).suffix.lower() == ".dta":
+            receipt = capture[1]
+            expected_address = capture[2]
 
     def local_file(fn):
     # Is the file local?
@@ -2340,7 +2391,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         finally:
             os.unlink(tmp_path)
 
-    def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding):
+    def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding, *,
+                  _stata_decoded=None):
         # ``.DAT`` with a sibling ``.DCT`` dictionary: read it through the
         # dictionary (see the block comment above ``_parse_dct``).  The
         # suffix test is a pure string compare, so every other file type
@@ -2444,6 +2496,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                     out = _redecode_cp1252(out, f)
                 if missing_map:
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
+                if _stata_decoded is not None:
+                    _stata_decoded.append(True)
                 return out
 
             try:
@@ -2526,6 +2580,7 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 second.__cause__ = first
             raise
 
+    captured = None
     if local_file(fn):
         try:
             with open(fn,mode='rb') as f:
@@ -2549,7 +2604,26 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if cache_path is not None:
             try:
                 with open(cache_path, mode='rb') as f:
-                    df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)
+                    address = (cache_path.parent.name + cache_path.name
+                               if receipt is not None else None)
+                    if (receipt is not None
+                            and (expected_address is None or address == expected_address)):
+                        # Decode the very bytes that get compared, without
+                        # re-opening the source or trusting a sidecar alone.
+                        snapshot = f.read()
+                        stata_decoded = []
+                        df = read_file(io.BytesIO(snapshot),
+                                       convert_categoricals=convert_categoricals,
+                                       encoding=encoding,
+                                       _stata_decoded=stata_decoded)
+                        # A Stata-looking prefix can still precede other
+                        # formats accepted by the stock reader. Only the
+                        # canonical Stata decoder's success is evidence.
+                        if (stata_decoded
+                                and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == address):
+                            captured = hashlib.sha256(snapshot).hexdigest()
+                    else:
+                        df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)
             except (TypeError, ValueError) as first:  # Reader needs a filename, not a stream
                 df = retry_with_path(first, cache_path)
         else:
@@ -2616,7 +2690,10 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     # measurement rationale live in `null_read_audit`; see also its CACHE note
     # (this module's `get_dataframe` IS build-path, so its own source is
     # fingerprinted -- the audit module's is deliberately not).
-    return check_read(df, fn)
+    df = check_read(df, fn)
+    if captured is not None:
+        receipt["sha256"] = captured
+    return df
 
 #def regularize_string(s):
 
@@ -3579,6 +3656,8 @@ _CACHE_WAVES_KEY = b"lsms_cache_waves"
 # sentinel, an out-of-range component or an ambiguous day/month order (#323's
 # lesson).  Replayed by ``datetime_parse.replay_datetime_audit``.
 _DATETIME_AUDIT_KEY = b"lsms_datetime_audit"
+_MALI_PREPARED_CROP_MONTHS_KEY = b"lsms_mali_prepared_crop_months_v1"
+_ETHIOPIA_PREPARED_CROP_MONTHS_KEY = b"lsms_ethiopia_prepared_crop_months_v1"
 
 # GH #675.  Schema-metadata key under which a build records the ``dfs:``
 # sub-frames it DROPPED (the GH #515 fallback), alongside the content hash and
@@ -3596,6 +3675,7 @@ _DATETIME_AUDIT_KEY = b"lsms_datetime_audit"
 # whose drops cost a REQUIRED column ``degraded``.  See
 # ``country._degraded_cache_verdict``.
 _BUILD_DROPS_KEY = b"lsms_build_drops"
+_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY = b"lsms_food_acquired_direct_empty_waves_v1"
 
 # Extensions treated as survey source data when scanning script-path
 # tables for literal file references.
@@ -3715,7 +3795,8 @@ def _publish_parquet(tmp: Path, fn: Path) -> None:
     os.replace(tmp, fn)
 
 
-def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> None:
+def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False,
+                        publish_prepared=None) -> None:
     """Write a pyarrow Table to *fn* via a temp file + ``os.replace``
     so concurrent readers never observe a torn parquet."""
     import pyarrow.parquet as pq
@@ -3723,7 +3804,12 @@ def _atomic_write_table(table, fn: str | Path, *, capture_wave_result=False) -> 
     tmp = _tmp_sibling(fn)
     try:
         pq.write_table(table, str(tmp))
-        if capture_wave_result:
+        if publish_prepared is not None:
+            # The qualified publisher sees only complete, private serialized bytes.
+            # It may keep the incumbent and leave our candidate unpromoted.
+            publish_prepared(tmp, fn)
+            tmp.unlink(missing_ok=True)
+        elif capture_wave_result:
             _publish_parquet(tmp, fn)
         else:
             os.replace(tmp, fn)
@@ -3778,6 +3864,16 @@ class _CountryCacheFooter:
     def _country_coverage_manifest(self):
         waves = self._country_metadata_list(_CACHE_WAVES_KEY)
         return None if waves is None else [str(w) for w in waves]
+
+    def _country_food_acquired_direct_empty_waves(self):
+        try:
+            waves = self._country_metadata_list(_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY)
+        except UnicodeDecodeError:
+            return frozenset()
+        if (not waves or not all(isinstance(w, str) and w for w in waves)
+                or len(set(waves)) != len(waves)):
+            return frozenset()
+        return frozenset(waves)
 
     def _country_dropped_builds(self):
         return [d for d in self._country_metadata_list(_BUILD_DROPS_KEY) or () if isinstance(d, dict)] or None
@@ -3974,7 +4070,9 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
                        make_inputs: dict | None = None,
                        grain_audit: list[dict] | None = None,
                        datetime_audit: list[dict] | None = None,
-                       build_drops: list[dict] | None = None) -> bool:
+                       build_drops: list[dict] | None = None,
+                       _mali_prepared_crop_months: bytes | None = None,
+                       _ethiopia_prepared_crop_months: bytes | None = None) -> bool:
     """Best-effort: embed *expected_hash* into an existing parquet's
     schema metadata via an atomic rewrite.
 
@@ -4013,6 +4111,10 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         audits = {key: json.dumps(value).encode() for key, value in (
             (_GRAIN_AUDIT_KEY, grain_audit), (_DATETIME_AUDIT_KEY, datetime_audit),
             (_BUILD_DROPS_KEY, build_drops)) if value is not None}
+        if _mali_prepared_crop_months is not None:
+            audits[_MALI_PREPARED_CROP_MONTHS_KEY] = _mali_prepared_crop_months
+        if _ethiopia_prepared_crop_months is not None:
+            audits[_ETHIOPIA_PREPARED_CROP_MONTHS_KEY] = _ethiopia_prepared_crop_months
         if (md.get(_CACHE_HASH_KEY) == expected_hash.encode()
                 and (coverage is None or md.get(_CACHE_WAVES_KEY) == coverage)
                 and (inputs is None or md.get(b'lsms_make_inputs') == inputs)
@@ -4033,7 +4135,31 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         return False
 
 
-def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None) -> pd.DataFrame:
+_COUNTRY_SCRIPT_MARKER = b"# LSMS_COUNTRY_FALLBACK: owned-output-v1"
+_COUNTRY_SCRIPT_OUTPUT = "--lsms-country-script-output"
+_COUNTRY_SCRIPT_PREFIX = ".lsms-country-script-"
+
+
+def country_script_output(canonical: str, argv: list[str]) -> str:
+    """A standalone country compiler's explicit parent-owned output slot.
+
+    A normal direct or Make invocation still writes the usual relative path
+    through to_parquet. Only the selected producer receives this argument.
+    """
+    if argv[1:2] != [_COUNTRY_SCRIPT_OUTPUT]:
+        return canonical
+    if len(argv) != 3:
+        raise ValueError(f"{_COUNTRY_SCRIPT_OUTPUT} requires exactly one destination")
+    selected = Path(argv[2])
+    if (not selected.is_absolute() or selected.name != Path(canonical).name
+            or not selected.parent.name.startswith(_COUNTRY_SCRIPT_PREFIX)):
+        raise ValueError(f"Invalid {_COUNTRY_SCRIPT_OUTPUT} destination")
+    return argv[2]
+
+
+def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
+               *, _food_acquired_direct_empty_waves: list[str] | None = None,
+               _publish_prepared_country=None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4127,7 +4253,8 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         df = all
 
     fn = Path(fn)
-    if cache_hash is not None or grain_audit or cache_waves is not None or datetime_audit or build_drops:
+    if (cache_hash is not None or grain_audit or cache_waves is not None
+            or datetime_audit or build_drops or _food_acquired_direct_empty_waves):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
@@ -4148,9 +4275,15 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if _food_acquired_direct_empty_waves:
+            # Only the ordinary Country wave publisher supplies this receipt.
+            md[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY] = json.dumps(
+                _food_acquired_direct_empty_waves).encode()
         table = table.replace_schema_metadata(md)
         # A metadata rewrite of an old cache is not a producer handoff.
-        _atomic_write_table(table, fn, capture_wave_result=True)
+        _atomic_write_table(table, fn, capture_wave_result=True,
+                            **({'publish_prepared': _publish_prepared_country}
+                               if _publish_prepared_country is not None else {}))
     else:
         tmp = _tmp_sibling(fn)
         try:
@@ -4517,7 +4650,8 @@ def _walk_partition(mapping: dict[str, str]) -> tuple[frozenset, frozenset, froz
 
 
 def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: str = 'i',
-            state: str = 'unknown') -> pd.DataFrame:
+            state: str = 'unknown', *,
+            _parcel_walks: dict[str, tuple[str, bool] | None] | None = None) -> pd.DataFrame:
     '''Re-key household ids into the panel's canonical ids, EXACTLY ONCE.
 
     Parameters:
@@ -4586,6 +4720,9 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
     '''
     if state not in ('unknown', 'raw'):
         raise ValueError(f"id_walk: state must be 'unknown' or 'raw', not {state!r}")
+    if _parcel_walks is not None:
+        for wave in _parcel_walks:
+            _parcel_walks[wave] = None
     # Guard: a frame with no ROWS (e.g. a wave whose source yielded nothing)
     # or one lacking a 't' level has no waves to split on; the final
     # ``pd.concat([])`` would otherwise raise "No objects to concatenate".
@@ -4600,6 +4737,19 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
     for wave in df.index.get_level_values('t').unique():
         df_wave = df[df.index.get_level_values('t') == wave].copy()
         mapping = updated_ids.get(wave)
+        # Only the opted-in parcel adapter may request the actual applied
+        # recipe. Do not treat an absent map or an already walked wave as
+        # a successful raw-to-canonical observation.
+        witnessed = (_parcel_walks is not None and wave in _parcel_walks
+                     and hh_index == 'i' and type(updated_ids) is dict
+                     and type(mapping) is dict)
+        if witnessed:
+            mapping = mapping.copy()
+            before = tuple(df_wave.index.get_level_values(hh_index))
+            witnessed = (bool(before) and all(isinstance(i, str) for i in before)
+                         and all(isinstance(a, str) and isinstance(b, str)
+                                 for a, b in mapping.items()))
+        n_walked = 0
         if mapping:
             raw_only, walked_only, chained = _walk_partition(mapping)
             ids = set(df_wave.index.get_level_values(hh_index).unique())
@@ -4620,6 +4770,16 @@ def id_walk(df: pd.DataFrame, updated_ids: dict[str, dict[str, str]], hh_index: 
                     f"knows the frame is unwalked passes state='raw'")
             if not n_walked:
                 df_wave = df_wave.rename(index=mapping, level=hh_index)
+        if witnessed and not n_walked and tuple(df_wave.index.get_level_values(hh_index)) == tuple(
+                mapping.get(i, i) for i in before):
+            moves = sorted((a, b) for a, b in mapping.items() if a != b)
+            digest = hashlib.sha256(json.dumps(
+                ["one-pass-household-map-v1", moves], separators=(',', ':')).encode()).hexdigest()
+            # n_walked == 0 excludes fixed moved targets (V - K) from the
+            # witnessed raw domain. An unmoved row thus cannot collide with a
+            # moved row. Distinct moved targets rule out the remaining overlap
+            # even across TWO independently admitted operand frames.
+            _parcel_walks[wave] = (digest, len({b for _, b in moves}) == len(moves))
         dfs[wave] = df_wave
     df = pd.concat(dfs.values(), axis=0)
     df.attrs['id_converted'] = True

@@ -63,7 +63,7 @@ def _finalize_invented(out):
     country._updated_ids_cache = {}
     country._panel_ids_attempted = True
     country._categorical_mapping_cache = {}
-    country._sample_v_cache = pd.DataFrame(
+    country.sample = lambda: pd.DataFrame(
         {'v': ['invented-cluster']},
         index=pd.MultiIndex.from_tuples(
             [('synthetic', '2018Q3')], names=['i', 't']))

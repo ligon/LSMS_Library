@@ -43,6 +43,7 @@ import pytest
 from lsms_library import _build_registry as R
 from lsms_library import country as C
 from lsms_library import local_tools as L
+from lsms_library.errors import DeclaredWaveConfigError
 from lsms_library.local_tools import format_id, read_parquet_cache_waves
 from lsms_library.paths import countries_root, data_root
 
@@ -410,6 +411,31 @@ def test_configured_stage_outranks_the_proof(nigeria):
     flat = result.reset_index()
     assert flat[['t', 'i', 'Roof', 'Floor']].astype(object).values.tolist() == [
         [PP, format_id(HOUSEHOLDS[0]), 'Concrete', 'Wood']]
+
+
+def test_direct_empty_proof_keeps_the_declared_wave_failure(nigeria, monkeypatch):
+    nigeria.survey(missing=(W2,))
+    nigeria.repo('no_repo')
+    original = C.Wave.grab_data
+    bad_source = KeyError('housing_source_column')
+
+    def broken_visit(wave, name, **kwargs):
+        if wave.year == PP and name == 'housing':
+            assert kwargs == {'_with_origin': True}
+            raise bad_source
+        return original(wave, name, **kwargs)
+
+    monkeypatch.setattr(C.Wave, 'grab_data', broken_visit)
+    with pytest.raises(DeclaredWaveConfigError) as exc:
+        nigeria.request([PP])
+    assert str(exc.value) == (
+        "Nigeria/2010Q3: declared table 'housing' failed with KeyError: "
+        "'housing_source_column'. Check this wave's configuration and source columns."
+    )
+    assert exc.value.__cause__ is bad_source
+    assert nigeria.runs() == [W1]
+    assert not nigeria.cache.exists()
+    assert not nigeria.handoffs() and C._PROVEN_WAVE_OUTPUTS.get() is None
 
 
 @pytest.mark.parametrize('visit', [PP, PH])

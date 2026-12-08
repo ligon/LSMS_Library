@@ -57,7 +57,7 @@ def _coerce_int(x, lo, hi):
         return None
     try:
         v = int(float(x))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return v if lo <= v <= hi else None
 

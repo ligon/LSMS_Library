@@ -6,6 +6,7 @@ Expected cards/frames are stated independently of adapter constants/helpers.
 Only current production household/format_id definitions are AST-extracted.
 """
 import ast
+from contextlib import contextmanager
 from copy import deepcopy
 import importlib.util
 from pathlib import Path
@@ -488,9 +489,35 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
     # GH #1696: each wave reads its own s16a after the s16b adapter. This
     # control isolates the household producer and its refusal-before-write.
     parcel_source, parcel_rows, parcel_reads = object(), object(), []
+    parcel_path = '../Data/s16a_me_mli' + year + '.dta'
+    receipt, events = {}, []
+
+    @contextmanager
+    def capture_l1(path):
+        assert wave == '2018-19' and path == parcel_path
+        events.append('scope enter')
+        yield receipt
+        events.append('scope exit')
+
+    @contextmanager
+    def capture_bound(path, *, country, wave: str, table):
+        assert (country, wave, table) == ('Mali', '2021-22', 'plot_inputs')
+        assert path == parcel_path
+        events.append('scope enter')
+        yield receipt
+        events.append('scope exit')
+
+    def attach(frame, got, *, country, wave: str, table):
+        assert (country, wave, table) == ('Mali', expected_wave, 'plot_inputs')
+        assert got is receipt and not got
+        events.append('attach')
+
+    expected_wave = wave
 
     def getter(path, *, convert_categoricals):
-        if path == '../Data/s16a_me_mli' + year + '.dta':
+        if path == parcel_path:
+            assert events == ['scope enter']
+            events.append('parcel read')
             assert convert_categoricals is (wave == '2018-19')
             parcel_reads.append(path)
             return parcel_source
@@ -515,7 +542,9 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
         'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_2021_parcel_inputs': parcels,
-        'ehcvm_plot_inputs_with_parcels': combine})
+        'ehcvm_plot_inputs_with_parcels': combine,
+        '_capture_dvc_l1_stata': capture_l1, 'capture_wave': capture_bound,
+        'attach_wave': attach})
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
@@ -527,7 +556,8 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
         pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
         assert writes[0].attrs == expected.attrs
     # s16b refuses a repeated key before s16a is read; otherwise read it once.
-    assert parcel_reads == (['../Data/s16a_me_mli' + year + '.dta'] if not duplicate else [])
+    assert parcel_reads == ([] if duplicate else [parcel_path])
+    assert events == ([] if duplicate else ['scope enter', 'parcel read', 'scope exit', 'attach'])
     assert reads == ['../Data/s16b_me_mli' + year + '.dta']
 
 

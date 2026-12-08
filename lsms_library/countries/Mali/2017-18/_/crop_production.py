@@ -107,6 +107,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.datetime_parse import wave_datetime_audit
+from eaci_crop_month import eaci_crop_month
 from lsms_library.build_transforms import reduce_to_agreed
 from lsms_library.country import grain_reports
 from mali import (eaci17_i as mali_i, crop_production_finalize, producing_trees,
@@ -116,6 +118,17 @@ from mali import (eaci17_i as mali_i, crop_production_finalize, producing_trees,
                   eaci17_plot_ids as _plot, stamp_eaci17_harvest_to_date)
 
 WAVE = '2017-18'
+
+# Catalog 3409 s7fq12b / s11cq14b use these exact value labels (codes 2, 8, 12).
+# Decode only these two crop operands. The shared finalizer handles other months.
+_CROP_MONTH_ALIASES = {'f': 2, 'Ao': 8, 'd': 12}
+
+
+def _eaci17_crop_month(series):
+    month = series.astype('object')
+    alias = month.isin(_CROP_MONTH_ALIASES)
+    month.loc[alias] = month.loc[alias].map(_CROP_MONTH_ALIASES)
+    return month
 
 
 def _hhid(df):
@@ -136,7 +149,7 @@ seasonal = pd.DataFrame({
     # The instrument's kg per ONE unit of s7fq13c, as recorded (GH #1749); a 0 is
     # no answer and reads NA (Uganda q6d).  No sentinel mask: none occurs.
     'KgFactor': (lambda kg: kg.where(kg > 0))(pd.to_numeric(s7f['s7fq13d'], errors='coerce')),
-    'harvest_month': s7f['s7fq12b'],
+    'harvest_month': eaci_crop_month(_eaci17_crop_month(s7f['s7fq12b']), WAVE, 's7fq12b'),
     'planting_month': pd.NA,
     'intercropped': pd.NA,   # 2017-18 s11cq05 has no documented monoculture/
                              # intercrop binary; left NaN (honest missing).
@@ -228,7 +241,7 @@ cult = pd.DataFrame({
     'i': s11c['i'],
     'plot_id': _plot(s11c, 's11cq01', 's11cq02'),
     'crop': s11c['s11cq03'],
-    'planting_month': s11c['s11cq14b'],
+    'planting_month': eaci_crop_month(_eaci17_crop_month(s11c['s11cq14b']), WAVE, 's11cq14b'),
 }).dropna(subset=['plot_id', 'crop']).drop_duplicates(
     subset=['i', 'plot_id', 'crop'], keep='first')
 seasonal = seasonal.drop(columns=['planting_month']).merge(
@@ -280,4 +293,5 @@ assert len(df) > 0, "crop_production 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2017-18"
 
 to_parquet(df, 'crop_production.parquet',
-           grain_audit=grain_reports('Mali', 'crop_production'))
+           grain_audit=grain_reports('Mali', 'crop_production'),
+           datetime_audit=wave_datetime_audit('Mali', 'crop_production', WAVE))

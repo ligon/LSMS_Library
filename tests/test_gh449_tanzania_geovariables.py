@@ -243,7 +243,7 @@ def test_real_finalizer_walks_once_before_its_sample_join(monkeypatch, path, key
     c = Country("Tanzania", preload_panel_ids=False)
     c._updated_ids_cache = mapping
     c._panel_ids_attempted = True
-    c._sample_v_cache = pd.DataFrame(
+    c.sample = lambda: pd.DataFrame(
         {"i": ["orig-B", "prev-C"], "t": [wave, wave], "v": ["sample-B", "sample-C"]}
     ).set_index(["i", "t"])
     scheme = {"index": "(" + ", ".join(bridged.admitted.index.names) + ")"}

@@ -328,6 +328,7 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
 
     _reverse_modern_perennial_sale_hooks(new)
     modern = {
+        '_crop_2024_seed_labels': 'label, native',
         '_crop_2024_ids': 'frame, field',
         '_crop_2024_covers': 'xs_cover, pn_cover',
         '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix=''",
@@ -336,7 +337,19 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_crop_2024_perennial_harvest': 'frame, cropcol, half',
         '_crop_2024_perennial_sales': 'frame, id_field, half',
         '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
+        # Scope of the later #1288 cache fence for the 2024-25 cover only.
+        '_refresh_pointer_identity': 'pointer',
     }
+    error, = [node for node in new.body if isinstance(node, ast.ClassDef)
+              and node.name == 'RefreshCoverGenerationError']
+    expected_error, = ast.parse(
+        'class RefreshCoverGenerationError(Exception):\n'
+        '    """The cover was unstable; legacy fallbacks must not serve partial data."""'
+    ).body
+    assert ast.dump(error) == ast.dump(expected_error)
+    assert not any(isinstance(node, ast.ClassDef) and node.name == error.name
+                   for node in old.body)
+    new.body.remove(error)
     old_functions = {node.name for node in old.body if isinstance(node, ast.FunctionDef)}
     assert not modern.keys() & old_functions
     for name, signature in modern.items():
@@ -348,6 +361,18 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         assert ast.dump(fn.args) == ast.dump(expected.args)
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
+    added|={'_CROPS_2024','_H_2024_FIELDS'}
+    # Allow only the self-contained newest-wave dispatch. The historical
+    # replay body, including its reader and binding map, is still compared.
+    replay, = [n for n in new.body if getattr(n, 'name', None) == 'inputs_seed_line_no_payload']
+    dispatch, = ast.parse("""
+if wave == '2024-25':
+    from lsms_library.derivations import resolve_callable
+    return resolve_callable(
+        'lsms_library.countries.Malawi.2024-25._.plot_inputs:inputs_seed_deletions')()
+""").body
+    assert ast.dump(replay.body[1]) == ast.dump(dispatch)
+    del replay.body[1]
     # Malawi 2024-25 identity helpers (GH #1275, PR #1604): an independent
     # addition after this fixture's baseline.  Named exactly, so any other
     # change to malawi.py still fails the inverse.
@@ -425,12 +450,17 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
-        assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        if baseline:
+            assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        else:
+            assert Path(path).resolve() == MW/'2016-17/Data/Cross_Sectional/ag_mod_d.dta'
         return driver_inputs(wave,'Cross_Sectional')[0].copy(deep=True)
     def capture_write(frame,path):
         assert path=='plot_inputs.parquet';written.append(frame.copy(deep=True))
     monkeypatch.setattr(lt,'get_dataframe',invented_reader)
     monkeypatch.setattr(lt,'to_parquet',capture_write)
+    if wave == '2016-17' and not baseline:
+        monkeypatch.setattr(mw,'read_module_d_columns',invented_restricted)
     monkeypatch.setitem(sys.modules,'malawi',mw)
     ns={'__file__':str(script),'__name__':'invented_actual_driver','_read_usecols':invented_restricted}
     with warnings.catch_warnings():
