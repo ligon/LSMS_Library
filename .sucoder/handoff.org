@@ -2295,6 +2295,40 @@ The persisted goal still reports paused, while current user instructions authori
 
 -- Sue
 
+** 2026-12-08 05:08 UTC -- delegated CI repairs, one protected retry, and Malawi C04
+
+User delegated CI diagnosis/fix while the ISA backlog continued.
+The prior exact heads of #1924, #1925, and #1926 failed for overlapping but distinct reasons.
+The CI agent fixed the required Burkina/Niger oracles, the common draft test and fingerprint issues, and the #1926-only fallback and fixture-order failures.
+Root repaired the Tasmania, Burkina/Mali adapter, Nigeria W5 and Malawi inverse oracles without changing frozen digests/fixtures or numerical expectations, reviewed the independent receipts, and published only verified fast-forwards.
+
+- Ready #1924 new =ca70c41596ff1271aecc51afb731b5fed561bbe0= tree =cce134f1c677e2d9392859ac85f9536316c7c482= on hosted =881d9bb0d07ea0af1f80825422c20930fcfe8063=.
+  Test-only delta. Exact 76 targeted passes, plus both previously admitted local read-only Niger s16a Wave sources matched the independent row/Unknown oracle (30,213/25,155 and 23,520/20,388).
+  Verify fresh required unit =47989879990/147219294429= and protected =47989879988/147219324112=, both running on readback. Classifier succeeded.
+  Actual synthetic =5e3340bcc03eae51c6a78a20b9e5c8053a7e1cde= matches ordered base/head and corrected tree.
+  Use =1924-retry-audit-pin.json= from the new packet with the existing receipt collector and gate, not the old failed-head frozen pin.
+- Draft #1925 new =fd7a43d78e15b0a5a0aecfdd9eb9439c153c49d7= tree =13677b1fd180a65a1a9905d1966747e30c5fadd9= on updated #1924 base =ca70c415=.
+  All 428 affected-module tests passed. Ordinary unit =47991182982/147223542122= running, no protected check added.
+- Draft #1926 new =d9e781283cc9e09ae9a7343013d1db2f7b148390= tree =a8d85e47d94cc68b315ce3601dc31437bd40a397= on unchanged review base =1a0d86bbcbb17e0bf75663b8489e5c0493e1dc59=.
+  The real unchanged legacy Country fallback now supplies the fifth return field without granting proof or coverage.
+  All 32 original hosted red nodes passed across split local runs; 29 schema and 38 same-process currency tests also passed.
+  The additional integrated Ethiopia test-order leak was reproduced in the exact preceding fixture, then corrected by fixture-local currency reset. Broad ordered 18 and independent exact final 3 both passed.
+  Ordinary unit =47991825763/147225644629= running, no protected check added. Do not enable the #1742 public option by implication.
+
+=isa-ci-1924-1926.AjLMAvaD/= manifest =45e718c254af0ddcb9dbd64e4ec9c47d113cd1007740ec74e34d20d33b1a1811= contains exact hosted readback, account of red nodes, verification, root tests, local bundle and explicit current receipt sources.
+All subagents finished. No merged PR, ready conversion, protected bypass, extra manual dispatch, issue closures, provider retrieval, dependency changes or shared-cache writes.
+Only #1923 and #1840 become full closure candidates after a verified normal protected landing of the appropriate exact tree, still unverified.
+
+Malawi #1275 independent lane: no existing modern plot_features producer in the relevant heads. Module C is area, D is not a substitute.
+Registered exact rainy C04 form p.7 and manual printed pp.49/51 confirm GPS acres to two decimal places; no zero-as-missing rule.
+The form says 4 Yards/5 Other, live IHS6 v01 and indexed IHPS v01 cards say 4 Other/no 5. The live Panel URL now serves v02, not proof of held v01 labels.
+IHS6 marginal counts imply at least 5 area-valid/unit-missing rows (range 5–24). Old helper's tested silent square-metre default for a blank unit must not be carried forward.
+The exact held Panel C file was absent from both supported default L1 layouts; no native Malawi data read. Next step is attachment/header qualification of the exact held pair when available, then separate area/cardinality handling.
+Packets =malawi-1275-c4-exact-public-docs.Tcvk30A9/= manifest =eefbd65c0a307b8f80a8aeffdc9efbe1526efd8e73276c1e2cb3035d5f40fe7e= and =malawi-1275-c4-held-pair-admission.ZiHH6Zqn/= manifest =6e4a3ea80bf4931cd3c362d31e4903cdd0e9d5d3621f0d998f63395380dc171d=.
+#1275 stays open and tracker/product unchanged.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
