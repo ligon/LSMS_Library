@@ -3218,6 +3218,34 @@ Full eight-country backlog goal remains active. Next record exact Malawi GREEN o
 
 -- Sue
 
+** 2026-12-08 10:26 UTC -- Malawi plot custody verified on the broad option
+
+Independent review rejected =da49971= for an overlap between a listed no-producer visit and a declared enrollment with a missing script.
+Exact final =b0562e8dcbbbede3716eeb0e006b966936ecaa86= tree =518dac26d1857d50cfc1dc42ffc9393404d18d60= on ledger =8fdd3be0= excludes that overlap.
+The new tracked case is RED at the intended publisher assertion on the pre-correction draft, GREEN on the final.
+Review accepted the narrow positive-only boundary and unchanged legacy, empty-inference, strict Make, configured-stage and no-cache behavior.
+Five input leaves, four labor leaves, reviewed no-producer labels only for 2004-05 in both and 2024-25 for labor.
+Six actual generated two-writer races pass on exact final, both manual and Repo subset arms per table and two Repo all-wave defaults.
+Both default cases use the actual 2016 restricted Module D reader. The 2024 inputs case uses both generated covers and excludes the deliberately discrepant duplicate.
+A later narrow writer keeps exact wider persisted bytes, key, inode and manifest. Both API callers get their own validated rows.
+24 tracked focused tests pass. No native, resident cache, provider, stage, strict Make or arbitrary mixed-writer guarantee follows.
+=malawi-1831-own-plot-author.U2F9bceV/= seal =19b892c60026d657caacd6142489cf932201b17dea4c0dedfadda9f9004d7020=, bundle =5f6cada9cb0ebe61b429e27eb11278f60d9127429f59bcde370cc4024c38de00= independently recovered.
+
+Exact byte-identical broad port =13a4ef3b143eedd0579a82d129bcb73aab4c78bd= tree =40e71173a967bfdfab77c5c0c8a28d3d67170949= on prior =6059a800=, no change to Uganda or the separate country-only =c44d2373=.
+Grouped transport of both pins independently recovered from exact #1925 draft =446554ae5884=; bundle SHA =3298cce51e42bc8112acdbe15c71a4f47551b1f2e1f8bd2a11e2ddba8b993570=.
+=isa-1831-malawi-uganda-reviewed.nezMWGjs/=.
+Same-tree topology rehearsal on exact new pair has 199 country-only and 207 broad protected review paths, 13 naive-squash conflicts for both and exact patch-preserving bridge for both landing shapes.
+Never use a modeled SHA in production or re-anchor to a non-identical tree without real source review.
+Topology seal =f95c30315f402745d0891bd59edcdec65518b7e21f59bd712d79623c74292662= in the grouped packet's =route-model/=.
+
+Measured incremental metadata key movement across 38 registered countries and 11621 unchanged sidecars: 559/559 Country, 2315/2315 Wave-grid, 1336/1336 declared Wave, 45/45 framework.
+This shared Country code increment belongs with one broad generation change and cache-warm plan if selected. Not an observed warmup and no recent shared cache write.
+=malawi-1831-plot-key-delta.dRU8uAwy/= seal =90ef50cd8afacfa42c73110dc9aa21c397005726b5f8c77657c00e9d5f962c95=.
+#1831 tracker additive readback OPEN exact =tracker-1831-malawi-custody.wtMjLbLO/= seal =f06605c66962521962f77b1af6784ea049a69a3f30c3dd80090b8b6083f31378=.
+#1924 exact CI still both green and unmerged on last readback. No hosted changes other than the #1831 evidence addition.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
