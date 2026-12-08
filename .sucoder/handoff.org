@@ -4554,6 +4554,21 @@ Exact protected-baseline generation comparison =isa-1742-mixed-empty-merge-revie
 
 -- Sue
 
+** 2026-12-08 19:47 UTC -- #1288 parseable crosswalk repair and Tanzania source screen
+
+West remains the dedicated merge owner. #1924 remains merged at =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=. #1928 remains OPEN/BLOCKED at =78fa6abc5cb5267f91600df0554b9d52202bfbc2=, both first-attempt required checks terminal FAILURE. Its ordinary repair is local. Await original sanitized protected stage/JUnit locators or explicit authority for the single prepared fallback run. #1925 remains behind and green as a draft on its own head, with closeout held until actual #1928 delivery. #1926 stays draft on its review base. No hosted product branch, CI, rerun, review, merge, issue closure or reference change.
+
+Root exact later train =isa-1288-crosswalk-json-shape.3WxBOjhZ/= seal =3ecb558bdf9481df5a99b7d87c3b2e2eb027dd781c9b4aa3e8d4860c82e3f666=. Refuses non-object JSON roots, duplicate object keys and malformed per-wave updated maps with a named error. Keep candidate priority, intentional empties, missing-source and Design B fallbacks, assumed-fresh behavior and publishers. Existing Feature warning/drop differs from Country/CLI propagation. Generated 14 red, 160 green with two assigned CPUs, 52 configured persistence and invented Design B passes, and strict API audit. All 24 tracked JSON payloads, including 16 ISA, decode identically before and after. No native inputs read.
+
+Exact private runtime models =b5ea53851a9dbe01a63b851ec9eeb374b5937068= tree =cbf61cbe2699e30463846a8e24adce98af67179d= and annotated =ab6db0e724f343df6c7a3fdd698c56f41e78a8c4= tree =314c20fc84b249c19275301aee5c109b96b84698=. Each 70 paths from its modeled repair, with byte-identical five-path increment. Earlier three static transport files are the only twin differences. Both unchanged eight-path narrative patches classified docs under trusted protected code. Four-tree independent restore bundle SHA =212c3e7b8c22a0b079aaed46ff2bdb009fe912ac96118a4bae8cfc1b7a2d44e8=. Metadata census =5e956ec6557283702ced4415530b29bea5279793b2346b6173ed5ca081bf8727= changes all 45 framework, 559 Country, 2,315 computed and 1,336 declared Wave keys from the preceding later model, with no added/removed keys in the one planned protected-to-later transition. No measured rebuild. Keep it out of the #1928 test-only repair; re-anchor the later batch before commissioning Uganda.
+
+West's source review =isa-1288-crosswalk-merge-review.3BJrsH6m/= seal =f6d45fc46b99807710fafcc8ac7e8675deb04cfcb63f33ae504d1f9f16be885c=. No new blocker. Separate #1071 lead: a pre-existing managed-private legacy parquet path appears to decode successfully then skip the adjacent return. Next concrete audit: healthy owned parquet with no lower candidate and a generated Wave tripwire under the exact pending product. Existing recovery tests do not isolate this branch; no runtime claim yet.
+
+Tanzania specialist =tanzania-1288-runtime-literal-census.dB42wRZT/= seal =3953e2af16abbe16acdb8cafbcba151953f659a35de53a08db768b24978c4afa=. 39 active registered physical Wave scripts with 64 exact source declarations, 13 YAML blocks verified, three direct-only script sources separate. All 12 registered Country compilers' computed reads were same-table Wave parquets. Four logical UPD rounds share the same physical route, and #114 back-casting does not imply duplicate input. No omitted native dependency shown within those bounded paths. Additive [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] OPEN readback seal =8c728ab00f44c70681cc81cedb62f6e7ea0cdfdf629f766f2aa78424b37c82dc=. No source policy changes.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
