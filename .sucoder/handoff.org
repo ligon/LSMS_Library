@@ -3855,6 +3855,34 @@ The full eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-08 14:08 UTC -- pinned #1928 acceptance and disposition matrix
+
+Previous coordination =ffc12ab11357e32f17cbfd81ecb0023bdb17c1a0= is durable.
+Hosted #1928 remains ready and OPEN, exact head =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=.
+Synthetic checkout =1e36e254c64cc8cb8d1c6ddd17f893c4cd672385= authenticates the expected tree =23d5514341b8880ad8f3a5dee9dd4365d1d7be57= and ordered event parents.
+First exact unit =48076647985/147513301239= and protected data =48076647795/147513363612= both running.
+Protected eligibility succeeded and Uganda table prebuild is active. No rerun or merge.
+
+=isa-1928-protected-receipt.BJ3UBVPo/= seals live initial capture =d1d29e48e2b63803b0e54cb758639414aeb732db4af4e9313db568e9d1cfad55= and actual-landing verifier controls =724b52d58d986d598460555d82215c90b4673a6c72ac34673f69dad331cadcb4=.
+Use =python3 capture.py <new-capture-directory>= and only on terminal success =python3 check-terminal.py <packet-directory> <capture-directory>=.
+It checks exact first runs, full protected recipe steps, current tip, strict rules and the ready PR's terminal rollup.
+The independent landing verifier still says open, with no closeout. Seven landing controls plus a prior real successful run and four terminal rejection controls are not native #1928 outcomes.
+
+=isa-1928-dispositions.Rcn1xmAV/= independent exact 270-path tracker matrix SHA =633a6ba0d04e2087cb86f731e70aed18348e02ce9d343dfb84fa0eba3076732a=.
+No full issue closure in this batch. Main partials #1045, #1281, #1288, #1831, #1696, #1275, with #1226 maintenance and six separately scoped documentation notes.
+Verify the normal protected landing before applying any partial notes. #1923/#1840 and #1913 remain verified CLOSED independently. Do not reopen or re-close them.
+The held #1710 Uganda map and #1742 policy are not in #1928.
+No other hosted mutation or CI run. #1748 watch receipt =5408c17a7552109053f2150d30ed0a1aae667326caabc67d8a5b1e5f81784ad9= reconciles the exact earlier red #1924 five mapped non-Sample nodes and the later no-attributable-recurrence green job. It makes no per-case Sample pass claim or tracker update.
+
+Uganda specialist independently reproduced the direct hashless crop Wave residual on #1928.
+The older real GNU Make partial output still serves two season-A rows and identical bytes after restoring generated B and the corrected script, without Make.
+Private follow-up is testing seven scoped producer stamps and same-open warm and post-Make admission, outside current #1928.
+Ledger =3b752cdc= in private =/local/job42516394/uganda-legacy-wave.7GoT96w2/repo=.
+Require early proof, cold/warm/true-empty and contested replacement controls, and exact key scope before stacking.
+The eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
