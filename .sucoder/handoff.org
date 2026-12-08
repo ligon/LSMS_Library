@@ -4066,6 +4066,27 @@ Original Uganda asset map still matches frozen 77 at #1928 and d59. The old cand
 
 -- Sue
 
+** 2026-12-08 15:15 UTC -- ordinary and strict #1742 composed privately
+
+Previous coordination =99aca98b1c2fc5aa54727d20203feff113020e93= durable. Exact protected #1928 readback at 15:14 UTC confirms original pair, synthesized tree, strict rules, original unit failure and live first full protected run. =isa-1928-exact-refresh.h3pWXcD3/= seal =81b6fa21466b7d037bc4635453148859d242fd5bde03d10861544ae5a4e9c586=. Do not change hosted refs or trigger a second CI cycle before its original terminal result.
+
+Strict Nigeria donor =74cc9e63d41d329cc2fd689cc1c97aa793133c85= now sealed with 12 unit/owner tests and all three independent actual generated strict cold/warm controls passed. Marker absent/malformed keeps the existing row-only result, and generic rewrite without new proof clears it. Single/both W5 have exactly two columns. Mixed W3/W5 preserves real older Derivation.
+=isa-1742-nigeria-date-implementation.Aq9KYRgf/= seal =75b53fde025a6d5e9db7d3dec0f7ed1dd620902aaca26ae7e5b6f96eb020fd2a=. Scoped Nigeria CONTENTS and ledger donor =7d18e0c6645e36cf62f768d8da936c40eeaff0aa= includes the exact product and separate doc commits.
+Root composed on the ordinary d59 train as =7e6dfe5de4078a909b775c6bf8b4644d8f28a9eb= tree =21553971b9d973818aad758239585fa9baf0c7ea=. One shared read-gate overlap resolved to mutually exclusive strict Make and ordinary receipt paths. Read-only independent red-team confirms exact producer and same-open gate separation, no blocker.
+=isa-1742-strict-and-ordinary-plan.Y8e3NHy2/= includes scoped diff and independently recovered thin bundle SHA =1c137beb3c6bcf251879264114f7b72c04268de3aba01c8ad9a84f12ab3fe8cf=. Verified seal =58a0790c8d5ef5f6218b269dc5d5f634cf90ce2c17492396c29bbd6efd2f9d4b=.
+All 36 focused tests and all three actual composed generated strict Date controls passed. First paired attempt stopped before the fixture ran because the reused wrapper expected a second stage pathname. Wrapper-only correction uses the same exact source for all modes. No extra Date Make/cover access at warm. Mixed provenance and absent/malformed fallback remain intact.
+Exact 38-country source-only cache census moves all 559 Country, 2,315 Wave, 1,336 declared Wave and 45 framework keys relative to prior later train =5ff96d1a= with identical sidecar inventory. =isa-1742-combined-rekey.Hkeyjs2V/= seal =bb891e8163826358beddd92d58c1221dfe4d5e1319880ec91c0539d68cdfdbe0=. Bundle the chosen later changes for one rekey rather than separate transitions. These are metadata keys, not a rewarm.
+Supported-empty specialist sealed private =6cb17a545fb0af908f4fe2c6adc365bd16cd897e= in =isa-1742-supported-empty-fix.Tj4AZRQj/= digest =206b079df27ed7eb005b11c72173966ed40391997e15467408d055791b5aaf85=. Exact one-CPU results 42 focused +99 neighbor passes. Ten predicates hard-requiring two workers stopped at the same affinity assertion on candidate and unchanged d59; not customer regressions or two-worker verification.
+Root ordinary/empty/strict composite =3f5044214033667639c56bc398933bf993abc4a0= tree =3224b5ad707d367d746b8a1b0d94303cb1b51bc3= follows =7e6dfe5d= with all five empty donor paths applied cleanly.
+49 focused tests passed at the exact composite, and the formerly blocked ten exact manifest parameters passed using two allocated CPUs with BLAS pinned. This does not transfer the parent's full strict Date scenarios or rekey counts to every later candidate.
+Independently recovered bundle SHA =40f9e30852a2a63614a8ec62e0476bfa8d9bfafbf6294231eadf23ad90369c7d= in =isa-1742-three-proof-successor.nbBVSXQO/= seal =1ae4e3146c0a67c00ac9141e5161bf71b3cdf8a37e95236f8f923eed013fb33c=. Not hosted, #1742 remains OPEN.
+
+Maintainer selected *Include Uganda with a verified new reference* for #1710. Record and verified OPEN readback =isa-1710-uganda-maintainer-decision.zzpqxSb2/= seal =9832656f6cc831686d831f01c3956c587b7f3e8a1009016eb8cb6a6cb4fa77f4=.
+East agent is transporting exact four Uganda product/test/doc/ledger paths onto 7e6 privately and preserves the new expenditure notes. West agent is implementing the synthetic-only installed Windows verifier/wrapper lane with the fixed Uganda pair, private reference validation before the child, counts/match flags only and unchanged pre-existing public mode. Combine after exact focused proof; no actual reference computed/provisioned, native access, workflow modification or hosted CI yet.
+Once the later stack is exact, follow scoped secure commissioning and genuine Windows check, preserving old reference and two comparators without a count-only fallback. Use the stated maintainer ruling; do not interpret it as publishing the value, changing the original #1928 or dropping credentialed validation.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
