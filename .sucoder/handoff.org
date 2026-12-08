@@ -2476,6 +2476,30 @@ Full ISA goal remains active.
 
 -- Sue
 
+** 2026-12-08 06:30 UTC -- next-batch coverage and narrow outstanding decisions
+
+Live #1924 still OPEN/CLEAN, exact =ca70c415= on =881d9bb0=, no merge commit. The prior explicit human-merge question is outstanding; no new request or hosted mutation. Do not close #1923/#1840 before actual exact-tree landing. Both follow-up drafts retain their ordinary-only success.
+
+On exact private combination plus the Burkina provenance note =3cf4c5fb93edcfbc33ec401dab5024584d62c509= tree =289103e02a114d8e391e513550b2831fed7798b8=, 63 additional generated checks passed in six Malawi modules, zero skips, errors or failures.
+Covers assets, rainy plot inputs and source ownership/generation/literal controls not covered by the prior 137 composition sample.
+=isa-next-batch-malawi-exact-tests.G8No6r9R/= seal =436a9394daee97146c46fdf0adbedf032e49173f94e34ccd6bd93e723ae7ba5f=, exact JUnit and commands. No native claim, hosted CI, branch/PR mutation or release-policy approval.
+
+Malawi #1275 independent aggregate comparison and authority audit narrows the public Area choice to nine measured GPS zeros.
+GPS-first versus positive GPS then known-unit farmer amount both yield 21,619 selectable rows before any magnitude policy and the same 35 nonconvertible or absent; the latter chooses eight farmer-acre and one farmer-square-metre estimate instead of zero.
+Canonical =Area= is hectares and =AreaUnit= is the original unit of the selected measurement. Older Malawi's constant acres is not modern authority; relevant issue rulings cover acquisition, ownership and different modules, not zero.
+=malawi-1275-module-c-area-decision.0r5cA5iG/= seal =c7eadf4d11f90b14f5966bfbf6996372fc9fdcab5bc50319e281a3195ff9240c=. Asked user the exact nine-row choice. No source reopen or product change.
+
+Nigeria exact #1925 V6 changes only the local carrier: 390 seconds plus unchanged four-second kill grace; independent stdout/actor-stderr versus trusted watchdog frame; fixed timeout, refusal, invalid output. 24 generated controls, six unchanged actors, 199 staged Git blobs and exact 21/10 custody.
+Separate host launcher trap corrected before admission: =/usr/bin/python3= 3.6.8 lacks =Path.is_relative_to= needed by final trace. Use mounted 3.11.6 explicitly. This does not explain V5.1's earlier mid-Sample refusal.
+=nigeria-1925-strict-watchdog-successor.T7yRbnzl/= seal =e7740d2124a885d15e27b882671f2c0a3c97206c9e9ba835a4bba8c65296e82e=.
+Root independently verified exact new stage =/local/job42516394/nigeria-1925-strict-watchdog-v6.Jv8dA2MO= and all same role stat identities; admitted one cold only at exact head, no warm, Feature, cache publication, network or alternate/retry.
+=nigeria-1925-v6-reviewed-admission.wfToNapU/= seal =16e9150ecc0f398289b1cf56f35df96ec0029db514fb668ee3b0ebf3d9ecdff8=; GO SHA =046998769117f3fbe5ada1acc9e4fdd30a340089e740a4ec245b588a6b230967=.
+Actual exact launch live on exec =82956=, specialist =/root/merge_1710_review=, terminal packet reserved =nigeria-1925-v6-native-terminal.Gut3suEu/=. Wait for fixed or typed terminal, no pass claim yet.
+
+Full ISA goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
