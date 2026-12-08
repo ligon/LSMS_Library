@@ -2674,6 +2674,29 @@ Only private candidate, not yet on either draft, no native or hosted CI. Exact #
 
 -- Sue
 
+** 2026-12-08 08:01 UTC -- verified private inside-Wave Stata source-selection guard
+
+Root exact =26d9478a= generated actual Stata L1 witness reads B after the Wave opening A key, restores exact A sidecar before Wave end, then returns/stamps 42 under A, with independent cold restored A=41.
+Manual and real Repo/no-stage both reproduce with normal writes or explicit no-cache (no Wave artifact in no-cache). No real data or provider.
+=isa-1831-within-wave-sidecar.cI1Xb7xG/= RED seal =53843bfab153c0a7c5d23d236bec0eb8bd822b3fcf034e1444aacb9af9df8ad5=.
+Separate CRLF existing #1696 proof manually opted into exact A address. Actual selected B yields no strong receipt while stable A yields exact payload SHA, at the same time the old Country route still wrongly stamped B under A. =isa-1831-separate-source-proof.wDdvdG0U/= seal =4e23db488d7d1bd8c39c243cfe87ec12e7f401322bc46b0a8bcf48df6f807088=.
+Prior-art design =isa-1831-within-wave-source-design.R26XCQez/= seal =000b91b8467f8bc0070310a1e0393d07fe673c24be81220739105c44149017b2=.
+
+Private ledger =c44b8aaafaa85db94b1b4f9ff1d5ee0a9328387f= atop =26d9478a=, first =6ff57aace0ab3e3685887d96b671ddf94e9eab2c=, accepted stable-alias successor =e2fa130d7d32f7adecbee5f3cff50716ca7cd363= tree =b82a91c9ba3a4f12a0c156602ae821279c56ceb9=.
+For owned YAML, capture the opening declaration's existing exact sidecar SHA, observe SHA over the actual resolver bytes only when the selected L1 stream successfully decodes as canonical Stata, and reject known difference before either tier stamps. No new usual full-blob hashing, durable receipt, warm digest, source acquisition or unknown-origin promotion. The #1696 explicitly opted-in strong byte receipt is separate. Unread declarations and failed groups do not count as positive reads; a complete decoded group can refuse before later hooks. Other formats, streaming, same-address payload substitution and actual transient root retargeting are unproven.
+First implementation is held because Repo-relative resolver canonicalized a stable symlinked root while the actual guard compared lexical paths. Reviewer exact RED real B + zero receipt, warm 42 versus cold A 41. =isa-1831-stata-selection-alias-review.6KUeyrKj/= seal =f615eaa5831e70020aab43ee2d0c46ec3a3f8fe14f042b730af6178a365955a7=.
+Successor binds both the lexical and canonical parent + unchanged leaf before read, no late path reopen. Independent exact stable alias and same-basename foreign isolation both pass, no stamps on actual B, restored A cold 41. =isa-1831-stata-selection-alias-successor.Em99qAqI/= seal =b4b08d625d8e37d825d26b1f32b5bd33b4cdefe1dec16e210aad234469ccddd5=.
+Exact author =167 passed, 112 warnings, 49.98s=, zero failures/skips, =isa-1831-stata-selection-final.FOhzW0Ep/= seal =d36944c7c917ad54d2a24e47b76b9255416e23d9a757d0791185645a865ea7d1= with thin bundle, REDs and no hosted work.
+Root exact CRLF / actual old strong receipt coexistence 4 independently green, no tier writes on mismatch, no receipt for B bound to A and exact generated A SHA after restore. =isa-1831-stata-alias-independent.WKVfCLyN/= seal =7644dff103aba7728f9a66563291701aabf861d3c5afd9184f98b59c82ec1da7=.
+Thin successor bundle independently unbundled against exact already reconstructed 26d with candidate initially absent. =isa-1831-stata-selection-transport.xX1vH2Ki/= seal =3f811923df89d0b258ba19c36a8c32b8ddf95eacc946f8e7d0d40f8f3e1b1355=.
+Exact metadata sample 13 Country, 16 Wave, four framework keys all change relative to both 26d and held 6ff. No native or populated cache scope claimed. =isa-1831-generation-key-scope.pUIodw0N/WITHIN-WAVE-ALIAS-SHA256SUMS= seal =ae4eb29c6548e771dac6646767fb6e5fcdbf033b5e6c457f980b65e3cb9f122a=.
+
+Separate next RED: actual stock Wave opening A, parses momentary B YAML selecting design_b, restores A before unchanged CSV decoding, returns/stamps 42 under A in both tiers, independent A=41. This is not solved by Stata registration capture. =isa-1831-wave-yaml-parse-independent.XpPpsbKE/= seal =5cd8b4f0ee19480388c8e5e8b8146c47d0f4a68916eb7f9ae4606072cd42e299=. Next use one verified exact-byte cold YAML snapshot for digest and parse/source enumeration/extraction, preserve SchemeLoader and copy mutable builder config. Do not admit a memo parse under an unbound digest. Test parser-memo-miss alias separately (not already reproduced). Keep all scopes explicit.
+Tracker #1831 updated and verified OPEN =tracker-1831-stata-sidecar-candidate.ML5qWqG8/= seal =d8580ae7639e6ce9503b9583a3f2a07b3601db612bdf215275af8b7148bca3c7=.
+#1924 exact OPEN/CLEAN =881d9bb0=/=ca70c415= awaits human merge. No public branch edit, new CI or merge. Later compatible batch should have one rekey rather than each private variant. Full ISA goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
