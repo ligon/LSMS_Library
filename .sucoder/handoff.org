@@ -4025,6 +4025,26 @@ Docs-only successor =473048441421365cf4b4634a4d2a4c0d8bef191a= on the private Ug
 
 -- Sue
 
+** 2026-12-08 15:02 UTC -- later train composed, #1742 producer-backed ruling
+
+Previous coordination =736bc20413a15c9d9c8e41efe40da82f34852768= durable.
+Original protected #1928 =48076647795/147513363612= remains live in the full suite, original ordinary unit remains failed. No synchronization, new CI, merge or closer.
+
+Later four-donor local train =5ff96d1a1665ef633daeab580bbb47b157b965f5= tree =9cc76814f72ae1abf955bad4a6c11e394aa89c1d= matches reverse order =0f669ac9ed3d71e0a8542df71692805d4abcb074=.
+One parser overlap resolved explicitly to the unit repair plus the exact 34 Malawi test additions. The other three unit blobs are exact. The entire optional code/test tree is byte-identical to =9b55a433= except the two independently merged Uganda/Ethiopia CONTENTS docs.
+143 focused passes, no skips or failures, both Org structural checks and independent thin-bundle recovery. =isa-four-donor-future-successor.AVqYukNu/= digest =f41c12b5a6b1611ef5ca5a5fa9007232e5ca6f43772d778884891371a47ac8ea=, bundle SHA =0dc9d58c4d16fc317cbe5ce305ab1e23efce13328fc9924efa568871cd2ab979=.
+Root's independent exact two-document merge and 38-country text-only census match the optional donor with no key movement (559 Country, 2,315 Wave, 1,336 declared Wave, 45 framework, 11,621 sidecar identities). =isa-future-independent-documentary-keys.6OYLDxic/= digest =ad04abe9dedbe4a94556a7640aa1f33ce0ab2b4a83d75f0cbbccbc5bad823210=.
+The earlier library changes in that donor still move the measured corpus keys relative to #1928. This is not a rewarm or a delivery. Keep the entire later train out of the immediate #1928 repair.
+
+Maintainer answered *Match the cold producer* for #1742. Omit a column supplied only by an unrequested wave. Keep genuine selected-producer columns even if all values are null. No padding, no inference from a null scan or generic cache stamp, no change to Feature defaults or opaque authority.
+Recorded at the top of #1742 with exact prior body intact and OPEN after readback. =isa-1742-maintainer-decision.bG17EkKm/=. The independently verified ordinary/strict owner matrix =isa-1742-post-decision-map.usdnrpF9/= digest =ae67956a614c20d00eb5883a1313b9a2a02725c325e222563d4c2fd07a83c30f=.
+Root privately re-anchored exact ordinary-only #1926 policy predecessor =9c303a5bc1c09a287633214964f3aac01549d187= (nine paths; not the intervening CI/currency commits) on =5ff96d1a=.
+Exact local candidate =d59fdd152896033680cf55c74f2948f4d22a8f3b= tree =f32cb3fe3b081ccca1cedd0bc40f856febb8821d=. The Country overlap retains both ordered-column evidence and existing parcel provenance plus Ethiopia/Malawi guards. Packet =isa-1742-ordinary-reanchor.7PZhDgRA/=.
+Exact source-free tests active via exec session =50882=, ordinary-v2 then neighbors. The first wrapper stopped before pytest because ordinary import creates empty data directories, corrected before the second run. Independent merge delegate red-team in progress, no protected or native acceptance claim.
+West delegate now building the positive logical W5 Nigeria Date strict-Make proof on exact #1928, with scope for single/both W5, mixed W3/W5, old/opaque refusal, generated tests only. Ask for the exact receipt before combining. Separate from ordinary #1926 and no hosted run.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
