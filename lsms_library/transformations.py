@@ -6802,7 +6802,7 @@ def total_hired_labor_days(plot_labor):
 # A caller who has a share for their own sample can still pass one through
 # ``nitrogen_content=``.
 class NutrientCoverageWarning(UserWarning):
-    """A fertilizer input label resolved to NO nitrogen share.
+    """A fertilizer input lacked a nitrogen share or usable coverage.
 
     :func:`nitrogen_kg` keys its nutrient share off the ``plot_inputs.input``
     label, and a label the map does not recognise contributes NOTHING to the
@@ -6827,7 +6827,8 @@ class NutrientCoverageWarning(UserWarning):
     bulk of the rows (Malawi ``Seed`` alone is 112,296).  A warning nobody
     reads is how the original defect survived, so the firehose form is
     deliberately not used.  Escalates to a louder message when the whole
-    returned column is empty or identically zero.
+    result is empty or does not have a positive total. A positive matched
+    share alone does not establish that the quantity and unit give a mass.
 
     The full per-label tally always rides on
     ``result.attrs['nitrogen_input_match']`` whether or not this warns --
@@ -7076,7 +7077,7 @@ def _assumed_nitrogen_record(labels, n_kg, content):
     return record
 
 
-def _warn_nitrogen_coverage(tally, total_mass, n_rows):
+def _warn_nitrogen_coverage(tally, total_mass, n_rows, *, row_conversion=None):
     """Emit :class:`NutrientCoverageWarning` where coverage failed."""
     # An organic label refused a share (GH #867) is always named, whatever
     # the stems say: the ruling is that the refusal stays LOUD.
@@ -7099,16 +7100,26 @@ def _warn_nitrogen_coverage(tally, total_mass, n_rows):
     named = (f"no share keyed (a gap): {_name(gaps)}; organic, refused a "
              f"share by policy (GH #867): {_name(organic)}")
     if zero_mass:
+        detail = ''
+        if row_conversion is not None:
+            shares, mass_kg = row_conversion
+            positive = shares.gt(0) & np.isfinite(shares)
+            n_positive = int(positive.sum())
+            if not n_positive:
+                detail = 'No matched row has a finite positive share. '
+            else:
+                missing = int((~np.isfinite(mass_kg[positive]).fillna(False)).sum())
+                if missing:
+                    detail = (f'{missing:,} of {n_positive:,} row(s) with a positive share '
+                              'have no usable converted mass. ')
+        status = 'is empty' if n_rows == 0 else 'has no positive total'
         warnings.warn(
             "nitrogen_kg resolved a nitrogen share for "
-            f"{tally['matched_rows']:,} row(s) but the result is "
-            f"{'empty' if n_rows == 0 else 'identically zero'} -- every "
-            "fertilizer label either went unmatched or carries a nominal "
-            f"share of 0. Unmatched fertilizer-shaped labels -- {named}. "
-            "This has the right SHAPE and no content: len() > 0, finite and "
-            ">= 0 all pass on a column of zeros. Check "
-            "attrs['nitrogen_input_match'] and pass nitrogen_content= with "
-            "this country's own labels.",
+            f"{tally['matched_rows']:,} row(s) but the result {status}. "
+            f"{detail}Unmatched fertilizer-shaped labels -- {named}. "
+            "A result with the right SHAPE can still have no positive total. "
+            "Check reported quantities and unit conversions, and see "
+            "attrs['nitrogen_input_match'] for label coverage.",
             NutrientCoverageWarning, stacklevel=3)
     else:
         warnings.warn(
@@ -7323,7 +7334,8 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
 
     qty = pd.to_numeric(df['Quantity'], errors='coerce')
-    n_kg = qty * kg_per_unit * n_share
+    mass_kg = qty * kg_per_unit
+    n_kg = mass_kg * n_share
     # GH #1696: rows whose share is an assumption about a mixed bucket are
     # counted here, over the same rows the match tally saw.
     assumed = _assumed_nitrogen_record(inp, n_kg, content)
@@ -7346,7 +7358,7 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         res.attrs['nitrogen_assumed_share'] = assumed
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
-                            len(res))
+                            len(res), row_conversion=(n_share, mass_kg))
     return res
 
 
