@@ -4349,6 +4349,17 @@ West verified public #1275 E20b gate =malawi-1275-e20-public-authority.LNae2S9D/
 
 -- Sue
 
+** 2026-12-08 17:16 UTC -- independently matched literal prerequisite inventory
+
+Previous coordination =17baaf982= durable. #1928 still exact and BLOCKED on original pair. No new hosted check, product push or merge.
+
+West independently compared actual unbound prerequisite resolver/helper on f457 and 23ee with immutable tracked country metadata. All eight ISA countries (173 registered callers, 46 logical waves) and all 38 registered countries (456 callers) matched exact ordered paths and owners, zero mismatches. Only two table graphs are nonempty across tracked metadata (Uganda nutrition to fct; income to earnings then enterprise_income), so positive real unshimmed Uganda income and separate grouped Nigeria/Tanzania and invented YAML/physical/DVC/unknown/computed controls matter. No Make recipe, native or cache use. Timings are not end-to-end.
+=nigeria-1288-literal-order-independent.iwfMfKCH/= seal =bbe9d2b75768e53a41837e8db107f5d7c5ea433d67f7966bd177002f30e68acb=.
+
+Together with the exact generated Nigeria cold/warm proof and full measured key cohort parity, this clears local investigation of literal-first behavior on the documented scope. Recommend considering it only as an optional pre-freeze addition to the one later planned transition, not a separate subsequent release and never in #1928. Current Uganda packaging proof is f457 only; a chosen optional runtime takes its own final source/installed and native reference freeze followed by normal protected verification. No source authority, inclusion or new rewarm inferred.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
