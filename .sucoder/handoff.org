@@ -4756,6 +4756,21 @@ West exact protected docs audit =isa-protected-narrative-standalone.zGr8hvnS/= s
 -- Sue
 
 
+** 2026-12-08 22:01 UTC -- Country module name imports fixed in two more #1288 routes
+
+Previous durable coordination =653bc4bf07268f1bb985981e772f49f13332cb3b=.
+Uganda =5fe84e83401a1dc5beb74e4137437fcae498f49c=, =uganda-1288-livestock-module.gPn6my32/= seal =91c6ca1ec5b75a4ab68d912d3c0f49d3e338c2e4a68d3db7d9449443c19430ed=. Actual stock 2009-10 public Country and Wave Make accepted stale timestamp bytecode after both declared keys changed. Held, fresh warm with all invented L1 blobs withdrawn, and fresh cold with stale pyc produced old invented species, distinct from the same-key clean current result. Seven stock leaves now use the existing executor on lexical script-relative country source. No Sample fixture required. Source positions, stock early/late value meanings, unchanged Pigs control and typed values remain. The separate explicit Country compiler still imports its final =id_walk= by name and is not certified here.
+
+East Tanzania =869b2ab9bba66deb126195e41aac2f93c4c444cd=, =tanzania-1288-cluster-country-name.Vh1hWcsG/= seal =dd991298003ed7614a3c208cf07e2e99d9a381637561aae0fa514ff893b3f676=. Both actual 2019-20 and 2020-21 cluster hooks wrote new Wave and Country stamps while old district values leaked from held module name or timestamp pyc. All four corrected using exact declared source. West independent =isa-1288-name-import-merge-review.e6XKog05/= seal =784312287b2f760a376c61c1e042234a2f47690a73e5014ca8edd1fbb328b8e6= identified the symlink donor-root concern. Both generated overlay controls failed on =09a27fcc= after B stamps and pass with final lexical root. Non-import formatter AST, upstream country module, legacy UPD and other plain-name imports unchanged.
+
+Final later private twin =7f92cbb5f21df4bc81f0c5185e8424b175b18ce8= tree =b16a5528358747baae5e0c78cb05aa651bc593f7=; annotated =e70dc4268daabe3e267674f3c807fcc883db94d4= tree =87c20516b80ec2dcc31b37513b8510dc2868bad6=. Each 133 paths from its modeled protected predecessor, exact shared package tree =f402aafb5a20d73cd62b99a74fc3e39e156e5436=. Packet =isa-declared-country-name-imports.j8XYFypN/= seal =b1f6656ed1c9c6c64ef49456d183cb242733e096a48e6c46df5c4579e857997c=, verified portable bundle =e99ba9af730e1489c86352232c9069c9df2a5e85be2ece8c52ddaf6322e632cb=. Two unchanged separate eight-file docs patches still classify docs using exact protected validator. 70 focused passes, 10 skips and 67 native-marked Tanzania deselections, strict API audit passed.
+Metadata census against prior product moves 55 Country, 250 Wave-grid and 174 declared Wave keys solely in Tanzania and Uganda, 0 framework, and no new or removed membership in the planned transition. Not an actual cache rewarm. #1288 exact additive OPEN readback =c79f8ab01b693676977ca40af05cce59e9b781b4aef5cfc159bdd29de1b4678e=.
+
+#1928 remains OPEN/BLOCKED exact original =78fa6abc5cb5267f91600df0554b9d52202bfbc2= on actual protected =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=, both required contexts terminal failure. West retains the prepared CI path, awaiting the single authorization (or original mapped sanitized evidence for plain repair). No new hosted CI or product push. Re-anchor the later train only after actual protected delivery, and rebind the later exact Uganda asset runtime and separately verified native Windows reference; the earlier installed rehearsal is on the previous local product only. Keep the docs tail out of the runtime, and keep #1925/#1926 drafts.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
