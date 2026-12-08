@@ -4569,6 +4569,17 @@ Tanzania specialist =tanzania-1288-runtime-literal-census.dB42wRZT/= seal =3953e
 -- Sue
 
 
+** 2026-12-08 19:53 UTC -- Healthy managed crosswalk read and #1926 disposition
+
+Withdraw the preceding checkpoint's #1071 fallthrough lead. West's additive corrected AST and exact #1926 scope check are sealed at =isa-crosswalk-correction-and-1926-qualification.5bDS1fr6/=, seal =ca461f14e7994b4ad44c19b2a845351b0fcfa08315a146df00e0c37f9b6cd733=. A successful managed-private decode reaches the shared parquet return on both exact trees. The first review's indentation interpretation was wrong. Root generated runtime =isa-1288-managed-crosswalk-positive.YJiCg5r2/= seal =1f25cbd9f86efd262d07b9eb7c337ed957105002eced09449ca7a7410a9d43a2=: both backends, both crosswalk names and absence/presence of a different lower-priority legacy file. Eight directed cases per exact hosted =2fd06c5d= and later =b5ea5385=, then 47 including the adjacent suite on the later pin. Exact source-only public typed oracle, one managed open, no alternate candidate or Wave extraction, no write. Initial eight oracle-only failures from omitted finalized attrs retained in packet. No product patch, #1071 stays CLOSED, and the structural JSON guard/background #1288 distinction stands.
+
+For #1926, West compared all 22 reviewed paths against current =b5ea5385= and =ab6db0e7=. 17 match draft, three evolved under prior reviewed changes, two differ only in currency test fixture setup. Both later models agree across all 22. The existing native Mali witness stays attached only to =a47ba1b8=. Root refreshed the public draft description to reflect predecessor blocker and the verified later scope. Readback =isa-1926-current-twins-body.THWn102D/= seal =96843856a58dc3a15c4fe48c522eff3f45e2e9c2ecbe71495963a087837baf39=. Draft, base, head, title and all eight check records unchanged. Do not spend a separate run. Verify actual later protected delivery before superseded closeout, independently of #1742 or #1925's earlier settlement condition.
+
+#1928 exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= remains OPEN/BLOCKED and both required checks terminal failed. No new protected check, product push, merge, closure or permission change. West retains dedicated merge ownership.
+
+-- Sue
+
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
