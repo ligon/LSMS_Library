@@ -4226,9 +4226,31 @@ The later private 8ee port needed precise reconciliation in wrapper main; scratc
 East #1903 used all four byte-matched Nigeria W1 PP/PH official public forms, corroborated with named v03 public cards. =nigeria-1903-w1-form-readiness.1AtAJCDT/= seal =6b2931ad77cfd2f2f3235d49d1f1bc80a64052f93b299a5b1096e98cdfb2857c=.
 PP community tomato unit 1 is 87g cup, household unit 1 kg, even on same item. Household Other text is published as a field but not used by stock or verified. PH publishes full milk tins / drink variants only for community quotes; household totals cannot select the package. Preserve full PH variety and current default; no price-division, cross-wave or package rule.
 West #1724 exact wave public forms and archived DDI bound Malawi IHS4 sales I to household-crop, no garden/plot or crop-write-in export despite paper instruction to list names. IHS4 I1/I2 dry-season gardens aren't sales link files. Panel missing D slot differs from XS exact-text exclusion. Old I crop write-in is IHS3, not IHS4.
-IHS4/IHS5 historical Q written units belong to signed source Q02, not buyer Q05. Own menus omit 3/11 with 13 Other, no text classification, conversion or product claim.
+IHS4/IHS5 historical Q written units belong to same-release Q02, not buyer Q05. Own menus omit 3/11 with 13 Other, no text classification, conversion or product claim.
 =malawi-1724-ihs4-d-i-documentary.t11Qfygr/= seal =25dc39558ff7d52cb190d413dee07cf82a79de85b43590523c2651acae609d83=.
 Both trackers additive and reread OPEN with original bodies intact =isa-doc-nigeria-malawi-tracker.xSQmdSeQ/= seal =774e5930266825de26761f4697df1708815ba0f1ed378a6be1bc949a2bb0ff6f=. No native object or source-row access, no defaults or product changes.
+
+-- Sue
+
+** 2026-12-08 16:14 UTC -- Nigeria cold unsupported-scope residual and exact W5 label witness
+
+Previous coordination =1d5667b9638f6f4e3e0dce3a54cc3c76162b20fa= durable.
+Original #1928 remains OPEN red at exact =78fa6abc5cb5267f91600df0554b9d52202bfbc2= against =2fd06c5d13232012c6d48b4ed234e2c83e0454e2=. Current issue census still 147 IDs and neither first required context changed.
+No reply yet with the protected attempt's bounded published static diagnostics, Ethiopia W1/W5 data-grant decision, or Niger upstream draft choice. No resync, CI run, raw protected job retrieval or merge.
+
+East sealed Nigeria #1288 =nigeria-1288-all-visits.oeOiGJGl/= SHA256SUMS =3578c143b13771a979f1de59963c50bf36ecb91bfb2ecb94b8755f9a6ecaaff2= on exact 8ee. Actual direct GNU Make country target and stock ordinary API return all 35 invented rows across eight supported visits; normal source-free warm & mixed singleton Feature follow selection and preserve the admitted file. Companion Sample is generated separately, not a native join proof. Withholding the declared W2 PH CSV fails without publishing a Country artifact. Pooled recall WAITING unchanged.
+Actual independent cold W5-only ordinary route launches the older all-four Make concat, opens all 35 earlier invented inputs, stamps 35 older rows with a W5-only manifest, then correctly filters to a typed zero response. W5 served values are not wrong, but the publication scope and unnecessary reads are.
+Explicit backend =make= hit its one-CPU 100s bound during input staging, no earlier nonfood Make target or output, not a demonstrated product/source failure. Don't restart the same probe.
+Recorded exact additive #1288 OPEN =nigeria-1288-full-caller-tracker.qCkhGKjY/= seal =9acebedfd2302f9bc1e6a082f3b1c4dd7e9296c8d57b68993a95d2969a7c168e=.
+West reviewing smallest owned absence boundary; East commissioned to use its sealed fixture and implement/test a private fix. Existing =absent_subset_frame= at exact 8ee country.py:7668, :8965 gives decisive mechanism: apparent country-level rule defeats positive visit-level absence. Need explicit coverage authority for this concatenator and preserve independent builders/stages, no blanket tag or null inference. No #1742 proof from W5 structural absence and no ref/stack mutation.
+
+Ethiopia W5 label discrepancy is distinct from ranks or episode counts. Independently rehashed archived v03 DDI p.361 prints a single-space class 11 PRICE FALL OF; current stock alias key has two spaces. Historical #875 notes remaining 11/12/18 label drift, but the immediate documentary condition proves only the named alias.
+Private two-line addition (comment plus alias) =d89e7cb397b42f8b37f741a3bad2bfefbe7b7dfb= tree =b35760ff0d8590688e05bc61e82397435ba6f112= on actual protected 2fd. Two independently cold generated Stata arms pass real Wave, Country cold/warm, Feature and exact old labels/payload/types except that class 11 alias. Verified the opaque invented same-prefix negative and the existing double-space alias. No native bytes accessed, general formatting change, 12/18 resolution or new count/rank behavior.
+=ethiopia-w5-shock-label-spacing.3LAhfo6P/= seal =c918ef5ed96d173fe37e853860c7f82f27224b4cbc31ff0fab593ca21a9402b4=. Scoped metadata-only rekey: 25 Ethiopia Country and 19 declared W5 keys change, zero of 71 declared earlier Waves or 25 compared framework. Structural clean exact alias hunk onto 8ee and private W5 rank e26 independently verified; not combined runtime, no new CI or release candidate replacement.
+
+West #1927 exact source authority =niger-1927-release-membership.NxPlskwZ/= seal =eb72a865a37c05fc3df018e97056f09353e8ef450a66862f4c957db39b51ff1e=.
+National INS report defines usual residence by at least six months or a newcomer intending a stay of at least six months. Both forms handle presence separately and skip intention after residence Yes. National and UEMOA DDIs are differently identified metadata with no variables; WB/IHSN object checked is v02, not tracked v01. None proves the fielded macro, same-release skip/missing behavior or age operands. Retain existing working_age and unresolved ruling.
+Additive #1927 OPEN exact readback =niger-1927-membership-tracker.Y9Mqy9AK/= seal =0526cb6d7b6fe70f5483c77ae15619cd36e18df75080f47e4dedc5021c437aaa=. No respondent or operational provider access.
 
 -- Sue
 
