@@ -3431,7 +3431,7 @@ Full eight-country goal stays active. Keep the current grouped work together and
 
 -- Sue
 
- -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
+* Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
 =feature.py=, =Index Info=, =bench/feature_audit/= and the =Feature=-facing
