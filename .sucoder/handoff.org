@@ -2323,9 +2323,24 @@ Malawi #1275 independent lane: no existing modern plot_features producer in the 
 Registered exact rainy C04 form p.7 and manual printed pp.49/51 confirm GPS acres to two decimal places; no zero-as-missing rule.
 The form says 4 Yards/5 Other, live IHS6 v01 and indexed IHPS v01 cards say 4 Other/no 5. The live Panel URL now serves v02, not proof of held v01 labels.
 IHS6 marginal counts imply at least 5 area-valid/unit-missing rows (range 5–24). Old helper's tested silent square-metre default for a blank unit must not be carried forward.
-The exact held Panel C file was absent from both supported default L1 layouts; no native Malawi data read. Next step is attachment/header qualification of the exact held pair when available, then separate area/cardinality handling.
+The earlier exact held Panel C lookup was invalid because the cache pathname contained an extra digit. See the 05:25 UTC correction and metadata-only verification below.
 Packets =malawi-1275-c4-exact-public-docs.Tcvk30A9/= manifest =eefbd65c0a307b8f80a8aeffdc9efbe1526efd8e73276c1e2cb3035d5f40fe7e= and =malawi-1275-c4-held-pair-admission.ZiHH6Zqn/= manifest =6e4a3ea80bf4931cd3c362d31e4903cdd0e9d5d3621f0d998f63395380dc171d=.
 #1275 stays open and tracker/product unchanged.
+
+-- Sue
+
+** 2026-12-08 05:25 UTC -- Malawi #1275 held Panel v01 unit dictionary verified
+
+User confirmed =MWI_2024_IHPS-V_v01_M=.
+The old lstat packet =malawi-1275-c4-held-pair-admission.ZiHH6Zqn/= checked =a4/95561ffa3272ea191cd1bc6c079822b= with an extra 5.
+Deriving the path directly from registered MD5 =a49561ffa3272ea191cd1bc6c079822b= found the exact 811,077-byte object at =a4/9561ffa3272ea191cd1bc6c079822b=.
+Verified the checksum and read metadata only on the retained descriptor, decoding zero survey rows.
+The held =ag_mod_c_24.dta= attaches =ag_c04b0= to =ag_c04b=, exactly code 1 ACRE, 2 HECTARE, 3 SQUARE METERS, 4 OTHER (SPECIFY), and no attached code 5 label.
+The printed 4 YARDS must not be used for this export.
+The header also confirms candidate keys =y5_hhid=, =gardenid=, =plotid= and the separate self-report, other-unit text, and GPS amount fields.
+GPS acres remain grounded in the exact form/manual, not the GPS field label. No observation frequency, key-uniqueness, missingness or conversion claim, no IHS6 counterpart read, no product or issue change.
+=malawi-1275-panel-v01-dictionary.GdKNEuUp/= manifest =489213fac94a92d761b9142cbddb5dd54cf6f0b609454db82fb48172bbbe2f46=.
+The held Panel dictionary no longer blocks the area decision. Any later audit of own-cover joins, conversion or the use of Other still requires explicit row-level evidence.
 
 -- Sue
 
