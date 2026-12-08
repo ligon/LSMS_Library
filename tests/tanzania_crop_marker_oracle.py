@@ -105,8 +105,38 @@ _MONTH_AUDIT_EDITS = (
 )
 
 
+def _restore_pre_xwalk_clock(source):
+    """Undo only the later Tanzania community/household clock change."""
+    if '_XWALK_START_FORMAT = ' not in source:
+        return source
+    # #1045's clock helpers affect a different table from the #905 reducers.
+    # Identify the two exact added text spans. The historical whole-module
+    # digests in the callers still prove that nothing else was projected out.
+    for start, end, digest, spacer in (
+        ('_XWALK_START_FORMAT = ', 'def _int_code(',
+         '5493bb5b5c541ebaa3420e496f60086297ddf867f9862915b9a0c26f6397ba8d', '\n'),
+        ('def _parse_xwalk_start(', 'def link_community_to_cluster(',
+         '757a39764e96a92257af3538c6a65f1d63b435b0850845dfeeff66567511a692', ''),
+    ):
+        assert source.count(start) == source.count(end) == 1
+        left, right = source.index(start), source.index(end)
+        assert hashlib.sha256(source[left:right].encode('utf-8')).hexdigest() == digest
+        source = source[:left] + spacer + source[right:]
+    for current, previous in (
+        ('from datetime import date\n', ''),
+        ("    h['date'] = _xwalk_household_dates(h['hh_a18'])\n",
+         "    h['date'] = pd.to_datetime(h['hh_a18'], errors='coerce')\n"),
+        ("    cm['date'] = _xwalk_community_dates(cm['cm_start'])\n",
+         "    cm['date'] = pd.to_datetime(cm['cm_start'], errors='coerce')\n"),
+    ):
+        assert source.count(current) == 1
+        source = source.replace(current, previous, 1)
+    return source
+
+
 def restore_pre_month_audit(source):
-    """Restore the pre-#1045 context without changing the frozen digests."""
+    """Restore pre-#1045 historical date context without repinning digests."""
+    source = _restore_pre_xwalk_clock(source)
     if _MONTH_AUDIT_IMPORT not in source:
         return source
     assert source.count(_MONTH_AUDIT_IMPORT) == 1
