@@ -337,7 +337,19 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_crop_2024_perennial_harvest': 'frame, cropcol, half',
         '_crop_2024_perennial_sales': 'frame, id_field, half',
         '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
+        # Scope of the later #1288 cache fence for the 2024-25 cover only.
+        '_refresh_pointer_identity': 'pointer',
     }
+    error, = [node for node in new.body if isinstance(node, ast.ClassDef)
+              and node.name == 'RefreshCoverGenerationError']
+    expected_error, = ast.parse(
+        'class RefreshCoverGenerationError(Exception):\n'
+        '    """The cover was unstable; legacy fallbacks must not serve partial data."""'
+    ).body
+    assert ast.dump(error) == ast.dump(expected_error)
+    assert not any(isinstance(node, ast.ClassDef) and node.name == error.name
+                   for node in old.body)
+    new.body.remove(error)
     old_functions = {node.name for node in old.body if isinstance(node, ast.FunctionDef)}
     assert not modern.keys() & old_functions
     for name, signature in modern.items():
