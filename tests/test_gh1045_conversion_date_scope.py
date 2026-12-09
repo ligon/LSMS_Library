@@ -386,3 +386,39 @@ def test_actual_repeat_of_a_failed_selected_date_scope_still_warns(actor, monkey
     assert calls and set(calls) == {MODERN}
     assert (target.stat().st_ino, target.read_bytes()) == before
     assert local_tools.read_parquet_cache_waves(target) == [LAST]
+
+
+def test_successful_nonpublishing_auxiliary_date_can_be_retried(actor, monkeypatch):
+    import lsms_library.country as country_mod
+
+    monkeypatch.setattr(country_mod, '_REBUILD_HISTORY', {})
+    _, calls, niger = actor
+    current_declarations(niger)
+    c = Country('Niger', preload_panel_ids=False)
+    assert len(c.interview_date(waves=[MODERN])) == 1
+    target = paths.data_root('Niger') / 'var' / 'interview_date.parquet'
+    before = target.stat().st_ino, target.read_bytes()
+    calls.clear()
+
+    def query():
+        with warnings.catch_warnings(record=True) as logged:
+            warnings.simplefilter('always')
+            warnings.filterwarnings('error', category=country_mod.CacheRebuildWarning,
+                                    message=r'^Niger/interview_date is being rebuilt from source AGAIN')
+            result = fx(frame(LAST))
+        assert result == pytest.approx(scaled(2022))
+        rebuild, = [w.message for w in logged
+                    if isinstance(w.message, country_mod.CacheRebuildWarning)
+                    and w.message.table == 'interview_date']
+        assert rebuild.reason.startswith('coverage:') and rebuild.waves == (LAST,)
+        assert not any('falling back to wave-nominal dates' in str(w.message) for w in logged)
+
+    query()
+    assert calls == [LAST]
+    # A distinct strict memo partition makes a new Country coverage miss,
+    # but the first lookup intentionally preserved the unrelated incumbent.
+    monkeypatch.setenv('LSMS_DATE_STRICT', '1')
+    query()
+    assert calls == [LAST]  # the second, healthy build reused the actual Wave cache
+    assert (target.stat().st_ino, target.read_bytes()) == before
+    assert local_tools.read_parquet_cache_waves(target) == [MODERN]

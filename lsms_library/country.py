@@ -899,15 +899,24 @@ def _read_audit_waves(method_name: str, waves: list[str]):
 
 
 _CONVERSION_DATE_LOOKUP = ContextVar("lsms_conversion_date_lookup", default=None)
+_CONVERSION_DATE_REBUILD = ContextVar("lsms_conversion_date_rebuild", default=None)
 
 
 @contextmanager
 def _conversion_date_lookup(country):
     """Tie one auxiliary Date selection to its Country, including on a miss."""
     token = _CONVERSION_DATE_LOOKUP.set(country)
+    rebuild_token = _CONVERSION_DATE_REBUILD.set(None)
     try:
         yield
+        rebuild = _CONVERSION_DATE_REBUILD.get()
+        if rebuild is not None:
+            # A real answer completes this lookup even when it intentionally
+            # kept an unrelated Country incumbent. Only mark our own attempt;
+            # an exception or a later attempt keeps its own diagnostic state.
+            rebuild.completed = True
     finally:
+        _CONVERSION_DATE_REBUILD.reset(rebuild_token)
         _CONVERSION_DATE_LOOKUP.reset(token)
 
 
@@ -6331,14 +6340,17 @@ class Country:
                       and _CONVERSION_DATE_LOOKUP.get() is self
                       and now < frozenset(map(str, available)))
         key = (self.name, method_name, now if exact_date else None)
-        prev_hash, prev = _REBUILD_HISTORY.get(key, (None, None))
-        if prev is not None and prev_hash != expected:
-            prev = None  # inputs changed since: a new build, not a repeat
-        _REBUILD_HISTORY[key] = (expected, now if prev is None else (prev | now))
+        previous = _REBUILD_HISTORY.get(key)
+        prev = (previous.waves if previous is not None and previous.expected == expected
+                and not previous.completed else None)
+        rebuild = _RebuildAttempt(expected, now if prev is None else (prev | now))
+        _REBUILD_HISTORY[key] = rebuild
+        if exact_date:
+            _CONVERSION_DATE_REBUILD.set(rebuild)
         waves_txt = f"{len(now)} wave(s) ({', '.join(sorted(now))})"
         if prev is not None and not now > prev:
-            # The same auxiliary selection missed again, or the ordinary
-            # coverage union did not grow (#891): the last rebuild did not stick.
+            # An unsuccessful auxiliary selection missed again, or the
+            # ordinary coverage union did not grow (#891).
             msg = (f"{self.name}/{method_name} is being rebuilt from source "
                    f"AGAIN in this process ({reason}); the previous rebuild "
                    f"covered the same waves with the same inputs, so its parquet "
@@ -12798,7 +12810,8 @@ class CacheRebuildWarning(UserWarning):
       and ``read-error`` warn, naming the reason;
     - a **repeat** warns whatever the reason: the same ``(country, table)``
       rebuilt again in this process without its wave coverage growing (or
-      the same exact auxiliary Date subset missed again), so the previous
+      the same exact auxiliary Date subset did not complete and missed again),
+      so the previous
       rebuild's parquet was not written or is not being read back --
       the "re-aggregates on every call" symptom #920 was filed for.  A
       rebuild after the table's INPUTS changed (a config edit mid-session:
@@ -12819,11 +12832,16 @@ class CacheRebuildWarning(UserWarning):
         self.waves = waves
 
 
-# (country, table, exact auxiliary Date selection or None) ->
-# (expected input hash, union of wave sets rebuilt). Process-local by design:
-# a fresh process reading a parquet the last one wrote is the cache working.
-_REBUILD_HISTORY: dict[tuple[str, str, frozenset[str] | None],
-                       tuple[str | None, frozenset[str]]] = {}
+@dataclass
+class _RebuildAttempt:
+    expected: str | None
+    waves: frozenset[str]
+    completed: bool = False  # set only by a successful exact auxiliary Date lookup
+
+
+# (country, table, exact auxiliary Date selection or None) -> attempt.
+# Process-local: a fresh process reading a previous parquet is the cache working.
+_REBUILD_HISTORY: dict[tuple[str, str, frozenset[str] | None], _RebuildAttempt] = {}
 
 # Miss reasons that are expected and stay quiet (prefix match).
 _QUIET_REBUILD_REASONS = ("no parquet", "LSMS_NO_CACHE")
