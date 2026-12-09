@@ -4887,6 +4887,17 @@ The two country workers exited successfully. Their required markdown evidence ha
 #1275 was narrowed on GitHub after confirming rainy plot inputs and Module L assets exist in landed =f6b7a3b1=. #1929 does not add another 2024-25 Malawi survey module. Live GitHub shows #1925 MERGED via included history, contrary to one worker's incidental closed-without-merge sentence. Do not carry that sentence forward.
 The new #1275 decision question asks whether to disclose a coordinate-free IHS6-only geography for 806 agreeing current EAs and leave 51 retained baseline Panel EAs uncovered, or wait for baseline attribution. No implementation or new native read was started for that choice. Preserve Sample keys, weights and member scope.
 
+** 2026-12-09 -- Eight-country notes prepared behind #1929, and Malawi consumer preflight
+
+The preceding goal turn changed five real tracker dispositions and completed independent Mali/Malawi reviews. Goal still active. #1929 is unchanged and open on =78abe02e=, with its original two required checks and live merge watcher.
+
+The eight previously reviewed narrative notes now have exact private head =a6d7d5672b3c2a39f317c9296a53797d9f83098f= directly on =78abe02e=, tree =ad4516d543fa4d47d9092b8e5276c5440bdd11a3=. The patch is byte-identical to its sealed prior version and touches only the eight country CONTENTS.org files. All eight parsed under Org and the strict API audit passed. The immutable classifier from actual protected development accepts the modeled pair as reviewed narrative edits, and the exact thin bundle independently round-tripped on the pinned head. Do not publish against =f6b7a3b1=, where the pending Nigeria runtime would be misdocumented. Wait for actual protected #1929 delivery, then stack this with the next compatible PR rather than altering #1929 or opening another run now.
+
+Independent of the unanswered #1275 coverage choice, the exact Malawi region helper and optional food valuation ladder passed a generated partial-coverage probe. The seven invented rows preserve index, order, and existing values on the region join. Unmatched retained Panel labels remain missing and are not pooled into a fake geography. The optional IHS6 district rung precedes Region and can legitimately change the covered recipient's opt-in price while unmatched Panel follows the prior fallback. Two partial-coverage warnings were observed. Keep typed missing coordinates in the existing schema if needed, not invented coordinates. The generic grain reducer can select a disagreeing first-row value, so a new Wave must check consensus before reusing it. No country producer, real observations or decision changes.
+
+Tanzania specialist #1831 is routed through =sucoder dispatch=. Initial =e0c6b34845624056b3f6843c66f16776= refused before any agent action because the checkout helper tried to create an already-created branch for the detached default head. One fresh dispatch =daccad049c06454fb7c18bd52b506d64= (job 42784849) booted from the known-working merged ref and reads the pending exact Git blobs separately. It is live and owns a read-only route reconciliation, not duplicate runtime or CI.
+See =isa-post-1929-candidate.CGYKt7Fv/= under campaign scratch for ANCHORS, verification receipts and worker records. No product publication or provider request.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
