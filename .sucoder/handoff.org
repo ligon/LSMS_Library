@@ -4918,6 +4918,22 @@ Nine focused tests passed. Four generated stock/candidate cold/fresh-warm actors
 
 See =ethiopia-1917-1929-preflight.MRmfgJFw/= in campaign scratch, including =ANCHORS.tsv=, =COMPARE.json=, =BUNDLE-READBACK.tsv= and =PREFLIGHT-SHA256SUMS=.
 
+** 2026-12-09 05:30 UTC -- #1929 original units red, isolated repair together
+
+The goal stays active. The initial =78abe02e= unit job =48229807381/148050489633= failed with 175 tests, 17,782 passes and 6,173 skips. All 175 were accounted for in 10 test modules. The original protected data job =48229807317/148050530037= is still running. The original merge follower stopped on the failed required check, without dispatching a merge. =isa-1929-original-data= is an exact-head, status-only watcher for the old data run. No product push or hosted retry. Wait for its outcome and use only permitted aggregate/locator diagnostics if needed.
+
+The dedicated compiler CI agent =09bbc876545a40e68735ba07c1e9067c= finished and sealed donor =7051b6a362a145689277c9c6e3fea5b61dbfa48e=. Its 166 failures were fixture configuration mismatches with the now source-bound Niger/Uganda helper loading. Both whole fixture suites and declared-source neighbors passed 313 cases. Nine more Niger walk cases passed. The changed fixtures run actual configured helpers, preserve frame/cause/no-write assertions, and change no shipped metadata or compiler. Root verified the reported evidence checksums and matched both donor blobs after composition.
+
+Root reproduced all other nine. Two food provenance tests exposed unnecessary fingerprint coupling through an identity-sentinel dictionary. The isolated repair versions explicit wrapper membership and the actual per-table producer, not the retained identity values. Three other fixture corrections distinguish callable dunders from constants, supply the real assumed-fresh selector and write the Tanzania diagnostic to its own scratch. These and neighbors passed 32 cases with TMPDIR unset. In one process, the previous framework helper probe reliably poisoned the normalized source memo and failed the four nested Ethiopia, Nigeria and Uganda checks. After restoring introspection before clearing memo state, the exact ordered replay passed 5/5. Root's completed partial repair is =3c0321d4=.
+
+The combined private unit candidate =9c0cf4df4a07cd28568305b2a22ee694182a0d61= tree =e0bd6e7100b743ae054a72e185482fd8447b1406= is strictly on top of =78abe02e= and covers all listed failed IDs. Exact combined replay and focused #1742 checks are the next gate. Receipts, watch state, SHA pins and incremental recovery bundles are in =isa-1929-unit-failure.fduqa8ao/= under campaign scratch. Compare the final exact Uganda asset reference with the one measured before publishing; no Windows machine is needed from the human. Keep unrelated backlog patches outside this retry.
+
+Separately, the Tanzania #1831 specialist finished =30bce7a8a156e9a6b4d087a06fe1012fbea6546a= with a true stock RED and 25 green generated tests. Ordinary requests for the two modern livestock visits can otherwise replace wider coverage even though each call returns the right rows. The candidate only enrolls the two verified stock producers. It is private pending independent acceptance in the next stack.
+
+Separately, Malawi #1288 modern interview-date name binding was confirmed on =78abe02e=. An invented source body edit made a long-lived process stamp the new key on old dates, and a new process served that unchanged cache without calling the source. An independent cold process produced the new dates on exactly that key. This uses generated Cover frames only. Specialist =29869eec801b49cdbe05c731e833d68d= was dispatched on the exact candidate. Keep this repair outside the #1929 retry. See =malawi-1288-modern-config-proof.*= in campaign scratch for the public-interface reproduction.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
