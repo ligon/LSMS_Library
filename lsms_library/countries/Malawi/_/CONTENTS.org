@@ -6467,6 +6467,16 @@ The former countries-root-relative spelling still read the right resident file o
 The driver now uses the same =read_module_d_columns= helper as =crop_production= with its own unchanged column list.
 The Latin-1 exception remains, and neither the =plot_features= nor the =plot_labor= reader changes.
 
+* 2026-12-09 -- IHS4 and IHS5 cross-sectional exchange/free plot days (GH #1934)
+
+The own 2016-17 and 2019-20 Cross_Sectional Module D files (catalogs 2936 and 3818) contain reported exchange/free days in =D50a/b/c=, but no alternate =D52/D54= day fields.
+The earlier driver assumed the absence of split day fields meant exchange/free labor was unavailable.
+The two XS leaves now name their own D50 fields and leave the separate Panel halves on =D52/D54=.
+The 2016-17 XS column-restricted reader still avoids the unrelated undecodable free-text field.
+The =cs-17-= and =cs-19-= household prefixes and source-qualified =unknown_plot= observations are unchanged.
+Neither release establishes hired all/split precedence without an exported D45 switch, and this change does not choose it.
+See =.coder/ledger/1934-malawi-ihs4-ihs5-d50.md=.
+
 * 2026-11-09 -- Livestock country-cache ID stage (GH #1288)
 
 The 2026-10-28 entry says the compiler “continues to concatenate raw wave IDs
