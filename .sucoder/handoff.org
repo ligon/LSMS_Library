@@ -4817,6 +4817,18 @@ Packet =isa-1928-claude-ship.E48nm8KS/targeted-retry/= contains the portable bun
 Draft #1925 exact head =446554ae= is in #1928's ancestry.  It needs no separate merge if the verified #1928 tree lands.  Keep #1926 unchanged.
 The private later train intersects the correction solely in =local_tools.py=.  A three-way file preview merged and compiled, with no private release ref changed.  Re-anchor only after actual verified #1928 delivery and keep the next Uganda Windows reference bound to that later exact runtime.
 
+** 2026-12-09 02:24 UTC -- exact #1928 checks running and separate Niger follow-up staged
+
+Codex integration job =42779494= made the one normal authorized fast-forward and independently verified the exact head and unchanged base.
+GitHub's synthetic merge =fcd8ff5cce048fa5c896c6ceccc271b52d9f9648= has the planned ordered parents and tree =1d161e5fed2fbb4557caa6560adc3327ff28e8f2=.
+The fresh required checks on =ed66e5de= are unit-tests =48210732506/147985978576= and pr-data-validation =48210732517/147986009780=.  Both were running.
+The watcher and once-only normal merge gate are in =isa-1928-claude-ship.E48nm8KS/targeted-retry/=.  The gate acts only after both exact checks succeed and the original live pins and protections still match.  Verify the resulting landing tree and ancestry before crediting any issue.
+
+A separate generated Niger #1288 probe on private =80316315= moved the Country key, but the stock crop compiler and exact prepared Make recipe both read old A bytecode under B.  Clean B read B with all four rows.  No public Country promotion was measured.
+The five Country compilers now bind their lexical declared sibling through the existing exact source loader in private =c7ffd2fb7d8f7d9afc3c923aef3ec6e4735a2fd6= tree =da6682add3832a592cd9c059f146d9563d39eea2=.
+The five generated preloaded-module controls failed on stock; the fixed integration module passed 200.  Actual prepared Make read B while leaving the planted A bytecode intact.
+Portable receipt =isa-1928-claude-ship.E48nm8KS/niger-1288-compilers/=.  No native data or active release change.  Re-anchor only after actual #1928 delivery, then retest before selecting this optional product increment.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
