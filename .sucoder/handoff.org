@@ -5891,6 +5891,21 @@ East owns a separate private pilot on exact =83b95370=. Design: =isa-1742-stock-
 
 -- Sue
 
+** 2026-12-09 19:11 UTC -- Uganda pairing hold, Malawi readback and next-route rehearsal
+
+Prior turn made concrete progress through the sealed 45-patch successor, the #1831 and #1742 open readbacks, and the independent East dispatch. The precise #1932 originals are unchanged. Unit passed; protected =48353305035/148479579310= was still in the full test step at 19:11 UTC. The exact status watcher and dedicated verifier remain live. No rerun or head change.
+The exact required route scripts from the prospective protected base independently accepted a clean local two-parent rehearsal of the 45-patch successor. It selects full validation, rather than the docs lane. The local synthetic SHA is =f999ddce592eed34ec7b13a9e1f39b745d7510bc=, not a hosted or actual landing receipt. See =official-route-rehearsal.5zMx7RDz/= under the existing prepared packet.
+
+Corrected #1275's pending-#1929 language against authoritative actual merge =194b37d9= and both Malawi formatter file diffs. The existing ranked-shock formatter is pinned to its declared Malawi file, including 2024--25. No new survey module was delivered. Exact readback is OPEN in =issue-1275-actual-1929.c9vEka5A/=.
+
+West's sealed =uganda-1931-plot-train-boundary-review.sPmUHkG2/= proves a semantic hold on #1931 only. All three common text patches merge, but all eight preferred Uganda script digests disagree with the donor's leaves. Repinning alone is not enough. The ordinary #1831 direct retained child does not receive the donor's relative-Make Wave handoff, and its actual private retained descriptor does not meet the public-path footer proof. The earlier clean Tanzania-plus-Uganda rehearsal predates Uganda's retained publisher.
+The matrix distinguishes source unavailability from generic recipe and ownership failure. No combined candidate was constructed. Asked the maintainer to choose between an error and explicitly stale offline fallback for the exact unavailable-source case only. No default presumed. Keep #1931 separate from both ready releases. Exact open tracker update in =issue-1931-plot-coexistence.7bxDZMJ0/=.
+
+East's provisional private =c4922c393cdd8c0275b0e6c1b0f96226ec78b1ec= passes the independent generated cold, freshly built wider, and raw-withheld fresh warm dtype proof. It is not yet accepted. The ordinary same-cache path that reuses an already current ESS3 Wave must be checked, and a supplementary dtype assertion must refuse contradictory same-open positive/empty/absence evidence. Keep #1742 open and the two candidates unchanged.
+Independent source-only comparison of =c4922c39= against =83b95370= moves all 45 shared, 559 Country and 1,457 declared Wave keys across 38 registries. See =issue-1742-pilot-key-impact-root= for the exact packet. These are changed keys, not measured rebuilds. Align a future verified transition where safe without holding the ready plot successor.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
