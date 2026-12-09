@@ -5052,7 +5052,8 @@ The reviewer confirmed unchanged producers, Make, Country compiler and publisher
 This is code and receipt review plus the recovered runtime controls, not a completed second external runtime suite.
 #1831 now records the private plot and livestock follow-up alongside the pending #1929 crop scope, with verified open readback in =isa-1831-modern-followup-tracker.wU0og0FZ/=.
 The combined Malawi and Tanzania checkout is exact and clean, and its strict API audit passed.
-The generated combined replay is running on three workers in =isa-tanzania-malawi-combined-exact.letEBRl3/=.
+The generated combined replay finished on three workers with 141 passes, no failures, errors or skips, and no tracked changes to the exact checkout.
+The checked manifest in =isa-tanzania-malawi-combined-exact.letEBRl3/= records the exact tree, per-module counts, strict API audit, pinned nodes and reproducible command.
 The candidate remains private, and neither native coordinates nor new hosted CI were used.
 
 -- Sue
