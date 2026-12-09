@@ -5689,6 +5689,42 @@ No Uganda offline/default decision or inclusion is implied. Tanzania-only remain
 
 -- Sue
 
+** 2026-12-09 18:00 UTC -- one private ISA train and two tracker readbacks
+
+#1932 is still the sole release in hosted protection. Its original =unit-tests= is green; its original =pr-data-validation= remains in progress on =16835ad8= against =194b37d9=.
+Do not restart, supersede or alter that pair. The previously armed read-only =sucoder dispatch= reviewer follows the exact status receipt and has not launched while the gate is pending.
+Once both original contexts pass, verify the live ordinary merge gate, then merge with exact head match and verify the actual protected tree and ordered parents before tracker closure or the next PR.
+
+Mali #1288 2021–22 returned old area 2.0 instead of clean 1.25 through the actual Country and relative Make path even at the changed keys.
+The private source binding =e4d2a0ab8b32c= passed the generated regressions for both supported EHCVM waves, including the Sample join and fresh warm result.
+Both Niger EHCVM direct stock Waves had the same failure with their own old import and now pass in =6db4130f2ecc=. Direct Wave parquets remain hashless.
+Both Burkina Faso stock direct Waves reproduced and pass on =b6c24d500e2c=. Twenty adjacent checks passed, including the existing owned S16A transfer and refusal of a Panel lookalike in Cross_Section.
+Burkina 2021–22 is the existing 6224 Panel plot source, not approval or acquisition of the held #1276 release. No source roles or scientific choices changed.
+
+Ethiopia #1831 =9a6e1fc2656a= qualifies all five exact physical plot scripts already shipped, changing only country runtime configuration.
+Generated real ordinary W1/W2 manual and five-visit no-stage replays retain the wider same-key file and each caller's own typed output, including missing native-only W5 area without its own factor.
+Uganda's independently scheduled two-process ordinary W1+2015 race passed for manual and no-stage on runtime =967f36131c44=. The exact incumbent and Sample survived, including a fresh warm call with raw plot fixtures removed.
+All eight Uganda physical owned leaves passed a generated matrix. Custom inherited Make stayed unowned, and a genuine old hashless 2015 Wave was rebuilt instead of promoted. That ordinary flow is distinct from #1931's held offline direct-Wave policy.
+New checked regression passes with a pre-bound generated L1 and fails at the intended old incumbent assertion on #1932. Adjacent direct-Wave fixture compatibility is still being finished separately before taking the exact whole Uganda donor.
+
+Four-country private =3c3a09bf08b5= with Tanzania, Mali, Ethiopia and Niger passed 10 joint fixture cases and strict API audit.
+The same 45 shared, 559 Country, 2315 Wave-grid and 1457 declared Wave keys move over the 38 registries when those four ship together as for Tanzania alone. No rebuild counts are claimed.
+Compared with Tanzania+Mali, a second release for Ethiopia+Niger would change 50 Country and 37 declared Wave keys again.
+The four-country tree is =4a9659cbc3ea=. The official #1932 synthetic base tree is exactly identical to the #1932 head tree, but actual protected merger re-anchoring remains required.
+
+Five-country exact local base+donors =0b3839c59e88= tree =e1d976e40a90=, 15 patches and 23 paths, with Burkina added. It passed 12 selected stock Wave and enrollment tests.
+All 15 stable patch IDs and the full result tree matched when reapplied to the exact hosted synthetic parent, privately. This is a rehearsal only.
+Transport =isa-next-release-scope.tkndV4vp/isa-next-five.bundle=, plus =FIVE-TRANSPORT-SHA256SUMS=.
+Four-country transport and key receipts =isa-next-four-country-verification.vQzuWGbN/=.
+Tracker #1288 and #1831 recorded the newly verified local slices and read back OPEN. Seals =isa-1831-1288-plot-followup.3tF2a9G4/= within the #1929 actual landing packet.
+All replays use generated fixtures. Keep #1288 and #1831 open for their remaining routes.
+
+West separately reproduced W5 Ethiopia direct Wave named-helper staleness, old 0.25 vs clean 0.125 under equal edited keys with the W5 no-factor neighbour exact. This is a distinct #1288 follow-up and not in the ready stack.
+Private W5-only candidate =53b48f9b323e= is in its separate generated check. A later W5 source patch needs just its matching positive #1831 leaf hash to be updated. The proposed registry change remains unapplied. W1–W4 named imports are static leads, not verified with the W5 result.
+Do not hold back already verified scopes for this follow-up.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
