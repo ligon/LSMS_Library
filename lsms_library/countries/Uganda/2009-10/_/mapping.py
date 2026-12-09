@@ -12,10 +12,12 @@ from pathlib import Path
 
 import pandas as pd
 
+import lsms_library.local_tools as _tools
+
 _HELPERS = Path(__file__).resolve().parent.parent.parent / "_" / "_age_helpers.py"
 _spec = importlib.util.spec_from_file_location("_uganda_age_helpers", _HELPERS)
 _mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
+_tools._exec_declared_source_module(_spec, _mod)
 
 INTERVIEW_YEAR = 2009
 

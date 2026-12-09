@@ -326,12 +326,9 @@ def test_hook_refuses_stayers_that_disagree(wave):
 #      the later waves' "panel-file override" wording.)
 # ---------------------------------------------------------------------------
 
-def _shared_module():
-    """The country module the wave hooks import, located via a wave module."""
-    import sys
-    mod = _mapping_module(W13)
-    name = mod._ihps_panel_cluster_features.__module__
-    return sys.modules[name]
+def _shared_module(wave=W13):
+    """The exact country-source module bound by this wave's mapping."""
+    return _mapping_module(wave)._ihps_country
 
 
 def test_shared_implementation_is_the_country_modules():
@@ -355,9 +352,13 @@ def test_wave_hook_is_a_thin_caller_of_the_shared_implementation(wave):
     bound to the country module's function; the wave module defines none of
     the rule's constants or helpers itself, so the three cannot drift."""
     mod = _mapping_module(wave)
-    shared = _shared_module()
+    shared = mod._ihps_country
+    want = countries_root() / "Malawi" / "_" / "malawi.py"
+    assert Path(inspect.getsourcefile(shared)).absolute() == want.absolute()
     assert mod._ihps_panel_cluster_features is shared.ihps_panel_cluster_features
     assert mod.ihps_baseline_status is shared.ihps_baseline_status
+    assert Path(inspect.getsourcefile(mod._ihps_panel_cluster_features)).absolute() == want.absolute()
+    assert Path(inspect.getsourcefile(mod.ihps_baseline_status)).absolute() == want.absolute()
     fn = ast.parse(inspect.getsource(mod.cluster_features)).body[0]
     body = fn.body[1:] if isinstance(fn.body[0], ast.Expr) else fn.body
     assert len(body) == 1 and isinstance(body[0], ast.Return), (
@@ -370,6 +371,7 @@ def test_wave_hook_is_a_thin_caller_of_the_shared_implementation(wave):
     tree = ast.parse(Path(inspect.getsourcefile(mod)).read_text())
     defined = {t.id for n in tree.body if isinstance(n, ast.Assign)
                for t in n.targets if isinstance(t, ast.Name)}
+    defined.discard("ihps_baseline_status")  # the exact country-source alias checked above
     defined |= {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     copies = sorted(defined & {"IHPS_STAYER_KM", "_STATUS", "_PANEL_ID",
                                "IHPS_STATUS", "IHPS_PANEL_ID",

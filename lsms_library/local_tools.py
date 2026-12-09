@@ -57,6 +57,7 @@ See ``CLAUDE.md`` for the full anti-pattern list and data-access rules.
 """
 from __future__ import annotations
 
+from . import _wave_column_schema
 from ._build_registry import build_transform
 from ligonlibrary.dataframes import from_dta
 import pyreadstat
@@ -67,6 +68,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 from collections import defaultdict
+from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import date
 import warnings
@@ -89,6 +91,7 @@ import time
 import uuid
 import threading
 import socket
+import stat
 from urllib.parse import urlsplit, unquote
 from importlib.resources import files
 from dvc.api import DVCFileSystem
@@ -883,7 +886,7 @@ def _ensure_dvc_pulled(fn, *, _metadata_on_local_write_denied: bool = False) -> 
         pass
 
 
-def _dvc_cache_path(fn) -> "Path | None":
+def _dvc_cache_path(fn, *, _require_md5: bool = False) -> "Path | None":
     """Resolve a DVC-tracked path to its on-disk cache file, if cached.
 
     Mirrors ``_ensure_dvc_pulled``'s sidecar-parsing logic but without
@@ -917,6 +920,9 @@ def _dvc_cache_path(fn) -> "Path | None":
         sidecar = abs_path.parent / f"{abs_path.name}.dvc"
         with sidecar.open(encoding="utf-8") as fh:
             md5 = yaml.safe_load(fh)["outs"][0]["md5"]
+        if _require_md5 and (not isinstance(md5, str)
+                             or re.fullmatch('[0-9a-f]{32}', md5) is None):
+            return None
         for layout in (
             _DVC_CACHE_DIR / md5[:2] / md5[2:],                 # DVC 2.x
             _DVC_CACHE_DIR / "files" / "md5" / md5[:2] / md5[2:], # DVC 3.x
@@ -2158,7 +2164,7 @@ def _restore_parquet_index_string_policy(df, pandas_metadata):
     return df
 
 
-def _read_parquet_with_index_policy(f, *, read_errors=(), **kwargs):
+def _read_parquet_with_index_policy(f, *, read_errors=(), inspect_metadata=None, **kwargs):
     """Read an already-open parquet stream and its same-file index policy.
 
     Return (frame, None), or (None, error) for only the caller's existing
@@ -2171,11 +2177,15 @@ def _read_parquet_with_index_policy(f, *, read_errors=(), **kwargs):
     except read_errors as error:
         return None, error
     import pyarrow.parquet as pq
-    metadata = pq.read_schema(f).pandas_metadata
-    return _restore_parquet_index_string_policy(df, metadata), None
+    schema = pq.read_schema(f)
+    df = _restore_parquet_index_string_policy(df, schema.pandas_metadata)
+    if inspect_metadata is not None:
+        inspect_metadata(df, schema.metadata or {})
+    return df, None
 
 
-def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engine=None):
+def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engine=None,
+                                inspect_metadata=None):
     """Read one caller-owned cache, separating payload failure from policy.
 
     Only initial pd.read_parquet OSError/ArrowInvalid is recoverable1071.
@@ -2194,7 +2204,8 @@ def _read_managed_parquet_cache(path, *, open_errors=(), check_null=False, engin
         identity = os.fstat(stream.fileno())
         frame, error = _read_parquet_with_index_policy(
             stream, read_errors=(OSError, ArrowInvalid),
-            **({'engine': engine} if engine is not None else {}))
+            **({'engine': engine} if engine is not None else {}),
+            **({'inspect_metadata': inspect_metadata} if inspect_metadata is not None else {}))
     if error is not None:
         return None, error, identity
     if check_null:
@@ -2302,6 +2313,89 @@ def _capture_dvc_l1_stata(fn: str | Path, *, expected_address: str | None = None
         yield result
     finally:
         _DVC_L1_STATA_CAPTURE.reset(token)
+
+
+
+class LocalSourceUnavailable(RuntimeError):
+    """A speculative read cannot use the declared already-local object."""
+
+
+@dataclass
+class _LocalSourceRead:
+    role: Path
+    path: Path
+    stream: Any
+    identity: tuple
+    address: str | None
+    decoded: bool = False
+
+
+_LOCAL_SOURCE_READ = contextvars.ContextVar('_LOCAL_SOURCE_READ', default=None)
+
+
+def _local_source_identity(stream):
+    st = os.fstat(stream.fileno())
+    if not stat.S_ISREG(st.st_mode):
+        raise LocalSourceUnavailable('the admitted local source is not a regular file')
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+@contextmanager
+def local_source_only(absolute_dta: str | Path):
+    """Hold one already-admissible Stata stream for the canonical reader.
+
+    This scope only establishes local source custody, not the caller's Wave
+    generation. An unavailable source does not trigger any remote fallback.
+    A genuine parse failure from the admitted stream still propagates.
+    """
+    role = Path(absolute_dta)
+    if not role.is_absolute() or role.suffix.lower() != '.dta':
+        raise ValueError('local source admission needs an absolute Stata role')
+    role = Path(os.path.abspath(role))
+    tier = source_tier(role)
+    address = None
+    if tier == 'dvc':
+        # Validate the actual sidecar address before choosing a layout, not
+        # a suffix reconstructed from an already resolved unverified path.
+        path = _dvc_cache_path(role, _require_md5=True)
+        if path is not None:
+            address = path.parent.name + path.name
+    elif tier == 'local':
+        if _is_polluted_workspace_copy(role):
+            raise LocalSourceUnavailable(f'{role}: local alias is a tracked workspace copy')
+        try:
+            _refuse_intree_source(role)
+        except InTreeSourceError as exc:
+            raise LocalSourceUnavailable(f'{role}: local source not admitted') from exc
+        path = role
+    else:
+        path = None
+    if path is None:
+        raise LocalSourceUnavailable(f'{role}: no admitted local source')
+    try:
+        if not path.is_file():
+            raise LocalSourceUnavailable(f'{role}: local source is not a regular file')
+        stream = path.open('rb')
+    except OSError as exc:
+        raise LocalSourceUnavailable(f'{role}: cannot open existing local source') from exc
+    with stream:
+        try:
+            identity = _local_source_identity(stream)
+        except OSError as exc:
+            raise LocalSourceUnavailable(f'{role}: cannot observe existing local source') from exc
+        admitted = _LocalSourceRead(role, path, stream, identity, address)
+        token = _LOCAL_SOURCE_READ.set(admitted)
+        try:
+            yield admitted
+            try:
+                stable = _local_source_identity(stream) == identity
+            except OSError:
+                stable = False
+            if not stable:
+                admitted.decoded = False
+                raise LocalSourceUnavailable(f'{role}: local source changed while open')
+        finally:
+            _LOCAL_SOURCE_READ.reset(token)
 
 
 def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
@@ -2592,7 +2686,39 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
             raise
 
     captured = None
-    if local_file(fn):
+
+    def decode_l1(stream, address, *, verify_address=False):
+        nonlocal captured
+        if verify_address or (receipt is not None
+                              and (expected_address is None or address == expected_address)):
+            # Decode the very bytes that get compared, without re-opening the
+            # source or relying on a sidecar alone.
+            snapshot = stream.read()
+            if verify_address and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() != address:
+                raise LocalSourceUnavailable(f'{fn}: existing L1 bytes do not match the declared source')
+            stata_decoded = []
+            df = read_file(io.BytesIO(snapshot), convert_categoricals=convert_categoricals,
+                           encoding=encoding, _stata_decoded=stata_decoded)
+            # Only actual canonical Stata decode can establish a receipt.
+            if (receipt is not None and (expected_address is None or address == expected_address)
+                    and stata_decoded and (verify_address
+                    or hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == address)):
+                captured = hashlib.sha256(snapshot).hexdigest()
+            return df
+        return read_file(stream, convert_categoricals=convert_categoricals, encoding=encoding)
+
+    admitted = _LOCAL_SOURCE_READ.get()
+    if admitted is not None:
+        if Path(os.path.abspath(fn)) != admitted.role:
+            raise LocalSourceUnavailable(f'{fn}: outside the bound local source role')
+        admitted.decoded = False
+        admitted.stream.seek(0)
+        if admitted.address is None:
+            df = read_file(admitted.stream, convert_categoricals=convert_categoricals,
+                           encoding=encoding)
+        else:
+            df = decode_l1(admitted.stream, admitted.address, verify_address=True)
+    elif local_file(fn):
         try:
             with open(fn,mode='rb') as f:
                 df = read_file(f,convert_categoricals=convert_categoricals,encoding=encoding)
@@ -2617,24 +2743,7 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 with open(cache_path, mode='rb') as f:
                     address = (cache_path.parent.name + cache_path.name
                                if receipt is not None else None)
-                    if (receipt is not None
-                            and (expected_address is None or address == expected_address)):
-                        # Decode the very bytes that get compared, without
-                        # re-opening the source or trusting a sidecar alone.
-                        snapshot = f.read()
-                        stata_decoded = []
-                        df = read_file(io.BytesIO(snapshot),
-                                       convert_categoricals=convert_categoricals,
-                                       encoding=encoding,
-                                       _stata_decoded=stata_decoded)
-                        # A Stata-looking prefix can still precede other
-                        # formats accepted by the stock reader. Only the
-                        # canonical Stata decoder's success is evidence.
-                        if (stata_decoded
-                                and hashlib.md5(snapshot, usedforsecurity=False).hexdigest() == address):
-                            captured = hashlib.sha256(snapshot).hexdigest()
-                    else:
-                        df = read_file(f, convert_categoricals=convert_categoricals, encoding=encoding)
+                    df = decode_l1(f, address)
             except (TypeError, ValueError) as first:  # Reader needs a filename, not a stream
                 df = retry_with_path(first, cache_path)
         else:
@@ -2702,6 +2811,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     # (this module's `get_dataframe` IS build-path, so its own source is
     # fingerprinted -- the audit module's is deliberately not).
     df = check_read(df, fn)
+    if admitted is not None and not categories_only:
+        admitted.decoded = True
     if captured is not None:
         receipt["sha256"] = captured
     return df
@@ -2987,7 +3098,9 @@ def categorical_level_table_file(level: str | Path, tablename: str) -> Path | No
     return hits[0] if hits else None
 
 
-def _matches_packaged_categorical_file(path: Path, level: Path, packaged_level: Path) -> bool:
+def _matches_packaged_categorical_file(
+        path: Path, level: Path, packaged_level: Path, *,
+        captured: tuple[bytes, os.stat_result] | None = None) -> bool:
     """Recognize the corresponding installed file, or its unchanged copy."""
     if packaged_level.is_absolute():
         return False
@@ -2999,14 +3112,50 @@ def _matches_packaged_categorical_file(path: Path, level: Path, packaged_level: 
         reference = (reference_level / path.relative_to(level)).resolve(strict=True)
         if not reference.is_relative_to(reference_level):
             return False
+        if captured is not None:
+            payload, identity = captured
+            return os.path.samestat(identity, reference.stat()) or payload == reference.read_bytes()
         return path.samefile(reference) or path.read_bytes() == reference.read_bytes()
     except (OSError, RuntimeError):
         # Missing or inaccessible authority does not change the old reader policy.
         return False
 
 
+@dataclass(frozen=True)
+class _CategoricalFileRead:
+    path: Path
+    payload: bytes | None
+    encoding: str | None
+    error: OSError | None
+
+    @property
+    def generation(self) -> tuple[Path, bytes | None, str | None]:
+        digest = hashlib.sha256(self.payload).digest() if self.payload is not None else None
+        return self.path, digest, self.encoding
+
+
+def _capture_categorical_files(
+        level: Path, paths: list[Path],
+        packaged_level: Path | None) -> tuple[_CategoricalFileRead, ...]:
+    """Capture each selected file once for both the memo key and its parser."""
+    reads = []
+    for path in paths:
+        try:
+            with path.open('rb') as fh:
+                payload = fh.read()
+                identity = os.fstat(fh.fileno())
+        except OSError as exc:
+            reads.append(_CategoricalFileRead(path, None, None, exc))
+            continue
+        qualifies = packaged_level is not None and _matches_packaged_categorical_file(
+            path, level, packaged_level, captured=(payload, identity))
+        reads.append(_CategoricalFileRead(path, payload, 'utf-8' if qualifies else None, None))
+    return tuple(reads)
+
+
 def load_categorical_level(level: str | Path, *, on_unreadable: Any = None,
-                           packaged_level: Path | None = None
+                           packaged_level: Path | None = None,
+                           _snapshot: tuple[_CategoricalFileRead, ...] | None = None,
                            ) -> dict[str, pd.DataFrame]:
     """Every table one level declares, keyed by ``#+name:``.
 
@@ -3017,14 +3166,23 @@ def load_categorical_level(level: str | Path, *, on_unreadable: Any = None,
     error propagates. ``packaged_level`` names the corresponding level
     relative to the imported package. Only files matching its installed
     resources use explicit UTF-8; custom and unqualified levels keep
-    the process default.
+    the process default. The private snapshot option parses already captured
+    bytes and codec decisions so a memo need not reopen the public paths.
     """
     tables: dict[str, pd.DataFrame] = {}
     source: dict[str, Path] = {}
     level = Path(level)
-    for path in categorical_mapping_files(level):
+    items = (((item.path, item) for item in _snapshot) if _snapshot is not None
+             else ((path, None) for path in categorical_mapping_files(level)))
+    for path, item in items:
         try:
-            if packaged_level is not None and _matches_packaged_categorical_file(
+            if item is not None:
+                if item.error is not None:
+                    raise item.error
+                assert item.payload is not None
+                with io.TextIOWrapper(io.BytesIO(item.payload), encoding=item.encoding) as fh:
+                    found = _all_dfs_from_org_lines(fh.readlines(), path, True, True)
+            elif packaged_level is not None and _matches_packaged_categorical_file(
                     path, level, packaged_level):
                 found = all_dfs_from_orgfile(path, encoding="utf-8")
             else:
@@ -3667,6 +3825,7 @@ _CACHE_WAVES_KEY = b"lsms_cache_waves"
 # sentinel, an out-of-range component or an ambiguous day/month order (#323's
 # lesson).  Replayed by ``datetime_parse.replay_datetime_audit``.
 _DATETIME_AUDIT_KEY = b"lsms_datetime_audit"
+_NIGERIA_W5_DATE_COLUMNS_KEY = b"lsms_nigeria_w5_date_columns_v1"
 _MALI_PREPARED_CROP_MONTHS_KEY = b"lsms_mali_prepared_crop_months_v1"
 _ETHIOPIA_PREPARED_CROP_MONTHS_KEY = b"lsms_ethiopia_prepared_crop_months_v1"
 
@@ -3879,6 +4038,15 @@ class _CountryCacheFooter:
         waves = self._country_metadata_list(_CACHE_WAVES_KEY)
         return None if waves is None else [str(w) for w in waves]
 
+    def _country_wave_columns(self):
+        return _wave_column_schema.decode(self.metadata.get(_wave_column_schema.KEY))
+
+    def _country_structurally_absent_waves(self):
+        return _wave_column_schema.decode_absence(self.metadata.get(_wave_column_schema.ABSENT_KEY))
+
+    def _country_empty_yaml_waves(self):
+        return _wave_column_schema.decode_empty(self.metadata.get(_wave_column_schema.EMPTY_KEY))
+
     def _country_food_acquired_direct_empty_waves(self):
         try:
             waves = self._country_metadata_list(_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY)
@@ -4085,6 +4253,7 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
                        grain_audit: list[dict] | None = None,
                        datetime_audit: list[dict] | None = None,
                        build_drops: list[dict] | None = None,
+                       _nigeria_w5_date_columns: bytes | None = None,
                        _mali_prepared_crop_months: bytes | None = None,
                        _ethiopia_prepared_crop_months: bytes | None = None) -> bool:
     """Best-effort: embed *expected_hash* into an existing parquet's
@@ -4125,6 +4294,8 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         audits = {key: json.dumps(value).encode() for key, value in (
             (_GRAIN_AUDIT_KEY, grain_audit), (_DATETIME_AUDIT_KEY, datetime_audit),
             (_BUILD_DROPS_KEY, build_drops)) if value is not None}
+        if _nigeria_w5_date_columns is not None:
+            audits[_NIGERIA_W5_DATE_COLUMNS_KEY] = _nigeria_w5_date_columns
         if _mali_prepared_crop_months is not None:
             audits[_MALI_PREPARED_CROP_MONTHS_KEY] = _mali_prepared_crop_months
         if _ethiopia_prepared_crop_months is not None:
@@ -4135,10 +4306,20 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
                 and all(md.get(key) == value for key, value in audits.items())):
             return True
         md[_CACHE_HASH_KEY] = expected_hash.encode()
+        # A new stamp does not prove what the actual per-wave producer emitted.
+        md.pop(_wave_column_schema.KEY, None)
+        md.pop(_wave_column_schema.WAVE_KEY, None)
+        md.pop(_wave_column_schema.EMPTY_KEY, None)
+        md.pop(_wave_column_schema.ABSENT_KEY, None)
         if coverage is not None:
             md[_CACHE_WAVES_KEY] = coverage
         if inputs is not None:
             md[b'lsms_make_inputs'] = inputs
+        if _nigeria_w5_date_columns is None:
+            # This is an actual rewrite, not the early same-file no-op.
+            # A generic writer cannot carry an earlier W5 shape assertion
+            # to its new candidate, even under the same generation.
+            md.pop(_NIGERIA_W5_DATE_COLUMNS_KEY, None)
         md.update(audits)
         table = table.replace_schema_metadata(md)
         _atomic_write_table(table, path)
@@ -4173,7 +4354,11 @@ def country_script_output(canonical: str, argv: list[str]) -> str:
 
 def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None,
-               _publish_prepared_country=None) -> pd.DataFrame:
+               _publish_prepared_country=None,
+               _country_wave_columns: dict[str, list[str]] | None = None,
+               _country_empty_yaml_waves: dict | None = None,
+               _country_structurally_absent_waves: list[str] | None = None,
+               _yaml_wave_columns: dict | None = None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4195,8 +4380,9 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         If given, embed this string under ``lsms_cache_hash`` in the
         parquet's schema metadata.  Used by the L2 cache layer to stamp a
         content hash for staleness detection (see :func:`cache_freshness`).
-        ``None`` writes a plain parquet (e.g. wave-script outputs, which
-        are stamped trust-once on first read instead).
+        ``None`` omits the key. This is the usual Wave-script output,
+        which is not stamped upon read; a scoped producer can instead
+        supply its own verified input key at publication.
     grain_audit : list[dict] | None, default None
         If given, embed this grain-collapse audit under ``lsms_grain_audit``
         (GH #323) so a warm read can re-emit a warning about rows destroyed
@@ -4289,6 +4475,22 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if (_yaml_wave_columns and cache_hash is not None and cache_waves is None
+                and not build_drops
+                and _yaml_wave_columns.get('columns') == df.columns.tolist()):
+            md[_wave_column_schema.WAVE_KEY] = json.dumps(_yaml_wave_columns).encode()
+        if (_country_wave_columns and cache_hash is not None and cache_waves
+                and not build_drops
+                and _country_wave_columns.keys() <= set(map(str, cache_waves))):
+            md[_wave_column_schema.KEY] = json.dumps(_country_wave_columns).encode()
+        if (_country_empty_yaml_waves and cache_hash is not None and cache_waves
+                and not build_drops
+                and _country_empty_yaml_waves['waves'].keys() <= set(map(str, cache_waves))):
+            md[_wave_column_schema.EMPTY_KEY] = json.dumps(_country_empty_yaml_waves).encode()
+        if (_country_structurally_absent_waves and _country_wave_columns
+                and cache_hash is not None and cache_waves and not build_drops
+                and set(_country_structurally_absent_waves) <= set(map(str, cache_waves))):
+            md[_wave_column_schema.ABSENT_KEY] = json.dumps(_country_structurally_absent_waves).encode()
         if _food_acquired_direct_empty_waves:
             # Only the ordinary Country wave publisher supplies this receipt.
             md[_FOOD_ACQUIRED_DIRECT_EMPTY_WAVES_KEY] = json.dumps(
@@ -5070,7 +5272,28 @@ def melt_visit_intervals(df: pd.DataFrame,
     return out.set_index(idx_names + [visit_level])
 
 
+import importlib.machinery
 import importlib.util
+
+
+@lru_cache(maxsize=64)
+def _declared_source_code(origin: str, source: bytes):
+    return compile(source, origin, "exec", dont_inherit=True)
+
+
+def _exec_declared_source_module(spec, module):
+    """Execute the declared .py bytes while keeping the existing spec metadata."""
+    loader = spec.loader
+    if type(loader) is importlib.machinery.SourceFileLoader:
+        # Timestamp bytecode can match after a same-size source edit restores
+        # its mtime, even though the build key contains the new content hash.
+        # Reuse compiled code by actual bytes, never an executed namespace.
+        code = _declared_source_code(spec.origin, loader.get_data(spec.origin))
+        exec(code, vars(module))
+    else:
+        loader.exec_module(module)
+
+
 def get_formatting_functions(mod_path: Path, name: str, general_formatting_functions: dict[str, Any] = {}) -> dict[str, Any]:
     formatting_function = general_formatting_functions.copy()
     if mod_path.exists():
@@ -5078,7 +5301,7 @@ def get_formatting_functions(mod_path: Path, name: str, general_formatting_funct
         spec = importlib.util.spec_from_file_location(name, mod_path)
         formatting_module = importlib.util.module_from_spec(spec)
         if spec.loader is not None:
-            spec.loader.exec_module(formatting_module)
+            _exec_declared_source_module(spec, formatting_module)
         formatting_function.update({
             name: func
             for name, func in vars(formatting_module).items()
@@ -5309,8 +5532,11 @@ def all_dfs_from_orgfile(orgfn: str | Path, set_columns: bool = True, to_numeric
     therefore refused rather than ignored.
     """
     with open(orgfn, 'r', encoding=encoding) as f:
-        contents = f.readlines()
+        return _all_dfs_from_org_lines(f.readlines(), orgfn, set_columns, to_numeric)
 
+
+def _all_dfs_from_org_lines(contents, orgfn, set_columns, to_numeric):
+    """Parse already-decoded Org input while retaining its original locator."""
     tables = {}
     # (column, 1-based line) of a #+key: still waiting for its #+name:
     pending = None

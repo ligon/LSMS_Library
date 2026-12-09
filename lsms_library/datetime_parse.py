@@ -142,6 +142,14 @@ _INTERNAL_MONTH_OPERANDS = {
     ("Ethiopia", "2015-16", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
     ("Ethiopia", "2018-19", "crop_production"): ("s9q08b", "s4q13a"),
     ("Ethiopia", "2021-22", "crop_production"): ("s9q08b", "s4q13a"),
+    ("Malawi", "2016-17", "crop_production"): (
+        "Cross_Sectional/ag_mod_g.dta::ag_g05a",
+        "Cross_Sectional/ag_mod_g.dta::ag_g12b",
+        "Cross_Sectional/ag_mod_p.dta::ag_p06c",
+        "Panel/ag_mod_g_16.dta::ag_g05a",
+        "Panel/ag_mod_g_16.dta::ag_g12b",
+        "Panel/ag_mod_p_16.dta::ag_p06c",
+    ),
     ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
     ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
     ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
@@ -170,7 +178,7 @@ def internal_month_operand_fingerprint(country: str, wave: str, table: str) -> s
         # for these owned script operands, not for other Tanzania tables.
         digest += ":empty=" + explicit_build_dependency_fingerprint(
             _record_empty_tanzania_crop_month)
-    if table == "crop_production" and country in {"Mali", "Niger", "Tanzania"}:
+    if table == "crop_production" and country in {"Malawi", "Mali", "Niger", "Tanzania"}:
         digest += ":empty-operand=" + explicit_build_dependency_fingerprint(_record_empty_crop_month)
     return "internal-calendar-month:" + ",".join(operands) + "=" + digest
 #: Component names a components spec may use.
@@ -332,7 +340,7 @@ def _interview_date_script_folders(country: str) -> frozenset[str]:
 def _date_receipt_columns(country: str, table: str, folder: str) -> tuple[str, ...]:
     if table == "interview_date" and folder in _LOGICAL_DATE_FOLDERS.get(country, ()):
         return ("int_t",)
-    if table == "crop_production" and country in {"Ethiopia", "Mali", "Niger", "Tanzania"}:
+    if table == "crop_production" and country in {"Ethiopia", "Malawi", "Mali", "Niger", "Tanzania"}:
         return _INTERNAL_MONTH_OPERANDS.get((country, folder, table), ())
     return ()
 
@@ -351,7 +359,7 @@ def _strict_date_consumer(country: str, table: str, waves, folder_map):
     yaml_owner = _has_internal_yaml_date(country, table)
     # An unselected EAC-I/ECVMA2 contribution can still be built by a Country
     # coverage union, even for a selection which owns no crop month operands.
-    scoped_month = country in {"Mali", "Niger"} and table == "crop_production"
+    scoped_month = country in {"Malawi", "Mali", "Niger"} and table == "crop_production"
     if not required and not yaml_owner and not scoped_month and not (
             table == "interview_date" and country in _LOGICAL_DATE_FOLDERS):
         yield
@@ -372,6 +380,11 @@ def _date_script_receipts(env, country: str, table: str, folder: str) -> None:
         env[_DATE_SCRIPT_RECEIPTS] = f"{country}/{table}/{folder}"
 
 
+def _date_script_handoff(country: str, table: str, folder: str) -> bool:
+    """Whether the reviewed child is preparing a report for its paired reader."""
+    return os.environ.get(_DATE_SCRIPT_RECEIPTS) == f"{country}/{table}/{folder}"
+
+
 def _date_report_is_deferred(report: dict) -> bool:
     country, table = report.get("country"), report.get("table")
     request = _STRICT_DATE_REQUEST.get()
@@ -384,7 +397,7 @@ def _date_report_is_deferred(report: dict) -> bool:
                 and report.get("site") == "parse_datetime" and report.get("column") == operand[2]
                 and report.get("kind") == "date" and report.get("calendar") == "gregorian")
     calendar = "ethiopian" if (country, table) == ("Ethiopia", "crop_production") else "gregorian"
-    if country in {"Ethiopia", "Mali", "Niger"} and table == "crop_production":
+    if country in {"Ethiopia", "Malawi", "Mali", "Niger"} and table == "crop_production":
         folder = report.get("wave_folder")
         if (report.get("wave") != folder or report.get("site") != "parse_datetime"
                 or report.get("kind") != "month" or report.get("calendar") != calendar
@@ -401,7 +414,7 @@ def _date_report_is_deferred(report: dict) -> bool:
             and (table == "interview_date" or (
                 report.get("wave") == folder
                 and report.get("kind") == "month" and report.get("calendar") == calendar))
-            and os.environ.get(_DATE_SCRIPT_RECEIPTS) == f"{country}/{table}/{folder}")
+            and _date_script_handoff(country, table, folder))
 
 
 def _valid_date_report_counts(report: dict) -> bool:

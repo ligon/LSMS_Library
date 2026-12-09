@@ -48,13 +48,17 @@ NO yet ranked and followed up (household 4085-001) is served with
 ``Experienced`` False (ruling 2026-12-01).  A NO row with no rank and no
 follow-up is not a row.
 """
-from lsms_library.local_tools import to_parquet, get_dataframe
+from pathlib import Path
 
-import sys
-sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-from tanzania_shocks import experienced_shocks
+
+import lsms_library._formatting_leaf as _leaf
+from lsms_library.local_tools import to_parquet, get_dataframe
+
+experienced_shocks = _leaf.load_callable(
+    Path(__file__).resolve().parents[2] / "_" / "tanzania_shocks.py", "experienced_shocks"
+)
 
 # Shock dataset (multi-round file covering rounds 1-4)
 df = get_dataframe('../Data/upd4_hh_r.dta')

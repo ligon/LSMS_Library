@@ -3332,11 +3332,16 @@ onto the sanctioned path instead (=data_scheme.yml= + each wave's
 - =AffectedFoodStock= (=hh_s8q03_d= W1-W3, =s9q03d= W4-W5) -- asked in all
   five waves, declared =bool=, same mapping as its four siblings.
 - =Occurrence= (=hh_s8q05=, "how many times in the last 12 months") --
-  *W1-W3 only*, and NOT filled to 0.  Verified against the raw files: the
-  W4/W5 instrument has *no occurrence variable at all* -- =sect9_hh_w4.dta=
-  and =sect9_hh_w5.dta= ship =s9q01=, =s9q03a..e= and =s9q04_1..3= and
-  nothing else in that battery (the only remaining "05" column is the
-  survey-admin =saq05=).  The question was dropped, not renamed.
+  *W1-W3 only*, and NOT filled to 0.
+  W4 and W5 do not supply this episode count.
+  The [[https://microdata.worldbank.org/catalog/2053/download/40394#page=27][W1 household form]] puts both count questions to the right of the top-three severity gate, so an unranked row's blank is not a zero count or a No on the earlier screen.
+  Only the 12-month count (Q5), not the five-year count (Q6), is served.
+
+  The archived =ETH_2021_ESPS-W5_v03_M= file dictionary (MD5 =6c2695681776091fbf8480fefba90e8f=, PDF p. 38) lists the 12-month Yes/No screen =s9q01= and severity rank =s9q02= alongside the effects and coping fields in =sect9_hh_w5.dta=.
+  It lists no episode count or last-occurrence date.
+  The [[https://microdata.worldbank.org/catalog/6161/download/78631#page=43][W5 enumerator manual]] limits effects and coping to ranked shocks.
+  This identifies W5 fields and the instructed routing without verifying the executed skip, the joint native answers or W4's field inventory.
+  The W5 producer still reads effects and coping, not the screen or rank.
 
   It is nevertheless declared *required* (=Occurrence: int=, 3,440 / 3,058
   / 5,520 values in W1/W2/W3 and 0 in W4/W5).  =optional: true= would have

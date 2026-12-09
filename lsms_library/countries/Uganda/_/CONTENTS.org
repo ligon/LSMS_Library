@@ -4190,34 +4190,37 @@ Whether the later labels describe the survey's design strata, or
 whether a common geography would be valid for pooled analysis,
 remains open.
 
-** TODO Section 15 Part D (=gsec15d=, the 365-day durables flow) and Part E (=gsec15e=) are unwired
+** TODO Annual durable flows and non-consumption payments are separate, unwired inputs
 
-/Recorded 2026-09-12./
+/Recorded 2026-09-12.  Version-bound questionnaire check 2026-12-08./
 
-=nonfood_expenditures= reads =GSEC15C= only -- Section 15 *Part C*, the 30-day
-non-durable tier.  The household questionnaire fields two further consumption
-tiers that ship as their own files and that nothing in this repository reads
-(=grep -rn 'gsec15d\|gsec15e' lsms_library/= returns nothing):
+=nonfood_expenditures= reads the 30-day non-durable section, =GSEC14B= in 2005-06 and =GSEC15C= thereafter.
+It reads neither annual input described here.
+The annual durable flow is also distinct from the present value of assets owned (=gsec14.dta= =h14q05=), which is a stock, not an acquisition or consumption flow.
+Non-consumption payments, such as taxes, fees, transfers and interest, are not part of a consumption total.
 
-- *Part D*, =gsec15d.dta=, "Semi-Durable Goods and Durable Goods and Service
-  (During the last 365 days)": =CED03= purchases value, =CED04= consumption out
-  of household / enterprise stock, =CED05= received in-kind or free.  *Values
-  only* -- no unit, no quantity, no price column exists.  Items are clothing
-  and footwear (201-209), furniture and furnishings (301-306), household
-  appliances and equipment (401-411: TV, refrigerator, computers, bicycles,
-  motors, motorcycles, phone handsets, jewellery), glass/tableware/utensils
-  (501-506), education (601-606), services N.E.S. (701) and insurance premiums
-  (702_1-702_4).
-- *Part E*, =gsec15e.dta=, "Non-consumption Expenditure": =CEE03=, one value
-  per item over the last 365 days -- income tax, property rates, user fees,
-  other financial-service fees, local service tax, pension and social security
-  payments, remittances and transfers, funerals, interest on loans.
+- 2005-06 (catalogue 1001, =UGA_2005-2009_UNPS_v03_M=) :: Section 14C asks about 365-day durable and semi-durable flows and records three values by item in =GSEC14C= (=H14cq2=, with amounts =H14cq3=, =H14cq4= and =H14cq5=).
+  The interviewer manual distinguishes actual purchase values, stock valued at producer prices, and in-kind or free receipts valued at market prices.
+  Section 14D is the separate 12-month non-consumption table, =GSEC14D=, with =Itmcd= and =Value=.
+  Neither questionnaire section prints a Yes/No gate or an amount multiplier.
+  See the [[https://microdata.worldbank.org/index.php/catalog/1001/related-materials][household questionnaire and interviewer manual]] (physical PDF pp. 22--23 and 34--35), and the [[https://catalog.ihsn.org/catalog/2180/data-dictionary/F64?file_name=2005_GSEC14C][14C]] and [[https://catalog.ihsn.org/catalog/2180/data-dictionary/F65?file_name=2005_GSEC14D][14D]] file dictionaries.
+- 2019-20 (catalogue 3902, =UGA_2019_UNPS_v03_M=) :: Part D asks about 365-day durable and semi-durable flows and prints UGX separately for =CED03= (purchases), =CED04= (stock taken into consumption) and =CED05= (in-kind or free).
+  These are amounts, not quantities or unit prices.
+  Part E asks for a separate 365-day payment value, =CEE03=.
+  The page does not specify its currency or multiplier.
+  A No at =CED02.1= or =CEE02.1= goes to the next item before the amounts, while the later =CED06= gate concerns only the quality follow-up.
+  The study guide documents keys =hhid/CED02= and =hhid/CEE02= respectively, not actual row uniqueness or visit ownership.
+  See the [[https://microdata.worldbank.org/index.php/catalog/3902/related-materials][household questionnaire and study guide]] (physical PDF pp. 23--26 and 17), and the [[https://microdata.worldbank.org/catalog/3902/data-dictionary/F101?file_name=GSEC15D][Part D]] and [[https://microdata.worldbank.org/catalog/3902/data-dictionary/F102?file_name=GSEC15E][Part E]] file dictionaries.
 
-Part D is the durable-goods *flow*, and this country's =assets= table serves
-only a *stock* value (=gsec14.dta= =h14q05=, "What is the Total estimated value
-of the [ASSET] owned at present?"), so the flow is not recoverable from
-anything currently served.  Part E is *not consumption* and must not be folded
-into an expenditure total if it is ever wired.
+Seven post-baseline waves track a =GSEC15D= member and five track =GSEC15E=.
+The two 2019-20 registrations under =Data/HH= and =Data1/HH= declare matching sizes and hashes within each part, not two sets of interviews.
+A missing tracked member is not evidence of zero payments or of the question not being fielded.
+
+The published 2019-20 summaries distinguish numeric zero from system missing and have fewer valid purchase and payment amounts than Yes responses in their respective screens.
+Do not treat No as zero or Yes as complete, or join item codes across parts or waves without a checked crosswalk.
+For example, code =801= is household functions on the 2005-06 durable form, but income tax on the 2019-20 non-consumption form.
+Actual key uniqueness, visit multiplicity, numeric storage scales, skip representation and runtime source selection remain unverified.
+The instrument check used only public documentation matched to tracked sidecars, not survey data, and does not change the public table.
 
 * nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
 
@@ -4745,6 +4748,25 @@ The older country-builder subset and warm-write measurements above remain
 historical evidence; they are not guarantees about this new route.
 The separate area/key limitation (GH #1205) and support-string null-policy
 observation (GH #1196) remain outside this change.
+
+* Direct crop Wave reuse requires a producer stamp (GH #1281, 2026-12-08)
+
+A generated 2019-20 legacy parquet retained two A rows after the B harvest
+became readable again; the direct =Wave.grab_data= served that same hashless
+file without running the updated producer.
+Both harvest files and their distinct crop rosters are declared.
+A genuinely opened empty B file is valid and can still leave A-only output.
+Row counts and the returned seasons therefore cannot prove or disprove
+complete reads.
+
+The seven producing Wave scripts publish their own starting input key only
+after all declared reads and a matching final key check.
+A direct request rebuilds an old unproved or stale artifact and admits the
+key on the descriptor actually read, including after the Make invocation.
+The 2005-06 barren request, other Uganda tables and other countries retain
+their previous rules.
+This is a generated cache-ownership check, not a result about native
+absence of a season or a change to survey grain or timing.
 
 * Constructed empty crop columns retain declaration order (GH #1215, 2026-10-22)
 
@@ -5676,6 +5698,36 @@ global data_info.yml adding optional crop KgFactor_sold for Mali #824. No Uganda
 producer/core source changed, and no later-base runtime/hash pass is claimed.
 See =.coder/ledger/1287-uganda-assets-runtime-checkpoint.md= and
 =Uganda/1287-assets-public-checkpoint/REPORT.md=. Other cells/#1287 remain separate.
+
+* 2026-12-07 -- Stock asset item labels and explicit Aggregate (GH #1710)
+
+Uganda's =assets= table reports owned-stock Value from GSEC12A in 2005-06 and GSEC14/GSEC14A in later waves, not the Section 15D annual durables expenditure flow.
+The eight held source-card projections at hosted =1123ff278a9= retain 116,808 ordered Value rows with no incomplete or duplicate native coded or decoded household/item keys.
+Direct application of the old effective labels to those Wave leaves, before the household panel walk, creates 4,235 duplicate groups across 8,470 rows.
+Each group contains two distinct reported items and two reported Values, and 4,098 groups have different Values.
+The earlier 4,237 is the historical served result in the 2026-10-15 compiler note, not a count reproduced by this pre-panel diagnosis or a target for it.
+
+The local =harmonize_assets= table gives each item in a source card its own Preferred label and preserves combined answers as combined.
+Among the historic aliases, 2005-06 furniture and furnishings, appliances and other household assets, and general and enterprise transport equipment are distinct.
+Later distinctions include Internet access versus other electronic equipment, the separately numbered Other response slots, and television versus home theatre or music system.
+No free text was read for the Other slots.
+Spelling variants share a label only when their source wording supports it and the old bucket agrees.
+A same-numbered code in another wave is not a cross-wave item definition.
+Bare first-wave =113=, =114= and =115= and the two old unmatched late-wave spellings =Internet access= and =Washing machine/Driers= keep their passthrough behavior.
+Neither late-wave spelling appears in a retained stock row.
+Neither spelling is assigned an equivalence by code number alone.
+
+The independent ordinary 2005-06 hosted replay found a separate storage effect.
+The mixed item index writes the three unresolved codes as the literal parquet strings =113.0=, =114.0= and =115.0=.
+The inherited table sent all three to Other, yielding one additional group in the 3,376 serialized legacy groups beyond the 3,375 known first-wave card groups in the typed, pre-serialization projection.
+Uganda's local table now preserves only these exact strings as distinct Preferred labels, without naming them or changing the bare spellings.
+Their former Other bucket remains available only in explicit Aggregate, including when later named Other response slots are requested.
+This does not redefine the eight-Wave 4,235 count or the historical served 4,237.
+
+=labels='Aggregate'= keeps the old coarse buckets by summing only Value, with the stock currency and zero-versus-missing rules.
+The Wave scripts, ownership/zero-value filters, country compiler and household walk remain unchanged.
+Invented inputs exercise the public label routes and the separate compiler boundary.
+Native public post-walk and fresh-warm acceptance require a separate review.
 
 * Qualified fixed-native livestock compiler and consumers (GH #1287, 2026-10-31)
 

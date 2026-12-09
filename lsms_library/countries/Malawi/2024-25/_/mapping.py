@@ -7,6 +7,7 @@ content only and does not settle decision 48's joint-inclusion question.
 import sys
 from pathlib import Path
 import pandas as pd
+import lsms_library._formatting_leaf as _leaf
 from lsms_library.local_tools import format_id
 
 
@@ -56,7 +57,9 @@ def shocks(df):
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
 from malawi import CS_24, ihps24_refreshed
-from malawi_shocks import experienced_shocks
+experienced_shocks = _leaf.load_callable(
+    Path(__file__).resolve().parents[2] / '_' / 'malawi_shocks.py',
+    'experienced_shocks')
 
 from malawi_sample_component import ihs_component, ihps_component
 

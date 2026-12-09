@@ -377,7 +377,9 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse.wave_datetime_audit",
     "lsms_library.datetime_parse.datetime_reports",
     "lsms_library.local_tools.read_parquet_datetime_audit",
-    "lsms_library.country._replay_wave_stamp",  # wave-tier replay of the grain + date stamps: reporting only (#1045 r1 F3)
+    # Wave-tier report replay and same-open read admission. They independently
+    # verify producer evidence, without making or stamping a new artifact.
+    "lsms_library.country._replay_wave_stamp",  # #1045, #1281
     # (c) STRICT REQUEST transport and validation (#1045). These checks
     #     decide whether completed evidence can be served or promoted, not
     #     which values the parser computes. Explicit parser roots still

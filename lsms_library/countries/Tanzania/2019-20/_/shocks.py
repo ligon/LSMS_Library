@@ -1,11 +1,15 @@
 #!/usr/bin/env python
-from lsms_library.local_tools import to_parquet, get_dataframe
+from pathlib import Path
 
-import sys
-sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-from tanzania_shocks import experienced_shocks
+
+import lsms_library._formatting_leaf as _leaf
+from lsms_library.local_tools import to_parquet, get_dataframe
+
+experienced_shocks = _leaf.load_callable(
+    Path(__file__).resolve().parents[2] / "_" / "tanzania_shocks.py", "experienced_shocks"
+)
 
 # Shock dataset
 df = get_dataframe('../Data/HH_SEC_R.dta')

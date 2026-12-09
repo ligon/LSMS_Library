@@ -552,6 +552,14 @@ class TestScopedTag:
             ("Ethiopia", "2015-16", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
             ("Ethiopia", "2018-19", "crop_production"): ("s9q08b", "s4q13a"),
             ("Ethiopia", "2021-22", "crop_production"): ("s9q08b", "s4q13a"),
+            ("Malawi", "2016-17", "crop_production"): (
+                "Cross_Sectional/ag_mod_g.dta::ag_g05a",
+                "Cross_Sectional/ag_mod_g.dta::ag_g12b",
+                "Cross_Sectional/ag_mod_p.dta::ag_p06c",
+                "Panel/ag_mod_g_16.dta::ag_g05a",
+                "Panel/ag_mod_g_16.dta::ag_g12b",
+                "Panel/ag_mod_p_16.dta::ag_p06c",
+            ),
             ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
             ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
             ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
@@ -657,6 +665,32 @@ class TestScopedTag:
                     assert admitted == (dict(s3aq07b="s3a", s1cq11b="s1c") if wave == "2014-15"
                                         else dict(s7fq12b="s7f", s11cq14b="s11c"))
                     assert set(admitted) == set(fields)
+                elif (country, table) == ("Malawi", "crop_production"):
+                    (_, call), = calls
+                    assert {k.arg: ast.unparse(k.value) for k in call.keywords} == dict(
+                        calendar="'gregorian'", kind="'month'", country="'Malawi'",
+                        table="'crop_production'", wave="WAVE", column="operand")
+                    tree = ast.parse(src)
+                    wave_id, = [node.value for node in tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(t, ast.Name) and t.id == "WAVE"
+                                        for t in node.targets)]
+                    assert ast.literal_eval(wave_id) == wave == "2016-17"
+
+                    def named_calls(name):
+                        return [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                                and isinstance(node.func, ast.Name) and node.func.id == name]
+
+                    by_role = {node.args[1].id: ast.literal_eval(node.args[2])
+                               for node in named_calls("_month_columns")}
+                    assert by_role == {"seasonal_source": ("ag_g05a", "ag_g12b"),
+                                       "perennial_source": ("ag_p06c",)}
+                    members = tuple(
+                        f"{ast.literal_eval(k.value)}::{column}"
+                        for half in named_calls("_half") for k in half.keywords
+                        if k.arg in by_role for column in by_role[k.arg]
+                    )
+                    assert members == fields
                 elif (country, table) == ("Ethiopia", "crop_production"):
                     assert not calls
                     tree = ast.parse(src)

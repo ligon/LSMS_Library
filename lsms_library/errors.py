@@ -6,6 +6,10 @@ import it without a circular reference.
 from __future__ import annotations
 
 
+class CrosswalkFormatError(RuntimeError):
+    """A present crosswalk JSON cannot safely represent its identifier maps."""
+
+
 class DeclaredWaveConfigError(RuntimeError):
     """A declared wave's table build failed with a configuration KeyError.
 
