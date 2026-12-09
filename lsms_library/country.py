@@ -7078,7 +7078,7 @@ class Country:
                 combine_empty=combine_empty if no_builder or selected_empty else None)
         # A stock receipt cannot describe a live override. Check empty
         # witnesses as well as positive emissions, on both ordinary routes.
-        if (projection is not frame and method_name in _STOCK_EXPLICIT_YAML_WRAPPERS
+        if (projection is not frame and method_name in _STOCK_EXPLICIT_YAML_TABLES
                 and any(not _stock_explicit_yaml_wrapper(method_name, self[w])
                         for w in waves if str(w) in (evidence or {}) or str(w) in selected_empty)):
             return frame
