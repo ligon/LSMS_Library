@@ -97,7 +97,8 @@ def values(frames):
     return frames[0]['Age'].item(), frames[1][EDU].iloc[0]
 
 
-def test_public_uganda_nested_helpers_use_current_source(tmp_path, monkeypatch):
+def test_public_uganda_nested_helpers_use_current_source(
+        fresh_process_fingerprints, tmp_path, monkeypatch):
     config = tmp_path / 'config'
     managed = tmp_path / 'managed'
     own = configure(config)

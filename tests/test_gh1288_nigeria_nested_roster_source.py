@@ -105,7 +105,8 @@ def check_footers(root, expected):
 
 @pytest.mark.skipif(sys.platform != "linux" or shutil.which("make") is None,
                     reason="exercises the ordinary pooled native GNU Make route")
-def test_public_nigeria_w4_roster_uses_current_nested_age_source(tmp_path, monkeypatch):
+def test_public_nigeria_w4_roster_uses_current_nested_age_source(
+        fresh_process_fingerprints, tmp_path, monkeypatch):
     config = tmp_path / "config"
     root = tmp_path / "managed"
     nigeria = configure(config)

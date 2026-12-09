@@ -89,7 +89,8 @@ def opened_keys(root):
     return [local_tools.read_parquet_cache_hash(path) for path in cache_files(root)]
 
 
-def test_public_ess3_nested_age_uses_current_declared_source(tmp_path, monkeypatch):
+def test_public_ess3_nested_age_uses_current_declared_source(
+        fresh_process_fingerprints, tmp_path, monkeypatch):
     config = tmp_path / "config"
     root = tmp_path / "managed"
     eth = configure(config)
