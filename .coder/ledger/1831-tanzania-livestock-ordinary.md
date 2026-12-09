@@ -80,3 +80,33 @@ other #1831 producer or mode remain with the coordinator.
   Serial union, unknown leaf, custom Make, no-cache and explicit prepared
   Make are separate controls. No claim for a plan including UPD, configured
   stages, mixed publishers, or other platforms.
+
+## Mixed old/modern continuation on 16835ad8
+
+The exact #1932 composition loses a valid same-key six-visit Country cache
+when the ordinary `[2008-09, 2019-20]` caller reaches publication second.
+The sealed local no-Repo and no-stage Repo tests show correct caller rows,
+a six-to-two coverage reduction and replaced bytes/inode. A modern-only
+late caller preserves the same wide incumbent on the same pin. This is an
+ordinary publication defect, not proof of a livestock producer or rows in
+UPD. The earlier positive-only `CONTENTS.org` claim remains accurate for
+that checkpoint; this continuation does not change a scientific contract.
+
+Reuse the existing ordinary crop alias guard and its distinct ownership
+provenance for only the crop and livestock stock table declarations. Require
+an exact explicit absent physical cohort, regular extant UPD config directory,
+no YAML or livestock script (even absent/symlink future variants), no logical
+mask/remap, stock paired Make graph and no live/uncertain configured stage
+on the old folder/group or requested build scope. Existing modern retained
+invocation ownership must provide a nonempty result before an absent label
+can be neutral in cooperative publication. Recheck opening key and current
+alias authority at preparation and the in-lock publication check.
+
+Do not opt an all-UPD livestock request into crop's private answer-only Make.
+Preserve both typed outputs, public index/science, existing Stage handling,
+explicit Country Make, no-cache and other tables. No proposal to enroll plot
+features, inputs or labor. Use the real two-mode generated default-vs-mixed
+checkpoint and covered raw-free warm. Check invalid old YAML, script or alias,
+configured live Stage and alternate Make, and preserve crop's existing
+regressions. Shared builder edits may rekey outside Tanzania; do not bypass
+or exclude them. A key census is not an actual rebuild or native validation.
