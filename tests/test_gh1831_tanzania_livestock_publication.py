@@ -283,3 +283,49 @@ def test_explicit_stock_make_keeps_prepared_country_recipe(stock, monkeypatch):
         assert len(trace["prepared_make"]) == 1
         assert trace["commands"][-1] == trace["prepared_make"][0]
         assert _receipt(target)[:2] == (stock.fresh()._table_cache_hash(TABLE, ALL), ALL)
+
+
+@pytest.mark.parametrize("with_repo", [False, True], ids=["manual", "no-stage"])
+def test_default_wide_then_late_mixed_writer(stock, monkeypatch, with_repo):
+    requested = [ALL[0], MODERN[0]]
+    if with_repo:
+        stock.init_repo()
+    with stock.managed("isolated-default") as target:
+        expected_wide = stock.fresh().livestock()
+        _answer(expected_wide, MODERN)
+        assert _receipt(target)[1] == ALL
+    with stock.managed("isolated-narrow"):
+        expected_narrow = stock.fresh().livestock(waves=requested)
+        _answer(expected_narrow, MODERN[:1])
+    with stock.managed("race") as target:
+        caller = stock.fresh()
+        narrow_key = caller._table_cache_hash(TABLE, requested)
+        assert narrow_key and narrow_key == caller._table_cache_hash(TABLE, ALL)
+        incumbent = None
+
+        def pause_small_writer(attempt):
+            nonlocal incumbent
+            if attempt[1] == requested:
+                assert not target.exists()
+                _exact(Context().run(stock.fresh().livestock), expected_wide)
+                incumbent = _receipt(target)
+                assert incumbent[:2] == (narrow_key, ALL)
+
+        trace = _trace(target, monkeypatch, pause_small_writer)
+        narrow = caller.livestock(waves=requested)
+        _exact(narrow, expected_narrow)
+        after = _receipt(target)
+        print("coverage before", incumbent[1], "after", after[1],
+              "unchanged", after == incumbent, "writer plans", trace['writers'])
+        assert after == incumbent, "late ordinary mixed request lost a six-visit incumbent"
+        assert trace["writers"] == [(narrow_key, requested, True), (narrow_key, ALL, True)]
+        assert {folder for folder, key in trace["owned"] if key == narrow_key} == set(MODERN)
+        assert not trace["commands"]
+
+        with monkeypatch.context() as local:
+            def decline(*args, **kwargs):
+                pytest.fail("fresh default request should not build or write")
+            local.setattr(country.Wave, "grab_data", decline)
+            local.setattr(country, "to_parquet", decline)
+            _exact(stock.fresh().livestock(), expected_wide)
+        assert _receipt(target) == incumbent

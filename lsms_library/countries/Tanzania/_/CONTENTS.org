@@ -3017,6 +3017,14 @@ plans including UPD visits or to custom/explicit Make. The strict Country
 Make prepared-prerequisite route (#1288), sources, and household ID walk
 are unchanged. No native livestock replay was done for this change.
 
+The mixed ordinary route now also preserves wider same-key coverage when a
+requested UPD visit contributes no livestock producer and the build has an
+invocation-owned modern result.
+All four old labels share the one script-only =2008-15= directory, which has no
+livestock script or YAML producer in the reviewed configuration.
+This adds no old livestock rows, does not certify an unknown or changed old
+route, and does not change an old-only request, explicit Make or the UPD keys.
+
 * Ordinary Country plot publication (GH #1831)
 
 With invented Stata at both modern releases' native keys, a late one-wave

@@ -87,7 +87,7 @@ def stage_file(crop, target, physical_output=False):
 def test_nonstock_or_uncertain_pooled_alias_is_not_ownership(crop, conflict):
     root = crop.tz / '2008-15' / '_'
     known = crop.fresh()
-    assert known._owned_tanzania_crop_absences(TABLE, ALL) == frozenset(ALL[:4])
+    assert known._owned_tanzania_upd_absences(TABLE, ALL) == frozenset(ALL[:4])
     if conflict == 'yaml':
         (root / 'data_info.yml').write_text('{}')
     elif conflict == 'script-hidden-by-mask':
@@ -108,7 +108,7 @@ def test_nonstock_or_uncertain_pooled_alias_is_not_ownership(crop, conflict):
         script = crop.tz / '_' / 'tanzania.py'
         with script.open('a') as dst:
             dst.write('\nwave_folder_map = dict(wave_folder_map, **{"2012-13": "2012-13"})\n')
-    assert crop.fresh()._owned_tanzania_crop_absences(TABLE, [ALL[0], MODERN[0]]) == frozenset()
+    assert crop.fresh()._owned_tanzania_upd_absences(TABLE, [ALL[0], MODERN[0]]) == frozenset()
 
 
 @pytest.mark.parametrize('change', ['stage', 'alternate-make'])
@@ -138,7 +138,7 @@ def test_late_authority_change_refuses_aliased_publication(crop, monkeypatch, ch
 
 def test_reused_country_cannot_reenroll_removed_alias_recipe(crop, monkeypatch):
     request = crop.fresh()
-    assert request._owned_tanzania_crop_absences(TABLE, ALL) == frozenset(ALL[:4])
+    assert request._owned_tanzania_upd_absences(TABLE, ALL) == frozenset(ALL[:4])
     registry = crop.tz / '_' / 'data_scheme.yml'
     old = registry.read_text()
     entry = '    absent_alias_groups:\n      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]\n'
@@ -146,7 +146,7 @@ def test_reused_country_cannot_reenroll_removed_alias_recipe(crop, monkeypatch):
     registry.write_text(old.replace(entry, '', 1))
     crop.seed_sample()  # Sample's own generation also includes the live registry.
     assert 'absent_alias_groups' in request.resources['Independent Wave Leaves'][TABLE]
-    assert not crop.fresh()._owned_tanzania_crop_absences(TABLE, ALL)
+    assert not crop.fresh()._owned_tanzania_upd_absences(TABLE, ALL)
     gen = request._table_cache_hash(TABLE, ALL)
     trace = instrument(crop, monkeypatch)
     selected = [ALL[0], MODERN[0]]
@@ -166,6 +166,6 @@ def test_unstatable_old_operand_is_not_absence(crop, monkeypatch):
             raise PermissionError('invented unstatable path')
         return original_stat(path, *args, **kwargs)
 
-    assert crop.fresh()._owned_tanzania_crop_absences(TABLE, ALL)
+    assert crop.fresh()._owned_tanzania_upd_absences(TABLE, ALL)
     monkeypatch.setattr(Path, 'lstat', deny_info)
-    assert not crop.fresh()._owned_tanzania_crop_absences(TABLE, ALL)
+    assert not crop.fresh()._owned_tanzania_upd_absences(TABLE, ALL)
