@@ -4898,6 +4898,16 @@ Independent of the unanswered #1275 coverage choice, the exact Malawi region hel
 Tanzania specialist #1831 is routed through =sucoder dispatch=. Initial =e0c6b34845624056b3f6843c66f16776= refused before any agent action because the checkout helper tried to create an already-created branch for the detached default head. One fresh dispatch =daccad049c06454fb7c18bd52b506d64= (job 42784849) booted from the known-working merged ref and reads the pending exact Git blobs separately. It is live and owns a read-only route reconciliation, not duplicate runtime or CI.
 See =isa-post-1929-candidate.CGYKt7Fv/= under campaign scratch for ANCHORS, verification receipts and worker records. No product publication or provider request.
 
+** 2026-12-09 -- Tanzania crop replay and the next livestock coverage case
+
+The previous turn made progress by preparing the exact eight-country narrative commit and verifying the Malawi partial-coverage consumer behavior. The broad goal is active and no geography decision has been assumed.
+
+Root verified the completed Tanzania specialist receipt for =daccad049c06454fb7c18bd52b506d64=. It separates the known modern, mixed alias, and old-only Tanzania crop cases now covered by pending #1929 from the untested ordinary two-modern livestock writer. All three exact #1929 Tanzania crop test modules then passed locally, 26 generated cases with no failures/errors/skips. No native results or hosted conclusion are inferred. GH #1831 was narrowed and independently read back open.
+
+The actual configured package on =78abe02e= independently confirms that the crop recipes are enrolled, the two stock positive livestock scripts are not, neither modern livestock visit has a configured stage, and the single- and two-visit Country digest is equal. This verifies eligibility conditions, not the runtime prediction. The Tanzania author =a7f078eda885493e870399acf6e68e99= (job 42784951) is live via =sucoder dispatch=, with exact isolated pending source. Its grant is an invented-input proof on those two ordinary modern positive producers and a bounded fix only if the actual regression is confirmed. Do not touch #1929 or claim an explicit Make or broader producer fix from it.
+
+Receipts and author plan are in =isa-1831-current-head.tONGjpnP/= under campaign scratch. The normal #1929 merge watcher is still following the existing required checks. No new hosted CI, product push, native source or protected diagnostic access.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
