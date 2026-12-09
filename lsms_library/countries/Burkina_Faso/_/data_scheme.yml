@@ -9,6 +9,12 @@ Independent Wave Leaves:
     scripts:
       '2018-19': e54890b246897cfe90085d6556beba63d401c9a76057f9ab1100f2380f554704
       '2021-22': fc31dd1824fcd44e4a450bcb4195deadec9674a2a3d41001e8ebc67f35655d6d
+  # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
+  plot_features:
+    make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
+    scripts:
+      "2018-19": "74d732a1570f62809036f96c9f2f1a6c1adc1d197436ed5ea30bdfed570fb40f"
+      "2021-22": "b9d2f4c0e175195ad5baae61d198178c3b043c0a9bcb4a3ce076279c9e5d3b77"
 
 Data Scheme:
   sample:
