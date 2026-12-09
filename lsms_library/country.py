@@ -834,7 +834,7 @@ class _OrdinaryCountryProducer(Enum):
     YAML_WAVES = "yaml-waves"
     OWNED_STANDALONE = "owned-standalone"
     OWNED_WAVE_LEAVES = "owned-wave-leaves"
-    OWNED_WITH_UPD_ALIASES = "owned-with-upd-aliases"
+    OWNED_WITH_PHYSICAL_ABSENCES = "owned-with-physical-absences"
 
 
 @dataclass
@@ -7808,6 +7808,64 @@ class Country:
         except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError):
             return frozenset()  # uncertain physical or stage ownership is not proof
 
+    def _owned_mixed_wave_absences(self, method_name, waves):
+        """Verify the reviewed physical absences, not an absent result row."""
+        if self.name == 'Tanzania':
+            return self._owned_tanzania_upd_absences(method_name, waves)
+        if (type(self) is not Country or (self.name, method_name) != ('Niger', 'plot_features')
+                or _no_cache() or os.getenv('LSMS_BUILD_BACKEND', 'dvc').lower() != 'dvc'
+                or any(os.getenv(k) for k in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))):
+            return frozenset()
+        old, modern = ('2011-12', '2014-15'), {'2018-19', '2021-22'}
+        selected = frozenset(old).intersection(waves)
+        if not selected or modern.isdisjoint(waves):
+            return frozenset()  # Never change the old-only compiler or positive-only route.
+        all_visits = set(old) | modern
+        try:
+            config_root = self.file_path / '_'
+            registry = config_root / 'data_scheme.yml'
+            if self.file_path.is_symlink() or config_root.is_symlink() or registry.is_symlink():
+                return frozenset()
+            with registry.open(encoding='utf-8') as source:
+                resources = load_yaml(source)
+            entry = resources['Independent Wave Leaves'][method_name]
+            logical = resources.get('Logical Table Waves', {})
+            if (resources != self.resources or entry.get('absent_physical_waves') != list(old)
+                    or set(entry['scripts']) != modern
+                    or _wave_leaf_make_digest(config_root / 'Makefile') != entry['make']
+                    or not isinstance(logical, dict) or method_name in logical
+                    or set(self.waves) != all_visits
+                    or any(self.wave_folder_map.get(wave, wave) != wave for wave in all_visits)):
+                return frozenset()
+            # The ECVMA folders have YAML for other tables. A fresh lookup of
+            # their own recipes can prove plot absence, not a logical mask.
+            for visit in old:
+                path = self.file_path / visit
+                config = path / '_'
+                recipe = config / 'data_info.yml'
+                if (path.is_symlink() or config.is_symlink() or not recipe.is_file()
+                        or recipe.is_symlink()):
+                    return frozenset()
+                with recipe.open(encoding='utf-8') as source:
+                    binding = load_yaml(source)
+                if (not isinstance(binding, dict) or binding.get('Country') != self.name
+                        or binding.get('Wave') != visit or method_name in binding):
+                    return frozenset()
+                try:
+                    (config / f'{method_name}.py').lstat()
+                except FileNotFoundError:
+                    continue
+                return frozenset()
+            # Stage declarations are not necessarily part of this generation's
+            # hash, and a held Country may have memoized an empty inventory.
+            stages = _read_materialize_stage_map(str(self.file_path.parent))
+            if any((self.name, target, method_name) in stages
+                   for target in {None, *all_visits}):
+                return frozenset()
+            return selected
+        except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError):
+            return frozenset()
+
     def _owns_tanzania_old_crop_answer(self, method_name, scope):
         """Only this pinned legacy graph may answer without a live crop write."""
         if ((self.name, method_name) != ('Tanzania', 'crop_production')
@@ -8946,13 +9004,13 @@ class Country:
                     f"{list(waves)}. This describes current table wiring, not "
                     "upstream data availability.")
             owned_scope = _OWNED_WAVE_SCOPE.get()
-            upd_alias_absences = (
-                self._owned_tanzania_upd_absences(method_name, waves)
+            physical_absences = (
+                self._owned_mixed_wave_absences(method_name, waves)
                 if (_with_coverage and owned_scope is not None
                     and owned_scope.country is self and owned_scope.table == method_name)
                 else frozenset())
-            if (method_name == 'crop_production' and country_builder
-                    and upd_alias_absences and upd_alias_absences == frozenset(waves)
+            if (self.name == 'Tanzania' and method_name == 'crop_production' and country_builder
+                    and physical_absences and physical_absences == frozenset(waves)
                     and self._owns_tanzania_old_crop_answer(method_name, owned_scope)):
                 # Do not run the opaque legacy Country compiler against the
                 # live tree, including the eviction before an ordinary build.
@@ -9127,6 +9185,16 @@ class Country:
                 # The ordinary #1292 triple remains the unmarked result.
                 # YAML path ownership is weaker than a direct food zero.
                 outcome = (wave_result, successful_empty, completed)
+                if not wave_has_table and w in physical_absences:
+                    if self.name == 'Tanzania':
+                        from ._logical_waves import LogicalTableWave
+                        reviewed = (type(wave_obj) is LogicalTableWave and wave_obj.wave_folder == '2008-15'
+                                    and wave_obj.file_path == self.file_path / '2008-15')
+                    else:  # Niger: the proof describes two separate physical folders.
+                        reviewed = (type(wave_obj) is Wave and wave_obj.wave_folder == w
+                                    and wave_obj.file_path == self.file_path / w)
+                    if reviewed:
+                        return wave_has_table, (*outcome, 'reviewed-physical-wave-absence')
                 if (not wave_has_table and type(wave_obj) is Wave
                         and (w in plot_absences or (_with_coverage and type(self) is Country))):
                     # A missing config or shared physical folder is not evidence.
@@ -9146,11 +9214,6 @@ class Country:
                         elif (isinstance(resources, dict) and method_name not in resources
                               and cached_file_hash(recipe) is not None):
                             outcome = (*outcome, 'ordinary-structural-absence')
-                if not wave_has_table and w in upd_alias_absences:
-                    from ._logical_waves import LogicalTableWave
-                    if (type(wave_obj) is LogicalTableWave and wave_obj.wave_folder == '2008-15'
-                            and wave_obj.file_path == self.file_path / '2008-15'):
-                        return wave_has_table, (*outcome, 'reviewed-upd-alias-absence')
                 if direct_empty:
                     return wave_has_table, (*outcome, 'direct-food-empty')
                 stock_supplier = (wave_has_table
@@ -9235,7 +9298,7 @@ class Country:
             # only for positive publication, never for empty-result inference.
             only_owned_plot_attempts = (owned_scope is not None and self.name == 'Malawi'
                                         and method_name in ('plot_inputs', 'plot_labor'))
-            only_owned_upd_alias_attempts = bool(upd_alias_absences)
+            only_owned_physical_attempts = bool(physical_absences)
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
             wave_columns = {}
@@ -9303,9 +9366,9 @@ class Country:
                 only_owned_plot_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
                     and producer == ['reviewed-malawi-plot-absence'])
-                only_owned_upd_alias_attempts &= owned or (
+                only_owned_physical_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
-                    and producer == ['reviewed-upd-alias-absence'])
+                    and producer == ['reviewed-physical-wave-absence'])
                 primary_parcel_operand = producer == ['parcel-operand-parquet']
                 if wave_has_table and (use_legacy or not producer or owned or primary_parcel_operand):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
@@ -9460,8 +9523,10 @@ class Country:
                     return result(pd.DataFrame())
                 owned_publication = (only_owned_wave_attempts
                                      or (only_owned_plot_attempts and bool(owned_by_folder)))
-                if only_owned_upd_alias_attempts and owned_by_folder:
-                    provenance = _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES
+                if only_owned_physical_attempts and owned_by_folder:
+                    # This branch has a nonempty answer, and every positive
+                    # contributor came from a retained, same-open Wave artifact.
+                    provenance = _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES
                 else:
                     provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if owned_publication
                                   else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
@@ -9979,16 +10044,19 @@ class Country:
                         return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     publication_hash_for_scope = ordinary_publication_hash
-                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES:
-                        def verify_owned_upd_scope():
+                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES:
+                        def verify_owned_absence_scope():
                             key = ordinary_publication_hash()
-                            if not self._owned_tanzania_upd_absences(method_name, build_waves):
-                                alias = 'crop' if method_name == 'crop_production' else 'UPD'
+                            if not self._owned_mixed_wave_absences(method_name, build_waves):
+                                if self.name == 'Tanzania':
+                                    detail = 'crop alias' if method_name == 'crop_production' else 'UPD alias'
+                                else:
+                                    detail = 'ECVMA physical'
                                 raise CountryInputGenerationError(
-                                    f"{self.name}/{method_name}: {alias} alias absence changed "
+                                    f"{self.name}/{method_name}: {detail} absence changed "
                                     "during the ordinary build; refusing to publish its cache")
                             return key
-                        publication_hash_for_scope = verify_owned_upd_scope
+                        publication_hash_for_scope = verify_owned_absence_scope
                     checked_hash = publication_hash_for_scope()
                     options = {}
                     if receipt:
@@ -10026,7 +10094,7 @@ class Country:
                     cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
                                    or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE
                                    or provenance is _OrdinaryCountryProducer.OWNED_WAVE_LEAVES
-                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES)
+                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES)
                     if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():

@@ -1,0 +1,71 @@
+"""Only real ECVMA physical absences may join an owned EHCVM plot build."""
+from pathlib import Path
+import shutil
+
+import pytest
+
+from lsms_library import Country, country
+
+
+ROOT = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Niger'
+TABLE = 'plot_features'
+OLD = ('2011-12', '2014-15')
+POSITIVE = ('2018-19', '2021-22')
+MIXED = [OLD[0], POSITIVE[1]]
+
+
+@pytest.fixture
+def configured_niger(tmp_path, monkeypatch):
+    monkeypatch.setattr(country, 'countries_root', lambda: tmp_path)
+    monkeypatch.setenv('LSMS_BUILD_BACKEND', 'dvc')
+    monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
+    config = tmp_path / 'Niger'
+    for wave in ('', *OLD, *POSITIVE):
+        shutil.copytree(ROOT / wave / '_', config / wave / '_',
+                        ignore=shutil.ignore_patterns('__pycache__', '*.parquet', '*.dta'))
+    return config
+
+
+def test_niger_mixed_positive_only_scope(configured_niger):
+    request = Country('Niger', preload_panel_ids=False)
+    assert request._owned_mixed_wave_absences(TABLE, MIXED) == frozenset(MIXED[:1])
+    assert request._owned_mixed_wave_absences(TABLE, [*OLD, *POSITIVE]) == frozenset(OLD)
+    assert not request._owned_mixed_wave_absences(TABLE, OLD)
+    assert not request._owned_mixed_wave_absences(TABLE, POSITIVE)
+    assert not request._owned_mixed_wave_absences('plot_inputs', MIXED)
+
+
+@pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical', 'make-backend', 'no-cache'])
+def test_niger_declines_changed_physical_scope(configured_niger, monkeypatch, change):
+    root = configured_niger
+    request = Country('Niger', preload_panel_ids=False)
+    assert request._owned_mixed_wave_absences(TABLE, MIXED) == frozenset(MIXED[:1])
+    # Every competing declaration below is on the intentionally unselected
+    # old physical sibling. A full reviewed graph, not just a hit, is needed.
+    sibling = root / OLD[1] / '_'
+    if change == 'stage':
+        assert not request._resolve_materialize_stages(TABLE, [OLD[1]])
+        (root / 'dvc.yaml').write_text(
+            'stages:\n  materialize:\n    foreach:\n      introduced:\n'
+            '        country: Niger\n        wave: "2014-15"\n'
+            '        table: plot_features\n    do:\n      outs:\n'
+            '        - 2014-15/_/plot_features.parquet\n')
+        assert not request._resolve_materialize_stages(TABLE, [OLD[1]])
+        assert ('Niger', OLD[1], TABLE) in country._read_materialize_stage_map(str(root.parent))
+    elif change == 'yaml':
+        info = sibling / 'data_info.yml'
+        info.write_text(info.read_text() + '\nplot_features: !make\n')
+    elif change == 'script':
+        (sibling / 'plot_features.py').write_text('# Unreviewed fixture declaration.\n')
+    elif change == 'link':
+        (sibling / 'plot_features.py').symlink_to('fixture-unavailable')
+    elif change == 'logical':
+        registry = root / '_' / 'data_scheme.yml'
+        with registry.open('a') as config:
+            config.write('\nLogical Table Waves:\n  plot_features: ["2018-19", "2021-22"]\n')
+    elif change == 'make-backend':
+        monkeypatch.setenv('LSMS_BUILD_BACKEND', 'make')
+    else:
+        monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    assert not request._owned_mixed_wave_absences(TABLE, MIXED)
+    assert not Country('Niger', preload_panel_ids=False)._owned_mixed_wave_absences(TABLE, MIXED)
