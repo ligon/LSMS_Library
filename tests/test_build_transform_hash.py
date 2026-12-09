@@ -283,12 +283,18 @@ def test_dynamically_dispatched_framework_helpers_are_versioned(monkeypatch, cou
         pytest.skip(f"{country}.{table} not introspectable")
     target = inspect.unwrap(getattr(lt, helper))
     real = inspect.getsource
-    monkeypatch.setattr(inspect, "getsource",
-                        lambda o: real(o) + "\n_redteam_probe = 1\n" if o is target else real(o))
-    R.clear_caches()  # _source/_norm are memoised -> must clear to see the getsource edit
-    after = c._table_cache_hash(table, c.waves)
-    assert base != after, \
-        f"editing framework helper {helper} did NOT invalidate {country}.{table} (#522 reopened)"
+    try:
+        with monkeypatch.context() as probe:
+            probe.setattr(inspect, "getsource",
+                          lambda o: real(o) + "\n_redteam_probe = 1\n" if o is target else real(o))
+            R.clear_caches()  # _source/_norm must see the simulated edit
+            after = c._table_cache_hash(table, c.waves)
+            assert base != after, \
+                f"editing framework helper {helper} did NOT invalidate {country}.{table} (#522 reopened)"
+    finally:
+        # Restore inspect.getsource before clearing its memoized probe output.
+        # A subsequent warm subprocess computes the real, unmodified key.
+        R.clear_caches()
 
 
 @pytest.mark.parametrize("country_name", ["Nigeria", "Uganda"])
