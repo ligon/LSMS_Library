@@ -1786,7 +1786,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             cert = pd.to_numeric(src[cert_col], errors='coerce').astype('Int64')
             plot_certificate = pd.Series(pd.NA, index=src.index, dtype='boolean')
             plot_certificate = plot_certificate.mask(cert.isin([1, 2, 3]), True)
-            plot_certificate = plot_certificate.mask(cert == 4, False)
+            plot_certificate = plot_certificate.mask(cert.eq(4).fillna(False), False)
 
         # PlotOwned (GAP-6 parity): reported ownership flag derived from
         # the how-acquired question.  AGSEC2A acquire codes 1 (Purchased)
@@ -1815,8 +1815,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             plot_owned = pd.Series(pd.NA, index=src.index, dtype='boolean')
             plot_owned = plot_owned.mask(acq_a.isin(acq_owned_codes), True)
             plot_owned = plot_owned.mask(acq_a.isin(acq_notowned_codes), False)
-        # Certificate implies ownership.
-        plot_owned = plot_owned.mask(plot_certificate == True, True)
+        # Only an affirmative certificate overrides the acquisition evidence.
+        plot_owned = plot_owned.mask(plot_certificate.fillna(False), True)
 
         # ErosionProtection (GAP-6 parity): reported presence of an
         # erosion-control / water-harvesting facility on the parcel.
@@ -1833,8 +1833,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             if pd.api.types.is_numeric_dtype(es):
                 en = pd.to_numeric(es, errors='coerce').astype('Int64')
                 erosion_protection = pd.Series(pd.NA, index=src.index, dtype='boolean')
-                # 8 == 'None' in the method codelist.
-                erosion_protection = erosion_protection.mask(en == 8, False)
+                # Only reported code 8 means no facility; missing is unknown.
+                erosion_protection = erosion_protection.mask(en.eq(8).fillna(False), False)
                 erosion_protection = erosion_protection.mask(
                     en.notna() & (en != 8), True)
             else:

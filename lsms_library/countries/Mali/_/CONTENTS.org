@@ -3768,6 +3768,18 @@ MD5/SHA/size/identity-exact;60textpages and15rendered pages were produced,
 all15renders personally viewed.28rotated-text notices remain; this is not
 full-document visual or as-fielded CAPI certification. No raw/API replay.
 
+** 2026-12-08 -- National Word forms distinguish the two 16C.14 menus
+
+INSTAT's [[https://microdata.instat.ml/index.php/catalog/162/download/1477][Vague 1]] and [[https://microdata.instat.ml/index.php/catalog/162/download/1478][Vague 2]] Word files identify their country-specific Excel originals and show distinct passage numbers on the 2021/22 covers.
+Both print the affirmative Q16C.11 jump to Q16C.16 and route a no-harvest answer to Q16C.14.
+Vague 1 has 8 Other at Q16C.14.
+Vague 2 has 8 flooding or heavy rain and 9 Other, confirming the regional form rather than the code-8 Other in the project-held World Bank Vague 2 PDF.
+These are print variants, not an identification of the deployed questionnaire.
+As a separate comparison, the [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=221][public Niger Designer]] enables Q16C.16a using the loss and cultivated-area answers, and applies a separate positivity check.
+Do not assume Mali used that rule.
+Request each actual revision's Q11, Q12, Q13 and Q15 route and export treatment of disabled and unanswered amounts.
+No new data access, quantity, derivation or default change.
+
 * 2026-11-09 -- GH #851: declared period conversion, collapsed EACI series retained
 
 The approved period denominator for 2014-15 is two seven-day asks, or 14

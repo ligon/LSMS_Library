@@ -6,11 +6,17 @@ concatenator applies id_walk and the framework joins ``v`` from
 sample().  GPS coordinates in AG_SEC_02 are confidential / redacted and
 are not emitted.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from tanzania import plot_features_for_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# The Wave key already names this country source.
+_spec = importlib.util.spec_from_file_location(
+    'tanzania', Path(__file__).absolute().parents[2] / '_' / 'tanzania.py')
+_tanzania = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _tanzania)
+plot_features_for_wave = _tanzania.plot_features_for_wave
 
 
 sec02 = get_dataframe('../Data/AG_SEC_02.dta', convert_categoricals=False)

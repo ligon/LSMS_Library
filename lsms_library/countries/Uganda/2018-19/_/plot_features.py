@@ -6,12 +6,18 @@ q-prefix `s2aq*` for the AGSEC2A columns.  AGSEC2B uses `s2aq0*`
 Water-source column kept its legacy `a2aq18` name (one column the
 schema didn't rename).  ~98.3% of HHs map cleanly to sample.
 """
-import sys
+import importlib.util
+from pathlib import Path
 import pandas as pd
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from uganda import plot_features_for_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# The Wave key already names this country source (#1288).
+_spec = importlib.util.spec_from_file_location(
+    'uganda', Path(__file__).absolute().parents[2] / '_' / 'uganda.py')
+_uganda = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _uganda)
+plot_features_for_wave = _uganda.plot_features_for_wave
 
 
 df_2a = get_dataframe('../Data/AGSEC2A.dta', convert_categoricals=False)

@@ -7,12 +7,19 @@ lsms_library/countries/Mali/_/mali.py:plot_features_for_wave for the
 harmonization shared across all EHCVM waves and the six sibling
 countries.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
 from lsms_library._parcel_operand import attach_wave
-from lsms_library.local_tools import _capture_dvc_l1_stata, get_dataframe, to_parquet
-from mali import plot_features_for_wave
+from lsms_library.local_tools import (_capture_dvc_l1_stata, _exec_declared_source_module,
+                                      get_dataframe, to_parquet)
+
+# The Wave key owns the configured country source, not a named module or pyc.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'mali.py'
+_spec = importlib.util.spec_from_file_location('_mali_2018_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
 
 
 # convert_categoricals=False keeps the integer s16a codes that the

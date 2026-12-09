@@ -23,13 +23,19 @@ slurm_logs/2026-06-03_session/RECON_Malawi.md):
 
 Plot key in IHS4 is (gardenid, plotid) -> 'gardenid_plotid'.
 """
+import importlib.util
 from pathlib import Path
-import sys
 
-sys.path.append('../../_/')
+from lsms_library.local_tools import (_exec_declared_source_module, format_id,
+                                      get_dataframe, to_parquet)
 
-from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from malawi import plot_features_for_wave, read_module_d_columns
+# The Wave key owns the configured country source, not a named module or pyc.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'malawi.py'
+_spec = importlib.util.spec_from_file_location('_malawi_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
+read_module_d_columns = _country.read_module_d_columns
 
 
 WAVE = '2016-17'

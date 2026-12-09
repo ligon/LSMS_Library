@@ -4,11 +4,23 @@ The weights these hooks carry are served as wired (maintainer ruling
 2026-11-12, "Lift hold, rebase, merge"); that ruling covers this wave's
 content only and does not settle decision 48's joint-inclusion question.
 """
-import sys
 from pathlib import Path
 import pandas as pd
 import lsms_library._formatting_leaf as _leaf
 from lsms_library.local_tools import format_id
+
+
+# The configured wrapper's location owns the sources in the Wave key, even
+# when mapping.py is a symlink (ledger 1288-malawi-modern-formatter-source, §4).
+_COUNTRY_FORMATTERS = Path(__file__).absolute().parents[2] / '_'
+CS_24, ihps24_refreshed, _melt_interview_dates = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / 'malawi.py',
+    strings=('CS_24',), callables=('ihps24_refreshed', 'interview_date'))
+ihs_component, ihps_component = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / 'malawi_sample_component.py',
+    callables=('ihs_component', 'ihps_component'))
+experienced_shocks = _leaf.load_callable(
+    _COUNTRY_FORMATTERS / 'malawi_shocks.py', 'experienced_shocks')
 
 
 def shocks(df):
@@ -53,15 +65,6 @@ def shocks(df):
     # keep every shock reported Yes at U01, ranked or not (GH #1834), with the
     # country rule; the grid checks above run on the full U01 grid.
     return experienced_shocks(df.loc[~copy].drop(columns=cover))
-
-
-sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
-from malawi import CS_24, ihps24_refreshed
-experienced_shocks = _leaf.load_callable(
-    Path(__file__).resolve().parents[2] / '_' / 'malawi_shocks.py',
-    'experienced_shocks')
-
-from malawi_sample_component import ihs_component, ihps_component
 
 def cs_i(value):
     # Bare IHS6 case_ids coincide with 3 IHS3, 202 IHS4 and 83 IHS5 case_ids,
@@ -164,8 +167,6 @@ def sample(df):
 
 def interview_date(df):
     """Verify the IHPS refresh copies before melting the unique interview dates."""
-    from malawi import interview_date as melt_interview_dates
-
     ids = df.index.get_level_values('i')
     if ids.hasnans or not ids.is_unique:
         raise ValueError('Malawi 2024-25 interview_date: missing or duplicate cover IDs')
@@ -181,7 +182,7 @@ def interview_date(df):
             dates.reindex(targets).reset_index(drop=True)):
         raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh dates disagree')
 
-    return melt_interview_dates(df[~ids.isin(refreshed)])
+    return _melt_interview_dates(df[~ids.isin(refreshed)])
 
 
 def panel_ids(df):

@@ -6102,6 +6102,16 @@ in =1287-plot-features-root-result-v6=. See the matching public report and ledge
 No count 61 precedes reviewed merge; broader #1287/fourteen-country scope stays open.
 
 
+** 2026-12-09 -- Plot-features Wave source binding (GH #1288)
+
+The seven Wave recipes other than 2015-16 formerly imported =uganda= by name, so valid old timestamp bytecode could supply a different area helper from the country source named by the opening keys.
+Each now executes the declared lexical =Uganda/_/uganda.py= source, as the 2015-16 recipe already does.
+Invented local AGSEC2A and AGSEC2B inputs distinguish stale from clean source in all seven actual Wave builds, including 2013-14's =hh= and 2019-20's separate =Agric/= paths.
+Fresh Wave reads for 2005-06 and 2019-20 reuse their existing hashless script outputs with no local source payloads or Make.
+This adds no Country compiler, Sample, strict, native arithmetic or survey acceptance to the fixed-STORAGE checkpoint above.
+The parcel grain, scientific rules and source roles stay unchanged.
+
+
 * 2026-11-01 UTC -- Food-acquired compiler/consumer checkpoint (GH #1287)
 
 The bounded result is independently and root-qualified accepted. Executed =e17008c57= pins scientific =2f0494ec=;
@@ -6314,6 +6324,15 @@ become codes absent from the UNPS v03 card, which lists those items at
 land on a jam/marmalade label. These controls cannot exclude a producer
 item-specific export mapping.
 
+The published FAO guide's
+[[https://openknowledge.fao.org/bitstreams/8049c193-d08b-43f7-aa94-76bfeb62b7cc/download#page=22][Figure 1 (PDF p. 22)]] and the earlier UN background paper's
+[[https://unstats.un.org/UNSDWebsite/statcom/session_55/documents/BG-3i-ProcessingFoodComsuptionData-E.pdf#page=23][Figure 2 (PDF p. 23)]] call their illustration UNPS.
+The displayed =108_1= / =108_2= cassava pair, yams =108_4=, sugarcane
+=147_3= and separate =CEB05A= preparation column match the UNHS form
+above, not the own UNPS grid with =CEB03C= for quantity units.
+The illustration is not independent evidence of the deployed UNPS
+roster or the =CEB01= export crosswalk.
+
 The open dependency is still the deployed UNPS Section 15B roster/question
 GUID and exact version for each wave, its option-to-release =CEB01= export
 specification, or an attributable producer correction identifying affected
@@ -6397,6 +6416,13 @@ measurements apply to an unpeeled food code. The remaining work is readable
 authorized Kidmose Table 2 and methods and the underlying calculation and
 preparation record if the workbook and paper do not supply it. No served
 values, source wording, crosswalk or previous #1000 and #967 rulings changed.
+
+*2026-12-08 access follow-up, documentary only.*
+Aarhus University lists a separate same-author chapter, [[https://pure.au.dk/portal/en/publications/provitamin-a-carotenoids-in-different-coloured-sweet-potato-varie/][Provitamin A carotenoids in different coloured sweet potato varieties]] (2006, pp. 83--85).
+The [[https://www.shaker.de/de/site/content/shop/index.asp?ID=8&ISBN=978-3-8322-5479-7&lang=de][publisher record]] identifies the proceedings as ISBN =978-3-8322-5479-7= and offers a public contents list, not public chapter text.
+This is a secondary acquisition lead, not a verified copy of the 2007 journal Table 2 or evidence that the chapter used the same assays.
+The first request remains an authorized copy of the journal article (PII =S1466856407000458=), with Table 2 on p. 402, its headers and footnotes, and the sample preparation and analysis methods.
+No qualified table was obtained, so neither the three cultivar pairs nor the stated mean was independently verified and no values or provenance decisions changed.
 
 * 2026-11-12 -- =nutrition.py= imports the transform behind =food_quantities()=; the #967 fixture entry moves (GH #1509)
 
