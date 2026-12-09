@@ -5906,6 +5906,21 @@ Independent source-only comparison of =c4922c39= against =83b95370= moves all 45
 
 -- Sue
 
+** 2026-12-09 19:16 UTC -- #1932 merged and the 45-patch successor re-anchored
+
+The original #1932 unit =148479509841= and protected data =148479579310= passed, the latter at 19:12:35 UTC. The exact dedicated verifier was dispatched once through =sucoder dispatch= to Claude's =opus= alias, job =42802931=. It terminated without its required report. The coordinator independently matched exact jobs, protected base, and tested synthetic parents/tree, then performed one normal protected merge with the matched reviewed head. No bypass, repeated attempt, or CI rerun.
+Actual protected development =1d549043041da5e7b3542e359bab59e079db0992= has ordered parents =194b37d92bc3b146bcf03a2de8dd6277a8bd3b1e= and =16835ad83e4888240978e4e5988d3a2486d9ed89=, with tree =d3b5e93381b4ac446cbf7002dc76e2a02f8c5cc0= exactly matching hosted tested synthetic =fbe3c78e8=. Authoritative GitHub metadata and isolated fetched Git independently agree.
+Verified all three exact #1930 file paths, modes and blobs on the actual merge and closed it as COMPLETED. Updated #1288 and #1831 with their landed scopes and read both back OPEN. No broader closure or scope asserted.
+See =pr-1932-protected-landing.zFyrEPfx/ACTUAL-DELIVERY-SHA256SUMS=.
+
+The actual post-merge Windows installed-wheel validation =48383440154/148587380226= is in progress on =1d549043=. Watch =isa-1932-exact-native-followthrough=; it observes only exact ordinary job status and step conclusions. No manual run or reference change.
+The 45-patch actual successor is =67cb1c2e2a56b6ca77f373f6674df578ce9e2ba2= on =1d549043= with the exact reviewed tree =bc5243b507e5df11f7904814c2edacb93e8a3679=. All ordered patch IDs agree, the strict API audit passed, and immutable actual-base routing recognized a clean local two-parent checkout for full validation. The first local transport clone did not fetch the commit under its non-head ref; placing a private head in the isolated control Git fixed it. This did not touch any shared or GitHub branch.
+The successor bundle, actual audit and draft are sealed in that packet. At this entry it has not been pushed. Confirm the current protected base and publish it as one normal PR, not two. Keep #1931 and #1742 out of that branch.
+
+East confirmed the c492 typed pilot failed the actual same-cache case when widening reused the existing ESS3 Wave. Its separate evolved =075828cd= pilot records a versioned Wave dtype fact and passed that generated cold/widen/raw-withheld warm exact equality test. Earlier c492 proof and failure remain separate. Same-open malformed and ownership refusal controls are still under review. This is not a completed issue or submitted PR.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
