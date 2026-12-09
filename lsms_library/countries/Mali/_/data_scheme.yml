@@ -1,5 +1,14 @@
 Country: Mali
 
+# GH #1831: only the two stock EHCVM plot leaves own ordinary results.
+# EAC-I has no plot producer, and this does not enroll the compiler.
+Independent Wave Leaves:
+  plot_features:
+    make: '7709d73f3ab7c60a97387ff385db8602ad8560fd1e052cf18f61cf743253f2e6'
+    scripts:
+      '2018-19': 'da2a1072f2e1f1acd05b1059469dfe963c552f85439b77f081a964d7ed0677cd'
+      '2021-22': 'a4756dd4dafb4e94f741bdea966af6f8c1551811a862f2d0c3e55d7b8fd2c508'
+
 Data Scheme:
   sample:
     index: (i, t)
