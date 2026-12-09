@@ -11,10 +11,17 @@ KEY = b"lsms_cache_wave_columns_v1"
 WAVE_KEY = b"lsms_wave_yaml_columns_v1"
 EMPTY_KEY = b"lsms_cache_empty_yaml_waves_v1"
 ABSENT_KEY = b"lsms_cache_no_wave_producer_v1"
+ESS3_ROSTER_DTYPE_KEY = b"lsms_cache_ethiopia_ess3_roster_dtype_v1"
+ESS3_ROSTER = ("Ethiopia", "household_roster", "2015-16", "MonthsAway")
 
 
 class DirectYAMLSchemaOrigin(str):
     """A direct YAML result, either freshly emitted or proved on reuse."""
+
+    def __new__(cls, kind, opening_hash=None):
+        result = super().__new__(cls, kind)
+        result.opening_hash = opening_hash
+        return result
 
 
 class OpaqueCurrentYAMLOrigin(str):
@@ -54,6 +61,42 @@ NO_CACHE_WAVE: ContextVar[tuple[object, str] | None] = ContextVar(
 # or for a subsequently admitted stock replay with its own opening key.
 LOCAL_SHOCK_WAVE: ContextVar[tuple[object, str, str | None] | None] = ContextVar(
     "lsms_local_shock_wave_observation", default=None)
+
+
+def ess3_roster_dtype_record(country_hash, wave_hash):
+    """One positive, pre-concat dtype witness (ledger 1742-ethiopia-ess3-roster-dtype)."""
+    return dict(scope=list(ESS3_ROSTER), country_hash=country_hash,
+                wave_hash=wave_hash, dtype="int32")
+
+
+def matches_ess3_roster_dtype(raw, country_hash, wave_hash):
+    if raw is None or wave_hash is None:
+        return False
+    try:
+        return json.loads(raw, object_pairs_hook=_unique_object) == ess3_roster_dtype_record(
+            country_hash, wave_hash)
+    except (ValueError, TypeError):
+        return False
+
+
+def restore_ess3_roster_dtype(frame):
+    """Inverse of the admitted int32 -> float64 promotion, not type inference."""
+    column = ESS3_ROSTER[3]
+    if (frame.empty or not frame.columns.is_unique or column not in frame
+            or frame[column].dtype != np.dtype("float64")):
+        return frame
+    values = frame[column].to_numpy(copy=False)
+    info = np.iinfo("int32")
+    if (not np.isfinite(values).all() or (values < info.min).any()
+            or (values > info.max).any() or not np.equal(values, np.trunc(values)).all()):
+        return frame
+    restored = values.astype("int32")
+    # Extra consistency check only. It cannot establish the source dtype.
+    if not np.array_equal(restored.astype("float64").view("uint64"), values.view("uint64")):
+        return frame
+    result = frame.copy(deep=False)
+    result[column] = restored
+    return result
 
 
 def _unique_object(pairs):

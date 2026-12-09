@@ -3376,7 +3376,9 @@ class Wave:
                                     self.country.name, request, self.year),
                                 build_drops=wave_drops,
                                 **({'_yaml_wave_columns': columns} if columns is not None else {}))
-                origin = (_wave_column_schema.DirectYAMLSchemaOrigin('materialized')
+                origin = (_wave_column_schema.DirectYAMLSchemaOrigin(
+                    'materialized', started_hash if (self.country.name, request, self.year)
+                    == _wave_column_schema.ESS3_ROSTER[:3] else None)
                           if columns is not None else 'materialized')
                 _mark_degraded_written(
                     (self.country.name, request, self.year), wave_drops)
@@ -6657,6 +6659,12 @@ class Country:
                 selected = self._select_ordinary_wave_columns(
                     method_name, selected, waves, explicit_coverage, columns,
                     empty=empty, no_builder=no_builder, absent=absent)
+                ess3_dtype = footer.metadata.get(_wave_column_schema.ESS3_ROSTER_DTYPE_KEY)
+                if ess3_dtype is not None:
+                    selected = self._restore_ess3_roster_selection(
+                        method_name, selected, waves, explicit_coverage, columns,
+                        lambda key: _wave_column_schema.matches_ess3_roster_dtype(
+                            ess3_dtype, cache_expected_hash, key))
                 if wave_read_evidence is not None:
                     wave_read_evidence.frame = selected
                     wave_read_evidence.generation = cache_expected_hash
@@ -7130,6 +7138,56 @@ class Country:
                 (self.name, w, method_name) in stages for w in waves)
         except Exception:
             return False  # An uncertain alternate route supplies no absence authority.
+
+    def _ess3_roster_dtype_owner(self, method_name, waves):
+        """Current reviewed stock Wave, or no extra type authority."""
+        country, table, visit, column = _wave_column_schema.ESS3_ROSTER
+        if ((self.name, method_name) != (country, table) or visit not in waves
+                or not self._ordinary_schema_absence_scope(table, waves)):
+            return None
+        try:
+            wave = self[visit]
+            path = self.file_path / visit
+            if (type(wave) is not Wave or wave.wave_folder != visit
+                    or wave.file_path != path or path.is_symlink() or (path / '_').is_symlink()
+                    or os.path.lexists(path / '_' / f'{table}.py')
+                    or not _stock_no_cache_yaml_getter(table, wave, getattr(wave, table))
+                    or getattr(wave._input_hash, '__func__', None) is not _STOCK_WAVE_INPUT_HASH
+                    or getattr(wave._input_hash, '__self__', None) is not wave):
+                return None
+            block = wave.resources.get(table)
+            if (not isinstance(block, dict) or block.get('file') != 'sect1_hh_w3.dta'
+                    or block.get('myvars', {}).get(column) != 'hh_s1q05'
+                    or set(_collect_file_paths_from_block(block)) != {'sect1_hh_w3.dta'}):
+                return None
+            # A private projection may copy the shipped producer. An alternate
+            # source recipe/formatter is not authority for this pilot.
+            stock = Path(str(files('lsms_library') / 'countries' / country))
+            for slot in ('_/data_scheme.yml', '_/ethiopia.py', '_/mapping.py', '_/_age_helpers.py',
+                         f'{visit}/_/data_info.yml', f'{visit}/_/mapping.py', f'{visit}/_/{visit}.py'):
+                active, shipped = self.file_path / slot, stock / slot
+                fingerprint = cached_file_hash(active)
+                if (fingerprint != cached_file_hash(shipped) or active.is_symlink()
+                        or (fingerprint is None and (os.path.lexists(active) or os.path.lexists(shipped)))):
+                    return None
+            return _STOCK_WAVE_INPUT_HASH(wave, table)
+        except (OSError, ValueError, LookupError, AttributeError, TypeError):
+            return None  # a supplementary receipt must not impair availability
+
+    def _restore_ess3_roster_selection(self, method_name, frame, waves, coverage,
+                                      columns, matches_generation):
+        """Apply an optional positive type fact only after ordinary narrowing."""
+        country, table, visit, column = _wave_column_schema.ESS3_ROSTER
+        if ((self.name, method_name) != (country, table) or list(waves) != [visit]
+                or not columns or column not in columns.get(visit, ())
+                or not set(waves) < set(coverage) or set(coverage) != columns.keys()
+                or 't' not in frame.index.names or set(frame.index.unique('t')) != {visit}
+                or list(frame.columns) != columns[visit]):
+            return frame
+        key = self._ess3_roster_dtype_owner(table, coverage)
+        if key is not None and matches_generation(key):
+            return _wave_column_schema.restore_ess3_roster_dtype(frame)
+        return frame
 
     def _has_country_builder(self, method_name: str) -> bool:
         """Can the COUNTRY level build ``method_name``?  GH #1039.
@@ -8886,6 +8944,13 @@ class Country:
                                      and w not in owned_scope.scripts
                                      and self.wave_folder_map.get(w, w) == w}
 
+            ess3_country, ess3_table, ess3_visit, ess3_column = _wave_column_schema.ESS3_ROSTER
+            ess3_opening = (self._ess3_roster_dtype_owner(method_name, waves)
+                            if (_with_coverage and not _no_cache()
+                                and (self.name, method_name) == (ess3_country, ess3_table)
+                                and list(waves).count(ess3_visit) == 1 and len(waves) > 1)
+                            else None)
+
             def build_wave(w):
                 """Stage 1 -- the expensive, wave-independent part of the
                 walk: the YAML extraction or the ``make``/script run for ONE
@@ -9043,6 +9108,10 @@ class Country:
                         return wave_has_table, (*outcome, 'direct-yaml-empty-schema')
                     emitted = (isinstance(origin, _wave_column_schema.DirectYAMLSchemaOrigin)
                                and (stock_supplier or stock_wrapper))
+                    if (emitted and w == ess3_visit and ess3_opening is not None
+                            and origin == 'materialized' and origin.opening_hash == ess3_opening
+                            and _stock_no_cache_yaml_getter(method_name, wave_obj, getter)):
+                        return wave_has_table, (*outcome, 'direct-yaml-schema', ess3_opening)
                     return wave_has_table, (*outcome, 'direct-yaml-schema' if emitted else 'yaml')
                 return wave_has_table, outcome
 
@@ -9107,6 +9176,7 @@ class Country:
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
             wave_columns = {}
+            ess3_dtype_opening = None
             empty_yaml_visits = {}
             absent_visits = {}
             # Stage 1 and ordinary Stage 2 stay in requested order. The
@@ -9128,6 +9198,8 @@ class Country:
                     if owned_scope is not None:
                         seen_primary[pos] = (wave_has_table, outcome)
                 wave_result, successful_empty, completed, *producer = outcome
+                ess3_wave_opening = (producer.pop() if w == ess3_visit and len(producer) == 2
+                                     and producer[0] == 'direct-yaml-schema' else None)
                 artifact = producer[0] if producer and isinstance(producer[0], _OwnedWaveArtifact) else None
                 if (artifact is not None and successful_empty and prebuilt is None
                         and any(peer not in seen_primary for peer in sibling_positions(pos))):
@@ -9234,6 +9306,9 @@ class Country:
                         normalized = _enforce_rejected_column_spellings(wave_result.iloc[:0])
                         if normalized.columns.is_unique:
                             schema = normalized.columns.tolist()
+                if (ess3_wave_opening is not None and schema and ess3_column in schema
+                        and normalized[ess3_column].dtype == np.dtype("int32")):
+                    ess3_dtype_opening = ess3_wave_opening
                 empty_schema = (_wave_column_schema.capture_empty(wave_result)
                                 if successful_empty and not use_legacy
                                 and producer == ['direct-yaml-empty-schema'] else None)
@@ -9343,7 +9418,7 @@ class Country:
                                  if schema is not None}
                 absent_waves = {w for w, absent in absent_visits.items() if absent}
                 return result(combined, direct_empty=direct_food_empty, provenance=provenance,
-                              columns=(wave_columns, empty_columns, absent_waves))
+                              columns=(wave_columns, empty_columns, absent_waves, ess3_dtype_opening))
 
             if unproved_empty_waves:
                 raise CountryInputGenerationError(
@@ -9843,7 +9918,8 @@ class Country:
                     options = {}
                     if receipt:
                         options['_food_acquired_direct_empty_waves'] = receipt
-                    wave_columns, empty_columns, absent = wave_schema or ({}, {}, set())
+                    wave_columns, empty_columns, absent, ess3_dtype_opening = (
+                        wave_schema or ({}, {}, set(), None))
                     if (not build_drops and not stage_owned
                             and (not local_shock_recovery or no_schema_stage_in_build())
                             and (not _no_cache() or ((wave_columns or empty_columns)
@@ -9879,6 +9955,27 @@ class Country:
                     if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():
+                            if (ess3_dtype_opening is not None
+                                    and provenance is _OrdinaryCountryProducer.YAML_WAVES
+                                    and set(completed_waves) == wave_columns.keys()
+                                    and '_country_wave_columns' in options
+                                    and self._ess3_roster_dtype_owner(method_name, completed_waves)
+                                        == ess3_dtype_opening):
+                                options['_country_ess3_roster_dtype'] = (
+                                    _wave_column_schema.ess3_roster_dtype_record(
+                                        checked_hash, ess3_dtype_opening))
+
+                                def verify_ess3_roster_scope():
+                                    key = ordinary_publication_hash()
+                                    if (self._ess3_roster_dtype_owner(method_name, completed_waves)
+                                            != ess3_dtype_opening):
+                                        raise CountryInputGenerationError(
+                                            "Ethiopia/household_roster: ESS3 dtype owner changed "
+                                            "before publication; refusing the typed cache candidate")
+                                    return key
+
+                                publication_hash_for_scope = verify_ess3_roster_scope
+
                             def promote(candidate, target):
                                 nonlocal publication
                                 publication = guarded.publish(
@@ -9908,6 +10005,10 @@ class Country:
                             method_name, df, waves, completed_waves, wave_columns,
                             empty=empty, no_builder=no_builder,
                             absent=frozenset(options.get('_country_structurally_absent_waves', ())))
+                    if '_country_ess3_roster_dtype' in options:
+                        df = self._restore_ess3_roster_selection(
+                            method_name, df, waves, completed_waves, wave_columns,
+                            lambda key: key == ess3_dtype_opening)
                     if (_food_empty_evidence is not None and receipt
                             and _food_empty_evidence.requested <= set(receipt)
                             and _typed_food_acquired_empty(df, scheme_entry)):
