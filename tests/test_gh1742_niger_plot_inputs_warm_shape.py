@@ -145,7 +145,7 @@ def test_niger_constructs_only_the_farm_level_plot_id_as_nullable_string(wave):
 
     tail = get_formatting_functions(STOCK / '_/niger.py', 'niger')['_finish_plot_inputs']
     source = pd.DataFrame({'i': ['invented-household'] * 2, 'input': ['Urea', 'Manure'],
-                           'input_obs': ['slot:1', 'slot:2'], 'Quantity': [0., 2.]},
+                           'input_obs': ['slot:1', 'slot:2'], 'Quantity': [0., 2.], 'u': ['Kg', 'Kg']},
                           index=[9, 4])
     household = tail(source.copy(), wave)
     farm = household.index.get_level_values('plot_id')
