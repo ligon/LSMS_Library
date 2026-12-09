@@ -24,8 +24,8 @@ Independent Wave Leaves:
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
-      2016-17: 31dea5c657ae9949e937fb14f88330cb1b673e45403dbeb023964e255c71ada7
-      2019-20: a8cd70fcc4ec2ae835061ec6cc5c0b4251706d1fa6c56b12aad54ec8fdf6d5cb
+      2016-17: 8331ddbd698a193e997167fd9d50ce35cefb1b3e37fd19b13bb6259d30a0d9fe
+      2019-20: 2a01622c595f6279fdacc940828c5bbd1621a1c3c42953894f8702bdffd77cda
   # GH #1831: four positive plot leaves, never an unsupported visit or compiler.
   plot_features:
     make: "cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c"

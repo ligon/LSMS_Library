@@ -10,9 +10,8 @@ Module D plot-labor layout is the IHS4/IHS5 generation:
     across occurrence suffixes n;
   * hired labor  = ag_d47a1/a2/a3 + ag_d48a1/a2/a3 days, wages ag_d47b1/b2/b3
     + ag_d48b1/b2/b3 (the '1/2/3' hired suffix);
-  * other labor  = ag_d52a/b/c + ag_d54a/b/c -- PRESENT in the Panel half,
-    but the Cross_Sectional Module D drops those columns, so the CS half
-    emits only family + hired rows (reported, not faked).
+  * other labor = reported exchange/free days. The Cross_Sectional half
+    uses its own D50a/b/c; only the Panel half has split D52/D54 days.
 
 The Cross_Sectional ag_mod_d.dta has a latin-1 bad byte in an unused
 free-text column; read_module_d_columns selects only the labor columns.
@@ -33,6 +32,7 @@ from malawi import (_plot_labor_block, assemble_plot_labor,
 
 WAVE = '2016-17'
 D_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_d.dta'
+D_XS_OTHER_DAYS = ('ag_d50a', 'ag_d50b', 'ag_d50c')
 
 # Module D labor columns (avoid the latin-1 free-text column by restricting
 # the read on the Cross_Sectional half).
@@ -43,9 +43,8 @@ for _blk in ('ag_d42', 'ag_d43', 'ag_d44'):
 for _n in (1, 2, 3):
     _D_LABOR_COLS += [f'ag_d47a{_n}', f'ag_d47b{_n}',
                       f'ag_d48a{_n}', f'ag_d48b{_n}']
-# "other" labor columns (present only in the Panel half).
-_D_LABOR_COLS += ['ag_d52a', 'ag_d52b', 'ag_d52c',
-                  'ag_d54a', 'ag_d54b', 'ag_d54c']
+# The XS source exports its own D50, not the Panel split day fields.
+_D_LABOR_COLS += D_XS_OTHER_DAYS
 
 
 def _plotkey(df):
@@ -55,14 +54,14 @@ def _plotkey(df):
 
 pieces = []
 
-# --- Cross_Sectional half (cs-17 prefix; no "other" labor columns) ---
+# --- Cross_Sectional half (cs-17 prefix; its own D50 exchange/free days) ---
 d_xs = read_module_d_columns(
     Path(__file__).resolve().parent / D_XS_SOURCE, _D_LABOR_COLS)
 d_xs_labor_positions = np.arange(len(d_xs), dtype=np.int64)
 d_xs['hhid'] = 'cs-17-' + d_xs['case_id'].apply(format_id)
 d_xs['plotkey'] = _plotkey(d_xs)
 pieces.append(_plot_labor_block(d_xs, hhid='hhid', plotkey='plotkey', t=WAVE,
-                                hired_suffix='1/2/3', include_other=False,
+                                hired_suffix='1/2/3', other_day_cols=D_XS_OTHER_DAYS,
                                 source_ref=_labor_source_reference(
                                     D_XS_SOURCE, script_path=__file__),
                                 row_positions=d_xs_labor_positions))
