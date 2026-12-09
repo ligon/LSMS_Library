@@ -5530,6 +5530,28 @@ The #1931 donor remains separate.
 
 -- Sue
 
+** 2026-12-09 16:47 UTC -- native Windows passed; the next stacked PR is open
+
+On exact protected =194b37d9=, automatic native Windows job =48351570242/148473267729= completed successfully at 16:45:09 UTC.
+Its actual cold comparison step passed, and the protected comparator requires both Uganda assets =116808= and Uganda shocks =14459= results with matching pins.
+The Uganda assets comparison used the provisioned Preferred-label reference and shocks used the unchanged reference.
+No reference value was accessed or exposed, and no setting changed.
+Updated #1710 with that exact platform evidence and read it back OPEN for the other country and shared-warning scope.
+See =WINDOWS-1710-SHA256SUMS= in the actual landing packet.
+
+Published the single reviewed 23-patch successor as #1932 on protected =194b37d9=, head =16835ad83e4888240978e4e5988d3a2486d9ed89=.
+Official synthetic =fbe3c78e8cacbdfd2d3823f1fdbd01d6e3f692dd= has expected ordered parents and exact tested tree =d3b5e93381b4ac446cbf7002dc76e2a02f8c5cc0=.
+Verified the final body, actual protected branch, no closing references, and one normal branch publication.
+The full classifier succeeded, and only the first normal required attempts =48353305135/148479509841= and =48353305035/148479579310= are live.
+The =isa-1932-required-checks= status-only session pins both job identities and observes their exact conclusions from =PR-1932-STATUS.json=.
+Do not start another workflow or push a test change before those outcomes.
+Use the already authenticated coordinator for protected mutations if the dedicated verifier remains unauthenticated; do not distribute credentials.
+Updated and read back #1288, #1831 and #1930 OPEN with the newly published follow-up.
+See =isa-1929-actual-landing-and-reanchor.xqdoipey/PR-1932-SHA256SUMS=.
+No #1931 adoption, closure, or additional CI is implied.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
