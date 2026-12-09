@@ -2,8 +2,6 @@
 
 import ast
 from pathlib import Path
-import sys
-from types import ModuleType
 
 import pandas as pd
 import pytest
@@ -51,12 +49,11 @@ def test_stock_private_make_collector_finds_the_same_four_owned_factor_sources(m
 
 @pytest.mark.parametrize('wave', OWNERS)
 @pytest.mark.parametrize('missing_owner, optimize', [(False, 2), (True, 0), (None, 0)])
-def test_guard_checks_loader_authority_before_io(monkeypatch, wave, missing_owner, optimize):
+def test_guard_checks_loader_authority_before_io(tmp_path, monkeypatch, wave, missing_owner, optimize):
     calls = []
     frame = pd.DataFrame({'value': [1]})
-    native = ModuleType('ethiopia')
-    native.LOCAL_AREA_UNIT_FILE = 'changed.dta' if missing_owner is False else FILE
-    native.LOCAL_AREA_UNIT_WAVES = () if missing_owner is True else OWNERS
+    factor_file = 'changed.dta' if missing_owner is False else FILE
+    owners = () if missing_owner is True else OWNERS
     def read(path, *, convert_categoricals):
         assert convert_categoricals is False
         calls.append(path)
@@ -69,12 +66,20 @@ def test_guard_checks_loader_authority_before_io(monkeypatch, wave, missing_owne
     def write(df, path):
         assert df is frame
         calls.append(path)
-    native.plot_features_for_wave = produce
-    monkeypatch.setitem(sys.modules, 'ethiopia', native)
-    monkeypatch.setattr(sys, 'path', sys.path.copy())
+    monkeypatch.setattr(local_tools, '_test_ethiopia_plot_builder', produce, raising=False)
     monkeypatch.setattr(local_tools, 'get_dataframe', read)
     monkeypatch.setattr(local_tools, 'to_parquet', write)
-    script = _script(wave)
+    # The fixture is the configured country file loaded by the real recipe.
+    helper = tmp_path / '_/ethiopia.py'
+    helper.parent.mkdir()
+    helper.write_text(
+        f'LOCAL_AREA_UNIT_FILE = {factor_file!r}\n'
+        f'LOCAL_AREA_UNIT_WAVES = {owners!r}\n'
+        'from lsms_library.local_tools import _test_ethiopia_plot_builder as plot_features_for_wave\n'
+    )
+    script = tmp_path / wave / '_/plot_features.py'
+    script.parent.mkdir(parents=True)
+    script.write_bytes(_script(wave).read_bytes())
     code = compile(script.read_bytes(), str(script), 'exec', optimize=optimize)
     if missing_owner is not None:
         with pytest.raises(RuntimeError, match='local area factor source declaration differs'):

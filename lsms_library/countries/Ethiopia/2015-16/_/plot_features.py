@@ -10,12 +10,19 @@ spine (99.3% vs 0% for household_id).  W3 adds acquire codes
 6='Shared Crop in' (sharecropped_in) and 7='Purchased' (owned).
 GPS coordinates 100% '**CONFIDENTIAL**' -> not emitted.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
-sys.path.append('../../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import LOCAL_AREA_UNIT_FILE, LOCAL_AREA_UNIT_WAVES, plot_features_for_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# Use the configured source included in this Wave's cache identity.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'ethiopia.py'
+_spec = importlib.util.spec_from_file_location('_ethiopia_w3_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+LOCAL_AREA_UNIT_FILE = _country.LOCAL_AREA_UNIT_FILE
+LOCAL_AREA_UNIT_WAVES = _country.LOCAL_AREA_UNIT_WAVES
+plot_features_for_wave = _country.plot_features_for_wave
 
 
 WAVE = '2015-16'
