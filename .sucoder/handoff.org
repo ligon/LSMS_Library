@@ -5480,6 +5480,29 @@ The verified 23-patch next train =5021eea9= is unchanged.
 
 -- Sue
 
+** 2026-12-09 16:36 UTC -- #1929 required checks green and dedicated merge started
+
+The exact #1929 head =ea2363e7= passed both public unit =148381663639= and protected validation =148381815218=.
+Protected completed successfully at 16:31:31 UTC.
+The official PR is still OPEN/CLEAN on exact protected =f6b7a3b1= on latest readback, with no merge commit yet.
+The existing exact watcher dispatched the one standard merge agent =c554e264a30a41748a4427b5506f9d31=, Slurm =42796911=, at 16:31:55 UTC.
+Dispatch remains RUNNING with a fresh heartbeat and no terminal receipt.
+Do not submit another merger or issue a competing merge.
+Verify actual parents and tree, then follow native Windows and perform the prepared post-landing issue reconciliations and next-stack re-anchor.
+No ref or approval bypass and no extra CI was started.
+
+Separate #1931 exact held donor =a5b14f02b82d43c3c5602572e6d334b8d0aa89a2=, tree =90ec123a98b430371241f51111bce98019c3cadd=, passed 15 generated cases.
+Both narrower publication boundaries passed and West independently accepted the scope: a live Stage-only change invalidates the opening owner, and a caller-supplied MAKEFILES cold recipe produces an unstamped result.
+Stock Make's automatic child flags still permit the verified stamp and direct raw-free warm reads.
+An initial adjacent run lacked tracked Mali config; its setup failures are retained and all ten Mali cases passed with the corrected private root.
+See =uganda-1931-publication-boundaries.6y5eJVfI/= for sealed exact source, tests, and bundle.
+First-use malformed or unreadable Stage configuration and offline migration remain unqualified.
+The independent census =uganda-1931-boundary-full-audit.WtcxJkAt/= still measures a corpus transition of all 45 shared fingerprints, 559 Country keys and 1,457 declared Wave keys across 38 registries.
+Updated and verified #1931 OPEN, evidence =BOUNDARY-ISSUE-SHA256SUMS= in =uganda-plot-wave-generation-followup.AIppC0iy/=.
+This remains explicitly separate from =5021eea9= and does not delay releasing it after verified #1929 and its normal gates.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
