@@ -73,3 +73,14 @@ table fingerprints, 4/4 tested Niger Country keys, and 10/10 tested Niger
 Wave keys changed because Country miss scope lives in the fingerprinted
 orchestrator. This is not a hash-neutral change despite unchanged declared
 sources and public direct-Country policy.
+
+### Follow-up — distinguish auxiliary #920 rebuild attempts
+
+`Country._report_rebuild` is the existing, excluded diagnostics owner. Its
+ordinary history infers repeats from failed growth of the Country cache's
+coverage union (#891). A narrow auxiliary Date miss intentionally need not
+grow that union, so the first healthy disjoint selection was mistaken for a
+repeat. A caller elevating only the repeat diagnostic got nominal FX without
+the selected producer ever running. Reuse the existing miss/quiet/changed-gen
+rules. Keep the same exact auxiliary selections repeat-detectable, without
+mixing them into direct Country history or changing publisher or Date policy.
