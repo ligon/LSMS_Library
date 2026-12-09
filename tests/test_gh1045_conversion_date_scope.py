@@ -15,7 +15,6 @@ import pytest
 import yaml
 
 from lsms_library import Country, conversion, datetime_parse, local_tools, paths
-from lsms_library.country import _CONVERSION_DATE_LOOKUP
 
 STOCK = Path(conversion.__file__).parent / 'countries/Niger'
 WAVES = ('2011-12','2014-15','2018-19','2021-22')
@@ -212,7 +211,6 @@ def test_country_date_miss_neither_rebuilds_nor_replaces_unselected_coverage(
     assert MODERN not in calls
     assert (incumbent.stat().st_ino, incumbent.read_bytes()) == witness
     assert set(local_tools.read_parquet_cache_waves(incumbent)) == set(first)
-    assert _CONVERSION_DATE_LOOKUP.get() is None
     if coverage == 'fresh-short':
         # The same actual Country instance is now an ordinary caller again.
         condition['modern'] = 'valid'
@@ -243,22 +241,31 @@ def test_date_strict_warm_selects_reports_and_cold_selected_failures_remain_fata
     assert fx(frame(OLD, MODERN), interview_dates=reference_map()) == pytest.approx(scaled(2014, 2019))
 
 
-def test_selected_cold_strict_remains_fatal(actor, monkeypatch):
+def test_selected_cold_strict_remains_fatal(actor, tmp_path, monkeypatch):
     condition, calls, _ = actor
     condition['old'] = 'invalid'
     c = Country('Niger', preload_panel_ids=False)
+    c.interview_date(waves=[MODERN])
+    data = paths.data_root('Niger')
+    country_result = data / 'var' / 'interview_date.parquet'
+    date_wave = data / MODERN / '_' / 'interview_date.parquet'
+    date_wave.rename(tmp_path / 'withheld-generated-2018-date.parquet')
     monkeypatch.setattr(lsms_library, 'Country', lambda name, **kw: c)
     monkeypatch.setenv('LSMS_DATE_STRICT', '1')
+    calls.clear()
     with pytest.raises(datetime_parse.DatetimeParseError, match='Niger/interview_date/2014-15/int_start'):
-        fx(frame(OLD, MODERN))
+        fx(frame(OLD))
     assert OLD in calls
-    assert _CONVERSION_DATE_LOOKUP.get() is None
+    assert set(local_tools.read_parquet_cache_waves(country_result)) == {MODERN}
+
+    # A failed automatic lookup must not leave its private context on the
+    # same instance. Direct ordinary Date should open and grow prior coverage.
     monkeypatch.delenv('LSMS_DATE_STRICT')
     calls.clear()
-    with pytest.warns(datetime_parse.DatetimeParseWarning, match='Niger/interview_date/2014-15/int_start'):
-        recovered = c.interview_date()
-    assert LAST in calls
-    assert set(recovered.index.get_level_values('t')) == {OLD, MODERN, LAST}
+    recovered = c.interview_date(waves=[LAST])
+    assert MODERN in calls and OLD not in calls
+    assert recovered['Interview start'].tolist() == [reference_map()['Niger'][(LAST_ID, LAST)]]
+    assert set(local_tools.read_parquet_cache_waves(country_result)) == {MODERN, LAST}
 
 
 def test_valid_mixed_countries_lookup_uses_each_own_waves(actor, monkeypatch):
