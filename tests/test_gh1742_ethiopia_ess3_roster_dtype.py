@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -11,7 +12,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
-from lsms_library import Country, country, local_tools
+from lsms_library import Country, _wave_column_schema, country, local_tools
 from lsms_library._wave_column_schema import (
     ABSENT_KEY, EMPTY_KEY, ESS3_ROSTER_DTYPE_KEY, ESS3_ROSTER_WAVE_DTYPE_KEY, KEY,
     matches_ess3_roster_dtype, restore_ess3_roster_dtype,
@@ -49,6 +50,23 @@ def test_admitted_signed_int32_domain_is_lossless_and_does_not_mutate():
     assert str(result.MonthsAway.dtype) == 'int32'
     np.testing.assert_array_equal(result.MonthsAway, signed)
     pd.testing.assert_series_equal(result.another, wide.another)
+
+
+def test_optional_ess3_dtype_receipt_declines_decoder_recursion(monkeypatch):
+    wave_hash, country_hash = 'a' * 64, 'b' * 64
+    tiers = [
+        (json.dumps(_wave_column_schema.ess3_roster_dtype_record(key, wave_hash)).encode(), key)
+        for key in (None, country_hash)
+    ]
+    assert all(matches_ess3_roster_dtype(raw, key, wave_hash) for raw, key in tiers)
+
+    def unavailable_decoder(*args, **kwargs):
+        raise RecursionError('mock optional receipt decoder failure')
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(_wave_column_schema, 'json', SimpleNamespace(loads=unavailable_decoder))
+        assert not any(matches_ess3_roster_dtype(raw, key, wave_hash) for raw, key in tiers)
+    assert all(matches_ess3_roster_dtype(raw, key, wave_hash) for raw, key in tiers)
 
 
 def _stage_config(output):

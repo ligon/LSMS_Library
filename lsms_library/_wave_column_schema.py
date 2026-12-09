@@ -83,10 +83,10 @@ def matches_ess3_roster_dtype(raw, country_hash, wave_hash):
     if raw is None or wave_hash is None:
         return False
     try:
-        return json.loads(raw, object_pairs_hook=_unique_object) == ess3_roster_dtype_record(
-            country_hash, wave_hash)
-    except (ValueError, TypeError):
-        return False
+        found = json.loads(raw, object_pairs_hook=_unique_object)
+    except (ValueError, TypeError, RecursionError):
+        return False  # An unreadable optional type receipt supplies no proof.
+    return found == ess3_roster_dtype_record(country_hash, wave_hash)
 
 
 def restore_ess3_roster_dtype(frame):
