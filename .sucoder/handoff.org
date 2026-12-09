@@ -5582,6 +5582,36 @@ There was no duplicate dispatch or shared data access.
 
 -- Sue
 
+** 2026-12-09 17:07 UTC -- three stale ISA tracker dispositions reconciled
+
+Both original #1932 requirements are still live on =16835ad8= against protected =194b37d9=.
+The exact =isa-1932-required-checks= watcher remains active.
+No CI retry, new hosted branch, merge or native-data access was started.
+
+#1710 now states that #1924 delivered Burkina Faso, Mali and Niger, and #1929 delivered Uganda with the actual native Windows acceptance.
+West independently matched the three original stock map sections, nine registered pointer blobs, six ID crosswalks, and unchanged shared Aggregate and warning logic.
+Original standalone verified default rows are Burkina Faso 112951, Mali 75590, Niger 94478 and Uganda 116808, all with zero corrected distinct-to-Preferred collision groups.
+Eighty-one focused generated tests passed on exact #1932.
+This is not an exact combined native replay for the West countries.
+The diagnostic is unchanged. The original non-ISA cases remain open.
+See the merge packet's =issue-1710-transport.zIDvMZBd/= and verified tracker readback.
+
+East independently verified the original #1742 Nigeria W4 ordinary PH case on actual =194b37d9= and exact #1932.
+After a real generated W3 and W4 build, a fresh W4 hit matched independent cold in ordered columns, values, dtypes, index and attrs, with no source or Wave read and the Country artifact untouched.
+W3's real fourth ranked response stays in the wide result. W4 keeps its truly emitted three nullable positions and set without inheriting rank four.
+Assumed freshness still returns its separate row-only shape. The PP typed-empty and explicit backend controls are not findings about an undeclared producer or explicit Country Make.
+See =nigeria-1742-w4-ordinary-shocks.VC6t9U5l/= and the merge packet's =issue-1742-nigeria-w4-reconciliation.UsfFscT9/=.
+The original ordinary case is delivered and no duplicate PR is needed. #1742 remains OPEN for distinct residuals.
+
+Official Git ancestry proves #1928 includes #1281 exact Tanzania three-script retirement =faa0fe73= and shared named-error change =135908d5= plus its test successor =4a12b09d=.
+The three retired scripts are absent on actual protected #1929; 14 generated retirement and declared-error checks passed there.
+The first local replay omitted the standard autouse root-memo fixture, encountered three private-root setup errors and is preserved separately.
+The corrected private replay reused the precise project root-memo fixture only, and made no provider requests.
+#1281 was corrected, verified OPEN, and leaves historical provenance and the wider fallback scope explicit.
+See the merge packet's =issue-1281-landed-reconciliation.x41NFT2T/= and its seals.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
