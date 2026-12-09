@@ -5390,6 +5390,37 @@ The offline cache behavior question stays open, independent of both staged relea
 
 -- Sue
 
+** 2026-12-09 16:01 UTC -- next Tanzania verification and separate Uganda proof checkpoint
+
+Previous turn made progress by completing the 349-case exact runtime replay, verifying the Burkina note, and sealing the portable 23-patch train.
+The same public #1929 head =ea2363e7= still has green units and the protected full-suite job =148381815218= and original dedicated merge watcher remain live.
+No new hosted workflow, patch push, re-target or merge.
+
+The exact =08b49288= runtime XML contains 22 passing dedicated Tanzania #1831 tests: seven livestock, eight inputs/labor and seven plot-features publication cases.
+Updated the active private-follow-up paragraph on #1831 with those results and the exact =5021eea9= model, separately from #1929's pending crop scope.
+Read the issue back OPEN with unchanged title and scope limits.
+See =isa-1831-exact-next-train-readback.dvamCrtU/=.
+
+East's separate #1931 Linux stock-2019--20 prototype =985cd1a0c01c916371e7097107b36f2d7c84bf60=, tree =7d3d6d3c522f5b0db28a532d0258387a91f86954=, did not touch the prepared release.
+The neutral same-open gates avoid the earlier transitive =Wave.__getattr__= fingerprint churn without adding registry exclusions.
+The writer publishes checked generation evidence for a qualifying ordinary Country-origin invocation as well as a direct call.
+Its exact two generated pytest cases passed, including old-to-new direct, actual ordinary Country earlier eviction of a genuine hashless A, raw-free current Wave, no-cache rebuild and no-op Make generation mismatch.
+The generated all-wave Sample was a companion cache, not evidence for Sample production or native data; the path-only explicit replay control was not an actual full explicit Country Make transaction.
+See =uganda-1931-generation-donor.6wWkWs9s/=.
+
+Independent eight-country source-only census =uganda-1931-neutral-key-cohort.MpSNDLb6/= confirms all 40 measured shared build-transform fingerprints unchanged.
+The pilot changes 28 Uganda Country and 22 declared 2019--20 Wave keys versus =08b49288=, with no extra affected-key membership relative to #1929's product.
+The pilot does not qualify the other seven Waves, Windows, or the outstanding offline migration choice.
+Root flagged the initially-enrolled then owner-lost before post-Make check boundary: the current cold helper can recompute ownership instead of carrying the opening decision.
+Both generated owner-loss controls reproduced on the exact pilot: a positive opening B forced Make, but an exit-zero/no-output call that changed the operational Make declaration or the leaf protocol led the final cold read to serve the genuine untouched A file.
+The two normal tests and neutral fingerprint census remain valid, but =985cd1a0= is explicitly held.
+Carry the opening owner/key through the existing cold build path in a future reviewed change, rather than moving Make into an excluded reader to hide any broader rekey.
+Updated and read back #1931 OPEN with that invariant. See =PILOT-ISSUE-SHA256SUMS= in =uganda-plot-wave-generation-followup.AIppC0iy/=.
+The author's sealed review transposes the old base tree in one line; the separate =PILOT-BASE-TREE-CORRECTION.json= confirms exact =08b49288= has tree =a6f2cff7c350a7f7b526a3cef9b9bd02dd3d9507=, without altering the original packet.
+Do not include the pilot in the preferred 23 patches.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
