@@ -6,6 +6,14 @@ Waves:
   - 2018-19
   - 2021-22
 
+# GH #1831: positive EHCVM plot leaves, not older ECVMA visits or the compiler.
+Independent Wave Leaves:
+  plot_features:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
+      "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
+
 Data Scheme:
   sample:
     index: (i, t)
