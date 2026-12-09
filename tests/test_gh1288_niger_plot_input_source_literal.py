@@ -25,14 +25,36 @@ LEAF = 'ECVMA2_AS02CP1.dta'
 SIDECAR = (COUNTRY / '2014-15' / 'Data' /
            'NER_2014_ECVMA-II_v02_M_STATA8' / (LEAF + '.dvc'))
 PRIOR_SHA256 = '5dda581782197be20f27ed132ebfd452f04cdc9e11bdbdcb6e1a2307bbb1d21d'
+LITERAL_FIX_SHA256 = '52f126fa0a634d996bccf6e91e6df52820f046b957a0f53802748196932e752f'
+LEGACY_IMPORTS = """import sys
+
+sys.path.append('../../_/')
+import pandas as pd
+
+from lsms_library.local_tools import get_dataframe, to_parquet
+from niger import (i as niger_i, _input_maps, _input_labels,
+                   _unit_labels, _finish_plot_inputs, _ecvma_input_observations, _crop_maps, _crop_labels)
+
+
+"""
 SIDECAR_SHA256 = '01c06d0fc063fc39b66591c6d1a7fc08f6ae2fa15a98684d1380b240a0c90fdb'
+
+
+def literal_fix_source(candidate):
+    """Reverse only the later source-binding preamble, not the literal fix."""
+    start = candidate.index('from pathlib import Path\n')
+    body = candidate.index("base = '../Data/NER_2014_ECVMA-II_v02_M_STATA8/'\n", start)
+    restored = candidate[:start] + LEGACY_IMPORTS + candidate[body:]
+    assert hashlib.sha256(restored.encode('utf-8')).hexdigest() == LITERAL_FIX_SHA256
+    return restored
 
 
 def source_pair():
     candidate = SCRIPT.read_text(encoding='utf-8')
+    literal_candidate = literal_fix_source(candidate)
     literal = "get_dataframe('" + EXPECTED_PATH + "',"
-    assert candidate.count(literal) == 2
-    prior = candidate.replace(literal, "get_dataframe(base + 'ECVMA2_AS02CP1.dta',")
+    assert literal_candidate.count(literal) == 2
+    prior = literal_candidate.replace(literal, "get_dataframe(base + 'ECVMA2_AS02CP1.dta',")
     assert hashlib.sha256(prior.encode('utf-8')).hexdigest() == PRIOR_SHA256
     return prior, candidate
 
@@ -45,7 +67,7 @@ def getters(tree):
 
 def test_only_two_getter_operands_change_whole_source_and_ast():
     prior, candidate = source_pair()
-    old_tree, new_tree = ast.parse(prior), ast.parse(candidate)
+    old_tree, new_tree = ast.parse(prior), ast.parse(literal_fix_source(candidate))
     old_calls, new_calls = getters(old_tree), getters(new_tree)
     assert len(old_calls) == len(new_calls) == 2
     for old, new in zip(old_calls, new_calls):
@@ -54,7 +76,8 @@ def test_only_two_getter_operands_change_whole_source_and_ast():
         assert new.args[0].value == EXPECTED_PATH
         new.args[0] = copy.deepcopy(old.args[0])
     assert ast.dump(old_tree) == ast.dump(new_tree)
-    # The byte inverse above also pins imports, base, comments and provenance.
+    # Both exact historical versions are pinned. The current #1742 preamble
+    # is verified separately by test_gh1742_niger_plot_inputs_owner.py.
 
 
 @pytest.mark.parametrize('version', ['prior', 'candidate'])

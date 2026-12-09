@@ -31,17 +31,26 @@ i is the EHCVM composite id via niger.i. These rows have
 plot_id='Farm-level'. The own s16a source contributes separate parcel
 use answers and amounts (GH #1696); no s16b payload is moved to a plot.
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library._parcel_operand import attach_wave, capture_wave
-from lsms_library.local_tools import get_dataframe, to_parquet
-from niger import (i as niger_i, _input_maps, _input_labels,
-                   _seed_crop_labels, _unit_labels, _finish_plot_inputs,
-                   _na_exact, ehcvm_parcel_plot_inputs, ehcvm_plot_inputs_with_parcels)
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
+
+# Bind the country helper named by this Wave's cache key (ledger GH #1742).
+_country = get_formatting_functions(
+    Path(__file__).absolute().parents[2] / '_' / 'niger.py', 'niger')
+niger_i = _country['i']
+_input_maps = _country['_input_maps']
+_input_labels = _country['_input_labels']
+_seed_crop_labels = _country['_seed_crop_labels']
+_unit_labels = _country['_unit_labels']
+_finish_plot_inputs = _country['_finish_plot_inputs']
+_na_exact = _country['_na_exact']
+ehcvm_parcel_plot_inputs = _country['ehcvm_parcel_plot_inputs']
+ehcvm_plot_inputs_with_parcels = _country['ehcvm_plot_inputs_with_parcels']
 
 # "Don't know" code of s16bq03a, unlabelled in the .dta (GH #865): 9999 on
 # exactly one applied Organic manure row with no unit (see CONTENTS).

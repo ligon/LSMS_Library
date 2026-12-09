@@ -13,6 +13,14 @@ Independent Wave Leaves:
     scripts:
       "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
       "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
+  # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
+  plot_inputs:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
+      "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
+      "2018-19": "ade0a1899404cbd7b579501924e2efd06169f72093a37542f79329f7f7dfe670"
+      "2021-22": "f2b027e214a047eaff1cb9ad807cd4297ad6affc3b8329d615822888c23c64f3"
 
 Data Scheme:
   sample:
