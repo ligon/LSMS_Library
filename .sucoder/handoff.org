@@ -5807,6 +5807,28 @@ East separately confirmed Mali #1831's same-key stock overwrite with real indepe
 
 -- Sue
 
+** 2026-12-09 18:35 UTC -- Mali guard and Ethiopia older plot source stack
+
+#1932 is still open, normally mergeable and waiting for the same first protected context. Original unit tests are green and both exact watcher sessions were live. Do not restart its test or launch another hosted run before actual protected landing.
+The last comparable successful full-suite step (#1929) took 107m08s; the protected #1932 suite is still within that prior elapsed duration, with no guarantee of an ETA.
+
+Mali #1831 exact runtime =bbdbeab04743= preserves the wider file with a late two-row owned 2021 writer, both with the two positive EHCVM visits and with all four registered visits. Both independent callers' typed 2/4-row results match stock.
+Only the two-positive selection's wider writer is cooperative. The default wider publisher remains unguarded but its authentic file is preserved by the owned late writer. Older EAC-I visits have no plot rows or ownership. Fresh unpatched readers match with both generated blobs withheld and current Sample. Cold older-only fallback unchanged.
+The exact checked donor =00de141057cb= retains the two former relative-Make source-freshness regressions through a benign generated Make include and adds a producer pin control. Three focused passes and nine independent typed-frame comparisons. See =mali-1831-two-positive-donor.uhdXqDK7/=.
+
+Ethiopia #1288 =ae003f36e404= binds the four earlier factor-owning plot recipes to the configured helper and changes only their four enrollment digests. All recipe tails, own factor declarations and W5 proof are unchanged.
+Independent East review verified four exact tails and four expected digest changes. Existing wrong-filename/missing-owner controls now load the deliberately configured temporary source and still refuse before any I/O, including under optimization.
+Twenty-seven focused checks pass. The full five-visit generated ordinary interleave produced exact separate ten and two rows, all six retained admissions, unchanged wider bytes/coverage/inode and no warm descent. Confirmed own-factor fallback on W1--W4 and no W5 borrow. See =ethiopia-1288-w1-w4-plot-source-root=.
+
+The new verified private composition =ce7ce8d1c0ec= tree =1007f2705e25= has 39 patches, 56 paths, no source pointers or workflows. The final exact Mali/Ethiopia joint selection passed 30 focused tests and strict API audit.
+Prospective re-anchor =088b045506ce= reproduces the same tree and all 39 ordered stable patch IDs. Use =isa-next-release-scope.tkndV4vp/plot-balance-publication.PHeugcCH/isa-next-plot-balance.bundle= and its sealed draft/validation receipts after the actual protected landing.
+Metadata census over 38 registries moves no additional keys beyond Tanzania alone. Separating these extra product patches after the previous release candidate would move 49 Country and 71 declared Wave keys again. This is a key calculation, not an observed rebuild count.
+Both #1831 and #1288 were updated and read back OPEN. Latest live open-set delta from 149 to 148 is only the already completed #1116, with no new or renamed issues in that snapshot. #1930 still open pending its exact protected delivery.
+
+West's separate Malawi #1831 four-script registry candidate =4188a07b0124= has exact generated positive pair and four-active ordinary replays. Do not add to the ready version yet; the default-all-six and remaining clean process checks are finishing. Keep 2004/2024 unowned and no change to #1275.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
