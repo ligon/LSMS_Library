@@ -84,3 +84,12 @@ repeat. A caller elevating only the repeat diagnostic got nominal FX without
 the selected producer ever running. Reuse the existing miss/quiet/changed-gen
 rules. Keep the same exact auxiliary selections repeat-detectable, without
 mixing them into direct Country history or changing publisher or Date policy.
+
+The precise auxiliary attempt is completed only after an actual successful
+Country return. A healthy exact selection can intentionally preserve the
+incumbent, so a later request across strictness modes is not a failed rebuild.
+An exception does not complete the attempt and the real exact selected retry
+still warns. Exact parent fails the first-miss and true-retry controls. The
+interim selection partition alone fails the healthy opposite-mode retry.
+Final 57 source-free tests pass (two native-marked deselected), including the
+existing direct-Country warning cases and all three new generated controls.
