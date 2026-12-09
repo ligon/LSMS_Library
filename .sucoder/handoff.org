@@ -5944,6 +5944,20 @@ East owns a Mali #1696 decision preflight against existing generated proof and a
 
 -- Sue
 
+** 2026-12-09 19:32 UTC -- ESS3 private assembly, older Niger cover proof, and Mali rate fork
+
+Previous turn made concrete progress by verifying #1932 Windows, updating #1710/#1742 and securing independent review. #1933 exact first unit =148589926520= and protected =148590002331= are still in progress. Protected full suite started 19:24:43 UTC. Continue the same two observer sessions. No hosted code, gate or reference updates.
+
+The private ESS3 optional decoder fallback is exact =3d75fb27861dc717145e8b243fb0d69a876d3e28= tree =64c9c761facf774b785e9cba5230306a5cf491c5=. West's mocked regression fails on the previous tip and passes with all 14 focused cases on the child; no malformed sample was constructed. Root independently restored both bundles and passed all 19 exact focused and adjacent tests, including ordinary names-only, assumed-fresh and same-open controls. Portable combined =issue-1742-ess3-final-assembly.iGbXsYj5/= retains all seven commits. Its local re-anchor to exact hosted synthetic =9514be4b= preserves ordered stable patch IDs and full tree. No PR or new CI. A separate compatible broad key transition and actual landing still matter. #1742 remains open.
+
+Source-only census =issue-1045-actual-date-route-census.kTumMkKE/= finds 40/46 registered logical ISA visits with a matching per-wave interview-date declaration across 32 physical folders, unchanged on #1933. The six unmatched are Burkina 2014, Ethiopia 2011--12/2013--14/2015--16, and Niger 2011--12/2014--15. No runtime table was built in this census.
+For Niger, public World Bank metadata names the own household roles, and four exact tracked local cover addresses all matched expected full content digests. Private =issue-1045-niger-historical-cover-metadata.hvwgULeP/= has physical headers and counts only. 2011--12 uses separate byte triplets with year 11 and matched 3,968 =hid= in each passage. 2014--15 uses compact int32 dates, with 2,142 complete second-visit household triplets all present in first visit and 1,475 first-only. The candidate Gregorian interpretation finds one unparseable 2014--15 second-visit operand and three valid 2014 dates per endpoint; these counts do not identify the same rows. Earlier-than-start end dates exist in all four covers. No swap, year override, gap filling, source substitution or product code was done.
+Updated and read #1045 back OPEN with precisely these aggregates and scope. West now owns the Niger visit/numeraire interaction review, East the three earlier Ethiopia date-source declarations with official metadata only.
+
+East's sealed =mali-1696-1933-proof.SQqkUNTb/= demonstrates 2021 Mali V2 parcel evidence surviving ordinary wider Country and fresh source-free Country/Feature reads on exact #1933, including refusal with same visible keys and a different invented object. Existing legacy default still gives no rate for the example and explicit literal rates are unchanged. This started from independently fixture-stamped Wave files, not a positive owned Make publisher exercise. Exact #1696 OPEN readback =issue-1696-mali-warm-v2.5qojjdK6/=. Requested the maintainer's choice between verified opt-in and guarded default; no route or numerator decision presumed. The #1931 offline decision is still separate. Neither holds the existing #1933 checks.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
