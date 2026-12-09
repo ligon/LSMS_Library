@@ -11,11 +11,20 @@ WHO-2006 reference-population transforms, computed at query time).
 The wave id is the parent folder name; the source file and column map come
 from uganda.ANTHRO_FILES / uganda.ANTHRO_COLMAPS.
 """
+import importlib.util
 import os
-import sys
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from uganda import anthropometry_for_wave, ANTHRO_COLMAPS, ANTHRO_FILES
+from pathlib import Path
+
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# Read the configured country helper already named by the Wave key (#1288).
+_spec = importlib.util.spec_from_file_location(
+    'uganda', Path(__file__).absolute().parents[2] / '_' / 'uganda.py')
+_uganda = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _uganda)
+anthropometry_for_wave = _uganda.anthropometry_for_wave
+ANTHRO_COLMAPS = _uganda.ANTHRO_COLMAPS
+ANTHRO_FILES = _uganda.ANTHRO_FILES
 
 t = os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 colmap = ANTHRO_COLMAPS[t]
