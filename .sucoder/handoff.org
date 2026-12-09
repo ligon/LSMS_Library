@@ -6030,6 +6030,18 @@ Uganda #1931 one-wave private positive pilot =uganda-1931-2015-paired-positive.c
 
 -- Sue
 
+** 2026-12-09 20:17 UTC -- actual Mali returned pair, all four derived-route controls, Uganda independent review
+
+#1933 remains exact and OPEN. Original unit =148589926520= is successful; original protected =148590002331= is still in its full test-suite step. Both dedicated sessions stay active. No PR update, retry or merge, and the certified next triple remains private.
+
+West sealed =mali-1696-input-v2-returned-pair.CQjs9TFe/= on exact #1933. The ordinary unowned Mali 2021--22 input Wave actually ran one relative Make build and emitted literal V2. Subsequent scoped Country reissued it once through the same leaf, kept the V2/witnessed walk/returned grain, and served 55,211 rows (42,795 parcel, 12,416 Farm-level). A fresh warm scoped read kept the same file without a command or rewrite. The verified private sources remained present for this pairing, unlike the earlier area-only source-withheld test. Actual selected owned area and the stock pair checker report checked, 6,602 admitted keys, 36 invalid area, and no repeated input or area keys. No older inputs, generic compiler, rate, default, survey row export, or acquisition. Exact #1696 OPEN readback =issue-1696-mali-native-returned-pair.oAxQVcc9/=. West is identifying or counting only stock pre-rate usable-mass evidence, if it can be isolated on those exact warm outputs without rereading native inputs or choosing policy.
+
+Root's exact protected =1d549043041da= audit =isa-1281-exact-derived-matrix.IMXubAdB/= covers all four registered ordinary derived routes in both late-only and mixed-wave calls. A malformed declared source raises =DeclaredWaveConfigError= chained to =KeyError= in Country. Pooled Feature warns once for the failed country and returns the exact healthy Ethiopia control, with no partial failing-country publication. =food_expenditures(basis='total')=, =food_prices= and =food_quantities= all leave the available matching legacy file untouched and unread. The roster-derived case has no seeded legacy competitor. Those are eight controlled routes, not a corpus, configured-stage, explicit Make or pre-#1599 attribution claim. Independently confirmed the four Nigeria W1 education wording hunks from =cdba4aa0= reverse-check on protected without applying and the delivery parent =aadffdfd= is in #1928. The #1281 tracker was reconciled and read back OPEN in =tracker/= of the same record. No second doc PR is needed.
+
+Independent static reviewer accepts only private Uganda 2015--16 exact =4bd6e566=. The actual Country-descriptor proof and the independent Wave receipt are checked on the same open. Legacy no-write evidence applies to the two ordinary readable hashless files, not arbitrary unparsed or opaque warm artifacts. See =uganda-1931-2015-paired-static-review.8WzhYkNo/=. East sealed the seven other physical owners and all-eight generated test plan in =uganda-1931-all-eight-positive-scope.pQJ3KR83/=. All have the same stock writer envelope. The ordinary tests must distinguish missing receipt from realistic Sample identity alignment in each wave, especially the 2013 string, 2018 normalized numeric and 2019 nested roles. East owns the separate private all-eight positive lane, starting with an actual ordinary generated 2019--20 discriminator. No offline ruling, all-eight transport, or release asserted.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
