@@ -3484,6 +3484,7 @@ _STOCK_EXPLICIT_YAML_WRAPPERS = {
     'cluster_features': Wave.cluster_features,
     'food_acquired': Wave.food_acquired,
 }
+_STOCK_EXPLICIT_YAML_TABLES = frozenset(_STOCK_EXPLICIT_YAML_WRAPPERS)
 _STOCK_EXPLICIT_YAML_GRABBER = Wave.grab_data
 _STOCK_DYNAMIC_YAML_GETATTR = Wave.__getattr__
 _STOCK_WAVE_INPUT_HASH = Wave._input_hash
@@ -3517,7 +3518,7 @@ def _stock_no_cache_yaml_getter(method_name, wave, getter):
             return False
     if wave_type.__getattribute__ is not object.__getattribute__:
         return False
-    if method_name in _STOCK_EXPLICIT_YAML_WRAPPERS:
+    if method_name in _STOCK_EXPLICIT_YAML_TABLES:
         return _stock_explicit_yaml_wrapper(method_name, wave, getter)
     if (wave_type.__getattr__ is not _STOCK_DYNAMIC_YAML_GETATTR or method_name in vars(wave)
             or any(method_name in vars(cls) for cls in wave_type.__mro__)):
@@ -7044,7 +7045,7 @@ class Country:
                     or any(os.getenv(key) for key in (
                         'MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES'))):
                 return frame
-            if method_name not in _STOCK_EXPLICIT_YAML_WRAPPERS:
+            if method_name not in _STOCK_EXPLICIT_YAML_TABLES:
                 for w in waves:
                     if str(w) not in selected_empty:
                         continue

@@ -1,7 +1,6 @@
 """Check whether a late mixed UPD/modern request preserves a wider cache."""
 import json
 import multiprocessing as mp
-import os
 from pathlib import Path
 
 import pytest
@@ -63,7 +62,7 @@ def test_mixed_alias_narrow_request_preserves_owned_wider_file(crop, monkeypatch
         'narrow_trace': trace, 'installed_after': coverage, 'same_bytes': before == after,
     }
     # Store only generated aggregate observations, not private rows.
-    Path(os.environ['TMPDIR'], 'mixed-alias-observation.json').write_text(json.dumps(report, indent=2) + '\n')
+    (crop.scratch / 'mixed-alias-observation.json').write_text(json.dumps(report, indent=2) + '\n')
     assert coverage == ALL and before == after, report
     assert wide['writers'] == [(key, ALL, True)]
     assert trace['writers'] == [[key, short, True]]

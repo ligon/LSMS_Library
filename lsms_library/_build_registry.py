@@ -432,7 +432,11 @@ _EXCLUDED_CONSTANTS = frozenset(
      # GH #1045: the build-time date-parse log, same argument.
      "_DATETIME_LEDGER",
      # GH #675: process-local logs / memos, same argument.
-     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES"})
+     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES",
+     # #1742: these values are identity sentinels. The separately
+     # versioned membership set and per-table producer roots describe
+     # the guard and its actual build inputs.
+     "_STOCK_EXPLICIT_YAML_WRAPPERS"})
 
 
 def _is_build_callable(obj) -> bool:

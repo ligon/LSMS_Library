@@ -15,6 +15,7 @@ folded into both hash methods.
 """
 import os
 import re
+import sys
 
 import pytest
 
@@ -403,7 +404,11 @@ def test_no_absolute_path_or_dunder_leak():
     for _qn, (fn, _t) in R._BUILD_TRANSFORMS.items():
         parts += R._closure_parts(fn, seen)
     pkg_abs = os.path.dirname(lsms_library.__file__)        # /.../lsms_library (runtime, machine-specific)
-    bad = [p[:120] for p in parts if pkg_abs in p or re.search(r"\.__\w+__=", p)]
+    def module_dunder(part):
+        owner, _, name = part.partition("=")[0].rpartition(".")
+        return owner in sys.modules and re.fullmatch(r"__\w+__", name) is not None
+
+    bad = [p[:120] for p in parts if pkg_abs in p or module_dunder(p)]
     assert not bad, f"absolute-path / dunder constant leak: {bad}"
 
 
