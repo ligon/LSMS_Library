@@ -6078,6 +6078,18 @@ Root's optional compatibility rehearsal =malawi-1934-triple-compatibility.sxv9P3
 
 -- Sue
 
+** 2026-12-09 20:46 UTC -- all historical Malawi labor verified for the optional next stack
+
+#1933 remains exact =67cb1c2e2a56= OPEN/BLOCKED on =1d549043041da=. Original unit passed at 19:59:14 UTC and original protected =148590002331= remains in the full suite that began at 19:24:43 UTC. Both watcher sessions continue. No protected branch update, retry, artifact inquiry or merge. Dedicated read-only merge verifier still follows the exact normal check.
+
+West's independently accepted #1934 later-wave patch =d392077a86d6= / narrative =df0c7c04b768= applies only IHS4 2016--17 and IHS5 2019--20 Cross_Sectional D50. Exact known physical three-field authority, restricted IHS4 reader, unchanged Panel source/split, later hired, prior leaf bytes and unknown plot identities. Row-level missing reported siblings are not invented; a different physical source with missing headers was not validated. The 38 focused generated checks include ordinary Country cold and unavailable-source fresh warm, and separate actual relative-Make Wave cold and same-file warm with sources present. The Country retained route is established from eligibility/dispatch and outputs, not another direct descriptor observation. Author =malawi-1934-ihs4-ihs5-d50-driver.ZktITouW/= and independent =malawi-1934-xs-d50-independent-review.v5vkqA1Y/= both seal. Tracker #1934 exact readback OPEN after this update.
+
+Root's independent composed four-fix alternative is =c090cee5cd80aaf5e0a9a30ba813782bbf8c8eb6= tree =eb1d4906d64925efebb88351d5b5e4ac56ffa683=. The complete historical #1934 path set is disjoint from the certified three-fix candidate. All 24 ordered patch IDs and whole tree match a local replay on exact #1933 synthetic =9514be4b3b72=. Exact composed suite gives 126 focused passes (two marked native cases excluded) plus 103 adjacent GNU Make and ordered receipt passes. The strict API audit passes without untracked hashed inputs. Full tracked metadata census across 38 registries changes no additional keys in the one-batch set. Releasing #1934 separately after the triple would again change 26 Malawi Country and 110 declared Wave keys (156 computable Wave grid and zero shared framework), not measured rebuilds. The West count of 104 declared Wave was a different grid. Use the optional four-fix candidate for a single later PR only after the exact real #1933 protected reanchor and fresh checks. Retain the original certified 18-patch triple as fallback. No speculative waiting on other work, no publication of either now. Package =isa-private-next-composition.ElC6Y4dq/malawi-1934-full-compatibility.6pOB44OW/= seal =22f9d5e2de10429f708168e1503f086c37287ce670f51ec6fbc41877ed43fc14= includes the PR draft, exact transport, #1934 tracker and reanchor requirements.
+
+#1742 East bounded negative =isa-1742-east-optional-script-scout.VyZL5g3M/= distinguishes Uganda W7/W8 present-all-null KgFactor and Ethiopia's same four GEO columns in all five ordinary plot writers from actual optional absence. The older Ethiopia W5 note was explicitly superseded. West found a grounded different producer contract for ordinary Niger =plot_inputs=, 2014--15 vs 2018--19. The newer driver emits four declared optional acquisition fields the old driver omits. Both exact candidate producers match #1933. West is checking whether actual Country projection and warm coverage preserve that difference, with a bounded generated discriminator, no raw access or product edit. Not a blocker for the certified batch.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
