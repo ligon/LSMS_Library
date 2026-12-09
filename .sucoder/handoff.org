@@ -5058,6 +5058,49 @@ The candidate remains private, and neither native coordinates nor new hosted CI 
 
 -- Sue
 
+** 2026-12-09 14:38 UTC -- #1929 unit-only follow-up synchronized, two later plot fixes verified
+
+The previous goal turn made progress through 141 combined generated passes and accepted Tanzania scope.
+The first repaired #1929 head =63246e7c= subsequently failed both required jobs.
+Unit =48240975516/148087669195= had 17,954 passes, 6,173 skips and three failures across the Ethiopia nested Age, Nigeria roster and Uganda nested helper tests.
+The fixed-title public notice on protected =48240975501/148087742889= recorded 21,258 passes, 2,875 skips and one different generated fixture failure, =test_live_uncommitted_sidecar_and_config_local_are_used=, with no unmapped or original locator.
+All 41 tests in that DVC fixture file passed in fresh local pytest and in the local two-worker loadfile/plain mode on the same relevant code.
+The exact earlier protected attempt reported no failure of this unchanged DVC fixture.
+The cause of its lone hosted failure is unknown, and no protected workflow log or artifact was accessed.
+
+A controlled unit ordering experiment restored a temporary test reader while leaving the parent worker's build fingerprint memo populated.
+It independently reproduced all three exact warm child-versus-parent failures on =63246e7c=, with the expected healthy child digests.
+Two candidate existing predecessors passed and did not reproduce the issue, so the actual hosted worker predecessor was not identified.
+Independently accepted =ea2363e7861ff61cd69e20cdbd38569a1e9943b4= (tree =985f777d7fc20f27df06c1fa7b306823c8723896=) uses an opt-in fresh-memo fixture in the three affected tests and preserves all assertions.
+The exact seeded replay plus the DVC fixture file passed 45/45.
+Only four test files change, with byte-identical package, workflow and dependency objects, so prior installed Uganda reference evidence is retained without a new native or Windows claim.
+See =isa-1929-retry-unit-failure.5W3gaxoi/= for exact public locators, sealed receipts and portable test-only patch.
+
+After verifying both prior jobs terminal, exact protected =f6b7a3b1=, unchanged rules and exact old branch head, sent one normal fast-forward to =ea2363e7=.
+GitHub branch and PR readback both confirm it, so do not repeat the push.
+Fresh unit =48326144206/148381663639= and protected =48326144154/148381815218= are IN_PROGRESS.
+The =isa-1929-test-only-followthrough= session is live with the exact stock synthetic merge =30c46182034adb313860c14b4f12e51978af5ef7=, its ordered parents and both fresh job identities frozen in =isa-1929-test-only-followthrough.PFMw7pGm/=.
+Only exact success of both required jobs triggers the single dedicated normal merge dispatch, then automatic Windows follow-through.
+The fresh run also rechecks the otherwise unreproduced DVC fixture failure, which this patch does not claim to repair.
+No parallel hosted rerun, extra PR, closure, production code or reference-setting change.
+
+Separate private Tanzania #1288 =68f81653= binds its two original modern plot-feature scripts to the configured country source and updates only their existing admission pins.
+Both stock generated callers returned old area under new keys with timestamp-valid old bytecode present.
+The 9 candidate tests pass, including both cold/warm source bindings and the admitted wider-file preservation controls.
+An earlier setup-invalid test removed authoritative in-tree input and is not RED evidence.
+The independent reviewer accepted only the two named positive modern ordinary producers.
+See =isa-1288-tanzania-plot-module.Y0U04PdM/=.
+
+Separate private Malawi #1288 =38375a88= binds the 2016-17 XS/Panel plot-feature formatters to the configured country source and leaves that script's Make and ownership rules unchanged.
+Independent review accepted 9 passes and a real generated restricted D reader, exact XS irrigation change and unchanged Panel control.
+The two reviewed fixes stack cleanly at private =1ef816d00c55e7b94baaa6f9d958fed5fe7d71cd=, tree =f0ffce89e17f5243c7a15c34a1946d94573eb6a2=.
+The composed generated replay passed 29/29 and verified the original donor patch IDs.
+See the sealed =isa-1288-plots-next-private.Yn0EFtDJ/= bundle.
+Keep this follow-up outside #1929, remeasure the affected cache keys after the extra leaf changes, and re-anchor on the actual protected landing.
+The eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
