@@ -6449,6 +6449,17 @@ rows, identifiers, eligibility, quantities, costs, units or scientific defaults.
 No actual source/API/build parity or whole-GH1288 closure follows from the
 source-only controls; see =.coder/ledger/1288-malawi-source-literals.md=.
 
+* 2026-12-09 -- IHS3 cross-sectional plot labor branches (GH #1934)
+
+The 2010-11 IHS3 Full_Sample Module D questionnaire (catalog 1003, PDF pp. 17-19) routes =D45= Yes (=1=) to combined hired labor =D46= and codes No (=2=) for the split =D47/D48= route.
+A separate =D49= Yes (=1=) routes exchange/free labor to =D50=, whereas No (=2=) uses the split =D52/D54= fields.
+The =D50= heading and data labels say all activities, but the printed question body says non-harvest.
+The driver keeps reported exchange/free days without claiming a complete activity total.
+It uses the combined own-wave report only on its affirmative flag without a prior nonzero split-day report or a split cash wage.
+The earlier source-discovery entry did not change selection and did not test completeness of these branches.
+The =unknown_plot= observation identity and the later-wave split contracts are unchanged.
+See =.coder/ledger/1275-malawi-ihs3-labor-branch.md=.
+
 * 2026-12-07 -- 2016-17 restricted Module D declaration (GH #1288 / #1275)
 
 The 2016-17 =plot_inputs= driver declares its cross-sectional Module D path relative to the driver, so both Wave hashing and strict Country Make reach its tracked sidecar.
