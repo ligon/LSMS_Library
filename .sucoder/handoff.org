@@ -6018,6 +6018,18 @@ West's exact Mali #1696 source map identifies the 2021 area leaf as owned and in
 
 -- Sue
 
+** 2026-12-09 20:11 UTC -- actual Mali area receipt and Uganda positive pair; three scope reconciliations
+
+#1933's original unit remains success and original protected =48384156128/148590002331= is still in the full test suite on exact =67cb1c2e2a56= and protected base =1d549043041da=. Same watcher and dedicated verifier, no restart or move. Combined private =9dcc5ace044b= now has a single =CERTIFICATION-SHA256SUMS= in =paired-with-malawi.DTOd1jnD/=. It includes the exact protected-reanchor requirements, 176 focused generated checks, strict API audit and complete metadata comparison. Keep it private until actual #1933 lands and its landed tree is confirmed.
+
+Fresh ordinary GitHub inventory =isa-dec09-current-disposition.o3jB6Nto/= sees 147 open repo issues, down one solely from verified #1930 closure, and no new issue relative to the earlier sealed 148. #1933 is the only open PR. Root updated and read back #1134 and #1136 OPEN in =isa-sampling-trackers-already-landed.QlJy4fPE/=: delivered #1856's two Niger population files and #1885's singleton-roster defect (#1785 CLOSED/COMPLETED) are actual protected ancestors, not active work. The staged structural-tag and scoped sampling-diagnostic designs remain separate.
+
+Mali #1696 =mali-1696-owned-v2-cache-positive.JdwWAhd8/= seals the actual, exact #1933 ordinary owned area route on the ten verified project L1 roles. The 2021 S16A child emitted the literal V2 source receipt, and the ordinary selected Country output served 6,638 unique parcels (6,602 positive finite hectares, 36 missing) with complete Sample links. Actual wider Country served 13,961 unique parcels, kept 2018 V1 and 2021 V2, and fresh source-withheld singleton Feature and scoped Country retained the receipts and unchanged managed artifact identities. No S16B or rates were used in this proof. Sealed #1696 OPEN readback =issue-1696-mali-owned-area-native.3s6mtslr/=. West now owns a separate bounded ordinary 2021 input-side check with only exact project S16A/S16B and required Sample roles. Keep stock registered source text intact, no generic compiler launch or wider inputs. Prefer actual direct Wave then scoped Country from the genuine Wave. No rates or default, newly acquired data, hosted change, or raw record export.
+
+Uganda #1931 one-wave private positive pilot =uganda-1931-2015-paired-positive.c5yi7R72/= is complete. Executable =4bd6e56603a225a9b0f417b8b6ff618df11343ec= tree =e807bbcf2d6d168e021890adfad5f81e857bd3af=; final test and ledger tip =de9237502fe8941f8a739f83fd0d2647922986ea=. Four generated controls pass. Country retains its own same-open physical proof and separate Wave generation; same-root public standalone is warm without Make or writes; independent cold standalone uses ordinary relative Make; two genuine stock hashless files still serve as legacy without stamping. Stock failed both new Wave proof assertions. Only the 2015 leaf and its one enrollment map value change alongside shared Country code. Sampled scope moves 44 framework, 31 Country, 179 declared Wave and 236 grid keys. No fingerprint exclusions, full-corpus or actual rebuild measurement. Keep private and separate from ready triple; remaining offline choice, all-eight co-admission, broader compatibility and eventual protected run are unresolved. Exact #1931 OPEN tracker packet =issue-1931-uganda-2015-positive-pilot.Teq3JQLd/=.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
