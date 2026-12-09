@@ -6316,21 +6316,29 @@ class Country:
         reason = miss_reason or "unknown"
         if reason.startswith("LSMS_NO_CACHE"):
             return  # requested, and expected on every call
-        key = (self.name, method_name)
         now = frozenset(str(w) for w in build_waves)
+        available = []
         try:
-            expected = self._table_cache_hash(method_name, list(self.waves))
+            available = list(self.waves)
+            expected = self._table_cache_hash(method_name, available)
         except Exception:  # never let the signal break a build
             expected = None
+        # An auxiliary Date subset does not grow the ordinary coverage union.
+        # Compare only actual rebuilds of this same selection, not an earlier
+        # direct Country or disjoint Date request. Full builds, including the
+        # managed Make reporter, keep the ordinary history.
+        exact_date = (method_name == "interview_date"
+                      and _CONVERSION_DATE_LOOKUP.get() is self
+                      and now < frozenset(map(str, available)))
+        key = (self.name, method_name, now if exact_date else None)
         prev_hash, prev = _REBUILD_HISTORY.get(key, (None, None))
         if prev is not None and prev_hash != expected:
             prev = None  # inputs changed since: a new build, not a repeat
         _REBUILD_HISTORY[key] = (expected, now if prev is None else (prev | now))
         waves_txt = f"{len(now)} wave(s) ({', '.join(sorted(now))})"
         if prev is not None and not now > prev:
-            # Coverage did not grow (GH #891 makes legitimate re-builds of a
-            # growing request union strictly larger), so the last rebuild did
-            # not stick.
+            # The same auxiliary selection missed again, or the ordinary
+            # coverage union did not grow (#891): the last rebuild did not stick.
             msg = (f"{self.name}/{method_name} is being rebuilt from source "
                    f"AGAIN in this process ({reason}); the previous rebuild "
                    f"covered the same waves with the same inputs, so its parquet "
@@ -12789,8 +12797,9 @@ class CacheRebuildWarning(UserWarning):
     - ``STALE`` (hash differs, or a hashless parquet, GH #809), ``coverage``
       and ``read-error`` warn, naming the reason;
     - a **repeat** warns whatever the reason: the same ``(country, table)``
-      rebuilt again in this process without its wave coverage growing, so the
-      previous rebuild's parquet was not written or is not being read back --
+      rebuilt again in this process without its wave coverage growing (or
+      the same exact auxiliary Date subset missed again), so the previous
+      rebuild's parquet was not written or is not being read back --
       the "re-aggregates on every call" symptom #920 was filed for.  A
       rebuild after the table's INPUTS changed (a config edit mid-session:
       the expected hash moved) is not a repeat; it is graded by its reason.
@@ -12810,10 +12819,11 @@ class CacheRebuildWarning(UserWarning):
         self.waves = waves
 
 
-# (country, table) -> (expected input hash, union of wave sets rebuilt) in
-# this process (GH #920(a) repeat detector).  Process-local by design: a
-# fresh process reading a parquet the last one wrote is the cache working.
-_REBUILD_HISTORY: dict[tuple[str, str], tuple[str | None, frozenset[str]]] = {}
+# (country, table, exact auxiliary Date selection or None) ->
+# (expected input hash, union of wave sets rebuilt). Process-local by design:
+# a fresh process reading a parquet the last one wrote is the cache working.
+_REBUILD_HISTORY: dict[tuple[str, str, frozenset[str] | None],
+                       tuple[str | None, frozenset[str]]] = {}
 
 # Miss reasons that are expected and stay quiet (prefix match).
 _QUIET_REBUILD_REASONS = ("no parquet", "LSMS_NO_CACHE")

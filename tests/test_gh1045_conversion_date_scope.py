@@ -320,3 +320,69 @@ def test_no_household_or_no_date_uses_nominal_without_unrelated_query(actor, mon
     assert factory_calls == []
     assert fx(frame(LAST)) == pytest.approx(scaled(2021))
     assert factory_calls == ['Niger'] and calls == []
+
+
+def test_first_disjoint_date_miss_warns_without_triggering_nominal_fallback(actor, monkeypatch):
+    import lsms_library.country as country_mod
+
+    monkeypatch.setattr(country_mod, '_REBUILD_HISTORY', {})
+    _, calls, niger = actor
+    current_declarations(niger)
+    c = Country('Niger', preload_panel_ids=False)
+    assert len(c.interview_date(waves=[MODERN])) == 1
+    target = paths.data_root('Niger') / 'var' / 'interview_date.parquet'
+    before = target.stat().st_ino, target.read_bytes()
+    assert local_tools.read_parquet_cache_waves(target) == [MODERN]
+    calls.clear()
+
+    with warnings.catch_warnings(record=True) as logged:
+        warnings.simplefilter('always')
+        warnings.filterwarnings('error', category=country_mod.CacheRebuildWarning,
+                                message=r'^Niger/interview_date is being rebuilt from source AGAIN')
+        first = fx(frame(LAST))
+        memoized = fx(frame(LAST))
+
+    assert first == memoized == pytest.approx(scaled(2022))
+    assert calls == [LAST]
+    rebuilt, = [w.message for w in logged
+                if isinstance(w.message, country_mod.CacheRebuildWarning)
+                and w.message.table == 'interview_date']
+    assert rebuilt.reason.startswith('coverage:') and rebuilt.waves == (LAST,)
+    assert not any('falling back to wave-nominal dates' in str(w.message) for w in logged)
+    assert (target.stat().st_ino, target.read_bytes()) == before
+    assert local_tools.read_parquet_cache_waves(target) == [MODERN]
+
+
+def test_actual_repeat_of_a_failed_selected_date_scope_still_warns(actor, monkeypatch):
+    import lsms_library.country as country_mod
+
+    monkeypatch.setattr(country_mod, '_REBUILD_HISTORY', {})
+    condition, calls, niger = actor
+    current_declarations(niger)
+    c = Country('Niger', preload_panel_ids=False)
+    assert len(c.interview_date(waves=[LAST])) == 1
+    target = paths.data_root('Niger') / 'var' / 'interview_date.parquet'
+    before = target.stat().st_ino, target.read_bytes()
+    calls.clear()
+    condition['modern'] = 'missing'
+
+    def query():
+        with warnings.catch_warnings(record=True) as logged:
+            warnings.simplefilter('always')
+            assert fx(frame(MODERN)) == pytest.approx(scaled(2018))
+        assert any('falling back to wave-nominal dates' in str(w.message) for w in logged)
+        rebuilt, = [w.message for w in logged
+                    if isinstance(w.message, country_mod.CacheRebuildWarning)
+                    and w.message.table == 'interview_date']
+        assert rebuilt.waves == (MODERN,)
+        return rebuilt.reason
+
+    assert query().startswith('coverage:')
+    assert calls and set(calls) == {MODERN}
+    calls.clear()
+    # Force only the lookup to try its genuine failed producer again.
+    conversion._interview_dates.cache_clear()
+    assert query().startswith('repeat: coverage:')
+    assert calls and set(calls) == {MODERN}
+    assert (target.stat().st_ino, target.read_bytes()) == before
+    assert local_tools.read_parquet_cache_waves(target) == [LAST]
