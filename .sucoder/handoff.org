@@ -5659,6 +5659,36 @@ These are key measurements, not observed rebuilds. The broader #1831 and eight-c
 
 -- Sue
 
+** 2026-12-09 17:37 UTC -- #1932 dedicated gate and independent next-stack checks
+
+#1932 remains open at =16835ad8= on =194b37d9=, with the original unit job green and the original protected job still in the full-suite phase.
+The existing =isa-1932-required-checks= observation is untouched.
+The separate =isa-1932-dedicated-verifier= follows that exact status file without polling GitHub on its own before a terminal event.
+After both original contexts pass, it verifies the live pins, ordinary mergeability, protected base and exact hosted synthetic tree, then attempts one read-only Claude Opus reviewer through =sucoder dispatch=.
+Local dry submit and four driver tests passed. No worker or merge is launched while protection is pending.
+=merge-verifier-1932.cctljiDp/= contains the hosted Git objects, task and receipts in the actual landing packet.
+The operator still has sole merge write ownership. A verifier receipt is not a merge. Use one fresh normal matched-head operation, then verify actual parent order and tree.
+
+Fetched official synthetic =fbe3c78e8cacbdfd2d3823f1fdbd01d6e3f692dd= and verified exact parents and test tree.
+The five Tanzania-only patches reapply there with identical patch IDs and exact tested result tree =6c298abb41ead15755c19ae7b4ae9d705e79f51c=.
+Proof =tanzania-prospective-hosted-rebase.N5onmG0a/=. This rehearsal does not replace re-anchoring to the actual protected merge.
+
+East independently exercised the installed-runtime candidate =18c39821= with real separate local processes and invented inputs.
+The default writer published and the late mixed livestock writer kept the same-key incumbent. Both returned exact cold-reference results.
+A separate warm process, with both L1 blobs withheld, served the same incumbent without subprocess or managed write. Bytes, inode, mtime and six labels stayed intact.
+The warm harness miscalibrations are preserved separately. The successful stock-key warm continuation did not rerun either writer.
+Verified =tanzania-1831-independent-process-publish.D0R8wKQm/= seal =4613cf4164b2c34b4699558e63be85c383623e439f60e83d5a8b7c3c2972351b=.
+
+West reproduced exact nonrelease compatibility tree =3b6735efca8bb2b49a9c7154042f23ccc66f32f8= in both orders, transporting the full held Uganda #1931 opening-owner series and exact Tanzania donor.
+Only =country.py= overlaps and the changes affect distinct symbols. Source proof =isa-1831-1931-composition-review.6tI2GlH3/=.
+Root measured the exact conditional tree over 38 registries. It moves the same set of 45 shared fingerprints, 559 Country and 1457 declared Wave keys as the Tanzania-only release.
+The Uganda increment would change those keys again if released separately; that is not an observed rebuild.
+Three selected generated Tanzania publication and Uganda malformed-Stage cases passed on the conditional tree.
+Receipts =tanzania-mixed-candidate-key-census.RgjjlWZB/COMPATIBILITY-SHA256SUMS= and =conditional-composition-generated-smoke.rqypMtdX/=.
+No Uganda offline/default decision or inclusion is implied. Tanzania-only remains independently releaseable after #1932.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
