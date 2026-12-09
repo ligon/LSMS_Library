@@ -224,6 +224,7 @@ def launch(config, root, payloads, mode, stage):
     for key in ('LSMS_NO_CACHE', 'LSMS_ALLOW_INTREE_SOURCES', 'LSMS_DATA_ROOT', 'VAR_DIR',
                 'MAKEFLAGS', 'MAKEFILES', 'GNUMAKEFLAGS', 'MFLAGS', 'PYTHONPYCACHEPREFIX'):
         env.pop(key, None)
+    env['MAKEFILES'] = str(config / '_/generated-1288.mk')
     subprocess.run([sys.executable, '-B', __file__, mode, stage],
                    cwd=PACKAGE.parent, env=env, check=True, timeout=75)
     assert not list(config.rglob('*.parquet')) and not list(config.rglob('*.dta'))
