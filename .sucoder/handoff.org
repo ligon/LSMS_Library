@@ -5354,6 +5354,42 @@ Credit that specific crop slice after protected landing; keep historical cache a
 
 -- Sue
 
+** 2026-12-09 15:56 UTC -- staged and verified the next release train
+
+The previous turn made progress by independently reproducing and filing #1931 and proving the distinct #1281 crop controls.
+#1929 =ea2363e7= is still OPEN with green public units, protected =148381815218= in its full suite, and one live dedicated merge watcher.
+No additional hosted workflow or ref publication this turn.
+
+The exact 22-patch runtime candidate =08b49288= completed all 349 focused tests across 29 modules with no failures, errors, or skips.
+The original 348 test identities are all present plus the single seven-Wave generated regression.
+Strict API audit also passed. See =isa-next-uganda-all-plot-release.OyRrKpyk/FINAL-RESULT.json= and =FINAL-SHA256SUMS=.
+
+West identified an actionable independent Burkina historical-note correction.
+The exact #1895 MERGED file list shows 53 Panel declarations moved into =Data/Panel/= and no =Data/Cross_Section/= sidecar edits.
+The actual #1928 protected tree keeps 53 Panel and three Cross_Section declarations and clarifies source provenance rather than delivering the separate 6277 archive.
+The one nearby dated =CONTENTS.org= note preserves the earlier checkpoint and links to SOURCE.org.
+Org parsing and the relative link passed; all 205 Country, 788 declared Wave and 40 measured framework-key maps are byte-identical to the runtime parent.
+The immutable policy classified the note-only local pair as reviewed narrative.
+See =isa-burkina-panel-history-note.ksqgDPaR/=.
+
+Preferred next release candidate is now private =5021eea9f309827ee0bf31b7ce6c3b5582d2e257=, tree =d3b5e93381b4ac446cbf7002dc76e2a02f8c5cc0=.
+It has the 22 tested runtime patches plus that one dated note, still 47 paths and the same affected cache-key cohort.
+Its strict API audit passed and the local full-train trusted classifier correctly selects full.
+Independent reconstruction from the portable 23-patch mbox reproduced the exact tree and all patch IDs.
+See =isa-next-23patch-publication-candidate.4YNKszA0/=, =REPLAY-SHA256SUMS= and =POST-1929.md=.
+The anchor is still #1929's synthetic =30c4618=; do not publish before verifying the actual protected landing.
+
+Fresh GitHub census =isa-eight-country-live-dec09.4XXIDu63/= finds only #1930 and #1931 added to the open list since the prior checked scope snapshot.
+There are 149 repository-wide open issues and 61 of 63 seeded scopes open, not 61 proved actionable defects or a completeness claim.
+West confirmed that exact Burkina 6277 acquisition, Mali 2021--22 community fielding and the Niger #1927/source decisions remain separate.
+
+#1931 is out of this train.
+The producer prototype passes scoped generated controls, but the attempted direct-only call-origin gate moves shared fingerprints through Wave.__getattr__.
+East is checking the existing excluded same-open gates on the exact stock owner as a separate viable route; preserve scoped Country-origin publication and no-cache behavior and make no global exclusion.
+The offline cache behavior question stays open, independent of both staged releases.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
