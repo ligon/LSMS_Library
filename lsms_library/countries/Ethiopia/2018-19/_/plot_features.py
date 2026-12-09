@@ -13,7 +13,15 @@ import sys
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import plot_features_for_wave
+from ethiopia import LOCAL_AREA_UNIT_FILE, LOCAL_AREA_UNIT_WAVES, plot_features_for_wave
+
+
+WAVE = '2018-19'
+# The helper computes the factor path, so declare it to the script scanner.
+_LOCAL_AREA_SOURCE = '../Data/ET_local_area_unit_conversion.dta'
+if (WAVE not in LOCAL_AREA_UNIT_WAVES
+        or _LOCAL_AREA_SOURCE != f'../Data/{LOCAL_AREA_UNIT_FILE}'):
+    raise RuntimeError(f'Ethiopia/{WAVE}: local area factor source declaration differs')
 
 
 sect2 = get_dataframe('../Data/sect2_pp_w4.dta', convert_categoricals=False)
@@ -38,7 +46,7 @@ colmap = dict(
 )
 
 geovar = get_dataframe('../Data/ETH_PlotGeovariables_Y4.dta', convert_categoricals=False)
-df = plot_features_for_wave('2018-19', sect2, sect3, colmap, geovar=geovar)
+df = plot_features_for_wave(WAVE, sect2, sect3, colmap, geovar=geovar)
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2018-19"
 assert len(df) > 0, "plot_features 2018-19 produced no rows"

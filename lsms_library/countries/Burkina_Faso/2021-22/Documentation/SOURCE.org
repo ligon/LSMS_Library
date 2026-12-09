@@ -38,3 +38,23 @@ The dated entry above records the original flat layout and its initial readers.
 The 53 existing 6224 sidecars are now declared under =Data/Panel/= without changes to their content or release metadata.
 The same three 6277 sidecars remain under =Data/Cross_Section/= and now also supply =cluster_features= and =interview_date=.
 The relocation does not acquire a new release or add other cross-section files.
+
+* Panel release by content and the current public catalogue (GH #1276)
+
+Keep the 53 existing 6224 Panel sidecars and the held parcel coordinates.
+The held Panel is attributed to version 01 by content and accompanying
+DDI evidence. That is the basis of the
+[[https://github.com/ligon/LSMS_Library/issues/1276#issuecomment-7323199416][December 1 ruling]].
+The v04 identifier above came from a July 2026 catalogue snapshot,
+not a download or byte verification of the older Panel holding.
+See [[../../_/CONTENTS.org::*2026-11-04 -- what the World Bank states about 6224's versions; the held release is v01 by content (GH #1276)][the content and version reconciliation]].
+The complete original v01 archive was not independently available for
+an archive-wide comparison. The existing machine provenance fields
+remain unchanged here.
+
+The [[https://microdata.worldbank.org/catalog/6224][public 6224 Panel record]] now
+identifies v06. The catalogue notes locate the parcel-data update in v03.
+The held parcel coordinates are not the household GPS locations or the
+household weight field available in later versions. Do not substitute those
+fields or refresh the Panel through the current catalogue to obtain the
+separate 6277 Cross_Section v02 release.

@@ -10,13 +10,15 @@ countries.
 import sys
 
 sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library._parcel_operand import attach_wave
+from lsms_library.local_tools import _capture_dvc_l1_stata, get_dataframe, to_parquet
 from mali import plot_features_for_wave
 
 
 # convert_categoricals=False keeps the integer s16a codes that the
 # categorical_mapping.org harmonize_* tables key on.
-src = get_dataframe('../Data/s16a_me_mli2018.dta', convert_categoricals=False)
+with _capture_dvc_l1_stata('../Data/s16a_me_mli2018.dta') as source_receipt:
+    src = get_dataframe('../Data/s16a_me_mli2018.dta', convert_categoricals=False)
 
 colmap = dict(
     grappe        = 'grappe',
@@ -39,5 +41,9 @@ df = plot_features_for_wave('2018-19', src, colmap)
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2018-19"
 assert len(df) > 0, "plot_features 2018-19 produced no rows"
+
+# Area operand only (GH #1696 ledger §§3-5). Old parquets and other
+# routes need not carry a positive receipt.
+attach_wave(df, source_receipt, country='Mali', wave='2018-19', table='plot_features')
 
 to_parquet(df, 'plot_features.parquet')

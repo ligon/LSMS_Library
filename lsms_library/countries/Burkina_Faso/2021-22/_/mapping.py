@@ -302,7 +302,10 @@ def household_roster(df):
     def _age_from_row(x):
         age_raw = x["Age"][0]
         # Pass None for missing/negative direct-age so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
                                    interview_date=x["interview_date"], interview_year=2021)
         # Null out any negative result (e.g. DOB slightly after interview date)

@@ -55,6 +55,98 @@ def restore_labor_reduction(source):
     assert source.count(LABOR_SINGLETON_REDUCER) == 1
     return source.replace(LABOR_SINGLETON_REDUCER, LEGACY_LABOR_REDUCER, 1)
 
+# The independent #1045 crop-month audit lands after the #905 whole-module
+# source oracles. Reverse its exact text only in the historical comparator.
+_MONTH_AUDIT_IMPORT = (
+    'from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime\n'
+)
+_MONTH_AUDIT_EDITS = (
+    (
+        '''def _months_to_int(series, *, wave, module, column):
+    """Audit the numeric end month without adding a calendar date."""
+    # Retain the builder's numeric operand contract: names are not answers
+    # and a fractional code still fails the lossless Int64 cast.
+    m = pd.to_numeric(series, errors='coerce').astype('Int64')
+    if module == '4A' and column == 'ag4a_24_2':
+        # 4A alone records an unfinished harvest as 0, not a malformed month.
+        m = m.mask(m.eq(0))
+    return parse_datetime(
+        m, calendar='gregorian', kind='month', country='Tanzania',
+        table='crop_production', wave=wave, column=column,
+    ).values
+''',
+        '''def _months_to_int(series):
+    """Coerce a survey month column to nullable Int64 in 1..12; 0/blank -> NaN."""
+    m = pd.to_numeric(series, errors='coerce').astype('Int64')
+    return m.where((m >= 1) & (m <= 12), pd.NA)
+''',
+    ),
+    (
+        '''        if df is None:
+            return None
+        month_column = cm['harvest_month']
+        if len(df) == 0:
+            if month_column in df:
+                _record_empty_tanzania_crop_month(df[month_column], t, month_column)
+            return None
+''',
+        '''        if df is None or len(df) == 0:
+            return None
+''',
+    ),
+    (
+        '''        out['harvest_month'] = _months_to_int(
+            df[month_column], wave=t, module=module, column=month_column,
+        ).values
+''',
+        '''        out['harvest_month'] = _months_to_int(df[cm['harvest_month']]).values
+''',
+    ),
+)
+
+
+def _restore_pre_xwalk_clock(source):
+    """Undo only the later Tanzania community/household clock change."""
+    if '_XWALK_START_FORMAT = ' not in source:
+        return source
+    # #1045's clock helpers affect a different table from the #905 reducers.
+    # Identify the two exact added text spans. The historical whole-module
+    # digests in the callers still prove that nothing else was projected out.
+    for start, end, digest, spacer in (
+        ('_XWALK_START_FORMAT = ', 'def _int_code(',
+         '5493bb5b5c541ebaa3420e496f60086297ddf867f9862915b9a0c26f6397ba8d', '\n'),
+        ('def _parse_xwalk_start(', 'def link_community_to_cluster(',
+         '757a39764e96a92257af3538c6a65f1d63b435b0850845dfeeff66567511a692', ''),
+    ):
+        assert source.count(start) == source.count(end) == 1
+        left, right = source.index(start), source.index(end)
+        assert hashlib.sha256(source[left:right].encode('utf-8')).hexdigest() == digest
+        source = source[:left] + spacer + source[right:]
+    for current, previous in (
+        ('from datetime import date\n', ''),
+        ("    h['date'] = _xwalk_household_dates(h['hh_a18'])\n",
+         "    h['date'] = pd.to_datetime(h['hh_a18'], errors='coerce')\n"),
+        ("    cm['date'] = _xwalk_community_dates(cm['cm_start'])\n",
+         "    cm['date'] = pd.to_datetime(cm['cm_start'], errors='coerce')\n"),
+    ):
+        assert source.count(current) == 1
+        source = source.replace(current, previous, 1)
+    return source
+
+
+def restore_pre_month_audit(source):
+    """Restore pre-#1045 historical date context without repinning digests."""
+    source = _restore_pre_xwalk_clock(source)
+    if _MONTH_AUDIT_IMPORT not in source:
+        return source
+    assert source.count(_MONTH_AUDIT_IMPORT) == 1
+    source = source.replace(_MONTH_AUDIT_IMPORT, '', 1)
+    for current, previous in _MONTH_AUDIT_EDITS:
+        assert source.count(current) == 1
+        source = source.replace(current, previous, 1)
+    return source
+
+
 def restore_original_function(source):
     """Restore exact old production text; #905 still checks its whole digest."""
     source = restore_labor_reduction(source)

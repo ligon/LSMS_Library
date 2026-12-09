@@ -710,10 +710,8 @@ After this fix landed (2018-19):
 - =food_acquired()= index level =u=: 44/44 clean (was 37/44).
 - =food_acquired()= index level =j=: 135/135 clean (was 86/135).
 
-The 2021-22 wave was already clean: 34/34 =u= values and 154/154
-=j= values were free of mojibake at extraction time, so its
-=mapping.py= keeps the bare =food_acquired = food_acquired_to_canonical=
-alias.
+The 2021-22 wave was already clean at that measurement (34/34 =u= values and 154/154 =j= values).
+Its current =mapping.py= uses the NSU-weighted reshape and fills missing units, without the 2018-19 mojibake hook.
 
 Cache caveat: anyone with cached parquets predating this commit must
 run =lsms-library cache clear --country Niger= to pick up the fix on
@@ -748,6 +746,15 @@ stem for a differently punctuated label, allowing a stem match which
 otherwise does not occur. This shows a code-path dependency, not a
 measured release match. Do not infer that a raw row is unused from clean
 default output alone.
+
+*Held-release check, 2026-12-07 (GH #926).*
+All 49 retained damaged product keys occur in the registered 2018-19 S07B, on 35,460 of 107,269 source records.
+Deleting those rows removes those exact lookup hits but leaves the product-label projection after the 2018-19 decode unchanged.
+The registered 2021-22 S07B has no product string changed by that decoder, but the country-wide reverse =Original= lookup still selects 29 of the older damaged spellings on its actual preferred product inputs (13,912 positive-consumption source records).
+The same projection selects 34 such spellings in 2018-19 (12,963 positive-consumption source records).
+These are source-record projections, not counts of served rows after reshape and aggregation.
+The older-wave NSU release comparison found no changed factor when those 49 keys or the one key in the invented stem case were omitted.
+Neither result changes the encoding or the supported =Original= display.
 
 * The =u= sentinel: a quantity recorded with no unit (GH #842 / #847)
 
@@ -1477,10 +1484,10 @@ fingerprints, 92 of 2,109 wave hashes (Niger only, all four waves) -- one
 Niger re-warm.  No canonical =data_info.yml= edit was needed: =Derivation=
 was already declared optional for =community_prices= (Nigeria #834).
 
-*Still not done.*  The coverage snapshot =.coder/coverage/latest.csv= still
-grades 2018-19 =absent= until the next =make matrix=.  =food_acquired.u=
-carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join
-household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
+*Coverage checkpoint (2026-12-07).* The =.coder/coverage/latest.csv= snapshot at =881d9bb0d= lists 2018-19 =community_prices= as declared, with 84,444 rows and its existing warnings.
+This supersedes the older =absent= entry and does not establish that a cold S07B label read avoids household observations (GH #1226).
+
+=food_acquired.u= carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
 
 ** CS07's =Quantity= is a WEIGHT, and sometimes in the wrong unit
 
@@ -3191,6 +3198,12 @@ two or more lines of which only ONE is served: the others hold no quantity or mo
 =niger.served_harvest_lines= no longer counts such a line unless it is the crop's only one, so these 19 sit on their row: 2014-15 is 583 sales on a line
 (78,919,660 FCFA) and 498 on Farm-level (34,249,850 FCFA), rows 9,316 -> 9,297.  2021-22 has none, because its lines carry =intercropped=, and does not move.
 
+*2014-15 harvest-start month (GH #1045).* The [[https://microdata.worldbank.org/catalog/2676/variable/F19/V603?name=AS02EQ06A][v02 dictionary]]
+defines =AS02EQ06A= as a whole month from 1 to 12, with 00 for no harvest or not yet begun.
+The unfinished-harvest 99 belongs to the separate, unwired end month =AS02EQ06B=.
+The producer and its sale provenance count only valid start months as line support.
+An invented fractional month exposed the prior range-only check; historical totals above were not re-measured.
+
 * 2026-11-04 -- =shocks= 2018-19: the =s14q04= labels are wrong (GH #1556)
 
 The =.dta= labels (and the DDI, which repeats them) read =d= stock, =e= achat, =f=
@@ -3241,6 +3254,20 @@ unchanged.
 The date used for numeraire conversion is still the lowest dated visit ordinal.
 No fieldwork filter or timezone correction is imposed, and the two ECVMA waves
 continue not to declare this table.
+
+** Niger EHCVM roster: the own visit-1 reference clock (GH #1045)
+
+Both EHCVM rosters take =s00q23a= from their own cover, using the above
+Gregorian ISO grammar and the 2018-19-only =##N/A##= declaration.
+This is internal to =Age=, not a served date or DOB.
+2018-19 still decodes French DOB month words and 2021-22 still reads
+numeric DOB components with dot sentinels for day and year.
+An unavailable clock still invokes the existing nominal-year fallback.
+Invented non-ISO input shows the prior generic inference could compute a
+fractional age while the public clock rejected the same string.
+The roster now reports that parse defect and uses the established fallback.
+This is a generated compatibility check, not evidence of native non-ISO
+clocks or a change in age, household ID, visit, or timezone policy.
 
 
 * 2026-11-06 -- shocks: purchases and food stocks are separate answers
@@ -4475,3 +4502,25 @@ The independently sealed slot census, before native key admission, counts 20,052
 The 2021-22 quantities exclude the 284 unknown manure amounts.
 The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
 The author's tests use invented records and do not establish served counts or native plot linkage.
+
+* 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
+
+The two EHCVM plot builders use the same own S16A member at each wave and the same raw =E_= household and field/parcel spelling.
+The private release receipt nevertheless uses each wave's independent pinned object address.
+An ordinary output from a different address or from another decoder is not proof for that release.
+The two older ECVMA waves, and =Farm-level= rows in either EHCVM wave, cannot acquire the parcel receipt from their siblings.
+The receipt does not certify the later public household identity or change the parcel-rate default.
+
+
+* 2026-12-08 -- EHCVM =working_age= is not the Section 4A eligibility gate (GH #1927)
+
+The existing =people_last7days= flag applies a six-year threshold in both EHCVM Waves.
+It uses reported =s01q04a=, or nominal survey year minus usable =s01q03c=, and stays missing when neither yields age.
+The earlier ECVMA Waves have a separate released age field, =ms01q06a= or =MS01Q06A=.
+Do not read the ECVMA variable citation as an EHCVM field or compare this flag with Section 4A participation as if it reconstructed interview eligibility.
+
+The published EHCVM Section 4A instruments start at age five.
+The documented EHCVM age calculation uses the household's own first-contact date.
+The published 2021 Designer specimen also gates the roster on a household-membership condition.
+Its exact expansion and the release-specific operands remain under review in [[https://github.com/ligon/LSMS_Library/issues/1927][GH #1927]].
+No rows, weights, flags, age logic, or threshold change accompanies this correction.

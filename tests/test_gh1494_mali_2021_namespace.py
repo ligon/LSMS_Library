@@ -172,7 +172,7 @@ def test_14_real_sample_v_join_matches_canonical_keys():
     roster = id_walk(walk_frame(['EHCVM21_A', 'EHCVM21_non']), maps(), state='raw')
     sample = id_walk(pd.DataFrame({'t': ['2021-22'] * 2, 'i': ['EHCVM21_A', 'EHCVM21_non'],
                                    'v': ['v-invented1', 'v-invented2']}).set_index(['t', 'i']), maps(), state='raw')
-    obj = SimpleNamespace(_sample_v_cache=sample[['v']], name='Mali')
+    obj = SimpleNamespace(sample=lambda: sample[['v']], name='Mali')
     out = env['_join_v_from_sample'](obj, roster)
     assert out.index.get_level_values('v').tolist() == ['v-invented1', 'v-invented2']
     assert out.Quantity.tolist() == roster.Quantity.tolist()

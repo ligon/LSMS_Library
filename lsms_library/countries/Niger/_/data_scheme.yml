@@ -496,8 +496,10 @@ Data Scheme:
     #       label rather than the WB's six ind_* dummies (a wide encoding of
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
-    #   working_age -- member is of working age (Age >= 6, the survey
-    #       threshold ms01q06a>=6).
+    #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
+    #       EHCVM uses its own reported roster age or nominal survey year
+    #       minus birth year. This is not the EHCVM Section 4A filter
+    #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;
     # 2014-15 ECVMA2_MS04P1 merged to ECVMA2_MS01P1) carry the FULL schema.

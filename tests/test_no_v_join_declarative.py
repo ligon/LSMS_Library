@@ -139,7 +139,7 @@ def test_finalize_skips_join_for_no_v_table(monkeypatch):
         index=pd.MultiIndex.from_tuples([("h1", "2019"), ("h2", "2019")],
                                         names=["i", "t"]),
     )
-    c._sample_v_cache = sample
+    c.sample = lambda: sample
 
     called = {"n": 0}
     real_join = c._join_v_from_sample

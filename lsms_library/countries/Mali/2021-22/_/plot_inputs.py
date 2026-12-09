@@ -7,6 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (_EHCVM_INORGANIC_SLOTS, _ehcvm_parcel_inputs, _input_labels,
                   ehcvm21_i as household_id, ehcvm_plot_inputs_with_parcels)
@@ -85,9 +86,14 @@ def ehcvm_2021_parcel_inputs(raw):
 def build():
     raw = get_dataframe('../Data/s16b_me_mli2021.dta', convert_categoricals=False)
     household = s16b_plot_inputs_for_wave(raw, '2021-22', household_id=household_id)
-    s16a = get_dataframe('../Data/s16a_me_mli2021.dta', convert_categoricals=False)
+    with capture_wave('../Data/s16a_me_mli2021.dta', country='Mali',
+                      wave='2021-22', table='plot_inputs') as source_evidence:
+        s16a = get_dataframe('../Data/s16a_me_mli2021.dta', convert_categoricals=False)
     parcels = ehcvm_2021_parcel_inputs(s16a)
-    to_parquet(ehcvm_plot_inputs_with_parcels(household, parcels), 'plot_inputs.parquet')
+    frame = ehcvm_plot_inputs_with_parcels(household, parcels)
+    attach_wave(frame, source_evidence, country='Mali',
+                wave='2021-22', table='plot_inputs')
+    to_parquet(frame, 'plot_inputs.parquet')
 
 
 if __name__ == '__main__':

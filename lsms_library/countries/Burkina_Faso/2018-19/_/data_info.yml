@@ -75,7 +75,11 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                calendar: gregorian
+                sentinels: ['##N/A##']
     merge_on:
         - v
         - i

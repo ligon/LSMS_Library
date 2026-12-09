@@ -13,9 +13,9 @@ Phases timed (perf_counter, seconds):
                                 load_dataframe_with_dvc + stage layer.
   4. feature() #2           -- second call in the SAME process.  Measures
                                 Country-instance ancillary caches
-                                (_sample_v_cache, _updated_ids_cache,
-                                _market_lookup_cache_*) plus OS page cache
-                                benefit.  Should be much faster than #1.
+                                (_updated_ids_cache, _market_lookup_cache_*),
+                                warm Sample reads and OS page cache benefit.
+                                Should be much faster than #1.
 
 Output:
   - Human-readable timing table to stdout

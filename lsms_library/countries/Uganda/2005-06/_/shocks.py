@@ -1,30 +1,15 @@
 #!/usr/bin/env python
 from lsms_library.local_tools import to_parquet, get_dataframe
 
-from calendar import month
 from stat import SF_APPEND
 import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np 
-from datetime import datetime
 
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
 df = df[df['h16q5'].notna()] #filter for valid entry 
-
-#general hh dataset 
-date = get_dataframe('../Data/GSEC1.dta')
-
-#filter for hhs who have taken the shock questionnaire 
-date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)] 
-
-
-#calculate shock onset 
-#date['end_date'] = pd.to_datetime(date.rename(columns={'h1bq2c': 'Year', 'h1bq2b': 'month'})[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
-#date = date[["HHID", "end_date"]]
-#date = date[date['end_date'].notna()]
-#df = pd.merge(df, date, on='HHID')
 
 #rename shock labels to match those of other years 
 s = {'drought': 'Drought',

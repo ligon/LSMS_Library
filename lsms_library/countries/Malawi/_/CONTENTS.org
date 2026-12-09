@@ -1,6 +1,29 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
+
+The D, G and H producer keeps the whole IHS6 interview for the shared refresh households and retains distinct IHPS interviews by their current =y5_hhid=.
+The G and H coordinates preserve original within-file positions, not positions after the owner filter.
+Dry-season inputs are not wired.
+
+Both held v01 H files use H07a/b and H10 for the own purchase and H37/H38 for free seed.
+Neither carries the historical Panel H16/H26 purchase or H34-H36 third-source fields.
+H07_1a/b identify payers and H09/H40 are transport, not acquisition value or quantity.
+H can attach to one known G observation of its own native crop and half and also stays in its own Farm-level components, without arbitrary text fields.
+The code 48/49 Other slots and code 50 =Cowpea (Khobwe)= use the existing modern crop names, not text interpretation.
+
+D keeps the enumerator D39d/j total kilograms, never a filled-in total from native b/c or h/i.
+D38 gives the use answer without filtering the type slots, as in the older producer.
+The source records D39f as a separate second application question, so any disagreement with a recorded second slot is a review point, not a new filter.
+Organic and the two agrochemical slots keep the existing gates and native units.
+
+The modern =seed-line-no-payload= replay uses the same owned prefinal assembly as the wave writer.
+It discloses G lines missing all admitted output payload, not every blank planted amount, and does not count omitted IHPS copies.
+A recorded zero, False or attached H answer is payload even without a planted amount.
+Unserved seed observations are not assertions that no seed was used or that the raw line contains no other survey answer.
+Generated controls only are reported in =.coder/ledger/1275-malawi-plot-inputs.md=, with no modern native deletion count.
+
 * 2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)
 
 The 815 IHPS refreshment interviews are the same as their IHS6 cross-sectional counterparts, not 815 new interviews.
@@ -601,21 +624,24 @@ which move from =u='kg'= to the bucket label; nothing else changes.  The wave's
 =food_quantities(units='kgs')= falls from 713,917 to 706,492 kg (-1.04%), and
 earlier waves move by -0.001% to -0.010% through the pooled kg ladder.
 
-*=check_panel_consistency('Malawi')= now FAILS one check.*
-=panel_ids_targets_exist= reports "1948/7634 current-wave targets MISSING
-(26%)": the 1,948 2024-25 panel links have no =household_roster= row, because
-=household_roster= is not wired for 2024-25.  The households exist in =sample=.
-=attrition_monotonic= also warns "(2019-20,2024-25): zero overlap" for the same
-reason.  The report is now 5 pass, 2 warn, 1 fail (development: 7 pass, 1
-warn).  Nothing gates on it; wiring the 2024-25 roster clears both.
+*Historical =check_panel_consistency('Malawi')= result before the 2024-25 roster landed.*
+The food/sample-only release reported 1,948 of 7,634 current-wave panel targets missing from =household_roster= even though the households appeared in =sample=.
+The same release reported zero roster overlap from 2019-20 to 2024-25 (five passes, two warnings and one failure overall).
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] recovered all 1,948 targets and cleared that attrition warning, as recorded for [[https://github.com/ligon/LSMS_Library/pull/1875][PR #1875]].
+The longstanding updated-ID coverage warning is separate and was not cleared.
 
-*Panel-ID guard scope (red team F3).*  =Panel IDs: guard_minted_from= in
-=data_scheme.yml= is read only by =_/panel_ids.py=, which writes the committed
-JSON that both backends serve.  =country.py= is development's, so the guard moves
-no other country's cache hash.  Residual: the Country DataFrame fallback ignores
-=guard_minted_from=, reachable only if the committed JSON is absent.  It would
-then rebuild 2024-25 with plain =update_id= and re-mint the 25 ids the guard
-avoids; =tests/test_malawi_panel_id_guard.py= pins that behaviour.
+*Panel-ID guard scope (red team F3).*  =Panel IDs: guard_minted_from= in =data_scheme.yml= is read only by =_/panel_ids.py=, the offline writer of the committed crosswalk.
+Both runtime backends ordinarily serve the complete committed pair, rather than running that publisher.
+The Country DataFrame fallback uses plain =update_id= instead, as pinned in =tests/test_malawi_panel_id_guard.py=.
+The earlier F3 review reported 25 prevented reissues when assessing the guarded writer, not a count rerun for this note.
+
+*2026-12-08 qualification (#1275).*  On generated covers with the exact hosted code, no resolved =panel_ids= can reach that legacy fallback even when =updated_ids= is still present.
+A later split then reused an earlier ID in the public Sample fixture.
+The opposite partial state, a valid primary with the companion missing, fails instead of rebuilding.
+A selected syntactically corrupt JSON raises =JSONDecodeError=, but a companion not selected by the DataFrame branch is not read.
+Each role first checks its managed JSON before the in-package file, so a custom managed pair can also bypass the committed guard without using the fallback.
+Both files are tracked and no managed JSON override was present in the checked data root.
+This is generated behavior, not an observed native reissue or a new rule for incomplete packages.
 
 *Make.*  The 2024-25 =food_acquired= wave parquet now depends on
 =2024-25/_/food_borrowing.py= and =borrow_dictionaries.json= as well as its
@@ -2746,20 +2772,20 @@ read the per-wave =panel_ids:= blocks in =data_info.yml= (2013-14, 2016-17,
 2019-20) at run time and kept the result only as a cache parquet.
 =panel_ids.py= reads those SAME blocks -- it restates no file or column name
 -- and writes the two JSON files.  Regenerate with =make panel-ids= and review
-the diff.  The blocks stay: they are the one place the wiring is written, and
-=LSMS_BUILD_BACKEND=make= still derives the dicts from them directly.
-/Qualified 2026-11-12 (PR #1604 review): measured at the Country level, both
-the default and the make backend serve the committed JSON; the blocks are read
-directly by the wave-level =Country[w].panel_ids()= and by the no-JSON
-DataFrame fallback, which ignores =guard_minted_from=./
+the diff.
+The blocks stay as the Wave-level wiring read by =Country[w].panel_ids()= and by the legacy Country DataFrame fallback.
+/Qualified 2026-11-12 (PR #1604 review) and 2026-12-08 (GH #1275)./
+At Country level both backends use the same JSON precedence, usually serving the committed pair.
+The fallback requires no resolved primary =panel_ids=, not absence of both JSON files, and does not apply =guard_minted_from=.
 
 Verified against development =9a0ed5f3c= on cold builds: =panel_ids= (5,686
 entries) and =updated_ids= (4,000 / 2,508 / 3,178 for 2013-14 / 2016-17 /
 2019-20) equal entry for entry; =sample()= and =household_roster()= equal
 under =assert_frame_equal= in all five waves; =check_panel_consistency= 7
-pass, 1 warn, 0 fail before and after.  /Since 2026-11-12 (PR #1604) it is 5
-pass, 2 warn, 1 fail: the 1,948 2024-25 links have no =household_roster= row,
-because that table is not wired for 2024-25 (entry at the top of this file)./  One representation change:
+pass, 1 warn, 0 fail before and after.
+The food/sample-only 2024-25 addition subsequently reported five passes, two warnings and one failure because it did not yet include the modern roster.
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] cleared the missing-target failure and the associated 2019-20 to 2024-25 zero-overlap warning.
+One representation change follows.
 =Country('Malawi').panel_ids= is now a plain dict of ="t,i" -> "t0,i0"=
 strings, as for the other nine countries; design B returned a
 =RecursiveDict= keyed by tuples.
@@ -5580,6 +5606,18 @@ households' observations merely because plot identity is missing. Missing-plot
 representation, other #1120/#637 scope and #1228/#1190/#1174/#1278 caveats remain
 separate; this checkpoint does not close the whole backlog.
 
+* IHS4 cross-sectional Module D declaration in plot_features and plot_labor (GH #1288)
+
+Use the wave-relative =../Data/Cross_Sectional/ag_mod_d.dta= binding for
+both drivers, as in =crop_production=, so the Wave hash and strict Country
+Make inventory see the actual DVC pointer.
+The older countries-root-relative literal let the ordinary restricted decode
+work while both build-input scanners looked for a different path.
+Use the existing =read_module_d_columns= exception for the file's unused
+Latin-1 text, retaining the exact columns and the original physical labor
+positions. The labor provenance helper resolves the same tracked source
+identity as before. No new survey values or taxonomy are inferred here.
+
 * 2016 plot_features restricted reader uses held cached bytes (GH #1287)
 
 The source-level fix from #1351 is now reused by =plot_features=: after
@@ -6397,6 +6435,13 @@ rows, identifiers, eligibility, quantities, costs, units or scientific defaults.
 No actual source/API/build parity or whole-GH1288 closure follows from the
 source-only controls; see =.coder/ledger/1288-malawi-source-literals.md=.
 
+* 2026-12-07 -- 2016-17 restricted Module D declaration (GH #1288 / #1275)
+
+The 2016-17 =plot_inputs= driver declares its cross-sectional Module D path relative to the driver, so both Wave hashing and strict Country Make reach its tracked sidecar.
+The former countries-root-relative spelling still read the right resident file outside strict Make, but the private Make source collector rebased it to a nonexistent path.
+The driver now uses the same =read_module_d_columns= helper as =crop_production= with its own unchanged column list.
+The Latin-1 exception remains, and neither the =plot_features= nor the =plot_labor= reader changes.
+
 * 2026-11-09 -- Livestock country-cache ID stage (GH #1288)
 
 The 2026-10-28 entry says the compiler “continues to concatenate raw wave IDs
@@ -6689,3 +6734,23 @@ All 815 refresh dates agree with the corresponding IHS6 dates; the builder check
 One retained IHPS cover row is blank despite the catalogue's valid-character count; it stays undated.
 The existing visit melt serves 14,835 =visit=1= dates, 12,888 IHS6 and 1,947 retained IHPS.
 The sample population and older waves' recorded visit keys are unchanged.
+
+
+* 2026-12-08 -- Modern rainy harvest-end code 13 is not a calendar month (GH #1045)
+
+The held joint IHS6/IHPS agriculture questionnaire (World Bank document 359618, PDF pp. 24 and 57) defines calendar month codes 1 through 12.
+Rainy G12 distinguishes the start and end of harvest. Perennial P06 asks for the last completed production period, or the past 12 months when there is no particular period; its end month is not the rainy harvest-end response.
+The printed =13= among the nearby unit choices is not a calendar code.
+
+Both exact v01 public release dictionaries list a separate, unlabeled numeric =13= in the rainy END field, =ag_g12b=: 2,432 cases in [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1958?name=ag_g12b][IHS6 =ag_mod_g=]] and 346 in [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2044?name=ag_g12b][IHPS =ag_mod_g_24=]].
+These are release-file marginals, not counts of served or retained plots and not respondent-level proof of G07 routing.
+The matching IHS6 [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1942?name=ag_g05a][G planting month]] and [[https://microdata.worldbank.org/catalog/8507/variable/F56/V2591?name=ag_p06c][P production end month]] list only 1--12 and system missing.
+The earlier exact public 2016 and 2019 cross-sectional and 2016 panel end-month cards likewise show only 1--12 and system missing.
+The exact 2019 IHPS v06 card also separately lists 96 unlabeled =a= entries; do not equate those with numeric 13, or carry a modern code rule backwards.
+
+The current crop producer leaves code 13 as missing rather than filling a month or dropping the crop observation.
+Two in-memory generated controls through the exact modern producer preserved that behavior with and without strict-date mode, including a recorded zero quantity and an independent perennial end month. The resulting Parquet carried no calendar report.
+Do not call code 13 a month, a proved sentinel, an unfinished harvest, or a malformed answer from these summaries alone.
+The missing evidence is the deployed G12 endpoint list/routing or an attributable release note for each cut.
+Preserve G/P meanings, harvest and sale quantities, planted-year non-use, and the existing whole-cover ownership.
+No source rows, production cache, or calendar policy changed for this note.

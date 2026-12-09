@@ -29,6 +29,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.ehcvm import served_unit_labels
+from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                        get_categorical_mapping)
 from burkina_faso import (ehcvm_i, ehcvm_s16a_plot_inputs,
@@ -155,6 +156,11 @@ assert dups.empty, (
     f"Burkina_Faso plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
-parcel_source = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
+with capture_wave('../Data/s16a_me_bfa2018.dta', country='Burkina_Faso',
+                  wave='2018-19', table='plot_inputs') as source_evidence:
+    parcel_source = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
 parcels = ehcvm_s16a_plot_inputs(parcel_source, '2018-19')
-to_parquet(ehcvm_plot_inputs_with_parcels(df, parcels), 'plot_inputs.parquet')
+df = ehcvm_plot_inputs_with_parcels(df, parcels)
+attach_wave(df, source_evidence, country='Burkina_Faso',
+            wave='2018-19', table='plot_inputs')
+to_parquet(df, 'plot_inputs.parquet')

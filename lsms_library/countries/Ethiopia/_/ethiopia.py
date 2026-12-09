@@ -1481,10 +1481,39 @@ _ETH_MONTH_TO_GREG = {1: 9, 13: 9, 2: 10, 3: 11, 4: 12, 5: 1, 6: 2,
                       7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8}
 
 
-def _greg_month(series):
-    """Recode the ESS local-calendar month code -> Gregorian month (1-12)."""
-    n = pd.to_numeric(series, errors='coerce').astype('Int64')
-    return n.map(_ETH_MONTH_TO_GREG).astype('Int64')
+def _greg_month(series, *, wave=None):
+    """Recode an ESS local-calendar month, optionally auditing its native code."""
+    codes = pd.to_numeric(series, errors='coerce')
+    if wave is not None:
+        _audit_crop_month(series, codes, wave)
+    # The old lookup remains the serving authority. Neither a fractional
+    # code nor a text label becomes valid because we now report the parse.
+    return codes.map(_ETH_MONTH_TO_GREG).astype('Int64')
+
+
+def _audit_crop_month(raw, codes, wave):
+    from lsms_library.datetime_parse import (
+        _PARTITION, _SUBSETS, _blank, _record_datetime_report, parse_datetime,
+    )
+
+    owner = dict(country='Ethiopia', table='crop_production', column=raw.name,
+                 wave=wave, wave_folder=wave, kind='month', calendar='ethiopian')
+    if raw.empty:
+        # This call has an opened column, not a missing one. The generic
+        # parser returns no report for zero rows, and the existing crop
+        # empty helper is Gregorian-only (ledger #1045, §5).
+        _record_datetime_report({**dict.fromkeys(('n', *_PARTITION, *_SUBSETS), 0),
+                                 'site': 'parse_datetime', **owner})
+        return
+
+    # Do not let the shared parser reinterpret text as a month name. A
+    # present nonnumeric value is unreadable, not a blank or a sentinel.
+    operand = codes.astype('float64')
+    if not pd.api.types.is_numeric_dtype(raw.dtype):
+        unreadable = codes.isna() & ~raw.map(_blank)
+        if unreadable.any():
+            operand = operand.astype(object).mask(unreadable, '<non-numeric month code>')
+    parse_datetime(operand, **owner)
 
 
 # ---------------------------------------------------------------------------
@@ -2480,7 +2509,7 @@ def _report_sect12_sales(t, rep, kept):
 def crop_production_for_wave(t, harvest, planting, sale, colmap,
                              intercrop=None, unit_labels=None,
                              sale_unit_labels=None, sale12=None,
-                             sale12_unit_labels=None):
+                             sale12_unit_labels=None, *, audit_months=False):
     """Build canonical ``crop_production`` for one Ethiopia ESS wave.
 
     Parameters
@@ -2531,6 +2560,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     sale12_unit_labels : pd.Series or None
         The §12 sale-unit column decoded to labels (W3 ``ph_s12q0b``);
         None => KG, the unit W1/W2 Q7 fix in the instrument.
+    audit_months : bool
+        The Wave writer owns the opened month operands and will stamp their
+        reports. Pure assemblers and missing operands do not make receipts.
 
     Returns
     -------
@@ -2597,7 +2629,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         # W1 reports kilograms directly (no unit code).
         out['u'] = 'Kg'
 
-    out['harvest_month'] = (_greg_month(h[c['harvest_month']]).values
+    month_wave = t if audit_months else None
+    out['harvest_month'] = (_greg_month(h[c['harvest_month']], wave=month_wave).values
                             if c.get('harvest_month') and c['harvest_month'] in h.columns
                             else pd.NA)
 
@@ -2639,7 +2672,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         pm = pd.DataFrame({
             'plot_id': p_pid.values,
             '_code':   p_code.values,
-            'planting_month': _greg_month(planting[c['pl_month']]).values,
+            'planting_month': _greg_month(planting[c['pl_month']], wave=month_wave).values,
         }).dropna(subset=['plot_id', '_code']).drop_duplicates(['plot_id', '_code'])
         out = out.merge(pm, on=['plot_id', '_code'], how='left')
     else:

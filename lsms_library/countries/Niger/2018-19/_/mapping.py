@@ -809,8 +809,11 @@ def household_roster(df):
 
     def _age_from_row(x):
         age_raw = x['Age'][0]
-        # 9999 is not a valid age (> 130); treat as missing
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        # Treat 9999 and an overflowing numeric stated age as missing.
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(
             age=age_val,
             d=x['Age'][1],

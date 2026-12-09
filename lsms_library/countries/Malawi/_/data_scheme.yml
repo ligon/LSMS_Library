@@ -6,6 +6,27 @@ Country: Malawi
 Panel IDs:
   guard_minted_from: '2024-25'
 
+# #1831: verified independent ordinary Wave recipes, not the Country compilers.
+# Renew the paired proof if an executable Make line or enrolled script changes.
+Independent Wave Leaves:
+  plot_inputs:
+    completed_absences: [2004-05]
+    make: cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c
+    scripts:
+      2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
+      2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
+      2016-17: 684e90270961ebbf8d497db804019f4cb05d43b9296e844ab84e5410e889c658
+      2019-20: a48c3bf93a3448a525a4b05d2571e6b07fa3f9f416faacda1d82867775b93ec2
+      2024-25: 3b3ebbb79fbff4e2c038220bf4164a6ccfb9ac1ba27e1839b685a0e444ebc475
+  plot_labor:
+    completed_absences: [2004-05, 2024-25]
+    make: cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c
+    scripts:
+      2010-11: 34e9adc830ae3b4b4e470655465bdcf019b725e237381e699350759fae84c7c1
+      2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
+      2016-17: 31dea5c657ae9949e937fb14f88330cb1b673e45403dbeb023964e255c71ada7
+      2019-20: a8cd70fcc4ec2ae835061ec6cc5c0b4251706d1fa6c56b12aad54ec8fdf6d5cb
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -327,10 +348,10 @@ Data Scheme:
     perennial: bool
     materialize: make
   plot_inputs:
-    # input_obs: original G release-row identity across all four waves;
+    # input_obs: original G release-row identity across all five waves;
     # Module D remains unresolved_observation with its existing reducer.
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
-    # for the four IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20);
+    # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
     # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows.
     # Module D (ag_mod_d) -- inorganic fertilizer in two slots (type +
     # applied quantity + unit), organic-fertilizer use/quantity/unit

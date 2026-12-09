@@ -3591,6 +3591,18 @@ reviewer's second reading, so those three rest on this branch's run alone.  The 
 
 Only W4 and W5 declare =interview_date=; W1-W3 have no entry.
 
+** ESS2 (2013-14): roster age and the household-cover interview date (GH #1045)
+
+W2 =household_roster= uses nominal July 1, 2013 for DOB-based =Age= in =2013-14/_/mapping.py=, not a recorded interview date.
+The household module was fielded in February-April 2014 in overall field visit 3.
+In =sect_cover_hh_w2.dta=, =hh_saq13_*= is the first attempt on the household form, not the first field visit or necessarily the date Section 1 was completed.
+The reviewed v03 cover had 5,253 complete valid dates for the first attempt among 5,262 households, with 5,096 in that fieldwork window.
+Changing =Age= requires roster-completion timing or an agreed approximation and fallback.
+Serving a public W2 =interview_date= would make the existing automatic currency-factor lookup use that date instead of nominal January 1 for matched households.
+Review that release choice separately from the choice of an =Age= reference.
+Neither change has been made, and the other waves' date coverage and sources are unchanged.
+See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
+
 ** The placeholder
 
 =##N/A##= is the Survey Solutions export marker for an unrecorded

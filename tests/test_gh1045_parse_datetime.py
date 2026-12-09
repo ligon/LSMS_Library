@@ -467,6 +467,22 @@ class TestScopedTag:
         Otherwise the parquet would depend on code its fingerprint omits."""
         roots = REPO / "lsms_library" / "countries"
         offenders = []
+        internal_specs = {}
+        assert DP._INTERNAL_DATE_OPERANDS == {
+            ("Niger", "2018-19", "household_roster"):
+                ("df_temp", ("s00_me_ner2018.dta",), "interview_date"),
+            ("Niger", "2021-22", "household_roster"):
+                ("df_temp", ("s00_me_ner2021.dta",), "interview_date"),
+            ("Mali", "2018-19", "household_roster"):
+                ("df_cover", ("s00_me_mli2018.dta",), "interview_date"),
+            ("Mali", "2021-22", "household_roster"):
+                ("df_temp", ("s00_me_mli2021.dta",), "interview_date"),
+            ("Burkina_Faso", "2018-19", "household_roster"):
+                ("df_cover", ("s00_me_bfa2018.dta",), "interview_date"),
+            ("Burkina_Faso", "2021-22", "household_roster"):
+                ("df_cover", ("Panel/s00_me_bfa2021.dta",
+                              "Cross_Section/s00_me_bfa2021.dta"), "interview_date"),
+        }
         for p in roots.glob("*/*/_/data_info.yml"):
             try:
                 info = yaml.safe_load(p.read_text()) or {}
@@ -475,12 +491,48 @@ class TestScopedTag:
             for table, block in info.items():
                 if not isinstance(block, dict):
                     continue
-                blocks = [block] + [b for b in (block.get("dfs") or {}).values()
-                                    if isinstance(b, dict)] if isinstance(block.get("dfs"), dict) else [block]
-                for b in blocks:
-                    for col, v in (b.get("myvars") or {}).items():
-                        if DP.is_datetime_spec(v) and table not in CALENDAR_TABLES:
-                            offenders.append(f"{p}:{table}.{col}")
+                # grab_data iterates the names in dfs, then looks up each
+                # named sibling block. An inline mapping is not a producer.
+                blocks = [(None, block)]
+                blocks += [(name, block.get(name)) for name in (block.get("dfs") or ())]
+                for subframe, b in blocks:
+                    if not isinstance(b, dict):
+                        continue
+                    for col, spec in (b.get("myvars") or {}).items():
+                        if not DP.is_datetime_spec(spec) or table in CALENDAR_TABLES:
+                            continue
+                        key = (p.parents[2].name, p.parents[1].name, table)
+                        sources = b.get("file")
+                        if isinstance(sources, str):
+                            files = (sources,)
+                        else:
+                            files = tuple(next(iter(item)) if isinstance(item, dict) else item
+                                          for item in sources or ())
+                        if (DP._INTERNAL_DATE_OPERANDS.get(key) != (subframe, files, col)
+                                or key in internal_specs):
+                            offenders.append(f"{p}:{table}.{subframe}.{col}")
+                            continue
+                        public = info["interview_date"]
+                        # Also compare the per-cover key overrides, not only
+                        # filenames (Burkina's Cross_Section IDs use cs_i).
+                        assert public["file"] == sources
+                        public_var = "Int_t" if key[0] == "Mali" else "int_start"
+                        assert public["myvars"][public_var] == spec
+                        internal_specs[key] = spec
+        scope = ("Niger", "2018-19", "household_roster")
+        common = dict(datetime="s00q23a", calendar="gregorian", format="%Y-%m-%dT%H:%M:%S")
+        assert internal_specs == {
+            scope: dict(common, sentinels=["##N/A##"]),
+            ("Niger", "2021-22", "household_roster"): common,
+            ("Mali", "2018-19", "household_roster"):
+                dict(common, sentinels=["Manquant"], resolution="day"),
+            ("Mali", "2021-22", "household_roster"):
+                dict(common, sentinels=["Manquant"], resolution="day"),
+            ("Burkina_Faso", "2018-19", "household_roster"):
+                dict(common, sentinels=["##N/A##"]),
+            ("Burkina_Faso", "2021-22", "household_roster"):
+                dict(common, sentinels=["##N/A##"]),
+        }
         modules = list(roots.glob("*/_/*.py")) + list(roots.glob("*/*/_/*.py"))
         scoped_helpers = {
             roots / "Malawi/_/_malawi_interview_dates.py":
@@ -490,7 +542,21 @@ class TestScopedTag:
             roots / c / w / "_" / f"{t}.py": ((c, w, t), operands)
             for (c, w, t), operands in DP._INTERNAL_MONTH_OPERANDS.items()
         }
+        crop_fields = ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4")
+        crop_helper = roots / "Tanzania/_/tanzania.py"
+        mali_helper = roots / "Mali/_/eaci_crop_month.py"
+        ethiopia_helper = roots / "Ethiopia/_/ethiopia.py"
         assert DP._INTERNAL_MONTH_OPERANDS == {
+            ("Ethiopia", "2011-12", "crop_production"): ("ph_s9q13_b", "pp_s4q12_a"),
+            ("Ethiopia", "2013-14", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
+            ("Ethiopia", "2015-16", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
+            ("Ethiopia", "2018-19", "crop_production"): ("s9q08b", "s4q13a"),
+            ("Ethiopia", "2021-22", "crop_production"): ("s9q08b", "s4q13a"),
+            ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
+            ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
+            ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
+            ("Tanzania", "2019-20", "crop_production"): crop_fields,
+            ("Tanzania", "2020-21", "crop_production"): crop_fields,
             ("Uganda", "2009-10", "shocks"): ("h16q02a",),
             ("Uganda", "2010-11", "shocks"): ("h16q02a",),
             ("Uganda", "2011-12", "shocks"): ("h16q02a",),
@@ -500,11 +566,131 @@ class TestScopedTag:
             ("Uganda", "2019-20", "shocks"): ("s16q02a",),
         }
         assert set(internal) <= set(modules)
+        mali_consumers = {p for p, (key, _) in internal.items() if key[0] == "Mali"}
+        ethiopia_consumers = {p for p, (key, _) in internal.items() if key[0] == "Ethiopia"}
         for p in modules:
             src = p.read_text(errors="ignore")
             calls = _script_parser_calls(src)
+            if p != mali_helper and "eaci_crop_month" in src:
+                assert p in mali_consumers, p
+            if p != ethiopia_helper and any(
+                    name in src for name in ("audit_months", "_audit_crop_month", "_greg_month")):
+                assert p in ethiopia_consumers, p
+            if p == ethiopia_helper:
+                # The excluded parser is reached only through the opted-in crop builder,
+                # not by other users of this country-local module.
+                tree = ast.parse(src)
+                functions = {node.name: node for node in tree.body
+                             if isinstance(node, ast.FunctionDef)}
+                audit = functions["_audit_crop_month"]
+                (_, call), = calls
+                (_, inner), = _script_parser_calls(ast.unparse(audit))
+                assert ast.dump(inner) == ast.dump(call)
+                assert ast.unparse(call) == "parse_datetime(operand, **owner)"
+                owner, = [node.value for node in audit.body if isinstance(node, ast.Assign)
+                          and any(isinstance(target, ast.Name) and target.id == "owner"
+                                  for target in node.targets)]
+                assert {kw.arg: ast.unparse(kw.value) for kw in owner.keywords} == dict(
+                    calendar="'ethiopian'", kind="'month'", country="'Ethiopia'",
+                    table="'crop_production'", wave="wave", wave_folder="wave", column="raw.name")
+
+                def calls_to(name, root):
+                    return [node for node in ast.walk(root) if isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Name) and node.func.id == name]
+
+                assert calls_to("_audit_crop_month", tree) == calls_to(
+                    "_audit_crop_month", functions["_greg_month"])
+                (bridge,) = calls_to("_audit_crop_month", tree)
+                assert ast.unparse(bridge) == "_audit_crop_month(series, codes, wave)"
+                builder = functions["crop_production_for_wave"]
+                assert calls_to("_greg_month", tree) == calls_to("_greg_month", builder)
+                assert [ast.unparse(node) for node in calls_to("_greg_month", builder)] == [
+                    "_greg_month(h[c['harvest_month']], wave=month_wave)",
+                    "_greg_month(planting[c['pl_month']], wave=month_wave)",
+                ]
+                defaults = {arg.arg: ast.literal_eval(value) for arg, value in
+                            zip(builder.args.kwonlyargs, builder.args.kw_defaults)}
+                assert defaults["audit_months"] is False
+                (enabled_wave,) = [node.value for node in builder.body if isinstance(node, ast.Assign)
+                                   and any(isinstance(target, ast.Name) and target.id == "month_wave"
+                                           for target in node.targets)]
+                assert ast.unparse(enabled_wave) == "t if audit_months else None"
+                continue
+            if p == mali_helper:
+                (_, call), = calls
+                assert {k.arg: ast.unparse(k.value) for k in call.keywords} == dict(
+                    calendar="'gregorian'", kind="'month'", country="'Mali'",
+                    table="'crop_production'", wave="wave", wave_folder="wave", column="column")
+                continue
+            if p == crop_helper:
+                (_, call), = calls
+                keywords = {k.arg: ast.unparse(k.value) for k in call.keywords}
+                assert keywords == dict(calendar="'gregorian'", kind="'month'",
+                    country="'Tanzania'", table="'crop_production'",
+                    wave="wave", column="column")
+                continue
             if p in internal:
-                _assert_internal_script_call(calls, *internal[p])
+                (country, wave, table), fields = internal[p]
+                if country == "Mali":
+                    assert not calls
+                    tree = ast.parse(src)
+                    tag, = [node.value for node in tree.body if isinstance(node, ast.Assign)
+                            and any(isinstance(t, ast.Name) and t.id == "WAVE"
+                                    for t in node.targets)]
+                    assert ast.literal_eval(tag) == wave
+                    admitted = {}
+                    for node in ast.walk(tree):
+                        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                                and node.func.id == "eaci_crop_month"):
+                            operand, visit, column = node.args
+                            if wave == "2017-18":
+                                assert isinstance(operand, ast.Call)
+                                assert isinstance(operand.func, ast.Name)
+                                assert operand.func.id == "_eaci17_crop_month"
+                                operand, = operand.args
+                            assert ast.unparse(visit) == "WAVE"
+                            assert isinstance(operand, ast.Subscript)
+                            field = ast.literal_eval(column)
+                            assert ast.literal_eval(operand.slice) == field
+                            assert field not in admitted
+                            admitted[field] = ast.unparse(operand.value)
+                    assert admitted == (dict(s3aq07b="s3a", s1cq11b="s1c") if wave == "2014-15"
+                                        else dict(s7fq12b="s7f", s11cq14b="s11c"))
+                    assert set(admitted) == set(fields)
+                elif (country, table) == ("Ethiopia", "crop_production"):
+                    assert not calls
+                    tree = ast.parse(src)
+                    mapping, = [node.value for node in tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(t, ast.Name) and t.id == "colmap"
+                                        for t in node.targets)]
+                    bindings = {kw.arg: kw.value for kw in mapping.keywords}
+                    assert tuple(ast.literal_eval(bindings[k]) for k in
+                                 ("harvest_month", "pl_month")) == fields
+                    build, = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                              and isinstance(node.func, ast.Name)
+                              and node.func.id == "crop_production_for_wave"]
+                    assert ast.literal_eval(build.args[0]) == wave
+                    opt_in, = [kw.value for kw in build.keywords if kw.arg == "audit_months"]
+                    assert ast.literal_eval(opt_in) is True
+                elif (country, table) == ("Tanzania", "crop_production"):
+                    assert not calls
+                    tree = ast.parse(src)
+                    mapping, = [node.value for node in tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(t, ast.Name) and t.id == "colmaps"
+                                        for t in node.targets)]
+                    month_keys = {kw.arg: next(ast.literal_eval(k.value)
+                                  for k in kw.value.keywords if k.arg == "harvest_month")
+                                  for kw in mapping.keywords
+                                  if kw.arg in ("seasonal", "fruit", "perennial")}
+                    assert tuple(month_keys[k] for k in ("seasonal", "fruit", "perennial")) == fields
+                    builds = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                              and isinstance(n.func, ast.Name)
+                              and n.func.id == "crop_production_for_wave"]
+                    assert [ast.literal_eval(n.args[0]) for n in builds] == [wave]
+                else:
+                    _assert_internal_script_call(calls, *internal[p])
                 continue
             # An allowed calendar-table filename is not another permission
             # to identify the call as this noncalendar consumer.
@@ -667,6 +853,62 @@ class TestScopedTag:
             "w18_target", "w19_target",
             "country", "registered_dates",
         }
+
+    @pytest.mark.parametrize("name", ["Nigeria", "Tanzania", "Niger"])
+    def test_physical_stamp_collector_moves_only_its_country_key(self, monkeypatch, name):
+        owners = {"Nigeria": ("interview_date", "2023Q3", C._nigeria_prepared_date_reports),
+                  "Tanzania": ("crop_production", "2020-21", C._tanzania_prepared_crop_month_reports),
+                  "Niger": ("crop_production", "2014-15", C._niger_prepared_crop_month_reports)}
+        parts = R._closure_parts(C.Country._aggregate_wave_data, set())
+        names = {part.split("=", 1)[0] for part in parts}
+        assert not {entry for entry in names if entry.startswith("lsms_library.datetime_parse.")
+                    or entry == "lsms_library.country._LOGICAL_DATE_FOLDERS"}
+        keys = {}
+        for country, (table, wave, collector) in owners.items():
+            c = C.Country(country, preload_panel_ids=False)
+            assert f"{collector.__module__}.{collector.__qualname__}" not in names
+            keys[(country, "full")] = lambda c=c, t=table: c._table_cache_hash(t, c.waves)
+            keys[(country, "subset")] = lambda c=c, t=table, w=wave: c._table_cache_hash(t, [w])
+            keys[(country, "sample")] = lambda c=c: c._table_cache_hash("sample", c.waves)
+            keys[(country, "wave")] = lambda c=c, t=table, w=wave: c[w]._input_hash(t)
+        keys[("framework", "ALL")] = R.build_transforms_fingerprint
+        collector = owners[name][2]
+        try:
+            R.clear_caches()
+            initial = {key: digest() for key, digest in keys.items()}
+            original_norm = R._norm
+            with monkeypatch.context() as patch:
+                patch.setattr(R, "_norm", lambda fn: original_norm(fn) +
+                              ("#physical-owner-policy-edit" if fn is collector else ""))
+                R.build_transforms_fingerprint.cache_clear()
+                R.explicit_build_dependency_fingerprint.cache_clear()
+                changed = {key for key, digest in keys.items() if digest() != initial[key]}
+            assert all(initial.values())
+            for owner in owners:
+                assert initial[(owner, "full")] == initial[(owner, "subset")]
+            assert changed == {(name, "full"), (name, "subset")}
+        finally:
+            R.clear_caches()
+
+    def test_interview_receipt_owner_map_is_a_scoped_parser_input(self, monkeypatch):
+        # A future change in eligible physical receipt owners must remain an
+        # input of the explicit parser, not a global table fingerprint.
+        targets = ("interview_date", "sample", "crop_production")
+        try:
+            R.clear_caches()
+            initial = {t: R.build_transforms_fingerprint(t) for t in targets}
+            parser = R.explicit_build_dependency_fingerprint(DP.parse_datetime)
+            with monkeypatch.context() as patch:
+                owners = DP._LOGICAL_DATE_FOLDERS["Nigeria"]
+                patch.setitem(DP._LOGICAL_DATE_FOLDERS, "Nigeria", owners - {"2023-24"})
+                assert "2023-24" not in DP._interview_date_script_folders("Nigeria")
+                R.clear_caches()
+                changed = {t for t in targets
+                           if R.build_transforms_fingerprint(t) != initial[t]}
+                assert changed == {"interview_date"}
+                assert R.explicit_build_dependency_fingerprint(DP.parse_datetime) != parser
+        finally:
+            R.clear_caches()
 
     def test_grab_data_does_not_fold_the_parser(self):
         seen, parts = set(), []

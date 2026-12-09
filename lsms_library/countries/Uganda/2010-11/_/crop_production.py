@@ -25,16 +25,11 @@ from uganda import crop_production_for_wave, CROP_COLMAPS
 
 t = '2010-11'
 
-def _try(path):
-    try:
-        return get_dataframe(path, convert_categoricals=False)
-    except Exception:
-        return None
-
-df5a = _try('../Data/AGSEC5A.dta')
-df5b = _try('../Data/AGSEC5B.dta')
-df4a = _try('../Data/AGSEC4A.dta')
-df4b = _try('../Data/AGSEC4B.dta')
+# Read every declared harvest and roster. An unavailable file is not an empty season.
+df5a = get_dataframe('../Data/AGSEC5A.dta', convert_categoricals=False)
+df5b = get_dataframe('../Data/AGSEC5B.dta', convert_categoricals=False)
+df4a = get_dataframe('../Data/AGSEC4A.dta', convert_categoricals=False)
+df4b = get_dataframe('../Data/AGSEC4B.dta', convert_categoricals=False)
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
     source_refs={'A': source_fingerprint('../Data/AGSEC5A.dta'),

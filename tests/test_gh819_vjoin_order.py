@@ -36,12 +36,12 @@ ETHIOPIA_EA = "010101088801601"     # Ethiopia/_/CONTENTS.org, "Cluster (PSU) id
 def _fake_country(sample_v, name="Fixtureland", updated=None):
     """Minimal stand-in carrying the real ``_join_v_from_sample`` machinery.
 
-    *sample_v* is ``{(i, t): raw_v}`` -- the ``sample()[['v']]`` frame the join
-    caches on the instance, with ``v`` left at whatever dtype the survey gave.
+    *sample_v* is ``{(i, t): raw_v}`` -- the supplied ``sample()[['v']]`` frame,
+    with ``v`` left at whatever dtype the survey gave.
     """
     idx = pd.MultiIndex.from_tuples(list(sample_v), names=["i", "t"])
     fake = SimpleNamespace(name=name)
-    fake._sample_v_cache = pd.DataFrame({"v": list(sample_v.values())}, index=idx)
+    fake.sample = lambda: pd.DataFrame({"v": list(sample_v.values())}, index=idx)
     fake.categorical_mapping = {}
     fake.data_scheme = ["sample"]
     fake._updated_ids_cache = updated

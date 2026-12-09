@@ -751,6 +751,12 @@ def is_crop_sale(frame):
             | pd.to_numeric(frame['Value_sold'], errors='coerce').astype('float64').gt(0))
 
 
+def _ecvma2_harvest_start_month(values):
+    """AS02EQ06A is a civil month code; 0 means no harvest or not yet begun."""
+    month = pd.to_numeric(values, errors='coerce')
+    return month.where(month.isin(range(1, 13)))
+
+
 def served_harvest_lines(df):
     """True on a harvest line a crop-level sale can sit on: one that will be SERVED.
 
@@ -837,8 +843,8 @@ def inputs_hh_crop_sale_single_row(wave):
     # The same count as the wave script's: the served lines.
     lines = lines.assign(
         Quantity=_na_exact(lines[spec['harvest_qty']], spec.get('qty_codes', ())),
-        harvest_month=(pd.to_numeric(lines[spec['harvest_month']], errors='coerce').where(
-            lambda m: m.between(1, 12)) if spec.get('harvest_month') else pd.NA),
+        harvest_month=(_ecvma2_harvest_start_month(lines[spec['harvest_month']])
+                       if spec.get('harvest_month') else pd.NA),
         intercropped=(pd.to_numeric(lines[spec['harvest_stand']], errors='coerce').where(
             lambda v: v.isin([1, 2])) if spec.get('harvest_stand') else pd.NA))
     lines = lines[served_harvest_lines(lines)]
@@ -1764,7 +1770,7 @@ def _finish_plot_labor(df, t):
 #   Industry   — broad industry of the (main) job: Agriculture / Fishing /
 #                Mining / Manufacturing / Construction / Services (str;
 #                ECVMA only — derived from the WB code's section-code ranges)
-#   working_age— member is of working age (Age >= 6, the survey threshold)
+#   working_age— existing Age >= 6 flag, not the EHCVM Section 4A filter
 #
 # NO rollups (the WB nb_members_working_age HH total is a transformation, not
 # a column here).  Industry is stored as ONE harmonized label rather than the
@@ -1850,10 +1856,10 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     _finish_people_last7days.
 
     AGE: the EHCVM s01 roster fills age-in-years (`age_col`, s01q04a) for only
-    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest --
-    exactly the two inputs household_roster's age_handler resolves.  We mirror
-    that: prefer reported years, else survey_year - birth_year (9999 sentinel
-    -> NA).  working_age = Age >= 6 (the survey threshold)."""
+    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest.
+    Prefer reported years, else nominal survey_year - birth_year (9999
+    sentinel -> NA).  working_age is the existing Age >= 6 flag, not the
+    EHCVM Section 4A eligibility rule (GH #1927)."""
     key = ['grappe', 'menage', pid_col]
     roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
@@ -2646,6 +2652,7 @@ def concat_wave_parquets(table, waves=None):
 
     country = Country('Niger')
     pieces = []
+    parcel_parts = []
     seen_physical, seen_logical = set(), set()
     for t in country.waves if waves is None else waves:
         wave = country[t]
@@ -2668,5 +2675,12 @@ def concat_wave_parquets(table, waves=None):
                 f'but its parquet was not built; refusing '
                 f'to concatenate the other waves without it (GH #1123).  Run that '
                 f'wave script and read its error.')
-        pieces.append(tools.get_dataframe(fn))
-    return pd.concat(pieces)
+        piece = tools.get_dataframe(fn)
+        pieces.append(piece)
+        if table == 'plot_inputs':
+            parcel_parts.append((t, piece))
+    result = pd.concat(pieces)
+    if table == 'plot_inputs':
+        from lsms_library._parcel_operand import attach_country_build
+        attach_country_build(result, parcel_parts, country=country.name, table=table, raw_households=True)
+    return result

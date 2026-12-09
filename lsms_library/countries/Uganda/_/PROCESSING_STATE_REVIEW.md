@@ -12,6 +12,46 @@ Soybean keep their states apart too". `tests/test_gh833_uganda_aggregate_states.
 now covers the nine split families and pins the two held ones. The memo below
 is as written on 2026-11-09; its Peas and Rice cells still stand.
 
+## December 8: separate early unknown peas from later documented states
+
+On development `881d9bb0d07e`, the country map still keeps food 145
+(`Peas`) and 162 (`Peas (dry)`) in the same Aggregate bucket. The
+2005-06 [released item dictionary](https://catalog.ihsn.org/catalog/2180/variable/F62/V984?name=H14aq2)
+names code 145 without a state. The 2009-10 [UBOS form, PDF p. 133](https://www.ubos.org/wp-content/uploads/publications/10_2018UNPS_Report_2009_10_wave1.pdf#page=133)
+also says only Peas. The corresponding public [form item field](https://catalog.ihsn.org/catalog/2180/variable/F154/V2428?name=h15bq2)
+is `h15bq2` and does not publish ordinary categories. The stock wave
+compiler instead reads `GSEC15b.dta::itmcd`; the public form field is
+not a direct released-value-label audit of that operand.
+
+The checked later release dictionaries separate fresh (145) and dry
+(162) in [2010-11](https://microdata.worldbank.org/catalog/2166/variable/F82/V1229?name=itmcd),
+[2011-12](https://microdata.worldbank.org/catalog/2059/variable/F87/V1652?name=itmcd),
+[2013-14](https://microdata.worldbank.org/catalog/2663/variable/F85/V1574?name=itmcd),
+[2015-16](https://microdata.worldbank.org/catalog/3460/variable/F93/V1409?name=itmcd)
+and [2019-20](https://microdata.worldbank.org/index.php/catalog/3902/variable/F98/V1763?name=CEB01).
+The [2018-19 UBOS form, PDF p. 118](https://www.ubos.org/wp-content/uploads/publications/11_202110_2021UNPS_Report_wave7_report.pdf#page=118)
+supports the same distinction, but its public `CEB01` card does not
+publish category labels. These are label definitions, not verified
+producer execution or positive-contribution counts.
+
+The stock scalar `labels='Aggregate'` takes one country-wide map keyed
+only on Preferred Label. A duplicate row for `Peas` does not add wave
+context. One row wins for all waves. In a generated Country and
+singleton Feature comparison, the stock split candidate either called
+both early rows fresh or left the later example unqualified. Explicitly
+separating the two scopes retained early Peas and later fresh and dry,
+and the purchased total stayed 160 in every arm. The test substituted
+invented food and Sample inputs. No native frame or cache was read.
+
+Do not change the country-wide cells or the default Preferred,
+Nutrition, crop species, or Rice joins. If a scoped pea split is
+approved, keep the earliest two waves in an unqualified Peas bucket
+and preserve source/unit keys in `food_acquired`. The stock
+`food_expenditures` reaggregation must conserve each wave's total.
+Rice 110 remains unqualified. The three additional 2019-20 codes are
+defined in the public dictionary but have no item rows in that release.
+This note does not claim a rice state or change the Millet 115 hold.
+
 Source-only memo, 2026-11-09. Source revision:
 `4381d701ffb06ab447a37c66362119d1c1e23009`.
 The [narrowed issue](https://github.com/ligon/LSMS_Library/issues/833)
