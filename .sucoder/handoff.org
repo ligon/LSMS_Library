@@ -4908,6 +4908,16 @@ The actual configured package on =78abe02e= independently confirms that the crop
 
 Receipts and author plan are in =isa-1831-current-head.tONGjpnP/= under campaign scratch. The normal #1929 merge watcher is still following the existing required checks. No new hosted CI, product push, native source or protected diagnostic access.
 
+** 2026-12-09 -- Ethiopia W5 key candidate replayed on the pending ISA head
+
+Previous goal turn had material progress in the Tanzania #1831 tracker and the verified 26-case crop replay, plus a running Tanzanian livestock author. Goal stays active. At this checkpoint #1929's original required checks and the merge watcher are still live, and dispatch =a7f078eda885493e870399acf6e68e99= (42784951) is still running without terminal evidence. Do not restart it after an observation timeout.
+
+Recovered the independent Ethiopia #1917 complete-key donor =2b5aac54b76afd0eadf8d4fbc1f926276388309f= from its sealed bundle. Four paths reapply exactly to pending #1929 =78abe02e=. The new private head is =3c29ad88e622a206fac95c662c02299c61f81faa=, tree =4cf6a0c87d61ab9f99d78e1658c44ffefe5643d9=. All four changed blobs equal the reviewed donor, and an independent fresh-base bundle recovery reproduced the head and tree.
+
+Nine focused tests passed. Four generated stock/candidate cold/fresh-warm actors on the two exact trees preserved legacy keys/payloads and duplicate winner, refused collisions for new complete rows, and admitted only the expected complete new affirmative cases. Fresh warm actors opened no source. Project imports were from the staged exact code with owner-private data/config/cache and normal process invocation. No native, W1, platform, or real release assertion follows. Keep the candidate private and outside both queues until the separately requested held W1/W5 counts-only authority and exact release proof. No hosted mutation or new CI.
+
+See =ethiopia-1917-1929-preflight.MRmfgJFw/= in campaign scratch, including =ANCHORS.tsv=, =COMPARE.json=, =BUNDLE-READBACK.tsv= and =PREFLIGHT-SHA256SUMS=.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
