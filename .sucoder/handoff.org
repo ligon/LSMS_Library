@@ -4944,6 +4944,8 @@ That packet's local transport was recovered from the sealed incremental bundle i
 
 The separate Tanzania livestock donor replays byte-for-byte on this exact repaired head at =9041025597104db5bcb7d86cd56f2ef2d263a76c=, tree =85b8e421edb590585c75a8fa82f8def9092a4039=. Its focused integration replay is in =isa-tanzania-followup-review.*=. The separate Malawi author finished =dfe3414681fbc91c94e2e44efc4bf9df515c946e= with 91 focused passes on the committed donor. Independent reviewer =89e4232bab3945c08552bb4e175f92b2= (42786460) checks body ownership, errors, and the pre-existing helper's relative sys.path append before accepting that donor. Neither country follow-up is included in #1929's repair.
 
+The final repaired exact head also passed the five-case same-process contamination replay (=FINAL-ORDER.xml=). The Tanzania re-anchor passed 35 focused generated cases, including crop neighbors. The eight pre-reviewed notes then stacked on it with identical documentary additions/deletions, a strict API audit and all eight isolated Org parses. This optional private later train is =a0a9e7955d0c046b75c16640ebcc26d62d1be1b2=, tree =330dfdb091aea76d69718745dace12fff4ee5d65=, in =isa-followup-stack.4YEwZZxc/=. Wait for actual #1929 delivery before re-anchoring for publication. No Malawi change, native read, new hosted check, or issue closure follows from this train.
+
 -- Sue
 
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
