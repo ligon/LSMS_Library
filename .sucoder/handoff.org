@@ -5014,6 +5014,18 @@ The remaining positive ordinary Tanzania =plot_features= route merits the same s
 
 -- Sue
 
+** 2026-12-09 06:23 UTC -- verified third Tanzania plot producer; #1929 checks still running
+
+The exact required #1929 retries on =63246e7c= remain in progress. The existing =isa-1929-repair-followthrough= watcher is live. It alone will dispatch the merge agent on exact green, then follow the native Windows check. The open #1710 tracker now records verified Uganda reference continuity for this actual head, not native Windows success. The update was read back; the reference itself was not changed or exposed.
+
+On the actual #1929 retry, the Mali 2018–19 public housing path now agrees across held and fresh Country instances after an atomic mapping replacement. On the protected base, the held object served an old label on the same new cache key. Generated equal-size, preserved-mtime controls exercised the DVC-sidecar-free fixture, typed frame, raw carrier and cache-file evidence. Forty-eight adjacent tests passed, and the import-identity check passed when explicitly enabled. See =isa-1288-mali-housing-exact-retry.mt8sffdU/=. This is the Mali fix already in #1929, not the later Malawi repair.
+
+Independent reviewer =7072a989b56448a79f30385172081322= accepted the exact Tanzania =plot_inputs= and =plot_labor= candidate =a0f3b062=. Eight generated green cases, two independent stock regressions and 11 boundary checks passed as expected. The admitted stage wrote the wider result and kept it on the following singleton. No conclusion is extended to older or mixed routes.
+
+The separate =plot_features= specialist stopped before returning a verdict. Its generated test reached public frame assertions but failed on an unnecessary JSON diagnostic. Recovered that fixture and ran it via plain local pytest. On =a0f3b062= the 2019–20 manual and 2020–21 initialized/no-stage stock routes both returned the right frames but lost wider coverage on the late singleton write. Registering only the two existing positive modern producers and the existing Makefile in =c0f5be2702195d214c992fd36ac8e25ae3188d1d= (tree =83723acbb59ada112b7c721d321d76118bca81c1=) kept coverage, bytes and inode in all four directions/routes. Three boundary cases also passed. The exact source-only cohort moves the same 27 Tanzania Country keys and zero declared Wave or shared-framework keys. The candidate remains private, and independent reviewer =1cd6f53c4ba448139ef5ee51d320cf85= (42787204) is running. The packet is located by =features-recovery-packet= under =isa-1831-current-head.tONGjpnP/=. No native coordinates or new hosted CI were used.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
