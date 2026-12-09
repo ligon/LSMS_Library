@@ -6054,6 +6054,18 @@ Uganda #1931's affirmative public/retained receipt now passed the complete priva
 
 -- Sue
 
+** 2026-12-09 20:33 UTC -- verified Malawi historical labor and real Uganda two-worker relay
+
+#1933 stays OPEN and exactly =67cb1c2e2a56= on =1d549043041da=. Original unit passed and protected =148590002331= is still in its original full suite. Dedicated watch/verifier stay active. No fresh push, rerun, workflow, protection or merge.
+
+West sealed historical IHS3 own form/source =malawi-1275-ihs3-hired-labor-d45.nNRHbGmf/=. Its own PDF binds D45/D49 Yes=1, No=2, despite no attached Stata labels. Exact actual stock helper/assembler omits 2,549 distinct known-plot hired and 1,124 distinct known-plot exchange/free role keys with positive all-only days under affirmative flags. 1,712 hired and 772 exchange/free No/split controls retained, no competing positive branch or missing flag in these audited records. These are role keys, not unique plots across roles. D50 printed prose and heading differ in activity coverage, so preserve reported exchange/free days without asserting a complete seasonal amount. Generated ordinary stock baseline fell only at five missing role keys after all eleven existing controls; an earlier fixture dtype assertion was separately rejected. The exact private 2010 candidate is under focused verification.
+
+Root independently matched and projected the five other exact held Module D declarations, and verified the two archived IHS4/IHS5 forms. Same 2016 XS blob needs its existing Latin-1 restricted-column reader. The 2016--17 and 2019--20 XS drivers both set =include_other=False= but export D50 and no split D52/D54. Exact day counts and stock identifier normalization yield 1,799 and 2,619 distinct complete positive source keys, respectively. Panel and 2013 have no positive all-activity omission in this scoped audit. Later XS hired blocks co-positive on 1,900 and 2,100 records without D45, so no hired precedence or hand-waved reuse. Verification and exact new #1934 OPEN readback sealed in =malawi-plot-labor-historical-scope.PjcB6U2y/=. Crosslinked from #1275 without reopening its modern rules, and clarified separate from #1120. West will add a separate private child for these two proven exchange-only XS leaves after the 2010 RED/GREEN donor seals. Preserve 2016 restricted decoder, Panel, missing-plot, existing wages and earlier data.
+
+Independent reviewer accepts exact Uganda all-eight =9408174e= for ordinary generated positives only. Root independently ran the authored grouped control against exact test/ledger tree =4449f8fa= with two real workers on the Country phase. All eight actual worker-retained descriptors and eight separate same-open Wave receipts passed, 16 typed parcels, zero relative Make recipes on Country, and the fresh warm Wave process reused all eight without writes. Sealed =uganda-1931-eight-parallel-review-root= pointer and exact #1931 OPEN tracker in its =tracker/= subdir. This tests a true relay on the isolated all-eight private tree, not unrelated sibling routes, a final composed release, native Sample, or unavailable-source policy. The ready triple is still separate.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
