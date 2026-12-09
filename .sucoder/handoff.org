@@ -6140,6 +6140,16 @@ Independent whole-registry metadata compares c909 and this candidate across 38 r
 
 -- Sue
 
+** 2026-12-09 21:46 UTC -- #1933 protected landing and #1936 published
+
+The exact two original required #1933 checks passed, including protected data job =48384156128/148590002331=. Github reported OPEN/CLEAN and both first-attempt jobs matched the reviewed head, base and synthetic tree. Dedicated Claude alias =opus= read-only verifier submitted through =sucoder dispatch= as Slurm =42805034=, dispatch =0203346b8fa74605a6873c76c9eb28f1=. It exited 1 with no required evidence and no observed effective model. No retry. Root performed the direct full check and the single normal protected matched-head merge. GitHub reports actual =a5dd9448d5abb936ebdc23f90c95db44a649e048= at 21:43:40 UTC. Fresh official receipts and local exact check verify ordered =1d549043041da=, =67cb1c2e2a56= parents, complete tested =bc5243b507e5df11f7904814c2edacb93e8a3679= tree, all 63 changed path modes/blobs, and actual protected branch equality. #1288 and #1831 got additive landing notes against their latest live bodies and read back OPEN; no issue closed by this PR.
+
+The local replay first verified all 63 paths, then its shallow clone could not reach an anchor stored outside =refs/heads/=. Root preserved it and re-cloned in a fresh path with an ordinary local head at the exact already-verified actual merge. All 42 ordered patch IDs, all 48 changed paths and the entire certified tree =5418a92713ed156ce643eda65dba4758ed1ff7ec= match on =d1a74d5e6693bffc398d057f5a8e681e8f050363=. This single nine-scope branch alone was pushed and opened as #1936 on protected development =a5dd9448d5ab=. Hosted synthetic =1656d498c9078eb36ad4169003a4fcfcb7ee590f= matches the full tree and ordered actual base/review parents. No auto-closure, mirror-only handoff commits, or optional Ethiopia donor. Both original first-attempt PR workflows match head/event/path. Watcher =isa-1936-required-checks= tracks unit =48412634058/148692084409= and protected =48412633466/148692130528=, both live at 21:45 UTC. Read fresh exact state before further action. No rerun or competing protected PR. Only after real exact #1936 protected landing consider closing #1934/#1935 with evidence; East is preparing their independent closeout memo. Other umbrella issues remain separate.
+
+Delivery receipts, actual Git pins, audited tracker readbacks, and watcher are at =/tmp/isa-1933-actual-and-next-42516394= (durable campaign directory); transport seal =43d527576fa559fd6e83a30ad26c72966717540048bc6ccd7954223f9a210442=. Goal active. Prior fallbacks superseded for this release.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
