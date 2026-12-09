@@ -4840,6 +4840,17 @@ The live head is =153996add6b59f3f5136eb000012bbde5196021d= on unchanged =2fd06c
 The only live required attempts on the corrected head are unit =48215413559/148001852311= and protected data =48215413717/148001881661=.  Both were running.  The new watcher and pinned normal merge gate are in =isa-1928-claude-ship.E48nm8KS/docs-corrected-retry/=.
 Use only actual terminal results and verify the protected landing before issue dispositions or a later train.  The guide-only repair and the live merge do not include the separate Niger candidate.
 
+** 2026-12-09 04:16 UTC -- #1928 landed and the later batch re-anchored locally
+
+The exact unit and protected data checks succeeded on =153996ad=.  The normal protected merge landed at =f6b7a3b1390f38ad92759acf19ead4ae36eeaf71= at 04:11:08 UTC.
+Independent GitHub readback verified PR MERGED, the protected development tip, the ordered parents and tree =82de3015f451c9c414bb36f8869d2033f15a521b=.  No bypass or manual rerun.
+GitHub marked #1925 MERGED through the included ancestry.  #1926 remains open and draft.  No issue closure is inferred from the partial tracker dispositions.
+
+The earlier private annotated runtime replayed as its exact 144-path patch on actual =f6b7a3b1=, yielding =ee3ca135bae4f4ca0fe8adb8a6ad2e6a6adc4e86= tree =d6afadf90092d96f026d97430913ff9fd74faa68=.
+The separate optional Niger increment stacks on it as =78abe02ecca43c182a597038717248457f0e399b= tree =e22882c7f0433bf53ff4a3bf9e4cca5607c95ce8=.
+The combined generated selection passed 216 on the optional stack.  Portable exact anchors, status and verified bundle are in =isa-1928-claude-ship.E48nm8KS/post-landing-reanchor/=.
+Neither later variant was pushed or selected for hosted CI.  The narrative tail stays separate.  Next action is to select the later exact runtime for a newly verified Uganda Windows reference, then use that reference in the next stacked release.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
