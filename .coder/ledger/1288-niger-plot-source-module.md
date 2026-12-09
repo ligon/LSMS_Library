@@ -15,3 +15,16 @@ independent clean B is the reference. The synthetic file cannot earn the
 pinned release receipt. Preserve both raw declarations, the capture and
 attachment logic, Make, ID rules, units, flags and explicit/legacy behavior.
 No ECVMA producer, legacy warm admission or fieldwork ruling is inferred.
+
+## Paired result
+
+On exact #1932 runtime both generated Wave calls reported areas [2.0, 3.0]
+from the retained pyc under the new keys. Clean B reports [1.25, 3.0] at
+those same new keys. The repaired pair matches the complete clean frame
+and attrs. The fixture also preserves the 2021 co-owner mapping, typed
+field_parcel keys, and non-target area. It keeps the direct Wave artifact
+hashless and does not write a County parquet or qualify warm migration.
+
+The relative market-source recipe and the raw capture/attachment tail are
+unchanged. Both actual direct Wave generated checks pass. No change to
+released-metadata declarations, reducer or archive access.
