@@ -6178,6 +6178,18 @@ Root added the scoped private Niger validation to #1742 and verified the entire 
 
 -- Sue
 
+** 2026-12-09 22:08 UTC -- user-requested pause and GitHub handoff
+
+#1936 remains OPEN at exact =d1a74d5e6693bffc398d057f5a8e681e8f050363=, original required jobs =48412634058/148692084409= and =48412633466/148692130528= both live at 22:08. No rerun, change, cancellation or auto-merge. Read-only watcher may continue. On resume verify the two exact original attempts and clean gate, use one ordinary matched-head protected merge, then verify both actual parents, tree and all 48 path states with the earlier preflight. Only then consider scoped completion of #1934 and #1935 from the independent memo.
+
+Published the two-fix Ethiopia food-coping and Niger key-dtype option as draft #1937 stacked on the exact #1936 review branch. Exact head =cf1c2dc1fb712a21d434a36fbfa2a1c0a77d4355=, hosted synthetic =8600888c3b8504ff1d7b41d06e0da6f2e42c5dc0= with ordered #1936 review and draft parents, certified product =ff4bab380c01d265f1665f300078d542fc018ac0=. Same six patch IDs and eight paths. No auto closures. Ordinary unit/Windows started, no protected validation; the protected workflow targets development only. Do not merge this draft into its review base. After #1936 really lands, check the draft's base even if GitHub retargeted or deleted the older branch, replay/verify the exact option on the actual protected merge, then use one normal protected transition. See the current option folder via =/tmp/isa-after-1936-option-42516394=.
+
+Both later specialists stopped and their source work is preserved on GitHub =sue/isa-source-binding-wip-20261209= at =f94b1e13804a13abc16211f027bfa23c84598dd4=. The branch is not a PR and must not be merged as-is. It contains the Ethiopia early person-labor candidate (three configured helper imports, four focused Green, stock W1 match, W2/W3 stock runtime parity and independent review outstanding) and Niger livestock ledger/regression only (four structural REDs, one real all-four generated baseline pass, no runtime fix). #1288 links the exact branch and records next tests; #1742 and #1288 link draft #1937. #1080 records the exact 148 mapping-table readback with no empty/all-missing table. All three readbacks are OPEN, seal =ae86e3c3a6a836ec2487a85e85b76ff42eed5d34f50f250f293a14c1697db12c=. #1741's Ethiopia ESS registration/tags/producers separately checked on the actual protected tree; narrowed the issue title/body to GhanaAHIES and EthiopiaRHS, both out of ISA, with OPEN exact readback. Its verification is in =/tmp/isa-post-1933-open-tracker-audit-42516394=.
+
+No new dispatch needed for this pause. The earlier Claude / sucoder dispatch verification attempt exited without evidence. Prefer the requested dedicated route on resume if a verifier can return evidence, without retrying hosted CI just to exercise it. No remaining private-only product needs to be published before pausing. The full ISA objective is not complete. Existing unavailable-source and scientific decisions remain documented and unaltered.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
