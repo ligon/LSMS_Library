@@ -6102,6 +6102,16 @@ in =1287-plot-features-root-result-v6=. See the matching public report and ledge
 No count 61 precedes reviewed merge; broader #1287/fourteen-country scope stays open.
 
 
+** 2026-12-09 -- Plot-features Wave source binding (GH #1288)
+
+The seven Wave recipes other than 2015-16 formerly imported =uganda= by name, so valid old timestamp bytecode could supply a different area helper from the country source named by the opening keys.
+Each now executes the declared lexical =Uganda/_/uganda.py= source, as the 2015-16 recipe already does.
+Invented local AGSEC2A and AGSEC2B inputs distinguish stale from clean source in all seven actual Wave builds, including 2013-14's =hh= and 2019-20's separate =Agric/= paths.
+Fresh Wave reads for 2005-06 and 2019-20 reuse their existing hashless script outputs with no local source payloads or Make.
+This adds no Country compiler, Sample, strict, native arithmetic or survey acceptance to the fixed-STORAGE checkpoint above.
+The parcel grain, scientific rules and source roles stay unchanged.
+
+
 * 2026-11-01 UTC -- Food-acquired compiler/consumer checkpoint (GH #1287)
 
 The bounded result is independently and root-qualified accepted. Executed =e17008c57= pins scientific =2f0494ec=;
