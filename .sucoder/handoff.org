@@ -5921,6 +5921,17 @@ East confirmed the c492 typed pilot failed the actual same-cache case when widen
 
 -- Sue
 
+** 2026-12-09 19:19 UTC -- #1933 open as one stacked release
+
+Published only the verified 45-patch branch =sue/isa-plot-cache-followup-20261209= as #1933. GitHub readback is OPEN at exact head =67cb1c2e2a56b6ca77f373f6674df578ce9e2ba2= on actual protected =1d549043041da5e7b3542e359bab59e079db0992=. Official synthetic =9514be4b3b7264fa03d49a37292b107e36671aca= has those ordered parents and exact reviewed tree =bc5243b507e5df11f7904814c2edacb93e8a3679=. The final body matched, with no closing references.
+The normal classifier passed. First required checks =48384155912/148589926520= unit and =48384156128/148590002331= protected full validation are live. No duplicate workflow or separate country PR. Existing status-only observer =isa-1933-required-checks= tracks the exact IDs. Its dedicated verifier =isa-1933-dedicated-verifier= is ready to dispatch once at exact green. No extra release or credentials provisioned. See =PR-1933-PUBLICATION-SHA256SUMS= and =merge-verifier-1933.QSkehCLU/= in the actual landing packet.
+#1932's independently scheduled real development Windows job =148587380226= is in its exact cold-comparison step. Observe the result; it neither substantiates Windows plot stamping nor blocks the already-open ordinary plot-only PR if still running. Do not run a replacement.
+
+The final East #1742 donor is sealed in =isa-1742-ess3-dtype-pilot.Xh9pnh4H/=. Exact runtime =075828cd=, final bundle tip =030f94c25c3d10c803c82fd5eb929ab9c1c4a1c8=. Its 18 focused cases passed, including the real same-root typed reuse and late Stage, malformed same-open and no-change compatibility controls. A same-generation names-only Wave still returns the promoted field without claiming its typed origin. The final exact source-only census and West's independent same-open review are separate. Do not add this to #1933.
+The #1931 offline policy question is still pending. Its semantic pairing remains a separate hold.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
