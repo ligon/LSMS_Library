@@ -1197,12 +1197,65 @@ Consequences for the data:
 Source: NPS 2020/21 Basic Information Document, pp. 7--8.
 
 
-** TODO Wire WB geovariables (weather/distance/soil) for older NPS waves (#449)
+** WAITING Reconcile W1-W3 geovariables coverage and source provenance (#449)
 
-The dated entry for 2026-11-04 records the geovariables held in =2008-15/Data/NPS-R{1,2,3}/=.
-The two adapters below have since been verified with invented inputs, but native acceptance remains open.
+This entry now tracks only coverage and source provenance.
 
-- GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]]
+[[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=.
+The coordinate-free =household_geovariables= and =plot_geovariables= tables are available at =(t, i)= and =(t, i, plot_id)=, respectively, for 2008-09, 2010-11 and 2012-13 only.
+The physical =2008-15/= folder also backs W4, but the geovariables producers do not serve that round or later waves.
+The bridge matches the original household key to the exact =(round, r_hhid)= in the UPD cover and leaves the existing household ID walk to the framework.
+Repeated descendant =UPHI= rows assert the same interviewed household membership and do not multiply a geovariable row.
+Cluster identity (=v=) stays with =sample()=.
+
+Household fields are distances, elevation and slope, with W1's nearest market distinct from W2/W3's nearest agricultural market.
+The plot table serves plot-to-household distance in all three waves and slope, elevation and potential wetness in W3 only.
+W2/W3 plots are the documented rainy-season GPS-visited subset, not the full plot roster.
+Climate, crop windows, other soil and land-cover measures, EA and coordinates are not served by these tables.
+
+- GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
+- W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
+  The original same-release WB2252 =HH_SEC_A= cover is not held in the registered W3 files.
+  An exact original cover comparison or producer evidence is still needed.
+  This is separate from the 47 blank-key W3 plot records without measurements.
+  Every valid W3 plot household matched.
+- W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
+- Source provenance :: The exact UPD input and key-construction manifest and the alternate W2 members' release relationship are still unverified.
+  The selected WB1050 members remain the serving sources, with no fallback to the held alternates.
+
+*** W3 public UPD revision note and the earlier keys (2026-12-08)
+
+The NBS [[https://microdata.worldbank.org/catalog/3814/download/48979#page=14][UPD Basic Information Document, 2019 cover, PDF p. 14]] records two corrections of previously disseminated Round 3 =y3_hhid= values in the UPD.
+It warns that exact matching to old releases can differ.
+It does not identify the original archive or Section A member or show that either correction caused one of our two unmatched W3 geovariable keys.
+The equal counts alone do not give that link.
+Seek the input member and release manifest or other attributable construction record before an aggregate-only comparison.
+The World Bank and Tanzanian catalogue copies of the W2 guide are byte-identical, not independent witnesses to the alternate pair's revision relationship.
+Keep the accepted grain, W2 member and coordinate exclusion unchanged.
+
+*** W1 public plot margins and the revised2 release (2026-12-08)
+
+The W1 v03 English-label long-rainy plot roster lists 5,128 rows and 856 valid GPS area values.
+The published minimum is zero, so valid does not mean positive.
+The English-label short-only plot roster lists 86 rows and 12 valid GPS area values.
+The parallel Swahili cards list reported-area fields but not the GPS =area= field.
+See the [[https://microdata.worldbank.org/index.php/catalog/76/variable/F59/V1850?name=area][English long-rainy area]] and [[https://microdata.worldbank.org/catalog/76/variable/F60/V1854?name=area][English short-only area]], and the [[https://microdata.worldbank.org/index.php/catalog/76/data-dictionary/F21?file_name=SEC_2A_Swahili_Labels][Swahili 2A]] and [[https://microdata.worldbank.org/index.php/catalog/76/data-dictionary/F22?file_name=SEC_2B_Swahili_Labels][Swahili 2B]] cards.
+
+The held =Plot.Geovariables_Y1_revised2= member has 862 rows, matching neither the 856 valid long-rainy values nor the raw sum of 868 valid entries across the rosters before checking keys.
+Neither raw margin is a proxy for the revised2 coverage.
+These counts do not establish whether the rosters overlap, whether six keys differ, which season any released plot belongs to, or whether any particular visit yielded a usable GPS area.
+The [[https://microdata.worldbank.org/index.php/catalog/76][v03 study notes]] describe a separate household member's revision and do not bind that history to the plot member's =revised2= suffix.
+The documented GPS sampling design does not identify the released plot universe.
+
+The next check needs the exact English-label members or the producer's release manifest.
+Within separately approved access, compare distinct =(hhid, plotnum)= across both rosters and revised2, and distinguish reported area, missing GPS area, zero GPS area and positive GPS area.
+Report aggregate overlaps and unmatched counts only.
+This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
+
+*** Historical catalogue inventory (2026-06-14)
+
+The inventory below describes the pre-acquisition state.
+The dated 2026-11-04 and 2026-12-06 entries record the eight archive members subsequently held, staging and the independent native acceptance.
 
 The WB LSMS-ISA *geovariables* module (GPS+raster-derived rainfall/climate,
 distance-to-road/market, soil quality, terrain, EVI, =ea_id= + offset GPS;

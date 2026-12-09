@@ -4841,6 +4841,19 @@ restriction on that self-report roster. These are instrument instructions,
 not proof that each released source row follows them or that every section 4
 row belongs in section 9.
 
+The producer's [[https://microdata.worldbank.org/catalog/2053/download/40406#page=25][W1 fieldwork report, Section 7.6 (p. 25)]]
+reports a different practice: field staff collected holder-reported harvest
+only for crop/fields selected for a crop cut.
+That helps explain why Section 9 is sparse but does not classify individual
+released omissions or establish non-overlap with Section 12 Q3.
+The same report (pp. 24--25) describes in-field Amharic changes, incomplete
+SurveyBe exports, and a paper roster-ID transfer problem.
+Its Section 7.7 omission is specifically Section 12 Q19 (utilization of
+permanent tree and root crops in the fielded paper form), not evidence
+about the fielding of Q3 or Q6--8.
+The final fielded instructions and release roster/skip/export crosswalk
+still need to reconcile the instrument and the fieldwork report.
+
 Preserve the window tension: the PH form p6 asks about the last completed
 agricultural season and gives a clipped no-harvest-zero instruction; manual
 p81 asks for expected Meher harvest if harvesting is incomplete. Neither is

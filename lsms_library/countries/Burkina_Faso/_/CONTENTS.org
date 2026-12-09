@@ -3512,6 +3512,15 @@ in the20261103 burst. Exact5held-doc custody,60textpages/15renders, all15renders
 personally viewed;28rotated-text notices retained. Only these viewed pages
 are visually checked; no as-fielded CAPI, raw/API or row-cause claim follows.
 
+** 2026-12-08 -- National attachment is not the household Vague 1 form
+
+The INSD [[https://microdata.insd.bf/index.php/catalog/45/related-materials][2021 catalog]] labels resource 32 as Vague 1.
+Its delivered workbook has a 2017/2018 cover and village, infrastructure, community agriculture and price sheets, not the 2021/22 household Section 16C.
+The separate [[https://phmecv.uemoa.int/nada/index.php/catalog/60/related-materials][two UEMOA household workbooks]] do show the printed affirmative jump to Q16C.16.
+INSD's [[https://www.insd.bf/sites/default/files/2024-10/EHCVM_2021_Rapport_General.pdf#page=24][general report]] identifies a Survey Solutions collection application and later response editing, without a version or a field-specific rule.
+Request the actual deployed route through Q16C.11--15 and the exact handling of disabled or unanswered Q16C.16a in the export.
+No new survey record, served total or kilogram decision follows from the attachment discrepancy.
+
 * 2026-11-09 -- GH #851: column-specific declared food exposure
 
 EMC 2014 retains expenditure from four seven-day passages (28 days), but

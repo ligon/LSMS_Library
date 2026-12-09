@@ -3673,7 +3673,7 @@ source columns, quarter labels and person keys separate from this
 calculation. W5's derived birth-year field is not a recorded interview
 date. This does not change the W4 or W5 interview-clock boundary below.
 
-** W4 =InterviewStart= time of day is probably NOT local Nigerian time
+** W4 =InterviewStart= has no verified time zone
 
 Among W1--W4, only W4 carries a CAPI timestamp (minutes non-zero on
 98% of rows).  W1--W3 record a paper start hour (=saq14ah=), which is local.
@@ -3685,15 +3685,27 @@ Measured 2026-10-19 on the raw cover pages:
 | 2018Q3, =InterviewStart= | 4--8 (6: 647, 5: 626) | 2,284 of 5,224 | 6 |
 | 2019Q1, =InterviewStart= | 3--5 (4: 775) | 3,136 of 5,012 | 6 |
 
-The W4 distribution is the paper one shifted about five hours earlier, and
-PH sits an hour earlier than PP.  That fits a device or server clock on US
-Eastern time (PP 2018-07-18 .. 11-04 falls wholly in EDT, WAT-5 h; PH
-2019-01-07 .. 04-16 mostly in EST, WAT-6 h).  It is a fit, not a proof: no
-other W4 field records a clock to check against.  If it holds, the ~12 rows
-with a served hour >= 19 (and PH rows >= 18) are local early-morning
-interviews whose DATE is one day early.  *The time of day is KEPT* (no
-=.dt.normalize()=) pending @ligon's time-of-day decision under GH #1045; do
-not normalise it here.
+The W4 distribution is roughly five hours earlier than the paper-hour
+pattern, and PH is about an hour earlier than PP.
+A US Eastern clock is one possible fit, not a field or export determination.
+Even under that hypothesis, the PP date range ends on the November 4, 2018
+US transition date and the PH date range crosses March 10, 2019.
+Neither calendar window establishes one fixed offset for every row.
+See the [[https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst][NIST transition rules]].
+*The time of day is KEPT* pending the GH #1045 time-of-day decision.
+Do not normalize or move a date using these histograms.
+
+The NBS v03 DDI identifies comparison candidates in three other W4 files.
+PP =aux_plantingw4= (F20) has an =InterviewStart= and section clocks.
+PH =aux_harvestw4= (F66) has section clocks, and PH =sectaa_harvestw4=
+(F67) has another =InterviewStart=.
+These roles have a household field and exact tracked Stata pointers.
+The DDI does not establish a unique join, separate time source, recorded
+offset, or whether the values were copied from the cover.
+The [[https://docs.mysurvey.solutions/faq/date-and-time-formats/][2018 Survey Solutions guide]] distinguishes a current-time answer in the
+device timezone from calculated dates without adjustment and UTC event clocks.
+The deployed field, export version, Stata conversion and independent offset
+reference are still needed before interpreting any clock as local or UTC.
 
 GH #1045 audits the decoded Stata =%tc= series separately for the two logical rounds, preserving the naive clock and millisecond storage.
 The [[https://microdata.nigerianstat.gov.ng/index.php/metadata/export/81/ddi][NBS v03 dictionary]] names the household-cover fields (F98/V3073 and F99/V3097) and distinguishes 39 blank planting dates from 13 blank harvest dates.
@@ -3899,6 +3911,22 @@ sub-module -- not a guess from the comments, which are visibly copy-pasted.
 *Out of scope for #817, which was about the table's shape.*  Recorded here so
 the next person does not read the absence of the column as evidence the windows
 agree.
+
+** Stock coverage and a W5-only request (GH #1288)
+
+The reviewed country concatenator reads the four W1--W4 physical producers.
+Those scripts supply eight logical PP/PH visits.
+Neither W5 visit, =2023Q3= or =2024Q1=, declares this table in the stock configuration.
+
+On the ordinary backend, a request restricted to those W5 visits can return the typed empty result without reading older nonfood inputs or building Sample.
+This answer is scoped to the reviewed stock Make recipe, the country compiler and the four Wave sources.
+A configured stage, changed producer, custom Makefile or older visit in the selection keeps ordinary build dispatch.
+The shortcut does not write a cache, stamp coverage or determine whether nonfood expenditure was fielded.
+
+The explicit =make= backend still uses its normal builder and cache-verification route.
+A generated warm check with a valid managed nonfood artifact returned the same empty schema for both W5 visits without rereading nonfood inputs, but rebuilt Sample for all ten logical visits.
+The all-visit Sample rule and the unresolved pooled recall above are unchanged.
+See [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] for the generated checks and the scope of that evidence.
 
 ** =demands.org= describes the PRE-canonical shape and does not run
 

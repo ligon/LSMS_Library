@@ -3806,6 +3806,22 @@ filters if reconciling its share. No native data was opened and no crop
 mapping, quantity, coverage rule or sample changed for this note.
 
 
+** 2026-12-08 -- National Designer separates crop selection and harvested use (GH #1530)
+
+The INS [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=201][national Designer generated 2021-11-16]] enables 16A on the second-contact field =visite2=, not the separate identifying =vague= (PDF pp. 5 and 10).
+The rainy-season Yes answer enables the field list and nested parcel lists.
+Both 16C and 16D require the same Yes and second-contact condition (pp. 219 and 222).
+On each parcel the 16C.03 multi-select generates that parcel's crop roster.
+Section 16D instead enables one fixed household crop code when there is a matching crop in any parcel for which the harvest is recorded complete or less than 100 percent of the area remains to be harvested.
+The [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=268][complete Appendix A condition]] does not test positive kilogram mass or describe an export join, and is more specific than the printed transfer of crops from 16C.
+
+The Designer uses code 33 for onion in the parcel menus and the fixed 16D roster.
+It lists one code 55, Other, rather than the two code-55 entries in the previously reviewed printable annexes (pp. 222-223 and [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=339][338-339]]).
+No published Designer snapshot authenticates the door-to-door version, the export into the own crop/utilization releases, or the missing household gate answers.
+Request the deployed questionnaire version and native roster-to-export specification for each field window, independently of the Table 21 aggregation and weighting question.
+Do not infer that every 16C row should create a 16D row, reassign the released code 55, or infer a national decline from the raw count difference.
+
+
 * 2026-11-10 -- Own departure form versus released fields (GH #1565)
 
 Bounded documentary authority only; no native/API read or policy change.
@@ -3906,6 +3922,21 @@ remain intact; public access does not establish an open redistribution licence.
 See =Documentation/SOURCE.org= for exact public identities and partial status.
 Evidence and choice brief: dispatch77b4ce99, ledger
 =1529-niger-primary-peer-archive-77b4ce99-20261110.md=; whole1529 stays open.
+
+** 2026-12-08 -- The 2011 guide distinguishes first planting and release labels
+
+The exact [[https://microdata.fao.org/index.php/catalog/1313/download/4863#page=28][October 2013 ECVM/A-2011 Basic Information Document, PDF p. 28]] describes the 3E area as an average for the first planting and identifies a first-cycle harvest.
+The two own Visit 1 forms ask for first-cycle area in square metres.
+A single recorded cycle skips the interval to the second planting, not the area question.
+The guide does not identify what was averaged.
+The French and English release dictionaries have the same 37 field names in order and agree in the checked published summaries, but the French area and native-unit harvest labels refer to each cycle rather than the first.
+This does not authenticate equivalence of the records or prove the fielded/export rule.
+
+The [[https://microdata.fao.org/index.php/catalog/1313/download/4863#page=12][producer's data entry account]] identifies in-field CSPro range and consistency checks followed by distinct data cleaning.
+Seek the actual Visit 1 Section 3E application revision, the Q3E.6--9 validation and missingness rules, and the cleaning/export correspondence for both release variants.
+Do not transfer the sold-kilogram sentinel to =as03eq08=.
+The first/average meaning as stored, 999, and the yield or parcel denominator remain unqualified under GH #1529.
+The current harvest and sales policies stay as ruled.
 
 ** Two French documents now remotely verified after separate authorization
 

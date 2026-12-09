@@ -6001,6 +6001,20 @@ Registration moves every Malawi =Country._table_cache_hash=, because the wave
 set is folded into the hash, and no existing wave's =Wave._input_hash=.  When
 =food_acquired= is wired for 2024-25, pooled kg factors change for every Malawi
 wave at read time (GH #1487).
+** 2026-12-08 -- rainy-plot GPS zero remains an open decision (GH #1275)
+
+The Panel's own Version 1 Basic Information Document (July 2026) records Survey Solutions field validation, daily Stata diagnostics, headquarters checks in Stata and R, and a final range and consistency review.
+Its confidentiality note concerns removal of GPS coordinates, not the validity of the acreage recorded in =ag_c04c=.
+The cross-sectional IHS6 had its own separate post-field editing.
+See the [[https://microdata.worldbank.org/catalog/8520/download/359668#page=37][IHPS Basic Information Document, chapter 7]] and [[https://microdata.worldbank.org/index.php/catalog/8507/#data_processing][IHS6 processing notes]].
+
+The [[https://docs.mysurvey.solutions/release-notes/version-5-26/#changes-to-export-of-data][stock Survey Solutions Stata convention]] does not use zero for a skipped or enabled but unanswered field.
+That does not identify the deployed C04c rules or any later edits to this variable in either owning release.
+Preserve the original numeric zero separately from missing.
+The nine recorded zeros with a positive unit-qualified farmer amount still need an explicit choice of which source supplies =Area=.
+Seek the fielded C04c enable, range, override and rounding rules and the applicable cleaning or export operation separately for IHS6 v01 =ag_mod_c.dta= and IHPS v01 =ag_mod_c_24.dta=, or an authoritative equivalent.
+This is not a decision to expose =plot_features= or change which release owns overlapping interviews.
+
 * 2026-11-04 -- a blank harvest plot key is =unknown_plot= (GH #1476)
 
 The note "Existing missing plots: current 41 versus historical 40" left this open; this
@@ -6747,6 +6761,20 @@ These are release-file marginals, not counts of served or retained plots and not
 The matching IHS6 [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1942?name=ag_g05a][G planting month]] and [[https://microdata.worldbank.org/catalog/8507/variable/F56/V2591?name=ag_p06c][P production end month]] list only 1--12 and system missing.
 The earlier exact public 2016 and 2019 cross-sectional and 2016 panel end-month cards likewise show only 1--12 and system missing.
 The exact 2019 IHPS v06 card also separately lists 96 unlabeled =a= entries; do not equate those with numeric 13, or carry a modern code rule backwards.
+
+The [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1957?name=ag_g12a][IHS6 v01 start card]] lists 2,420 unlabeled =13= entries.
+The [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2043?name=ag_g12a][IHPS start card]] lists 342 in the v02 view. An indexed v01 snapshot of that URL shows the same count.
+Do not sum either pair of start and end margins as distinct plots.
+The [[https://microdata.worldbank.org/catalog/8507/download/359619][agriculture and fishery enumerator manual]] and the [[https://microdata.worldbank.org/catalog/8520/download/359662][IHPS copy]] match the same tracked manual digest.
+The Module G guidance moves on to H after G04; it does not supply a rule for G12.
+
+The same-file marginals rule out interpreting =13= as a synonym for recorded G07 No.
+The [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1944?name=ag_g07][IHS6 completion field]] has 17 recorded No and 2,179 nonmissing answers.
+Of the 2,432 end-month =13= entries, at least 2,415 are not recorded No and at least 253 have no G07 answer.
+The public v02 [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2030?name=ag_g07][IHPS completion field]] has 6,839 answered G07, only 79 No, and its end-month card also lists 346 codes of =13=.
+Within that v02 file, at least 267 of those entries must therefore have G07 Yes.
+The indexed v01 views give the same margins, but the stable card URLs do not identify the held file bytes.
+These are bounds from published margins, not a matched-record comparison, a new label for =13=, or evidence about retained-only Panel rows.
 
 The current crop producer leaves code 13 as missing rather than filling a month or dropping the crop observation.
 Two in-memory generated controls through the exact modern producer preserved that behavior with and without strict-date mode, including a recorded zero quantity and an independent perennial end month. The resulting Parquet carried no calendar report.
