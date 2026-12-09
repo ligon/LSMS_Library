@@ -27,3 +27,9 @@ Reuse the same two exports, plot computation, GNU Make target, byte binding and 
 ## §6 Open questions for the human
 
 None for W5. Keep the separate PH source question and the other physical helper routes open.
+
+### Phase 3 — verification
+
+- W5 configured source assignment and exports — OK (§§2, 4). Recipe from quarter selection to write is byte-identical.
+- Exact stock regression — OK (§§1, 3). Same changed keys under both generated launches, old 2 versus clean 1 hectare before repair. After repair both frames match the clean result, including unchanged fallback, missing area for heaps, W5 tenure, and no plot slope.
+- Existing managed Make graph — OK (§2). Seven existing generated graph tests pass.
