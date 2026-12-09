@@ -4869,6 +4869,19 @@ Do not start a duplicate workflow or merge attempt.
 See =isa-successor-uganda-reference.Y4s9isK2/FOLLOWTHROUGH.json= under campaign scratch for live status and =AGREEMENT.json= for the two-build receipt.
 At this checkpoint the PR is open, the merge agent has not yet been submitted, and native Windows parity has not yet been verified.
 
+** 2026-12-09 04:53 UTC -- Active goal, post-landing tracker and country lanes
+
+The goal is active. The previous turn made progress by opening #1929 and starting its verified follow-through; both required checks on =78abe02e= are still in progress on the exact original runs.
+The live issue inventory is 147 open repository-wide, with the same 59 open issues in the historical 61-ID ISA scope seed. Several are shared umbrellas or dependent on a decision/source, not new actionable defects.
+#1913 remains closed. Independent readback confirms #1928 is merged at =f6b7a3b1=.
+
+Reconciling the merged/source state changed three live issues. #1927 now records the landed Niger documentation distinction and names the unmade decision/operand bindings. The four producer scripts, executable age helper and parsed scheme all match pre-merge. #1742 now names #1929 as the active delivery for the chosen cold-producer policy. #1288 separates the scoped #1928 delivery from the #1929 caller changes. All three were read back open.
+
+The old #1926 draft shares 16 of 22 changed blobs with #1929, ten already present in #1928. Three framework files carry evolved implementations, the old caching guide has been superseded, and the two omitted manual fixture cache clears are addressed by the landed path-scoped cache. A joint exact #1929 run of the two old schema suites, both fixture suites and the path-scoped currency regression passed 89 cases. Keep the draft untouched until the exact successor lands and residuals are checked.
+
+Two distinct =sucoder dispatch= country lanes are live. Malawi #1275 is =ea85ff8584e649719900fac985f90038= (job 42784446) and Mali #1696 is =a81e1f34fa0c4020ae4641af8e72563b= (job 42784447). They compare protected and pending pins without raw survey use or hosted writes. Take their exact tracker drafts and actionable next steps through root review when their receipts arrive.
+Evidence and dispatch roots are in =isa-active-reconcile.9yPrfTJb/= under campaign scratch. No new hosted CI, product push or credential/provider activity.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
