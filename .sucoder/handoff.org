@@ -5101,6 +5101,57 @@ The eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-09 14:45 UTC -- measured next stack cache scope and verified back-to-back ancestry
+
+The previous goal turn made progress by synchronizing one unit-only #1929 retry and sealing the later Tanzania/Malawi plots fixes.
+Exact #1929 =ea2363e7= remains OPEN with new required unit =48326144206/148381663639= and protected =48326144154/148381815218= live.
+The exact watcher still owns follow-through and dedicated standard merge dispatch only after both green.
+No additional hosted CI or ref update this turn.
+
+Source-only independent census =isa-next-release-cache-cohort.CkVqrtky/= exactly reproduces both earlier inventories.
+The new stack affects the same 53/205 Country keys as the earlier draft (26 Malawi and 27 Tanzania), with no changed shared-framework keys and 4,292 unchanged tracked sidecars.
+The new bindings add 66 changed declared Wave keys, all 22 each in Malawi 2016-17, Tanzania 2019-20, and Tanzania 2020-21.
+Together with the earlier 13 keys in Malawi 2024-25 there are 79/788 declared Wave changes, not 13.
+The Wave gate hashes each physical build directory's modules, so these are not 66 edited producers or a measured native rebuild count.
+Stack these compatible fixes to avoid a second change of the same 53 Country keys.
+
+Exact private model =b7fe238909866f11850189128e798efb5e814c07= tree =053d199f978b1d311f10c18ebae9cb3ab2a2850b= has parents =ea2363e7= then =1ef816d0=.
+It preserves the accepted candidate package and the four incoming CI fixture paths byte-for-byte.
+It is a model, not actual protected integration or authority to open the later PR before #1929 lands.
+The strict API audit is green.
+The full focused replay passed 155 without failures, errors or skips.
+See =isa-next-stacked-rehearsal.iWFrkzLA/= for the exact report, 12 reviewed commits in a linear re-anchor patch, 27-path scope, and verified incremental bundle.
+
+East and West first confirmed that the stock Uganda 2015-16 and Mali 2018-19 plot-feature Wave recipes both name their configured country helper in the build key but import it by module name.
+Both exact private generated proofs reproduced stale values under the new keys.
+The narrow Mali donor =3d6297af= passed 24 checks and the Uganda donor =bffc53ff= passed its new public test and 15 adjacent checks in two successful runs.
+The two independently cross-reviewed bindings preserve Mali's verified generated S16A V1 receipt and the Uganda actual generated selected Sample cover pair.
+Mali uses its one-visit fixture registration and Uganda retains seven synthetic companion visits, so neither is an all-wave native claim.
+They stack without path overlap at =fb656b2550304d9b489b9d8acc402ae5b1271015= tree =f9c850248da01e5911c1a92c3c4c0d27a9e6cda5=.
+The exact paired replay passed both new regressions and preserved both donor patch identities in the sealed =isa-1288-four-country-plot-bindings.XtatN1KW/= bundle.
+Relative to the two-country batch, the four-country batch adds 52 changed Country keys and 38 declared Wave keys, the latter only Mali 2018-19 and Uganda 2015-16.
+The four-country plan changes 105/205 Country and 117/788 declared Wave keys relative to the #1929 product, with zero changed framework keys or tracked sidecars.
+Do not include them in #1929 or assume key neutrality.
+No native read, protected diagnostic retrieval or policy/source interpretation in these lanes.
+
+Separate Uganda #1930 filed once and read back OPEN.
+The actual generated 2015-16 Wave observation and a nine-row helper control reproduce two nullable replacements: three missing certificate flags become false and four non-owned or unknown parcels become owned.
+Treat unknown comparison predicates as no replacement while preserving the stored missingness and existing acquisition rules.
+The independent red team confirmed the mechanism, accepted the exact later donor and separated the older acquisition-code disagreements.
+The separate private donor =f6178adab6fdb13fb88b723c99968b772ea7d4e0= tree =8644ab473a123eaf225a2fe223ba3e7577c70db3= passes 182 generated checks including 13 exact plot-role rows.
+See =uganda-plot-owned-null-certificate.FxlYOsJ6/= for the sealed source and issue receipts.
+Do not infer all-wave native prevalence, use this to settle tenure policy, or put the country-wide helper change into #1929.
+The source-only #1930 model over the four-country stack =f05b0edc= tree =bcaa8abc3543f47af5ba7b8a88f8af5ae039bf38= changes all 28 Uganda Country keys and 171 declared Uganda Wave keys across the eight visits.
+The complete cohort relative to the #1929 product is 105/205 Country and 266/788 declared Wave keys, with unchanged framework and sidecars.
+See =isa-four-plots-and-ownership-cache.QMf0M12O/= for both measured exact pins and key lists.
+If the focused joint replay and eventual release prerequisites permit, grouping #1930 with the Uganda loader avoids invalidating the same 28 Country and 22 declared 2015-16 Wave keys twice.
+The modeled joint replay passed all three focused generated regressions.
+See =isa-four-country-with-ownership-rehearsal.SMUkjNOM/= for exact tree and sealed bundle.
+The local public-head object receipt also confirms both source anchors quoted in #1930.
+The model remains private and still needs the actual protected predecessor and exact platform reference follow-through before publication.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
