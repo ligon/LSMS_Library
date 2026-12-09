@@ -4962,6 +4962,16 @@ Malawi reviewer =89e4232bab3945c08552bb4e175f92b2= independently accepts donor =
 
 -- Sue
 
+** 2026-12-09 05:51 UTC -- exact later country stack replayed and adjacent Tanzania route dispatched
+
+Previous goal turn made progress through the verified GitHub tracker dispositions, accepted Malawi candidate, and prepared exact retry follow-through. On the same combined private later head =31e0beff= that passed the 91 Malawi cases, the repeat Tanzania suite passed 35 generated cases (livestock publication, ordinary generation, prepared livestock Make, and mixed crop-alias neighbors), no failures/errors/skips. See =TANZANIA-COMBINED.xml= beside =MALAWI-STACK.xml=. Neither is hosted at this checkpoint.
+
+Tanzania specialist =4b6ab14725bd4e1d99c199ba4d6c1a70= (42786667) is running on that exact private train under =isa-tanzania-plot-publication.7wpdl2Um/=. Investigate actual stock two-modern-visit =plot_inputs= and =plot_labor= publication separately under #1831. Neither is enrolled; both have a Country compiler rule, so absence of enrollment alone proves no overwrite. Require actual ordinary stock recipes and exact public frames before any prescribed narrow enrollment. Preserve retained scalar/grouping rules, unsupported early aliases and configured-stage boundaries. No actual survey, shared cache or hosted action.
+
+Original protected data job =48229807317/148050530037= is still live at the exact old =78abe02e= head. The companion local session =isa-1929-original-diagnosis= follows the existing status watcher without another metadata polling loop. If failure arrives, it uses the fixed-title public summary reader to write =ORIGINAL-DATA-DIAGNOSIS.json=; no raw logs, new CI, or automatic product push. Continue using direct exact-job status and verify a terminal receipt before branching. Goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
