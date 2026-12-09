@@ -4312,6 +4312,7 @@ def stamp_parquet_hash(path: str | Path, expected_hash: str | None, *,
         md.pop(_wave_column_schema.EMPTY_KEY, None)
         md.pop(_wave_column_schema.ABSENT_KEY, None)
         md.pop(_wave_column_schema.ESS3_ROSTER_DTYPE_KEY, None)
+        md.pop(_wave_column_schema.ESS3_ROSTER_WAVE_DTYPE_KEY, None)
         if coverage is not None:
             md[_CACHE_WAVES_KEY] = coverage
         if inputs is not None:
@@ -4360,7 +4361,8 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
                _country_empty_yaml_waves: dict | None = None,
                _country_structurally_absent_waves: list[str] | None = None,
                _yaml_wave_columns: dict | None = None,
-               _country_ess3_roster_dtype: dict | None = None) -> pd.DataFrame:
+               _country_ess3_roster_dtype: dict | None = None,
+               _yaml_ess3_roster_dtype: dict | None = None) -> pd.DataFrame:
     """
     Write df to parquet file fn.
 
@@ -4481,6 +4483,11 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
                 and not build_drops
                 and _yaml_wave_columns.get('columns') == df.columns.tolist()):
             md[_wave_column_schema.WAVE_KEY] = json.dumps(_yaml_wave_columns).encode()
+            if (_yaml_ess3_roster_dtype is not None
+                    and _yaml_ess3_roster_dtype.get('wave_hash') == cache_hash
+                    and _wave_column_schema.observes_ess3_roster_int32(df)):
+                md[_wave_column_schema.ESS3_ROSTER_WAVE_DTYPE_KEY] = json.dumps(
+                    _yaml_ess3_roster_dtype).encode()
         if (_country_wave_columns and cache_hash is not None and cache_waves
                 and not build_drops
                 and _country_wave_columns.keys() <= set(map(str, cache_waves))):

@@ -2661,6 +2661,12 @@ class Wave:
                             if _wave_column_schema.matches_wave_record(
                                     raw, frame, self.country.name, request, self.year):
                                 evidence.frame = frame
+                                if ((self.country.name, request, self.year) == _wave_column_schema.ESS3_ROSTER[:3]
+                                        and _wave_column_schema.observes_ess3_roster_int32(frame)
+                                        and _wave_column_schema.matches_ess3_roster_dtype(
+                                            metadata.get(_wave_column_schema.ESS3_ROSTER_WAVE_DTYPE_KEY),
+                                            None, expected_wave_hash)):
+                                    evidence.ess3_dtype_generation = expected_wave_hash
                             elif raw is None:
                                 evidence.opaque = frame
                 df_cached, read_error, observed = _read_managed_parquet_cache(
@@ -2832,7 +2838,8 @@ class Wave:
                     _wave_column_schema.WAVE_READ_EVIDENCE.reset(token)
             if df_cached is not None:
                 if evidence is not None and evidence.frame is df_cached:
-                    origin = _wave_column_schema.DirectYAMLSchemaOrigin('parquet')
+                    origin = _wave_column_schema.DirectYAMLSchemaOrigin(
+                        'parquet', evidence.ess3_dtype_generation)
                 elif collect_opaque and evidence is not None and evidence.opaque is df_cached:
                     origin = _wave_column_schema.OpaqueCurrentYAMLOrigin('parquet')
                 else:
@@ -3368,17 +3375,26 @@ class Wave:
                 # this method unbound, can create per-producer evidence.
                 columns = (_wave_column_schema.wave_record(df, self.country.name, request, self.year)
                            if isinstance(self, Wave) and not wave_drops else None)
+                options = {'_yaml_wave_columns': columns} if columns is not None else {}
+                dtype_proved = (
+                    columns is not None and type(self) is Wave and type(self.country) is Country
+                    and (self.country.name, request, self.year) == _wave_column_schema.ESS3_ROSTER[:3]
+                    and self.wave_folder == self.year and self.file_path == self.country.file_path / self.year
+                    and _stock_no_cache_yaml_getter(request, self, getattr(self, request))
+                    and _wave_column_schema.observes_ess3_roster_int32(df)
+                    and self.country._ess3_roster_dtype_owner(request, [self.year]) == started_hash)
+                if dtype_proved:
+                    options['_yaml_ess3_roster_dtype'] = _wave_column_schema.ess3_roster_dtype_record(
+                        None, started_hash)
                 df = to_parquet(df, cache_path, absolute_path=True,
                                 cache_hash=started_hash,
                                 grain_audit=_wave_grain_audit(
                                     self.country.name, request, self.year),
                                 datetime_audit=wave_datetime_audit(
                                     self.country.name, request, self.year),
-                                build_drops=wave_drops,
-                                **({'_yaml_wave_columns': columns} if columns is not None else {}))
+                                build_drops=wave_drops, **options)
                 origin = (_wave_column_schema.DirectYAMLSchemaOrigin(
-                    'materialized', started_hash if (self.country.name, request, self.year)
-                    == _wave_column_schema.ESS3_ROSTER[:3] else None)
+                    'materialized', started_hash if dtype_proved else None)
                           if columns is not None else 'materialized')
                 _mark_degraded_written(
                     (self.country.name, request, self.year), wave_drops)
@@ -6660,7 +6676,11 @@ class Country:
                     method_name, selected, waves, explicit_coverage, columns,
                     empty=empty, no_builder=no_builder, absent=absent)
                 ess3_dtype = footer.metadata.get(_wave_column_schema.ESS3_ROSTER_DTYPE_KEY)
-                if ess3_dtype is not None:
+                if (ess3_dtype is not None
+                        and _wave_column_schema.EMPTY_KEY not in footer.metadata
+                        and _wave_column_schema.ABSENT_KEY not in footer.metadata
+                        and _wave_column_schema.ess3_roster_pool_matches(
+                            cached_df, explicit_coverage, columns)):
                     selected = self._restore_ess3_roster_selection(
                         method_name, selected, waves, explicit_coverage, columns,
                         lambda key: _wave_column_schema.matches_ess3_roster_dtype(
@@ -7171,7 +7191,7 @@ class Country:
                         or (fingerprint is None and (os.path.lexists(active) or os.path.lexists(shipped)))):
                     return None
             return _STOCK_WAVE_INPUT_HASH(wave, table)
-        except (OSError, ValueError, LookupError, AttributeError, TypeError):
+        except Exception:
             return None  # a supplementary receipt must not impair availability
 
     def _restore_ess3_roster_selection(self, method_name, frame, waves, coverage,
@@ -9109,7 +9129,7 @@ class Country:
                     emitted = (isinstance(origin, _wave_column_schema.DirectYAMLSchemaOrigin)
                                and (stock_supplier or stock_wrapper))
                     if (emitted and w == ess3_visit and ess3_opening is not None
-                            and origin == 'materialized' and origin.opening_hash == ess3_opening
+                            and origin.opening_hash == ess3_opening
                             and _stock_no_cache_yaml_getter(method_name, wave_obj, getter)):
                         return wave_has_table, (*outcome, 'direct-yaml-schema', ess3_opening)
                     return wave_has_table, (*outcome, 'direct-yaml-schema' if emitted else 'yaml')
@@ -9307,7 +9327,7 @@ class Country:
                         if normalized.columns.is_unique:
                             schema = normalized.columns.tolist()
                 if (ess3_wave_opening is not None and schema and ess3_column in schema
-                        and normalized[ess3_column].dtype == np.dtype("int32")):
+                        and _wave_column_schema.observes_ess3_roster_int32(normalized)):
                     ess3_dtype_opening = ess3_wave_opening
                 empty_schema = (_wave_column_schema.capture_empty(wave_result)
                                 if successful_empty and not use_legacy
@@ -9957,8 +9977,9 @@ class Country:
                         if guarded.supports_cooperative_publication():
                             if (ess3_dtype_opening is not None
                                     and provenance is _OrdinaryCountryProducer.YAML_WAVES
-                                    and set(completed_waves) == wave_columns.keys()
                                     and '_country_wave_columns' in options
+                                    and _wave_column_schema.ess3_roster_pool_matches(
+                                        df, completed_waves, wave_columns)
                                     and self._ess3_roster_dtype_owner(method_name, completed_waves)
                                         == ess3_dtype_opening):
                                 options['_country_ess3_roster_dtype'] = (

@@ -12,6 +12,7 @@ WAVE_KEY = b"lsms_wave_yaml_columns_v1"
 EMPTY_KEY = b"lsms_cache_empty_yaml_waves_v1"
 ABSENT_KEY = b"lsms_cache_no_wave_producer_v1"
 ESS3_ROSTER_DTYPE_KEY = b"lsms_cache_ethiopia_ess3_roster_dtype_v1"
+ESS3_ROSTER_WAVE_DTYPE_KEY = b"lsms_wave_ethiopia_ess3_roster_dtype_v1"
 ESS3_ROSTER = ("Ethiopia", "household_roster", "2015-16", "MonthsAway")
 
 
@@ -39,6 +40,7 @@ class WaveReadEvidence:
     wave: str
     frame: pd.DataFrame | None = None
     opaque: pd.DataFrame | None = None
+    ess3_dtype_generation: str | None = None
 
 
 @dataclass
@@ -64,9 +66,17 @@ LOCAL_SHOCK_WAVE: ContextVar[tuple[object, str, str | None] | None] = ContextVar
 
 
 def ess3_roster_dtype_record(country_hash, wave_hash):
-    """One positive, pre-concat dtype witness (ledger 1742-ethiopia-ess3-roster-dtype)."""
-    return dict(scope=list(ESS3_ROSTER), country_hash=country_hash,
-                wave_hash=wave_hash, dtype="int32")
+    """One positive dtype witness for a reviewed ESS3 Wave or Country cache."""
+    record = dict(scope=list(ESS3_ROSTER), wave_hash=wave_hash, dtype="int32")
+    if country_hash is not None:
+        record["country_hash"] = country_hash
+    return record
+
+
+def observes_ess3_roster_int32(frame):
+    column = ESS3_ROSTER[3]
+    return (not frame.empty and frame.columns.is_unique and column in frame
+            and frame[column].dtype == np.dtype("int32"))
 
 
 def matches_ess3_roster_dtype(raw, country_hash, wave_hash):
@@ -289,6 +299,14 @@ def country_receipts_match_open_frame(frame, coverage, evidence, empty, absent):
         return False
     with_rows = set(map(str, frame.index.unique('t')))
     return evidence.keys() <= with_rows and not ((empty.keys() | absent) & with_rows)
+
+
+def ess3_roster_pool_matches(frame, coverage, evidence):
+    """All and only the positive resident contributors must agree with the opened pool."""
+    return (bool(evidence) and set(coverage) == evidence.keys()
+            and country_receipts_match_open_frame(frame, coverage, evidence, {}, frozenset())
+            and set(map(str, frame.index.unique('t'))) == set(coverage)
+            and set(frame.columns) == {col for names in evidence.values() for col in names})
 
 
 def select(frame, requested, coverage, evidence, *, empty=None, absent=frozenset(),
