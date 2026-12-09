@@ -27,3 +27,8 @@ Reuse existing checked execution, existing helper export and actual Wave relativ
 ## §6 Open questions for the human
 
 None for this one documented IHPS binding.
+
+### Phase 3 — verification
+
+- Scoped helper and explicit path — OK (§§2, 4). Existing recipe exact from WAVE onward; declared import contract fails on the unchanged baseline and passes after the edit.
+- Stock generated Module C/D direct Wave acceptance — OK (§§1, 3). A and independently configured B preserve exact typed household grain, GPS and estimate areas, acquisition, fallow and all other fields. Only the deliberate fixture irrigation change moves.
