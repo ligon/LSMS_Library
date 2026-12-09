@@ -6120,6 +6120,18 @@ Uganda #1931 positive-only donor replays separately onto exact f511 at =a298eabd
 
 -- Sue
 
+** 2026-12-09 21:34 UTC -- protected transport rehearsal and live issue scope
+
+#1933 remains exact =67cb1c2e2a56= / =1d549043041da=. Hosted branch is still protected at that exact base, with synthetic =9514be4b3b72=, ordered parents and full tree =bc5243b507e5=. Both official run receipts are first-attempt pull_request runs on the correct head and workflows. Unit passed, original protected data step remains live. Both dedicated tmux watchers remain. No retries or publication.
+
+Root prepared verified local-only =check-tree.py= and =prepare-nine-replay.sh= in the packet pointed to by =/tmp/isa-1933-exact-landing-verify-42516394=. Seal =3aa949f79f9c29be04233bb5824ca9f926632537c3cf5332c3de41335daf7382=. Local synthetic rehearsal verifies 63 exact path modes/blobs and both ordered #1933 parents/tree. Authoritative mode refuses the actual still-OPEN PR receipt. The clean replay from the same synthetic source independently matches all 42 patch IDs, all 48 intended paths and certified tree =5418a92713ed156ce643eda65dba4758ed1ff7ec=. These scripts never merge, push, edit a tracker or trigger CI. After actual verified protected merge, pass local actual merge Git object and JSON with exact gh =pr= (number/state/headRefOid/mergeCommit) and =protected_branch= (sha/protected) receipts. Prefer certified nine-scope option only if this actual matching replay succeeds. F511 and the prior four-scope option remain equivalent fallback procedures, never concurrent PRs.
+
+Fresh =/tmp/isa-current-release-readiness-inventory-42516394= records 149 open repo issues, up from 147 solely due to #1934 and #1935, no other renamed or closed since that last exact snapshot, and only #1933 open as a PR. The carried screen has 56 still-open broad prior scopes and four subsequently evidenced scopes (#1927, #1931, #1934, #1935), not a new count of actionable work. Nine earlier important tickets independently read CLOSED/COMPLETED including #1913, #1930, #1116, #1785, #1840 and #1923. Decision/external dependencies and design-after-defects ordering remain in =READINESS.md=, seal =f861e367641457b22126ee6d86f8c87e6e3989f8c0d02aed25d21cc2492ff566=. Scope still active.
+
+East's bounded exact c909 and current protected 1d549 scout found eight ordinary non-plot/non-livestock Tanzania script families with multiple physical producers but no changed ordered output membership within any of those families. Present-all-null Description, MUAC or one UPD market-distance column is not absent; true 2020 finances Credit addition is Wave-only (not Country registered). #114 and the #1898 coverage-only boundary remain. No new #1742 Tanzania runtime claim. West separately identified W1/W2/W3 Ethiopia food_coping ordinary Make scripts that load the configured, hashed helper by bare name. Own Section 7 files/household IDs and separate W4 coping and W5 FIES are preserved. West is preparing a later private three-Wave binding with structural RED, ordinary invented Wave cold/warm only. No raw inputs, import manipulation, date changes or release dependency.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
