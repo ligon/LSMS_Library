@@ -5328,6 +5328,32 @@ No extra hosted CI or merge from this checkpoint.
 
 -- Sue
 
+** 2026-12-09 15:46 UTC -- separated direct Uganda plot Wave migration from the loader fix
+
+Previous turn made product progress with seven independently reviewed Wave source bindings and two real tracker corrections.
+The exact 22-patch =08b49288= local suite =72565= remains live and advancing.
+#1929 =ea2363e7= public units remain green; the exact protected full-suite job and existing watcher remain live.
+
+East reproduced a separate Uganda 2019--20 direct plot Wave read on exact =08b49288=.
+An actual cold A run wrote a hashless result via the corrected declared-source loader.
+A fresh B request with changed input keys, both generated operands available and no Python bytecode served the unchanged A file without invoking Make.
+An isolated cold rebuild under the identical B keys ran Make and yielded the expected different area values.
+West independently verified the genuine old physical artifact, exact keys, the unchanged file, and read-gate attribution.
+See =uganda-1288-hashless-plot-wave.jzWcps1D/= for the sealed generated-only evidence.
+
+Filed #1931, verified it open, and linked it from the existing #1288 partial disposition without altering #1929 or the private 22-patch train.
+See =uganda-plot-wave-generation-followup.AIppC0iy/= for the issue and parent readbacks.
+Asked the maintainer what an offline user should receive when the only result is old and has no producer stamp.
+Do not silently declare the old artifact current or modify it when rebuilding fails.
+East was assigned independent preparation of the common generation-proof implementation in a fresh private checkout on =08b49288=.
+Do not adopt a final default, publish #1931, or hold up the current release on that answer.
+
+The distinct #1281 crop-only same-open generation gate passed all 18 generated controls on exact pending #1929, with no errors or skips.
+See =isa-1281-uganda-crop-current-proof.wPu9YLF2/=.
+Credit that specific crop slice after protected landing; keep historical cache attribution and other #1281 work open.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
