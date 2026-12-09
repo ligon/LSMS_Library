@@ -5829,6 +5829,23 @@ West's separate Malawi #1831 four-script registry candidate =4188a07b0124= has e
 
 -- Sue
 
+** 2026-12-09 18:42 UTC -- Malawi full ordinary plot scope verified
+
+#1932 remains open against =194b37d9= at =16835ad8=. The unit job is green and the original protected job remains live in its full suite. Both exact watchers still run. Do not restart, alter the head, or start another hosted run before actual protected delivery.
+Prepared private =pr-1932-actual-closeout.kLqwnURU/= has exact 1288/1831 landing notes and reverified the three expected #1930 blob/mode pins on the checked head. The templates are not posted. After the real protected merge, verify exact parent order and tree before substituting the actual SHA or closing #1930.
+
+Malawi #1831 runtime =4188a07b0124= enrolls exactly four supported plot leaves without changing its Make, source rules, or the older 2004 and 2024 compiler entry. Positive pair, four-positive and six-visit default generated ordinary interleaves preserve correct exact 2/4, 2/8 and 2/8 callers and authentic wider cache bytes, inode, key and coverage.
+Both positive-only wider calls are cooperative; the default wider call stays unguarded and is preserved by the verified late singleton. No unsupported-visit rows or receipts are inferred. Clean separate stock readers checked current Plot and Sample and exact wider frames with 4/12/12 generated blobs withheld.
+Independent East audit found the existing IHS4 #1288 test intentionally exercised unowned relative Make and would reject the new default enrollment. Separate compatibility child =b03b7d93be05= keeps the expected fallback through a generated comment-only inherited Make include, without weakening the old source/warm oracle. All eight donor tests now pass. Sealed =malawi-1831-plot-publication-donor.dbhLi4Ju/=.
+
+Exact staged candidate =13eeeb28d156= tree =4dd20724c74b=, 42 patches and 60 paths over the eight countries with no source pointers or workflow files. Joint incremental Malawi replay passed 14 checks and strict API audit. Previous unchanged scopes have their earlier exact joint receipts.
+Prospective re-anchor =90617da4ed46= reproduces the same tree and the 42 ordered stable patch identities. Actual protected landing still required.
+Use =isa-next-release-scope.tkndV4vp/plot-balance-malawi.T2qrwyqD/isa-next-four-malawi-plot-leaves.bundle= with the verified transport, prospective, test and draft receipts. Private only.
+Source metadata still changes no additional keys beyond Tanzania alone. Splitting this Malawi enrollment after the preceding staged candidate would move 26 Country keys again and no declared Wave keys. Neither is a measured rebuild count.
+#1831 updated and read back OPEN at =issue-1831-malawi-four-plot.vHPTdvsE/=. No native, explicit Stage, strict Make or #1275 change.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
