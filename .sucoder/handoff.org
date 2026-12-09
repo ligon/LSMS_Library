@@ -4829,6 +4829,17 @@ The five Country compilers now bind their lexical declared sibling through the e
 The five generated preloaded-module controls failed on stock; the fixed integration module passed 200.  Actual prepared Make read B while leaving the planted A bytecode intact.
 Portable receipt =isa-1928-claude-ship.E48nm8KS/niger-1288-compilers/=.  No native data or active release change.  Re-anchor only after actual #1928 delivery, then retest before selecting this optional product increment.
 
+** 2026-12-09 02:45 UTC -- executable cache guide corrected and #1928 CI restarted normally
+
+Unit run =48210732506/147985978576= on =ed66e5de= finished with 17,563 passes, 6,173 skips and one failure in =test_documented_hashless_cache_reads=.
+The guide still said the cooperative writer leaves a readable hashless incumbent unstamped.  That contradicted the newly verified #809 replacement.
+The same generated documentation test is part of the full protected selection.  The sole correction updates its guide table and explanation while preserving the unknown-incumbent rule.  Focused local verification passed 65 with five skips.  The library package is byte-identical to =ed66e5de=.
+Codex dispatch =2b5dcc2468d64c75ab3f824664821f2a= / job =42780332= made the authorized normal correction.  GitHub superseded the unmergeable previous protected attempt through its existing concurrency rule; no manual rerun or cancellation.
+
+The live head is =153996add6b59f3f5136eb000012bbde5196021d= on unchanged =2fd06c5d=.  GitHub's synthetic merge =6557fb3f2e3644ecfc1b81a8eaad7d9f217d2744= has those ordered parents and tree =82de3015f451c9c414bb36f8869d2033f15a521b=.
+The only live required attempts on the corrected head are unit =48215413559/148001852311= and protected data =48215413717/148001881661=.  Both were running.  The new watcher and pinned normal merge gate are in =isa-1928-claude-ship.E48nm8KS/docs-corrected-retry/=.
+Use only actual terminal results and verify the protected landing before issue dispositions or a later train.  The guide-only repair and the live merge do not include the separate Niger candidate.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
