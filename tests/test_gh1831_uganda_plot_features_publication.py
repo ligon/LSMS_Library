@@ -7,6 +7,7 @@ from io import BytesIO
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 import pandas as pd
@@ -26,7 +27,27 @@ WIDE = [EARLY, WAVE]
 
 @pytest.mark.skipif(sys.platform != "linux" or shutil.which("make") is None,
                     reason="the stock owned ordinary path requires GNU Make on Linux")
-def test_uganda_late_plot_subset_preserves_owned_wider_country_file(tmp_path, monkeypatch):
+def test_uganda_late_plot_subset_preserves_owned_wider_country_file(tmp_path):
+    # The canonical reader binds countries_root and its L1 at import. Starting
+    # an ordinary subprocess makes both sides use the same generated inputs,
+    # without changing those globals or instrumenting the reader.
+    checkout = Path(country.__file__).resolve().parent.parent
+    env = {
+        **os.environ, "LSMS_COUNTRIES_ROOT": str(tmp_path / "countries"),
+        "LSMS_DATA_DIR": str(tmp_path / "managed"), "LSMS_SKIP_AUTH": "1",
+        "LSMS_OFFLINE": "1", "LSMS_BUILD_WORKERS": "1", "LSMS_MAKE_JOBS": "1",
+        "LSMS_BUILD_BACKEND": "dvc",
+        "PYTHONPATH": os.pathsep.join(filter(None, (str(checkout), os.getenv("PYTHONPATH")))),
+    }
+    for name in ("LSMS_NO_CACHE", "LSMS_ALLOW_INTREE_SOURCES", "MAKEFILES",
+                 "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS",
+                 "_LSMS_WAVE_RESULT", "_LSMS_WAVE_RESULT_PARENT"):
+        env.pop(name, None)
+    subprocess.run([sys.executable, "-B", __file__, str(tmp_path)],
+                   cwd=checkout, env=env, check=True, timeout=95)
+
+
+def _actor(tmp_path, monkeypatch):
     config, payloads = configure(tmp_path)
     (config.parent / ".dvc").rename(tmp_path / "held-repo")
     for role, (hhid, parcel, gps, reported) in zip("AB", ROLES[EARLY]):
@@ -46,17 +67,14 @@ def test_uganda_late_plot_subset_preserves_owned_wider_country_file(tmp_path, mo
         address = root / "dvc-cache" / digest[:2] / digest[2:]
         address.parent.mkdir(parents=True, exist_ok=True)
         address.write_bytes(payload)
-    for name in ("LSMS_NO_CACHE", "MAKEFILES", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS",
-                 "_LSMS_WAVE_RESULT", "_LSMS_WAVE_RESULT_PARENT"):
-        monkeypatch.delenv(name, raising=False)
-    for name, value in {
-        "LSMS_COUNTRIES_ROOT": str(config.parent), "LSMS_DATA_DIR": str(root),
-        "LSMS_SKIP_AUTH": "1", "LSMS_OFFLINE": "1", "LSMS_BUILD_WORKERS": "1",
-        "LSMS_MAKE_JOBS": "1", "LSMS_BUILD_BACKEND": "dvc",
-    }.items():
-        monkeypatch.setenv(name, value)
-    countries_root.cache_clear()
-    data_root.cache_clear()
+    assert Path(country.__file__).resolve().parent.parent == Path.cwd()
+    assert countries_root() == config.parent and local_tools._COUNTRIES_DIR == config.parent
+    assert data_root() == root and local_tools._DVC_CACHE_DIR == root / "dvc-cache"
+    admitted = [
+        local_tools._dvc_cache_path(sidecar.with_suffix(""), _require_md5=True)
+        for sidecar in config.rglob("*.dvc")
+    ]
+    assert len(admitted) == 6 and set(admitted) == set((root / "dvc-cache").glob("*/*"))
 
     def receipt(target):
         return (local_tools.read_parquet_cache_hash(target),
@@ -130,3 +148,9 @@ def test_uganda_late_plot_subset_preserves_owned_wider_country_file(tmp_path, mo
     finally:
         countries_root.cache_clear()
         data_root.cache_clear()
+
+
+
+if __name__ == "__main__":
+    with pytest.MonkeyPatch.context() as patch:
+        _actor(Path(sys.argv[1]), patch)
