@@ -121,6 +121,8 @@ def child(wave_label):
     assert frame.index.names == ['t', 'i', 'plot_id']
     expected_keys = [(wave_label, i, p) for i, p in KEYS[wave_label]]
     assert frame.index.is_unique and set(frame.index) == set(expected_keys)
+    if wave_label == IHPS:
+        assert list(frame.index) == expected_keys
     ordered = frame.loc[expected_keys]
     assert ordered.Area.tolist() == pytest.approx([0.809372, 3.])
     assert ordered.Fallow.tolist() == [False, True]
