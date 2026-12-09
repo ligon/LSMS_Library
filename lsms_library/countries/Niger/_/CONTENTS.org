@@ -4534,6 +4534,16 @@ The 2021-22 quantities exclude the 284 unknown manure amounts.
 The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
 The author's tests use invented records and do not establish served counts or native plot linkage.
 
+* 2026-12-09 -- Ordinary plot-input Wave column membership (GH #1742)
+
+The two ECVMA leaves emit =Quantity=, =Purchased=, =Quantity_purchased= and a nullable =Applied=, even though =Applied= is missing throughout their own output.
+The four EHCVM acquisition columns are absent from those physical older outputs, not four emitted all-missing fields as the November pooled-frame note could suggest.
+The two EHCVM leaves emit those acquisition fields before =Applied=, and their parcel answers remain separate from household reports.
+On an admitted ordinary wider build, a singleton warm read follows its own Wave's emitted column order using the existing same-file evidence.
+A wider file without that evidence retains its existing serving behavior.
+This does not change the =plot_id= dtype convention or admit configured stages or the explicit Country compiler.
+See =.coder/ledger/1742-niger-plot-inputs-ordinary.md=.
+
 * 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
 
 The two EHCVM plot builders use the same own S16A member at each wave and the same raw =E_= household and field/parcel spelling.
