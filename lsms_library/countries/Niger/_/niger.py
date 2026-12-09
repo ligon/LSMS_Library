@@ -1289,7 +1289,8 @@ def _finish_plot_inputs(df, t):
     df['Applied'] = df['Applied'].astype('boolean')
     df['t'] = t
     if 'plot_id' not in df.columns:
-        df['plot_id'] = FARM_LEVEL
+        # Match the existing parcel key dtype without altering supplied IDs.
+        df['plot_id'] = pd.Series(FARM_LEVEL, index=df.index, dtype='string')
     df['input'] = df['input'].astype('string')
     if 'crop' not in df.columns:
         df['crop'] = pd.NA
