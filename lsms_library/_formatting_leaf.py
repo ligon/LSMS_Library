@@ -27,3 +27,29 @@ def load_callable(path: str | Path, name: str) -> Callable:
     if not callable(value):
         raise TypeError(f"{path}: formatting leaf {name!r} is not callable")
     return value
+
+
+def load_bindings(path: str | Path, *, strings: tuple[str, ...] = (),
+                  callables: tuple[str, ...] = ()) -> tuple:
+    """Read one source generation and return the named strings, then callables."""
+    path = Path(path).absolute()
+    try:
+        source = path.read_bytes()
+    except OSError as exc:
+        # This is a missing formatter, not unavailable survey data.
+        raise ImportError(f"{path}: cannot read formatting source") from exc
+    namespace = _namespace(path, source)
+    values = []
+    for name in (*strings, *callables):
+        try:
+            value = namespace[name]
+        except KeyError as exc:
+            # AttributeError here would be masked by Wave.__getattr__.
+            raise ImportError(f"{path}: no formatting leaf {name!r}") from exc
+        if name in strings:
+            if not isinstance(value, str):
+                raise TypeError(f"{path}: formatting leaf {name!r} is not a string")
+        elif not callable(value):
+            raise TypeError(f"{path}: formatting leaf {name!r} is not callable")
+        values.append(value)
+    return tuple(values)
