@@ -5846,6 +5846,25 @@ Source metadata still changes no additional keys beyond Tanzania alone. Splittin
 
 -- Sue
 
+** 2026-12-09 18:53 UTC -- checked local re-anchor and Nigeria writer dispositions
+
+#1932 remains open and held by its original full protected suite on exact =16835ad8= and =194b37d9=. The first unit job is green. No hosted run or product push was started. Continue the existing exact watchers and merge normally only after both original required checks pass.
+The confirmed private successor remains =13eeeb28d156= tree =4dd20724c74b=, 42 patches.
+Its =plot-balance-malawi.T2qrwyqD/prepare-successor.py= uses the sealed bundle and only local Git. Its rehearsal preserved the exact final tree and all 42 ordered stable patch identities. A live-input fixture with #1932 still open refused before checkout creation. It never pushes or requests CI.
+Follow =PREPARE-SUCCESSOR.md= after actual merge. Fresh authoritative PR/protected metadata and the actual Git tree and ordered parents must agree. Use =pr-1932-actual-closeout.kLqwnURU/= to verify the three #1930 blobs and perform the exact issue readbacks.
+
+East's independent targeted audit of the exact successor found no remaining old-route or schema expectation beyond the deliberately retained Mali/Uganda/Malawi Make tests. This was static review, not a suite pass.
+Latest selected open-issue and next-action receipt =isa-current-next-actions.bx4JRLhm/= records the ready release and distinct country dependencies; it is not a full completion claim.
+
+Verified #1928's protected merge =f6b7a3b1390f= credits the exact Nigeria owned ordinary =crop_production=, =plot_inputs= and =plot_labor= compiler implementations.
+Their script blobs, Makefile and registry match prior reviewed =a43bd293cb92=. Selected ordinary runner and producer ASTs match as well. The old no-stage races retain their original generated test pin, with no new native or runtime transfer claim. The #1831 readback is OPEN in =nigeria-1831-compiler-landing-evidence.8I389xCv/=.
+
+West independently reproduced the W5 same-physical ordinary plot overwrite on exact staged =13eeeb28=. Stock [2023Q3,2024Q1] really publishes both completed labels with three actual PP rows. A later guarded-to-be PP singleton returns its own exact three rows but currently shortens the same-key wider manifest and replaces the file. PH alone is typed empty and writes no Country result. This is not evidence of fielding.
+Proof packet =nigeria-1831-w5-plot-ordinary.AH0HQa9m/=. A W5-only config child is in progress separately. A same-physical retained descriptor can prove a completed empty mixed slice, not an independent or positive PH producer. Retain PH-only empty/no Country file and the #1900 hold. Never substitute synthetic inputs for earlier release-bound PH admissions.
+No new Nigeria plot code is in the ready bundle. Do not wait for the optional child once the protected release can land.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
