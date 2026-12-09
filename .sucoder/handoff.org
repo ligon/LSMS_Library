@@ -5004,6 +5004,16 @@ Tanzania specialist =4b6ab14725bd4e1d99c199ba4d6c1a70= finished the separate plo
 
 -- Sue
 
+** 2026-12-09 06:12 UTC -- exact cache cohort supports grouping the next Tanzania fixes
+
+The previous goal turn made progress, resolving the original #1929 protected diagnostics and pushing exactly one normal retry. Both new required jobs remain live at repaired =63246e7c=, with =isa-1929-repair-followthrough= still following them. The Tanzania plot inputs/labor review remains live as =7072a989b56448a79f30385172081322=.
+
+Three exact source-only projections across all eight ISA countries compared =63246e7c=, the separate tested later train =31e0beff=, and the private candidate with Tanzania inputs/labor =a0f3b062=. The latter two change exactly the same key cohorts relative to the pending #1929 repair. Both move 53/205 Country keys (26 Malawi, 27 Tanzania), no measured shared-framework keys, and 13/788 declared Wave keys, all in Malawi 2024–25. The Country-table Wave grid alone sees 26/1,188 changes and misses two of the modern Malawi declared items; the additional census checked 77 Wave-only keys. The inputs/labor increment alone moves the same 27 Tanzania Country keys already in the later rollout cohort and no Wave keys. Grouping these if accepted avoids a second transition of those keys. Six actor receipts used tracked metadata only, and all 4,292 observed sidecars are byte-identical. This is not a measured rebuild count or a promise that hashless Wave recipes will not rerun. See =isa-followup-cache-cohort.XHocuxCD/=.
+
+The remaining positive ordinary Tanzania =plot_features= route merits the same stock witness. Verified the actual 2019–20 and 2020–21 scripts and distinct Country compiler, household/plot identities, source roles and existing redaction, but did not infer a race from absent enrollment. Specialist =740d77c97308451a95043b35a07c8746= (42786976) is assigned the separate exact generated diagnosis on the private candidate. Do not touch any native coordinate, older UPD registration or #1929 from this lane. No new CI, hosted product write, issue mutation or merge this turn. Goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
