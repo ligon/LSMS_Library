@@ -4851,6 +4851,24 @@ The separate optional Niger increment stacks on it as =78abe02ecca43c182a5970387
 The combined generated selection passed 216 on the optional stack.  Portable exact anchors, status and verified bundle are in =isa-1928-claude-ship.E48nm8KS/post-landing-reanchor/=.
 Neither later variant was pushed or selected for hosted CI.  The narrative tail stays separate.  Next action is to select the later exact runtime for a newly verified Uganda Windows reference, then use that reference in the next stacked release.
 
+** 2026-12-09 04:39 UTC -- #1929 opened with the updated Uganda reference
+
+The selected successor includes Niger and is now ready on GitHub as #1929.
+Head =78abe02ecca43c182a597038717248457f0e399b= and tree =e22882c7f0433bf53ff4a3bf9e4cca5607c95ce8= match the frozen product on protected =f6b7a3b1=.
+The narrative-only tail remains separate.
+
+Two isolated cold Linux builds of the installed candidate wheel each opened precisely the eight approved cached Uganda stock inputs and returned 116,808 unique rows in eight waves.
+The pinned Windows comparator produced the same result in both builds and a different result from the old asset reference.
+The dedicated GitHub Actions reference was provisioned and its name and update time read back.
+No value or survey data was exported to the PR or handoff.
+
+Both required checks are running, exact unit =48229807381/148050489633= and protected data =48229807317/148050530037=.
+The existing allocation's =isa-1929-followthrough= session watches only public check metadata and will submit a single short =sucoder dispatch= merge agent if both exact checks go green.
+The agent rechecks live protection and all pins before its normal merge, then the watcher tracks the automatic credentialed Windows job on the integration commit.
+Do not start a duplicate workflow or merge attempt.
+See =isa-successor-uganda-reference.Y4s9isK2/FOLLOWTHROUGH.json= under campaign scratch for live status and =AGREEMENT.json= for the two-build receipt.
+At this checkpoint the PR is open, the merge agent has not yet been submitted, and native Windows parity has not yet been verified.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
