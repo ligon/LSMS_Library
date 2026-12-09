@@ -1833,8 +1833,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             if pd.api.types.is_numeric_dtype(es):
                 en = pd.to_numeric(es, errors='coerce').astype('Int64')
                 erosion_protection = pd.Series(pd.NA, index=src.index, dtype='boolean')
-                # 8 == 'None' in the method codelist.
-                erosion_protection = erosion_protection.mask(en == 8, False)
+                # Only reported code 8 means no facility; missing is unknown.
+                erosion_protection = erosion_protection.mask(en.eq(8).fillna(False), False)
                 erosion_protection = erosion_protection.mask(
                     en.notna() & (en != 8), True)
             else:
