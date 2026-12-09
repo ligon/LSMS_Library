@@ -4802,6 +4802,21 @@ Root owns follow-through.  On two successful exact checks, reconfirm the head, s
 On a failure, read only the bounded published annotations for the exact attempt and diagnose the reported location, with no blind rerun.
 Keep #1925 disposition contingent on actual delivery, #1926 separate, and the later private runtime train outside #1928.
 
+** 2026-12-09 02:07 UTC -- #1928 protected failure mapped and targeted retry dispatched
+
+On =57feb26d= unit-tests succeeded and protected job =48186623517/147903290002= failed with 20,840 passed, 15 failures, zero errors, 2,878 skips and zero unmapped.
+All 15 protected locators have red/green local evidence.
+Ten generated failures are a partial reader-remote override when a configured DVC repo lacks that endpoint.  Invented settings reproduced the exact locators and multiplicities; the fixed two-worker selection passed 24.
+Albania and China reproduced the readable hashless incumbent being kept after rebuild; both held-source checks pass after distinguishing it from an unreadable or invalid stamp.  Fifteen ordinary-publisher cases and 56 reader/runtime cases passed.
+The Malawi #1275 generated disclosure test hit a valid full-coverage ambient cache on stock code and passed using its own cache.
+The exact five Malawi plot-input Wave writers ran on held inputs and both old #1228 assertions failed while their replacements passed, including legacy joins, with 46 local reads and no misses.  This harness staged the real outputs privately and stubbed only the unrelated sample-v read.  The generated Malawi selection passed 79 with six native cases deselected.
+
+Claude's follow-up login expired.  Codex Malawi review =f5ad8d041a3342a78a1d32784921187a= / job =42779194= provided a scoped source-grounded test patch despite its node's FUSE mount error; root validated locally and combined only the #1228 portion.
+The next exact product head is =ed66e5de4f66a09c2c28719ef9c0b0366789c976=, tree =1d161e5fed2fbb4557caa6560adc3327ff28e8f2=, eight files from =57feb26d= on the same protected base.
+Packet =isa-1928-claude-ship.E48nm8KS/targeted-retry/= contains the portable bundle, SHA256SUMS, verification, pins and metadata watcher.  Codex integration dispatch =a391a64197b34d5f90b3772ce02f347c= / job =42779494= is assigned a single normal fast-forward.  Verify the official head before following the two fresh checks.  No separate rerun, scope enlargement, protection change or merge bypass.
+Draft #1925 exact head =446554ae= is in #1928's ancestry.  It needs no separate merge if the verified #1928 tree lands.  Keep #1926 unchanged.
+The private later train intersects the correction solely in =local_tools.py=.  A three-way file preview merged and compiled, with no private release ref changed.  Re-anchor only after actual verified #1928 delivery and keep the next Uganda Windows reference bound to that later exact runtime.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
