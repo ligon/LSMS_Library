@@ -13,6 +13,7 @@ Config-only: the helper is driven directly with gate reasons; no data read.
 """
 import ast
 import inspect
+from pathlib import Path
 import textwrap
 import warnings
 
@@ -96,6 +97,29 @@ def test_tables_and_countries_are_tracked_separately(c, tmp_path):
         warnings.simplefilter("always")
         c._report_rebuild("sample", "no parquet", list(c.waves), tmp_path / "y.parquet")
     assert not [x for x in w if isinstance(x.message, CacheRebuildWarning)]
+
+
+@pytest.mark.parametrize("resolve_failure", [False, True])
+def test_relative_and_absolute_spellings_share_history(c, tmp_path, monkeypatch, resolve_failure):
+    monkeypatch.chdir(tmp_path)
+    relative = Path("managed") / "x.parquet"
+    absolute = tmp_path / relative
+    resolve = Path.resolve
+    if resolve_failure:
+        def restricted(self, *args, **kwargs):
+            if self in (relative.parent, absolute.parent):
+                raise PermissionError("fixture cannot resolve managed directory")
+            return resolve(self, *args, **kwargs)
+        monkeypatch.setattr(Path, "resolve", restricted)
+
+    with warnings.catch_warnings(record=True) as captured:
+        warnings.simplefilter("always", CacheRebuildWarning)
+        c._report_rebuild(TABLE, "no parquet", list(c.waves), absolute)
+        c._report_rebuild(TABLE, "no parquet", list(c.waves), relative)
+
+    assert [w.message.reason for w in captured if isinstance(w.message, CacheRebuildWarning)] == [
+        "repeat: no parquet"
+    ]
 
 
 def test_called_once_at_the_top_of_each_exclusive_rebuild_descent():
