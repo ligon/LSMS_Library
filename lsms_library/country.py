@@ -6339,7 +6339,17 @@ class Country:
         exact_date = (method_name == "interview_date"
                       and _CONVERSION_DATE_LOOKUP.get() is self
                       and now < frozenset(map(str, available)))
-        key = (self.name, method_name, now if exact_date else None)
+        # A new root cannot repeat another root's failed publication (#1935).
+        # Writers replace the managed directory entry, so resolve its parent
+        # without following an existing symlink at the output filename.
+        try:
+            destination = cache_path.parent.resolve() / cache_path.name
+        except (OSError, RuntimeError, ValueError):
+            try:
+                destination = cache_path.absolute()
+            except OSError:
+                destination = cache_path
+        key = (self.name, method_name, destination, now if exact_date else None)
         previous = _REBUILD_HISTORY.get(key)
         prev = (previous.waves if previous is not None and previous.expected == expected
                 and not previous.completed else None)
@@ -12809,8 +12819,9 @@ class CacheRebuildWarning(UserWarning):
     - ``STALE`` (hash differs, or a hashless parquet, GH #809), ``coverage``
       and ``read-error`` warn, naming the reason;
     - a **repeat** warns whatever the reason: the same ``(country, table)``
-      rebuilt again in this process without its wave coverage growing (or
-      the same exact auxiliary Date subset did not complete and missed again),
+      rebuilt again at the same managed destination in this process without
+      its wave coverage growing (or the same exact auxiliary Date subset
+      did not complete and missed again),
       so the previous
       rebuild's parquet was not written or is not being read back --
       the "re-aggregates on every call" symptom #920 was filed for.  A
@@ -12839,9 +12850,9 @@ class _RebuildAttempt:
     completed: bool = False  # set only by a successful exact auxiliary Date lookup
 
 
-# (country, table, exact auxiliary Date selection or None) -> attempt.
+# (country, table, managed destination, exact auxiliary Date subset or None).
 # Process-local: a fresh process reading a previous parquet is the cache working.
-_REBUILD_HISTORY: dict[tuple[str, str, frozenset[str] | None], _RebuildAttempt] = {}
+_REBUILD_HISTORY: dict[tuple[str, str, Path, frozenset[str] | None], _RebuildAttempt] = {}
 
 # Miss reasons that are expected and stay quiet (prefix match).
 _QUIET_REBUILD_REASONS = ("no parquet", "LSMS_NO_CACHE")
