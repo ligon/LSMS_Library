@@ -2942,6 +2942,20 @@ is not an independent scientific oracle for IDs or population. This accepts
 one of twelve compiler runtime cells, not whole #1287, panel/grain policy or
 country closure. Back-casting, Extended/Refresh and WAITING #114 remain live.
 
+** Ordinary Country livestock publication (GH #1831)
+
+On generated Stata, a late ordinary 2019-20-only build replaced a wider
+same-key file covering 2019-20 and 2020-21, even though both callers got the
+right rows. The next wider read then needed a rebuild. The stock positive
+SDD and Y5 leaves are now pinned in =Independent Wave Leaves= so that the
+existing ordinary Linux/GNU Make admission path can credit their actual
+invocation-owned outputs and keep the wider file.
+
+This applies to plans consisting of those reviewed positive leaves, not to
+plans including UPD visits or to custom/explicit Make. The strict Country
+Make prepared-prerequisite route (#1288), sources, and household ID walk
+are unchanged. No native livestock replay was done for this change.
+
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
 At exact runtime source =64dd533394e27bd9c0d4ea7bada042a9a43b6eca=,
