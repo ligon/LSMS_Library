@@ -23,8 +23,8 @@ from the retained pyc under the new keys. Clean B reports [1.25, 3.0] at
 those same new keys. The repaired pair matches the complete clean frame
 and attrs. The fixture also preserves the 2021 co-owner mapping, typed
 field_parcel keys, and non-target area. It keeps the direct Wave artifact
-hashless and does not write a County parquet or qualify warm migration.
+hashless and does not write a Country parquet or qualify warm migration.
 
-The relative market-source recipe and the raw capture/attachment tail are
+The relative Wave Make recipe and the raw capture/attachment tail are
 unchanged. Both actual direct Wave generated checks pass. No change to
 released-metadata declarations, reducer or archive access.
