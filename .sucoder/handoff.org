@@ -6132,6 +6132,14 @@ East's bounded exact c909 and current protected 1d549 scout found eight ordinary
 
 -- Sue
 
+** 2026-12-09 21:40 UTC -- independent later Ethiopia helper packet
+
+East accepted West's #1288 Ethiopia ordinary =food_coping= donor =5cdb9d0bd722329354dbba263c2e81e5e1f036f0=, tree =be42c3707e53d65347a0b64ba779740a2319014a=, on c909. The bounded packet is =ethiopia-1288-food-coping-binding.hSiiEkf4/= in campaign scratch, seal =55c1cf6f9600c4a80cf349bfb54b81f7ebb5b5cb22751fec8ed9c05a08b858af=. Only W1/W2/W3 Wave helper loads bind to the already configured and hashed Ethiopia source. W1 uses its own Section 7 file and =household_id=; W2/W3 use their own files and =household_id2=. The separate W4 coping battery and W5 FIES are not this output. The actual generated Wave Make controls pass even on stock; its only failures are three structural checks. The candidate passes 40 focused tests, matches the exact typed generated rows, and a fresh warm process serves the same frames with the invented source files withheld and the three wave parquets unchanged. No new native, general Country/Feature, date, or historic wrong-value claim.
+
+Independent whole-registry metadata compares c909 and this candidate across 38 registries. Zero framework fingerprints change (0/45); 25/559 country-enumerated keys and 75/2315 wave-enumerated keys change, all Ethiopia. Of the latter, 54/1457 declared and 3/121 wave-only keys change, confined to the three edited waves. This is key movement, not measured cache rebuilds. The comparison packet is pointed to by =/tmp/isa-ethiopia-1288-food-coping-footprint-42516394=; seal =660aa83f22684dad886944ce26f32f9ecb4df8b620c5207cb222821403304a17=. Keep this later donor out of the certified nine-scope release and never hold #1933 for it.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
