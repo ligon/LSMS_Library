@@ -5983,6 +5983,20 @@ Root factor-source-only comparison =issue-1045-ethiopia-factor-scenarios.8jhvb27
 
 -- Sue
 
+** 2026-12-09 19:52 UTC -- exact plot release closeout prepared and private conversion review
+
+#1933 remains OPEN at =67cb1c2e2a56= on =1d549043041da=; the two original required jobs are still in progress. The official synthetic =9514be4b3b72= and reviewed tree =bc5243b507e5= match. No workflow duplication, branch move, waiver or merge. The normal exact-status and dedicated verifier sessions continue.
+Sealed =pr-1933-closeout-prepared.dQCl3ZKm/= contains all 63 exact tracked path modes/blobs, the post-landing sequence and additive #1288/#1831 payloads. Both trackers are to stay OPEN after scoped verification. Root independently recomputed 32 exact source pins and eight operational Makefile pins using the tracked digest helper. The retained raw-Makefile comparison was an invalid oracle, not a product mismatch. No native behavior is inferred from these checks.
+#1748 remains OPEN. Added exact success evidence from the original protected #1929 and #1932 full-suite jobs =148381815218= and =148479579310=. No reported coverage-check failure in those results, but skips were not mapped and the intermittent mechanism remains unestablished. See =issue-1748-two-actual-green-full-suites.2rxzk3YW/=.
+
+East's exact stock Ethiopia visit-grain control =ethiopia-1045-stock-visit-grain.IJ1Bglbq/= shows that merely adding early contact rows would lose one. The Wave preserves two numbered contacts, but the present Country =(t,i)= shape collapses them and singleton Feature cannot recover the missing visit. Generated later-wave timestamps retain their current precision. #1045 readback =issue-1045-ethiopia-grain-and-policy.zJmG2fJP/= is OPEN. Asked separately whether early automatic conversion should remain nominal or use approved recorded contacts; no ruling or early serving change.
+
+The private conversion author packet =isa-1045-scoped-conversion.zyeXoB8l/= sealed =cb9291c3473d= on exact #1933 with 33 focused passes. East's independent exact A/B =isa-1045-scope-independent.XAlNrIln/= found a correctness hold. After a valid 2018--19 cache, the first healthy 2021--22 date-only conversion is mislabeled a repeated rebuild. When that specific warning is an error, no selected date is read and the candidate memoizes nominal =1.80343= twice in place of the baseline's dated =1.60308= for an invented 1,000 LCU. No source access asymmetry. West is revising privately and must keep real same-scope and ordinary Country repeats observable. This is not a #1933 defect. East is inventorying one Malawi #1288 remaining binder, without source access or product edits.
+
+A local rehearsal paired exact ESS3 plus that initial conversion donor at =04b5f4294761= tree =313b238d2d99=. All 52 focused generated checks passed with two native cases deselected, but they do not supersede the separate independent RED. Across the same 38 registries the text-only census shows 45 shared fingerprints, 559 Country keys and 1,457 declared Wave keys move once if combined vs moving that same set twice if split. These are potential invalidations, not observed rebuilds. See =isa-private-next-composition.ElC6Y4dq/paired-date-candidate.YwLlveCj/=, where both checks are sealed. Retest a corrected exact composition before proposing any release. Nothing pushed or triggered.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
