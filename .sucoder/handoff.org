@@ -5152,6 +5152,44 @@ The model remains private and still needs the actual protected predecessor and e
 
 -- Sue
 
+** 2026-12-09 15:02 UTC -- exact next release rehearsal and finished Uganda asset comparison
+
+The previous goal turn made progress through the first four-country stack, new scoped #1930 tracker and private fixes.
+#1929 is still OPEN on the exact unit-only =ea2363e7=.
+Both required jobs =48326144206/148381663639= and =48326144154/148381815218= were checked live, with =isa-1929-test-only-followthrough= still in charge of any protected merge and Windows watch.
+No new hosted CI or ref updates.
+
+Fetched the existing public synthetic test-merge =30c46182034adb313860c14b4f12e51978af5ef7= by standard Git fetch and independently checked ordered parents =f6b7a3b1= then =ea2363e7= and tree =985f777d=.
+Nineteen reviewed patches replay linearly without differences in patch IDs and with the expected 36 paths at private =ee446554194896a6e71cff4c256ea7fb117f6f5c= tree =72267b902da98ef563f6b9b27a7826f2da91f772=.
+That model passed all 342 combined generated cases, including 181 Uganda compiler inputs and the three CI fixture regressions.
+The independent review confirmed all five Tanzania admissions and no conflict with the four preceding fixture blobs.
+See the sealed =isa-next-linear-release-preflight.ftjn3WFW/= bundle.
+
+Adjacent numeric =ErosionProtection= reproduced the same nullable predicate defect on the two actual 2015-16 Uganda numeric colmaps.
+Missing report became False rather than missing, while method 8 remained known no, and the four omitted/legacy text controls passed unchanged.
+Reviewed narrow predicate fix =db9afa386e8739bc10526832a5b64fb6c09a10cf= tree =2f980ed19e2181decc5a83cfd12c5212378b8f68= passed all six new controls plus the existing certificate/ownership check.
+Added this separate field and exact acceptance to #1930 once and verified the issue is OPEN, with no acquisition or native prevalence claim.
+This final private linear stack has 20 patch IDs and 38 paths, with the first 19 exact, no workflow or dependency change, and a strict API audit pass.
+Its complete focused replay passed 348 with no failures, errors or skips, including the six additional erosion cases.
+See =uganda-erosion-missing-answer.wR1Ql344/= for exact regression receipts, one portable patch series, a draft PR body and valid incremental bundle.
+
+Exact fresh metadata census on =db9afa38= in =isa-final-erosion-cache-key-cohort.drjwbIfz/= reproduces the same affected key membership as the prior ownership model, 105/205 Country and 266/788 declared Wave keys across Malawi, Mali, Tanzania and Uganda, zero shared framework.
+Stacking avoids a second transition in Uganda; this is key impact only, not actual rewarming or native data acceptance.
+
+The =ee446554= source runtime matched the existing installed #1929 asset reference in paired cold local builds on the eight already approved inputs.
+Then built and installed a fresh exact =db9afa38= wheel offline from the pinned existing local build-dependency wheels and repeated the cold Uganda assets comparison on the same verified eight private inputs.
+The comparator matches for 116,808 rows and eight waves without a setting change.
+See =isa-next-installed-uganda-assets.MBBz6BLw/= under campaign scratch for the equality-only result and package receipts.
+The existing Windows check also compares Uganda shocks.
+The exact static check verifies the same comparator, all sixteen Wave drivers and both country compilers byte-identical, with only =plot_features_for_wave= changed in the Uganda helper.
+Shocks native output and actual Windows on the final integrated pin are not implied by the asset check or source evidence.
+
+Next re-anchor the portable linear patch series on the actual protected #1929 result when it exists and verify that tree, reference continuity and normal required gates before publishing.
+All work in this checkpoint remains private except for the exact #1930 body readback.
+The eight-country goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
