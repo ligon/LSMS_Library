@@ -2009,6 +2009,14 @@ Longitude are therefore NOT emitted.
 - =Tanzania/2019-20/_/plot_features.py=, =Tanzania/2020-21/_/plot_features.py= :: per-wave scripts.
 - =Tanzania/_/plot_features.py= :: country concatenator (concat + id_walk).
 
+** 2026-12-09 -- Ordinary publication of modern plot features (GH #1831)
+
+The two exact positive modern plot source recipes may enter the existing guarded Country publisher.
+A late same-generation singleton still returns its own plot features, without replacing a proved wider file.
+This does not affect the separate Country compiler, the named Area and SelfReportedArea fields, the Sample join, or the unavailable earlier agricultural sources.
+GPS-measured area provides no authority to reveal coordinates.
+Validation here uses generated operands.
+
 * plot_inputs: total units and duplicate crops (GH #1118, #637)
 
 The two modern waves use long-rainy-season =AG_SEC_3A= plot inputs and =AG_SEC_4A= seed records.

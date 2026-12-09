@@ -33,6 +33,11 @@ Independent Wave Leaves:
     scripts:
       "2019-20": "67d7630500946d7f6982c7348da541950b481297180554f6246a22c4bc6c2db4"
       "2020-21": "a1bfff56deafc086c3cf77b3f7ba744efd243ad14866ed98d9e104b5ea9a6839"
+  plot_features:
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "f9fbe70b74846bbd7b0303f2b0b1663a48ce422dde445b8d3b6a0cd66c2b2894"
+      "2020-21": "6843b8690e7c1aecdf5c0068878ca19b6ef2e6db55d84d0c2272d4ccca9ab13f"
 
 Data Scheme:
   sample:
