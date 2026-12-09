@@ -5612,6 +5612,52 @@ See the merge packet's =issue-1281-landed-reconciliation.x41NFT2T/= and its seal
 
 -- Sue
 
+** 2026-12-09 17:25 UTC -- #1932 unit green and grouped Tanzania mixed-writer repair
+
+On exact =16835ad8= the first #1932 unit-tests job =48353305135/148479509841= succeeded at 17:20:05 UTC.
+The first protected validation =48353305035/148479579310= is still running, tracked by =isa-1932-required-checks=.
+See =PR-1932-FIRST-UNIT-GREEN-SHA256SUMS= in the actual landing packet.
+No new hosted run or #1932 change.
+
+#1288 now records the delivered same-instance Tanzania Sample replacement (#1928) and Nigeria W5-only nonfood typed-empty path (#1929).
+All 65 focused generated checks passed on exact protected =194b37d9=.
+#1045 now records the exact landed Mali EAC-I integer-month validation (#1928), with three fresh protected generated passes.
+EAC-I seasonal months and tree duration are distinct from modern EHCVM structural missingness.
+Both issues were verified still open for their remaining exact scopes.
+Evidence =issue-1288-stock-delivery.1xZ6ixMt/= and =issue-1045-mali-reconciliation.RY1H9grO/= in the actual landing packet.
+
+#1831 original Nigeria ordinary housing is already delivered.
+East independently reran all four real-stock generated races on protected, covering positive W1/W2 and W1 PP+PH versus all ten visits in manual and no-stage Repo modes.
+West matched the landed Malawi input/labor positive-only publisher and ran three protected ownership controls.
+Readback =issue-1831-housing-reconciliation.P9agnkZf/= retains residuals, rather than asking for duplicate PRs.
+The actual resolver found no registered materialization stages in the 14 tracked YAMLs on protected or #1932, and detected an invented nested-stage positive control.
+The custom Stage route is still distinct. Receipt =isa-stock-stage-inventory.wHyZOTa8/=.
+
+Root new Tanzania reproducer =tanzania-livestock-mixed-late.li1en7i1/= fails both manual and no-stage modes on #1932.
+A late =2008-09= plus =2019-20= livestock caller returns its correct one-row frame but replaces a same-key six-visit incumbent with a two-label cache.
+Identical failures reproduce on protected #1929, so this is not introduced by #1932.
+The exact #1932 modern-only singleton preserves the wider six-label cache in both modes.
+West's =tanzania-1831-plot-mixed-independent.n8KjYinx/= reproduces the same mixed overwrite for stock plot inputs, labor and features.
+Root also reproduced plot inputs on protected #1929.
+They use actual generated modern leaves and legitimate Sample joins, not UPD plot/livestock rows.
+The #1831 tracker records the open mixed boundary, verified readback.
+
+East's exact grouped private follow-up =18c398219735c3772ecc0701dd3bf2cb55f23383= tree =6c298abb41ead15755c19ae7b4ae9d705e79f51c= is based on exact #1932.
+The livestock-only runtime checkpoint =6c4cc3d8= and test-only child are independently retained in =tanzania-1831-livestock-mixed-donor.j6wcaJra/=.
+The grouped candidate reuses the existing same-key guard only for four pinned ordinary Tanzania tables with verified UPD absence and owned positive modern data.
+All three manual plot cases and no-stage inputs passed on the exact child. West independently passed no-stage plot_features.
+Root passed the opposite =2014-15= plus =2020-21= livestock race and the strict API audit on that child.
+The late call has its own result, wider bytes/inode/coverage survive, and fresh default warm stays source-free.
+Old-only livestock reaches the same existing dispatch, with no claim about old-only output parity. Crop's separate old-only answer is unchanged.
+Final adjacent boundary replay and sealed overview belong in =tanzania-1831-plot-and-livestock-composed.MF64gW0K/=.
+
+Source-only exact census =tanzania-mixed-candidate-key-census.RgjjlWZB/= finds 45 shared fingerprints, 559 Country, 2315 wave-grid, and 1457 declared Wave keys change across 38 registries.
+The grouped child and livestock-only donor touch the same sets. Splitting them would change all those keys again.
+Keep one private follow-up and one eventual rekey/CI pass after actual #1932.
+These are key measurements, not observed rebuilds. The broader #1831 and eight-country goal stay open.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
