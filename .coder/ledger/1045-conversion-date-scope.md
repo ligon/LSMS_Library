@@ -48,7 +48,7 @@ country-wide lookup borrowed by different monetary rows.
 
 ## §5 Reuse decision
 
-Extend conversion lookup selection and reuse County Date admission, parsing,
+Extend conversion lookup selection and reuse Country Date admission, parsing,
 ID finalization and as-of math. Do not classify new source fields, create a
 new backend, fake coverage, or change the build registry.
 
@@ -57,3 +57,19 @@ new backend, fake coverage, or change the build registry.
 Existing operational Stage and Country compiler dependencies are not made
 independent here. Their declared physical inputs remain as before, as does
 explicit Make. Nothing in this fix puts any historical survey dates in service.
+
+### Verification
+
+On exact base `67cb1c2e`, seven generated acceptance cases fail and the
+existing cold selected strict refusal passes. With the scoped lookup, all
+eight cases and the source-free adjacent conversion checks pass (31 total,
+two native-marked cases excluded). The same-instance ordinary Date call after
+a successful narrow lookup restores default coverage growth. A strict error
+unwinds the scope before the next ordinary direct call. The proof retains
+real early fresh-short and stale-wider Country file bytes and inode.
+
+No build-registry change. The source-only projection measured 24/24 canonical
+table fingerprints, 4/4 tested Niger Country keys, and 10/10 tested Niger
+Wave keys changed because Country miss scope lives in the fingerprinted
+orchestrator. This is not a hash-neutral change despite unchanged declared
+sources and public direct-Country policy.
