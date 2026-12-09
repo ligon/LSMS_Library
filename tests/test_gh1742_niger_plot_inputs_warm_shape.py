@@ -107,12 +107,13 @@ def child(mode, data):
     assert not list((data / 'dvc-cache').glob('*/*')) and not any(p.exists() for p in wave_paths)
     incumbent = target.stat().st_ino, target.read_bytes()
     observed = {}
+    plot_id_dtypes = {}
     for wave, columns in COLUMNS.items():
         cold = pd.read_pickle(data.parent / wave / 'cold.pkl')
         warm = model.plot_inputs(waves=[wave])
         observed[wave] = list(warm)
-        # Compare values and every column dtype independently of the existing
-        # cold/warm plot_id index dtype representation difference.
+        plot_id_dtypes[wave] = tuple(
+            frame.index.get_level_values('plot_id').dtype for frame in (cold, warm))
         assert cold.index.names == warm.index.names and cold.index.tolist() == warm.index.tolist()
         assert cold.index.is_unique and warm.index.is_unique
         pd.testing.assert_frame_equal(cold.reset_index(drop=True),
@@ -134,6 +135,32 @@ def child(mode, data):
     assert observed == COLUMNS, ('warm columns must match both cold emitters', observed)
     meta = pq.read_metadata(target).metadata
     assert _wave_column_schema.decode(meta[_wave_column_schema.KEY]) == COLUMNS
+    expected_plot_id = {wave: (pd.StringDtype(), pd.StringDtype()) for wave in COLUMNS}
+    assert plot_id_dtypes == expected_plot_id, ('cold and warm plot_id dtypes', plot_id_dtypes)
+
+
+@pytest.mark.parametrize('wave', VISITS)
+def test_niger_constructs_only_the_farm_level_plot_id_as_nullable_string(wave):
+    from lsms_library.local_tools import get_formatting_functions
+
+    tail = get_formatting_functions(STOCK / '_/niger.py', 'niger')['_finish_plot_inputs']
+    source = pd.DataFrame({'i': ['invented-household'] * 2, 'input': ['Urea', 'Manure'],
+                           'input_obs': ['slot:1', 'slot:2'], 'Quantity': [0., 2.]},
+                          index=[9, 4])
+    household = tail(source.copy(), wave)
+    farm = household.index.get_level_values('plot_id')
+    assert farm.tolist() == ['Farm-level', 'Farm-level']
+    assert farm.dtype == pd.StringDtype()
+    assert household.index.get_level_values('i').tolist() == ['invented-household'] * 2
+    assert household.index.get_level_values('input_obs').tolist() == ['slot:1', 'slot:2']
+    assert household.Quantity.tolist() == [0., 2.]
+    assert tail(source.iloc[:0].copy(), wave).index.get_level_values('plot_id').dtype == pd.StringDtype()
+
+    explicit = pd.Series(pd.Categorical(['2_3', '2_7']), index=source.index)
+    parcel = tail(source.assign(plot_id=explicit), wave)
+    key = parcel.index.get_level_values('plot_id')
+    assert key.dtype == explicit.dtype and key.tolist() == explicit.tolist()
+    pd.testing.assert_frame_equal(parcel.droplevel('plot_id'), household.droplevel('plot_id'))
 
 
 @pytest.mark.skipif(sys.platform != 'linux' or not shutil.which('make'),
