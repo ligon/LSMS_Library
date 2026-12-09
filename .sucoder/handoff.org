@@ -6164,6 +6164,20 @@ Independent approved Ethiopia later food-coping two patches replay from the seal
 
 -- Sue
 
+** 2026-12-09 22:00 UTC -- verified paired later option and Niger tracker
+
+Previous turn made concrete progress with the delivered Mali reconciliation, independent #1936 closure preparation and the separate Ethiopia replay. This turn's original #1936 read-only gate is still waiting at 22:00:41 UTC, exact base/head/synthetic tree unchanged, original protected full suite active since 21:50:48 UTC. Added =check-original-gate.py= under =/tmp/isa-1936-closeout-preflight-42516394=, sealed =2431c5d5daee39379c2dd068fe6cea04854139683a8df065811ef71c0cf4dee7=. It uses standard GitHub metadata only, pins both original job IDs and verifies both first runs and clean protected gate once green. It cannot merge, rerun, dispatch or write. Existing live required-check watcher remains. No new hosted execution this turn.
+
+East's scoped Niger production fix =d3995cd3f63e74fd8e32708b69430be4eab6e76b= / exact test tip =4a46177cfd29e046b472b219cafc548788866944= changed only the constructed, nonmissing =Farm-level= fallback to nullable string. Supplied parcel/missing/categorical values bypass it. West independently accepted this later scope and verified all four enrolled physical driver digests, Make, registry, shared authority/receipts and #1196 reader unchanged. East has valid actual ordinary dtype RED and 111 focused passes; the early omitted-unit helper test is a fixture stop, not a product RED. Sealed =niger-1742-plot-index-dtype.OqxvF1oR/= digest =2e73701f23aec70d5b09f4feb088733ce4f6fbe2ae2e86158964b1414361d2ba=.
+
+Root independently composed the exact Ethiopia and Niger donors on the verified #1936 synthetic. Both orders agree with the expected eight disjoint paths and full tree =ff4bab380c01d265f1665f300078d542fc018ac0=, preferred private review =844a4fc52808d20c85dc3bd861a05ac6d9a3baf9= with six stable patch IDs. On the exact composed tree, baseline versus candidate actual generated ordinary all-four Niger calls used own rainy/dry, EXTENSION, S16B and S16A paths, genuine wider file and fresh warm no-source path. Invented 2/2/3/6 selected frames and 13-row wide retain exact full index labels, payload and attrs. Only old 2011/2014 cold =plot_id= representation changes. All four types now match their own cold/warm counterparts and the wider file is retained unchanged. Four combined Ethiopia structural and actual ordinary tests and strict API audit passed. No native suite, new release scope, plot allocation, source/stage/explicit Make policy or old-cache migration is inferred.
+
+Exact metadata census for baseline and both donors/combined across 38 registries proves disjoint identical sets: 50/559 Country keys (25 each), 175/2315 Country-enumerated Wave-grid keys (75 Ethiopia and 100 Niger) and 121/1457 all declared Wave (54 Ethiopia and 67 Niger), zero shared framework of 45. Niger's earlier 64 refers only to Country-registered declared Waves; this grid adds the three own Wave-only =mapping= entries. Combined changes no extra keys beyond the exact union and does not measure rebuilds. Packet =/tmp/isa-after-1936-option-42516394=, seal =521787c3350803f5bfeec156aafaa82a85a2ce8c828b48fd35171decfe9681d3=. Ready mailbox, PR draft and conditional protected reanchor instructions. Publish one later PR only after exact #1936 actual landing and verified tree/paths/parents. Ethiopia-only fallback preserved. Current #1936 unchanged.
+
+Root added the scoped private Niger validation to #1742 and verified the entire updated body and OPEN state against live GitHub. =issue-1742-niger-key-type-private.R3VMSssG/= seal =559197a3f9f8e39d65c5b6b509ea6f73bd83eeac03f71c96a0a28bb63ce82d0c=. Do not close #1742 or #1288. Both #1934 and #1935 remain conditional on actual exact #1936. Full goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
