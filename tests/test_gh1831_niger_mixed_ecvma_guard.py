@@ -19,6 +19,9 @@ def configured_niger(tmp_path, monkeypatch):
     monkeypatch.setattr(country, 'countries_root', lambda: tmp_path)
     monkeypatch.setenv('LSMS_BUILD_BACKEND', 'dvc')
     monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
+    # A Make-driven pytest inherits flags, even for an otherwise stock fixture.
+    for name in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'):
+        monkeypatch.delenv(name, raising=False)
     config = tmp_path / 'Niger'
     for wave in ('', *OLD, *POSITIVE):
         shutil.copytree(ROOT / wave / '_', config / wave / '_',
@@ -35,13 +38,14 @@ def test_niger_mixed_positive_only_scope(configured_niger):
     assert not request._owned_mixed_wave_absences('plot_inputs', MIXED)
 
 
-@pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical', 'make-backend', 'no-cache'])
+@pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical',
+                                    'make-backend', 'no-cache', 'makefiles'])
 def test_niger_declines_changed_physical_scope(configured_niger, monkeypatch, change):
     root = configured_niger
     request = Country('Niger', preload_panel_ids=False)
     assert request._owned_mixed_wave_absences(TABLE, MIXED) == frozenset(MIXED[:1])
-    # Every competing declaration below is on the intentionally unselected
-    # old physical sibling. A full reviewed graph, not just a hit, is needed.
+    # Competing physical declarations are on the intentionally unselected
+    # old sibling. A full reviewed graph, not just a hit, is needed.
     sibling = root / OLD[1] / '_'
     if change == 'stage':
         assert not request._resolve_materialize_stages(TABLE, [OLD[1]])
@@ -65,7 +69,11 @@ def test_niger_declines_changed_physical_scope(configured_niger, monkeypatch, ch
             config.write('\nLogical Table Waves:\n  plot_features: ["2018-19", "2021-22"]\n')
     elif change == 'make-backend':
         monkeypatch.setenv('LSMS_BUILD_BACKEND', 'make')
-    else:
+    elif change == 'no-cache':
         monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    else:
+        include = root.parent / 'fixture-include.mk'
+        include.write_text('# Harmless explicit Make include.\n')
+        monkeypatch.setenv('MAKEFILES', str(include))
     assert not request._owned_mixed_wave_absences(TABLE, MIXED)
     assert not Country('Niger', preload_panel_ids=False)._owned_mixed_wave_absences(TABLE, MIXED)
