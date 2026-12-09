@@ -3009,6 +3009,25 @@ plans including UPD visits or to custom/explicit Make. The strict Country
 Make prepared-prerequisite route (#1288), sources, and household ID walk
 are unchanged. No native livestock replay was done for this change.
 
+* Ordinary Country plot publication (GH #1831)
+
+With invented Stata at both modern releases' native keys, a late one-wave
+build of =plot_inputs= or =plot_labor= replaced a same-key two-wave Country
+file. Both callers had the right typed public frames, but the next wider
+read needed a rebuild. The ordinary positive builds ran the relative Wave
+Make targets, not the existing Country compilers. The four independent
+modern producers now pin their exact script and operational Make digests
+for the existing cooperative writer. Normal Wave decoding, the household
+ID walk, plot grain normalization and the final =sample().v= join remain.
+
+The plot-input NA crop reduction key is distinct from the served
+=(not crop-specific)= marker after #1119. Reported units and both #905
+singleton-only reducers are unchanged. SDD roster IDs are not family
+days. Y5 has recorded family days and retains its existing Sample
+geography and weights. No UPD alias is enrolled for either plot table.
+This is a generated-data check of positive modern ordinary publication,
+not native validation or a new Country Make or configured-stage contract.
+
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
 At exact runtime source =64dd533394e27bd9c0d4ea7bada042a9a43b6eca=,
