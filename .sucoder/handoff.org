@@ -5958,6 +5958,19 @@ East's sealed =mali-1696-1933-proof.SQqkUNTb/= demonstrates 2021 Mali V2 parcel 
 
 -- Sue
 
+** 2026-12-09 19:38 UTC -- Burkina dated-module evidence and the date/conversion dependency
+
+Previous turn made concrete progress through exact Niger cover aggregates, the Mali V2 proof and local ESS3 assembly. #1933 remains unchanged with the two original required jobs live in their test steps. No new CI, branch, waiver or release action.
+
+Burkina EMC 2014 lacks a dated field in the four retained seven-day food headers and the checked welfare/housing files. Dated controls exist in the P2 income and transfer modules and separately the agricultural parcels. Public catalog and producer both describe four 2014 passages despite a contradictory 2015 clause in the World Bank study page. Exact scope, links and twelve size-matched local header results are in =issue-1045-burkina-2014-interview-source.e0ejjWBM/=.
+Verified actual content digests of the three P2 dated modules and P2 food. Aggregate-only pass explicitly kept =A6=2= and used only raw =(zd,menage)=. Their complete dates use the code 14, not a four-digit year; an initial generic integer conversion was diagnostic only and cannot establish a date. Interpreting the evidenced 14 as 2014 gives agreeing April--June candidate dates for the same 10,533 of 10,544 food households in each of the three modules; 11 had no candidate. No date conflict among the covered food keys. This evidence is P2-only and may reflect copied controls, not independent completion evidence. Keep #1148, other passages and source-role authority separate.
+Exact #1045 OPEN readback moved from the header-only note to those bounded counts in =aggregate-tracker.F0hmpL1q/=. No identifier, raw data, table publication or conversion change.
+
+West's sealed Niger recommendation =niger-1045-historical-day-route-design.3jKoRhdk/= shows that successfully using both older covers with today's annual factors and first-dated-visit rule would not change historical factor rows from nominal, conditional on the exact canonical keys and modern lookup remaining sound. The real larger risk is an all-wave conversion date lookup: a failed unrequested wave can send a modern conversion back to nominal. West is verifying the exact defect and strict boundaries in ordinary generated runs, no change authorized yet. Closed #1585 addressed a different invalid column-name accessor.
+East's sealed =ethiopia-1045-early-household-dates.jNGJ1IMi/= identifies the three own household cover date triples and keys, distinguishes Ethiopian chronology from clock precision and overall visit from household contact, and retains exact prior W2 evidence. The next bounded two-file check uses only the already-tracked local W1/W3 covers if exact, with aggregate-only outputs and no unrelated or new source access. No age, clock, converter, or #1933 change.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
