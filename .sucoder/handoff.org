@@ -5190,6 +5190,30 @@ The eight-country goal remains active.
 
 -- Sue
 
+** 2026-12-09 15:10 UTC -- Uganda shocks tested without reopening native sources
+
+Previous goal turn made progress through the final 20-patch =db9afa38= rehearsal, 348 generated passes, installed Uganda asset parity and the verified additive #1930 scope.
+Checked exact #1929 =ea2363e7= and both required job identities on actual hosted development.
+The existing dedicated follow-through remains live, and no new hosted invocation, publication or protected diagnostic retrieval occurred.
+
+Used official GitHub job metadata to verify actual protected development =f6b7a3b1= passed the automatic Windows script job =48226562652/148039615097=, including the actual cold comparison step.
+The existing all-wave local shocks admission was a one-use earlier exact run, not authority to reopen those native objects on this candidate.
+The fixed 14,459-row shocks comparison reference and comparator AST agree across =f6b7a3b1=, pending =ea2363e7= and private =db9afa38=, with all eight stock Wave scripts and the Country compiler byte-identical.
+The new asset reference setting was neither read nor changed.
+
+All 83 identical generated Uganda shocks cases passed on each of the protected source, the exact candidate source and the exact installed candidate wheel.
+Explicitly deselected the one native-data oracle and verified the installed package location, with no reuse or read of a native shocks payload.
+This protects the generated cases and the unchanged reference wiring, not a new native shocks digest or Windows pass for this private tree.
+See sealed =isa-uganda-shocks-platform-preflight.Yhf2Plch/= for all three receipts, normal hosted baseline metadata and the value-free static comparison.
+
+Rehearsed the actual protected docs/full classifier using its two immutable policy files from the exact assumed next base =30c4618= and a clean two-parent local synthetic checkout for =db9afa38=.
+The exact checkout proof is valid and mode is =full=, since this is a runtime PR rather than a narrative-only release.
+See =isa-next-trusted-validation-mode.Q7qTVKVN/=. No hosted classifier, workflow or data run was requested by this rehearsal.
+Next act on the actual #1929 terminal states. Re-anchor the reviewed next patch stack only after verified real landing, preserve both Uganda reference gates, and do not replace the static or generated evidence with a claim of native acceptance.
+Goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
