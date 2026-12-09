@@ -5268,6 +5268,34 @@ See =uganda-1930-cross-wave-ordered.sxZetmZV/= for sealed comparison and issue r
 
 -- Sue
 
+** 2026-12-09 15:30 UTC -- pending provenance and yield scopes reconciled
+
+Previous goal turn made progress with #1045 and #1930 authoritative readbacks and the independent Uganda comparison.
+Exact #1929 =ea2363e7= remains open, with public unit green and the protected full suite and dedicated merge watcher live.
+No new hosted run or product ref.
+
+The four exact #1116 guide, ledger, docstring and dry-run regression paths are already present in #1929 and absent from protected =f6b7a3b1=.
+Their stable patch identity matches the reviewed donor and the resolver AST is identical after removing only the changed docstring.
+All three dry-run controls passed on the exact pending head.
+Reconciled #1116 and read it back OPEN.
+After #1929 lands, verify these four exact blob IDs on protected development and close #1116 as completed.
+Do not create another PR for it.
+See =isa-1116-pending-delivery.jtoXfFMs/= for exact path, test and tracker receipts.
+
+West independently identified the #1460 crop-yield sentinel and nonfinite-area slice and the separate #1281 direct Uganda crop Wave slice on #1929.
+The exact 25 generated #1460 controls fail on protected =f6b7a3b1= for the placeholder or denominator behavior and all pass on =ea2363e7=, with no errors or skips.
+#1460 now names the actual pending patch and remains OPEN, retaining the held non-ISA routes that depend on #1531.
+See =isa-1460-current-yield-guard.ErhlmW5C/=.
+When #1929 actually lands, credit the scoped #1460 and #1281 fixes without closing their remaining work.
+#1834 was already closed through #1908, not a new closure.
+
+East owns a separate private generated check for all seven sibling Uganda stock plot Wave loaders that still name-import the shared helper.
+Use exact reviewed =db9afa38= as base and retain every physical role, including the 2013 local key and 2019 Agric casing.
+The existing one-wave fix and expected #1930 missingness remain intact.
+Consider stacking only after a true generated source-owner failure and reviewed exact fix, to avoid another Uganda cache transition.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
