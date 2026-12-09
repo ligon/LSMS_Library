@@ -5552,6 +5552,36 @@ No #1931 adoption, closure, or additional CI is implied.
 
 -- Sue
 
+** 2026-12-09 16:58 UTC -- #1932 merge packet and separate Uganda proof
+
+The existing =isa-1932-required-checks= watcher is active.
+Both original required jobs =48353305135/148479509841= and =48353305035/148479579310= were still in progress.
+No duplicate check, new push or merge was attempted.
+=MERGE-HANDOFF-1932.md= and its SHA256 manifest are in the actual landing packet.
+They pin the protected base, hosted ordered parents, tested tree and both workflow and job identities.
+After green readiness, use one normal matched-head protected merge and verify the actual parents and tree.
+The unauthenticated worker does not need write access to check the evidence.
+
+Independently reran the exact #1930 fixture files from =16835ad8=.
+On =194b37d9= they gave three expected missingness failures and four passing controls.
+All seven passed on the exact #1932 head.
+The two generated regressions and Uganda helper have three exact blob pins in =issue-1930-closure-check.sjoLzJBc/=.
+Check those blobs on the real merge before closing #1930.
+No native prevalence is inferred.
+
+East's isolated #1931 donor =21d05bc75cab619786f0d52eef60060966318c83= has tree =044e02d7ea55604e5241440902af3151c0a03dd3= and exact =a5b14f02= bundle prerequisite.
+Two malformed Stage regressions fail on the base. Four focused cases and one adjacent generated Uganda case pass on the donor.
+At first use the proof fails without stopping the ordinary recipe or stamping its result.
+Already-open positive ownership instead refuses the result and leaves the incumbent unchanged even after the old Stage memo entry is displaced.
+The Stage resolver still raises for its direct callers.
+West independently accepted this narrow boundary, not schema-wide malformed handling or release readiness.
+See =uganda-1931-first-use.zqkYI1gm/evidence-local-east.17RX7iWZ/SUMMARY.md= and its verified seal.
+The initial Slurm dispatch =db047d6a18a14b9495197144874948ed= gave no accepted receipt or matching queued job, so the bounded proof ran in an isolated local clone.
+There was no duplicate dispatch or shared data access.
+#1931 was updated and read back OPEN. The legacy offline decision and real rollout remain separate from #1932.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
