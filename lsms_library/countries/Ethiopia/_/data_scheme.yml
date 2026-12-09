@@ -1,5 +1,17 @@
 Country: Ethiopia
 
+# GH #1831: ordinary positive physical ESS leaves, not the VAR compiler.
+# Exact operational relative Make and one plot_features output per Wave.
+Independent Wave Leaves:
+  plot_features:
+    make: "3684c041e057c449cd84dd05628c959e2c446df7a2404d824efcfb3f7065f858"
+    scripts:
+      "2011-12": "43a415824ccd7f090f0e2d75d5be26534bae744fafaddd5dc89bc902ef3540ed"
+      "2013-14": "695b77fbf604100e34a2281657cc141afdcaad0f12a8b945428b8d4aab50039c"
+      "2015-16": "bb94fda548d2d13da078483c4b865f2d17a57ddb1c350e6439032c4fa6f151ba"
+      "2018-19": "1458af8cb7112323d341faf6edc9173d7225fd54b049d954b521e758177ccd67"
+      "2021-22": "32a2784af8d6a19ced21d00e691ef01acadcf68c0ec0681fcff009ea5fb25af9"
+
 Data Scheme:
   sample:
     index: (i, t)
