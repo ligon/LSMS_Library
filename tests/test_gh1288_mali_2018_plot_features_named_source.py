@@ -140,6 +140,9 @@ def launch(config, root, sources, mode, wave):
     for key in ('LSMS_NO_CACHE', 'LSMS_ALLOW_INTREE_SOURCES', 'LSMS_DATA_ROOT', 'VAR_DIR',
                 'MAKEFLAGS', 'MAKEFILES', 'GNUMAKEFLAGS', 'MFLAGS', 'PYTHONPYCACHEPREFIX'):
         env.pop(key, None)
+    # Keep this regression on the real relative Make dispatch, independently
+    # of the ordinary stock-leaf publication option tested under #1831.
+    env['MAKEFILES'] = str(config / '_/generated-relative-plot-control.mk')
     subprocess.run([sys.executable, '-B', __file__, mode, wave], cwd=PACKAGE.parent, env=env,
                    check=True, timeout=75)
     assert not list(config.rglob('*.parquet'))
@@ -156,6 +159,8 @@ def products(root):
 @pytest.mark.parametrize('wave', tuple(WAVES))
 def test_stock_plot_features_uses_current_hash_named_country_module(tmp_path, wave):
     config, sources = fixture(tmp_path, wave)
+    (config / '_/generated-relative-plot-control.mk').write_text(
+        '# Keep the relative recipe as the deliberately unowned control.\n')
     stata = stata_name(wave)
     source = config / '_/mali.py'
     old, stat_a = source.read_bytes(), source.stat()
