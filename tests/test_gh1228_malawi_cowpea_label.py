@@ -25,6 +25,8 @@ MALAWI = countries_root() / 'Malawi'
 LABEL = 'Cowpea (Khobwe)'
 # Historical crop producers, including the 2013-14 no-text control.
 WAVES = ['2010-11', '2013-14', '2016-17', '2019-20']
+TEXT_WAVES = {'2010-11', '2016-17', '2019-20'}
+MODERN_WAVE = '2024-25'
 
 
 @pytest.fixture(scope='module')
@@ -645,7 +647,13 @@ def test_seed_rows_carry_the_same_label(malawi):
     lines = _g_lines()
     pi = Country('Malawi').plot_inputs().reset_index()
     named = pi[pi['crop'].astype(str).eq(LABEL)]
-    assert set(named['t'].astype(str)) == {'2010-11', '2016-17', '2019-20'}
+    assert set(named['t'].astype(str)) == TEXT_WAVES | {MODERN_WAVE}
+    # The same display label is now also a native code-50 label. It needs no
+    # G/D text witness on either a plot seed row or an H acquisition component.
+    modern = named[named['t'].astype(str).eq(MODERN_WAVE)]
+    assert modern['input'].astype(str).eq('Seed').all()
+    modern_keys = modern['Derivation'].astype('string').str.split('+')
+    assert not modern_keys.map(lambda ks: isinstance(ks, list) and SEED_KEY in ks).any()
     assert set(named.loc[named['plot_id'].astype(str).ne('Farm-level'), 'input'].astype(str)) == {'Seed'}
     assert set(named.loc[named['t'].astype(str).eq('2010-11'), 'i'].astype(str)) <= set(lines['i'])
     for wave in LATER_LINES:
@@ -675,15 +683,18 @@ def test_every_relabelled_row_carries_the_key_and_joins_its_inputs(table, key):
     served = getattr(malawi, table)().reset_index()
     keys = served['Derivation'].astype('string').str.split('+')
     keyed = keys.map(lambda ks: isinstance(ks, list) and key in ks).to_numpy(dtype=bool)
-    cowpea = served['crop'].astype(str).eq(LABEL).to_numpy(dtype=bool)
-    if table == 'crop_production':
-        # The historical label is an independent oracle for the text match.
-        # Compare against keyed on the full frame to catch stamps outside it.
-        cowpea = cowpea & served['t'].astype(str).isin(WAVES).to_numpy(dtype=bool)
-    elif table == 'plot_inputs':    # Module H's acquisition rows keep their code's label
-        cowpea = cowpea & served['input'].astype(str).eq('Seed').to_numpy(dtype=bool)
-    assert (keyed == cowpea).all()
-    assert set(served.loc[keyed, 't'].astype(str)) == {'2010-11', '2016-17', '2019-20'}
+    wave = served['t'].astype(str)
+    cowpea = served['crop'].astype(str).eq(LABEL)
+    # Only the historical label is an oracle for the text match. Include
+    # 2013-14 in that check so an unexpected historical label cannot pass.
+    expected = cowpea & wave.isin(WAVES)
+    if table == 'plot_inputs':
+        expected &= served['input'].astype(str).eq('Seed')
+        assert (cowpea & wave.eq(MODERN_WAVE)).any()
+    # Compare on the full frame: the historical positives must carry the
+    # key and modern coded cowpea (and all other negatives) must not.
+    assert (keyed == expected.to_numpy(dtype=bool)).all()
+    assert set(wave[keyed]) == TEXT_WAVES
     for wave, rows in served[keyed].groupby(served.loc[keyed, 't'].astype(str)):
         inputs = malawi.derivation_inputs(key, wave=wave)
         assert list(inputs.index.names) == ['t', 'i', 'crop']

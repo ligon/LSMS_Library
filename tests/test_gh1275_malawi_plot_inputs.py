@@ -186,7 +186,13 @@ def test_owned_wave_writer_seed_and_input_semantics(modern_plot, monkeypatch):
         'ag_h07a', 'ag_h07b', 'ag_h10', 'ag_h37', 'ag_h38a', 'ag_h38b'}
 
 
-def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, monkeypatch):
+def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, monkeypatch, tmp_path):
+    from lsms_library.paths import data_root
+
+    # The generated Wave must feed both public calls, even in a native run
+    # with a full-coverage Malawi Country parquet already on disk.
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'managed'))
+    data_root.cache_clear()
     _, calls = modern_plot
     in_wave = _write_capture(monkeypatch)
     calls.clear()
