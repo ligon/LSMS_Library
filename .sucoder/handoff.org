@@ -4948,6 +4948,20 @@ The final repaired exact head also passed the five-case same-process contaminati
 
 -- Sue
 
+** 2026-12-09 05:47 UTC -- later train reviewed and release retry handoff prepared
+
+The previous goal turn made progress with the exact #1929 repair, independent Uganda reference continuity and the separate Tanzania/docs train. Goal stays active. This turn directly rechecked that original protected job =48229807317/148050530037= is still live in the full suite, under the exact old =78abe02e= PR head on protected =f6b7a3b1=. =isa-1929-original-data= is still running on this allocation. The repair is not on GitHub yet and no new hosted CI was triggered.
+
+The shipped fixed-title protected notice does expose the explicitly published static diagnosis on a suite failure. In =isa-1929-unit-failure.fduqa8ao/=, =read-original-public-summary.sh= requires terminal failure of the exact original job, requests only its fixed-title public check notice, and reduces it using the previously validated bounded classifier. Synthetic controls matched the 175 known failures, classified one extra locator and rejected unstructured input. Do not query raw protected logs/XML. If the old protected check is green, or if its complete static failure set matches the applied repairs, reverify the exact old head/base and normal fast-forward candidate before synchronizing once. If additional failures are reported, handle those before the retry.
+
+Prepared =isa-1929-retry-followthrough.ba2x6V7W/= with =freeze-checks.py=, the exact live provenance and immutable pin checks, and adapted single-attempt watcher and normal merge agent control =cfe12f6a4a878d7516841dd84215e952403cccdd=. A modeled pin capture was idempotent and refused a changed head. The live read-only probe stopped correctly because the repaired head is not hosted. The Codex =sucoder dispatch= dry run passed. This is control only, not a submitted merge agent or actual new checks. After the one verified normal fast-forward, freeze the official synthetic merge and exact required run/job identities, and only then start its watcher. It dispatches the dedicated merge agent after the exact required successes and follows the Windows integration job.
+
+Published and independently read back #1045's scoped #1928 calendar disposition, #1281's landed cold Uganda producer versus pending direct legacy Wave admission, and #1831's verified Tanzania ordinary livestock overwrite and private repair. The underlying #1928 green checks, exact protected tree, and presence/absence of the named tests at protected or pending heads were checked in advance. All three issues remain open and no issue title was changed. Receipts in =isa-1928-disposition-and-livestock.IAUQuqit/=.
+
+Malawi reviewer =89e4232bab3945c08552bb4e175f92b2= independently accepts donor =dfe34146=, with 52 focused and eight separate generated head controls plus four expected stock regressions. The existing relative sys.path append is inert for the reviewed positive callers, and removing it would change all 97 measured earlier Malawi Wave keys. No additional fix is warranted. All five reviewed donor paths were reproduced byte-for-byte behind the separate Tanzania and notes train. Exact later head =31e0befff81b29696308f0ba899f1ee99d47fbd4=, tree =71586f9b81fb372f6b4fed9fd31ab1323cf92e6c=, passed the 91-case generated Malawi replay. The sealed candidate is in =isa-malawi-on-next-train.SqyHlvPl/=. The separate #1288 Malawi follow-up comment was published and read back on the open issue. Keep the candidate outside the #1929 retry and re-anchor on the actual delivery. No native Malawi data or release parity follows.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
