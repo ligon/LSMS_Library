@@ -142,6 +142,10 @@ def launch(config, root, payload, digest, mode, label):
     for key in ('LSMS_NO_CACHE', 'LSMS_DATA_ROOT', 'VAR_DIR', 'MAKEFLAGS', 'MAKEFILES',
                 'GNUMAKEFLAGS', 'MFLAGS', 'PYTHONPYCACHEPREFIX'):
         env.pop(key, None)
+    # Keep this regression on ordinary relative Make, outside enrolled ownership.
+    legacy_include = config.parent / 'relative-make-regression.mk'
+    legacy_include.write_text('# No rules or variables. Keep the relative Make fallback.\n')
+    env['MAKEFILES'] = str(legacy_include)
     subprocess.run([sys.executable, '-B', __file__, mode, label], env=env, check=True, timeout=75)
     assert blob.read_bytes() == payload
     assert not list(config.rglob('*.parquet'))

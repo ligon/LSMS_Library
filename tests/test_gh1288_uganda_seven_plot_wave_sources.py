@@ -102,7 +102,11 @@ def child(stage):
     assert data_root() == Path(os.environ['LSMS_DATA_DIR'])
     model = Country('Uganda', preload_panel_ids=False)
     assert model.waves == sorted((*WAVES, '2015-16'))
-    assert model._owned_wave_contract(TABLE) is None
+    # Enrollment is a Country transaction only. Direct Wave calls below must
+    # still use their checked relative Make targets and leave hashless files.
+    contract = model._owned_wave_contract(TABLE)
+    assert contract is not None and set(contract[1]) == set(model.waves)
+    assert country._OWNED_WAVE_SCOPE.get() is None
     root = data_root()
     visits = WARM if stage == 'B-warm' else WAVES
     keys = {v: [model[v]._input_hash(TABLE), model._table_cache_hash(TABLE, [v])] for v in visits}

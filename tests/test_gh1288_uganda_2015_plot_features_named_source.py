@@ -224,6 +224,7 @@ def launch(config, root, payloads, mode, stage):
     for key in ('LSMS_NO_CACHE', 'LSMS_ALLOW_INTREE_SOURCES', 'LSMS_DATA_ROOT', 'VAR_DIR',
                 'MAKEFLAGS', 'MAKEFILES', 'GNUMAKEFLAGS', 'MFLAGS', 'PYTHONPYCACHEPREFIX'):
         env.pop(key, None)
+    env['MAKEFILES'] = str(config / '_/generated-1288.mk')
     subprocess.run([sys.executable, '-B', __file__, mode, stage],
                    cwd=PACKAGE.parent, env=env, check=True, timeout=75)
     assert not list(config.rglob('*.parquet')) and not list(config.rglob('*.dta'))
@@ -238,6 +239,9 @@ def launch(config, root, payloads, mode, stage):
                     reason='exercises the real GNU Make stock Wave recipe')
 def test_uganda_2015_plot_features_executes_current_hash_named_source(tmp_path):
     config, payloads = configure(tmp_path)
+    # Retain the actual relative-Make path for this source-freshness control.
+    # The stock Country ownership path is covered by the #1831 regression.
+    (config / '_/generated-1288.mk').write_text('# Unenrolled test route, no recipe changes.\n')
     source = config / '_/uganda.py'
     old, stat_a = source.read_bytes(), source.stat()
     pyc = Path(py_compile.compile(str(source), cfile=importlib.util.cache_from_source(str(source)),

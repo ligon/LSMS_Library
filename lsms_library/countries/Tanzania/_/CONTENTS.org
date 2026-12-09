@@ -3017,6 +3017,14 @@ plans including UPD visits or to custom/explicit Make. The strict Country
 Make prepared-prerequisite route (#1288), sources, and household ID walk
 are unchanged. No native livestock replay was done for this change.
 
+The mixed ordinary route now also preserves wider same-key coverage when a
+requested UPD visit contributes no livestock producer and the build has an
+invocation-owned modern result.
+All four old labels share the one script-only =2008-15= directory, which has no
+livestock script or YAML producer in the reviewed configuration.
+This adds no old livestock rows, does not certify an unknown or changed old
+route, and does not change an old-only request, explicit Make or the UPD keys.
+
 * Ordinary Country plot publication (GH #1831)
 
 With invented Stata at both modern releases' native keys, a late one-wave
@@ -3032,9 +3040,17 @@ The plot-input NA crop reduction key is distinct from the served
 =(not crop-specific)= marker after #1119. Reported units and both #905
 singleton-only reducers are unchanged. SDD roster IDs are not family
 days. Y5 has recorded family days and retains its existing Sample
-geography and weights. No UPD alias is enrolled for either plot table.
-This is a generated-data check of positive modern ordinary publication,
-not native validation or a new Country Make or configured-stage contract.
+geography and weights. This first checkpoint covered positive modern
+ordinary publication only, not native validation or a new Country Make or
+configured-stage contract.
+
+The later mixed ordinary checks cover =plot_inputs=, =plot_labor= and
+=plot_features=. They retain the wider current file after a narrower mixed
+call if the completed build includes a reviewed modern producer and the
+shared UPD directory demonstrably has no producer for that table.
+The UPD Sample cover and distinct =plot_geovariables= path remain available
+for their own declared roles. No UPD plot, panel or household key is
+inferred, and old-only or explicit Make routes are unchanged.
 
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 

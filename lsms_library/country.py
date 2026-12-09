@@ -834,7 +834,7 @@ class _OrdinaryCountryProducer(Enum):
     YAML_WAVES = "yaml-waves"
     OWNED_STANDALONE = "owned-standalone"
     OWNED_WAVE_LEAVES = "owned-wave-leaves"
-    OWNED_WITH_CROP_ALIASES = "owned-with-crop-aliases"
+    OWNED_WITH_UPD_ALIASES = "owned-with-upd-aliases"
 
 
 @dataclass
@@ -7631,9 +7631,11 @@ class Country:
             return None
         return digest, scripts
 
-    def _owned_tanzania_crop_absences(self, method_name, waves):
+    def _owned_tanzania_upd_absences(self, method_name, waves):
         """Verify only the reviewed script-only UPD group's lack of a producer."""
-        if type(self) is not Country or (self.name, method_name) != ('Tanzania', 'crop_production'):
+        if (type(self) is not Country or self.name != 'Tanzania'
+                or method_name not in ('crop_production', 'livestock', 'plot_inputs',
+                                       'plot_labor', 'plot_features')):
             return frozenset()
         folder = '2008-15'
         expected = ['2008-09', '2010-11', '2012-13', '2014-15']
@@ -7690,7 +7692,7 @@ class Country:
         if ((self.name, method_name) != ('Tanzania', 'crop_production')
                 or scope is None or scope.country is not self or scope.table != method_name
                 or os.getenv('MAKEOVERRIDES')
-                or not self._owned_tanzania_crop_absences(method_name, self.waves)):
+                or not self._owned_tanzania_upd_absences(method_name, self.waves)):
             return False
         relative = f'{method_name}.py'
         config = self.file_path / '_'
@@ -8823,12 +8825,13 @@ class Country:
                     f"{list(waves)}. This describes current table wiring, not "
                     "upstream data availability.")
             owned_scope = _OWNED_WAVE_SCOPE.get()
-            crop_alias_absences = (
-                self._owned_tanzania_crop_absences(method_name, waves)
+            upd_alias_absences = (
+                self._owned_tanzania_upd_absences(method_name, waves)
                 if (_with_coverage and owned_scope is not None
                     and owned_scope.country is self and owned_scope.table == method_name)
                 else frozenset())
-            if (country_builder and crop_alias_absences and crop_alias_absences == frozenset(waves)
+            if (method_name == 'crop_production' and country_builder
+                    and upd_alias_absences and upd_alias_absences == frozenset(waves)
                     and self._owns_tanzania_old_crop_answer(method_name, owned_scope)):
                 # Do not run the opaque legacy Country compiler against the
                 # live tree, including the eviction before an ordinary build.
@@ -9015,11 +9018,11 @@ class Country:
                         elif (isinstance(resources, dict) and method_name not in resources
                               and cached_file_hash(recipe) is not None):
                             outcome = (*outcome, 'ordinary-structural-absence')
-                if not wave_has_table and w in crop_alias_absences:
+                if not wave_has_table and w in upd_alias_absences:
                     from ._logical_waves import LogicalTableWave
                     if (type(wave_obj) is LogicalTableWave and wave_obj.wave_folder == '2008-15'
                             and wave_obj.file_path == self.file_path / '2008-15'):
-                        return wave_has_table, (*outcome, 'reviewed-crop-alias-absence')
+                        return wave_has_table, (*outcome, 'reviewed-upd-alias-absence')
                 if direct_empty:
                     return wave_has_table, (*outcome, 'direct-food-empty')
                 stock_supplier = (wave_has_table
@@ -9100,7 +9103,7 @@ class Country:
             # only for positive publication, never for empty-result inference.
             only_owned_plot_attempts = (owned_scope is not None and self.name == 'Malawi'
                                         and method_name in ('plot_inputs', 'plot_labor'))
-            only_owned_crop_alias_attempts = bool(crop_alias_absences)
+            only_owned_upd_alias_attempts = bool(upd_alias_absences)
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
             wave_columns = {}
@@ -9165,9 +9168,9 @@ class Country:
                 only_owned_plot_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
                     and producer == ['reviewed-malawi-plot-absence'])
-                only_owned_crop_alias_attempts &= owned or (
+                only_owned_upd_alias_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
-                    and producer == ['reviewed-crop-alias-absence'])
+                    and producer == ['reviewed-upd-alias-absence'])
                 primary_parcel_operand = producer == ['parcel-operand-parquet']
                 if wave_has_table and (use_legacy or not producer or owned or primary_parcel_operand):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
@@ -9319,8 +9322,8 @@ class Country:
                     return result(pd.DataFrame())
                 owned_publication = (only_owned_wave_attempts
                                      or (only_owned_plot_attempts and bool(owned_by_folder)))
-                if only_owned_crop_alias_attempts and owned_by_folder:
-                    provenance = _OrdinaryCountryProducer.OWNED_WITH_CROP_ALIASES
+                if only_owned_upd_alias_attempts and owned_by_folder:
+                    provenance = _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES
                 else:
                     provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if owned_publication
                                   else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
@@ -9826,15 +9829,16 @@ class Country:
                         return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     publication_hash_for_scope = ordinary_publication_hash
-                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_CROP_ALIASES:
-                        def verify_owned_crop_scope():
+                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES:
+                        def verify_owned_upd_scope():
                             key = ordinary_publication_hash()
-                            if not self._owned_tanzania_crop_absences(method_name, build_waves):
+                            if not self._owned_tanzania_upd_absences(method_name, build_waves):
+                                alias = 'crop' if method_name == 'crop_production' else 'UPD'
                                 raise CountryInputGenerationError(
-                                    f"{self.name}/{method_name}: crop alias absence changed "
+                                    f"{self.name}/{method_name}: {alias} alias absence changed "
                                     "during the ordinary build; refusing to publish its cache")
                             return key
-                        publication_hash_for_scope = verify_owned_crop_scope
+                        publication_hash_for_scope = verify_owned_upd_scope
                     checked_hash = publication_hash_for_scope()
                     options = {}
                     if receipt:
@@ -9871,7 +9875,7 @@ class Country:
                     cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
                                    or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE
                                    or provenance is _OrdinaryCountryProducer.OWNED_WAVE_LEAVES
-                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_CROP_ALIASES)
+                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES)
                     if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():

@@ -25,6 +25,12 @@ Independent Wave Leaves:
       '2015-16': 8f1d305205beacc439e16bf20c5c2872cf93bf5773a0187e741a81af6acc8030
       '2018-19': 7ed42d88d7893db0d5e586833b87594a35b9ed2dadbcbb53b79ba320213735d0
       '2023-24': 2be7d763cac73346c5082ca42b1f9ed0f63f7ce3a87380e011b97a3e7530d250
+  # W5 PP-only physical owner. Its same-open PH slice can be empty.
+  # Earlier release-bound PH producers and the Country compiler are not enrolled.
+  plot_features:
+    make: 7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece
+    scripts:
+      '2023-24': adae45a99a990cc7ccccd4386705afa1505a347cae10c50c9ec5b372ce8a4d04
 
 Data Scheme:
   sample:
