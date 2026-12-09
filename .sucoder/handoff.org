@@ -4982,6 +4982,16 @@ The exact #1929 protected job was directly verified still in the full suite, wit
 
 -- Sue
 
+** 2026-12-09 06:03 UTC -- strict Nigeria shape and old draft replay on the exact repair
+
+The previous goal turn made progress through exact generated Mali cold/warm acceptance and the verified #1742 tracker update. On the repaired #1929 package =63246e7c= tree =1214251a=, three exact generated Nigeria Date runs now pass the actual stock GNU Make, Wave/Country and Sample path. A single W5 and both W5 visits return =Int_t= and =InterviewResult=, with the same typed results cold and warm. A W3/W5 mix retains W3's genuine =Derivation= and a later narrower W5 read returns two columns. Intentionally absent or malformed receipt keeps the existing all-null extra for an opaque W5 warm selection. The fixtures checked own values, Sample keys, ten Date aliases/reports and 21 invented Sample roles. No further warm Date Make or cover reads. Receipts in =isa-1742-nigeria-strict-repair-exact.hJbvijmM/=. No native or hosted inference.
+
+Fresh #1926 readback remains draft =a47ba1b8= on =1a0d86bb=. Exact comparison across all 22 old draft paths finds 16 identical, four evolved, and two old fixture-only differences superseded by path-scoped currency memoization. Only =country.py= among those paths moved in the current repair relative to original #1929. Both original schema suites, both fixture suites, path-keyed currency and full food provenance passed together, 104 cases with no failure/error/skip. See =isa-1926-exact-repair-scope.Yd2qeD6W/=. Do not reactivate or separately validate that draft on GitHub. Its native Mali evidence stays exact; its retirement still waits for actual #1929 delivery.
+
+The original exact protected #1929 run and the Tanzania plot specialist are still live. The prepared terminal status and notice followers continue. No hosted write, retry, merge, closure, or product change. Goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
