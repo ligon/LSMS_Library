@@ -46,3 +46,16 @@ convention and synthetic path normalization failure test.
 No rollout, no native or shared roots, no general rewrite. An ambiguous
 filesystem fallback can be conservative about alias equivalence rather
 than invent physical evidence. #920 Ghana profiling remains separate.
+
+## Phase 3 verification
+- OK (§§1–2, 5). Exact f511 desired tests produce two cross-root failures
+  and a passing real same-destination failure. The reporter-only runtime
+  then accepts both fresh destinations, including warnings-as-errors.
+- OK (§§3–4). Ordinary real publication failure warns on the second
+  same-destination attempt. Path spellings still share history with
+  and without physical normalization. Existing #920 quiet/stale/failure/
+  growth/input cases and #1045 exact Date selection/completion pass.
+  Only test isolation resets process history, never between paired calls.
+- OK (§§4–6). Exact before/after metadata receipts match in all measured
+  relevant Country/Wave cells and canonical framework fingerprints.
+  No source, builder, publisher, declared output or cache file changed.
