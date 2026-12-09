@@ -9327,7 +9327,7 @@ class Country:
                         if normalized.columns.is_unique:
                             schema = normalized.columns.tolist()
                 if (ess3_wave_opening is not None and schema and ess3_column in schema
-                        and _wave_column_schema.observes_ess3_roster_int32(normalized)):
+                        and _wave_column_schema.observes_ess3_roster_int32(wave_result)):
                     ess3_dtype_opening = ess3_wave_opening
                 empty_schema = (_wave_column_schema.capture_empty(wave_result)
                                 if successful_empty and not use_legacy
