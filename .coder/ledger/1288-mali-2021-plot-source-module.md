@@ -30,3 +30,18 @@ the relative Make leaf and the stock Sample join, and compare full typed
 public output on clean B. Preserve source filename, capture/attach, raw
 parcel/value semantics, opaque and explicit Make scope. No release or raw
 asset access in this probe. Build from fresh private fixtures.
+
+## Paired result
+
+On exact #1932 runtime the new generated 2021-22 case failed at the final
+value comparison. An old timestamp pyc repopulated 2.0 under the new key and
+a new warm process returned that same value with S16A withheld. Independent
+clean B returned 1.25. The other area, self-reported area, data types, v, and
+tagged 2021 household and parcel keys were unchanged.
+
+The captured reader, its literal source, column map and result-level
+receipt logic are byte-identical after the import fix. On the prospective
+source the paired 2018-19 and 2021-22 generated tests pass. Neither public
+exception behavior nor a pinned native release receipt was asserted from
+the generated 2021 blob. No new window, ID interpretation, producer or
+configured-stage semantics were selected.
