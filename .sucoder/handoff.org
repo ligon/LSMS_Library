@@ -5865,6 +5865,23 @@ No new Nigeria plot code is in the ready bundle. Do not wait for the optional ch
 
 -- Sue
 
+** 2026-12-09 19:03 UTC -- Nigeria W5 verified and included in the private successor
+
+#1932 remains OPEN on =16835ad83e4888240978e4e5988d3a2486d9ed89= and protected =194b37d9=. Its original unit job passed. Protected =48353305035/148479579310= remains in progress. Continue the same watcher and dedicated verifier. Do not move the head or rerun CI.
+The standard matched-head merge, landed-tree verification, three-blob #1930 closeout and remaining issue readbacks still follow that original protected gate.
+
+The private preferred successor is now =83b95370a09cbd2c51a4fc067ca83b7c6354b55c=, tree =bc5243b507e5df11f7904814c2edacb93e8a3679=, with 45 patches across 63 paths. The preceding 42-patch packet remains intact.
+Nigeria W5's additional runtime change is limited to its plot producer declaration. Two real ordinary Country processes with generated inputs returned the same three PP rows while leaving the wider same-key file and its PP/PH coverage intact. Fresh reuse worked after both generated inputs were withheld.
+The PH-only cold request still writes no Country parquet. Its index, ordered columns and dtypes match warm. Only the cold result has the existing constructed-empty diagnostic. Neither an independent nor positive PH producer is implied. The earlier release-bound PH and #1900 scope did not change.
+Five focused tests passed at the exact private tip. See =nigeria-1831-w5-plot-owned.CUSt7XBO/=, and the OPEN #1831 update in =issue-1831-nigeria-w5-plot-owner.5gIvRkKj/=.
+
+The sealed =plot-balance-nigeria-w5.SSbEmX8r/= bundle, API audit, preparer and publication draft are ready. No source pointer, workflow or lockfile changes are in the release.
+The local synthetic re-anchor to exact tested =fbe3c78e8= preserved all 45 ordered stable patch identities and the complete tree. The OPEN readback fixture refused before creating a checkout. Use this packet's =PREPARE-SUCCESSOR.md= only after the actual protected merge is verified. Nothing was pushed or requested to run on GitHub for this private successor.
+The package-source metadata comparison measured the same changed-key set as Tanzania alone across 45 shared fingerprints, 559 Country keys and 1,457 declared Wave keys. A separate Nigeria release would change 25 Nigeria Country keys again. These are metadata transitions, not measured rebuilds.
+East is independently checking the Ethiopia #1742 optional dtype candidate on generated sources. Do not hold the ready plot release for that separate work.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
