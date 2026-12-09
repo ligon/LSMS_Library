@@ -7634,7 +7634,8 @@ class Country:
     def _owned_tanzania_upd_absences(self, method_name, waves):
         """Verify only the reviewed script-only UPD group's lack of a producer."""
         if (type(self) is not Country or self.name != 'Tanzania'
-                or method_name not in ('crop_production', 'livestock')):
+                or method_name not in ('crop_production', 'livestock', 'plot_inputs',
+                                       'plot_labor', 'plot_features')):
             return frozenset()
         folder = '2008-15'
         expected = ['2008-09', '2010-11', '2012-13', '2014-15']
@@ -9832,7 +9833,7 @@ class Country:
                         def verify_owned_upd_scope():
                             key = ordinary_publication_hash()
                             if not self._owned_tanzania_upd_absences(method_name, build_waves):
-                                alias = 'crop' if method_name == 'crop_production' else 'livestock UPD'
+                                alias = 'crop' if method_name == 'crop_production' else 'UPD'
                                 raise CountryInputGenerationError(
                                     f"{self.name}/{method_name}: {alias} alias absence changed "
                                     "during the ordinary build; refusing to publish its cache")

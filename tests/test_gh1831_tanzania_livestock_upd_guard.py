@@ -50,6 +50,7 @@ def test_upd_livestock_proof_declines_changed_ownership(stock, conflict):
         registry.write_text(text.replace(marker, marker + '  livestock: ["2019-20", "2020-21"]\n'))
         (old / 'livestock.py').write_text('# This logical mask must not prove physical absence.\n')
         assert TABLE not in stock.fresh()[ALL[0]].data_scheme
+    assert not request._owned_tanzania_upd_absences(TABLE, SELECTED)
     assert not stock.fresh()._owned_tanzania_upd_absences(TABLE, SELECTED)
 
 
@@ -79,7 +80,7 @@ def test_late_upd_livestock_change_refuses_publication(stock, monkeypatch, chang
             return actual_write(frame, path, *args, **kwargs)
 
         monkeypatch.setattr(country, 'to_parquet', write)
-        error = 'inputs changed' if change == 'generation' else 'livestock UPD alias absence changed'
+        error = 'inputs changed' if change == 'generation' else 'UPD alias absence changed'
         with pytest.raises(country.CountryInputGenerationError, match=error):
             request.livestock(waves=SELECTED)
         assert calls == [True] and not target.exists()
