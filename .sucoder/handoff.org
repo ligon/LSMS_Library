@@ -4972,6 +4972,16 @@ Original protected data job =48229807317/148050530037= is still live at the exac
 
 -- Sue
 
+** 2026-12-09 05:56 UTC -- exact repaired Mali Sample confirms the ordinary shape boundary
+
+Previous goal turn made progress through the combined Tanzania checks and the new scoped plot-publication dispatch. This turn replayed actual tracked Mali Sample configuration and framework under four invented source roles on both actual protected =f6b7a3b1= and the exact privately repaired #1929 head =63246e7c=. Under both pins own 2014–15 cold built two rows/four columns and the 2018–19 extension retained two genuine late-only columns. Under protected code the ordinary early warm call inherited all-null =strata= and =Derivation=; the repaired ordinary route exactly matched its own cold typed frame. A fresh independently invoked warm reader under each pin agreed without Wave or source opens and without changing the Country artifact. On the same repaired artifact the explicit =assume_cache_fresh= warm override still carries the extra columns. This is the separate bypass route, not part of the ordinary fix or an implied authority to narrow unverified artifacts.
+
+Reproducible pins, exact five generated exit receipts, private scripts and checksums are in =isa-1742-mali-repair-exact.NmDAyZ5b/=. The #1742 active body was updated and read back OPEN with only this evidence inserted. The earlier native Mali draft evidence remains on its original pin. No actual survey read or product change.
+
+The exact #1929 protected job was directly verified still in the full suite, with both existing local watchers live. Tanzania plot-publication dispatch =4b6ab14725bd4e1d99c199ba4d6c1a70= is still running on its existing job. No new CI, vote, merge, or issue closure. Goal remains active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
