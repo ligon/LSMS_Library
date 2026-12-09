@@ -898,6 +898,19 @@ def _read_audit_waves(method_name: str, waves: list[str]):
         _READ_AUDIT_WAVES.reset(token)
 
 
+_CONVERSION_DATE_LOOKUP = ContextVar("lsms_conversion_date_lookup", default=None)
+
+
+@contextmanager
+def _conversion_date_lookup(country):
+    """Tie one auxiliary Date selection to its Country, including on a miss."""
+    token = _CONVERSION_DATE_LOOKUP.set(country)
+    try:
+        yield
+    finally:
+        _CONVERSION_DATE_LOOKUP.reset(token)
+
+
 def _split_labels_arg(labels) -> tuple:
     """Split the public ``labels=`` argument into its two faces.
 
@@ -9768,7 +9781,16 @@ class Country:
             # Computed HERE, in the fingerprinted closure, not in the excluded
             # gate (GH #908): the union's order is the build's cross-wave concat
             # order, so it is content, not mechanism.
-            build_waves = list(waves) if covered is None else self._union_waves(waves, covered)
+            # Conversion's Date dependency describes only the monetary rows.
+            # A covered warm hit above remains the usual scoped Country read.
+            # A miss must not read cached-only Date waves on this lookup or
+            # overwrite their coverage when returning the narrow answer.
+            scoped_date_lookup = (method_name == 'interview_date'
+                                  and _CONVERSION_DATE_LOOKUP.get() is self)
+            keep_date_incumbent = (scoped_date_lookup and covered is not None
+                                   and not set(map(str, covered)) <= requested_wave_set)
+            build_waves = (list(waves) if covered is None or scoped_date_lookup
+                           else self._union_waves(waves, covered))
             if (malawi_ordinary_month and malawi_month_wave in build_waves
                     and not _malawi_crop_month_owner(self[malawi_month_wave])):
                 if malawi_month_selected:
@@ -9921,6 +9943,9 @@ class Country:
                 if isinstance(df, pd.DataFrame):
                     df = _enforce_rejected_column_spellings(df)
                     if completed_waves is None:
+                        return self._restrict_to_waves(df, waves)
+                    if keep_date_incumbent:
+                        ordinary_publication_hash()
                         return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     publication_hash_for_scope = ordinary_publication_hash
@@ -10257,6 +10282,9 @@ class Country:
                         else:
                             combined_df = next(iter(non_empty_df.values()))
                         combined_df = _enforce_rejected_column_spellings(combined_df)
+                        if keep_date_incumbent:
+                            publication_hash()
+                            return self._restrict_to_waves(combined_df, waves)
                         cache_path.parent.mkdir(parents=True, exist_ok=True)
                         build_drops = _stampable_build_drops(self.name, method_name)
                         to_parquet(combined_df, cache_path,

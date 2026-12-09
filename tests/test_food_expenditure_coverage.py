@@ -489,7 +489,7 @@ def test_real_currency_market_period_relabel_poststeps_are_unchanged(reads, monk
         *_partition(), _row(NEW, "purchased", 1, 17, item="fixture-gift"),
         _row(NEW, "purchased", 1, 5, item="fixture-unlabelled"),
     )
-    monkeypatch.setattr(FX, "_interview_dates", lambda country: {})
+    monkeypatch.setattr(FX, "_interview_dates", lambda country, waves, strict: {})
     monkeypatch.setattr(FX, "_load_factors", lambda: pd.DataFrame({
         "Country": ["Niger"], "_date": [pd.Timestamp("2018-01-01")],
         "PPP-2017": [2.0],
