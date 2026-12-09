@@ -5457,6 +5457,29 @@ Keep #1931 separate from preferred =5021eea9= and do not add a hosted run just f
 
 -- Sue
 
+** 2026-12-09 16:26 UTC -- credit the already-landed Tanzania empty-expenditure repair
+
+Previous turn made progress through the exact held #1931 opening-owner proof and the two-attempt #1748 readback.
+The same #1929 unit gate is green and protected =148381815218= is live in its full suite with the existing dedicated watcher.
+No new hosted run or branch publication.
+
+Reconciled the active #1281 empty-expenditure headline against actual protected development.
+Both exact #1928 required checks passed and the current development tree =f6b7a3b1= already contains the separate positive direct-empty food receipt and its generated tests.
+All 32 dedicated controls reran successfully on that protected source, including proved empty cold/warm routes, missing/opaque evidence retaining legacy fallback, and mid-build generation refusal.
+Updated and read back #1281 OPEN to credit that landed Tanzania slice and avoid a duplicate PR or another corpus transition for it.
+Earlier private evidence remains intact; the direct Uganda crop Wave and historical/other cases stay separate.
+See =isa-1281-tanzania-empty-landed.QUqNoCx4/= for the exact import, XML, protected readback, and tracker receipts.
+
+East's separate #1931 publication-boundary work reproduced both remaining errors on =11c73a91= with generated inputs.
+The scope-limited prototype now passes an actual inherited MAKEFILES invocation with an unstamped typed result, ordinary GNU Make with automatic flags and a correct stamp, and raw-free current warm reuse.
+A stage-only mutation during successful no-op Make now refuses rather than serving the old file and leaves inode, mtime and bytes intact.
+The earlier nine controls are being rerun on the amended exact source; do not count them yet.
+See =uganda-1931-publication-boundaries.6y5eJVfI/=.
+This is not a new fallback default, authority for explicit Country Make, or a release candidate.
+The verified 23-patch next train =5021eea9= is unchanged.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
