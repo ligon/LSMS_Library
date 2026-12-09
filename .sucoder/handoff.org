@@ -5971,6 +5971,18 @@ East's sealed =ethiopia-1045-early-household-dates.jNGJ1IMi/= identifies the thr
 
 -- Sue
 
+** 2026-12-09 19:41 UTC -- exact Ethiopia early contact counts and conversion RED
+
+East verified both exact tracked Ethiopia W1/W3 cover content addresses and sizes on local L1. All active keys are complete and unique, and every complete contact triple parsed without imputation. W1 first contacts are 3,882 valid and 3,878 in field window out of 3,969 covers. W3 gives 4,937 valid and 4,908 in window out of 4,954. There are 66 W3 second-before-first dates over 2,015 comparable pairs and four valid second contacts without a valid first. This is no permission to reorder or infer a date, clock, questionnaire completion, Sample match or age reference. No raw values exported, W2 reread or data acquired.
+See =ethiopia-1045-early-cover-counts.sf8hT3PR/= and #1045 OPEN readback =issue-1045-ethiopia-early-date-contacts.mef7Lc96/=.
+
+West independently sealed seven generated stock conversion controls on exact protected =1d549043= in =niger-1045-conversion-wave-isolation.YeyuW7Rp/=. Today's two already-declared Niger date waves are enough to reproduce the cross-wave defect. With the unrequested 2018--19 source unavailable, a 2021--22-only automatic FX request chose nominal =554.5= rather than the successfully available 2022 interview factor =623.8=. Direct selected Date and explicit-date-map controls succeed. A separate hypothetical historical declaration gives an unrequested strict warm parse refusal, while selected historical strict still rightly raises. These are not native conversion effects. The initial unqualified warm setup is retained separately.
+West is authorized to develop only a private exact-request conversion isolation fix on the current preferred train, preserving strict selected and explicit date behavior. Ordinary Country can widen a miss to incumbent coverage, so passing =waves= alone is not sufficient. No cache trust bypass, unnecessary fingerprint exclusion or new fallback policy. Affected-key measurement and independent review are required before any release.
+
+Root factor-source-only comparison =issue-1045-ethiopia-factor-scenarios.8jhvb277/= shows the date-vs-conversion decision is real. For the same amount with a selected Gregorian contact in the next calendar year of each old Ethiopia wave, current tracked annual FX would produce 4.55%, 4.90% and 5.31% less than the nominal factor. Not a measured survey or aggregate shift. Exact combined #1045 OPEN readback =issue-1045-date-conversion-dependency.DXWUSSVZ/=. No default selected, no public number changed. #1933 remains independent and on its original jobs.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
