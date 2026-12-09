@@ -5421,6 +5421,40 @@ Do not include the pilot in the preferred 23 patches.
 
 -- Sue
 
+** 2026-12-09 16:18 UTC -- opening-owner proof and measured full transition, still separate
+
+The previous goal turn made progress by verifying and reconciling the Tanzania #1831 stack and rejecting an incomplete Uganda #1931 prototype.
+#1929 =ea2363e7= remains OPEN with the public unit check successful and the exact protected full-suite job =148381815218= live.
+The same dedicated watcher is alive and has not dispatched a merge.
+No new hosted run or branch change.
+
+Compared the two completed earlier #1929 protected attempts using already-reduced public summaries and their official terminal job identities.
+Neither contains an attributable =test_covers_all_waves= recurrence and the reduced summaries have no unmapped failures or errors.
+This is not a fix or closure and excludes the ongoing =ea2363e7= attempt.
+Updated and verified #1748 OPEN, receipts =isa-1748-two-terminal-1929-attempts.BorL6Klw/=.
+
+East prepared separate exact #1931 =11c73a911199338cef0fa71c129ce95adc2efd50= on =5021eea9=, tree =1fcaf2443d8b94d1c2d628dd83c4529b1fc7fc80=.
+The normal =Wave.grab_data= script branch carries the opening owner, key and slot through unchanged Make into the same opened footer that provides the returned frame.
+The initial generated case passed all eight stock role builds and raw-free current Wave reads.
+Both Make and leaf-protocol owner-loss controls refuse with the old file intact under both provisional legacy settings.
+Those controls repair the specific known =985cd1a0= fault; they do not adopt an offline policy.
+The exact pinned neighbor and full focused recheck is still running.
+See =uganda-1931-opening-owner.Sp5Xx4Kz/= and its private bundle.
+
+West accepts the narrow opening-owner proof and holds any publication.
+Live stage-only =dvc.yaml= changes are not yet qualified because stage inventory is memoized.
+The writer can open a producer receipt with inherited MAKEFILES or GNUMAKEFLAGS while the reader excludes that dispatch; the metadata-only control did not run custom cold Make or write an artifact.
+Resolve these boundaries before calling the whole producer contract verified.
+The separate explicit Country Make compiler remains unqualified, and the user has not selected an offline migration policy.
+
+Full independent source-only census =uganda-1931-full-rekey-audit.iZ0SKpqL/= measures a corpus transition on the exact opening-owner prototype.
+Across 38 registries it changes all 45 shared fingerprints, all 559 Country keys, 2,315 Country-grid Wave keys and 1,457 declared Wave keys, including 121 wave-only keys.
+Every relevant key membership and tracked source pointer is unchanged; no time or realized cache rebuild was measured.
+Do not bypass this legitimate change with a registry exclusion or move real Make into a read-only gate.
+Keep #1931 separate from preferred =5021eea9= and do not add a hosted run just for this private experiment.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
