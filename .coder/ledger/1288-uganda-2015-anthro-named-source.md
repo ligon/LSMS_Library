@@ -42,3 +42,19 @@ from changed source binding; the two runtime results should agree.
 No claim of wrong earlier reported values or final #1288 closure.
 Other six anthro drivers, old artifacts and future clinical decisions
 remain outside this checkpoint.
+
+## Phase 3 verification
+- OK (§§1–2). Exact stock runtime candidate fixture has one structural fail
+  for the name import, with correct observed ordinary cold and warm values.
+  The existing declared-source executor binds the configured source for all
+  three names. No alternate or timestamp-code scenario was created.
+- OK (§§3–4). The wave selection through the path guard, read, normalization
+  and writer is byte-identical. Exact helper, Make, sidecar, compiler,
+  schema and notes remain unchanged. Candidate and stock generated Wave
+  output bytes match, two rows, same null and nullable field behavior.
+- OK (§5). Candidate 16 passed, 8 not selected. Each fresh process records
+  its own ordinary behavior, one stock cold Make recipe, zero on warm with
+  exact file bytes and identity unchanged. The seven scanner/source input
+  and seven collector probes pass, with no old stub module tests run.
+- Limited (§6). Runtime is one local source-binding fix, not restored
+  availability policy, proof of stale results, broad key or release claim.
