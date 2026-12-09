@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
+from pandas.testing import assert_frame_equal
 
 from lsms_library.paths import data_root
 from lsms_library.yaml_utils import load_yaml
@@ -56,5 +57,9 @@ def test_configured_livestock_helper_runs_in_standalone_wave(stock, monkeypatch,
         assert list(result.itertuples(index=False, name=None)) == [ROWS[wave][1]]
         assert calls["commands"] == [f"../{wave}/_/livestock.parquet"]
         assert calls["owned"] == []
-        assert (data_root() / "Tanzania" / wave / "_/livestock.parquet").is_file()
+        path = data_root() / "Tanzania" / wave / "_/livestock.parquet"
+        receipt = path.stat().st_ino, path.read_bytes()
+        assert_frame_equal(stock.fresh()[wave].livestock(), result)
+        assert (path.stat().st_ino, path.read_bytes()) == receipt
+        assert calls["commands"] == [f"../{wave}/_/livestock.parquet"]
         assert not country_output.exists()
