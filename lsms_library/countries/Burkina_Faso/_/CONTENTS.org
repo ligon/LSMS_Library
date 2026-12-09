@@ -2248,6 +2248,10 @@ wiring and complete held-release receipts remain #1276 integration work.
 release. The population evidence source and generator recover the existing
 =mixed-national+panel= definition; only Burkina's generated record is written.
 
+Correction, 2026-12-09: the flat Panel layout described above is historical.
+PR #1895 relocated the 53 Panel sidecars to =Data/Panel/= without changing the three =Data/Cross_Section/= declarations.
+The [[file:../2021-22/Documentation/SOURCE.org][wave provenance record]], clarified in PR #1928, documents that distinction without claiming a complete catalog 6277 Cross_Section holding.
+
 Fresh-process warm Country requests, restricted wave requests and one-country
 Feature assembly preserve sample/roster rows and values. Four invented-input
 regression tests fail against public d65 and pass with the repair; the metadata
