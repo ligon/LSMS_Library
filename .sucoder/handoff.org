@@ -5784,6 +5784,29 @@ West then reproduced the independent stock Niger two-positive-wave #1831 same-ke
 
 -- Sue
 
+** 2026-12-09 18:26 UTC -- Niger ordinary guard and Malawi plot loaders in the next stack
+
+#1932 remains on exact =16835ad8= against =194b37d9=. The original unit context passed and original protected validation is live, still blocking an otherwise mergeable PR.
+Both exact watchers are live. No new GitHub product push or CI. Once the original gate passes, use the already authorized ordinary matched-head merge and verify the actual protected tree/parents before closing #1930 or publishing a successor.
+
+Niger #1831 sealed donor =476247c3e8b5= adds just the two verified positive source-bound plot leaves. Distinct two-EHCVM and four-visit generated late-writer replays preserve each caller's exact 2/4 rows and the same wider file/key/bytes/inode.
+Only the two-EHCVM wider caller is also cooperative. The default wider publisher remains unguarded and the later owned 2021 writer preserves its compatible incumbent. No positive 2011/2014 coverage. Cold old-only still reaches the separate compiler. Clean fresh processes verified both wider returns and current Sample with both invented S16A blobs withheld. Five focused source and recipe controls passed. See =niger-1831-plot-publication-donor.aSMmKrmR/=.
+
+Malawi #1288 =f5c1e38378a8= binds the remaining IHS3 2010--11 and IHS5 2019--20 plot helper imports. Exact recipe tails, all six source declarations and the country helper are unchanged.
+The expanded test shows the old two bare imports fail the structure assertion, and all three scoped Waves pass actual ordinary generated value checks. IHS3 retains acquire and its Full_Sample grain. IHS5 keeps distinct XS/Panel identifiers and no acquire-derived tenure, system or ownership.
+West accepted production and found loss of the original absolute IHPS index-order assertion. A test-only child restores it. Both IHPS cases passed in the corrected donor and again at the final combined pin.
+No new old-import-cache run for IHS3/IHS5, no native or Country replay, and no #1275 change. See =malawi-1288-ihs3-ihs5-plot-binding-root= and its separate order-test seal.
+
+Exact new combined pin =a68ceb837983= tree =c0cf8d728529=; 34 patches, 46 paths, eight countries, no workflows or data pointers. Thirteen joint Niger/Malawi generated checks passed and strict API audit passed on its runtime-identical parent. The two corrected IHPS tests passed on the final tree.
+Prospective hosted synthetic re-anchor =1143be60c0a1= reproduces this exact tree and the full ordered stable patch set. Actual protected merge still required.
+Use =isa-next-release-scope.tkndV4vp/eight-country-plot-completion.QHkuuUBD/eight-country-plot-expanded-reviewed.bundle= and the REVIEWED, JOINT, transport, cost and PR draft receipts. It is private only.
+Across 38 registries it changes no additional keys beyond Tanzania alone. Separating the new production patches after the previous eight would change 51 Country and 44 declared Wave keys again. Not an observed rebuild count.
+Both parent issues read back OPEN with their scoped changes in =issue-1831-niger-1288-malawi-completion.sqrNoCJQ/=.
+
+East separately confirmed Mali #1831's same-key stock overwrite with real independent generated ordinary callers. Exact new config-only donor =bbdbeab04743= aft =e4d2a0ab= is in positive/default and clean-warm checks, not adopted yet. Keep EAC-I no-producer/compiler behavior and native parcel receipt limits separate. RED =mali-1831-plot-overlap.49UWsD9c/=.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
