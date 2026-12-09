@@ -6042,6 +6042,18 @@ Independent static reviewer accepts only private Uganda 2015--16 exact =4bd6e566
 
 -- Sue
 
+** 2026-12-09 20:24 UTC -- mass coverage, Malawi rainy labor authority, Uganda all-eight positives
+
+#1933 exact =67cb1c2e2a56= remains OPEN. Its original unit passed and the original protected suite =148590002331= is still running. Both dedicated watchers remain; no retry, update or merge. The 176-check private next triple is unchanged.
+
+Mali #1696 stock pre-rate counters on fresh byte-exact input/area/Sample warm artifacts with no L1 are sealed in =mali-1696-returned-pair-mass-coverage.Dsn1cFeA/=. On the 6,602 admitted native 2021--22 parcels, stock label admission yields 5 all convertible, 778 mixed, 1,872 with matched rows but none convertible, and 3,947 without matched amount rows (not non-use). 1,085 of 7,965 matched rows have a usable unit and finite pre-share mass. Unusable are 2,739 Sac and 4,141 numeric-zero Unknown. The distinct unmatched Phosphates label accounts for 2,655 Q29 rows, including 274 physically unit-convertible, not a nutrient-share authorization. No totals, rate, imputation or default. Original native pair files independently unchanged. Exact OPEN readback =issue-1696-mali-pre-rate-coverage.1Qwm8SLk/=. Mode/incomplete mass/label decisions remain separate.
+
+Malawi #1275 modern rainy labor gate =malawi-1275-modern-plot-labor-gate.N9NtvLtV/= uses checked archived public agriculture form/manual and only the two exact held Module D snapshots. Paper D45/D49 route all-activity D46/D50 separately from split D47/D48 and D52/D54. Public IHS6 D46 and D47 wording both say non-harvest, not enough to override that distinction. No branch fields in either current exact held D export. Positive hired all/split blocks co-occur on 3,355 IHS6 and 871 IHPS v01 records; among complete co-positive rows D46 differs from D47+D48 in at least one group on 1,579 of 3,353 and 453 of 871 respectively. Exchange positives are disjoint by block in each file. These are separate file aggregates before overlap ownership, not a combined sample estimate or release-authorized total. No old helper reuse, adding both, or guessing branch authority. Exact #1275 OPEN tracker under =tracker/=. Keep family slots, seven-day household hours and dry season distinct. West separately scopes the possible historical IHS3 omitted D46/D50 route using only its own checked Module D and form. Its physical D45/D49 fields lack attached value labels; verify the own paper code before interpreting counts. No product edit yet.
+
+Uganda #1931's affirmative public/retained receipt now passed the complete private eight-wave generated matrix on exact runtime =9408174e8970a79cbf1da5136f451a0f79adbbb3= tree =346b2fd6392b4e4be98e1259798357611486e82f=. First genuine 2019 discriminator passed on the intermediate two-slot model. Final =FINAL-MATRIX.exit= is 0, four tests in 118.93 s, grouped across eight waves: exact Country retained authority plus separate same-open Wave proof, fresh public warm no Make/write, cold ordinary relative Make and 8/8 byte-identical public Wave outputs, and both genuine 2015 legacy/no-write controls. Author location =uganda-1931-all-eight-positive-author.e3aGfn7w/=. Exact author footprint and portable seal are being finalized. Independent expanded review and the unavailable-source policy remain open; no release or inclusion in ready triple.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
