@@ -26,3 +26,8 @@ Reuse the same generated test family's clean ordinary Wave check. Expand it to t
 ## §6 Open questions for the human
 
 None for the two documented load bindings.
+
+### Phase 3 — verification
+
+- Both Wave loaders — OK (§§2–4). Exact recipe bytes preserved from WAVE through output. The declared-source assertion fails only for the two bare baseline imports and passes for all three after repair.
+- Three ordinary generated Wave checks — OK (§§1, 3). Each has two independent configured helper variants with different opening keys and exact typed results except the deliberate irrigation marker. IHS3/IHPS retain acquire and distinct plot keys; IHS5 protects both components, unchanged area and missing acquire-derived values.

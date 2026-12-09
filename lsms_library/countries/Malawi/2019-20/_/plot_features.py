@@ -12,13 +12,20 @@ Plot key is (gardenid, plotid) -> 'gardenid_plotid'.
 
 See lsms_library/countries/Malawi/_/malawi.py:plot_features_for_wave.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from malawi import plot_features_for_wave
+from lsms_library.local_tools import (_exec_declared_source_module, format_id,
+                                      get_dataframe, to_parquet)
+
+# Bind the plot helper to this Wave's configured source identity.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'malawi.py'
+_spec = importlib.util.spec_from_file_location('_malawi_ihs5_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
 
 
 WAVE = '2019-20'
