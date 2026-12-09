@@ -265,29 +265,28 @@ def test_workflow_wraps_each_credentialed_data_command_without_changing_coverage
                    if step.get("name") == "Cold-build and compare with Linux")
     assert windows["shell"] == "cmd /C CALL {0}"
     assert 'python "%GITHUB_WORKSPACE%\\scripts\\private_ci_check.py"' in windows["run"]
-    assert '--stage windows-script-build --public-pins -- python "%GITHUB_WORKSPACE%\\scripts\\windows_build_check.py" Uganda:shocks Uganda:assets' in windows["run"]
-    # Every pinned table is built, and every built table is pinned.
-    expect = windows["env"]["EXPECT"]
-    assert _expected_pins(expect) is not None
-    assert sorted(_expected_pins(expect)) == sorted(windows["run"].split()[-2:])
+    assert windows["run"].split()[-3:] == [
+        "--stage", "windows-script-build", _PRIVATE_FLAG,
+    ]
+    assert "EXPECT" not in windows["env"]
 
 
-def test_public_pins_is_used_once_on_the_windows_build_check_step():
-    """F2 (red team, GH #1716): the stage is a caller-supplied label, so pin the
-    flag to the one step whose child is windows_build_check.py."""
+def test_private_pins_is_used_once_on_the_windows_build_check_step():
+    """Keep the fixed-child mode in the one native Windows comparison step."""
     uses = []
     for workflow in (".github/workflows/ci.yml", ".github/workflows/pr-data-validation.yml"):
         jobs = yaml.safe_load((ROOT / workflow).read_text())["jobs"]
         for job_name, job in jobs.items():
             for step in job.get("steps", []):
                 words = str(step.get("run", "")).split()
-                uses += [(workflow, job_name, step.get("name"), words)] * words.count("--public-pins")
+                assert "--public-pins" not in words
+                uses += [(workflow, job_name, step.get("name"), words)] * words.count(_PRIVATE_FLAG)
     assert len(uses) == 1, uses
     workflow, job_name, name, words = uses[0]
     assert (workflow, job_name, name) == (
         ".github/workflows/ci.yml", "windows-script-build", "Cold-build and compare with Linux")
-    child = words[words.index("--") + 1:]
-    assert child[0] == "python" and child[1].endswith('\\scripts\\windows_build_check.py"')
+    assert "--" not in words and words[-1] == _PRIVATE_FLAG
+    assert words[0] == "python" and words[1].endswith('\\scripts\\private_ci_check.py"')
     assert words[words.index("--stage") + 1] == "windows-script-build"
 
 
@@ -435,3 +434,265 @@ def test_windows_smoke_executes_private_wrapper_tests():
                      if step.get("name") == "Run portability + config tests")
     assert "--collect-only" not in execution["run"].split()
     assert "tests/test_private_ci_check.py" in execution["run"].split()
+
+
+_PRIVATE_FLAG = "--private-uganda-windows-pins"
+_PRIVATE_ENV = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
+_PRIVATE_TEST_REFERENCE = "301fedcab789"  # Invented and unrelated to any data.
+_PRIVATE_TEST_OTHER = "702fedcab789"
+_PRIVATE_SHOCK_LINE = "PRIVATE_RESULT Uganda:shocks rows=14459 digest_match=true\n"
+_PRIVATE_ASSET_LINE = "PRIVATE_RESULT Uganda:assets rows=116808 digest_match=true\n"
+
+
+def _invoke_private_windows(tmp_path, *, mode="wrapper", child_text=None,
+                            reference=_PRIVATE_TEST_REFERENCE, code=0, extra=(), env_add=None):
+    """Synthetic subprocess run: no private reference or fixture text in argv."""
+    temporary = tmp_path / "user temp with spaces"
+    temporary.mkdir(exist_ok=True)
+    env = dict(os.environ, TMPDIR=str(temporary), TMP=str(temporary), TEMP=str(temporary),
+               PYTHONPATH="", PYTHONNOUSERSITE="1", EXPECT=PIN_EXPECT,
+               INVENTED_EXIT=str(code), INVENTED_PAYLOAD=SECRET)
+    env.pop(_PRIVATE_ENV, None)
+    if reference is not None:
+        env[_PRIVATE_ENV] = reference
+    if env_add:
+        env.update(env_add)
+    wrapper = WRAPPER
+    if child_text is not None:
+        fake = tmp_path / "synthetic checkout"
+        fake.mkdir()
+        wrapper = fake / WRAPPER.name
+        wrapper.write_bytes(WRAPPER.read_bytes())
+        (fake / "windows_build_check.py").write_text(
+            """import os, pathlib, sys
+assert sys.argv[1:] == ["--private-uganda-windows-pins", "Uganda:shocks", "Uganda:assets"]
+assert "EXPECT" not in os.environ
+assert os.environ["LSMS_UGANDA_ASSETS_WINDOWS_V2"] not in " ".join(sys.argv)
+pathlib.Path("child-launched").touch()
+print(os.environ["INVENTED_PAYLOAD"], file=sys.stderr, flush=True)
+# The fixture already specifies LF or CRLF. Do not translate it again on Windows.
+sys.stdout.buffer.write(os.environ["INVENTED_RESULT_TEXT"].encode("utf-8"))
+sys.exit(int(os.environ["INVENTED_EXIT"]))
+""", encoding="ascii")
+        env["INVENTED_RESULT_TEXT"] = child_text
+    if mode == "wrapper":
+        args = [str(wrapper), "--stage", "windows-script-build", _PRIVATE_FLAG, *extra]
+    else:
+        args = [str(wrapper.with_name("windows_build_check.py")), _PRIVATE_FLAG,
+                "Uganda:shocks", "Uganda:assets", *extra]
+    result = subprocess.run([sys.executable, *args], cwd=tmp_path, env=env,
+                            capture_output=True, text=True, timeout=60)
+    assert all(token not in str(args) for token in (_PRIVATE_TEST_REFERENCE, _PRIVATE_TEST_OTHER, SECRET))
+    assert all(token not in result.stdout and token not in result.stderr
+               for token in (_PRIVATE_TEST_REFERENCE, _PRIVATE_TEST_OTHER, SECRET))
+    assert not list(temporary.iterdir()), "private Windows mode retained a temp file"
+    return result
+
+
+@pytest.mark.parametrize("reference", [None, "", "xyz", _PRIVATE_TEST_REFERENCE.upper(),
+                                     _PRIVATE_TEST_REFERENCE + "\n", "9202ed542a14"],
+                         ids=["absent", "empty", "malformed", "uppercase", "newline", "old-generation"])
+def test_private_windows_reference_refuses_before_child(tmp_path, reference):
+    result = _invoke_private_windows(tmp_path, child_text="", reference=reference)
+    assert result.returncode == 125
+    assert not (tmp_path / "child-launched").exists()
+    assert result.stdout.splitlines() == [
+        "private-ci-check stage=windows-script-build exit=125", "private pin unavailable"]
+    assert result.stderr == ""
+
+
+def test_private_windows_flag_owns_its_child(tmp_path):
+    result = _invoke_private_windows(tmp_path, child_text="", extra=("--", "not-a-child"))
+    assert result.returncode == 125
+    assert not (tmp_path / "child-launched").exists()
+
+
+@pytest.mark.parametrize("suffix", ["", "\r"], ids=["lf", "windows-crlf"])
+def test_private_windows_success_publishes_only_two_count_and_verdict_lines(tmp_path, suffix):
+    records = (_PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE).replace("\n", suffix + "\n")
+    result = _invoke_private_windows(tmp_path, child_text=records)
+    assert result.returncode == 0
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == [
+        "private-ci-check stage=windows-script-build exit=0",
+        "private pin Uganda:shocks expected rows=14459 actual rows=14459 rows_match=true digest_match=true",
+        "private pin Uganda:assets expected rows=116808 actual rows=116808 rows_match=true digest_match=true",
+    ]
+
+
+@pytest.mark.parametrize("records", [
+    _PRIVATE_SHOCK_LINE,
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE + _PRIVATE_ASSET_LINE,
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE.replace("true", "not-boolean"),
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE.replace("true", "false"),
+    _PRIVATE_SHOCK_LINE.replace("true", "false") + _PRIVATE_ASSET_LINE,
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE.replace("116808", "116809"),
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE + _PRIVATE_ASSET_LINE.replace("true", "maybe"),
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE.rstrip("\n"),
+    _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE + _PRIVATE_ASSET_LINE.replace("assets", "other"),
+    _PRIVATE_SHOCK_LINE + "noise" * 1000 + _PRIVATE_ASSET_LINE,
+], ids=["missing", "duplicate", "malformed", "asset-digest", "shocks-digest", "row-count",
+        "malformed-plus-good", "unterminated", "foreign-spec", "overlong-noise"])
+def test_private_windows_fail_closed_despite_zero_worker_status(tmp_path, records):
+    result = _invoke_private_windows(tmp_path, child_text=records)
+    assert result.returncode == 1
+    assert result.stderr == ""
+    assert len(result.stdout.splitlines()) == 3
+
+
+def test_private_windows_preserves_nonzero_despite_two_matches(tmp_path):
+    result = _invoke_private_windows(
+        tmp_path, child_text=_PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE, code=37)
+    assert result.returncode == 37
+    assert result.stdout.count("rows_match=true digest_match=true") == 2
+    assert result.stderr == ""
+
+
+def _private_worker_stub(tmp_path):
+    """Import-path fixtures for the real script, not a second comparison."""
+    stubs = tmp_path / "stubs"
+    package = stubs / "lsms_library"
+    package.mkdir(parents=True)
+    (package / "paths.py").write_text(
+        "def countries_root(): return None\ndef data_root(): return None\n", encoding="ascii")
+    (package / "__init__.py").write_text(
+        """import os
+from pathlib import Path
+
+Path("library-imported").touch()
+assert "LSMS_UGANDA_ASSETS_WINDOWS_V2" not in os.environ and "EXPECT" not in os.environ
+
+class Frame:
+    columns = ["invented"]
+    shape = (0, 1)
+
+    def __init__(self, role):
+        self.role = role
+        self.index = self
+
+    def __len__(self):
+        return int(os.environ[f"INVENTED_{self.role}_ROWS"])
+
+    def get_level_values(self, key):
+        assert key == "t"
+        return self
+
+    def unique(self):
+        return ["generated"]
+
+    def reset_index(self, **kw):
+        return self
+
+    def __getitem__(self, columns):
+        assert columns == ["invented"]
+        return self
+
+    def sort_values(self, columns, *, kind):
+        assert columns == ["invented"] and kind == "mergesort"
+        return self
+
+    def astype(self, what):
+        assert what is str
+        return self
+
+class Country:
+    def __init__(self, country):
+        assert country == "Uganda"
+
+    def shocks(self):
+        return Frame("SHOCKS")
+
+    def assets(self):
+        return Frame("ASSETS")
+""", encoding="ascii")
+    (stubs / "pandas.py").write_text(
+        """import os
+
+class Hash:
+    def __init__(self, role):
+        self.role = role
+
+    def sum(self):
+        return int(os.environ[f"INVENTED_{self.role}_DIGEST"], 16)
+
+class util:
+    @staticmethod
+    def hash_pandas_object(frame, *, index):
+        assert index is False
+        return Hash(frame.role)
+""", encoding="ascii")
+    return dict(PYTHONPATH=str(stubs), PATH="", REQUIRE_CONDA_TOOLS="0", REQUIRE_INSTALLED_LIBRARY="0",
+                INVENTED_SHOCKS_ROWS="14459", INVENTED_ASSETS_ROWS="116808",
+                INVENTED_SHOCKS_DIGEST="e5ccef565a6d",
+                INVENTED_ASSETS_DIGEST=_PRIVATE_TEST_REFERENCE)
+
+
+@pytest.mark.parametrize("changed,status", [
+    ({}, 0),
+    ({"INVENTED_ASSETS_DIGEST": _PRIVATE_TEST_OTHER}, 1),
+    ({"INVENTED_ASSETS_ROWS": "116809"}, 1),
+    ({"INVENTED_SHOCKS_DIGEST": _PRIVATE_TEST_OTHER}, 1),
+    ({"INVENTED_SHOCKS_ROWS": "14460"}, 1),
+], ids=["both-match", "asset-digest", "asset-count", "old-shocks-digest", "shocks-count"])
+def test_real_windows_script_private_full_pair(tmp_path, changed, status):
+    env = _private_worker_stub(tmp_path)
+    env.update(changed)
+    result = _invoke_private_windows(tmp_path, env_add=env)
+    assert result.returncode == status
+    assert (tmp_path / "library-imported").exists()
+    reports = result.stdout.splitlines()[1:]
+    assert len(reports) == 2
+    assert all("unavailable" not in line for line in reports)
+    assert sum("=false" in line for line in reports) == bool(status)
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("reference,extra", [
+    (None, ()),
+    (_PRIVATE_TEST_REFERENCE, ("Uganda:other",)),
+], ids=["absent-reference", "unexpected-target"])
+def test_real_windows_child_also_preflights_before_library_import(tmp_path, reference, extra):
+    result = _invoke_private_windows(tmp_path, mode="child",
+                                     env_add=_private_worker_stub(tmp_path),
+                                     reference=reference, extra=extra)
+    assert result.returncode == 125
+    assert result.stdout == result.stderr == ""
+    assert not (tmp_path / "library-imported").exists()
+
+
+def test_private_windows_keeps_public_shocks_reference_and_fixed_counts():
+    wrapper = _wrapper_module()
+    new = wrapper._private_windows_expect({_PRIVATE_ENV: _PRIVATE_TEST_REFERENCE, "EXPECT": "bad"})
+    # The exact previous deployed shocks comparator and row counts still apply.
+    assert new == {
+        "Uganda:shocks": (14459, "e5ccef565a6d"),
+        "Uganda:assets": (116808, _PRIVATE_TEST_REFERENCE),
+    }
+
+
+def test_private_windows_stream_limit_discards_records_and_drains(monkeypatch):
+    import io
+
+    wrapper = _wrapper_module()
+    monkeypatch.setattr(wrapper, "_MAX_PIN_LOG_BYTES", 150)
+    stream = io.BytesIO((_PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE + ("a" * 4096)).encode("ascii"))
+    assert wrapper._private_windows_results(stream) == {}
+    assert stream.read(1) == b""
+
+
+@pytest.mark.parametrize("flags", [
+    ("--stage", "data-tests", _PRIVATE_FLAG),
+    ("--stage", "windows-script-build", _PRIVATE_FLAG, "--junit", "test.xml"),
+    ("--stage", "windows-script-build", _PRIVATE_FLAG, "--public-pins"),
+], ids=["wrong-stage", "junit", "public"])
+def test_private_windows_scope_excludes_nonprivate_reporting(capsys, flags):
+    assert _wrapper_module().main(list(flags)) == 125
+    assert "Uganda:" not in capsys.readouterr().out
+
+
+
+def test_real_windows_private_child_emits_only_digest_free_protocol(tmp_path):
+    result = _invoke_private_windows(tmp_path, mode="child", env_add=_private_worker_stub(tmp_path))
+    assert result.returncode == 0
+    assert result.stdout == _PRIVATE_SHOCK_LINE + _PRIVATE_ASSET_LINE
+    assert result.stderr == ""

@@ -33,7 +33,7 @@ from lsms_library.calendars import (
 _HELPERS = Path(__file__).resolve().parent.parent.parent / "_" / "_age_helpers.py"
 _spec = importlib.util.spec_from_file_location("_ethiopia_age_helpers", _HELPERS)
 _mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
+tools._exec_declared_source_module(_spec, _mod)
 
 
 # Eth 2006 ~ Greg 2013/14 (the wave's interview window).

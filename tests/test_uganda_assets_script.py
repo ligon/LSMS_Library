@@ -3,10 +3,9 @@
 Execute the shipped script, replacing only IO.  An API-only check misses this
 route because the hashless country output is rebuilt from waves (GH #788).
 """
-import importlib.util
 import json
 import runpy
-import sys
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -56,13 +55,9 @@ def _run_script(frames, updated_ids, tmp_path, monkeypatch):
                 assert country[wave].wave_folder == wave
                 assert "assets" in country[wave].data_scheme
 
-            # Keep the real walker and compile bound source without pyc lookup.
-            helper = UGANDA / "uganda.py"
-            spec = importlib.util.spec_from_file_location("uganda", helper)
-            module = importlib.util.module_from_spec(spec)
-            fixture.setitem(sys.modules, "uganda", module)
-            exec(compile(helper.read_bytes(), str(helper), "exec"), module.__dict__)
-            assert Path(module.__file__).resolve() == helper.resolve()
+            # The actual compiler loads its exact country helper from the
+            # fixture's configured root. Keep the stock implementation.
+            shutil.copyfile(UGANDA / "uganda.py", general / "uganda.py")
             sources = {f"../{wave}/_/assets.parquet": frame for wave, frame in frames.items()}
             fixture.setattr(lt, "get_dataframe", lambda path: sources[path].copy())
             fixture.setattr(lt, "to_parquet", lambda frame, path: written.__setitem__(path, frame))

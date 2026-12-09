@@ -68,6 +68,8 @@ def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
         "UPD": lambda: t["2014-15"]._input_hash("crop_production"),
         "other table": lambda: t["2019-20"]._input_hash("plot_features"),
         "other country": lambda: m["2019-20"]._input_hash("crop_production"),
+        "Malawi 2016 owner": lambda: m["2016-17"]._input_hash("crop_production"),
+        "Malawi 2016 Other": lambda: m["2016-17"]._input_hash("plot_features"),
         "other country aggregate": lambda: m._table_cache_hash("crop_production", m.waves),
         "global crop": lambda: registry.build_transforms_fingerprint("crop_production"),
     }
@@ -81,7 +83,9 @@ def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
     try:
         after = {name: read() for name, read in readers.items()}
         assert all(before.values())
-        assert {name for name in before if before[name] != after[name]} == {"SDD", "W5", "TZA"}
+        assert {name for name in before if before[name] != after[name]} == {
+            "SDD", "W5", "TZA", "Malawi 2016 owner", "other country aggregate",
+        }
     finally:
         monkeypatch.undo()
         registry.clear_caches()

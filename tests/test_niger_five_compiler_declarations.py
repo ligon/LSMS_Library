@@ -1,18 +1,17 @@
 """Five actual Niger compilers: metadata discovery with invented I/O only.
 
-No producer/Make/API build and no serialized table IO. The real country helper
-is imported from SOURCE; actual Country/Wave metadata reads private fixtures.
+No producer/Make/API build and no serialized table IO. The compilers bind an
+exact private sibling copy of the country helper; actual Country/Wave metadata
+reads a separate private registry.
 Historical tests retain their old native-script premise. This module tests
 the broader declaration/retirement contract in the follow-on ledger.
 """
 from __future__ import annotations
 
 import hashlib
-import importlib
 import json
 from pathlib import Path
 import runpy
-import sys
 
 import pandas as pd
 from pandas.testing import assert_frame_equal
@@ -69,16 +68,19 @@ def actor(request, tmp_path, monkeypatch):
     config = root / 'countries'
     build = config / 'Niger' / '_'
     build.mkdir(parents=True)
-    script = build / (table + '.py')
+    # The compiler binds its lexical sibling, independently of the active
+    # Country registry. Keep the latter YAML-only so the stock helper's Waves
+    # cannot override this fixture's registration and physical folder map.
+    compiler_dir = root / 'compiler' / 'Niger' / '_'
+    compiler_dir.mkdir(parents=True)
+    script = compiler_dir / (table + '.py')
     script.write_bytes((SOURCE / script.name).read_bytes())
+    helper = compiler_dir / 'niger.py'
+    helper.write_bytes((SOURCE / helper.name).read_bytes())
     data = root / 'data'
     data.mkdir()
     frames = {w: _frame(table, w, n) for n, w in enumerate(WAVES)}
     reads, writes = [], []
-    monkeypatch.syspath_prepend(str(SOURCE))
-    monkeypatch.delitem(sys.modules, 'niger', raising=False)
-    helper = importlib.import_module('niger')
-    assert Path(helper.__file__).resolve() == SOURCE / 'niger.py'
 
     def marker(folder):
         path = data / 'Niger' / folder / '_' / (table + '.parquet')
@@ -137,6 +139,7 @@ def actor(request, tmp_path, monkeypatch):
     def execute():
         before = _hash_tree(root)
         assert script.read_bytes() == (SOURCE / script.name).read_bytes()
+        assert helper.read_bytes() == (SOURCE / helper.name).read_bytes()
         print('COMPILER_CONFIG_BEFORE', json.dumps({'table': table, 'root': str(root), 'sha256': before}, sort_keys=True))
         try:
             return runpy.run_path(str(script), run_name='__invented_niger_' + table + '__')
@@ -145,14 +148,13 @@ def actor(request, tmp_path, monkeypatch):
             print('COMPILER_CONFIG_AFTER', json.dumps({'table': table, 'root': str(root), 'sha256': after}, sort_keys=True))
             assert after == before
             assert script.read_bytes() == (SOURCE / script.name).read_bytes()
-            assert Path(helper.__file__).resolve() == SOURCE / 'niger.py'
+            assert helper.read_bytes() == (SOURCE / helper.name).read_bytes()
 
     monkeypatch.setattr(local_tools, 'get_dataframe', reader)
     monkeypatch.setattr(local_tools, 'to_parquet', writer)
     try:
         yield table, install, execute, frames, reads, writes
     finally:
-        monkeypatch.delitem(sys.modules, 'niger', raising=False)
         countries_root.cache_clear()
         data_root.cache_clear()
 

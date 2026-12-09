@@ -1,18 +1,23 @@
 #!/usr/bin/env python
+import importlib.util
+from pathlib import Path
 import pandas as pd
 import numpy as np
+import lsms_library.local_tools as _tools
 from lsms_library.local_tools import format_id
 import os
 import sys
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              '..', '..', '_'))
-# GH #1260: the IHPS panel-coordinate rule lives ONCE, in Malawi/_/malawi.py;
-# `cluster_features` below is this wave's thin caller.  `ihps_baseline_status`
-# (the `mapping:` this wave's data_info.yml names) is imported so the wave
-# module says where it comes from; it would resolve through malawi.py anyway.
-from malawi import ihps_baseline_status  # noqa: E402,F401
-from malawi import ihps_panel_cluster_features as _ihps_panel_cluster_features  # noqa: E402
+# GH #1260: bind both IHPS functions to the same country source the Wave
+# key names. Keep the configured path when the Wave mapping is a symlink.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'malawi.py'
+_spec = importlib.util.spec_from_file_location('_malawi_ihps_country', _COUNTRY_SOURCE)
+_ihps_country = importlib.util.module_from_spec(_spec)
+_tools._exec_declared_source_module(_spec, _ihps_country)
+ihps_baseline_status = _ihps_country.ihps_baseline_status
+_ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
 
 from malawi_sample_component import ihs_component, ihps_component
 

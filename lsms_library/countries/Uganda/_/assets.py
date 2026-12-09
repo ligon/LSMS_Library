@@ -7,17 +7,18 @@ and aligning those Series in a DataFrame manufactures absent wave/item rows
 under pandas 3; squeezing also broadcasts a one-row wave as a scalar.
 """
 from lsms_library import Country
-from lsms_library.local_tools import to_parquet, get_dataframe
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
 
 import sys
 import pandas as pd
-from uganda import id_walk
 import json
 
 
 x = {}
 
 country = Country('Uganda')
+# Use the country source included in this compiler's input key.
+id_walk = get_formatting_functions(country.file_path / '_' / 'uganda.py', 'uganda')['id_walk']
 for t in country.waves:
     wave = country[t]
     if 'assets' not in wave.data_scheme:

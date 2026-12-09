@@ -31,10 +31,15 @@ NOT read, on the sold side or the harvest side, so the two stay consistent.
 import sys
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
-from lsms_library.country import grain_reports
+from lsms_library.country import Country, grain_reports
+from lsms_library.errors import WaveInputGenerationError
 from uganda import crop_production_for_wave, CROP_COLMAPS
 
 t = '2019-20'
+
+# Bind the producer's stamp to the starting input generation (#1281).
+wave = Country('Uganda', preload_panel_ids=False)[t]
+input_hash = wave._input_hash('crop_production')
 
 # Read every declared harvest and roster. An unavailable file is not an empty season.
 df5a = get_dataframe('../Data/Agric/agsec5a.dta', convert_categoricals=False)
@@ -49,5 +54,8 @@ assert len(df) > 0, "crop_production produced no rows for 2019-20"
 assert df.index.is_unique, "Non-unique crop_production index for 2019-20"
 # Retain grain-audit transport for any reports from the existing build path.
 # GH1198 retains native observations rather than reducing their sale labels.
-to_parquet(df, 'crop_production.parquet',
+if input_hash is None or wave._input_hash('crop_production') != input_hash:
+    raise WaveInputGenerationError(
+        f"Uganda/{t}/crop_production: inputs changed during Wave build")
+to_parquet(df, 'crop_production.parquet', cache_hash=input_hash,
            grain_audit=grain_reports('Uganda', 'crop_production'))

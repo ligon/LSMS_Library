@@ -8,11 +8,10 @@ binds the hooks and nothing else callable; helpers live in their own modules.
 - ``shocks``: the GH #1834 occurrence/rank rule (``tanzania_shocks.py``), the
   hook of the 2019-20 and 2020-21 YAML blocks.
 """
-import os as _os
-import sys as _sys
+import pathlib as _pathlib
 
-_HERE = _os.path.dirname(_os.path.abspath(__file__))
-if _HERE not in _sys.path:
-    _sys.path.append(_HERE)
+import lsms_library._formatting_leaf as _leaf
 
-from tanzania_shocks import experienced_shocks as shocks  # noqa: E402
+shocks = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name("tanzania_shocks.py"), "experienced_shocks"
+)

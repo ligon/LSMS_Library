@@ -377,7 +377,9 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse.wave_datetime_audit",
     "lsms_library.datetime_parse.datetime_reports",
     "lsms_library.local_tools.read_parquet_datetime_audit",
-    "lsms_library.country._replay_wave_stamp",  # wave-tier replay of the grain + date stamps: reporting only (#1045 r1 F3)
+    # Wave-tier report replay and same-open read admission. They independently
+    # verify producer evidence, without making or stamping a new artifact.
+    "lsms_library.country._replay_wave_stamp",  # #1045, #1281
     # (c) STRICT REQUEST transport and validation (#1045). These checks
     #     decide whether completed evidence can be served or promoted, not
     #     which values the parser computes. Explicit parser roots still
@@ -430,7 +432,11 @@ _EXCLUDED_CONSTANTS = frozenset(
      # GH #1045: the build-time date-parse log, same argument.
      "_DATETIME_LEDGER",
      # GH #675: process-local logs / memos, same argument.
-     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES"})
+     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES",
+     # #1742: these values are identity sentinels. The separately
+     # versioned membership set and per-table producer roots describe
+     # the guard and its actual build inputs.
+     "_STOCK_EXPLICIT_YAML_WRAPPERS"})
 
 
 def _is_build_callable(obj) -> bool:

@@ -543,8 +543,10 @@ def _resolve_not_wb(country: str, wave: str, root: Path, reason: str | None,
                     today: str) -> tuple[WaveProvenance, str]:
     """Stamp a wave of a country ``_COUNTRY_CATALOG`` marks not-a-WB-dataset.
 
-    Built from the existing record, with ``reason`` only as a fallback note.  It
-    used to be built from ``reason`` alone (url, note, prose and nothing else),
+    Preserve the existing record's fields, but regenerate the note from
+    ``reason`` for the ``not-a-wb-dataset`` method.  Other stamped methods keep
+    their existing note, with ``reason`` as a fallback.  The record used to be
+    built from ``reason`` alone (url, note, prose and nothing else),
     which on the shipped tree deleted six hand-recorded lines from each of 8
     files on a run that never touches the network: GhanaAHIES' GSS NADA idno,
     title, years, repository and sourcing note, KenyaLPS' Dataverse title,

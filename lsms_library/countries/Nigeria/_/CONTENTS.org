@@ -3599,6 +3599,13 @@ The included =InterviewResult= still describes the visit and does not gate admis
 A blank clock does not yield a date row, even if a result was recorded.
 The shared physical output carries a separate build audit for each logical visit.
 
+*** Strict Make selected Date shape (GH #1742)
+A private generated control shows that the country concatenator can carry W3's real first-day =Derivation= into a W5-only selection as an all-missing column, even if the country cache started cold.
+The original W5 physical producer emits =int_t= and =InterviewResult= for its two cover roles, not a W5 imputation field.
+The reviewed strict Make route may retain that ordered W5 shape only when its own prepared bytes prove both logical visits.
+An old or unproved combined file stays row-only, and a mixed W3/W5 request retains W3's genuine provenance.
+The same rule does not follow from nullness, the date audit, or a country coverage stamp.
+
 ** DONE W3 (2015Q3 / 2016Q1) served NO rows: its month arrived as label text
    CLOSED: [2026-10-19]
 

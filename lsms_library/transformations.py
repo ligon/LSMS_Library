@@ -6456,7 +6456,8 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     Where the harvest converts and the area key matches, magnitudes track
     the WB ``yield_kg`` distribution.  Its kilograms are :func:`harvest_kg`'s,
     so a row with a ``Quantity_kg`` serves the survey's own total
-    (``survey_kg``, GH #1436), and ``plot_id = 'Farm-level'`` rows have no area.
+    (``survey_kg``, GH #1436). Neither ``Farm-level`` nor ``unknown_plot``
+    identifies a land key. A nonfinite summed area produces no yield.
     """
     if on not in {'parcel', 'plot'}:
         raise ValueError(f"yield_kg on= must be 'parcel' or 'plot', got {on!r}")
@@ -6494,6 +6495,11 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     if area_t is not None:
         pf = _area_on_harvest_rounds(pf, area_t)
 
+    # Preserve the harvest calculation and its pre-join disclosure. Neither
+    # sentinel is a joinable plot, even before the parcel vocabulary is cut.
+    # harvest_kg already removes the reported unknown_plot harvest rows.
+    hk = hk.loc[~hk[hk_key].isin([_PLOT_FARM_LEVEL])]
+    pf = pf.loc[~pf[plot_key].isin([_PLOT_FARM_LEVEL, _PLOT_UNKNOWN])]
     base = [k for k in ['country', 't', 'i'] if k in hk.columns and k in pf.columns]
 
     land_country = _one_country(crop_production)
@@ -6508,10 +6514,6 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         pf['_land'] = [str(p) if c in _YIELD_LITERAL_LAND_COUNTRIES
                        else _parcel_from_feature_plot(p)
                        for p, c in zip(pf[plot_key], pf['country'])]
-        if hk.empty:
-            hk['_land'] = hk['_land'].astype(str)
-        if pf.empty:
-            pf['_land'] = pf['_land'].astype(str)
     elif (on == 'parcel' and isinstance(land_country, str)
             and land_country in _YIELD_LITERAL_LAND_COUNTRIES
             and _one_country(plot_features) == land_country):
@@ -6541,6 +6543,12 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         hk['_land'] = hk[hk_key].astype(str)
         pf['_land'] = pf[plot_key].astype(str)
 
+    # Empty anonymous operands can follow either branch. Both helpers
+    # otherwise return strings, so keep the same key type when empty.
+    if hk.empty:
+        hk['_land'] = hk['_land'].astype(str)
+    if pf.empty:
+        pf['_land'] = pf['_land'].astype(str)
     keys = base + ['_land']
     harvest = hk.groupby(keys, dropna=False)['Harvest_kg'].sum().reset_index()
 
@@ -6584,8 +6592,9 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
                 f"rows and join none, so they are missing from the result: "
                 f"{named}{more}. {hint}",
                 PlotGrainMismatchWarning, stacklevel=2)
+    denominator = merged['_Area']
     with np.errstate(divide='ignore', invalid='ignore'):
-        merged['Yield_kg'] = merged['Harvest_kg'] / merged['_Area']
+        merged['Yield_kg'] = merged['Harvest_kg'] / denominator.where(np.isfinite(denominator))
     merged = merged.replace([np.inf, -np.inf], np.nan).dropna(subset=['Yield_kg'])
     # `on=` is a MODE string, not a level name: the emitted level is the
     # canonical `plot_id` (or `parcel`).
@@ -8765,17 +8774,18 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
       on a country recording nutrient class rather than product the rate is
       a nominal, not a measured, nitrogen figure.
 
-    Plots with fertilizer but zero or missing area are dropped (an infinite
-    rate is not a rate). A nonempty result warns when an entire eligible
+    Plots with fertilizer but zero, missing or nonfinite summed area are
+    dropped. An infinite area must not produce a zero rate. A nonempty
+    result warns when an entire eligible
     ``(country, t)`` cell has rows on both sides but no matching land join.
     This discloses whole-cell omissions; unmatched plots within a surviving
     cell are outside this diagnostic. No keys or rates are repaired. Callers
     who know both complete plot vocabularies agree may explicitly use
     ``on='plot'``. For the documented Ethiopia/Malawi literal-key route,
-    preserve known country provenance on both operands.  A
-    ``plot_id='Farm-level'`` numerator row has no area, so it gets no rate
-    and is never added to a plot's; do not sum it with the plot rows of the
-    same household either (overlapping reports, GH #1696).
+    preserve known country provenance on both operands. The
+    ``plot_id='Farm-level'`` sentinel is not a land key on either side. It
+    gets no rate and is never added to a plot's; do not sum it with the
+    plot rows of the same household either (overlapping reports, GH #1696).
     """
     if nutrient not in {'N', 'product'}:
         raise ValueError(
@@ -8834,6 +8844,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     if area_col not in pf.columns:
         raise ValueError(f"plot_features must have a {area_col!r} column")
 
+    # Household reports are not a plot on either operand, even if a
+    # caller labels a positive area with the same structural sentinel.
+    num = num.loc[~num[num_key].isin([_PLOT_FARM_LEVEL])]
+    pf = pf.loc[~pf[plot_key].isin([_PLOT_FARM_LEVEL])]
     base = [k for k in ['country', 't', 'i']
             if k in num.columns and k in pf.columns]
 
@@ -8867,10 +8881,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         num['_land'] = num[num_key].astype(str)
         pf['_land'] = pf[plot_key].astype(str)
 
-    # An empty parcel comprehension otherwise infers float, unlike the
-    # string keys returned by both parcel helpers. Preserve the pooled
-    # empty-result contract without changing country-less behavior.
-    if input_country is not None and num.empty:
+    # Keep the parcel comprehension's string key type with no eligible
+    # numerator, including an anonymous input containing only Farm-level.
+    if num.empty:
         num['_land'] = num['_land'].astype(str)
 
     keys = base + ['_land']
@@ -8918,8 +8931,11 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
                 and input_label == area_label):
             context.attrs['country'] = input_label
         lost_cells = _waves_joining_nothing(fert, area, merged, context, pf)
+    # Invalidate the complete denominator, not individual positive area
+    # rows. An infinite member or an overflowed sum cannot yield a rate.
+    denominator = merged['_Area']
     with np.errstate(divide='ignore', invalid='ignore'):
-        merged[out_col] = merged[num_col] / merged['_Area']
+        merged[out_col] = merged[num_col] / denominator.where(np.isfinite(denominator))
     merged = merged.replace([np.inf, -np.inf], np.nan).dropna(subset=[out_col])
     if not merged.empty and lost_cells:
         warnings.warn(

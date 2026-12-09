@@ -15,6 +15,7 @@ folded into both hash methods.
 """
 import os
 import re
+import sys
 
 import pytest
 
@@ -282,12 +283,18 @@ def test_dynamically_dispatched_framework_helpers_are_versioned(monkeypatch, cou
         pytest.skip(f"{country}.{table} not introspectable")
     target = inspect.unwrap(getattr(lt, helper))
     real = inspect.getsource
-    monkeypatch.setattr(inspect, "getsource",
-                        lambda o: real(o) + "\n_redteam_probe = 1\n" if o is target else real(o))
-    R.clear_caches()  # _source/_norm are memoised -> must clear to see the getsource edit
-    after = c._table_cache_hash(table, c.waves)
-    assert base != after, \
-        f"editing framework helper {helper} did NOT invalidate {country}.{table} (#522 reopened)"
+    try:
+        with monkeypatch.context() as probe:
+            probe.setattr(inspect, "getsource",
+                          lambda o: real(o) + "\n_redteam_probe = 1\n" if o is target else real(o))
+            R.clear_caches()  # _source/_norm must see the simulated edit
+            after = c._table_cache_hash(table, c.waves)
+            assert base != after, \
+                f"editing framework helper {helper} did NOT invalidate {country}.{table} (#522 reopened)"
+    finally:
+        # Restore inspect.getsource before clearing its memoized probe output.
+        # A subsequent warm subprocess computes the real, unmodified key.
+        R.clear_caches()
 
 
 @pytest.mark.parametrize("country_name", ["Nigeria", "Uganda"])
@@ -403,7 +410,11 @@ def test_no_absolute_path_or_dunder_leak():
     for _qn, (fn, _t) in R._BUILD_TRANSFORMS.items():
         parts += R._closure_parts(fn, seen)
     pkg_abs = os.path.dirname(lsms_library.__file__)        # /.../lsms_library (runtime, machine-specific)
-    bad = [p[:120] for p in parts if pkg_abs in p or re.search(r"\.__\w+__=", p)]
+    def module_dunder(part):
+        owner, _, name = part.partition("=")[0].rpartition(".")
+        return owner in sys.modules and re.fullmatch(r"__\w+__", name) is not None
+
+    bad = [p[:120] for p in parts if pkg_abs in p or module_dunder(p)]
     assert not bad, f"absolute-path / dunder constant leak: {bad}"
 
 

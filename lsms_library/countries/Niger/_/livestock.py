@@ -24,9 +24,14 @@ Undeclared waves skip; declared missing/unreadable outputs fail before a
 country write (GH #1123). Make-producer routing is a separate boundary; see
 the helper's docstring and the country ledger.
 """
+from pathlib import Path
+
 from lsms_library import Country
-from lsms_library.local_tools import id_walk, to_parquet
-from niger import concat_wave_parquets
+from lsms_library.local_tools import get_formatting_functions, id_walk, to_parquet
+
+# Use the country source included in this compiler's declared inputs.
+concat_wave_parquets = get_formatting_functions(
+    Path(__file__).with_name('niger.py'), 'niger')['concat_wave_parquets']
 
 
 

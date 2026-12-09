@@ -1899,3 +1899,81 @@
 | 41530004 | 319 | 6         |
 | 41530007 | 321 | 7         |
 | 41530009 | 322 | 9         |
+
+# GH #1710. Literal labels from Uganda's eight stock item cards.
+# Keep instrument-qualified and separately reported items distinct in Preferred.
+# Aggregate preserves each old effective global bucket, not source-code meanings.
+# The later lowercase "Internet access" was unmatched (no retained rows), unlike
+# earlier "Internet Access". "Washing machine/Driers" was also unmatched
+# with no retained rows. Leave both and bare first-wave 113/114/115 untouched.
+# Mixed-j parquet emits the three unlabelled codes below with .0.
+# Preserve each literal only as itself in Preferred; do not assign a name.
+# No specify/free text informed this table.
+#+name: harmonize_assets
+| Original Label                                    | Preferred Label                       | Aggregate Label      |
+|---------------------------------------------------+---------------------------------------+----------------------|
+| House                                             | House                                 | House                |
+| house                                             | House                                 | House                |
+| Owner occupied House                              | Owner-Occupied House                  | House                |
+| Other Buildings                                   | Other Buildings                       | OtherBuilding        |
+| Other buildings                                   | Other Buildings                       | OtherBuilding        |
+| other buildings                                   | Other Buildings                       | OtherBuilding        |
+| Land                                              | Land                                  | Land                 |
+| Non-Agricultural Land                             | Non-Agricultural Land                 | Land                 |
+| Non-agricultural land                             | Non-Agricultural Land                 | Land                 |
+| furniture                                         | Furniture                             | Furniture            |
+| furnishings                                       | Furnishings                           | Furniture            |
+| Furniture/Furnishings                             | Furniture / Furnishings               | Furniture            |
+| Furniture/furnishigs                              | Furniture / Furnishings               | Furniture            |
+| bednets                                           | Bednet                                | Bednet               |
+| hh appliances                                     | Household Appliances                  | Appliances           |
+| Household appliances                              | Household Appliances                  | Appliances           |
+| Household Appliances e.g. Kettle, Flat iron, etc. | Household Appliances                  | Appliances           |
+| Household Appliances e.g. Kettle, Flat iron, etc  | Household Appliances                  | Appliances           |
+| other hh assets                                   | Other Household Assets                | Appliances           |
+| Other household assets e.g. lawn mowers, etc.     | Other Household Assets                | Appliances           |
+| Other household assets e.g. lawn mowers, etc      | Other Household Assets                | Appliances           |
+| electronic equipment                              | Electronic Equipment                  | Electronics          |
+| Other electronic equipment                        | Other Electronic Equipment            | Electronics          |
+| Internet Access                                   | Internet Access                       | Electronics          |
+| Generators                                        | Generator                             | Generator            |
+| generators                                        | Generator                             | Generator            |
+| Solar panel/electric inverters                    | Solar Panel / Electric Inverters      | Solar Panel          |
+| solar panel/electric inverters                    | Solar Panel / Electric Inverters      | Solar Panel          |
+| Bicycle                                           | Bicycle                               | Bicycle              |
+| biycle                                            | Bicycle                               | Bicycle              |
+| Motor cycle                                       | Motorcycle                            | Motorcycle           |
+| motor cycle                                       | Motorcycle                            | Motorcycle           |
+| Motor vehicle                                     | Motor Vehicle                         | Car                  |
+| Boat                                              | Boat                                  | Boat                 |
+| Boat /Canoe                                       | Boat / Canoe                          | Boat                 |
+| Other Transport equipment                         | Other Transport Equipment             | Other Transport      |
+| other transport equiptment                        | Other Transport Equipment             | Other Transport      |
+| transport equipment for enterprise                | Transport Equipment for Enterprise    | Other Transport      |
+| jewelly watches                                   | Jewelry / Watches (GSEC12A)           | Jewelry              |
+| Jewelry and Watches                               | Jewelry and Watches                   | Jewelry              |
+| Mobile phone                                      | Phone (Mobile)                        | Phone (Mobile)       |
+| mobile phone                                      | Phone (Mobile)                        | Phone (Mobile)       |
+| Fixed phone                                       | Phone (Landline)                      | Phone (Landline)     |
+| hoe                                               | Hoe                                   | Hoe                  |
+| ploughs                                           | Plough                                | Plough               |
+| pangas                                            | Panga                                 | Panga/Machete        |
+| wheel barrows                                     | Wheelbarrow                           | Wheelbarrow          |
+| other agricultural equipment                      | Other Agricultural Equipment          | Agricultural Tools   |
+| other enterprise equipment                        | Other Enterprise Equipment            | Enterprise Equipment |
+| Television                                        | TV                                    | TV                   |
+| Televsion                                         | TV                                    | TV                   |
+| Home theatre / music system                       | Home Theatre / Music System           | TV                   |
+| Radio                                             | Radio                                 | Radio                |
+| Radio/ Cassette                                   | Radio / Cassette                      | Radio                |
+| Radio/Cassette                                    | Radio / Cassette                      | Radio                |
+| Cassette/DVD/CD                                   | Cassette / DVD / CD                   | DVD/CD Player        |
+| Computer                                          | Computer                              | Computer             |
+| Computer - Desktop/Laptop/Tablet/iPad             | Computer - Desktop/Laptop/Tablet/iPad | Computer             |
+| Other 1 (specify)                                 | Other 1 (Specify)                     | Other                |
+| Other 2 (specify)                                 | Other 2 (Specify)                     | Other                |
+| Cooker                                            | Cooker                                | Cooker               |
+| Refrigerator                                      | Refrigerator                          | Refrigerator         |
+| 113.0                                             | 113.0                                 | Other                |
+| 114.0                                             | 114.0                                 | Other                |
+| 115.0                                             | 115.0                                 | Other                |
