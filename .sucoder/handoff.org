@@ -6066,6 +6066,18 @@ Independent reviewer accepts exact Uganda all-eight =9408174e= for ordinary gene
 
 -- Sue
 
+** 2026-12-09 20:38 UTC -- first Malawi historical repair accepted; real Make and age boundary checked
+
+#1933 remains exact =67cb1c2e2a56= with successful original unit and still-live original protected full-suite =148590002331=. Exact live metadata verifies no branch movement, retry or merge. The previous #1932 full-suite step took 138m16s and this one began 19:24:43 UTC. Continue both dedicated watchers and use ordinary no-bypass merge only after the existing criteria.
+
+#1934 2010--11-only private runtime =4737fa02d2d01701c34b001eb1dd7b66036ea7f7= tree =f2a0be867267768cd465cd9c531eb32d48c23b47= and narrative =eb92a6f0fa50026a2efab23c95486d3757d84b93= are sealed in =malawi-1275-ihs3-labor-driver.zrEunY4G/=. Exact generated stock fails only five affirmative keys after 11 retained controls. Candidate 34 focused passes, records mean cash wage only where reported, preserves nonzero split days and reported split wages including zero, and keeps missing/unknown flags and source-qualified unknown plots. The ordinary Country fixture uses existing retained-child eligibility; it is not proof that Country used the standalone Make recipe. Independent exact acceptance and scope caveat sealed =malawi-1934-ihs3-static-review.4JtxzcDd/=. Source-only key delta across eight ISA countries is 0/39 shared, 26/205 Country, 26/1188 computable Wave and 20/711 declared Wave. All changed cells belong to Malawi, Wave changes only 2010--11. No actual rewarm. Verified #1934 stays OPEN in =malawi-plot-labor-historical-scope.PjcB6U2y/2010-private-progress/=. West is separately verifying only D50 exchange/free for the 2016--17 and 2019--20 XS, preserving those hired/Panel and all modern routes. The new exact generated REDs for both retained Country routes fail only D50 omission after retained Panel/XS controls and current manifest pass. No later-wave GREEN yet.
+
+Root's optional compatibility rehearsal =malawi-1934-triple-compatibility.sxv9P39o/= cherry-picks the exact 2010-only donor on the certified private triple with disjoint paths, original patch IDs and identical source blobs, exact test checkout =43aed1d2332a6965cf2f528373d6fa1952275eb4= tree =8ce8c48a1f7b5fa6404b256d7ef7f5f0ec46816b=. Author ordinary Country test passes there. Separate controlled direct Wave really executes one =make ../2010-11/_/plot_labor.parquet=, checks 16 invented values/keys incl restored affirmative and unchanged split, leaves no Country file, and serves warm without another command or file change. The first observer's missing =../= prefix was a setup failure before any recipe, retained separately. Both exact logs are sealed. This rehearsal does not replace the ready triple, certify a composed final historical release, or start hosted CI.
+
+#1275 modern hours optional Age comparison =malawi-1275-hours-after-1742.AHbfd4Kl/= passes its generated descriptive assertions on exact #1933 and private =9dcc5ace= but on both old-only is 8 columns cold and 9 superset-warm and entirely blank unknown-age row is omitted. Next ESS3 cache repair is not a fix for this unregistered modern script path. Open issue readback updated only that evidence. No hours, age, industry or plot-labor policy change. East is scouting at most one currently declared ordinary script optional case in Uganda/Ethiopia for #1742, not this hypothetical draft or the already-verified ESS3.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
