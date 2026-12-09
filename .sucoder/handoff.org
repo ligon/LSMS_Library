@@ -5228,6 +5228,13 @@ The original installed and generated witnesses remain attached to the heads actu
 The ordinary route limits, native Windows and exact integration gates, and separate remaining work are unchanged.
 See =isa-1929-current-test-only-tracker-continuity.va7dnjxB/= for the sealed pre/post bodies and exact PR preflight.
 
+At 15:16 UTC the exact public unit job =48326144206/148381663639= completed successfully; protected =48326144154/148381815218= was still running.
+#1929 remained open with the merge watcher active, and no new workflow was submitted.
+Reconciled #1276 to the actual #1928 Panel provenance landing at =f6b7a3b1=.
+The 53 Panel and three Cross_Section DVC declarations and machine fields match the pre-landing revision.
+The separate catalog 6277 Cross_Section v02 archive still needs the existing project source or a verified original; no archive was retrieved.
+The issue was verified open. See =burkina-1276-panel-provenance-landed.Gx5CzTcg/= for the sealed metadata and issue readback.
+
 Keep the later =db9afa38= batch private until the actual #1929 landing is verified.
 Watch the existing exact required jobs before considering any follow-up.
 Goal active.
