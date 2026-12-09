@@ -18,13 +18,21 @@ ehcvm_i here would instead strand every 3-digit-menage household off
 sample().  (plot_features 2021-22 already reconciled 100% before #460;
 this keeps it so while #460 fixes the 2018-19 mismatch.)
 """
-import sys
+import importlib.util
+from pathlib import Path
+
 import pandas as pd
 
-sys.path.append('../../_/')
 from lsms_library._parcel_operand import attach_wave, capture_wave
-from lsms_library.local_tools import get_dataframe, to_parquet
-from burkina_faso import plot_features_for_wave, i as country_i
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# Both exports come from the configured country source named by the build key.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'burkina_faso.py'
+_spec = importlib.util.spec_from_file_location('_burkina_2021_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
+country_i = _country.i
 
 
 def _old_i(grappe, menage):
