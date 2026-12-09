@@ -5737,6 +5737,30 @@ Ethiopia W5-only source donor =53b48f9b323e= now passed its stock Wave and 14 ad
 
 -- Sue
 
+** 2026-12-09 18:10 UTC -- newest Ethiopia and Nigeria plot readers verified
+
+#1932 remains open and normally mergeable but blocked on its unchanged first protected check. Original unit tests are green. Both exact watchers were live, and there was no new hosted run or push.
+Continue the original match-head merge and verify ordered parents and full tree on the actual protected revision before closeout or opening a successor.
+
+West's exact Ethiopia addition =7d2ddf366a25= verified the original W5 ownership pin refuses changed script bytes, then passed the new stock W5 source regression, all five eligibility checks and three refusal cases after the one-line repin.
+The full ordinary five-visit generated no-stage replay with own W5 roles preserved both correct 10/2-row returns, the wider file and warm coverage. W5 still does not borrow area factors.
+Root staged that checked addition without overlap except the exact adopted Ethiopia registry. Independent East review confirmed the unchanged source readers, keys, conversions and other four leaf pins.
+
+Root's Nigeria W5 stock direct Wave generated RED used the exact #1932 baseline. The edited generation keys agreed in both launches, but old area 2.0 did not match clean area 1.0.
+The lexical helper binding =572d1d0a26f2= passed the same test and seven existing relative Make checks. The whole recipe after quarter selection is unchanged.
+Keep W4's separately admitted PH role and W5 #1900 unchanged. A W4 fixture was not qualified without that actual admitted role and was not counted as a W4 result. The exact staged W5 remains PP-only.
+
+The seven-country private stack =f155ac84a1c4= tree =fb35320e3c6a= contains 25 patches and 34 paths. Exact integration passed 18 focused generated tests and strict API audit.
+The full prospective #1932 synthetic re-anchor =cff68eddb168= matches that exact tree, and all 25 stable patch IDs match the staged series. This is not a substitute for the actual protected landing.
+Preferred transport is =isa-next-release-scope.tkndV4vp/seven-country-w5.bWmQmkxs/seven-country-w5.bundle=, with its SHA256SUMS, JOINT, PROSPECTIVE and key-cost receipts.
+Relative to the Tanzania-only change, the seven-country stack changes no additional keys across the same 38 metadata registries. A split after the verified six would change 50 Country and 37 declared Wave keys again, not observed rebuilds.
+#1288's exact OPEN readback in =issue-1288-nigeria-ethiopia-plot.aLESWHPK/= now records both new reviewed slices. Do not close the parent.
+
+The Malawi worker was stopped by a harness flag and that execution was not retried. Its earlier already-started ordinary 2013 plot actor completed and was sealed as a generated reproduction only, no product fix or other wave claim. Receipt =malawi-1288-2013-plot-name.e16aoJXc/=.
+West reproduced the stock Burkina two-EHCVM-visit #1831 overwrite, separately identified the existing 2014 compiler fallback, and is developing the scoped guard atop the already staged Burkina source donor. It is not part of the verified seven-country transport.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
