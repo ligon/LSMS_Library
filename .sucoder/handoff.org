@@ -5214,6 +5214,26 @@ Goal active.
 
 -- Sue
 
+** 2026-12-09 15:13 UTC -- current delivery pointers reconciled while the retry runs
+
+Previous goal turn made progress with the exact installed-wheel shocks fixtures, verified protected Windows baseline and full-validation rehearsal.
+Live #1929 still targets protected =f6b7a3b1= from test-only =ea2363e7=, with =isa-1929-test-only-followthrough= active.
+No new workflow, ref, code candidate, protected raw diagnostic, release setting or source-data use.
+
+Rechecked =63246e7c= to =ea2363e7= on the exact transport checkout.
+Only the four scoped test fixtures differ, with identical package inputs, dependency lock and workflows.
+The current delivery summaries of #1710 (assets), #1742 (cold-producer column policy), and #1831 (Tanzania crop publication) were pointing at the superseded retry.
+Changed only those active body lines to the current exact test-only head and read back all three OPEN with unchanged titles.
+The original installed and generated witnesses remain attached to the heads actually measured.
+The ordinary route limits, native Windows and exact integration gates, and separate remaining work are unchanged.
+See =isa-1929-current-test-only-tracker-continuity.va7dnjxB/= for the sealed pre/post bodies and exact PR preflight.
+
+Keep the later =db9afa38= batch private until the actual #1929 landing is verified.
+Watch the existing exact required jobs before considering any follow-up.
+Goal active.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
