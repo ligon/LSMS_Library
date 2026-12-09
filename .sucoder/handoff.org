@@ -4882,6 +4882,11 @@ The old #1926 draft shares 16 of 22 changed blobs with #1929, ten already presen
 Two distinct =sucoder dispatch= country lanes are live. Malawi #1275 is =ea85ff8584e649719900fac985f90038= (job 42784446) and Mali #1696 is =a81e1f34fa0c4020ae4641af8e72563b= (job 42784447). They compare protected and pending pins without raw survey use or hosted writes. Take their exact tracker drafts and actionable next steps through root review when their receipts arrive.
 Evidence and dispatch roots are in =isa-active-reconcile.9yPrfTJb/= under campaign scratch. No new hosted CI, product push or credential/provider activity.
 
+The two country workers exited successfully. Their required markdown evidence hashes and protected checkout head were verified before using their reports.
+#1696 was narrowed on GitHub to the rate join and known-only numerator decisions. #1928 actually delivered conditional same-read/returned-coordinate evidence, which the existing rate does not consume. #1929's denominator and Farm-level fixes are pending maintenance, not route adoption. Keep Burkina Cross_Section #1276 separate.
+#1275 was narrowed on GitHub after confirming rainy plot inputs and Module L assets exist in landed =f6b7a3b1=. #1929 does not add another 2024-25 Malawi survey module. Live GitHub shows #1925 MERGED via included history, contrary to one worker's incidental closed-without-merge sentence. Do not carry that sentence forward.
+The new #1275 decision question asks whether to disclose a coordinate-free IHS6-only geography for 806 agreeing current EAs and leave 51 retained baseline Panel EAs uncovered, or wait for baseline attribution. No implementation or new native read was started for that choice. Preserve Sample keys, weights and member scope.
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
