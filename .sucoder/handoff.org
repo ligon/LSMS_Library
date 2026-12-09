@@ -5882,6 +5882,15 @@ East is independently checking the Ethiopia #1742 optional dtype candidate on ge
 
 -- Sue
 
+** 2026-12-09 19:06 UTC -- Ethiopia #1742 dtype counterexample verified
+
+On exact private =13eeeb28d156=, the stock ESS3 ordinary cold roster returned =MonthsAway= as =int32=, but a fresh ESS3 read from the genuine current ESS3--ESS4 Country cache returned =float64= after correctly omitting ESS4's =WeeksAway=. Only dtype differed. Neither generated Stata source nor a Wave was opened on warm serve, and the wider artifact stayed unchanged. Both sources were independently generated for this test. This does not measure native frequency or re-open the landed names decision.
+Sealed red evidence: =isa-1742-stock-dtype.v6FIWqrj/=, SHA256SUMS =e9c67ca55bc7b0fc3f081d728904447c4841c939e73e3f536d8ae04c9774cc11=.
+Added only that residual to #1742, verified OPEN with exact readback =issue-1742-ethiopia-roster-dtype.wcPhMeGK/=.
+East owns a separate private pilot on exact =83b95370=. Design: =isa-1742-stock-dtype-design.Q66thJED/=. The narrow proposal needs genuine pre-concat int32 producer evidence and an injective float64 promotion with non-null/range/integrality checks. No casts from names-only, opaque, lost, or unproved values. No blanket dtype decision, forced rebuild or effect on the ready plot release.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
