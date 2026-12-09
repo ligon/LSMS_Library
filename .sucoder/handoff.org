@@ -5932,6 +5932,18 @@ The #1931 offline policy question is still pending. Its semantic pairing remains
 
 -- Sue
 
+** 2026-12-09 19:23 UTC -- native Windows passed and final ESS3 scope reconciled
+
+Previous turn made concrete progress by normally merging #1932, verifying and closing #1930, and opening one 45-patch #1933. Current #1933 exact first unit =148589926520= and protected =148590002331= are live. No duplicate workflow or head change. Keep the same observers.
+Actual #1932 development native Windows =48383440154/148587380226= on =1d549043= completed successfully. The actual cold-build comparison step finished at 19:19:56 UTC. The workflow blob matches #1929's protected baseline. It verifies the existing Uganda assets 116,808 and shocks 14,459 comparisons, not Windows plot stamping or another reference change. Exact status/step evidence sealed in =WINDOWS-FINAL-SHA256SUMS= of the real landing packet.
+Updated #1710 with that exact continuity and read it back OPEN for the original non-ISA cases. The four verified ISA deliveries do not need another change merely because the umbrella stays open. See =issue-1710-windows-continuity.JDjLg52n/=.
+
+Final author-packet #1742 =030f94c2= compared to =83b95370= across 38 registries changes 45 shared build fingerprints, 559 Country keys and 1,457 declared Wave keys. These are possible invalidations, not measured rebuilds. Read #1742 back OPEN with the bounded actual same-cache typed-Wave reuse witness and separate names-only compatibility, proof and readback =issue-1742-final-key-impact.vK2jdF54/= and =issue-1742-ess3-pilot-typed-reuse.0oegbzJn/=.
+West independently accepted the positive proof, stage/generation premise and v1 compatibility but found an optional decoder fallback boundary. The source-only review plus ordinary mocked decoder failure is sealed in =isa-1742-ess3-dtype-independent.HEzdmNmS/=. West owns a minimal private fallback child on that exact packet, with only mocked regression and existing focused generated tests. Keep it off #1933.
+East owns a Mali #1696 decision preflight against existing generated proof and actual protected =1d549043=. Keep coordinate authority, nutrient-mass coverage and the legacy default distinct. No new default or external evidence request was authorized. The Uganda #1931 offline choice remains open and separate.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
