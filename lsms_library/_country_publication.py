@@ -41,6 +41,7 @@ class _Evidence:
     coverage: tuple[str, ...] | None
     degraded: bool | None
     identity: tuple[int, int] | None
+    readable_hashless: bool = False
 
 
 _UNKNOWN = _Evidence(None, None, None, None)
@@ -105,9 +106,10 @@ def _evidence(path, declared):
             if (_file_identity(os.fstat(stream.fileno())) != identity
                     or not _path_unchanged(path, identity)):
                 return _UNKNOWN
-            metadata = _CountryCacheFooter(stream).metadata
-            if not _path_unchanged(path, identity):
+            footer = _CountryCacheFooter(stream)
+            if not footer.parsed or not _path_unchanged(path, identity):
                 return _UNKNOWN
+            metadata = footer.metadata
     except OSError:
         return _UNKNOWN
     generation = metadata.get(_CACHE_HASH_KEY)
@@ -130,7 +132,8 @@ def _evidence(path, declared):
     drops = _strict_list(metadata, _BUILD_DROPS_KEY)
     degraded = (False if _BUILD_DROPS_KEY not in metadata else
                 bool(drops) if drops is not None and all(isinstance(d, dict) for d in drops) else None)
-    return _Evidence(generation, coverage, degraded, identity)
+    return _Evidence(generation, coverage, degraded, identity,
+                     readable_hashless=_CACHE_HASH_KEY not in metadata)
 
 
 def _guard_identity(info):
@@ -231,7 +234,10 @@ def publish(candidate: Path, target: Path, *, admission: Generation, current_has
 
         incumbent = _evidence(target, declared)
         if incumbent is not None:
-            if incumbent.generation is None:
+            # #809 treats a genuinely hashless Country footer as stale.
+            # Replace it only with the proven private rebuild above, not by
+            # stamping old bytes. Unreadable or invalid stamps stay unknown.
+            if incumbent.generation is None and not incumbent.readable_hashless:
                 return "kept"
             if incumbent.generation == expected:
                 if incumbent.coverage is None or incumbent.degraded is None or proof.degraded:

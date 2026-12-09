@@ -300,3 +300,51 @@ def test_live_native_contention_leaves_caller_and_incumbent_intact(setup):
         close(fd)
     assert ea(setup.new().sample(waves=[PEER])) == ['41']
     assert local_tools.read_parquet_cache_waves(path) == [TARGET, PEER]
+
+
+def test_readable_hashless_country_cache_is_replaced_after_rebuild(setup, monkeypatch):
+    u = setup.new()
+    reference = u.sample()
+    assert ea(reference) == ['41', '41']
+    local_tools.to_parquet(reference.assign(ea='999'), setup.parent, absolute_path=True)
+    assert local_tools.read_parquet_cache_hash(setup.parent) is None
+
+    rebuilt = setup.new()
+    assert ea(rebuilt.sample()) == ea(reference)
+    assert local_tools.read_parquet_cache_hash(setup.parent) == rebuilt._table_cache_hash(TABLE, [TARGET, PEER])
+    assert local_tools.read_parquet_cache_waves(setup.parent) == [TARGET, PEER]
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('rebuilt Country cache must hit warm on the next request')
+
+    monkeypatch.setattr(country.Wave, 'grab_data', forbidden)
+    assert ea(setup.new().sample()) == ea(reference)
+
+
+@pytest.mark.parametrize('invalid', ['bad-footer', 'empty-stamp', 'non-utf8-stamp'])
+def test_publication_keeps_the_unknown_incumbent(setup, invalid):
+    import shutil
+    import pyarrow.parquet as pq
+    from lsms_library import _country_publication as guarded
+
+    if not guarded.supports_cooperative_publication():
+        pytest.skip('requires the cooperative Linux publication route')
+    u = setup.new()
+    u.sample()
+    expected = u._table_cache_hash(TABLE, [TARGET, PEER])
+    candidate = setup.parent.with_name('prepared.parquet')
+    shutil.copyfile(setup.parent, candidate)
+    if invalid == 'bad-footer':
+        setup.parent.write_bytes(b'not a readable parquet footer')
+    else:
+        table = pq.read_table(setup.parent)
+        metadata = dict(table.schema.metadata or {})
+        metadata[local_tools._CACHE_HASH_KEY] = b'' if invalid == 'empty-stamp' else b'\xff'
+        pq.write_table(table.replace_schema_metadata(metadata), setup.parent)
+    before = setup.parent.read_bytes()
+
+    assert guarded.publish(candidate, setup.parent, admission=guarded.Generation(expected),
+                           current_hash=lambda: expected, completed_waves=[TARGET, PEER],
+                           declared_waves=[TARGET, PEER]) == 'kept'
+    assert setup.parent.read_bytes() == before
+    assert candidate.exists()

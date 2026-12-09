@@ -92,6 +92,7 @@ import socket
 from urllib.parse import urlsplit, unquote
 from importlib.resources import files
 from dvc.api import DVCFileSystem
+from dvc.config import Config as DVCConfig, ConfigError as DVCConfigError
 from ._dvc_runtime import (
     DVCMetadataCompatibilityError, RuntimeDVCFileSystem,
 )
@@ -189,16 +190,26 @@ def _s3_explicit_credentials() -> dict[str, str]:
     return {}
 
 
+def _has_selected_reader_remote() -> bool:
+    dvc_dir = _COUNTRIES_DIR / ".dvc"
+    if not (dvc_dir / "config").is_file():
+        return False
+    try:
+        config = DVCConfig(dvc_dir, validate=False)
+    except (DVCConfigError, OSError):
+        # Do not add an override to a config that could not be read.
+        # Ordinary Repo initialization remains the authority on its errors.
+        return False
+    remote = config.get("remote", {}).get("ligonresearch_s3", {})
+    url = remote.get("url") if isinstance(remote, dict) else None
+    return isinstance(url, str) and bool(url)
+
+
 def _build_dvcfs() -> RuntimeDVCFileSystem:
     config: dict[str, Any] = {"cache": {"dir": os.fspath(_DVC_CACHE_DIR)}}
-    # The remote override carries credentials but no ``url``; DVC validates
-    # each config level on its own, so the stanza is only legal when the
-    # countries root's ``.dvc/config`` supplies the url it completes.  A
-    # countries root with no ``.dvc/config`` (an ``LSMS_COUNTRIES_ROOT``
-    # pointing at a bare config tree, as the override tests construct) must
-    # get no remote stanza at all, or ``import lsms_library`` raises
-    # ``ConfigError: expected 'url'`` before anything runs.
-    if (_COUNTRIES_DIR / ".dvc" / "config").exists():
+    # The credential override completes a named remote; a local-only repo
+    # with a .dvc/config is valid and supplies no URL for that override.
+    if _has_selected_reader_remote():
         config["remote"] = {
             "ligonresearch_s3": {
                 # Kept as the fallback for the case where the creds
@@ -233,7 +244,7 @@ def refresh_s3_credentials() -> bool:
     Returns True if the singleton was rebuilt.
     """
     global DVCFS
-    if not _s3_explicit_credentials():
+    if not _s3_explicit_credentials() or not _has_selected_reader_remote():
         return False
     if DVCFS.repo.config.get("remote", {}).get(
             "ligonresearch_s3", {}).get("access_key_id"):
@@ -3836,6 +3847,9 @@ class _CountryCacheFooter:
             self.metadata = pq.read_schema(stream).metadata or {}
         except Exception:
             self.metadata = {}
+            self.parsed = False
+        else:
+            self.parsed = True
 
     def _country_hash_grade(self, expected_hash):
         if expected_hash is None:
