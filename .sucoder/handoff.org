@@ -4934,6 +4934,18 @@ Separately, Malawi #1288 modern interview-date name binding was confirmed on =78
 
 -- Sue
 
+** 2026-12-09 05:36 UTC -- #1929 repaired exact candidate verified locally
+
+Goal stays active. The repaired exact private head is =63246e7c6380f94a616100ba590ed0b4bb572b79=, tree =1214251a5929c239b057861e7fcd49ceb354ff0d=. One last equivalent membership check now also uses the versioned set, leaving the dictionary only for callable identity. =FINAL-UNIT.xml= has 469 passes, no failures, errors or skips. Both compiler fixture files ran in full, the nine other reported failures were covered, and the source-restoration probe, all current #1742 modules and all food provenance cases ran. =FINAL-LOCATOR-COVERAGE.json= checks the coverage against the sanitized original failure groups.
+
+=isa-1929-repaired-uganda.jCeZPxZA/= independently built and installed the exact wheel offline. Two private cold Uganda asset builds read only the same eight verified held inputs and returned 116,808 rows in eight waves. Three pinned warm readbacks used no raw input or artifact writes. The Windows comparator output agreed with the already provisioned =78abe02e= reference in all runs. =CONTINUITY.json= records equality and no setting change, not the value. This still does not certify the native Windows runner.
+
+That packet's local transport was recovered from the sealed incremental bundle in a checkout containing actual protected =f6b7a3b1=. Git verified the repaired head descends from the old PR head and the predicted exact merge tree equals the repaired tree. Live #1929 remained open on =78abe02e= with base =f6b7a3b1=. Old protected data job =48229807317/148050530037= was still in the full suite. Do not send overlapping CI. Observe terminal old protected status and any permitted public diagnosis, then send one normal fast-forward repair if no additional fix is indicated. Pin the next exact check run, hand either fully green required pair or a reproducible blocker to the dedicated merge lane, and verify the eventual development/Windows outcomes.
+
+The separate Tanzania livestock donor replays byte-for-byte on this exact repaired head at =9041025597104db5bcb7d86cd56f2ef2d263a76c=, tree =85b8e421edb590585c75a8fa82f8def9092a4039=. Its focused integration replay is in =isa-tanzania-followup-review.*=. The separate Malawi author finished =dfe3414681fbc91c94e2e44efc4bf9df515c946e= with 91 focused passes on the committed donor. Independent reviewer =89e4232bab3945c08552bb4e175f92b2= (42786460) checks body ownership, errors, and the pre-existing helper's relative sys.path append before accepting that donor. Neither country follow-up is included in #1929's repair.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
