@@ -5296,6 +5296,38 @@ Consider stacking only after a true generated source-owner failure and reviewed 
 
 -- Sue
 
+** 2026-12-09 15:41 UTC -- seven Uganda Wave source bindings prepared in the next stack
+
+East independently ran all seven stock public Wave and relative Make producers at =db9afa38= in private generated roots.
+Old timestamp bytecode caused all seven to serve old areas under the identical current opening keys that clean builds used.
+The exact two-commit private fix =08b49288779d56a98a6b4f77fa45296521ce8499=, tree =a6f2cff7c350a7f7b526a3cef9b9bd02dd3d9507=, reuses the lexical configured-source binder from the untouched 2015--16 Wave.
+West accepted the exact GREEN, one pytest with seven cold comparisons and two independent raw-free warm Wave controls.
+The generated warm checks had no Make, no generated L1 payloads and no file changes.
+No retrospective admission of old hashless outputs, Country or Sample serving, native data or symlinked-directory output proof.
+Seven driver bodies after the source binding and the Uganda helper, Country compiler and Makefile are byte-identical.
+See =uganda-1288-seven-plot-leaves.kgyPMa3I/= for sealed stock RED, candidate GREEN and portable donor.
+Updated and verified #1288 OPEN with this limited result, separate from pending #1929.
+
+The exact source-only cache census =isa-uganda-plot-siblings-key-cohort.ICdVVs4t/= adds no affected-key membership relative to the previous private batch.
+Grouping avoids a second change in 28 Uganda Country keys and 149 declared Uganda Wave keys.
+The combined group still affects 105 of 205 Country keys and 266 of 788 declared Wave keys across four countries, zero measured shared fingerprints.
+No measured cache time or native parity is inferred.
+
+Recovered exact =08b49288= from the owner bundle into an independent checkout.
+The portable combined train has 22 linear commits and 47 touched paths, anchored on #1929's synthetic =30c4618= rather than a real protected landing.
+Strict API audit passes and the immutable predecessor classifier returns full on the local exact two-parent rehearsal.
+Fresh offline exact wheel has the same 13,645 file inventory as the earlier locally measured =db9afa38= wheel.
+Only the seven plot drivers and Uganda CONTENTS differ, not the installed assets or shocks source/reference paths.
+No new native comparison, Windows check or release-setting change occurred.
+See =isa-next-uganda-all-plot-release.OyRrKpyk/= for the preliminary seal, PR draft, source and wheel continuity, and the combined pytest session =72565=.
+That focused combined run is still live; its earlier smaller predecessor took 964 total case-seconds, so do not restart it due to observation delay.
+Use its actual terminal XML/report before publishing the later tested stack and re-anchor only after the real protected #1929 merge is verified.
+
+#1929 public units remain green; the same protected job =148381815218= and the existing dedicated watcher are live.
+No extra hosted CI or merge from this checkpoint.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
