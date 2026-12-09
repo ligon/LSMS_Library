@@ -5246,6 +5246,28 @@ Goal active.
 
 -- Sue
 
+** 2026-12-09 15:23 UTC -- #1045 Malawi month-route reconciliation
+
+Previous turn changed the delivery trackers and independently reviewed the next release note.
+The exact public unit attempt for #1929 is green on =ea2363e7=; protected =48326144154/148381815218= and the existing dedicated watcher are still live.
+No new hosted check or publication.
+
+East independently verified the one-wave Malawi 2016--17 boundary against the actual protected and pending source and the distinct Panel release marker.
+Both focused suites on the exact pending head passed, 20 generated cases with zero failures, errors, or skips.
+Updated and read back #1045 OPEN with the six file-qualified Cross_Sectional/Panel G and P months and the pending strict ordinary Country admission.
+The earlier private Wave evidence remains historical; generic Country Make, configured stages, other waves and native outcomes are not certified.
+See =isa-1045-malawi-1929-continuity.Kwoylnnr/= for exact test identities and sealed issue readback.
+
+West independently verified the additive #1930 direct-helper comparison on =ea2363e7= and =db9afa38=.
+All 16 stock A/B role maps across eight Uganda waves were called with six invented parcels each.
+The ordered keys and column axes, recorded column dtypes, and non-flag values are exact.
+The expected changes are 60 ownership, seven certificate and ten erosion flag cells on these 96 fixtures.
+This is not a full-source build, Wave or Make execution, native prevalence estimate or acquisition-code decision.
+Updated #1930 with the qualified result and verified it remains OPEN.
+See =uganda-1930-cross-wave-ordered.sxZetmZV/= for sealed comparison and issue receipts.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
