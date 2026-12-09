@@ -5997,6 +5997,15 @@ A local rehearsal paired exact ESS3 plus that initial conversion donor at =04b5f
 
 -- Sue
 
+** 2026-12-09 19:57 UTC -- corrected private pair verified and Malawi next binder
+
+West's exact #1045 successor =648029e69a0d16d209eec69af6a550d316ed12ce=, executable =8ffd22c9a1a325d8=, passed 57 focused tests with two native cases excluded. The original disjoint false repeat and an opposite-strict-mode repeat after an intentionally nonpublishing success are now both fixed. The reviewer-requested first-failure and actual second-failure test preserves genuine repeat detection, as do existing ordinary Country tests. A successful invocation marks only its own auxiliary attempt complete. Final incremental diagnostic census measured no global move and zero of 24 framework, four Niger Country and ten Niger Wave keys. The older broader transition still applies. See sealed =isa-1045-conversion-warning.CQjs9TFe/=.
+Root replayed the exact source patches with matching stable IDs on the ESS3 plus conversion rehearsal. Exact corrected combined runtime checkout =c7368dca3e61962= passed 84 focused generated tests with two native cases excluded, including unchanged ordinary #920 coverage and the opposed strict memo case. The final doc-only replay =b91f9bc3d4f859b14b9c9115403b9395562a28d1= tree =257be679ac8417983c5d0c73b510fd6eac61d35d= has byte-identical =lsms_library/= and =tests/= to that run. The thin bundle requires exact #1933 head and is verified in =isa-private-next-composition.ElC6Y4dq/paired-diagnostic.J44szsqt/PAIRED-TRANSPORT-SHA256SUMS=. Keep private, then re-anchor and verify against actual protected #1933 if it lands. The earlier global cost estimate covers the initial pair, not a new measured full census of this final pair.
+
+East found one live Malawi #1288 omission beyond the plot set, the 2013--14 IHPS Module H =food_coping= driver. Both keys already hash the owning country helper, while the script uses an unbound named import. Actual ordinary generated baseline frame and warm parity passed on the two checked-in-style configurations. Only the structural source-contract assertion is RED. Exact runtime-only source binding =18d8f0bcc3d1= is private and tests/key scope are in progress. Existing =y2_hhid=, H02 last-seven-day strategies and the Days reduction are unchanged. No native reads, import manipulation or hosted jobs. See =malawi-1288-ihps2013-food-coping-binding.mKHrvIh9/=.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
