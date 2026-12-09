@@ -5725,6 +5725,18 @@ Do not hold back already verified scopes for this follow-up.
 
 -- Sue
 
+** 2026-12-09 18:02 UTC -- six-country train sealed privately
+
+Uganda ordinary #1831 final donor =db7803667712= passed the corrected checked regression and both adjacent direct-Wave tests. The old baseline failed at the intended late-writer assertion. Earlier skipped or misconfigured fixture runs were not counted.
+The integrated six-country stack =f4865ce31d36= tree =3d2e5c713ea8= has 20 patches and 28 files. Nine selected joint Uganda and Ethiopia checks passed.
+The full prospective #1932 synthetic re-anchor =dd21ce452218= has the same exact product tree and all 20 stable patch IDs. Re-anchor to actual protected merge before opening the successor.
+Use =isa-next-release-scope.tkndV4vp/isa-next-six.bundle= and the three SIX receipts, not the older five-country transport, for this exact verified scope.
+Six-country source-only comparison again moves no additional keys beyond Tanzania. A split after Tanzania would change 127 Country and 86 declared Wave keys again, not observed rebuilds.
+Ethiopia W5-only source donor =53b48f9b323e= now passed its stock Wave and 14 adjacent factor checks separately. West is checking the prospective one-line digest re-pin and joint ordinary enrollment. East has the next Malawi named-source lead. Neither is included in the verified six-country stack.
+#1932 and its unchanged dedicated verifier remain independent. No new hosted run has started.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
