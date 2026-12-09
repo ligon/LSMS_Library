@@ -5503,6 +5503,33 @@ This remains explicitly separate from =5021eea9= and does not delay releasing it
 
 -- Sue
 
+** 2026-12-09 16:42 UTC -- #1929 landed; the actual next stack is re-anchored
+
+The dedicated merge job verified the green receipt but reported that its GitHub CLI was unauthenticated.
+No credentials were copied or provisioned; the worker was told to stop and report the blocker.
+The authenticated coordinator ran exactly the same pinned protected procedure once, with the exclusive normal-merge marker and matched-head guard.
+#1929 is officially MERGED at =194b37d92bc3b146bcf03a2de8dd6277a8bd3b1e= on protected development.
+Ordered parents are =f6b7a3b1= and =ea2363e7=, and actual tree =985f777d7fc20f27df06c1fa7b306823c8723896= equals the tested tree.
+No bypass, branch retarget, duplicate merge or extra hosted CI.
+
+Verified and closed #1116 as completed after matching its four exact landed blobs.
+Verified and retired #1926 as superseded without merging, retargeting or deleting its original branch; all 22 review path states matched the exact reviewed repair on the actual merge.
+Updated and read back #1288, #1831, #1460, #1696, #1045, #1281 and #1742 OPEN with the exact landed scopes separated from their still-uncertified routes.
+No native or broad scope is inferred from that reconciliation.
+
+The actual next private =sue/isa-reviewed-followup-20261209= branch is =16835ad83e4888240978e4e5988d3a2486d9ed89=, rooted on the actual #1929 merge.
+The 23 patch IDs, 47-path diff and exact tested result tree =d3b5e93381b4ac446cbf7002dc76e2a02f8c5cc0= match the sealed rehearsal.
+The strict API audit reran successfully and the immutable actual-base classifier accepts the exact local two-parent checkout for full validation.
+See =isa-1929-actual-landing-and-reanchor.xqdoipey/= and =REANCHORED-SHA256SUMS= for the actual readback, re-anchored bundle and prepared PR body.
+
+The automatically scheduled exact native Windows =windows-script-build= in run =48351570242=, job =148473267729=, is IN_PROGRESS on =194b37d9= at 16:42 UTC.
+The status-only =isa-1929-exact-native-followthrough= session tracks that exact job and writes =WINDOWS-STATUS.json= in the actual landing packet.
+Follow the real assets and shocks outcomes before crediting #1710 platform acceptance or opening the one next full-validation PR.
+Do not start a replacement Windows run or change the reference setting.
+The #1931 donor remains separate.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
