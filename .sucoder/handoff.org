@@ -5761,6 +5761,29 @@ West reproduced the stock Burkina two-EHCVM-visit #1831 overwrite, separately id
 
 -- Sue
 
+** 2026-12-09 18:18 UTC -- eight-country plot follow-up sealed
+
+#1932 remains open and normally mergeable but blocked by the same first protected validation. Live unit status remains success, and the original exact-head verifier and observation continue. No new hosted run, branch update or merge.
+When both required contexts pass, use the ordinary matched-head merge and verify the actual protected tree and ordered parents before deciding #1930 or opening a successor.
+
+Malawi IHPS 2013--14 #1288 =e0f2429b876a= binds only the configured plot helper. The recipe from WAVE onward is unchanged, including the actual C/D roles, =y2_hhid=, paired plot identifiers, and =ag_d03= acquisition.
+The prior generated same-key stock irrigation RED is independent. The candidate's structural check fails on the old recipe and both candidate tests pass, including ordinary Wave acceptance of current configured values without building a stale import cache. Two other named Malawi recipes remain leads. No 2024--25 or #1275 change.
+
+Burkina #1831 =c91d9b47f747= adds only the two eligible source-bound EHCVM plot script pins to the ordinary publisher configuration.
+The later two-row writer returns its own exact result and preserves the four-row incumbent in both cases. Both EHCVM writers are cooperative in the positive two-wave case. The default three-visit wider writer stays unguarded, and the later positively owned 2021 singleton nevertheless protects its authentic wider file.
+Separate stock warm processes with no framework patches verify both plot and Sample keys, exact typed frames and wider bytes/inode with the two generated source blobs absent. The initial fresh harness failures remain excluded. Five admission/refusal checks pass. Keep the exact 2014-only compiler refusal, no EMC producer or new #1276 source.
+Independent East source and receipt review accepted both additions. Exact #1288 and #1831 OPEN readbacks =issue-1831-burkina-1288-malawi-plot.TUL2Vb4Z/=.
+
+Preferred exact local eight-country =9ceac6c18506= tree =674fa81c5bf7=, 29 patches and 40 paths, no data pointers or workflow changes.
+A fresh joint replay across all eight countries passed 23 selected generated tests and the strict API audit.
+Prospective #1932 synthetic re-anchor =4202dcc03200= reproduces the same tree and all 29 stable patch IDs. Verify against actual protected landing before publication.
+Use =isa-next-release-scope.tkndV4vp/eight-country-malawi.aOlp0EZ4/eight-country-plot.bundle= and its exact joint, prospective, cost and transport receipts. The private PR body is a draft only.
+The same 45 shared, 559 Country and 1457 declared Wave keys change as for Tanzania alone across 38 metadata registries. A split after the previous seven would change 51 Country and 22 declared Wave keys again. This is not a measured rebuild count.
+
+West then reproduced the independent stock Niger two-positive-wave #1831 same-key overwrite, with exact generated 2/4-row returns. Niger's checked narrow fix and the older ECVM default boundaries are separate active work, not in the verified eight-country transport.
+
+-- Sue
+
 * Feature() axis lane (GH #1906) -- 2026-12-01 23:50 PST -- Sue (Claude Opus 5.5, job 42464280)
 
 Separate lane from the ISA campaign below: =ll.Feature('bar')=, i.e. the
