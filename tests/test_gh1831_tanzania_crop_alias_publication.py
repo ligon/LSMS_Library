@@ -141,9 +141,9 @@ def test_reused_country_cannot_reenroll_removed_alias_recipe(crop, monkeypatch):
     assert request._owned_tanzania_upd_absences(TABLE, ALL) == frozenset(ALL[:4])
     registry = crop.tz / '_' / 'data_scheme.yml'
     old = registry.read_text()
-    entry = '    absent_alias_groups:\n      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]\n'
+    entry = '  crop_production:\n    absent_alias_groups:\n      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]\n'
     assert old.count(entry) == 1
-    registry.write_text(old.replace(entry, '', 1))
+    registry.write_text(old.replace(entry, '  crop_production:\n', 1))
     crop.seed_sample()  # Sample's own generation also includes the live registry.
     assert 'absent_alias_groups' in request.resources['Independent Wave Leaves'][TABLE]
     assert not crop.fresh()._owned_tanzania_upd_absences(TABLE, ALL)
