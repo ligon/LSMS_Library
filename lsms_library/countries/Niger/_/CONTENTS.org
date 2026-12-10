@@ -4550,6 +4550,21 @@ A wider file without that evidence retains its existing serving behavior.
 This does not change the =plot_id= dtype convention or admit configured stages or the explicit Country compiler.
 See =.coder/ledger/1742-niger-plot-inputs-ordinary.md=.
 
+* 2026-12-10 -- The constructed =Farm-level= plot key is a nullable string (GH #1742)
+
+=niger._finish_plot_inputs= supplies =plot_id = 'Farm-level'= to every household-grain input record: all of 2011-12 and 2014-15, and the S16B rows of the two EHCVM waves.
+It now builds that column as =StringDtype('string')= (missing value =pd.NA=), the dtype the S16A parcel ids already carry.
+Before, it was pandas 3's inferred default =str= (=StringDtype(na_value=nan)=).
+So a cold single-wave 2011-12 or 2014-15 read, whose Wave parquet holds household records only, served =plot_id= as =str=.
+A warm read of the same wave narrowed from the all-waves file served =string=, because the EHCVM parcel ids made the pooled column =string=.
+The EHCVM waves were already =string= cold and warm.
+Measured cold on real blobs, development =969605a47= against this change (private roots, a fresh root per single-wave read): =plot_inputs= 2011-12 (9,605 rows) and 2014-15 (8,179) differ from base only in that index dtype.
+The labels, rows, columns, column dtypes, values and attrs are equal, and cold now equals the warm narrowed read.
+Every other read is frame-equal to base: 2018-19, 2021-22, all waves (97,353 rows), warm, and =plot_features=.
+A supplied =plot_id= keeps its own dtype.
+The edit is in =niger.py=, so every Niger table's Country and Wave hash moves (24 of 24 and 96 of 96); no other country's does.
+See =.coder/ledger/1742-niger-plot-inputs-index-dtype.md=.
+
 * 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
 
 The two EHCVM plot builders use the same own S16A member at each wave and the same raw =E_= household and field/parcel spelling.
