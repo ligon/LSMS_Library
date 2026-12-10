@@ -6449,12 +6449,43 @@ rows, identifiers, eligibility, quantities, costs, units or scientific defaults.
 No actual source/API/build parity or whole-GH1288 closure follows from the
 source-only controls; see =.coder/ledger/1288-malawi-source-literals.md=.
 
+* 2026-12-09 -- IHS3 cross-sectional plot labor branches (GH #1934)
+
+The 2010-11 IHS3 Full_Sample Module D questionnaire (catalog 1003, PDF pp. 17-19) routes =D45= Yes (=1=) to combined hired labor =D46= and codes No (=2=) for the split =D47/D48= route.
+A separate =D49= Yes (=1=) routes exchange/free labor to =D50=, whereas No (=2=) uses the split =D52/D54= fields.
+The =D50= heading and data labels say all activities, but the printed question body says non-harvest.
+The driver keeps reported exchange/free days without claiming a complete activity total.
+It uses the combined own-wave report only on its affirmative flag without a prior nonzero split-day report or a split cash wage.
+The earlier source-discovery entry did not change selection and did not test completeness of these branches.
+The =unknown_plot= observation identity and the later-wave split contracts are unchanged.
+See =.coder/ledger/1275-malawi-ihs3-labor-branch.md=.
+
 * 2026-12-07 -- 2016-17 restricted Module D declaration (GH #1288 / #1275)
 
 The 2016-17 =plot_inputs= driver declares its cross-sectional Module D path relative to the driver, so both Wave hashing and strict Country Make reach its tracked sidecar.
 The former countries-root-relative spelling still read the right resident file outside strict Make, but the private Make source collector rebased it to a nonexistent path.
 The driver now uses the same =read_module_d_columns= helper as =crop_production= with its own unchanged column list.
 The Latin-1 exception remains, and neither the =plot_features= nor the =plot_labor= reader changes.
+
+* 2026-12-09 -- IHS4 and IHS5 cross-sectional exchange/free plot days (GH #1934)
+
+The own 2016-17 and 2019-20 Cross_Sectional Module D files (catalogs 2936 and 3818) contain reported exchange/free days in =D50a/b/c=, but no alternate =D52/D54= day fields.
+The earlier driver assumed the absence of split day fields meant exchange/free labor was unavailable.
+The two XS leaves now name their own D50 fields and leave the separate Panel halves on =D52/D54=.
+The 2016-17 XS column-restricted reader still avoids the unrelated undecodable free-text field.
+The =cs-17-= and =cs-19-= household prefixes and source-qualified =unknown_plot= observations are unchanged.
+Neither release establishes hired all/split precedence without an exported D45 switch, and this change does not choose it.
+See =.coder/ledger/1934-malawi-ihs4-ihs5-d50.md=.
+
+** 2026-12-09 -- What the released labels say D50 covers (review of PR #1936)
+
+Source: the Stata variable labels of the four Module D files these leaves read, metadata only (L1 md5 =b9aaed5a29a621d346909c1db6436ff9= 2016-17 XS =ag_mod_d=, =da110f4097edb8a2e9ad9b7023bbf0fa= 2019-20 XS =ag_mod_d=, =3bc4d30f85381185eec5113f1234141a= Panel =ag_mod_d_16=, =cef1da3044b24be467610ed077c3f01d= Panel =ag_mod_d_19=).
+The IHS4 and IHS5 questionnaires were not read.
+- *XS =D50= is labelled non-harvest.*  In both XS files =ag_d50a= reads "# days men from other HHs worked on[PLOT]for any and all non-harvest activities"; =ag_d50b= and =ag_d50c= read "any & all non-harvest activities" and "any & all non-harvest activ..".  Panel =ag_d52a/b/c= carry the same three labels.
+- *=ag_d51a-c= does not make it all-activity.*  The XS =ag_d51a-c= reads "HH exchange/free labor came from to work for any/all activities", but the 2019-20 Panel =ag_d53a-c= reads "any/all activiti.." beside its non-harvest =ag_d52=, while the 2016-17 Panel =ag_d53a-c= reads "non-harvest".
+- *XS has no harvest exchange/free field.*  Neither XS file has =ag_d45=, =ag_d49= or =ag_d52= to =ag_d54=, and no other XS column label mentions free, exchange or other-household labor.  The Panel halves do: 2016-17 Panel =ag_d54a-c= reads "# days ... from other HHs worked on[PLOT]for HARVESTING, for free".  The 2019-20 Panel =ag_d54a-c= label stops at Stata's 80 characters before naming the activity ("D54a. During the [REFERENCE RAINY SEASON], how many days did men from other hous"); its =ag_d55a-c= ("... come to work on this plot harvesting?") is indirect support only.
+- *So =other= days do not cover the same activities in the two halves.*  In 2016-17 and 2019-20 they are =D50= (labelled non-harvest) for =cs-17-= / =cs-19-= households and =D52 + D54= (non-harvest plus harvest) for Panel households.  Read the questionnaires before treating XS =other= days as all-season totals or pooling them with the Panel half.
+- This is about the IHS4 and IHS5 releases only.  The IHS3 2010-11 entry above, whose =D50= data labels say all activities, is a different release and is not contradicted here.
 
 * 2026-11-09 -- Livestock country-cache ID stage (GH #1288)
 

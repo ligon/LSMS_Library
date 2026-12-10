@@ -37,8 +37,14 @@ def _serve(monkeypatch, frame):
         def __init__(self, *args, **kwargs):
             self.data_scheme = ["interview_date"]
 
-        def interview_date(self):
-            return frame.copy()
+        @property
+        def waves(self):
+            return list(dict.fromkeys(frame.index.get_level_values("t")))
+
+        def interview_date(self, waves=None):
+            if waves is None:
+                return frame.copy()
+            return frame.loc[frame.index.get_level_values("t").isin(waves)].copy()
 
     monkeypatch.setattr(lsms_library, "Country", FakeCountry)
 

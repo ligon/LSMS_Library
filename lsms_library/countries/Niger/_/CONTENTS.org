@@ -4364,6 +4364,12 @@ a different roster and are not touched.
 =_/data_scheme.yml= and NA on the ECVMA waves.  Each unit is decoded from its own value labels and served in
 the vocabulary of =u= (=ehcvm.served_unit_labels=).  =u= and =input_obs= are unchanged.
 
+/2026-12-09 (review of PR #1936):/ "NA on the ECVMA waves" holds for a multi-wave frame.  The four
+EHCVM-only columns (=Unit_purchased=, =Received_as_gift=, =Quantity_received_as_gift=,
+=Unit_received_as_gift=) are not emitted by the ECVMA leaves, so a single-wave ECVMA request omits them, as
+that wave's cold build does.  See "Ordinary plot-input Wave column membership (GH #1742)" below for the
+routes that covers.
+
 *Idiosyncrasies this rests on.*
 - *The shared tail is not edited.*  =niger._finish_plot_inputs= keeps only =Quantity=, =Purchased= and
   =Quantity_purchased=, and =niger.py= is in every Niger wave's hash.  The two EHCVM scripts therefore
@@ -4533,6 +4539,16 @@ The independently sealed slot census, before native key admission, counts 20,052
 The 2021-22 quantities exclude the 284 unknown manure amounts.
 The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
 The author's tests use invented records and do not establish served counts or native plot linkage.
+
+* 2026-12-09 -- Ordinary plot-input Wave column membership (GH #1742)
+
+The two ECVMA leaves emit =Quantity=, =Purchased=, =Quantity_purchased= and a nullable =Applied=, even though =Applied= is missing throughout their own output.
+The four EHCVM acquisition columns are absent from those physical older outputs, not four emitted all-missing fields as the November pooled-frame note could suggest.
+The two EHCVM leaves emit those acquisition fields before =Applied=, and their parcel answers remain separate from household reports.
+On an admitted ordinary wider build, a singleton warm read follows its own Wave's emitted column order using the existing same-file evidence.
+A wider file without that evidence retains its existing serving behavior.
+This does not change the =plot_id= dtype convention or admit configured stages or the explicit Country compiler.
+See =.coder/ledger/1742-niger-plot-inputs-ordinary.md=.
 
 * 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
 

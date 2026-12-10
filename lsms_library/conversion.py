@@ -94,10 +94,12 @@ def _wave_to_year(wave) -> int | None:
 
 
 @lru_cache(maxsize=None)
-def _interview_dates(country: str) -> dict:
+def _interview_dates(country: str, waves: tuple[str, ...] | None = None,
+                     _strict: bool = False) -> dict:
     """``{(i, t): Timestamp}`` of household interview dates for *country*.
 
-    Loaded from ``Country(country).interview_date()``; ``{}`` when the country
+    Loaded from the requested logical waves of ``Country.interview_date()``.
+    The selection and strict mode partition this memo. Returns ``{}`` when the country
     has no ``interview_date`` table or it cannot be built (callers then fall
     back to the wave's nominal date).  A household with several visits gets its
     lowest-numbered visit that has a date, chosen by sorting on ``visit``, not
@@ -108,7 +110,16 @@ def _interview_dates(country: str) -> dict:
         c = Country(country, preload_panel_ids=False)
         if "interview_date" not in c.data_scheme:
             return {}
-        idf = c.interview_date()
+        if waves is None:
+            idf = c.interview_date()
+        else:
+            from .country import _conversion_date_lookup
+            requested = set(waves)
+            selected = [w for w in c.waves if str(w) in requested]
+            if not selected:
+                return {}
+            with _conversion_date_lookup(c):
+                idf = c.interview_date(waves=selected)
         if not isinstance(idf, pd.DataFrame) or idf.empty:
             return {}
         flat = idf.reset_index()
@@ -176,8 +187,9 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
         known monetary names (see :func:`currency._all_monetary_columns`).
     interview_dates : mapping, optional
         ``{country: {(i, t): Timestamp}}`` (or a flat ``{(i, t): Timestamp}``)
-        of household interview dates.  Defaults to auto-loading each country's
-        ``interview_date`` table; pass ``{}`` to force the wave-nominal-date
+        of household interview dates. Defaults to auto-loading the logical
+        waves represented by household rows in each country's ``interview_date``
+        table. Pass ``{}`` to force the wave-nominal-date
         fallback (and skip the load -- handy in tests).
 
     Returns
@@ -226,7 +238,15 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
 
     # Normalise interview_dates to {country: {(i, t): Timestamp}}.
     if interview_dates is None:
-        idmap = {c: _interview_dates(c) for c in set(countries)}
+        from .datetime_parse import _date_strict
+        selections = {}
+        for c, h, w in zip(countries, households, waves):
+            if pd.api.types.is_scalar(h) and pd.isna(h):
+                continue
+            selections.setdefault(c, set()).add(w)
+        strict = _date_strict()
+        idmap = {c: _interview_dates(c, tuple(sorted(selected)), strict)
+                 for c, selected in selections.items()}
     elif interview_dates and not isinstance(next(iter(interview_dates)), str):
         idmap = {c: dict(interview_dates) for c in set(countries)}  # flat (i,t) map
     else:

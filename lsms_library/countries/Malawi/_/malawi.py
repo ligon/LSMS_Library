@@ -5461,15 +5461,17 @@ def _labor_source_reference(data_path, *, script_path=None):
 
 
 def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
-                      include_other=True, source_ref=None, row_positions=None):
+                      include_other=True, source_ref=None, row_positions=None,
+                      other_day_cols=None):
     """Build one wave-half's reported (i, plot, source) plot-labor block.
 
     ``df`` is a raw Module D frame that already carries an ``hhid`` string
     column and a ``plotkey`` string column.  ``hired_suffix`` selects the
     hired-labor column naming: '' for the IHS3/IHPS-2013 a/c/e + b/d/f
     layout, '1/2/3' for the IHS4/IHS5 a1/a2/a3 + b1/b2/b3 layout.
-    ``include_other`` is False for the IHS4/IHS5 Cross_Sectional halves that
-    drop the ag_d52*/ag_d54* "other" columns.
+    ``include_other`` can suppress other labor entirely. Otherwise the default
+    reads split D52/D54 days. A driver can explicitly name its owned alternate
+    source fields through ``other_day_cols`` (the IHS4/IHS5 XS D50 blocks).
 
     Returns reported PersonDays and Wage at (t, i, plot_id, source, labor_obs).
     Missing plots retain source-qualified original positions; known plots use
@@ -5516,8 +5518,8 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
     # --- other (free / exchange): PersonDays = Sum reported man/woman/child
     # day counts across the two visit columns; no wage.
     if include_other:
-        other_cols = ['ag_d52a', 'ag_d54a', 'ag_d52b', 'ag_d54b',
-                      'ag_d52c', 'ag_d54c']
+        other_cols = other_day_cols if other_day_cols is not None else (
+            'ag_d52a', 'ag_d54a', 'ag_d52b', 'ag_d54b', 'ag_d52c', 'ag_d54c')
         if any(c in df.columns for c in other_cols):
             other = work.copy()
             other['source'] = 'other'

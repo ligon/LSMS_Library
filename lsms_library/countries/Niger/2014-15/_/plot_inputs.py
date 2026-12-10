@@ -16,14 +16,23 @@ keep AS02CQ03==1.  i is built from (GRAPPE, MENAGE, EXTENSION) via niger.i
 crop_production idxvars (GH #679).  No plot column; grain is
 (t, i, input, crop, u, input_obs).
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
-from niger import (i as niger_i, _input_maps, _input_labels,
-                   _unit_labels, _finish_plot_inputs, _ecvma_input_observations, _crop_maps, _crop_labels)
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
+
+# Bind the country helper named by this Wave's cache key (ledger GH #1742).
+_country = get_formatting_functions(
+    Path(__file__).absolute().parents[2] / '_' / 'niger.py', 'niger')
+niger_i = _country['i']
+_input_maps = _country['_input_maps']
+_input_labels = _country['_input_labels']
+_unit_labels = _country['_unit_labels']
+_finish_plot_inputs = _country['_finish_plot_inputs']
+_ecvma_input_observations = _country['_ecvma_input_observations']
+_crop_maps = _country['_crop_maps']
+_crop_labels = _country['_crop_labels']
 
 
 base = '../Data/NER_2014_ECVMA-II_v02_M_STATA8/'

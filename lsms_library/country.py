@@ -834,7 +834,7 @@ class _OrdinaryCountryProducer(Enum):
     YAML_WAVES = "yaml-waves"
     OWNED_STANDALONE = "owned-standalone"
     OWNED_WAVE_LEAVES = "owned-wave-leaves"
-    OWNED_WITH_UPD_ALIASES = "owned-with-upd-aliases"
+    OWNED_WITH_PHYSICAL_ABSENCES = "owned-with-physical-absences"
 
 
 @dataclass
@@ -896,6 +896,28 @@ def _read_audit_waves(method_name: str, waves: list[str]):
         yield
     finally:
         _READ_AUDIT_WAVES.reset(token)
+
+
+_CONVERSION_DATE_LOOKUP = ContextVar("lsms_conversion_date_lookup", default=None)
+_CONVERSION_DATE_REBUILD = ContextVar("lsms_conversion_date_rebuild", default=None)
+
+
+@contextmanager
+def _conversion_date_lookup(country):
+    """Tie one auxiliary Date selection to its Country, including on a miss."""
+    token = _CONVERSION_DATE_LOOKUP.set(country)
+    rebuild_token = _CONVERSION_DATE_REBUILD.set(None)
+    try:
+        yield
+        rebuild = _CONVERSION_DATE_REBUILD.get()
+        if rebuild is not None:
+            # A real answer completes this lookup even when it intentionally
+            # kept an unrelated Country incumbent. Only mark our own attempt;
+            # an exception or a later attempt keeps its own diagnostic state.
+            rebuild.completed = True
+    finally:
+        _CONVERSION_DATE_REBUILD.reset(rebuild_token)
+        _CONVERSION_DATE_LOOKUP.reset(token)
 
 
 def _split_labels_arg(labels) -> tuple:
@@ -6285,21 +6307,42 @@ class Country:
         reason = miss_reason or "unknown"
         if reason.startswith("LSMS_NO_CACHE"):
             return  # requested, and expected on every call
-        key = (self.name, method_name)
         now = frozenset(str(w) for w in build_waves)
+        available = []
         try:
-            expected = self._table_cache_hash(method_name, list(self.waves))
+            available = list(self.waves)
+            expected = self._table_cache_hash(method_name, available)
         except Exception:  # never let the signal break a build
             expected = None
-        prev_hash, prev = _REBUILD_HISTORY.get(key, (None, None))
-        if prev is not None and prev_hash != expected:
-            prev = None  # inputs changed since: a new build, not a repeat
-        _REBUILD_HISTORY[key] = (expected, now if prev is None else (prev | now))
+        # An auxiliary Date subset does not grow the ordinary coverage union.
+        # Compare only actual rebuilds of this same selection, not an earlier
+        # direct Country or disjoint Date request. Full builds, including the
+        # managed Make reporter, keep the ordinary history.
+        exact_date = (method_name == "interview_date"
+                      and _CONVERSION_DATE_LOOKUP.get() is self
+                      and now < frozenset(map(str, available)))
+        # A new root cannot repeat another root's failed publication (#1935).
+        # Writers replace the managed directory entry, so resolve its parent
+        # without following an existing symlink at the output filename.
+        try:
+            destination = cache_path.parent.resolve() / cache_path.name
+        except (OSError, RuntimeError, ValueError):
+            try:
+                destination = cache_path.absolute()
+            except OSError:
+                destination = cache_path
+        key = (self.name, method_name, destination, now if exact_date else None)
+        previous = _REBUILD_HISTORY.get(key)
+        prev = (previous.waves if previous is not None and previous.expected == expected
+                and not previous.completed else None)
+        rebuild = _RebuildAttempt(expected, now if prev is None else (prev | now))
+        _REBUILD_HISTORY[key] = rebuild
+        if exact_date:
+            _CONVERSION_DATE_REBUILD.set(rebuild)
         waves_txt = f"{len(now)} wave(s) ({', '.join(sorted(now))})"
         if prev is not None and not now > prev:
-            # Coverage did not grow (GH #891 makes legitimate re-builds of a
-            # growing request union strictly larger), so the last rebuild did
-            # not stick.
+            # An unsuccessful auxiliary selection missed again, or the
+            # ordinary coverage union did not grow (#891).
             msg = (f"{self.name}/{method_name} is being rebuilt from source "
                    f"AGAIN in this process ({reason}); the previous rebuild "
                    f"covered the same waves with the same inputs, so its parquet "
@@ -7687,6 +7730,64 @@ class Country:
         except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError):
             return frozenset()  # uncertain physical or stage ownership is not proof
 
+    def _owned_mixed_wave_absences(self, method_name, waves):
+        """Verify the reviewed physical absences, not an absent result row."""
+        if self.name == 'Tanzania':
+            return self._owned_tanzania_upd_absences(method_name, waves)
+        if (type(self) is not Country or (self.name, method_name) != ('Niger', 'plot_features')
+                or _no_cache() or os.getenv('LSMS_BUILD_BACKEND', 'dvc').lower() != 'dvc'
+                or any(os.getenv(k) for k in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))):
+            return frozenset()
+        old, modern = ('2011-12', '2014-15'), {'2018-19', '2021-22'}
+        selected = frozenset(old).intersection(waves)
+        if not selected or modern.isdisjoint(waves):
+            return frozenset()  # Never change the old-only compiler or positive-only route.
+        all_visits = set(old) | modern
+        try:
+            config_root = self.file_path / '_'
+            registry = config_root / 'data_scheme.yml'
+            if self.file_path.is_symlink() or config_root.is_symlink() or registry.is_symlink():
+                return frozenset()
+            with registry.open(encoding='utf-8') as source:
+                resources = load_yaml(source)
+            entry = resources['Independent Wave Leaves'][method_name]
+            logical = resources.get('Logical Table Waves', {})
+            if (resources != self.resources or entry.get('absent_physical_waves') != list(old)
+                    or set(entry['scripts']) != modern
+                    or _wave_leaf_make_digest(config_root / 'Makefile') != entry['make']
+                    or not isinstance(logical, dict) or method_name in logical
+                    or set(self.waves) != all_visits
+                    or any(self.wave_folder_map.get(wave, wave) != wave for wave in all_visits)):
+                return frozenset()
+            # The ECVMA folders have YAML for other tables. A fresh lookup of
+            # their own recipes can prove plot absence, not a logical mask.
+            for visit in old:
+                path = self.file_path / visit
+                config = path / '_'
+                recipe = config / 'data_info.yml'
+                if (path.is_symlink() or config.is_symlink() or not recipe.is_file()
+                        or recipe.is_symlink()):
+                    return frozenset()
+                with recipe.open(encoding='utf-8') as source:
+                    binding = load_yaml(source)
+                if (not isinstance(binding, dict) or binding.get('Country') != self.name
+                        or binding.get('Wave') != visit or method_name in binding):
+                    return frozenset()
+                try:
+                    (config / f'{method_name}.py').lstat()
+                except FileNotFoundError:
+                    continue
+                return frozenset()
+            # Stage declarations are not necessarily part of this generation's
+            # hash, and a held Country may have memoized an empty inventory.
+            stages = _read_materialize_stage_map(str(self.file_path.parent))
+            if any((self.name, target, method_name) in stages
+                   for target in {None, *all_visits}):
+                return frozenset()
+            return selected
+        except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError):
+            return frozenset()
+
     def _owns_tanzania_old_crop_answer(self, method_name, scope):
         """Only this pinned legacy graph may answer without a live crop write."""
         if ((self.name, method_name) != ('Tanzania', 'crop_production')
@@ -8825,13 +8926,13 @@ class Country:
                     f"{list(waves)}. This describes current table wiring, not "
                     "upstream data availability.")
             owned_scope = _OWNED_WAVE_SCOPE.get()
-            upd_alias_absences = (
-                self._owned_tanzania_upd_absences(method_name, waves)
+            physical_absences = (
+                self._owned_mixed_wave_absences(method_name, waves)
                 if (_with_coverage and owned_scope is not None
                     and owned_scope.country is self and owned_scope.table == method_name)
                 else frozenset())
-            if (method_name == 'crop_production' and country_builder
-                    and upd_alias_absences and upd_alias_absences == frozenset(waves)
+            if (self.name == 'Tanzania' and method_name == 'crop_production' and country_builder
+                    and physical_absences and physical_absences == frozenset(waves)
                     and self._owns_tanzania_old_crop_answer(method_name, owned_scope)):
                 # Do not run the opaque legacy Country compiler against the
                 # live tree, including the eviction before an ordinary build.
@@ -8999,6 +9100,16 @@ class Country:
                 # The ordinary #1292 triple remains the unmarked result.
                 # YAML path ownership is weaker than a direct food zero.
                 outcome = (wave_result, successful_empty, completed)
+                if not wave_has_table and w in physical_absences:
+                    if self.name == 'Tanzania':
+                        from ._logical_waves import LogicalTableWave
+                        reviewed = (type(wave_obj) is LogicalTableWave and wave_obj.wave_folder == '2008-15'
+                                    and wave_obj.file_path == self.file_path / '2008-15')
+                    else:  # Niger: the proof describes two separate physical folders.
+                        reviewed = (type(wave_obj) is Wave and wave_obj.wave_folder == w
+                                    and wave_obj.file_path == self.file_path / w)
+                    if reviewed:
+                        return wave_has_table, (*outcome, 'reviewed-physical-wave-absence')
                 if (not wave_has_table and type(wave_obj) is Wave
                         and (w in plot_absences or (_with_coverage and type(self) is Country))):
                     # A missing config or shared physical folder is not evidence.
@@ -9018,11 +9129,6 @@ class Country:
                         elif (isinstance(resources, dict) and method_name not in resources
                               and cached_file_hash(recipe) is not None):
                             outcome = (*outcome, 'ordinary-structural-absence')
-                if not wave_has_table and w in upd_alias_absences:
-                    from ._logical_waves import LogicalTableWave
-                    if (type(wave_obj) is LogicalTableWave and wave_obj.wave_folder == '2008-15'
-                            and wave_obj.file_path == self.file_path / '2008-15'):
-                        return wave_has_table, (*outcome, 'reviewed-upd-alias-absence')
                 if direct_empty:
                     return wave_has_table, (*outcome, 'direct-food-empty')
                 stock_supplier = (wave_has_table
@@ -9103,7 +9209,7 @@ class Country:
             # only for positive publication, never for empty-result inference.
             only_owned_plot_attempts = (owned_scope is not None and self.name == 'Malawi'
                                         and method_name in ('plot_inputs', 'plot_labor'))
-            only_owned_upd_alias_attempts = bool(upd_alias_absences)
+            only_owned_physical_attempts = bool(physical_absences)
             owned_by_folder: dict[str, _OwnedWaveArtifact] = {}
             unproved_empty_waves = []
             wave_columns = {}
@@ -9168,9 +9274,9 @@ class Country:
                 only_owned_plot_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
                     and producer == ['reviewed-malawi-plot-absence'])
-                only_owned_upd_alias_attempts &= owned or (
+                only_owned_physical_attempts &= owned or (
                     not wave_has_table and completed and not use_legacy
-                    and producer == ['reviewed-upd-alias-absence'])
+                    and producer == ['reviewed-physical-wave-absence'])
                 primary_parcel_operand = producer == ['parcel-operand-parquet']
                 if wave_has_table and (use_legacy or not producer or owned or primary_parcel_operand):
                     only_yaml_wave_attempts = False  # standalone custody policy stays unchanged
@@ -9322,8 +9428,10 @@ class Country:
                     return result(pd.DataFrame())
                 owned_publication = (only_owned_wave_attempts
                                      or (only_owned_plot_attempts and bool(owned_by_folder)))
-                if only_owned_upd_alias_attempts and owned_by_folder:
-                    provenance = _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES
+                if only_owned_physical_attempts and owned_by_folder:
+                    # This branch has a nonempty answer, and every positive
+                    # contributor came from a retained, same-open Wave artifact.
+                    provenance = _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES
                 else:
                     provenance = (_OrdinaryCountryProducer.OWNED_WAVE_LEAVES if owned_publication
                                   else _OrdinaryCountryProducer.YAML_WAVES if only_yaml_wave_attempts else None)
@@ -9673,7 +9781,16 @@ class Country:
             # Computed HERE, in the fingerprinted closure, not in the excluded
             # gate (GH #908): the union's order is the build's cross-wave concat
             # order, so it is content, not mechanism.
-            build_waves = list(waves) if covered is None else self._union_waves(waves, covered)
+            # Conversion's Date dependency describes only the monetary rows.
+            # A covered warm hit above remains the usual scoped Country read.
+            # A miss must not read cached-only Date waves on this lookup or
+            # overwrite their coverage when returning the narrow answer.
+            scoped_date_lookup = (method_name == 'interview_date'
+                                  and _CONVERSION_DATE_LOOKUP.get() is self)
+            keep_date_incumbent = (scoped_date_lookup and covered is not None
+                                   and not set(map(str, covered)) <= requested_wave_set)
+            build_waves = (list(waves) if covered is None or scoped_date_lookup
+                           else self._union_waves(waves, covered))
             if (malawi_ordinary_month and malawi_month_wave in build_waves
                     and not _malawi_crop_month_owner(self[malawi_month_wave])):
                 if malawi_month_selected:
@@ -9827,18 +9944,24 @@ class Country:
                     df = _enforce_rejected_column_spellings(df)
                     if completed_waves is None:
                         return self._restrict_to_waves(df, waves)
+                    if keep_date_incumbent:
+                        ordinary_publication_hash()
+                        return self._restrict_to_waves(df, waves)
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     publication_hash_for_scope = ordinary_publication_hash
-                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES:
-                        def verify_owned_upd_scope():
+                    if provenance is _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES:
+                        def verify_owned_absence_scope():
                             key = ordinary_publication_hash()
-                            if not self._owned_tanzania_upd_absences(method_name, build_waves):
-                                alias = 'crop' if method_name == 'crop_production' else 'UPD'
+                            if not self._owned_mixed_wave_absences(method_name, build_waves):
+                                if self.name == 'Tanzania':
+                                    detail = 'crop alias' if method_name == 'crop_production' else 'UPD alias'
+                                else:
+                                    detail = 'ECVMA physical'
                                 raise CountryInputGenerationError(
-                                    f"{self.name}/{method_name}: {alias} alias absence changed "
+                                    f"{self.name}/{method_name}: {detail} absence changed "
                                     "during the ordinary build; refusing to publish its cache")
                             return key
-                        publication_hash_for_scope = verify_owned_upd_scope
+                        publication_hash_for_scope = verify_owned_absence_scope
                     checked_hash = publication_hash_for_scope()
                     options = {}
                     if receipt:
@@ -9875,7 +9998,7 @@ class Country:
                     cooperative = (provenance is _OrdinaryCountryProducer.YAML_WAVES
                                    or provenance is _OrdinaryCountryProducer.OWNED_STANDALONE
                                    or provenance is _OrdinaryCountryProducer.OWNED_WAVE_LEAVES
-                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_UPD_ALIASES)
+                                   or provenance is _OrdinaryCountryProducer.OWNED_WITH_PHYSICAL_ABSENCES)
                     if cooperative and not stage_owned and not _no_cache():
                         from . import _country_publication as guarded
                         if guarded.supports_cooperative_publication():
@@ -10135,6 +10258,9 @@ class Country:
                         else:
                             combined_df = next(iter(non_empty_df.values()))
                         combined_df = _enforce_rejected_column_spellings(combined_df)
+                        if keep_date_incumbent:
+                            publication_hash()
+                            return self._restrict_to_waves(combined_df, waves)
                         cache_path.parent.mkdir(parents=True, exist_ok=True)
                         build_drops = _stampable_build_drops(self.name, method_name)
                         to_parquet(combined_df, cache_path,
@@ -12639,8 +12765,11 @@ class CacheRebuildWarning(UserWarning):
     - ``STALE`` (hash differs, or a hashless parquet, GH #809), ``coverage``
       and ``read-error`` warn, naming the reason;
     - a **repeat** warns whatever the reason: the same ``(country, table)``
-      rebuilt again in this process without its wave coverage growing, so the
-      previous rebuild's parquet was not written or is not being read back --
+      rebuilt again at the same managed destination in this process without
+      its wave coverage growing (or the same exact auxiliary Date subset
+      did not complete and missed again),
+      so the previous
+      rebuild's parquet was not written or is not being read back --
       the "re-aggregates on every call" symptom #920 was filed for.  A
       rebuild after the table's INPUTS changed (a config edit mid-session:
       the expected hash moved) is not a repeat; it is graded by its reason.
@@ -12660,10 +12789,16 @@ class CacheRebuildWarning(UserWarning):
         self.waves = waves
 
 
-# (country, table) -> (expected input hash, union of wave sets rebuilt) in
-# this process (GH #920(a) repeat detector).  Process-local by design: a
-# fresh process reading a parquet the last one wrote is the cache working.
-_REBUILD_HISTORY: dict[tuple[str, str], tuple[str | None, frozenset[str]]] = {}
+@dataclass
+class _RebuildAttempt:
+    expected: str | None
+    waves: frozenset[str]
+    completed: bool = False  # set only by a successful exact auxiliary Date lookup
+
+
+# (country, table, managed destination, exact auxiliary Date subset or None).
+# Process-local: a fresh process reading a previous parquet is the cache working.
+_REBUILD_HISTORY: dict[tuple[str, str, Path, frozenset[str] | None], _RebuildAttempt] = {}
 
 # Miss reasons that are expected and stay quiet (prefix match).
 _QUIET_REBUILD_REASONS = ("no parquet", "LSMS_NO_CACHE")
