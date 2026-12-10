@@ -2162,7 +2162,9 @@ to single-plot rows).  It adds no row, never overwrites a cell §11 filled,
 and asserts both.  The sale build does not use §12 Q3 as harvest: in
 W2/W3 every §12 (holder, crop) pair has a §9 field row (W2 7,399 of 7,399,
 W3 7,317 of 7,317 distinct pairs), so Q3 would double-count the harvest
-§9 serves.  The later producer can add a separate sale row (see the W1
+§9 serves.  (W1 is different, and since GH #1570 part A a W1 non-sale §12
+line with no §9 line serves its Q3 on its one §4 field: "W1 §12 Q3 harvest
+rows (GH #1570)", the 2026-12-09 entry at the end of this file.)  The later producer can add a separate sale row (see the W1
 correction below and the 2026-11-04 Farm-level note).
 
 Every §12 line lands in exactly one of EIGHT classes (seven since GH #1461
@@ -2378,21 +2380,23 @@ does not identify fielded eligibility or explain the short §9 release.
   served, =u='Unknown'=, and no harvest =Quantity=.  This supersedes the
   W1 driver's "counted, not served" wording, not the existing eligibility
   or attachment rules.
-- *Q3 harvest is trace-only.*  W1 §12 Q3 (=ph_s12q03=, Kg in the past
-  12 months) is exposed by =inputs_sect12_sale= under
-  =Ethiopia::crop_production::sect12-sale-period=, but is not published as
-  =crop_production.Quantity=.  The [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][2026-10-23 ruling on PR #1257]]
+- *Q3 harvest was trace-only until 2026-12-09.*  W1 §12 Q3 (=ph_s12q03=,
+  Kg in the past 12 months) is exposed by =inputs_sect12_sale= under
+  =Ethiopia::crop_production::sect12-sale-period=.  The [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][2026-10-23 ruling on PR #1257]]
   scoped a follow-up Q3 harvest plus Q6-Q8 sale row with window provenance
-  to a unique, verified §4 field.  That follow-up is not deployed.  It
-  supplies no harvest branch for zero or multiple valid links, and does
-  not equate Q3's window to Q2's production period or the §9 season.
+  to a unique, verified §4 field.  Its first part (the lines that are NOT
+  a sale) is deployed: see "W1 §12 Q3 harvest rows (GH #1570)" at the end
+  of this file.  It supplies no harvest branch for zero or multiple §4
+  links, and does not equate Q3's window to Q2's production period or the
+  §9 season.  A §12 sale still has only its Farm-level row.
 
 *W1 mixed-stand flag (GH #1923).*  The §3 fallback uses the exact existing
 holder-parcel-field match.  Code 1 gives =False=, code 2 gives =True=, and
 a blank remains unknown rather than =True=.  The 2026-12-06 replay of the
 previous compiler found 163 §9 crop rows affected by the blank recode.
 This correction does not assign an unlinked field or change §9 harvest
-quantity, §11/§12 sale attachment, or the §12 Q3 trace-only policy.
+quantity, §11/§12 sale attachment, or the §12 Q3 trace-only policy (which
+GH #1570 part A later narrowed, 2026-12-09).
 
 *Pre-existing, found while doing this, NOT changed:*
 - The §11 path sums its (holder, crop) values with a bare =.sum()=, so an
@@ -4764,9 +4768,10 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *W1 §9 is a 7,750-row file against §4's 29,317 (above, "Unexplained; recorded").*  So 821 of W1's 1,754 §11 sales (820,239 Birr) have no §9 row, and 774 of those 821 have a §4 line: they were planted.  The Farm-level row holds the sale as recorded.  It does NOT resolve why W1 §9 is short.
 - *W1 §12 had 1,683 no-§9-row sales (1.83M Birr) in this 2026-11-04 build.*
   Those sale rows have no harvest. The printed §9 exclusion is not an
-  unconditional release filter, and §12 Q3 is a trace input, not a served
-  harvest quantity (2026-11-27 correction above). See the report for the
-  historical count.
+  unconditional release filter, and for a SALE line §12 Q3 is still a trace
+  input, not a served harvest quantity (2026-11-27 correction above; the
+  non-sale lines' Q3 is served since 2026-12-09, GH #1570 part A). See the
+  report for the historical count.
 - *W5 §11 lists 84 (holder, crop) pairs twice* under two =harvestedcrop_id=, and the values differ on 80.  The sum predates this; =hh-crop-sale-records-summed= and =-two-units= name it, on Nigeria's ruling B.
 - *Two served lines of one crop on ONE plot (GH #1461, W4 1 sale 600 Birr; W5 7, 31,870 Birr) go to Farm-level.*  The plot is knowable.  Nigeria's ruling is pending on the same question.
 - *=Quantity_sold= on a §9 row stays as it is: only where the sale's unit equals =u=.*  That leaves 1 / 1,915 / 695 / 343 / 393 §9 rows with a value and no quantity, while a Farm-level row shows both, in its own =Unit_sold=.  Filling those rows would be a separate change.
@@ -5456,3 +5461,99 @@ branch): =Country._table_cache_hash= 24 of 547 (Ethiopia 24 of 24),
 sides), =framework_imports_fingerprint= 1 of 38 (Ethiopia), and
 =build_transforms_fingerprint= 0 of 44.  One Ethiopia re-warm; nothing else
 moves.
+
+* 2026-12-09 -- W1 §12 Q3 harvest rows (GH #1570)
+
+Part A of the [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][ruling @ligon 2026-10-23 on PR #1257]], item 1: "W1 tree crops:
+serve them as new rows.  Harvest comes from §12 Q3 and the sale from Q6-Q8.
+Rows are keyed to the crop's §4 field where it is unique and stamped with the
+window derivation."  Item 2 ("A several-plot crop gets no §12 sale, and §11
+wins on a collision") is kept.  Only the §12 lines that are NOT a sale are
+served here; a sale keeps its GH #1457 Farm-level row, and moving it onto a
+field row (part B) needs its own decision.
+
+*What is served.*  =ethiopia._sect12_harvest_lines= puts every W1 §12 line in
+exactly one class (precedence as listed; the partition is asserted and
+=Sect12HarvestWarning= reports it at build time, in the =make= subprocess, like
+=Sect12SaleWarning=).  A =served= line gets one row on its §4 field:
+=Quantity= = Q3 as recorded (a recorded 0 is 0 kg), =u='Kg'=,
+=production_obs='reported:s12:<holder>:<crop code>'=, =planting_month= and
+=intercropped= from the same §4 / §3 joins a §9 row uses, =perennial= from the
+code, =harvest_month= NA, and NO sale columns (Q6-Q8 are in
+=derivation_inputs=; a recorded Q6 = No is NOT served as 0 sold on these rows,
+which is the part-B decision too).  =Derivation= is
+=Ethiopia::crop_production::sect12-q3-harvest= (=derivations.yml=), whose
+inputs callable returns the served lines with their §4 =parcel_id= /
+=field_id= and joins one-to-one on =(t, i, j, plot_id)=.
+
+Measured, cold, base =a5dd9448d= against this change, private roots
+(=Country('Ethiopia').crop_production()=): 95,932 -> 98,350 rows, +2,418, all
+2011-12, all stamped; every base row identical in value and dtype; every other
+wave identical.
+
+| class | lines | positive-Q3 lines | kg (positive Q3) |
+|---|---|---|---|
+| placeholder (no holder or no code) | 873 | 0 | 0 |
+| repeated (holder, crop) | 0 | 0 | 0 |
+| collides_s11 | 0 | 0 | 0 |
+| no_s4_field | 400 | 335 | 30,416 |
+| several_s4_fields | 2,428 | 2,280 | 418,280 |
+| s9_partner (the overlap guard) | 431 | 406 | 37,074 |
+| conflicting_crop | 61 | 56 | 2,694 |
+| sale_at_farm_level (part B) | 817 | 805 | 145,453 |
+| no_q3 (Q3 blank) | 444 | 0 | 0 |
+| *served* | *2,418* | *2,344* (+74 zero) | *197,737* |
+| total | 7,872 | | |
+
+Served: 1,304 households, 2,253 fields; 1,341 perennial rows (98,698 kg) and
+1,077 not (99,039 kg); Q6 = No on 2,397, blank on 17, Yes on 4 (Yes with no
+positive Q7/Q8, so not a sale).  Largest labels: Leafy Greens 241, Berbere
+218, Pumpkin 193, Enset 174, Coffee 150.
+
+*Idiosyncrasies this relies on.*
+- §12 is keyed (household, holder, crop), asked "FOR ALL REPORTED IN SECTION
+  4", with no parcel or field: the field is the one §4 field of (household,
+  holder, native code), else no row (a harvest is not split, as a sale is not).
+- W1 §9's header says EXCLUDE TREE/ROOT CROPS, yet 1,606 released §9 keys
+  carry §12 codes (2026-11-27 correction): the printed exclusion is not a
+  filter, so any (holder, crop) with a §9 line is held (=s9_partner=), never
+  served beside it.
+- W1 §9 is short (7,750 rows against §4's 29,317; fieldwork report §7.6:
+  holder-reported harvest only on crop-cut fields, 2026-11-09 entry).  That is
+  why most §12 crops have no §9 row, and it is NOT resolved here: §9's missing
+  field crops stay missing.
+- =conflicting_crop= holds a line whose holder has a §9 line naming no crop the
+  survey identifies (4 lines with no code, one coded 90, which §9's own value
+  labels do not carry: harmonize gives 'Other Land Use'), or whose holder
+  (§9, §12) or field (§4) has another native code served under the same label
+  (mostly Kale / Lettuce / Spinach -> Leafy Greens).  Conservative; a ruling
+  can release them.
+- Q3 is a 12-month window beside §9's last-completed-season rows: the stamp
+  says so; nothing rescales it.  Q2 (production period) is not used.
+- In W2/W3 every §12 pair has a §9 row (above), so the pass is W1 only.
+
+*Against the 2026-12-06 triage census* (=ethiopia-1570-w1-native-eligibility-receipt.json=
+on scratch): unique §4 field 4,171 here vs 4,170; §9 partner 431 vs 430
+(not reconciled; raw-key and =format_id= matching agree here); conflicting 61
+here (14 unidentified-§9 lines + 47 same-label) vs 61; the triage's 2,288
+"no-sale" lines required Q3 > 0, Q6 = No, an ordered Q2 and a §3 match --
+2,292 of the 2,418 served meet Q3 > 0, Q6 = No and a complete Q2.  The other
+126 are recorded zeros (74), a positive Q3 with an incomplete Q2 (36), and a
+positive Q3 with Q6 blank or Yes and no positive Q7/Q8 (16); none is a sale,
+and a §3 match is not required (as for the 156 §9 rows that have none).
+
+*Site Q.*  Four new rows warn (=QuantityImplausibleWarning=, 2011-12, served
+as recorded): Hops 8,400 and 4,200 kg, Garlic 2,960 kg, Kariya 2,000 kg.  No
+other warning class changed.
+
+*Cache.*  =ethiopia.py=, =data_scheme.yml= and the W1 script are build inputs
+of every Ethiopia table, so this is one Ethiopia cold re-warm and no other
+country's: measured base -> this change, 25 of 25 Ethiopia
+=_table_cache_hash= and 125 of 125 Ethiopia =Wave._input_hash= values move;
+0 of 97 tables and 0 of 624 wave inputs in Uganda, Malawi, Niger and
+EthiopiaRHS; 0 of 5 =build_transforms_fingerprint= values.
+
+*Still open (GH #1570).*  Part B: the 805 positive-sale lines (Farm-level today)
+and whether a non-sale row should carry Q6 = No as 0 sold.  Part D: W1/W2 gram
+components, the W1 Birr Decimal question, value-only §9 rows, Farm-level
+Q7 = 0.  The held classes above.

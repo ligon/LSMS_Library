@@ -415,6 +415,16 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     # GH #1457: Farm-level sale rows state no harvest, so they have no kg and only `none`
     # would move.  These counts are the harvest rows', which the sale rule does not move.
     cp = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
+    # GH #1570: the W1 §12 Q3 harvest rows are Kg rows with no factor question; they sit
+    # on the `metric` rung at 1 kg each, checked here, and are kept out of the pins below,
+    # which are the §9 harvest rows' (W1 ships no factor file).
+    s12 = cp.index.get_level_values("production_obs").str.startswith("reported:s12:")
+    q3 = harvest_kg(cp[s12])
+    # 2,418 rows on `metric`; harvest_kg returns the 2,344 with a positive Quantity.
+    assert q3.attrs["kg_factor_sources"]["metric"] == 2_418 and len(q3) == 2_344
+    assert float(q3["Harvest_kg"].sum()) == pytest.approx(197_737.0)
+    assert set(q3.index.get_level_values("t")) == {"2011-12"}
+    cp = cp[~s12]
     assert len(cp) == 86_437
     # Ethiopia asks NO per-row conversion factor, so `reported` is
     # structurally empty and `reported_vs_shipped` can never be populated.
