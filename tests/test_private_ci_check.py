@@ -440,7 +440,7 @@ _PRIVATE_FLAG = "--private-uganda-windows-pins"
 _PRIVATE_ENV = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
 _PRIVATE_TEST_REFERENCE = "301fedcab789"  # Invented and unrelated to any data.
 _PRIVATE_TEST_OTHER = "702fedcab789"
-_PRIVATE_SHOCK_LINE = "PRIVATE_RESULT Uganda:shocks rows=14459 digest_match=true\n"
+_PRIVATE_SHOCK_LINE = "PRIVATE_RESULT Uganda:shocks rows=14547 digest_match=true\n"
 _PRIVATE_ASSET_LINE = "PRIVATE_RESULT Uganda:assets rows=116808 digest_match=true\n"
 
 
@@ -515,7 +515,7 @@ def test_private_windows_success_publishes_only_two_count_and_verdict_lines(tmp_
     assert result.stderr == ""
     assert result.stdout.splitlines() == [
         "private-ci-check stage=windows-script-build exit=0",
-        "private pin Uganda:shocks expected rows=14459 actual rows=14459 rows_match=true digest_match=true",
+        "private pin Uganda:shocks expected rows=14547 actual rows=14547 rows_match=true digest_match=true",
         "private pin Uganda:assets expected rows=116808 actual rows=116808 rows_match=true digest_match=true",
     ]
 
@@ -622,8 +622,8 @@ class util:
         return Hash(frame.role)
 """, encoding="ascii")
     return dict(PYTHONPATH=str(stubs), PATH="", REQUIRE_CONDA_TOOLS="0", REQUIRE_INSTALLED_LIBRARY="0",
-                INVENTED_SHOCKS_ROWS="14459", INVENTED_ASSETS_ROWS="116808",
-                INVENTED_SHOCKS_DIGEST="e5ccef565a6d",
+                INVENTED_SHOCKS_ROWS="14547", INVENTED_ASSETS_ROWS="116808",
+                INVENTED_SHOCKS_DIGEST="0be66a3b9f14",
                 INVENTED_ASSETS_DIGEST=_PRIVATE_TEST_REFERENCE)
 
 
@@ -663,9 +663,9 @@ def test_real_windows_child_also_preflights_before_library_import(tmp_path, refe
 def test_private_windows_keeps_public_shocks_reference_and_fixed_counts():
     wrapper = _wrapper_module()
     new = wrapper._private_windows_expect({_PRIVATE_ENV: _PRIVATE_TEST_REFERENCE, "EXPECT": "bad"})
-    # The exact previous deployed shocks comparator and row counts still apply.
+    # The public shocks comparator (GH #1917 table) and fixed row counts apply.
     assert new == {
-        "Uganda:shocks": (14459, "e5ccef565a6d"),
+        "Uganda:shocks": (14547, "0be66a3b9f14"),
         "Uganda:assets": (116808, _PRIVATE_TEST_REFERENCE),
     }
 
