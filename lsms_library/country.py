@@ -11430,6 +11430,29 @@ class Country:
                         # are gone (the same argument as for _relabel_j).
                         _assert_label_targets_present(derived, map_labels,
                                                       country=self.name, table=name)
+                        # GH #1136: nor does it inherit the roster's attrs.
+                        # roster_to_characteristics reshapes the frame and
+                        # serves it with attrs == {}, so the records every
+                        # finalized table carries were lost here, and so was
+                        # attrs['country'], which demands.prepare_demand_inputs
+                        # compares with food_expenditures'.  Each per-wave
+                        # record is attached by its own module from THIS
+                        # frame's `t` (the waves served, not a copy of the
+                        # roster's), with the arguments _finalize_result
+                        # uses.  The derivations summary is the roster's:
+                        # this table has no Derivation column to count, and
+                        # the summary names the table it counted
+                        # ('in': 'household_roster').
+                        from .derivations import merge_attrs as _merge_derivations
+                        derived.attrs['country'] = self.name
+                        attach_population(derived, self.name)
+                        attach_sampling(
+                            derived, self.name,
+                            known_waves=self.waves if sampling_records(self.name) else None)
+                        attach_recall(derived, self.name)
+                        carried = _merge_derivations([roster])
+                        if carried:
+                            derived.attrs['derivations'] = carried
                         # _add_market_index lives OUTSIDE the except so a
                         # user-facing KeyError (a market= column this country
                         # lacks) propagates, instead of being misread as a
