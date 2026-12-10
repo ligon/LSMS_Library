@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+from pathlib import Path
+
+import lsms_library._formatting_leaf as _leaf
 from lsms_library.local_tools import to_parquet, get_dataframe
 
 from stat import SF_APPEND
@@ -7,9 +10,16 @@ sys.path.append('../../_/')
 import pandas as pd
 import numpy as np 
 
+_rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
+occurrence = _leaf.load_callable(_rule, "occurrence")
+untimed = _leaf.load_callable(_rule, "untimed")
+
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
-df = df[df['h16q5'].notna()] #filter for valid entry 
+# GH #1917: a row is a shock the household reported (Q3 h16q3 Yes), or a row
+# with a recorded year (Q5 h16q5) whatever Q3 says -- not only the latter.
+df['Experienced'] = occurrence(df['h16q3'], '2005-06')
+df = df[df['h16q5'].notna() | untimed(df, 'h16q5')]
 
 #rename shock labels to match those of other years 
 s = {'drought': 'Drought',
@@ -62,7 +72,9 @@ shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
                     "AffectedConsumption": np.nan, 
                     "HowCoped0":df.h16q7a.values.tolist(),
                     "HowCoped1":df.h16q7b.values.tolist(),
-                    "HowCoped2":df.h16q7c.values.tolist()})
+                    "HowCoped2":df.h16q7c.values.tolist(),
+                    "Experienced": df.Experienced.tolist()})
+shocks['Experienced'] = shocks['Experienced'].astype('boolean')
 shocks.insert(1, 't', '2005-06')
 shocks = shocks.set_index(['i','t','Shock'])
 

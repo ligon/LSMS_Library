@@ -21,6 +21,8 @@ def test_uganda_2005_coping_keeps_recorded_answers_in_their_ranks(monkeypatch):
     grid = pd.DataFrame({
         "HHID": list(range(1, 6)),
         "h16q2": ["drought"] * 5,
+        # GH #1917: the fifth row is answered No, so its missing year keeps it out.
+        "h16q3": ["yes"] * 4 + ["no"],
         "h16q5": [2002, 2005, 2004, 2003, None],
         "h16q6": [1] * 5,
         "h16q7a": [child_raw, work_raw, None, "formal borrowing", child_raw],
