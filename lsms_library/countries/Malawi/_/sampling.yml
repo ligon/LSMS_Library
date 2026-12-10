@@ -21,9 +21,11 @@
 #   * IHS3, 2010-11: a serial 1-768, each value once, 2008 frame;
 #   * the IHS4, IHS5 and IHS6 cross-sections: a serial from 100, increasing
 #     in geographic order (IHS4 100-878 over 779 EAs, IHS5 100-816 over 717,
-#     IHS6 100-913 over 806 with 794 distinct).  For IHS5 the BID says so:
-#     "the last three digits of IHS5 ea_id have been replaced with a randomly
-#     generated three digit code" (IHS5 BID p. 34, footnote 6);
+#     IHS6 100-913 over 806 with 794 distinct).  That structure is
+#     measured, not documented.  For IHS5 the BID confirms only that the
+#     digits are not the census EA number: "the last three digits of IHS5
+#     ea_id have been replaced with a randomly generated three digit code"
+#     (IHS5 BID p. 34, footnote 6);
 #   * the IHPS panel (2013-14 onward): the IHS3 BASELINE ea_id, for every
 #     household, movers and split-offs included ("The 8-digit ea_id provided
 #     is the baseline enumeration area identifier and is an attribute carried
@@ -131,9 +133,9 @@ Sampling:
         wave-specific serials, so each names two unrelated EAs.  IHS5 is drawn from the 2018 census frame, and "the last three digits
         of IHS5 ea_id have been replaced with a randomly generated three digit
         code" (IHS5 BID p. 34, fn 6); served, they run 100-816 in geographic
-        order, as IHS4's run 100-878.  The 39 are one contiguous northern
-        block (10101100-10401174, Chitipa to Rumphi), where the two serials
-        happen to align.  Of the 37 with coordinates on both sides (2 IHS5
+        order, as IHS4's run 100-878.  The 39 all fall in one northern range
+        (10101100-10401174, Chitipa to Rumphi; not contiguous), where the two
+        serials happen to align.  Of the 37 with coordinates on both sides (2 IHS5
         EAs are served at 0, 0), the median distance is 7.9 km, 16 of 32
         rural pairs are more than 10 km apart and 2 more than 20 km, and 1
         of 5 urban pairs more than 4 km.  Panel side: 2,371 of 2,372 linked
@@ -154,9 +156,10 @@ Sampling:
       cluster_id_note: |-
         IHPS panel EAs keep their baseline `v`, but 51 ids are shared by the
         IHS5 and IHS6 cross-sections, two independent draws whose EA ids end in
-        wave-specific serials, so each names two unrelated EAs.  Served, IHS6's last three digits run 100-913 in geographic order (794
-        distinct over 806 EAs), and the 51 are the same contiguous northern
-        block as at the 2019-20 boundary.  2024-25 serves no coordinates, so
+        wave-specific serials, so each names two unrelated EAs.  Served, IHS6's
+        last three digits run 100-913 in geographic order (794 distinct over
+        806 EAs), and the 51 fall in the same northern range as at the
+        2019-20 boundary (10101100-10401174).  2024-25 serves no coordinates, so
         the 51 could not be checked on the ground; confidence is therefore
         medium.  Panel side: 1,338 of 1,338 linked households keep `v`, in the
         51 retained EAs.  `rotating-panel`: the IHPS retired 51 of its 102 EAs

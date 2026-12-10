@@ -10,7 +10,7 @@ The idiosyncrasy: =ea_id= has one format in every wave (district, TA, 3 digits),
 In 2004-05 they are the census EA number within the TA (110 values over 564 EAs, 1998 frame).
 In 2010-11 they are a serial 1-768, each once.
 In the IHS4, IHS5 and IHS6 cross-sections they are a serial from 100, increasing in geographic order (IHS4 100-878 over 779 EAs, IHS5 100-816 over 717, IHS6 100-913 over 806 with 794 distinct).
-The IHS5 BID says so for IHS5: "the last three digits of IHS5 ea_id have been replaced with a randomly generated three digit code" (p. 34, footnote 6).
+That structure is measured, not documented; for IHS5 the BID confirms only that the digits are not the census EA number: "the last three digits of IHS5 ea_id have been replaced with a randomly generated three digit code" (p. 34, footnote 6).
 IHPS EAs keep the IHS3 baseline =ea_id= for every household, movers included (IHPS 2016 BID pp. 28-29), so movers are invisible to a =v= comparison.
 So "EA(3)" in "Cluster (PSU)" below is an EA *number* only in 2004-05.
 
@@ -22,7 +22,7 @@ Measured through =sample()= and =cluster_features()= on a cold private build of 
 | 2010-11 -> 2013-14 | 3,104 of 3,104                |        204 | 0                                    |
 | 2013-14 -> 2016-17 | 1,908 of 1,908                |        103 | 1 (10404186, 17.5 km)                |
 | 2016-17 -> 2019-20 | 2,371 of 2,372                |        141 | 39 IHS4 vs IHS5, 10101100-10401174   |
-| 2019-20 -> 2024-25 | 1,338 of 1,338                |        102 | 51 IHS5 vs IHS6, the same block      |
+| 2019-20 -> 2024-25 | 1,338 of 1,338                |        102 | 51 IHS5 vs IHS6, the same range      |
 
 Every linked IHPS EA serves identical coordinates on both sides (0 km); 2024-25 serves no coordinates.
 The 39 IHS4/IHS5 ids: of the 37 with coordinates on both sides, 16 of 32 rural pairs are more than 10 km apart and 2 more than 20 km; 1 of 5 urban pairs is more than 4 km apart.
