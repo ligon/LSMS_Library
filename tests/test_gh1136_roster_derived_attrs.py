@@ -15,6 +15,8 @@ served through the ``assume_cache_fresh`` read gate, so the REAL
 ``_finalize_result`` runs on ``household_roster`` and the comparison is with
 what the roster actually carries, not with a copy of Niger's config.
 """
+import copy
+import json
 import sys
 import warnings
 
@@ -109,6 +111,21 @@ def test_two_waves_carry_what_the_roster_carries(served):
         assert hc.attrs.get(key) == roster.attrs.get(key), key
     assert hc.attrs["country"] == COUNTRY
     assert hc.attrs["sampling_resolution"] == {COUNTRY: "exact"}
+
+
+def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
+    """New for this table: its attrs used to be empty.  pandas writes attrs
+    through json on to_parquet and deep-copies them on propagation."""
+    hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
+    json.dumps(hc.attrs)
+    assert copy.deepcopy(hc).attrs == hc.attrs
+    path = tmp_path / "hc.parquet"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        hc.to_parquet(path)
+    back = pd.read_parquet(path)
+    assert _waves_named(back.attrs, "sampling") == WAVES
+    assert back.attrs["population"] == json.loads(json.dumps(hc.attrs["population"]))
 
 
 def test_a_wave_subset_names_only_its_wave(served):
