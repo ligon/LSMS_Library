@@ -4364,6 +4364,12 @@ a different roster and are not touched.
 =_/data_scheme.yml= and NA on the ECVMA waves.  Each unit is decoded from its own value labels and served in
 the vocabulary of =u= (=ehcvm.served_unit_labels=).  =u= and =input_obs= are unchanged.
 
+/2026-12-09 (review of PR #1936):/ "NA on the ECVMA waves" holds for a multi-wave frame.  The four
+EHCVM-only columns (=Unit_purchased=, =Received_as_gift=, =Quantity_received_as_gift=,
+=Unit_received_as_gift=) are not emitted by the ECVMA leaves, so a single-wave ECVMA request omits them, as
+that wave's cold build does.  See "Ordinary plot-input Wave column membership (GH #1742)" below for the
+routes that covers.
+
 *Idiosyncrasies this rests on.*
 - *The shared tail is not edited.*  =niger._finish_plot_inputs= keeps only =Quantity=, =Purchased= and
   =Quantity_purchased=, and =niger.py= is in every Niger wave's hash.  The two EHCVM scripts therefore

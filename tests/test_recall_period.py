@@ -743,7 +743,8 @@ class TestCurrentPort:
         # Actual pure conversion math, with a finite factor table and no date API.
         monkeypatch.setattr(conversion, "_load_factors", lambda: pd.DataFrame({
             "Country": [c.name], "_date": [pd.Timestamp("1900-01-01")], "FX": [2.0]}))
-        monkeypatch.setattr(conversion, "_interview_dates", lambda name: {})
+        monkeypatch.setattr(conversion, "_interview_dates",
+                            lambda country, waves, strict: {})
         monkeypatch.setattr(conversion, "convert", convert)
         options = {"labels": "Aggregate", "market": "Region", "numeraire": "FX"}
         baseline = c.food_expenditures(**options)
