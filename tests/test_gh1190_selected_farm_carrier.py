@@ -399,6 +399,12 @@ if wave == '2024-25':
              'assemble_crop_production','_CROP_SALE_SOURCES','_crop_pieces',
              'assemble_plot_inputs','_consolidate_harvest','_farm_level_sales',
              '_seed_block'}
+    # GH #1934 (commit 116ec90ee, "Malawi: retain own XS D50 exchange labor in
+    # IHS4 and IHS5"): adds the keyword-only ``other_day_cols=None`` to the
+    # plot-labor builder, which the IHS4/IHS5 XS drivers use to name their own
+    # D50 day columns. Its only top-level change to malawi.py; no seed or
+    # carrier definition moves.
+    changed|={'_plot_labor_block'}
     added_imports={'functools'}
     def named(n,names):
         return getattr(n,'name',None) in names or isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id in names for t in n.targets)
