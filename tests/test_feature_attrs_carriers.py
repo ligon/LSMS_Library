@@ -60,10 +60,12 @@ class TestTheRegistry:
 
     def test_every_carrier_is_registered(self):
         # `labels_unmatched` added for GH #787 item 3; `unit_kg` for GH #931;
-        # `sampling` for GH #793; `period` for GH #851 Phase II.
+        # `sampling` for GH #793; `period` for GH #851 Phase II;
+        # `coordinates_withheld` for GH #1943.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
-             "unit_kg", "sampling", "period", "market_fallback"]
+             "unit_kg", "sampling", "period", "market_fallback",
+             "coordinates_withheld"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -95,7 +97,8 @@ class TestTheRegistry:
         assert set(F._CARRIED_ATTRS_KEYS) == {
             P.ATTRS_KEY, P.ATTRS_RESOLUTION_KEY, R.ATTRS_KEY, D.ATTRS_KEY,
             "labels_unmatched", T.UNIT_KG_ATTRS_KEY, S.ATTRS_KEY,
-            S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback"}
+            S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
+            "coordinates_withheld"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -110,7 +113,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[3],
                                 merge_label_pass_through_reports),
                                (F._ATTRS_CARRIERS[4], T.merge_unit_kg_attrs),
-                               (F._ATTRS_CARRIERS[6], R.merge_period_attrs)):
+                               (F._ATTRS_CARRIERS[6], R.merge_period_attrs),
+                               (F._ATTRS_CARRIERS[8],
+                                sys.modules["lsms_library.coordinates"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

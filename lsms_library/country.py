@@ -110,6 +110,7 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
+from .coordinates import withhold_zero_pairs
 from . import _parcel_operand
 from . import _parallel_waves
 from .population import attach as attach_population, population_records
@@ -5782,6 +5783,18 @@ class Country:
             # (this method and coping.* are in _EXCLUDED_CALLABLES).
             if method_name == 'shocks':
                 df = normalise_coping(df, self.name)
+
+            # GH #1943 (ruling @ligon, 2026-12-10): an exact (0, 0) coordinate
+            # pair is MISSING, in every country -- both coordinates are served
+            # NA; a lone zero is kept (the prime meridian crosses Ghana, the
+            # equator Uganda).  Every table carrying Latitude AND Longitude.
+            # Disclosed, not warned: counted per wave in
+            # attrs['coordinates_withheld'] and `coordinates.zero_pair_reports`.
+            # AFTER the dropna above, so blanking a pair never deletes a row,
+            # and before the audits below, so they see the served values.  Read
+            # path (this method and coordinates.* are in _EXCLUDED_CALLABLES),
+            # so the parquet keeps the released pair and no hash moves.
+            df = withhold_zero_pairs(df, country=self.name, table=method_name)
 
             # Post-condition: the `s` (acquisition source) axis is canonical.
             # Runs here -- after mappings/spellings/dropna -- so it validates the

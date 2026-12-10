@@ -48,6 +48,8 @@ from .recall import _period_handoff, _take_period_continuation
 from .derivations import attach as _derivations_attach
 from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
+from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
+from .coordinates import merge_attrs as _coordinates_merge_attrs
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
 # The generated Country method's table-gated / value refusals (GH #1911).  Read
@@ -188,6 +190,13 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
     _AttrsCarrier(
         "market_fallback", ("market_fallback",), _attach_market_fallbacks,
         per_country=True,
+    ),
+    # GH #1943: exact (0, 0) coordinate pairs served NA, counted per wave,
+    # already keyed `{country: record}` on the Country frame.
+    _AttrsCarrier(
+        "coordinates_withheld",
+        (_COORDINATES_ATTRS_KEY,),
+        _merge_into(_COORDINATES_ATTRS_KEY, _coordinates_merge_attrs),
     ),
 )
 
