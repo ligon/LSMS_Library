@@ -159,8 +159,9 @@ Ethiopia::crop_production::sect12-q3-harvest:
         function is the identity and the registry is the point"
     - text: >-
         Q3 is in kilograms (the W1 section-12 Q3 column has no unit selector, and
-        the questionnaire's column is KG); the Stata label is truncated before any
-        unit
+        the questionnaire's column is KG); the Stata label ("What was the total
+        amount of [Fruit/Root Crop] harvested in the past 12 months?") states no
+        unit, unlike Q7's ("What was the total quantity sold? (KG)")
       basis: config-comment
       evidence: >-
         Ethiopia/_/CONTENTS.org, "§12 wired as a second sale source (GH #820)",
