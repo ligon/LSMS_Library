@@ -99,3 +99,9 @@ Mali optional label path, Burkina price coordinate/tin decision, or Mali #821.
   0 of 34 `build_transforms_fingerprint`. `ehcvm.py` is untouched; the new
   import puts `community_price_slots` in Niger's `framework_imports_fingerprint`
   (a probe edit to it moves Niger's on the branch and not on the base).
+- Line anchors in §2 and §4 refer to `1270d0940`. On `2925e0d50` plus this
+  series, `community_price_slots` is `ehcvm.py:218-239` and
+  `_s05_community_prices` is `Niger/_/niger.py:2529-2589`.
+- Benin, Senegal and Guinea-Bissau apply the same convention inline (a
+  `lumped` count per `j`); only Mali calls `ehcvm.s05_preferred_variety`.
+  Burkina Faso serves its own ruled priced-line coordinate as `variety`.
