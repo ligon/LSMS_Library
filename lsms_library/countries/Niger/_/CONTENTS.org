@@ -1408,7 +1408,19 @@ not committed.
   =visit= is the fielding period, not a repeat visit -- the same reading as
   =food_acquired='s =visit: vague=.  1: 42,117 rows, 2: 42,327.
 - =variety= = =unknown_variety=, the canonical sentinel: s05 names no
-  variety.
+  variety.  [2026-12-09, GH #1226: the 2026-11-04 ruling (one variety
+  convention, Benin's: the native product code only where =harmonize_food=
+  lumps two priced codes into one =j=, else =unknown_variety=) changes no
+  Niger row.  Measured cold on the held file: 55 s05 product codes map to
+  55 distinct =j=, at most one code per =j= over the whole wave and per
+  =(t, v, j, u, visit)= key, and =ehcvm.s05_preferred_variety= returns
+  =unknown_variety= for all 42,247 source rows.  It cannot fire here as
+  the code stands: =_s05_code_maps= raises when two product codes share a
+  served =j=, so a future =harmonize_food= edit that lumps two s05 codes
+  fails the build instead of serving the code as =variety=.  That refusal
+  is stricter than the ruled convention; to adopt the convention in that
+  case, drop the product half of the guard and call
+  =s05_preferred_variety=, as =Mali/2018-19/_/mapping.py= does.]
 - =obs= (D1, D5): =s05q03= -> 1, =s05q04= -> 2, both served as recorded,
   no flag; a (grappe, product, unit-size) key's second, disagreeing record
   -> 3 / 4 (slot + 2 x rank, file order).  Served: obs 1 and 2 42,087 each,
@@ -1486,6 +1498,12 @@ was already declared optional for =community_prices= (Nigeria #834).
 
 *Coverage checkpoint (2026-12-07).* The =.coder/coverage/latest.csv= snapshot at =881d9bb0d= lists 2018-19 =community_prices= as declared, with 84,444 rows and its existing warnings.
 This supersedes the older =absent= entry and does not establish that a cold S07B label read avoids household observations (GH #1226).
+
+*Shared slot expansion (2026-12-09, GH #1226).* =_s05_community_prices= now expands the two price slots with =ehcvm.community_price_slots=, as Benin, Burkina Faso, Guinea-Bissau, Mali and Senegal 2018-19 do.
+Niger keeps its own admission (=Existe= = 1), exact-copy drop, local price coercion, positive-price filter and same-slot copy drop.
+Measured cold in separate private data roots, base =2925e0d50= against the branch: =community_prices(waves=['2018-19'])= is 84,444 rows and all-waves =community_prices()= 130,457 rows in both, frame-equal with =attrs= equal, and so is the 2018-19 L2-wave parquet; a fresh-process warm read equals the cold build in both arms.
+Cost: =niger.py= moves every Niger hash (25 of 25 country tables, 100 of 100 wave tables; 0 in nine other countries, 0 of 34 =build_transforms_fingerprint=).
+Because =niger.py= now imports =community_price_slots=, =framework_imports_fingerprint= folds that helper into every Niger hash, so a later edit to that helper re-warms Niger too.
 
 =food_acquired.u= carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
 
