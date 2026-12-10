@@ -65,8 +65,10 @@ _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
 # public and is only used by the historical --public-pins mode.
 _PRIVATE_WINDOWS_FLAG = "--private-uganda-windows-pins"
 _PRIVATE_ASSET_REFERENCE = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
-_PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14459, "Uganda:assets": 116808}
-_OLD_SHOCKS_REFERENCE = "e5ccef565a6d"
+_PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14547, "Uganda:assets": 116808}
+# Public shocks comparator: GH #1917 (every reported shock, with Experienced)
+# moved it from 14459:e5ccef565a6d; the measurement is in ci.yml.
+_SHOCKS_REFERENCE = "0be66a3b9f14"
 _OLD_ASSETS_REFERENCE = "9202ed542a14"
 _PRIVATE_RESULT = re.compile(
     rb"PRIVATE_RESULT (?P<spec>Uganda:(?:shocks|assets)) rows=(?P<rows>[0-9]{1,9}) "
@@ -292,7 +294,7 @@ def _private_windows_expect(env):
     if not _PIN_DIGEST.fullmatch(asset) or asset == _OLD_ASSETS_REFERENCE:
         return None
     return {
-        spec: (rows, asset if spec == "Uganda:assets" else _OLD_SHOCKS_REFERENCE)
+        spec: (rows, asset if spec == "Uganda:assets" else _SHOCKS_REFERENCE)
         for spec, rows in _PRIVATE_WINDOWS_ROWS.items()
     }
 

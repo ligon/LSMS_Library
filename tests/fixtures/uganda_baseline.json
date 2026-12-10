@@ -91,19 +91,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "7f9acdf1919e909469b60a90812240c18cb897945635f9f38e3da23f43e54fbf",
+    "content_hash": "47ae36100bef92d84edc44a4777f6b35a14338976ea1e22fe095139151d142a9",
     "dtypes": {
       "AffectedAssets": "float64",
       "AffectedConsumption": "float64",
       "AffectedIncome": "float64",
       "AffectedProduction": "float64",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "str",
       "HowCoped1": "str",
       "HowCoped2": "str",
@@ -116,8 +118,8 @@
       "Shock"
     ],
     "shape": [
-      3644,
-      10
+      3651,
+      11
     ]
   },
   "2009-10/_/earnings.parquet": {
@@ -210,19 +212,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "fbc9bea3aab5c354fabb97f27bdd3746bc59eae4fdf4844248bcaf9c674c40cc",
+    "content_hash": "6625e5c9f579f0c31306ed7f82886f28c24fcffce3b98a4376746d22b581c408",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -235,8 +239,8 @@
       "Shock"
     ],
     "shape": [
-      2667,
-      10
+      2673,
+      11
     ]
   },
   "2010-11/_/earnings.parquet": {
@@ -331,19 +335,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "d023902f202311e33b5b0304f05d2c3f05f9b557c3e9a3492f105af53dfeb38c",
+    "content_hash": "e422b1c73712915be7627983bef9c5dc1bdbbbb2fa1846853a0ec1817abc11f6",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -356,8 +362,8 @@
       "Shock"
     ],
     "shape": [
-      1541,
-      10
+      1557,
+      11
     ]
   },
   "2011-12/_/earnings.parquet": {
@@ -450,19 +456,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "92ebe479ef2d8f761f86fffa067db5dcaf83a170a4e331d6146aee0963dc8d4c",
+    "content_hash": "19b5d2f5489fea4f69fa79da79ef31c221445e09d1cb9d83e4139984b59b1a12",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -475,8 +483,8 @@
       "Shock"
     ],
     "shape": [
-      1288,
-      10
+      1301,
+      11
     ]
   },
   "2013-14/_/earnings.parquet": {
@@ -569,19 +577,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "941db97cc21b8439fe6b2c3380390eb5729078114e3a962c171aa53ecee6980a",
+    "content_hash": "466eb59cf73a825ab7348a085acc4fffa01f094e110e3ebaae34113646635c6f",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -594,8 +604,8 @@
       "Shock"
     ],
     "shape": [
-      1572,
-      10
+      1582,
+      11
     ]
   },
   "2015-16/_/earnings.parquet": {
@@ -688,19 +698,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "a8d044b4a7e6a547a54bb65e8a0219de9339e36c6ab25ca8b6700566a64df17b",
+    "content_hash": "6842a2b9b7a62a7a0829a9d3196af40630e22cb6cac09d8a63cb7575ca6ae346",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -713,8 +725,8 @@
       "Shock"
     ],
     "shape": [
-      1023,
-      10
+      1059,
+      11
     ]
   },
   "2018-19/_/earnings.parquet": {
@@ -807,19 +819,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "244c51e927d63caf4cd7958d621259f5a905a97e4112f3cb4396511235f879ee",
+    "content_hash": "fc24b8c2ed7a10970f82e8519a256476eda5f7e9bc2b24c2f39f05fa752d6d3d",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -833,7 +847,7 @@
     ],
     "shape": [
       1472,
-      10
+      11
     ]
   },
   "2019-20/_/earnings.parquet": {
@@ -926,19 +940,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "b52e39129320da662048a04cc14d04d6da48499fdd381a95752814b74470aaee",
+    "content_hash": "1fbdc81d6e5cda6951620f3f567cde946b4a6227d5922dd5eba174dcb3a03f09",
     "dtypes": {
       "AffectedAssets": "boolean",
       "AffectedConsumption": "boolean",
       "AffectedIncome": "boolean",
       "AffectedProduction": "boolean",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "category",
       "HowCoped1": "category",
       "HowCoped2": "category",
@@ -952,7 +968,7 @@
     ],
     "shape": [
       1252,
-      10
+      11
     ]
   },
   "var/cluster_features.parquet": {
@@ -1480,19 +1496,21 @@
       "AffectedIncome",
       "AffectedProduction",
       "Duration",
+      "Experienced",
       "HowCoped0",
       "HowCoped1",
       "HowCoped2",
       "Onset",
       "Year"
     ],
-    "content_hash": "1afc4026b18d2dffcae5b20365bdbc9426a2cc51d4c8e95452d9d4319152116d",
+    "content_hash": "b247ecadb9a827d832ff3e83ef5abe05578bdb49baa4ddcf5380ec1b22434bca",
     "dtypes": {
       "AffectedAssets": "string",
       "AffectedConsumption": "string",
       "AffectedIncome": "string",
       "AffectedProduction": "string",
       "Duration": "float64",
+      "Experienced": "boolean",
       "HowCoped0": "str",
       "HowCoped1": "str",
       "HowCoped2": "str",
@@ -1505,8 +1523,8 @@
       "Shock"
     ],
     "shape": [
-      14459,
-      10
+      14547,
+      11
     ]
   }
 }
