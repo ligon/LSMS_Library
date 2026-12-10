@@ -74,3 +74,28 @@ Mali optional label path, Burkina price coordinate/tin decision, or Mali #821.
   numeric slots. All six mutants failed the manual oracle.
 - Evidence receipt SHA-256 `89d33df532e36bfffd14390246f6b9a3248ef41e97b8c9be28397314635407a6`. No native-source inference
   follows from these tests, and no new survey or instrument facts arose.
+
+## Addendum, 2026-12-09 (landing on 2925e0d50)
+
+- Cherry-picked onto `2925e0d50` (PR #1936 head) with no conflicts.
+- §4's "never resolve them by a new s05 variety convention" predates applying
+  the 2026-11-04 ruling here. That ruling serves the native product code as
+  `variety` where `harmonize_food` lumps two priced codes into one `j`.
+  Niger's `_s05_code_maps` raises in that case instead. On the held file the
+  two agree: 55 product codes map to 55 distinct `j`, and
+  `ehcvm.s05_preferred_variety` returns `unknown_variety` for all 42,247
+  source rows. So this change is a pure refactor. The guard is kept; whether
+  to replace its product half with the ruled convention is left to the
+  maintainer (`Niger/_/CONTENTS.org`, "What each level is").
+- Native verification, cold in separate private roots, base `2925e0d50` against
+  this branch: `community_prices(waves=['2018-19'])` gives 84,444 rows and
+  all-waves `community_prices()` 130,457 rows, frame-equal; the 2018-19
+  L2-wave parquet is equal too; fresh-process warm reads equal the cold builds.
+  The stock `get_dataframe(..., categories_only=True)` S07B read was used
+  unchanged.
+- Hash probe, base against branch: 25 of 25 Niger `_table_cache_hash`, 100 of
+  100 Niger `Wave._input_hash`, 0 in nine other countries (Mali, Benin,
+  Burkina Faso, Senegal, Guinea-Bissau, Togo, Côte d'Ivoire, Uganda, Malawi),
+  0 of 34 `build_transforms_fingerprint`. `ehcvm.py` is untouched; the new
+  import puts `community_price_slots` in Niger's `framework_imports_fingerprint`
+  (a probe edit to it moves Niger's on the branch and not on the base).
