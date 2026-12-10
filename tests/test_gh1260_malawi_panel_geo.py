@@ -97,6 +97,9 @@ COVER = {"2016-17": "Panel/hh_mod_a_filt_16.dta",
 # threshold that finds the fix keeps the same households -- so it moves only
 # if the WB re-releases the data.
 ON_FIX = {"2016-17": 1861, "2019-20": 2165}
+# Clusters served with no GPS: only 2019-20's 9 IHS5 cross-sectional EAs,
+# whose released fix is an exact (0, 0) pair (GH #1943, served NA at read time).
+BARE_ZERO_PAIR = {"2016-17": 0, "2019-20": 9}
 STATUS_COL = "_ihps_baseline_status"
 STAYER_KM = 1.0
 
@@ -560,19 +563,23 @@ def test_every_panel_ea_has_exactly_one_coordinate(malawi, wave):
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", sorted(PANEL_GEO))
 def test_every_cluster_has_coordinates(malawi, wave):
-    """101 / 102 panel EAs served no GPS before GH #1260; now none is bare."""
+    """101 / 102 panel EAs served no GPS before GH #1260; now none is bare,
+    except the clusters whose released fix is an exact (0, 0) pair."""
     *_, n_clusters, _ = PANEL_GEO[wave]
     w = _country_cf(malawi)[wave]
     n_w = len(w)
     assert n_w == n_clusters, f"{wave}: {n_w} clusters, expected {n_clusters}"
+    bare = BARE_ZERO_PAIR[wave]
     missing = int(w["Latitude"].isna().sum())
-    assert missing == 0, f"{wave}: {missing} of {n_clusters} clusters have no GPS"
+    assert missing == bare, f"{wave}: {missing} of {n_clusters} clusters have no GPS"
     missing_lon = int(w["Longitude"].isna().sum())
-    assert missing_lon == 0, f"{wave}: {missing_lon} clusters have no Longitude"
-    # No bounding-box check here, deliberately: 9 IHS5 CROSS-SECTIONAL
-    # clusters already served coordinates outside Malawi's box before GH #1260
-    # (unchanged by it), and 5 of 3,178 IHPS-2019 households carry one too.
-    # Neither is this issue's business.
+    assert missing_lon == bare, f"{wave}: {missing_lon} clusters have no Longitude"
+    # No bounding-box check here.  The 9 IHS5 CROSS-SECTIONAL clusters that
+    # served coordinates outside Malawi's box before GH #1260 were exact (0, 0)
+    # pairs, served NA since GH #1943 (the `bare` above;
+    # tests/test_gh1943_zero_coordinates.py checks they are the source's (0, 0)
+    # EAs).  The 5 of 3,178 IHPS-2019 households outside the box are (0, 0)
+    # too, and the stayer-fix hook already keeps them out of the cluster.
 
 
 @pytest.mark.requires_s3

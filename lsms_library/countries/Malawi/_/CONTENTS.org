@@ -1,6 +1,49 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-10 -- An exact (0, 0) coordinate pair is missing (GH #1943)
+
+*Idiosyncrasy: the IHS5 geovariables give each EA ONE displaced fix, stamped on
+every household, and for 9 EAs that fix is (0, 0).*
+=Cross_Sectional/householdgeovariables_ihs5.dta= has =ea_lat_mod= = =ea_lon_mod= = 0
+on all 16 households of each of 9 EAs, 144 of 11,434 rows: 10103113, 10203133,
+10309162, 10407184, 10741231, 10743232, 10744233, 20202267, 21075471.  The file
+has no lone zero.  Because the fix is EA-constant, a cluster is (0, 0) on every
+household or on none.  On the pre-collapse wave frame, 0 of 819 2019-20 clusters
+mix a (0, 0) household with a located one, so withholding the pair after the
+collapse loses no fix the build could have kept.  Why the release carries zeros
+is not established.
+
+*The IHPS 2019 panel file has 5 (0, 0) households too*
+(=Panel/householdgeovariables_y4.dta=, =lat_mod= / =lon_mod=, 5 of 3,178; no lone
+zero, 3 NA).  They are the "5 of 3,175 2019 coordinates [that] lie outside
+Malawi's bounding box" in the GH #1260 notes below.  They never reached the
+served frame: after the GH #1260 stayer-fix hook, 0 panel rows are (0, 0).  No
+other Malawi geovariables file holds a (0, 0) pair or a lone zero (2010-11 XS
+and Panel, 2013-14, 2016-17 XS and Panel; 2004-05 and 2024-25 ship none).
+
+*The rule is general, and it lives in the framework (ruling @ligon,
+2026-12-10).*  An exact (0, 0) pair means missing in every country.  Both
+coordinates are served NA at read time by =lsms_library/coordinates.py=, called
+from =Country._finalize_result=.  A lone zero is kept.  The rule edits no Malawi
+file, so no Malawi hash moves (0 of 559 =_table_cache_hash=, 0 of 2,345
+=Wave._input_hash= corpus-wide).
+
+*What is served* (cold, private roots, base =969605a47=):
+- =Country('Malawi').cluster_features()=: in 2019-20, 9 of 819 clusters now have
+  Latitude and Longitude NA (they were 0.0).  Every other cell is frame-equal to
+  base.
+- =attrs['coordinates_withheld']= is ={'Malawi': {'table': 'cluster_features',
+  ..., 'rows': 9, 'waves': {'2019-20': 9}}}=, and =Feature()= keeps it.
+- Not covered, by design: =Country('Malawi')['2019-20'].cluster_features()= (the
+  Wave API) and the cached =var/cluster_features.parquet= still hold the released
+  (0, 0), as they hold raw kinship labels.
+
+Across the 12 countries whose =cluster_features= carry the pair, plus Burkina
+Faso =plot_features=, Malawi 2019-20 is the only instance.  After the pair, no
+served coordinate anywhere is a lone zero or lies outside its country's bounding
+box.
+
 * 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
 
 The D, G and H producer keeps the whole IHS6 interview for the shared refresh households and retains distinct IHPS interviews by their current =y5_hhid=.
@@ -3378,6 +3421,9 @@ so the =i= merge stays exact (wave frames 14,955 and 14,612 rows, unchanged)
 and =merge_how= stays =outer=, which keeps the orphan signal for free.  5
 (2016) and 3 (2019) panel households have a null coordinate; 5 of 3,175 2019
 coordinates lie outside Malawi's bounding box.
+/Since GH #1943 (2026-12-10):/ those 5 are exact (0, 0) pairs in
+=householdgeovariables_y4.dta=.  The stayer-fix hook already kept them out of
+the served frame, and the framework now serves any (0, 0) pair as NA.
 
 *The panel coordinates are NOT EA-constant, and that is the survey, not a
 key.*  Unlike the IHS files (one displaced fix per EA), IHPS gives each
@@ -3594,6 +3640,9 @@ Development (=8a8278a2a=) -> this change, cold:
 - *9 IHS5 cross-sectional clusters already served coordinates outside
   Malawi's bounding box* (144 households, north of -9 and west of 32), before
   and after this change.
+  /Since GH #1943 (2026-12-10):/ all 144 are exact (0, 0) pairs (9 EAs x 16
+  households), and those 9 clusters are now served with Latitude and Longitude
+  NA.  See the 2026-12-10 entry at the top.
 - /Resolved by GH #1278:/ 2019-20's =function: cs_i= was not a recognised key,
   so the IHS5 cross-sectional =i= was the bare 12-digit =case_id=.  =df_main=
   and =df_geo= spelled it identically, so the join was exact, and panel ids
