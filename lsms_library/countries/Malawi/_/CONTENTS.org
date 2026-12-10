@@ -39,10 +39,11 @@ file, so no Malawi hash moves (0 of 559 =_table_cache_hash=, 0 of 2,345
   Wave API) and the cached =var/cluster_features.parquet= still hold the released
   (0, 0), as they hold raw kinship labels.
 
-Across the 12 countries whose =cluster_features= carry the pair, plus Burkina
-Faso =plot_features=, Malawi 2019-20 is the only instance.  After the pair, no
-served coordinate anywhere is a lone zero or lies outside its country's bounding
-box.
+The cold census covered the 12 countries whose =cluster_features= carry the
+pair, plus Burkina Faso =plot_features= (the only other table that carries it).
+Malawi 2019-20 is the only instance.  In those tables no other served coordinate
+is a lone zero, and none lies outside its country's approximate bounding box
+(0.3 degree margin).
 
 * 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
 

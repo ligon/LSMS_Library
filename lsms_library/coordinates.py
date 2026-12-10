@@ -39,11 +39,19 @@ warn on every read.  It counts instead, per ``(country, table, wave)``:
   ``null_read_reports()`` and ``datetime_reports()``;
 * a ``logger.info`` line.
 
-It is NOT a registered derivation (``lsms_library/derivations.yml``): a
-withheld value is not a served construction, and ``_finalize_result`` never
-writes the ``Derivation`` label.  This is the sentinel class of the date
-parser (GH #1045), which counts a sentinel and serves it missing without a
-registry entry.
+It is NOT a registered derivation (``lsms_library/derivations.yml``).  The
+closest precedent IS registered: Burkina Faso's
+``copied-grappe-gps-withheld`` (GH #1057) withholds GPS in this same table,
+as an entry with ``rows: 0``, and so does Senegal's
+``near-zero-quantity-withheld`` (GH #1519).  Both are editorial judgements
+about values that look valid, made at BUILD time in a wave's ``mapping.py``.
+This rule reads a missing-value code in the release and masks it at READ
+time, in every country.  That is the sentinel class of the date parser
+(GH #1045), which counts a sentinel and serves it missing without a registry
+entry.  ``_finalize_result`` never writes the ``Derivation`` label, so a
+registry entry here would carry no row key; if one is wanted, it is a
+framework entry ``::cluster_features::zero-pair-coordinates-withheld`` with
+``rows: 0``.
 """
 from __future__ import annotations
 
