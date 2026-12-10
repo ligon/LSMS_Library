@@ -30,15 +30,28 @@ S = sys.modules["lsms_library.sampling"]
 
 COUNTRY = "Niger"
 WAVES = ["2014-15", "2018-19"]
-RECORDS = ("population", "population_resolution", "sampling",
-           "sampling_resolution", "recall", "country")
+DERIVATION = f"{COUNTRY}::household_roster::invented"
+
+#: Carried ``attrs`` keys this table has no occasion to hold, each with its
+#: reason.  Every other key in ``feature._CARRIED_ATTRS_KEYS``, and every key
+#: the finalized roster carries, must arrive on ``household_characteristics``
+#: equal to the roster's -- so a new carrier, or a new key ``_finalize_result``
+#: writes, fails this file until the derived path attaches it or it is listed.
+NOT_CARRIED = {
+    "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
+    "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
+    "period": "period= is refused on this table before anything is read",
+    "market_fallback": "written by market= (_add_market_index) after the derivation",
+}
 
 
-def _sources(waves=WAVES, sexless=()):
+def _sources(waves=WAVES, sexless=(), derivation=False):
     """Invented roster, sample, market lookup and food_acquired for *waves*.
 
     A wave in *sexless* has no member with a recorded ``Sex``, so it is in the
-    roster and absent from ``household_characteristics``.
+    roster and absent from ``household_characteristics``.  With *derivation*,
+    each wave's first person carries the invented key :data:`DERIVATION` in
+    the roster's (declared, optional) ``Derivation`` column.
     """
     rk, rr, sk, sr, fk, fr, lk = [], [], [], [], [], [], []
     for k, w in enumerate(waves):
@@ -52,10 +65,14 @@ def _sources(waves=WAVES, sexless=()):
                 fk.append((w, f"V{k}", h, j, "Kg", "purchased"))
                 fr.append((2.0, 500.0))
         lk.append((w, f"V{k}", "Niamey"))
+    roster = pd.DataFrame(rr, columns=["Sex", "Age", "MonthsSpent"],
+                          index=pd.MultiIndex.from_tuples(rk, names=["t", "i", "pid"]))
+    if derivation:
+        roster["Derivation"] = pd.array(
+            [DERIVATION if n % 3 == 0 else pd.NA for n in range(len(roster))],
+            dtype="string")
     return {
-        "household_roster": pd.DataFrame(
-            rr, columns=["Sex", "Age", "MonthsSpent"],
-            index=pd.MultiIndex.from_tuples(rk, names=["t", "i", "pid"])),
+        "household_roster": roster,
         "sample": pd.DataFrame(
             sr, columns=["v", "weight", "panel_weight", "Region"],
             index=pd.MultiIndex.from_tuples(sk, names=["i", "t"])),
@@ -102,15 +119,48 @@ def _waves_named(attrs, key):
 
 
 def test_two_waves_carry_what_the_roster_carries(served):
+    """Every carried key, and every key the finalized roster carries."""
+    from lsms_library.feature import _CARRIED_ATTRS_KEYS
+    served["src"] = _sources(derivation=True)
     roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
-    # Non-vacuity: the roster really carries a curated sampling record here.
+    # Non-vacuity: the roster really carries a curated sampling record and the
+    # invented derivation here.
     assert _waves_named(roster.attrs, "sampling") == WAVES
+    assert DERIVATION in roster.attrs["derivations"][COUNTRY]
     assert len(hc) == 4
-    for key in RECORDS:
-        assert hc.attrs.get(key) == roster.attrs.get(key), key
+    for key, reason in NOT_CARRIED.items():
+        assert key in _CARRIED_ATTRS_KEYS, f"stale exclusion {key!r}: no such carrier"
+        assert key not in roster.attrs and key not in hc.attrs, (key, reason)
+    for key in sorted((set(_CARRIED_ATTRS_KEYS) | set(roster.attrs)) - set(NOT_CARRIED)):
+        assert key in roster.attrs, (
+            f"{key!r}: the roster carries nothing to compare; attach it on the "
+            "roster-derived path or list it in NOT_CARRIED with a reason")
+        assert hc.attrs.get(key) == roster.attrs[key], key
     assert hc.attrs["country"] == COUNTRY
     assert hc.attrs["sampling_resolution"] == {COUNTRY: "exact"}
+
+
+def test_an_uncurated_first_wave_alone_resolves_exact(served, monkeypatch):
+    """Burkina Faso's ``waves=['2014']`` shape (GH #793 red team r1): a curated
+    country leaves its first wave uncurated, and a one-wave frame of it must
+    resolve ``exact`` with an ``unrecorded`` placeholder, not fall back to every
+    OTHER wave's record.  That needs ``known_waves``.  Niger's own records
+    minus its first wave stand in for Burkina's, so the test does not depend on
+    Burkina 2014 staying uncurated."""
+    real = S.sampling_records(COUNTRY)
+    first = ll.Country(COUNTRY).waves[0]
+    assert first in real and len(real) > 1, "the stand-in needs a curated first wave to drop"
+    recs = {w: r for w, r in real.items() if w != first}
+    monkeypatch.setattr(S, "sampling_records", lambda c: recs if c == COUNTRY else {})
+    monkeypatch.setattr(C, "sampling_records", lambda c: recs if c == COUNTRY else {})
+    served["src"] = _sources(waves=[first])
+    roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=[first]))
+    hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=[first]))
+    assert roster.attrs["sampling_resolution"] == {COUNTRY: "exact"}
+    assert hc.attrs["sampling_resolution"] == {COUNTRY: "exact"}
+    assert _waves_named(hc.attrs, "sampling") == [first]
+    assert hc.attrs["sampling"] == roster.attrs["sampling"]
 
 
 def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
