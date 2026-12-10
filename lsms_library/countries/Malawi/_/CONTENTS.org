@@ -1,6 +1,48 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-09 -- sampling.yml: =v= across wave boundaries (GH #1136 FIX-2, GH #1577)
+
+=_/sampling.yml= now records a =panel:= block for every boundary, so Site C (=ClusterIdentityWarning=) speaks for Malawi.
+2013-14 is =panel= / =stable=; the other four boundaries are =redefined= and warn.
+
+The idiosyncrasy: =ea_id= has one format in every wave (district, TA, 3 digits), but the last three digits are not one kind of number.
+In 2004-05 they are the census EA number within the TA (110 values over 564 EAs, 1998 frame).
+In 2010-11 they are a serial 1-768, each once.
+In the IHS4, IHS5 and IHS6 cross-sections they are a serial from 100, increasing in geographic order (IHS4 100-878 over 779 EAs, IHS5 100-816 over 717, IHS6 100-913 over 806 with 794 distinct).
+The IHS5 BID says so for IHS5: "the last three digits of IHS5 ea_id have been replaced with a randomly generated three digit code" (p. 34, footnote 6).
+IHPS EAs keep the IHS3 baseline =ea_id= for every household, movers included (IHPS 2016 BID pp. 28-29), so movers are invisible to a =v= comparison.
+So "EA(3)" in "Cluster (PSU)" below is an EA *number* only in 2004-05.
+
+Measured through =sample()= and =cluster_features()= on a cold private build of =2925e0d50= (linked = same walked =i= in both waves):
+
+| boundary           | linked households keeping =v= | shared ids | shared ids with no linked household  |
+|--------------------+-------------------------------+------------+--------------------------------------|
+| 2004-05 -> 2010-11 | 0 linked                      |          3 | 3 (2004-05 serves no coordinates)    |
+| 2010-11 -> 2013-14 | 3,104 of 3,104                |        204 | 0                                    |
+| 2013-14 -> 2016-17 | 1,908 of 1,908                |        103 | 1 (10404186, 17.5 km)                |
+| 2016-17 -> 2019-20 | 2,371 of 2,372                |        141 | 39 IHS4 vs IHS5, 10101100-10401174   |
+| 2019-20 -> 2024-25 | 1,338 of 1,338                |        102 | 51 IHS5 vs IHS6, the same block      |
+
+Every linked IHPS EA serves identical coordinates on both sides (0 km); 2024-25 serves no coordinates.
+The 39 IHS4/IHS5 ids: of the 37 with coordinates on both sides, 16 of 32 rural pairs are more than 10 km apart and 2 more than 20 km; 1 of 5 urban pairs is more than 4 km apart.
+The one 2016-17 -> 2019-20 panel household that changes =v= is =312011040112= (IHPS EA 31201104 -> 31441389), against the baseline-EA rule.
+
+*This qualifies the reading below that IHS4 "draws 5 more IHS3 EAs again" and IHS5 "draws 2"* ("Sampling universe, exclusions and sub-samples", GH #1260 entry).
+Those shared ids end in serials of two different sample lists, so a shared id is a coincidence within one TA, not evidence of a re-draw.
+Their distances (IHS3 vs IHS4 3.2-29.9 km, 4 of 6 more than 10 km) exceed what two displacements of one rural point usually give.
+That answers the entry's own "/Not investigated/: 29.9 km".
+The entry and =test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fix= are left as they are; the coordinates they pin are unchanged.
+Not verified: whether EA =30305580=, in both halves of 2016-17 with fixes 4.1 km apart, is one EA or an IHPS EA and an IHS4 serial that coincide.
+
+Found, not fixed: 9 IHS5 cross-section EAs (144 rows of =householdgeovariables_ihs5.dta=) record =ea_lat_mod= and =ea_lon_mod= as 0, and =cluster_features= serves them at (0, 0).
+The IHS5 BID (p. 35) says coordinates are suppressed in some remote locations; it does not say that 0 is the code.
+
+=served_strata= is not recorded for any wave.
+2010-11 onward serve the recorded district, which =sampling.py= leaves unrecorded until that case is ruled on.
+2004-05 serves its own =strata= through the =district= table, which renames 3 of its 30 labels (="Blantyre, non-city"= -> =Blantyre=, likewise Lilongwe and Zomba), so it is not declared bare.
+The design strata differ by component: IHS2, IHS3 and IHS4 use the 4 cities plus rural districts (DDI 2307, 1003, 2936); IHPS uses region x urban/rural (the 2013-14 cover's unserved =stratum=; IHPS 2024 BID Table 3.1); IHS6 uses 32 districts (IHPS 2024 BID p. 14).
+
 * 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
 
 The D, G and H producer keeps the whole IHS6 interview for the shared refresh households and retains distinct IHPS interviews by their current =y5_hhid=.
