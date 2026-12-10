@@ -5482,6 +5482,8 @@ in this release; closing them needs producer correspondence, not more search.
 *2015-16 =shocks= had the same hole (GH #1434, 2026-11-04).*  =shocks.py= reaches
 the sample's =HHID= and its interview month through =gsec1.hh=, and an inner merge
 deleted the 2 valid shock rows (of 1,023) of 2 households only =AGSEC1= records.
+[GH #1917, 2026-12-09: 1,059 rows now, with the 36 Yes rows that record no
+year; all 36 resolve to a =sample()= household.]
 They now use =AGSEC1='s =hh -> HHID= pair and its own date, on the housing rules
 above; 0 valid rows are in neither cover, so the 51 keys above carry no shock.
 =interview= is labelled "Hh with food consumption", and =nonresp= is "Interview result" on
@@ -6046,6 +6048,8 @@ wave's parse report so the diagnostics are available on warm reads.
 Only the =h16q02a= operand in 2013-14 =shocks= uses this calendar audit.
 The old full-month =%B= admission remains in place, and the parser audits the resulting month number, not the reported year.
 The inner =HHID= join to this wave's =GSEC1= cover and the signed =Onset= in elapsed months are unchanged.
+[GH #1917, 2026-12-09: for the dated rows.  The 10 Yes rows with no =h16q2y= are appended
+after that join with =Year= / =Onset= NA; the month 6 of them record is neither audited nor served.]
 A blank month on either side leaves =Onset= blank and does not erase the separately reported =Year=.
 The first-of-month anchors stay internal and do not yield a date, imputation, or =Derivation= in =shocks=.
 The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
@@ -6632,6 +6636,9 @@ The uppercase =HHID= join uses the cover's =h1bq2c= year and =h1bq2b=
 month, removing missing assembled dates before joining.
 The admitted numeric month alone is audited. The cover day, inferred
 Year, signed Onset, Duration and public schema are unchanged.
+[GH #1917, 2026-12-09: the 6 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA, and add =Experienced=; this audit
+does not see them.]
 
 * 2026-12-07 -- 2010-11 inferred shock year (GH #1045)
 
@@ -6645,6 +6652,9 @@ An invented 13-month case can yield =Onset= of -1, and an exactly-12-month
 case can yield 11. This does not establish a native duration above 12.
 Source-free characterization does not change the year heuristic or serve
 a day, new public field, or audit report.
+[GH #1917, 2026-12-09: the 16 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA; they never reach =shock_yr=, which
+would infer a year from the duration alone.]
 
 The separately scoped internal-month step audits the admitted numeric
 =h16q02a= month before the cover merge.
@@ -6668,6 +6678,8 @@ The report belongs to 2011-12 =shocks=; the separate public =interview_date=
 producer and the inferred =Year=, signed =Onset= and recorded =Duration=
 are unchanged.
 The internal month anchors do not create a public day, date, or derivation.
+[GH #1917, 2026-12-09: the 13 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA, so neither refusal above sees them.]
 
 * 2026-12-09 -- =shocks= rows are the shocks the household REPORTED (GH #1917)
 
@@ -6692,8 +6704,9 @@ timing / No yet dated): 2005-06 3,650 / 3,644 / 7 / 1; 2009-10 2,673 / 2,667 /
 6 / 0; 2010-11 1,557 / 1,544 / 16 / 3; 2011-12 1,299 / 1,288 / 13 / 2; 2013-14
 1,581 / 1,572 / 10 / 1; 2015-16 1,059 / 1,023 / 36 / 0; 2018-19 1,475 / 1,475 /
 0 / 0; 2019-20 1,252 / 1,252 / 0 / 0.  So 88 reported shocks were missing, 36
-of them with no other follow-up recorded either (all 36 of 2015-16's have a
-month, duration, effects and coping, but no year).
+of them with no other follow-up recorded either (each of 2015-16's 36 records
+=h16q02a=, =h16q02b=, all four =h16q3*= effects and all three =h16q4*= coping
+slots, and no year).
 
 *The rule now* (=_/uganda_shocks.py=, loaded by path by all eight wave
 scripts): a row is served when the occurrence answer is Yes, or when the timing
@@ -6707,14 +6720,19 @@ the duration alone when the month is blank (its =>12= and ===12= branches) and
 the interview cover is needed only for =Year= / =Onset=; 2013-14, 2018-19 and
 2019-20 append the same way, so an untimed row needs no cover; 2005-06 (no
 cover) and 2015-16 (its =hh -> HHID= bridge keeps an unresolved key) widen the
-filter instead.  A No with no timing field is not a row even where it carries
-another answer (2010-11 1, 2011-12 1, 2013-14 2): never served, and no ruling
+filter instead.  So 2015-16's GH #1045 month audit now also counts the 36
+months of its untimed rows (=n= 1,023 -> 1,059, all parsed; =Onset= stays NA
+without a year); every other wave's audit is unchanged, and 2013-14's does not
+see the 6 months its untimed rows record.  A No with no timing field is not
+a row even where it carries another answer (2010-11 1, 2011-12 1, 2013-14 2): never served, and no ruling
 covers it.
 
 Measured cold, base =2925e0d50= against this change, in separate private data
 roots: =shocks()= 14,459 -> 14,547 rows (+7, +6, +16, +13, +10, +36, 0, 0 by
 wave); every base row is served with identical values in every base column;
-the 88 new rows all carry =Experienced=True= and NA =Year= / =Onset=.  The
+the 88 new rows all carry =Experienced=True= and NA =Year= / =Onset=.  A root
+warmed by base and then read by this change serves the identical frame: the
+moved hashes rebuild it, and no base wave parquet is served.  The
 read-time coping counts move with them (the GH #1562 and #1734 bullets above
 carry the new figures).
 
@@ -6726,10 +6744,11 @@ whose year is recorded as =1=.
 
 *=AffectedIncome= in 2018-19 and 2019-20 is =s10q03a=, and that is right.*
 Both released =GSEC16= files name the income-effect column =s10q03a=, beside
-=s16q03b/c/d=; there is no =s16q03a=.  Its null count equals its siblings'
-(22,627 / 22,626 / 22,625 / 22,626 in 2018-19; 19,668 for all four in
-2019-20), so it is the Q3a answer under a mislabelled name, not another
-section's question.
+=s16q03b/c/d=; there is no =s16q03a=.  It holds Yes/No like its siblings and
+is recorded on 1,473 rows in 2018-19 (its siblings 1,474, 1,475 and 1,474;
+1,475 rows answer Yes) and on 1,252 in 2019-20 (all four equal, the 1,252
+Yes rows), so it reads as the Q3a answer under a mislabelled name, not another
+section's question.  Its Stata variable label was not read.
 
 Cost: the eight wave scripts and the new =_/uganda_shocks.py= are build inputs,
 so every Uganda L2-wave and L2-country hash moves (a full Uganda re-warm); no
