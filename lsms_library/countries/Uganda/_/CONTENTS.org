@@ -6554,7 +6554,8 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   with it in a later slot.
 - *Except as the FIRST and only answer* (ruling 2026-11-13, "Coping follow-ups", "Did nothing when
   alone"): code 40 in =HowCoped0= with nothing else recorded (later slots empty or 40) is the
-  household's "did nothing", 55 / 41 rows.  It is served as Uganda's own "did nothing" label, "Did
+  household's "did nothing", 55 / 41 rows (56 / 46 since GH #1917 served the Yes rows with no
+  reported year; code-40 cells 1,035 / 1,065 -> 1,046 / 1,128).  It is served as Uganda's own "did nothing" label, "Did
   nothing" (2018-19's), in =HowCoped0= AND in the set, so position and set agree as for every other lone
   "did nothing" answer; =HowCoped1/2= are NA.  The parquet keeps "Nothing else".  First and followed by a
   strategy (3 / 3 rows) it stays a filler: =HowCoped0= NA, a recorded gap.  A slot-aware class in
@@ -6571,7 +6572,8 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   improved technology) into "Changed cropping practices (crop choices or
   technology)".  The source distinguishes all four (DDI =H16q7a=, held value
   labels).  On development =47df62d49= the four codes fill 82, 184, 296 and 56
-  ranked cells of the 3,644 served 2005-06 rows; four rows carry both 13 and 14,
+  ranked cells of the 3,644 served 2005-06 rows (82, 185, 297 and 56 of 3,651
+  since GH #1917; codes 4 and 15 unchanged at 20 and 545); four rows carry both 13 and 14,
   none both 7 and 8, so splitting would give four coping sets a distinct
   strategy (the 14 rows of audit F6 is the historical count).  A private
   four-label overlay was measured and not adopted: it changes 618 ranked cells
@@ -6589,7 +6591,9 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
 * 2026-12-07 -- 2018-19 shock month admission (GH #1045)
 
 The stock shock producer admits a nonmissing =s16q02y= and excludes numeric
-year =1=. Its correction =replace(20018, 2018)= executes on the entire
+year =1=.  [GH #1917, 2026-12-09: the Yes rows with no =s16q02y= are now
+appended with =Year= / =Onset= NA (none in the held release); the dated rows,
+the year-1 exclusion and the inner cover merge are unchanged.] Its correction =replace(20018, 2018)= executes on the entire
 shock frame, not only on the year column.
 An invented nonyear numeric sentinel pins that behavior without claiming
 that such a value occurs outside the year field in the survey.
@@ -6607,6 +6611,8 @@ lowercase =hhid=, not the agricultural bridge or the day-precision
 =interview_date= table.
 The native producer keeps a recorded shock year, signed month offset and
 unmodified duration (including recorded zero).
+[GH #1917, 2026-12-09: this is about the dated rows; a Yes row with no
+=s16q02y= is appended without the cover (none in the held release).]
 A missing month on an unmatched shock contributes no row; a matched blank
 endpoint still refuses at the old month-difference step, rather than serving
 an imputed month, a new null Onset, or a different subset.
@@ -6662,3 +6668,69 @@ The report belongs to 2011-12 =shocks=; the separate public =interview_date=
 producer and the inferred =Year=, signed =Onset= and recorded =Duration=
 are unchanged.
 The internal month anchors do not create a public day, date, or derivation.
+
+* 2026-12-09 -- =shocks= rows are the shocks the household REPORTED (GH #1917)
+
+*The idiosyncrasy.*  Section 16 screens every listed shock type for occurrence
+and routes No to the next type; the follow-ups are put to every Yes, and no
+shock is ranked (the 1st/2nd/3rd order is of COPING answers within one shock,
+GH #1562 above).  The occurrence answer, the timing field and its precision
+change by wave:
+
+| wave | occurrence | timing (old row filter) | Year |
+|---+---+---+---|
+| 2005-06 | =h16q3= (=yes=/=no=, five years) | =h16q5= year of the most serious episode | reported |
+| 2009-10, 2010-11, 2011-12 | =h16q01= | =h16q02a= month (no year asked) | inferred by =shock_yr= |
+| 2013-14, 2015-16 | =h16q01= | =h16q2y= year | reported |
+| 2018-19 | =s16q01= (=yes=/=No=) | =s16q02y= year | reported |
+| 2019-20 | =s16q01= (twelve months) | =s16q02y= year | reported |
+
+Every wave script used to keep a row only when that timing field was recorded,
+never reading the occurrence answer, so a Yes with the field blank was dropped
+without a trace.  Measured on the held releases (Yes / dated / Yes with no
+timing / No yet dated): 2005-06 3,650 / 3,644 / 7 / 1; 2009-10 2,673 / 2,667 /
+6 / 0; 2010-11 1,557 / 1,544 / 16 / 3; 2011-12 1,299 / 1,288 / 13 / 2; 2013-14
+1,581 / 1,572 / 10 / 1; 2015-16 1,059 / 1,023 / 36 / 0; 2018-19 1,475 / 1,475 /
+0 / 0; 2019-20 1,252 / 1,252 / 0 / 0.  So 88 reported shocks were missing, 36
+of them with no other follow-up recorded either (all 36 of 2015-16's have a
+month, duration, effects and coping, but no year).
+
+*The rule now* (=_/uganda_shocks.py=, loaded by path by all eight wave
+scripts): a row is served when the occurrence answer is Yes, or when the timing
+field is recorded whatever the answer says.  =Experienced= is the answer as
+recorded (canonical optional column, as in Tanzania and Malawi since GH #1834),
+so the 7 dated No rows -- served before -- are kept with =Experienced=False=.
+A Yes with no timing field is served with =Year= and =Onset= NA and its other
+answers as recorded.  In 2009-10 to 2011-12 it is appended after the stock
+path rather than threaded through it, because =shock_yr= returns a year from
+the duration alone when the month is blank (its =>12= and ===12= branches) and
+the interview cover is needed only for =Year= / =Onset=; 2013-14, 2018-19 and
+2019-20 append the same way, so an untimed row needs no cover; 2005-06 (no
+cover) and 2015-16 (its =hh -> HHID= bridge keeps an unresolved key) widen the
+filter instead.  A No with no timing field is not a row even where it carries
+another answer (2010-11 1, 2011-12 1, 2013-14 2): never served, and no ruling
+covers it.
+
+Measured cold, base =2925e0d50= against this change, in separate private data
+roots: =shocks()= 14,459 -> 14,547 rows (+7, +6, +16, +13, +10, +36, 0, 0 by
+wave); every base row is served with identical values in every base column;
+the 88 new rows all carry =Experienced=True= and NA =Year= / =Onset=.  The
+read-time coping counts move with them (the GH #1562 and #1734 bullets above
+carry the new figures).
+
+*Not fixed here, a different loss* (stock behaviour, entries above): 6 Yes
+rows are still not served -- 2010-11 drops 3 dated rows of households whose
+cover has no interview month (the producer removes undated covers before its
+inner join), 2018-19 drops 2 rows of households absent from =GSEC1= and 1 row
+whose year is recorded as =1=.
+
+*=AffectedIncome= in 2018-19 and 2019-20 is =s10q03a=, and that is right.*
+Both released =GSEC16= files name the income-effect column =s10q03a=, beside
+=s16q03b/c/d=; there is no =s16q03a=.  Its null count equals its siblings'
+(22,627 / 22,626 / 22,625 / 22,626 in 2018-19; 19,668 for all four in
+2019-20), so it is the Q3a answer under a mislabelled name, not another
+section's question.
+
+Cost: the eight wave scripts and the new =_/uganda_shocks.py= are build inputs,
+so every Uganda L2-wave and L2-country hash moves (a full Uganda re-warm); no
+other country's.  Tests: =tests/test_gh1917_uganda_shocks_occurrence.py=.

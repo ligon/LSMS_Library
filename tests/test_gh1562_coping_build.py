@@ -410,12 +410,15 @@ def test_a_post_harvest_assets_request_is_empty_with_its_columns(wave):
 
 @pytest.mark.requires_s3
 def test_uganda_lone_nothing_else_is_served_as_did_nothing():
-    """55 / 41 rows: code 40 first and alone is {Did nothing}, position and set."""
+    """56 / 46 rows: code 40 first and alone is {Did nothing}, position and set.
+
+    55 / 41 until GH #1917 served the Yes rows with no reported year (10 in
+    2013-14, 36 in 2015-16); 1 and 5 of them answer code 40 alone."""
     import lsms_library as ll
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         df = ll.Country('Uganda').shocks().reset_index()
-    for wave, n in (('2013-14', 55), ('2015-16', 41)):
+    for wave, n in (('2013-14', 56), ('2015-16', 46)):
         g = df[df['t'] == wave]
         lone = g[(g['HowCoped0'] == 'Did nothing')]
         assert len(lone) == n, (wave, len(lone))

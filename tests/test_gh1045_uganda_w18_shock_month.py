@@ -84,6 +84,7 @@ def test_w18_preserves_stock_replacement_and_exact_typed_output(monkeypatch):
         "HowCoped1": pd.Categorical(["Did nothing"] * 4),
         "HowCoped2": pd.Categorical.from_codes(
             [-1] * 4, categories=pd.Index([], dtype="object")),
+        "Experienced": pd.array([False] * 4, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
     report, = options["datetime_audit"]

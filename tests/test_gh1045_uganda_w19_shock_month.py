@@ -93,6 +93,7 @@ def test_w19_preserves_signed_offsets_exact_rows_and_output_dtypes(monkeypatch):
         "HowCoped1": pd.Categorical(["Did nothing"] * 5),
         "HowCoped2": pd.Categorical.from_codes(
             [-1] * 5, categories=pd.Index([], dtype="object")),
+        "Experienced": pd.array([False] * 5, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
     report, = options["datetime_audit"]

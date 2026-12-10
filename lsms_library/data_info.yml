@@ -918,9 +918,17 @@ Columns:
         went on to ask that shock's follow-ups; on a row whose follow-ups were
         not asked this flag is the row's content, so _finalize_result's
         all-null drop (unchanged) keeps it.  Sources: the occurrence question
-        in Tanzania (hr_01 / hh_r01) and Malawi (hh_u01; 2004-05 ab01);
-        Guatemala 2000's RESUMEN flag, plus the detail-module shocks RESUMEN
-        does not flag (True by construction, its own note).
+        in Tanzania (hr_01 / hh_r01), Malawi (hh_u01; 2004-05 ab01) and
+        Uganda (2005-06 h16q3, 2009-10 to 2015-16 h16q01, 2018-19 / 2019-20
+        s16q01; GH1917); Guatemala 2000's RESUMEN flag, plus the detail-module
+        shocks RESUMEN does not flag (True by construction, its own note).
+        Uganda rule (no shock is ranked there, so no Rank): a row is served
+        when the answer is Yes, or when the wave's timing field (the reported
+        year, or the month where no year is asked) is recorded whatever the
+        answer says, so the rows answered No yet dated are False (2005-06 1,
+        2010-11 3, 2011-12 2, 2013-14 1).  A Yes with no timing field has Year
+        and Onset NA.  A No with no timing field is not a row, even where it
+        carries another answer (4 rows).
         Tanzania and Malawi rule: a row is served when the occurrence answer is
         Yes, or when the release carries an answer asked only of experienced
         shocks (a Rank, an Affected* or a HowCoped* answer) whatever the
@@ -932,7 +940,8 @@ Columns:
         Recall differs by wave, so row counts are not comparable across waves:
         Tanzania five years (R1-R3), two years (R4, 2019-20, 2020-21); Malawi
         five years (2004-05), twelve months (2010-11, 2013-14, 2016-17), three
-        years by the export labels (2019-20, 2024-25; the IHS6 form says five).
+        years by the export labels (2019-20, 2024-25; the IHS6 form says five);
+        Uganda five years (2005-06 form) and twelve months (2019-20 form).
     Rank:
       type: int
       optional: true

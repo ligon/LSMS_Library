@@ -22,8 +22,11 @@ def _isolate_reports(monkeypatch):
 def _run(monkeypatch, rows, cover_rows, written):
     shock = pd.DataFrame(rows, columns=["HHID", "h16q00", "h16q02a", "h16q02b"])
     shock["h16q02a"] = shock["h16q02a"].astype("category")
+    # Invented occurrence answer No (GH #1917): the stock month gate alone
+    # decides these rows; the appended Yes-without-month rows are pinned in
+    # tests/test_gh1917_uganda_shocks_occurrence.py.
     shock = shock.assign(
-        h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
+        h16q01="No", h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
         h16q4a="Used savings", h16q4b="Other (specify)", h16q4c=None,
     )
     cover = pd.DataFrame(cover_rows, columns=["HHID", "h1bq2c", "h1bq2b"])
@@ -83,6 +86,7 @@ def test_w09_prefix_and_duration_branches_preserve_exact_typed_output(monkeypatc
         "HowCoped1": pd.Categorical(["Other (specify)"] * n),
         "HowCoped2": pd.Categorical.from_codes(
             [-1] * n, categories=pd.Index([], dtype="object")),
+        "Experienced": pd.array([False] * n, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
 
