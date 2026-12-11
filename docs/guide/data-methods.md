@@ -111,7 +111,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -223,7 +227,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -360,7 +368,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -428,7 +440,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

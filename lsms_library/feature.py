@@ -52,6 +52,7 @@ from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
 from .coordinates import merge_attrs as _coordinates_merge_attrs
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
+from .country import merge_label_ambiguity_reports as _labels_ambiguity_merge_reports
 # The generated Country method's table-gated / value refusals (GH #1911).  Read
 # from the module, never through `ll.Country`, which tests replace with fakes.
 from .country import _check_table_kwargs
@@ -198,6 +199,15 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         (_COORDINATES_ATTRS_KEY,),
         _merge_into(_COORDINATES_ATTRS_KEY, _coordinates_merge_attrs),
     ),
+    # GH #787 item 1 / #926 (ruling R15 (a)): the `labels=X` ambiguity
+    # report, the pass-through report's twin -- flat on the Country frame
+    # (`country._audit_label_ambiguity`), keyed by country at capture.
+    _AttrsCarrier(
+        "labels_ambiguous",
+        ("labels_ambiguous",),
+        _merge_into("labels_ambiguous", _labels_ambiguity_merge_reports),
+        per_country=True,
+    ),
 )
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
@@ -235,7 +245,8 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     recounted from the slice's ``Derivation`` column.
 
     NOT recomputed, and still describing the WHOLE unconverted read rather
-    than the slice: ``labels_unmatched`` (GH #787), and the ``kg_factor_*``
+    than the slice: ``labels_unmatched`` and ``labels_ambiguous`` (GH #787),
+    and the ``kg_factor_*``
     records ``food_quantities(units='kgs')`` / ``food_prices`` write
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
     ``kg_factor_wave_spread``, ``kg_factor_declared_none``; GH #850 / #1042;
