@@ -5797,7 +5797,9 @@ maize 440 / 0.46M, millet 221 / 0.41M, cassava 220 / 0.31M.  All 3,148 lines
 join one served =crop_production= row, each served =none= today, with
 =Quantity= equal to Q6.  Filling =Quantity_kg= on them would take 2011Q1
 =harvest_kg= from 5,035,160 to 10,318,671 kg, and lines with a kilogram from
-6,696 to 9,844 of 9,952.  No other wave and no other line would move.
+6,696 to 9,844 of 9,952.  No other wave and no other line would move.  (The
+#1035 residual's "4.89M kg" for 2011Q1 is now 5.04M, and its "3,092 served
+rows ... =none=" are now the 3,148 eligible lines, all still =none=.)
 
 /Is the card weight right for a count of containers?/  The valuation test
 is =sa3q18= / (Q6 x rate) over the crop's median =sa3q18= / Q6 on its own kg
@@ -5811,9 +5813,11 @@ harvests may be valued lower per kg.
 | within 2x | 59% | 56% |
 | kg at the rate / valuation-implied kg | 5.03M / 2.15M (0.43) | 8.69M / 3.46M (0.40) |
 
-Same-unit sales agree with the card at a median of 0.99 (1,109 lines).  The
-food side's median, under the same kind of test, is 0.032 (#1035 above).  So
-the crop side does not show the food side's 31x error.  Its disagreement is a
+Main-buyer sales recorded in the same container code, priced per kg at the
+card weight, sit at a median of 0.99 of the crop's price on its kilogram sales
+(1,109 lines).  The food side's median, under the same kind of test, is 0.032
+(#1035 above).  So the crop side does not show the food side's 31x error that
+the #1035 residual warns of.  Its disagreement is a
 unit-level spread: kg-weighted, small baskets 1.06 and 100 kg sacks 0.53, but
 50 kg sacks 0.19, yam tubers 0.09-0.48, and the largest wheelbarrows and
 baskets 0.04.  Three lines hold 820,000 kg (15.5% of the total): 6,000 and
