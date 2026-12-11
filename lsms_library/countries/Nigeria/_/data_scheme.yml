@@ -110,7 +110,15 @@ Data Scheme:
     # quarter (2011Q1, 2013Q1, 2016Q1, 2019Q1) whose file it is; it used to be
     # served under both quarters.  W1-W3 rank four strategies (HowCoped0..3);
     # W4 is "select all that apply", so it serves HowCopedSet and NA positions.
+    # W5 (2024Q1, post-harvest Section 12; GH #1917) ranks four, as W1-W3 do.
     # See CONTENTS.org, "shocks".
+    #
+    # GH #1917 (ruling 2026-12-10): one row per EXPERIENCED shock.  A row is
+    # served when the occurrence screen is Yes or any follow-up asked only of
+    # experienced shocks is recorded; Experienced is the screen as recorded
+    # (False on the two W3 rows answered NO yet followed up).  The rows the
+    # all-null drop used to delete (W1 226, W2 110) are served with Experienced
+    # True and no coping.  The rule: nigeria_shocks.py.
     index: (t, i, Shock)
     HowCoped0: str
     HowCoped1: str
@@ -119,6 +127,26 @@ Data Scheme:
       type: str
       optional: true
     HowCopedSet: str
+    Experienced: bool
+    # The severity rank, 1 = most severe (W2-W4 s15aq4).  Optional: W5 asks no
+    # rank, and W1's rank is withheld (three export columns that disagree).
+    Rank:
+      type: int
+      optional: true
+    # The reported calendar year of the MOST RECENT occurrence, W5 only
+    # (s12q3).  W1-W4 record a multi-valued year grid, served nowhere pending
+    # a ruling; no wave asks a month.
+    Year:
+      type: int
+      optional: true
+    # W5 only (s12q4a / s12q4b): did the most recent shock decrease income /
+    # assets.  W1-W4 ask no effect question beyond who was affected.
+    AffectedIncome:
+      type: bool
+      optional: true
+    AffectedAssets:
+      type: bool
+      optional: true
 
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s axis carries acquisition

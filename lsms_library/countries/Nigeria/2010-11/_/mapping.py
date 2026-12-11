@@ -174,6 +174,18 @@ def assets(df):
     return out.drop(columns=ASSET_UNIT)
 
 
+def shocks(df):
+    """W1 shocks: one row per experienced shock (GH #1917).
+
+    The occurrence rule lives in ``Nigeria/_/nigeria_shocks.py`` (on sys.path
+    above); it is imported here, not at module level, so that it does not
+    become a W1 formatting function.  W1 serves no ``Rank`` (the three export
+    columns disagree; see ``data_info.yml``).
+    """
+    from nigeria_shocks import experienced_shocks
+    return experienced_shocks(df, '2010-11')
+
+
 def inputs_food_acquired_w1_card_weight(wave='2010-11'):
     """The registry `inputs` callable: raw sect10b_harvestw1 answers.
 

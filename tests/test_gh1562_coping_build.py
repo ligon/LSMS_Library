@@ -265,6 +265,8 @@ def test_derivation_is_declared_under_shocks():
 
 NIGERIA = {'2010-11': ('2010Q3', '2011Q1'), '2012-13': ('2012Q3', '2013Q1'),
            '2015-16': ('2015Q3', '2016Q1'), '2018-19': ('2018Q3', '2019Q1')}
+#: GH #1917 wired W5's post-harvest Section 12 the same way (no assets block).
+NIGERIA_SHOCKS = {**NIGERIA, '2023-24': ('2023Q3', '2024Q1')}
 
 
 def _pinned(block):
@@ -274,10 +276,10 @@ def _pinned(block):
     return [next(iter(f.values()))['t'] for f in files]
 
 
-@pytest.mark.parametrize('wave', NIGERIA)
+@pytest.mark.parametrize('wave', NIGERIA_SHOCKS)
 def test_nigeria_shocks_is_served_once_under_the_post_harvest_quarter(wave):
     info = load_yaml(ROOT / 'Nigeria' / wave / '_' / 'data_info.yml')
-    pp, ph = NIGERIA[wave]
+    pp, ph = NIGERIA_SHOCKS[wave]
     assert _pinned(info['shocks']) == [ph]
     assert 't' in info['shocks']['idxvars']
     # the same shape as the individual_education pin it follows (that block may
@@ -307,12 +309,18 @@ def test_nigeria_w4_fills_the_set_only():
     assert not [k for k in myvars if k.startswith('HowCoped')]
     assert [myvars[f'Cope{k}'] for k in range(1, 5)] == [f's15aq7_{k}' for k in range(1, 5)]
     module = _module('Nigeria', '2018-19')
+    # GH #1917: the hook now also applies the occurrence rule, so the frame
+    # carries the screen (s15aq1 -> Experienced; every row a Yes here, so the
+    # third, with no coping answer, is kept) and the output gains Rank.
     frame = pd.DataFrame({'Cope1': pd.Categorical(['21. DID NOTHING', '16. RELIED ON SAVINGS', np.nan]),
                           'Cope2': [np.nan, '1. SALE OF LIVESTOCK', np.nan],
                           'Cope3': [np.nan, '16. RELIED ON SAVINGS', np.nan],
-                          'Cope4': [np.nan, '12. DELAYED PAYMENT OBLIGATIONS', np.nan]})
+                          'Cope4': [np.nan, '12. DELAYED PAYMENT OBLIGATIONS', np.nan],
+                          'Experienced': ['1. YES'] * 3})
     out = module.shocks(frame)
-    assert list(out.columns) == ['HowCoped0', 'HowCoped1', 'HowCoped2', COPING_SET_COLUMN]
+    assert list(out.columns) == ['Experienced', 'HowCoped0', 'HowCoped1', 'HowCoped2',
+                                 COPING_SET_COLUMN, 'Rank']
+    assert out['Experienced'].tolist() == [True, True, True] and out['Rank'].isna().all()
     assert out[['HowCoped0', 'HowCoped1', 'HowCoped2']].isna().all().all()
     assert out[COPING_SET_COLUMN].tolist() == [
         '21. DID NOTHING',

@@ -43,6 +43,17 @@ shocks:
         Cope2: s15aq7_2
         Cope3: s15aq7_3
         Cope4: s15aq7_4
+        # GH #1917: one row per experienced shock; see 2010-11/_/data_info.yml.
+        # Every one of the 3,870 '1. YES' rows has a coping answer, so no row is
+        # added; the screen and rank (S15AQ4) are new columns.  The year grid
+        # s15aq3a..c (2017..2019) is multi-valued: membership evidence only.
+        Experienced: s15aq1
+        Rank: s15aq4
+        _fu_count: s15aq2
+        _fu_year_2017: s15aq3a
+        _fu_year_2018: s15aq3b
+        _fu_year_2019: s15aq3c
+        _fu_other: s15aq7_os
 
 individual_education:
     # GH #171: highest education level completed per household member.
