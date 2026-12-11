@@ -2752,6 +2752,36 @@ def _report_sect12_harvest(t, lines):
     return tally
 
 
+def _sect12_q3_row_sale(row):
+    """The sale columns of the ``served`` §12 Q3 harvest rows (GH #1570; ruling
+    @ligon 2026-12-11, R31(iv) (a): "the recorded Q6 = No part-A rows are served
+    as 0 sold").
+
+    The convention a §9 row that §12 fills already follows
+    (:func:`_attach_sect12_sales`), applied unchanged: ``Quantity_sold`` /
+    ``Value_sold`` are :func:`derive_sect12_sale` of Q6-Q8 (``row`` carries them
+    from :func:`_sect12_harvest_lines`) -- the identity, and Q6 = No with Q7 and Q8
+    blank is a sale of 0; ``Unit_sold`` is the row's ``u`` ('Kg', W1 Q7's unit by
+    the instrument) where the quantity sold is positive, as on every row of the
+    table; and a row whose sale columns this fills is stamped
+    :data:`SECT12_SALE_DERIVATION` beside :data:`SECT12_HARVEST_DERIVATION`
+    (``derivations.MULTI_SEP``).  A line with Q6 blank, or Yes with Q7/Q8 blank,
+    has nothing to fill: NA, and only the harvest key.  A served line is never a
+    sale (its class says so), so every filled value is 0.
+    """
+    from lsms_library.derivations import union_keys
+    q = row['Quantity_sold'].astype('Float64')
+    v = row['Value_sold'].astype('Float64')
+    filled = (q.notna() | v.notna()).to_numpy()
+    unit = pd.Series('Kg', index=row.index, dtype='string').where(
+        q.gt(0).fillna(False).to_numpy(), pd.NA)
+    both = union_keys((SECT12_HARVEST_DERIVATION, SECT12_SALE_DERIVATION))
+    stamp = pd.array([both if on else SECT12_HARVEST_DERIVATION for on in filled],
+                     dtype='string')
+    return pd.DataFrame({'Quantity_sold': q.values, 'Value_sold': v.values,
+                         'Unit_sold': unit.values, 'Derivation': stamp}, index=row.index)
+
+
 def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=None,
                          intercrop_flags=None):
     """The ``served`` lines of :func:`_sect12_harvest_lines` as ``crop_production`` rows.
@@ -2762,12 +2792,14 @@ def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=No
     join a §9 row uses (``planting_months``, the build's own frame), ``intercropped``
     from the same §3 join (``intercrop_flags``), ``perennial`` from the code, no
     ``harvest_month`` (Q2's end month is the production period's, not a harvest
-    date) and no sale (Q6-Q8 stay in ``derivation_inputs``).
+    date), and the sale of :func:`_sect12_q3_row_sale` (Q6-Q8 as a §9 row §12
+    fills reads them: a recorded Q6 = No is a sale of 0).
     """
     row = lines[lines['class'] == 'served']
     code = row['_code'].astype('Int64')
     labels = row['j'].astype('string')
     na = lambda dtype: pd.Series(pd.NA, index=row.index, dtype=dtype).values
+    sale = _sect12_q3_row_sale(row)
     out = pd.DataFrame({
         't': t, 'i': row['_hh'].astype(str).values,
         'plot_id': row['plot_id'].astype(str).values,
@@ -2780,9 +2812,9 @@ def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=No
         'u': 'Kg',
         'harvest_month': na('Int64'),
         'perennial': code.map(lambda x: int(x) in perennial_codes).astype('boolean').values,
-        'Quantity_sold': na('Float64'), 'Value_sold': na('Float64'),
-        'Unit_sold': na('string'),
-        'Derivation': pd.array([SECT12_HARVEST_DERIVATION] * len(row), dtype='string'),
+        'Quantity_sold': sale['Quantity_sold'].values, 'Value_sold': sale['Value_sold'].values,
+        'Unit_sold': sale['Unit_sold'].values,
+        'Derivation': sale['Derivation'].values,
     })
     n0 = len(out)
     if planting_months is not None:

@@ -28,6 +28,15 @@ from lsms_library.paths import countries_root
 
 ROOT = countries_root() / "Ethiopia"
 KEY = "Ethiopia::crop_production::sect12-q3-harvest"
+SALE = "Ethiopia::crop_production::sect12-sale-period"
+#: A row whose harvest is Q3 and whose sale columns §12 filled carries both keys.
+BOTH = KEY + "+" + SALE
+
+
+def _keyed(frame, key=KEY):
+    """Rows whose ``Derivation`` names ``key`` (it may share the cell with another)."""
+    return frame[frame["Derivation"].astype("string").str.contains(key, regex=False)
+                 .fillna(False).to_numpy()]
 
 
 @pytest.fixture(scope="module")
@@ -173,8 +182,13 @@ def test_served_lines_become_field_rows_and_nothing_else_moves(eth):
     assert (flat["u"] == "Kg").all()
     assert sorted(flat["production_obs"]) == ["reported:s12:H1:72", "reported:s12:HZ:42"]
     assert sorted(flat["Quantity"].astype(float)) == [0.0, 30.0]
-    assert (flat["Derivation"] == KEY).all()
-    assert flat[["Quantity_sold", "Value_sold", "Unit_sold", "harvest_month"]].isna().all().all()
+    # Both lines record Q6 = No with Q7/Q8 blank: a sale of 0, read as a §9 row §12
+    # fills reads it, and stamped with §12's sale key beside the harvest key
+    # (ruling @ligon 2026-12-11, R31(iv) (a)).
+    assert (flat["Derivation"] == BOTH).all()
+    assert (flat["Quantity_sold"].astype(float) == 0).all()
+    assert (flat["Value_sold"].astype(float) == 0).all()
+    assert flat[["Unit_sold", "harvest_month"]].isna().all().all()
     # The §4 join a §9 row uses: H1's coffee field records code 5, HZ's banana code 4.
     want = eth._greg_month(pd.Series([5, 4])).astype("Int64").tolist()
     got = flat.set_index("production_obs").loc[["reported:s12:H1:72", "reported:s12:HZ:42"],
@@ -204,6 +218,18 @@ def test_no_planting_file_is_refused(eth):
     with pytest.raises(ValueError, match="§4 field"):
         eth.crop_production_for_wave("2011-12", _harvest(), None, _sale11(), COLMAP,
                                      sale12=_sale12())
+
+
+def test_the_row_sale_is_the_section_9_convention(eth):
+    """Q6 = No with Q7/Q8 blank is 0 sold, stamped with §12's sale key; a blank Q6 or
+    a Yes with nothing recorded fills nothing and keeps the harvest key alone."""
+    row = eth.derive_sect12_sale([2, NAN, 1], [NAN, NAN, NAN], [NAN, NAN, NAN])
+    got = eth._sect12_q3_row_sale(row)
+    assert got["Quantity_sold"].tolist()[0] == 0 and got["Value_sold"].tolist()[0] == 0
+    assert got[["Quantity_sold", "Value_sold"]].iloc[1:].isna().all().all()
+    assert got["Unit_sold"].isna().all()
+    assert got["Derivation"].tolist() == [BOTH, KEY, KEY]
+    assert eth.SECT12_SALE_DERIVATION == SALE
 
 
 def test_derive_is_the_identity(eth):
@@ -292,10 +318,16 @@ def w1():
 
 @pytest.mark.requires_s3
 def test_the_served_rows_are_the_served_lines(w1, real_lines):
-    stamped = w1[(w1["Derivation"] == KEY).fillna(False)].reset_index()
+    stamped = _keyed(w1).reset_index()
     assert len(stamped) == REAL["served"][0]
     assert (stamped["u"] == "Kg").all() and (stamped["plot_id"] != "Farm-level").all()
-    assert stamped[["Quantity_sold", "Value_sold"]].isna().all().all()
+    # R31(iv) (a): the 2,397 recorded Q6 = No lines are 0 sold, with §12's sale key;
+    # the other 21 (Q6 blank 17, Yes with Q7/Q8 blank 4) fill nothing.
+    zero = stamped["Derivation"] == BOTH
+    assert int(zero.sum()) == 2397 and (stamped.loc[~zero, "Derivation"] == KEY).all()
+    assert (stamped.loc[zero, ["Quantity_sold", "Value_sold"]].astype(float) == 0).all().all()
+    assert stamped.loc[~zero, ["Quantity_sold", "Value_sold"]].isna().all().all()
+    assert stamped["Unit_sold"].isna().all()
     served = real_lines[real_lines["class"] == "served"]
     want = set(zip("reported:s12:" + served["_holder"] + ":" + served["_code"].astype("string"),
                    served["plot_id"]))
@@ -310,7 +342,7 @@ def test_derivation_inputs_join_one_to_one(w1):
     assert list(raw.index.names) == ["t", "i", "j"]
     assert {"holder_id", "crop_code", "ph_s12q03", "ph_s12q06", "parcel_id", "field_id",
             "plot_id"} <= set(raw.columns)
-    served = w1[(w1["Derivation"] == KEY).fillna(False)].reset_index()
+    served = _keyed(w1).reset_index()
     m = served.merge(raw.reset_index(), on=["t", "i", "j", "plot_id"], how="outer",
                      indicator=True, validate="one_to_one")
     assert (m["_merge"] == "both").all(), m["_merge"].value_counts()

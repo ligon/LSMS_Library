@@ -278,7 +278,8 @@ def test_served_zero_sale_counts_per_wave(cp):
     falls are zeros of a crop on several lines, which no longer attach; 86,403
     -> 86,437 rows (37 lines back, 3 rows left empty)."""
     cp = cp[cp.index.get_level_values("plot_id") != "Farm-level"]  # GH #1457: a sale's own row has its own oracle
-    # GH #1570: a W1 §12 Q3 harvest row carries no sale and has its own oracle.
+    # GH #1570: a W1 §12 Q3 harvest row carries its own §12 line's sale (0 on a
+    # recorded No) and has its own oracle (test_ethiopia_crop_production_sect12_harvest).
     cp = cp[~cp.index.get_level_values("production_obs").str.startswith("reported:s12:")]
     t = cp.index.get_level_values("t")
     waves = sorted(set(t))

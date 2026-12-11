@@ -354,7 +354,8 @@ def test_rows_and_token_kind_per_wave(served, wave):
     field = g[g.index.get_level_values("plot_id") != "Farm-level"]
     s12 = field.index.get_level_values("production_obs").str.startswith("reported:s12:")
     assert int(s12.sum()) == S12_HARVEST_ROWS.get(wave, 0), (wave, int(s12.sum()))
-    assert (field.loc[s12, "Derivation"] == "Ethiopia::crop_production::sect12-q3-harvest").all()
+    assert field.loc[s12, "Derivation"].astype("string").str.contains(
+        "Ethiopia::crop_production::sect12-q3-harvest", regex=False).all()
     g = _s9_rows(g)
     assert len(g) == ROWS[wave], f"{wave}: {len(g)} rows"
     kinds = set(g.index.get_level_values("production_obs").str.rsplit(":", n=1).str[0])
@@ -386,6 +387,9 @@ def test_a_household_crop_sale_sits_on_one_row_of_a_one_line_crop(served, wave):
     to_pair = lines.set_index(["plot_id", "production_obs"])[["holder", "code"]]
     g = df.xs(wave, level="t").reset_index()
     g = g[g["plot_id"] != "Farm-level"]    # GH #1457: every other sale has its own row
+    # GH #1570: a W1 §12 Q3 harvest row is no §9 line; its sale (0 on a recorded No) has
+    # its own oracle (test_ethiopia_crop_production_sect12_harvest.py).
+    g = g[~g["production_obs"].str.startswith("reported:s12:")]
     rows = g.join(to_pair, on=["plot_id", "production_obs"])
     nlines = rows.groupby(["holder", "code"]).size()
     sold = rows[rows["Value_sold"].notna()]

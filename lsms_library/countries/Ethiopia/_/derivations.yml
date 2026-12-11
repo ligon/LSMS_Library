@@ -23,7 +23,9 @@ Ethiopia::crop_production::sect12-sale-period:
     the (holder, crop) is on ONE section-12 line, is not in section 11
     (section 11 wins and the two are never summed) and is on exactly one
     section-9 line (the SALES GRAIN CAVEAT; since GH #1457 a sale on none or
-    several has its own plot_id = 'Farm-level' row, which carries this key too);
+    several has its own plot_id = 'Farm-level' row, which carries this key too;
+    since GH #1570 a W1 section-12 Q3 harvest row carries its own line's Q6-Q8
+    under this key, beside sect12-q3-harvest);
     Quantity_sold only where Q7's unit (KG in W1/W2 by the instrument;
     ph_s12q0b in W3) equals the row's harvest u.  What is derived is the
     WINDOW, not the number: section 12 asks about the crop COLLECTED in the
@@ -129,7 +131,10 @@ Ethiopia::crop_production::sect12-q3-harvest:
     the same label (conflicting_crop); it is not a sale (a sale keeps its GH #1457
     Farm-level row); and Q3 is recorded.  THE IDENTITY on the number.  planting_month
     and intercropped come from the same section-4 / section-3 joins a section-9 row
-    uses; harvest_month and the sale columns are NA (Q6-Q8 are in derivation_inputs).
+    uses; harvest_month is NA.  The sale columns are Q6-Q8 read exactly as on a
+    section-9 row section 12 fills (sect12-sale-period, whose key the row then carries
+    too): Q6 = No with Q7 and Q8 blank is a sale of 0 (ruling @ligon 2026-12-11,
+    R31(iv)); a blank Q6, or a Yes with nothing recorded, fills nothing.
     What is derived is the WINDOW and the KEY: Q3 is a twelve-month harvest served
     beside section-9 rows that describe the last completed season, and section 12 has
     no parcel or field.  Every other line is held, by class, and counted
