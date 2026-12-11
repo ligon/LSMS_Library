@@ -42,6 +42,9 @@ NOT_CARRIED = {
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "period": "period= is refused on this table before anything is read",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
+    "coordinates_withheld": (
+        "written only on a table carrying Latitude and Longitude (GH #1943); "
+        "the roster carries neither"),
 }
 
 

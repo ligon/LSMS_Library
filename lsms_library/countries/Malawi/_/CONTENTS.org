@@ -80,6 +80,7 @@ The entry and =test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fi
 Not verified: whether EA =30305580=, in both halves of 2016-17 with fixes 4.1 km apart, is one EA or an IHPS EA and an IHS4 serial that coincide.
 
 Found, not fixed: 9 IHS5 cross-section EAs (144 rows of =householdgeovariables_ihs5.dta=) record =ea_lat_mod= and =ea_lon_mod= as 0, and =cluster_features= serves them at (0, 0).
+[GH #1943, 2026-12-10: fixed; an exact (0, 0) pair is now served as missing in every country (entry at the top of this file).]
 The IHS5 BID (p. 35) says coordinates are suppressed in some remote locations; it does not say that 0 is the code.
 
 =served_strata= is not recorded for any wave.
