@@ -1,0 +1,118 @@
+"""Ethiopia shocks: one row per experienced shock (GH #1917, the GH #1834 rule).
+
+Every ESS wave asks a 12-month Yes/No screen of each listed shock (W1-W3
+``hh_s8q01``, W4-W5 ``s9q01``), ranks up to three of those reported (W1-W3
+``hh_s8q02``, W4-W5 ``s9q02``), and asks the effects (Q3), coping (Q4) and, in
+W1-W3, the episode counts (Q5, Q6) only of the ranked ones.  The YAML blocks
+read the follow-ups and never read the screen, so an unranked Yes reached the
+finalizer as an all-null row and was deleted: 1,310 Yes rows over the five
+held releases (W1 78, W2 28, W3 135, W4 299, W5 770).
+
+One rule for every wave (ruling 2026-12-10, A2 (a) / A3): the country
+``mapping.py`` exposes it as the ``shocks`` df_edit hook of all five YAML
+blocks.  It lives here, not in ``ethiopia.py``, so the hook module binds one
+callable and nothing else (``Country.formatting_functions`` collects every
+callable in the country modules by name).
+"""
+import warnings
+
+import numpy as np
+import pandas as pd
+
+# The screen and rank labels as the held releases spell them, compared after
+# collapsing whitespace and case.  W1-W3: "Yes" / "No" and "Most Severe",
+# "Second Most Severe", "Third Most Severe".  W4-W5 (the archived W5 v03
+# codebook, pp. 364-365, and the held W4 export): "1. YES" / "2. NO" and
+# "1. 1st Severe", "2. 2nd Severe", "3. 3rd Severe".
+SCREEN = {'yes': True, 'no': False, '1. yes': True, '2. no': False}
+RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3,
+        '1. 1st severe': 1, '2. 2nd severe': 2, '3. 3rd severe': 3}
+
+# Columns that are the screen and the rank themselves.  Every OTHER column the
+# wave reads (Affected*, HowCoped*, and the W1-W3 12-month count Occurrence)
+# is a follow-up asked only of an experienced shock, so a row carrying any of
+# them is a row whatever the screen says -- which is also exactly the set of
+# rows the finalizer's all-null drop served before this rule.
+#
+# NOT a follow-up here: the W1-W3 five-year count hh_s8q06, because the table
+# does not read it (the recall-scoped count is not ruled, GH #1917).  Three held
+# rows answered No carry it and nothing else (W1 2, W2 1); they are not rows.
+SCREEN_AND_RANK = ('Experienced', 'Rank')
+
+
+def _key(value):
+    return ' '.join(value.split()).lower()
+
+
+def decode(values, table, what):
+    """Decode a screen or rank column; an unknown value raises (GH #1917)."""
+    out, unknown = [], set()
+    for v in values:
+        if v is None or (not isinstance(v, str) and pd.isna(v)):
+            out.append(pd.NA)
+        elif isinstance(v, str) and _key(v) in table:
+            out.append(table[_key(v)])
+        elif (what == 'rank' and isinstance(v, (int, float, np.integer, np.floating))
+              and not isinstance(v, (bool, np.bool_)) and v in (1, 2, 3)):
+            out.append(int(v))
+        else:
+            unknown.add(v)
+    if unknown:
+        raise ValueError(f'Ethiopia shocks: unrecognised {what} values {sorted(map(repr, unknown))} '
+                         f'(GH #1917); add the label rather than serve it as missing')
+    return pd.array(out, dtype='boolean' if what == 'occurrence' else 'Int64')
+
+
+def _complete(level):
+    vals = pd.Series(level, dtype=object)
+    return (vals.notna() & vals.map(lambda x: not (isinstance(x, str) and not x.strip()))).to_numpy()
+
+
+def experienced_shocks(df):
+    """Keep every shock the household reported, ranked or not (GH #1917).
+
+    The wave reads the screen into ``Experienced`` and the rank into ``Rank``.
+    A row is served when the screen is Yes, or when the release carries a
+    rank or any other answer the wave reads (all of them are asked only of
+    experienced shocks), whatever the screen says.  ``Experienced`` is the
+    screen as recorded: True, False on a row answered No yet followed up
+    (W1 1, W2 4), NA where unanswered (W2's 90 unanswered screens carry no
+    follow-up, so none is a row).  ``Rank`` is 1-3, NA where unranked.
+
+    Every row the all-null drop served before is kept unchanged.  A row this
+    rule ADDS (Yes or rank, nothing else) needs a complete ``(i, Shock)`` key
+    that no kept row already holds; one without is not added and is counted
+    in a warning (none in the held releases).
+    """
+    missing = set(SCREEN_AND_RANK) - set(df.columns)
+    if missing:
+        raise ValueError(f'Ethiopia shocks: the wave does not read {sorted(missing)} '
+                         f'(the occurrence screen and rank, GH #1917)')
+    screen = decode(df['Experienced'].astype(object), SCREEN, 'occurrence')
+    if len(df) and screen.isna().all():
+        raise ValueError('Ethiopia shocks: the occurrence screen is empty on every row '
+                         '(GH #1917); a missing source column would drop every shock')
+    rank = decode(df['Rank'].astype(object), RANK, 'rank')
+    follow = [c for c in df.columns if c not in SCREEN_AND_RANK]
+    recorded = df[follow].notna().any(axis=1).to_numpy()
+    ranked = ~np.asarray(pd.isna(rank), dtype=bool)
+    added = (screen.fillna(False).to_numpy(dtype=bool) | ranked) & ~recorded
+    if added.any():
+        names = list(df.index.names)
+        complete = _complete(df.index.get_level_values('i')) & _complete(
+            df.index.get_level_values('Shock'))
+        keys = pd.MultiIndex.from_frame(
+            df.index.to_frame(index=False)[[n for n in ('t', 'i', 'Shock') if n in names]])
+        held = set(keys[recorded])
+        clash = np.array([k in held for k in keys]) | keys.duplicated(keep=False)
+        refused = added & ~(complete & ~clash)
+        if refused.any():
+            warnings.warn(f'Ethiopia shocks: {int(refused.sum())} reported shock(s) with no '
+                          f'follow-up are not served: their (i, Shock) key is incomplete or '
+                          f'already held (GH #1917)', stacklevel=2)
+        added &= ~refused
+    keep = recorded | added
+    out = df.loc[keep].copy()
+    out['Experienced'] = screen[keep]
+    out['Rank'] = rank[keep]
+    return out
