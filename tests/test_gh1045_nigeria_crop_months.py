@@ -15,6 +15,11 @@ no longer carries them.  Pinned here:
 3. the identification (data-gated): each named column's Stata label is the
    harvest-START question;
 4. the built table (data-gated, warm cache only): the moved counts per wave.
+
+Part "+" of the same ruling: ``planting_month`` on the W4/W5 ANNUAL lines is the
+post-planting crop roster's answer (sect11f: W4 ``s11fq3_1/s11fq3_2``, W5
+``s11fq11_month/_year``), joined on the wave's raw ``(hhid, plotid, cropcode)``
+and served only where it is unambiguous (5).
 """
 from __future__ import annotations
 
@@ -225,6 +230,11 @@ def _warm_frame():
     if coverage is not None and set(PH_T.values()) - set(coverage):
         pytest.skip(f"partial warm cache: lacks {sorted(set(PH_T.values()) - set(coverage))}")
     import lsms_library as ll
+    from lsms_library.local_tools import read_parquet_cache_hash
+    country = ll.Country("Nigeria")
+    if read_parquet_cache_hash(path) != country._table_cache_hash(TABLE, country.waves):
+        # Built by another checkout (the (a) commit alone serves no planting month).
+        pytest.skip("warm Nigeria crop_production parquet is stale for this checkout")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return ll.Country("Nigeria", assume_cache_fresh=True).crop_production()
@@ -240,7 +250,115 @@ def test_served_harvest_start_counts():
     assert str(df["harvest_start_month"].dtype) == "string"
 
 
+# --------------------------------------------------------------------------
+# 5. the planting month from the post-planting round (GH #1045 A5 "+")
+# --------------------------------------------------------------------------
+
+#: Per wave dir: the post-planting roster, its month and year columns.
+PLANTING = {
+    "2018-19": ("Data/sect11f_plantingw4.dta", "s11fq3_1", "s11fq3_2"),
+    "2023-24": ("Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta",
+                "s11fq11_month", "s11fq11_year"),
+}
+
+#: Served post-harvest ANNUAL lines by how they stand against the post-planting
+#: roster (cold build; oracle re-implemented from source, see _/CONTENTS.org).
+SERVED_PLANTING = {
+    "2019Q1": {"matched_with_month": 14127, "matched_month_missing": 20,
+               "ambiguous": 0, "unmatched": 35},
+    "2024Q1": {"matched_with_month": 10057, "matched_month_missing": 0,
+               "ambiguous": 0, "unmatched": 0},
+}
+
+
+def _pp(rows):
+    return pd.DataFrame(rows, columns=["hhid", "plotid", "cropcode", "m", "y"])
+
+
+class TestPlantingJoin:
+    def test_one_line_per_key_serves_its_month(self):
+        ng = _load_nigeria_module()
+        got = ng._pp_planting_months(
+            _pp([(1.0, 1, 1080, 5, 2018), (1.0, 2, 1080, np.nan, 2018),
+                 (2.0, 1, 1080, 13, 2018)]), month="m", year="y")
+        assert got.loc[("1", "1", 1080), "planting_month"] == "2018-05"
+        assert pd.isna(got.loc[("1", "2", 1080), "planting_month"])
+        assert pd.isna(got.loc[("2", "1", 1080), "planting_month"])
+        assert not got["ambiguous"].any()
+
+    def test_duplicates_serve_only_an_agreed_month(self):
+        ng = _load_nigeria_module()
+        got = ng._pp_planting_months(_pp([
+            (1, 1, 1080, 5, 2018), (1, 1, 1080, 5, 2018),          # agree
+            (2, 1, 1080, 5, 2018), (2, 1, 1080, 6, 2018),          # disagree
+            (3, 1, 1080, 5, 2018), (3, 1, 1080, np.nan, 2018),     # a month beside none
+            (4, 1, 1080, np.nan, 2018), (4, 1, 1080, np.nan, 2018),  # no month at all
+        ]), month="m", year="y")
+        assert got.loc[("1", "1", 1080), "planting_month"] == "2018-05"
+        for hh in ("2", "3"):
+            assert got.loc[(hh, "1", 1080), "ambiguous"], hh
+            assert pd.isna(got.loc[(hh, "1", 1080), "planting_month"]), hh
+        assert not got.loc[("4", "1", 1080), "ambiguous"]
+        assert pd.isna(got.loc[("4", "1", 1080), "planting_month"])
+        assert got["pp_lines"].tolist() == [2, 2, 2, 2]
+
+    def test_align_partitions_the_lines_and_serves_only_matches(self):
+        ng = _load_nigeria_module()
+        pp = ng._pp_planting_months(_pp([
+            (1, 1, 1080, 5, 2018), (2, 1, 1080, 5, 2018), (2, 1, 1080, 6, 2018),
+            (3, 1, 1080, np.nan, np.nan), (5, 1, np.nan, 4, 2018)]), month="m", year="y")
+        ph = pd.DataFrame({"hhid": [1.0, 2.0, 3.0, 4.0, 1.0, 5.0],
+                           "plotid": [1, 1, 1, 1, 1, 1],
+                           "cropcode": [1080, 1080, 1080, 1080, 1010, np.nan]},
+                          index=[10, 11, 12, 13, 14, 15])
+        month, match = ng._align_pp_planting_month(ph, pp)
+        assert month.index.equals(ph.index) and match.index.equals(ph.index)
+        assert match.tolist() == ["matched_with_month", "ambiguous", "matched_month_missing",
+                                  "unmatched", "unmatched", "unmatched"]
+        assert month.tolist()[0] == "2018-05" and month.iloc[1:].isna().all()
+        assert set(match) <= set(ng._PLANTING_MATCH)
+        assert month.dtype == "string"
+
+    def test_builder_serves_the_aligned_month_as_planting(self):
+        ng = _load_nigeria_module()
+        fr = _frame([11, 10], [2018, 2018], harv_start_m="m", harv_start_y="y")
+        fr["planting"] = pd.Series(["2018-05", pd.NA], index=fr["df"].index, dtype="string")
+        out = ng.crop_production_for_wave("2019Q1", [fr], {1080: "Maize"})
+        got = out.reset_index().sort_values("i")
+        assert got["planting_month"].iloc[0] == "2018-05"
+        assert pd.isna(got["planting_month"].iloc[1])
+        assert got["harvest_start_month"].tolist() == ["2018-11", "2018-10"]
+
+    def test_only_the_w4_w5_annual_frames_carry_a_planting_month(self):
+        carrying = {(wave, f["qty"]) for wave, frames in _frame_dicts_by_wave().items()
+                    for f in frames if "planting" in f["__keywords__"]}
+        assert carrying == {("2018-19", "sa3iq6i"), ("2023-24", "sa3iq9a")}, carrying
+
+
 @pytest.mark.requires_s3
-def test_planting_month_carries_no_harvest_start():
+@pytest.mark.parametrize("wave", sorted(PLANTING))
+def test_planting_columns_ask_when_the_crop_was_planted(wave):
+    pyreadstat = pytest.importorskip("pyreadstat")
+    from lsms_library.data_access import get_data_file
+    rel, m, y = PLANTING[wave]
+    path = get_data_file(str(NIGERIA / wave / rel))
+    assert path is not None, f"raw Nigeria planting file unavailable: {wave}/{rel}"
+    _, meta = pyreadstat.read_dta(str(path), metadataonly=True)
+    labels = dict(zip(meta.column_names, meta.column_labels))
+    for col in (m, y):
+        label = (labels.get(col) or "").lower()
+        # W4's month label is misspelt "palnted" in the held release.
+        assert "plant" in label or "palnted" in label, (wave, col, label)
+        assert "harvest" not in label, (wave, col, label)
+
+
+@pytest.mark.requires_s3
+def test_served_planting_month_counts():
     df = _warm_frame()
-    assert df["planting_month"].isna().all()
+    t = np.asarray(df.index.get_level_values("t"))
+    served = df["planting_month"].notna().groupby(t).sum()
+    for q in PH_T.values():
+        want = SERVED_PLANTING.get(q, {}).get("matched_with_month", 0)
+        assert int(served.get(q, 0)) == want, (q, served.get(q, 0))
+    assert df.loc[df["perennial"].fillna(False).astype(bool), "planting_month"].isna().all()
+    assert str(df["planting_month"].dtype) == "string"

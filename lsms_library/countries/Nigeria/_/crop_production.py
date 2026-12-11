@@ -89,7 +89,15 @@ recorded month and year, NA where either is missing:
                        of [CROP]": W4 sa3iq4a1/a2 (secta3i), sa3iiiq8a/b
                        (secta3iii); W5 sa3iq5a/b, sa3iiiq18a/b.  These four
                        pairs were served as planting_month until the ruling.
-  planting_month       NA: no post-harvest file asks when the crop was planted.
+  planting_month       no post-harvest file asks it.  W4/W5 ANNUAL lines take the
+                       post-planting crop roster's answer (GH #1045 A5 "+"): W4
+                       sect11f s11fq3_1/s11fq3_2, W5 s11fq11_month/_year, "When was
+                       most of the [CROP] seeds planted on [PLOT] this agricultural
+                       season?", joined on the wave's raw (hhid, plotid, cropcode);
+                       NA where no post-planting line, or several that disagree,
+                       answer it (nigeria._pp_planting_months).  NA on W1-W3, on
+                       tree / permanent lines (asked only a planting YEAR) and on a
+                       Farm-level row.
 
 crop labels (j): cropcode -> Preferred Label via harmonize_food (shared
 with food_acquired; reused food labels where the crop is a consumed food).
@@ -106,7 +114,8 @@ import pandas as pd
 from lsms_library.local_tools import country_script_output, get_dataframe, source_fingerprint, to_parquet
 from nigeria import (PH_QUARTER, W3_HARVEST_UNIT_OVERRIDE, crop_production_for_wave,
                      crop_production_w2,
-                     _crop_labels, format_id, hh_crop_sale_records)
+                     _align_pp_planting_month, _crop_labels, _pp_planting_months,
+                     format_id, hh_crop_sale_records)
 
 crop_labels = _crop_labels()
 
@@ -223,10 +232,15 @@ dec_a = get_dataframe(fa, convert_categoricals=True)
 inter_a = _align_intercropped(
     raw_a, 'hhid', 'plotid', 'cropcode',
     '../2018-19/Data/sect11f_plantingw4.dta')
+# GH #1045 (ruling 2026-12-11, A5 "+"): the PLANTING month is asked only in the
+# post-planting crop roster; attached to the annual lines on raw ids.
+plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
+    get_dataframe('../2018-19/Data/sect11f_plantingw4.dta', convert_categoricals=False),
+    month='s11fq3_1', year='s11fq3_2'))
 frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq6i', unit='sa3iq6ii', kg_factor='sa3iq6_conv',
-    value_harvested='sa3iq6a',
+    value_harvested='sa3iq6a', planting=plant_a,
     harv_start_m='sa3iq4a1', harv_start_y='sa3iq4a2',
     harv_m='sa3iq6c1', harv_y='sa3iq6c2',
     intercropped=inter_a, perennial=False))
@@ -249,10 +263,16 @@ frames = []
 fa = '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3i_harvestw5.dta'
 raw_a = get_dataframe(fa, convert_categoricals=False)
 dec_a = get_dataframe(fa, convert_categoricals=True)
+# GH #1045 A5 "+", as W4.  Not _align_intercropped: W5's s11fq2 is "field crop or
+# tree crop", not the cropping method (see _/CONTENTS.org).
+plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
+    get_dataframe('../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta',
+                  convert_categoricals=False),
+    month='s11fq11_month', year='s11fq11_year'))
 frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq9a', unit='sa3iq9b', kg_factor='sa3iq9_conv',
-    value_harvested='sa3iq10',
+    value_harvested='sa3iq10', planting=plant_a,
     harv_start_m='sa3iq5a', harv_start_y='sa3iq5b',
     harv_m='sa3iq14a', harv_y='sa3iq14b',
     perennial=False))

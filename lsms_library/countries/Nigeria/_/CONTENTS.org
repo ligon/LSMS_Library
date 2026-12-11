@@ -3185,6 +3185,72 @@ table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240
 38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
 moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
 
+** The planting month, from the post-planting round (A5 "+", 2026-12-11)
+
+*Source.*  The post-planting crop roster =sect11f= asks it of FIELD crops: W4 =s11fq3_1=
+"When was most of the [CROP] seeds palnted [sic] on [PLOT] this agricultural season?",
+year =s11fq3_2= ("When did you plant the seeds for [CROP] on [PLOT]? (YEAR)"); W5
+=s11fq11_month= / =s11fq11_year=, the same wording.  14,275 W4 and 10,114 W5 lines carry
+one, every field-crop line (W4 =s11fq0=, W5 =s11fq2= = 1).  A tree crop (1,088 / 492
+lines) is asked only a planting YEAR (=s11fq6= / =s11fq16=, "In what year were most of
+[TREE/PERMANENT CROP] planted on [PLOT]?"); by ruling that is not served, and no
+year-only column exists.
+
+*Join rule* (=nigeria._pp_planting_months=, =_align_pp_planting_month=).  The W4 / W5
+ANNUAL line (=secta3i=) takes the month of the post-planting line with the same raw
+=(hhid, plotid, cropcode)=, through =format_id= as =_align_intercropped= keys it, inside
+=_/crop_production.py= and so before any =id_walk=; both rounds of a wave share =hhid=.
+A key on several post-planting lines serves a month only where every line records that
+month; lines that disagree, or a month beside a line with none, serve NA (a missing
+answer is not completed from another line).  A line with no post-planting partner stays
+NA, and so do tree lines (=secta3iii=) and Farm-level rows.  The month and year are read
+as recorded, 'YYYY-MM' through =_month_str=.  Rows do not move across =t=: the month rides
+on the post-harvest line, under its PH quarter.  A post-planting file that cannot be read,
+or lacks a key or month column, raises; unlike =_intercropped_from_planting= it is never
+served as an all-NA column.
+
+*Coverage* (served annual lines; cold, private root; an oracle re-implemented from source
+without the helpers agrees row for row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| matched, month served | 14,127 | 10,057 |
+| matched, post-planting line has no month | 20 | 0 |
+| matched, ambiguous | 0 | 0 |
+| unmatched | 35 | 0 |
+| post-planting keys matching no served line | 162 | 66 |
+| ... carrying a month, matching no annual line | 148 | 57 |
+
+No post-planting key repeats in W4 or W5, so the ambiguity rule never fires there.  All 20
+"no month" lines are annual post-harvest lines whose post-planting partner is a TREE-crop
+line.  No tree line's partner is a field-crop line with a month.
+
+*Sanity.*  Modal planting months: W4 May 4,086, June 3,082, April 2,818; W5 June 2,967,
+April 2,547, May 2,451.  Years: W4 2018 on 13,489 lines and 2017 on 638; W5 2023 on all.
+From planting to the harvest START (=harvest_start_month=) is 5 months at the median in
+both waves (p10 3, p90 8).  The harvest start precedes planting on 31 W4 / 22 W5 lines,
+falls in the same month on 75 / 51, and is more than 12 months later on 225 / 4: served
+as recorded.
+
+*Not a registered derivation*, following its precedent: =_align_intercropped= attaches a
+post-planting answer to the post-harvest lines on the same key, and neither attach has a
+=_/derivations.yml= key.  The served value is the respondent's own answer, unchanged;
+the join is the one decision.  Registering both is a residual.
+
+*Not wired, report only.*  W1-W3's =sect11f= ask it too, =s11fq3a= / =s11fq3b= ("When
+did you plant the seeds for the [CROP] on [PLOT]? (Month / Year)"): 10,979 / 11,207 /
+10,819 months.  Their keys repeat (38 / 10 / 4 keys, 14 / 3 / 1 disagreeing), and W1 has
+98 lines with no key and years such as 0, 9, 999, 1500, 8000 and 9300.  The same key
+already joins them for =intercropped=.  Wiring them is a separate ruling.
+
+*Measured movement* (cold, private roots, against base =9eccf3c16=, all waves and each of
+the ten quarters alone): only =planting_month= moves, and only on the 14,127 + 10,057
+matched W4 / W5 annual lines, each equal to the oracle's month (0 mismatches); rows,
+index, =harvest_start_month=, =harvest_month= and every other column are unchanged, and
+warm equals cold.  =harvest_kg=, =harvest_kg_factors=, =yield_kg=, =gross_crop_revenue=
+and =crop_diversity= on Nigeria are frame-equal to base.
+
 * crop_production: a unit =_canon_unit= cannot place is =Unknown= (GH #1047)
 
 =u= is a *column* here (the declared index is =(t, i, plot_id, crop, production_obs)=), and

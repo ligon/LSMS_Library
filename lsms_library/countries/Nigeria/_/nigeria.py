@@ -1130,12 +1130,17 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              sa3q18, W3/W4 sa3iq6a, W4
                                              sa3iiiq14, W5 sa3iq10 /
                                              sa3iiiq24).  Not a transaction.
-            plant_m, plant_y                 PLANTING month/yr (optional).  No
-                                             post-harvest frame asks one; W4/W5's
-                                             "When did household START THE
-                                             HARVEST" pairs were served here until
-                                             GH #1045 (ruling 2026-12-11, A5) and
-                                             are harv_start_m/y now
+            planting                         a PLANTING month Series aligned to
+                                             df, read in ANOTHER round: W4/W5's
+                                             post-planting sect11f, attached by
+                                             `_align_pp_planting_month` (GH #1045,
+                                             ruling 2026-12-11, A5 "+").  Optional
+            plant_m, plant_y                 PLANTING month/yr columns of df
+                                             (optional).  No post-harvest frame
+                                             asks one; W4/W5's "When did household
+                                             START THE HARVEST" pairs were served
+                                             here until GH #1045 (A5) and are
+                                             harv_start_m/y now
             harv_start_m, harv_start_y       harvest-START month/yr (optional):
                                              W4 sa3iq4a1/a2, sa3iiiq8a/b; W5
                                              sa3iq5a/b, sa3iiiq18a/b
@@ -1281,10 +1286,16 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                 piece['Unit_sold'] = (dec[fr['unit_sold']].map(_canon_unit)
                                       .astype('string').values)
 
-        piece['planting_month'] = (
-            _month_str(df[fr['plant_m']], df.get(fr.get('plant_y'))).values
-            if fr.get('plant_m') in df.columns
-            else pd.Series(pd.NA, index=df.index, dtype='string').values)
+        if fr.get('planting') is not None:
+            # Asked in the post-planting round and aligned to df's rows by the
+            # caller (GH #1045 A5 "+"; `_align_pp_planting_month`).
+            piece['planting_month'] = (pd.Series(fr['planting']).reindex(df.index)
+                                       .astype('string').values)
+        else:
+            piece['planting_month'] = (
+                _month_str(df[fr['plant_m']], df.get(fr.get('plant_y'))).values
+                if fr.get('plant_m') in df.columns
+                else pd.Series(pd.NA, index=df.index, dtype='string').values)
         # "When did household START THE HARVEST of [CROP]" (GH #1045): the month
         # the harvest began, never a planting month.  Same 'YYYY-MM' text.
         piece['harvest_start_month'] = (
@@ -1371,6 +1382,84 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                 pd.Series(CROP_CONVERSION_KEY, index=out.index, dtype='string'),
                 sep=MULTI_SEP).str.lstrip(MULTI_SEP))
     return out
+
+
+# ---------------------------------------------------------------------
+# crop_production: the PLANTING month, from the post-planting round
+# (GH #1045, ruling @ligon 2026-12-11, A5 "+")
+# ---------------------------------------------------------------------
+#
+# No post-harvest crop file asks when the crop was planted.  The post-planting
+# crop roster (sect11f) does, for field crops: W4 `s11fq3_1` "When was most of
+# the [CROP] seeds palnted [sic] on [PLOT] this agricultural season?" with the
+# year in `s11fq3_2`; W5 `s11fq11_month` / `s11fq11_year`, same wording.  A tree
+# crop is asked only a planting YEAR (W4 `s11fq6`, W5 `s11fq16`), which is not
+# served.  The answer is attached to the post-harvest ANNUAL line of the same
+# household, plot and crop code -- the wave's raw `(hhid, plotid, cropcode)`,
+# which both rounds share, read before any `id_walk`; the key
+# `_align_intercropped` (crop_production.py) uses.  Nothing is selected: a key on
+# several post-planting lines is served only where every line records the same
+# month, and a line with no post-planting partner stays NA.
+
+#: How a post-harvest line stands against the post-planting roster.  They
+#: partition the lines: every line is exactly one.
+_PLANTING_MATCH = ('matched_with_month', 'matched_month_missing', 'ambiguous', 'unmatched')
+
+
+def _pp_planting_months(pp, *, month, year, hhid='hhid', plot='plotid', crop='cropcode'):
+    """One 'YYYY-MM' planting month per `(i, plot_id, crop_code)` of a
+    post-planting crop roster `pp` (as read, `convert_categoricals=False`).
+
+    Returns a frame indexed by that key with `planting_month` (string),
+    `pp_lines` and `ambiguous`.  A key on one line serves its month (NA where
+    the month or year is missing, as `_month_str` reads them).  A key on several
+    lines serves the month only where EVERY line records that same month; lines
+    that disagree, or a month beside a line that records none, are `ambiguous`
+    and serve NA -- a missing answer is not completed from another line.  A row
+    with a missing key component cannot be matched and is left out.
+    """
+    key = pd.DataFrame({
+        'i': pp[hhid].apply(format_id).astype('string').values,
+        'plot_id': pp[plot].apply(format_id).astype('string').values,
+        'crop_code': pd.to_numeric(pp[crop], errors='coerce').astype('Int64').values,
+        'planting_month': _month_str(pp[month], pp[year]).values,
+    }).dropna(subset=['i', 'plot_id', 'crop_code'])
+    g = key.groupby(['i', 'plot_id', 'crop_code'], sort=True)
+    out = pd.DataFrame({
+        'pp_lines': g.size(),
+        'months': g['planting_month'].count(),
+        'distinct': g['planting_month'].nunique(),
+        'planting_month': g['planting_month'].first().astype('string'),
+    })
+    out['ambiguous'] = ((out['pp_lines'] > 1) & (out['months'] > 0)
+                        & ((out['distinct'] > 1) | (out['months'] < out['pp_lines'])))
+    out['planting_month'] = out['planting_month'].mask(out['ambiguous'])
+    return out[['planting_month', 'pp_lines', 'ambiguous']]
+
+
+def _align_pp_planting_month(ph, pp_months, *, hhid='hhid', plot='plotid', crop='cropcode'):
+    """`(planting_month, match)`, two string Series aligned to `ph`'s rows.
+
+    `ph` is a post-harvest crop file as read; `pp_months` is
+    `_pp_planting_months` of the same wave's post-planting roster.  `match` is
+    one of `_PLANTING_MATCH` on every row; `planting_month` is NA unless it is
+    'matched_with_month'.
+    """
+    key = pd.DataFrame({
+        'i': ph[hhid].apply(format_id).astype('string').values,
+        'plot_id': ph[plot].apply(format_id).astype('string').values,
+        'crop_code': pd.to_numeric(ph[crop], errors='coerce').astype('Int64').values,
+    })
+    merged = key.merge(pp_months.reset_index(), on=['i', 'plot_id', 'crop_code'],
+                       how='left', validate='m:1', indicator=True)
+    found = (merged['_merge'] == 'both').to_numpy()
+    ambiguous = merged['ambiguous'].fillna(False).astype(bool).to_numpy()
+    month = merged['planting_month'].astype('string')
+    match = np.select([~found, ambiguous, month.isna().to_numpy()],
+                      list(_PLANTING_MATCH[3:0:-1]), _PLANTING_MATCH[0])
+    month = month.where(match == _PLANTING_MATCH[0])
+    return (pd.Series(month.to_numpy(), index=ph.index, dtype='string'),
+            pd.Series(match, index=ph.index, dtype='string'))
 
 
 # ---------------------------------------------------------------------
