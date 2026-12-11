@@ -58,13 +58,24 @@
 # clusters printed "1 0 %" in the extracted text).  2004-05 and 2024-25 serve
 # no coordinates.
 #
-# SERVED STRATA (GH #1577): no wave is recorded.  2010-11 to 2024-25 serve
-# the recorded district (`hh_a01` / `district`) through the `district` table,
-# which sampling.py leaves unrecorded until that case is ruled on; 2004-05
-# serves the cover's own `strata`, but relabelled through the same `district`
-# table (3 of its 30 labels lose ", non-city"), not declared bare.  The
-# question is in the #1577 report and CONTENTS.org.  Absence of
-# `served_strata` is "unrecorded".
+# SERVED STRATA (GH #1577; ruling @ligon 2026-12-11, "serve correct panel
+# stratum"): IHPS panel households are served the IHPS design stratum, the
+# panel cover's own six-class region x urban/rural variable as its value
+# labels decode it; cross-section rows keep the recorded district.  Only
+# 2013-14, which is all panel, is recorded (`native-label`).  The other
+# waves stay unrecorded, and absence of `served_strata` is "unrecorded":
+#   * 2004-05 serves the cover's own `strata`, relabelled through the
+#     `district` table (3 of its 30 labels lose ", non-city"), not bare;
+#   * 2010-11 serves the recorded district (`hh_a01`) through that table, a
+#     recorded district that sampling.py leaves unrecorded until that case
+#     is ruled on;
+#   * 2016-17 and 2019-20 serve the recorded district on both halves: their
+#     IHPS covers ship no stratum variable, and carrying 2013-14's forward by
+#     EA would be a derivation nobody has ruled on (CONTENTS.org, 2026-12-11);
+#   * 2024-25 is mixed: the 1,948 retained IHPS households get the Panel
+#     cover's own six-class `strata` ('North_Urban' ..., not 2013-14's
+#     'North - Urban' spelling), IHS6 households, the 815 refreshment
+#     interviews included, the IHS6 district.  One tag cannot describe it.
 
 Sampling:
 
@@ -93,6 +104,19 @@ Sampling:
       locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel; frames: 2004-05/Documentation/ddi-documentation-english_microdata-2307.pdf (1998 census EAs, 564 EAs x 20 households) and 2010-11/Documentation/ddi-documentation-english_microdata-1003.pdf (2008 PHC); 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf p. 4 fn 1; CONTENTS.org, "Cluster (PSU)"'
 
   '2013-14':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (HH_MOD_A_FILT_13.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: 'read 2026-12-11 from 2013-14/Data/HH_MOD_A_FILT_13.dta via get_dataframe (base 9eccf3c16): `stratum`, int8 codes with six value labels, all six occupied over 4,000 households, constant within all 204 EAs, its urban/rural half equal to `baseline_rural` in every EA; served by 2013-14/_/data_info.yml `sample.myvars.strata: stratum` (GH #1577); IHPS design strata region x urban/rural: 2024-25/Documentation/ihps_bid.pdf Table 3.1'
+      note: |-
+        The IHPS design stratum, served as the file labels it: 'North -
+        Urban', 'North - Rural', 'Center - Urban', 'Center - Rural',
+        'South - Urban', 'South - Rural'.  Malawi has no `strata` table, so
+        nothing folds the spelling.  Until 2026-12-11 this wave served the
+        recorded `district` through the `district` table instead (31
+        labels, each spanning more than one `stratum` value).
     panel:
       household_continuity: panel
       cluster_id_continuity: stable

@@ -1,7 +1,7 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
-* 2026-12-11 -- v follows i (GH #1136)
+* 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
 
 *Ruling (@ligon, 2026-12-11, "v follows i").*  A cross-section EA's served =v= carries its households' round prefix: =cs-17-=, =cs-19-= and =cs-24-= on the IHS4, IHS5 and IHS6 halves of 2016-17, 2019-20 and 2024-25.
 The prefix comes from each wave's own =cs_i=, the function that already builds =i=, in =sample= (all three waves) and =cluster_features= (2016-17, 2019-20); the Panel file's override keeps =v: ea_id=.
@@ -61,6 +61,32 @@ Served now: =30305580= (the IHPS EA, its stayers' fix as before) and =cs-17-3030
 - New =test_gh1136_malawi_cs_ea_labels.py= pins the rule (config tier) and, with credentials, that =v= follows =i= in =sample()=, that no cluster mixes the halves, and that 2019-20 =community_prices= =v= is a subset of =sample()='s.
 
 Cache: the relabel re-warms every Malawi table (three =data_info.yml=, =malawi.py= and the 2019-20 =community_prices.py=); =sampling.yml= and this file move no hash.
+
+** The IHPS design stratum (GH #1577)
+
+*Ruling (@ligon, 2026-12-11, "serve correct panel stratum").*  IHPS panel households are served the IHPS design stratum, the panel cover's own six-class region x urban/rural variable, as its value labels decode it.
+No mapping is invented, and the panel path never passes through the =district= table.
+Cross-section rows keep the recorded district, and 2004-05 and 2010-11 are unchanged.
+
+*Idiosyncrasy: only two of the four IHPS covers ship the design stratum.*
+Searched 2026-12-11 by column name (=/strat/i=) in each panel cover, and for 2016-17 and 2019-20 also in the Panel =hh_meta=, =ag_meta=, =com_meta=, =fs_meta=, geovariables and (2016) member-database files; the BIDs were not searched for a released stratum file:
+
+| wave    | panel cover                    | design stratum shipped                                                                                                      | served now                                      |
+|---------+--------------------------------+-----------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------|
+| 2013-14 | =HH_MOD_A_FILT_13.dta=         | =stratum=: six labels ='North - Urban'= ... ='South - Rural'=, constant within all 204 EAs, urban/rural half = =baseline_rural= in every EA | =stratum= (was =district=)                      |
+| 2016-17 | =Panel/hh_mod_a_filt_16.dta=   | none                                                                                                                        | district, unchanged                             |
+| 2019-20 | =Panel/hh_mod_a_filt_19.dta=   | none                                                                                                                        | district, unchanged                             |
+| 2024-25 | =Panel/hh_mod_a_filt_24.dta=   | =strata=: six labels ='North_Urban'= ... ='South_Rural'=, constant within each of its 102 EAs; 51 of 51 retained EAs equal 2013-14's =stratum= | =strata= on the 1,948 retained households (was district) |
+
+Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
+IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
+Every other row and column of =sample()= is unchanged; the other tables carry no =strata=.
+=_/sampling.yml= records 2013-14 as =served_strata: native-label= (=stratum (HH_MOD_A_FILT_13.dta)=); the header says why no other wave is recorded.
+
+*Open, needs a ruling: 2016-17 and 2019-20 panel households.*  Their covers ship no stratum, so they still get the recorded district (the ruling's STOP).
+Options: (a) carry 2013-14's =stratum= forward by baseline EA, as a registered derivation tagged =constructed= (all 102 panel EAs are among the 204 EA-constant 2013-14 EAs, and 2024-25's own =strata= agrees with it in 51 of 51 retained EAs); (b) keep the district; (c) serve =NA= on panel rows; (d) look for a stratum in the IHPS release (3819) files not held.
+Until then a panel household's =strata= changes kind across waves (='North - Urban'= in 2013-14, a district in 2016-17 and 2019-20, ='North_Urban'= in 2024-25), and in 2024-25 the IHPS-weighted rows (=ihps_weight= present) mix two stratifications: 1,948 with the IHPS stratum and 815 with the IHS6 district.
+The 2024-25 spelling is not folded to 2013-14's.
 
 * 2026-12-10 -- An exact (0, 0) coordinate pair is missing (GH #1943)
 
@@ -148,6 +174,7 @@ Found, not fixed: 9 IHS5 cross-section EAs (144 rows of =householdgeovariables_i
 The IHS5 BID (p. 35) says coordinates are suppressed in some remote locations; it does not say that 0 is the code.
 
 =served_strata= is not recorded for any wave.
+[Superseded 2026-12-11 (GH #1577, entry above): 2013-14 now serves the IHPS =stratum= and is recorded =native-label=; 2024-25's retained IHPS households get the Panel cover's =strata=.]
 2010-11 onward serve the recorded district, which =sampling.py= leaves unrecorded until that case is ruled on.
 2004-05 serves its own =strata= through the =district= table, which renames 3 of its 30 labels (="Blantyre, non-city"= -> =Blantyre=, likewise Lilongwe and Zomba), so it is not declared bare.
 The design strata differ by component: IHS2, IHS3 and IHS4 use the 4 cities plus rural districts (DDI 2307, 1003, 2936); IHPS uses region x urban/rural (the 2013-14 cover's unserved =stratum=; IHPS 2024 BID Table 3.1); IHS6 uses 32 districts (IHPS 2024 BID p. 14).
@@ -3322,6 +3349,7 @@ The name =sample().strata= does not by itself identify the survey's design strat
 In 2004-05 the library reads the IHS2 cover's =strata= (30 occupied labels), not its =dist= (26 codes).
 In 2010-11 it reads =hh_a01= (31 occupied labels).
 In 2013-14 it reads =district= rather than the panel cover's separate six-class =stratum= (region x rural).
+[Superseded 2026-12-11 (GH #1577): 2013-14 reads =stratum=, bare, and 2024-25's retained IHPS households read the Panel cover's =strata=; see the entry at the top.]
 Every one of the 31 served district labels in that wave spans more than one recorded =stratum= value.
 The mixed waves from 2016-17 onward read each component cover's own =district=.
 
