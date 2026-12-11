@@ -5373,7 +5373,13 @@ column is non-null on every row.
 
 - *=Rank=, W2-W4.*  =s15aq4= (value label S15Q4: =MOST SEVERE= / =MORE SEVERE= / =SEVERE=, code-prefixed
   in W3/W4) is served as 1 / 2 / 3: W2 2,597 ranked (1,551 / 663 / 383), W3 2,248 (1,248 / 605 / 395),
-  W4 3,632 (2,346 / 917 / 369).  An unknown label raises (=NigeriaShocksError=).
+  W4 3,632 (2,346 / 917 / 369).  An unknown label raises (=NigeriaShocksError=).  Served as recorded,
+  as the canonical =Rank= note says of released rows that break the routing.  W4 is a clean top-three
+  rank: on all 2,346 ranked households no value repeats, no household ranks more than three, and each
+  has one rank 1.  W2 and W3 are not: of 1,839 / 1,453 ranked households, 91 / 131 repeat a value
+  (46 / 86 give two or more shocks rank 1), 12 / 25 rank more than three shocks (up to 6 / 7), and
+  338 / 320 rank shocks but none 1.  Read W2/W3 =Rank= as the recorded severity answer, not as a
+  within-household order.
 - *=Rank=, W1: withheld, pending a ruling.*  The form asks one question ("Rank the 3 most significant
   shocks ... (1) most severe; (2) second; (3) third", =GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf=
   p70), but the export ships three columns =s15aq4a/b/c= (labelled "Shock1/2/3", values =most severe= /
