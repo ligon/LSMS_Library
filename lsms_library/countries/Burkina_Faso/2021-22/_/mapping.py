@@ -37,20 +37,106 @@ def sample(df):
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
 
 
-def inputs_food_acquired(wave):
-    """The registry `inputs` callable: raw section-7B answers at (t, i, j).
+# ---------------------------------------------------------------------------
+# food_acquired: both components of the round (GH #1276, R34 2026-12-11)
+# ---------------------------------------------------------------------------
+#
+# 2021-22 is one round in two WB catalog entries with the same section 7B: the panel
+# (6224, Data/Panel/) and the cross-section (6277, Data/Cross_Section/, households
+# 'CS_'-prefixed by burkina_faso.cs_i, the #1244 namespace).  data_info.yml lists
+# both files.  Three shared ehcvm functions assume ONE file: the hook
+# (food_acquired_with_unit_weights) joins the unit-weight table to the wide frame by
+# POSITION against NSU_TABLES['Burkina_Faso']['sources']['2021-22'], the panel s07b,
+# and refuses any other frame; inputs_last_purchase and inputs_unit_weight unpack a
+# one-file `file:`.  ehcvm.py serves eight countries and is not edited for one, so:
+#
+# * the panel rows go through the shared hook, unchanged;
+# * the cross-section rows go through _with_unit_weights_from, the same steps with
+#   the cross-section's own s07b as the positional source, the same national table
+#   (Panel/ehcvm_nsu_bfa2021.dta: the cross-section's copy is the same 20,493 rows)
+#   and the same two keys;
+# * every build runs _with_unit_weights_from on the panel rows too and refuses to
+#   serve unless it reproduces the shared hook exactly (_check_mirror), so the two
+#   components cannot drift onto different rules without the build failing;
+# * the two inputs callables read each file with its own per-file override.
 
-    A wave-level wrapper rather than a `functools.partial` in the country
-    module, so that binding the country name does not put this code in
-    Burkina_Faso/_/burkina_faso.py -- which is in EVERY Burkina_Faso table's cache
-    fingerprint.
-    """
-    return _inputs_last_purchase('Burkina_Faso', wave)
+_FOOD_WAVE = '2021-22'
+#: burkina_faso.CROSS_SECTION_PREFIX (GH #1244); a test pins the two equal.
+_CS_PREFIX = 'CS_'
+CROSS_SECTION_S07B = 'Cross_Section/s07b_me_bfa2021.dta'
+
+from lsms_library import ehcvm as _ehcvm  # noqa: E402
+from lsms_library.derivations import union_keys as _union_keys  # noqa: E402
 
 
-def inputs_food_acquired_unit_weight(wave):
-    """The registry `inputs` callable of the unit-weight derivation (GH #1452)."""
-    return _inputs_unit_weight('Burkina_Faso', wave)
+def _cross_section_rows(frame):
+    """True on a row whose household is a cross-section one (`CS_` prefix)."""
+    i = pd.Series(frame.index.get_level_values('i'), dtype='string')
+    return i.str.startswith(_CS_PREFIX).fillna(False).to_numpy(dtype=bool)
+
+
+def _food_data_dir():
+    from lsms_library.paths import countries_root
+    return countries_root() / 'Burkina_Faso' / _FOOD_WAVE / 'Data'
+
+
+def _national_weights():
+    spec = _ehcvm.NSU_TABLES['Burkina_Faso']
+    tab = tools.get_dataframe(_food_data_dir() / spec['table'], convert_categoricals=False)
+    return _ehcvm.nsu_unit_weights(tab, product=spec['product'], unit=spec['unit'],
+                                   size=spec['size'], weight=spec['weight'], year=spec['year'])
+
+
+def _unit_weight_factor(frame, source, report=True):
+    """ehcvm._nsu_factor, with ``source`` (a file under Data/) as the positional source."""
+    raw = tools.get_dataframe(_food_data_dir() / source, convert_categoricals=False)
+    for mine, theirs in (('Quantity', 's07bq03a'), ('LastPurchaseValue', 's07bq08')):
+        a = pd.to_numeric(frame[mine], errors='coerce').to_numpy(dtype=float)
+        b = pd.to_numeric(raw[theirs], errors='coerce').to_numpy(dtype=float)
+        if not np.array_equal(a, b, equal_nan=True):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {_FOOD_WAVE}: the wide food_acquired rows are not {source} '
+                f'row for row ({mine} != {theirs}), so its codes cannot be read by position')
+    labels = _ehcvm._served_labels('Burkina_Faso', frame.index.get_level_values('u'))
+    factor = _ehcvm.derive_nsu_kg_factor(raw['s07bq01'], raw['s07bq03b'], raw['s07bq03c'],
+                                         labels, _national_weights())
+    if report:
+        _ehcvm._report_overruled_labels('Burkina_Faso', f'{_FOOD_WAVE} ({source})', labels, factor)
+    return factor
+
+
+def _with_unit_weights_from(frame, source, report=True):
+    """ehcvm.food_acquired_with_unit_weights, with ``source`` as the positional source."""
+    factor = _unit_weight_factor(frame, source, report=report)
+    out = _ehcvm.food_acquired_ehcvm(frame.assign(kg_factor=factor), FOOD_ACQUIRED_DERIVATION)
+    kg = pd.to_numeric(out['Quantity_kg'], errors='coerce').to_numpy(dtype=float)
+    kg = np.where(out.index.duplicated(keep=False), np.nan, kg)
+    out['Quantity_kg'] = kg
+    weight_key = _ehcvm.nsu_derivation_key('Burkina_Faso')
+    current = out[_ehcvm.DERIVATION_COLUMN].astype(object)
+    joined = {v: _union_keys([v, weight_key]) for v in current.dropna().unique()}
+    stamped = current.map(joined).where(current.notna(), weight_key)
+    out[_ehcvm.DERIVATION_COLUMN] = pd.Series(
+        np.where(np.isfinite(kg), stamped.to_numpy(dtype=object), current.to_numpy(dtype=object)),
+        index=out.index, dtype='string')
+    return out
+
+
+def _check_mirror(panel, served):
+    """Refuse to serve unless _with_unit_weights_from reproduces the shared hook on the
+    panel rows: the cross-section is served by the former, the panel by the latter."""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        mirror = _with_unit_weights_from(
+            panel, _ehcvm.NSU_TABLES['Burkina_Faso']['sources'][_FOOD_WAVE], report=False)
+    try:
+        pd.testing.assert_frame_equal(mirror, served, check_exact=True)
+    except AssertionError as e:
+        raise _ehcvm.UnitWeightJoinError(
+            f'Burkina_Faso {_FOOD_WAVE}: the cross-section copy of the unit-weight hook no '
+            f'longer reproduces lsms_library.ehcvm.food_acquired_with_unit_weights on the '
+            f'panel rows; update 2021-22/_/mapping.py to match ({e})') from None
 
 
 def food_acquired(df):
@@ -64,11 +150,110 @@ def food_acquired(df):
     shape and the country-level concat aligns.  That is exactly what
     ``build_transforms.add_visit_level`` is for.
 
-    No number changes here: one constant level is appended, nothing is summed,
-    reduced or dropped.
+    The panel rows go through the shared hook and the cross-section rows through
+    its copy (see above); the two sets of households are disjoint.  No number
+    changes here: one constant level is appended, nothing is summed, reduced or
+    dropped.
     """
-    return add_visit_level(_food_acquired_with_unit_weights(
-        df, FOOD_ACQUIRED_DERIVATION, wave='2021-22'), visit=1)
+    cross = _cross_section_rows(df)
+    cross_section, df = df[cross], df[~cross]
+    out = _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
+    _check_mirror(df, out)
+    if len(cross_section):
+        out = pd.concat([out, _with_unit_weights_from(cross_section, CROSS_SECTION_S07B)])
+    return add_visit_level(out, visit=1)
+
+
+def _component_reads(wave_obj, spec):
+    """``[(file, frame)]``: each ``food_acquired`` source file read with its own
+    per-file override, as ``Wave.grab_data`` reads it."""
+    mapping = wave_obj.column_mapping('food_acquired', spec)
+    mapping.pop('df_edit', None)
+    mapping.pop('datetime_specs', None)
+    return [(fn, tools.df_data_grabber(str(wave_obj.file_path / 'Data' / fn),
+                                       cols['idxvars'], **cols['myvars']))
+            for fn, cols in mapping.items()]
+
+
+def _last_purchase_answers(wave):
+    """``[(file, frame)]``: ehcvm.inputs_last_purchase, one frame per source file."""
+    from lsms_library.country import Country
+    wave_obj = Country('Burkina_Faso')[wave]
+    spec = dict(wave_obj.resources['food_acquired'])
+    spec['idxvars'] = {k: v for k, v in spec['idxvars'].items() if k in ('i', 'j')}
+    spec['myvars'] = {name: name for name in _ehcvm.RAW_VARIABLES}
+    out = []
+    for fn, frame in _component_reads(wave_obj, spec):
+        frame = frame.reset_index()
+        frame['t'] = wave
+        frame = frame.set_index(['t', 'i', 'j'])[_ehcvm.RAW_VARIABLES]
+        out.append((fn, _ehcvm._normalise_index_as_served(frame, wave_obj)))
+    return out
+
+
+def _extracted_units(wave, fn, quantity):
+    """ehcvm._extracted_units for one source file."""
+    from lsms_library.country import Country
+    wave_obj = Country('Burkina_Faso')[wave]
+    spec = dict(wave_obj.resources['food_acquired'])
+    spec['idxvars'] = {k: v for k, v in spec['idxvars'].items() if k == 'u'}
+    spec['myvars'] = {'s07bq03a': 's07bq03a'}
+    frame = dict(_component_reads(wave_obj, spec))[fn]
+    read = pd.to_numeric(frame['s07bq03a'], errors='coerce').to_numpy(dtype=float)
+    if not np.array_equal(read, quantity, equal_nan=True):
+        raise _ehcvm.UnitWeightJoinError(
+            f'Burkina_Faso {wave}: the extraction of u is not {fn} row for row')
+    return np.asarray(_ehcvm._normalise_index_as_served(frame, wave_obj)
+                      .index.get_level_values('u'), dtype=object)
+
+
+def inputs_food_acquired(wave):
+    """The registry `inputs` callable: raw section-7B answers at (t, i, j).
+
+    A wave-level wrapper rather than a `functools.partial` in the country
+    module, so that binding the country name does not put this code in
+    Burkina_Faso/_/burkina_faso.py -- which is in EVERY Burkina_Faso table's cache
+    fingerprint.  2018-19 is ehcvm.inputs_last_purchase; 2021-22 is the same read
+    over both source files (GH #1276).
+    """
+    if wave != _FOOD_WAVE:
+        return _inputs_last_purchase('Burkina_Faso', wave)
+    return pd.concat([frame for _, frame in _last_purchase_answers(wave)])
+
+
+def inputs_food_acquired_unit_weight(wave):
+    """The registry `inputs` callable of the unit-weight derivation (GH #1452).
+
+    2018-19 is ehcvm.inputs_unit_weight; 2021-22 is the same frame built from each
+    source file against that file, then stacked (GH #1276).
+    """
+    if wave != _FOOD_WAVE:
+        return _inputs_unit_weight('Burkina_Faso', wave)
+    weights = _national_weights()
+    parts = []
+    for fn, answers in _last_purchase_answers(wave):
+        out = answers[[c for c in _ehcvm.NSU_RAW_VARIABLES if c != 's07bq01']].copy()
+        raw = tools.get_dataframe(_food_data_dir() / fn, convert_categoricals=False)
+        if len(raw) != len(out):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {wave}: {len(out)} input rows, {len(raw)} in {fn}')
+        raw_q = pd.to_numeric(raw['s07bq03a'], errors='coerce').to_numpy(dtype=float)
+        if not np.array_equal(pd.to_numeric(out['s07bq03a'], errors='coerce').to_numpy(dtype=float),
+                              raw_q, equal_nan=True):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {wave}: the input frame is not {fn} row for row')
+        labels = _ehcvm._served_labels('Burkina_Faso', _extracted_units(wave, fn, raw_q))
+        out.insert(0, 's07bq01', raw['s07bq01'].to_numpy())
+        out['unit_code'] = raw['s07bq03b'].to_numpy()
+        out['size_code'] = raw['s07bq03c'].to_numpy()
+        out['nsu_kg_per_unit'] = _ehcvm.derive_nsu_kg_factor(
+            raw['s07bq01'], raw['s07bq03b'], raw['s07bq03c'], labels.to_numpy(), weights)
+        out['stated_kg'] = labels.map(_ehcvm._stated_kg).to_numpy(dtype=float)
+        found = out['nsu_kg_per_unit'].notna().to_numpy()
+        # The table's own wave: every weight is joined on the code.
+        out['nsu_join'] = pd.Series(np.where(found, 'code', None), index=out.index, dtype='string')
+        parts.append(out)
+    return pd.concat(parts)
 
 # ---------------------------------------------------------------------------
 # cluster_features: a panel grappe's 2018-19 fix (GH #1057)

@@ -404,7 +404,16 @@ class TestWiring:
         data = root / WAVE / 'Data'
         assert os.path.normpath(data / SPEC[country]['table']) in declared
         assert os.path.normpath(root / wave / 'Data' / SPEC[country]['sources'][wave]) in declared
-        assert info['food_acquired']['file'] == SPEC[country]['sources'][wave]
+        # The shared hook joins by position against the FIRST file.  Burkina 2021-22
+        # lists the cross-section second, and its mapping.py serves those rows through
+        # its own copy of the hook (GH #1276).
+        files = info['food_acquired']['file']
+        if not isinstance(files, str):
+            files = [next(iter(f)) if isinstance(f, dict) else f for f in files]
+            assert (country, wave) == ('Burkina_Faso', WAVE), files
+            assert files == [SPEC[country]['sources'][wave], 'Cross_Section/s07b_me_bfa2021.dta']
+            files = files[0]
+        assert files == SPEC[country]['sources'][wave]
         if wave == OLD:   # the crosswalk reads 2021-22's product labels too
             assert os.path.normpath(data / SPEC[country]['sources'][WAVE]) in declared
 

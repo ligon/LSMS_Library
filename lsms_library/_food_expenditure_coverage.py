@@ -18,11 +18,14 @@ ATTRS_KEY = "food_expenditure_coverage"
 
 # Primary food_acquired bindings in the shipped wave /_/data_info.yml.
 # Only these releases and their mapping.py::food_acquired hooks were
-# reviewed. The 2021-22 Burkina file is the panel, not the cross-section.
+# reviewed. Burkina 2021-22 binds both components of the round, the panel
+# (WB 6224) and the cross-section (WB 6277), whose section 7B is the same
+# instrument with the same s07bq04 / s07bq05 questions (GH #1276); its
+# record names both files, in the binding's order.
 _SOURCE_FILES = {
     "Burkina_Faso": {
         "2018-19": "s07b_me_bfa2018.dta",
-        "2021-22": "Panel/s07b_me_bfa2021.dta",
+        "2021-22": ("Panel/s07b_me_bfa2021.dta", "Cross_Section/s07b_me_bfa2021.dta"),
     },
     "Mali": {
         "2018-19": "s07b_me_mli2018.dta",
@@ -64,6 +67,7 @@ def _count_coverage(original, valued, sources):
     for wave, file in sources.items():
         if wave not in seen:
             continue
+        paths = [f"{wave}/Data/{f}" for f in ((file,) if isinstance(file, str) else file)]
         in_wave = t.isin([wave])
         roles = {}
         for role, question in _QUANTITY_FIELDS.items():
@@ -85,7 +89,7 @@ def _count_coverage(original, valued, sources):
                            & priced["ValuationSource"].isin(VALUATION_RUNGS)).to_numpy()
             roles[role] = {
                 "source": {
-                    "file": f"{wave}/Data/{file}",
+                    "file": paths[0] if len(paths) == 1 else paths,
                     "section": "7B",
                     "quantity_question": "asked",
                     "quantity_field": question,

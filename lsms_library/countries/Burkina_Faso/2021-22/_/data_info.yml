@@ -346,7 +346,19 @@ assets:
         Purchase Price: s12q08
 
 food_acquired:
-    file: Panel/s07b_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same section 7B, variables and
+    # value labels.  mapping.py's hook serves the panel rows through the shared
+    # ehcvm hook, which joins the unit-weight table by POSITION against the panel
+    # file, and the cross-section rows through the same steps against their own file.
+    file:
+        - Panel/s07b_me_bfa2021.dta
+        - Cross_Section/s07b_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     # GH #1452.  Read by mapping.py's food_acquired hook, not by the grabber; declared
     # so the table's DVC sidecar is in this table's input hash.
     unit_weights:

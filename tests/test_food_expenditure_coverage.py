@@ -236,7 +236,9 @@ def test_same_scope_selection_and_unsupported_bypasses(reads):
     got, caught = _invoke(c.food_expenditures, basis="total")
     assert set(got.attrs[KEY]["Burkina_Faso"]) == {NEW}
     source = _cell(got, "Burkina_Faso")["roles"]["produced"]["source"]
-    assert source["file"] == "2021-22/Data/Panel/s07b_me_bfa2021.dta"
+    # Both components of the round (GH #1276), in the binding's order.
+    assert source["file"] == ["2021-22/Data/Panel/s07b_me_bfa2021.dta",
+                              "2021-22/Data/Cross_Section/s07b_me_bfa2021.dta"]
     assert len(_coverage_warnings(caught)) == 1
     # Same shape/labels alone do not establish review on the bare transform
     # or on the unchecked-cache path.
@@ -258,7 +260,10 @@ def test_reviewed_scope_matches_the_shipped_wave_bindings():
         assert set(files) == {OLD, NEW}
         for wave, file in files.items():
             binding = C(country)[wave].resources["food_acquired"]
-            assert binding["file"] == file
+            declared = binding["file"]
+            if not isinstance(declared, str):   # a list, with per-file overrides
+                declared = tuple(next(iter(f)) if isinstance(f, dict) else f for f in declared)
+            assert declared == file
             assert binding["myvars"]["Produced"] == "s07bq04"
             assert binding["myvars"]["GiftQuantity"] == "s07bq05"
             assert "ProducedValue" not in binding["myvars"]
