@@ -182,6 +182,12 @@ shocks:
         # are asked only of the ranked shocks; every shock answered Yes is a row.
         Experienced: hh_s8q01
         Rank: hh_s8q02
+        # GH #1917 (ruling 2026-12-11, item 4): any follow-up asked only of an
+        # experienced shock counts toward membership, served or not.  The
+        # episode count hh_s8q06 ("During the last 5 years" in the W1 and W2
+        # variable labels, "the last 2 years" in W3's) is not served; the
+        # hook reads it as evidence and drops it (the _fu_ prefix).
+        _fu_hh_s8q06: hh_s8q06
 
 assets:
     file: sect10_hh_w3.dta

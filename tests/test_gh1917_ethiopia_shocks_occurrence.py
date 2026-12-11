@@ -35,6 +35,10 @@ RULE = ETHIOPIA / "_" / "ethiopia_shocks.py"
 WAVES = ("2011-12", "2013-14", "2015-16", "2018-19", "2021-22")
 OLD = ("2011-12", "2013-14", "2015-16")
 SOURCES = {w: ("hh_s8q01", "hh_s8q02") if w in OLD else ("s9q01", "s9q02") for w in WAVES}
+# Follow-ups the table does not serve, read as membership evidence (ruling
+# 2026-12-11, item 4), and the waves where a row can be served on them alone.
+EVIDENCE = {w: {"_fu_hh_s8q06": "hh_s8q06"} for w in OLD}
+SERVED_ON_EVIDENCE = set(OLD)
 INDEX = ["t", "i", "Shock"]
 BASE = ["AffectedIncome", "AffectedAssets", "AffectedProduction", "AffectedConsumption",
         "AffectedFoodStock", "Occurrence", "HowCoped0", "HowCoped1", "HowCoped2", "HowCopedSet"]
@@ -59,6 +63,11 @@ def test_every_wave_reads_the_screen_and_the_rank():
         myvars = info["shocks"]["myvars"]
         assert myvars["Experienced"] == occ and myvars["Rank"] == rank, wave
         assert "Year" not in myvars and "Month" not in myvars, wave
+        # Ruling 2026-12-11 item 4: the unserved follow-ups are read as
+        # evidence; the write-in that names the shock is not read at all.
+        evidence = {k: v for k, v in myvars.items() if k.startswith("_fu_")}
+        assert evidence == EVIDENCE.get(wave, {}), wave
+        assert "shock_type_os" not in [v if isinstance(v, str) else v[0] for v in myvars.values()]
 
 
 def test_scheme_declares_the_columns_and_the_hook_is_bound():
@@ -252,15 +261,21 @@ def _grid(wave):
             ("h2", drought, no, r2, None, None, None, None),
             ("h3", drought, yes, None, None, None, None, None),
             ("h3", flood, None, None, None, None, None, None),
-            ("h3", fire, no, None, None, None, None, 2.0)]   # the unread count Q6 only
+            ("h3", fire, no, None, None, None, None, 2.0)]   # the unserved count Q6 only
     if old:
         cols = [hh, "hh_s8q00", "hh_s8q01", "hh_s8q02", "hh_s8q03_a", "hh_s8q04_a",
                 "hh_s8q05", "hh_s8q06"]
         extra = ["hh_s8q03_b", "hh_s8q03_c", "hh_s8q03_d", "hh_s8q03_e", "hh_s8q04_b",
                  "hh_s8q04_c"]
     else:
-        rows = [r[:6] + (None, None) for r in rows]
-        cols = [hh, "shock_type", "s9q01", "s9q02", "s9q03a", "s9q04_1", "_q05", "_q06"]
+        # W4-W5 have no Q5/Q6.  h3 Fire carries only the coping write-in
+        # s9q04_os (a follow-up); h3 Flood, unanswered, only shock_type_os,
+        # which names the shock and is not one.  Both are '' elsewhere.
+        os_coping = {("h3", fire): "Prayed"}
+        os_shock = {("h3", flood): "Hailstorm"}
+        rows = [r[:6] + (os_coping.get(r[:2], ""), os_shock.get(r[:2], "")) for r in rows]
+        cols = [hh, "shock_type", "s9q01", "s9q02", "s9q03a", "s9q04_1", "s9q04_os",
+                "shock_type_os"]
         extra = ["s9q03b", "s9q03c", "s9q03d", "s9q03e", "s9q04_2", "s9q04_3"]
     df = pd.DataFrame(rows, columns=cols)
     for c in extra:
@@ -295,10 +310,15 @@ def test_yaml_wave_serves_every_reported_shock(yaml_wave, wave):
     keys = {(i, s) for _, i, s in public.index}
     drought, flood, fire = "Drought", "Flood", "Fire"
     illness = "Illness of Household Member" if wave in OLD else "Illness Of Household Member"
-    # The bare-No-with-only-the-unread-count row (h3 Fire) and the unanswered
-    # row with no follow-up (h3 Flood) are not rows; every other one is.
+    # h3 Fire is a No carrying only an unserved follow-up (Q6 in W1-W3, the
+    # coping write-in in W4-W5): a row where the wave reads it as evidence
+    # (ruling 2026-12-11, item 4).  h3 Flood, unanswered, carries nothing but
+    # (in W4-W5) shock_type_os, which names the shock: never a row.
+    on_evidence = {("h3", fire)} if wave in SERVED_ON_EVIDENCE else set()
     assert keys == {("h1", drought), ("h1", flood), ("h1", fire), ("h2", illness),
-                    ("h2", drought), ("h3", drought)}
+                    ("h2", drought), ("h3", drought)} | on_evidence
+    assert not [c for c in built.columns if str(c).startswith("_fu_")]
+    assert not [c for c in public.columns if str(c).startswith("_fu_") or c.endswith("_os")]
     row = public.droplevel("t")
     assert row["Experienced"].dtype.name == "boolean" and row["Rank"].dtype.name == "Int64"
     assert row.loc[("h1", drought), "Rank"] == 1 and row.loc[("h1", fire), "Rank"] == 3
@@ -306,9 +326,11 @@ def test_yaml_wave_serves_every_reported_shock(yaml_wave, wave):
     assert not row.loc[("h2", illness), "Experienced"]
     assert not row.loc[("h2", drought), "Experienced"]
     assert row["Experienced"].sum() == 4
-    # Added rows (unranked Yes, rank-only) carry no follow-up and acquire no
-    # filler on the coping read path.
-    added = row.loc[[("h1", flood), ("h1", fire), ("h2", drought), ("h3", drought)]]
+    assert (row["Experienced"] == False).sum() == 2 + len(on_evidence)  # noqa: E712
+    # Added rows (unranked Yes, rank-only, evidence-only) carry no served
+    # follow-up and acquire no filler on the coping read path.
+    added = row.loc[[("h1", flood), ("h1", fire), ("h2", drought), ("h3", drought),
+                     *sorted(on_evidence)]]
     base = [c for c in BASE if c in row.columns]
     assert "HowCopedSet" in base
     assert added[base].isna().all().all()
@@ -403,9 +425,10 @@ def test_a_broken_wave_fails_a_multi_wave_read(yaml_wave, monkeypatch):
 
 # Measured cold on the held files (development 6cd9162e2 base vs this branch):
 # served before -> after, rows added, Yes answers, Experienced False, ranked.
+# Ruling 2026-12-11 item 4 adds the three Q6-only No rows (W1 2, W2 1).
 HELD = {
-    "2011-12": dict(before=3553, after=3631, added=78, added_yes=78, yes=3630, no=1, ranked=3571),
-    "2013-14": dict(before=3128, after=3157, added=29, added_yes=28, yes=3153, no=4, ranked=3083),
+    "2011-12": dict(before=3553, after=3633, added=80, added_yes=78, yes=3630, no=3, ranked=3571),
+    "2013-14": dict(before=3128, after=3158, added=30, added_yes=28, yes=3153, no=5, ranked=3083),
     "2015-16": dict(before=5541, after=5676, added=135, added_yes=135, yes=5676, no=0, ranked=5510),
     "2018-19": dict(before=3736, after=4035, added=299, added_yes=299, yes=4035, no=0, ranked=3736),
     "2021-22": dict(before=5823, after=6593, added=770, added_yes=770, yes=6593, no=0, ranked=5823),
@@ -426,20 +449,30 @@ def test_served_rows_are_every_reported_shock_of_the_held_releases():
         assert int(w["Experienced"].isna().sum()) == 0, wave
         assert int(w["Rank"].notna().sum()) == n["ranked"], wave
         # Rows this rule added: no answer the table served before.  All but
-        # one are Yes; W2's other is a No that was ranked and nothing else.
+        # three are Yes: W2's No that was ranked and nothing else, and the
+        # three Q6-only Nos (W1 2, W2 1).
         added = w[w[base].isna().all(axis=1)]
         assert len(added) == n["added"], wave
         assert int(added["Experienced"].sum()) == n["added_yes"], wave
-    assert sum(n["after"] - n["before"] for n in HELD.values()) == 1311
+    assert sum(n["after"] - n["before"] for n in HELD.values()) == 1314
     # The triage estimate of Yes rows dropped before (GH #1917, A2).
     assert sum(n["added_yes"] for n in HELD.values()) == 1310
+    assert not [c for c in served.columns if str(c).startswith("_fu_")]
 
 
 @pytest.mark.requires_s3
-def test_the_unread_five_year_count_admits_no_row():
-    """Three held rows answer No and carry only hh_s8q06 (W1 2, W2 1): not rows."""
-    served = Country("Ethiopia")["2011-12"].grab_data("shocks").droplevel("t")
-    for shock in ("Involuntary Loss of House/Farm", "Local Unrest/Violence"):
-        assert ("12010100401074", shock) not in served.index
-    w2 = Country("Ethiopia")["2013-14"].grab_data("shocks").droplevel("t")
-    assert ("071006088802401118", "Great Loss/Death of Livestock") not in w2.index
+def test_the_q6_only_no_rows_are_served():
+    """Ruling 2026-12-11 item 4: three held rows answer No and carry only the
+    unserved count hh_s8q06 (W1 2, W2 1; Q6 = 2, 2, 1).  They are rows, with
+    Experienced False, no rank and every served follow-up NA."""
+    cases = {"2011-12": [("12010100401074", "Involuntary Loss of House/Farm"),
+                         ("12010100401074", "Local Unrest/Violence")],
+             "2013-14": [("071006088802401118", "Great Loss/Death of Livestock")]}
+    for wave, keys in cases.items():
+        served = Country("Ethiopia")[wave].grab_data("shocks").droplevel("t")
+        assert not [c for c in served.columns if str(c).startswith("_fu_")]
+        rows = served.loc[keys]
+        assert len(rows) == len(keys), wave
+        assert (rows["Experienced"] == False).all(), wave  # noqa: E712
+        assert rows["Rank"].isna().all(), wave
+        assert rows[[c for c in BASE if c in rows.columns]].isna().all().all(), wave

@@ -5432,15 +5432,14 @@ each single-wave read and a fresh-process warm read; the added rows have every
 base column NA, =HowCopedSet= and =Occurrence= included (the coping read path
 gives them no filler).  =food_coping= is frame-equal (111,080 rows).
 
-*Not served, and why (a question, not a decision).*  Three held rows answer No
-and carry ONLY the five-year count Q6 (=hh_s8q06=), which the table does not
-read: W1 household =12010100401074= ("Involuntary Loss of House/Farm" and
-"Local Unrest/Violence", Q6 = 2 each) and W2 =071006088802401118= ("Great
-Loss/Death of Livestock", Q6 = 1).  Q6 is asked only of ranked shocks, so on a
-literal reading of "any follow-up" they would be rows; but the five-year count
-is the unruled recall-scoped count, and a row served for an answer the table
-does not carry would show nothing but =Experienced= False.  They are left out,
-pinned by =tests/test_gh1917_ethiopia_shocks_occurrence.py=.
+*Left out here, served since ruling 4 (entry "2026-12-11", below).*  Three
+held rows answer No and carry ONLY the episode count Q6 (=hh_s8q06=), which the
+table does not serve: W1 household =12010100401074= ("Involuntary Loss of
+House/Farm" and "Local Unrest/Violence", Q6 = 2 each) and W2
+=071006088802401118= ("Great Loss/Death of Livestock", Q6 = 1).  This entry left
+them out as an open question; the maintainer ruled on 2026-12-11 that any
+recorded follow-up counts, served or not, so they are rows now.  The counts in
+the table and paragraph above are this entry's, before that ruling.
 
 *Found while doing this, not fixed here.*  In =sect9_hh_w5.dta= the weight
 =pw_w5= is NA on exactly the 88,398 UNRANKED rows, row for row, so only 3,105 of
@@ -5456,3 +5455,40 @@ branch): =Country._table_cache_hash= 24 of 547 (Ethiopia 24 of 24),
 sides), =framework_imports_fingerprint= 1 of 38 (Ethiopia), and
 =build_transforms_fingerprint= 0 of 44.  One Ethiopia re-warm; nothing else
 moves.
+
+* 2026-12-11 -- shocks: an unserved follow-up counts too (GH #1917, ruling 4)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of an experienced shock, recorded in the
+release, whether the table serves it or not.  A write-in that NAMES the shock
+is not a follow-up (a coordinator call under the same ruling).
+
+*What changed.*  =_/ethiopia_shocks.py= reads every column named =_fu_<var>=
+(the Nigeria convention) as membership evidence only: a row with an answer
+there is a row, and the =_fu_= columns are dropped before anything is served.
+*A blank string is not an answer*: the W4-W5 =*_os= write-ins are =''=, never
+NA, on every row without one (=s9q04_os= and =shock_type_os= alike), so an
+=isna()= test would count all 135,400 / 94,221 rows as answered.  W1-W3 read
+=_fu_hh_s8q06: hh_s8q06=, the episode count Q6 (variable labels: "During the
+last 5 years, how many times did [shock] occur?" in W1 and W2, "the last 2
+years" in W3; asked only of ranked shocks).  The recall-scoped count itself is
+still not served.  The rule that a row to serve must carry a sound =(i, Shock)=
+key (=EthiopiaShocksError=) applies to rows served on evidence alone as well.
+
+*The rows it adds*, measured on the held files independently of the hook:
+
+| wave    | served before | after | added | the added rows                                                                                   |
+|---------+---------------+-------+-------+--------------------------------------------------------------------------------------------------|
+| 2011-12 |         3,631 | 3,633 |     2 | =12010100401074=: "Involuntary Loss of House/Farm" (Q6 = 2), "Local Unrest/Violence" (Q6 = 2)    |
+| 2013-14 |         3,157 | 3,158 |     1 | =071006088802401118=: "Great Loss/Death of Livestock" (Q6 = 1)                                   |
+| 2015-16 |         5,676 | 5,676 |     0 | Q6 is recorded on 5,508 rows, every one already served                                           |
+| total   |        23,092 | 23,095 |     3 |                                                                                                  |
+
+All three answer No, carry no rank and nothing else the table serves: they are
+served with =Experienced= False, =Rank= NA and every served column NA.  *None
+records a zero.*  Q6 = 0 is recorded on 10 (W1), 50 (W2) and 0 (W3) rows, all
+of them Yes rows already served; Q6 is recorded on 3 / 4 non-Yes rows in W1 /
+W2, and the other four (W1 1, W2 3) were already rows for another follow-up.
+=Experienced= is now False on 8 served rows (W1 3, W2 5), and still NA on
+none: W2's 90 unanswered screens carry no Q6 either.  The key check holds on
+the new rows (complete, unrepeated; the files are full household x shock grids).

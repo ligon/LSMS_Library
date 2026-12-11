@@ -40,11 +40,11 @@ RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3,
 # them is a row whatever the screen says -- which is also exactly the set of
 # rows the finalizer's all-null drop served before this rule.
 #
-# NOT a follow-up here: the W1-W3 episode count hh_s8q06 (the last 5 years in
-# the W1 and W2 releases' variable labels, the last 2 years in W3's), because
-# the table does not read it (the recall-scoped count is not ruled, GH #1917).
-# Three held rows answered No carry it and nothing else (W1 2, W2 1); they are
-# not rows.
+# Read only as evidence (``_fu_hh_s8q06``, ruling 2026-12-11 item 4): the W1-W3
+# episode count hh_s8q06 (the last 5 years in the W1 and W2 releases' variable
+# labels, the last 2 years in W3's), which the table does not serve (the
+# recall-scoped count is not ruled).  Three held rows answered No carry it and
+# nothing else (W1 2, W2 1; Q6 = 2, 2, 1); they are rows, Experienced False.
 SCREEN_AND_RANK = ('Experienced', 'Rank')
 
 # Prefix of the membership-only columns: follow-ups the table does not serve,
@@ -140,7 +140,7 @@ def experienced_shocks(df):
     evidence (all of them are asked only of experienced shocks), whatever the
     screen says.  The ``_fu_*`` columns are dropped.  ``Experienced`` is the
     screen as recorded: True, False on a row answered No yet followed up
-    (W1 1, W2 4), NA where unanswered (W2's 90 unanswered screens carry no
+    (W1 3, W2 5), NA where unanswered (W2's 90 unanswered screens carry no
     follow-up, so none is a row).  ``Rank`` is 1-3, NA where unranked.
 
     Every row the all-null drop served before is kept unchanged.  Every row to
