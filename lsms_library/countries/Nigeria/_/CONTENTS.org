@@ -4872,6 +4872,41 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 10,446 =food_acquired= rows, 1 of 121 labels; 808 =community_prices= rows,
 1 of 143), so Nigeria now passes no label through on either table.
 
+** 2026-12-11 -- crop 3190 takes food 142's Aggregate, Unground Ogbono (GH #787)
+
+/Ruling (2026-12-11, R16 a)/: set crop code 3190's Aggregate to =Unground
+Ogbono=, matching food code 142.
+
+*The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
+rows) and the crop codes (1010-3260, 130 rows) in one table.  41 crop rows
+REUSE a food row's Preferred Label (=Yam--roots=, =Rice--local=, =Palm oil=,
+...).  =Country._relabel_j= builds its rename map Preferred -> target
+last-row-wins, and the crop rows come after the food rows.  So for a shared
+label, the CROP row's Aggregate decides the bucket for the food of that name
+too.  Crop 3190 (Agbono / Oro seed) had Preferred =Unground Ogbono= and
+Aggregate =Ogbono=, while food 142 has =Unground Ogbono= / =Unground Ogbono=
+and food 143 =Ground Ogbono= / =Ground Ogbono=.  So =labels='Aggregate'= served
+the food =Unground Ogbono= under =Ogbono=, a bucket no food row names.  It was
+the only shared label whose two rows disagreed.  The palm-oil crop rows
+3180-3183 already carried food 50's =Palm oil=, and that is the precedent.
+
+*What changed*: one cell, 3190's Aggregate Label.  No row, code, quarter
+cell or Preferred Label moves, and no build reads the Aggregate column.  Every
+Preferred Label now has one Aggregate, and all 41 shared labels agree.
+=Ogbono= is no longer an Aggregate.  This is curation (a crosswalk bucket),
+not a derivation: no value is computed and no registry entry applies.  The
+legacy food map =aggregate_items.json= (see "a FOOD map" above) still puts
+both Ogbonos under "Ogbono".  It is untouched; only the Makefile-only
+=food_quantities.py= / =unitvalues.py= read it.
+
+*Cache.*  =categorical_mapping.org= is a build input.  Every Nigeria hash
+moves (25 of 25 =_table_cache_hash=, 250 of 250 =Wave._input_hash=); no
+other country's hash moves, and neither do any of the 45
+=build_transforms_fingerprint= or 169 =framework_imports_fingerprint= values
+(pool runs =ng-r16-hash-base-1= / =ng-r16-hash-head-1=).  Nigeria re-warms
+cold, and because no build reads the Aggregate column, the rebuild serves the
+same default frames.  Only =labels='Aggregate'= output changes.
+
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
 Bounded diagnosis =6cfbaa73b43351eaae25c3e22e8b692a8957b81b=, independently
