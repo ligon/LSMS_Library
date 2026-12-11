@@ -324,9 +324,15 @@ import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
 _experienced_shocks = _formatting_leaf.load_callable(
     _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
     'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'mark_coping_grid')
 
 
 def shocks(df):
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}

@@ -272,6 +272,9 @@ shocks:
         # the ranked shocks only.  The rule is ../../_/niger_shocks.py.
         Experienced: s14q02
         Rank: s14q03
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14.04d, the cheptel, is asked only of the three ranked shocks and not served.
+        _fu_livestock: s14q04d
 
 assets:
     file: s12_me_ner2018.dta
