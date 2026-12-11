@@ -47,7 +47,8 @@ YES or when it carries a rank or follow-up answer, served or not (GH #1917:
 the raw ``hr_03``, ``hr_04`` and ``hr_05`` answers count), so the one R4 row answered
 NO yet ranked and followed up (household 4085-001) is served with
 ``Experienced`` False (ruling 2026-12-01).  A NO row with no rank and no
-follow-up is not a row.
+follow-up is not a row.  ``Year`` and ``Month`` are when the event occurred
+(``hr_05_1`` / ``hr_05_2``, asked in rounds 1-3), as recorded (GH #1917).
 """
 from pathlib import Path
 
@@ -120,10 +121,14 @@ shocks = pd.DataFrame({
     '_followup_hr_04': df.hr_04.astype(object).values.tolist(),
     '_followup_hr_05_1': df.hr_05_1.astype(object).values.tolist(),
     '_followup_hr_05_2': df.hr_05_2.astype(object).values.tolist(),
+    # GH #1917: when the event occurred (Q5 year and month, rounds 1-3),
+    # served as recorded; the rule needs the wave label to bound the year.
+    'Year': df.hr_05_1.astype(object).values.tolist(),
+    'Month': df.hr_05_2.astype(object).values.tolist(),
 })
-shocks = experienced_shocks(shocks)
-
 shocks = shocks.replace({'t': round_match})
+
+shocks = experienced_shocks(shocks)
 
 # Convert household ID to string (same spelling as household_roster.py /
 # sample.py -- r_hhid is not numeric in rounds 3-4, so never .astype(int)).

@@ -6337,6 +6337,8 @@ only the IHS5 cross-section, not the panel or other waves.
 
 /Superseded for serving (2026-12-01):/ every shock answered Yes at U01 is now
 a row, with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+[2026-12-11, GH #1917: the date is served too, as =Month= / =Year=; see
+"The shock's month and year" below.]
 
 * 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
 :PROPERTIES:
@@ -6355,9 +6357,12 @@ answer that keeps the row:
 - The rule: a row is served when U01 / =ab01= is Yes, or when the release
   carries an answer asked only of experienced shocks (a U02 rank, a U03
   effect or a U04 coping answer) whatever U01 says.  A No or unanswered row
-  with no rank and no follow-up is not a row.
+  with no rank and no follow-up is not a row.  [2026-12-11, GH #1917 A3: the
+  follow-ups now include answers the table does not serve (the date, the
+  count, the "other, specify" texts); see the A3 note below.]
 - =Experienced= is the U01 / =ab01= answer as recorded.  It is False on the
-  five rows answered No yet followed up, which base also served and which
+  five rows answered No yet followed up [eleven since A3, 2026-12-11; see
+  below], which base also served and which
   stay (maintainer ruling 2026-12-01, "Keep with Experienced=False"):
   2010-11 =205075710100= Earthquakes (unranked); 2013-14 =0775-001= FLOODS
   (third), =1377-002= LOSS OF EMPLOYMENT (most severe), =2351-001= LOW
@@ -6376,6 +6381,8 @@ answer that keeps the row:
   =tests/test_gh1190_selected_farm_carrier.py= pins against a baseline.
 - Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence month
   and year (=hh_u01_2a/b=), which no canonical =shocks= column holds.
+  [2026-12-11, GH #1917: the month and year are now served as =Month= and
+  =Year=; the count still is not.  See "The shock's month and year" below.]
 
 Measured cold and warm in a private root, keyed against a base =44a92158d=
 build: every base row is kept with its existing columns equal (0 removed),
@@ -6473,6 +6480,64 @@ precedence over the 815 refresh copies.  No base row is removed in any wave.)
   follow-up" and "46, 21 and 4 rows with no U01/ab01 answer and no follow-up"
   above stand, on that reading.
 - No raw follow-up column is populated on most not-Yes rows (no CAPI default).
+
+** 2026-12-11 -- The shock's month and year (GH #1917)
+
+Ruling A2 (2026-12-10): serve the shock's date where the release records
+it.  IHS5 (2019-20) and IHS6 with the retained IHPS (2024-25) follow U01
+with the month and year the shock last happened (=hh_u01_2a=, labelled
+JANUARY-DECEMBER; =hh_u01_2b=).  They are served as =Month= (1-12) and
+=Year=, Int64, as recorded, by the same rule (=experienced_shocks=), so the
+line "Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence
+month and year (=hh_u01_2a/b=), which no canonical =shocks= column holds"
+above is now true of the count only.  The raw reads still decide which rows
+are served (A3, above).
+
+- *Where there is none.*  2004-05's =ab06a= / =ab06b= record how long ago the
+  shock happened (years, months): an elapsed time, not a date, and not
+  converted.  IHS3 (2010-11), IHPS 2013-14 and IHS4 (2016-17) record no
+  date.  Those waves serve no =Year= or =Month=; nothing is derived from the
+  interview date or the recall window.
+- *The rule.*  A month is 1-12 or its English name; a year is a four-digit
+  year no later than the wave's last calendar year (2020, 2025): a date after
+  the interview is impossible, an old one only implausible, so it is kept.
+  Don't-know (the label, or year 9999) is NA.  Any other value is served NA
+  and counted in a =ShockDateWarning=; nothing is rolled or imputed.  An
+  unrecognised label raises.
+- *Measured* (cold, private root, keyed on =(t, i, Shock)= against the raw
+  export; IHS6 precedence over the 815 refresh copies as served):
+
+  | wave | served | with =Year= | with =Month= | years | dated, unranked |
+  |------+--------+-------------+--------------+-------+-----------------|
+  | 2019-20 | 44,757 | 39,213 | 39,213 | 2016-2020 | 18,189 |
+  | 2024-25 | 100,328 | 96,072 | 96,119 | 2019-2025 | 60,991 |
+
+  Every served year and month equals the raw answer (0 mismatches, 0 served
+  rows without a native key); no don't-know and no impossible value occurs,
+  so nothing is blanked.  47 2024-25 rows carry a month and no year.  The
+  rest of the Yes rows carry no date (5,544 and 4,209).  5,449 dated
+  2024-25 rows sit on the 815 IHPS refresh copies, which are not served
+  (IHS6 precedence).  No row moves: =Year= and =Month= are new columns on
+  the rows already served.  Cold against base =9eccf3c16=, every base row's
+  columns are equal, and the only added rows are A3's six; the =shocks=
+  frame from a fresh-process warm read equals the cold build's.
+- In the release the date is recorded on shocks answered Yes at U01, ranked
+  or not (18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows
+  carry one; measured in the exports, the date question was not re-read in
+  the questionnaires), so an unranked row can carry one, and it can fall
+  outside U02's twelve months.  It is the LAST occurrence: =hh_u01_1= (times
+  in the recall period) is still not served.
+- *Recall is not settled for 2024-25.*  Both exports label U01 "last 3
+  Years", but the IHS6 form asks about five (2026-11-25 note above).  The
+  served 2024-25 years run 2019-2025 (2019: 894 rows, 2020: 1,830), which
+  fits five years, not three; 2019-20's run 2016-2020.  The year rule bounds
+  only from above, so nothing is blanked for falling before either window.
+- Not compared: whether the 5,449 dated refresh-copy rows carry the same
+  date as their IHS6 twins (the 2026-11-25 ruling compared effects and
+  coping only).
+- Cache: this entry's =data_scheme.yml=, =data_info.yml= and
+  =malawi_shocks.py= edits move all 25 Malawi L2-country and 150 wave hashes
+  (measured), as A3's and #1934's do; one re-warm covers all three.
 
 * 2026-11-08 -- TLU coverage is disclosed; anonymous fertilizer keys remain unresolved (GH #1485)
 
@@ -6628,7 +6693,7 @@ The IHS4 and IHS5 questionnaires were not read.
 - *XS =D50= is labelled non-harvest.*  In both XS files =ag_d50a= reads "# days men from other HHs worked on[PLOT]for any and all non-harvest activities"; =ag_d50b= and =ag_d50c= read "any & all non-harvest activities" and "any & all non-harvest activ..".  Panel =ag_d52a/b/c= carry the same three labels.
 - *=ag_d51a-c= does not make it all-activity.*  The XS =ag_d51a-c= reads "HH exchange/free labor came from to work for any/all activities", but the 2019-20 Panel =ag_d53a-c= reads "any/all activiti.." beside its non-harvest =ag_d52=, while the 2016-17 Panel =ag_d53a-c= reads "non-harvest".
 - *XS has no harvest exchange/free field.*  Neither XS file has =ag_d45=, =ag_d49= or =ag_d52= to =ag_d54=, and no other XS column label mentions free, exchange or other-household labor.  The Panel halves do: 2016-17 Panel =ag_d54a-c= reads "# days ... from other HHs worked on[PLOT]for HARVESTING, for free".  The 2019-20 Panel =ag_d54a-c= label stops at Stata's 80 characters before naming the activity ("D54a. During the [REFERENCE RAINY SEASON], how many days did men from other hous"); its =ag_d55a-c= ("... come to work on this plot harvesting?") is indirect support only.
-- *So =other= days do not cover the same activities in the two halves.*  In 2016-17 and 2019-20 they are =D50= (labelled non-harvest) for =cs-17-= / =cs-19-= households and =D52 + D54= (non-harvest plus harvest) for Panel households.  Read the questionnaires before treating XS =other= days as all-season totals or pooling them with the Panel half.
+- *So =other= days do not cover the same activities in the two halves.*  In 2016-17 and 2019-20 they are =D50= (labelled non-harvest) for =cs-17-= / =cs-19-= households and =D52 + D54= (non-harvest plus harvest) for Panel households.  Read the questionnaires before treating XS =other= days as all-season totals or pooling them with the Panel half.  [2026-12-11: the questionnaires were read for GH #1934; see the =D50= bullet of that entry below.  Its IHS4 p. 16 wording lists no harvesting; IHS5 p. 15 adds it.]
 - This is about the IHS4 and IHS5 releases only.  The IHS3 2010-11 entry above, whose =D50= data labels say all activities, is a different release and is not contradicted here.
 
 ** 2026-12-11 -- Cross-sectional hired labor: split first, =D46= fallback (GH #1934, option B)
@@ -6641,7 +6706,7 @@ The IHS4 and IHS5 agriculture questionnaires are held locally as L1 blobs (=1510
 - *Ruling (2026-12-11, option B): split first, =D46= fallback*, the IHS3 =_bind_combined_labor= rule.  A row with no split report (no nonzero =D47= / =D48= day and no =D47= / =D48= wage) is served from its =D46= days and wages, which the drivers =_admit_all_activity_hired= write into the split slots before =_plot_labor_block= sees them.  A recorded zero =D46= day alone serves nothing.  The 2016-17 restricted reader now also requests =ag_d46a1-3= / =ag_d46b1-3=.
 - *Measured cold* (private roots, base =9eccf3c16=): =plot_labor= 88,088 -> 89,313 rows.  +520 hired rows in 2016-17 (wave 24,426 -> 24,946) and +705 in 2019-20 (29,776 -> 30,481), every one a known plot of a =cs-= household.  Cross-section hired goes 2,222 -> 2,742 rows and 55,793 -> 60,829 person-days (2016-17), 2,730 -> 3,435 and 82,338 -> 107,137 (2019-20).  Every base row keeps its values and dtypes.  The added rows reconcile with a native read of =ag_d46a/b=: same keys, days and wages.
 - *One cell carries most of 2019-20's gain*: case 104011740093, 15,000 =D46= days on one plot.  Cells of 1,200 to 25,000 hired days sit in both blocks, so no precedence removes them, and =plot_labor= is not screened by Site Q.
-- *=D50=, the instrument against the labels.*  The questionnaires put cross-section =D50= under "ALL ACTIVITIES": IHS4 p. 16 "for any and all activities, such as land preparation, planting, ridging, weeding and fertilizing, free of charge", IHS5 p. 15 "... weeding and fertilizing, harvesting, free of charge".  Both are routed from =D49= "IS THIS A CROSS-SECTIONAL HOUSEHOLD?".  So the bullet "XS =D50= is labelled non-harvest" above is true of the labels only, and in the instrument the served cross-section =other= days are all-activity exchange days, as the Panel's =D52 + D54= are.
+- *=D50=, the instrument against the labels.*  The questionnaires put cross-section =D50= under "ALL ACTIVITIES": IHS4 p. 16 "for any and all activities, such as land preparation, planting, ridging, weeding and fertilizing, free of charge", IHS5 p. 15 "... weeding and fertilizing, harvesting, free of charge".  Both are routed from =D49= "IS THIS A CROSS-SECTIONAL HOUSEHOLD?".  So the bullet "XS =D50= is labelled non-harvest" above is true of the labels only, and in the instrument the served cross-section =other= days are all-activity exchange days, as the Panel's =D52 + D54= are.  One difference: IHS4's "all activities" example list names no harvesting; IHS5's does.
 - No =Derivation= key is stamped: =plot_labor= declares none, and the IHS3 rule stamps none either.
 - The two drivers' digests under =Independent Wave Leaves= in =_/data_scheme.yml= (GH #1831) are renewed with them; the D50 leaf test checks them.
 
@@ -6904,6 +6969,9 @@ nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
 - *"Did not do anything"* / *"DID NOT DO ANYTHING"*: alone it is the set; beside a strategy (257-530
   rows per wave) it leaves the set and keeps its position.
 - Not wired, as before: the "other, specify" text (=ab07*oth=, =hh_u04*_os=).
+  [2026-12-11, GH #1917 A3: still not served, but read raw as a follow-up
+  for row membership; #1562's filler code 99 and "Dont know" would count
+  too, and 0 not-Yes rows carry one.]
 
 * 2026-11-25 -- Interview source for the three stacked sample waves (GH #1704)
 

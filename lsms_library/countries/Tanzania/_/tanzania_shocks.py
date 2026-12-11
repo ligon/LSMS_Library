@@ -9,6 +9,8 @@ One rule for every route: the country ``mapping.py`` exposes it as the
 route there), and every wave ``shocks.py`` calls it.  It lives here, not in
 ``tanzania.py``, whose bytes are pinned by the GH #905 digest tests.
 """
+import warnings
+
 import pandas as pd
 
 SHOCK_RANK = {'MOST SEVERE': 1, 'SECOND MOST SEVERE': 2, 'THIRD MOST SEVERE': 3}
@@ -18,6 +20,98 @@ SHOCK_RANK = {'MOST SEVERE': 1, 'SECOND MOST SEVERE': 2, 'THIRD MOST SEVERE': 3}
 # route reads each such answer raw, without a mapping, as ``_followup_<var>``;
 # the rule counts it and drops it before the frame leaves.
 _FOLLOWUP = '_followup_'
+
+# GH #1917 (ruling A2, "serve shock date where recorded"): the reported
+# calendar month and year of the shock, read as ``Month`` and ``Year``, served
+# as recorded.  A month is 1-12 or its English name; a year is a four-digit
+# year no later than the last calendar year of the row's wave ("2019-20" ->
+# 2020): a date after the interview is impossible, an old one only
+# implausible, so it is kept.  "Don't know" (the label, or year 9999) is NA.
+# Any other value is served NA and counted in a ShockDateWarning; nothing is
+# rolled, imputed, or built from the recall window or the interview date.  An
+# unrecognised label raises.
+_MONTHS = {name: number for number, name in enumerate(
+    ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+     'september', 'october', 'november', 'december'), start=1)}
+_DONT_KNOW = frozenset({"don't know", 'dont know', 'do not know'})
+_DONT_KNOW_YEAR = 9999
+
+
+class ShockDateWarning(UserWarning):
+    """A recorded shock year or month that cannot be one, served as NA."""
+
+
+def _last_year(label):
+    text = str(label)
+    if len(text) == 7 and text[4] == '-' and text[:4].isdigit() and text[5:].isdigit():
+        return int(text[:4]) + 1
+    if len(text) == 4 and text.isdigit():
+        return int(text)
+    raise ValueError(f'Tanzania shocks: wave label {label!r} names no calendar year (GH #1917)')
+
+
+def _calendar(values, waves, kind):
+    """``values`` as Int64 years or months; the don't-know count; the impossible values."""
+    last = {wave: _last_year(wave) for wave in set(waves)}
+    served, dont_know, bad = [], 0, []
+    for value, wave in zip(values.astype(object), waves):
+        if pd.isna(value):
+            served.append(pd.NA)
+            continue
+        if isinstance(value, str):
+            key = value.strip().lower()
+            if not key:
+                served.append(pd.NA)
+                continue
+            if key in _DONT_KNOW:
+                dont_know += 1
+                served.append(pd.NA)
+                continue
+            if kind == 'month' and key in _MONTHS:
+                served.append(_MONTHS[key])
+                continue
+            try:
+                number = float(key)
+            except ValueError:
+                raise ValueError(f'Tanzania shocks: unrecognised {kind} value {value!r} '
+                                 f'(GH #1917); add its label rather than serve it as '
+                                 f'missing') from None
+        elif pd.api.types.is_bool(value):
+            raise ValueError(f'Tanzania shocks: unrecognised {kind} value {value!r} (GH #1917)')
+        else:
+            number = float(value)
+        if kind == 'year' and number == _DONT_KNOW_YEAR:
+            dont_know += 1
+            served.append(pd.NA)
+        elif number.is_integer() and (1 <= number <= 12 if kind == 'month'
+                                      else 1000 <= number <= last[wave]):
+            served.append(int(number))
+        else:
+            bad.append((wave, value))
+            served.append(pd.NA)
+    return pd.array(served, dtype='Int64'), dont_know, bad
+
+
+def _serve_dates(out):
+    """Parse ``Year`` / ``Month`` in place where the wave reads them (GH #1917)."""
+    columns = [c for c in ('Year', 'Month') if c in out.columns]
+    if not columns:
+        return out
+    if 't' in out.index.names:
+        waves = list(out.index.get_level_values('t'))
+    elif 't' in out.columns:
+        waves = list(out['t'])
+    else:
+        raise ValueError('Tanzania shocks: a shock date needs its wave, and the frame has no t '
+                         '(GH #1917)')
+    for column in columns:
+        out[column], dont_know, bad = _calendar(out[column], waves, column.lower())
+        if bad:
+            warnings.warn(f'Tanzania shocks: {len(bad)} recorded {column.lower()}(s) cannot be '
+                          f'one and are served NA (GH #1917), e.g. {bad[:5]}; '
+                          f"{dont_know} don't-know answer(s) are NA too",
+                          ShockDateWarning, stacklevel=3)
+    return out
 
 
 def _shock_label(value):
@@ -58,6 +152,11 @@ def experienced_shocks(df):
     unanswered row with no rank and no follow-up is not a row.  ``Rank`` is
     1-3, NA where unranked.  An unknown label raises instead of being read as
     NO or as unranked.
+
+    Where the route reads them (the UPD's ``hr_05_1`` / ``hr_05_2``, asked in
+    rounds 1-3), ``Year`` and ``Month`` are when the event occurred, as
+    recorded (GH #1917; see ``_serve_dates``).  The raw reads still decide
+    membership.
     """
     occurred = df['Experienced'].astype(object).map(_shock_label)
     ranks = df['Rank'].astype(object).map(_shock_label)
@@ -79,4 +178,4 @@ def experienced_shocks(df):
     out = df.loc[keep].drop(columns=raw)
     out['Experienced'] = answer[keep]
     out['Rank'] = rank[keep]
-    return out
+    return _serve_dates(out)

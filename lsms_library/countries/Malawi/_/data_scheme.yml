@@ -162,6 +162,15 @@ Data Scheme:
     # they are NA on unranked rows; Rank is U02 / ab03 (1 = most severe).
     Experienced: bool
     Rank: int
+    # GH #1917: the month and year U01 says the shock last happened, as
+    # recorded (IHS5 and IHS6 hh_u01_2a / hh_u01_2b).  Earlier releases record
+    # no date (IHS2's ab06a/b is how long ago, not when), so both are optional.
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
   assets:
     index: (t, i, j)
     Quantity: float

@@ -347,6 +347,10 @@ shocks:
         _followup_hh_u01_1: hh_u01_1
         _followup_hh_u01_2a: hh_u01_2a
         _followup_hh_u01_2b: hh_u01_2b
+        # GH #1917: when the shock last happened (U01), served as recorded;
+        # the rule parses the month label and bounds the year.
+        Month: hh_u01_2a
+        Year: hh_u01_2b
 
 assets:
     file: Cross_Sectional/HH_MOD_L.dta

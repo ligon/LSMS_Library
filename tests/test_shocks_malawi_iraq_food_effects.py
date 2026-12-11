@@ -90,6 +90,9 @@ def test_distinct_answers_and_missingness_through_extraction(
                 raw[source] = np.nan
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: raw.copy())
     out = local_tools.df_data_grabber('synthetic', mapping['idxvars'], **mapping['myvars'])
+    # Wave.grab_data prefixes the wave as ``t`` before the hook; the Malawi
+    # rule needs it to bound a shock's year (GH #1917).
+    out = pd.concat({wave: out}, names=['t'])
     if edit is not None:
         out = edit(out)
     n = 4 if country == 'Iraq' else 5
