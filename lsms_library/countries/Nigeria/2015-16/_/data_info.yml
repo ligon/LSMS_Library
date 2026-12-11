@@ -39,6 +39,25 @@ shocks:
         HowCoped1: s15aq5b
         HowCoped2: s15aq5c
         HowCoped3: s15aq5d
+        # GH #1917: one row per experienced shock; see 2010-11/_/data_info.yml.
+        # 2,321 '1. YES' rows, every one with a coping answer; the 2 rows
+        # answered '2. NO' yet ranked and followed up stay, Experienced False.
+        # The year grid s15aq3a..c (2014..2016) is 'X' / '' and multi-valued:
+        # membership evidence only (no Year in W3).  The *_os text is non-null
+        # on every row; only a non-blank string counts as an answer.
+        Experienced: s15aq1
+        Rank: s15aq4
+        _fu_count: s15aq2
+        _fu_year_2014: s15aq3a
+        _fu_year_2015: s15aq3b
+        _fu_year_2016: s15aq3c
+        _fu_affected_1: s15aq6a
+        _fu_affected_2: s15aq6b
+        _fu_affected_3: s15aq6c
+        _fu_other_1: s15aq5a_os
+        _fu_other_2: s15aq5b_os
+        _fu_other_3: s15aq5c_os
+        _fu_other_4: s15aq5d_os
 
 individual_education:
     # GH #171: highest education level completed per household member.

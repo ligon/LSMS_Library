@@ -79,6 +79,30 @@ shocks:
         HowCoped1: s15aq5b
         HowCoped2: s15aq5c
         HowCoped3: s15aq5d
+        # GH #1917 (ruling 2026-12-10): one row per experienced shock.  The
+        # mapping.py `shocks` hook (rule in ../../_/nigeria_shocks.py) keeps a
+        # row whose screen is Yes or that carries any follow-up, serves the
+        # screen as Experienced, and drops the _fu_* membership-only columns.
+        # This export holds only the 2,428 Yes rows; 226 of them have no coping
+        # answer and were dropped before.  Rank is NOT served: the one printed
+        # rank question ("Rank the 3 most significant shocks", form p70) ships
+        # as three columns s15aq4a/b/c that disagree on 227 rows (see
+        # CONTENTS.org, GH #1917), so they are membership evidence only.  The
+        # year columns s15aq3a..e (2007..2011) are a multi-valued grid, not one
+        # date; evidence only until a ruling (no Year in W1).
+        Experienced: s15aq1
+        _fu_count: s15aq2
+        _fu_year_2007: s15aq3a
+        _fu_year_2008: s15aq3b
+        _fu_year_2009: s15aq3c
+        _fu_year_2010: s15aq3d
+        _fu_year_2011: s15aq3e
+        _fu_rank_1: s15aq4a
+        _fu_rank_2: s15aq4b
+        _fu_rank_3: s15aq4c
+        _fu_affected_1: s15aq6a
+        _fu_affected_2: s15aq6b
+        _fu_affected_3: s15aq6c
 
 individual_education:
     # GH #171: highest education level completed per household member.

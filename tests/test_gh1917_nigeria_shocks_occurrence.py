@@ -1,0 +1,308 @@
+"""GH #1917 (lane N): serve every experienced shock in Nigeria GHS-Panel.
+
+Ruling 2026-12-10 (A2 (a), A3): a ``shocks`` row is served when the occurrence
+screen is Yes, or when ANY follow-up asked only of experienced shocks is
+recorded, whatever the screen says; ``Experienced`` is the screen as recorded
+(NA where unanswered).  Before this, the W1-W4 blocks read only the coping
+slots, so a Yes with no coping answer reached the finalizer as an all-null row
+and was deleted (W1 226, W2 110: the 336 of the triage), and W5's post-harvest
+Section 12 had no producer at all.
+
+Data-free tier: the YAML, the wave hooks on invented rows, and the real
+``Country._finalize_result``.  The ``requires_s3`` tier at the end reconciles
+the held source files against the served table.
+"""
+from __future__ import annotations
+
+import importlib.util
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import Country
+from lsms_library.paths import countries_root
+from lsms_library.yaml_utils import load_yaml
+
+ROOT = countries_root() / 'Nigeria'
+INDEX = ['t', 'i', 'Shock']
+#: wave folder -> (post-planting quarter, post-harvest quarter, screen, rank)
+WAVES = {'2010-11': ('2010Q3', '2011Q1', 's15aq1', None),
+         '2012-13': ('2012Q3', '2013Q1', 's15aq1', 's15aq4'),
+         '2015-16': ('2015Q3', '2016Q1', 's15aq1', 's15aq4'),
+         '2018-19': ('2018Q3', '2019Q1', 's15aq1', 's15aq4'),
+         '2023-24': ('2023Q3', '2024Q1', 's12q1', None)}
+
+
+def _module(wave, name='mapping.py'):
+    path = ROOT / wave / '_' / name
+    spec = importlib.util.spec_from_file_location(f'gh1917_ng_{wave}_{name}', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_rule():
+    path = ROOT / '_' / 'nigeria_shocks.py'
+    spec = importlib.util.spec_from_file_location('gh1917_nigeria_shocks', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _shocks_block(wave):
+    return load_yaml(ROOT / wave / '_' / 'data_info.yml')['shocks']
+
+
+def _frame(**cols):
+    n = len(next(iter(cols.values())))
+    return pd.DataFrame(cols, index=pd.Index(range(n), name='row'))
+
+
+# --------------------------------------------------------------- contract
+
+def test_scheme_declares_the_new_columns():
+    scheme = load_yaml(ROOT / '_' / 'data_scheme.yml')['Data Scheme']['shocks']
+    assert scheme['Experienced'] == 'bool'          # every wave asks the screen
+    for col, kind in (('Rank', 'int'), ('Year', 'int'),
+                      ('AffectedIncome', 'bool'), ('AffectedAssets', 'bool')):
+        assert scheme[col] == {'type': kind, 'optional': True}, col
+
+
+@pytest.mark.parametrize('wave', WAVES)
+def test_every_wave_reads_its_screen_once_under_its_post_harvest_quarter(wave):
+    pp, ph, screen, rank = WAVES[wave]
+    block = _shocks_block(wave)
+    assert [next(iter(f.values()))['t'] for f in block['file']] == [ph]
+    assert block['idxvars'] == {'t': 'hhid', 'i': 'hhid', 'Shock': 'shock_cd'}
+    myvars = block['myvars']
+    assert myvars['Experienced'] == screen
+    assert myvars.get('Rank') == rank
+    assert ('Year' in myvars) == (wave == '2023-24')
+    assert callable(getattr(_module(wave), 'shocks'))
+
+
+def test_w1_rank_columns_are_evidence_only():
+    """The one printed question ships as three disagreeing columns: not served."""
+    myvars = _shocks_block('2010-11')['myvars']
+    assert 'Rank' not in myvars
+    assert [myvars[f'_fu_rank_{k}'] for k in (1, 2, 3)] == ['s15aq4a', 's15aq4b', 's15aq4c']
+
+
+@pytest.mark.parametrize('wave,years', [('2010-11', range(2007, 2012)), ('2012-13', range(2009, 2014)),
+                                        ('2015-16', range(2014, 2017)), ('2018-19', range(2017, 2020))])
+def test_year_flag_grids_are_evidence_only(wave, years):
+    """Multi-valued calendar-year flags: no ruling, so membership evidence only."""
+    myvars = _shocks_block(wave)['myvars']
+    assert 'Year' not in myvars and 'Month' not in myvars
+    letters = 'abcde'
+    assert [myvars[f'_fu_year_{y}'] for y in years] == [f's15aq3{letters[k]}' for k in range(len(years))]
+
+
+def test_w5_block_maps_section_12():
+    myvars = _shocks_block('2023-24')['myvars']
+    assert [myvars[f'HowCoped{k}'] for k in range(4)] == [f's12q5_{k}' for k in range(1, 5)]
+    assert myvars['Year'] == 's12q3'
+    assert (myvars['AffectedIncome'], myvars['AffectedAssets']) == ('s12q4a', 's12q4b')
+    # the unruled occurrence count and the out-of-scope Q6 reason are evidence only
+    assert myvars['_fu_count'] == 's12q2' and myvars['_fu_reason'] == 's12q6'
+    assert 'Month' not in myvars
+
+
+# --------------------------------------------------------------- the rule
+
+@pytest.mark.parametrize('wave', ['2010-11', '2012-13', '2015-16'])
+def test_membership(wave):
+    rank = ['1. MOST SEVERE', np.nan, np.nan, np.nan, np.nan, np.nan] if wave != '2010-11' else None
+    cols = dict(HowCoped0=['a', np.nan, np.nan, np.nan, 'b', np.nan],
+                HowCoped1=[np.nan] * 6, HowCoped2=[np.nan] * 6, HowCoped3=[np.nan] * 6,
+                Experienced=['1. YES', '1. YES', '2. NO', '2. NO', np.nan, np.nan],
+                _fu_count=[1.0, np.nan, 2.0, np.nan, np.nan, np.nan],
+                _fu_other_1=['', '', '', '  ', '', ''])
+    if rank is not None:
+        cols['Rank'] = rank
+    out = _module(wave).shocks(_frame(**cols))
+    # Yes+coping, Yes bare, No with a recorded count; No bare and blank-only text drop
+    assert list(out.index) == [0, 1, 2, 4]
+    assert out['Experienced'].tolist() == [True, True, False, pd.NA]
+    assert str(out['Experienced'].dtype) == 'boolean' and str(out['Rank'].dtype) == 'Int64'
+    assert not [c for c in out.columns if c.startswith('_fu_')]
+    if wave == '2010-11':
+        assert out['Rank'].isna().all()
+    else:
+        assert out['Rank'].tolist()[0] == 1
+
+
+def test_screen_and_rank_labels_of_every_release():
+    rule = _load_rule()
+    for label, want in (('yes', True), ('YES', True), ('1. YES', True), ('no', False),
+                        ('NO', False), ('2. NO', False)):
+        assert rule.decode(label, rule.SCREEN, 'occurrence', 'w') is want
+    for label, want in (('MOST SEVERE', 1), ('MORE SEVERE', 2), ('SEVERE', 3),
+                        ('1. MOST SEVERE', 1), ('2. MORE SEVERE', 2), ('3. SEVERE', 3)):
+        assert rule.decode(label, rule.RANK, 'rank', 'w') == want
+    with pytest.raises(rule.NigeriaShocksError):
+        rule.decode('second most severe', rule.RANK, 'rank', 'w')   # W1's wording is not read
+    with pytest.raises(rule.NigeriaShocksError):
+        rule.decode(7.0, rule.RANK, 'rank', 'w')
+    with pytest.raises(rule.NigeriaShocksError):
+        rule.decode('3. DONT KNOW', rule.SCREEN, 'occurrence', 'w')
+
+
+def test_refusals_and_empty_answer():
+    rule = _load_rule()
+    with pytest.raises(rule.NigeriaShocksError, match='occurrence screen'):
+        rule.experienced_shocks(_frame(HowCoped0=['a']), 'w')
+    with pytest.raises(rule.NigeriaShocksError, match='empty on every row'):
+        rule.experienced_shocks(_frame(HowCoped0=['a'], Experienced=[np.nan]), 'w')
+    assert not issubclass(rule.NigeriaShocksError, (ValueError, KeyError, RuntimeError))
+    empty = rule.experienced_shocks(_frame(HowCoped0=pd.Series([], dtype=object),
+                                           Experienced=pd.Series([], dtype=object),
+                                           _fu_count=pd.Series([], dtype=float)), 'w')
+    assert len(empty) == 0 and {'Experienced', 'Rank'} <= set(empty.columns)
+    assert '_fu_count' not in empty.columns
+
+
+def test_w4_builds_the_set_then_applies_the_rule():
+    frame = _frame(Cope1=['21. DID NOTHING', np.nan, np.nan], Cope2=[np.nan] * 3,
+                   Cope3=[np.nan] * 3, Cope4=[np.nan] * 3,
+                   Experienced=['1. YES', '1. YES', '2. NO'],
+                   Rank=['2. MORE SEVERE', np.nan, np.nan],
+                   _fu_year_2017=[1.0, 0.0, np.nan], _fu_other=['', '', ''])
+    out = _module('2018-19').shocks(frame)
+    assert list(out.index) == [0, 1]
+    assert out['HowCopedSet'].tolist() == ['21. DID NOTHING', pd.NA]
+    assert out['Rank'].tolist() == [2, pd.NA]
+    assert out[['HowCoped0', 'HowCoped1', 'HowCoped2']].isna().all().all()
+
+
+def test_w5_year_and_effects():
+    m = _module('2023-24')
+    frame = _frame(HowCoped0=['22. DID NOTHING', '15. REDUCED FOOD CONSUMPTION'],
+                   HowCoped1=[np.nan, '21. WAS COVERED BY INSURANCE POLICY'],
+                   HowCoped2=[np.nan, np.nan], HowCoped3=[np.nan, np.nan],
+                   Experienced=['1. YES', '1. YES'], Year=['0. 2022', '2. 2024'],
+                   AffectedIncome=['1. YES', '2. NO'], AffectedAssets=['2. NO', '1. YES'],
+                   _fu_count=[1.0, 3.0], _fu_other=['', ''], _fu_reason=['1. X', np.nan])
+    out = m.shocks(frame)
+    assert out['Year'].tolist() == [2022, 2024] and str(out['Year'].dtype) == 'Int64'
+    assert out['AffectedIncome'].tolist() == [True, False]
+    assert out['AffectedAssets'].tolist() == [False, True]
+    assert out['Rank'].isna().all()
+    bad = frame.assign(Year=['3. 2025', '0. 2022'])
+    with pytest.raises(Exception, match='unrecognised s12q3 year'):
+        m.shocks(bad)
+    assert m.SHOCK_YEAR == {'0. 2022': 2022, '1. 2023': 2023, '2. 2024': 2024}
+
+
+def test_finalizer_keeps_the_bare_yes_and_gives_it_no_filler():
+    """A Yes with no follow-up survives the all-null drop on its flag alone and
+    gets no coping; W5's code 22 is a did-nothing answer (member only alone)."""
+    c = Country('Nigeria', preload_panel_ids=False)
+    idx = pd.MultiIndex.from_tuples(
+        [('2011Q1', '1', 'x'), ('2024Q1', '2', 'y'), ('2024Q1', '3', 'z')], names=INDEX)
+    built = pd.DataFrame({
+        'HowCoped0': pd.array([pd.NA, '22. DID NOTHING', '22. DID NOTHING'], dtype='string'),
+        'HowCoped1': pd.array([pd.NA, pd.NA, '17. RELIED ON SAVINGS'], dtype='string'),
+        'HowCoped2': pd.array([pd.NA] * 3, dtype='string'),
+        'HowCoped3': pd.array([pd.NA] * 3, dtype='string'),
+        'Experienced': pd.array([True, True, True], dtype='boolean'),
+        'Rank': pd.array([pd.NA] * 3, dtype='Int64')}, index=idx)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = c._finalize_result(built.copy(), c.resources['Data Scheme']['shocks'], 'shocks')
+    out = out.reorder_levels(INDEX).sort_index()
+    assert len(out) == 3
+    bare = out.loc[('2011Q1', '1', 'x')]
+    assert bare['Experienced'] is True or bool(bare['Experienced'])
+    assert pd.isna(bare['HowCopedSet'])
+    assert out.loc[('2024Q1', '2', 'y'), 'HowCopedSet'] == '22. DID NOTHING'
+    assert out.loc[('2024Q1', '3', 'z'), 'HowCopedSet'] == '17. RELIED ON SAVINGS'
+    assert out.loc[('2024Q1', '3', 'z'), 'HowCoped0'] == '22. DID NOTHING'
+
+
+# --------------------------------------------------------------- source tier
+
+SOURCES = {
+    '2010-11': 'Post Harvest Wave 1/Household/sect15a_harvestw1.dta',
+    '2012-13': 'Post Harvest Wave 2/Household/sect15a_harvestw2.dta',
+    '2015-16': 'sect15a_harvestw3.dta',
+    '2018-19': 'sect15a_harvestw4.dta',
+    '2023-24': 'Post Harvest Wave 5/Household/sect12_harvestw5.dta',
+}
+#: Measured on the held files (GH #1917 lane N): screen Yes / No / unanswered,
+#: rows served, rows the all-null drop used to delete, served rows answered No.
+NATIVE = {'2011Q1': (2428, 0, 0, 2428, 226, 0),
+          '2013Q1': (2992, 99863, 2503, 2992, 110, 0),
+          '2016Q1': (2321, 89319, 9164, 2323, 0, 2),
+          '2019Q1': (3870, 105668, 0, 3870, 0, 0),
+          '2024Q1': (12238, 124497, 0, 12238, 12238, 0)}
+#: Served rows by how many calendar-year flags they carry (0 = none flagged).
+YEAR_FLAG_ROWS = {'2010-11': {0: 78, 1: 1467, 2: 461, 3: 166, 4: 68, 5: 188},
+                  '2012-13': {0: 242, 1: 2182, 2: 402, 3: 110, 4: 20, 5: 36},
+                  '2015-16': {0: 1, 1: 1543, 2: 503, 3: 276},
+                  '2018-19': {1: 2755, 2: 1036, 3: 79}}
+
+
+def _raw(wave):
+    from lsms_library.local_tools import get_dataframe
+    data = ROOT / wave / 'Data'
+    return get_dataframe(str(data / SOURCES[wave]))
+
+
+@pytest.fixture(scope='module')
+def served():
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return Country('Nigeria').shocks().reorder_levels(INDEX).sort_index()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', SOURCES)
+def test_served_rows_reconcile_with_the_held_screen(wave, served):
+    _, ph, screen, _ = WAVES[wave]
+    yes, no, unanswered, n_served, added, served_no = NATIVE[ph]
+    raw = _raw(wave)
+    key = raw[screen].astype(str).str.lower().str.replace(r'^\d+\.\s*', '', regex=True)
+    assert (int(key.eq('yes').sum()), int(key.eq('no').sum()), int(raw[screen].isna().sum())) \
+        == (yes, no, unanswered)
+    assert not raw.duplicated(['hhid', 'shock_cd']).any()
+    got = served.xs(ph, level='t')
+    assert len(got) == n_served
+    assert int(got['Experienced'].eq(False).sum()) == served_no
+    assert int(got['Experienced'].eq(True).sum()) == yes   # every Yes is served
+    positions = [c for c in got if str(c).startswith('HowCoped')]
+    assert int((~got[positions].notna().any(axis=1)).sum()) == (added if ph != '2024Q1' else 0)
+    for level in INDEX[1:]:
+        assert not got.index.get_level_values(level).isna().any()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', YEAR_FLAG_ROWS)
+def test_year_flag_multiplicity_on_the_held_files(wave):
+    """The evidence behind the drafted ruling: how many years each served row flags."""
+    rule = _load_rule()
+    raw = _raw(wave)
+    _, _, screen, _ = WAVES[wave]
+    flags = [c for c in raw if c.startswith('s15aq3')]
+    grid = pd.concat([pd.to_numeric(raw[c].replace({'X': 1, '': np.nan}), errors='coerce')
+                      for c in flags], axis=1)
+    n = (grid.fillna(0) > 0).sum(axis=1)
+    # the served rows, by the rule itself: a Yes, or any recorded follow-up
+    yes = raw[screen].astype(str).str.lower().str.contains('yes')
+    followed = pd.concat([rule.recorded(raw[c]) for c in raw
+                          if c.startswith('s15aq') and c != screen], axis=1).any(axis=1)
+    counts = n[yes | followed].value_counts().sort_index().to_dict()
+    assert counts == YEAR_FLAG_ROWS[wave]
+
+
+@pytest.mark.requires_s3
+def test_w5_year_and_coping_on_the_held_file(served):
+    got = served.xs('2024Q1', level='t')
+    assert got['Year'].value_counts().sort_index().to_dict() == {2022: 718, 2023: 6209, 2024: 5311}
+    assert got['AffectedIncome'].value_counts().to_dict() == {True: 9391, False: 2847}
+    assert got['AffectedAssets'].value_counts().to_dict() == {False: 7480, True: 4758}
+    assert int(got['HowCopedSet'].eq('22. DID NOTHING').sum()) == 1849
+    assert int(got['HowCoped3'].notna().sum()) == 1118
+    assert got['Rank'].isna().all()
