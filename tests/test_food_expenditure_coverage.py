@@ -547,3 +547,42 @@ def test_real_currency_market_period_relabel_poststeps_are_unchanged(reads, monk
     if "numeraire" in kwargs:
         assert got["Expenditure"].sum() == 41.0
         assert got.attrs["conversion"]["to"] == "PPP-2017"
+
+
+# --- GH #828 R6: cells added after the census ---------------------------
+
+def _r6_cells():
+    from lsms_library import _food_expenditure_coverage as M
+
+    return [(country, wave) for country, cells in M._REVIEWED_SOURCES.items()
+            if country not in M._SOURCE_FILES for wave in cells]
+
+
+@pytest.mark.parametrize("country,wave", _r6_cells())
+def test_r6_cells_disclose_through_country_and_feature(reads, country, wave):
+    """Each R6 cell reports its registry record, warns once, changes nothing else."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames[country] = _acquired(*_partition(wave))
+    expected = M._REVIEWED_SOURCES[country][wave]
+    got, caught = _assert_old_contract(C(country).food_expenditures, basis="total")
+    assert got["Expenditure"].tolist() == [60]
+    cell = _cell(got, country, wave)
+    assert cell["result"] == "served" and list(cell["roles"]) == list(expected)
+    for role, source in expected.items():
+        reported = cell["roles"][role]
+        assert json.dumps(reported["source"]) == json.dumps(source)
+        assert (reported["acquisition_rows"], reported["remaining_unvalued"]) == (1, 1)
+    warning, = _coverage_warnings(caught)
+    assert f"{country} {wave} produced: 1" in str(warning.message)
+    pooled, caught = _assert_old_contract(F("food_expenditures"), [country], basis="total")
+    assert _cell(pooled, country, wave) == cell
+    assert len(_coverage_warnings(caught)) == 1
+    lone, caught = _assert_old_contract(C(country).food_expenditures, waves=[wave],
+                                        basis="total")
+    assert list(lone.attrs[KEY][country]) == [wave]
+    silent, caught = _invoke(C(country, assume_cache_fresh=True).food_expenditures,
+                             basis="total")
+    assert KEY not in silent.attrs and not _coverage_warnings(caught)
+
