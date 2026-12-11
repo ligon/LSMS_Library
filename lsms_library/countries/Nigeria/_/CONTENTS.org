@@ -5430,6 +5430,13 @@ column is non-null on every row.
     Latin-1 characters.
 - *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4), W1's
   three rank columns, who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
+  - *Not evidence: the "specify other shock" write-in* (=shock_other= W2-W5, =s15aq1b= W1), which no
+    block reads, because it names the shock rather than following it up.  In W3, 6 rows of
+    =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
+    340001, 360002) and nothing else, so they are not served; counting the write-in would add them
+    with =Experienced= False.  Not served; open question for the maintainer (GH #1917).  In W2 the
+    field holds ='2'= / ='1'= / ='.'= on 18,367 rows not answered Yes, so it cannot serve as evidence
+    there.  (The "other, specify" texts above are the coping ones, =*_os=.)
 - *Cache cost.*  Every Nigeria table and nothing else: =Country._table_cache_hash= 24 of 547 (24 of 24
   Nigeria), =Wave._input_hash= 240 of 2,280 (every Nigeria wave-table), =build_transforms_fingerprint=
   0 of 44, =framework_imports_fingerprint= 0 of 38 (base =6cd9162e2=).  A =.py= in a wave's or the

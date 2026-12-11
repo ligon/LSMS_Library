@@ -3180,6 +3180,8 @@ only other strategy is a Deuxième, so =Autre stratégie= is served first.
 
 The table serves 2,876 of the 6,055 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 * 2026-11-04 -- multi-plot sales (GH #1457)
 
 2014-15 AS2E2 and 2021-22 s16d record a sale per household and crop.  Until now one reached the table only on a
@@ -3326,6 +3328,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
 
@@ -4638,8 +4643,9 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   follow-up.  The 64 rows added are 31 reported shocks answered =pas parmi les
   trois= and 33 with no rank answer.  2014-15 spells the labels capitalised.
 - 2014-15 asked effects and coping beyond the three ranked shocks: 150 rows
-  carry effects with no rank (148 =Pas parmi les trois=, 2 blank).  They were
-  served before and keep =Rank= NA.
+  carry a follow-up with no rank (148 effects, 2 coping only).  Their rank
+  answer is =Pas parmi les trois= on 148 rows and blank on 2.  They were served
+  before and keep =Rank= NA.
 - 2018-19 adds no row because no household reports more than three shocks: every
   reported shock is ranked and followed up.  Burkina Faso's release of the same
   instrument has 629 households reporting four or more, so whether Niger's
@@ -4647,8 +4653,8 @@ No row in any release is answered No, or left unanswered, yet followed up, so
 - 2021-22 stores the date (=s14bq03=) as one =YYYY-MM-DD= string, blank on every
   row that did not reach the question.  =Year= and =Month= are its first two
   parts; the day is not served (15 on 3,787 rows and 01 on 606, which look like
-  defaults rather than answers).  38 dates fall before 2018, outside the
-  three-year recall; they are served as recorded.  One reported shock carries
+  defaults rather than answers).  38 dates fall before 2018; they are served
+  as recorded.  One reported shock carries
   effects but no date.
 
 Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
@@ -4656,10 +4662,12 @@ Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
 canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
 to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
 
-Membership is judged on the columns the table serves, after decoding: =Experienced=,
-=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
-=HowCopedSet=) and =Derivation=.  A recorded answer served as NA (a rank that is not a rank, a
-"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=) and =Derivation=.  A rank or date the rule
+decodes to NA (a rank that is not a rank, a "don't know" date) does not count.  A coping slot
+filler or missing code that =coping.py= serves NA only at read time does count, since it is
+recorded when the hook runs; that moves no row in the held files.  2021-22's =s14bq05_autre= (the
 "other strategy" text) is not served and is filled on 52 rows, all reported.  The choice cannot move a row in the held
 files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
 the source file, served or not (measured over every column; such rows carry only keys,

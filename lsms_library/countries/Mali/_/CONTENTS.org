@@ -3328,6 +3328,8 @@ that blanked both would not show.
 
 The table serves 4,884 of the 8,760 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 * 2026-11-04 -- 2017-18 multi-plot sales (GH #1457)
 
 =eaci17_s7gp2= records a sale per household and crop, with no plot.  Until now a sale reached the
@@ -3459,6 +3461,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
 
@@ -4780,8 +4785,9 @@ No row in any release is answered No, or left unanswered, yet followed up, so
 
 - 2014-15 (EACI passage 2): the rank's =Non classé= (400 rows) and =Pas parmi les
   trois= (4) are not ranks: =Rank= NA, and neither counts as a follow-up.  The
-  400 =Non classé= rows are exactly the rows added; 5 served rows carry effects
-  with no rank (4 =Pas parmi les trois=, 1 blank).  Its second rank is spelled
+  400 =Non classé= rows are exactly the rows added.  5 rows served before have no
+  rank (4 =Pas parmi les trois=, 1 blank): 1 carries effects, 1 coping only, and
+  the 3 rows of =EACI14_299003= carry nothing (below).  Its second rank is spelled
   =Le sévère=.
 - 2017-18 (EAC-I): the household is the farm, =(grappe, exploitation)=.  Its
   rank marks a reported shock outside the three =Non concerné= (796 rows, exactly
@@ -4802,10 +4808,12 @@ Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
 canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
 to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
 
-Membership is judged on the columns the table serves, after decoding: =Experienced=,
-=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
-=HowCopedSet=).  A recorded answer served as NA (a rank that is not a rank, a
-"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=).  A rank or date the rule decodes to NA (a rank
+that is not a rank, a "don't know" date) does not count.  A coping slot filler or missing code
+that =coping.py= serves NA only at read time does count, since it is recorded when the hook
+runs; that moves no row in the held files.  2021-22's =s14bq05_autre= (the
 "other strategy" text) is not served and is filled on 71 rows, all reported.  The choice cannot move a row in the held
 files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
 the source file, served or not (measured over every column; such rows carry only keys,

@@ -237,5 +237,5 @@ Uganda::shocks::year-inferred:
     derive_shock_year(inputs_shock_year(wave)) reproduces the served Year and
     Onset on every keyed row; the served values equal base d6d176407's on
     every row it served (measured cold, 2026-12-10).
-  contents: Uganda/_/CONTENTS.org, GH1917 shocks occurrence and dates
+  contents: 'Uganda/_/CONTENTS.org, "2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)"'
   since: '2026-12-10'
