@@ -4655,4 +4655,14 @@ Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
 =Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
 canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
 to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged on the columns the table serves, after decoding: =Experienced=,
+=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
+=HowCopedSet=) and =Derivation=.  A recorded answer served as NA (a rank that is not a rank, a
+"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 52 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

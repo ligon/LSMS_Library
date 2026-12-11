@@ -4617,8 +4617,10 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   194,246 rows) is unchanged from base and the served row is the one kept.
 - 2018-19: 629 households report four or more shocks, and the 1,272 reported
   shocks beyond the three ranked ones are the rows added.  2 ranked shocks carry
-  no effects.  The two counts this file cites for 2018-19, 8,765 and 8,766, are
-  both right: 8,766 rows were served, and 8,765 answer =s14q04c..e=.
+  no effects.  The two counts this file cites for 2018-19 do not conflict: 8,766
+  rows were served before this change, and 8,765 of them carry an
+  =AffectedConsumption= answer (the denominator of the "1,655 of 8,765" above;
+  measured on a cold build of =d6d176407=).
 - 2021-22 asks the month (=s14bq03a=, French month labels, capitalised) and the
   year (=s14bq03b=) of every reported shock, and no rank.  Month "Ne sait pas"
   (code 9999, 617 rows) and the unlabelled year 9999 (20 rows, 7 of them on the
@@ -4630,4 +4632,14 @@ Cost: every Burkina Faso table re-warms (24 of 24 =_table_cache_hash=, 72 of 72
 =Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
 canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
 to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged on the columns the table serves, after decoding: =Experienced=,
+=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
+=HowCopedSet=).  A recorded answer served as NA (a rank that is not a rank, a
+"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 62 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

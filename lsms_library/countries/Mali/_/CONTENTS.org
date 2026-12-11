@@ -4794,9 +4794,21 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   year (=s14bq03b=) of every reported shock, and no rank.  Years run 1991-2022:
   120 shocks are dated before 2018 (249 before 2019), outside the three-year
   recall.  They are served as recorded.
+- 2014-15: three reported shocks of household =EACI14_299003= were served before
+  with every column empty; they now carry =Experienced= True and nothing else.
 
 Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
 =Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
 canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
 to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged on the columns the table serves, after decoding: =Experienced=,
+=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
+=HowCopedSet=).  A recorded answer served as NA (a rank that is not a rank, a
+"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 71 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
