@@ -1,7 +1,8 @@
 """Build crop_production for Burkina Faso EHCVM 2021-22 (GH #1436, #824, #1437, #1722).
 
-The panel component only (WB 6224): the cross-section (6277) ships no agriculture
-module we hold (GH #1276).  The instrument splits the module 2018-19 kept together:
+The panel component only (WB 6224).  The cross-section's (6277) s16c / s16d are held
+since 2026-12-11 but not read: they carry 9999 in fields this builder serves (GH #1276,
+R34; Burkina_Faso/_/CONTENTS.org).  The instrument splits the module 2018-19 kept together:
 
   s16c_me_bfa2021.dta  one row per (field, parcel, crop), plus 1,118 rows of households
                        with no field.  Harvest s16cq16a, unit s16cq16b, state s16cq16d.
