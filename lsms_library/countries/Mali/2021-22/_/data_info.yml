@@ -400,6 +400,12 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1917: every shock the household reported is a row.  s14bq02 is the
+        # occurrence answer and s14bq03a/s14bq03b (month, year) the date of the shock; effects and coping
+        # follow only shocks of the last 12 months.  The rule is ../../_/mali_shocks.py.
+        Experienced: s14bq02
+        Month: s14bq03a
+        Year: s14bq03b
 
 # panel_ids is constructed at the country level by
 # Mali/_/panel_ids.py (declared as !make in data_scheme.yml).

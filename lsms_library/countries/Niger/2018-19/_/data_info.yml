@@ -267,6 +267,11 @@ shocks:
         Cope24: s14q05__24
         Cope25: s14q05__25
         Cope26: s14q05__26
+        # GH #1917: every shock the household reported is a row.  s14q02 is the
+        # occurrence answer, s14q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/niger_shocks.py.
+        Experienced: s14q02
+        Rank: s14q03
 
 assets:
     file: s12_me_ner2018.dta

@@ -316,6 +316,16 @@ def household_roster(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/burkina_faso_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'experienced_shocks')
+
+
 def shocks(df):
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
@@ -342,7 +352,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df = df.drop(columns=cope_cols)
-    return df
+    return _experienced_shocks(df)
 
 
 # --- crop_production (GH #1436 second residual, #824, #1437) -------------------------

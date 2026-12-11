@@ -4604,3 +4604,65 @@ The documented EHCVM age calculation uses the household's own first-contact date
 The published 2021 Designer specimen also gates the roster on a household-membership condition.
 Its exact expansion and the release-specific operands remain under review in [[https://github.com/ligon/LSMS_Library/issues/1927][GH #1927]].
 No rows, weights, flags, age logic, or threshold change accompanies this correction.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe, every wave but 2021-22) and, in 2021-22, the reported calendar
+=Year= and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/niger_shocks.py=: =_/mapping.py= binds it as the hook of 2011-12 and 2014-15,
+and the 2018-19 and 2021-22 hooks call it after their coping step.  It writes its
+columns only on the rows it serves, so every row served before is served again
+with the same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave    | Yes    | served before | served now | added  | Rank / date                         |
+|---------+--------+---------------+------------+--------+-------------------------------------|
+| 2011-12 |  4,362 |         4,298 |      4,362 |    +64 | ranks 2,399 / 1,321 / 578, NA 64    |
+| 2014-15 |  3,781 |         3,781 |      3,781 |     +0 | ranks 2,004 / 1,180 / 447, NA 150   |
+| 2018-19 |  6,551 |         6,551 |      6,551 |     +0 | ranks 3,890 / 1,868 / 793           |
+| 2021-22 |  6,055 |         2,876 |      6,055 | +3,179 | Year and Month on 6,054             |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2011-12 is the English release: occurrence =Yes= / =No=, ranks =le plus
+  sévère= / =le sévère= / =le moins sévère des trois=, and a fourth answer, =pas
+  parmi les trois=, which is not a rank: =Rank= NA, and it does not count as a
+  follow-up.  The 64 rows added are 31 reported shocks answered =pas parmi les
+  trois= and 33 with no rank answer.  2014-15 spells the labels capitalised.
+- 2014-15 asked effects and coping beyond the three ranked shocks: 150 rows
+  carry effects with no rank (148 =Pas parmi les trois=, 2 blank).  They were
+  served before and keep =Rank= NA.
+- 2018-19 adds no row because no household reports more than three shocks: every
+  reported shock is ranked and followed up.  Burkina Faso's release of the same
+  instrument has 629 households reporting four or more, so whether Niger's
+  release kept a fourth shock's occurrence answer cannot be told from the file.
+- 2021-22 stores the date (=s14bq03=) as one =YYYY-MM-DD= string, blank on every
+  row that did not reach the question.  =Year= and =Month= are its first two
+  parts; the day is not served (15 on 3,787 rows and 01 on 606, which look like
+  defaults rather than answers).  38 dates fall before 2018, outside the
+  three-year recall; they are served as recorded.  One reported shock carries
+  effects but no date.
+
+Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
+canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
+to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged on the columns the table serves, after decoding: =Experienced=,
+=Rank=, =Year=, =Month=, the =Affected*= columns and the coping columns (=HowCoped<n>=,
+=HowCopedSet=) and =Derivation=.  A recorded answer served as NA (a rank that is not a rank, a
+"don't know" date) does not count.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 52 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

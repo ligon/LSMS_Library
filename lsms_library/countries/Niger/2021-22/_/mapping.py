@@ -220,6 +220,16 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Niger', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/niger_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'experienced_shocks')
+
+
 def shocks(df):
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
@@ -268,7 +278,7 @@ def shocks(df):
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
     df = df.drop(columns=cope_cols)
-    return df
+    return _experienced_shocks(df)
 
 
 def household_roster(df):
