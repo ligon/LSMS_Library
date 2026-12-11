@@ -84,9 +84,13 @@ shocks:
         # row whose screen is Yes or that carries any follow-up, serves the
         # screen as Experienced, and drops the _fu_* membership-only columns.
         # This export holds only the 2,428 Yes rows; 226 of them have no coping
-        # answer and were dropped before.  Rank is NOT served: the one printed
-        # rank question ("Rank the 3 most significant shocks", form p70) ships
-        # as three columns s15aq4a/b/c that disagree on 227 rows (see
+        # answer and were dropped before.  Rank: the one printed rank question
+        # ("Rank the 3 most significant shocks", form p70) ships as three
+        # columns s15aq4a/b/c.  The hook serves Rank where they hold exactly one
+        # distinct labelled value (1,975 rows) and NA where they disagree (227),
+        # hold an unlabelled code (9) or are empty (217) (ruling 2026-12-11,
+        # item 3).  The three columns themselves, read as _fu_rank_1..3, are
+        # not served (see
         # CONTENTS.org, GH #1917), so they are membership evidence only.  The
         # year columns s15aq3a..e (2007..2011) are a multi-valued grid, not one
         # date, so no Year: the rule serves them as Years, the flagged years

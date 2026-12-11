@@ -5387,6 +5387,27 @@ column is non-null on every row.
   column, 29 repeat one value across columns, *227 carry different values in different columns*, 9 carry a code the
   value labels do not define (7, 9, 4, 6), 217 none.  No document says how to read the three as one
   rank, so =Rank= is NA in W1 and the three columns are membership evidence only.
+  /Superseded 2026-12-11 (GH #1917, ruling item 3, option (b))/: =Rank= is served where the three
+  columns hold exactly one distinct labelled value, NA elsewhere.
+  - *Served, measured cold* (base =9eccf3c16= vs head, each from a =git archive= in its own empty
+    root): 1,975 W1 rows go from =Rank= NA to a value (1,946 one column, 18 two agreeing, 11 three
+    agreeing): 1 on 1,188, 2 on 532, 3 on 255.  Nothing else moves: every row and every other cell of
+    the table is identical.  NA stays on 453: the 227 that disagree, the 9 with an unlabelled code and
+    the 217 with none.  =2010-11/_/mapping.py= =shocks= calls =nigeria_shocks.w1_rank=, which reads the
+    W1 wording through its own map (=W1_RANK=: =most severe= / =second most severe= / =third most
+    severe=), never through W2-W4's =RANK=.  An unknown label raises =NigeriaShocksError=; so does a
+    bare 1, 2 or 3 (the value labels define those codes, so a bare one means the labels were not
+    applied).  The unlabelled codes arrive as bare numbers (=7.0= x5, =9.0= x2, =4.0=, =6.0=) and make
+    the row NA.
+  - *Decode, not a derivation* (CLAUDE.md "Derived Values"): the served value is the recorded label of
+    every non-empty cell of its row, unaltered, and is served only where those cells agree; nothing is
+    chosen between conflicting answers or computed, so no registry key.  Withholding a value (NA) where
+    they disagree constructs nothing either, as Uganda 2018-19's recorded year 1 served NA does not.
+  - *What the three columns are not.*  The column is not the rank: =s15aq4a= ("Shock1") alone holds
+    =most severe= 1,297 times, =second most severe= 569 and =third most severe= 268, so the value, not
+    the position, is the answer.  Nor are they per-episode ranks: two- or three-column rows do not track
+    the occurrence count =s15aq2= (63 two-column and 33 three-column rows report one occurrence).  How
+    the export came to carry the one question in three columns is undocumented.
 - *Calendar-year flags: all four of W1-W4, not served.*  =s15aq3a..= is one column per calendar year:
   W1 2007-2011 (the cells are counts 0-8, not 1/0: 28 rows exceed 1), W2 2009-2013 (1 / 0), W3 2014-2016
   (='X'= / =''=), W4 2017-2019 (1 / 0).  (The sweep addendum named only W1 and W4.)  Served rows by the

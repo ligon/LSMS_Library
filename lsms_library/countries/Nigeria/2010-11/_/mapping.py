@@ -179,11 +179,12 @@ def shocks(df):
 
     The occurrence rule lives in ``Nigeria/_/nigeria_shocks.py`` (on sys.path
     above); it is imported here, not at module level, so that it does not
-    become a W1 formatting function.  W1 serves no ``Rank`` (the three export
-    columns disagree; see ``data_info.yml``).
+    become a W1 formatting function.  W1's ``Rank`` is read from its three
+    export columns by ``w1_rank``: served where they hold one distinct labelled
+    value, NA elsewhere (ruling 2026-12-11, item 3; see ``data_info.yml``).
     """
-    from nigeria_shocks import experienced_shocks
-    return experienced_shocks(df, '2010-11')
+    from nigeria_shocks import experienced_shocks, w1_rank
+    return experienced_shocks(df, '2010-11', rank=w1_rank(df, '2010-11'))
 
 
 def inputs_food_acquired_w1_card_weight(wave='2010-11'):

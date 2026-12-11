@@ -128,8 +128,9 @@ Data Scheme:
       optional: true
     HowCopedSet: str
     Experienced: bool
-    # The severity rank, 1 = most severe (W2-W4 s15aq4).  Optional: W5 asks no
-    # rank, and W1's rank is withheld (three export columns that disagree).
+    # The severity rank, 1 = most severe (W2-W4 s15aq4; W1 s15aq4a/b/c where
+    # the three export columns hold one distinct value, ruling 2026-12-11).
+    # Optional: W5 asks no rank.
     Rank:
       type: int
       optional: true

@@ -32,6 +32,11 @@ recorded 0 is a recorded follow-up even though it flags no year.
 Each wave's ``mapping.py`` exposes this rule as its ``shocks`` df_edit hook
 (W4's builds its coping set first).  It lives here, not in ``nigeria.py``,
 which several tests import as a whole.
+
+W1's severity rank (ruling 2026-12-11, item 3, option (b), GH #1917): the one
+printed ranking question ships as three export columns (``s15aq4a/b/c``, read
+as ``_fu_rank_1..3``); ``Rank`` is served where they hold exactly one distinct
+labelled value, NA elsewhere (see ``w1_rank``).
 """
 from __future__ import annotations
 
@@ -51,10 +56,16 @@ SCREEN = {'yes': True, 'no': False}
 YEAR_FLAG_PREFIX = FOLLOW_UP_PREFIX + 'year_'
 
 #: The W2-W4 severity rank (s15aq4; value label S15Q4 / s15aq4 / S15AQ4:
-#: 1 MOST SEVERE, 2 MORE SEVERE, 3 SEVERE).  W1's rank is three export
-#: columns that disagree on 227 rows; it is withheld (served NA) pending a
-#: ruling, and read only as membership evidence.
+#: 1 MOST SEVERE, 2 MORE SEVERE, 3 SEVERE).  W1 words its labels
+#: differently and is read through ``W1_RANK``.
 RANK = {'most severe': 1, 'more severe': 2, 'severe': 3}
+
+#: W1's severity rank (s15aq4a/b/c; value labels s15aq4a..c: 1 most severe,
+#: 2 second most severe, 3 third most severe).
+W1_RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3}
+
+#: Prefix of W1's three rank columns, ``_fu_rank_1..3`` (s15aq4a/b/c).
+W1_RANK_PREFIX = FOLLOW_UP_PREFIX + 'rank_'
 
 _CODE_PREFIX = re.compile(r'^\s*-?\d+\.\s*')
 
@@ -139,19 +150,61 @@ def flagged_years(df, wave):
     return pd.Series(pd.array(values, dtype='string'), index=df.index)
 
 
+def w1_rank(df, wave):
+    """W1 ``Rank`` (ruling 2026-12-11, item 3, option (b), GH #1917).
+
+    The form asks one question ("Rank the 3 most significant shocks"); the
+    export ships it as three columns, s15aq4a/b/c ("Shock1/2/3"), read as
+    ``_fu_rank_1..3``.  The column is not the rank: s15aq4a alone holds all
+    three labels.  Served where the recorded cells of a row hold exactly one
+    distinct labelled value (in one, two or three columns): that value, the
+    answer as recorded.  NA where they hold different values, where any holds
+    a code the value labels do not define (4, 6, 7, 9 arrive as bare numbers),
+    and where none is recorded.  An unknown label raises; so does a bare 1, 2
+    or 3, which would mean the value labels were not applied.
+    """
+    columns = sorted(c for c in df.columns if str(c).startswith(W1_RANK_PREFIX))
+    if not columns:
+        raise NigeriaShocksError(
+            f'Nigeria {wave} shocks: the wave reads no rank columns ({W1_RANK_PREFIX}*, '
+            f'GH #1917); without them every rank would be served NA')
+    labelled = set(W1_RANK.values())
+    out = []
+    for row in df[columns].astype(object).itertuples(index=False):
+        values, unlabelled = set(), False
+        for value in row:
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+            if isinstance(value, str):
+                values.add(decode(value, W1_RANK, 'rank', wave))
+                continue
+            if pd.isna(value):
+                continue
+            number = float(value)
+            if number != int(number) or int(number) in labelled:
+                raise NigeriaShocksError(
+                    f'Nigeria {wave} shocks: rank code {value!r} arrived without its label '
+                    f'(GH #1917); the value labels define 1-3')
+            unlabelled = True
+        out.append(values.pop() if len(values) == 1 and not unlabelled else pd.NA)
+    return pd.array(out, dtype='Int64')
+
+
 def _is_follow_up(column):
     name = str(column)
     return (name.startswith(FOLLOW_UP_PREFIX) or name.startswith(('HowCoped', 'Affected'))
             or name in ('Rank', 'Year'))
 
 
-def experienced_shocks(df, wave):
+def experienced_shocks(df, wave, rank=None):
     """Keep every experienced shock, followed up or not (GH #1917).
 
     ``df`` carries ``Experienced`` (the raw screen), optionally ``Rank`` (the
     raw W2-W4 rank label), the served follow-ups (``HowCoped*``,
     ``HowCopedSet``, ``Affected*``, ``Year``, already decoded by the wave hook
-    where they need it) and the ``_fu_*`` membership-only columns.  Returns the
+    where they need it) and the ``_fu_*`` membership-only columns.  ``rank``
+    is an already-decoded Int64 rank for every row of ``df`` (W1's, from
+    ``w1_rank``), used in place of a raw ``Rank`` column.  Returns the
     kept rows with ``Experienced`` as nullable boolean, ``Rank`` as nullable
     Int64 (NA where the wave reads no rank), ``Years`` (string) where the wave
     reads a calendar-year grid, and no ``_fu_*`` column.
@@ -166,7 +219,14 @@ def experienced_shocks(df, wave):
         raise NigeriaShocksError(
             f'Nigeria {wave} shocks: the occurrence screen is empty on every row '
             f'(GH #1917); a missing source column would drop every shock')
-    if 'Rank' in df.columns:
+    if rank is not None:
+        if 'Rank' in df.columns:
+            raise NigeriaShocksError(
+                f'Nigeria {wave} shocks: a decoded rank and a raw Rank column (GH #1917)')
+        rank = pd.array(rank, dtype='Int64')
+        if len(rank) != len(df):
+            raise NigeriaShocksError(f'Nigeria {wave} shocks: rank does not match the rows')
+    elif 'Rank' in df.columns:
         rank = pd.array([decode(v, RANK, 'rank', wave) for v in df['Rank'].astype(object)],
                         dtype='Int64')
     else:

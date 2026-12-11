@@ -83,11 +83,38 @@ def test_every_wave_reads_its_screen_once_under_its_post_harvest_quarter(wave):
     assert callable(getattr(_module(wave), 'shocks'))
 
 
-def test_w1_rank_columns_are_evidence_only():
-    """The one printed question ships as three disagreeing columns: not served."""
+def test_w1_rank_is_one_distinct_labelled_value():
+    """Ruling 2026-12-11, item 3, option (b): the one printed question ships as
+    three export columns; Rank is served where they hold exactly one distinct
+    labelled value, NA where they disagree, hold an unlabelled code, or are empty."""
     myvars = _shocks_block('2010-11')['myvars']
     assert 'Rank' not in myvars
     assert [myvars[f'_fu_rank_{k}'] for k in (1, 2, 3)] == ['s15aq4a', 's15aq4b', 's15aq4c']
+    rule = _load_rule()
+    frame = _frame(
+        _fu_rank_1=['second most severe', np.nan, 'most severe', 'most severe', 7.0, np.nan, np.nan],
+        _fu_rank_2=[np.nan, 'third most severe', 'most severe', 'third most severe', np.nan,
+                    np.nan, 'most severe'],
+        _fu_rank_3=[np.nan, np.nan, 'most severe', np.nan, np.nan, np.nan, 6.0])
+    rank = rule.w1_rank(frame, '2010-11')
+    assert str(rank.dtype) == 'Int64'
+    # one column / another column / three agreeing / disagree / unlabelled /
+    # none / labelled beside an unlabelled code
+    assert list(rank) == [2, 3, 1, pd.NA, pd.NA, pd.NA, pd.NA]
+    for bad, match in (('fourth most severe', 'unrecognised rank'),
+                       ('MORE SEVERE', 'unrecognised rank'),      # W2-W4 wording is not W1's
+                       (2.0, 'without its label'), (7.5, 'without its label')):
+        with pytest.raises(rule.NigeriaShocksError, match=match):
+            rule.w1_rank(_frame(_fu_rank_1=[bad], _fu_rank_2=[np.nan], _fu_rank_3=[np.nan]), 'w')
+    with pytest.raises(rule.NigeriaShocksError, match='no rank columns'):
+        rule.w1_rank(_frame(Experienced=['yes']), 'w')
+    # the hook serves it, and the rank columns stay membership-only helpers
+    out = _module('2010-11').shocks(frame.assign(Experienced=['yes'] * 7))
+    assert list(out['Rank']) == [2, 3, 1, pd.NA, pd.NA, pd.NA, pd.NA]
+    assert not [c for c in out.columns if c.startswith('_fu_')]
+    with pytest.raises(rule.NigeriaShocksError, match='raw Rank column'):
+        rule.experienced_shocks(frame.assign(Experienced=['yes'] * 7, Rank=['x'] * 7), 'w',
+                                rank=rank)
 
 
 @pytest.mark.parametrize('wave,years', [('2010-11', range(2007, 2012)), ('2012-13', range(2009, 2014)),
@@ -142,6 +169,7 @@ def test_w5_block_maps_section_12():
 @pytest.mark.parametrize('wave', ['2010-11', '2012-13', '2015-16'])
 def test_membership(wave):
     rank = ['1. MOST SEVERE', np.nan, np.nan, np.nan, np.nan, np.nan] if wave != '2010-11' else None
+    w1_rank = ['most severe', np.nan, np.nan, np.nan, np.nan, np.nan]
     cols = dict(HowCoped0=['a', np.nan, np.nan, np.nan, 'b', np.nan],
                 HowCoped1=[np.nan] * 6, HowCoped2=[np.nan] * 6, HowCoped3=[np.nan] * 6,
                 Experienced=['1. YES', '1. YES', '2. NO', '2. NO', np.nan, np.nan],
@@ -149,16 +177,15 @@ def test_membership(wave):
                 _fu_other_1=['', '', '', '  ', '', ''])
     if rank is not None:
         cols['Rank'] = rank
+    else:
+        cols.update(_fu_rank_1=w1_rank, _fu_rank_2=[np.nan] * 6, _fu_rank_3=[np.nan] * 6)
     out = _module(wave).shocks(_frame(**cols))
     # Yes+coping, Yes bare, No with a recorded count; No bare and blank-only text drop
     assert list(out.index) == [0, 1, 2, 4]
     assert out['Experienced'].tolist() == [True, True, False, pd.NA]
     assert str(out['Experienced'].dtype) == 'boolean' and str(out['Rank'].dtype) == 'Int64'
     assert not [c for c in out.columns if c.startswith('_fu_')]
-    if wave == '2010-11':
-        assert out['Rank'].isna().all()
-    else:
-        assert out['Rank'].tolist()[0] == 1
+    assert out['Rank'].tolist() == [1, pd.NA, pd.NA, pd.NA]
 
 
 def test_screen_and_rank_labels_of_every_release():
@@ -170,7 +197,9 @@ def test_screen_and_rank_labels_of_every_release():
                         ('1. MOST SEVERE', 1), ('2. MORE SEVERE', 2), ('3. SEVERE', 3)):
         assert rule.decode(label, rule.RANK, 'rank', 'w') == want
     with pytest.raises(rule.NigeriaShocksError):
-        rule.decode('second most severe', rule.RANK, 'rank', 'w')   # W1's wording is not read
+        rule.decode('second most severe', rule.RANK, 'rank', 'w')   # W1's wording: W1_RANK
+    for label, want in (('most severe', 1), ('second most severe', 2), ('third most severe', 3)):
+        assert rule.decode(label, rule.W1_RANK, 'rank', 'w') == want
     with pytest.raises(rule.NigeriaShocksError):
         rule.decode(7.0, rule.RANK, 'rank', 'w')
     with pytest.raises(rule.NigeriaShocksError):
@@ -334,6 +363,40 @@ def test_served_years_match_the_held_grid(wave, served):
     assert str(got.dtype) == 'string'
     assert got.fillna('<none>').value_counts().to_dict() == \
         native.fillna('<none>').value_counts().to_dict()
+
+
+#: W1 Rank on the held file (ruling 2026-12-11, item 3): served values, and the
+#: NA rows by cause -- columns that disagree, an unlabelled code, none recorded.
+W1_RANK_SERVED = {1: 1188, 2: 532, 3: 255}
+W1_RANK_NA = {'disagree': 227, 'unlabelled': 9, 'none': 217}
+
+
+@pytest.mark.requires_s3
+def test_w1_rank_on_the_held_file(served):
+    raw = _raw('2010-11')
+    labels = {'most severe': 1, 'second most severe': 2, 'third most severe': 3}
+    cause = {}
+
+    def native(row):
+        values = [v for v in row if not pd.isna(v)]
+        if not values:
+            kind, got = 'none', None
+        elif not all(isinstance(v, str) for v in values):
+            kind, got = 'unlabelled', None
+        elif len({labels[v] for v in values}) == 1:
+            kind, got = 'served', labels[values[0]]
+        else:
+            kind, got = 'disagree', None
+        cause[kind] = cause.get(kind, 0) + 1
+        return got
+
+    want = raw[['s15aq4a', 's15aq4b', 's15aq4c']].apply(native, axis=1)
+    assert {k: v for k, v in cause.items() if k != 'served'} == W1_RANK_NA
+    assert want.dropna().astype(int).value_counts().to_dict() == W1_RANK_SERVED
+    got = served.xs('2011Q1', level='t')['Rank']
+    assert len(got) == len(raw) == 2428
+    assert got.value_counts().to_dict() == W1_RANK_SERVED
+    assert int(got.isna().sum()) == sum(W1_RANK_NA.values())
 
 
 @pytest.mark.requires_s3
