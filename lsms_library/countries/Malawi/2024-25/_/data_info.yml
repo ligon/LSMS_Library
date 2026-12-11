@@ -140,6 +140,17 @@ sample:
             weight: wt_cross
             _ihs6_case_id: case_id
             v: ea_id
+            # GH #1577 (ruling 2026-12-11, "serve correct panel stratum"): a
+            # retained IHPS household is served the IHPS design stratum, the
+            # Panel cover's own six-class `strata` ('North_Urban' ...
+            # 'South_Rural'), decoded through the file's value labels and kept
+            # as spelled there (2013-14's cover spells it 'North - Urban').
+            # Constant within each of the 102 EAs; in the 51 retained ones it
+            # is 2013-14's `stratum` EA for EA.  Bare, so the panel path never
+            # passes through the `district` mapping below.  IHS6 households,
+            # the 815 refreshment interviews included (served on their IHS6
+            # rows), keep the IHS6 district.
+            strata: strata
     idxvars:
         i:
             - case_id
