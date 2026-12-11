@@ -6049,7 +6049,9 @@ Only the =h16q02a= operand in 2013-14 =shocks= uses this calendar audit.
 The old full-month =%B= admission remains in place, and the parser audits the resulting month number, not the reported year.
 The inner =HHID= join to this wave's =GSEC1= cover and the signed =Onset= in elapsed months are unchanged.
 [GH #1917, 2026-12-09: for the dated rows.  The 10 Yes rows with no =h16q2y= are appended
-after that join with =Year= / =Onset= NA; the month 6 of them record is neither audited nor served.]
+after that join with =Year= / =Onset= NA; the month 6 of them record is neither audited nor served.
+[Superseded 2026-12-10: those 6 months are now audited (=n= 1,572 -> 1,578)
+and served as =Month=; see "2026-12-10 -- =shocks=: one rule" below.]
 A blank month on either side leaves =Onset= blank and does not erase the separately reported =Year=.
 The first-of-month anchors stay internal and do not yield a date, imputation, or =Derivation= in =shocks=.
 The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
@@ -6597,7 +6599,10 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
 The stock shock producer admits a nonmissing =s16q02y= and excludes numeric
 year =1=.  [GH #1917, 2026-12-09: the Yes rows with no =s16q02y= are now
 appended with =Year= / =Onset= NA (none in the held release); the dated rows,
-the year-1 exclusion and the inner cover merge are unchanged.] Its correction =replace(20018, 2018)= executes on the entire
+the year-1 exclusion and the inner cover merge are unchanged.  [Superseded
+2026-12-10 for the rows those two drop: the year-1 row is served with =Year=
+NA and its month audited (=n= 1,474 -> 1,475), and the 2 rows of a household
+absent from =GSEC1= are served with =Onset= NA; see "2026-12-10 -- =shocks=: one rule" below.] Its correction =replace(20018, 2018)= executes on the entire
 shock frame, not only on the year column.
 An invented nonyear numeric sentinel pins that behavior without claiming
 that such a value occurs outside the year field in the survey.
@@ -6616,7 +6621,10 @@ lowercase =hhid=, not the agricultural bridge or the day-precision
 The native producer keeps a recorded shock year, signed month offset and
 unmodified duration (including recorded zero).
 [GH #1917, 2026-12-09: this is about the dated rows; a Yes row with no
-=s16q02y= is appended without the cover (none in the held release).]
+=s16q02y= is appended without the cover (none in the held release).
+Superseded 2026-12-10: a served shock the inner merge drops is now appended
+with =Onset= NA instead of contributing no row (none in the held release);
+see "2026-12-10 -- =shocks=: one rule" below.]
 A missing month on an unmatched shock contributes no row; a matched blank
 endpoint still refuses at the old month-difference step, rather than serving
 an imputed month, a new null Onset, or a different subset.
@@ -6638,7 +6646,9 @@ The admitted numeric month alone is audited. The cover day, inferred
 Year, signed Onset, Duration and public schema are unchanged.
 [GH #1917, 2026-12-09: the 6 Yes rows with no month are now appended after
 the cover join with =Year= / =Onset= NA, and add =Experienced=; this audit
-does not see them.]
+does not see them.  2026-12-10: a served shock the cover join drops is
+appended too, with =Year= / =Onset= / =Derivation= NA and its audited =Month=
+(none in the held release); see "2026-12-10 -- =shocks=: one rule" below.]
 
 * 2026-12-07 -- 2010-11 inferred shock year (GH #1045)
 
@@ -6654,7 +6664,10 @@ Source-free characterization does not change the year heuristic or serve
 a day, new public field, or audit report.
 [GH #1917, 2026-12-09: the 16 Yes rows with no month are now appended after
 the cover join with =Year= / =Onset= NA; they never reach =shock_yr=, which
-would infer a year from the duration alone.]
+would infer a year from the duration alone.  2026-12-10: the 3 dated Yes rows
+of households whose cover has no interview month, which the producer's cover
+filter drops, are appended too, with =Year= / =Onset= / =Derivation= NA and
+=Month= served; see "2026-12-10 -- =shocks=: one rule" below.]
 
 The separately scoped internal-month step audits the admitted numeric
 =h16q02a= month before the cover merge.
@@ -6679,7 +6692,10 @@ producer and the inferred =Year=, signed =Onset= and recorded =Duration=
 are unchanged.
 The internal month anchors do not create a public day, date, or derivation.
 [GH #1917, 2026-12-09: the 13 Yes rows with no month are now appended after
-the cover join with =Year= / =Onset= NA, so neither refusal above sees them.]
+the cover join with =Year= / =Onset= NA, so neither refusal above sees them.
+2026-12-10: a served shock the inner join drops ("an unmatched shock drops
+from a mixed cohort") is appended too, with =Year= / =Onset= / =Derivation=
+NA (none in the held release); see "2026-12-10 -- =shocks=: one rule" below.]
 
 * 2026-12-09 -- =shocks= rows are the shocks the household REPORTED (GH #1917)
 
