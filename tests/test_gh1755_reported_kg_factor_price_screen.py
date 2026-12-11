@@ -274,3 +274,71 @@ def test_no_shipped_fingerprint_contains_the_screen():
     assert parts
     assert not [p.split("=")[0] for p in parts
                 if _TOKEN in p or "reported_kg_factor_price" in p]
+
+
+# ---------------------------------------------------------------------------
+# The real data, cache-gated
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def mali():
+    import warnings
+    import lsms_library as ll
+    Q._clear_quantity_reports()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        df = ll.Country("Mali").crop_production()
+    return df, caught, _site(quantity_reports(country="Mali", table="crop_production"))
+
+
+#: Mali 2017-18 is the only wave with a reported KgFactor (s7fq13d, GH #1749):
+#: 23,205 candidate rows, 21,038 passing the reported-factor rules and 2,167
+#: refused by them (the 250 kg ceiling).  Measured cold on base 9eccf3c16 with
+#: this screen (pool runs trans-crop-base-3 / trans-crop-head-1), and equal to
+#: the #1755 scratch sensitivity of 2026-11-25 (9,801 comparable / 3 flagged;
+#: 180 comparable / 52 flagged; the 101 Charretee 100 x 100 rows of #1753
+#: never comparable).  A movement here is a data change to explain, not a pin
+#: to bump.
+MALI_JUDGED = {"accepted": 9801, "rejected": 180}
+MALI_NAMED = {("high", "accepted"): 2, ("low", "accepted"): 1, ("high", "rejected"): 52}
+
+
+@pytest.mark.requires_s3
+class TestMali:
+    def test_the_screen_ran(self, mali):
+        _, caught, _ = mali
+        assert not [w for w in caught if "could not run" in str(w.message)]
+        assert [w for w in caught if issubclass(w.category, ReportedKgFactorPriceWarning)]
+
+    def test_only_2017_18_is_judged_and_the_counts_are_pinned(self, mali):
+        df, _, reports = mali
+        assert {r["wave"] for r in reports} == {"2017-18"}
+        factors = reported_kg_factor_price_factors(df)
+        judged = factors["kg_reported"].notna() & factors["kg_price_implied"].notna()
+        waves = df.index.get_level_values("t").astype(str)
+        assert set(waves[judged.to_numpy()]) == {"2017-18"}
+        status = factors["reported_factor_status"]
+        assert {s: int((judged & (status == s)).sum()) for s in MALI_JUDGED} == MALI_JUDGED
+        named = {}
+        for r in reports:
+            assert r["n_judged_accepted"] == MALI_JUDGED["accepted"]
+            assert r["n_judged_rejected"] == MALI_JUDGED["rejected"]
+            for o in r["offenders"]:
+                key = (r["direction"], o["status"])
+                named[key] = named.get(key, 0) + 1
+        assert named == MALI_NAMED
+
+    def test_the_ledger_names_what_the_served_frame_flags(self, mali):
+        df, _, reports = mali
+        flagged = reported_kg_factor_price_factors(df)["kg_price_flag"].notna()
+        assert int(flagged.sum()) == sum(r["n_implausible"] for r in reports)
+
+    def test_the_100_by_100_carts_are_never_comparable(self, mali):
+        df, _, _ = mali
+        flat = df.reset_index()
+        carts = ((flat["t"].astype(str) == "2017-18") & (flat["u"].astype(str) == "Charretée")
+                 & (pd.to_numeric(flat["Quantity"]) == 100)
+                 & (pd.to_numeric(flat["KgFactor"]) == 100)).to_numpy()
+        assert int(carts.sum()) == 101
+        factors = reported_kg_factor_price_factors(df)
+        assert not factors["kg_price_implied"].notna().to_numpy()[carts].any()

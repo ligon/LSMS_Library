@@ -4654,3 +4654,21 @@ the source file, served or not (measured over every column; such rows carry only
 the passage and the section respondent's id).
 
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- The price screen judges 2014's reported =Y09C= (GH #1755, R20 b)
+
+Ruling @ligon 2026-12-11 (R20 b: "the #1755 screen only; prices stay comparison evidence").
+Site Q now judges a positive reported =KgFactor= on a positive =Quantity=, in a unit stating no mass, against the price-implied kilograms per unit of the wave's own sales (=quantity_audit.reported_kg_factor_price_factors=; site =reported-kg-factor-price=, =ReportedKgFactorPriceWarning=, the =LSMS_QUANTITY_STRICT= lever).
+Report only: no factor or rung moves, and the cold and warm =crop_production= are identical to base 9eccf3c16 (pool runs =trans-crop-base-3= / =trans-crop-head-1=, =check_exact=).
+
+2014 is the only wave with a reported factor: the 31,414 positive =Y09C= beside a positive =Y09A= (the 2014 entry above) are its candidates.
+Only units stating no mass are judged, so the =Sac moyen (50kg)=, =Sac gros (100kg)= and =Kg= lines, where most of the line-total answers sit, are not.
+4,642 have a price-implied mass (4,633 passing the reported-factor rules, 9 refused by them); 103 are named, 100 high and 3 low:
+| unit | high, passing | high, refused | low, passing |
+|------+---------------+---------------+--------------|
+| =Plat yorouba= | 87 | 3 | 0 |
+| =Tine= | 5 | 3 | 3 |
+| =Autre= | 0 | 2 | 0 |
+Of the 87 passing =Plat yorouba= factors named high, 59 are within a factor of two of =Y09A= x the price-implied mass, the line-total shape described above, now visible on a unit without a stated mass.
+That is consistent with a total; it does not prove one, and nothing reclassifies the line.
+2018-19 and 2021-22 serve no =KgFactor=.
