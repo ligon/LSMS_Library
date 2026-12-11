@@ -139,13 +139,19 @@ sample:
             SampleComponent: [y5_hhid, {mapping: ihps_component}]
             weight: wt_cross
             _ihs6_case_id: case_id
+            v: ea_id
     idxvars:
         i:
             - case_id
             - mapping: cs_i
     myvars:
         SampleComponent: [case_id, {mapping: ihs_component}]
-        v: ea_id
+        # GH #1136 (ruling 2026-12-11): `v` follows `i`.  IHS6 EAs carry the
+        # `cs-24-` prefix (the same `cs_i`); the Panel file overrides `v`
+        # back to the bare IHPS ea_id.  The 815 refreshment interviews are
+        # served on their IHS6 rows (the hook drops the Panel copies), so their
+        # `v` is `cs-24-` too.
+        v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: wt_long
         ihps_hhid: y5_hhid

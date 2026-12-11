@@ -5860,7 +5860,7 @@ def _strip_ck(series):
 
 
 def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
-                 avail_col, t, strip_ck=False):
+                 avail_col, t, strip_ck=False, v_prefix=''):
     """Reshape one Module CK price file to canonical (t, v, j, u) rows.
 
     All keyword args are RAW column names in ``df`` (loaded
@@ -5882,6 +5882,12 @@ def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
     (the form strikes that cell).  The 1 a priced struck row (CK33
     cigarettes excepted) is served is added later, after the collapse, by
     ``derive_ck_struck_one_unit`` in ``assemble_community_prices``.
+
+    ``v_prefix`` labels a cross-section half's EA as ``sample().v`` does
+    (GH #1136, ruling 2026-12-11: ``v`` follows ``i``): 2019-20's
+    ``Cross_Sectional/com_ck.dta`` is IHS5's community questionnaire, so its
+    EAs are ``cs-19-`` EAs, the prefix that wave's ``cs_i`` gives IHS5
+    households.  The IHPS half (``Panel/com_ck_19.dta``) stays bare.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -5894,6 +5900,8 @@ def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
     j = j.astype('string').where(j.notna(), pd.NA)
 
     v = df[ea_col].apply(format_id).astype('string')
+    if v_prefix:
+        v = (v_prefix + v).where(v.notna(), pd.NA)
 
     if unit_col is not None and unit_col in df.columns:
         ucode = pd.to_numeric(df[unit_col], errors='coerce').astype('Int64')
@@ -6080,9 +6088,13 @@ _CK_PRICE_SOURCES = {
                  dict(ea_col='ea_id', item_col='com_ck00a', price_col='com_ck00b1',
                       nunits_col='com_ck00b2', unit_col='com_ck00b3',
                       avail_col='com_ck00c'), True)],
+    # GH #1136: the IHS5 (Cross_Sectional) half's EAs are `cs-19-` EAs, as in
+    # the wave script; the IHPS half stays bare.
     '2019-20': [(rel, dict(ea_col='ea_id', item_col='com_ck00a', price_col='ckb',
-                           nunits_col='ckc', unit_col='ckd', avail_col='cka'), False)
-                for rel in ('Cross_Sectional/com_ck.dta', 'Panel/com_ck_19.dta')],
+                           nunits_col='ckc', unit_col='ckd', avail_col='cka',
+                           v_prefix=v_prefix), False)
+                for rel, v_prefix in (('Cross_Sectional/com_ck.dta', 'cs-19-'),
+                                      ('Panel/com_ck_19.dta', ''))],
 }
 
 
