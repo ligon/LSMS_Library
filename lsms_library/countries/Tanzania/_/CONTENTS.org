@@ -3713,6 +3713,36 @@ cannot distinguish a skip, a missing answer or a value mapped to null.
 Native keys were not reconciled. This note does not resolve fielding in
 other rounds or the separate [[#issue-114][food #114 WAITING]].
 
+** 2026-12-11 -- Unserved follow-ups count too (GH #1917, A3)
+
+Ruling (2026-12-11, item 4): membership counts any follow-up the instrument
+asks only of experienced shocks, recorded in the source, whether the table
+serves it or not; raw values are judged, and a blank string is not an
+answer.  Each route now reads those answers raw as =_followup_<var>=, which
+=experienced_shocks= (=_/tanzania_shocks.py=) counts and drops: the UPD's
+=hr_03= before its effect mapping, =hr_04= and the =hr_05_1= / =hr_05_2=
+year and month of the event; the 2019-20 and 2020-21 =hh_r03= before its
+mapping.  Those two releases ask nothing else of a shock (=hh_r01-hh_r04_2=
+is the whole of Section R).
+
+Re-measured natively (UPD de-replicated to =(round, r_hhid, hr_00)=; the
+modern files as released):
+
+| wave | rows | YES | NO | unanswered | not-YES with a follow-up | served |
+|------+------+-----+----+------------+--------------------------+--------|
+| 2008-09 | 10,241 | 10,241 | 0 | 0 | 0 | 10,241 |
+| 2010-11 | 74,556 | 10,216 | 64,321 | 19 | 0 | 10,216 |
+| 2012-13 | 95,190 | 10,741 | 84,429 | 20 | 0 | 10,741 |
+| 2014-15 | 73,797 | 8,526 | 65,253 | 18 | 1 (=4085-001=) | 8,527 |
+| 2019-20 | 8,534 | 864 | 7,670 | 0 | 0 | 864 |
+| 2020-21 | 80,053 | 5,067 | 74,986 | 0 | 0 | 5,067 |
+
+So the rule moves no Tanzania row: the served counts equal base in every
+wave.  The UPD's round 1 holds only the rows answered YES (no NO row is
+released), so its occurrence grid cannot be reconstructed.  Every 2019-20 and
+2020-21 YES row is ranked.  No raw follow-up is populated on most not-YES
+rows (no CAPI default).
+
 * 2026-12-01 -- GH #1497 ruling: the ORIGINAL household takes the head-tracking fallback
 
 Ruling (@ligon, 2026-12-01, on the issue): when a split family's former head is

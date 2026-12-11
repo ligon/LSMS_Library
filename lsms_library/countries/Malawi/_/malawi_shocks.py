@@ -19,6 +19,27 @@ _SHOCK_SCREEN = {'yes': True, 'no': False}
 _SHOCK_RANK = {'most severe': 1, 'second most severe': 2,
                'third most severe': 3, 'third': 3, 'not ranked': None}
 
+# GH #1917 (ruling 2026-12-11, item 4): an answer the instrument asks only of
+# experienced shocks is evidence of one whether or not the table serves it.  A
+# wave reads each such answer raw, without a mapping, as ``_followup_<var>``;
+# the rule counts it and drops it before the frame leaves the hook.
+_FOLLOWUP = '_followup_'
+
+
+def _recorded(frame):
+    """Rows with a recorded answer in any column: not NA, not a blank string."""
+    seen = pd.Series(False, index=frame.index)
+    for col in frame.columns:
+        values = frame[col]
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            values = values.astype(object)
+        mark = values.notna()
+        if values.dtype == object or pd.api.types.is_string_dtype(values.dtype):
+            text = values.astype('string').str.strip()
+            mark &= text.ne('').fillna(False).astype(bool)
+        seen |= mark.to_numpy(dtype=bool)
+    return seen
+
 
 def _shock_label(value, table, what):
     if pd.isna(value):
@@ -40,15 +61,23 @@ def experienced_shocks(df):
     into ``Rank``.  An unranked experienced shock has no follow-up, and before
     this rule it reached the finalizer as an all-null row and was deleted.
 
-    The rule: a row is served when U01 is Yes, or when the release carries
-    an answer asked only of experienced shocks -- a rank, an effect
-    (``Affected*``) or a coping answer (``HowCoped*``) -- whatever U01 says.
-    ``Experienced`` is the U01 answer as recorded: True, False for the rows
-    answered No yet followed up (2010-11: 1, 2013-14: 4; ruling 2026-12-01,
-    "Keep with Experienced=False", so no previously served row disappears),
-    NA where U01 is unanswered.  A No or unanswered row with no rank and no
-    follow-up is not a row.  ``Rank`` is 1-3, NA where unranked.  An unknown
-    label raises instead of being read as No or as unranked.
+    The rule: a row is served when U01 is Yes, or when the release records
+    any answer asked only of experienced shocks, served or not -- a rank, an
+    effect (``Affected*``), a coping answer (``HowCoped*``), or a raw
+    ``_followup_*`` read (the effect codes before their mapping, the coping
+    "other, specify" text, the U01 occurrence count and last date; IHS2's
+    ab05-ab07) -- whatever U01 says (GH #1917, ruling 2026-12-11).  A blank
+    string is not an answer.  ``Experienced`` is the U01 answer as recorded:
+    True, False for the rows answered No yet followed up (2010-11: 7, 2013-14:
+    4; ruling 2026-12-01, "Keep with Experienced=False", so no previously
+    served row disappears), NA where U01 is unanswered.  A No or unanswered
+    row with no rank and no follow-up is not a row.  ``Rank`` is 1-3, NA where
+    unranked.  An unknown label raises instead of being read as No or as
+    unranked.
+
+    IHS2's ab03 code 9, "Not ranked", is not counted: it is the rank answer of
+    every unranked shock, and the 46 2004-05 rows with no ab01 answer carry it
+    and nothing else.
     """
     missing = {'Experienced', 'Rank'} - set(df.columns)
     if missing:
@@ -62,10 +91,11 @@ def experienced_shocks(df):
                          '(GH #1834); a missing source column would drop every shock')
     rank = pd.array([_shock_label(v, _SHOCK_RANK, 'rank') for v in df['Rank'].astype(object)],
                     dtype='Int64')
-    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))]
-    followed_up = df[follow].notna().any(axis=1).to_numpy() | ~pd.isna(rank)
+    raw = [c for c in df.columns if c.startswith(_FOLLOWUP)]
+    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))] + raw
+    followed_up = _recorded(df[follow]).to_numpy() | ~pd.isna(rank)
     keep = screen.fillna(False).to_numpy(dtype=bool) | followed_up
-    out = df.loc[keep].copy()
+    out = df.loc[keep].drop(columns=raw)
     out['Experienced'] = screen[keep]
     out['Rank'] = rank[keep]
     return out

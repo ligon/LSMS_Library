@@ -6423,6 +6423,57 @@ existing collapse (GH #323 report) now sees the 49,038 Yes rows and destroys
 93 disagreeing rows in 91 index tuples (before: 291 rows in 288 tuples of all
 203,044 grid rows); no base row changes.
 
+** 2026-12-11 -- Unserved follow-ups count too (GH #1917, A3)
+
+Ruling (2026-12-11, item 4): membership counts any follow-up the instrument
+asks only of experienced shocks, recorded in the source, whether the table
+serves it or not.  An "other, specify" coping answer is a follow-up; a
+write-in that names the shock (=hh_u0a_os=, =hh_u01b=, =ab02oth=) is not.
+Raw values are judged, not decoded ones, and a blank string is not an answer.
+Each wave now reads those answers raw as =_followup_<var>= myvars, which the
+rule counts and drops: the effect codes before their mapping (=ab04=,
+=hh_u03a-e=), IHS2's =ab05= (who was affected), =ab06a/b= (how long ago) and
+=ab07a-coth= (coping, specify), IHS3's =hh_u04a-c_os=, IHS5's and IHS6's
+U01 count and last month and year (=hh_u01_1=, =hh_u01_2a/b=) and IHS6's
+=hh_u04_oth=.  IHS6's =happened12MonthsAgo= is computed by the CAPI, not
+asked, so it is not evidence.
+
+Re-measured natively per wave (raw exports, private root; "follow-up" =
+any of the above, served or not):
+
+| wave | rows | Yes | No | unanswered | not-Yes with a follow-up | served before | served now |
+|------+------+-----+----+------------+--------------------------+---------------+------------|
+| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 0 (46 carry only =ab03= 9) | 48,939 | 48,939 |
+| 2010-11 | 257,691 | 20,486 | 237,184 | 21 | 7 (No) | 20,487 | 20,493 |
+| 2013-14 | 92,000 | 15,095 | 76,901 | 4 | 4 (No) | 15,099 | 15,099 |
+| 2016-17 | 286,281 | 38,604 | 247,677 | 0 | 0 | 38,604 | 38,604 |
+| 2019-20 | 262,982 | 44,757 | 218,225 | 0 | 0 | 44,757 | 44,757 |
+| 2024-25 | 500,832 | 106,057 | 394,775 | 0 | 0 | 100,328 | 100,328 |
+
+(2004-05 is served after its existing grain collapse; 2024-25 after the IHS6
+precedence over the 815 refresh copies.  No base row is removed in any wave.)
+
+- *The six added rows, 2010-11.*  Six rows answered No at U01 carry only a
+  coping "specify" text: =310031000330=, =310032260089=, =311022660297=,
+  =311104620014= and =311104620042= ("GANYU"), =314325230232= ("REPORTED TO
+  POLICE").  They are served with =Experienced= False and every other column
+  NA.  In each household the same text sits on the household's Yes rows coded
+  20 "Other (specify)", and no Yes row coded 20 lacks its text, so this is not
+  a shifted line; it reads like a specify field carried onto a No row, which
+  the release does not let us tell apart from a real answer.  So the line
+  "It is False on the five rows answered No yet followed up" above is now
+  eleven rows: 2010-11 seven, 2013-14 four.
+- *IHS2's "Not ranked" (ab03 code 9) is not counted.*  It is the rank answer
+  of all 20,634 unranked Yes rows and of the 46 rows with no =ab01= answer,
+  and of no No row.  Those 46 rows (13 households; 21 of the rows are one
+  household, =30203048422=) carry nothing else.  Counting it would serve
+  nothing (every served column would be NA, so the finalizer's all-null drop
+  deletes them), but it would put them in the grain collapse: one of their
+  keys repeats a Yes row's.  So "No row with U01 unanswered carries a
+  follow-up" and "46, 21 and 4 rows with no U01/ab01 answer and no follow-up"
+  above stand, on that reading.
+- No raw follow-up column is populated on most not-Yes rows (no CAPI default).
+
 * 2026-11-08 -- TLU coverage is disclosed; anonymous fertilizer keys remain unresolved (GH #1485)
 
 =tlu= retains its existing factors, returned households and numerical totals.

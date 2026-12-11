@@ -13,9 +13,30 @@ import pandas as pd
 
 SHOCK_RANK = {'MOST SEVERE': 1, 'SECOND MOST SEVERE': 2, 'THIRD MOST SEVERE': 3}
 
+# GH #1917 (ruling 2026-12-11, item 4): an answer the instrument asks only of
+# experienced shocks is evidence of one whether or not the table serves it.  A
+# route reads each such answer raw, without a mapping, as ``_followup_<var>``;
+# the rule counts it and drops it before the frame leaves.
+_FOLLOWUP = '_followup_'
+
 
 def _shock_label(value):
     return pd.NA if pd.isna(value) else str(value).strip().upper()
+
+
+def _recorded(frame):
+    """Rows with a recorded answer in any column: not NA, not a blank string."""
+    seen = pd.Series(False, index=frame.index)
+    for col in frame.columns:
+        values = frame[col]
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            values = values.astype(object)
+        mark = values.notna()
+        if values.dtype == object or pd.api.types.is_string_dtype(values.dtype):
+            text = values.astype('string').str.strip()
+            mark &= text.ne('').fillna(False).astype(bool)
+        seen |= mark.to_numpy(dtype=bool)
+    return seen
 
 
 def experienced_shocks(df):
@@ -25,9 +46,12 @@ def experienced_shocks(df):
     ``Rank``.  An unranked shock has no follow-up, so before this rule the
     finalizer's all-null drop deleted it; the answer now keeps it.
 
-    The rule: a row is served when Q1 is YES, or when the release carries an
-    answer asked only of experienced shocks -- a Q2 rank, a Q3 effect
-    (``Affected*``) or a Q4 coping answer (``HowCoped*``) -- whatever Q1 says.
+    The rule: a row is served when Q1 is YES, or when the release records any
+    answer asked only of experienced shocks, served or not -- a Q2 rank, a Q3
+    effect (``Affected*``), a Q4 coping answer (``HowCoped*``), or a raw
+    ``_followup_*`` read (the Q3 code before its mapping; UPD's ``hr_04`` and
+    the ``hr_05`` year and month) -- whatever Q1 says (GH #1917, ruling
+    2026-12-11).  A blank string is not an answer.
     ``Experienced`` is the Q1 answer as recorded: True, False for a row
     answered NO yet followed up (R4 household 4085-001; ruling 2026-12-01,
     "Keep with Experienced=False"), NA where Q1 is unanswered.  A NO or
@@ -48,10 +72,11 @@ def experienced_shocks(df):
                        for v in occurred], dtype='boolean')
     rank = pd.array([SHOCK_RANK[r] if isinstance(r, str) else pd.NA for r in ranks],
                     dtype='Int64')
-    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))]
-    followed_up = df[follow].notna().any(axis=1).to_numpy() | ~pd.isna(rank)
+    raw = [c for c in df.columns if c.startswith(_FOLLOWUP)]
+    follow = [c for c in df.columns if c.startswith(('Affected', 'HowCoped'))] + raw
+    followed_up = _recorded(df[follow]).to_numpy() | ~pd.isna(rank)
     keep = answer.fillna(False).to_numpy(dtype=bool) | followed_up
-    out = df.loc[keep].copy()
+    out = df.loc[keep].drop(columns=raw)
     out['Experienced'] = answer[keep]
     out['Rank'] = rank[keep]
     return out
