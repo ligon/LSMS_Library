@@ -29,8 +29,9 @@ def _shocks(rows):
     frame = pd.DataFrame(rows, columns=["HHID", "h16q00", "h16q2y",
                                         "h16q02a", "h16q02b"])
     frame = frame.astype({"h16q2y": "category", "h16q02a": "category"})
-    # Invented occurrence answer No (GH #1917): the stock year gate alone
-    # decides these rows (see test_gh1917_uganda_shocks_occurrence.py).
+    # Invented occurrence answer No with recorded follow-ups (GH #1917): THE
+    # RULE serves every row; the stock path emits the dated rows that reach the
+    # cover and the rest are appended (test_gh1917_uganda_shocks_occurrence.py).
     return frame.assign(
         h16q01="No", h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
         h16q4a="Used savings", h16q4b="Nothing else", h16q4c=None,
@@ -94,18 +95,21 @@ def test_reported_year_month_precision_and_native_frame(monkeypatch):
 
     keys = [(f"hh-{i:02d}", f"shock-{i:02d}") for i in range(1, 13)]
     keys += [("hh-01", "month-not-reported"),
-             ("hh-blank-cover-month", "cover-month-not-reported")]
+             ("hh-blank-cover-month", "cover-month-not-reported"),
+             # GH #1917: served after the stock rows, with no Onset.
+             ("hh-no-year", "excluded-year"), ("hh-no-cover", "excluded-cover")]
     n = len(keys)
     expected = pd.DataFrame({
         "i": [i for i, _ in keys],
         "t": ["2013-14"] * n,
         "Shock": pd.Categorical([shock for _, shock in keys]),
-        "Year": pd.array([2014] * 11 + [2013, 2014, 2014], dtype="Int64"),
+        "Year": pd.array([2014] * 11 + [2013, 2014, 2014, pd.NA, 2014], dtype="Int64"),
+        "Month": pd.array(list(range(1, 13)) + [pd.NA, 5, 4, 6], dtype="Int64"),
         # Same month, month after interview, year boundary and two blanks
         # are all distinct. Duration is the source answer, not this offset.
         "Onset": pd.array([0, -1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1,
-                           pd.NA, pd.NA], dtype="Int64"),
-        "Duration": pd.Series([0.0, 14.0] + [2.0] * 10 + [None, 1.0],
+                           pd.NA, pd.NA, pd.NA, pd.NA], dtype="Int64"),
+        "Duration": pd.Series([0.0, 14.0] + [2.0] * 10 + [None, 1.0, 3.0, 4.0],
                               dtype="float64"),
         "AffectedIncome": pd.array([True] * n, dtype="boolean"),
         "AffectedAssets": pd.array([False] * n, dtype="boolean"),

@@ -1,0 +1,19 @@
+"""Mali country-level df_edit hooks (``Country.formatting_functions``).
+
+Every callable bound in this module is collected by name: one named after a
+declared table is that table's df_edit hook in every YAML wave that has no
+hook of its own, and one named after a YAML variable becomes that variable's
+formatter.  So this namespace binds the hooks and nothing else callable;
+helpers live in their own modules (the Malawi pattern, GH #1834).
+
+- ``shocks``: the GH #1917 occurrence rule (``mali_shocks.py``), the hook of
+  2014-15 and 2017-18 (EACI).  The EHCVM waves (2018-19, 2021-22) have their own
+  ``shocks`` hook, which calls the same rule after its coping step.
+"""
+import pathlib as _pathlib
+
+import lsms_library._formatting_leaf as _leaf
+
+
+shocks = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('mali_shocks.py'), 'experienced_shocks')

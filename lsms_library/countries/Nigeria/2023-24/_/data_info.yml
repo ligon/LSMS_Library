@@ -34,3 +34,46 @@ individual_education:
         Educational Attainment:
             - s2q9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+shocks:
+    # GH #1917 (ruling 2026-12-10): post-harvest Section 12, "Economic shocks"
+    # (sect12_harvestw5, ghs_panel_w5_ph_household_questionnaire.pdf pp.
+    # 120-121), served once, under the post-harvest quarter, as W1-W4 are
+    # (GH #1562).  The post-planting round has no shocks module.  One row per
+    # experienced shock: the mapping.py `shocks` hook decodes Year and the two
+    # effects, then applies the rule in ../../_/nigeria_shocks.py.
+    #   s12q1   screen "Has your household been affected by [SHOCK] since
+    #           January 2022?"  -> Experienced (12,238 '1. YES' of 136,735)
+    #   s12q2   "How many times ... since January 2022?"  An occurrence COUNT
+    #           (unruled, GH #1917): membership evidence only, not served.
+    #   s12q3   "When did the most recent [SHOCK] affect your household?"
+    #           ('0. 2022' / '1. 2023' / '2. 2024') -> Year, the reported
+    #           calendar year of the MOST RECENT occurrence.  No month is asked.
+    #   s12q4a/b "Did the most recent [SHOCK] result in a decrease or loss of
+    #           income / assets?" -> AffectedIncome / AffectedAssets.
+    #   s12q5_1..4 "How did HH cope ... SELECT UP TO 4 IN ORDER OF IMPORTANCE"
+    #           -> HowCoped0..3, ranked as W1-W3 are.  Codes changed: 21 is
+    #           insurance, 22 DID NOTHING, 96 OTHER (W1-W4: 21 / 22 were Did
+    #           Nothing / Other).  No filler or missing code in the label set.
+    #   s12q6   reason for doing nothing (CAPI filter (Q4a==1 OR Q4b==1) AND
+    #           Q5==22): no canonical column; membership evidence only.
+    # No severity rank is asked, so Rank is NA.
+    file:
+        - Post Harvest Wave 5/Household/sect12_harvestw5.dta:
+            t: '2024Q1'
+    idxvars:
+        t: hhid
+        i: hhid
+        Shock: shock_cd
+    myvars:
+        HowCoped0: s12q5_1
+        HowCoped1: s12q5_2
+        HowCoped2: s12q5_3
+        HowCoped3: s12q5_4
+        Experienced: s12q1
+        Year: s12q3
+        AffectedIncome: s12q4a
+        AffectedAssets: s12q4b
+        _fu_count: s12q2
+        _fu_other: s12q5_os
+        _fu_reason: s12q6

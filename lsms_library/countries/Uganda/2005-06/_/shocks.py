@@ -12,14 +12,16 @@ import numpy as np
 
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
 occurrence = _leaf.load_callable(_rule, "occurrence")
-untimed = _leaf.load_callable(_rule, "untimed")
+served = _leaf.load_callable(_rule, "served")
 
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
-# GH #1917: a row is a shock the household reported (Q3 h16q3 Yes), or a row
-# with a recorded year (Q5 h16q5) whatever Q3 says -- not only the latter.
+# GH #1917, THE RULE: a row is a shock the household reported (Q3 h16q3 Yes), or
+# a row with any recorded follow-up -- year (Q5 h16q5), duration (Q6 h16q6) or
+# coping (Q7 h16q7a-c) -- whatever Q3 says.  No month is asked, and no cover is
+# read, so there is no stock path to append to.
 df['Experienced'] = occurrence(df['h16q3'], '2005-06')
-df = df[df['h16q5'].notna() | untimed(df, 'h16q5')]
+df = df[served(df, ['h16q5', 'h16q6', 'h16q7a', 'h16q7b', 'h16q7c'])]
 
 #rename shock labels to match those of other years 
 s = {'drought': 'Drought',

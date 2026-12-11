@@ -41,6 +41,21 @@ shocks:
   country `_/mapping.py` that exposes it as the `shocks` hook. Do not add it to
   `tanzania.py` or `malawi.py`: tests pin those modules (GH #905 digest,
   GH #1190 AST baseline).
+- **One membership rule for every country (ruling 2026-12-10, GH #1917):** a
+  row is served when the answer is Yes, or when ANY follow-up asked only of
+  experienced shocks is recorded (timing, duration, effects, coping, rank),
+  whatever the answer says. Served today, each with its rule in
+  `<Country>/_/<country>_shocks.py`: Uganda (`Experienced`; no shock is
+  ranked), Nigeria, Ethiopia, Niger, Burkina Faso and Mali (`Experienced`, and
+  `Rank` where it is served: not in EHCVM 2021-22 or Nigeria 2023-24, which ask
+  no rank, nor in Nigeria 2010-11, whose three rank columns are an open
+  question).
+  Tanzania and Malawi still serve the GH #1834 rule above; the ruling extends
+  THE RULE to them once they are re-measured.
+  `Year`, `Month` and `Duration` (as reported) are optional canonical columns
+  where the instrument asks them: Uganda all three; Niger, Burkina Faso and
+  Mali 2021-22 `Year` and `Month`; Nigeria 2023-24 `Year`. `Onset` is
+  Uganda's alone. See the `shocks` notes in `lsms_library/data_info.yml`.
 
 **Maintainer ruling, 2026-11-06:** follow Ethiopia's two-column model.
 `AffectedConsumption` means the qualitative effect on **food purchases**;
@@ -61,7 +76,8 @@ Reference: Uganda's shocks implementation in `lsms_library/countries/Uganda/` (u
 | Malawi 2010+ | Module U | `hh_mod_u.dta` / `HH_MOD_U.dta` | |
 | Malawi 2004-05 | Module AB | `sec_ab.dta` | Earlier survey instrument |
 | Tanzania | Section R | `HH_SEC_R.dta` / `hh_sec_r.dta`; UPD `upd4_hh_r.dta` (2008-15) | |
-| Ethiopia | Module 8 | `sect8_hh_*.dta` | |
+| Ethiopia 2011-12 to 2015-16 (W1-W3) | Module 8 | `sect8_hh_w1/w2/w3.dta` | |
+| Ethiopia 2018-19, 2021-22 (W4-W5) | Section 9 | `sect9_hh_w4.dta` / `sect9_hh_w5.dta` | |
 
 **Always verify** by checking the World Bank data dictionary for the specific catalog number. Each wave's `Documentation/SOURCE.org` has the catalog URL — append `/data-dictionary` to browse modules online.
 

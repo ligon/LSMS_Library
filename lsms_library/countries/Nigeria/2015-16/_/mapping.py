@@ -73,3 +73,14 @@ def inputs_c8_unrecorded_size_drop(wave):
     its inputs.
     """
     return _c8_raw_inputs(_folder(wave), keep='dropped')
+
+
+def shocks(df):
+    """W3 shocks: one row per experienced shock (GH #1917).
+
+    The occurrence rule and the s15aq4 rank map live in
+    ``Nigeria/_/nigeria_shocks.py`` (on sys.path above); imported here, not
+    at module level, so that they do not become W3 formatting functions.
+    """
+    from nigeria_shocks import experienced_shocks
+    return experienced_shocks(df, '2015-16')

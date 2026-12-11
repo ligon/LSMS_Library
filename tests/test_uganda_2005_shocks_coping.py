@@ -21,13 +21,14 @@ def test_uganda_2005_coping_keeps_recorded_answers_in_their_ranks(monkeypatch):
     grid = pd.DataFrame({
         "HHID": list(range(1, 6)),
         "h16q2": ["drought"] * 5,
-        # GH #1917: the fifth row is answered No, so its missing year keeps it out.
+        # GH #1917 (THE RULE, 2026-12-10): the fifth row is answered No and
+        # records no follow-up (year, duration or coping), so it is not a row.
         "h16q3": ["yes"] * 4 + ["no"],
         "h16q5": [2002, 2005, 2004, 2003, None],
-        "h16q6": [1] * 5,
-        "h16q7a": [child_raw, work_raw, None, "formal borrowing", child_raw],
-        "h16q7b": [work_raw, child_raw, work_raw, "informal borrowing", work_raw],
-        "h16q7c": [child_raw, None, work_raw, "improve technology", child_raw],
+        "h16q6": [1] * 4 + [None],
+        "h16q7a": [child_raw, work_raw, None, "formal borrowing", None],
+        "h16q7b": [work_raw, child_raw, work_raw, "informal borrowing", None],
+        "h16q7c": [child_raw, None, work_raw, "improve technology", None],
     })
     written = {}
 

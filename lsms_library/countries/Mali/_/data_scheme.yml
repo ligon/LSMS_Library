@@ -112,6 +112,23 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1917 (ruling @ligon 2026-12-10): one row per shock the household
+    # reported (occurrence Yes), followed up or not, plus any row answered No or
+    # left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in
+    # every wave but 2021-22; Year and Month (the reported calendar year and
+    # month of the shock) only in 2021-22, so each is optional and NA where the
+    # wave does not ask it.  The rule is _/mali_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
   food_coping:
     # Non-FIES food-security: reduced Coping Strategies Index (rCSI)
     # day-counts (#332).  EACI 2014-15 household questionnaire Section 17

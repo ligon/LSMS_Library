@@ -65,10 +65,12 @@ _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
 # public and is only used by the historical --public-pins mode.
 _PRIVATE_WINDOWS_FLAG = "--private-uganda-windows-pins"
 _PRIVATE_ASSET_REFERENCE = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
-_PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14547, "Uganda:assets": 116808}
-# Public shocks comparator: GH #1917 (every reported shock, with Experienced)
-# moved it from 14459:e5ccef565a6d; the measurement is in ci.yml.
-_SHOCKS_REFERENCE = "0be66a3b9f14"
+_PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14557, "Uganda:assets": 116808}
+# Public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
+# 14547:0be66a3b9f14 (every reported shock, with Experienced), then to
+# 14557:7daa8b5f99c6 (one membership rule, Month, Derivation); the
+# measurements are in ci.yml.
+_SHOCKS_REFERENCE = "7daa8b5f99c6"
 _OLD_ASSETS_REFERENCE = "9202ed542a14"
 _PRIVATE_RESULT = re.compile(
     rb"PRIVATE_RESULT (?P<spec>Uganda:(?:shocks|assets)) rows=(?P<rows>[0-9]{1,9}) "

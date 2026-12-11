@@ -18,8 +18,9 @@ def _shocks(rows):
     frame = pd.DataFrame(rows, columns=["hhid", "s16qa01", "s16q02y",
                                         "s16q02a", "s16q02b"])
     frame["s16q02a"] = frame["s16q02a"].astype("category")
-    # Deliberately inconsistent invented occurrence: the stock gate is the
-    # reported year, not a test of the two public marginals' intersection.
+    # Invented occurrence No with recorded follow-ups: under THE RULE (GH #1917)
+    # every row is served; the stock path emits the dated rows that reach the
+    # cover, and the rest are appended after them.
     return frame.assign(
         s16q01="No", s10q03a="Yes", s16q03b="No", s16q03c=None, s16q03d="Yes",
         s16q04a="Used savings", s16q04b="Did nothing", s16q04c=None,
@@ -57,7 +58,7 @@ def _run(monkeypatch, rows, cover_rows, written):
 def test_w19_preserves_signed_offsets_exact_rows_and_output_dtypes(monkeypatch):
     rows = [
         ("a", "negative", 2019, "December", 0.0),
-        ("no-year", "excluded-before-parse", None, "Janvier", 2.0),
+        ("no-year", "excluded-before-parse", None, "January", 2.0),
         ("b", "earlier", 2017, "december", 14.0),
         ("unmatched", "excluded-before-onset", 2019, None, 2.0),
         ("c", "earliest", 2016, "May", 3.0),
@@ -77,23 +78,28 @@ def test_w19_preserves_signed_offsets_exact_rows_and_output_dtypes(monkeypatch):
     ((out, name, options),) = written
     assert name == "shocks.parquet"
 
+    # GH #1917: the no-year and unmatched rows are served after the stock rows,
+    # with no Onset; the reported year is served where there is one.
+    n = 7
     expected = pd.DataFrame({
-        "i": ["a", "b", "c", "a", "repeat"],
-        "t": ["2019-20"] * 5,
+        "i": ["a", "b", "c", "a", "repeat", "no-year", "unmatched"],
+        "t": ["2019-20"] * n,
         "Shock": pd.Categorical(["negative", "earlier", "earliest", "zero",
-                                 "same-key"]),
-        "Year": pd.array([2019, 2017, 2016, 2019, 2020], dtype="Int64"),
-        "Onset": pd.array([-1, 23, 42, 0, 1], dtype="Int64"),
-        "Duration": pd.Series([0, 14, 3, None, 2], dtype="float64"),
-        "AffectedIncome": pd.array([True] * 5, dtype="boolean"),
-        "AffectedAssets": pd.array([False] * 5, dtype="boolean"),
-        "AffectedProduction": pd.array([pd.NA] * 5, dtype="boolean"),
-        "AffectedConsumption": pd.array([True] * 5, dtype="boolean"),
-        "HowCoped0": pd.Categorical(["Used savings"] * 5),
-        "HowCoped1": pd.Categorical(["Did nothing"] * 5),
+                                 "same-key", "excluded-before-parse",
+                                 "excluded-before-onset"]),
+        "Year": pd.array([2019, 2017, 2016, 2019, 2020, pd.NA, 2019], dtype="Int64"),
+        "Month": pd.array([12, 12, 5, 11, 1, 1, pd.NA], dtype="Int64"),
+        "Onset": pd.array([-1, 23, 42, 0, 1, pd.NA, pd.NA], dtype="Int64"),
+        "Duration": pd.Series([0, 14, 3, None, 2, 2, 2], dtype="float64"),
+        "AffectedIncome": pd.array([True] * n, dtype="boolean"),
+        "AffectedAssets": pd.array([False] * n, dtype="boolean"),
+        "AffectedProduction": pd.array([pd.NA] * n, dtype="boolean"),
+        "AffectedConsumption": pd.array([True] * n, dtype="boolean"),
+        "HowCoped0": pd.Categorical(["Used savings"] * n),
+        "HowCoped1": pd.Categorical(["Did nothing"] * n),
         "HowCoped2": pd.Categorical.from_codes(
-            [-1] * 5, categories=pd.Index([], dtype="object")),
-        "Experienced": pd.array([False] * 5, dtype="boolean"),
+            [-1] * n, categories=pd.Index([], dtype="object")),
+        "Experienced": pd.array([False] * n, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
     report, = options["datetime_audit"]
@@ -101,7 +107,7 @@ def test_w19_preserves_signed_offsets_exact_rows_and_output_dtypes(monkeypatch):
             report["kind"]) == ("Uganda", "shocks", "2019-20", "s16q02a", "month")
     # Audit the prejoin admission, including an unmatched missing operand.
     assert (report["n"], report["parsed"], report["missing"],
-            report["imputed_month"], report["imputed_day"]) == (6, 5, 1, 0, 0)
+            report["imputed_month"], report["imputed_day"]) == (7, 6, 1, 0, 0)
     assert DP.partial_date_inputs().empty
 
     DP._clear_datetime_reports()

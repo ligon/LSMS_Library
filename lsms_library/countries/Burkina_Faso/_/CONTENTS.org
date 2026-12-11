@@ -3203,6 +3203,8 @@ True share 0.390 -> 0.691; 2,139 of 4,475 rows change.
 
 The table serves 4,475 of the 7,701 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 The same day, =HowCoped= follows the recorded order.  =s14bq05__*= have no value labels
 in this file, unlike every sibling, and the hook read them as Yes/No and listed
@@ -3319,6 +3321,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 The official-source disagreement above remains: the national report calls d
 "Effectif du cheptel" while pooling both vagues, and the vague-1 printed sheet
@@ -4581,3 +4586,71 @@ This does not extend to catalog 6277 Cross_Section or to a newer Panel release.
 Both 2021-22 leaves use the country household formatter, whereas 2018-19 uses the EHCVM formatter with its explicit zero separator.
 The receipt identifies that raw keyspace and the parcel source, not which household ID walk an already-served result applied.
 It does not change the default rate or allocate any =Farm-level= record.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe; 2014 and 2018-19) and, in 2021-22, the reported calendar =Year=
+and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/burkina_faso_shocks.py=: =_/mapping.py= binds it as the hook of 2014, and the
+2018-19 and 2021-22 hooks call it after their coping step.  It writes its columns
+only on the rows it serves, so every row served before is served again with the
+same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave          | Yes    | served before | served now | added  | Rank / date                           |
+|---------------+--------+---------------+------------+--------+---------------------------------------|
+| 2014          | 11,680 |        11,596 |     11,680 |    +84 | ranks 6,643 / 3,539 / 1,366, NA 132   |
+| 2018-19       | 10,040 |         8,766 |     10,040 | +1,274 | ranks 4,891 / 2,578 / 1,299, NA 1,272 |
+| 2021-22 Panel |  7,701 |         4,475 |      7,701 | +3,226 | Year on 7,681, Month on 7,084         |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2014 (EMC passage 3): =CS1= is unanswered on 47 rows and =CS0= (the shock) is
+  blank on 9; none of them is reported or followed up, so none is served.  2 of
+  the added rows are ranked without effects (the other 82 are unranked); 50
+  served rows carry effects with no rank.  Households =EMC_47005= and
+  =EMC_556013= appear twice in the shock file; one duplicate disagrees (a served
+  drought row beside a blank copy), so the =GrainCollapseWarning= on 2014 (1 of
+  194,246 rows) is unchanged from base and the served row is the one kept.
+- 2018-19: 629 households report four or more shocks, and the 1,272 reported
+  shocks beyond the three ranked ones are 1,272 of the 1,274 rows added.  The
+  other 2 are ranked shocks that carry no effects, both of household =1830121=,
+  which is in neither =sample()= nor =household_roster=: its rows are served
+  without =v=.  The two counts this file cites for 2018-19 do not conflict: 8,766
+  rows were served before this change, and 8,765 of them carry an
+  =AffectedConsumption= answer (the denominator of the "1,655 of 8,765" above;
+  measured on a cold build of =d6d176407=).
+- 2021-22 asks the month (=s14bq03a=, French month labels, capitalised) and the
+  year (=s14bq03b=) of every reported shock, and no rank.  Month "Ne sait pas"
+  (code 9999, 617 rows) and the unlabelled year 9999 (20 rows, 7 of them on the
+  same rows) are served NA, so 13 rows have a month but no year.  Years run
+  2018-2022.  Of the cross-section (catalog 6277, =Data/Cross_Section/=) only
+  three files are held, =s00_me_bfa2021=, =s01_me_bfa2021= and
+  =ehcvm_ponderations_bfa2021=; its shock module =s14b= is not, so the
+  cross-section's shocks are still not served.
+
+Cost: every Burkina Faso table re-warms (24 of 24 =_table_cache_hash=, 72 of 72
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
+canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
+to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=).  A rank or date the rule decodes to NA (a
+"don't know" date) does not count.  A coping slot filler or missing code that =coping.py=
+serves NA only at read time does count, since it is recorded when the hook runs; that moves
+no row in the held files.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 62 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

@@ -3328,6 +3328,8 @@ that blanked both would not show.
 
 The table serves 4,884 of the 8,760 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 * 2026-11-04 -- 2017-18 multi-plot sales (GH #1457)
 
 =eaci17_s7gp2= records a sale per household and crop, with no plot.  Until now a sale reached the
@@ -3459,6 +3461,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
 
@@ -4750,3 +4755,68 @@ The private V2 receipt checks the registered v01 object address in the same loca
 A different object can still be served without this receipt, even if it has the same file name and field/parcel ordinals.
 The earlier 2018-19 V1 pilot does not assert the V2 release pin and is not promoted to it.
 Neither version proves that two public results applied the same household ID walk or changes the current parcel-rate default.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe, every wave but 2021-22) and, in 2021-22, the reported calendar
+=Year= and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/mali_shocks.py=: =_/mapping.py= binds it as the hook of 2014-15 and 2017-18,
+and the 2018-19 and 2021-22 hooks call it after their coping step.  It writes its
+columns only on the rows it serves, so every row served before is served again
+with the same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave    | Yes   | served before | served now | added  | Rank / date                         |
+|---------+-------+---------------+------------+--------+-------------------------------------|
+| 2014-15 | 6,237 |         5,837 |      6,237 |   +400 | ranks 2,538 / 2,114 / 1,180, NA 405 |
+| 2017-18 | 7,012 |         6,216 |      7,012 |   +796 | ranks 2,542 / 2,072 / 1,602, NA 796 |
+| 2018-19 | 9,837 |         9,837 |      9,837 |     +0 | ranks 4,928 / 3,150 / 1,759         |
+| 2021-22 | 8,760 |         4,884 |      8,760 | +3,876 | Year and Month on 8,760             |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2014-15 (EACI passage 2): the rank's =Non classé= (400 rows) and =Pas parmi les
+  trois= (4) are not ranks: =Rank= NA, and neither counts as a follow-up.  The
+  400 =Non classé= rows are exactly the rows added.  5 rows served before have no
+  rank (4 =Pas parmi les trois=, 1 blank): 1 carries effects, 1 coping only, and
+  the 3 rows of =EACI14_299003= carry nothing (below).  Its second rank is spelled
+  =Le sévère=.
+- 2017-18 (EAC-I): the household is the farm, =(grappe, exploitation)=.  Its
+  rank marks a reported shock outside the three =Non concerné= (796 rows, exactly
+  the rows added), and spells the second =Le deuxième=.
+- 2018-19 adds no row because no household reports more than three shocks: every
+  reported shock is ranked and followed up.  Burkina Faso's release of the same
+  instrument has 629 households reporting four or more, so whether Mali's release
+  kept a fourth shock's occurrence answer cannot be told from the file.
+- 2021-22 asks the month (=s14bq03a=, French month labels in lower case) and the
+  year (=s14bq03b=) of every reported shock, and no rank.  Years run 1991-2022:
+  120 shocks are dated before 2018 (249 before 2019), outside the three-year
+  recall.  They are served as recorded.
+- 2014-15: three reported shocks of household =EACI14_299003= were served before
+  with every column empty; they now carry =Experienced= True and nothing else.
+
+Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
+canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
+to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=).  A rank or date the rule decodes to NA (a rank
+that is not a rank, a "don't know" date) does not count.  A coping slot filler or missing code
+that =coping.py= serves NA only at read time does count, since it is recorded when the hook
+runs; that moves no row in the held files.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 71 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

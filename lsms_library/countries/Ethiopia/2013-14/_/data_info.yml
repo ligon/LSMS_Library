@@ -172,6 +172,12 @@ shocks:
         HowCoped0: hh_s8q04_a
         HowCoped1: hh_s8q04_b
         HowCoped2: hh_s8q04_c
+        # GH #1917 (ruling 2026-12-10): the 12-month occurrence screen
+        # ("Yes" / "No") and the severity rank ("Most Severe" .. "Third Most Severe"), decoded by
+        # the country `shocks` hook (_/ethiopia_shocks.py).  Effects and coping
+        # are asked only of the ranked shocks; every shock answered Yes is a row.
+        Experienced: hh_s8q01
+        Rank: hh_s8q02
 
 assets:
     file: sect10_hh_w2.dta
