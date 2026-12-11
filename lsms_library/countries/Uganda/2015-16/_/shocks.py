@@ -28,14 +28,16 @@ from datetime import datetime
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
 occurrence = _leaf.load_callable(_rule, "occurrence")
-untimed = _leaf.load_callable(_rule, "untimed")
+served = _leaf.load_callable(_rule, "served")
 
 df = get_dataframe('../Data/GSEC16.dta')
-# GH #1917: a row is a shock the household reported (Q1 h16q01 Yes), or a row
-# with a recorded year (Q2y h16q2y) whatever Q1 says -- not only the latter.  A
-# Yes row with no year has no Year and no Onset; the stock path is NA-safe there.
+# GH #1917, THE RULE: a row is a shock the household reported (Q1 h16q01 Yes), or
+# a row with any recorded follow-up (year, month, duration, effects, coping)
+# whatever Q1 says.  A row with no year has no Year and no Onset; the stock path
+# is NA-safe there, and keeps every row (the cover merge is a left merge).
 df['Experienced'] = occurrence(df['h16q01'], '2015-16')
-df = df[df['h16q2y'].notna() | untimed(df, 'h16q2y')]
+df = df[served(df, ['h16q2y', 'h16q02a', 'h16q02b', 'h16q3a', 'h16q3b', 'h16q3c',
+                    'h16q3d', 'h16q4a', 'h16q4b', 'h16q4c'])]
 
 #general hh dataset: the household cover, then AGSEC1 for the hh it does not hold
 cover_columns = ['hh', 'HHID', 'year', 'month']
@@ -81,6 +83,7 @@ df['Onset'] = (df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')).
 shocks = pd.DataFrame({"i": df.master_hhid.values.tolist(),
                     "Shock":df.h16q00.values.tolist(),
                     "Year": df.h16q2y.values.tolist(),
+                    "Month": df.h16q02a.tolist(),
                     "Onset":df.Onset.values.tolist(),
                     "Duration":df.h16q02b.values.tolist(),
                     "AffectedIncome":df.h16q3a.values.tolist(),
@@ -98,6 +101,7 @@ for col in ["AffectedIncome",  "AffectedAssets",  "AffectedProduction", "Affecte
     shocks[col] = shocks[col].astype('boolean')
 shocks = shocks.astype({'Shock': 'category',
                         'Year': 'Int64',
+                        'Month': 'Int64',
                         'Onset': 'Int64',
                         'Duration': 'float',
                         "HowCoped0": 'category',

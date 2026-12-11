@@ -13,19 +13,24 @@ from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-occurrence = _leaf.load_callable(_rule, "occurrence")
-untimed = _leaf.load_callable(_rule, "untimed")
-untimed_shocks = _leaf.load_callable(_rule, "untimed_shocks")
+occurrence, served, unreached, appended_shocks = _leaf.load_bindings(
+    _rule, callables=("occurrence", "served", "unreached", "appended_shocks"))
+FOLLOWUPS = ['s16q02y', 's16q02a', 's16q02b', 's10q03a', 's16q03b', 's16q03c', 's16q03d',
+             's16q04a', 's16q04b', 's16q04c']
 
-df = get_dataframe('../Data/GSEC16.dta')
-# GH #1917: a shock the household reported (Q1 s16q01 Yes) is a row whether or
-# not its year (Q2y s16q02y) is recorded.  The dated rows keep the stock path
-# below; the Yes rows without a year are appended after it.
-df['Experienced'] = occurrence(df['s16q01'], '2018-19')
-no_year = df[untimed(df, 's16q02y')].replace(20018, 2018)
-df = df[df['s16q02y'].notna()] #filter for valid entry
-
-df= df.replace(20018, 2018).loc[df['s16q02y'] != 1] #fix erroneous year entries
+source = get_dataframe('../Data/GSEC16.dta')
+# GH #1917, THE RULE: a row is a shock the household reported (Q1 s16q01 Yes), or
+# a row with any recorded follow-up (year, month, duration, effects, coping)
+# whatever Q1 says.  The dated rows keep the stock path below; every served row
+# it does not emit is appended after it.
+source['Experienced'] = occurrence(source['s16q01'], '2018-19')
+source = source[served(source, FOLLOWUPS)].replace(20018, 2018)  #fix erroneous year entries
+# The month parser sees every served row with a year or a month, so the month of
+# a row with no year, or with the out-of-range year 1, is admitted and audited
+# like any other.
+timed = source[source['s16q02y'].notna() | source['s16q02a'].notna()]
+df = timed[timed['s16q02y'].notna()] #filter for valid entry
+df = df.loc[df['s16q02y'] != 1]  # an out-of-range year: appended below with Year NA
 
 
 
@@ -37,13 +42,16 @@ date = date[date.set_index('hhid').index.isin(df.set_index('hhid').index)]
 #calculate shock onset 
 # Keep exact cooked label admission and the stock cover and period assembly.
 # The shared parser sees a month number, not a date or the corrected year.
-legacy_month = pd.to_datetime(df.s16q02a, format='%B').dt.month
+legacy_month = pd.to_datetime(timed.s16q02a, format='%B').dt.month
 shock_month = parse_datetime(
     legacy_month, calendar='gregorian', kind='month', country='Uganda',
     wave='2018-19', table='shocks', column='s16q02a')
 if not shock_month.values.equals(legacy_month.astype('Int64')):
     raise ValueError('Uganda 2018-19 shock month disagrees with the recorded month')
-df['s16q02a'] = shock_month.values.astype(legacy_month.dtype)
+timed['s16q02a'] = shock_month.values.astype(legacy_month.dtype)
+months = timed['s16q02a']
+df = timed[timed['s16q02y'].notna()]
+df = df.loc[df['s16q02y'] != 1]
 df['start_date'] = pd.to_datetime(df.rename(columns={'s16q02y': 'year', 's16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1))#round the interview date to 1st of the month to match shock date
 date = date[["hhid", "end_date"]]
@@ -54,6 +62,7 @@ df['Onset'] = (df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')).
 shocks = pd.DataFrame({"i": df.hhid.values.tolist(),
                     "Shock":df.s16qa01.values.tolist(), 
                     "Year": df.s16q02y.values.tolist(), 
+                    "Month": df.s16q02a.tolist(),
                     "Onset":df.Onset.values.tolist(), 
                     "Duration":df.s16q02b.values.tolist(),
                     "AffectedIncome":df.s10q03a.values.tolist(), 
@@ -64,11 +73,17 @@ shocks = pd.DataFrame({"i": df.hhid.values.tolist(),
                     "HowCoped1":df.s16q04b.values.tolist(),
                     "HowCoped2":df.s16q04c.values.tolist(),
                     "Experienced": df.Experienced.tolist()})
-# GH #1917: the Yes rows with no year (none in the held release), with no Year
-# and no Onset (and needing no cover); their other answers as recorded.
-if len(no_year):
-    shocks = pd.concat([shocks, untimed_shocks(no_year, {
-        "i": "hhid", "Shock": "s16qa01", "Year": None, "Onset": None,
+# GH #1917: the served rows the stock path did not emit -- no year, a household
+# GSEC1 lacks, or a year recorded as 1.  Onset is NA; a year the household
+# reported is served, except 1, which is out of range and served NA (one row in
+# the held release, s16q02y == 1); the other answers, the month included, are
+# served as recorded.
+rest = source[unreached(source, shocks, ['hhid', 's16qa01'])].copy()
+if len(rest):
+    rest['Year'] = rest['s16q02y'].where(rest['s16q02y'] != 1)
+    rest['Month'] = months.reindex(rest.index)
+    shocks = pd.concat([shocks, appended_shocks(rest, {
+        "i": "hhid", "Shock": "s16qa01", "Year": "Year", "Month": "Month", "Onset": None,
         "Duration": "s16q02b", "AffectedIncome": "s10q03a", "AffectedAssets": "s16q03b",
         "AffectedProduction": "s16q03c", "AffectedConsumption": "s16q03d",
         "HowCoped0": "s16q04a", "HowCoped1": "s16q04b", "HowCoped2": "s16q04c"})],
@@ -80,6 +95,7 @@ for col in ["AffectedIncome",  "AffectedAssets",  "AffectedProduction", "Affecte
     shocks[col] = shocks[col].astype('boolean')
 shocks = shocks.astype({'Shock': 'category',
                         'Year': 'Int64',
+                        'Month': 'Int64',
                         'Onset': 'Int64',
                         'Duration': 'float',
                         "HowCoped0": 'category',

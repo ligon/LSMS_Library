@@ -945,8 +945,11 @@ Columns:
         the follow-ups are the year, month, duration, the four Affected*
         effects and the three HowCoped* answers.  No shock is ranked there
         (HowCoped0..2 order the coping answers within one shock), so Uganda
-        has no Rank.  Per-wave counts, and the Yes rows a stock build step
-        still does not serve: Uganda/_/CONTENTS.org (GH1917).
+        has no Rank.  Every Yes is a row; a row the stock build cannot date
+        (no timing field, a household the interview cover lacks, or 2018-19's
+        one year recorded as 1) is served with Onset NA, and with Year NA where
+        the year would be estimated or is out of range.  Per-wave counts:
+        Uganda/_/CONTENTS.org (GH1917).
         Tanzania (hr_01 / hh_r01) and Malawi (hh_u01; 2004-05 ab01) serve the
         GH1834 rule, which reads a Rank, an Affected* or a HowCoped* answer as
         the follow-up; the ruling extends THE RULE to them once they are
@@ -981,10 +984,12 @@ Columns:
       note: |
         The calendar year of the shock as the household reported it (ruling
         2026-12-10, GH1917, on Uganda's precedent).  NA where the instrument
-        does not ask it or the answer is not recorded, with one registered
-        exception below.  Uganda: 2005-06 h16q5, the year of the most serious
-        episode in the five-year recall; 2013-14 / 2015-16 h16q2y and 2018-19
-        / 2019-20 s16q02y, the year the shock first occurred.  The exception:
+        does not ask it, the answer is not recorded, or the recorded year is
+        out of range (Uganda 2018-19: one s16q02y of 1, served NA), with one
+        registered exception below.  Uganda: 2005-06 h16q5, the year of the
+        most serious episode in the five-year recall; 2013-14 / 2015-16
+        h16q2y and 2018-19 / 2019-20 s16q02y, the year the shock first
+        occurred.  The exception:
         Uganda 2009-10 to 2011-12 ask the month and not the year, so there
         Year is ESTIMATED from the reported month, the reported duration and
         the cover's interview month, and every row whose Year was estimated

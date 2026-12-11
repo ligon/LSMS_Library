@@ -7,29 +7,44 @@ follow-ups (timing, duration, effects, coping) are put to every Yes; Uganda
 does not rank shocks (``HowCoped0..2`` order the coping answers WITHIN one
 shock, GH #1562).
 
-Every wave script used to keep a row only when its timing field was recorded:
-the reported year (2005-06 ``h16q5``, 2013-14 / 2015-16 ``h16q2y``, 2018-19 /
-2019-20 ``s16q02y``) or, where no year is asked, the month (2009-10 to
-2011-12 ``h16q02a``).  So a Yes with that field blank was dropped without a
-trace: 88 rows across six waves, 36 of them with no other follow-up either.
+THE RULE (ruling 2026-12-10, GH #1917, one rule for every country): a row is
+served when the occurrence answer is Yes, or when ANY follow-up asked only of
+experienced shocks is recorded, whatever the answer says.  ``Experienced`` is
+the answer as recorded, NA where unanswered.  The follow-ups are the ones the
+wave serves: the reported year and month, the duration, the four effects and
+the three coping answers (:func:`served`).  A No or unanswered row with none
+of them is not a row.
 
-The rule now, one for every wave: a row is served when the occurrence answer
-is Yes, or when its timing field is recorded whatever the answer says.  The
-second half keeps every row served before, including the seven answered No yet
-dated, which carry ``Experienced=False`` (as Tanzania's and Malawi's followed-up
-No rows do, ruling 2026-12-01 on GH #1834).  ``Experienced`` is the answer as
-recorded, NA where unanswered.  A Yes row with no timing field is served with
-``Year`` and ``Onset`` NA -- neither is reported or inferred for it -- and its
-other follow-ups as recorded.  A No or unanswered row with no timing field is
-not a row, even where it carries another follow-up (4 rows; not served before
-and not served now).
+Every wave script keeps its stock path for the rows it always built (the
+dated rows that reach the interview cover) and appends, after it, every
+served row that path did not emit (:func:`unreached`): a row with no timing
+field, a row whose household the cover lacks or does not date, and 2018-19's
+row whose year is recorded as ``1``.  An appended row carries its answers as
+recorded and no value the stock path computes: ``Onset`` NA, and ``Year`` NA
+where the wave estimates it (2009-10 to 2011-12) or where the reported year is
+out of range (2018-19 ``1``); a year the household reported is served.
+
+2009-10 to 2011-12 ask the month and not the year, so the stock path ESTIMATES
+the year from the month, the duration and the interview month
+(:func:`estimated_year`); every row it estimated carries :data:`YEAR_INFERRED`
+in ``Derivation``, registered in ``_/derivations.yml`` with
+:func:`derive_shock_year` and :func:`inputs_shock_year`.
 
 The wave scripts load this file with ``_formatting_leaf.load_callable``, so it
-is never registered as a module.  It lives here, not in ``uganda.py``.
+is never registered as a module; ``derivations.resolve_callable`` loads it by
+path.  It reads no data at import.
 """
 import pandas as pd
 
 ANSWERS = {'yes': True, 'no': False}
+
+#: Registry key of the estimated year (countries/Uganda/_/derivations.yml).
+YEAR_INFERRED = 'Uganda::shocks::year-inferred'
+
+#: The interview year and month on each month wave's household cover.
+COVER_DATE = {'2009-10': ('h1bq2c', 'h1bq2b'),
+              '2010-11': ('year', 'month'),
+              '2011-12': ('year', 'month')}
 
 
 def _label(value):
@@ -58,24 +73,167 @@ def occurrence(values, wave):
                      for v in labels], dtype='boolean')
 
 
-def untimed(df, timing):
-    """Mask of the rows answered Yes whose timing field is blank.
+def followed_up(df, followups):
+    """Mask of the rows on which any of ``followups`` is recorded."""
+    return df[list(followups)].notna().any(axis=1).to_numpy(dtype=bool)
 
-    ``df`` carries the answer in ``Experienced`` (see :func:`occurrence`).
-    These are the rows the old timing filter dropped.
+
+def served(df, followups):
+    """THE RULE: answered Yes, or any follow-up recorded, whatever the answer.
+
+    ``df`` carries the answer in ``Experienced`` (see :func:`occurrence`);
+    ``followups`` names the wave's follow-up source columns.
     """
     yes = df['Experienced'].astype('boolean').fillna(False).to_numpy(dtype=bool)
-    return yes & df[timing].isna().to_numpy()
+    return yes | followed_up(df, followups)
 
 
-def untimed_shocks(rows, columns):
-    """The served frame of the untimed Yes rows, in the wave's column order.
+def unreached(df, emitted, keys):
+    """Mask of the rows of ``df`` (the served rows) the stock path did not emit.
 
-    ``columns`` maps each output column to its source column, or to ``None``
-    for a column with no value on these rows (``Year`` and ``Onset``).
-    ``Experienced`` is taken from ``rows`` and placed last, as in the waves.
+    ``emitted`` is the stock frame, with the household in ``i`` and the shock
+    in ``Shock``; ``keys`` names the same two source columns of ``df``.  A
+    (household, shock) pair named twice in ``df`` is refused: which of the
+    two the stock path emitted could not be told.
+    """
+    pairs = pd.Series(list(zip(df[keys[0]], df[keys[1]])), index=df.index)
+    if pairs.duplicated().any():
+        raise ValueError(f'Uganda shocks: repeated (household, shock) pairs among '
+                         f'served rows: {pairs[pairs.duplicated()].tolist()[:5]}')
+    done = set(zip(emitted['i'], emitted['Shock']))
+    return ~pairs.isin(done).to_numpy(dtype=bool)
+
+
+def month_number(labels, *, prefix=False):
+    """The reported month as a number (Int64), NA where blank.
+
+    The stock admissions: the full English month name (``%B``), or, with
+    ``prefix``, its first three letters (``%b``, 2009-10, whose labels mix
+    ``Jun`` and ``April``).  A recorded label neither admits raises -- an empty
+    string or a number included: malformed is not missing.
+    """
+    text = pd.Series(labels).astype(object)
+    recorded = text.notna().to_numpy(dtype=bool)
+    if not recorded.any():
+        return pd.array([pd.NA] * len(text), dtype='Int64')
+    good = text[recorded].map(lambda v: isinstance(v, str) and v != '')
+    if not good.all():
+        raise ValueError(f'Uganda shocks: month labels neither name a month nor are '
+                         f'blank: {sorted(map(repr, set(text[recorded][~good])))}')
+    parsed = (pd.to_datetime(text.str[:3], format='%b') if prefix
+              else pd.to_datetime(text, format='%B'))
+    return pd.array(parsed.dt.month, dtype='Int64')
+
+
+def appended_shocks(rows, columns):
+    """The served frame of the appended rows, in the wave's column order.
+
+    ``columns`` maps each output column to its source column in ``rows``, or
+    to ``None`` for a column with no value on these rows.  ``Experienced`` is
+    taken from ``rows`` and placed last, as in the waves.
     """
     out = {name: ([pd.NA] * len(rows) if source is None else rows[source].values.tolist())
            for name, source in columns.items()}
     out['Experienced'] = rows['Experienced'].tolist()
     return pd.DataFrame(out)
+
+
+def estimated_year(month, duration, end_year, end_month):
+    """The year a shock first occurred, estimated where only its month is asked.
+
+    2009-10 to 2011-12: ``month`` (``h16q02a``, 1-12) and ``duration``
+    (``h16q02b``, months) are the household's answers; ``end_year`` /
+    ``end_month`` are the cover's interview year and month.  The construction
+    is the wave scripts' former ``shock_yr``, unchanged:
+
+    - duration over 12 months: the year ``duration // 12`` years before the
+      interview, plus one when the shock had ended by the interview
+      (``end_month - month < duration - 12``);
+    - duration exactly 12: two years before the interview when the month is
+      more than one month after the interview month, else one year before;
+    - otherwise the interview year when the month precedes the interview
+      month, the year before when it follows it, and, in the interview month
+      itself, the interview year for a duration of at most one month, else the
+      year before.
+
+    A blank duration takes the last branch.  Alternatives (a 12-month recall
+    read strictly, ignoring the duration) are computable from
+    :func:`inputs_shock_year`.
+    """
+    if duration > 12:
+        if (end_month - month) < (duration - 12):
+            return end_year - (duration // 12) + 1
+        return end_year - duration // 12
+    if duration == 12:
+        if (month - end_month) > 1:
+            return end_year - 2
+        return end_year - 1
+    if month < end_month:
+        return end_year
+    if month > end_month:
+        return end_year - 1
+    if month == end_month:
+        if duration <= 1:
+            return end_year
+        return end_year - 1
+
+
+def derive_shock_year(inputs):
+    """``Year`` and ``Onset`` of the rows whose year is estimated.
+
+    ``inputs`` is the frame :func:`inputs_shock_year` returns (original
+    variable names: ``h16q02a`` month label, ``h16q02b`` duration, and the
+    cover's interview year and month, ``h1bq2c`` / ``h1bq2b`` in 2009-10 and
+    ``year`` / ``month`` after; a frame of several waves carries both pairs,
+    each blank on the other waves' rows).  ``Year`` is :func:`estimated_year`;
+    ``Onset`` is the signed months from (``Year``, month) to the interview
+    month.  Returned on the index of ``inputs``.
+
+    The month is read by its first three letters, the 2009-10 admission; on
+    the full month names of 2010-11 and 2011-12 that is the same month.
+    """
+    month = month_number(inputs['h16q02a'], prefix=True)
+
+    def cover(*names):
+        values = [pd.to_numeric(inputs[n]) for n in names if n in inputs.columns]
+        out = values[0]
+        for v in values[1:]:
+            out = out.combine_first(v)
+        return out.to_numpy(dtype=float)
+
+    end_year, end_month = cover('h1bq2c', 'year'), cover('h1bq2b', 'month')
+    duration = pd.to_numeric(inputs['h16q02b']).to_numpy(dtype=float)
+    years = [estimated_year(m, d, y, e) for m, d, y, e in
+             zip(month.to_numpy(dtype=float), duration, end_year, end_month)]
+    year = pd.array(years, dtype='Int64')
+    onset = (pd.array(end_year, dtype='Int64') - year) * 12 + (
+        pd.array(end_month, dtype='Int64') - month)
+    return pd.DataFrame({'Year': year, 'Onset': onset}, index=inputs.index)
+
+
+def inputs_shock_year(wave):
+    """The raw answers behind every estimated ``Year`` of ``wave``.
+
+    One row per ``GSEC16`` row whose year the stock path estimates: a recorded
+    month (``h16q02a``) of a household whose ``GSEC1`` cover dates the
+    interview.  Original variable names; indexed ``(t, i, Shock)`` from
+    ``HHID`` and ``h16q00``, so it joins to the served rows.
+    """
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    if wave not in COVER_DATE:
+        raise ValueError(f'{YEAR_INFERRED} covers {sorted(COVER_DATE)}, not {wave!r}')
+    ycol, mcol = COVER_DATE[wave]
+    base = countries_root() / 'Uganda' / wave / 'Data'
+    shocks = get_dataframe(str(base / 'GSEC16.dta'))
+    cover = get_dataframe(str(base / 'GSEC1.dta'))[['HHID', ycol, mcol]]
+    dated = pd.to_datetime(cover.rename(columns={ycol: 'year', mcol: 'month'})[
+        ['year', 'month']].assign(DAY=1)).notna()
+    cover = cover[dated.to_numpy()]
+    rows = shocks.loc[shocks['h16q02a'].notna(),
+                      ['HHID', 'h16q00', 'h16q01', 'h16q02a', 'h16q02b']]
+    rows = rows.merge(cover, on='HHID')
+    rows['t'] = wave
+    rows['i'] = rows['HHID']
+    rows['Shock'] = rows['h16q00']
+    return rows.set_index(['t', 'i', 'Shock'])

@@ -6725,7 +6725,8 @@ months of its untimed rows (=n= 1,023 -> 1,059, all parsed; =Onset= stays NA
 without a year); every other wave's audit is unchanged, and 2013-14's does not
 see the 6 months its untimed rows record.  A No with no timing field is not
 a row even where it carries another answer (2010-11 1, 2011-12 1, 2013-14 2): never served, and no ruling
-covers it.
+covers it.  [Superseded 2026-12-10 by THE RULE, next entry: those 4 rows are
+served with =Experienced=False=, and 2013-14's audit sees those 6 months.]
 
 Measured cold, base =2925e0d50= against this change, in separate private data
 roots: =shocks()= 14,459 -> 14,547 rows (+7, +6, +16, +13, +10, +36, 0, 0 by
@@ -6740,7 +6741,8 @@ carry the new figures).
 rows are still not served -- 2010-11 drops 3 dated rows of households whose
 cover has no interview month (the producer removes undated covers before its
 inner join), 2018-19 drops 2 rows of households absent from =GSEC1= and 1 row
-whose year is recorded as =1=.
+whose year is recorded as =1=.  [Superseded 2026-12-10, next entry: all 6
+are served.]
 
 *=AffectedIncome= in 2018-19 and 2019-20 is =s10q03a=, and that is right.*
 Both released =GSEC16= files name the income-effect column =s10q03a=, beside
@@ -6753,3 +6755,109 @@ section's question.  Its Stata variable label was not read.
 Cost: the eight wave scripts and the new =_/uganda_shocks.py= are build inputs,
 so every Uganda L2-wave and L2-country hash moves (a full Uganda re-warm); no
 other country's.  Tests: =tests/test_gh1917_uganda_shocks_occurrence.py=.
+
+* 2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)
+
+*Rulings* (2026-12-10, A3 and the date columns): one rule for every country --
+a row is served when the occurrence answer is Yes, or when ANY follow-up asked
+only of experienced shocks is recorded, whatever the answer says; =Experienced=
+is the answer as recorded.  =Year= (reported), =Month= (new) and =Duration=
+are optional shocks columns; Uganda keeps =Onset=; Uganda 2009-10 to 2011-12's
+estimated =Year= is registered as a derivation and still served.  On the 6 Yes
+rows the previous entry left unserved, the coordinator ruled (same day): serve
+all 6 and invent no value; a year recorded as =1= is out of range and served
+NA.
+
+*The follow-ups* are the answers each wave serves: the year (2005-06 =h16q5=,
+2013-14 / 2015-16 =h16q2y=, 2018-19 / 2019-20 =s16q02y=), the month
+(=h16q02a= / =s16q02a=, 2009-10 on), the duration (=h16q6=, =h16q02b=,
+=s16q02b=), the four effects (=h16q3a-d=; =s10q03a=, =s16q03b-d=; not asked in
+2005-06) and the three coping slots (=h16q7a-c=, =h16q4a-c=, =s16q04a-c=).
+2005-06 also records a count (=h16q4=), hypothetical coping (=h16q8a-c=) and
+=h16q9=; none is served, and on the held release none is recorded on a row
+the rule would not already serve, so leaving them out changes no membership.
+
+*What moved*, measured cold in separate private roots, base =d6d176407=
+against this branch:
+
+| wave | base rows | rows | No + follow-up (THE RULE) | stock losses now served |
+|---+---+---+---+---|
+| 2005-06 | 3,651 | 3,651 | 0 | 0 |
+| 2009-10 | 2,673 | 2,673 | 0 | 0 |
+| 2010-11 | 1,557 | 1,561 | 1 | 3 |
+| 2011-12 | 1,301 | 1,302 | 1 | 0 |
+| 2013-14 | 1,582 | 1,584 | 2 | 0 |
+| 2015-16 | 1,059 | 1,059 | 0 | 0 |
+| 2018-19 | 1,472 | 1,475 | 0 | 3 |
+| 2019-20 | 1,252 | 1,252 | 0 | 0 |
+| all | 14,547 | 14,557 | 4 | 6 |
+
+No base row is lost, and every base row keeps every base value
+(=assert_frame_equal=, exact, on the all-waves frame and each wave's own call).
+- The 4: 2010-11 =1053003001= Drought/Irregular Rains (No; coping only),
+  2011-12 =2113000702= Floods (No; the four effects, all No), 2013-14
+  =411300060107= Loss of Employment (No; duration 2 only) and =H30701-04-04=
+  Death of Other Household Member(s) (No; coping only).  =Experienced= False;
+  no year, month or =Onset=.  =Experienced= False is now 1 / 0 / 4 / 3 / 3 /
+  0 / 0 / 0 by wave; no served row has it NA.
+- The 6: 2010-11 =4023001103=, =4043001208=, =4083000203= (Drought, Yes,
+  month April) belong to households whose cover records no interview month,
+  so no year can be estimated: =Year=, =Onset= and =Derivation= NA, =Month= 4,
+  other answers as recorded.  2018-19 =e07bc322c4884559b4b8ca75c945dd3e=
+  (two shocks, Yes) is absent from =GSEC1=: =Year= 2017 as reported, =Onset=
+  NA.  2018-19 =H38403-04-01= Other (Specify), Yes, records =s16q02y= = =1=
+  (raw value =1=, one row in the release): served with =Year= NA -- out of
+  range, so missing and counted here, never coerced and never passed
+  through -- =Month= 7, =Onset= NA.
+
+*How the scripts do it.*  Each wave keeps its stock path for the rows it always
+built and then appends every served row that path did not emit
+(=uganda_shocks.unreached=, keyed on the source household and shock).  An
+appended row carries its answers as recorded and nothing the stock path
+computes.  A (household, shock) pair named twice among served rows refuses
+(none in the release).
+
+*=Month=* (=Int64=, 1-12) is served as recorded in 2009-10 to 2019-20 through
+the stock month admission: the first three letters (=%b=) in 2009-10, whose
+labels mix =Jun= and =April=, the full name (=%B=) after.  No day, never
+imputed, whether or not a year is recorded; 2005-06 asks no month.  Rows with
+a month: 2,667 / 1,544 / 1,288 / 1,577 / 1,059 / 1,475 / 1,252 (2009-10 on).
+It reaches rows with no year too: 2013-14's 6 and 2015-16's 36 Yes rows that
+record a month and no year.  The GH #1045 month audit now counts every served
+month: 2013-14 =n= 1,572 -> 1,578 (the 6) and 2018-19 1,474 -> 1,475 (the
+year-1 row); every other wave's report is unchanged.  So an unadmitted label
+on a no-year row now refuses, as it already did on a dated one; one quirk is
+the stock 2009-10 admission's: a non-string or empty label becomes NA (the
+audit counts it =missing=) rather than refusing on a row the cover lacks.
+None occurs in the release.
+
+*The estimated year* (=Uganda::shocks::year-inferred=, =_/derivations.yml=;
+waves 2009-10 to 2011-12; columns =Year= and =Onset=, because =Onset= is
+computed from the estimated year -- the ruling names only =Year=).  The
+construction is the old =shock_yr=, which the three scripts each carried a
+copy of, now one function, =uganda_shocks.estimated_year=; the served values
+are unchanged.  Every row whose year was estimated carries the key in
+=Derivation=: 2,667 / 1,541 / 1,288, 5,496 rows, and no other row.
+=Country('Uganda').derivation_inputs(key)= returns the same 5,496 rows on
+=(t, i, Shock)=, one to one with the keyed rows, and =derive_shock_year= on
+them reproduces every served =Year= and =Onset= exactly.  Its inputs callable
+reads =GSEC16= and =GSEC1= itself; its assumptions are the variable labels (a
+month and a duration, no year) and the construction itself, a
+=modelling-choice=.  Placement: =_/uganda_shocks.py=, beside the occurrence
+rule, which every wave script already loads by path; as any file in =_/= it
+is in every Uganda table's input hash, so the cost is the Uganda re-warm this
+change pays anyway.
+
+*Served dtypes* (the declared schema, GH #1917 Part 1): =Year= and =Onset=
+=Int64= (base served =Float64=, from the country concat of =Int64= and
+2005-06's =float64=), =Duration= =Float64= (was =float64=), =Month= =Int64=,
+=Derivation= =string=.  No value changes.
+
+*Not covered here*: the recall-scoped occurrence COUNT and multi-valued
+calendar-year flag grids (not ruled); 2005-06's =h16q4= count, =h16q8a-c= and
+=h16q9= stay unserved.
+
+Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the rule, =Month=,
+the stock losses, the year-1 row, the registered derivation, the release
+oracle); the GH #1045 / #1434 / 2005-06 coping fixtures now record a No
+answer WITH follow-ups, so their dropped rows are now appended rows.

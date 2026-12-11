@@ -19,9 +19,10 @@ def _run(monkeypatch, rows, cover_rows, written):
     shock["h16q02a"] = shock["h16q02a"].astype("category")
     # There is no reported shock-year input. The observed output Year is
     # derived by the script from the cover and the two shock answers.
-    # Invented occurrence answer No (GH #1917): the stock month gate alone
-    # decides these rows; the appended Yes-without-month rows are pinned in
-    # tests/test_gh1917_uganda_shocks_occurrence.py.
+    # Invented occurrence answer No with recorded follow-ups (GH #1917): THE
+    # RULE serves every row; the stock path emits the rows with a month and a
+    # cover, and the rest are appended with no Year, Onset or Derivation
+    # (pinned in tests/test_gh1917_uganda_shocks_occurrence.py).
     shock = shock.assign(
         h16q01="No", h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
         h16q4a="Used savings", h16q4b="Other (specify)", h16q4c=None,
@@ -75,6 +76,8 @@ def test_w11_stock_duration_branches_preserve_exact_typed_year_and_onset(monkeyp
         "t": ["2011-12"] * n,
         "Shock": pd.Categorical(keys),
         "Year": pd.array([row[5] for row in cases], dtype="Int64"),
+        # GH #1917: the month as recorded (admitted by the stock route).
+        "Month": pd.array([2, 2, 2, 1, 2, 3, 4, 3, 11, 7, 5, 8, 12], dtype="Int64"),
         "Onset": pd.array([row[6] for row in cases], dtype="Int64"),
         "Duration": pd.Series([row[2] for row in cases], dtype="float64"),
         "AffectedIncome": pd.array([True] * n, dtype="boolean"),
@@ -86,6 +89,8 @@ def test_w11_stock_duration_branches_preserve_exact_typed_year_and_onset(monkeyp
         "HowCoped2": pd.Categorical.from_codes(
             [-1] * n, categories=pd.Index([], dtype="object")),
         "Experienced": pd.array([False] * n, dtype="boolean"),
+        # GH #1917: every Year here is estimated, and the row says so.
+        "Derivation": pd.array(["Uganda::shocks::year-inferred"] * n, dtype="string"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(
         out, expected, check_exact=True, check_index_type=True, check_column_type=True)
@@ -101,9 +106,13 @@ def test_w11_inner_hhid_join_omits_unmatched_shocks_and_restricts_cover_parse(mo
     written = []
     _run(monkeypatch, rows, covers, written)
     ((out, _, _),) = written
-    assert out.index.tolist() == [("valid", "2011-12", "one")]
-    assert out["Year"].tolist() == [2011]
-    assert out["Onset"].tolist() == [11]
+    # The inference still sees only the matched row.  GH #1917: the others are
+    # served after it, with their recorded month and no estimate.
+    assert out.index.tolist() == [(hh, "2011-12", "one") for hh in (
+        "valid", "no-month", "unmatched", "Wrong-Case")]
+    assert out["Year"].tolist() == [2011] + [pd.NA] * 3
+    assert out["Onset"].tolist() == [11] + [pd.NA] * 3
+    assert out["Month"].tolist() == [2, pd.NA, 5, 4]
 
 
 def test_w11_duplicate_valid_covers_keep_ordered_rows_on_same_key(monkeypatch):
@@ -211,7 +220,9 @@ def test_w11_admitted_numeric_month_can_be_audited_in_shadow(monkeypatch):
         assert DP.partial_date_inputs().empty
 
     ((frame, _, _),) = written
-    assert frame.index.get_level_values("i").tolist() == [str(i) for i in range(1, 13)]
+    # GH #1917: the two rows the stock path drops are served after it.
+    assert frame.index.get_level_values("i").tolist() == [str(i) for i in range(1, 13)] + [
+        "empty-unmatched", "system-missing"]
     (observed,) = calls
     assert observed.values.tolist() == list(range(1, 13)) + [pd.NA]
     report, = observed.reports
@@ -243,9 +254,13 @@ def test_w11_stamps_only_admitted_operand_and_replays_only_w11(monkeypatch):
     ], [("valid", 2012, 1)], written)
     ((frame, name, options),) = written
     assert name == "shocks.parquet"
-    assert frame.index.tolist() == [("valid", "2011-12", "one")]
+    # GH #1917: the two rows the stock path drops are served after it.
+    assert frame.index.tolist() == [("valid", "2011-12", "one"),
+                                    ("missing-label", "2011-12", "excluded"),
+                                    ("empty-unmatched", "2011-12", "no-cover")]
     assert frame[["Year", "Onset", "Duration"]].iloc[0].tolist() == [2012, -1, 13.0]
-    assert not {"Derivation", "start_date", "end_date", "h16q02a"} & set(frame.columns)
+    assert frame["Derivation"].tolist() == ["Uganda::shocks::year-inferred", pd.NA, pd.NA]
+    assert not {"start_date", "end_date", "h16q02a"} & set(frame.columns)
     assert set(options) == {"datetime_audit"}
     report, = options["datetime_audit"]
     assert (report["country"], report["table"], report["wave"], report["column"],
