@@ -1,4 +1,8 @@
-"""ECVMA2's own harvest-start month is discrete and cannot invent line support."""
+"""ECVMA2's own harvest-start month is discrete and cannot invent line support.
+
+Served as ``harvest_start_month`` since GH #1045 ruling R6 (@ligon 2026-12-11);
+``harvest_month`` is NA in this wave.
+"""
 from collections import Counter
 from pathlib import Path
 import runpy
@@ -97,9 +101,11 @@ def test_ecvma2_month_and_sale_support(tmp_path, monkeypatch, request, bad):
         return f"87650{person:02d}1"
 
     assert result.index.is_unique
+    assert result["harvest_start_month"].dtype == "Float64"
     assert result["harvest_month"].dtype == "Float64"
+    assert result["harvest_month"].isna().all()  # the start is never harvest_month (R6)
     copy = result.reset_index()
-    month = copy.set_index(["i", "plot_id"])["harvest_month"]
+    month = copy.set_index(["i", "plot_id"])["harvest_start_month"]
     assert month.loc[(hh(2), "1_1")] == 12
     assert month.loc[(hh(5), "1_1")] == 1
     assert month.loc[(hh(5), "2_1")] == 12

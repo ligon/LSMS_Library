@@ -93,7 +93,7 @@ class TestRules:
     def test_a_line_the_api_removes_does_not_count_unless_it_is_alone(self, niger):
         df = pd.DataFrame({"i": ["a", "a", "b", "c", "c"], "crop": ["Mil"] * 5,
                            "Quantity": [5.0, np.nan, np.nan, np.nan, np.nan],
-                           "harvest_month": [np.nan] * 5})
+                           "harvest_start_month": [np.nan] * 5})
         assert niger.served_harvest_lines(df).tolist() == [True, False, True, True, True]
 
     def test_the_key_needs_a_plot_and_a_positive_sale(self, niger):

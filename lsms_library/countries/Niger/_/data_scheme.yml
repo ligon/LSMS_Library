@@ -215,7 +215,7 @@ Data Scheme:
     #   2011-12 ecvmaas2e_p2          (plot-crop harvest + sold + value)
     #           + ecvmaas3e_p1        (dry season by crop, plot_id='Farm-level',
     #                                  GH #1462; 2014-15 asks no dry-season harvest)
-    #   2014-15 ECVMA2_AS2E1 (+AS2E2)  (harvest + months; sold crop-level)
+    #   2014-15 ECVMA2_AS2E1 (+AS2E2)  (harvest + start month; sold crop-level)
     #   2018-19 s16c                   (harvest + sold + value + intercrop)
     #   2021-22 s16c (+s16d)           (harvest + intercrop; sold crop-level)
     # crop joins food via harmonize_food Preferred Labels (so a crop that
@@ -235,9 +235,13 @@ Data Scheme:
     # include columns the source actually records"): planting_month (no
     # planting-date question in any harvest module) and a perennial flag
     # (the perennial-crop roster is a separate, un-wired instrument).
-    # harvest_month is recorded only in 2014-15 (AS02EQ06A); intercropped
-    # only in the EHCVM waves (s16cq07).  Both are present in >=1 wave so
-    # they are carried (NaN in the waves that lack them).
+    # harvest_start_month is recorded only in 2014-15 (AS02EQ06A, 2E.6a "En
+    # quel mois avez-vous commencé la récolte"); intercropped only in the
+    # EHCVM waves (s16cq07).  Both are present in >=1 wave so they are carried
+    # (NaN in the waves that lack them).  harvest_month is NaN in EVERY wave:
+    # AS02EQ06A was served there until GH #1045 ruling R6 (@ligon 2026-12-11)
+    # moved the harvest START to harvest_start_month, and the end month
+    # AS02EQ06B is not read.  See _/CONTENTS.org.
     # production_obs (GH #1360) is the canonical native crop-observation
     # coordinate (data_info.yml, GH #1198): one (plot, crop, u) can carry
     # several reported harvest lines in 2011-12 and 2021-22.  2011-12 serves
@@ -310,7 +314,16 @@ Data Scheme:
     Condition_sold:
       type: str
       optional: true
-    harvest_month: float
+    # Both months are Float64 month codes 1-12 in the native build; the API
+    # serves them through the canonical text carrier ('10.0', GH #1535).
+    # `optional`: harvest_start_month is 2014-15 only, and harvest_month is
+    # NaN in every wave, so Site B would otherwise report it.
+    harvest_start_month:
+      type: float
+      optional: true
+    harvest_month:
+      type: float
+      optional: true
     intercropped: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the 2018-19 state
     # label as recorded (s16cq12c), the answer the `condition` fold cannot show:
