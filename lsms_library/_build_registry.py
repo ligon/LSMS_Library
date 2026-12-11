@@ -293,6 +293,9 @@ _EXCLUDED_CALLABLES = frozenset({
     # nothing that reaches a parquet.  Reached only through `check_quantities`.
     "lsms_library.quantity_audit.audit_survey_kg_prices",
     "lsms_library.quantity_audit.survey_kg_price_factors",
+    # GH #1755: the same screen on a reported KgFactor.  The same argument.
+    "lsms_library.quantity_audit.audit_reported_kg_factor_prices",
+    "lsms_library.quantity_audit.reported_kg_factor_price_factors",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.
