@@ -4743,3 +4743,53 @@ each unserved follow-up, through the real wave YAML and hook, is served
 =Experienced= False; a blank write-in is not; a vague-2 =s14q04d= alone is
 refused by the layout guard; the release test asserts 0 not-Yes rows with any
 follow-up).
+
+* 2026-12-11 -- crop unit code 7: one served spelling, =Autres (à préciser)= (GH #1918)
+
+*Ruling (@ligon, 2026-12-11, R2 of the R1-R42 list, "defaults").*  The GH #1723 ruling
+("This is a job for the 'Preferred' labels in categorical_mapping") extended to Section 16
+crop unit code 7: 2021-22's =Autres= is served as 2018-19's =Autres (à préciser)=, through
+the =Preferred Label= of this country's =u= table.  The 2014 EMC card's =Autre= stays
+separate.  Codes, quantities, kilograms, rows and keys are unchanged.  An "other, specify"
+answer names no unit, so one spelling says nothing about a shared denominator: no mass rule.
+
+*The held labels, checked 2026-12-11* (value-label cards through =get_dataframe=):
+2021-22 panel (6224 v01 by content) =s16c_me_bfa2021.dta= =s16cq16b= 7 = =Autres=, and
+=s16d_me_bfa2021.dta= =s16dq02b=, =s16dq03b=, =s16dq05b=, =s16dq13b= 7 = =Autres=; 2018-19
+=s16c_me_bfa2018.dta= =s16cq12b= and =s16cq16b= 7 = =Autres (à préciser)= (precomposed
+U+00E0, U+00E9); 2014 =emc2014_agri_caracteristiques_cultures.dta= =Y09B= and =Y22B= 7 =
+=Autre=.  Lines on code 7: 2021-22 12 harvest (=s16cq16b=) and 255 / 62 / 0 / 623
+dispositions; 2018-19 1,625 harvest and 267 sold; 2014 1,559 harvest and 208 sold.
+
+*The rows.*  =Autres= -> =Autres (à préciser)=, and the identity row recording the
+preferred spelling, as for code 3.  2014 and 2018-19 are served byte for byte as before.
+The food row =autre unité= -> =Autre= is the food card and is not touched.  No other =u=
+key reaches =Autres (à préciser)= (pinned): a third key would fold a different unit onto
+code 7 before the disposition same-unit check of =ehcvm.harvest_totals=.
+
+*Where it applies.*  At build time in 2021-22 (=mapping._served_units= ->
+=ehcvm.served_unit_labels=, so =u=, =Unit_sold= and the dispositions agree) and at read
+time on every Burkina table with a =u=.  No other table's =u= carries the literal: built
+cold, =plot_inputs= (161,056 rows), =food_acquired= (880,868) and =community_prices=
+(138,534) are =assert_frame_equal= to base, =check_exact=.
+
+*Measured* cold in private roots (ISA sweep pool), base =9eccf3c16= against the change:
+=crop_production= 56,580 rows before and after (2014 31,875, 2018-19 15,587, 2021-22
+9,118); every row equal to base once base's =Autres= is read as =Autres (à préciser)= on the
+=u= level, which moves exactly 327 2021-22 rows and nothing else (=Unit_sold= has no code-7
+sale in 2021-22).  The same for =waves=['2021-22']= alone.  Warm equals cold in a fresh
+process; the warning sets are identical; =harvest_kg= is identical and
+=harvest_kg_factors= equal up to the same relabel (no factor or rung moves).  Reconciled
+on the raw codes, without the =u= table: 2018-19 =u= 1,625 = =s16cq12b= 7 and =Unit_sold=
+267 = =s16cq16b= 7; 2014 =Autre= 1,559 / 208 = =Y09B= / =Y22B= 7; 2021-22's 327 rows trace
+to 12 =s16cq16b= 7 lines and 315 harvest-from-dispositions totals whose positive
+dispositions are all in unit 7 (274 on a line, 53 on a Farm-level row).
+
+*A decode, not a derivation*: the code and its meaning are the survey's; the served word is
+that code's own value label as the sibling wave prints it.  Nothing is constructed, so
+there is no registry entry (as for code 3).
+
+*Cache.*  =_/categorical_mapping.org= is a build input of every Burkina table: 25 of 559
+=Country._table_cache_hash= and 75 of 2,345 =Wave._input_hash= values move, all Burkina;
+0 of 44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.  One
+Burkina re-warm.  Tests: =tests/test_gh1918_burkina_unit_code7.py=.

@@ -341,9 +341,18 @@
 # `Yorouba` (s16d) never reaches crop_production, whose units decode by the
 # harvest label first (2021-22/_/mapping.py, _unit_code_table), and the
 # `Yorouba` row below is the food and input unit, a separate card: not folded.
+#
+# Section 16 crop unit code 7 (GH #1918, the #1723 ruling extended to code 7,
+# @ligon 2026-12-11) likewise has ONE served spelling, 2018-19's
+# `Autres (à préciser)` (s16cq12b, s16cq16b); the 2021-22 label `Autres`
+# (s16cq16b and the s16d dispositions alike) folds onto it.  The 2014 EMC card's `Autre` (Y09B, Y22B)
+# is a different instrument's catch-all and is NOT folded, nor is the food
+# `autre unité` -> `Autre` row below.
 #+NAME: u
 | Original Label            | Preferred Label |
 |---------------------------+-----------------|
+| Autres                    | Autres (à préciser) |
+| Autres (à préciser)       | Autres (à préciser) |
 | Avec os au Kg             | Kg              |
 | Avec os au tas            | Tas             |
 | Bidon                     | Bidon           |
