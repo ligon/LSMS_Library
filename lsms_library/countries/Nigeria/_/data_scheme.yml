@@ -613,7 +613,8 @@ Data Scheme:
     # Months are 'YYYY-MM' text (GH #1535 carrier).  GH #1045, ruling @ligon
     # 2026-12-11 (A5): W4/W5's "When did household START THE HARVEST of
     # [CROP]" pairs (W4 sa3iq4a1/a2, sa3iiiq8a/b; W5 sa3iq5a/b, sa3iiiq18a/b)
-    # were served as planting_month; they are harvest_start_month now.  No
+    # were served as planting_month; they are harvest_start_month now, and so
+    # is W3's sa3iq4a1/a2 "WHEN DID YOU START HARVEST?" (R5).  No
     # post-harvest file asks a planting month.  On W4/W5 ANNUAL lines it is the
     # post-planting crop roster's answer (sect11f W4 s11fq3_1/s11fq3_2, W5
     # s11fq11_month/_year), joined on raw (hhid, plotid, cropcode) (A5 "+"); it

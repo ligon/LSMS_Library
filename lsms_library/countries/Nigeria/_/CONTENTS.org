@@ -3160,11 +3160,24 @@ other quarters do not move, and a fresh-process warm read equals the cold one.
 required-empty in 2011Q1 / 2013Q1 / 2016Q1, since it is optional; =harvest_start_month=
 reports nothing, and every other warning and audit report is unchanged.
 
-*Not wired, and outside the ruling.*  W3 =secta3i_harvestw3= asks the same START pair,
+*Not wired, and outside the ruling (wired since by R5, below).*  W3 =secta3i_harvestw3= asks the same START pair,
 =sa3iq4a1/a2= ("WHEN DID YOU START HARVEST? (MONTH / YEAR)", 10,278 non-null, modal
 Nov 2,485 / Oct 2,427 / Dec 1,680); no frame names it, so =harvest_start_month= is NA in 2016Q1.  W3's
 =harvest_month= is =sa3iq6c1/2= ("DATE YOU COMPLETED HARVEST").  W1 and W2 serve no
 crop month at all.
+
+*W3's harvest start, wired (GH #1045 R5, 2026-12-11).*  =sa3iq4a1/a2= is now W3's
+=harvest_start_month=, read straight off the =secta3i= line like W4 / W5's pairs (no
+join), as 'YYYY-MM' text.  10,278 lines answer the month and 10,278 the year; 10,277
+answer both and are served, of 11,956 annual lines (one line has a month and no year, one
+a year and no month: NA, as in W4 / W5).  Months: Jan 639, Feb 190, Mar 54,
+Apr 54, May 72, Jun 123, Jul 344, Aug 656, Sep 1,553, Oct 2,427, Nov 2,485, Dec 1,680
+(modal Nov / Oct / Dec); years 2015 9,462, 2016 815.  The question is W4 / W5's without
+[CROP] / [PLOT] in its wording, and in the held file the start month carries no value
+labels where W4 / W5's (and W3's own completion month =sa3iq6c1=) carry a set; its
+values are the integers 1-12 and nothing else, so they read as W4 / W5's codes do.  The
+joint (start, end) table of the served lines equals the raw file's.  No other column
+moves.
 
 *Found while reading the precedent, not changed here (2026-12-11; wired by R4, below).*  =intercropped= is
 NA on every 2019Q1 and 2024Q1 line, and Site B says so.  =_align_intercropped= decodes

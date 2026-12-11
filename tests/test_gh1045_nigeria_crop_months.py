@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import re
 import sys
 import warnings
 
@@ -41,6 +42,8 @@ TABLE = "crop_production"
 
 #: Per wave dir: (file relative to the wave dir, month column, year column).
 HARVEST_START = {
+    # GH #1045 R5: W3 asks it too, worded "WHEN DID YOU START HARVEST?".
+    "2015-16": [("Data/secta3i_harvestw3.dta", "sa3iq4a1", "sa3iq4a2")],
     "2018-19": [("Data/secta3i_harvestw4.dta", "sa3iq4a1", "sa3iq4a2"),
                 ("Data/secta3iii_harvestw4.dta", "sa3iiiq8a", "sa3iiiq8b")],
     "2023-24": [("Data/Post Harvest Wave 5/Agriculture/secta3i_harvestw5.dta",
@@ -51,10 +54,10 @@ HARVEST_START = {
 PH_T = {"2010-11": "2011Q1", "2012-13": "2013Q1", "2015-16": "2016Q1",
         "2018-19": "2019Q1", "2023-24": "2024Q1"}
 
-#: Served non-null ``harvest_start_month`` per PH quarter: exactly the rows that
-#: served ``planting_month`` before the ruling (cold build of 9eccf3c16, the
-#: base, compared row for row).
-SERVED_HARVEST_START = {"2019Q1": 11726, "2024Q1": 8619}
+#: Served non-null ``harvest_start_month`` per PH quarter.  W4/W5: exactly the
+#: rows that served ``planting_month`` before the ruling (cold build of
+#: 9eccf3c16, the base, compared row for row).  W3: R5 (cold build).
+SERVED_HARVEST_START = {"2016Q1": 10277, "2019Q1": 11726, "2024Q1": 8619}
 
 
 def _load_nigeria_module():
@@ -153,7 +156,7 @@ class TestWiring:
 # --------------------------------------------------------------------------
 
 class TestConfig:
-    def test_w4_w5_frames_name_the_harvest_start_pairs(self):
+    def test_w3_w5_frames_name_the_harvest_start_pairs(self):
         frames = _frame_dicts_by_wave()
         for wave, specs in HARVEST_START.items():
             named = sorted((f.get("harv_start_m"), f.get("harv_start_y"))
@@ -209,7 +212,7 @@ def test_named_columns_ask_when_the_harvest_started(wave):
         labels = dict(zip(meta.column_names, meta.column_labels))
         for col in (m, y):
             label = (labels.get(col) or "").lower()
-            assert "start the harvest" in label, (wave, col, label)
+            assert re.search(r"start (the )?harvest", label), (wave, col, label)
             assert "plant" not in label.replace("[plot]", ""), (wave, col, label)
 
 

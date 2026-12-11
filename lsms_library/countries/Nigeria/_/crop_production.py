@@ -89,6 +89,8 @@ recorded month and year, NA where either is missing:
                        of [CROP]": W4 sa3iq4a1/a2 (secta3i), sa3iiiq8a/b
                        (secta3iii); W5 sa3iq5a/b, sa3iiiq18a/b.  These four
                        pairs were served as planting_month until the ruling.
+                       W3 sa3iq4a1/a2 (secta3i), "WHEN DID YOU START HARVEST?"
+                       (GH #1045 R5).  W1/W2 ask none.
   planting_month       no post-harvest file asks it.  W4/W5 ANNUAL lines take the
                        post-planting crop roster's answer (GH #1045 A5 "+"): W4
                        sect11f s11fq3_1/s11fq3_2, W5 s11fq11_month/_year, "When was
@@ -218,6 +220,7 @@ inter = _align_intercropped(
 pieces.append(crop_production_for_wave(t, [dict(
     df=raw, dec=dec, hhid='hhid', plot='plotid', crop='cropcode', line='cropid',
     qty='sa3iq6i', unit='sa3iq6ii', value_harvested='sa3iq6a',
+    harv_start_m='sa3iq4a1', harv_start_y='sa3iq4a2',  # GH #1045 R5
     harv_m='sa3iq6c1', harv_y='sa3iq6c2', conversion=ag_conv, zone='zone',
     unit_override=W3_HARVEST_UNIT_OVERRIDE,
     intercropped=inter, perennial=False)], crop_labels,
@@ -314,8 +317,9 @@ df['Unit_sold'] = df['Unit_sold'].astype('string')
 df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'],
                                     errors='coerce').astype('float64')
 df['Derivation'] = df['Derivation'].astype('string')
-# The three month columns are text (GH #1535); planting_month is NA in every
-# wave, so pin all three rather than trust the concat.
+# The three month columns are text (GH #1535); each is NA in some wave
+# (planting_month W1-W3, harvest_start_month W1/W2, harvest_month W1/W2), so
+# pin all three rather than trust the concat.
 for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
     df[col] = df[col].astype('string')
 # A Farm-level row has no annual/perennial answer (GH #843), and a tree line or

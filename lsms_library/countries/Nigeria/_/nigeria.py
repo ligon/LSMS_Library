@@ -1142,8 +1142,9 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              here until GH #1045 (A5) and are
                                              harv_start_m/y now
             harv_start_m, harv_start_y       harvest-START month/yr (optional):
-                                             W4 sa3iq4a1/a2, sa3iiiq8a/b; W5
-                                             sa3iq5a/b, sa3iiiq18a/b
+                                             W3 sa3iq4a1/a2; W4 sa3iq4a1/a2,
+                                             sa3iiiq8a/b; W5 sa3iq5a/b,
+                                             sa3iiiq18a/b
             harv_m, harv_y                   harvest-end month/yr (optional)
             intercropped                     bool Series aligned to df (opt)
             perennial                        bool flag for the whole frame

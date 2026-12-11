@@ -1808,7 +1808,8 @@ Columns:
         It is not a planting date and is never pooled with `planting_month`
         (GH #1045, ruling @ligon 2026-12-11, A5). First instance: Nigeria
         2019Q1 and 2024Q1 ("When did household start the harvest of [CROP]"),
-        which were served as `planting_month` until that ruling. Native
+        which were served as `planting_month` until that ruling, and Nigeria
+        2016Q1 ("WHEN DID YOU START HARVEST?"). Native
         builders and cached pre-finalize values retain their original
         representations.
     condition_sold_native:
