@@ -30,11 +30,14 @@ UGANDA = countries_root() / "Uganda"
 SCRIPT = UGANDA / "2015-16" / "_" / "shocks.py"
 
 
-def _shock_rows(keys, year=2015):
+def _shock_rows(keys, year=2015, answer="No"):
+    # Invented occurrence answer No by default (GH #1917), so the stock year
+    # gate alone decides the rows these bridge tests are about.
     n = len(keys)
     return pd.DataFrame({
         "HHID": list(keys),
         "h16q00": [f"Shock {k}" for k in keys],
+        "h16q01": [answer] * n,
         "h16q02a": ["March"] * n,
         "h16q2y": [year] * n,
         "h16q02b": [2.0] * n,
@@ -188,10 +191,12 @@ def test_bridge_and_signed_months_preserve_order_types_and_primary_blank(monkeyp
     assert list(out.columns) == [
         "Year", "Onset", "Duration", "AffectedIncome", "AffectedAssets",
         "AffectedProduction", "AffectedConsumption", "HowCoped0", "HowCoped1", "HowCoped2",
+        "Experienced",
     ]
     for col, value in zip(out.columns[3:7], (True, False, True, False)):
         assert out[col].dtype.name == "boolean" and bool(out[col].eq(value).all())
-    for col in out.columns[7:]:
+    assert out["Experienced"].dtype.name == "boolean" and bool(out["Experienced"].eq(False).all())
+    for col in out.columns[7:10]:
         assert isinstance(out[col].dtype, pd.CategoricalDtype) and bool(out[col].eq("Coped").all())
 
 
@@ -279,6 +284,9 @@ def test_w15_internal_month_stock_writer_and_replay(tmp_path, monkeypatch):
         local_tools.get_dataframe = _invented
         """)
     (wave_config / "shocks.py").write_text(seam + SCRIPT.read_text())
+    # The occurrence rule the script loads by path (GH #1917).
+    (country_config / "_/uganda_shocks.py").write_bytes(
+        (UGANDA / "_" / "uganda_shocks.py").read_bytes())
     private_data = tmp_path / "data"
     private_data.mkdir()
     monkeypatch.setenv("LSMS_COUNTRIES_ROOT", str(config))
@@ -338,7 +346,8 @@ def test_every_valid_source_row_is_served_under_a_covers_id():
 
     data = UGANDA / "2015-16" / "Data"
     shocks = get_dataframe(str(data / "GSEC16.dta"), convert_categoricals=False)
-    valid = shocks[shocks["h16q2y"].notna()]
+    # A row is a reported shock (h16q01 code 1, Yes) or carries a year (GH #1917).
+    valid = shocks[shocks["h16q2y"].notna() | shocks["h16q01"].eq(1)]
     pairs = pd.concat(
         get_dataframe(str(data / name), convert_categoricals=False)[["hh", "HHID"]]
         for name in ("gsec1.dta", "AGSEC1.dta")).drop_duplicates()

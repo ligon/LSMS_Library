@@ -6,11 +6,23 @@ import sys
 sys.path.append('../../../_/')
 from lsms_library.datetime_parse import parse_datetime, wave_datetime_audit
 from lsms_library.local_tools import to_parquet, get_dataframe
+import lsms_library._formatting_leaf as _leaf
+from pathlib import Path
 import pandas as pd
 from datetime import datetime
 
 #shock dataset
+_rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
+occurrence = _leaf.load_callable(_rule, "occurrence")
+untimed = _leaf.load_callable(_rule, "untimed")
+untimed_shocks = _leaf.load_callable(_rule, "untimed_shocks")
+
 df = get_dataframe('../Data/GSEC16.dta')
+# GH #1917: a shock the household reported (Q1 h16q01 Yes) is a row whether or
+# not its month (Q2a h16q02a) is recorded.  The month-bearing rows keep the
+# stock path below; the Yes rows without one are appended after it.
+df['Experienced'] = occurrence(df['h16q01'], '2009-10')
+no_month = df[untimed(df, 'h16q02a')]
 df = df[df['h16q02a'].notna()] #filter for valid entry 
 
 #general hh dataset 
@@ -77,7 +89,18 @@ shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
                     "AffectedConsumption":df.h16q3d.values.tolist(), 
                     "HowCoped0":df.h16q4a.values.tolist(),
                     "HowCoped1":df.h16q4b.values.tolist(),
-                    "HowCoped2":df.h16q4c.values.tolist()})
+                    "HowCoped2":df.h16q4c.values.tolist(),
+                    "Experienced": df.Experienced.tolist()})
+# GH #1917: the Yes rows with no month.  shock_yr infers Year from the month and
+# the cover's interview date, so these get no Year and no Onset (and need no
+# cover); their other answers are served as recorded.
+if len(no_month):
+    shocks = pd.concat([shocks, untimed_shocks(no_month, {
+        "i": "HHID", "Shock": "h16q00", "Year": None, "Onset": None,
+        "Duration": "h16q02b", "AffectedIncome": "h16q3a", "AffectedAssets": "h16q3b",
+        "AffectedProduction": "h16q3c", "AffectedConsumption": "h16q3d",
+        "HowCoped0": "h16q4a", "HowCoped1": "h16q4b", "HowCoped2": "h16q4c"})],
+        ignore_index=True)
 
 #converting data types 
 for col in ["AffectedIncome",  "AffectedAssets",  "AffectedProduction", "AffectedConsumption"]:
@@ -89,7 +112,8 @@ shocks = shocks.astype({'Shock': 'category',
                         'Duration': 'float',
                         "HowCoped0": 'category',
                         "HowCoped1": 'category',
-                        "HowCoped2": 'category'
+                        "HowCoped2": 'category',
+                        "Experienced": 'boolean'
                         }) 
 
 shocks.insert(1, 't', '2009-10')

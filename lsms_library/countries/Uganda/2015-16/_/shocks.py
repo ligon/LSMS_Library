@@ -15,6 +15,8 @@ equal ``gsec1``'s wherever both are recorded.
 """
 from lsms_library.datetime_parse import parse_datetime, wave_datetime_audit
 from lsms_library.local_tools import to_parquet, get_dataframe
+import lsms_library._formatting_leaf as _leaf
+from pathlib import Path
 
 from calendar import month
 import sys
@@ -24,8 +26,16 @@ import pandas as pd
 from datetime import datetime
 
 #shock dataset
+_rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
+occurrence = _leaf.load_callable(_rule, "occurrence")
+untimed = _leaf.load_callable(_rule, "untimed")
+
 df = get_dataframe('../Data/GSEC16.dta')
-df = df[df['h16q2y'].notna()] #filter for valid entry 
+# GH #1917: a row is a shock the household reported (Q1 h16q01 Yes), or a row
+# with a recorded year (Q2y h16q2y) whatever Q1 says -- not only the latter.  A
+# Yes row with no year has no Year and no Onset; the stock path is NA-safe there.
+df['Experienced'] = occurrence(df['h16q01'], '2015-16')
+df = df[df['h16q2y'].notna() | untimed(df, 'h16q2y')]
 
 #general hh dataset: the household cover, then AGSEC1 for the hh it does not hold
 cover_columns = ['hh', 'HHID', 'year', 'month']
@@ -79,7 +89,8 @@ shocks = pd.DataFrame({"i": df.master_hhid.values.tolist(),
                     "AffectedConsumption":df.h16q3d.values.tolist(),
                     "HowCoped0":df.h16q4a.values.tolist(),
                     "HowCoped1":df.h16q4b.values.tolist(),
-                    "HowCoped2":df.h16q4c.values.tolist()})
+                    "HowCoped2":df.h16q4c.values.tolist(),
+                    "Experienced": df.Experienced.tolist()})
 
 #converting data types 
 for col in ["AffectedIncome",  "AffectedAssets",  "AffectedProduction", "AffectedConsumption"]:
@@ -91,7 +102,8 @@ shocks = shocks.astype({'Shock': 'category',
                         'Duration': 'float',
                         "HowCoped0": 'category',
                         "HowCoped1": 'category',
-                        "HowCoped2": 'category'
+                        "HowCoped2": 'category',
+                        "Experienced": 'boolean'
                         }) 
 
 shocks.insert(1, 't', '2015-16')

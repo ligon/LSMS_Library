@@ -171,6 +171,18 @@ transparently before returning the DataFrame:
    `data_scheme.yml` is applied first, then the canonical
    `lsms_library/data_info.yml`, which **wins** on conflict (e.g. `Age: float`
    in Albania's `data_scheme.yml` is overridden to `Int64`).
+5. **An exact `(0, 0)` coordinate pair is missing** (GH #1943). Where a row
+   carries `Latitude == 0` **and** `Longitude == 0` (in `cluster_features` and
+   `plot_features`, in any country), both coordinates are served `NA`. The
+   point `(0, 0)` is in the Gulf of Guinea, so no survey location is there. A
+   lone zero is kept, because the prime meridian crosses Ghana and the equator
+   crosses Uganda. Nothing warns. The withheld rows are counted per wave in
+   `df.attrs['coordinates_withheld']` (`{country: {'table', 'columns', 'rows',
+   'waves'}}`, kept by `Feature()`) and in
+   `lsms_library.coordinates.zero_pair_reports()`. Like the steps above, this
+   is a read-path step, so the cached parquet and `Country[wave].<table>()`
+   keep the released pair. Malawi 2019-20 is the only live instance: 9 IHS5
+   enumeration areas.
 
 !!! note "Where several source rows share one key, one observed row is served"
     Some tables are built from finer rows than their index. `cluster_features`

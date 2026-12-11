@@ -323,6 +323,17 @@ _EXCLUDED_CALLABLES = frozenset({
     # re-wording the warning.
     "lsms_library.sampling.check_cluster_identity",
     "lsms_library.sampling.audit_cluster_identity",
+    # GH #1943: an exact (0, 0) coordinate pair served NA.  READ-path, like
+    # the coping normaliser: it rewrites served values on every read and never
+    # a byte of any parquet.  Reached only from the excluded
+    # `_finalize_result`; listed so a future call site cannot fold the rule
+    # into a build fingerprint.  Pinned by tests/test_gh1943_zero_coordinates.py.
+    "lsms_library.coordinates.withhold_zero_pairs",
+    "lsms_library.coordinates.zero_pair_mask",
+    "lsms_library.coordinates._wave_counts",
+    "lsms_library.coordinates._record",
+    "lsms_library.coordinates.zero_pair_reports",
+    "lsms_library.coordinates.merge_attrs",
     # GH #803: pure reporting of an in-tree parquet artefact.  Never reads the
     # file, never changes what a build writes; reached from grab_data and
     # run_make_target, so without this exclusion re-wording the warning would
@@ -431,6 +442,8 @@ _EXCLUDED_CONSTANTS = frozenset(
      "_NULL_INDEX_LEDGER", "_CLUSTER_LEDGER", "_CALL_STATE",
      # GH #1045: the build-time date-parse log, same argument.
      "_DATETIME_LEDGER",
+     # GH #1943: the read-time (0, 0) coordinate-pair log.
+     "_ZERO_PAIR_LEDGER",
      # GH #675: process-local logs / memos, same argument.
      "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES",
      # #1742: these values are identity sentinels. The separately

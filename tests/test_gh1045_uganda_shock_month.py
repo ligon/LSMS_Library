@@ -29,8 +29,10 @@ def _shocks(rows):
     frame = pd.DataFrame(rows, columns=["HHID", "h16q00", "h16q2y",
                                         "h16q02a", "h16q02b"])
     frame = frame.astype({"h16q2y": "category", "h16q02a": "category"})
+    # Invented occurrence answer No (GH #1917): the stock year gate alone
+    # decides these rows (see test_gh1917_uganda_shocks_occurrence.py).
     return frame.assign(
-        h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
+        h16q01="No", h16q3a="Yes", h16q3b="No", h16q3c=None, h16q3d="Yes",
         h16q4a="Used savings", h16q4b="Nothing else", h16q4c=None,
     )
 
@@ -113,6 +115,7 @@ def test_reported_year_month_precision_and_native_frame(monkeypatch):
         "HowCoped1": pd.Categorical(["Nothing else"] * n),
         "HowCoped2": pd.Categorical.from_codes(
             [-1] * n, categories=pd.Index([], dtype="object")),
+        "Experienced": pd.array([False] * n, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
 
@@ -196,7 +199,7 @@ Data Scheme:
                 return pd.DataFrame({"HHID": ["h"], "year": [2014], "month": [1]})
             assert path == "../Data/GSEC16.dta", path
             return pd.DataFrame({
-                "HHID": ["h", "h"], "h16q00": ["Drought", "Flood"],
+                "HHID": ["h", "h"], "h16q00": ["Drought", "Flood"], "h16q01": ["No", "No"],
                 "h16q2y": pd.Categorical(["2014", "2014"]),
                 "h16q02a": pd.Categorical(["February", None]),
                 "h16q02b": [0.0, 2.0], "h16q3a": ["Yes", "Yes"],
@@ -206,6 +209,8 @@ Data Scheme:
         local_tools.get_dataframe = invented
     """)
     (u / "2013-14/_/shocks.py").write_text(intro + SCRIPT.read_text())
+    # The occurrence rule the script loads by path (GH #1917).
+    (u / "_/uganda_shocks.py").write_bytes((SCRIPT.parents[2] / "_/uganda_shocks.py").read_bytes())
     (u / "2015-16/_/shocks.py").write_text(textwrap.dedent("""
         import pandas as pd
         from lsms_library.local_tools import to_parquet

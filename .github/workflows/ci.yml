@@ -228,6 +228,15 @@ jobs:
   # measurement on the exact candidate before using a different reference.
   # GH #805: 2,012 HowCoped cells now decode U+0085 as U+2026; the
   # aggregate-only proof is in slurm_logs/framework_campaign_2026-10-20/windows/.
+  # GH #1917 (2026-12-10): shocks serves every shock the household reported,
+  # adding the Experienced column, so it goes 14,459 -> 14,547 rows (the 88
+  # Yes answers with no timing field) and 11 -> 12 columns, and its digest
+  # moves from e5ccef565a6d to 0be66a3b9f14.  Measured on Linux at e15aff9cf,
+  # cold, in two separate empty data roots (identical results), with
+  # scripts/windows_build_check.py; the same method at development 969605a47,
+  # whose push passed this job, reproduces 14459:e5ccef565a6d.  Assets is
+  # unchanged: 116,808 rows and one digest across all three roots, so its
+  # private reference stands.
   # Secrets are restricted to integration pushes or an explicit maintainer
   # dispatch; pull requests (including forks) never execute this job.
   windows-script-build:
