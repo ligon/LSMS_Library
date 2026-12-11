@@ -1331,17 +1331,21 @@ def food_coping_for_wave(t, df, hhid):
 # season the §9 row and §11's sales describe -- a value served under a name
 # implying a different window.
 #
-# What §12 is NOT used for: its own harvest question (Q3, a 12-month /
-# last-production-period total per holder-crop).  In W2/W3 §9 is headed
-# "CROP HARVEST BY FIELD -- INCLUDE TREE/ROOT CROPS" and every §12
-# (holder, crop) pair has a §9 field row, so §12 Q3 would double-count the
-# harvest §9 already serves.  In W1 §9 is headed "EXCLUDE TREE/ROOT CROPS",
-# so most W1 tree-crop pairs have NO §9 row at all; their harvest and their
-# sales are counted by `_attach_sect12_sales` and NOT served (emitting them
-# would need a plot key §12 does not carry -- an open decision, see
-# Ethiopia/_/CONTENTS.org).  W4/W5 (ESS4 / ESPS-5) fold the module into §11
-# ("LIST ALL CROPS HARVESTED ... FOR PERMANENT CROPS PLEASE INCLUDE ..."),
-# ship no sect12_ph file, and need nothing here.
+# §12's own harvest question (Q3, kilograms harvested in the past 12 months,
+# per holder-crop), by wave.  In W2/W3 §9 is headed "CROP HARVEST BY FIELD --
+# INCLUDE TREE/ROOT CROPS" and every §12 (holder, crop) pair has a §9 field
+# row, so §12 Q3 would double-count the harvest §9 already serves: it is not
+# used.  In W1 §9 is headed "EXCLUDE TREE/ROOT CROPS" (not a filter: 1,606
+# released §9 keys carry §12 codes) and most W1 §12 pairs have NO §9 row.
+# Since GH #1570 (ruling @ligon 2026-10-23 on PR #1257) a W1 §12 line that
+# is not a sale, whose (household, holder, crop) is on exactly one §4 field
+# and has no §9 line, serves its Q3 on that field, stamped
+# `Ethiopia::crop_production::sect12-q3-harvest` (`_sect12_harvest_lines`);
+# every other line's Q3 is held and counted (`Sect12HarvestWarning`).  A W1
+# §12 sale that no §9 row holds has its own Farm-level row (GH #1457).
+# W4/W5 (ESS4 / ESPS-5) fold the module into §11 ("LIST ALL CROPS HARVESTED
+# ... FOR PERMANENT CROPS PLEASE INCLUDE ..."), ship no sect12_ph file, and
+# need nothing here.
 
 # WB perennial/tree crop-code list (ETH_ESS1.do:415 PERENNIAL/FRUIT set).
 PERENNIAL_CROP_CODES = frozenset({

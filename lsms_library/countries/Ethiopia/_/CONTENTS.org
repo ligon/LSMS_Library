@@ -2164,8 +2164,9 @@ W2/W3 every §12 (holder, crop) pair has a §9 field row (W2 7,399 of 7,399,
 W3 7,317 of 7,317 distinct pairs), so Q3 would double-count the harvest
 §9 serves.  (W1 is different, and since GH #1570 part A a W1 non-sale §12
 line with no §9 line serves its Q3 on its one §4 field: "W1 §12 Q3 harvest
-rows (GH #1570)", the 2026-12-09 entry at the end of this file.)  The later producer can add a separate sale row (see the W1
-correction below and the 2026-11-04 Farm-level note).
+rows (GH #1570)", the 2026-12-09 entry at the end of this file.)  The
+later producer can add a separate sale row (see the W1 correction below and
+the 2026-11-04 Farm-level note).
 
 Every §12 line lands in exactly one of EIGHT classes (seven since GH #1461
 retired =folded key=; see "production_obs and §9 repeat records" below; the
@@ -4769,9 +4770,10 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *W1 §12 had 1,683 no-§9-row sales (1.83M Birr) in this 2026-11-04 build.*
   Those sale rows have no harvest. The printed §9 exclusion is not an
   unconditional release filter, and for a SALE line §12 Q3 is still a trace
-  input, not a served harvest quantity (2026-11-27 correction above; the
-  non-sale lines' Q3 is served since 2026-12-09, GH #1570 part A). See the
-  report for the historical count.
+  input, not a served harvest quantity (2026-11-27 correction above; since
+  2026-12-09, GH #1570 part A, the Q3 of an ELIGIBLE non-sale line -- its
+  (household, holder, crop) on exactly one §4 field, with no §9 line -- is
+  served). See the report for the historical count.
 - *W5 §11 lists 84 (holder, crop) pairs twice* under two =harvestedcrop_id=, and the values differ on 80.  The sum predates this; =hh-crop-sale-records-summed= and =-two-units= name it, on Nigeria's ruling B.
 - *Two served lines of one crop on ONE plot (GH #1461, W4 1 sale 600 Birr; W5 7, 31,870 Birr) go to Farm-level.*  The plot is knowable.  Nigeria's ruling is pending on the same question.
 - *=Quantity_sold= on a §9 row stays as it is: only where the sale's unit equals =u=.*  That leaves 1 / 1,915 / 695 / 343 / 393 §9 rows with a value and no quantity, while a Farm-level row shows both, in its own =Unit_sold=.  Filling those rows would be a separate change.
@@ -5519,8 +5521,10 @@ positive Q7/Q8, so not a sale).  Largest labels: Leafy Greens 241, Berbere
   filter, so any (holder, crop) with a §9 line is held (=s9_partner=), never
   served beside it.
 - W1 §9 is short (7,750 rows against §4's 29,317; fieldwork report §7.6:
-  holder-reported harvest only on crop-cut fields, 2026-11-09 entry).  That is
-  why most §12 crops have no §9 row, and it is NOT resolved here: §9's missing
+  holder-reported harvest only on crop-cut fields, 2026-11-09 entry).  That,
+  with the printed tree/root exclusion, helps explain why most §12 crops have
+  no §9 row; the report does not classify individual released omissions
+  (2026-11-09 entry), and the shortness is NOT resolved here: §9's missing
   field crops stay missing.
 - =conflicting_crop= holds a line whose holder has a §9 line naming no crop the
   survey identifies (4 lines with no code, one coded 90, which §9's own value
