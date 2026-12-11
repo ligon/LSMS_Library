@@ -7049,20 +7049,33 @@ No source rows, production cache, or calendar policy changed for this note.
 estimate =ag_c04a= / =ag_c04b= is =AreaSelfReported= and fills =Area= only where
 GPS is blank.  IHS6 owns the 815 refreshment interviews, as in the other
 2024-25 tables.  Measured natively on the held v01 files (independent code,
-pool run =mw24-native-1=):
+pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
+=mw24-compare-1=):
 
 | retained rows                         | 21,654 (IHS6 18,783, retained IHPS 2,871) |
 | Panel copy rows omitted               | 1,306                                     |
 | GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
-| =Area= non-null / =Area= == 0         | 21,619 / 9                                |
-| =Area= from the estimate (GPS blank)  | 3,475, of which 74 in hectare or m2 units |
+| =Area= non-null / =Area= == 0, served | 21,624 / 10                               |
+| =Area= from the estimate (GPS blank)  | 3,480: 74 hectare or m2, 5 blank unit     |
+| Country rows                          | 21,624 (30 with no area at all omitted)   |
 | unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
 | GPS above the 2,500-acre clamp        | 0                                         |
 
 - *The nine recorded GPS zeros are served as =Area= 0.*  All nine are IHS6 and
   all have a positive farmer amount with a known unit, which stays in
   =AreaSelfReported=.  A zero is not missing: it is never replaced by the
-  estimate.
+  estimate.  The tenth =Area= 0 is a zero estimate with a blank unit (next item).
+- *A blank area unit is read as square metres (inherited, every wave).*  Five
+  IHS6 plots have a farmer estimate (0, 0.5, 0.5, 0.75, 1.25), a blank
+  =ag_c04b= and no GPS.  =plot_features_for_wave= converts with
+  =where(unit != k, ...)=, and a blank unit makes each condition NA, which
+  =where= treats as "replace", so the last step (square metres) wins:
+  =AreaSelfReported= and =Area= are the estimate / 10,000 ha.  The estimates
+  look like acres.  The older waves carry the same rows (blank unit, an
+  estimate, no GPS; raw rows before ownership): 2010-11 11, 2013-14 6, 2016-17
+  8, 2019-20 7.  Ruling R24 a serves the helper unchanged, so this is not fixed
+  here.  Found 2026-12-11 by the native reconciliation, which left these five
+  NA.
 - *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
   =Area= came from a hectare or square-metre estimate.  =Area= itself is in
   hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
