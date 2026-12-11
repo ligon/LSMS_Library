@@ -128,13 +128,16 @@ Ethiopia::crop_production::sect12-q3-harvest:
     11; it has exactly one section-4 field; its (holder, crop) has NO section-9 line
     (the overlap guard); no section-9 line of the holder leaves its crop unidentified
     and no section-9, section-12 or field section-4 line of another code is served under
-    the same label (conflicting_crop); it is not a sale (a sale keeps its GH #1457
-    Farm-level row); and Q3 is recorded.  THE IDENTITY on the number.  planting_month
-    and intercropped come from the same section-4 / section-3 joins a section-9 row
-    uses; harvest_month is NA.  The sale columns are Q6-Q8 read exactly as on a
-    section-9 row section 12 fills (sect12-sale-period, whose key the row then carries
-    too): Q6 = No with Q7 and Q8 blank is a sale of 0 (ruling @ligon 2026-12-11,
-    R31(iv)); a blank Q6, or a Yes with nothing recorded, fills nothing.
+    the same label (conflicting_crop); and Q3 is recorded.  THE IDENTITY on the number.
+    planting_month and intercropped come from the same section-4 / section-3 joins a
+    section-9 row uses; harvest_month is NA.  The sale (ruling @ligon 2026-12-11,
+    R31(iv)), under sect12-sale-period, whose key the row then carries too: on a line
+    that is not a sale, Q6-Q8 read exactly as on a section-9 row section 12 fills --
+    Q6 = No with Q7 and Q8 blank is a sale of 0; a blank Q6, or a Yes with nothing
+    recorded, fills nothing.  A line that IS a sale (a positive Q7 or Q8) had its own
+    GH #1457 Farm-level row; that row is removed and its Quantity_sold, Value_sold and
+    Unit_sold move onto this row unchanged, so the sale is never on two rows.  A sale
+    with Q3 blank has no harvest for a field row and keeps its Farm-level row.
     What is derived is the WINDOW and the KEY: Q3 is a twelve-month harvest served
     beside section-9 rows that describe the last completed season, and section 12 has
     no parcel or field.  Every other line is held, by class, and counted
@@ -145,7 +148,7 @@ Ethiopia::crop_production::sect12-q3-harvest:
     - sect12_ph_w1.household_id / holder_id / crop_code / crop_name
     - sect12_ph_w1.ph_s12q03 (Q3 harvest in the past 12 months, KG)
     - sect12_ph_w1.ph_s12q02_a / ph_s12q02_b / ph_s12q02_c / ph_s12q02_d (Q2 production period; not used, returned)
-    - sect12_ph_w1.ph_s12q06 / ph_s12q07 / ph_s12q08 (Q6-Q8; used only to recognise a sale)
+    - sect12_ph_w1.ph_s12q06 / ph_s12q07 / ph_s12q08 (Q6-Q8; recognise a sale, and the row's sale under sect12-sale-period)
     - sect4_pp_w1.household_id / holder_id / parcel_id / field_id / crop_code (the field)
     - sect9_ph_w1.holder_id / crop_code (the overlap guard; crop_code value labels)
     - sect11_ph_w1.holder_id / crop_code (the section-11 collision)
@@ -193,17 +196,27 @@ Ethiopia::crop_production::sect12-q3-harvest:
         GH #1570 triage (the overlap guard; 430 lines in the 2026-12-06 census,
         431 here); Ethiopia/_/CONTENTS.org, "W1 correction, 2026-11-27 (GH #1570)"
     - text: >-
-        a section-12 line that is a sale keeps the Farm-level row GH #1457 gives it;
-        its harvest is not served on a field row until moving the sale there is
-        decided, so that no sale is served twice
+        a section-12 line that is a sale and records Q3 is re-keyed from the Farm-level
+        row GH #1457 gave it to this field row, which carries both its Q3 and the
+        Farm-level row's sale cells, unchanged; the Farm-level row is removed, so no
+        sale is served twice and the wave's sold totals do not move.  A sale whose Q3
+        is blank keeps its Farm-level row: there is no harvest for a field row to carry
       basis: modelling-choice
-      evidence: GH #1570 (part B of the issue, pending a ruling); GH #1457
+      evidence: >-
+        ruling @ligon 2026-12-11 on GH #1570, R31 (a), item (iv): "the 805 W1
+        positive-sale lines on Farm-level carriers are re-keyed to their unique-field
+        rows; the 2,397 recorded Q6=No part-A rows are served as 0 sold.  No sale is
+        ever served on two rows" (the 805 are the sales that record Q3; 12 more have
+        Q3 blank); GH #1457
   validated_against: >-
     The window is a stated difference, not a calibrated one, so there is no target.
     The classes are re-derived from the raw files by
-    tests/test_ethiopia_crop_production_sect12_harvest.py, and the cold Country build
-    adds exactly the served lines and moves no pre-existing row (Ethiopia/_/CONTENTS.org,
-    "W1 §12 Q3 harvest rows (GH #1570)").
+    tests/test_ethiopia_crop_production_sect12_harvest.py.  Cold Country builds: part
+    A added exactly the non-sale lines and moved no pre-existing row; the 2026-12-11
+    change zeroes the recorded Nos' sale columns, and replaces each moved sale's
+    Farm-level row by its field row with the sale cells equal, line by line
+    (Ethiopia/_/CONTENTS.org, "W1 §12 Q3 harvest rows (GH #1570)" and "W1 §12 sales on
+    their field row (GH #1570, R31)").
   contents: 'Ethiopia/_/CONTENTS.org, "W1 §12 Q3 harvest rows (GH #1570)"'
   since: '2026-12-09'
 

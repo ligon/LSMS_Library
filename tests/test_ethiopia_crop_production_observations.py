@@ -52,8 +52,9 @@ REPEATS = {"2011-12": 0, "2013-14": 605, "2015-16": 0, "2018-19": 0, "2021-22": 
 ROWS = {"2011-12": 7746, "2013-14": 26521, "2015-16": 26003, "2018-19": 14270,
         "2021-22": 11897}
 #: W1 §12 Q3 harvest rows (GH #1570): their own field rows, keyed by the §12 record,
-#: with their own oracle (test_ethiopia_crop_production_sect12_harvest.py).
-S12_HARVEST_ROWS = {"2011-12": 2418}
+#: with their own oracle (test_ethiopia_crop_production_sect12_harvest.py).  2,418 not a
+#: sale, + 805 sales moved off their Farm-level row (ruling @ligon 2026-12-11, R31(iv)).
+S12_HARVEST_ROWS = {"2011-12": 2418 + 805}
 
 
 def _s9_rows(g):

@@ -1342,7 +1342,9 @@ def food_coping_for_wave(t, df, hhid):
 # and has no §9 line, serves its Q3 on that field, stamped
 # `Ethiopia::crop_production::sect12-q3-harvest` (`_sect12_harvest_lines`);
 # every other line's Q3 is held and counted (`Sect12HarvestWarning`).  A W1
-# §12 sale that no §9 row holds has its own Farm-level row (GH #1457).
+# §12 sale that no §9 row holds has its own Farm-level row (GH #1457), unless
+# it is eligible in the same way and records Q3: then its sale rides on that
+# field row instead (ruling @ligon 2026-12-11, R31(iv)).
 # W4/W5 (ESS4 / ESPS-5) fold the module into §11 ("LIST ALL CROPS HARVESTED
 # ... FOR PERMANENT CROPS PLEASE INCLUDE ..."), ship no sect12_ph file, and
 # need nothing here.
@@ -2314,7 +2316,9 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
        crop) (GH #1461), so its several lines are several plots.
 
        A line of class 4 or 5 that IS a sale has its own Farm-level row (GH #1457),
-       from the report's private ``'_farm'`` frame, keyed like class 7.
+       from the report's private ``'_farm'`` frame, keyed like class 7 -- or, in W1,
+       its §12 Q3 harvest row on its one §4 field (GH #1570, class ``served_sale``
+       of :func:`_sect12_harvest_lines`).
     6. *attached, then dropped* -- the line attached to its plot, but every
        §9 row it attached to is then removed by the build's empty-row filter
        in :func:`crop_production_for_wave` (``u`` missing and nothing to
@@ -2510,7 +2514,8 @@ def _report_sect12_sales(t, rep, kept):
         f"({rep['rows_positive_value_served']} with a positive Value_sold; "
         f"{rep['rows_stamped']} were filled before the empty-row filter).  "
         f"NOT attached to a §9 row, by class (lines / positive-value lines / Birr; "
-        f"a sale in no_s9_row or several_s9_plots has a Farm-level row, GH #1457): "
+        f"a sale in no_s9_row or several_s9_plots has a Farm-level row, GH #1457, "
+        f"or in W1 its §12 Q3 harvest row, GH #1570): "
         + '; '.join(f"{k} {rep[k]['lines']}/{rep[k]['positive_value_lines']}/"
                     f"{rep[k]['birr']:,.0f}" for k in lost)
         + f".  Q6=No beside a positive Q7/Q8, kept as reported: "
@@ -2526,13 +2531,18 @@ def _report_sect12_sales(t, rep, kept):
 # Ruling (@ligon, 2026-10-23, PR #1257 item 1): "W1 tree crops: serve them as
 # new rows.  Harvest comes from §12 Q3 and the sale from Q6-Q8.  Rows are keyed
 # to the crop's §4 field where it is unique and stamped with the window
-# derivation."  This is the first part of that ruling: the §12 lines that are
-# NOT a sale.  A §12 line that is a sale keeps the Farm-level row GH #1457 gave
-# it (`_attach_sect12_sales`, `rep['_farm']`); moving it onto a field row is a
-# separate decision, so the harvest of such a line is not served yet either
-# (class `sale_at_farm_level`).  The overlap guard is the §9 partner: a (holder,
-# crop) that has any §9 line may have its harvest there already, so its Q3 is
-# held, never served beside it.
+# derivation."  A §12 line that is NOT a sale gets that row (class `served`),
+# its sale read from Q6-Q8 as a §9 row reads it: a recorded No is 0 sold
+# (ruling @ligon 2026-12-11, R31(iv)).  A §12 line that IS a sale had the
+# Farm-level row GH #1457 gave it (`_attach_sect12_sales`, `rep['_farm']`).
+# Under the same 2026-12-11 ruling an eligible sale that records Q3 is
+# re-keyed: its Farm-level row is removed and its sale, cell for cell, rides
+# on the field row carrying its Q3 (class `served_sale`), so a sale is never
+# served on two rows.  An eligible sale with Q3 blank has no harvest for a
+# field row to carry and keeps its Farm-level row (class `sale_at_farm_level`;
+# the ruling's 805 are the sales that record Q3).  The overlap guard is the §9
+# partner: a (holder, crop) that has any §9 line may have its harvest there
+# already, so its Q3 is held, never served beside it.
 
 #: The registry key stamped on every row whose ``Quantity`` is W1 §12 Q3 (GH
 #: #1570).  Entry: ``Ethiopia/_/derivations.yml``.  What is derived is the
@@ -2554,7 +2564,7 @@ SECT12_HARVEST_SOURCES = {
 }
 
 #: Every §12 line lands in exactly one class, in this order of precedence (the
-#: partition is asserted).  Only `served` gets a row.
+#: partition is asserted).  Only `served_sale` and `served` get a field row.
 SECT12_HARVEST_CLASSES = (
     'placeholder',          # no holder or no crop code (W1 ships 873 blank roster lines)
     'repeated',             # (holder, crop) on two §12 lines: which is the harvest is not said
@@ -2563,10 +2573,14 @@ SECT12_HARVEST_CLASSES = (
     'several_s4_fields',    # two or more §4 fields: a harvest is never split (as a sale is not)
     's9_partner',           # the (holder, crop) has a §9 line: the overlap guard
     'conflicting_crop',     # see _sect12_harvest_lines: the crop may be one served under another code
-    'sale_at_farm_level',   # a sale: it keeps its GH #1457 Farm-level row (not moved here)
-    'no_q3',                # Q3 blank: no harvest was recorded
-    'served',               # one row, Quantity = Q3 (kg), on the §4 field
+    'sale_at_farm_level',   # a sale with Q3 blank: it keeps its GH #1457 Farm-level row
+    'no_q3',                # not a sale, Q3 blank: no harvest was recorded
+    'served_sale',          # a sale: its row, Quantity = Q3, takes its Farm-level row's sale
+    'served',               # one row, Quantity = Q3 (kg), on the §4 field, sale from Q6-Q8
 )
+
+#: The classes whose line gets a field row.
+SECT12_HARVEST_SERVED = ('served_sale', 'served')
 
 
 def derive_sect12_q3_harvest(q3):
@@ -2622,8 +2636,8 @@ def _sect12_harvest_lines(t, sale12, planting, s9_keys, colmap, crop_map, sale=N
     :func:`_s9_crop_keys` of the §9 lines, ``sale`` the raw §11 (for the
     collision class only).  Returns a frame positionally aligned with ``sale12``:
     ``_hh``, ``_holder``, ``_code``, ``j``, ``Quantity`` (Q3), ``Quantity_sold`` /
-    ``Value_sold`` (:func:`derive_sect12_sale`, used here only to recognise a
-    sale), ``plot_id`` (the unique §4 field, else NA) and ``class``.
+    ``Value_sold`` (:func:`derive_sect12_sale`: what tells a sale, and the sale of a
+    ``served`` row), ``plot_id`` (the unique §4 field, else NA) and ``class``.
 
     The field match is (household, holder, native crop code) against §4, the
     roster §12 is asked from ("FOR ALL REPORTED IN SECTION 4").
@@ -2711,8 +2725,11 @@ def _sect12_harvest_lines(t, sale12, planting, s9_keys, colmap, crop_map, sale=N
                 | sibling(k4j[['plot_id', '_code', 'j']], ['plot_id', 'j']))
     mark(conflict, 'conflicting_crop')
 
-    mark(_is_sale(f).to_numpy(dtype=bool), 'sale_at_farm_level')
-    mark(f['Quantity'].isna().to_numpy(), 'no_q3')
+    sale_line = _is_sale(f).to_numpy(dtype=bool)
+    no_q3 = f['Quantity'].isna().to_numpy()
+    mark(sale_line & no_q3, 'sale_at_farm_level')
+    mark(no_q3, 'no_q3')
+    mark(sale_line, 'served_sale')
     mark(np.ones(len(f), dtype=bool), 'served')
     assert cls.notna().all()
     f['class'] = cls
@@ -2735,15 +2752,20 @@ def _report_sect12_harvest(t, lines):
     tally = _sect12_harvest_tally(lines)
     assert sum(v['lines'] for v in tally.values()) == len(lines), \
         f"{t}: §12 harvest classes do not partition the {len(lines)} lines read"
-    served = lines[lines['class'] == 'served']
+    served = lines[lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()]
     zero = int((served['Quantity'] == 0).fillna(False).sum())
-    held = [k for k in SECT12_HARVEST_CLASSES if k != 'served']
+    held = [k for k in SECT12_HARVEST_CLASSES if k not in SECT12_HARVEST_SERVED]
+    n_served = sum(tally[k]['lines'] for k in SECT12_HARVEST_SERVED)
     warnings.warn(
         f"Ethiopia/crop_production {t}: §12 Q3 harvest rows (GH #1570) -- read "
-        f"{len(lines)} §12 lines; served {tally['served']['lines']} new rows on their "
-        f"one §4 field, Quantity = Q3 ({tally['served']['positive_q3_lines']} positive, "
-        f"{zero} a recorded 0; {tally['served']['kg']:,.1f} kg), stamped "
-        f"{SECT12_HARVEST_DERIVATION}.  HELD, by class (lines / positive-Q3 lines / kg): "
+        f"{len(lines)} §12 lines; served {n_served} rows on their one §4 field, "
+        f"Quantity = Q3 ({sum(tally[k]['positive_q3_lines'] for k in SECT12_HARVEST_SERVED)} "
+        f"positive, {zero} a recorded 0; "
+        f"{sum(tally[k]['kg'] for k in SECT12_HARVEST_SERVED):,.1f} kg), stamped "
+        f"{SECT12_HARVEST_DERIVATION}: {tally['served']['lines']} not a sale (sale from "
+        f"Q6-Q8, a recorded No 0 sold) and {tally['served_sale']['lines']} sales moved "
+        f"from their Farm-level row.  HELD, by class (lines / positive-Q3 lines / kg; "
+        f"a sale_at_farm_level line keeps its Farm-level row): "
         + '; '.join(f"{k} {tally[k]['lines']}/{tally[k]['positive_q3_lines']}/"
                     f"{tally[k]['kg']:,.1f}" for k in held)
         + ".  Build-time only: a warm read does not repeat this.  See "
@@ -2782,9 +2804,66 @@ def _sect12_q3_row_sale(row):
                          'Unit_sold': unit.values, 'Derivation': stamp}, index=row.index)
 
 
+def _moved_sect12_sale(t, row, moved_sales):
+    """The sale of the ``served_sale`` lines: their Farm-level rows' own cells (GH #1570).
+
+    Ruling @ligon 2026-12-11, R31(iv) (a): the W1 positive-sale lines on Farm-level
+    carriers "are re-keyed to their unique-field rows ... No sale is ever served on two
+    rows".  ``moved_sales`` is the slice of the §12 Farm-level frame
+    (:func:`_farm_level_rows`) that the build REMOVED for these lines, one row per
+    (holder, crop); its ``Quantity_sold`` / ``Value_sold`` / ``Unit_sold`` are copied
+    unchanged -- the sale is moved, never re-derived, so the wave's sold totals and
+    every sold cell (a Farm-level carrier's Q7 = 0 served as NA included, GH #1570
+    part D) are what the carrier served -- and its ``Derivation`` keeps the carrier's
+    keys beside :data:`SECT12_HARVEST_DERIVATION`.  Asserts one carrier per line and
+    one line per carrier, of the same household.
+    """
+    from lsms_library.derivations import union_keys
+    cols = {'Quantity_sold': 'Float64', 'Value_sold': 'Float64', 'Unit_sold': 'string',
+            'Derivation': 'string'}
+    n_moved = 0 if moved_sales is None else len(moved_sales)
+    assert n_moved == len(row), \
+        f"{t}: {len(row)} §12 sales to move onto a field row, {n_moved} Farm-level rows removed"
+    if not len(row):
+        return pd.DataFrame({c: pd.Series(dtype=d) for c, d in cols.items()}, index=row.index)
+    keys = pd.DataFrame({'_hh': row['_hh'].astype('string').values,
+                         '_holder': row['_holder'].astype('string').values,
+                         '_code': row['_code'].astype('Int64').values})
+    carrier = moved_sales[['i', '_holder', '_code'] + list(cols)].astype(
+        {'i': 'string', '_holder': 'string', '_code': 'Int64'})
+    m = keys.merge(carrier, on=['_holder', '_code'], how='left', validate='one_to_one',
+                   indicator=True)
+    assert (m['_merge'] == 'both').all(), f"{t}: a §12 sale to move has no Farm-level row"
+    assert (m['i'] == m['_hh']).all(), f"{t}: a moved §12 sale changed household"
+    return pd.DataFrame({
+        'Quantity_sold': m['Quantity_sold'].astype('Float64').values,
+        'Value_sold': m['Value_sold'].astype('Float64').values,
+        'Unit_sold': m['Unit_sold'].astype('string').values,
+        'Derivation': pd.array([union_keys((d, SECT12_HARVEST_DERIVATION))
+                                for d in m['Derivation']], dtype='string'),
+    }, index=row.index)
+
+
+def _move_sect12_sales(t, farm12, lines):
+    """Split the §12 Farm-level rows (GH #1457) into those that stay and those whose
+    sale moves onto its line's field row (class ``served_sale``, GH #1570 R31(iv)).
+    Returns ``(kept, moved)``; asserts every ``served_sale`` line had exactly one."""
+    want = lines.loc[lines['class'] == 'served_sale', ['_holder', '_code']].astype(
+        {'_holder': 'string', '_code': 'Int64'})
+    have = farm12[['_holder', '_code']].astype({'_holder': 'string', '_code': 'Int64'})
+    on = pd.MultiIndex.from_frame(have).isin(pd.MultiIndex.from_frame(want))
+    moved = farm12[on]
+    assert not moved.duplicated(['_holder', '_code']).any(), \
+        f"{t}: a §12 sale to move has two Farm-level rows"
+    assert len(moved) == len(want), \
+        f"{t}: {len(want)} §12 sales to move, {len(moved)} Farm-level rows found"
+    return farm12[~on], moved
+
+
 def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=None,
-                         intercrop_flags=None):
-    """The ``served`` lines of :func:`_sect12_harvest_lines` as ``crop_production`` rows.
+                         intercrop_flags=None, moved_sales=None):
+    """The ``served`` and ``served_sale`` lines of :func:`_sect12_harvest_lines` as
+    ``crop_production`` rows.
 
     One row each: its §4 field's ``plot_id``, ``u = 'Kg'`` (Q3 is in kilograms),
     ``Quantity`` = Q3, ``production_obs = 'reported:s12:<holder>:<crop code>'`` (the
@@ -2792,14 +2871,18 @@ def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=No
     join a §9 row uses (``planting_months``, the build's own frame), ``intercropped``
     from the same §3 join (``intercrop_flags``), ``perennial`` from the code, no
     ``harvest_month`` (Q2's end month is the production period's, not a harvest
-    date), and the sale of :func:`_sect12_q3_row_sale` (Q6-Q8 as a §9 row §12
-    fills reads them: a recorded Q6 = No is a sale of 0).
+    date), and its sale: on a ``served`` line :func:`_sect12_q3_row_sale` (Q6-Q8 as a
+    §9 row §12 fills reads them: a recorded Q6 = No is a sale of 0); on a
+    ``served_sale`` line :func:`_moved_sect12_sale`, the cells of the Farm-level row
+    ``moved_sales`` the build removed for it.
     """
-    row = lines[lines['class'] == 'served']
+    row = lines[lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()]
     code = row['_code'].astype('Int64')
     labels = row['j'].astype('string')
     na = lambda dtype: pd.Series(pd.NA, index=row.index, dtype=dtype).values
-    sale = _sect12_q3_row_sale(row)
+    moved = (row['class'] == 'served_sale').to_numpy()
+    sale = pd.concat([_sect12_q3_row_sale(row[~moved]),
+                      _moved_sect12_sale(t, row[moved], moved_sales)]).loc[row.index]
     out = pd.DataFrame({
         't': t, 'i': row['_hh'].astype(str).values,
         'plot_id': row['plot_id'].astype(str).values,
@@ -2834,7 +2917,9 @@ def inputs_sect12_q3_harvest(wave):
 
     Re-reads §12, §4, §9 and §11 through ``get_dataframe`` and runs the build's
     own :func:`_sect12_harvest_lines`, so it returns exactly the lines the build
-    served: one per row, the ORIGINAL §12 variables (:data:`SECT12_RAW_VARIABLES`,
+    served (classes :data:`SECT12_HARVEST_SERVED`: the non-sale lines and the sales
+    moved off their Farm-level row): one per row, the ORIGINAL §12 variables
+    (:data:`SECT12_RAW_VARIABLES`,
     plus ``crop_name``), the §4 ``parcel_id`` / ``field_id`` of the field the row is
     keyed to, and that field's ``plot_id`` -- the served row is the one at ``(t, i,
     j)`` with this ``plot_id`` (``derivation_inputs`` walks ``i`` through
@@ -2858,7 +2943,7 @@ def inputs_sect12_q3_harvest(wave):
     lines = _sect12_harvest_lines(
         wave, s12, s4, _s9_crop_keys(s9[~repeat], src, s9_labels[~repeat]), src, crop_map,
         sale=s11)
-    served = (lines['class'] == 'served').to_numpy()
+    served = lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()
     cols = list(dict.fromkeys(SECT12_RAW_VARIABLES[wave] + ['crop_name']))
     out = s12.reset_index(drop=True).loc[served, cols].copy()
     fields = (pd.DataFrame({
@@ -3219,16 +3304,17 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         lines12 = _sect12_harvest_lines(
             t, sale12, planting, _s9_crop_keys(h, c, harvest_crop_labels), c, crop_map,
             sale=sale)
-        # A sale is exactly a Farm-level carrier of _attach_sect12_sales, and no
-        # line that gets (or could get) a harvest row is one.
+        # A sale is exactly a Farm-level carrier of _attach_sect12_sales: the ones
+        # that stay there and the ones that move onto their field row (GH #1570,
+        # R31(iv)); no line that is not a sale is one.
         carried = set(zip(rep12_farm['_holder'].astype('string'),
                           rep12_farm['_code'].astype('Int64')))
         pairs = lambda k: set(zip(lines12.loc[lines12['class'] == k, '_holder'],
                                   lines12.loc[lines12['class'] == k, '_code']))
-        assert pairs('sale_at_farm_level') <= carried, \
-            f"{t}: a §12 sale held for its Farm-level row has none"
+        assert (pairs('sale_at_farm_level') | pairs('served_sale')) <= carried, \
+            f"{t}: a §12 sale held for, or moved from, its Farm-level row has none"
         assert not ((pairs('served') | pairs('no_q3')) & carried), \
-            f"{t}: a §12 line with a Farm-level sale row would get a harvest row"
+            f"{t}: a §12 line that is not a sale has a Farm-level sale row"
         _report_sect12_harvest(t, lines12)
 
     out = out.dropna(subset=['i', 'plot_id', 'j'])
@@ -3292,15 +3378,21 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
              for a, b, on in zip(have, hit, holds)], dtype='string')
         farm_rows.append(_farm_level_rows(t, placed11, 's11', crop_map, perennial_codes,
                                           U_UNKNOWN, permanent=permanent_pairs))
+    moved12 = None
     if rep12 is not None and sale12 is not None:
         if len(rep12_farm):
-            farm_rows.append(_farm_level_rows(
+            farm12 = _farm_level_rows(
                 t, derive_hh_crop_sale_attachment(rep12_farm, _none_lines()),
-                's12', crop_map, perennial_codes, U_UNKNOWN, derivation=SECT12_SALE_DERIVATION))
+                's12', crop_map, perennial_codes, U_UNKNOWN, derivation=SECT12_SALE_DERIVATION)
+            if lines12 is not None:
+                # GH #1570, R31(iv): an eligible W1 sale that records Q3 leaves its
+                # Farm-level row; its sale rides on its field row instead.
+                farm12, moved12 = _move_sect12_sales(t, farm12, lines12)
+            farm_rows.append(farm12)
     if lines12 is not None:
         h12 = _sect12_harvest_rows(t, lines12, crop_map, perennial_codes,
                                    planting_months=planting_months,
-                                   intercrop_flags=intercrop_flags)
+                                   intercrop_flags=intercrop_flags, moved_sales=moved12)
         assert set(h12.columns) == set(out.columns), \
             (sorted(set(h12.columns) ^ set(out.columns)))
         farm_rows.append(h12)

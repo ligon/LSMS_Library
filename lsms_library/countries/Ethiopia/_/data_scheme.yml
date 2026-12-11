@@ -226,15 +226,17 @@ Data Scheme:
     # EXCLUDE plot_id == 'Farm-level' for plot-grain work; KEEP it for household or
     # crop totals.
     #
-    # W1 only (GH #1570, ruling @ligon 2026-10-23 on PR #1257): a §12 line that is
-    # NOT a sale, on exactly one §4 field, with no §9 line of its (holder, crop),
-    # has a row of its own on that field: Quantity = §12 Q3 (kg, past 12 months),
-    # u = Kg, production_obs = 'reported:s12:<holder>:<crop code>', Derivation =
-    # Ethiopia::crop_production::sect12-q3-harvest (a 12-month window beside §9's
-    # season rows).  Its sale is §12 Q6-Q8 read as on a §9 row §12 fills: a
-    # recorded Q6 = No is 0 sold, stamped sect12-sale-period too (ruling @ligon
-    # 2026-12-11, R31(iv)).  Every other §12 line is held and counted
-    # (ethiopia._sect12_harvest_lines; Ethiopia/_/CONTENTS.org).
+    # W1 only (GH #1570, ruling @ligon 2026-10-23 on PR #1257): a §12 line on
+    # exactly one §4 field, with no §9 line of its (holder, crop), that records
+    # Q3, has a row of its own on that field: Quantity = §12 Q3 (kg, past 12
+    # months), u = Kg, production_obs = 'reported:s12:<holder>:<crop code>',
+    # Derivation = Ethiopia::crop_production::sect12-q3-harvest (a 12-month window
+    # beside §9's season rows).  Its sale (ruling @ligon 2026-12-11, R31(iv)): a
+    # non-sale line's is §12 Q6-Q8 read as on a §9 row §12 fills (a recorded
+    # Q6 = No is 0 sold); a sale's Farm-level row is removed and its sale cells
+    # move onto this row, so no sale is on two rows.  Both carry sect12-sale-period
+    # too.  Every other §12 line is held and counted (ethiopia._sect12_harvest_lines;
+    # Ethiopia/_/CONTENTS.org).
     index: (t, i, plot_id, j, u, production_obs)
     Quantity: float
     Quantity_sold: float

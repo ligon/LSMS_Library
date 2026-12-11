@@ -17,14 +17,17 @@ i = household_id (matches sample().i for W1).
 per the W1 questionnaire header and variable label), Q8 value ph_s12q08
 (Birr).  W1 §9 EXCLUDES tree/root crops by its own header, so most §12
 pairs have no §9 row to attach to; a SALE among them has a Farm-level row
-(GH #1457) -- see ethiopia._attach_sect12_sales and Ethiopia/_/CONTENTS.org.
+(GH #1457), unless the §12 Q3 pass below moves it onto its field row -- see
+ethiopia._attach_sect12_sales and Ethiopia/_/CONTENTS.org.
 
-§12 Q3 harvest rows (GH #1570; ruling @ligon 2026-10-23 on PR #1257): a §12
-line that is not a sale, whose (household, holder, crop) is on exactly one §4
-field and has no §9 line, and that records Q3 (ph_s12q03, kg harvested in the
-past 12 months), gets a row of its own on that field, Quantity = Q3, stamped
-Ethiopia::crop_production::sect12-q3-harvest.  Every other line is held and
-counted (Sect12HarvestWarning); see ethiopia._sect12_harvest_lines.  The §9
+§12 Q3 harvest rows (GH #1570; rulings @ligon 2026-10-23 on PR #1257 and
+2026-12-11, R31): a §12 line whose (household, holder, crop) is on exactly
+one §4 field and has no §9 line, and that records Q3 (ph_s12q03, kg harvested
+in the past 12 months), gets a row of its own on that field, Quantity = Q3,
+stamped Ethiopia::crop_production::sect12-q3-harvest.  Its sale is Q6-Q8 (a
+recorded No is 0 sold); a sale's Farm-level row is removed and its cells ride
+on this row instead.  Every other line is held and counted
+(Sect12HarvestWarning); see ethiopia._sect12_harvest_lines.  The §9
 crop labels (convert_categoricals=True) tell the pass which §9 lines name no
 crop the survey identifies.
 

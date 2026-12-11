@@ -482,6 +482,7 @@ def test_positive_sale_rows_per_wave(cp):
     # §9 row has no unit and no quantity; GH #1253 moved no positive value).
     # 1,323 in W5 before GH #1461: a sale no longer sits on two lines of a crop.
     # 2,760 / 2,309 / 1,395 / 1,315 before GH #1457 counted served lines: 146 + 125 +
-    # 99 + 90 sales now on their one served row.
-    assert got == {"2011-12": 854, "2013-14": 2906, "2015-16": 2434,
+    # 99 + 90 sales now on their one served row.  GH #1570 (R31(iv), 2026-12-11): W1
+    # + 802 §12 sales with a positive value, moved off Farm-level onto their field row.
+    assert got == {"2011-12": 854 + 802, "2013-14": 2906, "2015-16": 2434,
                    "2018-19": 1494, "2021-22": 1405}, got

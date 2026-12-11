@@ -420,9 +420,11 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     # which are the §9 harvest rows' (W1 ships no factor file).
     s12 = cp.index.get_level_values("production_obs").str.startswith("reported:s12:")
     q3 = harvest_kg(cp[s12])
-    # 2,418 rows on `metric`; harvest_kg returns the 2,344 with a positive Quantity.
-    assert q3.attrs["kg_factor_sources"]["metric"] == 2_418 and len(q3) == 2_344
-    assert float(q3["Harvest_kg"].sum()) == pytest.approx(197_737.0)
+    # 2,418 + 805 rows on `metric` (the 805 are §12 sales that record Q3, on their field
+    # row since the 2026-12-11 ruling R31(iv)); harvest_kg returns the 2,344 + 805 with
+    # a positive Quantity, 197,737 + 145,453 kg.
+    assert q3.attrs["kg_factor_sources"]["metric"] == 2_418 + 805 and len(q3) == 2_344 + 805
+    assert float(q3["Harvest_kg"].sum()) == pytest.approx(197_737.0 + 145_453.0)
     assert set(q3.index.get_level_values("t")) == {"2011-12"}
     cp = cp[~s12]
     assert len(cp) == 86_437

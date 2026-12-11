@@ -139,5 +139,6 @@ def test_served_rows_whose_only_number_is_a_sale_value(cp):
     # and the filter still drops the genuinely empty rows
     assert not (only_value & cp["Value_sold"].isna().to_numpy()).any()
     # GH #1461, from 86,403: 37 lines back, 3 rows left empty.  GH #1570: + 2,418 W1
-    # §12 Q3 harvest rows (u = Kg, a Quantity), none of them a value-only row.
-    assert len(cp) == 86437 + 2418
+    # §12 Q3 harvest rows (u = Kg, a Quantity), none of them a value-only row, and + 805
+    # §12 sales on their field row since 2026-12-11 (R31(iv); off Farm-level, so new here).
+    assert len(cp) == 86437 + 2418 + 805
