@@ -7102,8 +7102,10 @@ in full.  Measured natively on the held v01 files (independent code, pool run
 households, no blank code, no repeated (household, code).
 
 - *Code 318 "OTHER (SPECIFY)" is served as =Other=* (ruling R22 a).  Three
-  eligible reports, all IHS6, each with at least one recorded amount; the
-  specify text is not released and is not read.  *Older waves still drop code
+  eligible reports, all IHS6, each with a head count (10, 11, 12) and a value
+  per animal; per the ruling there is no specify text, and the driver uses no
+  text field (it reads R1 through =get_dataframe=, so the column is loaded,
+  never used).  *Older waves still drop code
   318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
   eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
   2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
@@ -7121,6 +7123,16 @@ households, no blank code, no repeated (household, code).
   =RaisedOrOwned= True and every count blank, as GH #1435 serves such rows.
 - None of the new labels has a TLU factor; =TLUCoverageWarning= reports them,
   as it already reports most Malawi labels.
+- *Site Q names 2024-25 head counts in money magnitudes, served as recorded.*
+  3 =HeadCount=, 13 =HeadAcquired=, 10 =HeadSold= and 10
+  =HeadCount12MonthsAgo= rows exceed 100x their species' p90, among them a
+  Dove/Pigeon =HeadCount= and =HeadCount12MonthsAgo= of 99,999 (a likely
+  sentinel), 460,000 cows acquired and 800,000 chicks sold.  The stock rule
+  does not clip them, as in 2016-17 and 2019-20 (measured 2026-12-11: maxima
+  1,800,000 head sold, 150,000 head).  The GH #855 entry's "Livestock is not in
+  =quantity_audit._SCREENED_COLUMNS=, so nothing names these" predates commit
+  247e36939, which screens the livestock head columns; base =4a71be85a= already
+  warns for 2016-17 and 2019-20.
 
 * 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
 

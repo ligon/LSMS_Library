@@ -21,7 +21,8 @@ new 3410), 3314 adds quails, and 3411-3413 are new categories.
 Code 318 "OTHER (SPECIFY)" is served as ``Other`` (GH #1275, ruling R22 a,
 2026-12-11): three eligible IHS6 reports whose text is not released are kept
 as recorded, and disclosed in Malawi/_/CONTENTS.org.  Older waves still drop
-code 318.  The Other-specify text field is not read.
+code 318.  No Other-specify text field is used (R1 is read whole through
+``get_dataframe``, so the column is loaded and ignored).
 """
 from pathlib import Path
 import sys
