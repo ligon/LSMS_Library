@@ -188,3 +188,54 @@ Uganda::sample::ea-same-household:
     household (Uganda/_/CONTENTS.org).
   contents: 'Uganda/_/CONTENTS.org, "2009-10 ea from the same household in another wave (GH #1536)"'
   since: '2026-11-12'
+
+Uganda::shocks::year-inferred:
+  waves: ['2009-10', '2010-11', '2011-12']
+  columns: [Year, Onset]
+  rows: {}
+  rule: >-
+    These waves ask the month a shock first occurred (h16q02a) and how many
+    months it lasted (h16q02b), not its year.  The year is estimated from the
+    month, the duration and the interview month on the household cover (GSEC1
+    year and month; h1bq2c and h1bq2b in 2009-10): a shock lasting more than
+    12 months is put duration // 12 years before the interview, plus one if
+    it had ended by the interview month; a 12-month shock one year before, or
+    two if its month is more than one month after the interview month; a
+    shorter one in the interview year if its month precedes the interview
+    month, the year before if it follows it, and in the interview month itself
+    the interview year for a duration of at most one month, else the year
+    before.  A blank duration takes the last branch.  Onset, the signed
+    months from that (Year, month) to the interview month, is computed from
+    the estimated Year, so it carries the key too.  Every served row of these
+    waves with an estimated Year carries the key; a row the stock path cannot
+    estimate (no month, or a cover with no interview month) is served with
+    Year, Onset and Derivation NA.
+  function: lsms_library.countries.Uganda._.uganda_shocks:derive_shock_year
+  inputs: lsms_library.countries.Uganda._.uganda_shocks:inputs_shock_year
+  raw_variables: [HHID, h16q00, h16q01, h16q02a, h16q02b, h1bq2c, h1bq2b, year, month]
+  assumptions:
+    - text: >-
+        The wave records the month the shock first occurred and its duration in
+        months, and no year.
+      basis: variable-label
+      evidence: >-
+        GSEC16 h16q02a "first occur (month)" and h16q02b (duration) in 2009-10,
+        2010-11 and 2011-12; no year variable in those files (2013-14 adds
+        h16q2y "(year)").  The 2010-11 and 2011-12 forms print "RECORD NUMBER
+        OF MONTHS"; the 2009-10 form is not held.
+    - text: >-
+        The shock is placed in the latest year consistent with its month, its
+        duration and the interview month, reading the duration as running from
+        first occurrence to the end of the shock or to the interview.
+      basis: modelling-choice
+      evidence: >-
+        No document supplies the year.  The construction is the one these wave
+        scripts have served since they were written (shock_yr), moved unchanged
+        to uganda_shocks.estimated_year; ruling @ligon 2026-12-10 (GH #1917):
+        register it and keep serving it.
+  validated_against: >-
+    derive_shock_year(inputs_shock_year(wave)) reproduces the served Year and
+    Onset on every keyed row; the served values equal base d6d176407's on
+    every row it served (measured cold, 2026-12-10).
+  contents: Uganda/_/CONTENTS.org, GH1917 shocks occurrence and dates
+  since: '2026-12-10'

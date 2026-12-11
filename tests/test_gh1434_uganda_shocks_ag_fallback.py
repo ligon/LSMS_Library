@@ -127,12 +127,19 @@ def test_a_key_neither_cover_records_is_kept_loudly(monkeypatch):
     assert out["Onset"].isna().sum() == 1
 
 
-def test_a_row_with_no_shock_year_is_still_not_a_shock(monkeypatch):
-    shocks = _shock_rows(["cov", "none"]).astype({"h16q2y": "float"})
-    shocks.loc[shocks["HHID"] == "none", "h16q2y"] = float("nan")
-    out = _run(monkeypatch, shocks, _cover(["cov", "none"], ["COV", "NONE"]),
+def test_a_no_year_row_with_follow_ups_is_served_and_a_bare_no_is_not(monkeypatch):
+    # GH #1917 (THE RULE, 2026-12-10): a No with any follow-up recorded is a row
+    # (with no Year and no Onset); a No with none is not.
+    shocks = _shock_rows(["cov", "none", "bare"]).astype({"h16q2y": "float"})
+    shocks.loc[shocks["HHID"].isin(["none", "bare"]), "h16q2y"] = float("nan")
+    bare = shocks["HHID"] == "bare"
+    shocks.loc[bare, [c for c in shocks if c not in ("HHID", "h16q00", "h16q01")]] = None
+    out = _run(monkeypatch, shocks, _cover(["cov", "none", "bare"], ["COV", "NONE", "BARE"]),
                _cover(["other"], ["OTHER"]))
-    assert _i(out) == ["COV"]
+    assert _i(out) == ["COV", "NONE"]
+    row = out.xs("NONE", level="i")
+    assert row["Year"].isna().all() and row["Onset"].isna().all()
+    assert row["Month"].tolist() == [3]
 
 
 def _cook_cover(rows):
@@ -144,8 +151,10 @@ def test_bridge_and_signed_months_preserve_order_types_and_primary_blank(monkeyp
             "year-edge", "missing-shock-month", "no-year", "reported-year",
             "primary-target-missing"]
     shocks = _shock_rows(keys)
+    # GH #1917: the no-year row records follow-ups, so it is served and its
+    # month is admitted like any other (an unadmitted label would refuse).
     shocks["h16q02a"] = pd.Categorical([
-        "March", "May", "June", "March", "mAy", "December", None, "not a month",
+        "March", "May", "June", "March", "mAy", "December", None, "July",
         "JaNuArY", "March",
     ])
     shocks["h16q2y"] = pd.Categorical(["2015"] * 7 + [None, "2104", "2015"])
@@ -165,38 +174,40 @@ def test_bridge_and_signed_months_preserve_order_types_and_primary_blank(monkeyp
         ("ag-only", "AG-ONLY", 2015, 9),  # an exact duplicate is harmless
     ])
     originals = [f.copy(deep=True) for f in (shocks, cover, agriculture)]
-    with pytest.warns(UserWarning, match="unresolved hh/HHID bridge for 1 of 9"):
+    with pytest.warns(UserWarning, match="unresolved hh/HHID bridge for 1 of 10"):
         out = _run(monkeypatch, shocks, cover, agriculture)
     for frame, original in zip((shocks, cover, agriculture), originals):
         pd.testing.assert_frame_equal(frame, original, check_exact=True)
 
     expected_keys = [
         "AG-ONLY", "PRIMARY-BLANK", "unresolved", "SAME", "NEGATIVE",
-        "YEAR-EDGE", "MISSING", "REPORTED", "VALID-AG-TARGET",
+        "YEAR-EDGE", "MISSING", "NO-YEAR", "REPORTED", "VALID-AG-TARGET",
     ]
-    expected_labels = [f"Shock {key}" for key in keys if key != "no-year"]
+    expected_labels = [f"Shock {key}" for key in keys]
     idx = pd.MultiIndex.from_arrays(
-        [pd.Index(expected_keys), pd.Index(["2015-16"] * 9), pd.Categorical(expected_labels)],
+        [pd.Index(expected_keys), pd.Index(["2015-16"] * 10), pd.Categorical(expected_labels)],
         names=["i", "t", "Shock"],
     )
     pd.testing.assert_index_equal(out.index, idx, exact=True)
     pd.testing.assert_series_equal(out["Year"], pd.Series(
-        pd.array([2015] * 7 + [2104, 2015], dtype="Int64"), index=idx, name="Year"))
+        pd.array([2015] * 7 + [None, 2104, 2015], dtype="Int64"), index=idx, name="Year"))
+    pd.testing.assert_series_equal(out["Month"], pd.Series(
+        pd.array([3, 5, 6, 3, 5, 12, None, 7, 1, 3], dtype="Int64"), index=idx, name="Month"))
     pd.testing.assert_series_equal(out["Onset"], pd.Series(
-        pd.array([6, None, None, 0, -1, 1, None, 0, 2], dtype="Int64"),
+        pd.array([6, None, None, 0, -1, 1, None, None, 0, 2], dtype="Int64"),
         index=idx, name="Onset"))
     pd.testing.assert_series_equal(out["Duration"], pd.Series(
-        [2.0, 2.0, 2.0, 0.0, 14.0, 2.0, float("nan"), 2.0, 1.0],
+        [2.0, 2.0, 2.0, 0.0, 14.0, 2.0, float("nan"), 3.0, 2.0, 1.0],
         index=idx, name="Duration"))
     assert list(out.columns) == [
-        "Year", "Onset", "Duration", "AffectedIncome", "AffectedAssets",
+        "Year", "Month", "Onset", "Duration", "AffectedIncome", "AffectedAssets",
         "AffectedProduction", "AffectedConsumption", "HowCoped0", "HowCoped1", "HowCoped2",
         "Experienced",
     ]
-    for col, value in zip(out.columns[3:7], (True, False, True, False)):
+    for col, value in zip(out.columns[4:8], (True, False, True, False)):
         assert out[col].dtype.name == "boolean" and bool(out[col].eq(value).all())
     assert out["Experienced"].dtype.name == "boolean" and bool(out["Experienced"].eq(False).all())
-    for col in out.columns[7:10]:
+    for col in out.columns[8:11]:
         assert isinstance(out[col].dtype, pd.CategoricalDtype) and bool(out[col].eq("Coped").all())
 
 
