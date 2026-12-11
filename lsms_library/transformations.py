@@ -8763,6 +8763,25 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
           features are known to share a vocabulary and the parcel
           extraction would be wrong.
 
+          **Frames without country provenance** (GH #1485; ruling @ligon
+          2026-12-11, R19 a: no automatic recovery).  A frame built by hand,
+          or one whose ``attrs`` a disagreeing merge or concat emptied (the
+          pandas rule: ``attrs`` survive only when every input agrees),
+          carries no country label and no paired ``attrs['country']``, so
+          ``'parcel'`` takes the legacy parcel-helper route, which cuts the
+          area key at its first ``_`` and leaves the input key whole.  For
+          the full keys of the literal-key countries above, that usually
+          joins nothing and warns :class:`PlotGrainMismatchWarning` (empty
+          for a whole cell, or the cell named in the nonempty warning);
+          where one plot's whole key equals another's first token (a plot
+          ``1`` beside ``1_2``) it can join the wrong area without a
+          warning.  Nothing is inferred from the shape of a key or from a
+          match count.  If you know both operands carry the same complete
+          plot key, pass ``on='plot'``; otherwise restore the provenance --
+          read both from one ``Country`` (whose frames carry
+          ``attrs['country']``), keep ``Feature``'s ``country`` level, or
+          set ``attrs['country']`` on BOTH operands.
+
     Returns
     -------
     pd.DataFrame
