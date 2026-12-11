@@ -65,7 +65,7 @@ def _frame(**cols):
 def test_scheme_declares_the_new_columns():
     scheme = load_yaml(ROOT / '_' / 'data_scheme.yml')['Data Scheme']['shocks']
     assert scheme['Experienced'] == 'bool'          # every wave asks the screen
-    for col, kind in (('Rank', 'int'), ('Year', 'int'),
+    for col, kind in (('Rank', 'int'), ('Year', 'int'), ('Years', 'str'),
                       ('AffectedIncome', 'bool'), ('AffectedAssets', 'bool')):
         assert scheme[col] == {'type': kind, 'optional': True}, col
 
@@ -92,12 +92,39 @@ def test_w1_rank_columns_are_evidence_only():
 
 @pytest.mark.parametrize('wave,years', [('2010-11', range(2007, 2012)), ('2012-13', range(2009, 2014)),
                                         ('2015-16', range(2014, 2017)), ('2018-19', range(2017, 2020))])
-def test_year_flag_grids_are_evidence_only(wave, years):
-    """Multi-valued calendar-year flags: no ruling, so membership evidence only."""
+def test_year_flag_grids_feed_years_and_membership(wave, years):
+    """Multi-valued calendar-year flags: no single Year; the rule serves them as
+    Years (ruling 2026-12-11, item 2) and still counts them as follow-ups."""
     myvars = _shocks_block(wave)['myvars']
-    assert 'Year' not in myvars and 'Month' not in myvars
+    assert 'Year' not in myvars and 'Years' not in myvars and 'Month' not in myvars
     letters = 'abcde'
     assert [myvars[f'_fu_year_{y}'] for y in years] == [f's15aq3{letters[k]}' for k in range(len(years))]
+
+
+def test_years_is_albania_2012s_string():
+    """Ascending, comma-joined with no space, NA where none is flagged, dtype
+    string; W1 counts flag a year above 0; a recorded 0 still counts for
+    membership; an unreadable cell raises."""
+    rule = _load_rule()
+    frame = _frame(Experienced=['yes', 'yes', '2. NO', '2. NO', 'yes', 'yes'],
+                   _fu_year_2011=[np.nan, 0.0, np.nan, np.nan, 1.0, np.nan],   # W1 counts
+                   _fu_year_2007=[2.0, 0.0, np.nan, 0.0, 8.0, np.nan],
+                   _fu_year_2009=[1.0, np.nan, np.nan, np.nan, 3.0, np.nan])
+    out = rule.experienced_shocks(frame, 'w')
+    # row 3 (No, a recorded 0) is a followed-up row; row 2 (No, nothing) is not
+    assert list(out.index) == [0, 1, 3, 4, 5]
+    assert str(out['Years'].dtype) == 'string'
+    assert out['Years'].tolist() == ['2007,2009', pd.NA, pd.NA, '2007,2009,2011', pd.NA]
+    assert out['Experienced'].tolist() == [True, True, False, True, True]
+    assert not [c for c in out.columns if c.startswith('_fu_')]
+    w3 = rule.flagged_years(_frame(_fu_year_2016=['X', '', ' ', 'X'],
+                                   _fu_year_2014=['', 'X', '', 'X']), 'w')
+    assert w3.tolist() == ['2016', '2014', pd.NA, '2014,2016']
+    for bad in ('Y', '1', -1.0, 1.5):
+        with pytest.raises(rule.NigeriaShocksError, match='calendar-year flag'):
+            rule.flagged_years(_frame(_fu_year_2017=[bad]), 'w')
+    # a wave that reads no grid (W5) gets no Years column
+    assert 'Years' not in rule.experienced_shocks(_frame(Experienced=['1. YES']), 'w').columns
 
 
 def test_w5_block_maps_section_12():
@@ -174,6 +201,7 @@ def test_w4_builds_the_set_then_applies_the_rule():
     assert list(out.index) == [0, 1]
     assert out['HowCopedSet'].tolist() == ['21. DID NOTHING', pd.NA]
     assert out['Rank'].tolist() == [2, pd.NA]
+    assert out['Years'].tolist() == ['2017', pd.NA]
     assert out[['HowCoped0', 'HowCoped1', 'HowCoped2']].isna().all().all()
 
 
@@ -243,6 +271,9 @@ YEAR_FLAG_ROWS = {'2010-11': {0: 78, 1: 1467, 2: 461, 3: 166, 4: 68, 5: 188},
                   '2012-13': {0: 242, 1: 2182, 2: 402, 3: 110, 4: 20, 5: 36},
                   '2015-16': {0: 1, 1: 1543, 2: 503, 3: 276},
                   '2018-19': {1: 2755, 2: 1036, 3: 79}}
+#: The calendar year of each grid column s15aq3a.. (variable labels).
+YEAR_FLAG_YEARS = {'2010-11': range(2007, 2012), '2012-13': range(2009, 2014),
+                   '2015-16': range(2014, 2017), '2018-19': range(2017, 2020)}
 
 
 def _raw(wave):
@@ -280,21 +311,29 @@ def test_served_rows_reconcile_with_the_held_screen(wave, served):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave', YEAR_FLAG_ROWS)
-def test_year_flag_multiplicity_on_the_held_files(wave):
-    """The evidence behind the drafted ruling: how many years each served row flags."""
+def test_served_years_match_the_held_grid(wave, served):
+    """Years, recomputed from the held file without the rule's parser: the same
+    strings on the served rows, and how many years each row flags."""
     rule = _load_rule()
     raw = _raw(wave)
-    _, _, screen, _ = WAVES[wave]
-    flags = [c for c in raw if c.startswith('s15aq3')]
+    _, ph, screen, _ = WAVES[wave]
+    flags = sorted(c for c in raw if c.startswith('s15aq3'))
+    years = dict(zip(flags, YEAR_FLAG_YEARS[wave]))
     grid = pd.concat([pd.to_numeric(raw[c].replace({'X': 1, '': np.nan}), errors='coerce')
                       for c in flags], axis=1)
-    n = (grid.fillna(0) > 0).sum(axis=1)
+    native = grid.apply(lambda r: ','.join(str(years[c]) for c in flags if r[c] > 0) or None,
+                        axis=1)
     # the served rows, by the rule itself: a Yes, or any recorded follow-up
     yes = raw[screen].astype(str).str.lower().str.contains('yes')
     followed = pd.concat([rule.recorded(raw[c]) for c in raw
                           if c.startswith('s15aq') and c != screen], axis=1).any(axis=1)
-    counts = n[yes | followed].value_counts().sort_index().to_dict()
-    assert counts == YEAR_FLAG_ROWS[wave]
+    native = native[yes | followed]
+    n = native.map(lambda v: 0 if pd.isna(v) else v.count(',') + 1)   # None reads back as NaN
+    assert n.value_counts().sort_index().to_dict() == YEAR_FLAG_ROWS[wave]
+    got = served.xs(ph, level='t')['Years']
+    assert str(got.dtype) == 'string'
+    assert got.fillna('<none>').value_counts().to_dict() == \
+        native.fillna('<none>').value_counts().to_dict()
 
 
 @pytest.mark.requires_s3
@@ -306,3 +345,4 @@ def test_w5_year_and_coping_on_the_held_file(served):
     assert int(got['HowCopedSet'].eq('22. DID NOTHING').sum()) == 1849
     assert int(got['HowCoped3'].notna().sum()) == 1118
     assert got['Rank'].isna().all()
+    assert got['Years'].isna().all()      # W5 asks one year (Year), not a grid

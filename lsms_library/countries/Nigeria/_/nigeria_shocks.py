@@ -15,12 +15,19 @@ shocks is recorded, whatever the screen says.  ``Experienced`` is the screen as
 recorded: True, False on a row answered No yet followed up, NA where the screen
 is unanswered.  A No or unanswered row with no follow-up is not a row.
 
-The follow-ups the table does not serve (the occurrence count, the calendar-
-year flag grid, who was most affected, the "other, specify" text, W5's reason
-for doing nothing) are read by the wave blocks as ``_fu_*`` columns, used here
-as membership evidence and dropped.  A blank string is not a recorded answer:
-W3's year flags are ``'X'``/``''`` and every ``*_os`` column is non-null on
-every row.
+The follow-ups the table does not serve (the occurrence count, who was most
+affected, the "other, specify" text, W5's reason for doing nothing) are read by
+the wave blocks as ``_fu_*`` columns, used here as membership evidence and
+dropped.  A blank string is not a recorded answer: W3's year flags are
+``'X'``/``''`` and every ``*_os`` column is non-null on every row.
+
+The W1-W4 calendar-year grid (``s15aq3a..``, one column per year, read as
+``_fu_year_<YYYY>``) is served as ``Years`` (ruling 2026-12-11, item 2,
+GH #1917): the flagged years, ascending, comma-joined with no space, NA where
+none is flagged -- Albania 2012's ``Years`` exactly.  W1's cells are counts per
+year (0-8), so a year is flagged when its count is above 0; the counts are not
+served (coordinator call).  The grid columns stay membership evidence: a
+recorded 0 is a recorded follow-up even though it flags no year.
 
 Each wave's ``mapping.py`` exposes this rule as its ``shocks`` df_edit hook
 (W4's builds its coping set first).  It lives here, not in ``nigeria.py``,
@@ -38,6 +45,10 @@ FOLLOW_UP_PREFIX = '_fu_'
 #: The occurrence screen (s15aq1, s12q1), compared after the code prefix is
 #: removed and case is folded: 'yes' (W1), 'YES' (W2), '1. YES' (W3-W5).
 SCREEN = {'yes': True, 'no': False}
+
+#: Prefix of the calendar-year flag columns (W1-W4 ``s15aq3a..``):
+#: ``_fu_year_<YYYY>``, one per year the wave's grid lists.
+YEAR_FLAG_PREFIX = FOLLOW_UP_PREFIX + 'year_'
 
 #: The W2-W4 severity rank (s15aq4; value label S15Q4 / s15aq4 / S15AQ4:
 #: 1 MOST SEVERE, 2 MORE SEVERE, 3 SEVERE).  W1's rank is three export
@@ -81,6 +92,53 @@ def recorded(series):
                       for v in values], index=series.index, dtype=bool)
 
 
+def _year_flag(value, column, wave):
+    """One cell of the calendar-year grid: True flagged, False recorded unflagged,
+    NA not recorded.
+
+    W1 records a count per year (a count above 0 flags the year), W2 and W4
+    1 / 0, W3 ``'X'`` / ``''``.  Anything else -- another string, a negative or
+    fractional number -- raises rather than being read as unflagged.
+    """
+    if value is None:
+        return pd.NA
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return pd.NA
+        if text.upper() == 'X':
+            return True
+        raise NigeriaShocksError(
+            f'Nigeria {wave} shocks: unrecognised calendar-year flag {value!r} in {column} '
+            f'(GH #1917); add its reading rather than serve it as unflagged')
+    if pd.isna(value):
+        return pd.NA
+    number = float(value)
+    if number < 0 or number != int(number):
+        raise NigeriaShocksError(
+            f'Nigeria {wave} shocks: calendar-year flag {value!r} in {column} is not a '
+            f'count of 0 or more (GH #1917)')
+    return number > 0
+
+
+def flagged_years(df, wave):
+    """The ``Years`` string of each row (ruling 2026-12-11, item 2, GH #1917).
+
+    The years whose ``_fu_year_<YYYY>`` cell flags them, ascending, joined with
+    ``','`` and no space; NA where no year is flagged.  The spelling and the
+    ``string`` dtype are Albania 2012's (``Albania/2012/_/shocks.py``).
+    """
+    columns = sorted((c for c in df.columns if str(c).startswith(YEAR_FLAG_PREFIX)),
+                     key=lambda c: int(str(c)[len(YEAR_FLAG_PREFIX):]))
+    flags = {int(str(c)[len(YEAR_FLAG_PREFIX):]):
+             [_year_flag(v, c, wave) for v in df[c].astype(object)] for c in columns}
+    values = []
+    for row in range(len(df)):
+        years = [str(y) for y, cells in flags.items() if cells[row] is True]
+        values.append(','.join(years) if years else pd.NA)
+    return pd.Series(pd.array(values, dtype='string'), index=df.index)
+
+
 def _is_follow_up(column):
     name = str(column)
     return (name.startswith(FOLLOW_UP_PREFIX) or name.startswith(('HowCoped', 'Affected'))
@@ -95,7 +153,8 @@ def experienced_shocks(df, wave):
     ``HowCopedSet``, ``Affected*``, ``Year``, already decoded by the wave hook
     where they need it) and the ``_fu_*`` membership-only columns.  Returns the
     kept rows with ``Experienced`` as nullable boolean, ``Rank`` as nullable
-    Int64 (NA where the wave reads no rank), and no ``_fu_*`` column.
+    Int64 (NA where the wave reads no rank), ``Years`` (string) where the wave
+    reads a calendar-year grid, and no ``_fu_*`` column.
     """
     if 'Experienced' not in df.columns:
         raise NigeriaShocksError(
@@ -114,6 +173,8 @@ def experienced_shocks(df, wave):
         rank = pd.array([pd.NA] * len(df), dtype='Int64')
     out = df.copy()
     out['Rank'] = rank
+    if any(str(c).startswith(YEAR_FLAG_PREFIX) for c in out.columns):
+        out['Years'] = flagged_years(out, wave)
     follow = [c for c in out.columns if _is_follow_up(c)]
     followed = pd.Series(False, index=out.index)
     for col in follow:

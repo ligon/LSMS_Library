@@ -134,10 +134,17 @@ Data Scheme:
       type: int
       optional: true
     # The reported calendar year of the MOST RECENT occurrence, W5 only
-    # (s12q3).  W1-W4 record a multi-valued year grid, served nowhere pending
-    # a ruling; no wave asks a month.
+    # (s12q3).  W1-W4 record a multi-valued year grid instead, served as
+    # Years; no wave asks a month.
     Year:
       type: int
+      optional: true
+    # W1-W4 only (s15aq3a..): the calendar years flagged in the grid,
+    # ascending and comma-joined, NA where none is flagged (ruling 2026-12-11,
+    # item 2; Albania 2012's Years).  W1's cells are counts, a year flagged
+    # when its count is above 0.  Optional: W5 asks one year instead (Year).
+    Years:
+      type: str
       optional: true
     # W5 only (s12q4a / s12q4b): did the most recent shock decrease income /
     # assets.  W1-W4 ask no effect question beyond who was affected.

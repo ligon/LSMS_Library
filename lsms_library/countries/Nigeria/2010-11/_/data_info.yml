@@ -89,7 +89,10 @@ shocks:
         # as three columns s15aq4a/b/c that disagree on 227 rows (see
         # CONTENTS.org, GH #1917), so they are membership evidence only.  The
         # year columns s15aq3a..e (2007..2011) are a multi-valued grid, not one
-        # date; evidence only until a ruling (no Year in W1).
+        # date, so no Year: the rule serves them as Years, the flagged years
+        # ascending and comma-joined (ruling 2026-12-11, item 2; Albania 2012's
+        # Years).  Here each cell is a COUNT for that year (0-8): a count above
+        # 0 flags the year, and the counts are not served (coordinator call).
         Experienced: s15aq1
         _fu_count: s15aq2
         _fu_year_2007: s15aq3a

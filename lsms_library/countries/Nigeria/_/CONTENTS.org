@@ -5402,6 +5402,8 @@ column is non-null on every row.
   19% (W2) to 36% (W1) of the rows flag several years, so there is no one =Year= to serve; picking
   one would be an unregistered derivation.  Not served until a ruling (the Albania 2012 =Years= string
   is the precedent).  No Nigeria wave records a month.
+  /Superseded 2026-12-11 (GH #1917, ruling item 2)/: served as =Years=; see "shocks: =Years= ..."
+  below.
 - *W5 (2023-24), post-harvest Section 12, wired* (=sect12_harvestw5=; PH form pp. 120-121).  Read once,
   under =2024Q1= (a file-list =t:= pin, as W1-W4); the PP round has no shocks module.
   - =s12q1= ("affected by [SHOCK] since January 2022") -> =Experienced=.
@@ -5428,8 +5430,8 @@ column is non-null on every row.
     =TRANSPORTATION=, shock code 5 is =Very high temperatures (&gt;40Â°C)= (an HTML entity and a
     double-encoded degree sign), and in the unserved =s12q6= the apostrophe of "DIDN'T" is three
     Latin-1 characters.
-- *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4), W1's
-  three rank columns, who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
+- *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4; served
+  as =Years= since 2026-12-11, and still evidence), W1's three rank columns, who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
   - *Not evidence: the "specify other shock" write-in* (=shock_other= W2-W5, =s15aq1b= W1), which no
     block reads, because it names the shock rather than following it up.  In W3, 6 rows of
     =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
@@ -5441,6 +5443,40 @@ column is non-null on every row.
   Nigeria), =Wave._input_hash= 240 of 2,280 (every Nigeria wave-table), =build_transforms_fingerprint=
   0 of 44, =framework_imports_fingerprint= 0 of 38 (base =6cd9162e2=).  A =.py= in a wave's or the
   country's =_/= is in every table's input hash, wherever the rule lives.
+
+* 2026-12-11 -- shocks: =Years= from the W1-W4 calendar-year grid (GH #1917)
+
+Ruling 2026-12-11 (maintainer, item 2, option (a), "the Albania 2012 precedent"), with the
+coordinator's detail: serve the calendar-year flag grid as one string, the flagged years in ascending
+order, joined with a comma; nothing where no year is flagged.
+
+- *The precedent, matched exactly.*  =Albania/2012/_/shocks.py= builds =Years= as
+  =','.join(str(y) ...)= over =M6D_2008..M6D_2012=, =pd.NA= when no year is flagged, =.astype('string')=;
+  Albania's =data_scheme.yml= declares =Years: str= and the API serves dtype =string= (cold, 1,532 rows,
+  values like ='2008,2011'=).  Nigeria's =Years= is the same: no space after the comma, ascending,
+  =string= dtype, NA where none is flagged.  The canonical =Years= declaration (optional =str=) was added
+  to =lsms_library/data_info.yml= with this change; neither country declared it there before.
+- *Which cells flag a year.*  W2 and W4 record 1 / 0, W3 ='X'= / =''=, and *W1 records a COUNT per
+  year* (0-8; 28 rows exceed 1): a year is flagged when its cell is above 0, or ='X'=.  The W1 counts are
+  not served anywhere (a coordinator call within the ruling, not put to the maintainer as an option); a
+  user who needs them reads =s15aq3a..e= of =sect15a_harvestw1= directly.  Any other cell (another string,
+  a negative or fractional number) raises =NigeriaShocksError=; none occurs.
+- *Membership is unchanged.*  The grid stays membership evidence, so a recorded 0 that flags no year
+  still makes a row followed up.  The served rows are exactly the 23,851 of before.
+- *Measured cold* (base =9eccf3c16= and head, each from a =git archive= in its own empty root): every
+  row and every base column identical (values and dtypes); =Years= is the one new column.  Served rows
+  by the number of years =Years= lists (0 = NA), reproducing the grid census of the 2026-12-10 entry:
+
+  | wave        | NA     | 1     | 2     | 3   | 4  | 5   |
+  |-------------+--------+-------+-------+-----+----+-----|
+  | W1 2011Q1   | 78     | 1,467 | 461   | 166 | 68 | 188 |
+  | W2 2013Q1   | 242    | 2,182 | 402   | 110 | 20 | 36  |
+  | W3 2016Q1   | 1      | 1,543 | 503   | 276 |    |     |
+  | W4 2019Q1   | 0      | 2,755 | 1,036 | 79  |    |     |
+  | W5 2024Q1   | 12,238 |       |       |     |    |     |
+
+  W5 asks one year, the most recent occurrence (=Year=), not a grid, so its =Years= is NA.  Do not read
+  W1-W3's =Years= against W4's: the recall windows differ (five years W1-W3, "since 2017" W4).
 
 * 2026-11-13 -- PH community prices aligned with PP: W3 Kg / l, blank units (GH #587)
 
