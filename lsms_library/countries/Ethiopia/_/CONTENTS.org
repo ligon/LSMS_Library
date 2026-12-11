@@ -3335,13 +3335,14 @@ onto the sanctioned path instead (=data_scheme.yml= + each wave's
   *W1-W3 only*, and NOT filled to 0.
   W4 and W5 do not supply this episode count.
   The [[https://microdata.worldbank.org/catalog/2053/download/40394#page=27][W1 household form]] puts both count questions to the right of the top-three severity gate, so an unranked row's blank is not a zero count or a No on the earlier screen.
-  Only the 12-month count (Q5), not the five-year count (Q6), is served.
+  Only the 12-month count (Q5), not the longer-recall count (Q6), is served.
+  Q6's window differs by wave: "During the last 5 years" in the W1 and W2 releases' variable label for =hh_s8q06=, "During the last 2 years" in W3's (read from the held files, GH #1917 review, 2026-12-11).
 
   The archived =ETH_2021_ESPS-W5_v03_M= file dictionary (MD5 =6c2695681776091fbf8480fefba90e8f=, PDF p. 38) lists the 12-month Yes/No screen =s9q01= and severity rank =s9q02= alongside the effects and coping fields in =sect9_hh_w5.dta=.
   It lists no episode count or last-occurrence date.
   The [[https://microdata.worldbank.org/catalog/6161/download/78631#page=43][W5 enumerator manual]] limits effects and coping to ranked shocks.
   This identifies W5 fields and the instructed routing without verifying the executed skip, the joint native answers or W4's field inventory.
-  The W5 producer still reads effects and coping, not the screen or rank.
+  Until GH #1917 (2026-12-10) the W5 producer read effects and coping, not the screen or rank; every wave now reads both (see "shocks: every reported shock is a row" below).
 
   It is nevertheless declared *required* (=Occurrence: int=, 3,440 / 3,058
   / 5,520 values in W1/W2/W3 and 0 in W4/W5).  =optional: true= would have
@@ -5348,3 +5349,110 @@ The production binding already uses =s11q01b=; this corrects only the driver's i
 
 This closes the listed held export-card field identities, not the earlier W1/W2 grams, blank components or W1 Birr Decimal questions (GH #1570).
 No factor direction, fielded routing, holder uniqueness, plot linkage, coverage, arithmetic, weights or production behavior follow from matching headers.
+
+* 2026-12-10 -- shocks: every reported shock is a row (GH #1917)
+
+Ruling 2026-12-10 (A2 (a) and A3 of the ISA sweep addendum): serve every
+experienced shock, with =Experienced= and =Rank= (the GH #1834 representation
+Tanzania and Malawi already serve), under ONE membership rule -- a row is served
+when the occurrence answer is Yes, or when any follow-up asked only of
+experienced shocks is recorded, whatever the occurrence answer says.
+
+*The idiosyncrasy.*  Every ESS wave asks a 12-month Yes/No screen of each listed
+shock (W1-W3 =hh_s8q01=, W4-W5 =s9q01=), ranks up to three of those reported
+(=hh_s8q02= / =s9q02=), and asks the effects (Q3), coping (Q4) and, in W1-W3,
+two episode counts (Q5 =hh_s8q05=, the last 12 months; Q6 =hh_s8q06=, the last
+5 years in the W1 and W2 releases' variable labels and the last 2 years in
+W3's) only of the RANKED ones -- the gate recorded under "shocks: one builder" above from
+the W1 household form and the W5 enumerator manual (this entry did not re-read
+either document; the held files bear it out: effects and coping without a rank
+are rare, table below).  The five YAML blocks read the follow-ups and
+never the screen, so an unranked Yes reached the finalizer with every column
+NA and =dropna(how='all')= deleted it.  The rank labels are TEXT in W4-W5
+(="1. 1st Severe"=, ="2. 2nd Severe"=, ="3. 3rd Severe"=, as the archived W5 v03
+codebook prints them; W4's held export spells them the same) and
+="Most Severe"= / ="Second Most Severe"= / ="Third Most Severe"= in W1-W3; the
+screen is ="Yes"= / ="No"= in W1-W3 and ="1. YES"= / ="2. NO"= in W4-W5.
+
+*What changed.*  Each wave's =data_info.yml= reads the screen as =Experienced=
+and the rank as =Rank=; =_/ethiopia_shocks.py= (bound as the =shocks= hook in
+the new =_/mapping.py=, the Tanzania/Malawi layout) decodes both label families
+(numeric ranks 1-3 accepted too), raises on any other label, and keeps a row
+when the screen is Yes, or a rank, or any other column the wave reads is
+recorded.  "Any other column" is exactly the set the all-null drop already
+served, so every row served before is kept with its values.  Every row to
+serve, served before or added, must carry a complete =(i, Shock)= key that no
+other row of the release holds (a bare No included); otherwise the build
+raises =EthiopiaShocksError=, naming and counting the keys, and the read
+serves nothing.  A blank or repeated key means the identifier is broken, and a
+smaller table must not stand in for that (an =Exception= subclass, so no
+fallback that retries a failed build catches it; held releases: none).  Where
+the wave builds in a parallel worker (=LSMS_BUILD_WORKERS= above 1, or unset,
+on a multi-wave read) the class does not pickle back, so the caller gets
+=errors.WaveWorkerError= whose message begins =EthiopiaShocksError:= --
+measured, and still no country table is written.  A broken key on a row that
+is NOT served (a bare No, an unanswered row) is deliberately not refused.  This
+replaced a first version that dropped such a row with a build-time warning,
+which a warm read then served silently (review, 2026-12-11).  The W1-W3 =Occurrence= count is
+unchanged (the recall-scoped count is not ruled).  *No wave records the
+shock's date* (the five held files carry no date, month or year field), so
+there is no =Year= / =Month= and no calendar conversion.
+
+*Native reconciliation*, on the held files (=sect8_hh_w1/w2/w3.dta=,
+=sect9_hh_w4/w5.dta=), against cold builds in two empty data roots (base
+=6cd9162e2=, this branch):
+
+| wave    |   Yes | Yes, no follow-up | Yes, rank only | No + follow-up | unanswered + follow-up | ranked | served before | after | added |
+|---------+-------+-------------------+----------------+----------------+------------------------+--------+---------------+-------+-------|
+| 2011-12 | 3,630 |                59 |             19 |              1 |               0 (of 0) |  3,571 |         3,553 | 3,631 |    78 |
+| 2013-14 | 3,153 |                24 |              4 |              4 |              0 (of 90) |  3,083 |         3,128 | 3,157 |    29 |
+| 2015-16 | 5,676 |               135 |              0 |              0 |               0 (of 0) |  5,510 |         5,541 | 5,676 |   135 |
+| 2018-19 | 4,035 |               299 |              0 |              0 |               0 (of 0) |  3,736 |         3,736 | 4,035 |   299 |
+| 2021-22 | 6,593 |               770 |              0 |              0 |               0 (of 0) |  5,823 |         5,823 | 6,593 |   770 |
+| total   | 23,087 |            1,287 |             23 |              5 |                      0 | 21,723 |        21,781 | 23,092 | 1,311 |
+
+1,310 of the 1,311 added rows are Yes -- the triage estimate exactly.  The
+other is W2 household =130101088801304095=, "Loss of Non-farm Jobs", answered
+No and ranked Second Most Severe with nothing else recorded (=Experienced=
+False, =Rank= 2).  =Experienced= is False on 5 served rows (W1 1, W2 4), all of
+them No answers that carry a rank or another follow-up; four were served
+before.  W2's 90 unanswered screens carry no follow-up, so none is a row.  The
+release breaks the routing in both directions and is served as recorded:
+follow-ups without a rank on 1 (W1) / 50 (W2, 48 of them Yes) / 31 (W3) rows,
+a rank with no other follow-up on the 24 rows above.  W5's "6,593 Yes and 5,823
+valid ranks" (the published margins) are the held file's counts.
+
+Key check, over every row of the five files: each has a complete =(i, Shock)=
+key after =format_id=, and no key repeats -- each file is a full household by
+shock-type grid (3,969 x 18, 5,262 x 19, 4,954 x 20, 6,770 x 20, 4,959 x 19) --
+so no added row can collide with a kept one; the served frame's index is unique after =id_walk= and
+=grain_reports()= files nothing for =shocks= on either side.  Base rows are
+frame-equal on the base columns (values and dtypes) in the all-wave cold read,
+each single-wave read and a fresh-process warm read; the added rows have every
+base column NA, =HowCopedSet= and =Occurrence= included (the coping read path
+gives them no filler).  =food_coping= is frame-equal (111,080 rows).
+
+*Not served, and why (a question, not a decision).*  Three held rows answer No
+and carry ONLY the five-year count Q6 (=hh_s8q06=), which the table does not
+read: W1 household =12010100401074= ("Involuntary Loss of House/Farm" and
+"Local Unrest/Violence", Q6 = 2 each) and W2 =071006088802401118= ("Great
+Loss/Death of Livestock", Q6 = 1).  Q6 is asked only of ranked shocks, so on a
+literal reading of "any follow-up" they would be rows; but the five-year count
+is the unruled recall-scoped count, and a row served for an answer the table
+does not carry would show nothing but =Experienced= False.  They are left out,
+pinned by =tests/test_gh1917_ethiopia_shocks_occurrence.py=.
+
+*Found while doing this, not fixed here.*  In =sect9_hh_w5.dta= the weight
+=pw_w5= is NA on exactly the 88,398 UNRANKED rows, row for row, so only 3,105 of
+the file's 4,959 households carry it there; W4's =pw_w4= is complete.  No table
+reads the weight from this file (=sample()= is the weight source).  The three
+2021-22 =Shock= labels still served with their numeric prefixes (item 2 of
+"Two things found while doing this", above) are unchanged, and added rows of
+those types carry the same labels.
+
+*Cache cost*, measured over all 38 countries (base =6cd9162e2= vs this
+branch): =Country._table_cache_hash= 24 of 547 (Ethiopia 24 of 24),
+=Wave._input_hash= 120 of 2,280 (Ethiopia 120 of 120; 30 are =None= on both
+sides), =framework_imports_fingerprint= 1 of 38 (Ethiopia), and
+=build_transforms_fingerprint= 0 of 44.  One Ethiopia re-warm; nothing else
+moves.

@@ -56,8 +56,9 @@ Data Scheme:
     # script-only until #875 and so never reached the API.
     AffectedFoodStock: bool
     # hh_s8q05, "how many times in the last 12 months".  W1-W3 ONLY: the W4/W5
-    # instrument has no occurrence variable at all (sect9_hh_w4/w5 ship
-    # s9q01..s9q04_3 and nothing else in that battery).
+    # instrument has no occurrence COUNT (sect9_hh_w4/w5 ship s9q01..s9q04_3
+    # and nothing else in that battery; s9q01 is the Yes/No screen, served as
+    # Experienced since GH #1917).
     #
     # DECLARED REQUIRED ON PURPOSE.  `optional: true` is COUNTRY-grain while
     # this absence is WAVE-grain, and CLAUDE.md's null-read-audit section
@@ -72,6 +73,16 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1917 (ruling 2026-12-10, A2 (a) / A3): one row per shock the
+    # household reported on the 12-month screen (hh_s8q01 / s9q01), ranked or
+    # not, plus the rows answered No yet ranked or followed up (Experienced
+    # False: W1 1, W2 4).  Effects, coping and the W1-W3 count are asked only of
+    # the up-to-three ranked shocks, so they are NA on unranked rows; Rank is
+    # hh_s8q02 / s9q02 (1 = most severe).  The rule is _/ethiopia_shocks.py,
+    # bound as the `shocks` hook in _/mapping.py.  No wave records the shock's
+    # date, so there is no Year or Month.
+    Experienced: bool
+    Rank: int
 
   household_roster:
     index: (t, i, pid)
