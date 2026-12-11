@@ -77,8 +77,9 @@ and cited; nothing generates it, and nothing computes it at warn time.  See
 What the SERVED ``strata`` column holds (GH #1577)
 -------------------------------------------------
 @ligon, 2026-11-12: "Registry + sampling.yml tag".  ``sample().strata`` pools a
-survey's stratum code, a survey's stratum label, a library construction and
-nothing, under one name.  A wave's ``served_strata`` block records which, so
+survey's stratum code, a survey's stratum label, a survey's stratum code
+decoded through a library lookup, a library construction and nothing, under
+one name.  A wave's ``served_strata`` block records which, so
 code can ask (:attr:`SamplingRecord.strata_holds`).  It describes the column
 the library SERVES, so it is not a design field: the design's stratification
 is ``stratification``, which travels with the design triple.  Like ``panel``,
@@ -307,9 +308,10 @@ _MEASUREMENT_FIELDS_UNUSED: dict[str, str] = {
 # documents name, label or describe as the sampling stratum.  A recorded
 # region, district or province served as `strata` is none of these values
 # (it is a recorded variable, but nothing says it is the stratum), and such a
-# wave stays unrecorded until that case is ruled on.  So does a native code
-# the library DECODES through a lookup of its own (Burkina Faso 2014, GH
-# #1573): neither "the file's label" nor "a code".
+# wave stays unrecorded until that case is ruled on.  A native code the
+# library DECODES through a lookup of its own is neither "the file's label"
+# nor "a code", and it is not a construction either: it was left unrecorded
+# until ruling R21 (a) (@ligon, 2026-12-11) added `decoded-code` for it.
 
 #: ``served_strata.holds``.  Each value was added with the first shipped
 #: record that uses it, named here (GH #1134 rule); the freeze test pins both
@@ -331,6 +333,18 @@ STRATA_HOLDS: frozenset[str] = frozenset({
     # First record: Mali 2018-19, region x milieu from the cover's labels
     # (`Mali::sample::region-milieu-stratum`, GH #812).
     "constructed",
+    # The wave's stratum variable, recorded as a code the file does not
+    # label, served as the label a lookup in the library assigns to each
+    # code.  A decode, not a construction: one label per recorded code,
+    # invertible, and no other variable enters the label (where some
+    # households' code is read from a second file first, the record's note
+    # says so).  So `variable` names the recorded code and `derivation` is
+    # refused; the lookup is named in `locator`.  Not in NATIVE_STRATA, because the served label is
+    # not the file's.  Ruling R21 (a), @ligon 2026-12-11 (GH #1577).  First
+    # record: Burkina Faso 2014, `strate` of emc2014_welfare.dta (variable
+    # label `group(region milieu)`, no value labels), decoded by
+    # `2014/_/mapping.py` `_EMC_2014_STRATA_LABELS` (GH #1573).
+    "decoded-code",
     # No stratum is served: no row of the wave has a non-NA `strata`.
     # Whether a frame of that wave ALONE carries a `strata` column (all NA)
     # or none at all depends on cache state, identically on base -- Mali
@@ -972,6 +986,8 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
       absence was read.
     * A native value names the source ``variable`` it serves and carries no
       ``derivation``: a recorded value is not a construction.
+    * ``decoded-code`` does the same: ``variable`` names the recorded code the
+      lookup decodes, and a decode is not a construction (ruling R21 (a)).
     * ``constructed`` names its ``derivation`` and carries no ``variable``:
       the construction, its raw variables and its evidence stay in the
       registry entry, and restating them here would be a second copy to
@@ -1025,6 +1041,17 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
             raise ValueError(
                 f"{where}: {name}.holds={holds!r} is a recorded value, so it "
                 "has no derivation; a construction is `holds: constructed`.")
+    elif holds == "decoded-code":
+        if variable is None:
+            raise ValueError(
+                f"{where}: {name}.holds='decoded-code' decodes a recorded "
+                "code; name that code's variable in `variable`, and the "
+                "lookup in `locator`.")
+        if key is not None:
+            raise ValueError(
+                f"{where}: {name}.holds='decoded-code' is a decode of one "
+                "recorded variable, not a construction, so it has no "
+                "derivation; a construction is `holds: constructed`.")
     elif holds == "constructed":
         if key is None:
             raise ValueError(

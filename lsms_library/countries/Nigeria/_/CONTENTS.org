@@ -1495,6 +1495,35 @@ This includes the W2 PP agriculture-only cover households and the two W3 PH rost
 Each W5 cover instead supplies unlabelled codes, to which the library applies =_W5_STRATA=.
 Keep those two lookup visits untagged under the existing native-record vocabulary. None of these observations establishes cross-visit design strata.
 
+*2026-12-11 -- the two W5 visits are tagged =decoded-code= (GH #1577, ruling R21 (a)).*
+This supersedes "Keep those two lookup visits untagged" just above.  Ruling R21 (a)
+(@ligon, 2026-12-11) added =holds: decoded-code= to =sampling.py= for a recorded code the
+library decodes through a lookup of its own, and =_/sampling.yml= now tags 2023Q3 and
+2024Q1 with it (=variable= the visit's own cover =strata=; locator =_W5_STRATA=).  The
+lookup had no recorded provenance; it is measured now, on the held release at
+=8d397da40= (pool runs =fws-strata-evidence-1=, =fws-ng-strata-movers-1=, independent
+code):
+
+- Both W5 covers' =strata= is =int8= with variable label =Original Strata (Zone)= and
+  *no value labels*; codes 1-6, 830-871 households each (PP, 5,067) and 771-822 (PH,
+  4,771).
+- *The code is the household's ORIGINAL stratum zone, not its current zone* (new
+  idiosyncrasy).  It equals the W4 cover's =strata= for every W5 household with a W4
+  =hhid= (PP 5,067 of 5,067, PH 4,758 of 4,771), and W4 labels code k
+  =k. North Central= ... =k. South West=, the six names =_W5_STRATA= serves.  Against
+  the W5 cover's own =zone= (labelled the same way) it differs for 58 PP and 54 PH
+  households, and every one of them has =ea= 0, the source sentinel described under
+  "Labelled same-location PH answers" above (=hh_moved= reads =2. NO, IN ORIGINAL
+  DWELLING= for 31 PP and 47 PH of them, so =ea= 0 is not proof of a move here
+  either).  So =strata= and =Region= (=zone=) are not interchangeable for those
+  households.
+- Served =sample()= counts per label equal the cover's counts per code for all six
+  codes on both visits (5,067 and 4,771 rows, every household on its own cover; no
+  household reaches =strata= through the roster locator).
+
+Not established: that =strata= is a design stratum in the BID's sense.  The tag
+records what is served (a decoded code), not the design.
+
 ** Weight variables
 
 | Wave    | Cross-sectional (=weight=) | Panel (=panel_weight=)     | Notes                                           |

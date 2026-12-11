@@ -4654,3 +4654,41 @@ the source file, served or not (measured over every column; such rows carry only
 the passage and the section respondent's id).
 
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- 2014 =strata= is recorded as =decoded-code= (GH #1577, ruling R21 (a))
+
+This supersedes "*2014 is not recorded, deliberately*" in the 2026-11-13 entry on
+=_/sampling.yml= above (that entry's "None of the four =holds= values" names three; the
+fourth, =absent=, never applied).  Ruling R21 (a) (@ligon, 2026-12-11) added
+=holds: decoded-code= to =sampling.py= for a recorded code the library decodes through
+a lookup of its own, and 2014 is that value's first record: =variable= is
+=strate (emc2014_welfare.dta)=, and the locator names =2014/_/mapping.py=
+=_EMC_2014_STRATA_LABELS=.  No derivation is registered: a decode of one variable is
+not a construction, so the 0-hash placement of the GH #1573 lookup is unchanged.
+
+Measured 2026-12-11 on the held release at =8d397da40= (pool run =fws-strata-evidence-1=,
+independent code that reads the lookup only at the end, by =ast=):
+
+- =emc2014_welfare.dta= =strate=: =int8=, variable label =group(region milieu)=, *no
+  value labels* (the file labels =region=, =milieu=, =province= and eight =h*= variables,
+  not =strate=).  26 codes occupied, 229 to 596 households each, 10,411 households.
+- Code -> (=region=, =milieu=) label is a function, and so is its inverse: 26 codes,
+  26 cells.  Through the households, the served label <-> the file's own (region,
+  milieu) cell is a 26 <-> 26 bijection, and the pairs are exactly
+  (=_EMC_2014_STRATA_LABELS[k]=, cell of k) for every k.  The served regions are this
+  country's Preferred spellings (=Cascades=, =Centre-Sud=, =Plateau-Central=) where the
+  welfare file writes =Cascade=, =Centre sud=, =Plateau central=.
+- *New idiosyncrasy.* The p1 food file's =strate= is the SAME code space, and it does
+  carry value labels: =1 HB_U=, =2 HB_R=, =3 BM_U=, =4 BM_R=, ... =26 CS_R= (region
+  abbreviation, =U= / =R= for milieu; variable label =Strate=).  On the 10,411
+  households both files hold, food code k pairs with welfare number k for all 26, so
+  the "=BM_R= code" of the GH #1464 entry is that file's label for number 4.  Those
+  labels are a second, native statement of the lookup's meaning: each abbreviation
+  matches the lookup's label for the same number.
+- The 389 households only the food file holds (GH #1464) carry a code from that file,
+  translated through the one-to-one pairing and then decoded: all 389 are served, and
+  their (served, cell) pairs are among the welfare file's 26.  For them the served
+  label is two steps from the recorded value; the record's note says so.
+- =sample(waves=['2014'])=: 10,800 rows, 26 distinct labels, none missing, no cluster
+  =v= with two labels.  No code is outside the lookup, so none is served as a bare
+  number.
