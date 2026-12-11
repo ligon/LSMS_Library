@@ -1,6 +1,7 @@
 # Formatting Functions for Mali 2017-18
 from pathlib import Path as _Path
 
+import numpy as _np
 import pandas as pd
 from lsms_library.local_tools import format_id, get_formatting_functions as _get_formatting_functions
 
@@ -21,3 +22,404 @@ def i(value):
 
 def strata(value):
     return format_id(value)
+
+
+# ---------------------------------------------------------------------------
+# GH #1482 (Mali half), ruling @ligon 2026-12-11 "A6 c": the Tonne-coded
+# Q7D.26 fertilizer rows of plot_inputs
+# ---------------------------------------------------------------------------
+#
+# Q7D.26 (eaci17_s07dp2.dta, s7dq26{a,b,c,d}{1,2}) records the quantity of
+# urea, DAP, NPK and other inorganic fertilizer used on a parcel, with unit
+# card 1 Kilogramme / 2 Tonne / 3 Sac / 4 Autre.  86 positive answers are
+# coded Tonne, and they are not uniformly tonnes: read as recorded they are
+# 3,127 t of the wave's 3,258 t of kg-convertible fertilizer.  The ruling
+# applies to those rows only, in this order:
+#
+# 1. RECONCILE (TONNE_REUNITED_KEY).  The household's own section 7B asks the
+#    quantity of each input type it used (7B.03, s7bq03a/b) and bought (7B.09,
+#    s7bq09a/b).  Where the household's Q7D.26 sum for the product, read in the
+#    7B anchor's unit, equals that anchor EXACTLY, the Tonne-coded rows of the
+#    household x product are served in the anchor's unit.  The value is
+#    unchanged.  22 rows: 13 Sac, 9 Kg.
+# 2. WITHHOLD (TONNE_WITHHELD_KEY).  A remaining Tonne-coded row whose dose
+#    read as tonnes, Quantity x 1000 / parcel ha, exceeds the 99th percentile
+#    of the same wave's Kilogramme-coded rows' dose on their own parcels is
+#    served with Quantity NA.  48 rows.
+# 3. The rest (16 rows) are served as recorded, Tonne.
+#
+# Both rules run on the FINALISED frame, after plot_inputs_finalize's
+# duplicate collapse: a Quantity withheld before it would leave a row with no
+# content, which the finalizer drops.  Mali/_/CONTENTS.org, "2026-12-11 --
+# plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)".
+TONNE_REUNITED_KEY = 'Mali::plot_inputs::tonne-code-reunited'
+TONNE_WITHHELD_KEY = 'Mali::plot_inputs::tonne-code-withheld'
+_TONNE_WAVE = '2017-18'
+#: mali.CROP_NA; the wave script asserts the two agree.
+_CROP_NA = '(not crop-specific)'
+#: The Q7D.26 quantity / unit pair of each inorganic slot, keyed by the
+#: harmonize_input Code the wave script gives the slot.
+_Q7D26 = {'urea': ('s7dq26a1', 's7dq26a2'), 'dap': ('s7dq26b1', 's7dq26b2'),
+          'npk': ('s7dq26c1', 's7dq26c2'), 'other_inorganic': ('s7dq26d1', 's7dq26d2')}
+_Q7D26_COLUMNS = [c for pair in _Q7D26.values() for c in pair]
+#: The Q7D.26 card's own labels for the two units a reconciled row can take.
+_Q7D26_LABEL = {'kg': 'Kilogramme', 'sac': 'Sac'}
+_RECORD_KEY = ['grappe', 'exploitation', 's7dq01', 's7dq02']
+_HH_SLOT = ['grappe', 'exploitation', 'input']
+
+
+class _TonneCodeRuleError(Exception):
+    """The GH #1482 rule cannot be applied as ruled.
+
+    A selected Q7D.26 answer is not exactly one served row with its recorded
+    Tonne quantity, so changing that row would change another answer.
+    Subclasses ``Exception``: it must not read as a failed build (GH #1546).
+    """
+
+
+def _tonne_num(s):
+    if isinstance(s.dtype, pd.CategoricalDtype):
+        s = s.astype(object)
+    return pd.to_numeric(s, errors='coerce')
+
+
+def _tonne_lab(s):
+    return s.astype('string').str.strip().fillna('')
+
+
+def _q7d26_unit(labels):
+    """The Q7D.26 unit card: 'kg' / 't' / 'sac' / 'autre', else 'none'."""
+    t = _tonne_lab(labels)
+    return pd.Series(_np.select(
+        [t.str.startswith('Kilo'), t.str.startswith('Tonne'),
+         t.str.startswith('Sac'), t.str.startswith('Autre')],
+        ['kg', 't', 'sac', 'autre'], default='none'), index=t.index)
+
+
+def _s7b_unit(labels):
+    """The 7B unit card: 'g' / 'kg' / 't' / 'sac', '' if blank, else 'other'."""
+    t = _tonne_lab(labels)
+    return pd.Series(_np.select(
+        [t.str.startswith('Gramme'), t.str.startswith('Kilo'), t.str.startswith('Tonne'),
+         t.str.startswith('Sac'), t.eq('')],
+        ['g', 'kg', 't', 'sac', ''], default='other'), index=t.index)
+
+
+def _s7b_slot(labels):
+    """The Q7D.26 slot a 7B input type is reported under, '' for none.
+
+    NPK takes the two Complexes as well as NPK 15/15/15: Q7D.26 has an NPK slot
+    and no Complexe slot, and 314 of the 675 households with a plot NPK amount
+    bought a Complexe (Mali/_/CONTENTS.org, "the NPK slot", GH #1445).  Other
+    inorganic takes PNT, KCL, Nieleni and "Autres engrais inorganiques".
+    """
+    t = _tonne_lab(labels)
+    has = lambda s: t.str.contains(s, regex=False)
+    return pd.Series(_np.select(
+        [has('Urée'), has('DAP'), has('NPK') | has('céréale') | has('coton'),
+         has('PNT') | has('KCL') | has('Nieleni') | t.str.startswith('Autres engrais inorganiques')],
+        ['urea', 'dap', 'npk', 'other_inorganic'], default=''), index=t.index)
+
+
+def _q7d26_records(s7d):
+    """One row per s7d record and inorganic slot (slot-major, file order).
+
+    ``q`` is the released quantity (the EACI missing codes are NOT masked
+    here: the identity test and the dose reference read the file as
+    released), ``unit`` the Q7D.26 card code, ``row`` the s7d row label.
+    """
+    key = {c: _tonne_num(s7d[c]).astype('Int64') for c in _RECORD_KEY}
+    out = []
+    for code, (qc, uc) in _Q7D26.items():
+        out.append(pd.DataFrame({
+            'row': s7d.index.to_numpy(), **{c: v.array for c, v in key.items()},
+            'input': code, 'q': _tonne_num(s7d[qc]).astype(float).to_numpy(),
+            'unit': _q7d26_unit(s7d[uc]).to_numpy()}))
+    return pd.concat(out, ignore_index=True)
+
+
+def _s7b_anchors(s7b):
+    """The 7B anchors per household x Q7D.26 slot.
+
+    ``used_q`` / ``bought_q``: the sum of s7bq03a / s7bq09a over the slot's
+    input types where positive; ``used_units`` / ``bought_units``: the sorted
+    distinct 7B unit codes of those answers, comma-joined.  Neither the use
+    (s7bq02) nor the purchase (s7bq08) answer gates them.
+    """
+    d = pd.DataFrame({c: _tonne_num(s7b[c]).astype('Int64') for c in ('grappe', 'exploitation')})
+    d['input'] = _s7b_slot(s7b['s7bq01'])
+    d['q3'] = _tonne_num(s7b['s7bq03a']).astype(float)
+    d['u3'] = _s7b_unit(s7b['s7bq03b'])
+    d['q9'] = _tonne_num(s7b['s7bq09a']).astype(float)
+    d['u9'] = _s7b_unit(s7b['s7bq09b'])
+    d = d[d['input'] != '']
+    units = lambda s: ','.join(sorted(set(s)))
+    used = (d[d['q3'] > 0].groupby(_HH_SLOT)
+            .agg(used_q=('q3', 'sum'), used_units=('u3', units)))
+    bought = (d[d['q9'] > 0].groupby(_HH_SLOT)
+              .agg(bought_q=('q9', 'sum'), bought_units=('u9', units)))
+    return used.join(bought, how='outer')
+
+
+def _q7d26_sums(records):
+    """The household's positive Q7D.26 answers per slot, summed by unit card."""
+    pos = records[records['q'] > 0]
+    sums = (pos[pos['unit'].isin(['kg', 'sac', 't'])]
+            .pivot_table(index=_HH_SLOT, columns='unit', values='q', aggfunc='sum'))
+    sums = sums.reindex(columns=['kg', 'sac', 't']).fillna(0.0)
+    return sums.rename(columns={'kg': 'kg_sum', 'sac': 'sac_sum', 't': 't_sum'})
+
+
+def _exact_identity(sums, q, units):
+    """The anchor unit ('kg' / 'sac' / 't') whose exact identity holds, else NA."""
+    single = units.isin(['kg', 'sac', 't']) & (q > 0)
+    same = lambda a, b: _np.isclose(a, b, rtol=0, atol=1e-6)
+    kg, sac, t = sums['kg_sum'], sums['sac_sum'], sums['t_sum']
+    hit = pd.Series(pd.NA, index=sums.index, dtype='string')
+    hit[single & units.eq('sac') & kg.eq(0) & same(t + sac, q)] = 'sac'
+    hit[single & units.eq('kg') & sac.eq(0) & same(t + kg, q)] = 'kg'
+    hit[single & units.eq('t') & kg.eq(0) & sac.eq(0) & same(t, q)] = 't'
+    return hit
+
+
+def derive_tonne_code_reunited(records, anchors):
+    """``Mali::plot_inputs::tonne-code-reunited``: the exact-identity test.
+
+    ``records`` is :func:`_q7d26_records`' frame, ``anchors``
+    :func:`_s7b_anchors`'.  Returns, aligned to ``records``, the 7B anchor unit
+    ('kg', 'sac' or 't') of every positive Tonne-coded answer whose household x
+    product passes, NA elsewhere.  A household x product passes when its
+    Q7D.26 answers -- Tonne-coded ones read in the anchor's unit -- sum EXACTLY
+    to its 7B.03 used quantity or 7B.09 bought quantity, in that answer's one
+    unit: a Sac anchor needs no Kg answer and Tonne + Sac = the anchor; a Kg
+    anchor needs no Sac answer and Tonne + Kg = the anchor; a Tonne anchor
+    needs neither and Tonne = the anchor.  Used and bought may each pass or
+    not; where both pass in different units the test fails (no row here).
+    The served value is unchanged; only the unit is the anchor's.  A 't'
+    result confirms the record (no row in this release).
+    """
+    sums = _q7d26_sums(records)
+    g = sums.join(anchors, how='left')
+    used = _exact_identity(g, g['used_q'], g['used_units'])
+    bought = _exact_identity(g, g['bought_q'], g['bought_units'])
+    agree = used.isna() | bought.isna() | used.eq(bought).fillna(False)
+    passed = used.fillna(bought).where(agree)
+    at = pd.MultiIndex.from_frame(records[_HH_SLOT])
+    out = pd.Series(passed.reindex(at).to_numpy(), index=records.index, dtype='string')
+    tonne = records['unit'].eq('t') & (records['q'] > 0)
+    return out.where(tonne)
+
+
+def _parcel_area(s7c1, s11b):
+    """Parcel area in hectares per (grappe, exploitation, s7dq01, s7dq02).
+
+    The 2017-18 passage-2 parcel roster s07c1p2: the GPS measure s7c1q07 where
+    positive, else the farmer's estimate s7c1q11a in its unit s7c1q11b
+    (Hectare x 1, Metre carre x 1e-4); a parcel s07c1p2 does not measure falls
+    back to the passage-1 roster s11bp1 (s11bq07, s11bq11a/b) the same way.
+    The first answer per parcel is kept.  ``area_source`` is 'gps' or 'farmer',
+    ``area_file`` the roster.
+    """
+    def one(d, field, parcel, gps, est, est_unit, name):
+        a = pd.DataFrame({'grappe': _tonne_num(d['grappe']).astype('Int64'),
+                          'exploitation': _tonne_num(d['exploitation']).astype('Int64'),
+                          's7dq01': _tonne_num(d[field]).astype('Int64'),
+                          's7dq02': _tonne_num(d[parcel]).astype('Int64')})
+        g = _tonne_num(d[gps]).astype(float)
+        g = g.where(g > 0)
+        u = _tonne_lab(d[est_unit])
+        f = _tonne_num(d[est]).astype(float) * _np.where(
+            u.str.startswith('Hect'), 1.0, _np.where(u.str.startswith('M'), 1e-4, _np.nan))
+        f = f.where(f > 0)
+        a['area'] = g.fillna(f)
+        a['area_source'] = _np.where(g.notna(), 'gps', 'farmer')
+        a['area_file'] = name
+        return a[a['area'].notna()].drop_duplicates(_RECORD_KEY)
+    return pd.concat([
+        one(s7c1, 's7c1q01', 's7c1q02', 's7c1q07', 's7c1q11a', 's7c1q11b', 'eaci17_s07c1p2'),
+        one(s11b, 's11bq01', 's11bq02', 's11bq07', 's11bq11a', 's11bq11b', 'eaci17_s11bp1'),
+    ], ignore_index=True).drop_duplicates(_RECORD_KEY).reset_index(drop=True)
+
+
+def _with_area(records, area):
+    out = records.merge(area, on=_RECORD_KEY, how='left', validate='many_to_one')
+    out.index = records.index
+    return out
+
+
+def _kg_dose_reference(records):
+    """The p99 of the wave's Kilogramme-coded answers' dose, kg/ha, and its n."""
+    kg = records[records['unit'].eq('kg') & (records['q'] > 0) & records['area'].notna()]
+    return float((kg['q'] / kg['area']).quantile(0.99)), int(len(kg))
+
+
+def derive_tonne_code_withheld(records, reunited):
+    """``Mali::plot_inputs::tonne-code-withheld``: the dose rule.
+
+    ``records`` is :func:`_q7d26_records`' frame with ``area`` (ha) joined,
+    ``reunited`` :func:`derive_tonne_code_reunited`'s result.  Returns, aligned
+    to ``records``, True on every positive Tonne-coded answer the exact
+    identity did not settle whose dose read as tonnes, ``q`` x 1000 / ``area``,
+    exceeds the 99th percentile of the dose of the same wave's positive
+    Kilogramme-coded answers on their own parcels (pandas' linear quantile,
+    pooled over the four products); and that reference in kg/ha.  A row with
+    no area has no dose and is not withheld (no row in this release).
+    """
+    threshold, _ = _kg_dose_reference(records)
+    dose = records['q'] * 1000.0 / records['area']
+    withheld = (records['unit'].eq('t') & (records['q'] > 0) & reunited.isna()
+                & (dose > threshold).fillna(False))
+    return withheld.astype(bool), threshold
+
+
+def _tonne_served_index(records, wave=_TONNE_WAVE):
+    """The served (t, i, plot_id, input, crop) key of each record."""
+    from lsms_library.local_tools import get_categorical_mapping as _get_categorical_mapping
+    here = _Path(__file__).resolve().parent
+    labels = _get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Code',
+        dirs=[str(here), str(here.parents[1] / '_')], **{'Preferred Label': 'Preferred Label'})
+    pairs = pd.MultiIndex.from_frame(records[['grappe', 'exploitation']])
+    ids = {pair: _eaci17_i(pd.Series(list(pair), dtype=object)) for pair in pairs.unique()}
+    plot = (records['s7dq01'].astype('string') + '_' + records['s7dq02'].astype('string'))
+    return pd.MultiIndex.from_arrays(
+        [[wave] * len(records), [ids[p] for p in pairs], plot.to_numpy(),
+         records['input'].map(labels).to_numpy(), [_CROP_NA] * len(records)],
+        names=['t', 'i', 'plot_id', 'input', 'crop'])
+
+
+def _apply_tonne_code_rules(df, s7d, s7b, s7c1, s11b, served_unit):
+    """Both rules on the finalised 2017-18 ``plot_inputs`` frame, stamped.
+
+    ``served_unit`` maps 'kg' / 'sac' to the label this table serves for the
+    Q7D.26 card's Kilogramme / Sac.  Every selected answer must be exactly one
+    served row with its recorded quantity and unit Tonne, or
+    :class:`_TonneCodeRuleError` is raised.
+    """
+    from lsms_library.derivations import union_keys as _union_keys
+    records = _with_area(_q7d26_records(s7d), _parcel_area(s7c1, s11b))
+    reunited = derive_tonne_code_reunited(records, _s7b_anchors(s7b))
+    withheld, _ = derive_tonne_code_withheld(records, reunited)
+    change = reunited.isin(['kg', 'sac']).fillna(False).astype(bool)
+    rows = change | withheld
+    if not rows.any():
+        return df
+    keys = _tonne_served_index(records)
+    shared = keys.duplicated(keep=False)
+    pos = df.index.get_indexer(keys[rows.to_numpy()])
+    if (shared[rows.to_numpy()].any() or (pos < 0).any()
+            or len(set(pos)) != len(pos)
+            or not _np.allclose(df['Quantity'].to_numpy(dtype=float, na_value=_np.nan)[pos],
+                                records.loc[rows, 'q'].to_numpy(), rtol=0, atol=0)
+            or not df['u'].iloc[pos].eq('Tonne').all()):
+        raise _TonneCodeRuleError(
+            f'{int(rows.sum())} Tonne-coded Q7D.26 answers under {TONNE_REUNITED_KEY} / '
+            f'{TONNE_WITHHELD_KEY} are not each one served Tonne row with the recorded '
+            f'quantity')
+    out = df.copy()
+    sel = pd.Series(pos, index=records.index[rows.to_numpy()])
+    deriv = (out['Derivation'].astype('string') if 'Derivation' in out.columns
+             else pd.Series(pd.NA, index=out.index, dtype='string'))
+    u = out['u'].astype('string')
+    quantity = out['Quantity'].copy()
+    for r, p in sel.items():
+        if change[r]:
+            u.iloc[p] = served_unit[reunited[r]]
+            deriv.iloc[p] = _union_keys((deriv.iloc[p], TONNE_REUNITED_KEY))
+        else:
+            quantity.iloc[p] = _np.nan
+            deriv.iloc[p] = _union_keys((deriv.iloc[p], TONNE_WITHHELD_KEY))
+    out['u'] = u.astype(df['u'].dtype)
+    out['Quantity'] = quantity
+    out['Derivation'] = deriv
+    return out
+
+
+def _tonne_raw(wave, name):
+    from lsms_library.local_tools import get_dataframe as _get_dataframe
+    from lsms_library.paths import countries_root as _countries_root
+    if wave != _TONNE_WAVE:
+        raise ValueError(f'the GH #1482 rule covers {_TONNE_WAVE} only, not {wave!r}')
+    return _get_dataframe(str(_countries_root() / 'Mali' / wave / 'Data' / name))
+
+
+def _tonne_inputs(wave):
+    s7d = _tonne_raw(wave, 'eaci17_s07dp2.dta')
+    s7b = _tonne_raw(wave, 'eaci17_s07bp2.dta')
+    s7c1 = _tonne_raw(wave, 'eaci17_s07c1p2.dta')
+    s11b = _tonne_raw(wave, 'eaci17_s11bp1.dta')
+    records = _with_area(_q7d26_records(s7d), _parcel_area(s7c1, s11b))
+    anchors = _s7b_anchors(s7b)
+    reunited = derive_tonne_code_reunited(records, anchors)
+    withheld, threshold = derive_tonne_code_withheld(records, reunited)
+    raw = s7d[_RECORD_KEY + _Q7D26_COLUMNS]
+    frame = raw.loc[records['row']].reset_index(drop=True)
+    frame.index = records.index
+    return records, anchors, reunited, withheld, threshold, frame, s7c1, s11b
+
+
+def inputs_tonne_code_reunited(wave=_TONNE_WAVE):
+    """The registry ``inputs`` callable: one row per reconciled answer.
+
+    Indexed as the served row is, ``(t, i, plot_id, input, crop)``.  Columns:
+    the s7d record's own key and all eight Q7D.26 answers under their own names
+    (the row's own pair is the ``input``'s); then the test's operands for the
+    household x product: its positive Q7D.26 answers summed by unit card
+    (``q7d26_kg_sum``, ``q7d26_sac_sum``, ``q7d26_tonne_sum``), and its 7B
+    anchors (``s7bq03a_sum`` / ``s7bq03b_units``, ``s7bq09a_sum`` /
+    ``s7bq09b_units``: s7bq03a / s7bq09a summed over the slot's input types,
+    and their distinct unit codes), and ``anchor_unit``, the unit served.
+    """
+    records, anchors, reunited, _, _, frame, _, _ = _tonne_inputs(wave)
+    rows = reunited.isin(['kg', 'sac']).fillna(False).astype(bool)
+    at = pd.MultiIndex.from_frame(records.loc[rows, _HH_SLOT])
+    sums = _q7d26_sums(records).reindex(at)
+    anc = anchors.reindex(at)
+    out = frame[rows].copy()
+    out['q7d26_kg_sum'] = sums['kg_sum'].to_numpy()
+    out['q7d26_sac_sum'] = sums['sac_sum'].to_numpy()
+    out['q7d26_tonne_sum'] = sums['t_sum'].to_numpy()
+    out['s7bq03a_sum'] = anc['used_q'].to_numpy()
+    out['s7bq03b_units'] = anc['used_units'].to_numpy()
+    out['s7bq09a_sum'] = anc['bought_q'].to_numpy()
+    out['s7bq09b_units'] = anc['bought_units'].to_numpy()
+    out['anchor_unit'] = reunited[rows].to_numpy()
+    out.index = _tonne_served_index(records[rows], wave)
+    return out
+
+
+def inputs_tonne_code_withheld(wave=_TONNE_WAVE):
+    """The registry ``inputs`` callable: one row per withheld answer.
+
+    Indexed as the served row is, ``(t, i, plot_id, input, crop)``.  Columns:
+    the s7d record's own key and all eight Q7D.26 answers under their own names
+    (the withheld quantity is the ``input``'s own pair, as released); the
+    parcel's area variables from both rosters under their own names
+    (s7c1q07, s7c1q11a, s7c1q11b; s11bq07, s11bq11a, s11bq11b; first record of
+    the parcel); ``area_ha``, ``area_source`` and ``area_file`` as the rule
+    reads them; ``dose_kg_per_ha``, the dose read as tonnes; and
+    ``threshold_kg_per_ha``, the wave's Kilogramme p99 it exceeds.
+    """
+    records, _, _, withheld, threshold, frame, s7c1, s11b = _tonne_inputs(wave)
+    out = frame[withheld].copy()
+    sub = records[withheld]
+    for d, cols, field, parcel in (
+            (s7c1, ['s7c1q07', 's7c1q11a', 's7c1q11b'], 's7c1q01', 's7c1q02'),
+            (s11b, ['s11bq07', 's11bq11a', 's11bq11b'], 's11bq01', 's11bq02')):
+        k = pd.DataFrame({'grappe': _tonne_num(d['grappe']).astype('Int64'),
+                          'exploitation': _tonne_num(d['exploitation']).astype('Int64'),
+                          's7dq01': _tonne_num(d[field]).astype('Int64'),
+                          's7dq02': _tonne_num(d[parcel]).astype('Int64')})
+        for c in cols:
+            k[c] = d[c].array
+        k = k.drop_duplicates(_RECORD_KEY)
+        got = sub[_RECORD_KEY].merge(k, on=_RECORD_KEY, how='left', validate='many_to_one')
+        for c in cols:
+            out[c] = got[c].to_numpy()
+    out['area_ha'] = sub['area'].to_numpy()
+    out['area_source'] = sub['area_source'].to_numpy()
+    out['area_file'] = sub['area_file'].to_numpy()
+    out['dose_kg_per_ha'] = (sub['q'] * 1000.0 / sub['area']).to_numpy()
+    out['threshold_kg_per_ha'] = threshold
+    out.index = _tonne_served_index(sub, wave)
+    return out
