@@ -5399,10 +5399,17 @@ column is non-null on every row.
     bare 1, 2 or 3 (the value labels define those codes, so a bare one means the labels were not
     applied).  The unlabelled codes arrive as bare numbers (=7.0= x5, =9.0= x2, =4.0=, =6.0=) and make
     the row NA.
-  - *Decode, not a derivation* (CLAUDE.md "Derived Values"): the served value is the recorded label of
-    every non-empty cell of its row, unaltered, and is served only where those cells agree; nothing is
-    chosen between conflicting answers or computed, so no registry key.  Withholding a value (NA) where
-    they disagree constructs nothing either, as Uganda 2018-19's recorded year 1 served NA does not.
+  - *The served value is a decode; the withholding is a registered derivation*
+    (=Nigeria::shocks::w1-rank-withheld=, =_/derivations.yml=; coordinator call 2026-12-11, superseding
+    this lane's first reading that withholding constructs nothing).  A served rank is the recorded label
+    of every non-empty cell of its row, unaltered, so it carries no key.  But without a key the 236 rows
+    whose recorded answer is withheld (227 disagree, 9 unlabelled) read exactly as the 217 the household
+    did not rank: both are =Rank= NA.  CLAUDE.md "Derived Values" fits a branch selection and a
+    withholding alike, and the registry has precedents (=Togo::food_acquired::s07bq03a-floored-count-withheld=,
+    =Mali::food_acquired::rice-ration-block-withheld=).  So the 236 carry the key in =Derivation=; the
+    1,975 served and the 217 unranked carry none.  The hook stamps it after the row selection (the table
+    has no collapse), and =Country('Nigeria').derivation_inputs('Nigeria::shocks::w1-rank-withheld')=
+    returns the 236 rows' =s15aq4a/b/c= at =(t, i, Shock)=.
   - *What the three columns are not.*  The column is not the rank: =s15aq4a= ("Shock1") alone holds
     =most severe= 1,297 times, =second most severe= 569 and =third most severe= 268, so the value, not
     the position, is the answer.  Nor are they per-episode ranks: two- or three-column rows do not track
@@ -5452,7 +5459,9 @@ column is non-null on every row.
     double-encoded degree sign), and in the unserved =s12q6= the apostrophe of "DIDN'T" is three
     Latin-1 characters.
 - *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4; served
-  as =Years= since 2026-12-11, and still evidence), W1's three rank columns, who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
+  as =Years= since 2026-12-11, and still evidence), W1's three rank columns (read for =Rank= since
+  2026-12-11, served where they hold one labelled value; the columns themselves are not served, and stay
+  evidence), who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
   - *Not evidence: the "specify other shock" write-in* (=shock_other= W2-W5, =s15aq1b= W1), which no
     block reads, because it names the shock rather than following it up.  In W3, 6 rows of
     =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
@@ -5463,9 +5472,14 @@ column is non-null on every row.
     follow-up answer (an "other, specify" coping answer, the =*_os= columns) is one, and is read as
     evidence.  Read literally against every column of the five files, no follow-up goes unread: the
     columns no block reads are geography (=zone= .. =ea=), =shock_desc=, this write-in, W2's
-    =tracked_obs= and W5's =s12q0= ("respondent for section 12", recorded on every row).  In W2 the
-    field holds ='2'= / ='1'= / ='.'= on 18,367 rows not answered Yes, so it cannot serve as evidence
-    there.  (The "other, specify" texts above are the coping ones, =*_os=.)
+    =tracked_obs= and W5's =s12q0= ("respondent for section 12", recorded on every row).
+  - *W2's =shock_other= is mostly a code, not a write-in.*  Of its 18,786 non-blank cells, 18,694 hold
+    a bare code and 92 a text: ='2'= on 18,366 rows answered =NO= and on 1 answered =YES=, ='1'= on 326
+    answered =YES=, ='.'= on 1 answered =NO=; the 92 texts are all on =YES= rows (measured 2026-12-11 on
+    =sect15a_harvestw2.dta=; the field is a string, its codes track the screen on all but one row).
+    So a "recorded" =shock_other= in W2 says nothing the screen does not, and could not serve as
+    evidence even under the opposite reading of the write-in.  (The "other, specify" texts above are
+    the coping ones, =*_os=.)
 - *Cache cost.*  Every Nigeria table and nothing else: =Country._table_cache_hash= 24 of 547 (24 of 24
   Nigeria), =Wave._input_hash= 240 of 2,280 (every Nigeria wave-table), =build_transforms_fingerprint=
   0 of 44, =framework_imports_fingerprint= 0 of 38 (base =6cd9162e2=).  A =.py= in a wave's or the

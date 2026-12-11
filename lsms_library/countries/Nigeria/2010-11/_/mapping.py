@@ -181,10 +181,55 @@ def shocks(df):
     above); it is imported here, not at module level, so that it does not
     become a W1 formatting function.  W1's ``Rank`` is read from its three
     export columns by ``w1_rank``: served where they hold one distinct labelled
-    value, NA elsewhere (ruling 2026-12-11, item 3; see ``data_info.yml``).
+    value, NA elsewhere (ruling 2026-12-11, item 3; see ``data_info.yml``).  A
+    row whose recorded rank is withheld carries
+    ``Nigeria::shocks::w1-rank-withheld`` in ``Derivation`` (coordinator call
+    2026-12-11; ``Nigeria/_/derivations.yml``).
     """
-    from nigeria_shocks import experienced_shocks, w1_rank
-    return experienced_shocks(df, '2010-11', rank=w1_rank(df, '2010-11'))
+    from nigeria_shocks import experienced_shocks, w1_rank, w1_rank_withheld
+    return experienced_shocks(df, '2010-11', rank=w1_rank(df, '2010-11'),
+                              derivation=w1_rank_withheld(df, '2010-11'))
+
+
+#: The W1 shocks file (post-harvest Section 15A), as data_info.yml reads it.
+W1_SHOCKS_FILE = 'Post Harvest Wave 1/Household/sect15a_harvestw1.dta'
+
+#: The raw variables of W1's one rank question, in export order.
+W1_RANK_VARIABLES = ['s15aq4a', 's15aq4b', 's15aq4c']
+
+
+def inputs_shocks_w1_rank_withheld(wave='2010-11'):
+    """Registry `inputs` of ``Nigeria::shocks::w1-rank-withheld``.
+
+    Re-reads the W1 shocks file through the wave's own column mapping (so
+    ``t``, ``i`` and ``Shock`` are formatted as served) and returns, at
+    ``(t, i, Shock)``, the rows the hook stamps -- a rank recorded and ``Rank``
+    withheld -- with the ORIGINAL variables ``s15aq4a`` / ``s15aq4b`` /
+    ``s15aq4c`` as the file's own labels (a code without a label arrives as a
+    bare number).  ``i`` is the survey's ``hhid``; ``Country.derivation_inputs``
+    re-keys it through ``updated_ids`` as the served table is.
+    """
+    if wave != '2010-11':
+        raise ValueError(f'Nigeria::shocks::w1-rank-withheld is a 2010-11 derivation, not {wave!r}')
+    from nigeria_shocks import w1_rank_withheld
+
+    from lsms_library.country import Country
+    from lsms_library.local_tools import df_data_grabber
+
+    wave_obj = Country('Nigeria')[W1_PH_ROUND]
+    spec = dict(wave_obj.resources['shocks'])
+    spec['myvars'] = {name: name for name in W1_RANK_VARIABLES}
+    mapping = wave_obj.column_mapping('shocks', spec)
+    mapping.pop('df_edit', None)
+    (filename, cols), = mapping.items()
+    if filename != W1_SHOCKS_FILE:
+        raise ValueError(f'W1 shocks reads {filename!r}, not {W1_SHOCKS_FILE!r}')
+    raw = df_data_grabber(str(wave_obj.file_path / 'Data' / filename),
+                          cols['idxvars'], **cols['myvars'])
+    rank_cells = raw.rename(columns={name: f'_fu_rank_{k}'
+                                     for k, name in enumerate(W1_RANK_VARIABLES, 1)})
+    keyed = pd.Series(w1_rank_withheld(rank_cells, wave), index=raw.index).notna()
+    return raw.loc[keyed.to_numpy(), W1_RANK_VARIABLES].sort_index()
 
 
 def inputs_food_acquired_w1_card_weight(wave='2010-11'):

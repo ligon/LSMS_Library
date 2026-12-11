@@ -130,7 +130,9 @@ Data Scheme:
     Experienced: bool
     # The severity rank, 1 = most severe (W2-W4 s15aq4; W1 s15aq4a/b/c where
     # the three export columns hold one distinct value, ruling 2026-12-11).
-    # Optional: W5 asks no rank.
+    # A W1 rank recorded but withheld (the columns disagree, or a code is
+    # unlabelled) carries Nigeria::shocks::w1-rank-withheld in the canonical
+    # Derivation column (_/derivations.yml).  Optional: W5 asks no rank.
     Rank:
       type: int
       optional: true

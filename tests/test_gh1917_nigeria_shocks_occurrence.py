@@ -27,6 +27,8 @@ from lsms_library.yaml_utils import load_yaml
 
 ROOT = countries_root() / 'Nigeria'
 INDEX = ['t', 'i', 'Shock']
+#: W1's withheld rank (coordinator call 2026-12-11; Nigeria/_/derivations.yml).
+W1_RANK_KEY = 'Nigeria::shocks::w1-rank-withheld'
 #: wave folder -> (post-planting quarter, post-harvest quarter, screen, rank)
 WAVES = {'2010-11': ('2010Q3', '2011Q1', 's15aq1', None),
          '2012-13': ('2012Q3', '2013Q1', 's15aq1', 's15aq4'),
@@ -112,9 +114,41 @@ def test_w1_rank_is_one_distinct_labelled_value():
     out = _module('2010-11').shocks(frame.assign(Experienced=['yes'] * 7))
     assert list(out['Rank']) == [2, 3, 1, pd.NA, pd.NA, pd.NA, pd.NA]
     assert not [c for c in out.columns if c.startswith('_fu_')]
+    # a recorded rank that is withheld carries the registered key; a served rank
+    # and a row with none recorded carry nothing (coordinator call 2026-12-11)
+    withheld = [pd.NA, pd.NA, pd.NA, W1_RANK_KEY, W1_RANK_KEY, pd.NA, W1_RANK_KEY]
+    assert rule.W1_RANK_WITHHELD == W1_RANK_KEY
+    assert list(rule.w1_rank_withheld(frame, 'w')) == withheld
+    assert str(out['Derivation'].dtype) == 'string'
+    assert list(out['Derivation']) == withheld
     with pytest.raises(rule.NigeriaShocksError, match='raw Rank column'):
         rule.experienced_shocks(frame.assign(Experienced=['yes'] * 7, Rank=['x'] * 7), 'w',
                                 rank=rank)
+    with pytest.raises(rule.NigeriaShocksError, match='a Derivation column'):
+        rule.experienced_shocks(frame.assign(Experienced=['yes'] * 7, Derivation=['x'] * 7),
+                                'w', rank=rank, derivation=withheld)
+    with pytest.raises(rule.NigeriaShocksError, match='derivation does not match'):
+        rule.experienced_shocks(frame.assign(Experienced=['yes'] * 7), 'w', rank=rank,
+                                derivation=withheld[:-1])
+
+
+def test_w1_rank_withholding_is_registered():
+    """CLAUDE.md "Derived Values": the withholding is a construction, so it is
+    registered, and the hook stamps the registered key.  The served ranks (a
+    decode) and the unranked rows carry none."""
+    import lsms_library as ll
+    from lsms_library.derivations import derivation_records
+    rec = derivation_records('Nigeria')[W1_RANK_KEY]
+    assert (rec.table, rec.waves, rec.columns) == ('shocks', ['2010-11'], ['Rank'])
+    assert rec.function == 'lsms_library.countries.Nigeria._.nigeria_shocks:w1_rank'
+    assert rec.inputs == ('lsms_library.countries.Nigeria.2010-11._.mapping:'
+                          'inputs_shocks_w1_rank_withheld')
+    assert {'s15aq4a', 's15aq4b', 's15aq4c'} <= set(rec.raw_variables)
+    assert rec.resolve('function').__name__ == 'w1_rank'
+    assert rec.resolve('inputs').__name__ == 'inputs_shocks_w1_rank_withheld'
+    assert W1_RANK_KEY in ll.derivations('Nigeria').index
+    scheme = load_yaml(ROOT / '_' / 'data_scheme.yml')['Data Scheme']['shocks']
+    assert not any(str(k).lower().startswith('derivation') for k in scheme)
 
 
 @pytest.mark.parametrize('wave,years', [('2010-11', range(2007, 2012)), ('2012-13', range(2009, 2014)),
@@ -197,6 +231,10 @@ def test_membership(wave):
     assert str(out['Experienced'].dtype) == 'boolean' and str(out['Rank'].dtype) == 'Int64'
     assert not [c for c in out.columns if c.startswith('_fu_')]
     assert out['Rank'].tolist() == [1, pd.NA, pd.NA, pd.NA]
+    if wave == '2010-11':      # a served rank and none recorded: no key
+        assert out['Derivation'].isna().all()
+    else:
+        assert 'Derivation' not in out.columns
 
 
 def test_screen_and_rank_labels_of_every_release():
@@ -322,6 +360,16 @@ def _raw(wave):
     return get_dataframe(str(data / SOURCES[wave]))
 
 
+def _served_keys(raw, ph):
+    """The served ``(i, Shock)`` of each raw row: ``hhid`` and ``shock_cd`` as
+    ``format_id`` writes them, ``i`` re-keyed once through ``updated_ids``."""
+    from lsms_library.local_tools import format_id
+    ids = (Country('Nigeria').updated_ids or {}).get(ph, {})
+    i = [ids.get(x, x) for x in raw['hhid'].map(format_id)]
+    shock = raw['shock_cd'].astype(object).map(format_id)
+    return pd.MultiIndex.from_arrays([i, shock.to_numpy()], names=['i', 'Shock'])
+
+
 @pytest.fixture(scope='module')
 def served():
     with warnings.catch_warnings():
@@ -367,13 +415,17 @@ def test_served_years_match_the_held_grid(wave, served):
     yes = raw[screen].astype(str).str.lower().str.contains('yes')
     followed = pd.concat([rule.recorded(raw[c]) for c in raw
                           if c.startswith('s15aq') and c != screen], axis=1).any(axis=1)
-    native = native[yes | followed]
+    native.index = _served_keys(raw, ph)
+    native = native[(yes | followed).to_numpy()]
     n = native.map(lambda v: 0 if pd.isna(v) else v.count(',') + 1)   # None reads back as NaN
     assert n.value_counts().sort_index().to_dict() == YEAR_FLAG_ROWS[wave]
     got = served.xs(ph, level='t')['Years']
     assert str(got.dtype) == 'string'
-    assert got.fillna('<none>').value_counts().to_dict() == \
-        native.fillna('<none>').value_counts().to_dict()
+    # row by row on (i, Shock): every served row is a native row and vice versa
+    assert native.index.is_unique and got.index.is_unique
+    assert set(got.index) == set(native.index)
+    want = native.reindex(got.index).fillna('<none>').astype(str)
+    assert (got.fillna('<none>').astype(str) == want).all()
 
 
 #: W1 Rank on the held file (ruling 2026-12-11, item 3): served values, and the
@@ -384,30 +436,46 @@ W1_RANK_NA = {'disagree': 227, 'unlabelled': 9, 'none': 217}
 
 @pytest.mark.requires_s3
 def test_w1_rank_on_the_held_file(served):
+    """Row by row on (i, Shock): the served rank, the registered key on exactly
+    the withheld rows (227 disagree + 9 unlabelled), none on the 217 unranked,
+    and derivation_inputs joining the keyed rows one to one."""
     raw = _raw('2010-11')
     labels = {'most severe': 1, 'second most severe': 2, 'third most severe': 3}
-    cause = {}
 
     def native(row):
         values = [v for v in row if not pd.isna(v)]
         if not values:
-            kind, got = 'none', None
-        elif not all(isinstance(v, str) for v in values):
-            kind, got = 'unlabelled', None
-        elif len({labels[v] for v in values}) == 1:
-            kind, got = 'served', labels[values[0]]
-        else:
-            kind, got = 'disagree', None
-        cause[kind] = cause.get(kind, 0) + 1
-        return got
+            return 'none', None
+        if not all(isinstance(v, str) for v in values):
+            return 'unlabelled', None
+        if len({labels[v] for v in values}) == 1:
+            return 'served', labels[values[0]]
+        return 'disagree', None
 
-    want = raw[['s15aq4a', 's15aq4b', 's15aq4c']].apply(native, axis=1)
-    assert {k: v for k, v in cause.items() if k != 'served'} == W1_RANK_NA
+    cells = [native(row) for row in raw[['s15aq4a', 's15aq4b', 's15aq4c']].astype(object)
+             .itertuples(index=False)]
+    keys = _served_keys(raw, '2011Q1')
+    kind = pd.Series([k for k, _ in cells], index=keys)
+    want = pd.Series([v for _, v in cells], index=keys, dtype='Float64')
+    assert kind[kind != 'served'].value_counts().to_dict() == W1_RANK_NA
     assert want.dropna().astype(int).value_counts().to_dict() == W1_RANK_SERVED
-    got = served.xs('2011Q1', level='t')['Rank']
-    assert len(got) == len(raw) == 2428
-    assert got.value_counts().to_dict() == W1_RANK_SERVED
-    assert int(got.isna().sum()) == sum(W1_RANK_NA.values())
+    got = served.xs('2011Q1', level='t')
+    assert len(got) == len(raw) == 2428 and set(got.index) == set(keys)
+    assert got['Rank'].value_counts().to_dict() == W1_RANK_SERVED
+    assert (got['Rank'].astype('Float64').fillna(-1)
+            == want.reindex(got.index).fillna(-1)).all()
+    withheld = kind.reindex(got.index).isin(['disagree', 'unlabelled'])
+    assert int(withheld.sum()) == W1_RANK_NA['disagree'] + W1_RANK_NA['unlabelled'] == 236
+    assert (got['Derivation'].fillna('').astype(str)
+            == withheld.map({True: W1_RANK_KEY, False: ''})).all()
+    # no other wave carries it; the attrs summary and derivation_inputs agree
+    assert int(served['Derivation'].eq(W1_RANK_KEY).fillna(False).sum()) == 236
+    assert served.attrs['derivations']['Nigeria'][W1_RANK_KEY]['rows'] == 236
+    inputs = Country('Nigeria').derivation_inputs(W1_RANK_KEY)
+    assert list(inputs.columns) == ['s15aq4a', 's15aq4b', 's15aq4c']
+    assert list(inputs.index.names) == INDEX and inputs.index.is_unique and len(inputs) == 236
+    keyed = served.index[served['Derivation'].eq(W1_RANK_KEY).fillna(False).to_numpy()]
+    assert set(inputs.index) == set(keyed)
 
 
 @pytest.mark.requires_s3

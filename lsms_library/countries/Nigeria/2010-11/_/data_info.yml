@@ -89,7 +89,9 @@ shocks:
         # columns s15aq4a/b/c.  The hook serves Rank where they hold exactly one
         # distinct labelled value (1,975 rows) and NA where they disagree (227),
         # hold an unlabelled code (9) or are empty (217) (ruling 2026-12-11,
-        # item 3).  The three columns themselves, read as _fu_rank_1..3, are
+        # item 3); the 236 withheld (227 + 9) carry
+        # Nigeria::shocks::w1-rank-withheld in Derivation (coordinator call
+        # 2026-12-11).  The three columns themselves, read as _fu_rank_1..3, are
         # not served (see
         # CONTENTS.org, GH #1917), so they are membership evidence only.  The
         # year columns s15aq3a..e (2007..2011) are a multi-valued grid, not one

@@ -36,7 +36,12 @@ which several tests import as a whole.
 W1's severity rank (ruling 2026-12-11, item 3, option (b), GH #1917): the one
 printed ranking question ships as three export columns (``s15aq4a/b/c``, read
 as ``_fu_rank_1..3``); ``Rank`` is served where they hold exactly one distinct
-labelled value, NA elsewhere (see ``w1_rank``).
+labelled value, NA elsewhere (see ``w1_rank``).  A row whose columns hold a
+recorded answer but whose ``Rank`` is NA -- they disagree, or one holds a code
+the value labels do not define -- carries ``W1_RANK_WITHHELD`` in
+``Derivation`` (coordinator call 2026-12-11, registered in
+``_/derivations.yml``), so a withheld answer can be told from a shock the
+household did not rank.
 """
 from __future__ import annotations
 
@@ -66,6 +71,10 @@ W1_RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3}
 
 #: Prefix of W1's three rank columns, ``_fu_rank_1..3`` (s15aq4a/b/c).
 W1_RANK_PREFIX = FOLLOW_UP_PREFIX + 'rank_'
+
+#: The registry key of a W1 row whose recorded rank is withheld (``Rank`` NA):
+#: its columns disagree, or one holds an unlabelled code.  ``_/derivations.yml``.
+W1_RANK_WITHHELD = 'Nigeria::shocks::w1-rank-withheld'
 
 _CODE_PREFIX = re.compile(r'^\s*-?\d+\.\s*')
 
@@ -150,26 +159,15 @@ def flagged_years(df, wave):
     return pd.Series(pd.array(values, dtype='string'), index=df.index)
 
 
-def w1_rank(df, wave):
-    """W1 ``Rank`` (ruling 2026-12-11, item 3, option (b), GH #1917).
-
-    The form asks one question ("Rank the 3 most significant shocks"); the
-    export ships it as three columns, s15aq4a/b/c ("Shock1/2/3"), read as
-    ``_fu_rank_1..3``.  The column is not the rank: s15aq4a alone holds all
-    three labels.  Served where the recorded cells of a row hold exactly one
-    distinct labelled value (in one, two or three columns): that value, the
-    answer as recorded.  NA where they hold different values, where any holds
-    a code the value labels do not define (4, 6, 7, 9 arrive as bare numbers),
-    and where none is recorded.  An unknown label raises; so does a bare 1, 2
-    or 3, which would mean the value labels were not applied.
-    """
+def _w1_rank_cells(df, wave):
+    """Per row of ``df``: (the served rank or NA, whether any rank cell is recorded)."""
     columns = sorted(c for c in df.columns if str(c).startswith(W1_RANK_PREFIX))
     if not columns:
         raise NigeriaShocksError(
             f'Nigeria {wave} shocks: the wave reads no rank columns ({W1_RANK_PREFIX}*, '
             f'GH #1917); without them every rank would be served NA')
     labelled = set(W1_RANK.values())
-    out = []
+    ranks, recorded_any = [], []
     for row in df[columns].astype(object).itertuples(index=False):
         values, unlabelled = set(), False
         for value in row:
@@ -186,8 +184,38 @@ def w1_rank(df, wave):
                     f'Nigeria {wave} shocks: rank code {value!r} arrived without its label '
                     f'(GH #1917); the value labels define 1-3')
             unlabelled = True
-        out.append(values.pop() if len(values) == 1 and not unlabelled else pd.NA)
-    return pd.array(out, dtype='Int64')
+        recorded_any.append(bool(values) or unlabelled)
+        ranks.append(values.pop() if len(values) == 1 and not unlabelled else pd.NA)
+    return ranks, recorded_any
+
+
+def w1_rank(df, wave):
+    """W1 ``Rank`` (ruling 2026-12-11, item 3, option (b), GH #1917).
+
+    The form asks one question ("Rank the 3 most significant shocks"); the
+    export ships it as three columns, s15aq4a/b/c ("Shock1/2/3"), read as
+    ``_fu_rank_1..3``.  The column is not the rank: s15aq4a alone holds all
+    three labels.  Served where the recorded cells of a row hold exactly one
+    distinct labelled value (in one, two or three columns): that value, the
+    answer as recorded.  NA where they hold different values, where any holds
+    a code the value labels do not define (4, 6, 7, 9 arrive as bare numbers),
+    and where none is recorded.  An unknown label raises; so does a bare 1, 2
+    or 3, which would mean the value labels were not applied.
+
+    The registered function of ``W1_RANK_WITHHELD``: the first two NA cases
+    withhold a recorded answer, and ``w1_rank_withheld`` keys them.
+    """
+    ranks, _ = _w1_rank_cells(df, wave)
+    return pd.array(ranks, dtype='Int64')
+
+
+def w1_rank_withheld(df, wave):
+    """``W1_RANK_WITHHELD`` on every row whose rank cells hold a recorded answer
+    and whose ``Rank`` is NA (they disagree, or one is unlabelled); NA on a
+    served rank and on a row with no rank recorded, which construct nothing."""
+    ranks, recorded_any = _w1_rank_cells(df, wave)
+    return pd.array([W1_RANK_WITHHELD if (got and pd.isna(r)) else pd.NA
+                     for r, got in zip(ranks, recorded_any)], dtype='string')
 
 
 def _is_follow_up(column):
@@ -196,7 +224,7 @@ def _is_follow_up(column):
             or name in ('Rank', 'Year'))
 
 
-def experienced_shocks(df, wave, rank=None):
+def experienced_shocks(df, wave, rank=None, derivation=None):
     """Keep every experienced shock, followed up or not (GH #1917).
 
     ``df`` carries ``Experienced`` (the raw screen), optionally ``Rank`` (the
@@ -204,7 +232,10 @@ def experienced_shocks(df, wave, rank=None):
     ``HowCopedSet``, ``Affected*``, ``Year``, already decoded by the wave hook
     where they need it) and the ``_fu_*`` membership-only columns.  ``rank``
     is an already-decoded Int64 rank for every row of ``df`` (W1's, from
-    ``w1_rank``), used in place of a raw ``Rank`` column.  Returns the
+    ``w1_rank``), used in place of a raw ``Rank`` column.  ``derivation`` is a
+    registry key or NA for every row of ``df`` (W1's, from ``w1_rank_withheld``),
+    served as ``Derivation`` on the kept rows, stamped after the row selection
+    (the table has no collapse).  Returns the
     kept rows with ``Experienced`` as nullable boolean, ``Rank`` as nullable
     Int64 (NA where the wave reads no rank), ``Years`` (string) where the wave
     reads a calendar-year grid, and no ``_fu_*`` column.
@@ -231,6 +262,13 @@ def experienced_shocks(df, wave, rank=None):
                         dtype='Int64')
     else:
         rank = pd.array([pd.NA] * len(df), dtype='Int64')
+    if derivation is not None:
+        if 'Derivation' in df.columns:
+            raise NigeriaShocksError(
+                f'Nigeria {wave} shocks: a derivation and a Derivation column (GH #1917)')
+        derivation = pd.array(derivation, dtype='string')
+        if len(derivation) != len(df):
+            raise NigeriaShocksError(f'Nigeria {wave} shocks: derivation does not match the rows')
     out = df.copy()
     out['Rank'] = rank
     if any(str(c).startswith(YEAR_FLAG_PREFIX) for c in out.columns):
@@ -243,4 +281,6 @@ def experienced_shocks(df, wave, rank=None):
     out = out.loc[keep].drop(columns=[c for c in out.columns
                                       if str(c).startswith(FOLLOW_UP_PREFIX)])
     out['Experienced'] = screen[keep]
+    if derivation is not None:
+        out['Derivation'] = derivation[keep]
     return out
