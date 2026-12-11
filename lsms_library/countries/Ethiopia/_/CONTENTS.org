@@ -5492,3 +5492,13 @@ W2, and the other four (W1 1, W2 3) were already rows for another follow-up.
 =Experienced= is now False on 8 served rows (W1 3, W2 5), and still NA on
 none: W2's 90 unanswered screens carry no Q6 either.  The key check holds on
 the new rows (complete, unrepeated; the files are full household x shock grids).
+
+*W4-W5: the coping write-in counts, the shock write-in does not.*  2018-19 and
+2021-22 read =_fu_s9q04_os: s9q04_os=, the "other, specify" text of the coping
+question (a follow-up, asked only of ranked shocks).  It is recorded on 22 (W4)
+and 24 (W5) rows, every one a Yes row already served, so it adds *0 rows*.
+=shock_type_os= ("other shock, specify") names the shock rather than following
+it up, so it is deliberately not read (coordinator call under ruling 4,
+2026-12-11); it is recorded on 43 W4 rows, all already served, and on none in
+W5, so the exclusion costs 0 rows today.  The ruling names Nigeria's
+=shock_other= / =s15aq1b= as the same kind of write-in.

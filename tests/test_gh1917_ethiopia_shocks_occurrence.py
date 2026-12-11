@@ -37,8 +37,9 @@ OLD = ("2011-12", "2013-14", "2015-16")
 SOURCES = {w: ("hh_s8q01", "hh_s8q02") if w in OLD else ("s9q01", "s9q02") for w in WAVES}
 # Follow-ups the table does not serve, read as membership evidence (ruling
 # 2026-12-11, item 4), and the waves where a row can be served on them alone.
-EVIDENCE = {w: {"_fu_hh_s8q06": "hh_s8q06"} for w in OLD}
-SERVED_ON_EVIDENCE = set(OLD)
+EVIDENCE = {w: {"_fu_hh_s8q06": "hh_s8q06"} if w in OLD else {"_fu_s9q04_os": "s9q04_os"}
+            for w in WAVES}
+SERVED_ON_EVIDENCE = set(WAVES)
 INDEX = ["t", "i", "Shock"]
 BASE = ["AffectedIncome", "AffectedAssets", "AffectedProduction", "AffectedConsumption",
         "AffectedFoodStock", "Occurrence", "HowCoped0", "HowCoped1", "HowCoped2", "HowCopedSet"]
