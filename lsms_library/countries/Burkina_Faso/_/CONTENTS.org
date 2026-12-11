@@ -4672,3 +4672,14 @@ Only units stating no mass are judged, so the =Sac moyen (50kg)=, =Sac gros (100
 Of the 87 passing =Plat yorouba= factors named high, 59 are within a factor of two of =Y09A= x the price-implied mass, the line-total shape described above, now visible on a unit without a stated mass.
 That is consistent with a total; it does not prove one, and nothing reclassifies the line.
 2018-19 and 2021-22 serve no =KgFactor=.
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole ={field_no}_{parcel_no}= key instead of cutting the area key at its first =_=.
+This supersedes the 2026-12-06 entry's "This check does not enable parcel rates by default", and the 2026-12-07 receipt entry's "It does not change the default rate"; the Panel-only agricultural scope of 2021-22 is unchanged (GH #1276).
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 2,134 parcel rates in 2018-19 and 1,289 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and 2014 (EMC) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).

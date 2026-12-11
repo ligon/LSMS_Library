@@ -4859,3 +4859,14 @@ These equal the #1755 scratch sensitivity of 2026-11-25 (9,801 / 3; 180 / 52; ca
 No row is named by both price screens: the survey-kilogram screen judges one row in this country and names none.
 A flag, not a verdict: the refused factors it calls too heavy corroborate the ceiling on those rows, and the three passing ones are factors the =reported= rung serves.
 Pinned in =tests/test_gh1755_reported_kg_factor_price_screen.py= (=TestMali=, cache-gated).
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole =s16aq02_s16aq03= key instead of cutting the area key at its first =_=.
+This supersedes the statements above that the default "cuts plot_features' key at its first =_= for Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=", and the later entries that left that limitation or the default route unchanged.
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 953 parcel rates in 2018-19 and 783 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and the EAC-I waves (2014-15, 2017-18) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).
