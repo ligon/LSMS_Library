@@ -164,6 +164,17 @@ def test_w5_block_maps_section_12():
     assert 'Month' not in myvars
 
 
+@pytest.mark.parametrize('wave', WAVES)
+def test_the_shock_naming_write_in_is_not_evidence(wave):
+    """Decided 2026-12-11 (ruling item 4): the "specify other shock" write-in
+    names the shock rather than following it up, so no block reads it (W3's 6
+    rows answered No with only a write-in stay unserved); the coping "other,
+    specify" answers (*_os) do count, where a block reads them."""
+    block = _shocks_block(wave)
+    read = set(block['myvars'].values()) | set(block['idxvars'].values())
+    assert not read & {'shock_other', 's15aq1b'}
+
+
 # --------------------------------------------------------------- the rule
 
 @pytest.mark.parametrize('wave', ['2010-11', '2012-13', '2015-16'])
