@@ -199,6 +199,31 @@ _REVIEWED_SOURCES["Nigeria"] = {
     for t, file, section, own, gift in _NIGERIA_ROUNDS
 }
 
+# Tanzania NPS (GH #828, R6).  Section J1 asks own production and "gifts
+# and other sources" as quantity + unit; the one money field, "How much did
+# you spend?", is on purchases.  ``tanzania.food_acquired_to_canonical``
+# serves produced/inkind with NaN Expenditure.  The four 2008-15 rounds are
+# one released file (the UPD ``round`` column).  Own production is
+# "not_asked": the C4 review recorded in Tanzania/_/CONTENTS.org (GH #846)
+# finds a quantity/unit pair without a money response in all six waves'
+# household food modules.  Gifts were not part of that review, so only the
+# release labels stand behind them.  2020-21 serves the standard J1
+# (``hh_sec_j1.dta``); the alternate J1A file is not read by the producer
+# and its labels carry no own-production or gift value either.
+_TANZANIA_PRODUCER = "_/tanzania.py::food_acquired_to_canonical"
+_TANZANIA_VQ = {"produced": "not_asked", "inkind": "no_released_value_field"}
+_UPD_J1 = {"produced": "hj_06_2", "inkind": "hj_07_2"}
+_NPS_J1 = {"produced": "hh_j05_2", "inkind": "hh_j06_2"}
+_REVIEWED_SOURCES["Tanzania"] = {
+    **{t: _roles("2008-15/Data/upd4_hh_j1.dta", "J1", _UPD_J1,
+                 _TANZANIA_PRODUCER, _TANZANIA_VQ)
+       for t in ("2008-09", "2010-11", "2012-13", "2014-15")},
+    "2019-20": _roles("2019-20/Data/HH_SEC_J1.dta", "J1", _NPS_J1,
+                      _TANZANIA_PRODUCER, _TANZANIA_VQ),
+    "2020-21": _roles("2020-21/Data/hh_sec_j1.dta", "J1", _NPS_J1,
+                      _TANZANIA_PRODUCER, _TANZANIA_VQ),
+}
+
 def _reviewed_sources(country, waves):
     reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:

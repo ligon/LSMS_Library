@@ -682,3 +682,23 @@ def test_nigeria_cells_match_the_wave_scripts():
                              call.group(1)), (t, role)
             assert source["value_question"] == (
                 "not_asked" if folder in ("2015-16", "2018-19") else "no_released_value_field")
+
+def test_tanzania_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Tanzania wave script reads."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Tanzania"
+    cells = M._REVIEWED_SOURCES["Tanzania"]
+    assert list(cells) == ["2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"]
+    for t, roles in cells.items():
+        folder, name = roles["produced"]["file"].split("/Data/", 1)
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        assert f"fn='../Data/{name}'" in script
+        assert re.search(r"\bfood_acquired_to_canonical\(df\)", script)
+        for role, key in (("produced", "quant_own"), ("inkind", "quant_inkind")):
+            assert re.search(rf"{key}\s*=\s*'{roles[role]['quantity_field']}'", script), (t, role)
+        assert (roles["produced"]["value_question"], roles["inkind"]["value_question"]) == (
+            "not_asked", "no_released_value_field")
+        assert "value_own" not in script and "value_inkind" not in script

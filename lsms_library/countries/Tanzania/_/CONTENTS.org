@@ -3934,3 +3934,59 @@ W4 invoked neither producer.
 The exact W1 revised2 header documents kilometres without resolving the W1 GPS-visit universe.
 The two W3 household misses, exact UPD input manifest and W2 alternate provenance remain open.
 The review did not use the modern Sample covers, geographic coordinates in its independent projection, or #450 data.
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Tanzania').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Tanzania'][wave]= for all six waves.
+Values, rows and defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy.*  Section J1 asks own production and "gifts and other
+sources" as quantity + unit; "How much did you spend?" (=hj_04= / =hh_j04=)
+is the one money field, on purchases, and =hj_05= is the purchase
+*location*, not a value.  =tanzania.food_acquired_to_canonical= serves
+=s='produced'= / =s='inkind'= with no =Expenditure=, so =basis='total'=
+sums purchases only.  The four 2008-15 waves are one released file
+(=upd4_hh_j1.dta=, the UPD =round= column), so the registry names that file
+for each of the four =t=.  The counts are of SERVED rows, after the
+=r_hhid= / =UPHI= handling of #114 above.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind |
+|---------+----------+--------|
+| 2008-09 |    8,356 |  2,037 |
+| 2010-11 |    9,402 |  3,252 |
+| 2012-13 |   11,179 |  4,112 |
+| 2014-15 |    8,712 |  3,708 |
+| 2019-20 |    1,969 |  1,385 |
+| 2020-21 |      819 |    384 |
+
+*Evidence tier, per role* (the record's =value_question=): own production is
+=not_asked= in every wave, on the C4 review recorded at the top of this file
+(GH #846: "own-production consumption quantity/unit without a monetary
+response", all six waves).  Gifts are =no_released_value_field=: #846 did
+not review them, so only the release labels stand behind them
+(=hj_07_2= / =hh_j06_2= "How much came from gifts and other sources?
+[QTY]", and no gift value variable in any of the three files).
+
+*2020-21 alternate form.*  The served wave reads the standard J1
+(=hh_sec_j1.dta=).  The released alternate J1A (=hh_sec_ja1.dta=) is read
+by no script (all 419 households in =hh_sec_j1.dta= carry =j1_selection= 2,
+and no J1A household appears in that file); its labels
+were checked here and carry no own-production or gift value either
+(=hh_ja04= spend is the only money field), so no role is valued in either
+form.  *They are missing* (measured cold at =3ef92743=, pool run
+=cov-tzja-1=): =sample()= serves 4,709 households in 2020-21, which are
+exactly the 419 J1 households plus the 4,290 J1A households (no household is
+in both files), and =food_acquired= serves 406 households, all of them J1
+households.  So no 2020-21 household that answered J1A has a
+=food_acquired= row; 4,103 of them report a positive total consumption
+quantity (=hh_ja02_2=).  That is a build gap, not a valuation gap, and the
+GH #828 coverage report cannot see it, because it counts served rows.  It is
+left for a separate issue.  The rule at the top of this file ("retain both
+forms without inferring assignment, item eligibility or API loss") is a rule
+against inference; this is a measurement.
