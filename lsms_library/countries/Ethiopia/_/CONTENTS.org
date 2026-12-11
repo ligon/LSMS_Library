@@ -5502,3 +5502,19 @@ it up, so it is deliberately not read (coordinator call under ruling 4,
 2026-12-11); it is recorded on 43 W4 rows, all already served, and on none in
 W5, so the exclusion costs 0 rows today.  The ruling names Nigeria's
 =shock_other= / =s15aq1b= as the same kind of write-in.
+
+*Verified at the branch head* (cold builds in two empty data roots, base
+=9eccf3c16=):  every base row is present and identical (=check_exact=, values
+and dtypes) in the all-wave read and each single-wave read; the only added
+rows are the three above, with every column but =Experienced= (False) NA; the
+index is unique with no null key; W4-W5 stay at 4,035 / 6,593 on the real
+string dtype of =s9q04_os=, so =''= is not counted; a fresh-process warm read
+equals the cold one; =food_coping= is frame-equal (111,080 rows);
+=grain_reports()= files nothing for =shocks=.  Through =Country= the W2 row's
+household is =07100602401118=, the W1 id =id_walk= maps
+=071006088802401118= to; the wave-grain read keeps the W2 id.
+
+*Cache cost*, over all 38 countries (base =9eccf3c16=): =Country._table_cache_hash=
+24 of 547 (Ethiopia 24 of 24), =Wave._input_hash= 120 of 2,280 (Ethiopia 120
+of 120; 30 are =None= on both sides), =build_transforms_fingerprint= 0 of 44,
+=framework_imports_fingerprint= 0 of 38.  One Ethiopia re-warm.
