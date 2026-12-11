@@ -126,6 +126,37 @@ _REVIEWED_SOURCES["Ethiopia"] = {
                       _ETHIOPIA_PRODUCER),
 }
 
+# Malawi IHS2-IHS6 and IHPS (GH #828, R6).  Module G (Module I in IHS2) asks
+# G04 purchases, G05 "How much did you spend?" (MK), G06 "How much came from
+# own-production?" and G07 "How much came from gifts and other sources?",
+# the last two as quantity + unit only.  ``malawi.food_acquired_to_canonical``
+# serves G06/G07 with NaN Expenditure.  Questionnaire read (Module G header
+# row, one MK column, on G05): IHS3, IHPS 2013, IHS5/IHPS 2019 and
+# IHS6/IHPS 2024.  IHS2 (no text could be read from the held PDF) and
+# 2016-17 (the IHS4 questionnaire is held, the IHPS 2016 one that fielded
+# the panel file is not) rest on the release labels alone.  From 2016-17 a
+# wave is built from a cross-section and a panel file; both are named.
+_MALAWI_PRODUCER = "_/malawi.py::food_acquired_to_canonical"
+_MALAWI_G = {"produced": "hh_g06a", "inkind": "hh_g07a"}
+_REVIEWED_SOURCES["Malawi"] = {
+    "2004-05": _roles("2004-05/Data/sec_i.dta", "I",
+                      {"produced": "i06a", "inkind": "i07a"},
+                      _MALAWI_PRODUCER, "no_released_value_field"),
+    "2010-11": _roles("2010-11/Data/Full_Sample/Household/hh_mod_g1.dta", "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2013-14": _roles("2013-14/Data/HH_MOD_G1_13.dta", "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2016-17": _roles(["2016-17/Data/Cross_Sectional/hh_mod_g1.dta",
+                       "2016-17/Data/Panel/hh_mod_g1_16.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER, "no_released_value_field"),
+    "2019-20": _roles(["2019-20/Data/Cross_Sectional/HH_MOD_G1.dta",
+                       "2019-20/Data/Panel/hh_mod_g1_19.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2024-25": _roles(["2024-25/Data/Cross_Sectional/hh_mod_g1.dta",
+                       "2024-25/Data/Panel/hh_mod_g1_24.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+}
+
 def _reviewed_sources(country, waves):
     reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:

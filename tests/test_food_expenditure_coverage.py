@@ -610,3 +610,36 @@ def test_ethiopia_cells_match_the_wave_scripts():
         "2011-12": "not_asked", "2013-14": "not_asked", "2015-16": "not_asked",
         "2018-19": "no_released_value_field", "2021-22": "not_asked"}
 
+def test_malawi_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Malawi wave script reads."""
+    from pathlib import Path
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Malawi"
+    cells = M._REVIEWED_SOURCES["Malawi"]
+    assert list(cells) == ["2004-05", "2010-11", "2013-14", "2016-17", "2019-20", "2024-25"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        if wave == "2024-25":
+            assert "derive_borrowed_food(read_food_wide()" in script
+            script = (root / wave / "_" / "food_borrowing.py").read_text()
+            assert "'produced': 'hh_g06', 'gifted': 'hh_g07'" in script
+            assert "f'{stem}a': f'quantity_{source}'" in script
+        else:
+            stem = "i0" if wave == "2004-05" else "hh_g0"
+            assert f"'{stem}6a': 'quantity_produced'" in script
+            assert f"'{stem}7a': 'quantity_gifted'" in script
+        assert "food_acquired_to_canonical" in script
+        files = roles["produced"]["file"]
+        files = files if isinstance(files, list) else [files]
+        for file in files:
+            assert file.startswith(f"{wave}/Data/")
+            assert file.split("/Data/", 1)[1] in script
+        assert [s["quantity_field"] for s in roles.values()] == (
+            ["i06a", "i07a"] if wave == "2004-05" else ["hh_g06a", "hh_g07a"])
+    assert {w: r["inkind"]["value_question"] for w, r in cells.items()} == {
+        "2004-05": "no_released_value_field", "2010-11": "not_asked",
+        "2013-14": "not_asked", "2016-17": "no_released_value_field",
+        "2019-20": "not_asked", "2024-25": "not_asked"}
+    producer = (root / "_" / "malawi.py").read_text()
+    assert "def food_acquired_to_canonical" in producer

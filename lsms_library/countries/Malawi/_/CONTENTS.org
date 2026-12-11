@@ -6906,3 +6906,48 @@ Do not call code 13 a month, a proved sentinel, an unfinished harvest, or a malf
 The missing evidence is the deployed G12 endpoint list/routing or an attributable release note for each cut.
 Preserve G/P meanings, harvest and sale quantities, planted-year non-use, and the existing whole-cover ownership.
 No source rows, production cache, or calendar policy changed for this note.
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Malawi').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Malawi'][wave]=, as it already did for
+the EHCVM waves of Burkina_Faso, Mali and Niger (#1891).  Values, rows and
+defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy.*  Module G (Module I in IHS2, =sec_i.dta=) asks G04
+purchases, G05 "How much did you spend?" (MK), G06 "How much came from
+own-production?" and G07 "How much came from gifts and other sources?".
+G06 and G07 are quantity + unit only, and
+=malawi.food_acquired_to_canonical= serves them with no =Expenditure=, so
+=basis='total'= sums purchases only, in every wave.  "Gifts and other
+sources" is the instrument's own wording: =s='inkind'= is not gifts alone.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind | files read                                  |
+|---------+----------+--------+---------------------------------------------|
+| 2004-05 |   49,926 | 17,977 | =sec_i.dta=                                 |
+| 2010-11 |   40,795 | 20,237 | =Full_Sample/Household/hh_mod_g1.dta=       |
+| 2013-14 |   14,183 |  8,107 | =HH_MOD_G1_13.dta= (panel only)             |
+| 2016-17 |   37,529 | 28,755 | cross-section + =Panel/hh_mod_g1_16.dta=    |
+| 2019-20 |   38,901 | 32,294 | cross-section + =Panel/hh_mod_g1_19.dta=    |
+| 2024-25 |   41,055 | 42,436 | cross-section + =Panel/hh_mod_g1_24.dta=    |
+
+The registry names both files of each two-file wave; 2024-25 is reached
+through =2024-25/_/food_borrowing.py=, which binds the same =hh_g06a= /
+=hh_g07a=.
+
+*Evidence tier per wave* (the record's =value_question=): IHS3, IHPS 2013,
+IHS5/IHPS 2019 and IHS6/IHPS 2024 -- the household questionnaire's Module G
+header row (=G02 ITEM CODE | G03 QUANTITY UNIT | G04 QUANTITY UNIT | G05 MK
+| G06 QUANTITY UNIT | G07 QUANTITY UNIT=) has one money column, on G05:
+=not_asked=.  *Two waves are =no_released_value_field=*: 2004-05, because
+no text could be extracted from the held IHS2 questionnaire PDF; and
+2016-17, because the held questionnaire is IHS4's and the IHPS 2016
+instrument behind =Panel/hh_mod_g1_16.dta= is not held (the panel file's
+labels say "How much came from own-production? QUANTITY", and its only
+money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
+weaker tier of its files.
