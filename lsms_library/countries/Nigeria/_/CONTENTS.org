@@ -4878,9 +4878,9 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 Ogbono=, matching food code 142.
 
 *The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
-rows) and the crop codes (1010-3260, 130 rows) in one table.  41 crop rows
-REUSE a food row's Preferred Label (=Yam--roots=, =Rice--local=, =Palm oil=,
-...).  =Country._relabel_j= builds its rename map Preferred -> target
+rows) and the crop codes (1010-3260, 130 rows) in one table.  66 crop rows
+REUSE a food row's Preferred Label, 41 distinct labels between them
+(=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
 last-row-wins, and the crop rows come after the food rows.  So for a shared
 label, the CROP row's Aggregate decides the bucket for the food of that name
 too.  Crop 3190 (Agbono / Oro seed) had Preferred =Unground Ogbono= and
