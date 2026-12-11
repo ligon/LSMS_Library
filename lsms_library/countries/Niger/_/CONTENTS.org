@@ -4730,3 +4730,49 @@ the source file, served or not (measured over every column; such rows carry only
 the passage and the section respondent's id).
 
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- crop_production: section 3E's area is served as recorded (GH #1529, ruling R37 (a))
+
+*RULED (@ligon, 2026-12-11, R37 (a)).*  3E.8 =as03eq08= (=ecvmaas3e_p1.dta=, the
+2010/11 contre-saison asked in passage 1) is served as recorded in the new
+column =cycle_area_native= on the 2011-12 =plot_id = 'Farm-level'= rows, the
+section-3E rows (one per crop line, all fields combined; see "the dry season:
+read in 2011-12, not asked in 2014-15 (GH #1462)").  NA on every rainy 2E row
+and in every other wave.  This supersedes the "Unread, and recorded as such"
+note's =as03eq08= clause (it is read now); 3E's kilograms still have no yield.
+
+What the held French file records (576 records, counted before the build
+drops the one byte-identical repeat):
+
+- the value is never missing; 60 records hold 0, 41 hold a literal 999
+  (27 one-cycle, 14 multi-cycle), 261 exceed 999 and the maximum is 300,000;
+- the variable carries no Stata value label, and neither the questionnaire nor
+  the manual defines a code, so 999 (and 99, which also occurs) is SERVED AS
+  999 -- it may be a code, it may be an area, and nothing here decides;
+- 49 records report more than one cycle (=as03eq06=).
+
+Three things the column does NOT do, by ruling:
+
+1. It is never multiplied by =as03eq06=, though =Quantity= and =Quantity_kg=
+   on the same rows are (=dry-season-cycle-total=).  On a multi-cycle row the
+   two therefore sit in different windows, and =Quantity / cycle_area_native=
+   is not a yield even before the questions below.
+2. Its window is disputed and stays so: the French-labelled file's variable
+   label reads "superficie moyenne consacrée à chaque cycle de culture"; the
+   French questionnaire (res. 31148, PDF p.28), the English file (DDI PDF
+   pp.841-842) and the manual heading (res. 31157, PDF p.89, "Superficie
+   moyenne en mètre carré consacrée au premier cycle") name the first cycle and
+   square metres.  The name =cycle_area_native= claims neither a window nor a
+   unit.
+3. 3E is a crop line across parcels, so this is not a parcel area and not a
+   yield denominator; it joins nothing in =plot_features=.
+
+Decode, not a registered derivation: nothing is computed, nothing is cleared,
+and the column's name implies no window (the reason =dry-season-sale-window=
+registers its identity is that =Quantity_sold= sits under a name shared with
+the all-cycle =Quantity=).  Declared =type: float=, =optional: true= in
+=_/data_scheme.yml= and in the canonical =lsms_library/data_info.yml=.
+
+Cost: every Niger table re-warms (the wave script, =niger.py= and
+=_/data_scheme.yml= are build inputs of each).  Tests:
+=tests/test_gh1529_niger_3e_cycle_area.py=.
