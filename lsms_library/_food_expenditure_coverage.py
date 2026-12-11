@@ -100,6 +100,32 @@ _REVIEWED_SOURCES = {
 }
 
 
+# Ethiopia ESS (GH #828, R6).  Section 5A (ESS1-3) / 6A (ESS4-5) asks Q3
+# purchased quantity, Q4 spend, Q5 own production and Q6 gifts and other
+# sources; Q4 is the only money field.  The wave scripts bind Q5 and Q6 and
+# ``ethiopia.food_acquired`` serves them with NaN Expenditure
+# (Ethiopia/_/CONTENTS.org, "The ESS asks NO value of own-consumption";
+# GH #874).  Questionnaire read: ESS1 and ESS2 (section 5A header, one BIRR
+# column, on Q4), ESS3 (quoted verbatim in CONTENTS.org) and ESS5 (the 6A
+# question list of the .xls instrument).  ESS4: no questionnaire text could
+# be read, so only its release labels ("5a. How much comes from own-
+# production? Quantity") stand behind it.
+_ETHIOPIA_PRODUCER = "_/ethiopia.py::food_acquired"
+_ESS_5A = {"produced": "hh_s5aq05_a", "inkind": "hh_s5aq06_a"}
+_ESS_6A = {"produced": "s6aq05a", "inkind": "s6aq06a"}
+_REVIEWED_SOURCES["Ethiopia"] = {
+    "2011-12": _roles("2011-12/Data/sect5a_hh_w1.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2013-14": _roles("2013-14/Data/sect5a_hh_w2.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2015-16": _roles("2015-16/Data/sect5a_hh_w3.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2018-19": _roles("2018-19/Data/sect6a_hh_w4.dta", "6A", _ESS_6A,
+                      _ETHIOPIA_PRODUCER, "no_released_value_field"),
+    "2021-22": _roles("2021-22/Data/sect6a_hh_w5.dta", "6A", _ESS_6A,
+                      _ETHIOPIA_PRODUCER),
+}
+
 def _reviewed_sources(country, waves):
     reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:

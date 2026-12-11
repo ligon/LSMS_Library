@@ -586,3 +586,27 @@ def test_r6_cells_disclose_through_country_and_feature(reads, country, wave):
                              basis="total")
     assert KEY not in silent.attrs and not _coverage_warnings(caught)
 
+
+def test_ethiopia_cells_match_the_wave_scripts():
+    """Files and fields are the ones each ESS wave script hands the producer."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Ethiopia"
+    cells = M._REVIEWED_SOURCES["Ethiopia"]
+    assert list(cells) == ["2011-12", "2013-14", "2015-16", "2018-19", "2021-22"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        assert re.search(r"from ethiopia import .*\bfood_acquired\b", script)
+        assert "df = food_acquired(fn,myvars)" in script
+        for role, source in roles.items():
+            assert source["producer"] == "_/ethiopia.py::food_acquired"
+            assert source["file"].startswith(f"{wave}/Data/")
+            assert f"fn='../Data/{source['file'].split('/Data/', 1)[1]}'" in script
+            assert re.search(rf"quantity_{role}\s*=\s*'{source['quantity_field']}'", script)
+            assert f"value_{role}" not in script
+    assert {w: r["produced"]["value_question"] for w, r in cells.items()} == {
+        "2011-12": "not_asked", "2013-14": "not_asked", "2015-16": "not_asked",
+        "2018-19": "no_released_value_field", "2021-22": "not_asked"}
+
