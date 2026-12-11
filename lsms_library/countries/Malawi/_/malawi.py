@@ -5363,13 +5363,21 @@ def assemble_anthropometry(t, pieces):
 #     hired man  = ag_d47a1 + ag_d48a1 wage man  = ag_d47b1, ag_d48b1
 #     hired woman= ag_d47a2 + ag_d48a2 wage woman= ag_d47b2, ag_d48b2
 #     hired child= ag_d47a3 + ag_d48a3 wage child= ag_d47b3, ag_d48b3
-# Other (free / exchange) labor is the same in every wave:
+# Cross-sectional households were also asked the all-activity hired block
+# D46 (IHS3 ag_d46a-f; IHS4/IHS5 ag_d46a1-3 days, ag_d46b1-3 wages).  This
+# helper reads only the split slots above; the wave DRIVERS admit D46 into
+# them where no split report exists (split first, D46 fallback): IHS3 by its
+# own D45 switch, the IHS4/IHS5 Cross_Sectional halves by construction,
+# since no D45 is exported and every row there is a cross-section household
+# (GH #1934).
+# Other (free / exchange) labor:
 #     other man  = ag_d52a + ag_d54a
 #     other woman= ag_d52b + ag_d54b
 #     other child= ag_d52c + ag_d54c
-# NOTE: the IHS4/IHS5 Cross_Sectional halves drop the Module D "other"
-# labor columns (ag_d52*/ag_d54* absent), so those halves emit no `other`
-# rows -- reported, not faked.
+# for the panel halves and IHS3 (whose D50 report the driver admits by its
+# D49 switch).  The IHS4/IHS5 Cross_Sectional halves export no ag_d52*/
+# ag_d54* day fields; their drivers pass the halves' own D50a/b/c exchange/
+# free days as `other_day_cols` instead (GH #1934, PR #1936).
 
 def _labor_source_code_map():
     """{Preferred Label: synthetic code} for harmonize_labor_source (for
