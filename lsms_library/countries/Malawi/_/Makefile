@@ -173,16 +173,25 @@ $(VAR_DIR)/plot_labor.parquet: plot_labor.py $(plot_labor_parquet)
 	python plot_labor.py
 
 # --- people_last7days (GAP 3, individual grain) ---------------------------
-# Item-level (t, i, pid) 7-day individual time-use for the four IHS3+/IHPS
+# Item-level (t, i, pid) 7-day individual time-use for the IHS3+/IHPS
 # waves carrying the hh_mod_e labor module.  Each wave script writes its
 # parquet into data_root; the country script concatenates.  2004-05 (IHS2)
 # is ABSENT (predates the 7-day activity battery).  The six WB ind_* dummies
 # collapse to one wage_industry label; per-industry dummies are transforms.
-people_last7days_waves := 2010-11 2013-14 2016-17 2019-20
+people_last7days_waves := 2010-11 2013-14 2016-17 2019-20 2024-25
 people_last7days_parquet := $(foreach r,$(people_last7days_waves),$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/people_last7days.parquet)
 
 $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/people_last7days.parquet: ../%/_/people_last7days.py malawi.py
 	(cd ../$(*)/_/ && python people_last7days.py)
+
+# The modern wave also depends on the exact source identities (GH #1275).
+people_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
+    ../2024-25/Data/Panel/hh_mod_a_filt_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/hh_mod_e.dta.dvc \
+    ../2024-25/Data/Panel/hh_mod_e_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/hh_mod_b.dta.dvc \
+    ../2024-25/Data/Panel/hh_mod_b_24.dta.dvc
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/people_last7days.parquet: $(people_2024_sidecars)
 
 $(VAR_DIR)/people_last7days.parquet: people_last7days.py $(people_last7days_parquet)
 	python people_last7days.py

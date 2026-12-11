@@ -11,7 +11,7 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: a22f4b799d181d748b450ea4075dd40af19d364c1d2ba5099300612a8877b78b
+    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
     scripts:
       2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
       2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
@@ -20,7 +20,7 @@ Independent Wave Leaves:
       2024-25: 3b3ebbb79fbff4e2c038220bf4164a6ccfb9ac1ba27e1839b685a0e444ebc475
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: a22f4b799d181d748b450ea4075dd40af19d364c1d2ba5099300612a8877b78b
+    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "a22f4b799d181d748b450ea4075dd40af19d364c1d2ba5099300612a8877b78b"
+    make: "80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -631,8 +631,8 @@ Data Scheme:
     Wage: float
     materialize: make
   people_last7days:
-    # Item-level (t, i, pid) 7-day individual time-use feature for the four
-    # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20); GAP 3
+    # Item-level (t, i, pid) 7-day individual time-use feature for the
+    # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25); GAP 3
     # (individual grain).  Mirrors Uganda's people_last7days at the
     # per-individual grain GAP_RANKING.org specifies (Uganda's existing
     # feature is an HH-level Men/Women/Boys/Girls count; the parity target is
@@ -661,6 +661,11 @@ Data Scheme:
     # aligned with household_roster's (i, pid); v auto-joins from sample() at
     # API time.  2004-05 (IHS2) is DEFERRED (its labor module predates the
     # 7-day activity battery).  See _/malawi.py:assemble_people_last7days.
+    # 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R25 a, 2026-12-11)
+    # serves the three hours totals, the *_work flags read from them and
+    # working_age only: wage_industry is NA (no E20b release dictionary), an
+    # unknown age leaves working_age NA (not False), and no age column is
+    # added.  See CONTENTS.org.
     index: (t, i, pid)
     farm_work: bool
     SOB_work: bool

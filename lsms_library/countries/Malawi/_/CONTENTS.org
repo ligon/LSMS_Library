@@ -7108,3 +7108,34 @@ households, no blank code, no repeated (household, code).
   =RaisedOrOwned= True and every count blank, as GH #1435 serves such rows.
 - None of the new labels has a TLU factor; =TLUCoverageWarning= reports them,
   as it already reports most Malawi labels.
+
+* 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
+
+=2024-25/_/people_last7days.py= serves the three 7-day hours totals and the
+eligibility flag (ruling R25 a), through the unchanged IHS4/IHS5 block:
+=farm_hrs= = E07a+E07b+E07c, =SB_hrs= = E08+E09, =wage_hrs= = E11+E10 (wage +
+ganyu), each summing the answered activities only; the =*_work= flags are read
+from those hours.  IHS6 keys on =case_id= / =PID=; the retained IHPS half keys
+on =y5_hhid= / =id_code= (its =PID= is the longitudinal person id, not the
+roster key).  IHS6 owns the 815 refreshment interviews; their Panel copies
+(3,575 person lines) are omitted.  Measured natively on the held v01 files
+(independent code, pool run =mw24-native-1=): 64,386 person lines (IHS6
+55,911, retained IHPS 8,475); Module E and Module B list exactly the same
+persons in each half.
+
+- *An unknown age stays unknown.*  =working_age= is roster =hh_b05a >= 5=,
+  NA where the age is blank (two lines).  The older waves' block reads a blank
+  age as False; this wave does not.  Both blank-age lines have no hours
+  answer either, so the stock finalizer omits them at Country (64,384 rows),
+  as the ruling accepts.
+- 8,177 under-fives have every hours field blank and =working_age= False; two
+  eligible persons answered nothing.
+- *=wage_industry= is NA for this wave.*  E20b's 12-month industry code has no
+  release dictionary for either v01 file (#1275), and the older WB ranges are
+  not applied.  Site B reports the column per wave.
+- *No age column.*  An optional modern age flipped the older-wave schema from
+  eight columns cold to nine warm (#1275); none is added, so the table keeps
+  its eight columns in every wave.
+- *Hours are served as recorded, uncapped.*  =hh_e10= (ganyu) reaches 7,000
+  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  Site Q does not
+  screen this table; nothing here clips them.
