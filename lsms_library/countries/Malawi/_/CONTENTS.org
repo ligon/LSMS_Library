@@ -15,7 +15,7 @@ Measured on the served frames of base =9eccf3c16= (an id "collides" when it name
 |-------------------------+--------------------------------------------------------+-------------------|
 | IHS2 / IHS3             | 3                                                      | 3                 |
 | IHS2 / IHS4             | 1 (=30820710=)                                         | 0                 |
-| IHS3 / IHS4             | 6, 3.2-29.9 km apart (one is =10404186=, an IHPS EA dropped in 2016) | 0   |
+| IHS3 / IHS4             | 6 besides =30305580=, 3.2-29.9 km apart (one is =10404186=, an IHPS EA dropped in 2016) | 0 |
 | IHS3 / IHS5             | 2 (8.1, 12.1 km)                                       | 0                 |
 | IHS3 / IHS6             | 2                                                      | 0                 |
 | IHS4 / IHS5             | 39                                                     | 0                 |

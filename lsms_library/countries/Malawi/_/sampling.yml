@@ -36,9 +36,9 @@
 # coincidence of serials within one district and TA, and names an unrelated
 # EA.  Measured on the served frames of base 9eccf3c16, by pair of lists:
 # IHS2/IHS3 3, IHS2/IHS4 1, IHS3/IHS4 6, IHS3/IHS5 2, IHS3/IHS6 2,
-# IHS4/IHS5 39, IHS4/IHS6 195, IHS5/IHS6 51; and within 2016-17 one id,
-# 30305580, that IHS4 and the IHPS each used for an EA of their own (two
-# EAs, CONTENTS.org "2026-12-11 -- v follows i").
+# IHS4/IHS5 39, IHS4/IHS6 195, IHS5/IHS6 51; and besides those, within
+# 2016-17, one id, 30305580, that IHS4 and the IHPS each used for an EA of
+# their own (two EAs, CONTENTS.org "2026-12-11 -- v follows i").
 #
 # Since GH #1136 (ruling @ligon 2026-12-11, "v follows i") a cross-section
 # EA's served `v` carries its households' round prefix -- `cs-17-` /
@@ -97,7 +97,7 @@ Sampling:
         meaningful from 2010-11 onward and not before."  Re-measured
         2026-12-11 after GH #1136: unchanged, since both sides stay bare.  It
         is now the only Malawi boundary that warns; 2004-05 shares no id with
-        any later wave (it shared 1 with IHS4 before the relabel).
+        any wave after 2010-11 (it shared 1 with IHS4 before the relabel).
       source_type: derived-from-data
       confidence: medium
       source_file: null
