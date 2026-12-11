@@ -1,6 +1,26 @@
-"""Counts for the six reviewed EHCVM expenditure routes (GH #828).
+"""Counts for the reviewed total-basis expenditure routes (GH #828).
 
-This is post-read disclosure, not a source reader or a valuation rule.
+This is post-read disclosure, not a source reader or a valuation rule.  It
+counts the served acquisitions that a reviewed producer leaves unvalued; it
+changes no value, row or default.  It is neither a decode nor a registered
+derivation: nothing is constructed and nothing new is served.
+
+Scope is a registry of reviewed ``(country, t)`` cells, keyed by the served
+``t``.  Each cell names, per non-purchase role, the released source and the
+producer that leaves the role's value missing.  The six EHCVM cells of #1891
+come first and are unchanged.  Cells added under ruling R6 (2026-12-11,
+"census, then extend") follow a per-wave census of which ``s`` roles carry
+``Expenditure`` in the served ``food_acquired``.
+
+``value_question`` states the evidence for the missing value, per role:
+
+``"not_asked"``
+    A questionnaire for that wave was read (here, or verbatim in the
+    country's CONTENTS.org) and the role's answer boxes hold no money field.
+``"no_released_value_field"``
+    Only the released file was read: it carries no value variable for the
+    role, and its labels name a quantity question.  The instrument was not
+    read, so this does not say whether the question was asked.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -38,8 +58,50 @@ _SOURCE_FILES = {
 _QUANTITY_FIELDS = {"produced": "s07bq04", "inkind": "s07bq05"}
 
 
+VALUE_QUESTIONS = ("not_asked", "no_released_value_field")
+
+
+def _role(file, section, field, producer, value_question="not_asked"):
+    """One reviewed role.  Keys and order are the #1891 record's."""
+    if value_question not in VALUE_QUESTIONS:
+        raise ValueError(f"value_question {value_question!r} not in {VALUE_QUESTIONS}")
+    return {
+        "file": file,
+        "section": section,
+        "quantity_question": "asked",
+        "quantity_field": field,
+        "value_question": value_question,
+        "producer": producer,
+        "producer_value": "unvalued",
+    }
+
+
+def _roles(file, section, fields, producer, value_question="not_asked"):
+    """``fields`` maps each non-purchase role to its released quantity field.
+
+    ``file`` is a path under the country directory, or a list of paths where
+    the served wave is built from more than one released file.
+    ``value_question`` may be one value for every role or a ``{role: value}``.
+    """
+    vq = value_question if isinstance(value_question, dict) else dict.fromkeys(
+        fields, value_question)
+    return {role: _role(file, section, field, producer, vq[role])
+            for role, field in fields.items()}
+
+
+# Reviewed cells, keyed by the served ``t`` (``Country.waves``).
+_REVIEWED_SOURCES = {
+    country: {
+        wave: _roles(f"{wave}/Data/{file}", "7B", _QUANTITY_FIELDS,
+                     f"{wave}/_/mapping.py::food_acquired")
+        for wave, file in files.items()
+    }
+    for country, files in _SOURCE_FILES.items()
+}
+
+
 def _reviewed_sources(country, waves):
-    reviewed = _SOURCE_FILES.get(country.name)
+    reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:
         return {}
     # Alternate instrument/builder configs and unchecked parquets cannot
@@ -48,7 +110,7 @@ def _reviewed_sources(country, waves):
     if country.file_path.resolve() != shipped:
         return {}
     return reviewed if waves is None else {
-        wave: file for wave, file in reviewed.items() if wave in waves
+        wave: roles for wave, roles in reviewed.items() if wave in waves
     }
 
 
@@ -59,14 +121,15 @@ def _count_coverage(original, valued, sources):
         return {}
     t = original.index.get_level_values("t")
     s = original.index.get_level_values("s")
-    seen = set(t[s.isin(("purchased", *_QUANTITY_FIELDS))].unique())
+    reviewed_roles = {role for cell in sources.values() for role in cell}
+    seen = set(t[s.isin(("purchased", *sorted(reviewed_roles)))].unique())
     counts = {}
-    for wave, file in sources.items():
+    for wave, cell in sources.items():
         if wave not in seen:
             continue
         in_wave = t.isin([wave])
         roles = {}
-        for role, question in _QUANTITY_FIELDS.items():
+        for role, source in cell.items():
             rows = in_wave & s.isin([role])
             value = original["Expenditure"].iloc[rows]
             zero = value.eq(0).fillna(False).to_numpy(dtype=bool)
@@ -84,15 +147,9 @@ def _count_coverage(original, valued, sources):
                 imputed = (priced["Expenditure"].notna()
                            & priced["ValuationSource"].isin(VALUATION_RUNGS)).to_numpy()
             roles[role] = {
-                "source": {
-                    "file": f"{wave}/Data/{file}",
-                    "section": "7B",
-                    "quantity_question": "asked",
-                    "quantity_field": question,
-                    "value_question": "not_asked",
-                    "producer": f"{wave}/_/mapping.py::food_acquired",
-                    "producer_value": "unvalued",
-                },
+                # A fresh copy: callers own the attrs, the registry is shared.
+                "source": {k: (list(v) if isinstance(v, list) else v)
+                           for k, v in source.items()},
                 "acquisition_rows": len(value),
                 "input_value_present": int((~missing).sum()),
                 "input_zero": int(zero.sum()),

@@ -265,6 +265,50 @@ def test_reviewed_scope_matches_the_shipped_wave_bindings():
             assert "GiftValue" not in binding["myvars"]
 
 
+
+def test_registry_keeps_the_ehcvm_records_and_their_key_order():
+    """R6 generalised the scope to a registry; the #1891 records are unchanged."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    for country, files in M._SOURCE_FILES.items():
+        assert set(M._REVIEWED_SOURCES[country]) == set(files)
+        for wave, file in files.items():
+            cell = M._REVIEWED_SOURCES[country][wave]
+            assert list(cell) == ["produced", "inkind"]
+            for role, field in M._QUANTITY_FIELDS.items():
+                assert json.dumps(cell[role]) == json.dumps({
+                    "file": f"{wave}/Data/{file}", "section": "7B",
+                    "quantity_question": "asked", "quantity_field": field,
+                    "value_question": "not_asked",
+                    "producer": f"{wave}/_/mapping.py::food_acquired",
+                    "producer_value": "unvalued",
+                })
+
+
+def test_value_question_vocabulary_is_closed():
+    from lsms_library import _food_expenditure_coverage as M
+
+    assert M.VALUE_QUESTIONS == ("not_asked", "no_released_value_field")
+    with pytest.raises(ValueError):
+        M._role("file", "S", "q", "producer", "asked_but_unreleased")
+    for cells in M._REVIEWED_SOURCES.values():
+        for roles in cells.values():
+            assert set(roles) <= {"produced", "inkind"}
+            for source in roles.values():
+                assert source["value_question"] in M.VALUE_QUESTIONS
+                assert source["producer_value"] == "unvalued"
+
+
+def test_reported_source_is_a_copy_of_the_registry(reads):
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(*_partition())
+    got, _ = _invoke(C("Niger").food_expenditures, basis="total")
+    _cell(got)["roles"]["produced"]["source"]["file"] = "mutated"
+    assert M._REVIEWED_SOURCES["Niger"][NEW]["produced"]["file"] == (
+        "2021-22/Data/s07b_me_ner2021.dta")
+
 def test_opt_in_valuation_and_explicit_input_zero_with_surviving_gap(reads):
     frames, _, _ = reads
     frames["Niger"] = _acquired(
