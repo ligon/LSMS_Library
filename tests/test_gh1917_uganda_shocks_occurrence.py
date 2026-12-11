@@ -6,7 +6,10 @@ Yes with that field blank was dropped: 88 rows over six waves.  THE RULE now
 (ruling 2026-12-10, ``countries/Uganda/_/uganda_shocks.py``): a row is served
 when the occurrence answer is Yes, or when ANY follow-up asked only of
 experienced shocks (year, month, duration, effects, coping) is recorded,
-whatever the answer says.  ``Experienced`` is the answer as recorded.  A row
+whatever the answer says.  A follow-up counts whether or not the table serves
+it (ruling 2026-12-11, item 4): 2005-06's ``h16q4``, ``h16q8a-c`` and ``h16q9``
+are read only as evidence.  A blank string is not an answer.
+``Experienced`` is the answer as recorded.  A row
 the stock path cannot date (no timing field, or a household the cover lacks)
 is served with ``Onset`` NA, and with ``Year`` NA where the year is estimated
 (2009-10 to 2011-12) or recorded out of range (2018-19 ``1``).
@@ -79,6 +82,19 @@ def test_served_is_yes_or_any_recorded_follow_up():
     assert served(df, ["year", "coping"]).tolist() == [True, True, True, False, True, False]
 
 
+def test_a_blank_string_is_not_an_answer_and_a_missing_column_raises():
+    served = load_callable(RULE, "served")
+    df = pd.DataFrame({
+        "Experienced": pd.array([False, False, False, pd.NA], dtype="boolean"),
+        "coping": ["", "  ", "Sold assets", " "],
+        "count": [None, None, None, 0.0],
+    })
+    # '' and whitespace are no answer; a recorded 0 is one.
+    assert served(df, ["coping", "count"]).tolist() == [False, False, True, True]
+    with pytest.raises(KeyError):
+        served(df, ["coping", "absent"])
+
+
 def test_unreached_names_the_served_rows_the_stock_path_did_not_emit():
     unreached = load_callable(RULE, "unreached")
     src = pd.DataFrame({"hh": ["a", "a", "b"], "shock": ["x", "y", "x"]})
@@ -136,6 +152,12 @@ def _grid(wave):
             "h16q7a": ["use savings" if c[0] else None for *_, c in out],
             "h16q7b": ["sell assets" if c[0] else None for *_, c in out],
             "h16q7c": [None] * len(out),
+            # Read only as evidence (ruling 2026-12-11, item 4); shape only here.
+            "h16q4": [None] * len(out),
+            "h16q8a": [None] * len(out),
+            "h16q8b": [None] * len(out),
+            "h16q8c": [None] * len(out),
+            "h16q9": [None] * len(out),
         })
         return {"../Data/GSEC16.dta": shocks}
     if wave in ("2018-19", "2019-20"):
@@ -384,11 +406,67 @@ def test_a_missing_occurrence_column_refuses(monkeypatch, wave):
         _run(monkeypatch, wave, frames)
 
 
+# --- 2005-06: follow-ups read only as evidence (ruling 2026-12-11, item 4) ----
+
+UNSERVED_2005 = ("h16q4", "h16q8a", "h16q8b", "h16q8c", "h16q9")
+
+
+def test_2005_06_unserved_follow_ups_are_evidence_and_are_not_served(monkeypatch):
+    """Q3 routes "2= No (>> NEXT ROW)", so columns 4-9 are put only to a Yes.
+
+    The count (Q4), the expected coping (Q8a-c) and the expected difficulty
+    (Q9) make a No a row exactly as a served follow-up does; none is served.
+    A blank string is not an answer.
+    """
+    keys = ["count-no", "plan-no", "harder-no", "blank-no", "bare-no", "bare-yes"]
+    blank = [None] * len(keys)
+    shocks = pd.DataFrame({
+        "HHID": keys,
+        "h16q2": ["drought"] * len(keys),
+        "h16q3": ["no"] * 5 + ["yes"],
+        "h16q4": [2.0, None, None, None, None, None],
+        "h16q5": blank, "h16q6": blank,
+        "h16q7a": blank, "h16q7b": blank, "h16q7c": blank,
+        "h16q8a": [None, "use savings", None, "", None, None],
+        "h16q8b": blank, "h16q8c": blank,
+        "h16q9": [None, None, "much harder", None, None, None],
+    })
+    out = _run(monkeypatch, "2005-06", {"../Data/GSEC16.dta": shocks})
+    got, rows = _by_key(out)
+    assert sorted(got) == ["bare-yes", "count-no", "harder-no", "plan-no"]
+    assert rows.loc[["count-no", "plan-no", "harder-no"], "Experienced"].eq(False).all()
+    assert bool(rows.loc["bare-yes", "Experienced"]) is True
+    assert not set(UNSERVED_2005) & set(out.columns)
+    served_cols = ["Year", "Duration", "HowCoped0", "HowCoped1", "HowCoped2"]
+    assert out[served_cols].isna().all().all()
+
+
+@pytest.mark.requires_s3
+def test_2005_06_unserved_follow_ups_change_no_row_in_the_release():
+    """Measured 2026-12-11: no not-Yes row rests on an unserved follow-up alone.
+
+    Q4 is recorded on 1 not-Yes row (3041000406, death of the head, answered
+    No), which records Q5 and Q7a-b too and was served before; Q8a-c and Q9
+    on none.
+    """
+    src = get_dataframe(str(UGANDA / "2005-06" / "Data" / "GSEC16.dta"))
+    not_yes = ~_answer(src["h16q3"]).eq("yes").fillna(False)
+    carrying = {c: int((not_yes & src[c].notna()).sum()) for c in UNSERVED_2005}
+    assert carrying == {"h16q4": 1, "h16q8a": 0, "h16q8b": 0, "h16q8c": 0, "h16q9": 0}
+    served_cols = ["h16q5", "h16q6", "h16q7a", "h16q7b", "h16q7c"]
+    only = not_yes & src[list(UNSERVED_2005)].notna().any(axis=1) \
+        & ~src[served_cols].notna().any(axis=1)
+    assert int(only.sum()) == 0
+    # Q8 and Q9 hold an answer only where Q3 is Yes: the routing holds in the data.
+    assert all(int((~not_yes & src[c].notna()).sum()) > 0 for c in UNSERVED_2005)
+
+
 # --- the released files ------------------------------------------------------
 
-SOURCE = {  # file, occurrence, month, follow-ups (the wave's served answers)
+SOURCE = {  # file, occurrence, month, follow-ups (every answer put only to a Yes)
     "2005-06": ("GSEC16.dta", "h16q3", None,
-                ["h16q5", "h16q6", "h16q7a", "h16q7b", "h16q7c"]),
+                ["h16q4", "h16q5", "h16q6", "h16q7a", "h16q7b", "h16q7c",
+                 "h16q8a", "h16q8b", "h16q8c", "h16q9"]),
     **{w: ("GSEC16.dta", "h16q01", "h16q02a",
            (["h16q2y"] if w in ("2013-14", "2015-16") else [])
            + ["h16q02a", "h16q02b", "h16q3a", "h16q3b", "h16q3c", "h16q3d",

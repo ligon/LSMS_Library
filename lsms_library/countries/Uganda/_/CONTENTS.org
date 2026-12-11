@@ -6792,6 +6792,8 @@ NA.
 2005-06 also records a count (=h16q4=), hypothetical coping (=h16q8a-c=) and
 =h16q9=; none is served, and on the held release none is recorded on a row
 the rule would not already serve, so leaving them out changes no membership.
+[Superseded 2026-12-11 (ruling 4): the three now count as evidence, read and
+not served, with the same 0-row result; see "2026-12-11 -- =shocks=: an unserved follow-up is evidence too" below.]
 
 *What moved*, measured cold in separate private roots, base =d6d176407=
 against this branch:
@@ -6871,9 +6873,83 @@ change pays anyway.
 
 *Not covered here*: the recall-scoped occurrence COUNT and multi-valued
 calendar-year flag grids (not ruled); 2005-06's =h16q4= count, =h16q8a-c= and
-=h16q9= stay unserved.
+=h16q9= stay unserved.  [2026-12-11: still unserved, now counted as
+membership evidence; see "2026-12-11 -- =shocks=: an unserved follow-up is evidence too" below.]
 
 Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the rule, =Month=,
 the stock losses, the year-1 row, the registered derivation, the release
 oracle); the GH #1045 / #1434 / 2005-06 coping fixtures now record a No
 answer WITH follow-ups, so their dropped rows are now appended rows.
+
+* 2026-12-11 -- =shocks=: an unserved follow-up is evidence too (GH #1917)
+
+*Ruling* (2026-12-11, item 4, the literal reading of THE RULE): membership
+counts ANY follow-up the instrument asks only of experienced shocks,
+recorded in the source, whether or not the table serves it.  For Uganda this
+is code fidelity: no served row changes.
+
+*Which columns.*  From 2009-10 on, every follow-up column in =GSEC16= is
+already served; the files' only other columns are identifiers, the shock
+code, the occurrence answer, 2011-12's =result_code= and 2013-14's =wgt_X=,
+none of them a follow-up.  2005-06's =GSEC16= records three that are not
+served: =h16q4= ("how many times during the past 5years"), =h16q8a-c= ("if the
+same event happens today for your hh what types of co[ping]", first to
+third) and =h16q9= ("over all will it be easier or harder").
+
+*Proof they are asked only after a Yes.*  The 2005-06 household
+questionnaire (=Documentation/UNHS.2005-06.Household.Questionnaire.FINAL.pdf=,
+a scan with no text layer; Section 16 is on PDF p. 25, printed p. 24) prints
+column 3, "Did you experience [...] during the past 5 years?", with the codes
+"1= Yes  2= No (>> NEXT ROW)".  The skip covers the whole row, columns 4 to 9:
+4 "How many times during the past 5 years?", 5 "When did the most serious one
+occur?", 6 "How long did the most serious shock last? (months)", 7a-c "How did
+your household cope with this event?", 8a-c "If the same event happens today,
+for your household what types of coping strategies you are likely to resort
+to?" and 9 "Overall, will it be easier or harder?".  So the hypothetical
+question 8 is asked only of a shock the household experienced, like the rest.
+The Interviewer Manual (=UNHS.2005-06.Interviewer.Manual.FINAL.pdf=, Section
+16, PDF p. 36, printed p. 34) says "In Column (3), ask if the household
+experienced a shock [...] in the past 5 years (since March 2001).  Note the
+skip pattern carefully.", and on PDF p. 37 (printed p. 35) "Column (8) seeks
+to capture the cop[ing] mechanism if the same event happens again" and "In
+column (9), ask the respondent what the level of difficulty of the shock will
+be if the same event happens today".  The data agree with the routing:
+=h16q8a-c= and =h16q9= are recorded on 3,076 / 1,443 / 459 and 3,072 Yes rows
+and on no No or unanswered row.
+
+*Measured on the held release* (native, independent of the scripts): of
+32,968 not-Yes rows (32,962 No, 6 unanswered), =h16q4= is recorded on 1 and
+=h16q8a-c= / =h16q9= on none.  That one row, =3041000406= "death of head of
+the hh", answered No, records =h16q4= 1, =h16q5= 2005 and =h16q7a-b=; it was
+served before with =Experienced=False=.  So 0 not-Yes rows rest on an
+unserved follow-up alone, and the served rows are unchanged (3,651).  No
+follow-up column in any wave holds a blank string.
+
+*How the scripts do it.*  =uganda_shocks.followed_up= takes the wave's whole
+follow-up list, served or not, and =recorded= reads a cell as an answer when
+it is not NA and not a blank string (the Ethiopia convention; 0 blanks in any
+wave, so no row moves).  A listed column missing from the file raises
+=KeyError=, as before.  The 2005-06 script lists =h16q4=, =h16q8a-c= and
+=h16q9= beside the served follow-ups; it builds its frame from named columns,
+so they are never served.
+
+*An idiosyncrasy the manual adds.*  The manual's column 6 is a different
+question from the form's: "In column (6), record the total loss associated
+with the event.  You will note that shocks like death of a household member
+cannot be quantified." (PDF p. 37).  The printed form asks "How long did the
+most serious shock last? (months)" and the release's variable label agrees
+("how long did the most serious shock occur. months"), so =Duration= stays
+the form's question; the manual's text looks like a draft that was not
+updated.  The form greys columns 6 and 8-9 for the two death rows (109
+death of the head, 110 death of other members; the scan is skewed, so this
+is read with the data's help), and the release agrees: of their 98 and 424
+Yes rows, none records =h16q6=, =h16q8a= or =h16q9=, while every other shock
+type records them on nearly every Yes row.  So =Duration= is NA by design on
+those rows, not missing.  Also: 2 Yes rows record =h16q4= = 0 ("how many
+times" zero on a reported shock); they are served, Yes being the rule, and
+the count is not served.
+
+Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the evidence-only
+columns on an invented frame, a blank string, and the release census pinned
+at 1 / 0 / 0 / 0 / 0); =tests/test_uganda_2005_shocks_coping.py= (fixture
+gains the three columns).
