@@ -7087,7 +7087,12 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
   "Residential"); =ag_d21= (soil type) is absent from both halves.
 - The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
-  blank or repeated; the driver raises if one is.
+  blank or repeated; the driver raises if one is.  Measured 2026-12-11 (pool
+  run =mw24-cf-head-1=): 21,128 of the 21,624 served keys are =plot_inputs=
+  keys.  8,539 of its 29,667 keys have no =plot_features= row: 8,510 have an
+  =F=-prefixed garden id, the same class as 2019-20's 7,829 (all =F=, base and
+  head alike), and 29 are =R=-prefixed (2019-20: none).  496 served keys have
+  no =plot_inputs= row (2019-20: 732).
 - The 2024-25 script is enrolled in =Independent Wave Leaves=, as
   =plot_inputs='s 2024-25 is.
 
