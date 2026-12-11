@@ -836,7 +836,8 @@ Mali::plot_inputs::tonne-code-reunited:
       basis: derived-from-data
       evidence: >-
         Of 675 households with a plot NPK amount in 2017-18, 328 bought NPK 15/15/15, 314 a
-        Complexe and 83 neither (Mali/_/CONTENTS.org, "2026-11-04 -- the NPK slot", GH #1445).
+        Complexe and 83 neither (Mali/_/CONTENTS.org, "2026-11-04 -- the NPK slot, the EHCVM
+        input files, and strata by wave (GH #1445, #812)").
     - text: >-
         the reconciled answer is served in the anchor's unit with its value unchanged, not
         converted or rescaled: an unspecified Sac carries no kg factor, as Q7D.26's own Sac
@@ -867,8 +868,8 @@ Mali::plot_inputs::tonne-code-withheld:
     The row stays, with u Tonne, its purchase annotation and this key; the released quantity
     is in derivation_inputs.  48 rows, 2,537 t as recorded, among them all 12 of household
     637-1 (grappe 637, exploitation 1).  The other 16 Tonne-coded answers are served as
-    recorded, 8 of them household 215-7's.  The split is the same for any reference between
-    476.2 and 617.3 kg/ha.
+    recorded, 8 of them household 215-7's.  The split is the same for any reference from
+    476.2 to 617.28 kg/ha (the largest kept dose is 476.19, the smallest withheld 617.28).
   function: lsms_library.countries.Mali.2017-18._.mapping:derive_tonne_code_withheld
   inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_tonne_code_withheld
   raw_variables: [grappe, exploitation, s7dq01, s7dq02, s7dq26a1, s7dq26a2, s7dq26b1, s7dq26b2,

@@ -536,6 +536,13 @@ Because these labels are not =harmonize_food= Preferred Labels, they do not join
 Ethiopia and Malawi declare =Applied= =optional: true=; Mali declares plain =Applied: bool=.
 =optional= would drop it from =_required_scheme_columns= (=country.py=), switching off =_assert_built_required_columns= and Site B for it, and buys nothing: Site B warns only on a wave where the column is 100% null, both EAC-I waves serve answer rows, and the base build emitted 0 =Applied= warnings.
 
+** plot_inputs 2017-18: 86 Q7D.26 answers coded Tonne are re-unitted, withheld or kept (GH #1482, 2026-12-11)
+
+22 are served in the household's own 7B unit (=Mali::plot_inputs::tonne-code-reunited=), 48
+are served with =Quantity= NA (=Mali::plot_inputs::tonne-code-withheld=) and 16 stay Tonne.
+The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH
+#1482)" below.
+
 * cluster_features (GH #323 site 4 / GH #627)
 
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
@@ -4021,6 +4028,106 @@ quantities. Any correction needs the deployed Q7D.26 entry/validation and
 editing or export rule, or an attributable producer correction for the exact
 release. No source observations or weights were reread; this is documentary
 evidence, not a new measurement, product grade or nutrient estimate.
+
+/SUPERSEDED 2026-12-11 (ruling @ligon, "A6 c"): the Tonne-coded answers are no longer all
+served as published.  The text above stands as the documentary record; what is served now is
+in "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)", next./
+
+* 2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)
+
+*RULED (@ligon, 2026-12-11, "A6 c").  This supersedes the 2026-11-28 position just above*
+("Keep Site Q report-only and the existing published quantities"): no producer rule for Q7D.26 was
+found, and the ruling acts on a within-survey reconciliation and a dose screen instead, both
+registered derivations.  It touches the 86 positive Q7D.26 answers of 2017-18 coded Tonne
+(=eaci17_s07dp2.dta=, =s7dq26{a,b,c,d}1= with unit =s7dq26{a,b,c,d}2=; card 1 Kilogramme / 2
+Tonne / 3 Sac / 4 Autre), and nothing else.  Read as recorded they were 3,127.1 t of the wave's
+3,257.9 t of kg-convertible fertilizer and 95.5% of its nitrogen.  In this order, on the
+finalised wave frame (=2017-18/_/mapping.py=, applied by =2017-18/_/plot_inputs.py= after
+=plot_inputs_finalize=):
+
+| | rows | served | key |
+|-+------+--------+-----|
+| reconciled: the household's own 7B report matches exactly | 22 (13 Sac, 9 Kg) | =u= the 7B unit, =Quantity= unchanged | =Mali::plot_inputs::tonne-code-reunited= |
+| withheld: dose read as tonnes > the wave's Kg-coded p99 | 48 (2,537 t as recorded) | =Quantity= NA, =u= Tonne | =Mali::plot_inputs::tonne-code-withheld= |
+| kept | 16 | as recorded, Tonne | none |
+
+1. *Reconcile.*  For the household and product, its positive Q7D.26 answers -- the Tonne-coded
+   ones read in the 7B unit -- must sum EXACTLY (1e-6) to its 7B.03 used quantity (=s7bq03a=,
+   "Qté totale d'intrant de ce type utilisée la saison des pluies 2017/2018") or its 7B.09 bought
+   quantity (=s7bq09a=), summed over the product's 7B types, in one unit (=s7bq03b= /
+   =s7bq09b=).  A Sac anchor needs no Kg answer, a Kg anchor no Sac answer.  The NPK slot's
+   anchor sums NPK 15/15/15 and both Complexes (Q7D.26 has no Complexe slot; "2026-11-04 --
+   the NPK slot ..." above, GH #1445); other inorganic sums PNT, KCL, Nieleni and Autres
+   engrais inorganiques.  A Tonne anchor would confirm the record, served unchanged and
+   unstamped (none here).  =derivation_inputs= returns the operands.
+2. *Withhold.*  Dose = =Quantity= x 1000 / the parcel's hectares.  The reference is the p99
+   (pandas linear) of =Quantity= / ha over the wave's positive Kilogramme-coded Q7D.26 answers
+   that have an area, pooled over the four products, COMPUTED IN THE BUILD: 594.59 kg/ha over
+   2,347 answers in this release.  Computed, not pinned, because the rule is "the p99 of the
+   same wave's Kg rows", and a pinned number would silently stop being that if the release or
+   the area changed.  The Kg sample is the released values, the EACI missing codes not masked,
+   as the ruling's 595 was measured; no positive Q7D.26 answer is a missing code (99, 999,
+   9999, 99999), so masking them moves neither the reference nor the split.  Any reference
+   from 476.2 to 617.28 kg/ha gives the same split (the largest kept dose, 476.19, is household
+   224-7's other-inorganic 1.0 t on 2.10 ha; the smallest withheld, 617.28, 323-5's DAP 1.0 t
+   on 1.62 ha).
+3. *Kept.*  The other 16 stay Tonne, among them all 8 of household 215-7 (0.3-1.4 t on 4.3-7 ha
+   GPS parcels, 43-200 kg/ha, and its own 7B.03 is in tonnes too).  Household 637-1's 12 rows
+   (1,150 t as recorded) are all withheld.
+
+*Area (one definition, the evidence report's).*  2017-18 has no =plot_features= (the EACI waves
+are deferred there), so the rule reads the parcel rosters itself: =eaci17_s07c1p2.dta= (passage
+2) GPS =s7c1q07= where positive, else the farmer's =s7c1q11a= in =s7c1q11b= (Hectare x 1, Mètre
+carré x 1e-4); where passage 2 has no area, =eaci17_s11bp1.dta= (passage 1: =s11bq07=,
+=s11bq11a/b=) the same way; the first answer per parcel, keyed (grappe, exploitation, bloc,
+parcelle).  All 86 Tonne rows have an area; 2,347 of the 2,349 positive Kg rows do.  A row with
+no area has no dose and is not withheld.
+
+*Idiosyncrasies relied on.*
+- *The 86 are not one unit.*  The evidence report (sweep =ml-tonne-evidence.md=, scripts
+  =pool/out/mlt-tools/=) found them mixed: none reads as tonnes at the controls' purchase price,
+  the 41 answers of 15 or more imply 4.1-909 t/ha, and the exact identity names Sac for 13 and
+  kg for 9.  Hence no uniform /1000.
+- *The served =u= of a reconciled row is the label this table gives Q7D.26's own card*
+  (=Sac=, =Kg=, through =mali._unit_labels=); a Sac carries no kg factor, so a re-unitted Sac
+  row leaves =nitrogen_kg=, as Q7D.26's own Sac rows do.
+- *The rule names served rows* (=t=, =i=, =plot_id=, =input=, =crop= = =(not crop-specific)=)
+  and raises (=_TonneCodeRuleError=, an =Exception=) unless each selected answer is exactly one
+  served row with its recorded quantity and =u= Tonne -- so a future collapse that merged two
+  answers fails loudly rather than re-unitting one of them.
+- *The 7B type map for the anchors is not the wave script's purchase join (=_s7b_type=)*, which
+  files the Complexes under other inorganic; the anchors follow the evidence report.  The
+  purchase annotation (=Purchased=, =Quantity_purchased=) is unchanged on every row.
+
+- *The country =Makefile= is pinned.*  Its operational text (comments excepted,
+  =country._wave_leaf_make_digest=) is fingerprinted by two reviewed gates: the =plot_features=
+  entry of "Independent Wave Leaves" in =data_scheme.yml= and =_MALI_CROP_MAKE_DIGEST= in
+  =country.py=.  Any other edit stands both down until both pins are reviewed again.  So the
+  rule's =mapping.py= is not a Make prerequisite of the 2017-18 =plot_inputs= target (a draft made
+  it one, and =test_gh1831_mali_plot_leaf_enrollment= failed): the 2017-18 wave input hash
+  already covers =mapping.py=, and a hashless wave parquet is evicted before every rebuild
+  descent (GH #479).
+- *=u= is a column of =Country('Mali').plot_inputs()= but an INDEX level of
+  =Feature('plot_inputs')=* (the canonical Index Info), so a re-unitted row changes its key
+  there; the 22 new keys collide with none.
+
+*Measured* (cold, base =9eccf3c16= against the head of this change: pool runs =ml6-vall-base-1=
+and =ml6-verify-base-1= against =ml6-verify-h5-1=, compared in =ml6-cmp-3=; the reconcile step
+alone in =ml6-vall-c1-1=, =ml6-verify-c1-1= and =ml6-cmp-2=).
+=Country('Mali').plot_inputs()= keeps its 294,636 rows and index (2017-18 alone: 128,313, equal
+to the all-wave slice); =u= changes on exactly the 22 (Tonne -> 13 Sac, 9 Kg), =Quantity= goes
+NA on exactly the 48 (2,537 t as recorded), the 16 kept rows and every other row and column are
+identical (exact, dtypes included), =Derivation= (=string=) is on 70 rows, and warm equals cold.
+=nitrogen_kg= 2017-18: 866.6 -> 42.3 t N (reconcile alone: 635.6); the four products at 1.0:
+3,257.9 -> 146.4 t (2,683.4); the other waves identical.  =fertilizer_rate= serves no Mali row
+in any wave, before or after: its default =on='parcel'= finds no land key shared by the input
+and area tables (two =PlotGrainMismatchWarning=; the pre-existing =on='parcel'= limitation),
+and 2017-18 has no =plot_features= to divide by on any route, so it cannot test this change.
+Site Q unchanged: 2 reports and the same 56 offenders, none in 2017-18, before and after.
+=Feature('plot_inputs')= with Togo and Guinea-Bissau: their rows identical, Mali's as above.
+Cache: the 23 Mali 2017-18 wave-table hashes (=mapping.py= is in each) and so every Mali
+L2-country hash (23 of 547), nothing else: 0 of 2,257 other wave-table hashes, 0 of 44
+=build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
