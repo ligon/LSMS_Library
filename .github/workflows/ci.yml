@@ -237,6 +237,16 @@ jobs:
   # whose push passed this job, reproduces 14459:e5ccef565a6d.  Assets is
   # unchanged: 116,808 rows and one digest across all three roots, so its
   # private reference stands.
+  # GH #1917, second step (2026-12-10 rulings): one membership rule (a No
+  # with a recorded follow-up is a row, Experienced=False; +4), the 6 Yes rows
+  # the stock build steps dropped (+6, no value invented), Month, and the
+  # registered estimated year stamped in Derivation, so shocks goes 14,547 ->
+  # 14,557 rows and 12 -> 14 columns, and its digest moves from 0be66a3b9f14
+  # to 7daa8b5f99c6.  Measured on Linux at 53715c86d, cold, in two separate
+  # empty data roots (identical results), with scripts/windows_build_check.py;
+  # the same method at d6d176407 reproduces 14547:0be66a3b9f14.  Assets is
+  # unchanged: 116,808 rows and one digest at 53715c86d and at d6d176407, so
+  # its private reference stands.
   # Secrets are restricted to integration pushes or an explicit maintainer
   # dispatch; pull requests (including forks) never execute this job.
   windows-script-build:
