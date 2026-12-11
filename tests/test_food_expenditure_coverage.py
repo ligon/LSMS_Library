@@ -657,3 +657,28 @@ def test_mali_2014_15_cell_matches_the_yaml_binding():
     assert binding["myvars"]["ExpenditurePurchased"] == "s13q03c"
     assert not {"ExpenditureProduced", "ExpenditureInkind"} & set(binding["myvars"])
     assert {r["value_question"] for r in roles.values()} == {"not_asked"}
+
+def test_nigeria_cells_match_the_wave_scripts():
+    """Each round's file and fields are the ones its wave script passes on."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Nigeria"
+    cells = M._REVIEWED_SOURCES["Nigeria"]
+    assert list(cells) == ["2010Q3", "2011Q1", "2012Q3", "2013Q1",
+                           "2015Q3", "2016Q1", "2018Q3", "2019Q1"]
+    for t, roles in cells.items():
+        file = roles["produced"]["file"]
+        folder, name = file.split("/Data/", 1)
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        call = re.search(rf"food_acquired_for_wave\(\s*'\.\./Data/{re.escape(name)}', '{t}'"
+                         r"(.*?)expenditure=", script, re.S)
+        assert call, (t, file)
+        for role, source in roles.items():
+            assert source["file"] == file and source["producer"] == (
+                "_/nigeria.py::food_acquired_for_wave")
+            assert re.search(rf"'{role}':\s*\{{'quantity': '{source['quantity_field']}'",
+                             call.group(1)), (t, role)
+            assert source["value_question"] == (
+                "not_asked" if folder in ("2015-16", "2018-19") else "no_released_value_field")
