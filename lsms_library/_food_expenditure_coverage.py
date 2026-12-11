@@ -157,6 +157,19 @@ _REVIEWED_SOURCES["Malawi"] = {
                       _MALAWI_G, _MALAWI_PRODUCER),
 }
 
+# Mali EACI 2014-15 (GH #828, R6).  Section 13 prints the answer boxes
+# (13.03) achetees QUANTITE | UNITE | MONTANT EN FCFA, (13.04) propre
+# production QUANTITE | UNITE and (13.05) cadeau / troc QUANTITE | UNITE
+# (quoted in Mali/_/CONTENTS.org); the release has s13q03c and no
+# s13q04c/s13q05c.  The YAML binding reads both passages and
+# ``mapping.food_acquired`` serves produced/inkind with NaN Expenditure.
+_REVIEWED_SOURCES["Mali"] = {
+    "2014-15": _roles(["2014-15/Data/EACIALI_p1.dta", "2014-15/Data/EACIALI_p2.dta"],
+                      "13", {"produced": "s13q04a", "inkind": "s13q05a"},
+                      "2014-15/_/mapping.py::food_acquired"),
+    **_REVIEWED_SOURCES["Mali"],
+}
+
 def _reviewed_sources(country, waves):
     reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:

@@ -271,7 +271,7 @@ def test_registry_keeps_the_ehcvm_records_and_their_key_order():
     from lsms_library import _food_expenditure_coverage as M
 
     for country, files in M._SOURCE_FILES.items():
-        assert set(M._REVIEWED_SOURCES[country]) == set(files)
+        assert set(files) <= set(M._REVIEWED_SOURCES[country])
         for wave, file in files.items():
             cell = M._REVIEWED_SOURCES[country][wave]
             assert list(cell) == ["produced", "inkind"]
@@ -555,7 +555,7 @@ def _r6_cells():
     from lsms_library import _food_expenditure_coverage as M
 
     return [(country, wave) for country, cells in M._REVIEWED_SOURCES.items()
-            if country not in M._SOURCE_FILES for wave in cells]
+            for wave in cells if wave not in M._SOURCE_FILES.get(country, {})]
 
 
 @pytest.mark.parametrize("country,wave", _r6_cells())
@@ -643,3 +643,17 @@ def test_malawi_cells_match_the_wave_scripts():
         "2019-20": "not_asked", "2024-25": "not_asked"}
     producer = (root / "_" / "malawi.py").read_text()
     assert "def food_acquired_to_canonical" in producer
+
+def test_mali_2014_15_cell_matches_the_yaml_binding():
+    from lsms_library import _food_expenditure_coverage as M
+
+    roles = M._REVIEWED_SOURCES["Mali"]["2014-15"]
+    assert list(M._REVIEWED_SOURCES["Mali"]) == ["2014-15", OLD, NEW]
+    binding = C("Mali")["2014-15"].resources["food_acquired"]
+    assert binding["file"] == ["EACIALI_p1.dta", "EACIALI_p2.dta"]
+    assert roles["produced"]["file"] == [f"2014-15/Data/{f}" for f in binding["file"]]
+    assert binding["myvars"]["QuantityProduced"] == roles["produced"]["quantity_field"] == "s13q04a"
+    assert binding["myvars"]["QuantityInkind"] == roles["inkind"]["quantity_field"] == "s13q05a"
+    assert binding["myvars"]["ExpenditurePurchased"] == "s13q03c"
+    assert not {"ExpenditureProduced", "ExpenditureInkind"} & set(binding["myvars"])
+    assert {r["value_question"] for r in roles.values()} == {"not_asked"}
