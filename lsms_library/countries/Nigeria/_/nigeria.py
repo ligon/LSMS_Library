@@ -627,8 +627,9 @@ PH_QUARTER = {
 # Natural grain (t, i, plot_id, crop, production_obs): one row per harvest
 # line of the post-harvest crop module (secta3*).  Stores REPORTED item-level
 # fields only -- Quantity (native harvest qty) + u (native unit),
-# Quantity_sold + Value_sold (reported), planting_month + harvest_month
-# (item dates), intercropped + perennial flags.  No yield, no main_crop,
+# Quantity_sold + Value_sold (reported), planting_month, harvest_start_month
+# and harvest_month (item dates, as 'YYYY-MM' text; GH #1045), intercropped +
+# perennial flags.  No yield, no main_crop,
 # no shares -- those are transformations.  The one kg construction is W3's
 # Quantity_kg from the shipped ag_conv_w3 table (GH #1518,
 # `crop_conversion_table`).
@@ -1129,7 +1130,15 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              sa3q18, W3/W4 sa3iq6a, W4
                                              sa3iiiq14, W5 sa3iq10 /
                                              sa3iiiq24).  Not a transaction.
-            plant_m, plant_y                 planting/harvest-start month/yr
+            plant_m, plant_y                 PLANTING month/yr (optional).  No
+                                             post-harvest frame asks one; W4/W5's
+                                             "When did household START THE
+                                             HARVEST" pairs were served here until
+                                             GH #1045 (ruling 2026-12-11, A5) and
+                                             are harv_start_m/y now
+            harv_start_m, harv_start_y       harvest-START month/yr (optional):
+                                             W4 sa3iq4a1/a2, sa3iiiq8a/b; W5
+                                             sa3iq5a/b, sa3iiiq18a/b
             harv_m, harv_y                   harvest-end month/yr (optional)
             intercropped                     bool Series aligned to df (opt)
             perennial                        bool flag for the whole frame
@@ -1276,6 +1285,12 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
             _month_str(df[fr['plant_m']], df.get(fr.get('plant_y'))).values
             if fr.get('plant_m') in df.columns
             else pd.Series(pd.NA, index=df.index, dtype='string').values)
+        # "When did household START THE HARVEST of [CROP]" (GH #1045): the month
+        # the harvest began, never a planting month.  Same 'YYYY-MM' text.
+        piece['harvest_start_month'] = (
+            _month_str(df[fr['harv_start_m']], df.get(fr.get('harv_start_y'))).values
+            if fr.get('harv_start_m') in df.columns
+            else pd.Series(pd.NA, index=df.index, dtype='string').values)
         piece['harvest_month'] = (
             _month_str(df[fr['harv_m']], df.get(fr.get('harv_y'))).values
             if fr.get('harv_m') in df.columns
@@ -1291,8 +1306,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     out['t'] = t
 
     # Ensure all canonical columns exist.
-    for col in ['Quantity', 'u', 'Quantity_sold', 'Value_sold',
-                'planting_month', 'harvest_month', 'intercropped', 'perennial']:
+    for col in ['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'planting_month',
+                'harvest_start_month', 'harvest_month', 'intercropped', 'perennial']:
         if col not in out.columns:
             out[col] = pd.NA
     # Unit_sold is a `string` column, not object: a wave whose frames name
@@ -1337,7 +1352,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     # Float like KgFactor, so a wave with no shipped table concatenates clean.
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-               'planting_month', 'harvest_month', 'intercropped', 'perennial',
+               'planting_month', 'harvest_start_month', 'harvest_month',
+               'intercropped', 'perennial',
                'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
@@ -1625,7 +1641,7 @@ def _attach_hh_crop_sales(t, out, records):
     farm['u'] = U_UNKNOWN
     for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg'):
         farm[col] = pd.Series(np.nan, index=farm.index, dtype='float64')
-    for col in ('planting_month', 'harvest_month'):
+    for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
         farm[col] = farm[col].astype('string')
     out['perennial'] = out['perennial'].astype('boolean')
     farm['perennial'] = farm['perennial'].astype('boolean')

@@ -80,6 +80,17 @@ wave -- never a transaction, so distinct from Value_sold.  The wording differs:
                     value of the [CROP] harvested from [PLOT] ...?"
   W5     sa3iq10    (secta3i) / sa3iiiq24 (secta3iii), same wording as W4.
 
+Months (GH #1045, ruling @ligon 2026-12-11, A5), 'YYYY-MM' text from the
+recorded month and year, NA where either is missing:
+
+  harvest_month        the harvest END ("complete the harvest"): W3/W4 sa3iq6c1/2,
+                       W4 sa3iiiq12a/b, W5 sa3iq14a/b, sa3iiiq22a/b.
+  harvest_start_month  the harvest START, "When did household start the harvest
+                       of [CROP]": W4 sa3iq4a1/a2 (secta3i), sa3iiiq8a/b
+                       (secta3iii); W5 sa3iq5a/b, sa3iiiq18a/b.  These four
+                       pairs were served as planting_month until the ruling.
+  planting_month       NA: no post-harvest file asks when the crop was planted.
+
 crop labels (j): cropcode -> Preferred Label via harmonize_food (shared
 with food_acquired; reused food labels where the crop is a consumed food).
 units (u): native production-unit label normalized to a base Preferred
@@ -216,7 +227,7 @@ frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq6i', unit='sa3iq6ii', kg_factor='sa3iq6_conv',
     value_harvested='sa3iq6a',
-    plant_m='sa3iq4a1', plant_y='sa3iq4a2',
+    harv_start_m='sa3iq4a1', harv_start_y='sa3iq4a2',
     harv_m='sa3iq6c1', harv_y='sa3iq6c2',
     intercropped=inter_a, perennial=False))
 fp = '../2018-19/Data/secta3iii_harvestw4.dta'
@@ -226,7 +237,7 @@ frames.append(dict(
     df=raw_p, dec=dec_p, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iiiq13a', unit='sa3iiiq13c', kg_factor='sa3iiiq13_conv',
     value_harvested='sa3iiiq14',
-    plant_m='sa3iiiq8a', plant_y='sa3iiiq8b',
+    harv_start_m='sa3iiiq8a', harv_start_y='sa3iiiq8b',
     harv_m='sa3iiiq12a', harv_y='sa3iiiq12b',
     perennial=True))
 pieces.append(crop_production_for_wave(
@@ -242,7 +253,7 @@ frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq9a', unit='sa3iq9b', kg_factor='sa3iq9_conv',
     value_harvested='sa3iq10',
-    plant_m='sa3iq5a', plant_y='sa3iq5b',
+    harv_start_m='sa3iq5a', harv_start_y='sa3iq5b',
     harv_m='sa3iq14a', harv_y='sa3iq14b',
     perennial=False))
 fp = '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3iii_harvestw5.dta'
@@ -252,7 +263,7 @@ frames.append(dict(
     df=raw_p, dec=dec_p, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iiiq23a', unit='sa3iiiq23b', kg_factor='sa3iiiq23_conv',
     value_harvested='sa3iiiq24',
-    plant_m='sa3iiiq18a', plant_y='sa3iiiq18b',
+    harv_start_m='sa3iiiq18a', harv_start_y='sa3iiiq18b',
     harv_m='sa3iiiq22a', harv_y='sa3iiiq22b',
     perennial=True))
 pieces.append(crop_production_for_wave(
@@ -274,6 +285,10 @@ df['Unit_sold'] = df['Unit_sold'].astype('string')
 df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'],
                                     errors='coerce').astype('float64')
 df['Derivation'] = df['Derivation'].astype('string')
+# The three month columns are text (GH #1535); planting_month is NA in every
+# wave, so pin all three rather than trust the concat.
+for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
+    df[col] = df[col].astype('string')
 # A Farm-level row has no annual/perennial answer (GH #843).
 df['perennial'] = df['perennial'].astype('boolean')
 # And for Value_harvested (GH #844), present in every wave but pinned anyway.

@@ -3121,6 +3121,70 @@ harvest, and the rows are now every line.
 country re-warm: 20 of 20 =Country._table_cache_hash= and 200 of 200 =Wave._input_hash=.
 Uganda, GhanaLSS, Malawi, Tanzania and all 31 =build_transforms_fingerprint= do not move.
 
+* crop_production months: the harvest START is not a planting month (GH #1045, ruling 2026-12-11, A5)
+
+*The idiosyncrasy.*  No post-harvest crop file asks when the crop was PLANTED.  W4 and W5
+ask two other dates on each post-harvest crop line, a harvest start and a harvest end
+(held Stata labels, read 2026-12-11):
+
+| round | file | harvest START | harvest END (=harvest_month=) |
+|-+-+-+-|
+| 2019Q1 | =secta3i_harvestw4= | =sa3iq4a1/a2= "When did household start the harvest of [CROP] from [PLOT]? (MONTH / YEAR)" | =sa3iq6c1/2= "When did your household complete harvest of [CROP] ..." |
+| 2019Q1 | =secta3iii_harvestw4= | =sa3iiiq8a/b= "When did HH start the harvest of [TREE/PERMANENT CROP] from [PLOT]?" | =sa3iiiq12a/b= "... complete the harvest ..." |
+| 2024Q1 | =secta3i_harvestw5= | =sa3iq5a/b=, the W4 wording | =sa3iq14a/b= |
+| 2024Q1 | =secta3iii_harvestw5= | =sa3iiiq18a/b=, the W4 wording | =sa3iiiq22a/b= |
+
+Until this ruling the four START pairs were served as =planting_month= (the builder's
+own docstring said "planting/harvest-start"), so =Feature('crop_production')= stacked
+Nigeria's harvest start beside other countries' planting months under one name, and
+=planting_month= was declared REQUIRED here.
+
+*Ruling* (@ligon, 2026-12-11, "A5 a+").  (a) The four pairs move to a new optional
+canonical column =harvest_start_month= (=lsms_library/data_info.yml=: text, the
+=harvest_month= carrier of GH #1535); =planting_month= becomes optional here.
+(+) The true planting month, attached from the post-planting round, is a separate
+change recorded in its own subsection, so this one stands without it.
+
+*What moved* (cold, private roots; base =9eccf3c16=; all waves and each quarter alone):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| =planting_month= non-null, before | 11,726 | 8,619 |
+| =harvest_start_month= non-null, after | 11,726 | 8,619 |
+| =planting_month= non-null, after | 0 | 0 |
+
+=harvest_start_month= equals the old =planting_month= value for value, on every row.
+The row set, the index and every other column are identical, value and dtype; the
+other quarters do not move, and a fresh-process warm read equals the cold one.
+=planting_month= is then NA in every wave.  Site B no longer reports =planting_month=
+required-empty in 2011Q1 / 2013Q1 / 2016Q1, since it is optional; =harvest_start_month=
+reports nothing, and every other warning and audit report is unchanged.
+
+*Not wired, and outside the ruling.*  W3 =secta3i_harvestw3= asks the same START pair,
+=sa3iq4a1/a2= ("WHEN DID YOU START HARVEST? (MONTH / YEAR)", 10,278 non-null, modal
+Nov 2,485 / Oct 2,427 / Dec 1,680); no frame names it, so =harvest_start_month= is NA in 2016Q1.  W3's
+=harvest_month= is =sa3iq6c1/2= ("DATE YOU COMPLETED HARVEST").  W1 and W2 serve no
+crop month at all.
+
+*Found while reading the precedent, not changed here (2026-12-11).*  =intercropped= is
+NA on every 2019Q1 and 2024Q1 line, and Site B says so.  =_align_intercropped= decodes
+=s11fq2=, W1-W3's "What was the method of cropping?".  W4's =sect11f_plantingw4= has no
+=s11fq2= (its question is =s11fq2a=, "Is the [CROP] on [PLOT] a purestand or
+inter-cropped with another crop?", 1 PURESTAND / 2 INTER-CROPPING), so the W4 call
+returns =None= without a word.  W5 is not wired, and must not be wired the same way:
+there =s11fq2= is "Is [CROP] a field crop or tree crop planted on [PLOT]?" (1 / 2), which
+the W1-W3 decoder would read as "every tree crop is intercropped"; W5's cropping
+question is =s11fq4=, worded as W4's =s11fq2a=.  Both are answered for every field crop
+and for no tree crop: W4 10,275 inter-cropping / 4,000 purestand, W5 7,077 / 3,037, so
+the loss is real.  Only the key, =(hhid, plotid, cropcode)= through =format_id=,
+carries over to W4 / W5.
+
+*Cost.*  =nigeria.py=, =_/crop_production.py= and =data_scheme.yml= are in every Nigeria
+table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240 of 240
+=Wave._input_hash=; no other country, and 0 of 44 =build_transforms_fingerprint= and 0 of
+38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
+moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
+
 * crop_production: a unit =_canon_unit= cannot place is =Unknown= (GH #1047)
 
 =u= is a *column* here (the declared index is =(t, i, plot_id, crop, production_obs)=), and

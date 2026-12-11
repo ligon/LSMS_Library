@@ -609,7 +609,19 @@ Data Scheme:
     KgFactor_sold:
       type: float
       optional: true
-    planting_month: str
+    # Months are 'YYYY-MM' text (GH #1535 carrier).  GH #1045, ruling @ligon
+    # 2026-12-11 (A5): W4/W5's "When did household START THE HARVEST of
+    # [CROP]" pairs (W4 sa3iq4a1/a2, sa3iiiq8a/b; W5 sa3iq5a/b, sa3iiiq18a/b)
+    # were served as planting_month; they are harvest_start_month now.  No
+    # post-harvest file asks a planting month, so planting_month is NA in every
+    # wave, hence `optional` (it was required).  harvest_month is the harvest
+    # END ("complete the harvest").  See _/CONTENTS.org.
+    planting_month:
+      type: str
+      optional: true
+    harvest_start_month:
+      type: str
+      optional: true
     harvest_month: str
     intercropped: bool
     perennial: bool
