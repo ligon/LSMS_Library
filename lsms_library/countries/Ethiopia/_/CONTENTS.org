@@ -5383,10 +5383,15 @@ recorded.  "Any other column" is exactly the set the all-null drop already
 served, so every row served before is kept with its values.  Every row to
 serve, served before or added, must carry a complete =(i, Shock)= key that no
 other row of the release holds (a bare No included); otherwise the build
-raises =EthiopiaShocksError=, naming and counting the keys, and serves nothing
-for the wave.  A blank or repeated key means the identifier is broken, and a
+raises =EthiopiaShocksError=, naming and counting the keys, and the read
+serves nothing.  A blank or repeated key means the identifier is broken, and a
 smaller table must not stand in for that (an =Exception= subclass, so no
-fallback that retries a failed build catches it; held releases: none).  This
+fallback that retries a failed build catches it; held releases: none).  Where
+the wave builds in a parallel worker (=LSMS_BUILD_WORKERS= above 1, or unset,
+on a multi-wave read) the class does not pickle back, so the caller gets
+=errors.WaveWorkerError= whose message begins =EthiopiaShocksError:= --
+measured, and still no country table is written.  A broken key on a row that
+is NOT served (a bare No, an unanswered row) is deliberately not refused.  This
 replaced a first version that dropped such a row with a build-time warning,
 which a warm read then served silently (review, 2026-12-11).  The W1-W3 =Occurrence= count is
 unchanged (the recall-scoped count is not ruled).  *No wave records the

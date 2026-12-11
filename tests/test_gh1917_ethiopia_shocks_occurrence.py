@@ -324,6 +324,19 @@ def test_yaml_wave_refuses_a_broken_key(yaml_wave, wave, household, broken, monk
     assert broken in str(caught.value)
 
 
+def _is_the_key_refusal(err):
+    """``EthiopiaShocksError`` itself, or as relayed from a parallel wave worker.
+
+    With ``LSMS_BUILD_WORKERS`` above 1 (or unset, on a multi-wave read) the
+    wave builds in a worker; the leaf's class does not pickle back, so
+    ``_parallel_waves.relay`` raises ``errors.WaveWorkerError`` naming it.
+    Loud either way.
+    """
+    name = type(err).__name__
+    return name == "EthiopiaShocksError" or (
+        name == "WaveWorkerError" and str(err).startswith("EthiopiaShocksError: "))
+
+
 def test_a_country_read_raises_rather_than_serve_fewer_rows(yaml_wave, monkeypatch):
     """Through ``Country.shocks()``: no smaller table, cold or on a later read."""
     raw = _grid_plus("2011-12", "h1")
@@ -331,12 +344,16 @@ def test_a_country_read_raises_rather_than_serve_fewer_rows(yaml_wave, monkeypat
     for _ in range(2):
         with pytest.raises(Exception) as caught:
             Country("Ethiopia", preload_panel_ids=False).shocks(waves=["2011-12"])
-        assert type(caught.value).__name__ == "EthiopiaShocksError", repr(caught.value)
+        assert _is_the_key_refusal(caught.value), repr(caught.value)
     assert not list(data_root().rglob("shocks.parquet"))
 
 
 def test_a_broken_wave_fails_a_multi_wave_read(yaml_wave, monkeypatch):
-    """W1 broken, W2 clean: the read raises; it does not serve W2 alone."""
+    """W1 broken, W2 clean: the read raises; it does not serve W2 alone.
+
+    Serial builds stop at W1; parallel ones may write W2's wave parquet, but
+    never the country table.
+    """
     grids = {"sect8_hh_w1": _grid_plus("2011-12", "h1"), "sect8_hh_w2": _grid("2013-14")}
 
     def fake(*a, **k):
@@ -348,8 +365,9 @@ def test_a_broken_wave_fails_a_multi_wave_read(yaml_wave, monkeypatch):
     monkeypatch.setattr(local_tools, "get_dataframe", fake)
     with pytest.raises(Exception) as caught:
         Country("Ethiopia", preload_panel_ids=False).shocks(waves=["2011-12", "2013-14"])
-    assert type(caught.value).__name__ == "EthiopiaShocksError", repr(caught.value)
-    assert not list(data_root().rglob("shocks.parquet"))
+    assert _is_the_key_refusal(caught.value), repr(caught.value)
+    assert not (data_root() / "Ethiopia" / "var" / "shocks.parquet").exists()
+    assert not (data_root() / "Ethiopia" / "2011-12" / "_" / "shocks.parquet").exists()
 
 
 # --------------------------------------------------------------- held releases
