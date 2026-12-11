@@ -5361,9 +5361,10 @@ experienced shocks is recorded, whatever the occurrence answer says.
 shock (W1-W3 =hh_s8q01=, W4-W5 =s9q01=), ranks up to three of those reported
 (=hh_s8q02= / =s9q02=), and asks the effects (Q3), coping (Q4) and, in W1-W3,
 the 12-month and five-year episode counts (Q5 =hh_s8q05=, Q6 =hh_s8q06=) only of
-the RANKED ones -- the gate the W1 form prints ("keep all questions to the right
-of the rank blank on unranked rows") and the W5 manual repeats (section
-"shocks: one builder" above).  The five YAML blocks read the follow-ups and
+the RANKED ones -- the gate recorded under "shocks: one builder" above from
+the W1 household form and the W5 enumerator manual (this entry did not re-read
+either document; the held files bear it out: effects and coping without a rank
+are rare, table below).  The five YAML blocks read the follow-ups and
 never the screen, so an unranked Yes reached the finalizer with every column
 NA and =dropna(how='all')= deleted it.  The rank labels are TEXT in W4-W5
 (="1. 1st Severe"=, ="2. 2nd Severe"=, ="3. 3rd Severe"=, as the archived W5 v03
@@ -5408,9 +5409,10 @@ follow-ups without a rank on 1 (W1) / 50 (W2, 48 of them Yes) / 31 (W3) rows,
 a rank with no other follow-up on the 24 rows above.  W5's "6,593 Yes and 5,823
 valid ranks" (the published margins) are the held file's counts.
 
-Key check: every row in the five files has a complete =(i, Shock)= key after
-=format_id=, no =(i, Shock)= repeats in any wave, and no added row collides
-with a kept one; the served frame's index is unique after =id_walk= and
+Key check, over every row of the five files: each has a complete =(i, Shock)=
+key after =format_id=, and no key repeats -- each file is a full household by
+shock-type grid (3,969 x 18, 5,262 x 19, 4,954 x 20, 6,770 x 20, 4,959 x 19) --
+so no added row can collide with a kept one; the served frame's index is unique after =id_walk= and
 =grain_reports()= files nothing for =shocks= on either side.  Base rows are
 frame-equal on the base columns (values and dtypes) in the all-wave cold read,
 each single-wave read and a fresh-process warm read; the added rows have every
