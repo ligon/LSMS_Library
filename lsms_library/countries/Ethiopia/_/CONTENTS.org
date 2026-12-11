@@ -3335,7 +3335,8 @@ onto the sanctioned path instead (=data_scheme.yml= + each wave's
   *W1-W3 only*, and NOT filled to 0.
   W4 and W5 do not supply this episode count.
   The [[https://microdata.worldbank.org/catalog/2053/download/40394#page=27][W1 household form]] puts both count questions to the right of the top-three severity gate, so an unranked row's blank is not a zero count or a No on the earlier screen.
-  Only the 12-month count (Q5), not the five-year count (Q6), is served.
+  Only the 12-month count (Q5), not the longer-recall count (Q6), is served.
+  Q6's window differs by wave: "During the last 5 years" in the W1 and W2 releases' variable label for =hh_s8q06=, "During the last 2 years" in W3's (read from the held files, GH #1917 review, 2026-12-11).
 
   The archived =ETH_2021_ESPS-W5_v03_M= file dictionary (MD5 =6c2695681776091fbf8480fefba90e8f=, PDF p. 38) lists the 12-month Yes/No screen =s9q01= and severity rank =s9q02= alongside the effects and coping fields in =sect9_hh_w5.dta=.
   It lists no episode count or last-occurrence date.
@@ -5360,8 +5361,9 @@ experienced shocks is recorded, whatever the occurrence answer says.
 *The idiosyncrasy.*  Every ESS wave asks a 12-month Yes/No screen of each listed
 shock (W1-W3 =hh_s8q01=, W4-W5 =s9q01=), ranks up to three of those reported
 (=hh_s8q02= / =s9q02=), and asks the effects (Q3), coping (Q4) and, in W1-W3,
-the 12-month and five-year episode counts (Q5 =hh_s8q05=, Q6 =hh_s8q06=) only of
-the RANKED ones -- the gate recorded under "shocks: one builder" above from
+two episode counts (Q5 =hh_s8q05=, the last 12 months; Q6 =hh_s8q06=, the last
+5 years in the W1 and W2 releases' variable labels and the last 2 years in
+W3's) only of the RANKED ones -- the gate recorded under "shocks: one builder" above from
 the W1 household form and the W5 enumerator manual (this entry did not re-read
 either document; the held files bear it out: effects and coping without a rank
 are rare, table below).  The five YAML blocks read the follow-ups and
@@ -5378,9 +5380,15 @@ the new =_/mapping.py=, the Tanzania/Malawi layout) decodes both label families
 (numeric ranks 1-3 accepted too), raises on any other label, and keeps a row
 when the screen is Yes, or a rank, or any other column the wave reads is
 recorded.  "Any other column" is exactly the set the all-null drop already
-served, so every row served before is kept with its values.  A row the rule
-ADDS needs a complete =(i, Shock)= key that no kept row holds; one without is
-not served and is counted in a warning.  The W1-W3 =Occurrence= count is
+served, so every row served before is kept with its values.  Every row to
+serve, served before or added, must carry a complete =(i, Shock)= key that no
+other row of the release holds (a bare No included); otherwise the build
+raises =EthiopiaShocksError=, naming and counting the keys, and serves nothing
+for the wave.  A blank or repeated key means the identifier is broken, and a
+smaller table must not stand in for that (an =Exception= subclass, so no
+fallback that retries a failed build catches it; held releases: none).  This
+replaced a first version that dropped such a row with a build-time warning,
+which a warm read then served silently (review, 2026-12-11).  The W1-W3 =Occurrence= count is
 unchanged (the recall-scoped count is not ruled).  *No wave records the
 shock's date* (the five held files carry no date, month or year field), so
 there is no =Year= / =Month= and no calendar conversion.

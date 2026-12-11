@@ -10,6 +10,9 @@ row and was deleted: 1,310 Yes rows over the held releases.  The rule now
 screen is Yes, or when a rank or any other answer the wave reads is recorded,
 whatever the screen says.  ``Experienced`` is the screen as recorded, ``Rank``
 the severity rank (1-3, NA where unranked).  No wave records the shock's date.
+A row to serve whose ``(i, Shock)`` key is blank or repeated in the release
+raises ``EthiopiaShocksError``: each release is a full household-by-shock grid,
+so a smaller table must not stand in for a broken identifier.
 
 The data-free tier runs the rule and the real YAML waves on invented grids;
 the ``requires_s3`` tier pins the counts of the held releases.
@@ -144,33 +147,58 @@ def test_rule_refuses_a_missing_column_and_an_empty_screen():
         _rule()(df.assign(Experienced=None))
 
 
-def test_an_added_row_needs_a_complete_key_that_no_kept_row_holds():
-    df = _frame([
-        ("h1", "Drought", "Yes", "Most Severe", True, "Sold Livestock", None),
-        ("h1", "Drought", "Yes", None, None, None, None),        # collides with a kept row
-        (None, "Flood", "Yes", None, None, None, None),          # no household
-        ("   ", "Flood", "Yes", None, None, None, None),         # blank household
-        ("h2", None, "Yes", "Most Severe", None, None, None),    # no shock type
-        ("h3", "Fire", "Yes", None, None, None, None),           # two new rows, one key
-        ("h3", "Fire", "Yes", None, None, None, None),
-        ("h4", "Fire", "Yes", None, None, None, None),           # the one that is added
-        (None, "Theft", "No", None, None, "Obtained Credit", None),  # legacy, kept as is
-    ])
-    with pytest.warns(UserWarning, match=r"6 reported shock\(s\) with no follow-up are not served"):
-        out = _rule()(df)
-    keys = list(out.index.droplevel("t"))
-    assert keys.count(("h1", "Drought")) == 1
-    assert out.loc[("w", "h1", "Drought"), "Rank"] == 1   # the kept row, not the newcomer
-    assert ("h4", "Fire") in keys and ("h3", "Fire") not in keys
-    assert len(out) == 3      # h1 Drought, h4 Fire, the legacy row with no household
+GOOD = [("h1", "Drought", "Yes", "Most Severe", True, "Sold Livestock", None),
+        ("h1", "Flood", "No", None, None, None, None),
+        ("h4", "Fire", "Yes", None, None, None, None)]
 
 
-def test_no_warning_when_every_added_key_is_complete():
-    df = _frame([("h1", "Drought", "Yes", None, None, None, None),
-                 ("h1", "Flood", "No", None, None, None, None)])
+def _refused(df):
+    """Run the rule, which must raise EthiopiaShocksError -- and nothing generic."""
+    with pytest.raises(Exception) as caught:
+        _rule()(df)
+    err = caught.value
+    assert type(err).__name__ == "EthiopiaShocksError", repr(err)
+    assert type(err).__bases__ == (Exception,)
+    assert not isinstance(err, (ValueError, KeyError, RuntimeError, LookupError))
+    return str(err)
+
+
+@pytest.mark.parametrize("bad,incomplete,repeated,named", [
+    # an added Yes repeating another added Yes: both copies are refused
+    ([("h3", "Fire", "Yes", None, None, None, None)] * 2, 0, 2, "('w', 'h3', 'Fire')"),
+    # an added Yes repeating a row served before
+    ([("h1", "Drought", "Yes", None, None, None, None)], 0, 2, "('w', 'h1', 'Drought')"),
+    # an added Yes repeating a bare No, which is not served (so one row is counted)
+    ([("h1", "Flood", "Yes", None, None, None, None)], 0, 1, "('w', 'h1', 'Flood')"),
+    # blank, absent household; absent shock type; a row served before with no household
+    ([("   ", "Flood", "Yes", None, None, None, None)], 1, 0, "('w', '   ', 'Flood')"),
+    ([(None, "Flood", "Yes", None, None, None, None)], 1, 0, "'Flood'"),
+    ([("h2", None, "Yes", "Most Severe", None, None, None)], 1, 0, "'h2'"),
+    ([(None, "Theft", "No", None, None, "Obtained Credit", None)], 1, 0, "'Theft'"),
+])
+def test_a_blank_or_repeated_key_to_serve_raises(bad, incomplete, repeated, named):
+    msg = _refused(_frame(GOOD + bad))
+    assert f"{incomplete + repeated} shock(s) to serve have a broken (i, Shock) key" in msg
+    assert f"{incomplete} incomplete and {repeated} repeated in the release" in msg
+    assert named in msg
+
+
+def test_the_error_counts_every_broken_key_and_names_ten():
+    bad = [(f"h{n}", "Fire", "Yes", None, None, None, None) for n in range(10, 16)] * 2
+    msg = _refused(_frame(GOOD + bad + [("   ", "Flood", "Yes", None, None, None, None)]))
+    assert "13 shock(s) to serve have a broken (i, Shock) key, 1 incomplete and 12 repeated" in msg
+    assert msg.count("('w', ") == 10 and ", ..." in msg
+
+
+def test_a_broken_key_on_a_row_not_served_is_not_refused():
+    """Only rows to be served are judged: two bare No rows, a blank unanswered one."""
+    df = _frame(GOOD + [("h5", "Theft", "No", None, None, None, None),
+                        ("h5", "Theft", "No", None, None, None, None),
+                        ("   ", "Theft", None, None, None, None, None)])
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert len(_rule()(df)) == 1
+        out = _rule()(df)
+    assert set(out.index.droplevel("t")) == {("h1", "Drought"), ("h4", "Fire")}
 
 
 # --------------------------------------------------------------- the YAML waves
@@ -195,7 +223,7 @@ def _grid(wave):
             ("h2", drought, no, r2, None, None, None, None),
             ("h3", drought, yes, None, None, None, None, None),
             ("h3", flood, None, None, None, None, None, None),
-            ("h3", fire, no, None, None, None, None, 2.0)]   # the unread 5-year count only
+            ("h3", fire, no, None, None, None, None, 2.0)]   # the unread count Q6 only
     if old:
         cols = [hh, "hh_s8q00", "hh_s8q01", "hh_s8q02", "hh_s8q03_a", "hh_s8q04_a",
                 "hh_s8q05", "hh_s8q06"]
@@ -270,6 +298,58 @@ def test_yaml_wave_refuses_an_unknown_screen_label(yaml_wave, wave, monkeypatch)
     monkeypatch.setattr(local_tools, "get_dataframe", lambda *a, **k: raw.copy())
     with pytest.raises(ValueError, match="unrecognised occurrence values"):
         Country("Ethiopia", preload_panel_ids=False)[wave].grab_data("shocks")
+
+
+def _grid_plus(wave, household):
+    """The grid plus a second unranked-Yes Flood row for ``household``."""
+    raw = _grid(wave)
+    cats = [c for c in raw.columns if str(raw[c].dtype) == "category"]
+    extra = raw.iloc[[1]].astype(object).copy()
+    extra.iloc[0, 0] = household
+    out = pd.concat([raw.astype(object), extra], ignore_index=True)
+    for c in cats:
+        out[c] = out[c].astype("category")
+    return out
+
+
+@pytest.mark.parametrize("wave", ["2011-12", "2021-22"])
+@pytest.mark.parametrize("household,broken", [("h1", "0 incomplete and 2 repeated"),
+                                              ("   ", "1 incomplete and 0 repeated")])
+def test_yaml_wave_refuses_a_broken_key(yaml_wave, wave, household, broken, monkeypatch):
+    raw = _grid_plus(wave, household)
+    monkeypatch.setattr(local_tools, "get_dataframe", lambda *a, **k: raw.copy())
+    with pytest.raises(Exception) as caught:
+        Country("Ethiopia", preload_panel_ids=False)[wave].grab_data("shocks")
+    assert type(caught.value).__name__ == "EthiopiaShocksError", repr(caught.value)
+    assert broken in str(caught.value)
+
+
+def test_a_country_read_raises_rather_than_serve_fewer_rows(yaml_wave, monkeypatch):
+    """Through ``Country.shocks()``: no smaller table, cold or on a later read."""
+    raw = _grid_plus("2011-12", "h1")
+    monkeypatch.setattr(local_tools, "get_dataframe", lambda *a, **k: raw.copy())
+    for _ in range(2):
+        with pytest.raises(Exception) as caught:
+            Country("Ethiopia", preload_panel_ids=False).shocks(waves=["2011-12"])
+        assert type(caught.value).__name__ == "EthiopiaShocksError", repr(caught.value)
+    assert not list(data_root().rglob("shocks.parquet"))
+
+
+def test_a_broken_wave_fails_a_multi_wave_read(yaml_wave, monkeypatch):
+    """W1 broken, W2 clean: the read raises; it does not serve W2 alone."""
+    grids = {"sect8_hh_w1": _grid_plus("2011-12", "h1"), "sect8_hh_w2": _grid("2013-14")}
+
+    def fake(*a, **k):
+        fn = str(a[0] if a else k.get("fn"))
+        for stem, grid in grids.items():
+            if stem in fn:
+                return grid.copy()
+        raise FileNotFoundError(fn)
+    monkeypatch.setattr(local_tools, "get_dataframe", fake)
+    with pytest.raises(Exception) as caught:
+        Country("Ethiopia", preload_panel_ids=False).shocks(waves=["2011-12", "2013-14"])
+    assert type(caught.value).__name__ == "EthiopiaShocksError", repr(caught.value)
+    assert not list(data_root().rglob("shocks.parquet"))
 
 
 # --------------------------------------------------------------- held releases

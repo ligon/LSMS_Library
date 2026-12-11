@@ -14,8 +14,6 @@ blocks.  It lives here, not in ``ethiopia.py``, so the hook module binds one
 callable and nothing else (``Country.formatting_functions`` collects every
 callable in the country modules by name).
 """
-import warnings
-
 import numpy as np
 import pandas as pd
 
@@ -34,10 +32,23 @@ RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3,
 # them is a row whatever the screen says -- which is also exactly the set of
 # rows the finalizer's all-null drop served before this rule.
 #
-# NOT a follow-up here: the W1-W3 five-year count hh_s8q06, because the table
-# does not read it (the recall-scoped count is not ruled, GH #1917).  Three held
-# rows answered No carry it and nothing else (W1 2, W2 1); they are not rows.
+# NOT a follow-up here: the W1-W3 episode count hh_s8q06 (the last 5 years in
+# the W1 and W2 releases' variable labels, the last 2 years in W3's), because
+# the table does not read it (the recall-scoped count is not ruled, GH #1917).
+# Three held rows answered No carry it and nothing else (W1 2, W2 1); they are
+# not rows.
 SCREEN_AND_RANK = ('Experienced', 'Rank')
+
+
+class EthiopiaShocksError(Exception):
+    """A shock to be served has a blank or repeated ``(i, Shock)`` key (GH #1917).
+
+    Each held release is a full household-by-shock grid with unique keys, so
+    such a key means the identifier is broken.  Not a ValueError, KeyError or
+    RuntimeError: a fallback that retries a failed build must not catch it,
+    and a smaller table must not stand in for it (CLAUDE.md, "A Failure Must
+    Not Read as Absence").
+    """
 
 
 def _key(value):
@@ -68,6 +79,33 @@ def _complete(level):
     return (vals.notna() & vals.map(lambda x: not (isinstance(x, str) and not x.strip()))).to_numpy()
 
 
+def _check_keys(df, keep):
+    """Refuse a row to serve whose ``(i, Shock)`` key is blank or repeated.
+
+    Repeated means held by more than one row of the release, served or not:
+    a bare No sharing the key of a reported shock is as broken a grid as two
+    reported shocks sharing one.
+    """
+    names = list(df.index.names)
+    missing = {'i', 'Shock'} - set(names)
+    if missing:
+        raise EthiopiaShocksError(f'Ethiopia shocks: the index has no {sorted(missing)} level '
+                                  f'(GH #1917)')
+    frame = df.index.to_frame(index=False)[[n for n in ('t', 'i', 'Shock') if n in names]]
+    complete = _complete(frame['i']) & _complete(frame['Shock'])
+    repeated = np.asarray(pd.MultiIndex.from_frame(frame).duplicated(keep=False), dtype=bool)
+    bad = keep & ~(complete & ~repeated)
+    if bad.any():
+        offending = [tuple(k) for k in frame.loc[bad].itertuples(index=False)]
+        shown = ', '.join(map(repr, offending[:10])) + (', ...' if len(offending) > 10 else '')
+        raise EthiopiaShocksError(
+            f'Ethiopia shocks: {len(offending)} shock(s) to serve have a broken (i, Shock) '
+            f'key, {int((keep & ~complete).sum())} incomplete and '
+            f'{int((keep & complete & repeated).sum())} repeated in the release: {shown} '
+            f'(GH #1917).  Each release is a full household-by-shock grid with unique keys; '
+            f'fix the identifier rather than serve fewer rows')
+
+
 def experienced_shocks(df):
     """Keep every shock the household reported, ranked or not (GH #1917).
 
@@ -79,10 +117,11 @@ def experienced_shocks(df):
     (W1 1, W2 4), NA where unanswered (W2's 90 unanswered screens carry no
     follow-up, so none is a row).  ``Rank`` is 1-3, NA where unranked.
 
-    Every row the all-null drop served before is kept unchanged.  A row this
-    rule ADDS (Yes or rank, nothing else) needs a complete ``(i, Shock)`` key
-    that no kept row already holds; one without is not added and is counted
-    in a warning (none in the held releases).
+    Every row the all-null drop served before is kept unchanged.  Every row to
+    be served, whether served before or added by this rule, must carry a
+    complete ``(i, Shock)`` key that no other row of the release holds, bare
+    No rows included; otherwise ``EthiopiaShocksError`` names the keys and
+    counts them, and nothing is served (no held release has such a key).
     """
     missing = set(SCREEN_AND_RANK) - set(df.columns)
     if missing:
@@ -96,22 +135,8 @@ def experienced_shocks(df):
     follow = [c for c in df.columns if c not in SCREEN_AND_RANK]
     recorded = df[follow].notna().any(axis=1).to_numpy()
     ranked = ~np.asarray(pd.isna(rank), dtype=bool)
-    added = (screen.fillna(False).to_numpy(dtype=bool) | ranked) & ~recorded
-    if added.any():
-        names = list(df.index.names)
-        complete = _complete(df.index.get_level_values('i')) & _complete(
-            df.index.get_level_values('Shock'))
-        keys = pd.MultiIndex.from_frame(
-            df.index.to_frame(index=False)[[n for n in ('t', 'i', 'Shock') if n in names]])
-        held = set(keys[recorded])
-        clash = np.array([k in held for k in keys]) | keys.duplicated(keep=False)
-        refused = added & ~(complete & ~clash)
-        if refused.any():
-            warnings.warn(f'Ethiopia shocks: {int(refused.sum())} reported shock(s) with no '
-                          f'follow-up are not served: their (i, Shock) key is incomplete or '
-                          f'already held (GH #1917)', stacklevel=2)
-        added &= ~refused
-    keep = recorded | added
+    keep = recorded | screen.fillna(False).to_numpy(dtype=bool) | ranked
+    _check_keys(df, keep)
     out = df.loc[keep].copy()
     out['Experienced'] = screen[keep]
     out['Rank'] = rank[keep]
