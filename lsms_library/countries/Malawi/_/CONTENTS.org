@@ -7077,3 +7077,34 @@ pool run =mw24-native-1=):
   blank or repeated; the driver raises if one is.
 - The 2024-25 script is enrolled in =Independent Wave Leaves=, as
   =plot_inputs='s 2024-25 is.
+
+* 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
+
+=2024-25/_/livestock.py= serves Module R1 (=Cross_Sectional/ag_mod_r1.dta=,
+=Panel/ag_mod_r1_24.dta=) through the unchanged =_livestock_block= keep rule
+(R01 Yes, or a positive R02 / R10 / R16) and =assemble_livestock=.  IHS6 owns
+the 815 refreshment interviews; their Panel copies (7,497 R1 rows) are omitted
+in full.  Measured natively on the held v01 files (independent code, pool run
+=mw24-native-1=): 13,580 eligible (household, species) rows for 6,658
+households, no blank code, no repeated (household, code).
+
+- *Code 318 "OTHER (SPECIFY)" is served as =Other=* (ruling R22 a).  Three
+  eligible reports, all IHS6, each with at least one recorded amount; the
+  specify text is not released and is not read.  *Older waves still drop code
+  318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
+  eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
+  2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
+  across waves on this point.
+- *The v01 species list is not the 2019-20 list.*  Both held dictionaries label
+  the same 22 codes.  302 is STEER alone (HEIFER is the new 3410), 3314 adds
+  quails, and 3411 (rabbits/hare/guinea pig), 3412 (chicks) and 3413
+  (beekeeping) are new; 310 CHICKEN-LAYER and 312 CHICKEN-BROILER are asked
+  beside the combined 3310, which no eligible row uses.  Codes whose meaning
+  is unchanged keep the shared =harmonize_species= label (=Cow=, =Goat=, =Ox=,
+  =Donkey/Horse= ...); the changed and new ones take wave-local labels =Steer=,
+  =Turkey/Guinea Fowl/Quails=, =Heifer=, =Rabbits/Hare/Guinea Pig=, =Chicks=,
+  =Beekeeping=, one label per code.  New codes 3410-3413: 1,403 rows.
+- *19 beekeeping rows have R01 Yes and no amount at all*; they are served with
+  =RaisedOrOwned= True and every count blank, as GH #1435 serves such rows.
+- None of the new labels has a TLU factor; =TLUCoverageWarning= reports them,
+  as it already reports most Malawi labels.

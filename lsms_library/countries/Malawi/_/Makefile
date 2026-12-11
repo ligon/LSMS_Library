@@ -121,15 +121,22 @@ $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py $(plot_inputs_parquet)
 	python plot_inputs.py
 
 # --- livestock (GAP 4) ----------------------------------------------------
-# Item-level (t, i, animal) livestock roster for the four IHS3+/IHPS waves.
+# Item-level (t, i, animal) livestock roster for the IHS3+/IHPS waves.
 # Each wave script writes its parquet into data_root; the country script
 # concatenates.  2004-05 is ABSENT (household-level aggregated ag file, no
 # Module R livestock roster).
-livestock_waves := 2010-11 2013-14 2016-17 2019-20
+livestock_waves := 2010-11 2013-14 2016-17 2019-20 2024-25
 livestock_parquet := $(foreach r,$(livestock_waves),$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/livestock.parquet)
 
 $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/livestock.parquet: ../%/_/livestock.py malawi.py categorical_mapping.org
 	(cd ../$(*)/_/ && python livestock.py)
+
+# The modern wave also depends on the exact source identities (GH #1275).
+livestock_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
+    ../2024-25/Data/Panel/hh_mod_a_filt_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/ag_mod_r1.dta.dvc \
+    ../2024-25/Data/Panel/ag_mod_r1_24.dta.dvc
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/livestock.parquet: $(livestock_2024_sidecars)
 
 $(VAR_DIR)/livestock.parquet: livestock.py $(livestock_parquet)
 	python livestock.py
