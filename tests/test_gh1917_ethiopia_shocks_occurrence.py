@@ -201,6 +201,35 @@ def test_a_broken_key_on_a_row_not_served_is_not_refused():
     assert set(out.index.droplevel("t")) == {("h1", "Drought"), ("h4", "Fire")}
 
 
+def test_a_follow_up_read_only_as_evidence_makes_a_row_and_is_dropped():
+    """Ruling 4 (2026-12-11): a ``_fu_*`` answer counts; a blank string does not."""
+    df = _frame(GOOD + [("h5", "Theft", "No", None, None, None, None),     # _fu_ count 2
+                        ("h5", "Flood", "No", None, None, None, None),     # _fu_ text
+                        ("h5", "Fire", "No", None, None, None, None),      # _fu_ blank
+                        ("h6", "Theft", None, None, None, None, None),     # unanswered, _fu_ 0
+                        ("h6", "Flood", "No", None, None, None, None)])    # bare No
+    df["_fu_count"] = [None] * len(GOOD) + [2.0, None, None, 0.0, None]
+    df["_fu_text"] = [""] * len(GOOD) + ["", "Prayed", "   ", "", ""]
+    out = _rule()(df)
+    assert not [c for c in out.columns if c.startswith("_fu_")]
+    assert set(out.index.droplevel("t")) == {("h1", "Drought"), ("h4", "Fire"), ("h5", "Theft"),
+                                             ("h5", "Flood"), ("h6", "Theft")}
+    exp = out["Experienced"].droplevel("t")
+    assert not exp[("h5", "Theft")] and not exp[("h5", "Flood")] and pd.isna(exp[("h6", "Theft")])
+    added = out.droplevel("t").loc[[("h5", "Theft"), ("h5", "Flood"), ("h6", "Theft")]]
+    assert added[["AffectedIncome", "HowCoped0", "Occurrence", "Rank"]].isna().all().all()
+    # The rows served without the evidence columns are served the same with them.
+    base = _rule()(df.drop(columns=["_fu_count", "_fu_text"]))
+    pd.testing.assert_frame_equal(out.loc[base.index], base)
+
+
+def test_a_row_served_on_evidence_alone_still_needs_a_sound_key():
+    df = _frame(GOOD + [("h1", "Flood", "No", None, None, None, None)])   # repeats GOOD's bare No
+    df["_fu_count"] = [None, 1.0, None, 1.0]
+    msg = _refused(df)
+    assert "2 shock(s) to serve have a broken (i, Shock) key, 0 incomplete and 2 repeated" in msg
+
+
 # --------------------------------------------------------------- the YAML waves
 
 def _grid(wave):

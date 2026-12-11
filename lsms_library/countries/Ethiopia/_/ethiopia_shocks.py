@@ -13,6 +13,14 @@ One rule for every wave (ruling 2026-12-10, A2 (a) / A3): the country
 blocks.  It lives here, not in ``ethiopia.py``, so the hook module binds one
 callable and nothing else (``Country.formatting_functions`` collects every
 callable in the country modules by name).
+
+What counts as a follow-up is the literal reading of A3 (ruling 2026-12-11,
+item 4): ANY answer the instrument asks only of experienced shocks, recorded in
+the release, whether the table serves it or not.  The ones it does not serve
+are read by the wave blocks as ``_fu_*`` columns (the Nigeria convention), used
+here as membership evidence and dropped; a blank string there is not a recorded
+answer.  A write-in that NAMES the shock (W4-W5 ``shock_type_os``) is not a
+follow-up and is not read (coordinator call, 2026-12-11).
 """
 import numpy as np
 import pandas as pd
@@ -38,6 +46,10 @@ RANK = {'most severe': 1, 'second most severe': 2, 'third most severe': 3,
 # Three held rows answered No carry it and nothing else (W1 2, W2 1); they are
 # not rows.
 SCREEN_AND_RANK = ('Experienced', 'Rank')
+
+# Prefix of the membership-only columns: follow-ups the table does not serve,
+# read as evidence that the shock was experienced and dropped before serving.
+FOLLOW_UP_PREFIX = '_fu_'
 
 
 class EthiopiaShocksError(Exception):
@@ -79,6 +91,19 @@ def _complete(level):
     return (vals.notna() & vals.map(lambda x: not (isinstance(x, str) and not x.strip()))).to_numpy()
 
 
+def _evidence(df):
+    """Rows on which any ``_fu_*`` membership-only column holds an answer.
+
+    A blank string is not an answer: the W4-W5 ``*_os`` write-ins are ``''``
+    on every row that has none.
+    """
+    cols = [c for c in df.columns if str(c).startswith(FOLLOW_UP_PREFIX)]
+    found = np.zeros(len(df), dtype=bool)
+    for c in cols:
+        found |= _complete(df[c])
+    return cols, found
+
+
 def _check_keys(df, keep):
     """Refuse a row to serve whose ``(i, Shock)`` key is blank or repeated.
 
@@ -111,8 +136,9 @@ def experienced_shocks(df):
 
     The wave reads the screen into ``Experienced`` and the rank into ``Rank``.
     A row is served when the screen is Yes, or when the release carries a
-    rank or any other answer the wave reads (all of them are asked only of
-    experienced shocks), whatever the screen says.  ``Experienced`` is the
+    rank or any other answer the wave reads, served or read only as ``_fu_*``
+    evidence (all of them are asked only of experienced shocks), whatever the
+    screen says.  The ``_fu_*`` columns are dropped.  ``Experienced`` is the
     screen as recorded: True, False on a row answered No yet followed up
     (W1 1, W2 4), NA where unanswered (W2's 90 unanswered screens carry no
     follow-up, so none is a row).  ``Rank`` is 1-3, NA where unranked.
@@ -132,12 +158,13 @@ def experienced_shocks(df):
         raise ValueError('Ethiopia shocks: the occurrence screen is empty on every row '
                          '(GH #1917); a missing source column would drop every shock')
     rank = decode(df['Rank'].astype(object), RANK, 'rank')
-    follow = [c for c in df.columns if c not in SCREEN_AND_RANK]
-    recorded = df[follow].notna().any(axis=1).to_numpy()
+    evidence, found = _evidence(df)
+    follow = [c for c in df.columns if c not in SCREEN_AND_RANK and c not in evidence]
+    recorded = df[follow].notna().any(axis=1).to_numpy() | found
     ranked = ~np.asarray(pd.isna(rank), dtype=bool)
     keep = recorded | screen.fillna(False).to_numpy(dtype=bool) | ranked
     _check_keys(df, keep)
-    out = df.loc[keep].copy()
+    out = df.loc[keep].drop(columns=evidence).copy()
     out['Experienced'] = screen[keep]
     out['Rank'] = rank[keep]
     return out
