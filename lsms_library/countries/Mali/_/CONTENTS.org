@@ -4820,3 +4820,23 @@ the source file, served or not (measured over every column; such rows carry only
 the passage and the section respondent's id).
 
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- =Engrais inorganiques - Phosphates= stays unkeyed (GH #1696, R18 a)
+
+Ruling @ligon 2026-12-11 (R18 a): the phosphate slot (s16a =s16aq29b=, s16b input 4) keeps its full native label and no nutrient key, as designed, never inferred TSP and not keyed at an N share of 0.0.
+So neither =fertilizer_rate= basis counts its kilograms: =nutrient='product'= omits them as =nutrient='N'= does, and =nitrogen_kg= names the label as unmatched (=NutrientCoverageWarning=).
+A parcel holding only phosphates gets no rate, not a zero one.
+
+Served rows carrying the label, measured on a cold build of 9eccf3c16 (pool run =trans-fert-base-2=):
+
+| wave    | grain                  | rows | positive amount | zero amount |
+|---------+------------------------+------+-----------------+-------------|
+| 2018-19 | =Farm-level= (s16b)    |  443 |             443 |           0 |
+| 2018-19 | parcel (s16a)          | 3215 |             798 |        2417 |
+| 2021-22 | =Farm-level= (s16b)    |  556 |             556 |           0 |
+| 2021-22 | parcel (s16a)          | 2655 |             850 |        1805 |
+
+6,869 rows in all; no EAC-I wave carries the label.
+Of the 2,647 positive amounts, 1,480 are in a unit the kilogram conversion reads (=Kg= 1,448, =Tonne= 13, =Litre= 15, =Gramme= 4), 463,769 kg in all; =Sac= (1,162) and =Charrette= (5) state no mass.
+486 of the convertible rows (72,173 kg: 212 / 38,084 kg in 2018-19, 274 / 34,090 kg in 2021-22) are on a parcel, the only grain that can carry a rate, so these are the kilograms a parcel's product rate leaves out.
+Test: =tests/test_gh1696_mali_phosphates_unkeyed.py=.
