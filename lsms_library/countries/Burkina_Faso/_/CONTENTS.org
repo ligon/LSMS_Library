@@ -1672,6 +1672,37 @@ reproduce the old damage keys plus =_J_FIX= exactly.
 unreferenced on the API path and were left in place; the cohort migration
 (GH #794's human decision) is unaffected by this fix.
 
+*** 2026-12-11 -- the 45 format-118 =harmonize_food= keys stay, guarded (R35, GH #794)
+
+*Ruling (@ligon, 2026-12-11, R35 (a), "defaults").*  Keep =harmonize_food='s 45 keys spelled
+as the 2018-19 reader's damage (strategy B, the GH #794 section above), and add a
+config-only guard.  No migration, no reader change, no served change.
+
+*What is guarded, measured 2026-12-11 at =9eccf3c16=.*  The table holds 295 keys.  Exactly 45
+change under one UTF-8-read-as-Latin-1 round trip (=2014/_/mapping.py::_decode_mojibake='s
+rule): all 45 are =s07bq01= value labels of =s07b_me_bfa2018.dta= (format 118), and that
+file's card holds no other damaged label; they key 48,634 raw rows.  No other held file
+probed carries one (2018-19 =s05_co=, =s16a=, =s16b=, =s16c=; 2021-22 =s07b=, =s16c=,
+=s16d=).  35 of the 45 have their decoded twin in the table, every one with the same
+Preferred Label; 10 have no twin; 0 compete.  Four other non-clean keys are not format-118
+damage (the round trip leaves them unchanged) and are outside this ruling; not touched.
+=Canne à&nbsp; sucre= and =Chocolat à&nbsp; croquer, pâte à&nbsp; tartiner= are LIVE: the
+2021-22 panel's own value labels carry the HTML entity (=s07b_me_bfa2021.dta= =s07bq01=, and
+=ehcvm_nsu= / =ehcvm_conso= =codpr=; =s20b_2_me= =s20bq02= has =Liberté&nbsp;&nbsp;d'expression=).
+=Canne Ã\xa0 sucre= and =Chocolat Ã\xa0 croquer, pÃ¢te Ã\xa0 tartiner=, with a LITERAL
+four-character =\xa0= (lines beside the real-NBSP keys of the 45), are emitted by none of the
+152 held Burkina =.dta= files (value labels read 2026-12-11): dead keys.
+
+*The guard* (=tests/test_gh794_burkina_format118_keys.py=): the 45 key -> Preferred pairs,
+frozen in ASCII escapes (an editor once turned a U+0085 inside a key of this table into a
+line break); the damaged key set equals the 45, so adding or retiring one is a decision;
+no damaged key competes with its decoded twin.  With the held file, the 2018-19 reader
+still emits exactly these 45 spellings: a reader that began decoding format 118 would
+strand all 45 keys at once, and must fail here and move them in the same commit (#794
+option B), not lose 48,634 product labels silently.
+
+*Cache.*  Test only: 0 hashes.
+
 * 2026-10-17 -- =food_expenditures= / =food_prices= / =food_quantities= are derived (GH #218)
 
 The three tables are computed at read time from =food_acquired= by
