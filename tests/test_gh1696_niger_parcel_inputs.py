@@ -254,8 +254,12 @@ def test_public_country_and_feature_keep_old_waves_and_use_literal_parcel_join(
         features = country.plot_features(waves=list(EHCVM))
         nitrogen = nitrogen_kg(full)
         assert nitrogen.xs('Farm-level', level='plot_id').Nitrogen_kg.tolist() == pytest.approx([18, 18])
-        assert fertilizer_rate(full, features).empty
         measured = fertilizer_rate(full, features, on='plot')
+        # GH #1696 R17 a (ruling 2026-12-11): the default now joins Niger's
+        # literal field_parcel key, so it is the plot grain under `parcel`.
+        pd.testing.assert_frame_equal(
+            fertilizer_rate(full, features),
+            measured.rename_axis(index={'plot_id': 'parcel'}), check_exact=True)
         assert 'Farm-level' not in measured.index.get_level_values('plot_id')
         assert measured.xs('2_3', level='plot_id').Nitrogen_kg_per_ha.tolist() == pytest.approx(
             [3 * .18 / 2, (3 * .18 + 2 * 50 * .46) / 2])
