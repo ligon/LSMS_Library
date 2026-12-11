@@ -6107,6 +6107,7 @@ Preserve the original numeric zero separately from missing.
 The nine recorded zeros with a positive unit-qualified farmer amount still need an explicit choice of which source supplies =Area=.
 Seek the fielded C04c enable, range, override and rounding rules and the applicable cleaning or export operation separately for IHS6 v01 =ag_mod_c.dta= and IHPS v01 =ag_mod_c_24.dta=, or an authoritative equivalent.
 This is not a decision to expose =plot_features= or change which release owns overlapping interviews.
+/Decided 2026-12-11 (ruling R24 a): see "2024-25 plot_features: Module C area by the older-wave rule" below./
 
 * 2026-11-04 -- a blank harvest plot key is =unknown_plot= (GH #1476)
 
@@ -7039,3 +7040,40 @@ Do not call code 13 a month, a proved sentinel, an unfinished harvest, or a malf
 The missing evidence is the deployed G12 endpoint list/routing or an attributable release note for each cut.
 Preserve G/P meanings, harvest and sale quantities, planted-year non-use, and the existing whole-cover ownership.
 No source rows, production cache, or calendar policy changed for this note.
+
+* 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
+
+=2024-25/_/plot_features.py= serves Module C area through the same
+=plot_features_for_wave= rule as 2010-11 to 2019-20 (ruling R24 a).  GPS
+=ag_c04c= (acres) is =Area= in hectares wherever it is recorded; the farmer
+estimate =ag_c04a= / =ag_c04b= is =AreaSelfReported= and fills =Area= only where
+GPS is blank.  IHS6 owns the 815 refreshment interviews, as in the other
+2024-25 tables.  Measured natively on the held v01 files (independent code,
+pool run =mw24-native-1=):
+
+| retained rows                         | 21,654 (IHS6 18,783, retained IHPS 2,871) |
+| Panel copy rows omitted               | 1,306                                     |
+| GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
+| =Area= non-null / =Area= == 0         | 21,619 / 9                                |
+| =Area= from the estimate (GPS blank)  | 3,475, of which 74 in hectare or m2 units |
+| unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
+| GPS above the 2,500-acre clamp        | 0                                         |
+
+- *The nine recorded GPS zeros are served as =Area= 0.*  All nine are IHS6 and
+  all have a positive farmer amount with a known unit, which stays in
+  =AreaSelfReported=.  A zero is not missing: it is never replaced by the
+  estimate.
+- *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
+  =Area= came from a hectare or square-metre estimate.  =Area= itself is in
+  hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
+  the inherited helper behaviour of every wave, not new here.
+- *Module D is not wired for this wave.*  The ruling covers Module C area;
+  =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
+  =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
+  reports them per wave.  The held v01 Module D files carry =ag_d14=, =ag_d25a=
+  and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
+  "Residential"); =ag_d21= (soil type) is absent from both halves.
+- The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
+  blank or repeated; the driver raises if one is.
+- The 2024-25 script is enrolled in =Independent Wave Leaves=, as
+  =plot_inputs='s 2024-25 is.

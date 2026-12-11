@@ -26,7 +26,8 @@ Independent Wave Leaves:
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
       2016-17: 5ec54dad09507665c1b2720b3e5d5711c7dedd5cc989abc49d8b061d07eb2fe2
       2019-20: b7ed61ad049dec07ed3327bd8b5b95a25b3660299234a7dc0b71ce000d419ee5
-  # GH #1831: four positive plot leaves, never an unsupported visit or compiler.
+  # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
+  # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
     make: "cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c"
     scripts:
@@ -34,6 +35,7 @@ Independent Wave Leaves:
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
       "2016-17": "c87fd8836198d5f21bed4369081f9d85fbb9a855977349aa221ec4b6c1397290"
       "2019-20": "86a5bad0a88bf0f58ab9b33c5e9d5a4871e48755175755ba0844b37145eb6f9a"
+      "2024-25": "fe76952e4b6ccec53392b33dad51c7114905f24477bae78c4bb2230e294be612"
 
 Data Scheme:
   sample:
@@ -179,8 +181,8 @@ Data Scheme:
     Purchased Recently: str
     Purchase Price: float
   plot_features:
-    # Lasting plot-level characteristics for the four buildable IHS/IHPS
-    # waves (2010-11, 2013-14, 2016-17, 2019-20); GH #167.  2004-05 (IHS2)
+    # Lasting plot-level characteristics for the buildable IHS/IHPS waves
+    # (2010-11, 2013-14, 2016-17, 2019-20; GH #167; 2024-25 below).  2004-05 (IHS2)
     # is deferred -- it has no standard plot roster.  Module C (area) is
     # merged with Module D (soil / irrigation / tenure) on (hhid, plotkey)
     # in each wave's plot_features.py.  Tenure is derived from the labeled
@@ -189,6 +191,13 @@ Data Scheme:
     # tenure), so Tenure / TenureSystem / PlotOwned are NaN for 2016-17 &
     # 2019-20.  Latitude / Longitude are deferred: Malawi plot GPS is
     # offset / redacted in the public release.
+    #
+    # 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R24 a, 2026-12-11) is
+    # Module C area ONLY, by the same helper and rule: GPS ag_c04c is Area
+    # where recorded (its nine recorded zeros are served as 0 ha), the farmer
+    # estimate is AreaSelfReported and fills Area only where GPS is blank.
+    # Module D is not wired for this wave, so SoilType / Irrigated / Fallow /
+    # ErosionProtection (and Tenure, as in IHS4/IHS5) are NA there.
     #
     # GAP-6 audit (parity-plot-audit) added the missing WB Plot_dataset
     # item-level plot attributes at the existing (t, i, plot_id) grain:
