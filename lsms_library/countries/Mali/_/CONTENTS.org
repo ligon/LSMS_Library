@@ -4750,3 +4750,53 @@ The private V2 receipt checks the registered v01 object address in the same loca
 A different object can still be served without this receipt, even if it has the same file name and field/parcel ordinals.
 The earlier 2018-19 V1 pilot does not assert the V2 release pin and is not promoted to it.
 Neither version proves that two public results applied the same household ID walk or changes the current parcel-rate default.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe, every wave but 2021-22) and, in 2021-22, the reported calendar
+=Year= and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/mali_shocks.py=: =_/mapping.py= binds it as the hook of 2014-15 and 2017-18,
+and the 2018-19 and 2021-22 hooks call it after their coping step.  It writes its
+columns only on the rows it serves, so every row served before is served again
+with the same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave    | Yes   | served before | served now | added  | Rank / date                         |
+|---------+-------+---------------+------------+--------+-------------------------------------|
+| 2014-15 | 6,237 |         5,837 |      6,237 |   +400 | ranks 2,538 / 2,114 / 1,180, NA 405 |
+| 2017-18 | 7,012 |         6,216 |      7,012 |   +796 | ranks 2,542 / 2,072 / 1,602, NA 796 |
+| 2018-19 | 9,837 |         9,837 |      9,837 |     +0 | ranks 4,928 / 3,150 / 1,759         |
+| 2021-22 | 8,760 |         4,884 |      8,760 | +3,876 | Year and Month on 8,760             |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2014-15 (EACI passage 2): the rank's =Non classé= (400 rows) and =Pas parmi les
+  trois= (4) are not ranks: =Rank= NA, and neither counts as a follow-up.  The
+  400 =Non classé= rows are exactly the rows added; 5 served rows carry effects
+  with no rank (4 =Pas parmi les trois=, 1 blank).  Its second rank is spelled
+  =Le sévère=.
+- 2017-18 (EAC-I): the household is the farm, =(grappe, exploitation)=.  Its
+  rank marks a reported shock outside the three =Non concerné= (796 rows, exactly
+  the rows added), and spells the second =Le deuxième=.
+- 2018-19 adds no row because no household reports more than three shocks: every
+  reported shock is ranked and followed up.  Burkina Faso's release of the same
+  instrument has 629 households reporting four or more, so whether Mali's release
+  kept a fourth shock's occurrence answer cannot be told from the file.
+- 2021-22 asks the month (=s14bq03a=, French month labels in lower case) and the
+  year (=s14bq03b=) of every reported shock, and no rank.  Years run 1991-2022:
+  120 shocks are dated before 2018 (249 before 2019), outside the three-year
+  recall.  They are served as recorded.
+
+Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
+canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
+to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.

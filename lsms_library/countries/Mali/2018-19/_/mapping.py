@@ -393,15 +393,26 @@ def _food_stock_by_vague(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/mali_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'mali_shocks.py',
+    'experienced_shocks')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule: every
+    shock the household reported is a row, with Experienced and Rank (s14q03).
     """
     df = _food_stock_by_vague(df)
-    return _coping_set_from_grid(df, COPING_LABELS, country="Mali")
+    return _experienced_shocks(_coping_set_from_grid(df, COPING_LABELS, country="Mali"))
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

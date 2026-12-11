@@ -36,6 +36,9 @@ ROOT = countries_root()
 EHCVM_2018 = {'Benin': '2018-19', 'Burkina_Faso': '2018-19', 'CotedIvoire': '2018-19',
               'Guinea-Bissau': '2018-19', 'Mali': '2018-19', 'Niger': '2018-19',
               'Senegal': '2018-19', 'Togo': '2018'}
+#: GH #1917: these countries' hooks also apply the occurrence rule, which reads the
+#: occurrence answer (``Experienced``).
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
 
 
 def _module(country, wave, name='mapping.py'):
@@ -102,6 +105,8 @@ def test_every_2018_hook_writes_the_set_and_na_positions(country):
         frame = frame.assign(vague=[1, 1], AffectedFoodStock=[True, False],
                              StockVague2=[np.nan, np.nan], PurchasesVague2=[np.nan, np.nan],
                              AffectedConsumption=[np.nan, np.nan])
+    if country in OCCURRENCE_RULE:
+        frame['Experienced'] = 'Oui'
     out = module.shocks(frame)
     positions = [c for c in out if str(c).startswith('HowCoped') and c != COPING_SET_COLUMN]
     assert positions == ['HowCoped0', 'HowCoped1', 'HowCoped2']
@@ -171,6 +176,8 @@ def test_option_25_beside_a_ranked_strategy_carries_the_key(country):
             {'Cope1': SECOND, 'Cope25': 'Oui'},   # the lone Deuxieme: 25 is served first
             {'Cope1': FIRST}]                     # no option 25
     frame = pd.DataFrame([{**{f'Cope{n}': 'Non' for n in (1, 2, 25, 26)}, **r} for r in rows])
+    if country in OCCURRENCE_RULE:
+        frame['Experienced'] = 'Oui'
     out = module.shocks(frame)
     key = coping_autre_rank_key(country)
     assert out['Derivation'].tolist() == [key, pd.NA, key, pd.NA]
@@ -215,7 +222,8 @@ def test_mali_option_25_keeps_physical_slots_and_traces_only_served_inferences(m
             raw.at[i, f's14bq05__{code}'] = rank
         raw.at[i, 's14bq05__25'] = answer
     module = _module('Mali', '2021-22')
-    mapped = raw.set_axis([f'Cope{n}' for n in range(1, 27)], axis='columns')
+    mapped = raw.set_axis([f'Cope{n}' for n in range(1, 27)], axis='columns').assign(
+        Experienced='Oui')  # GH #1917: the occurrence rule reads it
     served = module.shocks(mapped.copy())
     key = coping_autre_rank_key('Mali')
     assert served['Derivation'].tolist() == [

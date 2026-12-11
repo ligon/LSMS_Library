@@ -4581,3 +4581,53 @@ This does not extend to catalog 6277 Cross_Section or to a newer Panel release.
 Both 2021-22 leaves use the country household formatter, whereas 2018-19 uses the EHCVM formatter with its explicit zero separator.
 The receipt identifies that raw keyspace and the parcel source, not which household ID walk an already-served result applied.
 It does not change the default rate or allocate any =Farm-level= record.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe; 2014 and 2018-19) and, in 2021-22, the reported calendar =Year=
+and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/burkina_faso_shocks.py=: =_/mapping.py= binds it as the hook of 2014, and the
+2018-19 and 2021-22 hooks call it after their coping step.  It writes its columns
+only on the rows it serves, so every row served before is served again with the
+same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave          | Yes    | served before | served now | added  | Rank / date                           |
+|---------------+--------+---------------+------------+--------+---------------------------------------|
+| 2014          | 11,680 |        11,596 |     11,680 |    +84 | ranks 6,643 / 3,539 / 1,366, NA 132   |
+| 2018-19       | 10,040 |         8,766 |     10,040 | +1,274 | ranks 4,891 / 2,578 / 1,299, NA 1,272 |
+| 2021-22 Panel |  7,701 |         4,475 |      7,701 | +3,226 | Year on 7,681, Month on 7,084         |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2014 (EMC passage 3): =CS1= is unanswered on 47 rows and =CS0= (the shock) is
+  blank on 9; none of them is reported or followed up, so none is served.  2 of
+  the added rows are ranked without effects (the other 82 are unranked); 50
+  served rows carry effects with no rank.  Households =EMC_47005= and
+  =EMC_556013= appear twice in the shock file; one duplicate disagrees (a served
+  drought row beside a blank copy), so the =GrainCollapseWarning= on 2014 (1 of
+  194,246 rows) is unchanged from base and the served row is the one kept.
+- 2018-19: 629 households report four or more shocks, and the 1,272 reported
+  shocks beyond the three ranked ones are the rows added.  2 ranked shocks carry
+  no effects.  The two counts this file cites for 2018-19, 8,765 and 8,766, are
+  both right: 8,766 rows were served, and 8,765 answer =s14q04c..e=.
+- 2021-22 asks the month (=s14bq03a=, French month labels, capitalised) and the
+  year (=s14bq03b=) of every reported shock, and no rank.  Month "Ne sait pas"
+  (code 9999, 617 rows) and the unlabelled year 9999 (20 rows, 7 of them on the
+  same rows) are served NA, so 13 rows have a month but no year.  Years run
+  2018-2022.  The cross-section (catalog 6277) is not held, so its shocks are
+  still not served.
+
+Cost: every Burkina Faso table re-warms (24 of 24 =_table_cache_hash=, 72 of 72
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
+canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
+to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
