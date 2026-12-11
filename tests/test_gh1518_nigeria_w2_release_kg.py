@@ -126,12 +126,14 @@ def _run_country_script(monkeypatch, raw, dec, lookup, *, script=SCRIPT):
     invented = {
         '../2010-11/Data/Post Harvest Wave 1/Agriculture/secta3_harvestw1.dta':
             one_plot(sa3q2=1121, sa3q6a=3, sa3q6b=1, sa3q11a=7, sa3q11b=1, sa3q12=10),
+        # GH #1045 R4: a roster without its cropping question now raises.
         '../2010-11/Data/Post Planting Wave 1/Agriculture/sect11f_plantingw1.dta':
-            pd.DataFrame(),
+            pd.DataFrame(columns=['hhid', 'plotid', 'cropcode', 's11fq2']),
         '../2012-13/Data/Post Planting Wave 2/Agriculture/sect11f_plantingw2.dta': pp,
         '../2015-16/Data/secta3i_harvestw3.dta': w3,
         '../2015-16/Data/ag_conv_w3.dta': w3_table,
-        '../2015-16/Data/sect11f_plantingw3.dta': pd.DataFrame(),
+        '../2015-16/Data/sect11f_plantingw3.dta': pd.DataFrame(
+            columns=['hhid', 'plotid', 'cropcode', 's11fq2']),
     }
     invented.update({
         '../2018-19/Data/secta3i_harvestw4.dta':
@@ -139,13 +141,13 @@ def _run_country_script(monkeypatch, raw, dec, lookup, *, script=SCRIPT):
         '../2018-19/Data/secta3iii_harvestw4.dta': one_plot().iloc[:0],
         # GH #1045 A5 "+": the planting month is joined from these two rosters.
         '../2018-19/Data/sect11f_plantingw4.dta': pd.DataFrame(
-            columns=['hhid', 'plotid', 'cropcode', 's11fq3_1', 's11fq3_2']),
+            columns=['hhid', 'plotid', 'cropcode', 's11fq2a', 's11fq3_1', 's11fq3_2']),
         '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3i_harvestw5.dta':
             one_plot().iloc[:0],
         '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3iii_harvestw5.dta':
             one_plot(sa3iiiq23a=4, sa3iiiq23b='SACK/BAG', sa3iiiq23_conv=8., sa3iiiq24=12.),
         '../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta':
-            pd.DataFrame(columns=['hhid', 'plotid', 'cropcode',
+            pd.DataFrame(columns=['hhid', 'plotid', 'cropcode', 's11fq4',
                                   's11fq11_month', 's11fq11_year']),
     })
 

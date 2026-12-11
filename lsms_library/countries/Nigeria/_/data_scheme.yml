@@ -553,7 +553,8 @@ Data Scheme:
     # W5's value column prints "ESTIMATE THE VALUE OF IN-KIND PAYMENTS", so a W5
     # Value_sold can include an estimated in-kind part; no column flags it.
     # intercropped derived from
-    # the PP planting roster (sect11f s11fq2) where present (W1-W3);
+    # the PP planting roster's cropping question: sect11f s11fq2 (W1-W3), s11fq2a
+    # (W4) and s11fq4 (W5, GH #1045 R4); field crops only, so NA on tree lines;
     # perennial = True for tree/permanent-crop rows (W4/W5 secta3iii), NA on a
     # Farm-level row.
     #

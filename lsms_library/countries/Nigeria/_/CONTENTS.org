@@ -3166,7 +3166,7 @@ Nov 2,485 / Oct 2,427 / Dec 1,680); no frame names it, so =harvest_start_month= 
 =harvest_month= is =sa3iq6c1/2= ("DATE YOU COMPLETED HARVEST").  W1 and W2 serve no
 crop month at all.
 
-*Found while reading the precedent, not changed here (2026-12-11).*  =intercropped= is
+*Found while reading the precedent, not changed here (2026-12-11; wired by R4, below).*  =intercropped= is
 NA on every 2019Q1 and 2024Q1 line, and Site B says so.  =_align_intercropped= decodes
 =s11fq2=, W1-W3's "What was the method of cropping?".  W4's =sect11f_plantingw4= has no
 =s11fq2= (its question is =s11fq2a=, "Is the [CROP] on [PLOT] a purestand or
@@ -3178,6 +3178,32 @@ question is =s11fq4=, worded as W4's =s11fq2a=.  Both are answered for every fie
 and for no tree crop: W4 10,275 inter-cropping / 4,000 purestand, W5 7,077 / 3,037, so
 the loss is real.  Only the key, =(hhid, plotid, cropcode)= through =format_id=,
 carries over to W4 / W5.
+
+*=intercropped= on W4 / W5, wired (GH #1045 R4, 2026-12-11).*  W4 and W5 now decode their
+own cropping question, =s11fq2a= / =s11fq4= (1 PURESTAND -> =False=, 2 INTER-CROPPING ->
+=True=, anything else NA), on the same key; W1-W3 keep =s11fq2= and its 1 / 2-7 decoding.
+A roster that cannot be read, or lacks the key or the question, now raises, where it
+returned =None= and served the whole wave NA.  Served on the PH annual lines (cold,
+private root; an oracle re-implemented from source agrees on every row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| =True= (inter-cropping) | 10,188 | 7,041 |
+| =False= (purestand) | 3,939 | 3,016 |
+| matched, partner's answer blank | 20 | 0 |
+| unmatched | 35 | 0 |
+| ambiguous (no post-planting key repeats) | 0 | 0 |
+
+The 20 are 2019Q1 annual lines, all crop code 3030, whose post-planting partner is a
+tree-crop line (=s11fq0= 2), which is never asked the question.  Tree lines
+(=secta3iii=, 1,055 / 483) stay NA, and so do Farm-level rows: the roster asks the
+cropping question of field crops only (a tree crop is asked, in W4's =s11fq4=, the SHARE
+of the plot it covers, which is not the same question), and the tree frame is not
+joined.  Only =intercropped= moves, and only on those W4 / W5 lines; no library
+transform reads it (=crop_diversity=, =harvest_kg=, =yield_kg=, =gross_crop_revenue=
+measured frame-equal).  W1-W3 unchanged: a repeated key there serves its first answered
+line (=drop_duplicates=), as before.
 
 *Cost.*  =nigeria.py=, =_/crop_production.py= and =data_scheme.yml= are in every Nigeria
 table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240 of 240
@@ -3206,8 +3232,8 @@ answer is not completed from another line).  A line with no post-planting partne
 NA, and so do tree lines (=secta3iii=) and Farm-level rows.  The month and year are read
 as recorded, 'YYYY-MM' through =_month_str=.  Rows do not move across =t=: the month rides
 on the post-harvest line, under its PH quarter.  A post-planting file that cannot be read,
-or lacks a key or month column, raises; unlike =_intercropped_from_planting= it is never
-served as an all-NA column.
+or lacks a key or month column, raises (as =_intercropped_from_planting= has since R4,
+above); it is never served as an all-NA column.
 
 *Coverage* (served annual lines; cold, private root; an oracle re-implemented from source
 without the helpers agrees row for row):

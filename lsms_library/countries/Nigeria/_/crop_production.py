@@ -120,27 +120,29 @@ from nigeria import (PH_QUARTER, W3_HARVEST_UNIT_OVERRIDE, crop_production_for_w
 crop_labels = _crop_labels()
 
 
-def _intercropped_from_planting(planting_fn):
+def _intercropped_from_planting(planting_fn, method='s11fq2', intercropped_codes=range(2, 8)):
     """Derive a per-(i, plot, cropcode) intercropped flag from the
-    post-planting crop roster (sect11f): cropping-type (s11fq2) mono ->
-    False, mixed/inter/alley/relay/strip -> True.  Returns a Series keyed
-    by (i, plot, cropcode) or None if unavailable."""
-    try:
-        df = get_dataframe(planting_fn, convert_categoricals=False)
-    except Exception:
-        return None
+    post-planting crop roster (sect11f).  `method` names the roster's
+    cropping question: W1-W3 `s11fq2` "What was the method of cropping?"
+    (1 mono-cropping -> False; 2..7 inter/relay/mixed/alley/strip/other ->
+    True); W4 `s11fq2a` and W5 `s11fq4` "Is the [CROP] on [PLOT] a purestand
+    or inter-cropped with another crop?" (1 PURESTAND -> False, 2
+    INTER-CROPPING -> True; GH #1045 R4).  Any other answer is NA.  Returns a
+    frame keyed by (i, plot_id, crop_code).
+
+    A roster that cannot be read, or lacks the key or the `method` column,
+    RAISES: until GH #1045 R4 it returned None, and W4's roster, which has no
+    `s11fq2`, served every line NA without a word."""
+    df = get_dataframe(planting_fn, convert_categoricals=False)
     cols = {c.lower(): c for c in df.columns}
-    cc = cols.get('cropcode')
-    plot = cols.get('plotid')
-    hh = cols.get('hhid')
-    q2 = cols.get('s11fq2')
-    if not all([cc, plot, hh, q2]):
-        return None
+    missing = [c for c in ('hhid', 'plotid', 'cropcode', method) if c not in cols]
+    if missing:
+        raise KeyError(f'{planting_fn}: no {missing} column(s) for intercropped')
+    cc, plot, hh, q2 = (cols[c] for c in ('cropcode', 'plotid', 'hhid', method))
     code = pd.to_numeric(df[q2], errors='coerce')
-    # 1 = mono-cropping -> not intercropped; 2..7 mixed/inter/etc -> True.
     inter = pd.Series(pd.NA, index=df.index, dtype='boolean')
     inter = inter.where(~(code == 1), False)
-    inter = inter.where(~(code.between(2, 7)), True)
+    inter = inter.where(~(code.isin(list(intercropped_codes))), True)
     key = pd.DataFrame({
         'i': df[hh].apply(format_id).values,
         'plot_id': df[plot].apply(format_id).values,
@@ -151,12 +153,11 @@ def _intercropped_from_planting(planting_fn):
     return key
 
 
-def _align_intercropped(raw, hhid, plot, cropcol, planting_fn):
+def _align_intercropped(raw, hhid, plot, cropcol, planting_fn, **question):
     """Build an intercropped Series aligned to `raw` rows by joining the
-    planting-roster flag on (i, plot, cropcode)."""
-    key = _intercropped_from_planting(planting_fn)
-    if key is None:
-        return None
+    planting-roster flag on (i, plot, cropcode); `question` passes the
+    roster's cropping question to `_intercropped_from_planting`."""
+    key = _intercropped_from_planting(planting_fn, **question)
     j = pd.DataFrame({
         'i': raw[hhid].apply(format_id).values,
         'plot_id': raw[plot].apply(format_id).values,
@@ -229,9 +230,12 @@ frames = []
 fa = '../2018-19/Data/secta3i_harvestw4.dta'
 raw_a = get_dataframe(fa, convert_categoricals=False)
 dec_a = get_dataframe(fa, convert_categoricals=True)
+# W4's cropping question is s11fq2a (purestand / inter-cropping); the roster has
+# no s11fq2 (GH #1045 R4).  Asked of field crops only: tree lines stay NA.
 inter_a = _align_intercropped(
     raw_a, 'hhid', 'plotid', 'cropcode',
-    '../2018-19/Data/sect11f_plantingw4.dta')
+    '../2018-19/Data/sect11f_plantingw4.dta',
+    method='s11fq2a', intercropped_codes=(2,))
 # GH #1045 (ruling 2026-12-11, A5 "+"): the PLANTING month is asked only in the
 # post-planting crop roster; attached to the annual lines on raw ids.
 plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
@@ -263,8 +267,13 @@ frames = []
 fa = '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3i_harvestw5.dta'
 raw_a = get_dataframe(fa, convert_categoricals=False)
 dec_a = get_dataframe(fa, convert_categoricals=True)
-# GH #1045 A5 "+", as W4.  Not _align_intercropped: W5's s11fq2 is "field crop or
-# tree crop", not the cropping method (see _/CONTENTS.org).
+# W5's cropping question is s11fq4, worded as W4's s11fq2a; its s11fq2 is "field
+# crop or tree crop", not the cropping method (GH #1045 R4; _/CONTENTS.org).
+inter_a = _align_intercropped(
+    raw_a, 'hhid', 'plotid', 'cropcode',
+    '../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta',
+    method='s11fq4', intercropped_codes=(2,))
+# GH #1045 A5 "+", as W4.
 plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
     get_dataframe('../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta',
                   convert_categoricals=False),
@@ -275,7 +284,7 @@ frames.append(dict(
     value_harvested='sa3iq10', planting=plant_a,
     harv_start_m='sa3iq5a', harv_start_y='sa3iq5b',
     harv_m='sa3iq14a', harv_y='sa3iq14b',
-    perennial=False))
+    intercropped=inter_a, perennial=False))
 fp = '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3iii_harvestw5.dta'
 raw_p = get_dataframe(fp, convert_categoricals=False)
 dec_p = get_dataframe(fp, convert_categoricals=True)
@@ -309,8 +318,10 @@ df['Derivation'] = df['Derivation'].astype('string')
 # wave, so pin all three rather than trust the concat.
 for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
     df[col] = df[col].astype('string')
-# A Farm-level row has no annual/perennial answer (GH #843).
+# A Farm-level row has no annual/perennial answer (GH #843), and a tree line or
+# a Farm-level row no cropping answer.
 df['perennial'] = df['perennial'].astype('boolean')
+df['intercropped'] = df['intercropped'].astype('boolean')
 # And for Value_harvested (GH #844), present in every wave but pinned anyway.
 df['Value_harvested'] = pd.to_numeric(df['Value_harvested'],
                                       errors='coerce').astype('float64')
