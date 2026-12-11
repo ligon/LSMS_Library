@@ -898,7 +898,10 @@ Columns:
       note: |
         Registry key for a constructed field (countries/<C>/_/derivations.yml).
         Today: <Country>::shocks::code25-rank-inferred, the EHCVM 2021-22
-        position given to option 25, which the file records without a rank.
+        position given to option 25, which the file records without a rank;
+        and Uganda::shocks::year-inferred, the Year (and the Onset computed
+        from it) that Uganda 2009-10 to 2011-12 estimate because those waves
+        ask the month and not the year (see Year).
     ForestProduct0:
       type: str
       optional: true
@@ -924,31 +927,34 @@ Columns:
       type: bool
       optional: true
       note: |
-        Whether the source records this shock as experienced by the household
-        (ruling 2026-12-01, GH1834).  Where a country serves it, every shock the
-        source records as experienced is a row, whether or not the instrument
-        went on to ask that shock's follow-ups; on a row whose follow-ups were
-        not asked this flag is the row's content, so _finalize_result's
-        all-null drop (unchanged) keeps it.  Sources: the occurrence question
-        in Tanzania (hr_01 / hh_r01), Malawi (hh_u01; 2004-05 ab01) and
-        Uganda (2005-06 h16q3, 2009-10 to 2015-16 h16q01, 2018-19 / 2019-20
-        s16q01; GH1917); Guatemala 2000's RESUMEN flag, plus the detail-module
-        shocks RESUMEN does not flag (True by construction, its own note).
-        Uganda rule (no shock is ranked there, so no Rank): a row is served
-        when the answer is Yes, or when the wave's timing field (the reported
-        year, or the month where no year is asked) is recorded whatever the
-        answer says, so the rows answered No yet dated are False (2005-06 1,
-        2010-11 3, 2011-12 2, 2013-14 1).  A Yes with no timing field has Year
-        and Onset NA.  A No with no timing field is not a row, even where it
-        carries another answer (4 rows).
-        Tanzania and Malawi rule: a row is served when the occurrence answer is
-        Yes, or when the release carries an answer asked only of experienced
-        shocks (a Rank, an Affected* or a HowCoped* answer) whatever the
-        occurrence answer says.  The flag is that answer as recorded, so it is
-        False on the few rows answered No yet followed up (Tanzania R4 1,
-        Malawi 2010-11 1 and 2013-14 4; ruling "Keep with Experienced=False")
-        and NA where the question is unanswered.  A No or unanswered shock with
-        no rank and no follow-up is not a row.
+        The answer to the instrument's occurrence question for this shock, as
+        recorded: True (Yes), False (No), NA where the question is unanswered
+        (rulings 2026-12-01, GH1834, and 2026-12-10, GH1917).
+        THE RULE, one for every country (ruling 2026-12-10, GH1917): a row is
+        served when the occurrence answer is Yes, or when ANY follow-up the
+        instrument asks only of experienced shocks is recorded -- timing,
+        duration, effects, coping or rank -- whatever the occurrence answer
+        says.  So a shock answered No yet followed up is a row with this flag
+        False, and an unanswered one followed up is a row with it NA; a No or
+        unanswered shock with no recorded follow-up is not a row.  A Yes is a
+        row whether or not its follow-ups were asked or recorded; on a row
+        with none this flag is the row's content, so _finalize_result's
+        all-null drop (unchanged) keeps it.
+        Served under THE RULE today: Uganda (GH1917).  Occurrence question
+        2005-06 h16q3, 2009-10 to 2015-16 h16q01, 2018-19 / 2019-20 s16q01;
+        the follow-ups are the year, month, duration, the four Affected*
+        effects and the three HowCoped* answers.  No shock is ranked there
+        (HowCoped0..2 order the coping answers within one shock), so Uganda
+        has no Rank.  Per-wave counts, and the Yes rows a stock build step
+        still does not serve: Uganda/_/CONTENTS.org (GH1917).
+        Tanzania (hr_01 / hh_r01) and Malawi (hh_u01; 2004-05 ab01) serve the
+        GH1834 rule, which reads a Rank, an Affected* or a HowCoped* answer as
+        the follow-up; the ruling extends THE RULE to them once they are
+        re-measured.  Their rows answered No yet followed up are False
+        (Tanzania R4 1, Malawi 2010-11 1 and 2013-14 4; ruling "Keep with
+        Experienced=False").  Guatemala 2000 serves its RESUMEN flag, plus the
+        detail-module shocks RESUMEN does not flag (True by construction, its
+        own note).
         Recall differs by wave, so row counts are not comparable across waves:
         Tanzania five years (R1-R3), two years (R4, 2019-20, 2020-21); Malawi
         five years (2004-05), twelve months (2010-11, 2013-14, 2016-17), three
@@ -969,6 +975,57 @@ Columns:
         because the question was not asked.  The few released rows that break
         the routing (follow-ups without a rank, a rank without follow-ups, a
         rank two shocks share) are served as recorded.
+    Year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the shock as the household reported it (ruling
+        2026-12-10, GH1917, on Uganda's precedent).  NA where the instrument
+        does not ask it or the answer is not recorded, with one registered
+        exception below.  Uganda: 2005-06 h16q5, the year of the most serious
+        episode in the five-year recall; 2013-14 / 2015-16 h16q2y and 2018-19
+        / 2019-20 s16q02y, the year the shock first occurred.  The exception:
+        Uganda 2009-10 to 2011-12 ask the month and not the year, so there
+        Year is ESTIMATED from the reported month, the reported duration and
+        the cover's interview month, and every row whose Year was estimated
+        carries Uganda::shocks::year-inferred in Derivation (registered in
+        countries/Uganda/_/derivations.yml).  One year per row: a grid of
+        calendar-year flags (Albania's Years) is a different column.
+    Month:
+      type: int
+      optional: true
+      note: |
+        The calendar month (1-12) the shock first occurred, as reported
+        (ruling 2026-12-10, GH1917).  No day, never imputed, and served
+        whether or not a year is recorded.  NA where not asked or not
+        recorded.  Uganda: h16q02a (2009-10 to 2015-16), s16q02a (2018-19 /
+        2019-20); 2005-06 asks only a year.
+    Duration:
+      type: float
+      optional: true
+      note: |
+        How long the shock lasted, as reported, in MONTHS (ruling 2026-12-10,
+        GH1917, on Uganda's precedent).  NA where not asked or not recorded.
+        Uganda: 2005-06 h16q6 (the most serious episode; variable label
+        "... months"), 2009-10 to 2015-16 h16q02b, 2018-19 / 2019-20 s16q02b;
+        the 2010-11 to 2019-20 household forms say "RECORD NUMBER OF MONTHS",
+        with a separate instruction for a shock shorter than one month, and 0
+        is recorded.  The 2009-10 form is not held; its variable label states
+        no unit.  An instrument that records another unit is converted to
+        months explicitly and the conversion disclosed, never served in its
+        own unit under this name.
+    Onset:
+      type: int
+      optional: true
+      note: |
+        Uganda only: signed months from the month the shock first occurred to
+        the interview month, (interview year, month) minus (Year, Month),
+        computed from the household cover; no day enters it.  NA where the
+        year, the month or the interview month is missing (2005-06 asks no
+        month).  In 2009-10 to 2011-12 it is computed from the estimated Year,
+        so those rows carry Uganda::shocks::year-inferred.  Not extended to
+        other countries (ruling 2026-12-10, GH1917): it is computable from
+        interview_date with Year and Month.
   interview_date:
     # Int_t: legacy single interview datetime (most countries).  EHCVM
     # records a start (and end) timestamp per enumerator visit, melted onto
