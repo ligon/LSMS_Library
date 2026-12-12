@@ -69,13 +69,23 @@
 #   * 2010-11 serves the recorded district (`hh_a01`) through that table, a
 #     recorded district that sampling.py leaves unrecorded until that case
 #     is ruled on;
-#   * 2016-17 and 2019-20 serve the recorded district on both halves: their
-#     IHPS covers ship no stratum variable, and carrying 2013-14's forward by
-#     EA would be a derivation nobody has ruled on (CONTENTS.org, 2026-12-11);
+#   * 2016-17 and 2019-20 are mixed (since 2026-12-12, GH #1577 ruling A
+#     (a)): their IHPS covers ship no stratum variable, so the 2,508 / 3,178
+#     IHPS rows carry 2013-14's `stratum` forward by EA, the registered
+#     derivation Malawi::sample::ihps-stratum-by-baseline-ea (`constructed`
+#     in sampling.py's vocabulary, stamped in `Derivation`), while the IHS4 /
+#     IHS5 rows serve the recorded district.  `served_strata` is per wave and
+#     its frozen vocabulary has no per-component record, so both stay
+#     unrecorded; tests/test_sampling.py lists Malawi in
+#     SERVED_STRATA_PENDING for that reason.  Until 2026-12-12 both halves
+#     served the district;
 #   * 2024-25 is mixed: the 1,948 retained IHPS households get the Panel
-#     cover's own six-class `strata` ('North_Urban' ..., not 2013-14's
-#     'North - Urban' spelling), IHS6 households, the 815 refreshment
-#     interviews included, the IHS6 district.  One tag cannot describe it.
+#     cover's own six-class `strata`, folded wave-locally to 2013-14's
+#     spelling ('North_Urban' -> 'North - Urban', since 2026-12-12), and IHS6
+#     households, the 815 refreshment interviews included, the IHS6 district
+#     (ruling B (c), 2026-12-12).  The Panel cover's stratum of all 2,763
+#     IHPS 2024 households rides in the optional `ihps_strata` column, beside
+#     `ihps_weight`.  One tag cannot describe the wave.
 
 Sampling:
 
