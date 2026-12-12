@@ -6,7 +6,8 @@ stratum, as its value labels decode it, and the panel path never passes
 through the ``district`` table.  In 2024-25 that is the Panel file's
 ``strata: strata`` override in the ``sample`` block: it gives the 1,948
 retained households ``North_Urban`` ... ``South_Rural`` (spelled as the file
-spells them, not folded to 2013-14's ``North - Urban``), while every IHS6
+spells them, ``Center_`` included, not folded to 2013-14's ``North - Urban``
+or ``Central``), while every IHS6
 household, the 815 refreshment interviews included, keeps the IHS6 district
 (Malawi/_/CONTENTS.org, "The IHPS design stratum").  Nothing pinned the
 override until the MW7 review (nit 2): deleting it served the district again
@@ -23,7 +24,8 @@ from lsms_library.paths import countries_root
 MALAWI = countries_root() / 'Malawi'
 WAVE = '2024-25'
 PANEL_COVER = 'Panel/hh_mod_a_filt_24.dta'
-CLASSES = {f'{r}_{u}' for r in ('North', 'Central', 'South') for u in ('Urban', 'Rural')}
+# As the Panel file's value labels spell them (pool run mw24r23-stratacheck-1, 2026-12-11).
+CLASSES = {f'{r}_{u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
 
 requires_s3 = pytest.mark.requires_s3
 
@@ -69,3 +71,6 @@ def test_ihs6_rows_never_carry_a_design_stratum(sample_2024):
     ihs6 = s['i'].astype(str).str.startswith('cs-24-')
     assert int(ihs6.sum()) == 12888
     assert int(s.loc[ihs6, 'strata'].astype('string').isin(CLASSES).sum()) == 0
+    # ... because they carry the IHS6 district, the 815 refreshment interviews included
+    same = s.loc[ihs6, 'strata'].astype('string') == s.loc[ihs6, 'District'].astype('string')
+    assert int(same.sum()) == 12888
