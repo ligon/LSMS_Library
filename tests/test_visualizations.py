@@ -856,3 +856,40 @@ def test_nigeria_default_wave_is_the_most_recent_the_measure_holds():
     assert wave in held, (wave, sorted(held))
     assert wave == max(held)
     assert wave != "2024Q1" and "2024Q1" in c.waves
+
+
+# --- coordinate_map's default wave ---------------------------------------
+
+
+def _waves_frame(located):
+    """A cluster_features-shaped frame; ``located`` maps wave -> has coordinates."""
+    rows = []
+    for w, ok in located.items():
+        for v in ("a", "b"):
+            rows.append({"t": w, "v": f"{w}-{v}",
+                         "Latitude": -13.5 if ok else np.nan,
+                         "Longitude": 34.0 if ok else np.nan})
+    return pd.DataFrame(rows).set_index(["t", "v"])
+
+
+def test_default_map_wave_skips_a_most_recent_wave_without_coordinates():
+    """Malawi 2024-25 serves clusters with no coordinates (R23 a); the default map draws 2019-20."""
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2004-05": False, "2016-17": True, "2019-20": True,
+                       "2024-25": False})
+    assert _default_map_wave(cf) == ("2019-20", "most recent wave with coordinates")
+
+
+def test_default_map_wave_is_the_most_recent_when_it_has_coordinates():
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2016-17": True, "2019-20": True})
+    assert _default_map_wave(cf) == ("2019-20", "most recent")
+
+
+def test_default_map_wave_falls_back_when_no_wave_has_coordinates():
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2004-05": False, "2024-25": False})
+    assert _default_map_wave(cf) == ("2024-25", "most recent")
