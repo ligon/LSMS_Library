@@ -1,0 +1,228 @@
+"""Malawi 2016-17 / 2019-20: the IHPS design stratum carried forward (GH #1577 ruling A (a)).
+
+Ruling (@ligon, 2026-12-12): the IHPS panel rows of ``sample()`` in 2016-17
+and 2019-20 -- whose covers ship no stratum -- get the 2013-14 six-class
+design stratum (``stratum`` of ``HH_MOD_A_FILT_13.dta``) of their EA (the
+bare ``ea_id``, the served ``v``), a REGISTERED derivation,
+``Malawi::sample::ihps-stratum-by-baseline-ea``, stamped in ``Derivation``.
+The IHS4 / IHS5 cross-section rows keep the recorded district.  A panel EA
+with no single 2013-14 stratum is refused, with no fallback.
+
+Three tiers: config (YAML, registry, source text), unit (the hook on an
+invented frame and an invented 2013-14 cover; no microdata), and served
+(``requires_s3``: counts and class labels, never a household id).  The
+served oracle is 2013-14's OWN served ``sample()``, not the registry's
+``inputs`` callable, which shares the function under test.
+"""
+import ast
+import importlib.util
+
+import pandas as pd
+import pytest
+import yaml
+
+from lsms_library import local_tools
+from lsms_library.paths import countries_root
+
+MALAWI = countries_root() / 'Malawi'
+KEY = 'Malawi::sample::ihps-stratum-by-baseline-ea'
+CARRIED = {'2016-17': 2508, '2019-20': 3178}
+CLASSES = {f'{r} - {u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
+BASELINE = '../../2013-14/Data/HH_MOD_A_FILT_13.dta'
+
+requires_s3 = pytest.mark.requires_s3
+
+
+def _malawi_module():
+    spec = importlib.util.spec_from_file_location('_t1577_malawi', MALAWI / '_' / 'malawi.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# -- config ------------------------------------------------------------------
+
+@pytest.mark.parametrize('wave', sorted(CARRIED))
+def test_the_baseline_cover_is_declared_so_its_sidecar_is_hashed(wave):
+    block = yaml.safe_load((MALAWI / wave / '_' / 'data_info.yml').read_text())['sample']
+    assert block['ihps_2013_stratum'] == {'file': BASELINE}
+    declared = set(local_tools._collect_file_paths_from_block(block))
+    assert BASELINE in declared
+    target = (MALAWI / wave / 'Data' / BASELINE).resolve()
+    assert target == (MALAWI / '2013-14' / 'Data' / 'HH_MOD_A_FILT_13.dta').resolve()
+    assert target.with_name(target.name + '.dvc').exists()
+    # The cross-section rows keep the district.
+    assert block['myvars']['strata'] == [
+        'district', {'mappings': ['district', 'Alternate Spelling', 'Preferred Label']}]
+
+
+@pytest.mark.parametrize('wave', sorted(CARRIED))
+def test_the_wave_hook_is_a_thin_caller_of_the_country_rule(wave):
+    tree = ast.parse((MALAWI / wave / '_' / 'mapping.py').read_text())
+    hook, = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'sample']
+    calls = [n.func.id for n in ast.walk(hook)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+    assert calls == ['_carry_ihps_stratum']
+
+
+@pytest.mark.parametrize('wave', ['2004-05', '2010-11', '2013-14', '2024-25'])
+def test_no_other_wave_carries_the_stratum(wave):
+    path = MALAWI / wave / '_' / 'mapping.py'
+    text = path.read_text() if path.exists() else ''
+    assert 'carry_ihps_stratum' not in text
+    info = (MALAWI / wave / '_' / 'data_info.yml').read_text()
+    assert 'ihps_2013_stratum' not in info
+
+
+def test_the_registry_entry():
+    from lsms_library.derivations import derivation_records, resolve_callable
+    r = derivation_records('Malawi')[KEY]
+    assert (r.table, r.waves, r.columns, r.rows) == (
+        'sample', ['2016-17', '2019-20'], ['strata'], {'SampleComponent': 'IHPS'})
+    assert set(r.bases) == {'questionnaire', 'derived-from-data', 'modelling-choice'}
+    m = _malawi_module()
+    assert m.IHPS_STRATUM_KEY == KEY
+    assert resolve_callable(r.function).__name__ == 'derive_ihps_stratum_by_baseline_ea'
+    assert resolve_callable(r.inputs).__name__ == 'inputs_ihps_stratum_by_baseline_ea'
+
+
+def test_both_waves_stay_unrecorded_in_sampling_yml():
+    """Mixed waves (IHPS constructed, IHS district): the frozen per-wave
+    ``served_strata`` vocabulary has no per-component record, so the header
+    rule leaves them unrecorded (tests/test_sampling.py SERVED_STRATA_PENDING)."""
+    from lsms_library.sampling import sampling_records
+    records = sampling_records('Malawi')
+    for wave in CARRIED:
+        assert records[wave].strata_holds is None, wave
+
+
+# -- unit: the hook on invented frames -----------------------------------------
+
+def _cover(rows):
+    return pd.DataFrame(rows, columns=['ea_id', 'stratum'])
+
+
+def _frame():
+    idx = pd.MultiIndex.from_tuples(
+        [('2016-17', '0001-001'), ('2016-17', '0002-001'), ('2016-17', 'cs-17-10101017')],
+        names=['t', 'i'])
+    return pd.DataFrame({'SampleComponent': ['IHPS', 'IHPS', 'IHS'],
+                         'v': ['10101017', '20202020', 'cs-17-10101017'],
+                         'strata': ['Chitipa', 'Lilongwe', 'Chitipa'],
+                         'District': ['Chitipa', 'Lilongwe', 'Chitipa']}, index=idx)
+
+
+def _run(monkeypatch, cover, frame=None):
+    m = _malawi_module()
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    return m, m.carry_ihps_stratum(_frame() if frame is None else frame, country_dir='/nowhere')
+
+
+def test_panel_rows_take_their_eas_2013_14_stratum(monkeypatch):
+    cover = _cover([(10101017, 'North - Rural'), (10101017, 'North - Rural'),
+                    (20202020, 'Center - Urban'), (99999999, 'South - Urban')])
+    m, out = _run(monkeypatch, cover)
+    assert out['strata'].tolist() == ['North - Rural', 'Center - Urban', 'Chitipa']
+    assert out['Derivation'].tolist()[:2] == [KEY, KEY]
+    assert pd.isna(out['Derivation'].iloc[2])
+    assert out['District'].tolist() == _frame()['District'].tolist()
+
+
+@pytest.mark.parametrize('cover', [
+    _cover([(10101017, 'North - Rural')]),                                   # EA absent
+    _cover([(10101017, 'North - Rural'), (20202020, 'Center - Urban'),
+            (20202020, 'Center - Rural')]),                                  # two strata
+    _cover([(10101017, 'North - Rural'), (20202020, None)]),                 # missing
+])
+def test_an_ea_without_one_stratum_is_refused(monkeypatch, cover):
+    m = _malawi_module()
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    with pytest.raises(m.IhpsStratumError) as info:
+        m.carry_ihps_stratum(_frame(), country_dir='/nowhere')
+    assert '20202020' in str(info.value)
+    assert not isinstance(info.value, (ValueError, KeyError, RuntimeError))
+
+
+def test_a_prefixed_or_missing_panel_v_is_refused(monkeypatch):
+    m = _malawi_module()
+    cover = _cover([(10101017, 'North - Rural'), (20202020, 'Center - Urban')])
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    for v in ('cs-17-20202020', None):
+        frame = _frame()
+        frame.iloc[1, frame.columns.get_loc('v')] = v
+        with pytest.raises(m.IhpsStratumError):
+            m.carry_ihps_stratum(frame, country_dir='/nowhere')
+
+
+# -- served --------------------------------------------------------------------
+
+@pytest.fixture(scope='module')
+def served():
+    import lsms_library as ll
+    try:
+        return ll.Country('Malawi').sample().reset_index()
+    except FileNotFoundError as exc:  # pragma: no cover
+        pytest.skip(f'Malawi source unavailable: {exc}')
+
+
+@requires_s3
+@pytest.mark.parametrize('wave', sorted(CARRIED))
+def test_the_key_is_on_exactly_the_panel_rows(served, wave):
+    s = served[served['t'] == wave]
+    panel = s['SampleComponent'].eq('IHPS')
+    assert int(panel.sum()) == CARRIED[wave]
+    assert (s.loc[panel, 'Derivation'] == KEY).all()
+    assert s.loc[~panel, 'Derivation'].isna().all()
+    assert not s.loc[panel, 'i'].astype(str).str.startswith('cs-').any()
+    assert set(s.loc[panel, 'strata']) == CLASSES
+    # The cross-section keeps the recorded district.
+    assert (s.loc[~panel, 'strata'].astype('string')
+            == s.loc[~panel, 'District'].astype('string')).all()
+
+
+@requires_s3
+def test_the_key_is_on_no_other_wave(served):
+    other = served[~served['t'].isin(list(CARRIED))]
+    assert other['Derivation'].isna().all()
+
+
+@requires_s3
+@pytest.mark.parametrize('wave', sorted(CARRIED))
+def test_each_panel_ea_serves_2013_14s_own_stratum(served, wave):
+    """Oracle: 2013-14's served ``sample()`` (its own recorded ``stratum``)."""
+    base = served[served['t'] == '2013-14'].groupby('v')['strata'].agg(set)
+    assert (base.map(len) == 1).all()
+    base = base.map(lambda x: next(iter(x)))
+    s = served[(served['t'] == wave) & served['SampleComponent'].eq('IHPS')]
+    by_ea = s.groupby('v')['strata'].agg(set)
+    assert len(by_ea) == 102
+    assert (by_ea.map(len) == 1).all()
+    assert (by_ea.map(lambda x: next(iter(x))) == base.reindex(by_ea.index)).all()
+
+
+@requires_s3
+def test_a_linked_household_keeps_its_stratum_but_one(served):
+    """Among households served IHPS rows in 2013-14, 2016-17 and 2019-20,
+    exactly one changes stratum: 312011040112, whose 2019-20 ea_id is not its
+    2013-14 EA (registered modelling choice).  A rule keyed on anything but
+    the EA -- the cover's current region x reside, say -- moves hundreds."""
+    waves = ['2013-14'] + sorted(CARRIED)
+    s = served[served['t'].isin(waves) & served['SampleComponent'].fillna('IHPS').eq('IHPS')]
+    wide = s.pivot_table(index='i', columns='t', values='strata', aggfunc='first')
+    linked = wide.dropna()
+    assert len(linked) > 1000
+    assert int((linked.nunique(axis=1) > 1).sum()) == 1
+
+
+@requires_s3
+@pytest.mark.parametrize('wave', sorted(CARRIED))
+def test_derivation_inputs_join_the_keyed_rows(served, wave):
+    import lsms_library as ll
+    inputs = ll.Country('Malawi').derivation_inputs(KEY, wave=wave)
+    keyed = served[(served['t'] == wave) & (served['Derivation'] == KEY)].set_index(['t', 'i'])
+    assert inputs.index.is_unique
+    assert set(inputs.index) == set(keyed.index)
+    joined = keyed.join(inputs, how='inner')
+    assert len(joined) == CARRIED[wave]
+    assert (joined['strata'] == joined['stratum']).all()
+    assert (joined['v'].astype(str) == joined['ea_id'].astype(str)).all()

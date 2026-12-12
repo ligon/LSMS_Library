@@ -47,6 +47,10 @@ def configure(tmp_path):
     dvc.mkdir()
     (dvc / 'config').write_text('[core]\n    no_scm = true\n')
 
+    # GH #1577 ruling A (a): 2016-17's sample hook reads the IHPS 2013 cover's
+    # `stratum` for each panel EA (not a wave here: no SOURCE.org).
+    stata(config / '2013-14' / 'Data', 'HH_MOD_A_FILT_13.dta',
+          {'ea_id': ['10101017'], 'stratum': ['North - Rural']})
     data = config / WAVE / 'Data'
     for component, suffix, idmap, ea, gps, unit, est, water in (
         ('Cross_Sectional', '', {'case_id': [101]}, '10101016', 2., 1, 1.5, 7),

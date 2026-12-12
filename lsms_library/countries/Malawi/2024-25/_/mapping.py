@@ -206,6 +206,8 @@ def sample(df):
     for col in ('ihps_hhid', 'ihps_weight', 'ihps_strata'):
         carried = pd.Series(copies[col].to_numpy(), index=target.to_numpy())
         kept[col] = kept[col].where(kept[col].notna(), kept_i.map(carried))
+    # The same string dtype `strata` is served in (GH #1577 ruling B (c)).
+    kept['ihps_strata'] = kept['ihps_strata'].astype('string')
     return kept
 
 def interview_date(df):
