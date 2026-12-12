@@ -53,7 +53,10 @@ def stock_shocks(tmp_path, monkeypatch):
             **{col: [1., float('nan')] for col in labels},
         })
         if folder == '2008-15':
-            frame = frame.assign(round=3, hr_06_3=[1., float('nan')])
+            # GH #1917: hr_04 and the hr_05 date are unserved follow-ups the
+            # script reads raw (here unanswered).
+            frame = frame.assign(round=3, hr_06_3=[1., float('nan')],
+                                 **{c: [float('nan')] * 2 for c in ('hr_04', 'hr_05_1', 'hr_05_2')})
             labels['hr_06_3'] = {1: 'CHANGED EATING PATTERNS'}
             frame = pd.concat([frame.assign(UPHI=1), frame.assign(UPHI=2)], ignore_index=True)
         frame.to_stata(role, version=118, write_index=False, value_labels=labels)

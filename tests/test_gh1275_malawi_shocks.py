@@ -20,6 +20,7 @@ COLUMNS = [
     'HowCoped0', 'HowCoped1', 'HowCoped2',
 ]
 OCCURRENCE = ['Experienced', 'Rank']  # GH #1834: U01 screen and U02 rank
+DATES = ['Month', 'Year']  # GH #1917: when U01 says the shock last happened
 NATIVE = [
     'hh_u0a', 'hh_u03a', 'hh_u03b', 'hh_u03c', 'hh_u03d', 'hh_u03e',
     'hh_u04a', 'hh_u04b', 'hh_u04c',
@@ -88,7 +89,9 @@ def test_public_effects_coping_and_component_precedence(modules):
     built = wave.grab_data(TABLE)
     assert list(built.index.names) == INDEX
     assert built.index.is_unique
-    assert list(built.columns) == COLUMNS + OCCURRENCE
+    assert list(built.columns) == COLUMNS + OCCURRENCE + DATES
+    # The invented exports record no date, so none is served.
+    assert (built[DATES].dtypes == 'Int64').all() and built[DATES].isna().all().all()
     assert set(built.index.get_level_values('i')) == {
         'cs-24-shared', 'cs-24-retained-key', 'retained-key',
     }

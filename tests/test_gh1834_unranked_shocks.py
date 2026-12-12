@@ -78,6 +78,9 @@ def _tz_section_r(folder, yes, no):
     for col in (occ, rank, effect, *coping):
         df[col] = df[col].astype('category')
     if folder == '2008-15':
+        # GH #1917: unserved follow-ups the script reads raw as evidence.
+        for col in ('hr_04', 'hr_05_1', 'hr_05_2'):
+            df[col] = None
         df['round'] = 4
         # Each household-round arrives once per descendant panel line (GH #637).
         df = pd.concat([df.assign(UPHI=1), df.assign(UPHI=2)], ignore_index=True)
@@ -216,7 +219,17 @@ def _mw_module(wave):
             df[col] = np.where(answered, 'Decrease' if wave != '2013-14' else 'DECREASE', None)
         for col in ('hh_u04a', 'hh_u04b', 'hh_u04c'):
             df[col] = np.where(answered, 'Relied on own savings', None)
+    # GH #1917: unserved follow-ups each wave now reads raw as evidence.
+    for col in MW_RAW_FOLLOWUPS.get(wave, ()):
+        df[col] = None
     return df
+
+
+MW_RAW_FOLLOWUPS = {
+    '2004-05': ('ab05', 'ab06a', 'ab06b', 'ab07aoth', 'ab07both', 'ab07coth'),
+    '2010-11': ('hh_u04a_os', 'hh_u04b_os', 'hh_u04c_os'),
+    '2019-20': ('hh_u01_1', 'hh_u01_2a', 'hh_u01_2b'),
+}
 
 
 @pytest.fixture

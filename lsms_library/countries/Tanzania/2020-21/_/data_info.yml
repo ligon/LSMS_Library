@@ -87,6 +87,9 @@ shocks:
         # so an unranked row has no follow-up.
         Experienced: hh_r01
         Rank: hh_r02
+        # GH #1917: the Q3 effect before its mapping, read raw as evidence for
+        # the hook, which drops it.
+        _followup_hh_r03: hh_r03
 
 sample:
     file: hh_sec_a.dta

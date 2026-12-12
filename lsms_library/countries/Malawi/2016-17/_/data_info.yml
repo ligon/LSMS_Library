@@ -343,6 +343,13 @@ shocks:
         # False where U01 is No) and serves the rank as 1-3, NA if unranked.
         Experienced: hh_u01
         Rank: hh_u02
+        # GH #1917: the effect codes before their mapping, read raw as
+        # evidence for the hook (dropped there).
+        _followup_hh_u03a: hh_u03a
+        _followup_hh_u03b: hh_u03b
+        _followup_hh_u03c: hh_u03c
+        _followup_hh_u03d: hh_u03d
+        _followup_hh_u03e: hh_u03e
 
 assets:
     # ID: see the note on `food_security` -- cross-sectional `case_id` must go

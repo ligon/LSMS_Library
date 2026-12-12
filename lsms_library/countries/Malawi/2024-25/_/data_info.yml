@@ -110,6 +110,23 @@ shocks:
             # rank or follow-up; the rank as 1-3, NA where unranked.
             Experienced: hh_u01
             Rank: hh_u02
+            # GH #1917: answers asked only of an experienced shock, read raw as
+            # evidence for the rule (dropped there): the effect codes before
+            # their mapping, U01's occurrence count and last month and year, and
+            # the coping "other, specify" text.
+            _followup_hh_u03a: hh_u03a
+            _followup_hh_u03b: hh_u03b
+            _followup_hh_u03c: hh_u03c
+            _followup_hh_u03d: hh_u03d
+            _followup_hh_u03e: hh_u03e
+            _followup_hh_u01_1: hh_u01_1
+            _followup_hh_u01_2a: hh_u01_2a
+            _followup_hh_u01_2b: hh_u01_2b
+            # GH #1917: when the shock last happened (U01), served as recorded;
+            # the rule parses the month label and bounds the year.
+            Month: hh_u01_2a
+            Year: hh_u01_2b
+            _followup_hh_u04_oth: hh_u04_oth
     shocks_panel_cover:
         file: Panel/hh_mod_a_filt_24.dta
         idxvars:

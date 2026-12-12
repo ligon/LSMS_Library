@@ -59,6 +59,9 @@ shocks = pd.DataFrame({
     # release, so the rows are the YES rows, as before).
     'Experienced': df.hh_r01.astype(object).values.tolist(),
     'Rank': df.hh_r02.astype(object).values.tolist(),
+    # GH #1917: the Q3 effect before its mapping, read raw as evidence for the
+    # rule, which drops it.
+    '_followup_hh_r03': df.hh_r03.astype(object).values.tolist(),
 })
 shocks = experienced_shocks(shocks)
 
