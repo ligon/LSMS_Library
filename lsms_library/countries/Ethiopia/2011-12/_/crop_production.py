@@ -16,8 +16,20 @@ i = household_id (matches sample().i for W1).
 §12 (GH #820): Q6 sold flag ph_s12q06, Q7 quantity sold ph_s12q07 (KG,
 per the W1 questionnaire header and variable label), Q8 value ph_s12q08
 (Birr).  W1 §9 EXCLUDES tree/root crops by its own header, so most §12
-pairs have no §9 row to attach to; those are counted, not served -- see
+pairs have no §9 row to attach to; a SALE among them has a Farm-level row
+(GH #1457), unless the §12 Q3 pass below moves it onto its field row -- see
 ethiopia._attach_sect12_sales and Ethiopia/_/CONTENTS.org.
+
+§12 Q3 harvest rows (GH #1570; rulings @ligon 2026-10-23 on PR #1257 and
+2026-12-11, R31): a §12 line whose (household, holder, crop) is on exactly
+one §4 field and has no §9 line, and that records Q3 (ph_s12q03, kg harvested
+in the past 12 months), gets a row of its own on that field, Quantity = Q3,
+stamped Ethiopia::crop_production::sect12-q3-harvest.  Its sale is Q6-Q8 (a
+recorded No is 0 sold); a sale's Farm-level row is removed and its cells ride
+on this row instead.  Every other line is held and counted
+(Sect12HarvestWarning); see ethiopia._sect12_harvest_lines.  The §9
+crop labels (convert_categoricals=True) tell the pass which §9 lines name no
+crop the survey identifies.
 
 production_obs (GH #1461): reported:crop_code:<n>; §9 ships no documented line
 id.
@@ -32,6 +44,7 @@ from ethiopia import crop_production_for_wave
 
 
 harvest  = get_dataframe('../Data/sect9_ph_w1.dta',  convert_categoricals=False)
+hcrop    = get_dataframe('../Data/sect9_ph_w1.dta',  convert_categoricals=True)['crop_code']
 planting = get_dataframe('../Data/sect4_pp_w1.dta',  convert_categoricals=False)
 intercrop = get_dataframe('../Data/sect3_pp_w1.dta', convert_categoricals=False)
 sale     = get_dataframe('../Data/sect11_ph_w1.dta', convert_categoricals=False)
@@ -51,10 +64,12 @@ colmap = dict(
     s_qty='ph_s11q03_a', s_value='ph_s11q04_a',   # sale qty kilos, value Birr
     s12_crop_code='crop_code', s12_sold_flag='ph_s12q06',
     s12_qty='ph_s12q07', s12_value='ph_s12q08',     # §12 qty KG, value Birr
+    s12_harvest='ph_s12q03',                         # §12 Q3 harvest, KG, past 12 months (GH #1570)
 )
 
 df = crop_production_for_wave('2011-12', harvest, planting, sale, colmap,
-                              intercrop=intercrop, sale12=sale12, audit_months=True)
+                              intercrop=intercrop, sale12=sale12,
+                              harvest_crop_labels=hcrop, audit_months=True)
 
 assert len(df) > 0, "crop_production 2011-12 produced no rows"
 to_parquet(df, 'crop_production.parquet',
