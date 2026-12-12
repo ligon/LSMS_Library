@@ -1054,5 +1054,5 @@ Malawi::sample::ihps-stratum-by-baseline-ea:
     BID Table 3.1 allocation (above).  No held 2016-17 or 2019-20 file records a stratum
     (searched by column name, CONTENTS.org 2026-12-11), so the carried value cannot be
     checked against those waves themselves.
-  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- the IHPS stratum carried forward (GH #1577 ruling A (a))"'
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- The IHPS stratum carried forward, one spelling, ihps_strata (GH #1577 rulings A (a) and B (c))"'
   since: '2026-12-12'
