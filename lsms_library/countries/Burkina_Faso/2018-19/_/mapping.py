@@ -325,6 +325,11 @@ import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
 _experienced_shocks = _formatting_leaf.load_callable(
     _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
     'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'mark_coping_grid')
 
 
 def shocks(df):
@@ -334,10 +339,15 @@ def shocks(df):
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
     cell values count as chosen.  Then the GH #1917 occurrence rule: every
     shock the household reported is a row, with Experienced and Rank (s14q03).
+    The grid is marked first: a grid answered with nothing chosen has no
+    coping set, yet it is a follow-up (ruling 2026-12-11, item 4).  Vague 2's
+    s14q04d (the cheptel) is not served, and needs no mark: a vague-2 row
+    carrying it without s14q04f is refused by _food_stock_by_vague, and
+    s14q04f is served.
     """
     df = _food_stock_by_vague(df)
     return _experienced_shocks(
-        _coping_set_from_grid(df, COPING_LABELS, country="Burkina_Faso"))
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Burkina_Faso"))
 
 
 # Own PRICE instrument, not the separate FOCUS community workbook (#1226).

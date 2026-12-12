@@ -4673,4 +4673,90 @@ files: no row answered No, or left unanswered, holds a value in ANY follow-up co
 the source file, served or not (measured over every column; such rows carry only keys,
 the passage and the section respondent's id).
 
+[2026-12-11: superseded in part (GH #1917, ruling 2026-12-11 item 4).  "A rank or date the
+rule decodes to NA (a rank that is not a rank, a "don't know" date) does not count" no longer
+holds, nor does the 2011-12 bullet's "it does not count as a follow-up": a recorded rank or
+date answer counts whether or not it decodes, and so do the follow-ups the table does not
+serve (2018-19 =s14q04d=, 2021-22 =s14bq04d= and =s14bq05_autre=, a coping grid answered with
+nothing chosen).  See "2026-12-11 -- =shocks=: a follow-up the table does not serve still
+counts".]
+
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- =shocks=: a follow-up the table does not serve still counts (GH #1917)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of experienced shocks, recorded in the
+release, whether the table serves it or not.  Coordinator calls within it, open
+to the maintainer's override: a write-in that NAMES the shock is not a
+follow-up; an "Autre stratégie (à préciser)" coping answer is one.  The rule
+(=_/niger_shocks.py=) now also counts, as evidence it drops before serving
+(=_fu_*= columns, the Nigeria convention; a blank string is not an answer):
+
+- 2018-19 =s14q04d= (14.04, "Effectif du Cheptel"; its =.dta= label says stock,
+  the one-letter slip of the 2026-11-04 entry above) and 2021-22 =s14bq04d=
+  (14B.04d, "Conséquence du choc sur l'Effectif du cheptel du ménage"), read as
+  =_fu_livestock=;
+- 2021-22 =s14bq05_autre= (variable label "14B.05_Autre. Autre stratégie"),
+  read as =_fu_coping_other=.  It is the coping write-in of option 25, not the
+  write-in of shock 122 ("Autre (à préciser)", which names the shock): it is
+  filled on exactly the 52 rows whose option 25 is =Oui= (0 where 25 is =Non=
+  or NA), and is =''= on the other 145,632;
+- a coping grid (=Cope<n>=, =s14q05__N= / =s14bq05__N=) answered with nothing
+  chosen (every cell 0, or "Non"): its coping set and positions are NA, so the
+  wave hooks mark the grid (=mark_coping_grid=, =_fu_coping_grid=) before
+  turning it into them.  No held row is such a grid;
+- a recorded rank answer that decodes to no rank (2011-12 and 2014-15 "pas
+  parmi les trois"), and a recorded 2021-22 date string that is not blank,
+  reversing the 2026-12-10 entry's "does not count".
+
+Each is asked only after a Yes; the proof is the skip instruction of the
+questionnaire:
+
+- 2018-19: =ner_ehcvm1_qnr_household_excel_vague1.xls= and =..._vague2.xls=,
+  sheet =S14_Chocs=: 14.02 "1 Oui / 2 Non ► / Choc suivant" (C15-C17), and
+  "Les questions (14.04) et (14.05) (ci dessous) ne sont répondues que pour
+  les 3 chocs les plus importants énumérés à la question (14.03).  Les autres
+  lignes sont laissées blanches" (E2-E3); 14.04's fourth column is headed
+  "Effectif du Cheptel" (H15).
+- 2021-22: =ner_ehcvm2_qnr_men_excel_vague1.pdf= p. 67 (printed folio 67):
+  14B.02 "2 Non ► Choc suivant"; 14B.03 "Si il y a plus de 12 mois ► Choc
+  suivant"; "Les questions (14B.04) et (14B.05) (ci dessous) ne sont répondues
+  que pour les chocs qui se sont produits au cours des 12 derniers mois"; the
+  14B.05 code list ends "25. Autre stratégie (à préciser) / 26. Aucune
+  stratégie".
+- The rank of 2011-12 and 2014-15 (14.03's "not ranked" answer):
+  =ECVMA_Quest_MEN_P1_V10_ENG.pdf= PDF p. 48 (printed 47), "1 Yes / 2 No ►
+  Next shock"; =ecvma2_quest_men_p1.pdf= PDF p. 61 (printed 60), "2 Non ►
+  Ligne suivante".
+
+A column's place in 14.04 / 14B.04 does not matter to the proof: every
+consequence column sits behind the same skip, so the 2018-19 label slip (the
+=.dta= calls =d= the stock) does not weaken it.
+
+Rows moved: 0, as the ruling expected.  Measured natively at =9eccf3c16=
+(=get_dataframe= only; every column of each release classified as key,
+administrative or follow-up, none left over): no row answered No, or left
+unanswered, carries any follow-up, served or not.
+
+| wave    | unserved follow-up                        | Yes rows with it | not-Yes rows with it |
+|---------+-------------------------------------------+------------------+----------------------|
+| 2011-12 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2014-15 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2018-19 | =s14q04d= (cheptel)                       |            6,551 |                    0 |
+| 2018-19 | grid answered, nothing chosen             |                0 |                    0 |
+| 2021-22 | =s14bq04d= (cheptel)                      |            2,876 |                    0 |
+| 2021-22 | =s14bq05_autre= ("Autre stratégie")       |               52 |                    0 |
+| 2021-22 | grid answered, nothing chosen             |                0 |                    0 |
+
+The rank and date answers are recorded on Yes rows only in every wave (0 not-Yes
+rows hold one), so "pas parmi les trois" moves no row either.
+
+A row with no occurrence answer whose only follow-up is one of these would be
+served with every column NA, and =_finalize_result='s all-null drop would delete
+it.  The rule raises =ShockMembershipError= instead; no held row is one.
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py= (a No row carrying only
+each unserved follow-up, through the real wave YAML and hook, is served
+=Experienced= False; a blank write-in is not; the release test asserts 0 not-Yes
+rows with any follow-up).
