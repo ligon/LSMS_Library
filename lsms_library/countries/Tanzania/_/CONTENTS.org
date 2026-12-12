@@ -4227,7 +4227,9 @@ NSUs or non-standard units.
 
 Options were reported to the maintainer; none is chosen here.  [Ruled
 2026-12-12, maintainer: "On TZA (a) for the unit codes."  Built as "2020-21
-food: J1A wired" below.]  Household
+food: J1A wired" below: codes 5-19 by Q2's list, a registered derivation;
+code 20, on review, served as =Unknown= under the standing OTHER (SPECIFY)
+rulings, not decoded.]  Household
 counts are source-level arithmetic (406 served J1 households plus the J1A
 households with a row), not a build:
 
