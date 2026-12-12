@@ -698,7 +698,9 @@ on those labels get =KgFactorSource= =none=.  Restoring the size on the crop
 rung) would not need it.  *Before adopting the card there, run the same
 quantity-mode split*: the food side shows the card weight is right for a
 fraction of a container and wrong, by a median 31x, for a count of them.
-Left as a residual of GH #1035.
+Left as a residual of GH #1035.  (Split run 2026-12-11, GH #1518: see "W1
+harvest containers" below.  The 4.89M kg and 3,092 rows here are now 5.04M
+and 3,196.)
 
 * food_acquired: the World Bank's own W2 / W3 food conversion tables (GH #1502, 2026-11-13)
 
@@ -4872,6 +4874,42 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 10,446 =food_acquired= rows, 1 of 121 labels; 808 =community_prices= rows,
 1 of 143), so Nigeria now passes no label through on either table.
 
+** 2026-12-11 -- crop 3190 takes food 142's Aggregate, Unground Ogbono (GH #787)
+
+/Ruling (2026-12-11, R16 a)/: set crop code 3190's Aggregate to =Unground
+Ogbono=, matching food code 142.
+
+*The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
+rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows) in one table.  66 crop rows
+REUSE a food row's Preferred Label, 41 distinct labels between them
+(=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
+last-row-wins, and the crop rows come after the food rows.  So for a shared
+label, the CROP row's Aggregate decides the bucket for the food of that name
+too.  Crop 3190 (Agbono / Oro seed) had Preferred =Unground Ogbono= and
+Aggregate =Ogbono=, while food 142 has =Unground Ogbono= / =Unground Ogbono=
+and food 143 =Ground Ogbono= / =Ground Ogbono=.  So =labels='Aggregate'= served
+the food =Unground Ogbono= under =Ogbono=, a bucket no food row names.  It was
+the only shared label whose two rows disagreed.  The palm-oil crop rows
+3180-3183 already carried food 50's =Palm oil=, and that is the precedent.
+
+*What changed*: one cell, 3190's Aggregate Label.  No row, code, quarter
+cell or Preferred Label moves, and no build reads the Aggregate column.  Every
+Preferred Label now has one Aggregate, and all 41 shared labels agree.
+=Ogbono= is no longer an Aggregate.  This is curation (a crosswalk bucket),
+not a derivation: no value is computed and no registry entry applies.  The
+legacy food map =aggregate_items.json= (see "a FOOD map" above) still puts
+both Ogbonos under "Ogbono".  It is untouched; only the Makefile-only
+=food_quantities.py= / =unitvalues.py= read it (=demands.org= also opens it,
+as a document, not a build).
+
+*Cache.*  =categorical_mapping.org= is a build input.  Every Nigeria hash
+moves (25 of 25 =_table_cache_hash=, 250 of 250 =Wave._input_hash=); no
+other country's hash moves, and neither do any of the 45
+=build_transforms_fingerprint= or 169 =framework_imports_fingerprint= values
+(pool runs =ng-r16-hash-base-1= / =ng-r16-hash-head-1=).  Nigeria re-warms
+cold, and because no build reads the Aggregate column, the rebuild serves the
+same default frames.  Only =labels='Aggregate'= output changes.
+
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
 Bounded diagnosis =6cfbaa73b43351eaae25c3e22e8b692a8957b81b=, independently
@@ -5803,6 +5841,71 @@ or denominators. Native standard kg/g and litre/centilitre rows keep the
 old rungs. The W2 planting attachment stays keyed by native household,
 plot and crop, and does not set the harvest factor. W3's distinct release
 lookup, other rounds and the choice between PP and PH areas are unchanged.
+
+** 2026-12-11 -- W1 harvest containers: what the W2 rule would serve there (GH #1518, a count only)
+
+Nothing is served differently: this records a measurement taken for a pending
+ruling (R32, "option (b)": mirror the W2 rule above on W1's own lookup).  Cold,
+base =b652e5f5c=, pool runs =ng-r32-count-1=, =ng-r32-supp-1=, =ng-r32-w2kg-1=.
+
+/Idiosyncrasies of W1 =secta3_harvestw1= =sa3q6b= and its lookup./
+- The card is 1 kg, 2 g, 3 litre, then 33 sized codes (11-14 sack, 21-24
+  basket, 31-34 basin, 41-43 bunch, 51-53 yam tuber, 61-63 bundle, 71-74
+  wheelbarrow, 81-83 pick-up, 91-95 jerry can / keg, "lt.").  There is no
+  millilitre code, unlike the food card.  Raw codes 0 (1 row) and 5 (11 rows)
+  carry no label.  The bundle labels are cut at 60 characters, so their
+  weights (15 / 25 / 40 kg) are legible only in the lookup.
+- =w1agnsconversion.csv= has 2,111 rows, 113 crop codes and the 33 sized
+  codes, with no repeated key and no non-positive rate.  On every row whose card
+  label states a weight, the rate IS that weight (1,775 of 1,775).  The lookup
+  repeats the card per crop and carries no crop-specific weight.  Not every crop
+  has every code, but no eligible line misses.
+- On a container line, =sa3q6a= is a COUNT.  Of the 3,148 eligible lines, 10
+  have Q6 < 1, 286 have Q6 = 1, 2,814 are integers > 1 and 38 are fractions > 1
+  (median 10, p90 100, p99 1,600).  So the #1035 food rule (the card is right
+  only below one container) would admit 10 lines here.
+
+/The count./  Of 13,018 raw lines, 3,148 are eligible (Q3 Yes, Q6 finite and
+positive, a labelled mass code, a unique positive rate, a retained line):
+5,283,511 kg.  The rest are a standard unit (kg / g / l, 6,637), Q3 not Yes
+(2,936), Q6 not positive (162), a blank unit (50), a volume label (41, of
+which 38 are palm oil in jerry cans), a line not retained (33), or an
+unlabelled code (11).  The "3,194 with a positive quantity" of the #1035
+residual above are these 3,148, the 41 volume lines and 5 lines with Q3 = 2.
+By crop: yam 627 lines / 1.39M kg, guinea corn 384 / 1.02M, rice 101 / 0.94M,
+maize 440 / 0.46M, millet 221 / 0.41M, cassava 220 / 0.31M.  All 3,148 lines
+join one served =crop_production= row, each served =none= today, with
+=Quantity= equal to Q6.  Filling =Quantity_kg= on them would take 2011Q1
+=harvest_kg= from 5,035,160 to 10,318,671 kg, and lines with a kilogram from
+6,696 to 9,844 of 9,952.  No other wave and no other line would move.  (The
+#1035 residual's "4.89M kg" for 2011Q1 is now 5.04M, and its "3,092 served
+rows ... =none=" on those labels are now 3,196 (3,155 on mass labels, 41 on
+=Jerry Can=); the 3,148 eligible lines are among them, all =none=.)
+
+/Is the card weight right for a count of containers?/  The valuation test
+is =sa3q18= / (Q6 x rate) over the crop's median =sa3q18= / Q6 on its own kg
+lines (crops with 10 or more).  It is a cross-check, not an answer key: bulk
+harvests may be valued lower per kg.
+
+| | W1 eligible | W2 served (the precedent) |
+|-+-+-|
+| lines judged | 2,922 | 4,820 |
+| median ratio | 0.875 | 0.78 |
+| within 2x | 59% | 56% |
+| kg at the rate / valuation-implied kg | 5.03M / 2.15M (0.43) | 8.69M / 3.46M (0.40) |
+
+Main-buyer sales recorded in the same container code, priced per kg at the
+card weight, sit at a median of 0.99 of the crop's price on its kilogram sales
+(1,109 lines).  The food side's median, under the same kind of test, is 0.032
+(#1035 above).  So the crop side does not show the food side's 31x error that
+the #1035 residual warns of.  Its disagreement is a
+unit-level spread: kg-weighted, small baskets 1.06 and 100 kg sacks 0.53, but
+50 kg sacks 0.19, yam tubers 0.09-0.48, and the largest wheelbarrows and
+baskets 0.04.  Three lines hold 820,000 kg (15.5% of the total): 6,000 and
+5,000 50-kg sacks of rice, and 2,700 100-kg sacks of guinea corn, each valued
+at under 0.40 Naira a kilogram.  Whether Site Q would name them once filled
+was not measured.  W2's served set has the same shape: one line of 700 medium pick-ups
+of yam is 1.4M kg (15%).
 
 * 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
 
