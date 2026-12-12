@@ -192,6 +192,29 @@ sample:
         District: district
 
 
+cluster_features:
+    # GH #1275 (ruling R23 a, 2026-12-11): the IHS6 cross-section cover only,
+    # coordinate-free.  Each of its 806 EAs carries one Region / District /
+    # reside over all its households, so the household -> cluster projection
+    # loses nothing (Malawi/_/CONTENTS.org, the 2026-12-11 R23 entry).  `v`
+    # follows `i` through the same `cs_i` as `sample` (GH #1136), so these are
+    # sample's `cs-24-` clusters, the 51 EAs of the 815 refreshment interviews
+    # included.  The retained IHPS EAs get no row: their cover labels are the
+    # household's current location and disagree within a baseline EA.
+    # Neither release ships geovariables, so there is no Latitude /
+    # Longitude, as in 2004-05.  Sample membership and weights are unchanged.
+    file: Cross_Sectional/hh_mod_a_filt.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+        v: [ea_id, {mapping: cs_i}]
+    myvars:
+        Region: region
+        District: district
+        Rural: reside
+
+
 interview_date:
     # Each cover records one ISO interview date. IHPS consumption_date is
     # a different question, not a second interview visit.
