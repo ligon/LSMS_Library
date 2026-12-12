@@ -1,6 +1,38 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-11 -- 2024-25 cluster_features: the IHS6 cover, coordinate-free (GH #1275, R23 a)
+
+*Ruling (@ligon, 2026-12-11, R23 a).*  "Expose a coordinate-free IHS6-only =cluster_features= for the 806 EAs with consistent cover labels.  Retained IHPS stays unmatched (=m=NA= with the #1424 warning).  Sample membership and weights are unchanged."
+=2024-25/_/data_info.yml= declares =cluster_features= from =Cross_Sectional/hh_mod_a_filt.dta= alone.  Its =i= and =v= are spelled exactly as in =sample=, through the wave's =cs_i= (so =v= is =cs-24-<ea_id>=, entry below), and the cover's =region= / =district= / =reside= are served as =Region= / =District= / =Rural=.
+The 2024-25 community files (=com_ck.dta=, =com_ck_24.dta=) stay unwired, so =community_prices= serves no 2024-25 row.
+
+*Idiosyncrasy: the IHS6 cover's labels are EA-constant; the Panel cover's are not.*
+Recounted through =get_dataframe= (pool run =mw24r23-recount-1=): 12,888 households in 806 EAs (2 to 70 households, median 16; 764 EAs hold 16).  Every EA carries exactly one =region=, one =district= and one =reside=, by label and by code, with no null.
+The Panel cover's 1,948 retained households sit in 51 baseline EAs whose labels disagree within the EA (=region= in 35, =district= in 49, =reside= in 44), because they record where each household lives now.  So by ruling the retained EAs get no row.  No retained EA id equals an IHS6 one.
+Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection to =(t, v)= is lossless, so Site 2 is silent.  For each of the 12,888 IHS6 households, =sample()='s =Region=, =District= and =Rural= agree with its EA's row.
+
+*No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
+- in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
+- requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
+So the lone-wave frame equals the all-waves slice only on its own three columns.
+
+*What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
+- *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).
+- *Cluster-grain tables*: =cluster_features= has no retained EA to label, and its 806 rows get =m= with 0 NA.
+- *Unmatched where a consumer joins on =(t, v)=*:
+  - =malawi.with_region(crop_production)=: 2024-25 =region= NA goes from 55,220 of 55,220 rows to 6,950 (1,495 retained households, 0 IHS6).
+  - =food_expenditures(valuation='median_price')=: 2024-25 used to fall from =v= straight to the national rung.  Now IHS6 rows take the District and Region rungs.  37,726 of 330,536 rows change, all of them IHS6 rows (10,904 of 12,888 households; 22,153 up, 15,573 down), and no retained-household row changes.  The 2024-25 total moves 739,580,758 -> 747,371,415 (+1.05%), and every other wave is unchanged.  A =ValuationLadderWarning= now names the 48,067 rows whose =v= has no geography (it used to say the ladder had no District or Region rung at all).
+- =legacy_locality=: =m= NA on 0 rows, unchanged.
+- =visualizations.coordinate_map('Malawi')= with no =wave= now picks 2024-25 (the latest wave in =cluster_features=) and raises =ValueError: Malawi 2024-25: no selected cluster has coordinates=.  It used to map 2019-20.  Pass =wave='2019-20'= for a map.
+- A =market== request on a cluster-grain table builds =cluster_features= for every wave (=_market_lookup=), so =cluster_features(waves=['2024-25'], market='Region')= also reports Site 2's 2013-14, 2016-17 and 2019-20 collapses.  That is not new: =waves=['2004-05']= and =['2010-11']= with =market= report them too, before and after.
+- Pre-2024-25 rows of every table above are frame-equal before and after.  So is each table's 2024-25 slice apart from =cluster_features= itself, and each warm read is frame-equal to its cold build.
+
+*An empty 2024-25 answer raises, as an empty 2004-05 answer does* (GH #1742; measured by emptying the wave's =cluster_features= read in pool run =mw24r23-empty-head-3=, never with real data).  The 2024-25 YAML wires no =Latitude= / =Longitude=, so its empty frame lacks two required columns.  =cluster_features(waves=['2024-25'])= then takes =_constructed_wave_empty= cold and warm, and both raise the same =RuntimeError= ("successful empty YAML result is missing required declared column(s) ['Latitude', 'Longitude']").  With a stale digest the receipt is false, and a warm read serves 0 rows with five columns where the cold read raises: measured for 2004-05 at =27ac106da= (=mw24r23-empty-base-2=), and for 2024-25 with the constant overridden in-process.  An empty source file never gets that far: with 0 rows, =df_data_grabber= fails on the =cs_i= index mapping (=ValueError: If using all scalar values, you must pass an index=), on every request.
+
+Cache (hash probe, the commit before against this one): every Malawi L2-country hash moves (25 of 25), and the L2-wave hashes of 2024-25 only (25 of Malawi's 150).  No other country moves, and =build_transforms_fingerprint= and =framework_imports_fingerprint= do not move.
+The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.
+
 * 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
 
 *Ruling (@ligon, 2026-12-11, "v follows i").*  A cross-section EA's served =v= carries its households' round prefix: =cs-17-=, =cs-19-= and =cs-24-= on the IHS4, IHS5 and IHS6 halves of 2016-17, 2019-20 and 2024-25.
