@@ -296,6 +296,11 @@ shocks:
         Experienced: s14bq02
         Month: s14bq03a
         Year: s14bq03b
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a shock of the last 12 months and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 assets:
     file: Panel/s12_me_bfa2021.dta

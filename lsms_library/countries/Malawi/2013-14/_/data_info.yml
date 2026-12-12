@@ -9,9 +9,16 @@ sample:
         v: ea_id
         weight: hh_wgt
         panel_weight: panelweight
-        strata:
-            - district
-            - mappings: ['district', 'Alternate Spelling', 'Preferred Label']
+        # GH #1577 (ruling 2026-12-11, "serve correct panel stratum"): the
+        # IHPS design stratum, the cover's own six-class region x urban/rural
+        # `stratum` ('North - Urban' ... 'South - Rural', decoded through the
+        # file's value labels and served as they are).  Constant within all
+        # 204 EAs, and its urban/rural half agrees with `baseline_rural` in
+        # every EA.  It used to be the recorded `district` through the
+        # `district` table, which no file calls the stratum (CONTENTS.org,
+        # "2026-12-11 -- v follows i; the IHPS design stratum").  Bare, so
+        # the panel path never passes through the `district` mapping.
+        strata: stratum
         Rural: reside
         # Region values harmonized via the auto-discovery `region` table
         # in ../../_/categorical_mapping.org (case-insensitive name match
@@ -191,6 +198,13 @@ shocks:
         # False where U01 is No) and serves the rank as 1-3, NA if unranked.
         Experienced: hh_u01
         Rank: hh_u02
+        # GH #1917: the effect codes before their mapping, read raw as
+        # evidence for the hook (dropped there).
+        _followup_hh_u03a: hh_u03a
+        _followup_hh_u03b: hh_u03b
+        _followup_hh_u03c: hh_u03c
+        _followup_hh_u03d: hh_u03d
+        _followup_hh_u03e: hh_u03e
 
 assets:
     file: HH_MOD_L_13.dta

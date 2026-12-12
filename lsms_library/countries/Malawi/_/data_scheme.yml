@@ -24,8 +24,8 @@ Independent Wave Leaves:
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
-      2016-17: 8331ddbd698a193e997167fd9d50ce35cefb1b3e37fd19b13bb6259d30a0d9fe
-      2019-20: 2a01622c595f6279fdacc940828c5bbd1621a1c3c42953894f8702bdffd77cda
+      2016-17: 5ec54dad09507665c1b2720b3e5d5711c7dedd5cc989abc49d8b061d07eb2fe2
+      2019-20: b7ed61ad049dec07ed3327bd8b5b95a25b3660299234a7dc0b71ce000d419ee5
   # GH #1831: four positive plot leaves, never an unsupported visit or compiler.
   plot_features:
     make: "cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c"
@@ -162,6 +162,15 @@ Data Scheme:
     # they are NA on unranked rows; Rank is U02 / ab03 (1 = most severe).
     Experienced: bool
     Rank: int
+    # GH #1917: the month and year U01 says the shock last happened, as
+    # recorded (IHS5 and IHS6 hh_u01_2a / hh_u01_2b).  Earlier releases record
+    # no date (IHS2's ab06a/b is how long ago, not when), so both are optional.
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
   assets:
     index: (t, i, j)
     Quantity: float

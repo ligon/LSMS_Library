@@ -115,6 +115,15 @@ Data Scheme:
     # shocks, so they are NA on unranked rows; Rank is Q2 (1 = most severe).
     Experienced: bool
     Rank: int
+    # GH #1917: the year and month of the event (UPD hr_05_1 / hr_05_2), as
+    # recorded.  Recorded in rounds 1-3 only; the releases of round 4, 2019-20
+    # and 2020-21 hold no date, so both are optional.
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
     materialize: make
 
   household_roster:

@@ -25,13 +25,19 @@ def _inputs(tmp_path, wave):
     xs_member = 'Data/Cross_Sectional/ag_mod_d.dta'
     pn_member = f'Data/Panel/ag_mod_d_{year}.dta'
     xs = [
+        # GH #1934 option B: a split report keeps the split; D46 is ignored here.
         dict(gardenid=1, plotid=1, ag_d50a=3., ag_d50b=2., ag_d50c=1.,
-             ag_d46a=80., ag_d47a1=2., ag_d47b1=7.,
+             ag_d46a=80., ag_d46a1=80., ag_d46b1=99., ag_d47a1=2., ag_d47b1=7.,
              ag_d42b1=2., ag_d42c1=3.),
         dict(gardenid=0, plotid=None, ag_d50b=4.),
         dict(gardenid=0, plotid=None, ag_d50a=2.),
         dict(gardenid=1, plotid=2, ag_d50a=0.),
         dict(gardenid=1, plotid=3),
+        # No split report (a zero split day alone is none): D46 is served.
+        dict(gardenid=2, plotid=1, ag_d46a1=5., ag_d46a3=1., ag_d46b1=300.,
+             ag_d48a1=0.),
+        # Only a recorded zero D46 day and no wage: nothing hired is served.
+        dict(gardenid=2, plotid=2, ag_d46a2=0.),
     ]
     captured = pd.DataFrame(xs).assign(case_id=int(CASE), ag_d55_2oth='unselected generated text')
     assert not any(c.startswith(('ag_d52', 'ag_d54')) for c in captured.columns)
@@ -63,6 +69,7 @@ def _check_rows(result, wave):
     assert {k[:2] for k in ix.index if k[0] == PANEL} == {(PANEL, '1_1'), (PANEL, 'unknown_plot')}
     controls = {
         (xs, '1_1', 'hired', legacy): (2., 7.),
+        (xs, '2_1', 'hired', legacy): (6., 300.),
         (xs, '1_1', 'family', legacy): (6., None),
         (PANEL, '1_1', 'hired', legacy): (5., 9.),
         (PANEL, '1_1', 'other', legacy): (7., None),

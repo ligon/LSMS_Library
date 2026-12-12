@@ -10,6 +10,8 @@ Sources (cultivation passage 1; post-harvest passage 2):
                        organic + pesticide/fungicide/herbicide/other slots)
   - eaci17_s07bp2.dta  household input-purchase roster (type, qty, value;
                        NO plot grain) -> Purchased / Quantity_purchased
+  - eaci17_s07c1p2.dta, eaci17_s11bp1.dta  parcel rosters (passage 2, 1):
+                       parcel area for the GH #1482 dose rule only
 
 i = (grappe, exploitation) — the 2017-18 household key.
 plot = "{field}_{parcel}" (s11cq01_s11cq02 for seed; s7dq01_s7dq02 for
@@ -37,7 +39,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import eaci17_i as mali_i, plot_inputs_finalize
+from mali import CROP_NA, _unit_labels, eaci17_i as mali_i, plot_inputs_finalize
+from mapping import _CROP_NA, _apply_tonne_code_rules
 
 WAVE = '2017-18'
 
@@ -233,6 +236,23 @@ df['Quantity_purchased'] = df['Quantity_purchased'].where(
 df = df.drop(columns=['Purchased_hh', 'Quantity_purchased_hh'])
 
 df = plot_inputs_finalize(df)
+
+# GH #1482 (Mali half), ruling @ligon 2026-12-11 "A6 c", on the Tonne-coded
+# Q7D.26 answers (mapping.py): one whose household x product reconciles
+# exactly to the household's own 7B.03 / 7B.09 report is served in that
+# report's unit, value unchanged (Mali::plot_inputs::tonne-code-reunited); of
+# the rest, one whose dose read as tonnes exceeds the p99 of this wave's
+# Kilogramme-coded doses is served with Quantity NA
+# (Mali::plot_inputs::tonne-code-withheld).  Parcel areas from the passage-2
+# roster, the passage-1 roster where it has none.  On the finalised frame: the
+# rules name served rows, after the collapse and the labels, and a Quantity
+# withheld before the finalizer would drop its row.
+assert _CROP_NA == CROP_NA, (_CROP_NA, CROP_NA)
+served_unit = dict(zip(['kg', 'sac'],
+                       _unit_labels(pd.Series(['Kilogramme', 'Sac'])).tolist()))
+s7c1 = get_dataframe('../Data/eaci17_s07c1p2.dta')
+s11b = get_dataframe('../Data/eaci17_s11bp1.dta')
+df = _apply_tonne_code_rules(df, s7d, s7b, s7c1, s11b, served_unit)
 
 assert len(df) > 0, "plot_inputs 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,input,crop) in plot_inputs 2017-18"

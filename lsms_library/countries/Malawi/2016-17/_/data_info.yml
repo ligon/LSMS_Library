@@ -7,13 +7,18 @@ sample:
         - Panel/hh_mod_a_filt_16.dta:
             i: y3_hhid
             SampleComponent: [y3_hhid, {mapping: ihps_component}]
+            v: ea_id
     idxvars:
         i:
             - case_id
             - mapping: cs_i
     myvars:
         SampleComponent: [case_id, {mapping: ihs_component}]
-        v: ea_id
+        # GH #1136 (ruling 2026-12-11): `v` follows `i`.  The cross-section's
+        # EAs carry its households' `cs-17-` prefix (the same `cs_i`);
+        # the Panel file overrides `v` back to the bare IHPS ea_id.  Keep this
+        # and cluster_features.df_main identical, or the v-join matches nothing.
+        v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: panelweight_2016
         strata:
@@ -52,6 +57,8 @@ cluster_features:
             - Cross_Sectional/hh_mod_a_filt.dta
             - Panel/hh_mod_a_filt_16.dta:
                 i: y3_hhid
+                # GH #1136: the IHPS EA stays bare; see `v` below.
+                v: ea_id
                 # GH #1260: is the panel household still at its baseline
                 # (IHS3) EA?  'stayer' / 'moved' / 'unrecorded' from
                 # dist_to_IHS3location, read by the `cluster_features` hook
@@ -65,18 +72,21 @@ cluster_features:
             i:
                 - case_id
                 - mapping: cs_i
-            v: ea_id
+            # GH #1136 (ruling 2026-12-11): `v` follows `i`, exactly as in
+            # `sample` -- `cs-17-` on the cross-section, bare on the Panel.
+            v: [ea_id, {mapping: cs_i}]
         myvars:
             # GH #323 SITE 2.  Harmonize the region label AT EXTRACTION, not
             # only at API time.  The Cross_Sectional file spells the southern
-            # region 'Southern' and the Panel file spells it 'South'; EA
-            # 30305580 is sampled in BOTH halves (a genuine shared EA, same
-            # district -- not a code collision), so the household->cluster
-            # projection saw two spellings of one region and recorded a
-            # conflict that does not exist.  The auto-discovery `region`
-            # table already collapses them at API time, so applying it here
-            # is output-neutral -- it just stops the collapse from seeing a
-            # spelling difference as a disagreement about the cluster.
+            # region 'Southern' and the Panel file spells it 'South'.  The
+            # auto-discovery `region` table already collapses them at API
+            # time, so applying it here is output-neutral.  It was added
+            # because ea_id 30305580 appears in BOTH halves and the
+            # household->cluster projection merged them into one cluster that
+            # saw two spellings.  That was not one EA: GH #1136 (2026-12-11)
+            # measured two EAs whose ids coincide (Malawi/_/CONTENTS.org,
+            # "2026-12-11 -- v follows i"), and `v` now carries the
+            # cross-section prefix, so the halves no longer meet.
             Region:
                 - region
                 - mappings: ['region', 'Alternate Spelling', 'Preferred Label']
@@ -343,6 +353,13 @@ shocks:
         # False where U01 is No) and serves the rank as 1-3, NA if unranked.
         Experienced: hh_u01
         Rank: hh_u02
+        # GH #1917: the effect codes before their mapping, read raw as
+        # evidence for the hook (dropped there).
+        _followup_hh_u03a: hh_u03a
+        _followup_hh_u03b: hh_u03b
+        _followup_hh_u03c: hh_u03c
+        _followup_hh_u03d: hh_u03d
+        _followup_hh_u03e: hh_u03e
 
 assets:
     # ID: see the note on `food_security` -- cross-sectional `case_id` must go

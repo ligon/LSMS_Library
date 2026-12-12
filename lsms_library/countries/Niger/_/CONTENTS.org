@@ -868,7 +868,9 @@ wave parquets, 4,920 are served.  The difference is =_finalize_result='s
 =dropna(how='all')= removing rows that carry NO measurement at all --
 729 of them in 2014-15, where a plot-crop line with no quantity also has
 no =harvest_month= and no =intercropped=.  That is correct: an entirely
-empty row is not a harvest record.
+empty row is not a harvest record.  [2026-12-11, GH #1045 ruling R6: that
+month is served as =harvest_start_month= now; see "the 2014-15 harvest START
+is =harvest_start_month=".]
 
 ** =community_prices= is the one table that still DROPS instead of filling
 
@@ -3221,6 +3223,8 @@ two or more lines of which only ONE is served: the others hold no quantity or mo
 *2014-15 harvest-start month (GH #1045).* The [[https://microdata.worldbank.org/catalog/2676/variable/F19/V603?name=AS02EQ06A][v02 dictionary]]
 defines =AS02EQ06A= as a whole month from 1 to 12, with 00 for no harvest or not yet begun.
 The unfinished-harvest 99 belongs to the separate, unwired end month =AS02EQ06B=.
+[2026-12-11, GH #1045 ruling R6: =AS02EQ06A= is served as =harvest_start_month=, no longer as
+=harvest_month=; see "the 2014-15 harvest START is =harvest_start_month=".]
 The producer and its sale provenance count only valid start months as line support.
 An invented fractional month exposed the prior range-only check; historical totals above were not re-measured.
 
@@ -3229,8 +3233,10 @@ An invented fractional month exposed the prior range-only check; historical tota
 The =.dta= labels (and the DDI, which repeats them) read =d= stock, =e= achat, =f=
 achats again, with no livestock.  The questionnaire prints six columns (sheet
 =S14_Chocs= of both vague files): revenus, avoirs, production agricole, effectif du
-cheptel, stock, achats.  The file behaves like the questionnaire in both vagues, and
-=f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
+cheptel, stock, achats.  (The vague-1 file's sheet is cell-identical to vague 2's,
+as Burkina Faso's is, so the questionnaire is no separate evidence about vague 1;
+lane X3, 2026-12-11, GH #1917.)  The file behaves like the questionnaire in both
+vagues, and =f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
 P(Non-concerné | no animals in =s17=) - P(Non-concerné | animals) is 0.50 / 0.44 on
 =d= and 0.03 / 0.00 on =e=; P(Diminué | animal-disease shock) - P(Diminué | other
 shocks) is 0.44 / 0.58 on =d= and -0.14 / -0.36 on =e=.  2021-22, whose labels name
@@ -4114,6 +4120,58 @@ the 2026-11-12 follow-up rulings (head =3199f2f6b=): the same 49 / 196 and nothi
 commit alone (=quantity_audit._SCREENED_COLUMNS= / =_NEAR_ZERO_COLUMNS=) moves 0 of 555, 0 of
 2,321, 0 of 42 and 0 of 38, because Site Q's callables are excluded from every fingerprint.
 
+* 2026-12-11 -- crop_production: the 2014-15 harvest START is =harvest_start_month= (GH #1045, ruling R6)
+
+/Ruling @ligon 2026-12-11, "R6 yes"/ (raised by the Nigeria lane of ruling A5, which moved
+Nigeria's W4/W5 "When did household start the harvest" pairs out of =planting_month= into the new
+canonical optional =harvest_start_month=).  Niger 2014-15's =AS02EQ06A= is a harvest START and was
+served as =harvest_month=; it moves to =harvest_start_month=, for consistency with Nigeria.
+
+*The source says start, in three places.*
+- Questionnaire =ecvma2_quest_ag_el_p2.pdf= (Section 2E, "QUANTIFICATION DE LA PRODUCTION DE SAISON
+  DES PLUIES PAR TYPE DE CULTURES"), 2E.6a: "En quel mois avez-vous commencé la récolte de [NOM
+  PRODUIT]? 1=Janvier ... 12=Décembre METTRE 00 SI PAS DE RECOLTE OU RECOLTE NON COMMENCEE ET PASSER
+  A 2E.7e".  2E.6b, the end: "En quel mois avez-vous terminée la récolte de [NOM PRODUIT]? Utiliser
+  les mêmes codes que 2E.6a Si la récolte n'est pas terminée, écrire "99"".
+- Stata variable labels in the held v02 =ECVMA2_AS2E1P2.dta=: =AS02EQ06A= "Mois de début de la
+  récolte", =AS02EQ06B= "Mois de fin de la récolte".  Value labels: =AS02EQ06A= 0 "Pas de recolte
+  ou non commencée", 1-12 the months; =AS02EQ06B= 1-12 and 99 "La récolte n'est pas terminée".
+- The v02 dictionary cited in the GH #1045 paragraph of "multi-plot sales" above (F19 V603, =AS02EQ06A=).
+
+*Counts* (cold, private roots; pool run =ne6-base-build-1= at =d6fff5eee=).  The source has 9,528
+lines: =AS02EQ06A= is 1-12 on 8,799 and 00 on 729 (=AS02EQ06B= is 1-12 on 8,786, 99 on 13 and blank
+on the same 729).  The wave parquet carries 8,799 months on 10,026 rows; the API serves the same
+8,799 on 2014-15's 9,297 rows (none on the 498 Farm-level rows; 23 lines carry a start month and no
+quantity, and the month alone keeps them).  By month: October 5,378, November 1,888, September
+1,157, August 154, December 125, July 54, January 29, June 8, May 3, February 2, March 1.  Every
+one of the 8,799 moves value for value; nothing else in the table does.
+
+*What is served now.*
+- =harvest_start_month=: 2014-15 only, the same month codes.  Native =Float64= (wave parquet and
+  =_finish_crop_production=, as =harvest_month= was), and the canonical text carrier at the API
+  (GH #1535): the strings ='1.0'= ... ='12.0'=, dtype =string=.  =Feature('crop_production')= stacks
+  Niger's ='10.0'= beside Nigeria's ='2018-11'= in one =string= column; nothing normalises them.
+- =harvest_month=: NA in EVERY Niger wave (it already was outside 2014-15).  Kept as a column, and
+  both months are now =optional= in =data_scheme.yml= (=harvest_month= was required), so neither
+  Site B nor the sanity checker's =no_all_null_columns= reports the empty column.
+- A start month alone still makes a line SERVED (=served_harvest_lines=, GH #1457), so the 583 sales
+  on a line and 498 on Farm-level do not move; the registry's =inputs= reader
+  (=inputs_hh_crop_sale_single_row=, =_HH_SALE_SOURCE=) names the same column.
+- The parse receipt (GH #1045, =_INTERNAL_MONTH_OPERANDS=) names the SOURCE variable =AS02EQ06A=,
+  which did not move, so it is unchanged.
+
+*Not done, and outside R6.*  =AS02EQ06B= (2E.6b, the END month) is still not read.  Whether it
+should now fill =harvest_month= (with 99 as NA or as a sentinel) is a separate question for the
+maintainer; until then Niger serves no harvest-completion month.  No other Niger wave's builder
+reads a harvest month: 2011-12's 2E asks none, and its 3E asks first-sowing month and weeks to
+harvest, not a harvest date (GH #1554 entry above).
+
+*Cache.*  A Niger re-warm and nothing else, measured on the pool against base =d6fff5eee=:
+24 of 547 =Country._table_cache_hash= (Niger 24 of 24: =niger.py=, =data_scheme.yml= and the wave
+script are in every Niger table's input hash), 96 of 2,280 =Wave._input_hash= (Niger 96 of 96), 0 of
+44 =build_transforms_fingerprint= and 0 of 38 =framework_imports_fingerprint= (=niger.py= is a
+country module, not a framework import).  This entry is documentation and moves nothing.
+
 * 2026-11-12 -- 2018-19 =s07bq07a= computed on 14.2% of records (GH #1708)
 
 /Ruling @ligon 2026-11-12, "Flag now, diagnose"./  Registered key, keep serving, diagnose; the drop
@@ -4610,6 +4668,16 @@ The published 2021 Designer specimen also gates the roster on a household-member
 Its exact expansion and the release-specific operands remain under review in [[https://github.com/ligon/LSMS_Library/issues/1927][GH #1927]].
 No rows, weights, flags, age logic, or threshold change accompanies this correction.
 
+*Ruled 2026-12-11 (GH #1927, option (a) of the coordinator's list item R40; maintainer:
+"defaults").*  The EHCVM builder (=niger.people_last7days_ehcvm=, 2018-19 and 2021-22) keeps
+ECVMA's threshold, =working_age= = Age >= 6, as the ECVMA scripts do (2011-12 =ms01q06a=,
+2014-15 =MS01Q06A=), although the printed EHCVM Section 4A floor is 5.  It is an age flag, and
+must never be called Section 4A eligibility: the 4A gate is completed age at first contact plus
+a household-membership condition, so moving the flag to a reported Age >= 5 (option (b)) would
+relabel the threshold, not reconstruct the gate, and would re-warm Niger, Burkina Faso and the
+non-ISA EHCVM countries (Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and
+EAC-I; none is published for EHCVM.  No served value changes.
+
 * 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
 
 Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
@@ -4658,9 +4726,12 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   effects but no date.
 
 Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
-=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
-canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
-to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
 
 Membership is judged in the build-time hook, on the values the served columns hold there:
 =Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
@@ -4673,4 +4744,90 @@ files: no row answered No, or left unanswered, holds a value in ANY follow-up co
 the source file, served or not (measured over every column; such rows carry only keys,
 the passage and the section respondent's id).
 
+[2026-12-11: superseded in part (GH #1917, ruling 2026-12-11 item 4).  "A rank or date the
+rule decodes to NA (a rank that is not a rank, a "don't know" date) does not count" no longer
+holds, nor does the 2011-12 bullet's "it does not count as a follow-up": a recorded rank or
+date answer counts whether or not it decodes, and so do the follow-ups the table does not
+serve (2018-19 =s14q04d=, 2021-22 =s14bq04d= and =s14bq05_autre=, a coping grid answered with
+nothing chosen).  See "2026-12-11 -- =shocks=: a follow-up the table does not serve still
+counts".]
+
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- =shocks=: a follow-up the table does not serve still counts (GH #1917)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of experienced shocks, recorded in the
+release, whether the table serves it or not.  Coordinator calls within it, open
+to the maintainer's override: a write-in that NAMES the shock is not a
+follow-up; an "Autre stratégie (à préciser)" coping answer is one.  The rule
+(=_/niger_shocks.py=) now also counts, as evidence it drops before serving
+(=_fu_*= columns, the Nigeria convention; a blank string is not an answer):
+
+- 2018-19 =s14q04d= (14.04, "Effectif du Cheptel"; its =.dta= label says stock,
+  the one-letter slip of the 2026-11-04 entry above) and 2021-22 =s14bq04d=
+  (14B.04d, "Conséquence du choc sur l'Effectif du cheptel du ménage"), read as
+  =_fu_livestock=;
+- 2021-22 =s14bq05_autre= (variable label "14B.05_Autre. Autre stratégie"),
+  read as =_fu_coping_other=.  It is the coping write-in of option 25, not the
+  write-in of shock 122 ("Autre (à préciser)", which names the shock): it is
+  filled on exactly the 52 rows whose option 25 is =Oui= (0 where 25 is =Non=
+  or NA), and is =''= on the other 145,632;
+- a coping grid (=Cope<n>=, =s14q05__N= / =s14bq05__N=) answered with nothing
+  chosen (every cell 0, or "Non"): its coping set and positions are NA, so the
+  wave hooks mark the grid (=mark_coping_grid=, =_fu_coping_grid=) before
+  turning it into them.  No held row is such a grid;
+- a recorded rank answer that decodes to no rank (2011-12 and 2014-15 "pas
+  parmi les trois"), and a recorded 2021-22 date string that is not blank,
+  reversing the 2026-12-10 entry's "does not count".
+
+Each is asked only after a Yes; the proof is the skip instruction of the
+questionnaire:
+
+- 2018-19: =ner_ehcvm1_qnr_household_excel_vague1.xls= and =..._vague2.xls=,
+  sheet =S14_Chocs=: 14.02 "1 Oui / 2 Non ► / Choc suivant" (C15-C17), and
+  "Les questions (14.04) et (14.05) (ci dessous) ne sont répondues que pour
+  les 3 chocs les plus importants énumérés à la question (14.03).  Les autres
+  lignes sont laissées blanches" (E2-E3); 14.04's fourth column is headed
+  "Effectif du Cheptel" (H15).
+- 2021-22: =ner_ehcvm2_qnr_men_excel_vague1.pdf= p. 67 (printed folio 67):
+  14B.02 "2 Non ► Choc suivant"; 14B.03 "Si il y a plus de 12 mois ► Choc
+  suivant"; "Les questions (14B.04) et (14B.05) (ci dessous) ne sont répondues
+  que pour les chocs qui se sont produits au cours des 12 derniers mois"; the
+  14B.05 code list ends "25. Autre stratégie (à préciser) / 26. Aucune
+  stratégie".
+- The rank of 2011-12 and 2014-15 (14.03's "not ranked" answer):
+  =ECVMA_Quest_MEN_P1_V10_ENG.pdf= PDF p. 48 (printed 47), "1 Yes / 2 No ►
+  Next shock"; =ecvma2_quest_men_p1.pdf= PDF p. 61 (printed 60), "2 Non ►
+  Ligne suivante".
+
+A column's place in 14.04 / 14B.04 does not matter to the proof: every
+consequence column sits behind the same skip, so the 2018-19 label slip (the
+=.dta= calls =d= the stock) does not weaken it.
+
+Rows moved: 0, as the ruling expected.  Measured natively at =9eccf3c16=
+(=get_dataframe= only; every column of each release classified as key,
+administrative or follow-up, none left over): no row answered No, or left
+unanswered, carries any follow-up, served or not.
+
+| wave    | unserved follow-up                        | Yes rows with it | not-Yes rows with it |
+|---------+-------------------------------------------+------------------+----------------------|
+| 2011-12 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2014-15 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2018-19 | =s14q04d= (cheptel)                       |            6,551 |                    0 |
+| 2018-19 | grid answered, nothing chosen             |                0 |                    0 |
+| 2021-22 | =s14bq04d= (cheptel)                      |            2,876 |                    0 |
+| 2021-22 | =s14bq05_autre= ("Autre stratégie")       |               52 |                    0 |
+| 2021-22 | grid answered, nothing chosen             |                0 |                    0 |
+
+The rank and date answers are recorded on Yes rows only in every wave (0 not-Yes
+rows hold one), so "pas parmi les trois" moves no row either.
+
+A row with no occurrence answer whose only follow-up is one of these would be
+served with every column NA, and =_finalize_result='s all-null drop would delete
+it.  The rule raises =ShockMembershipError= instead; no held row is one.
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py= (a No row carrying only
+each unserved follow-up, through the real wave YAML and hook, is served
+=Experienced= False; a blank write-in is not; the release test asserts 0 not-Yes
+rows with any follow-up).

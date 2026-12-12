@@ -3121,6 +3121,175 @@ harvest, and the rows are now every line.
 country re-warm: 20 of 20 =Country._table_cache_hash= and 200 of 200 =Wave._input_hash=.
 Uganda, GhanaLSS, Malawi, Tanzania and all 31 =build_transforms_fingerprint= do not move.
 
+* crop_production months: the harvest START is not a planting month (GH #1045, ruling 2026-12-11, A5)
+
+*The idiosyncrasy.*  No post-harvest crop file asks when the crop was PLANTED.  W4 and W5
+ask two other dates on each post-harvest crop line, a harvest start and a harvest end
+(held Stata labels, read 2026-12-11):
+
+| round | file | harvest START | harvest END (=harvest_month=) |
+|-+-+-+-|
+| 2019Q1 | =secta3i_harvestw4= | =sa3iq4a1/a2= "When did household start the harvest of [CROP] from [PLOT]? (MONTH / YEAR)" | =sa3iq6c1/2= "When did your household complete harvest of [CROP] ..." |
+| 2019Q1 | =secta3iii_harvestw4= | =sa3iiiq8a/b= "When did HH start the harvest of [TREE/PERMANENT CROP] from [PLOT]?" | =sa3iiiq12a/b= "... complete the harvest ..." |
+| 2024Q1 | =secta3i_harvestw5= | =sa3iq5a/b=, the W4 wording | =sa3iq14a/b= |
+| 2024Q1 | =secta3iii_harvestw5= | =sa3iiiq18a/b=, the W4 wording | =sa3iiiq22a/b= |
+
+Until this ruling the four START pairs were served as =planting_month= (the builder's
+own docstring said "planting/harvest-start"), so =Feature('crop_production')= stacked
+Nigeria's harvest start beside other countries' planting months under one name, and
+=planting_month= was declared REQUIRED here.
+
+*Ruling* (@ligon, 2026-12-11, "A5 a+").  (a) The four pairs move to a new optional
+canonical column =harvest_start_month= (=lsms_library/data_info.yml=: text, the
+=harvest_month= carrier of GH #1535); =planting_month= becomes optional here.
+(+) The true planting month, attached from the post-planting round, is a separate
+change recorded in its own subsection, so this one stands without it.
+
+*What moved* (cold, private roots; base =9eccf3c16=; all waves and each quarter alone):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| =planting_month= non-null, before | 11,726 | 8,619 |
+| =harvest_start_month= non-null, after | 11,726 | 8,619 |
+| =planting_month= non-null, after | 0 | 0 |
+
+=harvest_start_month= equals the old =planting_month= value for value, on every row.
+The row set, the index and every other column are identical, value and dtype; the
+other quarters do not move, and a fresh-process warm read equals the cold one.
+=planting_month= is then NA in every wave.  Site B no longer reports =planting_month=
+required-empty in 2011Q1 / 2013Q1 / 2016Q1, since it is optional; =harvest_start_month=
+reports nothing, and every other warning and audit report is unchanged.
+
+*Not wired, and outside the ruling (wired since by R5, below).*  W3 =secta3i_harvestw3= asks the same START pair,
+=sa3iq4a1/a2= ("WHEN DID YOU START HARVEST? (MONTH / YEAR)", 10,278 non-null, modal
+Nov 2,485 / Oct 2,427 / Dec 1,680); no frame names it, so =harvest_start_month= is NA in 2016Q1.  W3's
+=harvest_month= is =sa3iq6c1/2= ("DATE YOU COMPLETED HARVEST").  W1 and W2 serve no
+crop month at all.
+
+*W3's harvest start, wired (GH #1045 R5, 2026-12-11).*  =sa3iq4a1/a2= is now W3's
+=harvest_start_month=, read straight off the =secta3i= line like W4 / W5's pairs (no
+join), as 'YYYY-MM' text.  10,278 lines answer the month and 10,278 the year; 10,277
+answer both and are served, of 11,956 annual lines (one line has a month and no year, one
+a year and no month: NA, as in W4 / W5).  Months: Jan 639, Feb 190, Mar 54,
+Apr 54, May 72, Jun 123, Jul 344, Aug 656, Sep 1,553, Oct 2,427, Nov 2,485, Dec 1,680
+(modal Nov / Oct / Dec); years 2015 9,462, 2016 815.  The question is W4 / W5's without
+[CROP] / [PLOT] in its wording, and in the held file the start month carries no value
+labels where W4 / W5's (and W3's own completion month =sa3iq6c1=) carry a set; its
+values are the integers 1-12 and nothing else, so they read as W4 / W5's codes do.  The
+joint (start, end) table of the served lines equals the raw file's.  No other column
+moves.
+
+*Found while reading the precedent, not changed here (2026-12-11; wired by R4, below).*  =intercropped= is
+NA on every 2019Q1 and 2024Q1 line, and Site B says so.  =_align_intercropped= decodes
+=s11fq2=, W1-W3's "What was the method of cropping?".  W4's =sect11f_plantingw4= has no
+=s11fq2= (its question is =s11fq2a=, "Is the [CROP] on [PLOT] a purestand or
+inter-cropped with another crop?", 1 PURESTAND / 2 INTER-CROPPING), so the W4 call
+returns =None= without a word.  W5 is not wired, and must not be wired the same way:
+there =s11fq2= is "Is [CROP] a field crop or tree crop planted on [PLOT]?" (1 / 2), which
+the W1-W3 decoder would read as "every tree crop is intercropped"; W5's cropping
+question is =s11fq4=, worded as W4's =s11fq2a=.  Both are answered for every field crop
+and for no tree crop: W4 10,275 inter-cropping / 4,000 purestand, W5 7,077 / 3,037, so
+the loss is real.  Only the key, =(hhid, plotid, cropcode)= through =format_id=,
+carries over to W4 / W5.
+
+*=intercropped= on W4 / W5, wired (GH #1045 R4, 2026-12-11).*  W4 and W5 now decode their
+own cropping question, =s11fq2a= / =s11fq4= (1 PURESTAND -> =False=, 2 INTER-CROPPING ->
+=True=, anything else NA), on the same key; W1-W3 keep =s11fq2= and its 1 / 2-7 decoding.
+A roster that cannot be read, or lacks the key or the question, now raises, where it
+returned =None= and served the whole wave NA.  Served on the PH annual lines (cold,
+private root; an oracle re-implemented from source agrees on every row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| =True= (inter-cropping) | 10,188 | 7,041 |
+| =False= (purestand) | 3,939 | 3,016 |
+| matched, partner's answer blank | 20 | 0 |
+| unmatched | 35 | 0 |
+| ambiguous (no post-planting key repeats) | 0 | 0 |
+
+The 20 are 2019Q1 annual lines, all crop code 3030, whose post-planting partner is a
+tree-crop line (=s11fq0= 2), which is never asked the question.  Tree lines
+(=secta3iii=, 1,055 / 483) stay NA, and so do Farm-level rows: the roster asks the
+cropping question of field crops only (a tree crop is asked, in W4's =s11fq4=, the SHARE
+of the plot it covers, which is not the same question), and the tree frame is not
+joined.  Only =intercropped= moves, and only on those W4 / W5 lines; no library
+transform reads it (=crop_diversity=, =harvest_kg=, =yield_kg=, =gross_crop_revenue=
+measured frame-equal).  W1-W3 unchanged: a repeated key there serves its first answered
+line (=drop_duplicates=), as before.
+
+*Cost.*  =nigeria.py=, =_/crop_production.py= and =data_scheme.yml= are in every Nigeria
+table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240 of 240
+=Wave._input_hash=; no other country, and 0 of 44 =build_transforms_fingerprint= and 0 of
+38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
+moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
+
+** The planting month, from the post-planting round (A5 "+", 2026-12-11)
+
+*Source.*  The post-planting crop roster =sect11f= asks it of FIELD crops: W4 =s11fq3_1=
+"When was most of the [CROP] seeds palnted [sic] on [PLOT] this agricultural season?",
+year =s11fq3_2= ("When did you plant the seeds for [CROP] on [PLOT]? (YEAR)"); W5
+=s11fq11_month= / =s11fq11_year=, the same wording.  14,275 W4 and 10,114 W5 lines carry
+one, every field-crop line (W4 =s11fq0=, W5 =s11fq2= = 1).  A tree crop (1,088 / 492
+lines) is asked only a planting YEAR (=s11fq6= / =s11fq16=, "In what year were most of
+[TREE/PERMANENT CROP] planted on [PLOT]?"); by ruling that is not served, and no
+year-only column exists.
+
+*Join rule* (=nigeria._pp_planting_months=, =_align_pp_planting_month=).  The W4 / W5
+ANNUAL line (=secta3i=) takes the month of the post-planting line with the same raw
+=(hhid, plotid, cropcode)=, through =format_id= as =_align_intercropped= keys it, inside
+=_/crop_production.py= and so before any =id_walk=; both rounds of a wave share =hhid=.
+A key on several post-planting lines serves a month only where every line records that
+month; lines that disagree, or a month beside a line with none, serve NA (a missing
+answer is not completed from another line).  A line with no post-planting partner stays
+NA, and so do tree lines (=secta3iii=) and Farm-level rows.  The month and year are read
+as recorded, 'YYYY-MM' through =_month_str=.  Rows do not move across =t=: the month rides
+on the post-harvest line, under its PH quarter.  A post-planting file that cannot be read,
+or lacks a key or month column, raises (as =_intercropped_from_planting= has since R4,
+above); it is never served as an all-NA column.
+
+*Coverage* (served annual lines; cold, private root; an oracle re-implemented from source
+without the helpers agrees row for row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| matched, month served | 14,127 | 10,057 |
+| matched, post-planting line has no month | 20 | 0 |
+| matched, ambiguous | 0 | 0 |
+| unmatched | 35 | 0 |
+| post-planting keys matching no served line | 162 | 66 |
+| ... carrying a month, matching no annual line | 148 | 57 |
+
+No post-planting key repeats in W4 or W5, so the ambiguity rule never fires there.  All 20
+"no month" lines are annual post-harvest lines whose post-planting partner is a TREE-crop
+line.  No tree line's partner is a field-crop line with a month.
+
+*Sanity.*  Modal planting months: W4 May 4,086, June 3,082, April 2,818; W5 June 2,967,
+April 2,547, May 2,451.  Years: W4 2018 on 13,489 lines and 2017 on 638; W5 2023 on all.
+From planting to the harvest START (=harvest_start_month=) is 5 months at the median in
+both waves (p10 3, p90 8).  The harvest start precedes planting on 31 W4 / 22 W5 lines,
+falls in the same month on 75 / 51, and is more than 12 months later on 225 / 4: served
+as recorded.
+
+*Not a registered derivation*, following its precedent: =_align_intercropped= attaches a
+post-planting answer to the post-harvest lines on the same key, and neither attach has a
+=_/derivations.yml= key.  The served value is the respondent's own answer, unchanged;
+the join is the one decision.  Registering both is a residual.
+
+*Not wired, report only.*  W1-W3's =sect11f= ask it too, =s11fq3a= / =s11fq3b= ("When
+did you plant the seeds for the [CROP] on [PLOT]? (Month / Year)"): 10,979 / 11,207 /
+10,819 months.  Their keys repeat (38 / 10 / 4 keys, 14 / 3 / 1 disagreeing), and W1 has
+98 lines with no key and years such as 0, 9, 999, 1500, 8000 and 9300.  The same key
+already joins them for =intercropped=.  Wiring them is a separate ruling.
+
+*Measured movement* (cold, private roots, against base =9eccf3c16=, all waves and each of
+the ten quarters alone): only =planting_month= moves, and only on the 14,127 + 10,057
+matched W4 / W5 annual lines, each equal to the oracle's month (0 mismatches); rows,
+index, =harvest_start_month=, =harvest_month= and every other column are unchanged, and
+warm equals cold.  =harvest_kg=, =harvest_kg_factors=, =yield_kg=, =gross_crop_revenue=
+and =crop_diversity= on Nigeria are frame-equal to base.
+
 * crop_production: a unit =_canon_unit= cannot place is =Unknown= (GH #1047)
 
 =u= is a *column* here (the declared index is =(t, i, plot_id, crop, production_obs)=), and
@@ -5380,14 +5549,42 @@ column is non-null on every row.
   (46 / 86 give two or more shocks rank 1), 12 / 25 rank more than three shocks (up to 6 / 7), and
   338 / 320 rank shocks but none 1.  Read W2/W3 =Rank= as the recorded severity answer, not as a
   within-household order.
-- *=Rank=, W1: withheld, pending a ruling.*  The form asks one question ("Rank the 3 most significant
+- *=Rank=, W1: withheld pending a ruling (2026-12-10); ruled 2026-12-11, see the Superseded note.*  The form asks one question ("Rank the 3 most significant
   shocks ... (1) most severe; (2) second; (3) third", =GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf=
   p70), but the export ships three columns =s15aq4a/b/c= (labelled "Shock1/2/3", values =most severe= /
   =second most severe= / =third most severe=).  On the 2,428 rows: 1,946 carry one value in one
   column, 29 repeat one value across columns, *227 carry different values in different columns*, 9 carry a code the
   value labels do not define (7, 9, 4, 6), 217 none.  No document says how to read the three as one
   rank, so =Rank= is NA in W1 and the three columns are membership evidence only.
-- *Calendar-year flags: all four of W1-W4, not served.*  =s15aq3a..= is one column per calendar year:
+  /Superseded 2026-12-11 (GH #1917, ruling item 3, option (b))/: =Rank= is served where the three
+  columns hold exactly one distinct labelled value, NA elsewhere.
+  - *Served, measured cold* (base =9eccf3c16= vs head, each from a =git archive= in its own empty
+    root): 1,975 W1 rows go from =Rank= NA to a value (1,946 one column, 18 two agreeing, 11 three
+    agreeing): 1 on 1,188, 2 on 532, 3 on 255.  Nothing else moves: every row and every other cell of
+    the table is identical.  NA stays on 453: the 227 that disagree, the 9 with an unlabelled code and
+    the 217 with none.  =2010-11/_/mapping.py= =shocks= calls =nigeria_shocks.w1_rank=, which reads the
+    W1 wording through its own map (=W1_RANK=: =most severe= / =second most severe= / =third most
+    severe=), never through W2-W4's =RANK=.  An unknown label raises =NigeriaShocksError=; so does a
+    bare 1, 2 or 3 (the value labels define those codes, so a bare one means the labels were not
+    applied).  The unlabelled codes arrive as bare numbers (=7.0= x5, =9.0= x2, =4.0=, =6.0=) and make
+    the row NA.
+  - *The served value is a decode; the withholding is a registered derivation*
+    (=Nigeria::shocks::w1-rank-withheld=, =_/derivations.yml=; coordinator call 2026-12-11, superseding
+    this lane's first reading that withholding constructs nothing).  A served rank is the recorded label
+    of every non-empty cell of its row, unaltered, so it carries no key.  But without a key the 236 rows
+    whose recorded answer is withheld (227 disagree, 9 unlabelled) read exactly as the 217 the household
+    did not rank: both are =Rank= NA.  CLAUDE.md "Derived Values" fits a branch selection and a
+    withholding alike, and the registry has precedents (=Togo::food_acquired::s07bq03a-floored-count-withheld=,
+    =Mali::food_acquired::rice-ration-block-withheld=).  So the 236 carry the key in =Derivation=; the
+    1,975 served and the 217 unranked carry none.  The hook stamps it after the row selection (the table
+    has no collapse), and =Country('Nigeria').derivation_inputs('Nigeria::shocks::w1-rank-withheld')=
+    returns the 236 rows' =s15aq4a/b/c= at =(t, i, Shock)=.
+  - *What the three columns are not.*  The column is not the rank: =s15aq4a= ("Shock1") alone holds
+    =most severe= 1,297 times, =second most severe= 569 and =third most severe= 268, so the value, not
+    the position, is the answer.  Nor are they per-episode ranks: two- or three-column rows do not track
+    the occurrence count =s15aq2= (63 two-column and 33 three-column rows report one occurrence).  How
+    the export came to carry the one question in three columns is undocumented.
+- *Calendar-year flags: all four of W1-W4, not served (2026-12-10); served as =Years= since 2026-12-11.*  =s15aq3a..= is one column per calendar year:
   W1 2007-2011 (the cells are counts 0-8, not 1/0: 28 rows exceed 1), W2 2009-2013 (1 / 0), W3 2014-2016
   (='X'= / =''=), W4 2017-2019 (1 / 0).  (The sweep addendum named only W1 and W4.)  Served rows by the
   number of years flagged:
@@ -5402,6 +5599,8 @@ column is non-null on every row.
   19% (W2) to 36% (W1) of the rows flag several years, so there is no one =Year= to serve; picking
   one would be an unregistered derivation.  Not served until a ruling (the Albania 2012 =Years= string
   is the precedent).  No Nigeria wave records a month.
+  /Superseded 2026-12-11 (GH #1917, ruling item 2)/: served as =Years=; see "shocks: =Years= ..."
+  below.
 - *W5 (2023-24), post-harvest Section 12, wired* (=sect12_harvestw5=; PH form pp. 120-121).  Read once,
   under =2024Q1= (a file-list =t:= pin, as W1-W4); the PP round has no shocks module.
   - =s12q1= ("affected by [SHOCK] since January 2022") -> =Experienced=.
@@ -5428,19 +5627,66 @@ column is non-null on every row.
     =TRANSPORTATION=, shock code 5 is =Very high temperatures (&gt;40Â°C)= (an HTML entity and a
     double-encoded degree sign), and in the unserved =s12q6= the apostrophe of "DIDN'T" is three
     Latin-1 characters.
-- *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4), W1's
-  three rank columns, who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
+- *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4; served
+  as =Years= since 2026-12-11, and still evidence), W1's three rank columns (read for =Rank= since
+  2026-12-11, served where they hold one labelled value; the columns themselves are not served, and stay
+  evidence), who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
   - *Not evidence: the "specify other shock" write-in* (=shock_other= W2-W5, =s15aq1b= W1), which no
     block reads, because it names the shock rather than following it up.  In W3, 6 rows of
     =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
     340001, 360002) and nothing else, so they are not served; counting the write-in would add them
-    with =Experienced= False.  Not served; open question for the maintainer (GH #1917).  In W2 the
-    field holds ='2'= / ='1'= / ='.'= on 18,367 rows not answered Yes, so it cannot serve as evidence
-    there.  (The "other, specify" texts above are the coping ones, =*_os=.)
+    with =Experienced= False.  *Decided 2026-12-11, not open* (ruling item 4, GH #1917; the
+    write-in reading is a coordinator call stated to the maintainer, open to override): a write-in
+    that NAMES the shock is not a follow-up, so the 6 rows stay unserved; a write-in that specifies a
+    follow-up answer (an "other, specify" coping answer, the =*_os= columns) is one, and is read as
+    evidence.  Read literally against every column of the five files, no follow-up goes unread: the
+    columns no block reads are geography (=zone= .. =ea=), =shock_desc=, this write-in, W2's
+    =tracked_obs= and W5's =s12q0= ("respondent for section 12", recorded on every row).
+  - *W2's =shock_other= is mostly a code, not a write-in.*  Of its 18,786 non-blank cells, 18,694 hold
+    a bare code and 92 a text: ='2'= on 18,366 rows answered =NO= and on 1 answered =YES=, ='1'= on 326
+    answered =YES=, ='.'= on 1 answered =NO=; the 92 texts are all on =YES= rows (measured 2026-12-11 on
+    =sect15a_harvestw2.dta=; the field is a string, its codes track the screen on all but one row).
+    So a "recorded" =shock_other= in W2 says nothing the screen does not, and could not serve as
+    evidence even under the opposite reading of the write-in.  (The "other, specify" texts above are
+    the coping ones, =*_os=.)
 - *Cache cost.*  Every Nigeria table and nothing else: =Country._table_cache_hash= 24 of 547 (24 of 24
   Nigeria), =Wave._input_hash= 240 of 2,280 (every Nigeria wave-table), =build_transforms_fingerprint=
   0 of 44, =framework_imports_fingerprint= 0 of 38 (base =6cd9162e2=).  A =.py= in a wave's or the
   country's =_/= is in every table's input hash, wherever the rule lives.
+
+* 2026-12-11 -- shocks: =Years= from the W1-W4 calendar-year grid (GH #1917)
+
+Ruling 2026-12-11 (maintainer, item 2, option (a), "the Albania 2012 precedent"), with the
+coordinator's detail: serve the calendar-year flag grid as one string, the flagged years in ascending
+order, joined with a comma; nothing where no year is flagged.
+
+- *The precedent, matched exactly.*  =Albania/2012/_/shocks.py= builds =Years= as
+  =','.join(str(y) ...)= over =M6D_2008..M6D_2012=, =pd.NA= when no year is flagged, =.astype('string')=;
+  Albania's =data_scheme.yml= declares =Years: str= and the API serves dtype =string= (cold, 1,532 rows,
+  values like ='2008,2011'=).  Nigeria's =Years= is the same: no space after the comma, ascending,
+  =string= dtype, NA where none is flagged.  The canonical =Years= declaration (optional =str=) was added
+  to =lsms_library/data_info.yml= with this change; neither country declared it there before.
+- *Which cells flag a year.*  W2 and W4 record 1 / 0, W3 ='X'= / =''=, and *W1 records a COUNT per
+  year* (0-8; 28 rows exceed 1): a year is flagged when its cell is above 0, or ='X'=.  The W1 counts are
+  not served anywhere (a coordinator call within the ruling, not put to the maintainer as an option); a
+  user who needs them reads =s15aq3a..e= of =sect15a_harvestw1= directly.  Any other cell (another string,
+  a negative or fractional number) raises =NigeriaShocksError=; none occurs.
+- *Membership is unchanged.*  The grid stays membership evidence, so a recorded 0 that flags no year
+  still makes a row followed up.  The served rows are exactly the 23,851 of before.
+- *Measured cold* (base =9eccf3c16= and head, each from a =git archive= in its own empty root): every
+  row and every base column identical (values and dtypes); =Years= is the one new column.  Served rows
+  by the number of years =Years= lists (0 = NA), reproducing the grid census of the 2026-12-10 entry:
+
+  | wave        | NA     | 1     | 2     | 3   | 4  | 5   |
+  |-------------+--------+-------+-------+-----+----+-----|
+  | W1 2011Q1   | 78     | 1,467 | 461   | 166 | 68 | 188 |
+  | W2 2013Q1   | 242    | 2,182 | 402   | 110 | 20 | 36  |
+  | W3 2016Q1   | 1      | 1,543 | 503   | 276 |    |     |
+  | W4 2019Q1   | 0      | 2,755 | 1,036 | 79  |    |     |
+  | W5 2024Q1   | 12,238 |       |       |     |    |     |
+
+  W5 asks one year, the most recent occurrence (=Year=), not a grid, so its =Years= is NA.  Do not read
+  W1-W3's =Years= against W4's: the recall windows differ (five years W1-W3, "since 2017" W4).
 
 * 2026-11-13 -- PH community prices aligned with PP: W3 Kg / l, blank units (GH #587)
 

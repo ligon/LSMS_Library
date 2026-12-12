@@ -93,6 +93,8 @@ def test_shocks_rebuild_after_same_size_helper_edit(crop, monkeypatch):
         "hr_01": ["YES"], "hr_02": ["SECOND MOST SEVERE"], "hr_03": ["INCOME LOSS"],
         "hr_06_1": ["SOLD ASSETS"], "hr_06_2": ["DID NOT DO ANYTHING"],
         "hr_06_3": ["DID NOT DO ANYTHING"],
+        # GH #1917: unserved follow-ups the script reads raw (here unanswered).
+        "hr_04": [float("nan")], "hr_05_1": [float("nan")], "hr_05_2": [float("nan")],
     }).to_stata(old_dir / "upd4_hh_r.dta", version=118, write_index=False,
                 time_stamp=datetime(2000, 1, 1))
     live = crop.target.parents[2]

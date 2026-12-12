@@ -909,9 +909,11 @@ Columns:
         Registry key for a constructed field (countries/<C>/_/derivations.yml).
         Today: <Country>::shocks::code25-rank-inferred, the EHCVM 2021-22
         position given to option 25, which the file records without a rank;
-        and Uganda::shocks::year-inferred, the Year (and the Onset computed
+        Uganda::shocks::year-inferred, the Year (and the Onset computed
         from it) that Uganda 2009-10 to 2011-12 estimate because those waves
-        ask the month and not the year (see Year).
+        ask the month and not the year (see Year); and
+        Nigeria::shocks::w1-rank-withheld, the 2010-11 rows whose recorded
+        rank is withheld (see Rank).
     ForestProduct0:
       type: str
       optional: true
@@ -950,13 +952,36 @@ Columns:
         row whether or not its follow-ups were asked or recorded; on a row
         with none this flag is the row's content, so _finalize_result's
         all-null drop (unchanged) keeps it.
+        A follow-up counts whether or not the table serves it (ruling
+        2026-12-11, GH1917, item 4): one the table does not serve is read as
+        membership evidence only and dropped before the frame is served.
+        "Recorded" means not missing and not a blank string.  A recorded
+        answer to a question asked only of experienced shocks counts, a
+        "not ranked", "not concerned" or don't-know answer included; a code
+        the release fills on rows that never reached the question is not an
+        answer (Malawi 2004-05 ab03 = 9 "Not ranked" on the 46 rows whose
+        occurrence answer is blank).  A write-in that NAMES the shock (Nigeria
+        shock_other / 2010-11 s15aq1b, Ethiopia shock_type_os, Malawi
+        hh_u0a_os / hh_u01b / ab02oth) is not a follow-up; one that specifies
+        a follow-up answer (an "other, specify" coping or effect answer) is.
+        Coordinator calls of 2026-12-11, open to the maintainer's override,
+        not rulings: that write-in reading, Malawi's ab03 = 9 reading, and
+        the evidence-only reads added in Uganda 2005-06 and the EHCVM
+        countries.  Counting unserved follow-ups adds 3 rows in Ethiopia and 6
+        in Malawi (below) and none elsewhere: measured on the held releases,
+        in Niger, Burkina Faso and Mali no row answered No, or left
+        unanswered, carries any follow-up, served or not, and in Uganda none
+        rests on an unserved follow-up alone.
         Served under THE RULE today (GH1917): Uganda, Nigeria, Ethiopia, Niger,
-        Burkina Faso and Mali, each with its rule in
+        Burkina Faso, Mali, Tanzania and Malawi, each with its rule in
         countries/<C>/_/<country>_shocks.py (e.g. burkina_faso_shocks.py).
         Per-wave counts are in each country's CONTENTS.org (GH1917).
         Uganda: occurrence question 2005-06 h16q3, 2009-10 to 2015-16 h16q01,
         2018-19 / 2019-20 s16q01; the follow-ups are the year, month, duration,
-        the four Affected* effects and the three HowCoped* answers.  No shock
+        the four Affected* effects and the three HowCoped* answers, and in
+        2005-06 also h16q4 (episode count), h16q8a-c (expected coping if the
+        shock recurs) and h16q9 (expected difficulty), read only as
+        membership evidence and not served; no served row changes.  No shock
         is ranked there (HowCoped0..2 order the coping answers within one
         shock), so Uganda has no Rank.  Every Yes is a row; a row the stock
         build cannot date (no timing field, a household the interview cover
@@ -967,25 +992,43 @@ Columns:
         holds only the rows answered Yes.  The "specify other shock" write-in
         (shock_other; 2010-11 s15aq1b) names the shock rather than following
         it up, so it is not counted as a follow-up: 6 rows of 2015-16 answered
-        No carry only a write-in and are not served; open question (GH #1917).
-        Ethiopia: 2011-12 to 2015-16 hh_s8q01, 2018-19 / 2021-22 s9q01.  3
-        rows answered No whose only recorded answer is the count hh_s8q06,
-        which the table does not read, are not served; open question
-        (GH #1917).
+        No carry only a write-in and are not served (the coordinator's
+        write-in reading above).
+        Ethiopia: 2011-12 to 2015-16 hh_s8q01, 2018-19 / 2021-22 s9q01.  The
+        2011-12 to 2015-16 episode count hh_s8q06, which the table does not
+        serve, counts (ruling 2026-12-11, item 4), so the 3 rows answered No
+        that carry only it (2011-12 2, 2013-14 1) are served False.  The
+        2018-19 / 2021-22 s9q04_os, the "other consequence" write-in ('Other
+        specify: Record the other consequence of the shock'), is read as
+        evidence only as well; the write-in shock_type_os names the shock and
+        is not counted.  Neither changes a row.
         Niger (2011-12 ms11q02, 2014-15 MS10Q02, 2018-19 s14q02, 2021-22
         s14bq02), Burkina Faso (2014 CS1, 2018-19 s14q02, 2021-22 s14bq02) and
         Mali (2014-15 s11q02, 2017-18 s5q02, 2018-19 s14q02, 2021-22 s14bq02):
-        no row of these releases is answered No, or left unanswered, yet
-        followed up, so every served row is True.
+        the follow-ups read as evidence only are the cheptel (livestock)
+        consequence (Niger 2018-19 s14q04d; 2021-22 s14bq04d in all three),
+        the 2021-22 'Autre stratégie' coping write-in s14bq05_autre, a coping
+        grid answered with nothing chosen, and a recorded 'not ranked' or
+        'Ne sait pas' answer.  Burkina Faso and Mali 2018-19 s14q04d is not
+        read: it is the cheptel only in vague 2, where the layout guard
+        refuses a row that carries it without the served s14q04f.  No row of
+        these releases that is answered No, or left unanswered, has a
+        follow-up, served or not, so every served row is True.
+        Tanzania (UPD rounds hr_01; 2019-20 / 2020-21 hh_r01) and Malawi
+        (hh_u01; 2004-05 ab01): the GH1834 rule (a Rank, an Affected* or a
+        HowCoped* answer) extended to every follow-up, served or not, read
+        raw: Tanzania hr_03 before its effect mapping, hr_04 and the event's
+        year and month (rounds 1-3), and hh_r03 in 2019-20 (2020-21's script
+        does not read it yet; 0 rows depend on it); Malawi the effect codes
+        before their mapping, 2004-05 ab05, ab06a/b and the coping specify
+        texts, 2010-11 hh_u04a-c_os, 2019-20 / 2024-25 the U01 count and last
+        date hh_u01_1 / hh_u01_2a-b, and 2024-25 hh_u04_oth.
         Rows answered No yet followed up, served False: Nigeria 2015-16 2;
-        Ethiopia 2011-12 1 and 2013-14 4; Uganda's, by wave, in its
-        CONTENTS.org.
-        Tanzania (hr_01 / hh_r01) and Malawi (hh_u01; 2004-05 ab01) serve the
-        GH1834 rule, which reads a Rank, an Affected* or a HowCoped* answer as
-        the follow-up; the ruling extends THE RULE to them once they are
-        re-measured.  Their rows answered No yet followed up are False
-        (Tanzania R4 1, Malawi 2010-11 1 and 2013-14 4; ruling "Keep with
-        Experienced=False").  Guatemala 2000 serves its RESUMEN flag, plus the
+        Ethiopia 2011-12 3 and 2013-14 5; Tanzania 2014-15 1 (household
+        4085-001); Malawi 11 (2010-11 7, of which 6 carry only a coping
+        "specify" text, and 2013-14 4); Uganda's, by wave, in its
+        CONTENTS.org (ruling "Keep with Experienced=False" for Tanzania and
+        Malawi).  Guatemala 2000 serves its RESUMEN flag, plus the
         detail-module shocks RESUMEN does not flag (True by construction, its
         own note).  Iraq 2012 (q2001) and Liberia 2018-19 (S17_1) read the
         occurrence answer only to keep the rows answered Yes and then drop it
@@ -1019,12 +1062,20 @@ Columns:
         Nigeria: 2012-13 to 2018-19 s15aq4 (MOST SEVERE / MORE SEVERE / SEVERE
         = 1 / 2 / 3), served as recorded although 2012-13 and 2015-16 repeat a
         rank within 91 and 131 households.  2010-11 asks one ranking question
-        but ships it as three export columns (s15aq4a/b/c) that disagree on 227
-        rows: not served; open question (GH #1917).  2023-24 asks no rank.
+        but ships it as three export columns (s15aq4a/b/c; most severe /
+        second most severe / third most severe = 1 / 2 / 3).  Rank is served
+        where they hold exactly one distinct labelled value (1,975 rows).  It
+        is NA where they hold two or more different labelled values (227) or
+        one holds a code the value labels do not define, 4, 6, 7 or 9 (9);
+        those 236 carry Nigeria::shocks::w1-rank-withheld in Derivation.  It
+        is also NA, without the key, where none is recorded (217) (ruling
+        2026-12-11, GH1917, item 3).  An unknown label raises, and so does a
+        bare 1-3 code without its label.  2023-24 asks no rank.
         Niger (2011-12 ms11q03, 2014-15 MS10Q03, 2018-19 s14q03), Burkina Faso
         (2014 CS2, 2018-19 s14q03) and Mali (2014-15 s11q03, 2017-18 s5q03,
         2018-19 s14q03): a recorded answer that is not a rank (Niger and Mali
-        'Pas parmi les trois', Mali 'Non classé' and 'Non concerné') is NA.
+        'Pas parmi les trois', Mali 'Non classé' and 'Non concerné') is NA
+        (it still counts as a follow-up; see Experienced).
         Not asked in EHCVM 2021-22, nor in Uganda.
     Year:
       type: int
@@ -1036,7 +1087,8 @@ Columns:
         exception below.  Uganda 2018-19's single s16q02y of 1 is served NA
         (that script also rewrites a recorded 20018 as 2018).  Niger, Burkina
         Faso and Mali serve the don't-know code 9999 as NA and raise on any
-        other year outside 1900-2100.
+        other year outside 1900-2100 (a follow-up issue, not ruled: Malawi
+        and Tanzania serve NA and count instead, below).
         Uganda: 2005-06 h16q5, the year of the most serious episode in the
         five-year recall; 2013-14 / 2015-16 h16q2y and 2018-19 / 2019-20
         s16q02y, the year the shock first occurred.
@@ -1044,31 +1096,60 @@ Columns:
         January 2022, decoded from its label ('0. 2022' / '1. 2023' /
         '2. 2024'; an unknown label raises).  Nigeria 2010-11 to 2018-19
         record one column per calendar year (s15aq3a..; flags, but counts in
-        2010-11), several years on many rows: not served; open question
-        (GH #1917).
+        2010-11), served as Years, not Year (ruling 2026-12-11, item 2);
+        2010-11's per-year counts are not served (a coordinator call, open to
+        the maintainer's override).
         EHCVM 2021-22: Burkina Faso and Mali s14bq03b; Niger the year part of
         s14bq03, which the release stores as one YYYY-MM-DD string.
+        Malawi 2019-20 and 2024-25: hh_u01_2b, the year the shock LAST
+        occurred, recorded on rows answered Yes, ranked or not, but not on
+        every one: 5,544 of 44,757 (2019-20) and 4,256 of 100,328 (2024-25)
+        served rows have no year.  U01's recall is labelled three years in
+        both exports; the IHS6 form says five.  Malawi 2004-05's ab06a/b is
+        an elapsed time, not a year: not served.  Tanzania 2008-09 to
+        2012-13 (UPD rounds 1-3): hr_05_1, recorded on ranked rows only; the
+        releases of round 4 (2014-15), 2019-20 and 2020-21 hold none.  In
+        these two countries 9999 and don't-know are NA, a year after the
+        wave's last calendar year is NA and counted (ShockDateWarning), not
+        raised, and earlier years are served as recorded (Tanzania 1904-1906).
         The exception:
         Uganda 2009-10 to 2011-12 ask the month and not the year, so there
         Year is ESTIMATED from the reported month, the reported duration and
         the cover's interview month, and every row whose Year was estimated
         carries Uganda::shocks::year-inferred in Derivation (registered in
         countries/Uganda/_/derivations.yml).  One year per row: a grid of
-        calendar-year flags (Albania's Years) is a different column.
+        calendar-year flags (Albania's and Nigeria's Years) is a different
+        column.
+    Years:
+      type: str
+      optional: true
+      note: |
+        Where the instrument records one occurrence flag per calendar year
+        (Albania 2012 M6D_2008..M6D_2012; Nigeria 2010-11 to 2018-19 s15aq3a..,
+        whose 2010-11 cells are counts, a year flagged when its count is above
+        0), the flagged years in ascending order joined with a comma and no
+        space ('2009,2011'), NA where no year is flagged (ruling 2026-12-11,
+        GH1917, item 2).  Nigeria 2010-11's counts themselves are not served
+        (a coordinator call, open to the maintainer's override).
     Month:
       type: int
       optional: true
       note: |
         The calendar month (1-12) of the shock, as reported (ruling
-        2026-12-10, GH1917); in Uganda the month it first occurred.  No day,
+        2026-12-10, GH1917); in Uganda the month it first occurred, in Malawi
+        the month it last occurred.  No day,
         never imputed, and served whether or not a year is recorded.  NA where
         not asked or not recorded.  Uganda: h16q02a (2009-10 to 2015-16),
         s16q02a (2018-19 / 2019-20); 2005-06 asks only a year.  EHCVM 2021-22:
         Burkina Faso and Mali s14bq03a (French month labels); Niger the month
         part of s14bq03, whose day is not served.  The don't-know code 9999
         ('Ne sait pas' in Burkina Faso) is NA; in these three countries an
-        unrecognised label or a month outside 1-12 raises.  Nigeria records
-        no month; Ethiopia serves none.
+        unrecognised label or a month outside 1-12 raises (a follow-up issue,
+        not ruled).  Malawi 2019-20 / 2024-25 hh_u01_2a (the month the shock
+        last occurred) and Tanzania UPD rounds 1-3 hr_05_2: English labels,
+        DON'T KNOW is NA, an unrecognised label raises, and a month outside
+        1-12 is NA and counted (ShockDateWarning).  Nigeria records no month;
+        Ethiopia serves none.
     Duration:
       type: float
       optional: true
@@ -1783,6 +1864,16 @@ Columns:
         textual form; existing strings are preserved verbatim. This does not
         supply a year, parse a date, validate a month or equate calendars.
         Native builders and pre-finalize parquets keep their own types.
+        A harvest start is never served here (GH #1045, ruling @ligon
+        2026-12-11, A5): it is `harvest_start_month`. Nigeria 2019Q1 and
+        2024Q1 serve the post-planting round's answer ("When was most of the
+        [CROP] seeds palnted [sic] on [PLOT] this agricultural season?", W4
+        s11fq3_1 / s11fq3_2; W5 s11fq11_month / s11fq11_year) as 'YYYY-MM' on
+        the post-harvest annual line with the same (hhid, plotid, cropcode),
+        14,127 and 10,057 lines; a line with no post-planting partner, an
+        ambiguous one or one whose partner records no month, a tree-crop line
+        (asked only a planting year) and Nigeria 2010-11 to 2015-16 (whose
+        post-planting rosters ask it, not wired) are NA.
     harvest_month:
       type: str
       optional: true
@@ -1792,9 +1883,39 @@ Columns:
         multi-month answers (GhanaSPS) and year-month strings (Nigeria), and
         stringify numeric scalars without selecting, rounding or parsing a
         month. Missing stays missing. Text is a common carrier, not a common
-        calendar or event: a survey's harvest-start, harvest-end or season-end
-        proxy retains its documented meaning. Native builders and cached
-        pre-finalize values retain their original representations.
+        calendar or event. Where the instrument dates the harvest this is the
+        month it ENDED (Ethiopia, Malawi, Mali, Nigeria, Tanzania, Uganda); a
+        harvest START is never served under this name, and one that is served
+        is `harvest_start_month` (GH #1045, rulings A5 and R6, @ligon
+        2026-12-11). Some held starts are not wired at all (Ethiopia 2018-19 /
+        2021-22 s9q08a, Malawi ag_g12a, Mali 2017-18 s7fq05b, Uganda
+        s5aq06e_1). Documented exceptions keep their meaning: GhanaSPS
+        2009-10 is a season-end proxy (ending month of the plot's
+        dominant-crop season), GhanaSPS 2013-14/2017-18 a set of months
+        harvested, and permanent-crop modules (Malawi ag_p06c, Tanzania
+        ag6a/ag6b_07_4) the end month of the last completed production
+        period. Native builders and cached pre-finalize values retain their
+        original representations.
+    harvest_start_month:
+      type: str
+      optional: true
+      note: |
+        The month the household STARTED harvesting the line, where the
+        instrument asks it apart from the month the harvest was completed.
+        The same text carrier as `harvest_month` (GH #1535): nullable text,
+        year-month strings preserved and numeric scalars stringified without
+        selecting, rounding or parsing a month. Missing stays missing. It does
+        not supply a year, parse a date, validate a month or equate calendars.
+        It is not a planting date and is never pooled with `planting_month`
+        (GH #1045, ruling @ligon 2026-12-11, A5). Instances: Nigeria
+        2019Q1 and 2024Q1 ("When did household start the harvest of [CROP]";
+        'YYYY-MM'), which were served as `planting_month` until that ruling;
+        Nigeria 2016Q1 ("WHEN DID YOU START HARVEST?", sa3iq4a1 / sa3iq4a2,
+        'YYYY-MM'); and Niger 2014-15 (AS02EQ06A, 'Mois de début de la
+        récolte'; Niger's month code as text, e.g. '10.0', no year), served
+        as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
+        held start is served (see `harvest_month`). Native builders and
+        cached pre-finalize values retain their original representations.
     condition_sold_native:
       type: str
       optional: true

@@ -3696,6 +3696,11 @@ two coping slots. The pooled UPD third rank (=hr_06_3=) reflects R3's
 three-slot form, not a third R4 question. See the
 [[https://microdata.worldbank.org/catalog/3814/download/48978#page=127][Universal Panel Questionnaire, PDF pp. 127-128]].
 
+[2026-12-11: stale for serving.  Since GH #1834 every experienced shock is
+served, and since GH #1917 A3 a row is also admitted by any follow-up asked
+only of experienced shocks, served or not; see the 2026-12-11 sections
+below and the GH #1834 serving note.  The collapse of agreeing back-cast
+copies still holds.]
 The UPD wave producer selects =hr_01= answers of =YES= and projects effects
 and coping without the screen or rank. It collapses back-cast copies
 whose projected answers agree at =(t, r_hhid, Shock)=. Conflicting
@@ -3707,11 +3712,96 @@ step and the full public route. It showed affirmative rows with all-null
 projected follow-ups dropping in finalization, before coping normalization,
 including an invented nonblank effect that mapped to null.
 
+[Superseded for serving by GH #1834 (2026-12-01) and #1917 A3 (2026-12-11).]
 Do not use =Country.shocks()= row counts for incidence or as a denominator
 for outcomes among all experienced shocks in R4. An absent follow-up
 cannot distinguish a skip, a missing answer or a value mapped to null.
 Native keys were not reconciled. This note does not resolve fielding in
 other rounds or the separate [[#issue-114][food #114 WAITING]].
+
+* 2026-12-11 -- shocks: unserved follow-ups count too, every round (GH #1917, A3)
+
+Ruling (2026-12-11, item 4): membership counts any follow-up the instrument
+asks only of experienced shocks, recorded in the source, whether the table
+serves it or not; raw values are judged, and a blank string is not an
+answer.  Each route now reads those answers raw as =_followup_<var>=, which
+=experienced_shocks= (=_/tanzania_shocks.py=) counts and drops: the UPD's
+=hr_03= before its effect mapping, =hr_04= and the =hr_05_1= / =hr_05_2=
+year and month of the event; the 2019-20 and 2020-21 =hh_r03= before its
+mapping.  Those two releases ask nothing else of a shock (=hh_r01-hh_r04_2=
+is the whole of Section R).
+
+Re-measured natively (UPD de-replicated to =(round, r_hhid, hr_00)=; the
+modern files as released):
+
+| wave | rows | YES | NO | unanswered | not-YES with a follow-up | served |
+|------+------+-----+----+------------+--------------------------+--------|
+| 2008-09 | 10,241 | 10,241 | 0 | 0 | 0 | 10,241 |
+| 2010-11 | 74,556 | 10,216 | 64,321 | 19 | 0 | 10,216 |
+| 2012-13 | 95,190 | 10,741 | 84,429 | 20 | 0 | 10,741 |
+| 2014-15 | 73,797 | 8,526 | 65,253 | 18 | 1 (=4085-001=) | 8,527 |
+| 2019-20 | 8,534 | 864 | 7,670 | 0 | 0 | 864 |
+| 2020-21 | 80,053 | 5,067 | 74,986 | 0 | 0 | 5,067 |
+
+So the rule moves no Tanzania row: the served counts equal base in every
+wave.  The UPD's round 1 holds only the rows answered YES (no NO row is
+released), so its occurrence grid cannot be reconstructed.  Every 2019-20 and
+2020-21 YES row is ranked.  No raw follow-up is populated on most not-YES
+rows (no CAPI default).
+
+[Review of 2026-12-11: =2020-21/_/shocks.py= does not read =_followup_hh_r03=,
+although that wave's =data_info.yml= declares it and the paragraph above says
+it is read; 2019-20's script does.  No row depends on it today (2020-21 has no
+not-YES row with a follow-up, above); a follow-up issue, not fixed here.
+Cache: the review probe measured 27 of 27 Tanzania =Country._table_cache_hash=
+values and 89 of 89 Tanzania =Wave._input_hash= values (a wave counted only
+for the tables it declares) moving at this entry's commit and again at the
+date entry's below; Malawi's move with them.  One re-warm covers both.]
+
+* 2026-12-11 -- shocks: the event's year and month, UPD rounds 1-3 (GH #1917)
+
+Ruling A2 (2026-12-10): serve the shock's date where the release records
+it.  The UPD records the year and month of the event (=hr_05_1=, =hr_05_2=,
+labelled JANUARY-DECEMBER and "DON'T KNOW") in rounds 1-3 only; round 4,
+2019-20 and 2020-21 record no date (=hh_r01-hh_r04_2= is the whole of the
+modern Section R).  They are served as =Year= and =Month=, Int64, as
+recorded, by =experienced_shocks=; the raw reads still decide which rows
+are served (A3, above).
+
+- *The rule* is Malawi's: a month is 1-12 or its English name; a year is a
+  four-digit year no later than the round's last calendar year (2009, 2011,
+  2013).  Don't-know (the label, or year 9999) is NA.  Any other value is
+  served NA and counted in a =ShockDateWarning=; nothing is rolled or
+  imputed.  An unrecognised label raises.  The 2008-15 script now applies
+  the round's wave label before the rule, which needs it to bound the year.
+- *Measured* (cold, private root, keyed on =(t, i, Shock)= against
+  =upd4_hh_r= de-replicated to =(round, r_hhid, hr_00)=):
+
+  | wave | served | with =Year= | with =Month= | "DON'T KNOW" month | year served NA |
+  |------+--------+-------------+--------------+--------------------+----------------|
+  | 2008-09 | 10,241 | 7,388 | 7,379 | 9 | 0 |
+  | 2010-11 | 10,216 | 7,454 | 7,199 | 254 | 1 (2090, counted) |
+  | 2012-13 | 10,741 | 8,244 | 7,823 | 422 | 1 (9999, don't know) |
+  | 2014-15 | 8,527 | 0 | 0 | - | - |
+
+  Every served year and month equals the raw answer under the rule (0
+  mismatches, 0 served rows without a native key).  Every dated row is
+  ranked: in the release the date is recorded only on ranked shocks.  No
+  row moves: =Year= and =Month= are new columns on the rows already served.
+  Cold against base =9eccf3c16=, all 45,656 rows' columns are equal; the
+  =shocks= frame from a fresh-process warm read equals the cold build's
+  (frame equality of this table only, not the full-Country predicate noted
+  under UPD shocks above).
+- *Open call, not taken here.*  Round 1 has three events dated 1904, 1905
+  and 1906 (and 1985, 1986 x2).  They are served as recorded: they are not
+  impossible, and reading 1904 as 2004 would be imputing.  The year rule
+  bounds only from above, so years before Q1's five-year recall (below) are
+  served: more than five years before the round's first calendar year,
+  45 in 2008-09 (before 2003), 24 in 2010-11 (before 2005) and 34 in
+  2012-13 (before 2007).  A reader who restricts to a recall window should
+  filter on =Year=.
+- The warning is raised inside the 2008-15 script's =make= subprocess and on
+  a cold build only, so a caller does not see it; the counts are here.
 
 * 2026-12-01 -- GH #1497 ruling: the ORIGINAL household takes the head-tracking fallback
 
@@ -3817,7 +3907,9 @@ unchanged; the table now carries the answer that keeps the row:
 - The rule: a row is served when Q1 is YES, or when the release carries an
   answer asked only of experienced shocks (a Q2 rank, a Q3 effect or a Q4
   coping answer) whatever Q1 says.  A NO or unanswered row with no rank and
-  no follow-up is not a row.
+  no follow-up is not a row.  [2026-12-11, GH #1917 A3: the follow-ups now
+  include answers the table does not serve, UPD =hr_04= and the event date
+  =hr_05_1= / =hr_05_2=; see the A3 section above.]
 - =Experienced= is Q1 (=hr_01= / =hh_r01=) as recorded.  It is False on one
   row: R4 household 4085-001 (chronic illness, answered NO, ranked third,
   income loss, did nothing), not served before and now served as recorded

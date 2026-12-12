@@ -19,14 +19,24 @@ from lsms_library.paths import countries_root
 ROOT = countries_root()
 CASES = [
     # Malawi rows are the U01 Yes rows, ranked or not, plus the rows answered
-    # No yet followed up (2010-11: 1, 2013-14: 4; GH #1834).
-    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 20487),
+    # No yet followed up (2010-11: 7, 2013-14: 4; GH #1834), counting the
+    # follow-ups the table does not serve (GH #1917).
+    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 20493),
     ('Malawi', '2013-14', 'HH_MOD_U_13.dta', 'y2_hhid', 15099),
     ('Malawi', '2016-17', 'Cross_Sectional/hh_mod_u.dta', 'case_id', 38604),
     ('Malawi', '2019-20', 'Cross_Sectional/HH_MOD_U.dta', 'case_id', 44757),
     ('Iraq', '2012', '2012ihses20_shocks.dta', 'questid', 8812),
 ]
 PARAMS = pytest.mark.parametrize('country,wave,file,hhid,rows', CASES)
+_EFFECT_CODES = tuple(f'hh_u03{x}' for x in 'abcde')
+# GH #1917: every Malawi follow-up asked only of an experienced shock, served
+# or not, judged raw (the effect codes before their mapping included).
+MALAWI_RAW_FOLLOWUPS = {
+    '2010-11': _EFFECT_CODES + ('hh_u04a_os', 'hh_u04b_os', 'hh_u04c_os'),
+    '2013-14': _EFFECT_CODES,
+    '2016-17': _EFFECT_CODES,
+    '2019-20': _EFFECT_CODES + ('hh_u01_1', 'hh_u01_2a', 'hh_u01_2b'),
+}
 
 
 def _columns(country):
@@ -73,8 +83,16 @@ def test_distinct_answers_and_missingness_through_extraction(
         upper = wave == '2013-14'
         raw['hh_u01'] = ['YES' if upper else 'Yes'] * 5
         raw['hh_u02'] = ['MOST SEVERE' if upper else 'Most Severe'] * 4 + [None]
+        # GH #1917: the unserved follow-ups the wave reads raw, unanswered here.
+        for name, spec in mapping['myvars'].items():
+            source = spec[0] if isinstance(spec, (list, tuple)) else spec
+            if name.startswith('_followup_') and source not in raw:
+                raw[source] = np.nan
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: raw.copy())
     out = local_tools.df_data_grabber('synthetic', mapping['idxvars'], **mapping['myvars'])
+    # Wave.grab_data prefixes the wave as ``t`` before the hook; the Malawi
+    # rule needs it to bound a shock's year (GH #1917).
+    out = pd.concat({wave: out}, names=['t'])
     if edit is not None:
         out = edit(out)
     n = 4 if country == 'Iraq' else 5
@@ -136,6 +154,12 @@ def test_source_questions_and_every_served_answer(country, wave, file, hhid, row
         # GH #1834: every shock reported at U01, plus any row with a rank or
         # a follow-up answer, with the U01 answer as recorded and the rank.
         followed = expected.notna().any(axis=1) | raw['hh_u02'].notna().to_numpy()
+        for field in MALAWI_RAW_FOLLOWUPS[wave]:
+            values = raw[field]
+            mark = values.notna()
+            if values.dtype == object or pd.api.types.is_string_dtype(values.dtype):
+                mark &= values.astype('string').str.strip().ne('').fillna(False).astype(bool)
+            followed |= mark.to_numpy()
         expected['Experienced'] = raw['hh_u01'].map({1: True, 2: False}).astype('boolean').array
         expected['Rank'] = raw['hh_u02'].astype('Int64').array
         expected = expected.loc[(raw['hh_u01'].eq(1).to_numpy() | followed.to_numpy())]

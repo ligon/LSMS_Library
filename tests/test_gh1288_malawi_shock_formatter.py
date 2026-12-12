@@ -60,6 +60,8 @@ def _source_frame(household_field, household, rank):
         'hh_u01': ['Yes'], 'hh_u02': [rank],
         **{f'hh_u03{x}': ['Decrease'] for x in 'abcde'},
         **{f'hh_u04{x}': ['Relied on own savings'] for x in 'abc'},
+        # GH #1917: unserved follow-ups the waves read raw (unanswered here).
+        **{f: [None] for f in ('hh_u01_1', 'hh_u01_2a', 'hh_u01_2b', 'hh_u04_oth')},
     })
 
 

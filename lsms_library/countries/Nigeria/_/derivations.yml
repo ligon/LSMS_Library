@@ -1468,3 +1468,65 @@ Nigeria::crop_production::w2-release-kg:
   contents: >-
     Nigeria/_/CONTENTS.org, "W2 release-table harvest kilogram estimate" (GH #1518)
   since: '2026-11-27'
+
+# GH #1917, coordinator call 2026-12-11 on ruling item 3 (option (b)).  A
+# WITHHOLDING, keyed on the rows it leaves NA so that a withheld answer can be
+# told from a shock the household did not rank: both read Rank NA otherwise.
+# The 1,975 served ranks carry no key (each is the recorded label of every
+# non-empty cell of its row), nor do the 217 rows with no rank recorded.
+Nigeria::shocks::w1-rank-withheld:
+  waves: ['2010-11']
+  columns: [Rank]
+  rows: {t: '2011Q1'}
+  rule: >-
+    W1 prints one ranking question ("Rank the 3 most significant shocks"),
+    which the export ships as three columns, s15aq4a/b/c.  Rank is served
+    where the recorded cells of a row hold exactly one distinct labelled value
+    (most severe / second most severe / third most severe = 1 / 2 / 3).  It is
+    WITHHELD, served NA with this key, where they hold a recorded answer that
+    cannot be served as one rank: two or more different labelled values (227
+    rows; 76 hold all three), or
+    a code the value labels do not define, 4, 6, 7 or 9, arriving as a bare
+    number (9 rows).  A row with no rank recorded (217) is NA without the key.
+    An unknown label raises, and so does a bare 1, 2 or 3 (the labels were not
+    applied).
+  function: lsms_library.countries.Nigeria._.nigeria_shocks:w1_rank
+  inputs: lsms_library.countries.Nigeria.2010-11._.mapping:inputs_shocks_w1_rank_withheld
+  raw_variables: [hhid, shock_cd, s15aq4a, s15aq4b, s15aq4c]
+  assumptions:
+    - text: >-
+        the three columns carry one answer, not three: the form prints one
+        ranking question, and the value, not the column, is the rank --
+        s15aq4a ("Shock1") alone holds most severe 1,297 times, second most
+        severe 569 and third most severe 268.  How the export came to spread
+        the one question over three columns is undocumented.
+      basis: questionnaire
+      evidence: >-
+        W1 post-harvest household questionnaire, Section 15A, p.70; value
+        labels s15aq4a..c of sect15a_harvestw1.dta; counts measured on the
+        held file (Nigeria/_/CONTENTS.org, GH #1917).
+    - text: >-
+        where the columns disagree no rank is chosen between them: the row is
+        served NA, not the first column's value, nor the most severe.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-12-11, item 3, option (b), "serve only where they hold
+        exactly one distinct labelled value" (GH #1917); registered as a
+        withholding by coordinator call 2026-12-11.
+    - text: >-
+        a code outside the value labels (4, 6, 7, 9) is not a rank of 1-3 and
+        makes the row NA, whatever the row's other cells hold.
+      basis: variable-label
+      evidence: >-
+        value labels s15aq4a..c define 1, 2 and 3 only; the 9 rows carry 7 x5,
+        9 x2, 4 and 6 (Nigeria/_/CONTENTS.org, GH #1917).
+  validated_against: >-
+    Measured cold on the held file: 2,428 W1 rows, Rank served on 1,975
+    (1 on 1,188, 2 on 532, 3 on 255), withheld with this key on 236 (227
+    disagree, 9 unlabelled), NA without it on 217.  derivation_inputs returns
+    the 236 rows' s15aq4a/b/c at (t, i, Shock), joining the keyed served rows
+    one to one.
+  contents: >-
+    Nigeria/_/CONTENTS.org, "2026-12-10 -- shocks: every experienced shock, W5
+    wired (GH #1917)", the "=Rank=, W1" bullet
+  since: '2026-12-11'

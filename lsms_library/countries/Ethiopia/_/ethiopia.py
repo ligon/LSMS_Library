@@ -1331,17 +1331,23 @@ def food_coping_for_wave(t, df, hhid):
 # season the §9 row and §11's sales describe -- a value served under a name
 # implying a different window.
 #
-# What §12 is NOT used for: its own harvest question (Q3, a 12-month /
-# last-production-period total per holder-crop).  In W2/W3 §9 is headed
-# "CROP HARVEST BY FIELD -- INCLUDE TREE/ROOT CROPS" and every §12
-# (holder, crop) pair has a §9 field row, so §12 Q3 would double-count the
-# harvest §9 already serves.  In W1 §9 is headed "EXCLUDE TREE/ROOT CROPS",
-# so most W1 tree-crop pairs have NO §9 row at all; their harvest and their
-# sales are counted by `_attach_sect12_sales` and NOT served (emitting them
-# would need a plot key §12 does not carry -- an open decision, see
-# Ethiopia/_/CONTENTS.org).  W4/W5 (ESS4 / ESPS-5) fold the module into §11
-# ("LIST ALL CROPS HARVESTED ... FOR PERMANENT CROPS PLEASE INCLUDE ..."),
-# ship no sect12_ph file, and need nothing here.
+# §12's own harvest question (Q3, kilograms harvested in the past 12 months,
+# per holder-crop), by wave.  In W2/W3 §9 is headed "CROP HARVEST BY FIELD --
+# INCLUDE TREE/ROOT CROPS" and every §12 (holder, crop) pair has a §9 field
+# row, so §12 Q3 would double-count the harvest §9 already serves: it is not
+# used.  In W1 §9 is headed "EXCLUDE TREE/ROOT CROPS" (not a filter: 1,606
+# released §9 keys carry §12 codes) and most W1 §12 pairs have NO §9 row.
+# Since GH #1570 (ruling @ligon 2026-10-23 on PR #1257) a W1 §12 line that
+# is not a sale, whose (household, holder, crop) is on exactly one §4 field
+# and has no §9 line, serves its Q3 on that field, stamped
+# `Ethiopia::crop_production::sect12-q3-harvest` (`_sect12_harvest_lines`);
+# every other line's Q3 is held and counted (`Sect12HarvestWarning`).  A W1
+# §12 sale that no §9 row holds has its own Farm-level row (GH #1457), unless
+# it is eligible in the same way and records Q3: then its sale rides on that
+# field row instead (ruling @ligon 2026-12-11, R31(iv)).
+# W4/W5 (ESS4 / ESPS-5) fold the module into §11 ("LIST ALL CROPS HARVESTED
+# ... FOR PERMANENT CROPS PLEASE INCLUDE ..."), ship no sect12_ph file, and
+# need nothing here.
 
 # WB perennial/tree crop-code list (ETH_ESS1.do:415 PERENNIAL/FRUIT set).
 PERENNIAL_CROP_CODES = frozenset({
@@ -1800,6 +1806,16 @@ class Sect9RepeatRecordWarning(UserWarning):
 
     Raised at BUILD time, like :class:`Sect12SaleWarning`, so a warm read does
     not show it.  The durable record is ``Ethiopia/_/CONTENTS.org``."""
+
+
+class Sect12HarvestWarning(Sect12SaleWarning):
+    """W1 §12 lines and the Q3 harvest row each one does or does not get
+    (GH #1570): one count per class of :data:`SECT12_HARVEST_CLASSES`.
+
+    The same mechanism as :class:`Sect12SaleWarning`, of which it is a
+    subclass: raised at BUILD time in the wave script's ``make`` subprocess,
+    so a warm read never shows it; the durable record is
+    ``Ethiopia/_/CONTENTS.org``, "W1 §12 Q3 harvest rows (GH #1570)"."""
 
 
 #: The registry key stamped on ``crop_production.Derivation`` for every row
@@ -2300,7 +2316,9 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
        crop) (GH #1461), so its several lines are several plots.
 
        A line of class 4 or 5 that IS a sale has its own Farm-level row (GH #1457),
-       from the report's private ``'_farm'`` frame, keyed like class 7.
+       from the report's private ``'_farm'`` frame, keyed like class 7 -- or, in W1,
+       its §12 Q3 harvest row on its one §4 field (GH #1570, class ``served_sale``
+       of :func:`_sect12_harvest_lines`).
     6. *attached, then dropped* -- the line attached to its plot, but every
        §9 row it attached to is then removed by the build's empty-row filter
        in :func:`crop_production_for_wave` (``u`` missing and nothing to
@@ -2496,7 +2514,8 @@ def _report_sect12_sales(t, rep, kept):
         f"({rep['rows_positive_value_served']} with a positive Value_sold; "
         f"{rep['rows_stamped']} were filled before the empty-row filter).  "
         f"NOT attached to a §9 row, by class (lines / positive-value lines / Birr; "
-        f"a sale in no_s9_row or several_s9_plots has a Farm-level row, GH #1457): "
+        f"a sale in no_s9_row or several_s9_plots has a Farm-level row, GH #1457, "
+        f"or in W1 its §12 Q3 harvest row, GH #1570): "
         + '; '.join(f"{k} {rep[k]['lines']}/{rep[k]['positive_value_lines']}/"
                     f"{rep[k]['birr']:,.0f}" for k in lost)
         + f".  Q6=No beside a positive Q7/Q8, kept as reported: "
@@ -2506,10 +2525,450 @@ def _report_sect12_sales(t, rep, kept):
     return rep
 
 
+# W1 §12 Q3 harvest rows (GH #1570)
+# ---------------------------------
+#
+# Ruling (@ligon, 2026-10-23, PR #1257 item 1): "W1 tree crops: serve them as
+# new rows.  Harvest comes from §12 Q3 and the sale from Q6-Q8.  Rows are keyed
+# to the crop's §4 field where it is unique and stamped with the window
+# derivation."  A §12 line that is NOT a sale gets that row (class `served`),
+# its sale read from Q6-Q8 as a §9 row reads it: a recorded No is 0 sold
+# (ruling @ligon 2026-12-11, R31(iv)).  A §12 line that IS a sale had the
+# Farm-level row GH #1457 gave it (`_attach_sect12_sales`, `rep['_farm']`).
+# Under the same 2026-12-11 ruling an eligible sale that records Q3 is
+# re-keyed: its Farm-level row is removed and its sale, cell for cell, rides
+# on the field row carrying its Q3 (class `served_sale`), so a sale is never
+# served on two rows.  An eligible sale with Q3 blank has no harvest for a
+# field row to carry and keeps its Farm-level row (class `sale_at_farm_level`;
+# the ruling's 805 are the sales that record Q3).  The overlap guard is the §9
+# partner: a (holder, crop) that has any §9 line may have its harvest there
+# already, so its Q3 is held, never served beside it.
+
+#: The registry key stamped on every row whose ``Quantity`` is W1 §12 Q3 (GH
+#: #1570).  Entry: ``Ethiopia/_/derivations.yml``.  What is derived is the
+#: WINDOW and the KEY: Q3 asks for the kilograms harvested "in the past 12
+#: months", served on the crop's §4 field beside §9's season rows.
+SECT12_HARVEST_DERIVATION = 'Ethiopia::crop_production::sect12-q3-harvest'
+
+#: The waves whose §12 Q3 is served as a harvest row, and the names the build
+#: and ``inputs_sect12_q3_harvest`` read (the wave script's colmap must agree;
+#: a test checks it).  W2/W3 are not here: there every §12 (holder, crop) has
+#: a §9 row (CONTENTS.org, "§12 wired as a second sale source").
+SECT12_HARVEST_SOURCES = {
+    '2011-12': dict(s12='sect12_ph_w1.dta', s4='sect4_pp_w1.dta', s9='sect9_ph_w1.dta',
+                    s11='sect11_ph_w1.dta', hhid='household_id', holder_id='holder_id',
+                    parcel_id='parcel_id', field_id='field_id', crop_code='crop_code',
+                    pl_crop_code='crop_code', s_crop_code='crop_code',
+                    s12_crop_code='crop_code', s12_harvest='ph_s12q03',
+                    s12_sold_flag='ph_s12q06', s12_qty='ph_s12q07', s12_value='ph_s12q08'),
+}
+
+#: Every §12 line lands in exactly one class, in this order of precedence (the
+#: partition is asserted).  Only `served_sale` and `served` get a field row.
+SECT12_HARVEST_CLASSES = (
+    'placeholder',          # no holder or no crop code (W1 ships 873 blank roster lines)
+    'repeated',             # (holder, crop) on two §12 lines: which is the harvest is not said
+    'collides_s11',         # (holder, crop) also in §11 (§11 wins the sale; its crop is a §9 crop)
+    'no_s4_field',          # no §4 line of (household, holder, crop): no field to key it to
+    'several_s4_fields',    # two or more §4 fields: a harvest is never split (as a sale is not)
+    's9_partner',           # the (holder, crop) has a §9 line: the overlap guard
+    'conflicting_crop',     # see _sect12_harvest_lines: the crop may be one served under another code
+    'sale_at_farm_level',   # a sale with Q3 blank: it keeps its GH #1457 Farm-level row
+    'no_q3',                # not a sale, Q3 blank: no harvest was recorded
+    'served_sale',          # a sale: its row, Quantity = Q3, takes its Farm-level row's sale
+    'served',               # one row, Quantity = Q3 (kg), on the §4 field, sale from Q6-Q8
+)
+
+#: The classes whose line gets a field row.
+SECT12_HARVEST_SERVED = ('served_sale', 'served')
+
+
+def derive_sect12_q3_harvest(q3):
+    """W1 §12 Q3 -> the ``Quantity`` its harvest row serves (GH #1570): THE IDENTITY.
+
+    Q3 ("What was the total amount of [Fruit/Root Crop] harvested in the past
+    12 months?", kilograms) is served as recorded, a recorded 0 as 0 kg.  The
+    registered derivation (``Ethiopia::crop_production::sect12-q3-harvest``)
+    records the WINDOW -- twelve months, beside §9 rows describing the last
+    completed agricultural season -- and the KEY: §12 has no parcel or field,
+    so the row's ``plot_id`` is the one §4 field of the (household, holder,
+    crop).  No options, by rule; the build does not call it, because there is
+    nothing to compute.
+    """
+    return pd.DataFrame({'Quantity': pd.to_numeric(pd.Series(q3), errors='coerce')
+                         .astype('Float64')})
+
+
+def _pairs_in(frame, other):
+    """True where ``frame``'s (``_holder``, ``_code``) is among ``other``'s; a pair
+    with a missing component is never in."""
+    keys = ['_holder', '_code']
+    left = frame[keys].astype({'_holder': 'string', '_code': 'Int64'})
+    right = (other[keys].astype({'_holder': 'string', '_code': 'Int64'})
+             .dropna().drop_duplicates().assign(_hit=True))
+    hit = left.merge(right, on=keys, how='left')['_hit']
+    return (hit.eq(True) & left.notna().all(axis=1).to_numpy()).to_numpy(dtype=bool)
+
+
+def _s9_crop_keys(h, colmap, crop_labels=None):
+    """(``_holder``, ``_code``, ``_identified``) of every §9 line of ``h``.
+
+    ``_identified`` is False where the line names no crop the survey itself
+    identifies: no code, or (given ``crop_labels``, the §9 crop column decoded
+    with ``convert_categoricals=True``, aligned with ``h``) a code its own
+    value labels do not name -- W1 has 4 lines without a code and one coded 90,
+    which ``sect9_ph_w1``'s labels do not carry.
+    """
+    code = pd.to_numeric(h[colmap['crop_code']], errors='coerce').astype('Int64')
+    ident = code.notna().to_numpy()
+    if crop_labels is not None:
+        labelled = np.array([isinstance(v, str) and v.strip() != ''
+                             for v in pd.Series(crop_labels).astype(object)], dtype=bool)
+        ident = ident & labelled
+    return pd.DataFrame({'_holder': h[colmap['holder_id']].apply(format_id).astype('string').values,
+                         '_code': code.values, '_identified': ident})
+
+
+def _sect12_harvest_lines(t, sale12, planting, s9_keys, colmap, crop_map, sale=None):
+    """Every §12 line, its :data:`SECT12_HARVEST_CLASSES` class, and its field (GH #1570).
+
+    ``sale12`` is the raw §12 file, ``planting`` the raw §4, ``s9_keys`` is
+    :func:`_s9_crop_keys` of the §9 lines, ``sale`` the raw §11 (for the
+    collision class only).  Returns a frame positionally aligned with ``sale12``:
+    ``_hh``, ``_holder``, ``_code``, ``j``, ``Quantity`` (Q3), ``Quantity_sold`` /
+    ``Value_sold`` (:func:`derive_sect12_sale`: what tells a sale, and the sale of a
+    ``served`` row), ``plot_id`` (the unique §4 field, else NA) and ``class``.
+
+    The field match is (household, holder, native crop code) against §4, the
+    roster §12 is asked from ("FOR ALL REPORTED IN SECTION 4").
+
+    ``conflicting_crop`` holds a line whose crop could be one the table already
+    serves, or will serve, under ANOTHER code: (a) its holder has a §9 line whose
+    crop the survey does not identify (``_identified`` False); (b) its holder has
+    a §9 line, (c) another §12 line, or (d) its §4 field has a §4 line, of a
+    DIFFERENT native code that ``harmonize_crop`` serves under the same ``j``
+    (in W1 almost all Kale / Lettuce / Spinach -> 'Leafy Greens').  (a) and (b)
+    extend the §9 overlap guard to a §9 line that may be this crop; (c) and (d)
+    are held because the served label cannot tell the two lines apart.  Held
+    conservatively, and counted: a ruling can release them.
+    """
+    c = colmap
+    s = sale12.reset_index(drop=True)
+    code = pd.to_numeric(s[c['s12_crop_code']], errors='coerce').astype('Int64')
+    holder = s[c['holder_id']].apply(format_id).astype('string')
+    holder = holder.where(holder.str.strip().str.len() > 0, pd.NA)
+    sold = derive_sect12_sale(s[c['s12_sold_flag']].values,
+                              s[c['s12_qty']].values, s[c['s12_value']].values)
+    f = pd.DataFrame({
+        '_hh': s[c['hhid']].apply(format_id).astype('string').values,
+        '_holder': holder.values,
+        '_code': code.values,
+        'j': code.map(crop_map).astype('string').values,
+        'Quantity': pd.to_numeric(s[c['s12_harvest']], errors='coerce').astype('Float64').values,
+        'Quantity_sold': sold['Quantity_sold'].values,
+        'Value_sold': sold['Value_sold'].values,
+    })
+    cls = pd.Series(pd.NA, index=f.index, dtype='string')
+
+    def mark(mask, name):
+        free = cls.isna().to_numpy()
+        cls[np.asarray(mask, dtype=bool) & free] = name
+
+    blank = (f['_holder'].isna() | f['_code'].isna()).to_numpy()
+    mark(blank, 'placeholder')
+    mark(f.duplicated(['_holder', '_code'], keep=False).to_numpy() & ~blank, 'repeated')
+    if sale is not None and c.get('s_crop_code') in getattr(sale, 'columns', ()):
+        s11 = pd.DataFrame({
+            '_holder': sale[c['holder_id']].apply(format_id).astype('string').values,
+            '_code': pd.to_numeric(sale[c['s_crop_code']], errors='coerce').astype('Int64').values})
+        mark(_pairs_in(f, s11), 'collides_s11')
+
+    # The §4 field(s) of (household, holder, crop).
+    k4 = pd.DataFrame({
+        '_hh': planting[c['hhid']].apply(format_id).astype('string').values,
+        '_holder': planting[c['holder_id']].apply(format_id).astype('string').values,
+        '_code': pd.to_numeric(planting[c['pl_crop_code']], errors='coerce').astype('Int64').values,
+        'plot_id': (planting[c['holder_id']].apply(format_id).astype(str) + '_'
+                    + planting[c['parcel_id']].apply(format_id).astype(str) + '_'
+                    + planting[c['field_id']].apply(format_id).astype(str)).values,
+    }).dropna(subset=['_hh', '_holder', '_code']).drop_duplicates()
+    fields = (k4.groupby(['_hh', '_holder', '_code'])['plot_id']
+                .agg(_nfields='nunique', _field='first').reset_index())
+    linked = f[['_hh', '_holder', '_code']].merge(fields, on=['_hh', '_holder', '_code'],
+                                                  how='left')
+    assert len(linked) == len(f), f"{t}: the §4 field match changed the §12 row count"
+    nfields = linked['_nfields'].fillna(0).to_numpy()
+    mark(nfields == 0, 'no_s4_field')
+    mark(nfields > 1, 'several_s4_fields')
+    f['plot_id'] = pd.array(np.where(nfields == 1, linked['_field'].astype(object), None),
+                            dtype='string')
+
+    # The overlap guard: any §9 line of the (holder, crop).
+    mark(_pairs_in(f, s9_keys), 's9_partner')
+
+    # Conflicting crops (docstring).
+    unidentified = set(s9_keys.loc[~s9_keys['_identified'], '_holder'].dropna())
+    conflict = f['_holder'].isin(unidentified).fillna(False).to_numpy(dtype=bool)
+    f_j = f.reset_index().dropna(subset=['j'])
+
+    def sibling(others, on):
+        others = others.dropna(subset=on + ['_code']).drop_duplicates()
+        m = f_j.merge(others.astype({k: 'string' for k in on}), on=on, suffixes=('', '_o'))
+        hit = m.loc[(m['_code'] != m['_code_o']).fillna(False), 'index'].unique()
+        return np.isin(f.index, hit)
+
+    s9j = s9_keys.assign(j=s9_keys['_code'].map(crop_map).astype('string'))
+    k4j = k4.assign(j=k4['_code'].map(crop_map).astype('string'))
+    conflict = (conflict
+                | sibling(s9j[['_holder', '_code', 'j']], ['_holder', 'j'])
+                | sibling(f[['_holder', '_code', 'j']], ['_holder', 'j'])
+                | sibling(k4j[['plot_id', '_code', 'j']], ['plot_id', 'j']))
+    mark(conflict, 'conflicting_crop')
+
+    sale_line = _is_sale(f).to_numpy(dtype=bool)
+    no_q3 = f['Quantity'].isna().to_numpy()
+    mark(sale_line & no_q3, 'sale_at_farm_level')
+    mark(no_q3, 'no_q3')
+    mark(sale_line, 'served_sale')
+    mark(np.ones(len(f), dtype=bool), 'served')
+    assert cls.notna().all()
+    f['class'] = cls
+    return f
+
+
+def _sect12_harvest_tally(lines):
+    """Lines / lines with a positive Q3 / kilograms of Q3, by class."""
+    out = {}
+    for k in SECT12_HARVEST_CLASSES:
+        q = lines.loc[lines['class'] == k, 'Quantity'].astype('float64')
+        out[k] = {'lines': int(len(q)), 'positive_q3_lines': int((q > 0).sum()),
+                  'kg': float(q[q > 0].sum())}
+    return out
+
+
+def _report_sect12_harvest(t, lines):
+    """Count every §12 line by its harvest class and warn (GH #1570).  Asserts the
+    classes partition the lines read.  Returns the tally."""
+    tally = _sect12_harvest_tally(lines)
+    assert sum(v['lines'] for v in tally.values()) == len(lines), \
+        f"{t}: §12 harvest classes do not partition the {len(lines)} lines read"
+    served = lines[lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()]
+    zero = int((served['Quantity'] == 0).fillna(False).sum())
+    held = [k for k in SECT12_HARVEST_CLASSES if k not in SECT12_HARVEST_SERVED]
+    n_served = sum(tally[k]['lines'] for k in SECT12_HARVEST_SERVED)
+    warnings.warn(
+        f"Ethiopia/crop_production {t}: §12 Q3 harvest rows (GH #1570) -- read "
+        f"{len(lines)} §12 lines; served {n_served} rows on their one §4 field, "
+        f"Quantity = Q3 ({sum(tally[k]['positive_q3_lines'] for k in SECT12_HARVEST_SERVED)} "
+        f"positive, {zero} a recorded 0; "
+        f"{sum(tally[k]['kg'] for k in SECT12_HARVEST_SERVED):,.1f} kg), stamped "
+        f"{SECT12_HARVEST_DERIVATION}: {tally['served']['lines']} not a sale (sale from "
+        f"Q6-Q8, a recorded No 0 sold) and {tally['served_sale']['lines']} sales moved "
+        f"from their Farm-level row.  HELD, by class (lines / positive-Q3 lines / kg; "
+        f"a sale_at_farm_level line keeps its Farm-level row): "
+        + '; '.join(f"{k} {tally[k]['lines']}/{tally[k]['positive_q3_lines']}/"
+                    f"{tally[k]['kg']:,.1f}" for k in held)
+        + ".  Build-time only: a warm read does not repeat this.  See "
+        "ethiopia._sect12_harvest_lines.",
+        Sect12HarvestWarning, stacklevel=3)
+    return tally
+
+
+def _sect12_q3_row_sale(row):
+    """The sale columns of the ``served`` §12 Q3 harvest rows (GH #1570; ruling
+    @ligon 2026-12-11, R31(iv) (a): "the recorded Q6 = No part-A rows are served
+    as 0 sold").
+
+    The convention a §9 row that §12 fills already follows
+    (:func:`_attach_sect12_sales`), applied unchanged: ``Quantity_sold`` /
+    ``Value_sold`` are :func:`derive_sect12_sale` of Q6-Q8 (``row`` carries them
+    from :func:`_sect12_harvest_lines`) -- the identity, and Q6 = No with Q7 and Q8
+    blank is a sale of 0; ``Unit_sold`` is the row's ``u`` ('Kg', W1 Q7's unit by
+    the instrument) where the quantity sold is positive, as on every row of the
+    table; and a row whose sale columns this fills is stamped
+    :data:`SECT12_SALE_DERIVATION` beside :data:`SECT12_HARVEST_DERIVATION`
+    (``derivations.MULTI_SEP``).  A line with Q6 blank, or Yes with Q7/Q8 blank,
+    has nothing to fill: NA, and only the harvest key.  A served line is never a
+    sale (its class says so), so every filled value is 0.
+    """
+    from lsms_library.derivations import union_keys
+    q = row['Quantity_sold'].astype('Float64')
+    v = row['Value_sold'].astype('Float64')
+    filled = (q.notna() | v.notna()).to_numpy()
+    unit = pd.Series('Kg', index=row.index, dtype='string').where(
+        q.gt(0).fillna(False).to_numpy(), pd.NA)
+    both = union_keys((SECT12_HARVEST_DERIVATION, SECT12_SALE_DERIVATION))
+    stamp = pd.array([both if on else SECT12_HARVEST_DERIVATION for on in filled],
+                     dtype='string')
+    return pd.DataFrame({'Quantity_sold': q.values, 'Value_sold': v.values,
+                         'Unit_sold': unit.values, 'Derivation': stamp}, index=row.index)
+
+
+def _moved_sect12_sale(t, row, moved_sales):
+    """The sale of the ``served_sale`` lines: their Farm-level rows' own cells (GH #1570).
+
+    Ruling @ligon 2026-12-11, R31(iv) (a): the W1 positive-sale lines on Farm-level
+    carriers "are re-keyed to their unique-field rows ... No sale is ever served on two
+    rows".  ``moved_sales`` is the slice of the §12 Farm-level frame
+    (:func:`_farm_level_rows`) that the build REMOVED for these lines, one row per
+    (holder, crop); its ``Quantity_sold`` / ``Value_sold`` / ``Unit_sold`` are copied
+    unchanged -- the sale is moved, never re-derived, so the wave's sold totals and
+    every sold cell (a Farm-level carrier's Q7 = 0 served as NA included, GH #1570
+    part D) are what the carrier served -- and its ``Derivation`` keeps the carrier's
+    keys beside :data:`SECT12_HARVEST_DERIVATION`.  Asserts one carrier per line and
+    one line per carrier, of the same household.
+    """
+    from lsms_library.derivations import union_keys
+    cols = {'Quantity_sold': 'Float64', 'Value_sold': 'Float64', 'Unit_sold': 'string',
+            'Derivation': 'string'}
+    n_moved = 0 if moved_sales is None else len(moved_sales)
+    assert n_moved == len(row), \
+        f"{t}: {len(row)} §12 sales to move onto a field row, {n_moved} Farm-level rows removed"
+    if not len(row):
+        return pd.DataFrame({c: pd.Series(dtype=d) for c, d in cols.items()}, index=row.index)
+    keys = pd.DataFrame({'_hh': row['_hh'].astype('string').values,
+                         '_holder': row['_holder'].astype('string').values,
+                         '_code': row['_code'].astype('Int64').values})
+    carrier = moved_sales[['i', '_holder', '_code'] + list(cols)].astype(
+        {'i': 'string', '_holder': 'string', '_code': 'Int64'})
+    m = keys.merge(carrier, on=['_holder', '_code'], how='left', validate='one_to_one',
+                   indicator=True)
+    assert (m['_merge'] == 'both').all(), f"{t}: a §12 sale to move has no Farm-level row"
+    assert (m['i'] == m['_hh']).all(), f"{t}: a moved §12 sale changed household"
+    return pd.DataFrame({
+        'Quantity_sold': m['Quantity_sold'].astype('Float64').values,
+        'Value_sold': m['Value_sold'].astype('Float64').values,
+        'Unit_sold': m['Unit_sold'].astype('string').values,
+        'Derivation': pd.array([union_keys((d, SECT12_HARVEST_DERIVATION))
+                                for d in m['Derivation']], dtype='string'),
+    }, index=row.index)
+
+
+def _move_sect12_sales(t, farm12, lines):
+    """Split the §12 Farm-level rows (GH #1457) into those that stay and those whose
+    sale moves onto its line's field row (class ``served_sale``, GH #1570 R31(iv)).
+    Returns ``(kept, moved)``; asserts every ``served_sale`` line had exactly one."""
+    want = lines.loc[lines['class'] == 'served_sale', ['_holder', '_code']].astype(
+        {'_holder': 'string', '_code': 'Int64'})
+    have = farm12[['_holder', '_code']].astype({'_holder': 'string', '_code': 'Int64'})
+    on = pd.MultiIndex.from_frame(have).isin(pd.MultiIndex.from_frame(want))
+    moved = farm12[on]
+    assert not moved.duplicated(['_holder', '_code']).any(), \
+        f"{t}: a §12 sale to move has two Farm-level rows"
+    assert len(moved) == len(want), \
+        f"{t}: {len(want)} §12 sales to move, {len(moved)} Farm-level rows found"
+    return farm12[~on], moved
+
+
+def _sect12_harvest_rows(t, lines, crop_map, perennial_codes, planting_months=None,
+                         intercrop_flags=None, moved_sales=None):
+    """The ``served`` and ``served_sale`` lines of :func:`_sect12_harvest_lines` as
+    ``crop_production`` rows.
+
+    One row each: its §4 field's ``plot_id``, ``u = 'Kg'`` (Q3 is in kilograms),
+    ``Quantity`` = Q3, ``production_obs = 'reported:s12:<holder>:<crop code>'`` (the
+    §12 record, as on a §12 Farm-level row), ``planting_month`` from the same §4
+    join a §9 row uses (``planting_months``, the build's own frame), ``intercropped``
+    from the same §3 join (``intercrop_flags``), ``perennial`` from the code, no
+    ``harvest_month`` (Q2's end month is the production period's, not a harvest
+    date), and its sale: on a ``served`` line :func:`_sect12_q3_row_sale` (Q6-Q8 as a
+    §9 row §12 fills reads them: a recorded Q6 = No is a sale of 0); on a
+    ``served_sale`` line :func:`_moved_sect12_sale`, the cells of the Farm-level row
+    ``moved_sales`` the build removed for it.
+    """
+    row = lines[lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()]
+    code = row['_code'].astype('Int64')
+    labels = row['j'].astype('string')
+    na = lambda dtype: pd.Series(pd.NA, index=row.index, dtype=dtype).values
+    moved = (row['class'] == 'served_sale').to_numpy()
+    sale = pd.concat([_sect12_q3_row_sale(row[~moved]),
+                      _moved_sect12_sale(t, row[moved], moved_sales)]).loc[row.index]
+    out = pd.DataFrame({
+        't': t, 'i': row['_hh'].astype(str).values,
+        'plot_id': row['plot_id'].astype(str).values,
+        '_holder': row['_holder'].values, '_code': code.values,
+        # A code the table does not carry passes through as itself (data_info.yml, `j`).
+        'j': labels.where(labels.notna(), code.astype('string')).values,
+        'Quantity': row['Quantity'].astype('Float64').values,
+        'production_obs': ('reported:s12:' + row['_holder'].astype('string') + ':'
+                           + code.astype('string')).values,
+        'u': 'Kg',
+        'harvest_month': na('Int64'),
+        'perennial': code.map(lambda x: int(x) in perennial_codes).astype('boolean').values,
+        'Quantity_sold': sale['Quantity_sold'].values, 'Value_sold': sale['Value_sold'].values,
+        'Unit_sold': sale['Unit_sold'].values,
+        'Derivation': sale['Derivation'].values,
+    })
+    n0 = len(out)
+    if planting_months is not None:
+        out = out.merge(planting_months, on=['plot_id', '_code'], how='left')
+    else:
+        out['planting_month'] = pd.Series(pd.NA, index=out.index, dtype='Int64')
+    if intercrop_flags is not None:
+        out = out.merge(intercrop_flags, on='plot_id', how='left')
+    else:
+        out['intercropped'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
+    assert len(out) == n0, f"{t}: a §12 harvest row's joins changed the row count"
+    return out
+
+
+def inputs_sect12_q3_harvest(wave):
+    """The raw §12 lines behind the ``sect12-q3-harvest`` rows (GH #1570).
+
+    Re-reads §12, §4, §9 and §11 through ``get_dataframe`` and runs the build's
+    own :func:`_sect12_harvest_lines`, so it returns exactly the lines the build
+    served (classes :data:`SECT12_HARVEST_SERVED`: the non-sale lines and the sales
+    moved off their Farm-level row): one per row, the ORIGINAL §12 variables
+    (:data:`SECT12_RAW_VARIABLES`,
+    plus ``crop_name``), the §4 ``parcel_id`` / ``field_id`` of the field the row is
+    keyed to, and that field's ``plot_id`` -- the served row is the one at ``(t, i,
+    j)`` with this ``plot_id`` (``derivation_inputs`` walks ``i`` through
+    ``updated_ids`` as the served table is walked).  Indexed ``(t, i, j)``.
+    Nothing is cached.
+    """
+    from lsms_library.paths import countries_root
+    if wave not in SECT12_HARVEST_SOURCES:
+        raise ValueError(
+            f"§12 Q3 is served as a harvest row only in {sorted(SECT12_HARVEST_SOURCES)}, "
+            f"not {wave!r}")
+    src = SECT12_HARVEST_SOURCES[wave]
+    data = countries_root() / 'Ethiopia' / wave / 'Data'
+    s12 = get_dataframe(str(data / src['s12']), convert_categoricals=False)
+    s4 = get_dataframe(str(data / src['s4']), convert_categoricals=False)
+    s9 = get_dataframe(str(data / src['s9']), convert_categoricals=False)
+    s9_labels = get_dataframe(str(data / src['s9']), convert_categoricals=True)[src['crop_code']]
+    s11 = get_dataframe(str(data / src['s11']), convert_categoricals=False)
+    repeat = s9.duplicated(keep='first').to_numpy()
+    crop_map = _eth_crop_label_map_for_wave(wave)
+    lines = _sect12_harvest_lines(
+        wave, s12, s4, _s9_crop_keys(s9[~repeat], src, s9_labels[~repeat]), src, crop_map,
+        sale=s11)
+    served = lines['class'].isin(SECT12_HARVEST_SERVED).to_numpy()
+    cols = list(dict.fromkeys(SECT12_RAW_VARIABLES[wave] + ['crop_name']))
+    out = s12.reset_index(drop=True).loc[served, cols].copy()
+    fields = (pd.DataFrame({
+        'plot_id': (s4[src['holder_id']].apply(format_id).astype(str) + '_'
+                    + s4[src['parcel_id']].apply(format_id).astype(str) + '_'
+                    + s4[src['field_id']].apply(format_id).astype(str)).values,
+        'parcel_id': s4[src['parcel_id']].values, 'field_id': s4[src['field_id']].values})
+        .drop_duplicates('plot_id'))
+    out['plot_id'] = lines.loc[served, 'plot_id'].astype('string').values
+    out = out.merge(fields.astype({'plot_id': 'string'}), on='plot_id', how='left',
+                    validate='many_to_one')
+    labels = lines.loc[served, 'j'].astype('string')
+    code = lines.loc[served, '_code'].astype('Int64').astype('string')
+    out.index = pd.MultiIndex.from_arrays(
+        [pd.Series(wave, index=out.index).values,
+         lines.loc[served, '_hh'].astype(str).values,
+         labels.where(labels.notna(), code).values], names=['t', 'i', 'j'])
+    return out
+
+
 def crop_production_for_wave(t, harvest, planting, sale, colmap,
                              intercrop=None, unit_labels=None,
                              sale_unit_labels=None, sale12=None,
-                             sale12_unit_labels=None, *, audit_months=False):
+                             sale12_unit_labels=None, harvest_crop_labels=None, *,
+                             audit_months=False):
     """Build canonical ``crop_production`` for one Ethiopia ESS wave.
 
     Parameters
@@ -2548,6 +3007,12 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                               (s_unit None => Kg, W1 sales report kilos)
             s12_crop_code, s12_sold_flag, s12_qty, s12_value — §12 cols
                               (required when ``sale12`` is given)
+            s12_harvest     — §12 Q3 (W1 ``ph_s12q03``, kg harvested in the
+                              past 12 months).  When given (W1 only), each §12
+                              line of SECT12_HARVEST_CLASSES class ``served``
+                              gets a row of its own on its one §4 field,
+                              stamped ``SECT12_HARVEST_DERIVATION`` (GH #1570);
+                              requires ``planting``
     intercrop : pd.DataFrame or None
         Optional plot-roster (sect3_pp) carrying a plot-level mixed-stand
         flag, used for W1 (which has no §9 stand variable).  When given,
@@ -2556,10 +3021,18 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     sale12 : pd.DataFrame or None
         Raw §12 tree/fruit/vegetable/root-crop file (sect12_ph_w{1,2,3}.dta),
         W1-W3 only.  Fills the sale columns §11 left empty, by the rules of
-        :func:`_attach_sect12_sales` (GH #820).  Adds no row.
+        :func:`_attach_sect12_sales` (GH #820); that attachment adds no row.
+        A sale it cannot attach has a Farm-level row (GH #1457), and with
+        colmap ``s12_harvest`` (W1) a non-sale line on one §4 field and no §9
+        line has a harvest row (GH #1570, :func:`_sect12_harvest_lines`).
     sale12_unit_labels : pd.Series or None
         The §12 sale-unit column decoded to labels (W3 ``ph_s12q0b``);
         None => KG, the unit W1/W2 Q7 fix in the instrument.
+    harvest_crop_labels : pd.Series or None
+        The §9 crop column decoded with ``convert_categoricals=True``, aligned
+        with ``harvest``.  Used only by the §12 harvest pass: a §9 line whose
+        code its own value labels do not name does not identify its crop
+        (:func:`_s9_crop_keys`).  None => only a missing code is unidentified.
     audit_months : bool
         The Wave writer owns the opened month operands and will stamp their
         reports. Pure assemblers and missing operands do not make receipts.
@@ -2572,7 +3045,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         planting_month (Int64), harvest_month (Int64),
         intercropped (boolean), perennial (boolean), and -- only when
         ``sale12`` is given -- Derivation (string: ``SECT12_SALE_DERIVATION``
-        on the rows §12 filled, NA elsewhere) or -- only when colmap names
+        on the rows §12 filled, NA elsewhere; ``SECT12_HARVEST_DERIVATION`` on
+        the W1 §12 Q3 harvest rows, 3,202 of whose 3,223 carry
+        ``SECT12_SALE_DERIVATION`` too: the 2,397 recorded Q6 = No lines and
+        the 805 moved sales) or -- only when colmap names
         ``pl_permanent`` -- Derivation (``PERMANENT_CROP_WINDOW_DERIVATION``
         on the permanent-crop rows, NA elsewhere).
     """
@@ -2595,6 +3071,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     h = harvest[~repeat].copy()
     if unit_labels is not None:
         unit_labels = unit_labels[~repeat]
+    if harvest_crop_labels is not None:
+        harvest_crop_labels = pd.Series(harvest_crop_labels).iloc[~repeat]
     # plot_id identical to plot_features.
     plot_id = (h[c['holder_id']].apply(format_id).astype(str) + '_'
                + h[c['parcel_id']].apply(format_id).astype(str) + '_'
@@ -2636,6 +3114,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
 
     # intercropped: §9 mixed-stand (1=pure -> False, 2=mixed -> True), or
     # plot-roster fallback for W1.
+    intercrop_flags = None   # the W1 §3 flags by plot_id, kept for GH #1570's rows
     if c.get('intercrop') and c['intercrop'] in h.columns:
         ic = pd.to_numeric(h[c['intercrop']], errors='coerce').astype('Int64')
         icbool = pd.Series(pd.NA, index=h.index, dtype='boolean')
@@ -2653,6 +3132,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         ic_df = pd.DataFrame({'plot_id': ic_pid.values, 'intercropped': icb.values}) \
             .dropna(subset=['plot_id']).drop_duplicates('plot_id')
         out = out.merge(ic_df, on='plot_id', how='left')
+        intercrop_flags = ic_df
     else:
         out['intercropped'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
 
@@ -2675,8 +3155,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             'planting_month': _greg_month(planting[c['pl_month']], wave=month_wave).values,
         }).dropna(subset=['plot_id', '_code']).drop_duplicates(['plot_id', '_code'])
         out = out.merge(pm, on=['plot_id', '_code'], how='left')
+        planting_months = pm
     else:
         out['planting_month'] = pd.Series(pd.NA, index=out.index, dtype='Int64')
+        planting_months = None
 
     # GH #1256 (W4/W5): the post-planting roster's own per-crop permanent /
     # tree flag (PP §4 Q15, ``s4q15``), joined on (plot_id, crop code) like
@@ -2813,6 +3295,30 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                                           sale=sale)
         rep12_farm = rep12['_farm']
 
+    # W1 §12 Q3 harvest rows (GH #1570): classify every §12 line now, against the
+    # raw §9 lines; the rows join the frame with the Farm-level rows, after every
+    # filter and stamp, so nothing above sees them.
+    lines12 = None
+    if sale12 is not None and c.get('s12_harvest'):
+        if planting is None:
+            raise ValueError(f"crop_production {t}: the §12 harvest rows are keyed to a "
+                             f"§4 field, and no §4 file was given")
+        lines12 = _sect12_harvest_lines(
+            t, sale12, planting, _s9_crop_keys(h, c, harvest_crop_labels), c, crop_map,
+            sale=sale)
+        # A sale is exactly a Farm-level carrier of _attach_sect12_sales: the ones
+        # that stay there and the ones that move onto their field row (GH #1570,
+        # R31(iv)); no line that is not a sale is one.
+        carried = set(zip(rep12_farm['_holder'].astype('string'),
+                          rep12_farm['_code'].astype('Int64')))
+        pairs = lambda k: set(zip(lines12.loc[lines12['class'] == k, '_holder'],
+                                  lines12.loc[lines12['class'] == k, '_code']))
+        assert (pairs('sale_at_farm_level') | pairs('served_sale')) <= carried, \
+            f"{t}: a §12 sale held for, or moved from, its Farm-level row has none"
+        assert not ((pairs('served') | pairs('no_q3')) & carried), \
+            f"{t}: a §12 line that is not a sale has a Farm-level sale row"
+        _report_sect12_harvest(t, lines12)
+
     out = out.dropna(subset=['i', 'plot_id', 'j'])
     # `u` is an index level (cannot be null).  A row may legitimately
     # report a quantity with an unrecorded unit -> tag it U_UNKNOWN (#1043),
@@ -2874,11 +3380,24 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
              for a, b, on in zip(have, hit, holds)], dtype='string')
         farm_rows.append(_farm_level_rows(t, placed11, 's11', crop_map, perennial_codes,
                                           U_UNKNOWN, permanent=permanent_pairs))
+    moved12 = None
     if rep12 is not None and sale12 is not None:
         if len(rep12_farm):
-            farm_rows.append(_farm_level_rows(
+            farm12 = _farm_level_rows(
                 t, derive_hh_crop_sale_attachment(rep12_farm, _none_lines()),
-                's12', crop_map, perennial_codes, U_UNKNOWN, derivation=SECT12_SALE_DERIVATION))
+                's12', crop_map, perennial_codes, U_UNKNOWN, derivation=SECT12_SALE_DERIVATION)
+            if lines12 is not None:
+                # GH #1570, R31(iv): an eligible W1 sale that records Q3 leaves its
+                # Farm-level row; its sale rides on its field row instead.
+                farm12, moved12 = _move_sect12_sales(t, farm12, lines12)
+            farm_rows.append(farm12)
+    if lines12 is not None:
+        h12 = _sect12_harvest_rows(t, lines12, crop_map, perennial_codes,
+                                   planting_months=planting_months,
+                                   intercrop_flags=intercrop_flags, moved_sales=moved12)
+        assert set(h12.columns) == set(out.columns), \
+            (sorted(set(h12.columns) ^ set(out.columns)))
+        farm_rows.append(h12)
     farm_rows = [f for f in farm_rows if len(f)]
     if farm_rows:
         # In the §9 frame's dtypes, so adding them moves no existing column's dtype.
