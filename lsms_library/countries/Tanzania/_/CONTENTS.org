@@ -4320,10 +4320,14 @@ decoded unit has a =u= label of its own through the =u= table in
 =_/categorical_mapping.org= (=Heap=, =Bunch=, =Splinter=, =Spoon=, =Bowl=,
 =Cane=, =Jug=, =Tin=, =Bucket=, =Cup=, =Bottle=, =Glass=, =Basket=,
 =Gallon=).  A decoded quantity is served as recorded in its own unit.  The
-script refuses any code outside 1-20.  It is not a registered derivation:
-the registry is for a served number that is a construction, and the decode
-constructs no number; it names the unit, and the name is on every row as
-=u=.
+script refuses any code outside 1-20.  *Not registered as a derivation,
+and that is open for review.*  The decode is disclosed here and beside the
+mapping, as categorical mappings are, and no number is constructed.  But
+the registry's rules admit an index-value derivation, and their exemption is
+for one already visible in the frame, which these labels are not: =Heap=
+does not say it was decoded, and code 5's 3,023 rows share J1's released
+=piece=.  Registering it would stamp =Derivation= on the 9,901 decoded-unit
+J1A rows (=Tanzania/_/derivations.yml= exists).
 
 - J1's =piece= is floored to an integer (the ='p'= sentinel); J1A's is not,
   so the two fractional J1A piece rows (0.5, 2.5) are served as recorded.
@@ -4372,14 +4376,19 @@ constructs no number; it names the unit, and the name is on every row as
   =item_unit= 3,532 -> 12,381, =unit= 62 -> 434, =none= 0 -> 687 (661 =Other
   unit=, 19 =Basket=, 7 =Unknown=).
 - *Pooled kilogram movement in the other waves* (the factors have no =t=
-  axis; a movement, not a correction): only =piece= rows move, because J1A's
-  piece purchases give some items an item-level piece factor.  Rows whose kg
-  changes: 2008-09 29, 2010-11 7, 2012-13 6, 2014-15 1, 2019-20 35 (and 95
-  J1 rows in 2020-21); wave kg totals move by at most +0.006% (2012-13). No
-  row is added or dropped and =food_expenditures=, =units='units'= and
-  =unitvalue= do not move.  Largest per-row moves: =Sugarcane= piece,
-  factor x7.0 (2012-13 1 row, 2020-21 2 J1 rows), and one J1 =Tea (dry)=
-  piece price 586 -> 20,000 TSh/kg.
+  axis; a movement, not a correction).  Only =piece= rows move: 2008-09 29,
+  2010-11 7, 2012-13 6, 2014-15 1, 2019-20 35, and 95 J1 rows in 2020-21
+  (173 rows).  Wave kg totals move by at most +0.006% (2012-13); no row is
+  added or dropped, and =food_expenditures=, =units='units'= and
+  =unitvalue= do not move.  Two causes, measured by comparing
+  =food_kg_factors= on the base and head frames: the u-pooled =piece= factor
+  moves 0.1707 -> 0.1667 kg (46 rows that stay on the =unit= rung, x0.976),
+  and J1A's piece purchases move or create item-level piece factors (111
+  rows stay on =item_unit=: Coconuts x1.003, Ripe Bananas x1.67, Plantains
+  x0.83, Cassava Fresh x1.07; 16 rows move from =unit= to =item_unit=:
+  Sugarcane 0.171 -> 1.2 kg per piece, Sweet Potatoes, Fish (dried), and
+  one J1 =Tea (dry)= row 0.171 -> 0.005 kg, whose price goes 586 -> 20,000
+  TSh/kg).
 - Site Q on 2020-21: upper tail 2 -> 38 =food_acquired= rows, a new lower
   tail of 93 (e.g. 0.001 kg of maize flour), and 78 =food_prices= rows (e.g.
   2,400,000 TSh/kg of wheat flour).  Reported, served as recorded.  The
