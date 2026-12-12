@@ -3253,7 +3253,8 @@ in a different file.  But =eaci17_s7fp2.dta= =s7fq13b= ("Evaluation de la produc
 Etat") belongs to the =Quantity= =s7fq13a=: Epis/Panicules 5,234, Décortiqué 9,035, Non-Décortiqué 7,237,
 Egrener 12, blank 2,931, of 24,449 field lines, unique on (household, plot, crop).  The ruling names the
 EHCVM list, so =unknown_condition= there says "not read", and not "not asked", until @ligon rules on the
-fold.  Tree rows (=s11f=) carry no state in either EAC-I wave.
+fold.  Tree rows (=s11f=) carry no state in either EAC-I wave.  [2026-12-11, GH #1436, ruling R39 a: =s7fq13b=
+is now served, through a fold of EAC-I's own; see "2017-18 =s7fq13b= is served" at the end of this file.]
 
 *That list can never share the EHCVM table: codes 3 and 4 invert it.*
 
@@ -4611,7 +4612,9 @@ well, so fewer keyed rows carry kilograms than carry the key.
   (=s16cq11= / =s16cq12=), so their window has a size.  Whether 7F asks the same (7F.11 sits between
   "Fin de la récolte" and the harvest month, and nothing in this file says what it is) was NOT
   checked, so the 2017-18 key says "part", never how large a part.  Label =s7fq11= before reading
-  this as "the form does not ask".  The =inputs= frame for 2017-18 is
+  this as "the form does not ask".  [2026-12-11: checked.  =s7fq11= is the share left, "Pourcentage de la
+  superficie restant à récolter", answered on all 72 =Non= lines; still not read.  See the GH #1436 entry
+  of that date.]  The =inputs= frame for 2017-18 is
   therefore =s7fq10=, =s7fq13a=, =s7fq13c= and nothing else, and an un-waved
   =derivation_inputs(harvest-to-date)= now concatenates frames with different columns.
 - *The answer rides BESIDE the collapse, not through it.*  =crop_production_finalize= is shared with
@@ -4687,6 +4690,8 @@ On the held wave, 104 nonmetric tree rows lose the 373,151 kg supplied by season
 Another 71 tree rows change from =survey_median= to =metric= without a change in kilograms.
 The private pre-finalize wave comparison found identical factors and rung labels for all non-tree rows.
 The 2017-18 total falls from 32,791,070.26 kg to 32,417,919.26 kg.
+[2026-12-11, GH #1436: serving =s7fq13b= splits the =(u, condition)= cells; now 31,280,246.14 kg.  See the
+entry of that date.]
 
 * 2026-12-01 -- plot_inputs: 2018-19 s16a parcel inorganic fertilizer is served beside Farm-level (GH #1696)
 
@@ -4927,3 +4932,87 @@ the source file, served or not (measured over every column; such rows carry only
 the passage and the section respondent's id).
 
 Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- crop_production: 2017-18 =s7fq13b= is served, through EAC-I's own fold (GH #1436, R39 a)
+
+*RULED (@ligon, 2026-12-11, R39 option a).*  The 2017-18 harvest state, =eaci17_s7fp2.dta= =s7fq13b=
+("Evaluation de la production campagne 2017/18-Code Etat"), is served as the EHCVM waves have served theirs
+since 2026-11-04 (option D).  The answer goes into =condition_native= as recorded, and the =condition= level
+gets its fold, read through =harmonize_crop_condition_eaci17= in =categorical_mapping.org=.  That table is
+EAC-I's own: the EHCVM one is never read here, because its codes 3 and 4 are inverted relative to this list
+(the 7,249 flips tabled in "2017-18 records a state, and it is not read", above).  This supersedes that
+entry's "=unknown_condition= there says not read".
+
+| code | =s7fq13b= label (=S7FQ13_ETAT_LDP2=) | printed Q7F13 card | rows  | =condition=         |
+|------+--------------------------------------+--------------------+-------+---------------------|
+|    1 | Epis/Panicules                       | 1. Epis/Panicules  | 5,234 | =unshelled=         |
+|    2 | Décortiqué                           | 2 Décortiqué       | 9,035 | =shelled=           |
+|    3 | Non-Décortiqué                       | 3 Non-Décortiqué   | 7,237 | =unshelled=         |
+|    4 | Egrener                              | (not printed)      |    12 | =unknown_condition= |
+| blank |                                      |                    | 2,931 | =unknown_condition= |
+
+The 1 -> =unshelled=, 2 -> =shelled=, 3 -> =unshelled= fold is the 2026-11-04 rule (ear and hull go to
+=unshelled=, grain and hulled to =shelled=).  The ruling keeps =Egrener= at =unknown_condition= and serves the
+answer: the printed card (French questionnaire p. 29, "Etat: 1. Epis/Panicules; 2 =Décortiqué; 3=
+Non-Décortiqué"; the English form, "1. Ears/Panicles; 2 =Husked 3= Not husked") has no fourth answer, and the
+only "Egren" in either form is the equipment code "Egreneuse à maïs" (114, pp. 53-54).  This is a decode, not
+a derivation: the fold is the index value beside the recorded answer, as in the EHCVM waves, so nothing is
+registered.
+
+*The build checks the label against the code.*  The wave script reads the file twice, by code
+(=convert_categoricals=False=) and by label, and =eaci17_crop_conditions= (=mali.py=) refuses any row whose
+recorded label is not its code's
+=Source Label=, any code missing from the table, and a table that is not exactly codes 1-4.  A wrong table, or
+a re-release that renumbers the list, fails the build rather than flipping states.  =crop_production_finalize=
+(shared with 2014-15) carries a stated condition through its (household, plot, crop) collapse and refuses a
+group whose rows state different conditions or answers.  None does: the file is unique on that key.
+
+*What is served.*  2017-18, 24,921 rows, as before; only the =condition= level and =condition_native= change.
+21,518 rows state a condition (=unshelled= 12,471, =shelled= 9,035, =unknown_condition= 12 =Egrener=).  3,403
+carry the sentinel and NA: the 2,931 blank lines with a crop (their =condition_native= is NA), and the 472 =Farm-level= rows (trees, =s11f=,
+and sales with no harvest plot), which have no =s7f= line.  2014-15, 2018-19 and 2021-22 are frame-equal to
+base, and every other column of 2017-18 is too.  An independent read of the file (=pandas.read_stata= on the
+blob, the fold table written out) reproduces the served (state, answer, quantity) multiset on each of the
+24,095 (household, plot) groups.
+
+*Idiosyncrasies found on the way.*
+- *The 8 lines between 2,939 and 2,931 are =Non exploitée=.*  The raw file holds 24,457 lines with 2,939
+  blank states.  The 8 =Non exploitée= lines are all blank, and the crop map drops them, so the "2,931 blank
+  of 24,449 field lines" above is the after-the-crop-map count.  No coded state lacks a quantity; of the
+  2,931 blanks, 1,831 carry one (after the 99 / 9999 "Manquant" mask).
+- *Cotton states nothing.*  1,287 of its 1,312 lines are blank, as are the vegetable lines.  The blanks are
+  not a form effect: 1,948 of 16,051 =Questionnaire Leger= lines (12.1%) and 983 of 8,398 =Lourd= lines
+  (11.7%), by =typequest= in =eaci17_s00p2=.
+- *=Egrener= is 12 lines in 5 households, all on the =Lourd= form*: 8 in grappe 215 / exploitation 3
+  (=EACI17_215003=), one each in =EACI17_233006=, =233009=, =234006= and =898003=.  Millet, sorghum and maize;
+  11 in =Sac= (=s7fq13d= 100, one at 50), one of 700 =Kg=; all answer =s7fq10= =Oui=.
+- *The same four-label set is on three loss questions*, =s7fq09c=, =s7fq28c= and =s7fq31c=.  They are not read.
+- *7F.11 is the share left to harvest.*  =s7fq11= is labelled "Pourcentage de la superficie restant à
+  récolter"; the French form p. 29 prints "Quelle pourcentage de la superficie vous reste t-il à récolter?",
+  the English "What percentage of the area do you have left to harvest?".  It is answered on all 72 lines
+  that answer =s7fq10= =Non= (1 to 100, median 40) and on 1 =Oui= line.  This settles the open point of the
+  2026-11-25 GH #1756 entry ("Label =s7fq11= before reading this as 'the form does not ask'"): the form asks,
+  as the EHCVM waves do.  It is still not read; sizing the =harvest-to-date= window from it is its own question.
+
+*What moves downstream: =harvest_kg= 2017-18, 32,417,919.26 -> 31,280,246.14 kg (-1,137,673, -3.5%).*
+=harvest_kg_factors='s =survey_median= rung takes the median of a row's own =(u, condition)= cell before its
+=u= alone (with the 7F/11F split of GH #1754), so serving the state splits 2017-18's seasonal cells.  No rung
+changes (=reported= 21,039, =survey_median= 2,170, =none= 1,639, =metric= 73, refused 2,167 as before), no
+=reported= or =metric= row moves, and no other wave moves.  659 =survey_median= rows change factor:
+
+| cell                              | rows | factor, kg/unit | valid reports in cell     | kg          |
+|-----------------------------------+------+-----------------+---------------------------+-------------|
+| =Autre=, =unknown_condition=      |  392 | 15 -> 3         | 67 (64 cotton)            | -810,123    |
+| =Charretée=, =unknown_condition=  |  136 | 250 -> 200      | 241 (211 cotton, 23 watermelon) | -271,900 |
+| =Charretée=, =shelled=            |  131 | 250 -> 200      | 92 (maize 33, sorghum 14, millet 14) | -55,650 |
+
+382 of the 392 =Autre= rows are cotton whose own report (mostly 1,000 kg per unit) is refused at the 250 kg
+ceiling; they now borrow the median of the other blank-state =Autre= reports, nearly all cotton, instead of
+the pooled 15.  A movement, not a correction: no external weight was scored.  The 2026-11-25 GH #1754 total
+(32,417,919.26 kg) is superseded here, not rewritten.  Open: =unknown_condition= is a sentinel, yet it forms
+its own median cell, and in this wave that cell is the blank-state crops (cotton, vegetables), so it acts as
+a crop-group pool rather than "no state".
+
+*Cost, measured (hash probe of every country, base =1977a4a91= against =048511caa=):* =_table_cache_hash= 23 of
+547 (Mali 23/23), =Wave._input_hash= 92 of 2,280 (Mali 92/92), =build_transforms_fingerprint= 0 of 44,
+=framework_imports_fingerprint= 0 of 38.  One Mali re-warm, as predicted before the probe.
