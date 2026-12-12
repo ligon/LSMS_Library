@@ -543,14 +543,14 @@ per-native-unit unitvalue; only the kg aggregate excludes them.
 Sampling design table: cluster, weights, strata, and Rural classification.
 
 *** Waves
-- *2014 (EMC)*: =emc2014_welfare.dta=.  Weight variable =hhweight= (cross-sectional); no distinct panel weight (same variable used for both).  Numeric =strate= column (1--26, Region x Milieu).  10,411 households across 900 clusters (this said 10,224 until 2026-11-04, which matches no count of this file).  /Since 2026-11-04 also the 389 households only the p1 food file holds, with no weight, 10,800 in all: see GH #1464 at the end of this file./
+- *2014 (EMC)*: =emc2014_welfare.dta=.  Weight variable =hhweight= (cross-sectional); no distinct panel weight (same variable used for both).  Numeric =strate= column (1--26, Region x Milieu); /since 2026-11-10 served as its Region x Milieu label, decoded by =2014/_/mapping.py= =_EMC_2014_STRATA_LABELS= (GH #1573), and recorded as =decoded-code= in =_/sampling.yml= (GH #1577, 2026-12-11)./  10,411 households across 900 clusters (this said 10,224 until 2026-11-04, which matches no count of this file).  /Since 2026-11-04 also the 389 households only the p1 food file holds, with no weight, 10,800 in all: see GH #1464 at the end of this file./
 - *2018-19 (EHCVM)*: Two-file merge: cover page =s00_me_bfa2018.dta= (cluster, Rural) + =ehcvm_ponderations_bfa2018.dta= (cluster-level =hhweight=, same for both weight columns).  6,961 households across 585 clusters.  No explicit strata variable; /since 2026-11-04 =strata= is built from the cover (GH #812)./
 - *2021-22 (EHCVM)*: Two-file merge: cover page =s00_me_bfa2021.dta= + =ehcvm_panel_ponderations_bfa2021.dta=.  Distinct weights: =hhweight2021= (cross-sectional) and =hhweight_panel= (panel/longitudinal).  Both weights are cluster-level (same value for all households in a grappe).  3,218 households across 550 clusters.  /Since 2026-10-29 also the 7,176 cross-section households (=CS_=; see that section)./  No explicit strata variable; /since 2026-11-04 =strata= is built from the cover (GH #812)./
 
 *** Notes
 - 2014 uses =grappe= (equivalent to =zd= in other 2014 files) as the cluster identifier.
 - EHCVM ponderation files are cluster-level, merged on =v= (grappe).
-- 2014 records strata (numeric 1--26); EHCVM waves lack an explicit strata variable, and since 2026-11-04 serve Region x Milieu as a label (GH #812).
+- 2014 records strata (numeric 1--26; /served decoded to Region x Milieu labels since 2026-11-10, GH #1573/); EHCVM waves lack an explicit strata variable, and since 2026-11-04 serve Region x Milieu as a label (GH #812).
 - Weighted population sums: 2014 ~2.4M, 2018-19 ~3.1M, 2021-22 ~3.1M.
 
 ** DONE cluster_features -- served WITHOUT GPS: =df_geo= names columns its files lack (GH #1050)
@@ -3192,6 +3192,10 @@ folds both as =Region= does.
 *2014 is not relabelled.*  Its =strate= is one-to-one with =region= x =milieu=, but the ruling names
 the EHCVM waves, so it keeps its numbers, and a country-wide =groupby('strata')= splits 2014 from
 the rest.  Filed as a residual.
+[2026-12-12: superseded, together with the table's 2014 row ("26 numbers, unchanged").  Since
+2026-11-10 2014 serves its =strate= decoded to a Region x Milieu label (GH #1573, the 2026-11-10
+entry below), recorded as =decoded-code= (the 2026-12-11 entry).  That entry also says what a
+shared label does not mean across EMC and EHCVM.]
 
 *Across the panel.*  Each wave's label is its own cover's.  42 of the 3,227 households in both waves
 change stratum (7 clusters): Plateau-Central Urbain to Rural 30, Nord Urbain to Rural 12.
@@ -4823,8 +4827,9 @@ independent code that reads the lookup only at the end, by =ast=):
   welfare file writes =Cascade=, =Centre sud=, =Plateau central=.
 - *New idiosyncrasy.* The p1 food file's =strate= is the SAME code space, and it does
   carry value labels: =1 HB_U=, =2 HB_R=, =3 BM_U=, =4 BM_R=, ... =26 CS_R= (region
-  abbreviation, =U= / =R= for milieu; variable label =Strate=).  On the 10,411
-  households both files hold, food code k pairs with welfare number k for all 26, so
+  abbreviation, =U= / =R= for milieu; variable label =Strate=).  On the 10,410
+  households that report =strate= in both files (of the 10,411 both files hold, one
+  has a null food-file =strate=), food code k pairs with welfare number k for all 26, so
   the "=BM_R= code" of the GH #1464 entry is that file's label for number 4.  Those
   labels are a second, native statement of the lookup's meaning: each abbreviation
   matches the lookup's label for the same number.
