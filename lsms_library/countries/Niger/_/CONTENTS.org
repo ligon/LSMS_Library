@@ -739,6 +739,13 @@ not each row's own source label. For example =Arachide grillée= maps
 back to =Arachide grillÃ©e= even though the raw and clean input spellings
 both reach the same default =j= before the 2018-19 wave hook. The
 source-free regression checks this one lookup and display example.
+Since 2026-12-11 (ruling R15 (a), GH #787 item 1) the reversal still serves
+that last nonblank label, and says so: a Preferred Label with more than one
+Original Label raises =LabelAmbiguousWarning= and is listed in
+=attrs['labels_ambiguous']= (=food_acquired= serves 125 of the column's 153
+ambiguous labels, on 223,514 rows).  Under =LSMS_LABELS_STRICT= Niger raises
+=LabelPassThroughError= first, as before.
+=tests/test_gh926_niger_curated_labels.py= pins the raw spelling and the warning.
 
 The older-wave NSU crosswalk also reads the same table. With invented
 inputs, the existing =PastÃ¨que, Melon= row supplies the preferred
@@ -2851,6 +2858,9 @@ to 0.225.  Cold, base =b95e927f3=.
 =nitrogen_kg= is rainy-only while =crop_production= is not.  =as03eq08=, 3E's own area, so 3E's kilograms
 have no yield.  Separately, =Oignon frais= is 186 rows in 2011-12, 94 in 2014-15, 114 in 2018-19 and 4 in
 2021-22; the last is unexplained.
+[2026-12-11: superseded for =as03eq08= (GH #1529, ruling R37 (a)).  It is read now, and served as
+=cycle_area_native= on the 2011-12 =Farm-level= rows; 3E's kilograms still have no yield.  See
+"2026-12-11 -- crop_production: section 3E's area is served as recorded".]
 
 *=Condition_sold= (2018-19 =s16cq16c=, 2021-22 =s16dq05d=).*  The state of what was sold, a separate
 answer from =condition=, read through the same =harmonize_crop_condition_*= tables.  Column, so NA on
@@ -4882,6 +4892,9 @@ Cost: every Niger table re-warms (the wave script, =niger.py= and
 * 2026-12-11 -- 2018-19 crop kilograms: the food NSU weights were measured and not adopted (GH #1555, ruling R38)
 
 *Decision.*  The food unit weights fail the pre-set bar on the units 2018-19 can use.
+The bar was set before the measurement, but that population (Botte + Tiya) was
+chosen after the data were seen: on the protocol population, every covered 2021-22
+line, all three criteria pass (the table's first row).
 They are not implemented: ruling R38 (b) falls back to (a) (coordinator judgment
 2026-12-11; the maintainer may override).  Nothing served changed.  2018-19 still
 converts only its 36 =Kg= lines (36,695 kg).  This CONFIRMS the 2026-11-09 entry
@@ -4900,13 +4913,15 @@ Crop -> table product uses =ehcvm.nsu_product_crosswalk=, through its label and
   Sac de 50kg 138, Sac de 100kg 135, Panier 128, Unité 147.  =Kg= is metric; Autre,
   Plat Yoruba, Tine, Sac Moyen and Gros sac have no table unit;
 - the SIZE rule.  The harvest asks no size, so Entier (6) is used if the
-  (product, unit) has it, else taille unique (0), else Moyen (2).
+  (product, unit) has it, else taille unique (0), else Moyen (2), else the median
+  over the sizes it has.
 The validation compares the converted quantity with 2021-22's own =s16cq16c=
 on every non-metric harvest line that carries it: 11,794 lines, of which 10,184
 have a table weight.  r = nsu_kg / survey_kg.
 
 That is one conversion table against another, not against weighed mass.
-=s16cq16c= is the enumerator's estimate: 2.5 kg on 65.4% of Tiya lines, 50 on 92% of
+=s16cq16c= is an "Estimation" (the instrument prints "Estimation Quantité totale UML en
+kg" and does not say whose): 2.5 kg on 65.4% of Tiya lines, 50 on 92% of
 =Sac de 50kg= lines, 100 on 72% of =Sac de 100kg= lines.  =Botte='s mode, 12.5, holds
 on only 17.9% of its lines.
 
@@ -4940,6 +4955,9 @@ cells fall between 0.98 and 1.03.
   passes.
 - Tia|Décortiqué, 1,158 lines.  2021-22 asks no such state, so it is unvalidated.
 - Unité, 19 lines.  No 2021-22 validation line.
+- The other 198 lines: Tia|Epis 61, Tia|Non-décortiqué 59, Tia|Non concerné 33,
+  Botte|Grain 21, Botte|Non-décortiqué 11, Botte|Décortiqué 10, Botte|Non concerné 3
+  (counted by review NE4).
 
 The =Botte= weights rest on SIX table rows, three per product, from Dosso and Maradi in
 2021, size 0:

@@ -5136,7 +5136,9 @@ ceiling; they now borrow the median of the other blank-state =Autre= reports, ne
 the pooled 15.  A movement, not a correction: no external weight was scored.  The 2026-11-25 GH #1754 total
 (32,417,919.26 kg) is superseded here, not rewritten.  Open: =unknown_condition= is a sentinel, yet it forms
 its own median cell, and in this wave that cell is the blank-state crops (cotton, vegetables), so it acts as
-a crop-group pool rather than "no state".
+a crop-group pool rather than "no state".  =median_price_valuation(item_keys=('j','condition'), donor_keys=...)=
+also moves in 2017-18: 161 of 24,822 priced rows lose their price, 15,326 reprice, and value goes from
+5.472e9 to 5.551e9; no library caller passes =condition=, so nothing served moves (review ML4).
 
 *Cost, measured (hash probe of every country, base =1977a4a91= against =048511caa=):* =_table_cache_hash= 23 of
 547 (Mali 23/23), =Wave._input_hash= 92 of 2,280 (Mali 92/92), =build_transforms_fingerprint= 0 of 44,

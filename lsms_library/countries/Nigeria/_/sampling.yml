@@ -262,8 +262,9 @@ Sampling:
         The PH cover records `strata` ("Original Strata (Zone)") as an
         unlabelled code 1-6; the library's `_W5_STRATA` lookup serves the
         geopolitical-zone label of each code.  It is the household's ORIGINAL
-        stratum zone: it equals the W4 cover's labelled `strata` for all 4,758
-        households with a W4 hhid (of 4,771), and differs from the current
+        stratum zone: it equals the W4 covers' labelled `strata` for all 4,771
+        households (every one has a W4 hhid on the W4 PP cover; 4,758 are also
+        on the W4 PH cover, and agree there too), and differs from the current
         `zone` for 54, every one with `ea` 0 (the source's mover sentinel, not
         proof of a move).  Decoded on this visit's own cover, not carried from
         the PP visit.

@@ -2109,6 +2109,10 @@ inference in =transformations._get_kg_factors=.
 7 037/7 041; 2019-20 6 977/8 429 + 7 366/9 356).  Wiring the others would MOVE
 kilograms that already resolve through the unit label, so it needs its own
 before/after — see Known Issues.
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20; 2009-10 stays unwired.  See "Reported harvest rates at native observation grain
+(GH #849, 2026-10-22)" and "2026-12-11 -- The price screen now judges the reported =KgFactor=
+(GH #1755, R20 b)".]
 
 *The factor does NOT reconstruct 5A's missing unit*, and nobody should try:
 factor 20 is consistent with Tin (Debe) (20 lts), Basket (20 kg) and "Others
@@ -3222,6 +3226,10 @@ that.  See "2026-10-30 -- PART harvest is separate from condition ..." and
 "2026-11-09 -- Remaining processing-state scope and current holds" below.
 
 ** TODO =KgFactor= is wired for 2018-19 only; every other wave ships one too
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20, the 2019-20 =_1= / =_2= slots included; 2009-10 stays unwired.  See "Reported
+harvest rates at native observation grain (GH #849, 2026-10-22)" and "2026-12-11 -- The price
+screen now judges the reported =KgFactor= (GH #1755, R20 b)".]
 
 Added 2026-09-09 with #842.  UNPS asks q6d ("Record the conversion factor into
 kg") beside every harvest record, in *every* wave, and the column is now

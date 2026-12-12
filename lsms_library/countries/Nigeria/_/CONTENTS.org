@@ -1510,8 +1510,9 @@ code):
   *no value labels*; codes 1-6, 830-871 households each (PP, 5,067) and 771-822 (PH,
   4,771).
 - *The code is the household's ORIGINAL stratum zone, not its current zone* (new
-  idiosyncrasy).  It equals the W4 cover's =strata= for every W5 household with a W4
-  =hhid= (PP 5,067 of 5,067, PH 4,758 of 4,771), and W4 labels code k
+  idiosyncrasy).  It equals the W4 covers' =strata= for every W5 household (PP 5,067
+  of 5,067; PH 4,771 of 4,771, every one with a W4 =hhid= on the W4 PP cover, and the
+  4,758 of them also on the W4 PH cover agree there too), and W4 labels code k
   =k. North Central= ... =k. South West=, the six names =_W5_STRATA= serves.  Against
   the W5 cover's own =zone= (labelled the same way) it differs for 58 PP and 54 PH
   households, and every one of them has =ea= 0, the source sentinel described under
@@ -5906,7 +5907,10 @@ maize 440 / 0.46M, millet 221 / 0.41M, cassava 220 / 0.31M.  All 3,148 lines
 join one served =crop_production= row, each served =none= today, with
 =Quantity= equal to Q6.  Filling =Quantity_kg= on them would take 2011Q1
 =harvest_kg= from 5,035,160 to 10,318,671 kg, and lines with a kilogram from
-6,696 to 9,844 of 9,952.  No other wave and no other line would move.  (The
+6,696 to 9,844 of 9,952.  Those three are raw-line counts and are not
+reconciled with the served frame, whose 2011Q1 gives 6,710 =metric= rows and
+6,595 =harvest_kg= rows (review NG4).  No other wave and no other line would
+move.  (The
 #1035 residual's "4.89M kg" for 2011Q1 is now 5.04M, and its "3,092 served
 rows ... =none=" on those labels are now 3,196 (3,155 on mass labels, 41 on
 =Jerry Can=); the 3,148 eligible lines are among them, all =none=.)
