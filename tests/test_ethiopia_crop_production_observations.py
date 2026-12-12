@@ -51,6 +51,18 @@ REPEATS = {"2011-12": 0, "2013-14": 605, "2015-16": 0, "2018-19": 0, "2021-22": 
 #: whose no-unit line carried only a sale that no longer attaches.
 ROWS = {"2011-12": 7746, "2013-14": 26521, "2015-16": 26003, "2018-19": 14270,
         "2021-22": 11897}
+#: W1 §12 Q3 harvest rows (GH #1570): their own field rows, keyed by the §12 record,
+#: with their own oracle (test_ethiopia_crop_production_sect12_harvest.py).  2,418 not a
+#: sale, + 805 sales moved off their Farm-level row (ruling @ligon 2026-12-11, R31(iv)).
+S12_HARVEST_ROWS = {"2011-12": 2418 + 805}
+
+
+def _s9_rows(g):
+    """The §9 rows of a served wave: not a Farm-level sale row (GH #1457) and not a
+    W1 §12 Q3 harvest row (GH #1570)."""
+    obs = g.index.get_level_values("production_obs")
+    farm = g.index.get_level_values("plot_id") == "Farm-level"
+    return g[~farm & ~obs.str.startswith("reported:s12:")]
 
 
 @pytest.fixture(scope="module")
@@ -338,8 +350,14 @@ def test_nothing_is_collapsed(served):
 def test_rows_and_token_kind_per_wave(served, wave):
     df, _ = served
     g = df.xs(wave, level="t")
-    # Re-pinned for GH #1457: Farm-level sale rows name their module and holder instead.
-    g = g[g.index.get_level_values("plot_id") != "Farm-level"]
+    # Re-pinned for GH #1457: Farm-level sale rows name their module and holder instead;
+    # GH #1570: so do the W1 §12 Q3 harvest rows, which are on a field.
+    field = g[g.index.get_level_values("plot_id") != "Farm-level"]
+    s12 = field.index.get_level_values("production_obs").str.startswith("reported:s12:")
+    assert int(s12.sum()) == S12_HARVEST_ROWS.get(wave, 0), (wave, int(s12.sum()))
+    assert field.loc[s12, "Derivation"].astype("string").str.contains(
+        "Ethiopia::crop_production::sect12-q3-harvest", regex=False).all()
+    g = _s9_rows(g)
     assert len(g) == ROWS[wave], f"{wave}: {len(g)} rows"
     kinds = set(g.index.get_level_values("production_obs").str.rsplit(":", n=1).str[0])
     assert kinds == {f"reported:{S9[wave][4]}"}, kinds
@@ -351,7 +369,7 @@ def test_every_reported_quantity_is_served_exactly_once(served, wave):
     """Raw oracle: the harvest of every distinct §9 line, by (plot, line), equals
     the served one.  Fails on a collapsed line and on a line served twice."""
     df, _ = served
-    g = df.xs(wave, level="t").reset_index()
+    g = _s9_rows(df.xs(wave, level="t")).reset_index()   # GH #1570: §12 Q3 rows are not §9's
     got = g.dropna(subset=["Quantity"]).set_index(["plot_id", "production_obs"])["Quantity"]
     raw = _lines(wave).dropna(subset=["qty"]).set_index(["plot_id", "production_obs"])["qty"]
     assert got.index.is_unique and raw.index.is_unique
@@ -370,6 +388,9 @@ def test_a_household_crop_sale_sits_on_one_row_of_a_one_line_crop(served, wave):
     to_pair = lines.set_index(["plot_id", "production_obs"])[["holder", "code"]]
     g = df.xs(wave, level="t").reset_index()
     g = g[g["plot_id"] != "Farm-level"]    # GH #1457: every other sale has its own row
+    # GH #1570: a W1 §12 Q3 harvest row is no §9 line; its sale (0 on a recorded No) has
+    # its own oracle (test_ethiopia_crop_production_sect12_harvest.py).
+    g = g[~g["production_obs"].str.startswith("reported:s12:")]
     rows = g.join(to_pair, on=["plot_id", "production_obs"])
     nlines = rows.groupby(["holder", "code"]).size()
     sold = rows[rows["Value_sold"].notna()]

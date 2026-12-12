@@ -31,12 +31,25 @@
 #     is the baseline enumeration area identifier and is an attribute carried
 #     over from 2010 to 2016", IHPS 2016 BID pp. 28-29).
 # 2016-17, 2019-20 and 2024-25 each stack a cross-section and the IHPS panel
-# (`SampleComponent`).  So at every boundary the IHPS ids keep their EA, while
-# an id shared by two independent cross-sections (or by a cross-section and an
-# earlier wave's EA) is a coincidence of serials within one district and TA:
-# the same string names an unrelated EA.  That is the Burkina Faso / Niger
-# `redefined` pattern ("an independent draw whose serials OVERLAP").  The
-# vocabulary has no component scope, so an IHPS-only frame warns too.
+# (`SampleComponent`).  The raw ids collide: an id shared by two independent
+# cross-sections (or by a cross-section and an earlier wave's EA) is a
+# coincidence of serials within one district and TA, and names an unrelated
+# EA.  Measured on the served frames of base 9eccf3c16, by pair of lists:
+# IHS2/IHS3 3, IHS2/IHS4 1, IHS3/IHS4 6, IHS3/IHS5 2, IHS3/IHS6 2,
+# IHS4/IHS5 39, IHS4/IHS6 195, IHS5/IHS6 51; and besides those, within
+# 2016-17, one id, 30305580, that IHS4 and the IHPS each used for an EA of
+# their own (two EAs, CONTENTS.org "2026-12-11 -- v follows i").
+#
+# Since GH #1136 (ruling @ligon 2026-12-11, "v follows i") a cross-section
+# EA's served `v` carries its households' round prefix -- `cs-17-` /
+# `cs-19-` / `cs-24-`, through the wave's own `cs_i` -- so it shares a string
+# with no other list.  IHS2 (2004-05), IHS3 (2010-11) and IHPS EAs stay bare,
+# and a file is still read by its raw `ea_id`.  From 2010-11 on, then, the
+# only ids two waves share are IHPS baseline EAs, each naming the same EA:
+# those four boundaries are `stable`, and only 2004-05 -> 2010-11 (IHS2 vs
+# IHS3, both bare) is still `redefined`.  Two things `v` does not do: a
+# mover keeps the baseline `v` (not "current EA"), and one panel household
+# changes `v` at 2019-20 (that record's note).
 #
 # Linked households below are the same walked `i` in both waves
 # (`_/panel_ids.json` / `updated_ids.json`); distances are between the served
@@ -45,13 +58,24 @@
 # clusters printed "1 0 %" in the extracted text).  2004-05 and 2024-25 serve
 # no coordinates.
 #
-# SERVED STRATA (GH #1577): no wave is recorded.  2010-11 to 2024-25 serve
-# the recorded district (`hh_a01` / `district`) through the `district` table,
-# which sampling.py leaves unrecorded until that case is ruled on; 2004-05
-# serves the cover's own `strata`, but relabelled through the same `district`
-# table (3 of its 30 labels lose ", non-city"), not declared bare.  The
-# question is in the #1577 report and CONTENTS.org.  Absence of
-# `served_strata` is "unrecorded".
+# SERVED STRATA (GH #1577; ruling @ligon 2026-12-11, "serve correct panel
+# stratum"): IHPS panel households are served the IHPS design stratum, the
+# panel cover's own six-class region x urban/rural variable as its value
+# labels decode it; cross-section rows keep the recorded district.  Only
+# 2013-14, which is all panel, is recorded (`native-label`).  The other
+# waves stay unrecorded, and absence of `served_strata` is "unrecorded":
+#   * 2004-05 serves the cover's own `strata`, relabelled through the
+#     `district` table (3 of its 30 labels lose ", non-city"), not bare;
+#   * 2010-11 serves the recorded district (`hh_a01`) through that table, a
+#     recorded district that sampling.py leaves unrecorded until that case
+#     is ruled on;
+#   * 2016-17 and 2019-20 serve the recorded district on both halves: their
+#     IHPS covers ship no stratum variable, and carrying 2013-14's forward by
+#     EA would be a derivation nobody has ruled on (CONTENTS.org, 2026-12-11);
+#   * 2024-25 is mixed: the 1,948 retained IHPS households get the Panel
+#     cover's own six-class `strata` ('North_Urban' ..., not 2013-14's
+#     'North - Urban' spelling), IHS6 households, the 815 refreshment
+#     interviews included, the IHS6 district.  One tag cannot describe it.
 
 Sampling:
 
@@ -70,13 +94,29 @@ Sampling:
         2016 BID p. 4, footnote 1).  2004-05 serves no coordinates, so the
         3 ids could not be checked on the ground; confidence is therefore
         medium.  Agrees with CONTENTS.org: "A cross-wave join on =v= is
-        meaningful from 2010-11 onward and not before."
+        meaningful from 2010-11 onward and not before."  Re-measured
+        2026-12-11 after GH #1136: unchanged, since both sides stay bare.  It
+        is now the only Malawi boundary that warns; 2004-05 shares no id with
+        any wave after 2010-11 (it shared 1 with IHS4 before the relabel).
       source_type: derived-from-data
       confidence: medium
       source_file: null
-      locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head); frames: 2004-05/Documentation/ddi-documentation-english_microdata-2307.pdf (1998 census EAs, 564 EAs x 20 households) and 2010-11/Documentation/ddi-documentation-english_microdata-1003.pdf (2008 PHC); 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf p. 4 fn 1; CONTENTS.org, "Cluster (PSU)"'
+      locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel; frames: 2004-05/Documentation/ddi-documentation-english_microdata-2307.pdf (1998 census EAs, 564 EAs x 20 households) and 2010-11/Documentation/ddi-documentation-english_microdata-1003.pdf (2008 PHC); 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf p. 4 fn 1; CONTENTS.org, "Cluster (PSU)"'
 
   '2013-14':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (HH_MOD_A_FILT_13.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: 'read 2026-12-11 from 2013-14/Data/HH_MOD_A_FILT_13.dta via get_dataframe (base 9eccf3c16): `stratum`, int8 codes with six value labels, all six occupied over 4,000 households, constant within all 204 EAs, its urban/rural half equal to `baseline_rural` in every EA; served by 2013-14/_/data_info.yml `sample.myvars.strata: stratum` (GH #1577); IHPS design strata region x urban/rural: 2024-25/Documentation/ihps_bid.pdf Table 3.1'
+      note: |-
+        The IHPS design stratum, served as the file labels it: 'North -
+        Urban', 'North - Rural', 'Center - Urban', 'Center - Rural',
+        'South - Urban', 'South - Rural'.  Malawi has no `strata` table, so
+        nothing folds the spelling.  Until 2026-12-11 this wave served the
+        recorded `district` through the `district` table instead (31
+        labels, each spanning more than one `stratum` value).
     panel:
       household_continuity: panel
       cluster_id_continuity: stable
@@ -90,85 +130,85 @@ Sampling:
         baseline EA for movers too (IHPS 2016 BID pp. 28-29), so a household
         that moved EA keeps its old `v`: movers are UNOBSERVABLE by this
         measurement, and `v` here means "baseline EA", not "current EA".
+        Re-measured 2026-12-11 after GH #1136: unchanged (both sides bare).
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), linkage via _/panel_ids.json; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 5, 28-29'
+      locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 5, 28-29'
 
   '2016-17':
     panel:
       household_continuity: rotating-panel
-      cluster_id_continuity: redefined
+      cluster_id_continuity: stable
       cluster_id_note: |-
-        IHPS panel EAs keep their baseline `v`, but the IHS4 cross-section
-        pooled into this wave numbers its EAs with its own serials, and one of
-        its ids is also a 2013-14 IHPS EA.  Measured: 1,908 of 1,908 linked households keep `v`, in 102 EAs
-        whose served coordinates are identical to 2013-14's.  The 103rd shared
-        id, 10404186, is one of the 102 IHPS EAs dropped in 2016 (2013-14)
-        and an IHS4 EA of 16 non-panel households (2016-17), 17.5 km apart.
-        The judgement that settles the value is the span rule: this record is
-        the only one that can warn on a frame running from 2010-11 to
-        2016-17, and there 6 non-panel ids collide (IHS3 against IHS4,
-        3.2-29.9 km apart, 4 of 6 more than 10 km, 2 more than 20 km), which
-        two displacements of one rural point rarely or never explain.  IHS4's
-        ids are a serial 100-878 in geographic order, IHS3's a serial 1-768,
-        so a shared id is a coincidence within one TA.  `stable` would make
-        Site C silent on every frame that ends at 2016-17.  `rotating-panel`:
-        the IHPS keeps the households of 102 of the 204 EAs and IHS4 adds an
+        IHS4's EAs are served `cs-17-<ea_id>` (GH #1136), so the ids 2016-17
+        shares with any earlier wave are the 102 IHPS long-term panel EAs,
+        each the IHS3 baseline `ea_id`.  Measured: 1,908 of 1,908 linked
+        households keep `v`; all 102 shared ids carry linked households, and
+        their served coordinates are identical to 2013-14's and 2010-11's
+        (102 of 102).  Span: against 2010-11 the same 102 ids and no other;
+        against 2004-05 none.  Before the relabel the raw ids collided: IHS4
+        serials matched 6 IHS3 ids (3.2-29.9 km apart, one of them 10404186,
+        an IHPS EA dropped in 2016), 1 IHS2 id, and the IHPS EA 30305580,
+        which IHS4 used for an EA of its own (two EAs served as one cluster
+        until the relabel; CONTENTS.org, 2026-12-11).  A mover keeps its
+        baseline `v` (IHPS 2016 BID pp. 28-29).  `rotating-panel`: the IHPS
+        keeps the households of 102 of the 204 EAs and IHS4 adds an
         independent cross-section (12,480 households designed, IHPS 2016 BID
-        pp. 4-5; 12,447 served).  CONTENTS.org reads these shared ids as EAs IHS4 "draws ...
-        again"; see its 2026-12-09 entry for why this record does not.
+        pp. 4-5; 12,447 served).
       source_type: derived-from-data
-      confidence: medium
+      confidence: high
       source_file: null
-      locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), linkage via _/panel_ids.json, great-circle distance between served coordinates; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 4-5; frame: 2016-17/Documentation/ddi-documentation-english_microdata-2936.pdf (2008 PHC); CONTENTS.org, "Sampling universe, exclusions and sub-samples" (the 17.5 km EA and the 5 + 2 shared IHS3 ids)'
+      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 4-5, 28-29; CONTENTS.org, "2026-12-11 -- v follows i"'
 
   '2019-20':
     panel:
       household_continuity: rotating-panel
-      cluster_id_continuity: redefined
+      cluster_id_continuity: stable
       cluster_id_note: |-
-        IHPS panel EAs keep their baseline `v`, but 39 ids are shared by the
-        IHS4 and IHS5 cross-sections, two independent draws whose EA ids end in
-        wave-specific serials, so each names two unrelated EAs.  IHS5 is drawn from the 2018 census frame, and "the last three digits
-        of IHS5 ea_id have been replaced with a randomly generated three digit
-        code" (IHS5 BID p. 34, fn 6); served, they run 100-816 in geographic
-        order, as IHS4's run 100-878.  The 39 all fall in one northern range
-        (10101100-10401174, Chitipa to Rumphi; not contiguous), where the two
-        serials happen to align.  Of the 37 with coordinates on both sides (2 IHS5
-        EAs record 0, 0, served as missing since GH #1943), the median distance is 7.9 km, 16 of 32
-        rural pairs are more than 10 km apart and 2 more than 20 km, and 1
-        of 5 urban pairs more than 4 km.  Panel side: 2,371 of 2,372 linked
-        households keep `v`, in 102 EAs with coordinates identical to
-        2016-17's; the one that does not (312011040112) moves from IHPS EA
-        31201104 to IHPS EA 31441389.  IHS3 and IHS5 also share 2 non-panel
-        ids (8.1 and 12.1 km apart).  `rotating-panel`: the IHPS keeps the
-        same 102 EAs and IHS5 replaces IHS4 as the cross-section.
+        IHS5's EAs are served `cs-19-<ea_id>` (GH #1136), so the ids 2019-20
+        shares with any earlier wave are the 102 IHPS long-term panel EAs.
+        Measured: 2,371 of 2,372 linked households keep `v`, in 102 EAs whose
+        served coordinates are identical to 2016-17's (102 of 102); against
+        2013-14 and 2010-11 the same 102 ids and no other.  The one that does
+        not keep `v`, 312011040112, is served in IHPS EA 31201104 in 2016-17
+        and 31441389 in 2019-20, against the baseline-EA rule: one household
+        moving between two existing ids, not a renumbering.  Before the
+        relabel the raw ids collided: 39 IHS4/IHS5 ids in one northern range
+        (10101100-10401174), each naming two unrelated EAs (16 of 32 rural
+        pairs more than 10 km apart), and 2 IHS3/IHS5 (8.1 and 12.1 km).  IHS5
+        is drawn from the 2018 census frame, and "the last three digits of
+        IHS5 ea_id have been replaced with a randomly generated three digit
+        code" (IHS5 BID p. 34, fn 6).  A mover keeps its baseline `v`.
+        `rotating-panel`: the IHPS keeps the same 102 EAs and IHS5 replaces
+        IHS4 as the cross-section.
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), linkage via _/panel_ids.json, great-circle distance between served coordinates; 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; zero coordinates: 144 rows (9 EAs) of 2019-20/Data/Cross_Sectional/householdgeovariables_ihs5.dta read via get_dataframe'
+      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35'
 
   '2024-25':
     panel:
       household_continuity: rotating-panel
-      cluster_id_continuity: redefined
+      cluster_id_continuity: stable
       cluster_id_note: |-
-        IHPS panel EAs keep their baseline `v`, but 51 ids are shared by the
-        IHS5 and IHS6 cross-sections, two independent draws whose EA ids end in
-        wave-specific serials, so each names two unrelated EAs.  Served, IHS6's
-        last three digits run 100-913 in geographic order (794 distinct over
-        806 EAs), and the 51 fall in the same northern range as at the
-        2019-20 boundary (10101100-10401174).  2024-25 serves no coordinates, so
-        the 51 could not be checked on the ground; confidence is therefore
-        medium.  Panel side: 1,338 of 1,338 linked households keep `v`, in the
-        51 retained EAs.  `rotating-panel`: the IHPS retired 51 of its 102 EAs
+        IHS6's EAs are served `cs-24-<ea_id>` (GH #1136), so the ids 2024-25
+        shares with any earlier wave are the 51 IHPS EAs the panel retained.
+        Measured: 1,338 of 1,338 linked households keep `v`, in those 51 EAs;
+        against 2016-17, 2013-14 and 2010-11 the same 51 ids and no other.
+        2024-25 serves no coordinates, so the 51 could not be checked on the
+        ground; confidence is therefore medium.  Before the relabel the raw
+        ids collided: 51 IHS5/IHS6 (the 2019-20 northern range), 195
+        IHS4/IHS6 and 2 IHS3/IHS6.  The 815 refreshment households are served
+        once, on their IHS6 rows, so their `v` is `cs-24-<IHS6 ea_id>` (51
+        EAs).  They become IHPS panel households, so the next IHPS round must
+        serve those 51 EAs under the same `cs-24-` labels for its boundary to
+        be `stable`.  `rotating-panel`: the IHPS retired 51 of its 102 EAs
         and replaced them with 51 EAs subsampled from IHS6's second quarter;
         1,948 retained and 815 refreshment households (IHPS 2024 BID
-        pp. 12-15).  The refreshment households are served once, on their
-        IHS6 rows, so their `v` is IHS6's.  IHS6 replaces IHS5 as the
-        cross-section, drawn from the 2018 census frame (IHPS 2024 BID p. 14).
+        pp. 12-15).  IHS6 replaces IHS5 as the cross-section, drawn from the
+        2018 census frame (IHPS 2024 BID p. 14).
       source_type: derived-from-data
       confidence: medium
       source_file: null
-      locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head), linkage via _/panel_ids.json; 2024-25/Documentation/ihps_bid.pdf pp. 12-15 (sections 3.1, 3.1.1, 3.1.2, Table 3.2)'
+      locator: 'measured 2026-12-11 through Country("Malawi").sample() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json; 2024-25/Documentation/ihps_bid.pdf pp. 12-15 (sections 3.1, 3.1.1, 3.1.2, Table 3.2)'

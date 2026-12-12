@@ -672,12 +672,17 @@ def _finish_crop_production(df, t):
     no_sold_answer = (df['Quantity_sold_kg'].eq(0).fillna(False).astype(bool)
                       & df['Quantity_sold'].gt(0).fillna(False).astype(bool))
     df['Quantity_sold_kg'] = df['Quantity_sold_kg'].mask(no_sold_answer)
-    # harvest_month: only 2014-15 records it; NaN elsewhere (still carried
-    # because >=1 wave has it).  planting_month / perennial are omitted from
-    # the schema entirely — no Niger wave records them.
-    if 'harvest_month' not in df.columns:
-        df['harvest_month'] = pd.NA
-    df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Float64')
+    # harvest_start_month: only 2014-15 records it (AS02EQ06A, the month the
+    # harvest STARTED); NaN elsewhere.  harvest_month is NaN in every wave: that
+    # start month was served there until GH #1045 ruling R6 (@ligon 2026-12-11),
+    # and no wave's harvest END month (2014-15 AS02EQ06B) is read.  Both are
+    # Float64 here; the canonical text carrier applies at the API (GH #1535).
+    # planting_month / perennial are omitted from the schema entirely — no Niger
+    # harvest module records them.
+    for col in ('harvest_start_month', 'harvest_month'):
+        if col not in df.columns:
+            df[col] = pd.NA
+        df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
     if 'intercropped' not in df.columns:
         df['intercropped'] = pd.NA
     df['intercropped'] = df['intercropped'].astype('boolean')
@@ -726,7 +731,8 @@ def _finish_crop_production(df, t):
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs',
             'Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold',
             'Unit_sold', 'Condition_sold',
-            'harvest_month', 'intercropped', 'condition_native', 'condition_sold_native']
+            'harvest_start_month', 'harvest_month', 'intercropped', 'condition_native',
+            'condition_sold_native']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs'])
     return df
@@ -752,7 +758,8 @@ def is_crop_sale(frame):
 
 
 def _ecvma2_harvest_start_month(values):
-    """AS02EQ06A is a civil month code; 0 means no harvest or not yet begun."""
+    """AS02EQ06A, the month the harvest began, is a civil month code; 0 means no
+    harvest or not yet begun.  Served as ``harvest_start_month`` (GH #1045, R6)."""
     month = pd.to_numeric(values, errors='coerce')
     return month.where(month.isin(range(1, 13)))
 
@@ -760,7 +767,8 @@ def _ecvma2_harvest_start_month(values):
 def served_harvest_lines(df):
     """True on a harvest line a crop-level sale can sit on: one that will be SERVED.
 
-    A line with no quantity, month, stand or native state is all-NA on its columns, so
+    A line with no quantity, month (harvest start or end), stand or native state is
+    all-NA on its columns, so
     ``_finalize_result``'s ``dropna(how='all')`` removes it at the API unless a sale
     keeps it.  So it does not count as a line of its crop, and does not take the sale,
     where the crop has a line that does serve.  A crop with no such line keeps all of
@@ -768,7 +776,8 @@ def served_harvest_lines(df):
     mean a Farm-level row.  (GH #1457: 19 sales in 2014-15; none in 2021-22, whose
     lines carry ``intercropped``.)
     """
-    columns = [c for c in ('Quantity', 'harvest_month', 'intercropped', 'condition_native')
+    columns = [c for c in ('Quantity', 'harvest_start_month', 'harvest_month', 'intercropped',
+                           'condition_native')
                if c in df.columns]
     content = df[columns].notna().any(axis=1)
     keys = ['i', 'crop']
@@ -843,8 +852,8 @@ def inputs_hh_crop_sale_single_row(wave):
     # The same count as the wave script's: the served lines.
     lines = lines.assign(
         Quantity=_na_exact(lines[spec['harvest_qty']], spec.get('qty_codes', ())),
-        harvest_month=(_ecvma2_harvest_start_month(lines[spec['harvest_month']])
-                       if spec.get('harvest_month') else pd.NA),
+        harvest_start_month=(_ecvma2_harvest_start_month(lines[spec['harvest_start_month']])
+                             if spec.get('harvest_start_month') else pd.NA),
         intercropped=(pd.to_numeric(lines[spec['harvest_stand']], errors='coerce').where(
             lambda v: v.isin([1, 2])) if spec.get('harvest_stand') else pd.NA))
     lines = lines[served_harvest_lines(lines)]
@@ -867,7 +876,7 @@ _HH_SALE_SOURCE = {
     '2014-15': dict(harvest='NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta',
                     sale='NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta',
                     harvest_crop='CULTURE', sale_crop='AS02EQ110B',
-                    harvest_qty='AS02EQ07A', harvest_month='AS02EQ06A',
+                    harvest_qty='AS02EQ07A', harvest_start_month='AS02EQ06A',
                     hh=['GRAPPE', 'MENAGE', 'EXTENSION'],
                     qty='AS02EQ12A', value='AS02EQ13', qty_codes=(9999,), value_codes=(9999999,),
                     raw=['AS02EQ110B', 'AS02EQ12A', 'AS02EQ12B', 'AS02EQ12C', 'AS02EQ13']),

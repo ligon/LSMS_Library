@@ -166,7 +166,9 @@ class TestOracle:
         assert not farm.duplicated(["h", "c"]).any()
 
     def test_a_section_12_farm_level_row_carries_the_window_key(self, served, wave):
-        g = served[(served.t == wave) & served.production_obs.str.startswith("reported:s12:")]
+        # GH #1570: a W1 §12 Q3 harvest row names its §12 record too, on its field.
+        g = served[(served.t == wave) & (served.plot_id == FARM)
+                   & served.production_obs.str.startswith("reported:s12:")]
         assert g.Derivation.astype("string").str.contains(S12, regex=False).all()
 
     def test_every_keyed_row_holds_a_sale(self, served, wave):

@@ -42,8 +42,9 @@ shocks:
         # GH #1917: one row per experienced shock; see 2010-11/_/data_info.yml.
         # 2,321 '1. YES' rows, every one with a coping answer; the 2 rows
         # answered '2. NO' yet ranked and followed up stay, Experienced False.
-        # The year grid s15aq3a..c (2014..2016) is 'X' / '' and multi-valued:
-        # membership evidence only (no Year in W3).  The *_os text is non-null
+        # The year grid s15aq3a..c (2014..2016) is 'X' / '' and multi-valued,
+        # so no Year: the rule serves it as Years, the flagged years
+        # comma-joined (ruling 2026-12-11, item 2).  The *_os text is non-null
         # on every row; only a non-blank string counts as an answer.
         Experienced: s15aq1
         Rank: s15aq4

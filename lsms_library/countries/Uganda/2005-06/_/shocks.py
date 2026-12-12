@@ -17,11 +17,18 @@ served = _leaf.load_callable(_rule, "served")
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
 # GH #1917, THE RULE: a row is a shock the household reported (Q3 h16q3 Yes), or
-# a row with any recorded follow-up -- year (Q5 h16q5), duration (Q6 h16q6) or
-# coping (Q7 h16q7a-c) -- whatever Q3 says.  No month is asked, and no cover is
-# read, so there is no stock path to append to.
+# a row with any recorded follow-up, whatever Q3 says.  Q3 routes "2= No (>> NEXT
+# ROW)" (household questionnaire, PDF p. 25, printed p. 24), so every column
+# 4-9 is asked only of a Yes.  Served: year (Q5 h16q5), duration (Q6 h16q6),
+# coping (Q7 h16q7a-c).  Read only as evidence, never served (ruling
+# 2026-12-11, item 4): the episode count (Q4 h16q4), the coping the household
+# expects if the shock recurs (Q8 h16q8a-c) and its expected difficulty (Q9
+# h16q9).  No month is asked, and no cover is read, so there is no stock path
+# to append to.
+FOLLOWUPS = ['h16q4', 'h16q5', 'h16q6', 'h16q7a', 'h16q7b', 'h16q7c',
+             'h16q8a', 'h16q8b', 'h16q8c', 'h16q9']
 df['Experienced'] = occurrence(df['h16q3'], '2005-06')
-df = df[served(df, ['h16q5', 'h16q6', 'h16q7a', 'h16q7b', 'h16q7c'])]
+df = df[served(df, FOLLOWUPS)]
 
 #rename shock labels to match those of other years 
 s = {'drought': 'Drought',

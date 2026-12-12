@@ -101,7 +101,10 @@ def child(mode, label):
     assert served.index.get_level_values('t').unique().tolist() == [WAVE]
     assert served.index.get_level_values('plot_id').unique().tolist() == ['1_1']
     # Same actual Sample join, including distinct owner EAs in the two components.
-    assert served.reset_index().set_index('i').v.to_dict() == {XS: '10101016', PANEL: '10101017'}
+    # GH #1136 (2026-12-11): `v` follows `i`, so the cross-section household's
+    # EA carries its `cs-17-` prefix; the IHPS EA stays bare.
+    assert served.reset_index().set_index('i').v.to_dict() == {XS: 'cs-17-10101016',
+                                                                PANEL: '10101017'}
     assert str(served.Irrigated.dtype) == 'boolean'
     assert served[['Tenure', 'TenureSystem', 'PlotOwned']].isna().to_numpy().all()
     assert select_i(served, XS).Area == pytest.approx(0.809372)

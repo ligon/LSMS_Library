@@ -56,9 +56,10 @@ Data Scheme:
     # script-only until #875 and so never reached the API.
     AffectedFoodStock: bool
     # hh_s8q05, "how many times in the last 12 months".  W1-W3 ONLY: the W4/W5
-    # instrument has no occurrence COUNT (sect9_hh_w4/w5 ship s9q01..s9q04_3
-    # and nothing else in that battery; s9q01 is the Yes/No screen, served as
-    # Experienced since GH #1917).
+    # instrument has no occurrence COUNT (sect9_hh_w4/w5 ship s9q01..s9q04_3,
+    # the "other consequence" write-in s9q04_os and the shock write-in
+    # shock_type_os, and nothing else in that battery; s9q01 is the Yes/No
+    # screen, served as Experienced since GH #1917).
     #
     # DECLARED REQUIRED ON PURPOSE.  `optional: true` is COUNTRY-grain while
     # this absence is WAVE-grain, and CLAUDE.md's null-read-audit section
@@ -225,6 +226,20 @@ Data Scheme:
     # household can hold two holders who sold one crop): GH #1457, option (d) of #843.
     # EXCLUDE plot_id == 'Farm-level' for plot-grain work; KEEP it for household or
     # crop totals.
+    #
+    # W1 only (GH #1570, ruling @ligon 2026-10-23 on PR #1257): a §12 line on
+    # exactly one §4 field, with no §9 line of its (holder, crop), that records
+    # Q3, has a row of its own on that field: Quantity = §12 Q3 (kg, past 12
+    # months), u = Kg, production_obs = 'reported:s12:<holder>:<crop code>',
+    # Derivation = Ethiopia::crop_production::sect12-q3-harvest (a 12-month window
+    # beside §9's season rows).  Its sale (ruling @ligon 2026-12-11, R31(iv)): a
+    # non-sale line's is §12 Q6-Q8 read as on a §9 row §12 fills (a recorded
+    # Q6 = No is 0 sold); a sale's Farm-level row is removed and its sale cells
+    # move onto this row, so no sale is on two rows.  Both carry sect12-sale-period
+    # too, except 21 non-sale lines that fill no sale (Q6 blank 17; Q6 = Yes with
+    # Q7 and Q8 blank 4), which carry sect12-q3-harvest alone.  Every other §12
+    # line is held and counted (ethiopia._sect12_harvest_lines;
+    # Ethiopia/_/CONTENTS.org).
     index: (t, i, plot_id, j, u, production_obs)
     Quantity: float
     Quantity_sold: float

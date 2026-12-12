@@ -405,6 +405,11 @@ if wave == '2024-25':
     # D50 day columns. Its only top-level change to malawi.py; no seed or
     # carrier definition moves.
     changed|={'_plot_labor_block'}
+    # GH #1136 (ruling 2026-12-11, "v follows i"): ``_price_block`` gains the
+    # keyword ``v_prefix=''`` and ``_CK_PRICE_SOURCES`` passes ``cs-19-`` for
+    # 2019-20's IHS5 com_ck half, so its EAs match sample().v.  Community
+    # prices only; no seed or carrier definition moves.
+    changed|={'_price_block','_CK_PRICE_SOURCES'}
     added_imports={'functools'}
     def named(n,names):
         return getattr(n,'name',None) in names or isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id in names for t in n.targets)

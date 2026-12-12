@@ -11,7 +11,10 @@ Faso, 5,072 in Mali (GH #1556 / #1917 audits).
 The rule (ruling 2026-12-10, A2 (a) and A3; ``{C}/_/{c}_shocks.py``): a row is
 served when the occurrence answer is Yes, or when any follow-up asked only of
 experienced shocks is recorded (rank, date, effects, coping), whatever the
-answer says.  ``Experienced`` is the answer as recorded; ``Rank`` the severity
+answer says, and whether or not the table serves it (ruling 2026-12-11, item
+4): the EHCVM cheptel and "Autre stratégie" write-in, read as ``_fu_*``
+evidence; a coping grid answered with nothing chosen; a recorded "not ranked"
+or "Ne sait pas".  ``Experienced`` is the answer as recorded; ``Rank`` the severity
 rank where asked; ``Year`` / ``Month`` the reported calendar year and month of
 the shock where asked (2021-22).  No day, no imputation.
 
@@ -79,6 +82,24 @@ ROWS = [(1, 'Sécheresse', 'yes', 1, True),
         (4, 'Vol', 'no', 'not', False)]
 SERVED = {(1, 'Sécheresse'): True, (1, 'Inondation'): True, (2, 'Vol'): False,
           (3, 'Sécheresse'): pd.NA, (3, 'Inondation'): True}
+
+
+def _not_is_recorded(country, wave):
+    """Whether the wave records 'not' (a "not ranked" or "Ne sait pas" answer)."""
+    timing = WAVES[country, wave][1]
+    if isinstance(timing, tuple):
+        return timing[3] is not None
+    return timing == 'month-year-capitalised'
+
+
+def _served(country, wave):
+    """SERVED, plus 'd/Vol' (answered No, then "not ranked" or "Ne sait pas")
+    where the wave records that answer: it is a follow-up (ruling 2026-12-11,
+    item 4)."""
+    served = dict(SERVED)
+    if _not_is_recorded(country, wave):
+        served[4, 'Vol'] = False
+    return served
 #: The date each timing stands for in the 2021-22 waves: (year, month).
 DATES = {1: (2021, 8), 2: (2020, 1), 3: (2019, 12)}
 
@@ -170,15 +191,17 @@ def _by_row(public):
 def test_every_reported_shock_is_a_row(wave_build, country, wave):
     built, public = wave_build(country, wave, _raw(country, wave))
     rows = _by_row(public)
-    assert set(rows) == set(SERVED), sorted(rows)
+    served = _served(country, wave)
+    assert set(rows) == set(served), sorted(rows)
     assert public.index.is_unique
-    for key, answer in SERVED.items():
+    for key, answer in served.items():
         got = rows[key]['Experienced']
         assert (pd.isna(got) if answer is pd.NA else got == answer), (key, got)
     assert public['Experienced'].dtype == 'boolean'
     for col in ('Rank', 'Year', 'Month'):
         assert public[col].dtype == 'Int64', col
-    assert not [c for c in public.columns if c.startswith('Cope') or c == 'ShockDate']
+    assert not [c for c in public.columns if c.startswith(('Cope', '_fu_')) or c == 'ShockDate']
+    assert not [c for c in built.columns if c.startswith('_fu_')]
 
     # The followed-up rows keep their effects; the others carry none.
     followed = {(1, 'Sécheresse'), (2, 'Vol')}
@@ -206,9 +229,10 @@ def test_unserved_rows_carry_nothing_new(wave_build, country, wave):
     """The rule leaves its columns NA on a row it does not serve, so the all-null
     drop removes exactly the rows it removed before (GH #1917: only new rows)."""
     built, _ = wave_build(country, wave, _raw(country, wave))
+    served = _served(country, wave)
     keys = [(int(str(i)[-1]), s) for _, i, s in built.reorder_levels(INDEX).index]
-    unserved = built[[k not in SERVED for k in keys]]
-    assert len(unserved) == len(ROWS) - len(SERVED)
+    unserved = built[[k not in served for k in keys]]
+    assert len(unserved) == len(ROWS) - len(served)
     assert unserved.isna().all().all()
 
 
@@ -222,6 +246,86 @@ def test_an_unknown_occurrence_label_is_refused_through_the_wave(wave_build, cou
     with pytest.raises(Exception, match='unrecognised occurrence') as refused:
         wave_build(country, wave, raw)
     assert type(refused.value).__name__ == 'ShockMembershipError'
+
+
+# --------------------------------------------------------------- unserved follow-ups
+
+#: Answers to follow-ups the table does not serve (ruling 2026-12-11, item 4),
+#: by the myvar a wave block reads them into; 'grid' is a coping grid answered
+#: with nothing chosen (0 in 2018-19 and Burkina 2021-22, "Non" in Niger and
+#: Mali 2021-22, as the releases record it).
+EVIDENCE = {
+    ('Niger', '2018-19'): ('_fu_livestock', 'grid'),
+    ('Niger', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
+    ('Burkina_Faso', '2018-19'): ('grid',),
+    ('Burkina_Faso', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
+    ('Mali', '2018-19'): ('grid',),
+    ('Mali', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
+}
+#: The ROWS position of 'a/Incendie' (answered No, nothing else) and of
+#: 'b/Maladie' (unanswered, nothing else).
+NO_ROW, UNANSWERED_ROW = 2, 4
+
+
+def _with_evidence(country, wave, kind, row):
+    raw = _raw(country, wave)
+    myvars = load_yaml(ROOT / country / wave / '_' / 'data_info.yml')['shocks']['myvars']
+    if kind == 'grid':
+        empty = 'Non' if wave == '2021-22' and country != 'Burkina_Faso' else 0.0
+        for name, entry in myvars.items():
+            if name.startswith('Cope'):
+                raw.loc[row, _source(entry)] = empty
+    else:
+        raw.loc[row, _source(myvars[kind])] = ('Diminué' if kind == '_fu_livestock'
+                                               else 'vente de bétail')
+    return raw
+
+
+@pytest.mark.parametrize('country,wave,kind', [(c, w, k) for (c, w), ks in EVIDENCE.items()
+                                               for k in ks], ids=str)
+def test_an_unserved_follow_up_makes_a_row(wave_build, country, wave, kind):
+    built, public = wave_build(country, wave, _with_evidence(country, wave, kind, NO_ROW))
+    rows = _by_row(public)
+    assert set(rows) == set(_served(country, wave)) | {(1, 'Incendie')}, sorted(rows)
+    assert rows[1, 'Incendie']['Experienced'] == False  # noqa: E712  (No, followed up)
+    assert not [c for c in (*built.columns, *public.columns) if str(c).startswith('_fu_')]
+    others = rows[1, 'Incendie'].drop('Experienced')
+    assert others.isna().all(), others[others.notna()]
+
+
+@pytest.mark.parametrize('country', ['Niger', 'Burkina_Faso', 'Mali'])
+def test_a_blank_write_in_is_not_an_answer(wave_build, country):
+    """The 2021-22 releases hold '' in s14bq05_autre on every row with no write-in."""
+    raw = _raw(country, '2021-22')
+    myvars = load_yaml(ROOT / country / '2021-22' / '_' / 'data_info.yml')['shocks']['myvars']
+    raw[_source(myvars['_fu_coping_other'])] = ['  ' if k == NO_ROW else '' for k in range(len(ROWS))]
+    _, public = wave_build(country, '2021-22', raw)
+    assert set(_by_row(public)) == set(_served(country, '2021-22'))
+
+
+@pytest.mark.parametrize('country,wave', [('Niger', '2018-19'), ('Mali', '2021-22')], ids=str)
+def test_an_unanswered_row_with_only_an_unserved_follow_up_is_refused(wave_build, country, wave):
+    """Served, it would be NA in every column, and the all-null drop would delete it."""
+    raw = _with_evidence(country, wave, '_fu_livestock', UNANSWERED_ROW)
+    with pytest.raises(Exception, match='every column would be NA') as refused:
+        wave_build(country, wave, raw)
+    assert type(refused.value).__name__ == 'ShockMembershipError'
+
+
+@pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali'])
+def test_vague_2_cheptel_alone_is_refused_not_dropped(wave_build, country):
+    """2018-19 vague 2's s14q04d (the cheptel) is not served and not read as
+    evidence: the layout guard refuses a vague-2 row carrying it without
+    s14q04f, so it is never a row's only follow-up."""
+    raw = _raw(country, '2018-19')
+    myvars = load_yaml(ROOT / country / '2018-19' / '_' / 'data_info.yml')['shocks']['myvars']
+    followed = np.array([f for *_, f in ROWS])
+    raw[_source(myvars['vague'])] = 2
+    raw[_source(myvars['PurchasesVague2'])] = np.where(followed, 'Diminué', None)
+    raw.loc[NO_ROW, _source(myvars['AffectedFoodStock'])] = 'Diminué'
+    with pytest.raises(Exception, match='1 blank in vague 2') as refused:
+        wave_build(country, '2018-19', raw)
+    assert type(refused.value).__name__ == 'ShockLayoutError'
 
 
 # --------------------------------------------------------------- the rule itself
@@ -314,16 +418,49 @@ def test_dates(rule):
     if country == 'Burkina_Faso':
         dk = fn(_frame(Experienced=['Oui'], Month=['Ne sait pas'], Year=[9999.0]))
         assert dk[['Year', 'Month']].isna().all().all() and bool(dk['Experienced'].iloc[0])
+        # A "Ne sait pas" is still an answer to a question asked only of an
+        # experienced shock (ruling 2026-12-11, item 4).
+        dk = fn(_frame(Experienced=['Oui', 'Non'], Month=[None, 'Ne sait pas'], Year=[2021.0, 9999.0]))
+        assert dk['Experienced'].tolist() == [True, False]
+        assert dk[['Year', 'Month']].iloc[1].isna().all()
 
 
-def test_not_ranked_is_rank_na_and_not_a_follow_up(rule):
-    fn, _, country = rule
+def test_not_ranked_is_rank_na_but_a_follow_up(rule):
+    """A recorded "not ranked" answers a question asked only of experienced
+    shocks (ruling 2026-12-11, item 4), so a No row carrying it is a row."""
+    fn, error, country = rule
     if country == 'Burkina_Faso':
         pytest.skip('no Burkina Faso wave records a "not ranked" answer')
     label = {'Niger': 'Pas parmi les trois', 'Mali': 'Non classé'}[country]
-    out = fn(_frame(Experienced=['Oui', 'Non'], Rank=[label, label]))
+    out = fn(_frame(Experienced=['Oui', 'Non', 'Non'], Rank=[label, label, None]))
     assert pd.isna(out['Rank']).all()
-    assert out['Experienced'].tolist() == [True, pd.NA]  # the No row is not served
+    assert out['Experienced'].tolist() == [True, False, pd.NA]  # the last is not served
+    with pytest.raises(error, match='every column would be NA'):
+        fn(_frame(Experienced=['Oui', None], Rank=[None, label]))
+
+
+def test_unserved_follow_ups_are_evidence_and_dropped(rule):
+    fn, error, _ = rule
+    out = fn(_frame(Experienced=['Oui', 'Non', 'Non', 'Non'],
+                    _fu_livestock=[None, 'Diminué', None, None],
+                    _fu_coping_other=[None, None, '  ', 'vente de bétail']))
+    assert out['Experienced'].tolist() == [True, False, pd.NA, False]
+    assert not [c for c in out.columns if c.startswith('_fu_')]
+    assert out.iloc[2].isna().all()
+    with pytest.raises(error, match='every column would be NA'):
+        fn(_frame(Experienced=['Oui', None], _fu_livestock=[None, 'Diminué']))
+
+
+def test_the_grid_mark_is_true_or_na(rule):
+    _, error, country = rule
+    mark = load_callable(RULES[country], 'mark_coping_grid')
+    out = mark(_frame(Experienced=['Oui', 'Non', 'Non', 'Oui'], Cope1=[1.0, 0.0, None, ' '],
+                      Cope2=['Non', None, None, None], HowCoped0=[None] * 4))
+    assert out['_fu_coping_grid'].dtype == 'boolean'
+    assert out['_fu_coping_grid'].tolist() == [True, True, pd.NA, pd.NA]
+    assert {'Cope1', 'Cope2'} <= set(out.columns)  # the hook still needs the grid
+    with pytest.raises(error, match='coping grid'):
+        mark(_frame(Experienced=['Oui']))
 
 
 # --------------------------------------------------------------- the released files
@@ -341,27 +478,40 @@ SOURCE = {
     ('Niger', '2011-12'): ('NER_2011_ECVMA_v01_M_Stata8/ecvmachoc_p1_en.dta', 'ms11q01', 'ms11q02', 'ms11q03', r'ms11q0[45][a-e]'),
     ('Niger', '2014-15'): ('NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS10P1.dta', 'MS10Q01', 'MS10Q02', 'MS10Q03', r'MS10Q0[45][A-E]'),
     ('Niger', '2018-19'): ('s14_me_ner2018.dta', 's14q01', 's14q02', 's14q03', r's14q04[a-f]|s14q05__\d+'),
-    ('Niger', '2021-22'): ('s14b_me_ner2021.dta', 's14bq01', 's14bq02', None, r's14bq04[a-f]|s14bq05__\d+'),
+    ('Niger', '2021-22'): ('s14b_me_ner2021.dta', 's14bq01', 's14bq02', None,
+                         r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
     ('Burkina_Faso', '2014'): ('emc2014_p3_chocs_27022015.dta', 'CS0', 'CS1', 'CS2', r'CS[34][A-E]'),
     ('Burkina_Faso', '2018-19'): ('s14_me_bfa2018.dta', 's14q01', 's14q02', 's14q03', r's14q04[a-f]|s14q05__\d+'),
-    ('Burkina_Faso', '2021-22'): ('Panel/s14b_me_bfa2021.dta', 's14bq01', 's14bq02', None, r's14bq04[a-f]|s14bq05__\d+'),
+    ('Burkina_Faso', '2021-22'): ('Panel/s14b_me_bfa2021.dta', 's14bq01', 's14bq02', None,
+                         r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
     ('Mali', '2014-15'): ('EACICHOC_p2.dta', 's11q01', 's11q02', 's11q03', r's11q0[45][a-e]'),
     ('Mali', '2017-18'): ('eaci17_s05p2.dta', 'choc', 's5q02', 's5q03', r's5q0[45][a-e]'),
     ('Mali', '2018-19'): ('s14_me_mli2018.dta', 's14q01', 's14q02', 's14q03', r's14q04[a-f]|s14q05__\d+'),
-    ('Mali', '2021-22'): ('s14b_me_mli2021.dta', 's14bq01', 's14bq02', None, r's14bq04[a-f]|s14bq05__\d+'),
+    ('Mali', '2021-22'): ('s14b_me_mli2021.dta', 's14bq01', 's14bq02', None,
+                         r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
 }
 RANK_ORACLE = {'le plus sévère': 1, 'le sévère': 2, 'deuxième': 2, 'le deuxième': 2,
                'troisième': 3, 'le moins sévère des trois': 3}
 
 
+def _answered(frame):
+    """Rows holding any recorded answer: not NA, and not a blank string."""
+    return frame.astype(object).map(
+        lambda v: bool(v.strip()) if isinstance(v, str) else not pd.isna(v)).any(axis=1)
+
+
 def _oracle(country, wave):
+    """The served rows, the rows added by GH #1917, and the rows answered No or
+    left unanswered that carry any follow-up, served or not (ruling
+    2026-12-11, item 4: every follow-up column of the module, the timing
+    answers as recorded)."""
     from lsms_library.local_tools import get_dataframe
     file, shock, occ, rank, follow = SOURCE[country, wave]
     raw = get_dataframe(str(ROOT / country / wave / 'Data' / file))
     lower = lambda s: s.astype(object).where(s.notna(), None).map(  # noqa: E731
         lambda v: None if v is None else str(v).strip().lower())
     yes = lower(raw[occ]).isin(['oui', 'yes'])
-    payload = raw.filter(regex=f'^({follow})$').notna().any(axis=1)
+    payload = _answered(raw.filter(regex=f'^({follow})$'))
     shocks = raw[shock].astype(object).map(lambda v: None if pd.isna(v) else str(v).strip())
     out = pd.DataFrame({'Shock': shocks, 'Experienced': yes})
     if rank:
@@ -374,9 +524,10 @@ def _oracle(country, wave):
         month = lower(raw['s14bq03a']).map({m: k + 1 for k, m in enumerate(MONTHS_FR)})
         out['Month'] = month
         out['Year'] = pd.to_numeric(raw['s14bq03b'], errors='coerce').where(lambda y: y != 9999)
-    timed = out.drop(columns=['Shock', 'Experienced']).notna().any(axis=1)
+    timing = [rank] if rank else ['s14bq03'] if country == 'Niger' else ['s14bq03a', 's14bq03b']
+    timed = _answered(raw[timing])
     served = yes | payload | timed
-    return out[served], int((served & ~payload).sum())
+    return out[served], int((served & ~payload).sum()), int((served & ~yes).sum())
 
 
 def _multiset(frame):
@@ -392,8 +543,11 @@ def test_served_rows_are_the_reported_shocks_of_the_release(country, wave):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         served = ll.Country(country).shocks(waves=[wave]).reset_index()
-    expected, added = _oracle(country, wave)
+    expected, added, followed_not_yes = _oracle(country, wave)
     assert (len(served), added) == COUNTS[country, wave]
+    # No row in these releases answered No, or left unanswered, carries any
+    # follow-up, served or not (ruling 2026-12-11, item 4 moves no row).
+    assert followed_not_yes == 0
     assert len(expected) == len(served)
     # No row in these releases is answered No (or left unanswered) yet followed up.
     assert served['Experienced'].eq(True).all()

@@ -17,6 +17,9 @@ from lsms_library.paths import countries_root, data_root
 STOCK = Path(ll.__file__).resolve().parent / 'countries' / 'Malawi'
 TABLE = 'cluster_features'
 PANEL_EDGE, PANEL_STAYER, IHS_EA = '10101016', '10101017', '10101018'
+# The cross-section's EA as served: `v` follows `i`, so it carries the wave's
+# `cs-YY-` prefix (GH #1136); the panel EAs above stay bare.
+IHS_V = {'2016-17': 'cs-17-' + IHS_EA, '2019-20': 'cs-19-' + IHS_EA}
 COORDS = {
     '2013-14': ('HH_MOD_A_FILT_13.dta', 'HouseholdGeovariables_IHPS_13.dta',
                 'y2_hhid', 'LAT_DD_MOD', 'LON_DD_MOD', None, None, None),
@@ -135,7 +138,8 @@ def test_ihps_coordinate_rebuild_uses_its_declared_country_module(configured, wa
     assert (frame_a.loc[(wave, PANEL_EDGE), 'Latitude'], frame_a.loc[(wave, PANEL_EDGE), 'Longitude']) == (
         -13.25, 34.25)
     assert (wave, PANEL_STAYER) in frame_a.index
-    assert ((wave, IHS_EA) in frame_a.index) == (wave != '2013-14')
+    assert ((wave, IHS_V.get(wave)) in frame_a.index) == (wave != '2013-14')
+    assert (wave, IHS_EA) not in frame_a.index
     root = managed / 'Malawi'
     outputs = root / 'var' / f'{TABLE}.parquet', root / wave / '_' / f'{TABLE}.parquet'
     assert tuple(map(local_tools.read_parquet_cache_hash, outputs)) == keys_a

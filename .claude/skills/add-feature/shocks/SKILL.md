@@ -44,18 +44,28 @@ shocks:
 - **One membership rule for every country (ruling 2026-12-10, GH #1917):** a
   row is served when the answer is Yes, or when ANY follow-up asked only of
   experienced shocks is recorded (timing, duration, effects, coping, rank),
-  whatever the answer says. Served today, each with its rule in
-  `<Country>/_/<country>_shocks.py`: Uganda (`Experienced`; no shock is
-  ranked), Nigeria, Ethiopia, Niger, Burkina Faso and Mali (`Experienced`, and
-  `Rank` where it is served: not in EHCVM 2021-22 or Nigeria 2023-24, which ask
-  no rank, nor in Nigeria 2010-11, whose three rank columns are an open
-  question).
-  Tanzania and Malawi still serve the GH #1834 rule above; the ruling extends
-  THE RULE to them once they are re-measured.
+  whatever the answer says, and whether the table serves that follow-up or
+  not (ruling 2026-12-11, item 4). Read an unserved follow-up as membership
+  evidence only (a `_fu_<var>` or `_followup_<var>` column the rule counts and
+  drops before serving); a blank string is not an answer. A write-in that
+  NAMES the shock is not a follow-up, an "other, specify" answer to a
+  follow-up is (a coordinator call, open to the maintainer's override). Served
+  today, each with its rule in `<Country>/_/<country>_shocks.py`: Uganda
+  (`Experienced`; no shock is ranked), Nigeria, Ethiopia, Niger, Burkina Faso,
+  Mali, Tanzania and Malawi (`Experienced`, and `Rank` where it is asked: not in
+  EHCVM 2021-22 or Nigeria 2023-24). Nigeria 2010-11 ships its one rank
+  question as three columns: `Rank` is served where they hold one distinct
+  labelled value and withheld otherwise, the withheld rows keyed
+  `Nigeria::shocks::w1-rank-withheld` (ruling 2026-12-11, item 3).
   `Year`, `Month` and `Duration` (as reported) are optional canonical columns
-  where the instrument asks them: Uganda all three; Niger, Burkina Faso and
-  Mali 2021-22 `Year` and `Month`; Nigeria 2023-24 `Year`. `Onset` is
-  Uganda's alone. See the `shocks` notes in `lsms_library/data_info.yml`.
+  where the instrument asks them: Uganda all three (2009-10 to 2011-12 ask no
+  year, so their `Year` is ESTIMATED and keyed `Uganda::shocks::year-inferred`,
+  5,496 rows); Niger, Burkina Faso and Mali 2021-22 `Year` and `Month`;
+  Malawi 2019-20 / 2024-25 and Tanzania UPD rounds 1-3 `Year` and `Month`;
+  Nigeria 2023-24 `Year`. A grid of one occurrence flag per calendar year is
+  `Years`, a comma-joined string (Albania 2012; Nigeria 2010-11 to 2018-19,
+  ruling 2026-12-11, item 2), never `Year`. `Onset` is Uganda's alone. See the
+  `shocks` notes in `lsms_library/data_info.yml`.
 
 **Maintainer ruling, 2026-11-06:** follow Ethiopia's two-column model.
 `AffectedConsumption` means the qualitative effect on **food purchases**;

@@ -775,3 +775,146 @@ Mali::shocks::code25-rank-inferred:
     and a fourth choice that cannot enter the three served slots.
   contents: 'Mali/_/CONTENTS.org, "shocks: coping strategies, the set and the positions"'
   since: '2026-11-25'
+
+# GH #1482 (Mali half), ruling @ligon 2026-12-11, "A6 c": the 86 positive Q7D.26 answers of
+# 2017-18 coded Tonne.  Two keys, applied in this order on the finalised wave frame, after the
+# duplicate collapse: tonne-code-reunited (22 rows), then tonne-code-withheld on what is left.
+Mali::plot_inputs::tonne-code-reunited:
+  waves: ['2017-18']
+  columns: [u]
+  rule: >-
+    A positive Q7D.26 answer coded Tonne (eaci17_s07dp2.dta, s7dq26{a,b,c,d}1 with unit
+    s7dq26{a,b,c,d}2: the quantity of urea, DAP, NPK or other inorganic fertilizer used on the
+    parcel) is served in the unit of the household's own section-7B report of the same input
+    when that report reconciles exactly.  For the household and product, the sum of its
+    positive Q7D.26 answers, the Tonne-coded ones read in the 7B unit, must equal its 7B.03
+    used quantity (s7bq03a) or its 7B.09 bought quantity (s7bq09a), summed over the product's
+    7B input types and reported in one unit (s7bq03b / s7bq09b): a Sac anchor with no Kg
+    answer and Tonne + Sac = the anchor, a Kg anchor with no Sac answer and Tonne + Kg = the
+    anchor (exact to 1e-6).  The 7B types of a product: Urée; DAP; NPK 15/15/15 and the two
+    Complexes (céréale, coton) for NPK; PNT, KCL, Nieleni and Autres engrais inorganiques for
+    other inorganic.  Used and bought may each pass; if both pass in different units the
+    answer is not reconciled (none here).  Every Tonne-coded answer of a passing household x
+    product is re-unitted.  Quantity is unchanged; u becomes the anchor's unit as this table
+    serves Q7D.26's own Sac and Kilogramme.  22 rows: 13 Sac, 9 Kg.  None reconciles to a
+    Tonne anchor (such a row would be confirmed, served unchanged and unstamped).
+  function: lsms_library.countries.Mali.2017-18._.mapping:derive_tonne_code_reunited
+  inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_tonne_code_reunited
+  raw_variables: [grappe, exploitation, s7dq01, s7dq02, s7dq26a1, s7dq26a2, s7dq26b1, s7dq26b2,
+                  s7dq26c1, s7dq26c2, s7dq26d1, s7dq26d2, s7bq01, s7bq03a, s7bq03b, s7bq09a,
+                  s7bq09b]
+  assumptions:
+    - text: >-
+        7B.03 is the household's total of an input type used in the season, the quantity
+        its Q7D.26 answers record parcel by parcel ("Qté d'Urée utilisée"); 7B.09 is the
+        quantity of the type it bought.  Each is a second report of the Q7D.26 quantity in a
+        unit the household chose again.
+      basis: variable-label
+      evidence: >-
+        eaci17_s07bp2.dta s7bq03a "Qté totale d'intrant de ce type utilisée la saison des
+        pluies 2017/2018", s7bq09a "Quantité et la valeur totale des intrants de ce type
+        achetées"; eaci17_s07dp2.dta s7dq26a1 "Qté d'Urée utilisée" (b-d the same for DAP,
+        NPK and other inorganic); unit cards s7dq26a2 1 Kilogramme / 2 Tonne / 3 Sac / 4
+        Autre, s7bq03b and s7bq09b 1 Gramme / 2 Kilogramme / 3 Tonne / 5 Sac / ...
+    - text: >-
+        an exact equality in the 7B unit names the unit the Tonne-coded answer was given
+        in.  Read as Sac the identity holds for 13 of the 86 Tonne-coded rows, read as kg
+        for 9, read as tonnes for none.  On the report's controls the same test matches
+        69-73% of household x products, so an exact match is the common case for an answer
+        whose unit is right.
+      basis: derived-from-data
+      evidence: >-
+        eaci17_s07dp2.dta and eaci17_s07bp2.dta, measured 2026-12-11 (evidence report of the
+        GH #1482 sweep, "Exact identity"; scripts mlt-tools/tonne.py and identity.py, per-row
+        tiers in mlt-tonne-3/tonne_rows_tiers.csv).  The rows are NOT uniformly tonnes: of the
+        31 with a 7B.09 purchase, none read as tonnes lands inside the controls' p10-p90
+        price band (102-324 FCFA/kg, s7bq09c over the quantity bought).
+    - text: >-
+        Q7D.26 has an NPK slot and no Complexe slot, so the NPK slot's 7B anchor sums NPK
+        15/15/15 and both Complexes; other inorganic sums PNT, KCL, Nieleni and Autres engrais
+        inorganiques.
+      basis: derived-from-data
+      evidence: >-
+        Of 675 households with a plot NPK amount in 2017-18, 328 bought NPK 15/15/15, 314 a
+        Complexe and 83 neither (Mali/_/CONTENTS.org, "2026-11-04 -- the NPK slot, the EHCVM
+        input files, and strata by wave (GH #1445, #812)").
+    - text: >-
+        the reconciled answer is served in the anchor's unit with its value unchanged, not
+        converted or rescaled: an unspecified Sac carries no kg factor, as Q7D.26's own Sac
+        rows do not.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-11, "A6 c" (GH #1482 sweep, RULINGS.md "RULED 2026-12-11 (6)").
+  validated_against: >-
+    the evidence report's per-row tiers: the 22 rows are its tier A (13 s, 9 k), row for
+    row; every other row of the table is unchanged (Mali/_/CONTENTS.org).
+  contents: 'Mali/_/CONTENTS.org, "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)"'
+  since: '2026-12-11'
+
+Mali::plot_inputs::tonne-code-withheld:
+  waves: ['2017-18']
+  columns: [Quantity]
+  rule: >-
+    A positive Tonne-coded Q7D.26 answer that tonne-code-reunited did not reconcile is served
+    with Quantity NA when its dose read as tonnes, Quantity x 1000 / the parcel's area in
+    hectares, exceeds the 99th percentile of the dose (Quantity / ha) of the same wave's
+    positive Kilogramme-coded Q7D.26 answers on their own parcels, pooled over the four
+    products (pandas' linear quantile).  The reference is computed in the build: 594.59
+    kg/ha over 2,347 answers in this release.  Area: the passage-2 parcel roster
+    eaci17_s07c1p2.dta, its GPS measure s7c1q07 where positive, else the farmer's estimate
+    s7c1q11a in its unit s7c1q11b (hectare x 1, metre carre x 1e-4); a parcel it does not
+    measure falls back to the passage-1 roster eaci17_s11bp1.dta (s11bq07, s11bq11a/b) the
+    same way; the first answer per parcel.  A row with no area is not withheld (none here).
+    The row stays, with u Tonne, its purchase annotation and this key; the released quantity
+    is in derivation_inputs.  48 rows, 2,537 t as recorded, among them all 12 of household
+    637-1 (grappe 637, exploitation 1).  The other 16 Tonne-coded answers are served as
+    recorded, 8 of them household 215-7's.  The split is the same for any reference from
+    476.2 to 617.28 kg/ha (the largest kept dose is 476.19, the smallest withheld 617.28).
+  function: lsms_library.countries.Mali.2017-18._.mapping:derive_tonne_code_withheld
+  inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_tonne_code_withheld
+  raw_variables: [grappe, exploitation, s7dq01, s7dq02, s7dq26a1, s7dq26a2, s7dq26b1, s7dq26b2,
+                  s7dq26c1, s7dq26c2, s7dq26d1, s7dq26d2, s7c1q01, s7c1q02, s7c1q07, s7c1q11a,
+                  s7c1q11b, s11bq01, s11bq02, s11bq07, s11bq11a, s11bq11b]
+  assumptions:
+    - text: >-
+        a Tonne-coded answer whose dose read as tonnes exceeds what all but 1% of the same
+        wave's Kilogramme-coded answers apply is not a quantity in tonnes, and the survey
+        gives no exact second report to say what unit it is in, so its quantity is withheld
+        rather than re-unitted or divided by 1,000.  The Kg-coded doses run p50 52, p95 227,
+        p99 595 kg/ha; the 41 Tonne-coded answers of 15 or more imply 4.1-909 t/ha read as
+        tonnes, at least 7 times that p99, and hold 2,992 of the 3,127 t the Tonne-coded rows
+        carried.  A uniform / 1000 was rejected: the rows are not uniformly kilograms either.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-11, "A6 c" (GH #1482 sweep, RULINGS.md "RULED 2026-12-11 (6)"),
+        on the evidence report of that sweep ("Dose", "Per-row buckets", "Follow-up: rule
+        counts"; mlt-tools/rules.py).
+    - text: >-
+        the reference is computed from the wave in the build, not pinned: the rule is "the
+        p99 of the same wave's Kg-coded doses", and a pinned number would silently stop
+        being that if the release or the area definition changed.  The Kg sample is the
+        released quantities (the EACI missing codes are not masked in it), as the ruling's
+        595 was measured.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-11, "A6 c": "the dose rule at the p99 of the Kg-coded rows'
+        dose".  No positive Q7D.26 answer in this release is an EACI missing code (99, 999,
+        9999, 99999), so masking them would move neither the reference nor the split
+        (measured 2026-12-11, pool run ml6-proto-3).
+    - text: >-
+        parcel area is the investigator's definition, because 2017-18 has no plot_features
+        (Mali's plot_features covers the EHCVM waves only): GPS where measured, else the
+        farmer's estimate, passage 2 before passage 1.  Every one of the 86 Tonne-coded
+        answers and 2,347 of the 2,349 positive Kg-coded answers have an area.
+      basis: modelling-choice
+      evidence: >-
+        Mali/_/data_scheme.yml plot_features ("The pre-EHCVM EACI waves (2014-15, 2017-18) use
+        a different instrument and are deferred"); evidence report, mlt-tools/tonne.py
+        area_frame.
+  validated_against: >-
+    the evidence report's rule counts at p99 with reconciliation: 48 withheld (2,537 t as
+    read), 16 kept as Tonne, 146.4 t of kg-convertible fertilizer served for the wave
+    (3,257.9 t before) and 42.3 t of nitrogen (866.6 t), reproduced row for row against
+    mlt-tonne-3/tonne_rows_tiers.csv (Mali/_/CONTENTS.org).
+  contents: 'Mali/_/CONTENTS.org, "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)"'
+  since: '2026-12-11'
