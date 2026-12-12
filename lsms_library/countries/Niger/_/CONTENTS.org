@@ -4959,3 +4959,15 @@ The state lists differ (five answers against three).  Crop codes agree on 53 of 
 Tools and outputs: =/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/pool/out/ne-tools/=
 (=r38_measure.py=, =r38_extra.py=, =r38_checks.py=, =final_checks.py=), and the runs
 =ne-r38-measure-1=, =ne-r38-extra-1=, =ne-r38-checks-1= and =ne-final-checks-1= beside it.
+
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole =s16aq02_s16aq03= key instead of cutting the area key at its first =_=.
+This supersedes the 2026-12-06 entry's "For parcel rates specify =on='plot'="; the advice not to mix =Farm-level= with the plots stands.
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 317 parcel rates in 2018-19 and 466 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and the ECVMA waves (2011-12, 2014-15) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).

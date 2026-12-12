@@ -5141,3 +5141,54 @@ a crop-group pool rather than "no state".
 *Cost, measured (hash probe of every country, base =1977a4a91= against =048511caa=):* =_table_cache_hash= 23 of
 547 (Mali 23/23), =Wave._input_hash= 92 of 2,280 (Mali 92/92), =build_transforms_fingerprint= 0 of 44,
 =framework_imports_fingerprint= 0 of 38.  One Mali re-warm, as predicted before the probe.
+
+
+* 2026-12-11 -- =Engrais inorganiques - Phosphates= stays unkeyed (GH #1696, R18 a)
+
+Ruling @ligon 2026-12-11 (R18 a): the phosphate slot (s16a =s16aq29b=, s16b input 4) keeps its full native label and no nutrient key, as designed, never inferred TSP and not keyed at an N share of 0.0.
+So neither =fertilizer_rate= basis counts its kilograms: =nutrient='product'= omits them as =nutrient='N'= does, and =nitrogen_kg= names the label as unmatched (=NutrientCoverageWarning=).
+A parcel holding only phosphates gets no rate, not a zero one.
+
+Served rows carrying the label, measured on a cold build of 9eccf3c16 (pool run =trans-fert-base-2=):
+
+| wave    | grain                  | rows | positive amount | zero amount |
+|---------+------------------------+------+-----------------+-------------|
+| 2018-19 | =Farm-level= (s16b)    |  443 |             443 |           0 |
+| 2018-19 | parcel (s16a)          | 3215 |             798 |        2417 |
+| 2021-22 | =Farm-level= (s16b)    |  556 |             556 |           0 |
+| 2021-22 | parcel (s16a)          | 2655 |             850 |        1805 |
+
+6,869 rows in all; no EAC-I wave carries the label.
+Of the 2,647 positive amounts, 1,480 are in a unit the kilogram conversion reads (=Kg= 1,448, =Tonne= 13, =Litre= 15, =Gramme= 4), 463,769 kg in all; =Sac= (1,162) and =Charrette= (5) state no mass.
+486 of the convertible rows (72,173 kg: 212 / 38,084 kg in 2018-19, 274 / 34,090 kg in 2021-22) are on a parcel, the only grain that can carry a rate, so these are the kilograms a parcel's product rate leaves out.
+Test: =tests/test_gh1696_mali_phosphates_unkeyed.py=.
+
+* 2026-12-11 -- The price screen now also judges the reported =KgFactor= (GH #1755, R20 b)
+
+Ruling @ligon 2026-12-11 (R20 b: "the #1755 screen only; prices stay comparison evidence").
+This supersedes the GH #1749 entry's =Screens.= paragraph above, which says the GH #1559 price screen "reads =Quantity_kg= only ... it does not judge a reported =KgFactor=".
+Site Q now also judges a positive reported =KgFactor= on a positive =Quantity=, in a unit stating no mass, against the same price-implied kilograms per unit (=quantity_audit.reported_kg_factor_price_factors=; site =reported-kg-factor-price=, =ReportedKgFactorPriceWarning=, the =LSMS_QUANTITY_STRICT= lever).
+Report only: no factor, rung or ceiling moves, and the cold and warm =crop_production= are identical to base 9eccf3c16 (pool runs =trans-crop-base-3= / =trans-crop-head-1=, =check_exact=).
+
+2017-18 (=s7fq13d=) is the only wave with a reported factor: 23,205 candidate rows, 21,038 that pass the reported-factor rules of =harvest_kg_factors= and 2,167 that they refuse (the 250 kg ceiling).
+9,981 have a price-implied mass (9,801 passing, 180 refused); 55 are named:
+| | high | low |
+|-+------+-----|
+| passing the rules | 2 (=Autre=) | 1 (=Sac=) |
+| refused by them   | 52 (45 =Autre=, 7 =Sac=) | 0 |
+The 101 =Charretée= lines at 100 x 100 (GH #1753) never have a price-implied mass, so this screen cannot speak to them.
+These equal the #1755 scratch sensitivity of 2026-11-25 (9,801 / 3; 180 / 52; carts 0).
+No row is named by both price screens: the survey-kilogram screen judges one row in this country and names none.
+A flag, not a verdict: the refused factors it calls too heavy corroborate the ceiling on those rows, and the three passing ones are factors the =reported= rung serves.
+Pinned in =tests/test_gh1755_reported_kg_factor_price_screen.py= (=TestMali=, cache-gated).
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole =s16aq02_s16aq03= key instead of cutting the area key at its first =_=.
+This supersedes the statements above that the default "cuts plot_features' key at its first =_= for Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=", and the later entries that left that limitation or the default route unchanged.
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 953 parcel rates in 2018-19 and 783 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and the EAC-I waves (2014-15, 2017-18) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).
