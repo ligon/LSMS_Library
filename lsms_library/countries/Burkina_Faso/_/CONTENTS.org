@@ -4913,8 +4913,13 @@ Whole country, all waves, =kg_factor_sources= base -> R34: =survey_kg= 162,700 -
 =item_unit_nonpurchase= 17 -> 17, =unit= 36,568 -> 42,356, =none= 562,782 -> 562,763.  New
 warnings: Site Q's lower tail names 2 rows of 2021-22's 221,481 (panel household =2830155=,
 =Beurre de karité= / =Boule (Moyen)=, and =CS_894052=, =Boule (Petit)=, each 0.02 against a
-reference of 2; neither is named at base, cause not measured); a lone 2021-22 request now
-also reports =sac (50 kg)= as stated-vs-inferred; the unpriceable-rows warning reads 61,848
+reference of 2).  The panel row is named because the cross-section joins its =(t, u, j)= cell:
+174 positive panel rows with a p10 of 1.0 at base (0.02 is 50x below, not named), 529 with
+355 from the cross-section and a p10 of 2.0 at R34 (100x below, named).  So under
+=LSMS_QUANTITY_STRICT=1= a lone 2021-22 =food_acquired= request now raises
+=QuantityImplausibleError= where base served 69,721 rows (an all-waves request already
+raised at base, on 2014's three upper-tail rows).  A lone 2021-22 request also now
+reports =sac (50 kg)= as stated-vs-inferred; the unpriceable-rows warning reads 61,848
 of 408,068 (15.2%).  A movement, not a correction: no external unit weight was scored.
 
 *Cross-section idiosyncrasies (measured 2026-12-11 against the panel's twin of each file).*
@@ -4931,9 +4936,12 @@ of 408,068 (15.2%).  A movement, not a correction: no external unit weight was s
   =s11q10b__14=-=__22=; =s12_me= lacks =s12q05__21=, =__22=.  Of these only =s01q00b= is read
   by a served table.
 - =s16a_me= lacks the parcel coordinates (=s16aq46__*=) and the roster texts =s16a01a= /
-  =s16aq03b=, and adds =s16aq14__3=, =s16aq14a__3=, =s16aq14b__4=-=__6=.  Every cross-section
-  module carries a household =hhweight=; the panel's =ehcvm_*= files carry =hhweight2021= /
-  =hhweight_panel= instead.  =ehcvm_welfare_2b= adds =deciles=, =dif=, =pauv=, =quintiles=.
+  =s16aq03b=, and adds =s16aq14__3=, =s16aq14a__3=, =s16aq14b__4=-=__6=.  The cross-section's
+  =s00_me=, =s01_me=, =s05_me=, =s07b_me=, =s08a_me=, =s11_me=, =s12_me=, =s14b_me=, =s16a_me= to
+  =s16d_me=, =s17_me= and =s20a_me= carry a household =hhweight= their panel twins lack; its
+  =ehcvm_individu=, =ehcvm_conso= and =ehcvm_welfare_2b= carry =hhweight= where the panel's
+  carry =hhweight2021= / =hhweight_panel=, and its =ehcvm_menage= carries =enquete= where the
+  panel's carries those two.  =ehcvm_welfare_2b= adds =deciles=, =dif=, =pauv=, =quintiles=.
 - The cross-section's =s16c= / =s16d= write 9999 where the panel does not (below).
 
 *(c) crop_production: STOPPED, panel only.*  Re-measuring the registered 2021-22 crop
