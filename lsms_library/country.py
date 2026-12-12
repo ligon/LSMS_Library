@@ -3514,7 +3514,12 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # GH #1742: the reviewed stock Malawi Makefile has no Country cluster target.
 # Use the existing operational digest scheme, never execute Make to serve
 # a cached typed-empty emission. See ledger 1742-stock-cluster-empty §4.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = 'cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c'
+# Renewed for GH #1275 (R22/R25 added 2024-25 to the livestock and
+# people_last7days lists) after rechecking that the Makefile still has no
+# Country cluster_features rule or script (the `make -n` probe of
+# _has_country_builder).  Any Makefile edit must renew it, after the same
+# recheck; tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
