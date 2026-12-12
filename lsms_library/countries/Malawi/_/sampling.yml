@@ -200,7 +200,7 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; the 2,372 of 2,372: measured 2026-12-12 through Country("Malawi").sample() on a cold build of the GH #1577 "Fix v and stratum" head (pool run mwa-verify-head2-1)'
+      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; the 2,372 of 2,372: measured 2026-12-12 through Country("Malawi").sample() on a cold build of the GH #1577 "Fix v and stratum" head (pool run mwa-v2-head-2)'
 
   '2024-25':
     panel:
