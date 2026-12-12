@@ -530,7 +530,10 @@
 # 7033 'OTHER FRUITS' is not 'Other Fruits' (J1 703, mangoes, avocadoes AND
 # other fruits).  harmonized_food_labels() stacks every raw-label column into
 # one dict, so a raw label may map to one Preferred Label only (pinned by
-# tests/test_gh1972_tanzania_j1a.py).
+# tests/test_gh1972_tanzania_j1a.py).  The sub-items' FTC Label is blank, so
+# under labels='FTC Label' each passes through as its Preferred Label, except
+# 'Mangoes': that is J1 703's FTC Label, so the J1A row gets a label of its
+# own rather than share a j with J1's fruit bundle.
 
 #+name: harmonize_food
 | Code | Preferred Label                       | 2008-15                                                  | 2019-20                                                  | 2020-21                                                  | 2020-21 J1A                                            | FTC Label                                              |
@@ -607,7 +610,7 @@
 | 70   | Lemon/Lime                            |                                                          |                                                          |                                                          | LEMON/LIME                                             |                                                        |
 | 71   | Orange/Tangerine                      |                                                          |                                                          |                                                          | ORANGE/TANGERINE                                       |                                                        |
 | 72   | Other Citrus Fruits                   |                                                          |                                                          |                                                          | OTHER CITRUS FRUITS                                    |                                                        |
-| 73   | Mangoes                               |                                                          |                                                          |                                                          | mangoes                                                |                                                        |
+| 73   | Mangoes                               |                                                          |                                                          |                                                          | mangoes                                                | Mangoes (excl. Avocado, Other Fruits)                  |
 | 74   | Avocado                               |                                                          |                                                          |                                                          | avocado                                                |                                                        |
 | 75   | Other Fruits (excl. Mangoes, Avocado) |                                                          |                                                          |                                                          | OTHER FRUITS                                           |                                                        |
 | 76   | Chicken (excl. Other Poultry)         |                                                          |                                                          |                                                          | chicken                                                |                                                        |
@@ -631,11 +634,13 @@
 # Except 2020-21 J1A (GH #1972).  Its Q3/Q5/Q6 units are metric (converted to
 # 'kg', as J1's are) or codes 5-20, which the release leaves unlabelled and
 # the wave script DECODES by the same form's labelled Q2 list (maintainer
-# ruling 2026-12-12, option (a); 2020-21/_/food_acquired.py).  Code 5 is
-# 'piece', J1's sentinel, and is not registered here.  The last fifteen rows
-# below are the other decoded units, raw Q2 spellings, each with a label of its
-# own; code 20, OTHER (SPECIFY), is 'Other unit' (no specify text is
-# released).  No other Tanzania table emits these raw strings.
+# ruling 2026-12-12, option (a); _/_j1a_units.py, a registered derivation,
+# Tanzania::food_acquired::j1a-unit-from-q2-labels).  Code 5 is 'piece', J1's
+# sentinel, and is not registered here.  The last fourteen rows below are the
+# other decoded units (codes 6-19), raw Q2 spellings, each with a label of its
+# own.  Code 20, OTHER (SPECIFY), is released with no specify text, so the
+# wave script serves it as Unknown, the missing-unit sentinel, and it needs no
+# row here.  No other Tanzania table emits these raw strings.
 #
 # Deliberately does NOT register the bare lowercase 'kg'/'piece' sentinel
 # keys: 'kg' is already mapped to 'Kg' by the global u.org, and 'piece' is the
@@ -681,7 +686,6 @@
 | glass          | Glass           |            |            |           |
 | basket         | Basket          |            |            |           |
 | gallon         | Gallon          |            |            |           |
-| OTHER (SPECIFY) | Other unit      |            |            |           |
 
 # harmonize_crop is the (j) axis for crop_production (parity-loop GAP 1).
 # Keyed on the NPS crop CODE ("cropid" / "zaocode") from the agriculture

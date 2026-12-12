@@ -2,8 +2,10 @@
 
 Config tier: the actual 2020-21 wave script, run on invented J1 / J1A reader
 leaves (no parquet, no provider), plus the mapping tables it relies on.
-Served tier (``requires_s3``): the built wave, its household count and one
-J1A household's rows against ``hh_sec_ja1.dta``.
+Served tier (``requires_s3``): the built wave, its household count, one
+J1A household's rows against ``hh_sec_ja1.dta``, the registered decode's
+``Derivation`` stamp and its join to the derivation's inputs, and the
+``Unknown`` rows the derived tables drop and count.
 """
 import runpy
 import sys
@@ -21,12 +23,15 @@ SOURCE = countries_root() / 'Tanzania'
 WAVE = SOURCE / '2020-21' / '_'
 ORG = SOURCE / '_' / 'categorical_mapping.org'
 
-#: Q2's labelled unit list (hh_ja02_1), codes 5-20: the decode the ruling
-#: chose for J1A's unlabelled Q3/Q5/Q6 codes (maintainer, 2026-12-12, (a)).
+#: Q2's labelled unit list (hh_ja02_1), codes 5-20.  Codes 5-19 are the decode
+#: the ruling chose for J1A's unlabelled Q3/Q5/Q6 codes (maintainer,
+#: 2026-12-12, (a)); code 20, OTHER (SPECIFY), is served as Unknown.
 Q2_CODES = {5: 'piece', 6: 'heap', 7: 'bunch', 8: 'splinter', 9: 'spoon',
             10: 'bowl', 11: 'cane', 12: 'jug', 13: 'tin', 14: 'bucket',
             15: 'cup', 16: 'bottle', 17: 'glass', 18: 'basket', 19: 'gallon',
             20: 'OTHER (SPECIFY)'}
+DECODED = {k: v for k, v in Q2_CODES.items() if k < 20}
+KEY = 'Tanzania::food_acquired::j1a-unit-from-q2-labels'
 
 #: The five kept J1 codes J1A releases under another label -> J1's item.
 RELABELLED = {'CANNED, DRIED, AND WILD VEGETABLES': 'Vegetables (preserved)',
@@ -77,16 +82,32 @@ def test_decoded_units_have_their_own_u_labels():
 
     u = df_from_orgfile(str(ORG), name='u').set_index('Original Label')['Preferred Label']
     assert 'piece' not in u.index                     # J1's sentinel passes through
-    for code, raw in Q2_CODES.items():
+    for code, raw in DECODED.items():
         if code == 5:
             continue
         assert raw in u.index, raw
         pref = u[raw].strip().lower()
         assert pref not in _U_SENTINELS and pref not in _MISSING_LOOKING_UNITS
-    assert u['OTHER (SPECIFY)'] == 'Other unit'
+    assert 'OTHER (SPECIFY)' not in u.index          # code 20 is Unknown, no pseudo-unit
     for plural, pref in (('kilograms', 'Kg'), ('grams', 'Gram'),
                          ('litres', 'Litre'), ('millilitres', 'Millilitre')):
         assert u[plural] == pref
+
+
+def test_j1a_sub_items_do_not_share_an_ftc_label_with_a_j1_item():
+    """Under labels='FTC Label' a blank FTC Label passes through as the
+    Preferred Label, so no sub-item may land on a J1 item's FTC Label: J1 703's
+    is 'Mangoes', the J1A sub-item's Preferred Label."""
+    hf = _harmonize_food()
+    j1 = hf[hf['2020-21'].fillna('').str.strip() != '']
+    new = hf[(hf['2020-21'].fillna('').str.strip() == '')
+             & (hf['2020-21 J1A'].fillna('').str.strip() != '')]
+    j1_ftc = {str(x).strip() for x in j1['FTC Label'] if str(x).strip()}
+    target = [str(f).strip() or str(p).strip()
+              for f, p in zip(new['FTC Label'].fillna(''), new['Preferred Label'])]
+    assert 'Mangoes' in j1_ftc and 'Mangoes' in set(new['Preferred Label'])
+    assert not set(target) & j1_ftc, set(target) & j1_ftc
+    assert len(set(target)) == len(target)
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +158,7 @@ def run_wave(monkeypatch):
     monkeypatch.chdir(WAVE)
     monkeypatch.syspath_prepend(str(SOURCE / '_'))
     monkeypatch.delitem(sys.modules, 'tanzania', raising=False)
+    monkeypatch.delitem(sys.modules, '_j1a_units', raising=False)
     written = []
     monkeypatch.setattr(local_tools, 'to_parquet',
                         lambda df, *a, **k: written.append(df.copy(deep=True)))
@@ -176,7 +198,8 @@ def test_script_serves_j1a_rows_beside_unchanged_j1_rows(run_wave):
     # codes 5-20 decoded by Q2's list, quantity as recorded (no piece floor)
     assert _cell(out, 'JA-1', 'Chinese/Spinach', 'heap', 'purchased') == (3.0, 1500.0)
     assert _cell(out, 'JA-1', 'Chicken (excl. Other Poultry)', 'piece', 'produced') == (0.5, None)
-    assert _cell(out, 'JA-1', 'Other Fruits (excl. Mangoes, Avocado)', 'OTHER (SPECIFY)',
+    # code 20, OTHER (SPECIFY) with no specify text, is the missing-unit sentinel
+    assert _cell(out, 'JA-1', 'Other Fruits (excl. Mangoes, Avocado)', 'Unknown',
                  'inkind') == (2.0, None)
     assert _cell(out, 'JA-2', 'Tomatoes', 'cane', 'purchased') == (1.0, 500.0)
     assert _cell(out, 'JA-2', 'Tomatoes', 'bunch', 'inkind') == (2.0, None)
@@ -186,8 +209,17 @@ def test_script_serves_j1a_rows_beside_unchanged_j1_rows(run_wave):
     assert not (out.index.get_level_values('j') == 'Sugar').any()
     assert 'bucket' not in set(out.index.get_level_values('u'))
     assert len(out) == 3 + 9
-    assert ns['J1A_UNIT_CODES'] == Q2_CODES
     assert not any(v.startswith('hh_ja02') for v in ns['myvars'].values())
+    # the registered decode's key: on the four decoded rows and on no other
+    stamped = out['Derivation'].eq(KEY).fillna(False)
+    assert out['Derivation'].isna().sum() == len(out) - 4
+    assert sorted(out.index[stamped].droplevel('t').tolist()) == sorted([
+        ('JA-1', 'Chinese/Spinach', 'heap', 'purchased'),
+        ('JA-1', 'Chicken (excl. Other Poultry)', 'piece', 'produced'),
+        ('JA-2', 'Tomatoes', 'cane', 'purchased'),
+        ('JA-2', 'Tomatoes', 'bunch', 'inkind')])
+    import _j1a_units
+    assert _j1a_units.J1A_DECODED_UNITS == DECODED
 
 
 def test_script_refuses_an_undecoded_unit_code(run_wave):
@@ -260,34 +292,86 @@ def test_decode_is_the_labelled_q2_list_of_the_release():
 
 
 @pytest.mark.requires_s3
+def test_decoded_codes_match_their_own_q2_unit():
+    """N1: the decode's evidence.  On rows with a positive quantity under a code
+    5-19, the code is that row's own Q2 unit on at least 99% (measured
+    2026-12-12: 9,210 of 9,240)."""
+    ja = _source('hh_sec_ja1.dta')
+    q2 = ja['hh_ja02_1'].astype(str)
+    n = hits = 0
+    for u, q in (('hh_ja03_1', 'hh_ja03_2'), ('hh_ja05_1', 'hh_ja05_2'),
+                 ('hh_ja06_1', 'hh_ja06_2')):
+        code = pd.to_numeric(ja[u].where(ja[u].map(lambda v: not isinstance(v, str))),
+                             errors='coerce')
+        m = code.isin(list(DECODED)) & (pd.to_numeric(ja[q], errors='coerce') > 0)
+        n += int(m.sum())
+        hits += int((code[m].astype(int).map(DECODED).to_numpy() == q2[m].to_numpy()).sum())
+    assert n == 9240
+    assert hits / n >= 0.99, (hits, n)
+
+
+@pytest.mark.requires_s3
 def test_served_2020_21_vocabulary(served):
     _, fa = served
     hf = _harmonize_food()
     assert set(fa.index.get_level_values('j')) <= set(hf['Preferred Label'])
     u = pd.Series(fa.index.get_level_values('u')).value_counts()
-    expected = {'Kg', 'piece', 'Unknown', 'Other unit', 'Heap', 'Bunch', 'Splinter', 'Spoon',
+    expected = {'Kg', 'piece', 'Unknown', 'Heap', 'Bunch', 'Splinter', 'Spoon',
                 'Bowl', 'Cane', 'Jug', 'Tin', 'Bucket', 'Cup', 'Bottle', 'Glass', 'Basket',
                 'Gallon'}
     assert set(u.index) == expected
-    assert u['Other unit'] == 661 and u['Unknown'] == 7
+    assert u['Unknown'] == 661 + 7          # code 20 OTHER (SPECIFY), and no unit recorded
 
 
 @pytest.mark.requires_s3
-def test_other_unit_cells_are_exactly_the_declared_no_kg_cells(served):
+def test_the_decode_is_stamped_on_exactly_the_decoded_rows(served):
     c, fa = served
+    stamped = fa['Derivation'].eq(KEY).fillna(False).to_numpy()
+    assert stamped.sum() == 9240
+    j1 = {c.updated_ids.get('2020-21', {}).get(x, x)
+          for x in _source('hh_sec_j1.dta')['y5_hhid']}
+    hh = fa.index.get_level_values('i')
     u = fa.index.get_level_values('u')
-    served_cells = set(zip(fa.index.get_level_values('j')[u == 'Other unit'],
-                           u[u == 'Other unit']))
-    assert len(served_cells) == 46
-    assert set(c._no_kg_factor_cells()) == served_cells
+    decoded_labels = {'piece', 'Heap', 'Bunch', 'Splinter', 'Spoon', 'Bowl', 'Cane', 'Jug',
+                      'Tin', 'Bucket', 'Cup', 'Bottle', 'Glass', 'Basket', 'Gallon'}
+    j1a_decoded = ~hh.isin(j1) & u.isin(decoded_labels)
+    assert (stamped == j1a_decoded).all()
+    assert not stamped[hh.isin(j1)].any()
+    assert not stamped[u.isin(['Kg', 'Unknown'])].any()
+    assert fa.attrs['derivations']['Tanzania'][KEY]['rows'] == 9240
 
 
 @pytest.mark.requires_s3
-def test_other_unit_rows_are_served_without_kilograms(served):
+def test_derivation_inputs_join_the_stamped_rows(served):
     c, fa = served
-    fq = c.food_quantities(waves=['2020-21'])
-    fq_u = fq.index.get_level_values('u')
-    fa_u = fa.index.get_level_values('u')
-    assert fq.loc[fq_u == 'Other unit', 'Quantity'].sum() == pytest.approx(
-        fa.loc[fa_u == 'Other unit', 'Quantity'].sum())
-    assert fq.attrs['kg_factor_sources']['none'] >= 661 + 7      # Other unit + Unknown
+    inputs = c.derivation_inputs(KEY)
+    stamped = fa[fa['Derivation'].eq(KEY).fillna(False).to_numpy()]
+    keys = set(zip(stamped.index.get_level_values('t'), stamped.index.get_level_values('i'),
+                   stamped.index.get_level_values('j')))
+    assert inputs.index.names[:3] == ['t', 'i', 'j']
+    assert keys == set(inputs.index)
+
+
+@pytest.mark.requires_s3
+def test_unknown_rows_keep_spend_and_get_no_kilograms_or_pseudo_unit(served):
+    """Code 20 and no-unit rows are Unknown: food_expenditures keeps their spend,
+    units='units' and unitvalue drop and count them (GH #1068/#1129), and the
+    kg ladder serves them natively, with no factor."""
+    c, fa = served
+    unk = fa.index.get_level_values('u') == 'Unknown'
+    q = pd.to_numeric(fa['Quantity'], errors='coerce')
+    e = pd.to_numeric(fa['Expenditure'], errors='coerce')
+    assert e[unk].sum() >= 979525
+    fe = c.food_expenditures(waves=['2020-21'])
+    assert pd.to_numeric(fe['Expenditure']).sum() == pytest.approx(e.sum())
+    fu = c.food_quantities(waves=['2020-21'], units='units')
+    assert 'Unknown' not in set(fu.index.get_level_values('u'))
+    assert fu.attrs['quantity_rows_dropped']['unknown'] == int((unk & (q > 0)).sum()) == 668
+    fp = c.food_prices(waves=['2020-21'], units='unitvalue')
+    assert 'Unknown' not in set(fp.index.get_level_values('u'))
+    priceable = unk & (q > 0) & (e > 0)
+    assert fp.attrs['price_rows_dropped']['unknown'] == int(priceable.sum())
+    fk = c.food_quantities(waves=['2020-21'])
+    fk_u = fk.index.get_level_values('u')
+    assert fk.loc[fk_u == 'Unknown', 'Quantity'].sum() == pytest.approx(q[unk].sum())
+    assert fk.attrs['kg_factor_sources']['none'] >= 668
