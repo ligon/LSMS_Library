@@ -46,7 +46,9 @@ shocks:
         # GH #1917: one row per experienced shock; see 2010-11/_/data_info.yml.
         # Every one of the 3,870 '1. YES' rows has a coping answer, so no row is
         # added; the screen and rank (S15AQ4) are new columns.  The year grid
-        # s15aq3a..c (2017..2019) is multi-valued: membership evidence only.
+        # s15aq3a..c (2017..2019, 1 / 0) is multi-valued, so no Year: the rule
+        # serves it as Years, the flagged years comma-joined (ruling
+        # 2026-12-11, item 2).
         Experienced: s15aq1
         Rank: s15aq4
         _fu_count: s15aq2

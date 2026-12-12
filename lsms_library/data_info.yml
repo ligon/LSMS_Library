@@ -1055,6 +1055,16 @@ Columns:
         carries Uganda::shocks::year-inferred in Derivation (registered in
         countries/Uganda/_/derivations.yml).  One year per row: a grid of
         calendar-year flags (Albania's Years) is a different column.
+    Years:
+      type: str
+      optional: true
+      note: |
+        Where the instrument records one occurrence flag per calendar year
+        (Albania 2012 M6D_2008..M6D_2012; Nigeria 2010-11 to 2018-19 s15aq3a..,
+        whose 2010-11 cells are counts, a year flagged when its count is above
+        0), the flagged years in ascending order joined with a comma and no
+        space ('2009,2011'), NA where no year is flagged (ruling 2026-12-11,
+        GH1917).
     Month:
       type: int
       optional: true
