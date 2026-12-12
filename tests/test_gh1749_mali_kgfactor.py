@@ -214,7 +214,12 @@ def test_the_ladder_reads_it_through_the_unchanged_screen(built):
 #: 1,656,240.75 kg on 1,736 plot-crops at base cd199d4a3.  The other waves are unchanged by
 #: the wiring (frame-equal, measured) and are deliberately not pinned here.
 # GH #1754: the 104 tree rows that had no supported fallback contributed 373,151 kg.
-HARVEST_KG_2017_18 = 32_417_919.26
+# GH #1436 (ruling R39 a, 2026-12-11): serving s7fq13b on the condition level splits the
+# survey_median rung's (u, condition) cells, so 659 survey_median rows change factor (Autre
+# blank-state 15 -> 3 kg, 392 rows, 382 of them cotton; Charretee blank-state and shelled
+# 250 -> 200 kg, 267 rows): 32,417,919.26 -> 31,280,246.14 kg.  No rung, reported or metric
+# row, or other wave moved (cold base 1977a4a91 vs head, pool runs ml-build-{base,head}-1).
+HARVEST_KG_2017_18 = 31_280_246.14
 
 
 @pytest.mark.requires_s3
