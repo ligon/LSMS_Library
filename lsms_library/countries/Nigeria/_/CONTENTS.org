@@ -6021,3 +6021,51 @@ moves every Nigeria hash: 24 of 24 =_table_cache_hash= and 116 of 116
 =Wave._input_hash=, 0 of 24 =build_transforms_fingerprint=; Uganda, Ethiopia
 and GhanaLSS move 0 (the =transformations.py= edit is docstring only).  So
 Nigeria re-warms cold, every table.
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Nigeria').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Nigeria'][t]= for the eight rounds that
+serve =food_acquired= (2010Q3 ... 2019Q1).  Values, rows and defaults are
+unchanged; the registry entry is in =lsms_library/_food_expenditure_coverage.py=.
+2023Q3 and 2024Q1 serve no =food_acquired= rows (no W5 script, above) and are
+not in the registry.
+
+*The idiosyncrasies this rests on*, both recorded above ("food_acquired
+acquisition sources (GH #591)"): the questionnaire was renumbered after W1,
+so own production and gifts are q5a/q6a in W1 and q6a/q7a in W2-W4; and the
+only money field is q4 (W1-W3) or, in W4, q10 -- the most recent purchase in
+30 days.  Both are purchase-side, so =s='produced'= and =s='inkind'= are
+served with a quantity and no =Expenditure=, and =basis='total'= sums
+purchases only.  In W4 that sum is also a 30-day purchase event (GH #881),
+which this disclosure does not change.  The registry is keyed by the served
+round =t=, not the wave folder: each round names its own file (PP section 7B,
+PH section 10B).
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| t      | produced | inkind |
+|--------+----------+--------|
+| 2010Q3 |    8,217 |  1,223 |
+| 2011Q1 |    8,123 |  1,532 |
+| 2012Q3 |    9,339 |  3,209 |
+| 2013Q1 |    9,816 |  3,807 |
+| 2015Q3 |   10,566 |  4,587 |
+| 2016Q1 |    8,968 |  4,321 |
+| 2018Q3 |   11,912 |  6,577 |
+| 2019Q1 |   12,703 |  7,206 |
+
+*Evidence tier* (the record's =value_question=): W3 and W4, both rounds,
+=not_asked= -- the questionnaire's food-module header row has one NAIRA
+column (W3: =QUANTITY UNIT | QUANTITY UNIT | NAIRA | QUANTITY UNIT |
+QUANTITY UNIT | QUANTITY UNIT=; W4: the Q10 spend on the most recent
+purchase), and W4 Q6/Q7 read "Of the [QUANTITY] [UNIT] [ITEM] consumed in
+the last 7 days, how much came from own-production? / gifts and other
+sources?".  W1 and W2 are =no_released_value_field=: no food-module text
+could be extracted from the held W1 questionnaires, and W2's PDF text layer
+is font-encoded.  Their CSVs carry no value column for either role -- W1's
+=s7bq5c= / =s7bq6c= are free-text sub-unit names (=CUP=, =BOTTLE=, =TIN=,
+...), measured 2026-12-11, not amounts -- and the Stata labels are the GH
+#591 table above.

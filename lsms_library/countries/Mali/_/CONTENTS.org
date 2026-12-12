@@ -5028,3 +5028,26 @@ each unserved follow-up, through the real wave YAML and hook, is served
 =Experienced= False; a blank write-in is not; a vague-2 =s14q04d= alone is
 refused by the layout guard; the release test asserts 0 not-Yes rows with any
 follow-up).
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): 2014-15 own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Mali').food_expenditures(basis='total')= already warned
+(=FoodExpenditureCoverageWarning=, #1891) for the EHCVM waves 2018-19 and
+2021-22.  It now does the same for EACI 2014-15, and
+=attrs['food_expenditure_coverage']['Mali']['2014-15']= carries the counts.
+Values, rows and defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.  2017-18 serves no
+=food_acquired= rows and is not in the registry.
+
+*The idiosyncrasy* is the one recorded above ("The own-consumption valuation
+is not merely unwired -- EACI 2014-15 never asked it"): section 13 prints a
+=MONTANT EN FCFA= box for (13.03) purchases only, and =EACIALI_p1/p2.dta=
+have =s13q03c= and no =s13q04c= / =s13q05c=.  That questionnaire quote is
+why the record says =value_question: not_asked=.  The record names both
+passage files, because the YAML binding reads both into the one =t=.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=): 2014-15
+produced 14,866 and inkind 4,187 rows, every one with a positive quantity,
+a physical unit and no =Expenditure=.  (2018-19: 15,714 / 16,413; 2021-22:
+12,607 / 16,886 -- unchanged, already disclosed.)

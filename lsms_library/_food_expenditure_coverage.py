@@ -1,6 +1,26 @@
-"""Counts for the six reviewed EHCVM expenditure routes (GH #828).
+"""Counts for the reviewed total-basis expenditure routes (GH #828).
 
-This is post-read disclosure, not a source reader or a valuation rule.
+This is post-read disclosure, not a source reader or a valuation rule.  It
+counts the served acquisitions that a reviewed producer leaves unvalued; it
+changes no value, row or default.  It is neither a decode nor a registered
+derivation: nothing is constructed and nothing new is served.
+
+Scope is a registry of reviewed ``(country, t)`` cells, keyed by the served
+``t``.  Each cell names, per non-purchase role, the released source and the
+producer that leaves the role's value missing.  The six EHCVM cells of #1891
+come first and are unchanged.  Cells added under ruling R6 (2026-12-11,
+"census, then extend") follow a per-wave census of which ``s`` roles carry
+``Expenditure`` in the served ``food_acquired``.
+
+``value_question`` states the evidence for the missing value, per role:
+
+``"not_asked"``
+    A questionnaire for that wave was read (here, or verbatim in the
+    country's CONTENTS.org) and the role's answer boxes hold no money field.
+``"no_released_value_field"``
+    Only the released file was read: it carries no value variable for the
+    role, and its labels name a quantity question.  The instrument was not
+    read, so this does not say whether the question was asked.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -38,8 +58,174 @@ _SOURCE_FILES = {
 _QUANTITY_FIELDS = {"produced": "s07bq04", "inkind": "s07bq05"}
 
 
+VALUE_QUESTIONS = ("not_asked", "no_released_value_field")
+
+
+def _role(file, section, field, producer, value_question="not_asked"):
+    """One reviewed role.  Keys and order are the #1891 record's."""
+    if value_question not in VALUE_QUESTIONS:
+        raise ValueError(f"value_question {value_question!r} not in {VALUE_QUESTIONS}")
+    return {
+        "file": file,
+        "section": section,
+        "quantity_question": "asked",
+        "quantity_field": field,
+        "value_question": value_question,
+        "producer": producer,
+        "producer_value": "unvalued",
+    }
+
+
+def _roles(file, section, fields, producer, value_question="not_asked"):
+    """``fields`` maps each non-purchase role to its released quantity field.
+
+    ``file`` is a path under the country directory, or a list of paths where
+    the served wave is built from more than one released file.
+    ``value_question`` may be one value for every role or a ``{role: value}``.
+    """
+    vq = value_question if isinstance(value_question, dict) else dict.fromkeys(
+        fields, value_question)
+    return {role: _role(file, section, field, producer, vq[role])
+            for role, field in fields.items()}
+
+
+# Reviewed cells, keyed by the served ``t`` (``Country.waves``).
+_REVIEWED_SOURCES = {
+    country: {
+        wave: _roles(f"{wave}/Data/{file}", "7B", _QUANTITY_FIELDS,
+                     f"{wave}/_/mapping.py::food_acquired")
+        for wave, file in files.items()
+    }
+    for country, files in _SOURCE_FILES.items()
+}
+
+
+# Ethiopia ESS (GH #828, R6).  Section 5A (ESS1-3) / 6A (ESS4-5) asks Q3
+# purchased quantity, Q4 spend, Q5 own production and Q6 gifts and other
+# sources; Q4 is the only money field.  The wave scripts bind Q5 and Q6 and
+# ``ethiopia.food_acquired`` serves them with NaN Expenditure
+# (Ethiopia/_/CONTENTS.org, "The ESS asks NO value of own-consumption";
+# GH #874).  Questionnaire read: ESS1 and ESS2 (section 5A header, one BIRR
+# column, on Q4), ESS3 (quoted verbatim in CONTENTS.org) and ESS5 (the 6A
+# question list of the .xls instrument).  ESS4: no questionnaire text could
+# be read, so only its release labels ("5a. How much comes from own-
+# production? Quantity") stand behind it.
+_ETHIOPIA_PRODUCER = "_/ethiopia.py::food_acquired"
+_ESS_5A = {"produced": "hh_s5aq05_a", "inkind": "hh_s5aq06_a"}
+_ESS_6A = {"produced": "s6aq05a", "inkind": "s6aq06a"}
+_REVIEWED_SOURCES["Ethiopia"] = {
+    "2011-12": _roles("2011-12/Data/sect5a_hh_w1.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2013-14": _roles("2013-14/Data/sect5a_hh_w2.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2015-16": _roles("2015-16/Data/sect5a_hh_w3.dta", "5A", _ESS_5A,
+                      _ETHIOPIA_PRODUCER),
+    "2018-19": _roles("2018-19/Data/sect6a_hh_w4.dta", "6A", _ESS_6A,
+                      _ETHIOPIA_PRODUCER, "no_released_value_field"),
+    "2021-22": _roles("2021-22/Data/sect6a_hh_w5.dta", "6A", _ESS_6A,
+                      _ETHIOPIA_PRODUCER),
+}
+
+# Malawi IHS2-IHS6 and IHPS (GH #828, R6).  Module G (Module I in IHS2) asks
+# G04 purchases, G05 "How much did you spend?" (MK), G06 "How much came from
+# own-production?" and G07 "How much came from gifts and other sources?",
+# the last two as quantity + unit only.  ``malawi.food_acquired_to_canonical``
+# serves G06/G07 with NaN Expenditure.  Questionnaire read (Module G header
+# row, one MK column, on G05): IHS3, IHPS 2013, IHS5/IHPS 2019 and
+# IHS6/IHPS 2024.  IHS2 (no text could be read from the held PDF) and
+# 2016-17 (the IHS4 questionnaire is held, the IHPS 2016 one that fielded
+# the panel file is not) rest on the release labels alone.  From 2016-17 a
+# wave is built from a cross-section and a panel file; both are named.
+_MALAWI_PRODUCER = "_/malawi.py::food_acquired_to_canonical"
+_MALAWI_G = {"produced": "hh_g06a", "inkind": "hh_g07a"}
+_REVIEWED_SOURCES["Malawi"] = {
+    "2004-05": _roles("2004-05/Data/sec_i.dta", "I",
+                      {"produced": "i06a", "inkind": "i07a"},
+                      _MALAWI_PRODUCER, "no_released_value_field"),
+    "2010-11": _roles("2010-11/Data/Full_Sample/Household/hh_mod_g1.dta", "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2013-14": _roles("2013-14/Data/HH_MOD_G1_13.dta", "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2016-17": _roles(["2016-17/Data/Cross_Sectional/hh_mod_g1.dta",
+                       "2016-17/Data/Panel/hh_mod_g1_16.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER, "no_released_value_field"),
+    "2019-20": _roles(["2019-20/Data/Cross_Sectional/HH_MOD_G1.dta",
+                       "2019-20/Data/Panel/hh_mod_g1_19.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+    "2024-25": _roles(["2024-25/Data/Cross_Sectional/hh_mod_g1.dta",
+                       "2024-25/Data/Panel/hh_mod_g1_24.dta"], "G",
+                      _MALAWI_G, _MALAWI_PRODUCER),
+}
+
+# Mali EACI 2014-15 (GH #828, R6).  Section 13 prints the answer boxes
+# (13.03) achetees QUANTITE | UNITE | MONTANT EN FCFA, (13.04) propre
+# production QUANTITE | UNITE and (13.05) cadeau / troc QUANTITE | UNITE
+# (quoted in Mali/_/CONTENTS.org); the release has s13q03c and no
+# s13q04c/s13q05c.  The YAML binding reads both passages and
+# ``mapping.food_acquired`` serves produced/inkind with NaN Expenditure.
+_REVIEWED_SOURCES["Mali"] = {
+    "2014-15": _roles(["2014-15/Data/EACIALI_p1.dta", "2014-15/Data/EACIALI_p2.dta"],
+                      "13", {"produced": "s13q04a", "inkind": "s13q05a"},
+                      "2014-15/_/mapping.py::food_acquired"),
+    **_REVIEWED_SOURCES["Mali"],
+}
+
+# Nigeria GHS-Panel W1-W4 (GH #828, R6), one cell per served round: the
+# post-planting (Q3) round reads section 7B, the post-harvest (Q1) round
+# section 10B.  Own production and "gifts and other sources" are quantity
+# questions (W1 q5a/q6a, W2-W4 q6a/q7a; Nigeria/_/CONTENTS.org GH #591);
+# the money field is q4 (W1-W3) or q10 (W4, the most recent purchase in 30
+# days), on purchases only, and ``nigeria.food_acquired_for_wave`` serves
+# produced/inkind with NaN Expenditure.  Questionnaire read (one NAIRA
+# column): W3 and W4, both rounds.  W1 (no food-module text extracted) and
+# W2 (the PDF text layer is font-encoded) rest on the release: the CSVs have
+# no value column for either role, and the Stata labels are quoted in
+# CONTENTS.org.  W5 (2023Q3, 2024Q1) serves no food_acquired rows.
+_NIGERIA_PRODUCER = "_/nigeria.py::food_acquired_for_wave"
+_NIGERIA_ROUNDS = (
+    ("2010Q3", "2010-11/Data/sect7b_plantingw1.csv", "7B", "s7bq5a", "s7bq6a"),
+    ("2011Q1", "2010-11/Data/sect10b_harvestw1.csv", "10B", "s10bq5a", "s10bq6a"),
+    ("2012Q3", "2012-13/Data/sect7b_plantingw2.csv", "7B", "s7bq6a", "s7bq7a"),
+    ("2013Q1", "2012-13/Data/sect10b_harvestw2.csv", "10B", "s10bq6a", "s10bq7a"),
+    ("2015Q3", "2015-16/Data/sect7b_plantingw3.csv", "7B", "s7bq6a", "s7bq7a"),
+    ("2016Q1", "2015-16/Data/sect10b_harvestw3.csv", "10B", "s10bq6a", "s10bq7a"),
+    ("2018Q3", "2018-19/Data/sect7b_plantingw4.csv", "7B", "s7bq6a", "s7bq7a"),
+    ("2019Q1", "2018-19/Data/sect10b_harvestw4.csv", "10B", "s10bq6a", "s10bq7a"),
+)
+_REVIEWED_SOURCES["Nigeria"] = {
+    t: _roles(file, section, {"produced": own, "inkind": gift}, _NIGERIA_PRODUCER,
+              "not_asked" if file.startswith(("2015-16/", "2018-19/"))
+              else "no_released_value_field")
+    for t, file, section, own, gift in _NIGERIA_ROUNDS
+}
+
+# Tanzania NPS (GH #828, R6).  Section J1 asks own production and "gifts
+# and other sources" as quantity + unit; the one money field, "How much did
+# you spend?", is on purchases.  ``tanzania.food_acquired_to_canonical``
+# serves produced/inkind with NaN Expenditure.  The four 2008-15 rounds are
+# one released file (the UPD ``round`` column).  Own production is
+# "not_asked": the C4 review recorded in Tanzania/_/CONTENTS.org (GH #846)
+# finds a quantity/unit pair without a money response in all six waves'
+# household food modules.  Gifts were not part of that review, so only the
+# release labels stand behind them.  2020-21 serves the standard J1
+# (``hh_sec_j1.dta``); the alternate J1A file is not read by the producer
+# and its labels carry no own-production or gift value either.
+_TANZANIA_PRODUCER = "_/tanzania.py::food_acquired_to_canonical"
+_TANZANIA_VQ = {"produced": "not_asked", "inkind": "no_released_value_field"}
+_UPD_J1 = {"produced": "hj_06_2", "inkind": "hj_07_2"}
+_NPS_J1 = {"produced": "hh_j05_2", "inkind": "hh_j06_2"}
+_REVIEWED_SOURCES["Tanzania"] = {
+    **{t: _roles("2008-15/Data/upd4_hh_j1.dta", "J1", _UPD_J1,
+                 _TANZANIA_PRODUCER, _TANZANIA_VQ)
+       for t in ("2008-09", "2010-11", "2012-13", "2014-15")},
+    "2019-20": _roles("2019-20/Data/HH_SEC_J1.dta", "J1", _NPS_J1,
+                      _TANZANIA_PRODUCER, _TANZANIA_VQ),
+    "2020-21": _roles("2020-21/Data/hh_sec_j1.dta", "J1", _NPS_J1,
+                      _TANZANIA_PRODUCER, _TANZANIA_VQ),
+}
+
 def _reviewed_sources(country, waves):
-    reviewed = _SOURCE_FILES.get(country.name)
+    reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:
         return {}
     # Alternate instrument/builder configs and unchecked parquets cannot
@@ -48,7 +234,7 @@ def _reviewed_sources(country, waves):
     if country.file_path.resolve() != shipped:
         return {}
     return reviewed if waves is None else {
-        wave: file for wave, file in reviewed.items() if wave in waves
+        wave: roles for wave, roles in reviewed.items() if wave in waves
     }
 
 
@@ -59,14 +245,15 @@ def _count_coverage(original, valued, sources):
         return {}
     t = original.index.get_level_values("t")
     s = original.index.get_level_values("s")
-    seen = set(t[s.isin(("purchased", *_QUANTITY_FIELDS))].unique())
+    reviewed_roles = {role for cell in sources.values() for role in cell}
+    seen = set(t[s.isin(("purchased", *sorted(reviewed_roles)))].unique())
     counts = {}
-    for wave, file in sources.items():
+    for wave, cell in sources.items():
         if wave not in seen:
             continue
         in_wave = t.isin([wave])
         roles = {}
-        for role, question in _QUANTITY_FIELDS.items():
+        for role, source in cell.items():
             rows = in_wave & s.isin([role])
             value = original["Expenditure"].iloc[rows]
             zero = value.eq(0).fillna(False).to_numpy(dtype=bool)
@@ -84,15 +271,9 @@ def _count_coverage(original, valued, sources):
                 imputed = (priced["Expenditure"].notna()
                            & priced["ValuationSource"].isin(VALUATION_RUNGS)).to_numpy()
             roles[role] = {
-                "source": {
-                    "file": f"{wave}/Data/{file}",
-                    "section": "7B",
-                    "quantity_question": "asked",
-                    "quantity_field": question,
-                    "value_question": "not_asked",
-                    "producer": f"{wave}/_/mapping.py::food_acquired",
-                    "producer_value": "unvalued",
-                },
+                # A fresh copy: callers own the attrs, the registry is shared.
+                "source": {k: (list(v) if isinstance(v, list) else v)
+                           for k, v in source.items()},
                 "acquisition_rows": len(value),
                 "input_value_present": int((~missing).sum()),
                 "input_zero": int(zero.sum()),
