@@ -4772,11 +4772,14 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *W1 §9 is a 7,750-row file against §4's 29,317 (above, "Unexplained; recorded").*  So 821 of W1's 1,754 §11 sales (820,239 Birr) have no §9 row, and 774 of those 821 have a §4 line: they were planted.  The Farm-level row holds the sale as recorded.  It does NOT resolve why W1 §9 is short.
 - *W1 §12 had 1,683 no-§9-row sales (1.83M Birr) in this 2026-11-04 build.*
   Those sale rows have no harvest. The printed §9 exclusion is not an
-  unconditional release filter, and for a SALE line §12 Q3 is still a trace
+  unconditional release filter, and for a SALE line §12 Q3 was still a trace
   input, not a served harvest quantity (2026-11-27 correction above; since
   2026-12-09, GH #1570 part A, the Q3 of an ELIGIBLE non-sale line -- its
   (household, holder, crop) on exactly one §4 field, with no §9 line -- is
-  served). See the report for the historical count.
+  served; since 2026-12-11, R31 (iv), the Q3 of the 805 eligible sale lines
+  that record a positive Q3 is served too, on their field row, with the sale
+  moved there: "W1 §12 sales on their field row" below). See the report for
+  the historical count.
 - *W5 §11 lists 84 (holder, crop) pairs twice* under two =harvestedcrop_id=, and the values differ on 80.  The sum predates this; =hh-crop-sale-records-summed= and =-two-units= name it, on Nigeria's ruling B.
 - *Two served lines of one crop on ONE plot (GH #1461, W4 1 sale 600 Birr; W5 7, 31,870 Birr) go to Farm-level.*  The plot is knowable.  Nigeria's ruling is pending on the same question.
 - *=Quantity_sold= on a §9 row stays as it is: only where the sale's unit equals =u=.*  That leaves 1 / 1,915 / 695 / 343 / 393 §9 rows with a value and no quantity, while a Farm-level row shows both, in its own =Unit_sold=.  Filling those rows would be a separate change.
@@ -5422,7 +5425,8 @@ there is no =Year= / =Month= and no calendar conversion.
 | total   | 23,087 |            1,287 |             23 |              5 |                      0 | 21,723 |        21,781 | 23,092 | 1,311 |
 
 1,310 of the 1,311 added rows are Yes -- the triage estimate exactly.  The
-other is W2 household =130101088801304095=, "Loss of Non-farm Jobs", answered
+other is W2 household =130101088801304095= (served as =i= =13010101304095=,
+the id =id_walk= maps it to), "Loss of Non-farm Jobs", answered
 No and ranked Second Most Severe with nothing else recorded (=Experienced=
 False, =Rank= 2).  =Experienced= is False on 5 served rows (W1 1, W2 4), all of
 them No answers that carry a rank or another follow-up; four were served
@@ -5471,7 +5475,10 @@ moves.
 Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
 follow-up the instrument asks only of an experienced shock, recorded in the
 release, whether the table serves it or not.  A write-in that NAMES the shock
-is not a follow-up (a coordinator call under the same ruling).
+is not a follow-up (a coordinator call under the same ruling, open to the maintainer's override).  Nor is
+=hh_s8q0a= ("Shock Description"), which W1-W3 pre-fill on every row of the
+household x shock grid and the table correctly does not read: an "any recorded
+column" reading would make every row a row.
 
 *What changed.*  =_/ethiopia_shocks.py= reads every column named =_fu_<var>=
 (the Nigeria convention) as membership evidence only: a row with an answer
@@ -5503,10 +5510,14 @@ W2, and the other four (W1 1, W2 3) were already rows for another follow-up.
 none: W2's 90 unanswered screens carry no Q6 either.  The key check holds on
 the new rows (complete, unrepeated; the files are full household x shock grids).
 
-*W4-W5: the coping write-in counts, the shock write-in does not.*  2018-19 and
-2021-22 read =_fu_s9q04_os: s9q04_os=, the "other, specify" text of the coping
-question (a follow-up, asked only of ranked shocks).  It is recorded on 22 (W4)
-and 24 (W5) rows, every one a Yes row already served, so it adds *0 rows*.
+*W4-W5: the "other consequence" write-in counts, the shock write-in does not.*
+2018-19 and 2021-22 read =_fu_s9q04_os: s9q04_os=, an "other, specify" text
+asked only of ranked shocks, so a follow-up.  Its release label is "Other
+specify: Record the other consequence of the shock" (W5: "4_os. Other specify:
+Record the other consequence of the shock"), and some of its values are not
+coping strategies, so it is the other-consequence write-in, not a coping one
+(review of 2026-12-11; this entry first called it "the coping write-in").
+It is recorded on 22 (W4) and 24 (W5) rows, every one a Yes row already served, so it adds *0 rows*.
 =shock_type_os= ("other shock, specify") names the shock rather than following
 it up, so it is deliberately not read (coordinator call under ruling 4,
 2026-12-11); it is recorded on 43 W4 rows, all already served, and on none in

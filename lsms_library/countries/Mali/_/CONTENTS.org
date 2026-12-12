@@ -3381,6 +3381,8 @@ The answer distribution of vague 1's =d= sits 0.032 against 0.158 (total variati
 =e= and vague 2's =d=; vague 1's =e= sits 0.053 against 0.223 from vague 2's =f= and =e=.  No
 question about livestock was asked in vague 1, as far as this file shows; only the
 questionnaire says otherwise, and the sheet held for vague 1 does print the column.
+That sheet is cell-identical to vague 2's (lane X3, 2026-12-11, GH #1917; Burkina Faso's
+two sheets are too), so it is no evidence about what vague 1 asked.
 
 =AffectedConsumption= read =d= on the label's word, so vague 2 served livestock.  The
 hook now serves =d= in vague 1 and =e= in vague 2, and raises =ShockLayoutError= if a
@@ -4911,15 +4913,18 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   kept a fourth shock's occurrence answer cannot be told from the file.
 - 2021-22 asks the month (=s14bq03a=, French month labels in lower case) and the
   year (=s14bq03b=) of every reported shock, and no rank.  Years run 1991-2022:
-  120 shocks are dated before 2018 (249 before 2019), outside the three-year
-  recall.  They are served as recorded.
+  120 shocks are dated before 2018 (249 before 2019).  They are served as
+  recorded; no recall window is cited for this wave here.
 - 2014-15: three reported shocks of household =EACI14_299003= were served before
   with every column empty; they now carry =Experienced= True and nothing else.
 
 Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
-=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
-canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
-to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
 
 Membership is judged in the build-time hook, on the values the served columns hold there:
 =Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the

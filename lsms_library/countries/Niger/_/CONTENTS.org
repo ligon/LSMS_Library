@@ -3233,8 +3233,10 @@ An invented fractional month exposed the prior range-only check; historical tota
 The =.dta= labels (and the DDI, which repeats them) read =d= stock, =e= achat, =f=
 achats again, with no livestock.  The questionnaire prints six columns (sheet
 =S14_Chocs= of both vague files): revenus, avoirs, production agricole, effectif du
-cheptel, stock, achats.  The file behaves like the questionnaire in both vagues, and
-=f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
+cheptel, stock, achats.  (The vague-1 file's sheet is cell-identical to vague 2's,
+as Burkina Faso's is, so the questionnaire is no separate evidence about vague 1;
+lane X3, 2026-12-11, GH #1917.)  The file behaves like the questionnaire in both
+vagues, and =f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
 P(Non-concerné | no animals in =s17=) - P(Non-concerné | animals) is 0.50 / 0.44 on
 =d= and 0.03 / 0.00 on =e=; P(Diminué | animal-disease shock) - P(Diminué | other
 shocks) is 0.44 / 0.58 on =d= and -0.14 / -0.36 on =e=.  2021-22, whose labels name
@@ -4666,6 +4668,16 @@ The published 2021 Designer specimen also gates the roster on a household-member
 Its exact expansion and the release-specific operands remain under review in [[https://github.com/ligon/LSMS_Library/issues/1927][GH #1927]].
 No rows, weights, flags, age logic, or threshold change accompanies this correction.
 
+*Ruled 2026-12-11 (GH #1927, option (a) of the coordinator's list item R40; maintainer:
+"defaults").*  The EHCVM builder (=niger.people_last7days_ehcvm=, 2018-19 and 2021-22) keeps
+ECVMA's threshold, =working_age= = Age >= 6, as the ECVMA scripts do (2011-12 =ms01q06a=,
+2014-15 =MS01Q06A=), although the printed EHCVM Section 4A floor is 5.  It is an age flag, and
+must never be called Section 4A eligibility: the 4A gate is completed age at first contact plus
+a household-membership condition, so moving the flag to a reported Age >= 5 (option (b)) would
+relabel the threshold, not reconstruct the gate, and would re-warm Niger, Burkina Faso and the
+non-ISA EHCVM countries (Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and
+EAC-I; none is published for EHCVM.  No served value changes.
+
 * 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
 
 Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
@@ -4714,9 +4726,12 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   effects but no date.
 
 Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
-=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
-canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
-to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
 
 Membership is judged in the build-time hook, on the values the served columns hold there:
 =Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the

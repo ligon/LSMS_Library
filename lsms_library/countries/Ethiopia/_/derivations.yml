@@ -114,8 +114,9 @@ Ethiopia::crop_production::sect12-sale-period:
 
 # GH #1570, under the ruling @ligon 2026-10-23 on PR #1257, item 1 (W1 tree crops
 # served as new rows, harvest from section-12 Q3, keyed to the crop's unique
-# section-4 field, stamped with the window derivation).  First part: the lines
-# that are not a sale.
+# section-4 field, stamped with the window derivation).  First built for the
+# lines that are not a sale; since R31(iv) (@ligon 2026-12-11) also for the 805
+# sale lines that record a positive Q3, whose sale moves onto the same row.
 Ethiopia::crop_production::sect12-q3-harvest:
   waves: ['2011-12']
   columns: [Quantity]

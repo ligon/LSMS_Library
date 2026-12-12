@@ -3749,6 +3749,15 @@ released), so its occurrence grid cannot be reconstructed.  Every 2019-20 and
 2020-21 YES row is ranked.  No raw follow-up is populated on most not-YES
 rows (no CAPI default).
 
+[Review of 2026-12-11: =2020-21/_/shocks.py= does not read =_followup_hh_r03=,
+although that wave's =data_info.yml= declares it and the paragraph above says
+it is read; 2019-20's script does.  No row depends on it today (2020-21 has no
+not-YES row with a follow-up, above); a follow-up issue, not fixed here.
+Cache: the review probe measured 27 of 27 Tanzania =Country._table_cache_hash=
+values and 89 of 89 Tanzania =Wave._input_hash= values (a wave counted only
+for the tables it declares) moving at this entry's commit and again at the
+date entry's below; Malawi's move with them.  One re-warm covers both.]
+
 * 2026-12-11 -- shocks: the event's year and month, UPD rounds 1-3 (GH #1917)
 
 Ruling A2 (2026-12-10): serve the shock's date where the release records

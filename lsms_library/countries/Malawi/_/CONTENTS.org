@@ -6646,8 +6646,12 @@ are served (A3, above).
   date as their IHS6 twins (the 2026-11-25 ruling compared effects and
   coping only).
 - Cache: this entry's =data_scheme.yml=, =data_info.yml= and
-  =malawi_shocks.py= edits move all 25 Malawi L2-country and 150 wave hashes
-  (measured), as A3's and #1934's do; one re-warm covers all three.
+  =malawi_shocks.py= edits move every Malawi hash, as A3's and #1934's do;
+  one re-warm covers all three.  The review probe of 2026-12-11 measured 26
+  of 26 Malawi =Country._table_cache_hash= values and 104 of 104 Malawi
+  =Wave._input_hash= values (counting a wave only for the tables it declares)
+  at each of the three commits, with Tanzania's 27 and 89 moving too at the
+  A3 and date commits; this entry first said 25 and 150, a different count.
 
 * 2026-11-08 -- TLU coverage is disclosed; anonymous fertilizer keys remain unresolved (GH #1485)
 
@@ -7149,3 +7153,32 @@ Do not call code 13 a month, a proved sentinel, an unfinished harvest, or a malf
 The missing evidence is the deployed G12 endpoint list/routing or an attributable release note for each cut.
 Preserve G/P meanings, harvest and sale quantities, planted-year non-use, and the existing whole-cover ownership.
 No source rows, production cache, or calendar policy changed for this note.
+
+* 2026-12-11 -- shocks: the occurrence count stays unserved, and what =Rank= NA means (GH #1917, R27)
+
+Ruled 2026-12-11 (option (b) of the coordinator's list item R27; maintainer:
+"defaults"): no =Occurrences= or =LastOccurrence= column is registered now;
+revisit when another country needs one.  So U01's occurrence count
+=hh_u01_1= (IHS5 2019-20, IHS6 and the retained IHPS 2024-25) stays
+unserved: it is read only as membership evidence (A3, above).  The ruling's
+option text names the last date =hh_u01_2a/b= as well, but that is already
+served, as =Month= and =Year= (the last occurrence; "The shock's month and
+year" above), so (b) leaves only the count unserved.
+
+The disclosure (b) asks for: in 2019-20 and 2024-25 =Rank= NA on a row
+answered Yes does not say the shock was milder.  U01 asks about the whole
+recall period (three years by both exports' labels; five on the IHS6 form),
+U02 ranks only shocks of the last twelve months, and U03/U04 follow only the
+ranked ones.  So an unranked row is either a shock of the last twelve months
+the household did not rank among its three most severe, or an older one that
+U02 could not rank, and the frame does not say which.  The two U01 answers
+that bear on it are the count, which is not served, and the last date, which
+is: 18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows carry a
+last date, and a shock last seen more than twelve months before the
+interview cannot have been ranked.  That split was not measured here.  Where
+none of count, date or rank is recorded, nothing distinguishes the two:
+3,112 of the 3,381 rows of the 147 households answering Yes to all 23
+shocks in 2019-20 carry none of them (the straight-lining above).  The
+other waves' windows were not compared here.
+
+No served value changes.

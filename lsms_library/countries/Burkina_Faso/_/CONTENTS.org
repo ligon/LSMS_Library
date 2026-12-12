@@ -4623,8 +4623,8 @@ No row in any release is answered No, or left unanswered, yet followed up, so
 - 2018-19: 629 households report four or more shocks, and the 1,272 reported
   shocks beyond the three ranked ones are 1,272 of the 1,274 rows added.  The
   other 2 are ranked shocks that carry no effects, both of household =1830121=,
-  which is in neither =sample()= nor =household_roster=: its rows are served
-  without =v=.  The two counts this file cites for 2018-19 do not conflict: 8,766
+  which is in neither =sample()= nor =household_roster= (no =shocks= frame
+  carries =v=, so nothing is lost there).  The two counts this file cites for 2018-19 do not conflict: 8,766
   rows were served before this change, and 8,765 of them carry an
   =AffectedConsumption= answer (the denominator of the "1,655 of 8,765" above;
   measured on a cold build of =d6d176407=).
@@ -4638,9 +4638,12 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   cross-section's shocks are still not served.
 
 Cost: every Burkina Faso table re-warms (24 of 24 =_table_cache_hash=, 72 of 72
-=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
-canonical =lsms_library/data_info.yml= declarations of =Year= and =Month= belong
-to another lane of #1917; this entry declares them in =_/data_scheme.yml= only.
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
 
 Membership is judged in the build-time hook, on the values the served columns hold there:
 =Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
@@ -4743,3 +4746,17 @@ each unserved follow-up, through the real wave YAML and hook, is served
 =Experienced= False; a blank write-in is not; a vague-2 =s14q04d= alone is
 refused by the layout guard; the release test asserts 0 not-Yes rows with any
 follow-up).
+
+* 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
+
+Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
+=2018-19/_/people_last7days.py= (=people_last7days_ehcvm=, cloned from Niger's; the only Burkina
+Faso wave with this table) sets =working_age= = Age >= 6, ECVMA's threshold, although the printed
+EHCVM Section 4A floor is 5.  Age is the roster's =s01q04a=, else 2018 minus the birth year
+=s01q03c=.  The flag is kept and documented.  It is an age flag, and must never be called Section
+4A eligibility: the 4A gate is completed age at first contact plus a household-membership
+condition, so moving the flag to a reported Age >= 5 (option (b)) would relabel the threshold,
+not reconstruct the gate, and would re-warm Burkina Faso, Niger and the non-ISA EHCVM countries
+(Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and EAC-I; none is published
+for EHCVM.  Niger's entry "EHCVM =working_age= is not the Section 4A eligibility gate" (2026-12-08)
+records the instrument evidence.  No served value changes.

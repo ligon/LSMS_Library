@@ -1484,7 +1484,8 @@ Nigeria::shocks::w1-rank-withheld:
     where the recorded cells of a row hold exactly one distinct labelled value
     (most severe / second most severe / third most severe = 1 / 2 / 3).  It is
     WITHHELD, served NA with this key, where they hold a recorded answer that
-    cannot be served as one rank: two different labelled values (227 rows), or
+    cannot be served as one rank: two or more different labelled values (227
+    rows; 76 hold all three), or
     a code the value labels do not define, 4, 6, 7 or 9, arriving as a bare
     number (9 rows).  A row with no rank recorded (217) is NA without the key.
     An unknown label raises, and so does a bare 1, 2 or 3 (the labels were not

@@ -3046,7 +3046,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         intercropped (boolean), perennial (boolean), and -- only when
         ``sale12`` is given -- Derivation (string: ``SECT12_SALE_DERIVATION``
         on the rows §12 filled, NA elsewhere; ``SECT12_HARVEST_DERIVATION`` on
-        the W1 §12 Q3 harvest rows) or -- only when colmap names
+        the W1 §12 Q3 harvest rows, 3,202 of whose 3,223 carry
+        ``SECT12_SALE_DERIVATION`` too: the 2,397 recorded Q6 = No lines and
+        the 805 moved sales) or -- only when colmap names
         ``pl_permanent`` -- Derivation (``PERMANENT_CROP_WINDOW_DERIVATION``
         on the permanent-crop rows, NA elsewhere).
     """

@@ -171,6 +171,9 @@ Findings that change the Phase-2/3 plan (each detailed in its section):
    (Nigeria ='YYYY-MM'=), and *sets of months* (GhanaSPS ='08 11'=, 6,356 cells).
    Six of the seven EHCVM =harvest_month= columns are 100% null (not in the
    instrument); Niger's is harvest *start* month where others use end month.
+   [Stale since 2026-12-11 (ruling R6, GH #1045): Niger 2014-15's start month
+   =AS02EQ06A= is served as =harvest_start_month=, Niger's =harvest_month= is NA
+   in every wave, and the end month =AS02EQ06B= is held but not read.]
 4. *Uganda =shocks.Year= 2009-10..2011-12 is imputed*, not reported
    (=shock_yr()=); =shocks.Onset= is a month count computed from two
    day-padded year-months (31 negatives); Albania =shocks.Years= is a

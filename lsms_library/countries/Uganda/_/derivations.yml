@@ -91,7 +91,7 @@ Uganda::sample::ea-tracking-key:
   validated_against: >-
     tests/test_gh689_uganda_ea_psu.py recomputes the chain from the raw covers
     without importing this module; CONTENTS.org records the before/after.
-  contents: Uganda/_/CONTENTS.org, "The design PSU ea (GH #689)"
+  contents: 'Uganda/_/CONTENTS.org, "The design PSU =ea= (GH #689)"'
   since: '2026-11-03'
 
 Uganda::sample::ea-comm-link:
@@ -117,7 +117,7 @@ Uganda::sample::ea-comm-link:
   validated_against: >-
     tests/test_gh1459_uganda_early_ea.py re-derives the table from the raw covers
     without importing this module.
-  contents: Uganda/_/CONTENTS.org, "One label across all eight waves (GH #1459)"
+  contents: 'Uganda/_/CONTENTS.org, "One label across all eight waves (GH #1459)"'
   since: '2026-11-04'
 
 Uganda::sample::ea-own-comm:
@@ -139,7 +139,7 @@ Uganda::sample::ea-own-comm:
         Ruling @ligon, 2026-11-04 (GH #1459).  A standard error clustered on ea needs
         only that a label names one PSU; it reads neither the label's form nor its order.
   validated_against: tests/test_gh1459_uganda_early_ea.py
-  contents: Uganda/_/CONTENTS.org, "One label across all eight waves (GH #1459)"
+  contents: 'Uganda/_/CONTENTS.org, "One label across all eight waves (GH #1459)"'
   since: '2026-11-04'
 
 Uganda::sample::ea-same-household:

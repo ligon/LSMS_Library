@@ -5549,7 +5549,7 @@ column is non-null on every row.
   (46 / 86 give two or more shocks rank 1), 12 / 25 rank more than three shocks (up to 6 / 7), and
   338 / 320 rank shocks but none 1.  Read W2/W3 =Rank= as the recorded severity answer, not as a
   within-household order.
-- *=Rank=, W1: withheld, pending a ruling.*  The form asks one question ("Rank the 3 most significant
+- *=Rank=, W1: withheld pending a ruling (2026-12-10); ruled 2026-12-11, see the Superseded note.*  The form asks one question ("Rank the 3 most significant
   shocks ... (1) most severe; (2) second; (3) third", =GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf=
   p70), but the export ships three columns =s15aq4a/b/c= (labelled "Shock1/2/3", values =most severe= /
   =second most severe= / =third most severe=).  On the 2,428 rows: 1,946 carry one value in one
@@ -5584,7 +5584,7 @@ column is non-null on every row.
     the position, is the answer.  Nor are they per-episode ranks: two- or three-column rows do not track
     the occurrence count =s15aq2= (63 two-column and 33 three-column rows report one occurrence).  How
     the export came to carry the one question in three columns is undocumented.
-- *Calendar-year flags: all four of W1-W4, not served.*  =s15aq3a..= is one column per calendar year:
+- *Calendar-year flags: all four of W1-W4, not served (2026-12-10); served as =Years= since 2026-12-11.*  =s15aq3a..= is one column per calendar year:
   W1 2007-2011 (the cells are counts 0-8, not 1/0: 28 rows exceed 1), W2 2009-2013 (1 / 0), W3 2014-2016
   (='X'= / =''=), W4 2017-2019 (1 / 0).  (The sweep addendum named only W1 and W4.)  Served rows by the
   number of years flagged:

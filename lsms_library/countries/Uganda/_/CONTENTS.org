@@ -1662,6 +1662,15 @@ brown, flour) are in no wave's food-consumption file (=GSEC14A= in 2005-06, =GSE
 the =Rice= bucket is code 110 alone.  No crop label is =Peas=: crop codes 221-224 keep four pea
 species.
 
+/Ruled 2026-12-11/ (maintainer: "defaults", on the coordinator's list items R28 and R29):
+- *Peas, R28 option (b): the hold is kept, and the question goes to UBOS.*  The release
+  dictionaries label 145 fresh and 162 dry from 2010-11 on, but this file rejects that label set for
+  code 143 (above), so it is not accepted for 145 either; a wave-conditioned =Aggregate= route
+  (option (a)) is not built.  145 stays =Peas= under =labels='Aggregate'= until UBOS says what it
+  holds.
+- *Rice, R29 option (a): the hold is released as moot.*  Codes 1101-1103 are in no food file, so
+  there is nothing to split; 110 stays =Rice=, and no served value changes.
+
 * =people_last7days= counts MEMBERS, not visitors
 
 The question ("how many people were present in the last 7 days?") is
@@ -6352,7 +6361,8 @@ The six-family Aggregate change above is already merged in PR #1534
 (=3aefbbedf7f59775c2ea6097fb4c0f8afa2d9c98=); it is not a new refill task.
 The narrowed #833 body leaves Beans, Peas, Rice, Ginger and Soybean unruled.
 (Ruled 2026-12-01: Beans, Ginger and Soybean split, Peas and Rice held; see
-"Beans, Ginger and Soybean keep their states apart too".)
+"Beans, Ginger and Soybean keep their states apart too".  Ruled 2026-12-11: the Peas
+hold is kept pending UBOS, and the Rice hold is released as moot; same section.)
 [[file:PROCESSING_STATE_REVIEW.md][The residual-state memo]] binds their twelve current food-code rows and the
 separate crop namespace, without selecting a new fold or split.
 
