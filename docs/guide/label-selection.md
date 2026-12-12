@@ -162,13 +162,15 @@ result the report is keyed by country, as `labels_unmatched` is.
 
 The config census at `a5dd9448d` counted Preferred Labels with more than one
 target per text column: Niger `Original` 153, Burkina Faso `Original` 73,
-Mali `Code` 69, Nigeria `Aggregate` 1 (and its quarter columns 37 to 42),
+Mali `Code` 69, Nigeria `Aggregate` 1 (and its wave columns `2011Q1` 37,
+`2013Q1` 40, `2016Q1` 42, `2019Q1` 42 and `2012Q3` 1),
 Ethiopia `2015-16` 1, Malawi `2016-17` 1, Uganda and Tanzania 0. Most are
 several raw spellings of one Preferred Label, reversed into a display
 column. Niger's 49 curated damaged keys are kept by the ruling, so
 `labels='Original'` still serves the damaged spelling where it is the last
-row. The one conflict on a curated bucket column is Nigeria's `Unground
-Ogbono` (food code 142 `Unground Ogbono`, crop code 3190 `Ogbono`).
+row. At that commit the one conflict on a curated bucket column was
+Nigeria's `Unground Ogbono` (food code 142 `Unground Ogbono`, crop code 3190
+`Ogbono`); `tests/test_food_labels.py` keeps it as a fixture case.
 Per-country curation remains open under #787.
 Reaggregation can sum an unmatched label into a target with the same spelling,
 so inspect the warning before using the result.
