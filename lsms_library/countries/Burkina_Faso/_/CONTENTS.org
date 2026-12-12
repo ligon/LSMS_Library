@@ -545,7 +545,7 @@ Sampling design table: cluster, weights, strata, and Rural classification.
 *** Waves
 - *2014 (EMC)*: =emc2014_welfare.dta=.  Weight variable =hhweight= (cross-sectional); no distinct panel weight (same variable used for both).  Numeric =strate= column (1--26, Region x Milieu).  10,411 households across 900 clusters (this said 10,224 until 2026-11-04, which matches no count of this file).  /Since 2026-11-04 also the 389 households only the p1 food file holds, with no weight, 10,800 in all: see GH #1464 at the end of this file./
 - *2018-19 (EHCVM)*: Two-file merge: cover page =s00_me_bfa2018.dta= (cluster, Rural) + =ehcvm_ponderations_bfa2018.dta= (cluster-level =hhweight=, same for both weight columns).  6,961 households across 585 clusters.  No explicit strata variable; /since 2026-11-04 =strata= is built from the cover (GH #812)./
-- *2021-22 (EHCVM)*: Two-file merge: cover page =s00_me_bfa2021.dta= + =ehcvm_panel_ponderations_bfa2021.dta=.  Distinct weights: =hhweight2021= (cross-sectional) and =hhweight_panel= (panel/longitudinal).  Both weights are cluster-level (same value for all households in a grappe).  3,218 households across 550 clusters.  No explicit strata variable; /since 2026-11-04 =strata= is built from the cover (GH #812)./
+- *2021-22 (EHCVM)*: Two-file merge: cover page =s00_me_bfa2021.dta= + =ehcvm_panel_ponderations_bfa2021.dta=.  Distinct weights: =hhweight2021= (cross-sectional) and =hhweight_panel= (panel/longitudinal).  Both weights are cluster-level (same value for all households in a grappe).  3,218 households across 550 clusters.  /Since 2026-10-29 also the 7,176 cross-section households (=CS_=; see that section)./  No explicit strata variable; /since 2026-11-04 =strata= is built from the cover (GH #812)./
 
 *** Notes
 - 2014 uses =grappe= (equivalent to =zd= in other 2014 files) as the cluster identifier.
@@ -2272,7 +2272,7 @@ Current scope is deliberately partial: only three Cross_Section sidecars and
 the sample/roster bindings are recovered. Other 2021 tables still serve the
 panel component only, including =cluster_features=; CS region/market lookup
 coverage is not established here. (/=cluster_features= and =interview_date= now read
-both covers -- see the two 2026-11-03 sections at the end of this file./) The panel sidecars remain at their public
+both covers -- see the two 2026-11-03 sections at the end of this file./) (/Seven more tables since 2026-12-11: see "2026-12-11 -- R34" at the end of this file./) The panel sidecars remain at their public
 flat =Data/= paths. Full Panel relocation, acquisition routing, other module
 wiring and complete held-release receipts remain #1276 integration work.
 =SOURCE.org= records partial declarations without claiming a secondary held
@@ -2571,7 +2571,8 @@ with =scripts/promote_population_records.py=; no tag, source type or
 confidence changed, and =.yml= is not a build input, so no hash moves).
 Other 2021 tables whose cross-section source is not held (=s07b= food, =s11=
 housing, =s12= assets, =s14b= shocks, =s08a=, =s20a=, individu, =s16*=) still
-serve the panel only.
+serve the panel only.  /Superseded 2026-12-11: every one of those sources is held; which
+tables read them is in "2026-12-11 -- R34" at the end of this file./
 
 Cache: the wave =data_info.yml= is a build input -- all 24 Burkina country
 hashes and the 24 2021-22 wave hashes move; 2014 / 2018-19 wave hashes do not.
@@ -2848,7 +2849,7 @@ md5 =a273d2f46ebe45c1ef6013075bff97c1=), both downloaded to private storage.  No
 here was placed in the tree, and no served table changes.
 
 *6277.*  55 data files, 822 MB.  The three =Data/Cross_Section/= sidecars are
-byte-identical to their members; 52 are not held.  =add_wave(subdir='Cross_Section')=
+byte-identical to their members; 52 are not held (/held since 2026-12-11, R34/).  =add_wave(subdir='Cross_Section')=
 is refused before download, because 53 of 6224's sidecars sit loose in =Data/=.  Past
 that it would be refresh-only, because the subdirectory already holds three sidecars.
 
@@ -2905,7 +2906,8 @@ BFA_2021_EHCVM-P_v01_M" and "Version 01: Edited and anonymous data for public
 distribution.", and lists =GPS__LATITUDE= with 3,227 invalid.  =#+CATALOG_IDNO: ..._v04_M=
 was stamped from the catalog in =6bd1f3180= (2026-07-12), onto sidecars dating from
 2025.  Not changed here: a held release moves only on evidence a person reviews, and v01's
-zip is not available to compare bytes.
+zip is not available to compare bytes.  /=SOURCE.org= records v01 since the maintainer's
+sign-off of 2026-12-11 (R34)./
 
 *This supersedes the section above ("what the two 2021-22 catalog entries now ship") on
 which release is held and when the columns went.*  v05 alone changes one file and we are
@@ -3324,7 +3326,8 @@ before naming the object; the GH #1556 independent review, section 2, verified
 the order from response behaviour. The held source again shows Augmente far
 more often on purchases than stock. The EMC_ namespace and the distinct
 EHCVM household formatters and panel walk are unchanged. 2021-22 shocks still
-cover the panel component only; this mapping adds no cross-section module.
+cover the panel component only; this mapping adds no cross-section module.  /Since
+2026-12-11 the same mapping also reads the cross-section's =s14b= (R34)./
 
 2018-19 retains the documented split: vague 1 reads stock =s14q04d=
 and purchases =s14q04e=; vague 2 reads stock =s14q04e= and purchases
@@ -3380,7 +3383,7 @@ selects any other column: =Quantity_kg= is not in =feature._ADDITIVE_MEASURE_COL
 
 *The table's two weight columns are labelled the wrong way round.*  A median of gram weighings is an integer or a half.  Where =poids_sd > 0=, =poids_moyen= ("Poids moyen") is one on 98.4% of 15,843 rows and =poids_median= ("Poids median") on 39.5%, and =poids_moyen= reads exactly 1000 on 94.8% of =Kg= cells against 79.5%.  The hook reads =poids_moyen=.  Earlier scores against this table (#1224, #1450) used =poids_median=.
 
-*What has no weight.*  7,052 of 68,677 consumed rows, a tenth, the most of the four: 23 consumed products are absent (=Choux= 1,337 rows, =Fruit de Kapokier=, =Arachides pilées=, =Sucre en morceaux= ...) and so is the unit =Carreau=.  They stay on the inferred ladder.  The table has 34 (stratum, key) cells with two disagreeing rows; each contributes both rows.  Its region spellings differ from the cover's (=Mouhoun= / =Mouhoum=, =PLATEAU CENTRAL= / =Plateau-Central=); reading nationally avoids the join.  =food_acquired= reads the panel file =s07b_me_bfa2021.dta= (550 grappes); the cross-section of catalog 6277 is not wired for this table, so none of its rows is here.
+*What has no weight.*  7,052 of 68,677 consumed rows, a tenth, the most of the four: 23 consumed products are absent (=Choux= 1,337 rows, =Fruit de Kapokier=, =Arachides pilées=, =Sucre en morceaux= ...) and so is the unit =Carreau=.  They stay on the inferred ladder.  The table has 34 (stratum, key) cells with two disagreeing rows; each contributes both rows.  Its region spellings differ from the cover's (=Mouhoun= / =Mouhoum=, =PLATEAU CENTRAL= / =Plateau-Central=); reading nationally avoids the join.  =food_acquired= reads the panel file =s07b_me_bfa2021.dta= (550 grappes); the cross-section of catalog 6277 is not wired for this table, so none of its rows is here.  /Since 2026-12-11 it is: the cross-section's rows read the same national table through a checked copy of the hook, see "2026-12-11 -- R34" at the end of this file./
 
 *Cells to distrust, disclosed and not patched.*  One cell is off by 4x or more in both waves against households' implied weight (last-purchase unit value over the item's =Kg= price, at least 100 rows across the waves): =Sel= / =Tas= / =Petit=, 30 g from one table row against 250 g in 2018-19 and 125 g in 2021-22 (203 + 99 rows).  A price ratio favours the inference, so this says suspect, not wrong.  Sizes out of order by more than 5% (Petit, Moyen, Grand): 42 of 399 (product, unit) pairs, on 3.7% of consumed non-metric rows in 2021-22 and 3.7% in 2018-19.  =Pastèque, Melon= reads code 78, the watermelon, alone (481 rows).  Units 254 and 255 are served as bare codes, yet 116 of those 129 rows read the table (review of #1452).
 
@@ -3785,7 +3788,8 @@ unrecorded.
 * 2026-11-13 -- 2021-22 crop_production: the panel s16c and s16d sales (GH #1436, #824, #1437)
 
 =2021-22/_/crop_production.py= builds the wave from the panel component (catalog 6224; the
-cross-section ships no agriculture module we hold, GH #1276), on the shared
+cross-section ships no agriculture module we hold, GH #1276 /-- held since 2026-12-11 and
+deliberately not read, see "2026-12-11 -- R34" at the end of this file/), on the shared
 =lsms_library.ehcvm= helpers, as Togo, Benin and Cote d'Ivoire 2021-22 do:
 - the =s16c= harvest lines, each its own row: =production_obs= is the constructed
   =row:<source_fingerprint>:<n>= (Niger 2021-22's rule, GH #1360; ruling @ligon 2026-11-13,
@@ -4595,7 +4599,7 @@ The explicit =on='plot'= route and Panel-only agricultural scope remain unchange
 * 2026-12-07 -- Asset labels keep items distinct; coarse values are opt-in (GH #1710)
 
 The stock Section 12 cards each define 45 items in EHCVM 2018-19 and 2021-22.
-The latter refers to the [[https://microdata.worldbank.org/catalog/6224/variable/F23/V953?name=s12q01][6224 Panel card]], not the still-missing 6277 Cross_Section assets.
+The latter refers to the [[https://microdata.worldbank.org/catalog/6224/variable/F23/V953?name=s12q01][6224 Panel card]], not the 6277 Cross_Section assets (/held and served since 2026-12-11, R34; its =s12q01= value labels equal the panel's/).
 The [[https://microdata.worldbank.org/catalog/4290/variable/F35/V1102?name=s12q01][4290 card]] does not qualify code 25 as movable, whereas the 6224 card does.
 Those two labels remain distinct; matching numeric codes are not an item crosswalk.
 A dining table and its chairs are one card response, not two; a tablet and a computer are separate responses even if the same household reports both.
@@ -4666,7 +4670,8 @@ No row in any release is answered No, or left unanswered, yet followed up, so
   2018-2022.  Of the cross-section (catalog 6277, =Data/Cross_Section/=) only
   three files are held, =s00_me_bfa2021=, =s01_me_bfa2021= and
   =ehcvm_ponderations_bfa2021=; its shock module =s14b= is not, so the
-  cross-section's shocks are still not served.
+  cross-section's shocks are still not served.  /Since 2026-12-11 it is held and
+  served: 16,310 rows (R34)./
 
 Cost: every Burkina Faso table re-warms (24 of 24 =_table_cache_hash=, 72 of 72
 =Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  The
@@ -4824,3 +4829,159 @@ there is no registry entry (as for code 3).
 =Country._table_cache_hash= and 75 of 2,345 =Wave._input_hash= values move, all Burkina;
 0 of 44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.  One
 Burkina re-warm.  Tests: =tests/test_gh1918_burkina_unit_code7.py=.
+
+* 2026-12-11 -- R34: the 6277 cross-section in seven more tables; three agricultural tables stop (GH #1276)
+
+Coordinator go and rulings of 2026-12-11 (R34, decisions 1-7); SOURCE.org sign-off "RULED
+2026-12-11 (9)".  Commits, each droppable: the 52 restored sidecars; (a) six YAML tables;
+(b) =food_acquired=; =SOURCE.org='s two signed lines; a =crop_production.py= docstring
+correction; this documentation.
+
+*What is held.*  All 55 members of =BFA_2021_EHCVM-2_v01_M_Stata.zip= (6277) now have a
+sidecar under =Data/Cross_Section/=: the three declared since 2026-10-29 and 52 restored
+from =f15b980d3= (whose =add_wave= receipt placed 55 members with md5 equal to the zip, and
+pushed 55; re-read 55 of 55 through =get_dataframe= on 2026-12-11).  =SOURCE.org= now records
+=#+CATALOG_HELD: 6277 BFA_2021_EHCVM-2_v01_M=, and the panel's =#+CATALOG_IDNO= is
+=BFA_2021_EHCVM-P_v01_M= (the content evidence is in the 2026-11-04 section above).
+
+*How a cross-section file is read.*  A two-file =file:= list, panel first:
+=[Panel/<f>, Cross_Section/<f>: {i: [grappe, menage, {mapping: cs_i}]}]=.  The override
+gives a cross-section household its =CS_= id (=burkina_faso.CROSS_SECTION_PREFIX=, #1244);
+without it nine cross-section ids would equal 2018-19 household ids and two would equal
+crosswalk targets, i.e. false panel links.  =v= is =grappe= in both (586-1185 against the
+panel's 2-585), so the clusters are disjoint.  Weights are the whole-wave normalisation
+already wired for =sample= (decision 2): the panel's =hhweight2021=, the cross-section's
+=hhweight=, one mean for the wave; =panel_weight= stays NA on every cross-section row.
+
+*Served, 2021-22, cold* (base =ff4f741ea= against R34, fresh private roots, all waves and
+2021-22 alone).  Every cross-section household served is in =sample()=; every index is
+unique; the panel's rows of every table below are =assert_frame_equal= to base
+(=check_exact=, dtypes included).
+
+| table                 | CS rows | CS households | source (CS)                          | panel, for scale |
+|-----------------------+---------+---------------+--------------------------------------+------------------|
+| housing               |   7,176 |         7,176 | =s11_me= 7,176                        | 3,227 of 3,227    |
+| food_security         |   7,175 |         7,175 | =s08a_me= 7,176                       | 3,224 of 3,227    |
+| subjective_well_being |   7,055 |         7,055 | =s20a_me= 7,176                       | 3,186 of 3,227    |
+| individual_education  |  47,090 |         7,176 | the CS roster's 47,090 persons        | 22,362            |
+| assets                |  42,699 |         7,136 | =s12_me= 322,920 (45 items x 7,176)    | 20,275            |
+| shocks                |  16,310 |         6,248 | =s14b_me= 157,872 (22 shocks x 7,176)  | 7,701             |
+| food_acquired         | 151,760 |         7,133 | =s07b_me= 1,298,856; 148,358 consumed | 69,721            |
+| food_expenditures     |  98,794 |               |                                      |                  |
+
+Every =(i, pid)= of =individual_education='s cross-section rows is in =household_roster=.  In
+the six (a) tables the non-null share of every served column agrees between the
+components to within 1.3 points (shocks' effects, 0.568 against 0.581, is the largest).  No warning appears or disappears in
+(a).  The six (a) tables carry no registered derivation, so there was nothing to
+re-measure there.
+
+*food_acquired.*  The shared EHCVM unit-weight hook joins the nsu table by POSITION against
+the panel =s07b= and refuses any other frame, and =ehcvm.py= serves eight countries, so it is
+not edited (decision 4b).  =2021-22/_/mapping.py= runs the panel through the shared hook
+unchanged and the cross-section through =_with_unit_weights_from=, the same steps with
+=Cross_Section/s07b= as the positional source, the same national table
+(=Panel/ehcvm_nsu_bfa2021.dta=; the cross-section ships a copy with the same 20,493 rows)
+and the same two registry keys.  Every build also runs the copy on the panel rows and
+refuses to serve (=UnitWeightJoinError=) unless it reproduces the shared hook exactly.  The
+7-day entry's =inputs:= now reads each file with its own override.
+=lsms_library/_food_expenditure_coverage.py= names both files as 2021-22's reviewed binding.
+Both registry entries were re-measured on the cross-section before their keys were stamped
+there (decision 5); the numbers are in =derivations.yml= beside the panel's, and every
+assumption holds: last-purchase NA 14.2% (panel 13.4%), construction C 56,921,118 FCFA
+against A 60,147,994 and B 59,733,504, 13,745 inkind rows with no Expenditure, and the
+national weights still beat the stratum cells (by cell 0.40 / 76.7% against 0.44 / 68.2%).
+The nsu re-measurement used a script that is not the registered method (on the panel it
+gives 0.36 / 80.4% where the registry says 0.27 / 82.1%), so only the like-for-like
+comparison is claimed.  The registry's panel counts (7,065 of 52,820 purchased NA) already
+differed from the served table at base (7,067 of 52,833); that drift predates R34 and is
+stated, not overwritten.
+
+*The panel moves in the derived food tables, in every wave (decision 5: measured, not
+asserted).*  The kg factors are pooled across waves and carry no =t= axis (GH #1487), and
+the cross-section's purchases are new evidence, so panel rows of =food_prices= and
+=food_quantities= move although no panel =food_acquired= row does:
+
+| wave    | =food_prices= Price changed      | beyond 2x | panel =food_quantities= kg |
+|---------+----------------------------------+-----------+----------------------------|
+| 2014    | 33,725 of 109,613 (30.8%)        |         0 | 334,842 -> 352,837 (+5.37%) |
+| 2018-19 | 3,911 of 91,957 (4.3%)           |       104 | +1.09%                     |
+| 2021-22 | 1,820 of 45,766 (4.0%); median 965.0 -> 947.9 | 146 | 102,994 -> 104,380 (+1.35%) |
+
+2014's ratios run 0.771-1.125 (p5-p95).  21 panel keys switch between =kg= and native units.
+Whole country, all waves, =kg_factor_sources= base -> R34: =survey_kg= 162,700 -> 282,061,
+=metric= 50,988 -> 68,808, =item_unit= 67,813 -> 76,428, =item_unit_tight= 0 -> 195,
+=item_unit_nonpurchase= 17 -> 17, =unit= 36,568 -> 42,356, =none= 562,782 -> 562,763.  New
+warnings: Site Q's lower tail names 2 rows of 2021-22's 221,481 (panel household =2830155=,
+=Beurre de karité= / =Boule (Moyen)=, and =CS_894052=, =Boule (Petit)=, each 0.02 against a
+reference of 2; neither is named at base, cause not measured); a lone 2021-22 request now
+also reports =sac (50 kg)= as stated-vs-inferred; the unpriceable-rows warning reads 61,848
+of 408,068 (15.2%).  A movement, not a correction: no external unit weight was scored.
+
+*Cross-section idiosyncrasies (measured 2026-12-11 against the panel's twin of each file).*
+- Variable LABELS differ in wording: the panel's carry the CAPI template (=%rostertitle%=,
+  truncated at 80 characters), the cross-section's are curated (=s16cq03b= "16C.03b. Nom des
+  parcelles" against "Roster list question").  Question numbers agree, and the VALUE labels
+  of every shared labelled variable are identical in all 20 modules compared.
+- =s00_me= lacks the panel's tracking fields (=grappe_EHCVM1=, =hhid_EHCVM1=, =menage_EHCVM1=,
+  =s00q06=-=s00q20=) and =GPS__Accuracy= / =__Altitude= / =__Timestamp=; it keeps
+  =GPS__Latitude= / =__Longitude= (not mapped, as the wave's =data_info.yml= says).  =s01_me=
+  lacks the leaver block =s01q00b=-=s01q00f= (so =DepartureReason= is NA on the
+  cross-section, as =data_info.yml= already says) and adds =s01q09__5=-=__7=.  =s07b_me= lacks
+  =s07bq00= and adds =pid=.  =s11_me= lacks =s11q01_autre=, =s11q43=, =s11q57_autre= and adds
+  =s11q10b__14=-=__22=; =s12_me= lacks =s12q05__21=, =__22=.  Of these only =s01q00b= is read
+  by a served table.
+- =s16a_me= lacks the parcel coordinates (=s16aq46__*=) and the roster texts =s16a01a= /
+  =s16aq03b=, and adds =s16aq14__3=, =s16aq14a__3=, =s16aq14b__4=-=__6=.  Every cross-section
+  module carries a household =hhweight=; the panel's =ehcvm_*= files carry =hhweight2021= /
+  =hhweight_panel= instead.  =ehcvm_welfare_2b= adds =deciles=, =dif=, =pauv=, =quintiles=.
+- The cross-section's =s16c= / =s16d= write 9999 where the panel does not (below).
+
+*(c) crop_production: STOPPED, panel only.*  Re-measuring the registered 2021-22 crop
+derivations on the cross-section (16,697 crop lines, 4,359 households; 3,255 sales) found
+assumptions the panel measurement does not cover:
+- =s16cq16c= (survey kg, =survey-kg-estimate=) is 9999 on 5 lines (Gombo 200 Sac moyen,
+  Piment 196 Sac gros, Piment 100 Sac moyen, Manguier 90 Tine, Riz 8 Sac gros); the entry
+  says "no all-nines value (maximum 27,000)".  The cross-section's next value is 12,000.
+- =s16cq16a= is 9999 on 1 line (Laitue, Unité), which =harvest-to-date= would serve.
+- =s16dq05c= (sold kg, =sold-kg-estimate=) is 9999 on 14 sales (panel 4).  The panel's
+  rationale for reading it as "don't know" (4 to 20 plates, tins or bare units worth
+  7,500-20,000 FCFA; next value down 8,000) does not carry: several sit beside about 200
+  sacks worth up to 5.6M FCFA, and the next value down is 9,800.  =s16dq05a= is 9999 on 1
+  sale (Tomate, Unité, 1,000,000 FCFA).
+- Code 58's roster text: 5 of 7 lines (the others "parcelle de papaye", "parcelle de
+  tangelo").  Recorded as a count.
+Consistent with the panel: no finished line records a harvest (0 of 14,949); the 406
+recorded =s16cq16a= are all unfinished; no repeated line; 13,171 s16d crop records, every
+sale's =s16dq05c= answered on the sale and nowhere else; on 476 =Kg= sales the kilograms equal
+the quantity on 458; value labels identical.  Whether these 9999s are "don't know" is a
+ruling, so the builder still reads the panel only.
+
+*(d) plot_features: STOPPED, panel only.*  The cross-section's =s16a= gives 14,496 parcel rows
+for 4,359 households, =(i, plot_id)= unique, every household in =sample()=, every column the
+builder reads present except the coordinates.  But 2021-22 =plot_features= (and =plot_inputs=)
+publish the GH #1696 receipt, base and R34 alike: =_parcel_operand._BINDINGS= holds ONE
+member per (country, wave), =Data/Panel/s16a_me_bfa2021.dta= at =6224:Panel:held-v01=, and
+=attach_wave= digests the raw keys of every parcel row of the wave.  Serving cross-section
+parcels either stamps that panel receipt on them (false) or drops the wave's receipt;
+=capture_wave= refuses a =Cross_Section= member by design (the "impostor" test).  Options
+for a ruling: drop the 2021-22 receipt; component-scoped bindings in =_parcel_operand=
+(library work; the 6277 release is now recorded); or stay panel only.
+
+*(e) plot_inputs: STOPPED, panel only.*  Decision 4e allowed it only if the cross-section's
+receipt can be established as #1696 did.  The release identity is now recorded (ruling 9),
+but #1696's mechanism binds one member per wave (above), so a second binding is library
+work the ruling did not cover.  The household rows (=s16b_2021.py=) read
+=Data/Panel/s16b_me_bfa2021.dta= only; the cross-section's =s16b= (157,872 rows, 7,176
+households) is held and unread.
+
+*Not built for 2021-22 at all*: =livestock=, =plot_labor= (2018-19 only; out of R34's scope).
+=2021-22/_/food_acquired.py= is a legacy panel-only script (the =Makefile= still has rules
+for it); =food_acquired= is not =materialize: make=, so the YAML path above is what is served.
+
+Cache: =data_info.yml=, =mapping.py= and =crop_production.py= are build inputs of every
+Burkina table: Burkina's =Country._table_cache_hash= and 2021-22's =Wave._input_hash= values
+move, nothing outside Burkina, 0 =build_transforms_fingerprint=, 0
+=framework_imports_fingerprint=.  =SOURCE.org=, =sampling.yml=, =population.yml=,
+=derivations.yml= and this file move nothing.  Tests:
+=tests/test_gh1276_burkina_cs_food_acquired.py=, =tests/test_ehcvm_7day.py=,
+=tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=.
