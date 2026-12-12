@@ -339,6 +339,18 @@ Data Scheme:
     condition_sold_native:
       type: str
       optional: true
+    # cycle_area_native (GH #1529, ruling @ligon 2026-12-11, R37 (a)) is section 3E's
+    # as03eq08 on the 2011-12 Farm-level rows, AS RECORDED: no code is cleared (41 of
+    # the 576 records hold a literal 999, which no document defines, and 60 hold 0)
+    # and it is never multiplied by the cycle count as03eq06, although Quantity and
+    # Quantity_kg on the same rows are.  Its window is disputed -- the French-labelled
+    # file says the average area per cycle, the questionnaire, the manual heading and
+    # the English file say the first cycle, in square metres -- and 3E is a crop line
+    # across parcels, so it is NOT a parcel area and NOT a yield denominator.  NA on
+    # every other row and wave.  `optional` because only one module asks it.
+    cycle_area_native:
+      type: float
+      optional: true
     materialize: make
 
   plot_inputs:

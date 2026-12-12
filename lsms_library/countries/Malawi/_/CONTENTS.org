@@ -1,6 +1,38 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-11 -- 2024-25 cluster_features: the IHS6 cover, coordinate-free (GH #1275, R23 a)
+
+*Ruling (@ligon, 2026-12-11, R23 a).*  "Expose a coordinate-free IHS6-only =cluster_features= for the 806 EAs with consistent cover labels.  Retained IHPS stays unmatched (=m=NA= with the #1424 warning).  Sample membership and weights are unchanged."
+=2024-25/_/data_info.yml= declares =cluster_features= from =Cross_Sectional/hh_mod_a_filt.dta= alone.  Its =i= and =v= are spelled exactly as in =sample=, through the wave's =cs_i= (so =v= is =cs-24-<ea_id>=, entry below), and the cover's =region= / =district= / =reside= are served as =Region= / =District= / =Rural=.
+The 2024-25 community files (=com_ck.dta=, =com_ck_24.dta=) stay unwired, so =community_prices= serves no 2024-25 row.
+
+*Idiosyncrasy: the IHS6 cover's labels are EA-constant; the Panel cover's are not.*
+Recounted through =get_dataframe= (pool run =mw24r23-recount-1=): 12,888 households in 806 EAs (2 to 70 households, median 16; 764 EAs hold 16).  Every EA carries exactly one =region=, one =district= and one =reside=, by label and by code, with no null.
+The Panel cover's 1,948 retained households sit in 51 baseline EAs whose labels disagree within the EA (=region= in 35, =district= in 49, =reside= in 44), because they record where each household lives now.  So by ruling the retained EAs get no row.  No retained EA id equals an IHS6 one.
+Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection to =(t, v)= is lossless, so Site 2 is silent.  For each of the 12,888 IHS6 households, =sample()='s =Region=, =District= and =Rural= agree with its EA's row.
+
+*No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
+- in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
+- requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
+So the lone-wave frame equals the all-waves slice only on its own three columns.
+
+*What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
+- *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).
+- *Cluster-grain tables*: =cluster_features= has no retained EA to label, and its 806 rows get =m= with 0 NA.
+- *Unmatched where a consumer joins on =(t, v)=*:
+  - =malawi.with_region(crop_production)=: 2024-25 =region= NA goes from 55,220 of 55,220 rows to 6,950 (1,495 retained households, 0 IHS6).
+  - =food_expenditures(valuation='median_price')=: 2024-25 used to fall from =v= straight to the national rung.  Now IHS6 rows take the District and Region rungs.  37,726 of 330,536 rows change, all of them IHS6 rows (10,904 of 12,888 households; 22,153 up, 15,573 down), and no retained-household row changes.  The 2024-25 total moves 739,580,758 -> 747,371,415 (+1.05%), and every other wave is unchanged.  A =ValuationLadderWarning= now names the 48,067 rows whose =v= has no geography (it used to say the ladder had no District or Region rung at all).
+- =legacy_locality=: =m= NA on 0 rows, unchanged.
+- =visualizations.coordinate_map('Malawi')= with no =wave= still maps 2019-20 (810 points, as before), and warns that it chose the "most recent wave with coordinates".  At the lane's =98ce5f0e1= it picked 2024-25, the latest wave in =cluster_features=, and raised =ValueError: Malawi 2024-25: no selected cluster has coordinates=; commit =5d1fd48db= (=visualizations._default_map_wave=) skips a wave none of whose clusters has both coordinates.  That also moves Uganda's default map: it used to raise on 2019-20, and now maps 2018-19 (618 points).
+- A =market== request on a cluster-grain table builds =cluster_features= for every wave (=_market_lookup=), so =cluster_features(waves=['2024-25'], market='Region')= also reports Site 2's 2013-14, 2016-17 and 2019-20 collapses.  That is not new: =waves=['2004-05']= and =['2010-11']= with =market= report them too, before and after.
+- Pre-2024-25 rows of every table above are frame-equal before and after.  So is each table's 2024-25 slice apart from =cluster_features= itself, and each warm read is frame-equal to its cold build.
+
+*An empty 2024-25 answer raises, as an empty 2004-05 answer does* (GH #1742; measured by emptying the wave's =cluster_features= read in pool run =mw24r23-empty-head-3=, never with real data).  The 2024-25 YAML wires no =Latitude= / =Longitude=, so its empty frame lacks two required columns.  =cluster_features(waves=['2024-25'])= then takes =_constructed_wave_empty= cold and warm, and both raise the same =RuntimeError= ("successful empty YAML result is missing required declared column(s) ['Latitude', 'Longitude']").  With a stale digest the receipt is false, and a warm read serves 0 rows with five columns where the cold read raises.  That is measured for 2004-05 at =27ac106da= (=mw24r23-empty-base-2=), a true warm read that reads no source.  Overriding the constant in-process at head also serves 2024-25 as 0 rows with five columns, but that call rebuilt rather than read warm, because the constant is a hash input.  An empty source file never gets that far: with 0 rows, =df_data_grabber= fails on the =cs_i= index mapping (=ValueError: If using all scalar values, you must pass an index=), on every request.
+
+Cache (hash probe, the commit before against this one): every Malawi L2-country hash moves (25 of 25), and the L2-wave hashes of 2024-25 only (25 of Malawi's 150).  No other country moves, and =build_transforms_fingerprint= and =framework_imports_fingerprint= do not move.
+The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.
+
 * 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
 
 *Ruling (@ligon, 2026-12-11, "v follows i").*  A cross-section EA's served =v= carries its households' round prefix: =cs-17-=, =cs-19-= and =cs-24-= on the IHS4, IHS5 and IHS6 halves of 2016-17, 2019-20 and 2024-25.
@@ -6158,7 +6190,13 @@ value 4), and =HeadSold= holds 1,800,000 and 750,000, so many read as kwacha
 keyed into a count.  Not all: one commercial-scale poultry row's purchase and
 sale totals both divide to exactly its own per-head value.  Livestock is not in
 =quantity_audit._SCREENED_COLUMNS=, so nothing names these; drafted as a
-framework issue.
+framework issue.  [2026-12-11, GH #1275 (MW24 review N4): stale.  Commit
+247e36939 added =livestock= to =_SCREENED_COLUMNS= (the head columns), so Site
+Q now names these rows without changing them.  Cold at =27ac106da=, rows named
+per wave (=HeadCount= / =HeadAcquired= / =HeadSold= / =HeadCount12MonthsAgo=):
+2016-17 1 / 3 / 6 / 2, 2019-20 3 / 9 / 5 / 11, and 2024-25 3 / 13 / 10 / 10,
+four cells (entry "2024-25 livestock: Module R1" below).  The values are still
+served as recorded.]
 
 Cost: =malawi.py= is in every Malawi table's hash, so one full Malawi re-warm
 (22 of 22 table hashes, 110 of 110 wave hashes; Uganda and Niger 0 of 43 and 0
@@ -6217,6 +6255,7 @@ Preserve the original numeric zero separately from missing.
 The nine recorded zeros with a positive unit-qualified farmer amount still need an explicit choice of which source supplies =Area=.
 Seek the fielded C04c enable, range, override and rounding rules and the applicable cleaning or export operation separately for IHS6 v01 =ag_mod_c.dta= and IHPS v01 =ag_mod_c_24.dta=, or an authoritative equivalent.
 This is not a decision to expose =plot_features= or change which release owns overlapping interviews.
+/Decided 2026-12-11 (ruling R24 a): see "2024-25 plot_features: Module C area by the older-wave rule" below./
 
 * 2026-11-04 -- a blank harvest plot key is =unknown_plot= (GH #1476)
 
@@ -7182,3 +7221,183 @@ shocks in 2019-20 carry none of them (the straight-lining above).  The
 other waves' windows were not compared here.
 
 No served value changes.
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Malawi').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Malawi'][wave]=, as it already did for
+the EHCVM waves of Burkina_Faso, Mali and Niger (#1891).  Values, rows and
+defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy.*  Module G (Module I in IHS2, =sec_i.dta=) asks G04
+purchases, G05 "How much did you spend?" (MK), G06 "How much came from
+own-production?" and G07 "How much came from gifts and other sources?".
+G06 and G07 are quantity + unit only, and
+=malawi.food_acquired_to_canonical= serves them with no =Expenditure=, so
+=basis='total'= sums purchases only, in every wave.  "Gifts and other
+sources" is the instrument's own wording: =s='inkind'= is not gifts alone.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind | files read                                  |
+|---------+----------+--------+---------------------------------------------|
+| 2004-05 |   49,926 | 17,977 | =sec_i.dta=                                 |
+| 2010-11 |   40,795 | 20,237 | =Full_Sample/Household/hh_mod_g1.dta=       |
+| 2013-14 |   14,183 |  8,107 | =HH_MOD_G1_13.dta= (panel only)             |
+| 2016-17 |   37,529 | 28,755 | cross-section + =Panel/hh_mod_g1_16.dta=    |
+| 2019-20 |   38,901 | 32,294 | cross-section + =Panel/hh_mod_g1_19.dta=    |
+| 2024-25 |   41,055 | 42,436 | cross-section + =Panel/hh_mod_g1_24.dta=    |
+
+The registry names both files of each two-file wave; 2024-25 is reached
+through =2024-25/_/food_borrowing.py=, which binds the same =hh_g06a= /
+=hh_g07a=.
+
+*Evidence tier per wave* (the record's =value_question=): IHS3, IHPS 2013,
+IHS5/IHPS 2019 and IHS6/IHPS 2024 -- the household questionnaire's Module G
+header row (=G02 ITEM CODE | G03 QUANTITY UNIT | G04 QUANTITY UNIT | G05 MK
+| G06 QUANTITY UNIT | G07 QUANTITY UNIT=) has one money column, on G05:
+=not_asked=.  *Two waves are =no_released_value_field=*: 2004-05, because
+no text could be extracted from the held IHS2 questionnaire PDF; and
+2016-17, because the held questionnaire is IHS4's and the IHPS 2016
+instrument behind =Panel/hh_mod_g1_16.dta= is not held (the panel file's
+labels say "How much came from own-production? QUANTITY", and its only
+money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
+weaker tier of its files.
+
+
+* 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
+
+=2024-25/_/plot_features.py= serves Module C area through the same
+=plot_features_for_wave= rule as 2010-11 to 2019-20 (ruling R24 a).  GPS
+=ag_c04c= (acres) is =Area= in hectares wherever it is recorded; the farmer
+estimate =ag_c04a= / =ag_c04b= is =AreaSelfReported= and fills =Area= only where
+GPS is blank.  IHS6 owns the 815 refreshment interviews, as in the other
+2024-25 tables.  Measured natively on the held v01 files (independent code,
+pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
+=mw24-compare-1=):
+
+| retained rows                         | 21,654 (IHS6 18,783, retained IHPS 2,871) |
+| Panel copy rows omitted               | 1,306                                     |
+| GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
+| =Area= non-null / =Area= == 0, served | 21,624 / 10                               |
+| =Area= from the estimate (GPS blank)  | 3,480: 74 hectare or m2, 5 blank unit     |
+| Country rows                          | 21,624 (30 with no area at all omitted)   |
+| unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
+| GPS above the 2,500-acre clamp        | 0                                         |
+
+- *The nine recorded GPS zeros are served as =Area= 0.*  All nine are IHS6 and
+  all have a positive farmer amount with a known unit, which stays in
+  =AreaSelfReported=.  A zero is not missing: it is never replaced by the
+  estimate.  The tenth =Area= 0 is a zero estimate with a blank unit (next item).
+- *A blank area unit is read as square metres (inherited, every wave).*  Five
+  IHS6 plots have a farmer estimate (0, 0.5, 0.5, 0.75, 1.25), a blank
+  =ag_c04b= and no GPS.  =plot_features_for_wave= converts with
+  =where(unit != k, ...)=, and a blank unit makes each condition NA, which
+  =where= treats as "replace", so the last step (square metres) wins:
+  =AreaSelfReported= and =Area= are the estimate / 10,000 ha.  The estimates
+  look like acres.  The older waves carry the same rows (blank unit, an
+  estimate, no GPS; raw rows before ownership): 2010-11 11, 2013-14 6, 2016-17
+  8, 2019-20 7.  Ruling R24 a serves the helper unchanged, so this is not fixed
+  here.  Found 2026-12-11 by the native reconciliation, which left these five
+  NA.
+- *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
+  =Area= came from a hectare or square-metre estimate.  =Area= itself is in
+  hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
+  the inherited helper behaviour of every wave, not new here.
+- *Module D is not wired for this wave.*  The ruling covers Module C area;
+  =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
+  =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
+  reports them per wave.  The held v01 Module D files carry =ag_d14=, =ag_d25a=
+  and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
+  "Residential"); =ag_d21= (soil type) is absent from both halves.
+- The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
+  blank or repeated; the driver raises if one is.  Measured 2026-12-11 (pool
+  run =mw24-cf-head-1=): 21,128 of the 21,624 served keys are =plot_inputs=
+  keys.  8,539 of its 29,667 keys have no =plot_features= row: 8,510 have an
+  =F=-prefixed garden id, the same class as 2019-20's 7,829 (all =F=, base and
+  head alike), and 29 are =R=-prefixed (2019-20: none).  496 served keys have
+  no =plot_inputs= row (2019-20: 732).
+- The 2024-25 script is enrolled in =Independent Wave Leaves=, as
+  =plot_inputs='s 2024-25 is.
+
+* 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
+
+=2024-25/_/livestock.py= serves Module R1 (=Cross_Sectional/ag_mod_r1.dta=,
+=Panel/ag_mod_r1_24.dta=) through the unchanged =_livestock_block= keep rule
+(R01 Yes, or a positive R02 / R10 / R16) and =assemble_livestock=.  IHS6 owns
+the 815 refreshment interviews; their Panel copies (7,497 R1 rows) are omitted
+in full.  Measured natively on the held v01 files (independent code, pool run
+=mw24-native-1=): 13,580 eligible (household, species) rows for 6,658
+households, no blank code, no repeated (household, code).
+
+- *Code 318 "OTHER (SPECIFY)" is served as =Other=* (ruling R22 a).  Three
+  eligible reports, all IHS6, each with a head count (10, 11, 12) and a value
+  per animal; per the ruling there is no specify text, and the driver uses no
+  text field (it reads R1 through =get_dataframe=, so the column is loaded,
+  never used).  *Older waves still drop code
+  318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
+  eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
+  2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
+  across waves on this point.
+- *The v01 species list is not the 2019-20 list.*  Both held dictionaries label
+  the same 22 codes.  302 is STEER alone (HEIFER is the new 3410), 3314 adds
+  quails, and 3411 (rabbits/hare/guinea pig), 3412 (chicks) and 3413
+  (beekeeping) are new; 310 CHICKEN-LAYER and 312 CHICKEN-BROILER are asked
+  beside the combined 3310, which no eligible row uses.  Codes whose meaning
+  is unchanged keep the shared =harmonize_species= label (=Cow=, =Goat=, =Ox=,
+  =Donkey/Horse= ...); the changed and new ones take wave-local labels =Steer=,
+  =Turkey/Guinea Fowl/Quails=, =Heifer=, =Rabbits/Hare/Guinea Pig=, =Chicks=,
+  =Beekeeping=, one label per code.  New codes 3410-3413: 1,403 rows.
+- *Layers and broilers are separate again.*  2024-25 serves 310
+  =Chicken-Layer= and 312 =Chicken-Broiler= as two species, where 2019-20 had
+  only the combined 3310 =Chicken=; a chicken series across the two waves must
+  add them (GH #1275, MW24 review).
+- *19 beekeeping rows have R01 Yes and no amount at all*; they are served with
+  =RaisedOrOwned= True and every count blank, as GH #1435 serves such rows.
+- None of the new labels has a TLU factor; =TLUCoverageWarning= reports them,
+  as it already reports most Malawi labels.
+- *Site Q names 2024-25 head counts in money magnitudes, served as recorded.*
+  3 =HeadCount=, 13 =HeadAcquired=, 10 =HeadSold= and 10
+  =HeadCount12MonthsAgo= rows exceed 100x their species' p90, among them a
+  Dove/Pigeon =HeadCount= and =HeadCount12MonthsAgo= of 99,999 (a likely
+  sentinel), 460,000 cows acquired and 800,000 chicks sold.  The stock rule
+  does not clip them, as in 2016-17 and 2019-20 (measured 2026-12-11: maxima
+  1,800,000 head sold, 150,000 head).  The GH #855 entry's "Livestock is not in
+  =quantity_audit._SCREENED_COLUMNS=, so nothing names these" predates commit
+  247e36939, which screens the livestock head columns; base =4a71be85a= already
+  warns for 2016-17 and 2019-20.
+
+* 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
+
+=2024-25/_/people_last7days.py= serves the three 7-day hours totals and the
+eligibility flag (ruling R25 a), through the unchanged IHS4/IHS5 block:
+=farm_hrs= = E07a+E07b+E07c, =SB_hrs= = E08+E09, =wage_hrs= = E11+E10 (wage +
+ganyu), each summing the answered activities only; the =*_work= flags are read
+from those hours.  IHS6 keys on =case_id= / =PID=; the retained IHPS half keys
+on =y5_hhid= / =id_code= (its =PID= is the longitudinal person id, not the
+roster key).  IHS6 owns the 815 refreshment interviews; their Panel copies
+(3,575 person lines) are omitted.  Measured natively on the held v01 files
+(independent code, pool run =mw24-native-1=): 64,386 person lines (IHS6
+55,911, retained IHPS 8,475); Module E and Module B list exactly the same
+persons in each half.
+
+- *An unknown age stays unknown.*  =working_age= is roster =hh_b05a >= 5=,
+  NA where the age is blank (two lines).  The older waves' block reads a blank
+  age as False; this wave does not.  Both blank-age lines have no hours
+  answer either, so the stock finalizer omits them at Country (64,384 rows),
+  as the ruling accepts.
+- 8,177 under-fives have every hours field blank and =working_age= False; two
+  eligible persons answered nothing.
+- *=wage_industry= is NA for this wave.*  E20b's 12-month industry code has no
+  release dictionary for either v01 file (#1275), and the older WB ranges are
+  not applied.  Site B reports the column per wave.
+- *No age column.*  An optional modern age flipped the older-wave schema from
+  eight columns cold to nine warm (#1275); none is added, so the table keeps
+  its eight columns in every wave.
+- *Hours are served as recorded, uncapped.*  =hh_e10= (ganyu) reaches 7,000
+  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  Site Q does not
+  screen this table; nothing here clips them.

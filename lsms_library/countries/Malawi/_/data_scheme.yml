@@ -11,29 +11,31 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c
+    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
     scripts:
       2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
       2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
       2016-17: 684e90270961ebbf8d497db804019f4cb05d43b9296e844ab84e5410e889c658
       2019-20: a48c3bf93a3448a525a4b05d2571e6b07fa3f9f416faacda1d82867775b93ec2
-      2024-25: 3b3ebbb79fbff4e2c038220bf4164a6ccfb9ac1ba27e1839b685a0e444ebc475
+      2024-25: ffa8b46c34fce46e85fe80c4ff7dd067b7996dff36fdabbeff4cc1338d1525c9
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c
+    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
       2016-17: 5ec54dad09507665c1b2720b3e5d5711c7dedd5cc989abc49d8b061d07eb2fe2
       2019-20: b7ed61ad049dec07ed3327bd8b5b95a25b3660299234a7dc0b71ce000d419ee5
-  # GH #1831: four positive plot leaves, never an unsupported visit or compiler.
+  # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
+  # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "cd13c655f1c2464c5355e2e3a6b4202184aae957eec26fee5a03873c2aed614c"
+    make: "80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
       "2016-17": "c87fd8836198d5f21bed4369081f9d85fbb9a855977349aa221ec4b6c1397290"
       "2019-20": "86a5bad0a88bf0f58ab9b33c5e9d5a4871e48755175755ba0844b37145eb6f9a"
+      "2024-25": "f402be34d7c1cb0fe77ea7a70590ce01cff80bc0eaf19c69b9a219edef30bc2c"
 
 Data Scheme:
   sample:
@@ -179,8 +181,8 @@ Data Scheme:
     Purchased Recently: str
     Purchase Price: float
   plot_features:
-    # Lasting plot-level characteristics for the four buildable IHS/IHPS
-    # waves (2010-11, 2013-14, 2016-17, 2019-20); GH #167.  2004-05 (IHS2)
+    # Lasting plot-level characteristics for the buildable IHS/IHPS waves
+    # (2010-11, 2013-14, 2016-17, 2019-20; GH #167; 2024-25 below).  2004-05 (IHS2)
     # is deferred -- it has no standard plot roster.  Module C (area) is
     # merged with Module D (soil / irrigation / tenure) on (hhid, plotkey)
     # in each wave's plot_features.py.  Tenure is derived from the labeled
@@ -189,6 +191,13 @@ Data Scheme:
     # tenure), so Tenure / TenureSystem / PlotOwned are NaN for 2016-17 &
     # 2019-20.  Latitude / Longitude are deferred: Malawi plot GPS is
     # offset / redacted in the public release.
+    #
+    # 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R24 a, 2026-12-11) is
+    # Module C area ONLY, by the same helper and rule: GPS ag_c04c is Area
+    # where recorded (its nine recorded zeros are served as 0 ha), the farmer
+    # estimate is AreaSelfReported and fills Area only where GPS is blank.
+    # Module D is not wired for this wave, so SoilType / Irrigated / Fallow /
+    # ErosionProtection (and Tenure, as in IHS4/IHS5) are NA there.
     #
     # GAP-6 audit (parity-plot-audit) added the missing WB Plot_dataset
     # item-level plot attributes at the existing (t, i, plot_id) grain:
@@ -501,8 +510,8 @@ Data Scheme:
       optional: true
     materialize: make
   livestock:
-    # Item-level (t, i, animal) livestock-roster feature for the four
-    # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20); GAP 4.  One
+    # Item-level (t, i, animal) livestock-roster feature for the IHS3+/IHPS
+    # waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25); GAP 4.  One
     # reported row per (household, species owned), from Module R
     # (ag_mod_r1) -- the SAME roster the World Bank cleaning code reads then
     # collapses to a single HH "engaged-in-livestock" binary (MWI_IHPS{1-4}
@@ -530,7 +539,14 @@ Data Scheme:
     # `animal` is the harmonize_species Preferred Label (the wave scripts
     # reconcile 2010-11's fine 301-318 code scheme with the later coarse
     # scheme -- Ox=3304, Donkey/Horse=3305, Chicken=3310,
-    # Turkey/Guinea Fowl=3314 -- and drop code 318 "Other (Specify)").
+    # Turkey/Guinea Fowl=3314 -- and, through 2019-20, drop code 318 "Other
+    # (Specify)").  2024-25 (IHS6 + retained IHPS; GH #1275, ruling R22 a,
+    # 2026-12-11) keeps the shared label where a v01 code means what it did
+    # in 2019-20, takes wave-local labels for its changed or new codes
+    # (Steer=302, Turkey/Guinea Fowl/Quails=3314, Heifer=3410,
+    # Rabbits/Hare/Guinea Pig=3411, Chicks=3412, Beekeeping=3413), and
+    # serves its three eligible code-318 reports as `Other` (disclosed in
+    # CONTENTS.org).
     # Grain is (t, i, animal) with NO v level: 'livestock' is in the
     # framework _no_v_join set (a household holding, not a cluster roster).
     # 2004-05 (IHS2) deferred: household-level aggregated ag file, no
@@ -615,8 +631,8 @@ Data Scheme:
     Wage: float
     materialize: make
   people_last7days:
-    # Item-level (t, i, pid) 7-day individual time-use feature for the four
-    # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20); GAP 3
+    # Item-level (t, i, pid) 7-day individual time-use feature for the
+    # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25); GAP 3
     # (individual grain).  Mirrors Uganda's people_last7days at the
     # per-individual grain GAP_RANKING.org specifies (Uganda's existing
     # feature is an HH-level Men/Women/Boys/Girls count; the parity target is
@@ -645,6 +661,11 @@ Data Scheme:
     # aligned with household_roster's (i, pid); v auto-joins from sample() at
     # API time.  2004-05 (IHS2) is DEFERRED (its labor module predates the
     # 7-day activity battery).  See _/malawi.py:assemble_people_last7days.
+    # 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R25 a, 2026-12-11)
+    # serves the three hours totals, the *_work flags read from them and
+    # working_age only: wage_industry is NA (no E20b release dictionary), an
+    # unknown age leaves working_age NA (not False), and no age column is
+    # added.  See CONTENTS.org.
     index: (t, i, pid)
     farm_work: bool
     SOB_work: bool

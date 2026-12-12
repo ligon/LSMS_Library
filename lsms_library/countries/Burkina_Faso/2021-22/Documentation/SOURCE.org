@@ -5,7 +5,8 @@ https://microdata.worldbank.org/index.php/catalog/6224
 #+CATALOG_ID: 6224, 6277
 #+CATALOG_SUBDIR: 6224 Panel
 #+CATALOG_SUBDIR: 6277 Cross_Section
-#+CATALOG_IDNO: BFA_2021_EHCVM-P_v04_M
+#+CATALOG_HELD: 6277 BFA_2021_EHCVM-2_v01_M
+#+CATALOG_IDNO: BFA_2021_EHCVM-P_v01_M
 #+CATALOG_TITLE: Enquête Harmonisée sur le Conditions de Vie des Ménages, Panel Survey 2021-2022
 #+CATALOG_YEARS: 2021-2022
 #+CATALOG_REPOSITORY: lsms
@@ -16,28 +17,31 @@ https://microdata.worldbank.org/index.php/catalog/6224
 
 * Partial cross-section declarations (GH #1276, 2026-10-29)
 
-Catalog 6277 (EHCVM-2) supplies the three =Data/Cross_Section/= sidecars
-for =s00_me_bfa2021.dta=, =s01_me_bfa2021.dta= and
-=ehcvm_ponderations_bfa2021.dta=. They are recovered unchanged from product
+On that date catalog 6277 (EHCVM-2) supplied three =Data/Cross_Section/=
+sidecars, for =s00_me_bfa2021.dta=, =s01_me_bfa2021.dta= and
+=ehcvm_ponderations_bfa2021.dta=. They were recovered unchanged from product
 source =94d12f2f93dd2e55c7da0158db0a76e69b2f4396=, and matching cached
 blobs were verified through the standard reader in the private receiving job.
-Only =sample= and =household_roster= currently read that component.
+Only =sample= and =household_roster= read that component then.
 
-This is a partial declaration/read verification, not a complete acquisition
-or push receipt. No secondary =CATALOG_HELD= release is asserted. Catalog
-6224's primary release fields above are preserved. Its existing flat =Data/=
-paths remain; the explicit secondary mapping makes ordinary missing-DVC reads
+This was a partial declaration/read verification, not a complete acquisition
+or push receipt, and it asserted no secondary =CATALOG_HELD= release. Catalog
+6224's primary release fields were preserved. Its flat =Data/= paths
+remained; the explicit secondary mapping made ordinary missing-DVC reads
 refuse before using the primary catalog by basename. Migrating the full panel
-layout and recording the primary =CATALOG_SUBDIR= route are still required
-before a confined re-acquisition of either component.
+layout and recording the primary =CATALOG_SUBDIR= route were still required
+before a confined re-acquisition of either component; both are done since
+(the next entry, and the =CATALOG_SUBDIR= line for 6224 above).
 No re-acquisition was performed.
+The last entry (2026-12-11) supersedes this one's count of cross-section
+sidecars, its readers and its held release.
 
 * Panel sidecar relocation (GH #1276)
 
 The dated entry above records the original flat layout and its initial readers.
-The 53 existing 6224 sidecars are now declared under =Data/Panel/= without changes to their content or release metadata.
-The same three 6277 sidecars remain under =Data/Cross_Section/= and now also supply =cluster_features= and =interview_date=.
-The relocation does not acquire a new release or add other cross-section files.
+The 53 existing 6224 sidecars were then declared under =Data/Panel/= without changes to their content or release metadata.
+The same three 6277 sidecars stayed under =Data/Cross_Section/= and then also supplied =cluster_features= and =interview_date=.
+The relocation did not acquire a new release or add other cross-section files; the other 52 came on 2026-12-11 (the last entry).
 
 * Panel release by content and the current public catalogue (GH #1276)
 
@@ -45,12 +49,14 @@ Keep the 53 existing 6224 Panel sidecars and the held parcel coordinates.
 The held Panel is attributed to version 01 by content and accompanying
 DDI evidence. That is the basis of the
 [[https://github.com/ligon/LSMS_Library/issues/1276#issuecomment-7323199416][December 1 ruling]].
-The v04 identifier above came from a July 2026 catalogue snapshot,
-not a download or byte verification of the older Panel holding.
+The v04 identifier that =CATALOG_IDNO= carried until 2026-12-11 came from
+a July 2026 catalogue snapshot, not a download or byte verification of the
+older Panel holding.
 See [[../../_/CONTENTS.org::*2026-11-04 -- what the World Bank states about 6224's versions; the held release is v01 by content (GH #1276)][the content and version reconciliation]].
 The complete original v01 archive was not independently available for
-an archive-wide comparison. The existing machine provenance fields
-remain unchanged here.
+an archive-wide comparison. This entry left the machine provenance
+fields unchanged; the 2026-12-11 sign-off then set =CATALOG_IDNO= to v01
+(the last entry).
 
 The [[https://microdata.worldbank.org/catalog/6224][public 6224 Panel record]] now
 identifies v06. The catalogue notes locate the parcel-data update in v03.
@@ -58,3 +64,14 @@ The held parcel coordinates are not the household GPS locations or the
 household weight field available in later versions. Do not substitute those
 fields or refresh the Panel through the current catalogue to obtain the
 separate 6277 Cross_Section v02 release.
+
+* The whole cross-section and the held releases (GH #1276, R34, 2026-12-11)
+
+All 55 members of 6277's =BFA_2021_EHCVM-2_v01_M_Stata.zip= now have a
+sidecar under =Data/Cross_Section/=: the three above and 52 restored from
+=f15b980d3=, whose =add_wave= receipt placed 55 members with md5 equal to
+the zip and pushed 55. The maintainer's sign-off ("RULED 2026-12-11 (9)")
+set two keyword lines above: =CATALOG_HELD= names 6277's held release, v01,
+and =CATALOG_IDNO= names the Panel's held release, v01 by content, in place
+of the catalogue's v04. Which tables read the cross-section, and which do not,
+is in [[../../_/CONTENTS.org::*2026-12-11 -- R34: the 6277 cross-section in seven more tables; three agricultural tables stop (GH #1276)][Burkina_Faso/_/CONTENTS.org, R34]].

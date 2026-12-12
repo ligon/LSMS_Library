@@ -2109,6 +2109,23 @@ class TestServedStrataRefusals:
             SamplingRecord.from_config("A", "1", {"served_strata": strata(
                 holds=holds, derivation="A::sample::x")})
 
+    def test_decoded_code_is_accepted_naming_its_variable(self):
+        r = SamplingRecord.from_config("A", "1", {"served_strata": strata(
+            holds="decoded-code", variable="strate (cover.dta)")})
+        assert r.strata_holds == "decoded-code"
+
+    def test_decoded_code_names_its_variable(self):
+        with pytest.raises(ValueError, match="decodes a recorded code"):
+            SamplingRecord.from_config("A", "1", {"served_strata": strata(
+                holds="decoded-code", variable=None)})
+
+    def test_decoded_code_is_not_a_construction(self):
+        """Ruling R21 (a): a decode is not registered, so a `derivation`
+        beside it is refused, as for a native value."""
+        with pytest.raises(ValueError, match="not a construction"):
+            SamplingRecord.from_config("A", "1", {"served_strata": strata(
+                holds="decoded-code", derivation="A::sample::x")})
+
     def test_constructed_is_accepted_with_its_registry_key(self):
         r = SamplingRecord.from_config(
             "A", "1", {"served_strata": strata(**CONSTRUCTED)})
@@ -2173,10 +2190,12 @@ class TestServedStrataIsFrozen:
     shipped record, and the first record of each is the one sampling.py
     names."""
 
-    def test_the_vocabulary_is_exactly_the_four_values(self):
+    def test_the_vocabulary_is_exactly_the_five_values(self):
         assert S.STRATA_HOLDS == {"native-code", "native-label",
-                                  "constructed", "absent"}
+                                  "constructed", "absent", "decoded-code"}
         assert S.NATIVE_STRATA < S.STRATA_HOLDS
+        # A decoded code is served as the library's label, not the file's.
+        assert "decoded-code" not in S.NATIVE_STRATA
 
     def test_every_allowed_value_is_used_by_a_shipped_record(self):
         used = {r.strata_holds for r in _shipped()} - {None}
@@ -2192,6 +2211,7 @@ class TestServedStrataIsFrozen:
         ("Niger", "2011-12", "native-label"),
         ("Mali", "2018-19", "constructed"),
         ("Mali", "2014-15", "absent"),
+        ("Burkina_Faso", "2014", "decoded-code"),
     ])
     def test_the_first_record_of_each_value(self, country, wave, holds):
         r = sampling_records(country)[wave]
@@ -2203,11 +2223,12 @@ class TestServedStrataIsFrozen:
         import inspect
         src = inspect.getsource(S)
         for cite in ("Mali 2017-18", "Niger 2011-12", "Mali 2018-19",
-                     "Mali 2014-15"):
+                     "Mali 2014-15", "Burkina Faso 2014"):
             assert cite in src, cite
 
     def test_a_first_wave_tag_declares_no_boundary(self):
-        for country, wave in (("Mali", "2014-15"), ("Niger", "2011-12")):
+        for country, wave in (("Mali", "2014-15"), ("Niger", "2011-12"),
+                              ("Burkina_Faso", "2014")):
             r = sampling_records(country)[wave]
             assert r.get("panel") is None and r.strata_holds is not None
 
@@ -2293,7 +2314,8 @@ class TestServedStrataAgreesWithTheRegistry:
         import lsms_library as ll
         for name in ll.countries():
             for wave, r in sampling_records(name).items():
-                if r.strata_holds in S.NATIVE_STRATA | {"absent"}:
+                if r.strata_holds in S.NATIVE_STRATA | {"absent",
+                                                        "decoded-code"}:
                     assert (name, wave) not in registered, (name, wave)
 
 
@@ -2633,6 +2655,9 @@ class TestANativeRecordIsWhatTheConfigServes:
                                        "poids_leger (EACI17_ECHANTILLON.dta)")
 
     def test_nigeria_records_do_not_describe_the_library_lookup_as_native(self):
+        """W5's two visits decode a code through the library's lookup, so they
+        are `decoded-code` (ruling R21 (a), 2026-12-11), never native -- and
+        the native check still refuses them for exactly that lookup."""
         codes = ("2023Q3", "2024Q1")
         records = sampling_records("Nigeria")
         assert len(records) == 10
@@ -2640,11 +2665,96 @@ class TestANativeRecordIsWhatTheConfigServes:
         assert first.get("panel") is None and first.get("design_tag") is None
         for wave, record in records.items():
             if wave in codes:
-                assert record.strata_holds is None
-                problem, = _native_config_problems("Nigeria", wave, "strata (cover.dta)")
+                assert record.strata_holds == "decoded-code"
+                problem, = _native_config_problems(
+                    "Nigeria", wave, record.served_strata["variable"])
                 assert "strata lookup" in problem
             else:
                 assert record.strata_holds == "native-label"
+
+
+# -- static: a decoded-code record names what the config decodes ----------
+#
+# Ruling R21 (a), @ligon 2026-12-11 (GH #1577).  A `decoded-code` record's
+# `variable` is the recorded code the wave's config reads, and the only thing
+# between that code and the served value is one invertible lookup in the
+# library, the one the record's `locator` names.
+
+def _decoded_lookup(country, wave):
+    """``(lookup dict, its name)`` the wave applies to its recorded code."""
+    import ast
+    import lsms_library as ll
+    w = ll.Country(country, preload_panel_ids=False)[wave]
+    if country == "Nigeria":
+        build = w.formatting_functions["sample_for_wave"]
+        source = build.__globals__["ROUND_COVERS"][w.wave_folder]["strata"]
+        assert not isinstance(source, str), source
+        assert source[1] is build.__globals__["_W5_STRATA"]
+        return source[1], "_W5_STRATA"
+    assert (country, wave) == ("Burkina_Faso", "2014"), (country, wave)
+    path = w.file_path / "_" / "mapping.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                getattr(t, "id", None) == "_EMC_2014_STRATA_LABELS"
+                for t in node.targets):
+            return ast.literal_eval(node.value), "_EMC_2014_STRATA_LABELS"
+    raise AssertionError(f"no _EMC_2014_STRATA_LABELS in {path}")
+
+
+def _decoded_records():
+    try:
+        return sorted((r.country, r.wave) for r in _shipped()
+                      if r.strata_holds == "decoded-code")
+    except Exception:                                  # pragma: no cover
+        return []
+
+
+class TestADecodedRecordIsWhatTheConfigDecodes:
+
+    def test_the_decoded_records_are_exactly_the_ruled_waves(self):
+        assert _decoded_records() == [("Burkina_Faso", "2014"),
+                                      ("Nigeria", "2023Q3"),
+                                      ("Nigeria", "2024Q1")]
+
+    @pytest.mark.parametrize("country,wave", _decoded_records())
+    def test_one_invertible_lookup_named_in_the_locator(self, country, wave):
+        rec = sampling_records(country)[wave]
+        lookup, name = _decoded_lookup(country, wave)
+        assert name in rec.served_strata["locator"]
+        labels = list(lookup.values())
+        assert len(set(labels)) == len(labels), "the lookup is not invertible"
+        assert all(isinstance(v, str) and not v.strip().isdigit() for v in labels)
+
+    @pytest.mark.parametrize("country,wave", _decoded_records())
+    def test_the_variable_is_the_code_the_config_reads(self, country, wave):
+        from pathlib import PurePosixPath
+        import lsms_library as ll
+        from lsms_library.yaml_utils import load_yaml
+        rec = sampling_records(country)[wave]
+        m = _VARIABLE.match(rec.served_strata["variable"])
+        assert m, rec.served_strata["variable"]
+        name, rec_file = m.group(1), PurePosixPath(m.group(2)).parts
+        w = ll.Country(country, preload_panel_ids=False)[wave]
+        if country == "Nigeria":
+            spec = w.formatting_functions["sample_for_wave"].__globals__[
+                "ROUND_COVERS"][w.wave_folder]
+            role = "pp" if wave.endswith("Q3") else "ph"
+            assert spec["strata"][0] == name
+            assert PurePosixPath(spec[role]).parts[-len(rec_file):] == rec_file
+            # Every other check of the native helper passes: the lookup is the
+            # one thing it refuses.
+            problem, = _native_config_problems(country, wave,
+                                               rec.served_strata["variable"])
+            assert "strata lookup" in problem
+            return
+        with open(w.file_path / "_" / "data_info.yml", encoding="utf-8") as fh:
+            block = (load_yaml(fh) or {})["sample"]
+        assert block["myvars"]["strata"] == name
+        primary = block["file"][0] if isinstance(block["file"], list) else block["file"]
+        assert PurePosixPath(primary).parts[-len(rec_file):] == rec_file
+        hook = (w.file_path / "_" / "mapping.py").read_text(encoding="utf-8")
+        assert "out['strata'] = out['strata'].replace(_EMC_2014_STRATA_LABELS)" in hook
 
 
 # -- delivered: the tag agrees with the served column ----------------------
@@ -2665,7 +2775,8 @@ def _tagged():
 def test_the_tag_agrees_with_the_served_strata(country, wave):
     """absent: NA on every row; constructed: the pointed key on every row that
     has a stratum, and on no row that has none; native-code: digit strings;
-    native-label: no value is a bare code."""
+    native-label: no value is a bare code; decoded-code: no bare code, and
+    every value is one of the lookup's labels."""
     import lsms_library as ll
     from lsms_library.derivations import MULTI_SEP
     with warnings.catch_warnings():
@@ -2690,6 +2801,12 @@ def test_the_tag_agrees_with_the_served_strata(country, wave):
         assert is_code.all(), as_text[~is_code].unique()[:5]
     else:
         assert not is_code.any(), as_text[is_code].unique()[:5]
+    if blk["holds"] == "decoded-code":
+        # Every served value is one of the lookup's labels: no code passed
+        # through undecoded, and nothing else relabelled it.
+        lookup, _ = _decoded_lookup(country, wave)
+        stray = set(as_text) - {str(v) for v in lookup.values()}
+        assert not stray, sorted(stray)[:5]
     if blk["holds"] == "constructed":
         keys = s.get("Derivation")
         assert keys is not None, "no Derivation column"

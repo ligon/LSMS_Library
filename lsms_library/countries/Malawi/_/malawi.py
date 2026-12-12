@@ -2900,27 +2900,30 @@ def _crop_2024_ids(frame, field):
     return frame[field].map(format_id).astype('string')
 
 
-def _crop_2024_covers(xs_cover, pn_cover):
-    """Validate the modern cover bridge before selecting G/I or P/Q."""
+def _crop_2024_covers(xs_cover, pn_cover, *, table='crop_production'):
+    """Validate the modern cover bridge before selecting a module's records.
+
+    ``table`` names the caller's table in the refusal (GH #1275): the
+    livestock, plot and people drivers share this bridge."""
     xs_ids = _crop_2024_ids(xs_cover, 'case_id')
     pn_ids = _crop_2024_ids(pn_cover, 'y5_hhid')
     if (xs_ids.isna().any() or not xs_ids.is_unique
             or pn_ids.isna().any() or not pn_ids.is_unique):
-        raise ValueError('Malawi 2024-25 crop_production has a missing or repeated cover key')
+        raise ValueError(f'Malawi 2024-25 {table} has a missing or repeated cover key')
     refresh = ihps24_refreshed()
     blank_previous = _crop_2024_ids(pn_cover, 'y4_hhid').isna()
     shared = _crop_2024_ids(pn_cover.loc[blank_previous], 'case_id')
     if (shared.isna().any() or not shared.is_unique or not shared.isin(xs_ids).all()
             or refresh != dict(zip(pn_ids.loc[blank_previous], shared))
             or (CS_24 + xs_ids).isin(pn_ids).any()):
-        raise ValueError('Malawi 2024-25 crop_production has an invalid refreshment cover bridge')
+        raise ValueError(f'Malawi 2024-25 {table} has an invalid refreshment cover bridge')
     return xs_ids, pn_ids, refresh
 
 
-def _crop_2024_select(frame, field, own_cover, *, omit=(), prefix=''):
+def _crop_2024_select(frame, field, own_cover, *, omit=(), prefix='', table='crop_production'):
     ids = _crop_2024_ids(frame, field)
     if ids.isna().any() or not ids.isin(own_cover).all():
-        raise ValueError('Malawi 2024-25 crop_production has a record outside its own cover')
+        raise ValueError(f'Malawi 2024-25 {table} has a record outside its own cover')
     keep = ~ids.isin(omit)
     # Omit the full IHPS copy, including answers absent on the IHS6 copy.
     return frame.loc[keep].assign(hhid=prefix + ids.loc[keep])

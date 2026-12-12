@@ -224,8 +224,9 @@ def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, 
 
 @pytest.mark.parametrize('defect,match', [
     ('omit-column', 'missing required source columns'),
-    ('orphan', 'outside its own cover'),
-    ('missing-partner', 'invalid refreshment cover bridge'),
+    # The shared cover helpers name this table, not crop_production (MW24 N3).
+    ('orphan', 'plot_inputs has a record outside its own cover'),
+    ('missing-partner', 'plot_inputs has an invalid refreshment cover bridge'),
 ])
 def test_modern_plot_inputs_refuses_shape_or_ownership_drift(modern_plot, defect, match):
     files, _ = modern_plot

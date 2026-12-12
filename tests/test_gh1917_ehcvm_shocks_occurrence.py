@@ -167,12 +167,19 @@ def wave_build(tmp_path, monkeypatch):
     data_root.cache_clear()
 
     def build(country, wave, raw):
-        name = load_yaml(ROOT / country / wave / '_' / 'data_info.yml')['shocks']['file'].split('/')[-1]
+        spec = load_yaml(ROOT / country / wave / '_' / 'data_info.yml')['shocks']['file']
+        # A wave read from two components (Burkina 2021-22's panel and cross-section,
+        # GH #1276) gets the invented rows through its first file and none through the rest.
+        files = [f if isinstance(f, str) else next(iter(f)) for f in
+                 (spec if isinstance(spec, list) else [spec])]
 
         def read(fn, **kwargs):
-            if str(fn).split('/')[-1] != name:
-                raise FileNotFoundError(fn)
-            return raw.copy()
+            fn = str(fn)
+            if fn.endswith(files[0]):
+                return raw.copy()
+            if any(fn.endswith(f) for f in files[1:]):
+                return raw.iloc[:0].copy()
+            raise FileNotFoundError(fn)
         monkeypatch.setattr(local_tools, 'get_dataframe', read)
         c = Country(country, preload_panel_ids=False)
         built = c[wave].grab_data('shocks')
@@ -470,7 +477,9 @@ def test_the_grid_mark_is_true_or_na(rule):
 COUNTS = {('Niger', '2011-12'): (4362, 64), ('Niger', '2014-15'): (3781, 0),
           ('Niger', '2018-19'): (6551, 0), ('Niger', '2021-22'): (6055, 3179),
           ('Burkina_Faso', '2014'): (11680, 84), ('Burkina_Faso', '2018-19'): (10040, 1274),
-          ('Burkina_Faso', '2021-22'): (7701, 3226),
+          # Both components of the round since R34 (GH #1276, 2026-12-11): the panel's
+          # (7701, 3226) plus the cross-section's (16310, 7043).
+          ('Burkina_Faso', '2021-22'): (24011, 10269),
           ('Mali', '2014-15'): (6237, 400), ('Mali', '2017-18'): (7012, 796),
           ('Mali', '2018-19'): (9837, 0), ('Mali', '2021-22'): (8760, 3876)}
 #: Source variables, read here without importing anything from countries/.
@@ -482,7 +491,8 @@ SOURCE = {
                          r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
     ('Burkina_Faso', '2014'): ('emc2014_p3_chocs_27022015.dta', 'CS0', 'CS1', 'CS2', r'CS[34][A-E]'),
     ('Burkina_Faso', '2018-19'): ('s14_me_bfa2018.dta', 's14q01', 's14q02', 's14q03', r's14q04[a-f]|s14q05__\d+'),
-    ('Burkina_Faso', '2021-22'): ('Panel/s14b_me_bfa2021.dta', 's14bq01', 's14bq02', None,
+    ('Burkina_Faso', '2021-22'): (('Panel/s14b_me_bfa2021.dta', 'Cross_Section/s14b_me_bfa2021.dta'),
+                                 's14bq01', 's14bq02', None,
                          r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
     ('Mali', '2014-15'): ('EACICHOC_p2.dta', 's11q01', 's11q02', 's11q03', r's11q0[45][a-e]'),
     ('Mali', '2017-18'): ('eaci17_s05p2.dta', 'choc', 's5q02', 's5q03', r's5q0[45][a-e]'),
@@ -507,7 +517,9 @@ def _oracle(country, wave):
     answers as recorded)."""
     from lsms_library.local_tools import get_dataframe
     file, shock, occ, rank, follow = SOURCE[country, wave]
-    raw = get_dataframe(str(ROOT / country / wave / 'Data' / file))
+    files = file if isinstance(file, tuple) else (file,)
+    raw = pd.concat([get_dataframe(str(ROOT / country / wave / 'Data' / f)) for f in files],
+                    ignore_index=True)
     lower = lambda s: s.astype(object).where(s.notna(), None).map(  # noqa: E731
         lambda v: None if v is None else str(v).strip().lower())
     yes = lower(raw[occ]).isin(['oui', 'yes'])

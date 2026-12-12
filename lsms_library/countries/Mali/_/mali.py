@@ -742,10 +742,16 @@ def crop_production_finalize(df):
         Value_sold, planting_month, harvest_month, intercropped, perennial,
     and optionally Unit_sold (decoded sold unit), KgFactor_sold (reported
     FIELD kg per sold unit), KgFactor (reported kg per harvest unit; 2017-18
-    s7fq13d only, GH #1749) and months_harvested.
+    s7fq13d only, GH #1749), months_harvested, and ``condition`` with
+    ``condition_native`` (2017-18 s7fq13b, already folded by
+    eaci17_crop_conditions, GH #1436 ruling R39 a; a row with no state line, a
+    tree or Farm-level row, takes the sentinel and NA).
     Maps crop/unit labels -- the sold unit through the SAME ``u`` table as
     the harvest unit (GH #824) -- coerces dtypes, collapses on (t, i, plot, crop),
-    and appends ``condition`` to that index as the sentinel (GH #1436).  The
+    and appends ``condition`` to that index, as the sentinel where the frame
+    carries none (2014-15: its harvest files hold no state).  A collapsed group
+    whose rows state different conditions is refused (``ValueError``), never
+    reduced: its summed Quantity would add states that do not add.  The
     collapse takes exact-duplicate index rows (a crop reported on the
     same plot more than once in a single questionnaire row-set) by summing
     the reported quantities / values and taking the first of the
@@ -777,6 +783,14 @@ def crop_production_finalize(df):
         df['months_harvested'] = pd.NA
     df['months_harvested'] = pd.to_numeric(
         df['months_harvested'], errors='coerce').astype('Int64')
+    # GH #1436 (ruling R39 a): a wave that states the harvest's condition (2017-18)
+    # arrives with it folded; a row with no state line is the sentinel and NA.
+    stated = 'condition' in df.columns
+    if stated:
+        df['condition'] = df['condition'].astype('string').fillna(CONDITION_NA)
+        if 'condition_native' not in df.columns:
+            df['condition_native'] = pd.NA
+        df['condition_native'] = df['condition_native'].astype('string')
     df = df.dropna(subset=['crop'])  # drop "Non exploitée" / unmapped residual
 
     for c in ('Quantity', 'Quantity_sold', 'Value_sold'):
@@ -819,6 +833,17 @@ def crop_production_finalize(df):
     # Positional (same groupby, same order): a NaN plot_id key makes label
     # alignment of the two results fragile.
     mixed_sold_unit = (g['Unit_sold'].nunique() > 1).to_numpy()
+    if stated:
+        # A state is never reduced: a group whose rows disagree on it is refused
+        # (none does: one s7f record per household, plot and crop, GH #1749).
+        split = ((g['condition'].nunique(dropna=False) > 1)
+                 | (g['condition_native'].nunique(dropna=False) > 1))
+        if split.any():
+            raise ValueError(f'crop_production: {int(split.sum())} (t, i, plot_id, crop) '
+                             f'key(s) whose rows state different conditions; refusing to '
+                             f'sum a Quantity across states (GH #1436)')
+        state = g['condition'].first().to_numpy()
+        state_native = g['condition_native'].first().to_numpy()
     # Factor-only exact agreement at the existing grain; never sum, weight,
     # choose a non-null winner or discard quantity rows (ledger #824 §2/4).
     # The original reducer infers this native wave from the single t index.
@@ -855,12 +880,16 @@ def crop_production_finalize(df):
                'intercropped', 'perennial']]
     # GH #1436: the EHCVM waves serve the `condition` level, and every wave the
     # country script concatenates must carry it.  2014-15's harvest files hold no
-    # state.  2017-18 records one (s7fq13b) in a list of its own that no ruling has
-    # folded, and it must never go through the EHCVM table, whose codes 3 and 4 it
-    # inverts: CONTENTS.org, "serves condition".  After the collapse, so the level
-    # moves no row.
-    out['condition_native'] = pd.array([pd.NA] * len(out), dtype='string')
-    out['condition'] = pd.array([CONDITION_NA] * len(out), dtype='string')
+    # state: the sentinel.  2017-18 records one (s7fq13b) in a list of its own,
+    # folded through its own table (ruling R39 a, eaci17_crop_conditions), never the
+    # EHCVM one, whose codes 3 and 4 it inverts: CONTENTS.org.  After the collapse,
+    # so the level moves no row.
+    if stated:
+        out['condition_native'] = pd.array(state_native, dtype='string')
+        out['condition'] = pd.array(state, dtype='string')
+    else:
+        out['condition_native'] = pd.array([pd.NA] * len(out), dtype='string')
+        out['condition'] = pd.array([CONDITION_NA] * len(out), dtype='string')
     return out.set_index('condition', append=True).sort_index()
 
 
@@ -1022,6 +1051,73 @@ def ehcvm_crop_sold_conditions(codes):
     """
     folded = ehcvm_crop_conditions(codes)
     return folded.where(folded != CONDITION_NA, pd.NA)
+
+
+# --- crop_production: the EAC-I 2017-18 harvest state (GH #1436, ruling R39 a) ---
+#
+# s7fq13b, "Evaluation de la production campagne 2017/18-Code Etat", is the state of
+# the s7fq13a quantity, in a list of its own: 1 Epis/Panicules, 2 Décortiqué,
+# 3 Non-Décortiqué, 4 Egrener.  Ruling @ligon 2026-12-11 (R39 option a): served as the
+# EHCVM waves serve theirs, the fold on the `condition` level and the answer in
+# `condition_native`, through a table of EAC-I's OWN, harmonize_crop_condition_eaci17.
+# Codes 3 and 4 invert the EHCVM table, so these helpers never read it, and the build
+# refuses a recorded label that is not its code's Source Label.  Egrener folds to the
+# sentinel; its answer is served.  A decode, not a derivation: the fold is visible as
+# the index value beside the recorded answer (CLAUDE.md "Derived Values", exempt by
+# rule), as in the EHCVM waves, whose fold is not registered either.
+
+#: The fold table of s7fq13b (Mali/_/categorical_mapping.org); never the EHCVM one.
+EACI17_CONDITION_TABLE = 'harmonize_crop_condition_eaci17'
+
+
+def _eaci17_condition_table():
+    """``harmonize_crop_condition_eaci17``, read strictly: Code -> (Preferred, Source).
+
+    Read through the UTF-8 shipped-Org reader, because the Source Labels are accented
+    and the build compares them with the recorded labels.  A missing table raises: a
+    tolerant read would serve every row as the sentinel."""
+    table = tools._get_packaged_categorical_mapping(
+        tablename=EACI17_CONDITION_TABLE, idxvars='Code', asdict=False,
+        **{'Preferred Label': 'Preferred Label', 'Source Label': 'Source Label'})
+    table.index = [int(code) for code in table.index]
+    if sorted(table.index) != [1, 2, 3, 4]:
+        raise ValueError(f'{EACI17_CONDITION_TABLE}: codes {sorted(table.index)}')
+    return table
+
+
+def eaci17_crop_conditions(codes, labels):
+    """s7fq13b codes (``convert_categoricals=False``) through the own EAC-I table.
+
+    *labels* is the same column read with ``convert_categoricals=True``, row for row.
+    Refused, never guessed (``ValueError``): a recorded code the table does not hold,
+    or a row whose recorded label is not the table's Source Label for its code, which
+    is what reading the wrong table (the EHCVM one inverts codes 3 and 4) would look
+    like.  A blank code is :data:`CONDITION_NA`; Egrener folds to it by the table."""
+    table = _eaci17_condition_table()
+    codes = pd.Series(pd.to_numeric(np.asarray(codes, dtype=object), errors='coerce'),
+                      dtype='float64')
+    recorded = crop_condition_labels(pd.Series(np.asarray(labels, dtype=object)))
+    if len(codes) != len(recorded):
+        raise ValueError('s7fq13b: the coded and labelled reads differ in length')
+    off = codes.notna() & ~codes.isin(table.index)
+    if off.any():
+        raise ValueError(f's7fq13b: codes {sorted(set(codes[off]))} are not in '
+                         f'{EACI17_CONDITION_TABLE}')
+    # Compared in Unicode NFC, so an accent's encoding is not a disagreement.
+    expected = codes.astype('Int64').map(table['Source Label']).astype('string')
+    mismatch = (expected.str.normalize('NFC').fillna('<blank>')
+                != recorded.str.normalize('NFC').fillna('<blank>')).to_numpy(dtype=bool)
+    if mismatch.any():
+        pairs = sorted({(str(c), str(r)) for c, r in zip(codes[mismatch], recorded[mismatch])})
+        raise ValueError(f's7fq13b: {int(mismatch.sum())} row(s) whose recorded label is not '
+                         f'the Source Label of their code in {EACI17_CONDITION_TABLE}: {pairs[:5]}')
+    folded = crop_condition_codes(codes, table['Preferred Label'].to_dict())
+    return folded.fillna(CONDITION_NA)
+
+
+def eaci17_crop_condition_labels(labels):
+    """The s7fq13b answer as recorded, for ``condition_native``; a blank stays NA."""
+    return crop_condition_labels(labels)
 
 
 def ehcvm_household_ids(src, wave='2018-19'):

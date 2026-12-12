@@ -8,10 +8,10 @@ working_age).  This script concatenates them.  Cross-wave id_walk (panel-id
 chaining) and the join of the cluster id ``v`` are applied by the framework
 at API time in _finalize_result.
 
-Only the four IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
-2019-20) -- the waves with a standard hh_mod_e labor module.  2004-05
-(IHS2) is DEFERRED: its labor module predates the 7-day activity battery
-this feature reads.
+The IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17, 2019-20, and
+2024-25 since GH #1275, ruling R25 a) -- the waves with a standard hh_mod_e
+labor module.  2004-05 (IHS2) is DEFERRED: its labor module predates the
+7-day activity battery this feature reads.
 """
 import pandas as pd
 

@@ -646,7 +646,8 @@ def _finish_crop_production(df, t):
     that passes no ``condition`` gets :data:`CONDITION_NA`; one that passes no
     ``production_obs`` gets :data:`CROP_OBS_NA`; one that passes no
     ``condition_native``, ``Condition_sold``, ``condition_sold_native``,
-    ``Quantity_kg`` or ``Quantity_sold_kg`` carries NA there."""
+    ``Quantity_kg``, ``Quantity_sold_kg`` or ``cycle_area_native`` carries NA
+    there."""
     for col in ['Quantity', 'Quantity_sold', 'Value_sold']:
         df[col] = pd.to_numeric(df.get(col), errors='coerce').astype('Float64')
     # Quantity_kg (GH #1436): the survey's total for the line, where its harvest
@@ -686,6 +687,14 @@ def _finish_crop_production(df, t):
     if 'intercropped' not in df.columns:
         df['intercropped'] = pd.NA
     df['intercropped'] = df['intercropped'].astype('boolean')
+    # cycle_area_native (GH #1529, ruling @ligon 2026-12-11, R37 (a)): section 3E's
+    # as03eq08 on the 2011-12 Farm-level rows, AS RECORDED -- no code cleared (its
+    # literal 999 and 0 stay), never multiplied by the cycle count.  NA on every other
+    # row.  Only a numeric cast here; nothing is masked.
+    if 'cycle_area_native' not in df.columns:
+        df['cycle_area_native'] = pd.NA
+    df['cycle_area_native'] = pd.to_numeric(df['cycle_area_native'],
+                                            errors='coerce').astype('Float64')
     df['t'] = t
     df['crop'] = df['crop'].astype('string')
     df['u'] = df['u'].astype('string')
@@ -732,7 +741,7 @@ def _finish_crop_production(df, t):
             'Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold',
             'Unit_sold', 'Condition_sold',
             'harvest_start_month', 'harvest_month', 'intercropped', 'condition_native',
-            'condition_sold_native']
+            'condition_sold_native', 'cycle_area_native']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs'])
     return df

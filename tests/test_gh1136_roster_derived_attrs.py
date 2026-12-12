@@ -39,6 +39,7 @@ DERIVATION = f"{COUNTRY}::household_roster::invented"
 #: writes, fails this file until the derived path attaches it or it is listed.
 NOT_CARRIED = {
     "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
+    "labels_ambiguous": "the labels= ambiguity report on a `j` level; this table has no `j`",
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "period": "period= is refused on this table before anything is read",
     "market_fallback": "written by market= (_add_market_index) after the derivation",

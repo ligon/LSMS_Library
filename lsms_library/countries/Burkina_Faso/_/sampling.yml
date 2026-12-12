@@ -9,8 +9,9 @@
 # Read by `lsms_library/sampling.py`.  `cluster_id_continuity` in
 # {wave-scoped, redefined, mixed} makes a `Country('Burkina_Faso')` frame that
 # carries `v` across that boundary warn (`ClusterIdentityWarning`); nothing is
-# ever dropped or rewritten.  The first wave (2014) has no preceding wave and
-# so no entry.  Vocabulary and field names: see sampling.py.
+# ever dropped or rewritten.  The first wave (2014) has no preceding wave, so
+# its entry has no `panel:` block, only `served_strata:`.  Vocabulary and field
+# names: see sampling.py.
 #
 # The idiosyncrasy (GH #1243): `v` is a SAMPLE SERIAL in every wave, not a
 # frame code.  2014 (EMC) numbers its 900 ZD 1-900 (`zd`, called `grappe` in
@@ -32,10 +33,29 @@ Sampling:
 
   # SERVED STRATA (GH #1577, ruling 2026-11-12): what `sample().strata` holds.  The
   # EHCVM waves serve the region x milieu construction registered in
-  # _/derivations.yml.  2014 is NOT recorded: its `strate` is a bare number the
-  # library decodes to a label through its own lookup (GH #1573, "recorded-code
-  # decoding"), which none of sampling.py's `holds` values describes; the case is a
-  # question in the #1577 report.  Absence of a 2014 entry is "unrecorded".
+  # _/derivations.yml.  2014's `strate` is a bare number the library decodes to a
+  # label through its own lookup (GH #1573, "recorded-code decoding").  It was left
+  # unrecorded until ruling R21 (a) (2026-12-11) added `holds: decoded-code` for
+  # exactly this case; 2014 is that value's first record.
+
+  '2014':
+    served_strata:
+      holds: decoded-code
+      variable: 'strate (emc2014_welfare.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: '2014/_/data_info.yml `sample.myvars.strata: strate`, first file emc2014_welfare.dta; decoded by the 2014/_/mapping.py `sample` hook through `_EMC_2014_STRATA_LABELS` (GH #1573); CONTENTS.org, "2026-12-11 -- 2014 =strata= is recorded as =decoded-code=" (measured on the held release: no value labels on `strate`, code <-> region x milieu a 26 <-> 26 bijection)'
+      note: |-
+        The welfare file records `strate` (variable label `group(region
+        milieu)`) as a number 1-26 with no value labels; the library's 26-key
+        lookup serves each as its region x milieu label (`Hauts-Bassins
+        Urbain`, ...), with this country's Preferred Region spellings.  The 389
+        households only the p1 food file holds take that file's code for the
+        same number (labelled `HB_U` .. `CS_R` there), paired one-to-one with the
+        welfare numbers (GH #1464) and then decoded.  A code outside the lookup
+        would be served as the bare number; none occurs.  The labels match the
+        EHCVM waves' constructed labels in spelling only: not the same PSUs or
+        design.
 
   '2018-19':
     served_strata:
@@ -114,7 +134,7 @@ Sampling:
       cluster_id_continuity: stable
       cluster_id_note: |-
         `grappe` both waves.  2021-22 is ONE round in TWO catalog entries (GH
-        #1276): the panel component (WB 6224, Data/) re-interviewed
+        #1276): the panel component (WB 6224, Data/Panel/) re-interviewed
         3,227 EHCVM-1 households tracked within their EA of origin
         (bid_bfa_ehcvm2.pdf, page 4), and grappe == grappe_EHCVM1 for all
         3,227, in 550 grappes, all among 2018-19's 585 (Region agrees 550/550;

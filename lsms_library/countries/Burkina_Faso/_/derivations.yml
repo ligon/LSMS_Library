@@ -28,7 +28,7 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     Expenditure was s07bq08 itself: the value of one purchase of unrecorded
     size made up to 30 days earlier, beside a 7-day quantity.
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
-  inputs: lsms_library.countries.Burkina_Faso.2018-19._.mapping:inputs_food_acquired
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_food_acquired
   raw_variables: [s07bq03a, s07bq03b, s07bq03c, s07bq04, s07bq05, s07bq07a,
                   s07bq07b, s07bq07c, s07bq08]
   assumptions:
@@ -36,13 +36,24 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         the unit value of the last purchase is the price the household paid
         over the 7-day consumption window.  s07bq08 is the value of ONE
         purchase, which s07bq06 places up to 30 days back, while s07bq03a is
-        the quantity consumed over 7 days -- one row, two clocks.
+        the quantity consumed over 7 days -- one row, two clocks.  The 2021-22
+        cross-section (catalog 6277, read since 2026-12-11, GH #1276) has the
+        panel's two clocks: of the lines with a last-purchase value
+        (s07bq08 > 0), s07bq06 places 10.1% more than 7 days back (10,980 of
+        108,453), against 9.96% on the panel (5,008 of 50,270), and every one
+        of its 115,211 served purchased rows carries this key (pool runs
+        rvbf4-meta-1, rvbf4-keys-1, 2026-12-11).
       basis: variable-label
       evidence: >-
         Stata labels in s07b_me_bfa2018.dta, s07b_me_bfa2021.dta: s07bq08 "7B.08. Valeur (en FCFA) du [PRODUIT]
         achete la derniere fois"; s07bq03a "7B.03a. Qtite tot du [PRODUIT]
         conso par le MEN au cours des 7 derniers jours"; s07bq07a "7B.07a.
-        Quelle est la quantite du [PRODUIT] achete la derniere fois?"
+        Quelle est la quantite du [PRODUIT] achete la derniere fois?".  The
+        cross-section's s07b_me_bfa2021.dta: s07bq08 "7B.08. Quelle est la
+        valeur du [PRODUIT] acheté la dernière fois?", s07bq03a "7B.03a. Qtité
+        tot du [PRODUIT] conso par le MEN au cours des 7 derniers jours"; its
+        s07bq06 value labels equal the panel file's (Hier / 7 dernier jours /
+        30 derniers jours / Plus de 30 jours / Jamais).
     - text: >-
         a last purchase reported in a different unit from the consumption is
         NOT converted, and a row with no last purchase has no unit value to
@@ -62,6 +73,22 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         last purchase used a different unit CODE, 498 because it used the same
         code in a different SIZE (Petit / Moyen / Grand / Taille unique),
         which is a different container and so a different price per unit.
+        Those are the panel's (catalog 6224) figures.  The 2021-22
+        cross-section (catalog 6277, households 'CS_', read since 2026-12-11,
+        GH #1276) re-measured: 16,326 of its 115,211 SERVED purchased rows
+        (14.2%) -- 11,600 no last purchase, 3,672 a different unit CODE, 1,054
+        the same code in a different SIZE.  At that build the panel's own rows,
+        frame-equal to the build before the cross-section was read, count
+        7,067 of 52,833 (4,862 / 1,708 / 497): the drift from the panel figures
+        above predates the cross-section.  Residual: 6 of the cross-section's
+        purchased rows record the same unit and size CODES in s07bq03b and
+        s07bq07b under labels that differ by a space (5 'Sac (25 Kg)' consumed
+        against 'Sac (25kg)' purchased, 1 'Sac (50 Kg)' against 'Sac (50kg)';
+        66,585 FCFA under C).  ehcvm._unit_key folds punctuation to a space and
+        keeps the space, so they read as different units and are served NA.
+        The panel has 1 such row (8,625 FCFA), at the build before the
+        cross-section was read too, so the gap predates R34 (pool runs
+        rvbf4-labelgap-1, rvbf4-recount3-1).
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
@@ -75,7 +102,7 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         ehcvm_conso reproduces.  The alternatives, measured, are A = the gross
         7-day consumption s07bq03a (which would put the value of own-produced
         and gifted food into Expenditure) and B = net of own production only.
-        2018-19: A 54,075,976, B 53,497,881, C (served) 52,466,280 FCFA, against a raw s07bq08 total of 65,315,308.  2021-22: A 29,381,603, B 29,220,369, C (served) 27,888,221 FCFA, against a raw s07bq08 total of 39,905,158.
+        2018-19: A 54,075,976, B 53,497,881, C (served) 52,466,280 FCFA, against a raw s07bq08 total of 65,315,308.  2021-22: A 29,381,603, B 29,220,369, C (served) 27,888,221 FCFA, against a raw s07bq08 total of 39,905,158 (the panel).  2021-22 cross-section (6277, since 2026-12-11): A 60,147,994, B 59,733,504, C (served) 56,921,118 FCFA, against a raw s07bq08 total of 83,572,255.
       basis: modelling-choice
       evidence: SkunkWorks/derived_values.org; GH #876; measured 2026-09-12
     - text: >-
@@ -86,7 +113,7 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         people who built the aggregate rather than an answer anybody gave -- so
         it is checked and not served.  Own production keeps the identical
         treatment it already had (s = 'produced' from s07bq04, Expenditure NA).
-        2018-19: 9,386 inkind rows carrying 31,929 units, 0 with an Expenditure.  2021-22: 6,148 inkind rows carrying 24,918 units, 0 with an Expenditure.
+        2018-19: 9,386 inkind rows carrying 31,929 units, 0 with an Expenditure.  2021-22: 6,148 inkind rows carrying 24,918 units, 0 with an Expenditure (the panel); the cross-section (6277, since 2026-12-11) 13,745 inkind rows carrying 53,251 units, 0 with an Expenditure.
       basis: modelling-choice
       evidence: SkunkWorks/derived_values.org; GH #876; measured 2026-09-12
   validated_against: >-
@@ -445,7 +472,27 @@ Burkina_Faso::food_acquired::nsu-national-unit-weight:
         key effects.  74.7% of consumed rows find a stratum cell, 89.7% a national weight;
         stratum weights would add 4.3% to the kilograms on rows both serve.  7,052 of 68,677
         consumed rows find none, among them every Choux row (1,337; the product is not in the
-        table) and every Carreau row (140; nor the unit).
+        table) and every Carreau row (140; nor the unit).  Those are the panel's (6224)
+        figures.  The 2021-22 cross-section (6277, read since 2026-12-11, GH #1276) ships
+        its own copy of the table, equal to the panel's as a table (20,493 rows; the two
+        files' md5 differ), and the panel's is the one read.  Re-measured on the
+        cross-section by the registered method (GH #1452's review-1452/scripts/q3b.py,
+        re-implemented through get_dataframe as
+        /global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/rvbf4/nsu_registered.py, pool
+        run rvbf4-nsu-reg-1, 2026-12-11; on the panel it reproduces the comparison, slope,
+        coverage and kg figures above, but not the no-weight counts 7,052, Choux 1,337 and
+        Carreau 140, which it does not compute): by cell (313 cells) 0.360 / 79.2% national
+        against 0.405 / 71.9% stratum; by row (10,160 rows) 0.405 / 73.8% against 0.467 /
+        66.1%; the slope +0.056, or -0.078 with key effects; 74.4% of its consumed rows find
+        a stratum cell, 90.1% a national weight; stratum weights would add 6.0% to the
+        kilograms on rows both serve.  14,749 of 148,358 consumed rows find no weight, among
+        them every Choux row (2,834) and every Carreau row (293): those three are the lane's
+        join counts, not the run's, and agree with its 90.1%.  National still wins every
+        comparison on the cross-section, by less: by cell its margin in median absolute log error falls from
+        the panel's 0.168 to 0.045, and within 2x from 13.4 to 7.3 points; by row the
+        median-error margin widens, from 0.015 to 0.062, while within 2x narrows from 9.2 to
+        7.7 points; the slope without key effects changes sign (-0.106 on the panel) and
+        stays near 0, far from the 1 that would favour strata.
       basis: modelling-choice
       evidence: >-
         GH #1452, 2026-11-04.  The check is noisy: a small lot's price per kg runs

@@ -8,7 +8,7 @@ Independent Wave Leaves:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
       '2018-19': e54890b246897cfe90085d6556beba63d401c9a76057f9ab1100f2380f554704
-      '2021-22': fc31dd1824fcd44e4a450bcb4195deadec9674a2a3d41001e8ebc67f35655d6d
+      '2021-22': e27929d81a250c816c6d4675f726c71f48352d3d27236cda4722265a46c9d1ff
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
     make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"

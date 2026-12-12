@@ -242,8 +242,10 @@ def test_module_h_is_one_row_per_household(wave):
 # wherever the module was not administered to the whole sample — 2016-17 and
 # 2019-20 build the cross-sectional half only.
 EXPECTED_HOUSEHOLDS = {
+    # 2024-25 (GH #1275, R24 a): IHS6 plus the retained IHPS households; the
+    # 12 households whose plots record no area at all are not served.
     'plot_features': {'2010-11': 10126, '2013-14': 3061,
-                      '2016-17': 11536, '2019-20': 11135},
+                      '2016-17': 11536, '2019-20': 11135, '2024-25': 11004},
     'food_coping': {'2010-11': 12271, '2013-14': 3999,
                     '2016-17': 12447, '2019-20': 11432},
     'months_food_inadequate': {'2010-11': 12271, '2013-14': 4000,

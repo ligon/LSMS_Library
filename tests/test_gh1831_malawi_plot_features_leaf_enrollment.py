@@ -1,4 +1,4 @@
-"""Malawi positive plot scope excludes 2004 and 2024."""
+"""Malawi positive plot scope excludes 2004; 2024-25 joined it in GH #1275 (R24 a)."""
 
 import ast
 from pathlib import Path
@@ -11,7 +11,7 @@ from lsms_library.yaml_utils import load_yaml
 
 
 ROOT = Path(__file__).resolve().parents[1] / "lsms_library/countries/Malawi"
-WAVES = ("2010-11", "2013-14", "2016-17", "2019-20")
+WAVES = ("2010-11", "2013-14", "2016-17", "2019-20", "2024-25")
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def test_only_positive_physical_plot_leaves_are_admitted(enrollment, visit):
     wave = SimpleNamespace(country=scope.country, wave_folder=visit)
     assert scope.admits(wave, "plot_features", script)
     assert not scope.admits(wave, "plot_features", ROOT / "_/plot_features.py")
-    for old_visit in ("2004-05", "2024-25"):
+    for old_visit in ("2004-05",):
         old = SimpleNamespace(country=scope.country, wave_folder=old_visit)
         assert not scope.admits(old, "plot_features", ROOT / old_visit / "_/plot_features.py")
     writes = [n for n in ast.walk(ast.parse(script.read_bytes())) if isinstance(n, ast.Call)

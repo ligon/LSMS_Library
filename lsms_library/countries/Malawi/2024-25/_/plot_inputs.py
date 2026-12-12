@@ -47,7 +47,7 @@ def _owned(relative, id_field, columns, owner):
     # Assign physical positions before discarding Panel duplicates.
     raw = raw.loc[:, fields].assign(_source_row=np.arange(len(raw)))
     cover, omit, prefix = owner
-    return _crop_2024_select(raw, id_field, cover, omit=omit, prefix=prefix)
+    return _crop_2024_select(raw, id_field, cover, omit=omit, prefix=prefix, table='plot_inputs')
 
 
 def _plotkeys(frame):
@@ -72,7 +72,7 @@ def _module_d(d):
 def _prefinal():
     xs_cover = _read('../Data/Cross_Sectional/hh_mod_a_filt.dta')
     pn_cover = _read('../Data/Panel/hh_mod_a_filt_24.dta')
-    xs_ids, pn_ids, refresh = _crop_2024_covers(xs_cover, pn_cover)
+    xs_ids, pn_ids, refresh = _crop_2024_covers(xs_cover, pn_cover, table='plot_inputs')
     owners = ((xs_ids, (), CS_24), (pn_ids, refresh, ''))
     pieces, purchases, gifts, components, lines = [], [], [], [], []
     for (half, id_field, d_file, g_file, h_file), owner in zip(_DTA, owners):

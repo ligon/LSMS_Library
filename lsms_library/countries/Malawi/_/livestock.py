@@ -11,11 +11,11 @@ compilers retain their own raw-ID contracts. ``v`` is NOT joined: 'livestock' is
 _no_v_join set (a household-level holding, not a cluster-keyed roster), so
 the grain stays (t, i, animal) with no cluster level.
 
-Only the four IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
-2019-20) -- the same waves as crop_production / plot_inputs / plot_features,
-and the World Bank Plotcrop panel's waves 1-4.  2004-05 (IHS2) is DEFERRED:
-its agricultural file is household-level aggregated, with no Module R
-livestock roster.
+The IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17, 2019-20, and
+2024-25 since GH #1275, ruling R22 a) -- the same waves as crop_production /
+plot_inputs / plot_features; the first four are the World Bank Plotcrop
+panel's waves 1-4.  2004-05 (IHS2) is DEFERRED: its agricultural file is
+household-level aggregated, with no Module R livestock roster.
 """
 import pandas as pd
 

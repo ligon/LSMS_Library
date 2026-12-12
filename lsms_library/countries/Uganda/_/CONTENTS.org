@@ -2109,6 +2109,10 @@ inference in =transformations._get_kg_factors=.
 7 037/7 041; 2019-20 6 977/8 429 + 7 366/9 356).  Wiring the others would MOVE
 kilograms that already resolve through the unit label, so it needs its own
 before/after — see Known Issues.
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20; 2009-10 stays unwired.  See "Reported harvest rates at native observation grain
+(GH #849, 2026-10-22)" and "2026-12-11 -- The price screen now judges the reported =KgFactor=
+(GH #1755, R20 b)".]
 
 *The factor does NOT reconstruct 5A's missing unit*, and nobody should try:
 factor 20 is consistent with Tin (Debe) (20 lts), Basket (20 kg) and "Others
@@ -3222,6 +3226,10 @@ that.  See "2026-10-30 -- PART harvest is separate from condition ..." and
 "2026-11-09 -- Remaining processing-state scope and current holds" below.
 
 ** TODO =KgFactor= is wired for 2018-19 only; every other wave ships one too
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20, the 2019-20 =_1= / =_2= slots included; 2009-10 stays unwired.  See "Reported
+harvest rates at native observation grain (GH #849, 2026-10-22)" and "2026-12-11 -- The price
+screen now judges the reported =KgFactor= (GH #1755, R20 b)".]
 
 Added 2026-09-09 with #842.  UNPS asks q6d ("Record the conversion factor into
 kg") beside every harvest record, in *every* wave, and the column is now
@@ -6963,3 +6971,40 @@ Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the evidence-only
 columns on an invented frame, a blank string, and the release census pinned
 at 1 / 0 / 0 / 0 / 0); =tests/test_uganda_2005_shocks_coping.py= (fixture
 gains the three columns).
+
+
+* 2026-12-11 -- The price screen now judges the reported =KgFactor= (GH #1755, R20 b)
+
+Ruling @ligon 2026-12-11 (R20 b: "the #1755 screen only; prices stay comparison evidence").
+Site Q now judges a positive reported =KgFactor= on a positive =Quantity=, in a unit stating no mass, against the price-implied kilograms per unit of the same wave's own sales (=quantity_audit.reported_kg_factor_price_factors=; site =reported-kg-factor-price=, =ReportedKgFactorPriceWarning=, the =LSMS_QUANTITY_STRICT= lever).
+Report only: no factor, rung or ceiling moves, and the cold and warm =crop_production= are identical to base 9eccf3c16 (pool runs =trans-crop-base-3= / =trans-crop-head-1=, =check_exact=).
+The waves judged are the six whose 6d is wired ("Reported harvest rates at native observation grain (GH #849, 2026-10-22)"); 2009-10's is unwired, so it has nothing to judge.
+The "Wired for 2018-19 only, deliberately" paragraph under =KgFactor= above predates #849.
+
+| wave    | candidates | judged (passing / refused) | named |
+|---------+------------+----------------------------+-------|
+| 2010-11 |     20,276 | 2,986 (2,983 / 3)          |    14 |
+| 2011-12 |     15,088 | 4,916 (4,915 / 1)          |    14 |
+| 2013-14 |     13,253 | 3,580 (3,572 / 8)          |    13 |
+| 2015-16 |     17,278 | 4,138 (4,134 / 4)          |     7 |
+| 2018-19 |     15,083 | 1,647 (1,643 / 4)          |     9 |
+| 2019-20 |     16,184 | 3,698 (3,691 / 7)          |    21 |
+| all     |     97,162 | 20,965 (20,938 / 27)       |    78 |
+
+"Passing" and "refused" are the reported-factor rules of =harvest_kg_factors= (=_screen_reported_factors=: a =Kg= factor near 1, the 250 kg ceiling, no year-like value).
+| unit                     | high, passing | high, refused | low, passing |
+|--------------------------+---------------+---------------+--------------|
+| =Plastic Basin (15 lts)= |             7 |            19 |           21 |
+| =Tin (Debe) (20 lts)=    |             1 |             5 |           17 |
+| =Sack (unspecified)=     |             0 |             1 |            6 |
+| =Bunch (Small)=          |             0 |             0 |            1 |
+| all                      |             8 |            25 |           45 |
+
+What they are, as read (a flag, not a verdict):
+- The 38 low rows on the two containers carry a factor of 0.2 to 2 (26 at exactly 1) where the wave's sales imply 12 to 38 kg a container; the six =Sack (unspecified)= rows carry 8 to 15 against 120 to 162.
+  A 1 on a 20-litre tin reads like a count of units written in the factor box, not a mass; nothing reclassifies it.
+- 16 of the 25 refused are year-like (2013 to 2019, the "year leaking into the field" noted under =KgFactor= above); the other 9 are 300 to 80,000, over the ceiling.
+- Of the 8 passing high, the five in 2013-14 (140 to 242 kg on 7 to 11 basins) are within a factor of two of =Quantity= x the price-implied mass, the line-total shape; the other three (201, 223, 230 on 1 or 2 containers) are not.
+Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported= rung serves all 53 passing named rows and =survey_median= all 25 refused ones; no named row carries survey kilograms, and the survey-kilogram screen (GH #1559) names none of them.
+2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
+Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
