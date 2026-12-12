@@ -688,10 +688,12 @@ class TestW1W2OnTheRow:
         rows = served[served["t"] == t]
         assert FARM_LEVEL not in set(rows["plot_id"])
         # Nothing constructed rides on these lines.  The one registered key a line
-        # may carry is GH #1518's, on W2 only: it converts the line's OWN harvest
-        # Quantity to kilograms from the shipped release table and adds no sale.
-        # Exactly that key, alone -- not any key, and not a key joined to another.
-        allowed = {ng.W2_CROP_CONVERSION_KEY} if t == "2013Q1" else set()
+        # may carry is GH #1518's, one per wave (W1 by ruling R32 (b), W2): it
+        # converts the line's OWN harvest Quantity to kilograms from the wave's
+        # shipped release table and adds no sale.  Exactly that wave's key,
+        # alone -- not any key, and not a key joined to another.
+        allowed = {"2011Q1": {ng.W1_CROP_CONVERSION_KEY},
+                   "2013Q1": {ng.W2_CROP_CONVERSION_KEY}}.get(t, set())
         keys = set(rows["Derivation"].dropna().astype(str))
         assert keys <= allowed, keys
         assert len(rows) == len(raw)

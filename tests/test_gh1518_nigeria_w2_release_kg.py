@@ -126,6 +126,9 @@ def _run_country_script(monkeypatch, raw, dec, lookup, *, script=SCRIPT):
     invented = {
         '../2010-11/Data/Post Harvest Wave 1/Agriculture/secta3_harvestw1.dta':
             one_plot(sa3q2=1121, sa3q6a=3, sa3q6b=1, sa3q11a=7, sa3q11b=1, sa3q12=10),
+        # GH #1518 R32 (b): W1's own release lookup (its kg line gets no estimate).
+        '../2010-11/Data/w1agnsconversion.csv': pd.DataFrame({
+            'cropname': ['yam'], 'agcropid': [1121], 'nscode': [21], 'conversion': [15]}),
         # GH #1045 R4: a roster without its cropping question now raises.
         '../2010-11/Data/Post Planting Wave 1/Agriculture/sect11f_plantingw1.dta':
             pd.DataFrame(columns=['hhid', 'plotid', 'cropcode', 's11fq2']),
