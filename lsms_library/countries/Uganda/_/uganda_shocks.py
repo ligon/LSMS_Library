@@ -10,10 +10,13 @@ shock, GH #1562).
 THE RULE (ruling 2026-12-10, GH #1917, one rule for every country): a row is
 served when the occurrence answer is Yes, or when ANY follow-up asked only of
 experienced shocks is recorded, whatever the answer says.  ``Experienced`` is
-the answer as recorded, NA where unanswered.  The follow-ups are the ones the
-wave serves: the reported year and month, the duration, the four effects and
-the three coping answers (:func:`served`).  A No or unanswered row with none
-of them is not a row.
+the answer as recorded, NA where unanswered.  The follow-ups are every answer
+the instrument puts only to a Yes, served or not (ruling 2026-12-11, item 4):
+the reported year and month, the duration, the four effects and the three
+coping answers, and in 2005-06 also the episode count ``h16q4``, the expected
+coping ``h16q8a-c`` and the expected difficulty ``h16q9``, which the table
+reads only as evidence and does not serve (:func:`served`).  A blank string
+is not an answer.  A No or unanswered row with none of them is not a row.
 
 Every wave script keeps its stock path for the rows it always built (the
 dated rows that reach the interview cover) and appends, after it, every
@@ -73,9 +76,24 @@ def occurrence(values, wave):
                      for v in labels], dtype='boolean')
 
 
+def recorded(values):
+    """Mask of the cells holding an answer: not NA, and not a blank string."""
+    cells = pd.Series(values).astype(object)
+    return (cells.notna() & ~cells.map(lambda v: isinstance(v, str) and not v.strip())
+            ).to_numpy(dtype=bool)
+
+
 def followed_up(df, followups):
-    """Mask of the rows on which any of ``followups`` is recorded."""
-    return df[list(followups)].notna().any(axis=1).to_numpy(dtype=bool)
+    """Mask of the rows on which any of ``followups`` is recorded.
+
+    ``followups`` may name columns the table does not serve: a follow-up is
+    membership evidence whether or not it is served (ruling 2026-12-11,
+    item 4).  A missing column raises (``KeyError``).
+    """
+    found = pd.Series(False, index=df.index)
+    for col in followups:
+        found |= recorded(df[col])
+    return found.to_numpy(dtype=bool)
 
 
 def served(df, followups):
