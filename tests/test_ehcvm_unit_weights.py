@@ -489,6 +489,11 @@ class TestInputsReadTheServedUnit:
         assert np.array_equal(out['nsu_kg_per_unit'].to_numpy(dtype=float), hook, equal_nan=True)
 
 
+#: A wave served from two components reads the second file after the first, in the
+#: order `derivation_inputs` stacks them (Burkina 2021-22's cross-section, GH #1276).
+ALSO = {('Burkina_Faso', '2021-22'): ['Cross_Section/s07b_me_bfa2021.dta']}
+
+
 def _source(country, fn, wave=WAVE, **kw):
     from lsms_library.local_tools import get_dataframe
     return get_dataframe(countries_root() / country / wave / 'Data' / fn, **kw)
@@ -768,7 +773,9 @@ class TestDelivered:
         the library, from the raw-answer frame, checked against the file by position.
         ``mask_metric=False`` leaves ``weight`` as it came, for a test of the rows it blanks."""
         import lsms_library as ll
-        s = _source(country, SPEC[country]['sources'][wave], wave=wave, convert_categoricals=False)
+        files = [SPEC[country]['sources'][wave], *ALSO.get((country, wave), [])]
+        s = pd.concat([_source(country, f, wave=wave, convert_categoricals=False) for f in files],
+                      ignore_index=True)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             inp = ll.Country(country).derivation_inputs(
