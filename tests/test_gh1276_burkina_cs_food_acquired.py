@@ -6,7 +6,8 @@ The round is one survey released as two World Bank entries: the panel (6224,
 file per wave, so the wave's ``mapping.py`` runs the panel through them unchanged and
 the cross-section through a mirror that is checked, on every build, to reproduce the
 shared result on the panel rows exactly (``_check_mirror``).  The panel nsu table is the
-one read: the cross-section ships a byte-identical copy (measured 2026-12-11).
+one read: the cross-section ships a copy whose table equals the panel's (20,493 rows);
+the files differ (measured 2026-12-11).
 
 Config tests need no data; the counts need the held files.
 """
