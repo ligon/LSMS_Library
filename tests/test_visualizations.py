@@ -893,3 +893,21 @@ def test_default_map_wave_falls_back_when_no_wave_has_coordinates():
 
     cf = _waves_frame({"2004-05": False, "2024-25": False})
     assert _default_map_wave(cf) == ("2024-25", "most recent")
+
+
+def test_coordinate_map_default_wave_is_wired_through_the_country_path():
+    """The Country route uses ``_default_map_wave``, not the latest wave in the frame."""
+    from lsms_library.country import Country
+    from lsms_library.visualizations import _cluster_frame
+
+    class _NoGeoLatest(Country):
+        def __init__(self):  # no config, no data: only what _cluster_frame reads
+            self.name = "Synthetic"
+
+        def cluster_features(self):
+            return _waves_frame({"2016-17": True, "2019-20": True, "2024-25": False})
+
+    with pytest.warns(UserWarning, match="most recent wave with coordinates"):
+        df, title, country, dropped = _cluster_frame(_NoGeoLatest(), None, None)
+    assert set(df["t"]) == {"2019-20"}
+    assert title == "Synthetic 2019-20" and dropped == 0

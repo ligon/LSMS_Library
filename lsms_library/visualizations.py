@@ -1315,8 +1315,9 @@ def _default_map_wave(cf):
 
     The most recent wave in which some cluster has both coordinates.  A wave
     that serves clusters without coordinates (Malawi 2004-05 and 2024-25,
-    whose releases ship no geovariables) would otherwise be chosen only to
-    raise "no selected cluster has coordinates".  Where no wave has a
+    whose releases ship no geovariables; Uganda 2019-20, whose served
+    clusters carry none) would otherwise be chosen only to raise "no
+    selected cluster has coordinates".  Where no wave has a
     coordinate the most recent wave is returned, and the caller raises as
     before.
     """

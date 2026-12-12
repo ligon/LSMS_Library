@@ -3517,8 +3517,9 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # Renewed for GH #1275 (R22/R25 added 2024-25 to the livestock and
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
-# _has_country_builder).  Any Makefile edit must renew it, after the same
-# recheck; tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
+# _has_country_builder).  Any executable Makefile edit must renew it, after
+# the same recheck (a comment-only edit leaves the digest unchanged);
+# tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
 _MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0'
 
 
