@@ -4184,23 +4184,55 @@ role):
 |      | of all          |    55,328 |    8,415 |   4,004 |          131,293,249 |
 
 The "under Q2's list" column is a reading, not a release fact.  It is well
-supported: the code equals that row's own Q2 unit under Q2's labelled list
-for 7,882 of 7,916 purchased, 1,067 of 1,069 produced and 912 of 916 in-kind
-rows.  But it borrows another variable's labels, against the page's own
-instruction, so it is an inference of meaning.  Every non-metric unit J1A
-records on Q3/Q5/Q6, =piece= included, arrives through these codes; the
-labelled codes are all metric.  Of the 4,103 J1A households with a positive
-quantity or spend in Q3-Q6, 4,101 have at least one row with a labelled
-unit and 2 have only code 5-20 rows.  Options were reported to the
-maintainer; none is chosen here:
+supported, twice over:
+
+- the code equals that row's own Q2 unit under Q2's labelled list for 7,882
+  of 7,916 purchased, 1,067 of 1,069 produced and 912 of 916 in-kind rows;
+- the quantities add up in Q2's unit: where every positive source carries
+  the row's Q2 code, Q3 + Q5 + Q6 equals the Q2 quantity on 7,847 of 7,878
+  purchased, 1,047 of 1,066 produced and 899 of 910 in-kind rows.  The
+  metric rows behave as the form intends: where Q2's unit is not metric, the
+  metric sources sum to Q2b on 7,124 of 7,257 purchased, 1,745 of 1,783
+  produced and 588 of 598 in-kind rows; where Q2's unit is metric, they sum
+  to Q2 on 39,869 of 40,154 purchased rows.
+
+But it borrows another variable's labels, so it is an inference of meaning.
+The page does not settle it either way: its "USE CODES FROM QUESTION 2B"
+would rule codes 5-20 out, but the J1A pages are a marked-up draft (they
+print OTHER as 99 where the release's Q2 list has 20, and no Q3/Q5/Q6 code
+above 20 occurs).  Every non-metric unit J1A records on Q3/Q5/Q6, =piece=
+included, arrives through these codes; the labelled codes are all metric.
+Of the 4,103 J1A households with a positive quantity or spend in Q3-Q6,
+4,101 have at least one row with a labelled unit and 2 have only code 5-20
+rows.
+
+*Searched for a released definition of codes 5-20, and found none:* the
+=.dta= value labels; DDI 5639's variable categories (bare values); its 67
+file names and the 66 held =2020-21/Data= files (no unit or conversion-factor
+file; =hh_sec_ja1= has no "specify" text for code 20); the NPS Wave 5 report
+(125 pages, including Appendix A on the consumption aggregate) and the
+8-page executive summary, neither of which mentions J1A, an alternate form,
+NSUs or non-standard units.
+
+Options were reported to the maintainer; none is chosen here.  Household
+counts are source-level arithmetic (406 served J1 households plus the J1A
+households with a row), not a build:
 
 - (a) read codes 5-20 by Q2's list, disclosed as such, with a =u= label of
-  its own for each unit J1 lacks (=piece= is J1's);
+  its own for each unit J1 lacks (=piece= is J1's): 4,509 households.  Code
+  20 is OTHER (SPECIFY) with no specify text, so its 661 rows (979,525 TSh)
+  have no unit under (a) either and need their own answer (no household
+  depends on them alone, so the 4,509 holds either way).  (a) also ends
+  the two-token =u= axis that "Unit handling" above describes ("the =u=
+  axis on the final parquet is a 2-token vocabulary ({=kg=, =piece=})"):
+  the wave's =unit_conversion= has no entry for a non-standard unit, so
+  those rows would reach the kilogram ladder in their native unit;
 - (b) serve those rows as recorded with =u= ='Unknown'= (the missing-unit
-  sentinel), spend kept, no kilogram factor;
+  sentinel), spend kept, no kilogram factor: 4,509 households;
 - (c) serve only the labelled-unit rows and count the 9,901 withheld
-  (purchase spend 116,346,544 of 131,293,249 TSh served);
-- (d) hold J1A until a ruling, or a World Bank answer on the code list.
+  (purchase spend 116,346,544 of 131,293,249 TSh served): 4,507 households;
+- (d) hold J1A until a ruling, or a World Bank answer on the code list: 406
+  households, as today.
 
 ** Measured, and not a reason to stop
 
