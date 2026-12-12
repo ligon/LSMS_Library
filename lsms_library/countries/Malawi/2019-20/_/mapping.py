@@ -18,11 +18,26 @@ _ihps_country = importlib.util.module_from_spec(_spec)
 _tools._exec_declared_source_module(_spec, _ihps_country)
 ihps_baseline_status = _ihps_country.ihps_baseline_status
 _ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
+_carry_ihps_stratum = _ihps_country.carry_ihps_stratum
 
 from malawi_sample_component import ihs_component, ihps_component
 
 def cs_i(value):
     return 'cs-19-'+format_id(value.iloc[0])
+
+
+def sample(df):
+    """GH #1577 ruling A (a): the IHPS rows take 2013-14's design stratum.
+
+    The panel cover ships no stratum, so each IHPS household's ``strata`` is
+    the 2013-14 ``stratum`` of its EA (its bare ``v``, the IHPS ``ea_id``,
+    which is the baseline EA but for one 2019-20 household), stamped ``Malawi::sample::ihps-stratum-by-baseline-ea`` in
+    ``Derivation``; the IHS5 rows keep the recorded district.  A thin
+    caller of ``malawi.carry_ihps_stratum``, which reads the 2013-14 cover
+    this wave's ``sample`` block declares and refuses (no fallback) a panel
+    EA with no single 2013-14 stratum.
+    """
+    return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 
 # --- FAO FIES (food_security) -------------------------------------------
 # HH_MOD_T carries the FAO Food Insecurity Experience Scale 8-item battery

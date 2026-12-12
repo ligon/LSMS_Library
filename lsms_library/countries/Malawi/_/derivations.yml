@@ -970,3 +970,89 @@ Malawi::plot_inputs::cowpea-from-crop-text:
     in crop and Derivation only, all with a planted amount (CONTENTS.org 2026-12-02).
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'
+
+Malawi::sample::ihps-stratum-by-baseline-ea:
+  waves: ['2016-17', '2019-20']
+  columns: [strata]
+  rows: {SampleComponent: IHPS}
+  rule: >-
+    On an IHPS panel row of 2016-17 or 2019-20, strata = the `stratum` value label that
+    the IHPS 2013 cover (2013-14/Data/HH_MOD_A_FILT_13.dta) gives the households of the
+    row's own `ea_id` (the served bare `v`), one of 'North - Urban', 'North - Rural',
+    'Center - Urban', 'Center - Rural', 'South - Urban', 'South - Rural'.  Refused, with
+    no fallback, when that EA has no 2013-14 stratum, two, or a missing one.  The IHS4
+    and IHS5 cross-section rows of the same waves keep the recorded district and carry
+    no key.  Ruling @ligon 2026-12-12, GH #1577 ruling A (a).
+  function: lsms_library.countries.Malawi._.malawi:derive_ihps_stratum_by_baseline_ea
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_ihps_stratum_by_baseline_ea
+  raw_variables:
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, ea_id
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, ea_id
+    - 2013-14 HH_MOD_A_FILT_13.dta ea_id, stratum
+  assumptions:
+    - text: >-
+        a design stratum is fixed when the sample is drawn, and the IHPS rounds of 2016
+        and 2019 kept the six strata of the 2010 draw over the 102 baseline EAs they
+        retained, so a panel household's stratum is the one its EA was drawn in.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf (held, 2016-17/Documentation), p. 5: "the IHPS
+        2010) had been selected ... to be representative at the national-, regional-,
+        urban/rural levels and for each of the following 6 strata"; and "starting in
+        2016, the IHPS target household sample was adjusted as the households that have
+        been associated with 102 out of 204 baseline EAs. Although the IHPS 2016 cannot
+        be tabulated by region, the stratification of the IHPS 2010 sample by region,
+        urban and rural strata was still maintained with a proportional allocation".
+        ihps_bid.pdf (held, 2024-25/Documentation): "the stratification of the IHS3
+        Panel Survey by region, as well as urban and rural strata, was preserved through
+        a proportional allocation" (of IHPS 2019), and Table 3.1.  Basic Information
+        Documents, not the instrument.
+    - text: >-
+        `ea_id` on the IHPS covers is the baseline (IHS3 2010) EA, movers and split-offs
+        included, so it names the EA the household was drawn in.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf pp. 28-29 (Malawi/_/CONTENTS.org, GH #1136 v
+        follows i).  A Basic Information Document, not the instrument.
+    - text: >-
+        the 2013-14 `stratum` is EA-constant: all 204 IHPS 2013 EAs carry exactly one
+        of the six labels (4,000 households, 0 missing), its urban/rural half equals
+        `baseline_rural` in every row, and the 102 EAs of 2016-17 and of 2019-20 (the
+        same 102) are all among them.  So no panel row has no stratum or two.
+      basis: derived-from-data
+      evidence: >-
+        Pool runs mwa-measure-1 and mwa-measure3-1 at 7b7d5c1d8, 2026-12-12.  2016-17
+        2,508 panel rows, 2019-20 3,178: 0 unmatched, 0 with two strata.  The carried
+        strata of the 102 EAs are North-Urban 6, North-Rural 6, Center-Urban 12,
+        Center-Rural 30, South-Urban 12, South-Rural 36, twice the IHPS 2024 BID Table
+        3.1 retained allocation (3 / 3 / 6 / 15 / 6 / 18).
+    - text: >-
+        the 2024-25 Panel cover's own recorded `strata` agrees with the carried 2013-14
+        `stratum` in 51 of 51 retained EAs, one to one over the six classes, so the
+        stratum did survive two rounds unchanged where the survey recorded it again.
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure-1 at 7b7d5c1d8, 2026-12-12: 1,948 retained households in 51
+        EAs, each EA one label in each cover, every pair on the diagonal ('North_Urban'
+        to 'North - Urban' ...); EAs per class 3 / 3 / 6 / 15 / 6 / 18, BID Table 3.1's
+        retained column.
+    - text: >-
+        the key is the row's own `ea_id` (its served `v`), not the household's 2013-14
+        EA.  The two differ on 1 of 3,178 2019-20 rows and 0 of 2,508 2016-17 rows:
+        household 312011040112, in EA 31201104 in 2013-14 and 2016-17 ('South - Rural')
+        and in EA 31441389 in 2019-20 ('South - Urban').  Keyed on `v`, it is served
+        'South - Urban' in 2019-20 and every served cluster stays inside one stratum;
+        keyed on its 2013-14 EA it would be 'South - Rural' and cluster 31441389 would
+        hold two strata.
+      basis: modelling-choice
+      evidence: >-
+        Pool run mwa-measure3-1 at 7b7d5c1d8, 2026-12-12 (its case_id's EA, 31201104, is
+        its 2013-14 and 2016-17 EA); CONTENTS.org records the household's v change
+        (GH #1136).  The ruling names `ea_id`; it did not consider this household.
+  validated_against: >-
+    The 2024-25 Panel cover's recorded `strata` (51 of 51 retained EAs) and the IHPS 2024
+    BID Table 3.1 allocation (above).  No held 2016-17 or 2019-20 file records a stratum
+    (searched by column name, CONTENTS.org 2026-12-11), so the carried value cannot be
+    checked against those waves themselves.
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- the IHPS stratum carried forward (GH #1577 ruling A (a))"'
+  since: '2026-12-12'

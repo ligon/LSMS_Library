@@ -6269,6 +6269,184 @@ def ihps_panel_cluster_features(df, *, status_source):
     return df.iloc[np.argsort(~is_stayer, kind='stable')]
 
 
+# ---------------------------------------------------------------------------
+# The IHPS design stratum, carried forward by baseline EA (GH #1577 ruling
+# A (a), @ligon 2026-12-12)
+# ---------------------------------------------------------------------------
+# The IHPS sample was drawn in 2010 for six strata, region x urban/rural, and
+# the 2016 and 2019 rounds kept that stratification over the 102 EAs they
+# retained (IHPS 2016 BID, sample design; IHPS 2024 BID, sample design and
+# Table 3.1).  Only two panel covers ship the stratum: 2013-14's `stratum`
+# ('North - Urban' ...) and 2024-25's `strata`.  The 2016-17 and 2019-20
+# covers ship none, so their panel rows take the 2013-14 `stratum` of their
+# own `ea_id` -- the served `v` -- which for the IHPS is the BASELINE EA,
+# movers and split-offs included (IHPS 2016 BID pp. 28-29).  With ONE
+# exception, measured 2026-12-12 and kept (registered as a modelling
+# choice): household 312011040112 is in EA 31201104 in 2013-14 and 2016-17
+# ('South - Rural') and in EA 31441389 in 2019-20 ('South - Urban'), so its
+# 2019-20 stratum is its 2019-20 EA's.  Keying on `v` keeps every served
+# cluster inside one stratum; 0 of 2,508 2016-17 rows and 1 of 3,178
+# 2019-20 rows have an `ea_id` other than their `case_id`'s EA.
+#
+# A registered derivation (`IHPS_STRATUM_KEY`, `_/derivations.yml`): the
+# panel rows carry the key in `Derivation`.  Cross-section rows keep the
+# recorded district and carry no key.  The wave hooks are thin callers in
+# 2016-17/_/mapping.py and 2019-20/_/mapping.py (`sample`); each wave's
+# data_info.yml declares the 2013-14 cover in its `sample` block, so the
+# cover's sidecar is in the table's input hash.
+#
+# FAILS CLOSED.  A panel row whose EA has no 2013-14 stratum, or whose EA's
+# 2013-14 households carry two (or a missing one), raises
+# `IhpsStratumError`: there is no fallback (ruling A (a)'s STOP).  Measured
+# 2026-12-12: 0 such rows; all 204 2013-14 EAs carry exactly one stratum and
+# the 102 panel EAs of each wave are among them.
+#
+# The names are deliberately NOT `sample` / `strata`: every callable here is
+# a country-level formatting function (see the GH #1260 note above).
+
+IHPS_STRATUM_KEY = 'Malawi::sample::ihps-stratum-by-baseline-ea'
+IHPS_BASELINE_COVER = '2013-14/Data/HH_MOD_A_FILT_13.dta'
+IHPS_STRATUM_COVERS = {'2016-17': ('Panel/hh_mod_a_filt_16.dta', 'y3_hhid'),
+                       '2019-20': ('Panel/hh_mod_a_filt_19.dta', 'y4_hhid')}
+
+
+class IhpsStratumError(Exception):
+    """A panel row's baseline EA has no single 2013-14 stratum (GH #1577).
+
+    An ``Exception`` subclass, not a ``ValueError``, like
+    ``RefreshCoverGenerationError``: the refusal is the result, and nothing
+    may read it as an absent or incomplete table.  Messages carry counts and
+    EA ids, never a household id.
+    """
+
+
+def ihps_baseline_strata(country_dir):
+    """``{ea_id: (stratum, ...)}``: the distinct 2013-14 strata of each EA.
+
+    Read from the IHPS 2013 cover (``IHPS_BASELINE_COVER`` under
+    *country_dir*) through ``get_dataframe``, so a label is the file's value
+    label, exactly as 2013-14's ``sample`` serves it.  A missing label
+    counts as a distinct value, so an EA is usable only when its tuple has
+    one non-missing element.  Ids go through ``format_id``.
+    """
+    from pathlib import Path
+    from lsms_library import local_tools
+
+    cover = local_tools.get_dataframe(str(Path(country_dir) / IHPS_BASELINE_COVER))
+    missing = [c for c in ('ea_id', 'stratum') if c not in cover.columns]
+    if missing:
+        raise IhpsStratumError(
+            f"Malawi sample: the IHPS 2013 cover {IHPS_BASELINE_COVER} has no "
+            f"{missing} (GH #1577).")
+    frame = pd.DataFrame({'ea': cover['ea_id'].map(format_id),
+                          'stratum': cover['stratum'].astype('string')})
+    if frame['ea'].isna().any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(frame['ea'].isna().sum())} households of "
+            f"{IHPS_BASELINE_COVER} have no ea_id (GH #1577).")
+    out = {}
+    for ea, group in frame.groupby('ea', sort=True)['stratum']:
+        labels = set(group.dropna())
+        out[ea] = tuple(sorted(labels)) + ((pd.NA,) if group.isna().any() else ())
+    return out
+
+
+def _single_stratum(labels):
+    return len(labels) == 1 and not pd.isna(labels[0])
+
+
+def derive_ihps_stratum_by_baseline_ea(ea_id, strata_by_ea):
+    """The 2013-14 stratum of one baseline EA (``IHPS_STRATUM_KEY``).
+
+    *strata_by_ea* is :func:`ihps_baseline_strata`.  Returns the EA's one
+    label; raises ``IhpsStratumError`` when the EA has none, two, or a
+    missing one.  No options, by design (``SkunkWorks/derived_values.org``).
+    """
+    ea = format_id(ea_id)
+    labels = strata_by_ea.get(ea, ()) if ea is not None else ()
+    if not _single_stratum(labels):
+        raise IhpsStratumError(
+            f"Malawi sample: baseline EA {ea!r} has 2013-14 strata "
+            f"{list(labels)}, not one (GH #1577 ruling A (a)).")
+    return labels[0]
+
+
+def carry_ihps_stratum(df, *, country_dir):
+    """The 2016-17 / 2019-20 ``sample`` hook (GH #1577 ruling A (a)).
+
+    The rows whose ``SampleComponent`` is ``'IHPS'`` take
+    :func:`derive_ihps_stratum_by_baseline_ea` of their ``v``, which on a
+    panel row is the bare IHPS ``ea_id`` (the baseline EA, except for one
+    2019-20 household: see the comment above ``IHPS_STRATUM_KEY``); they get
+    ``IHPS_STRATUM_KEY`` in ``Derivation``.  Every other row keeps its
+    values, with ``Derivation`` missing.  Raises ``IhpsStratumError`` when a
+    column is missing, a component is unknown, a panel ``v`` is missing or
+    carries a cross-section prefix, or any panel row's EA has no single
+    2013-14 stratum; the message counts every such row and names the EAs.
+    """
+    missing = [c for c in ('SampleComponent', 'v', 'strata') if c not in df.columns]
+    if missing:
+        raise IhpsStratumError(f"Malawi sample: no {missing} column for the "
+                               "IHPS stratum hook (GH #1577).")
+    component = df['SampleComponent'].astype('string')
+    unknown = ~component.isin(['IHS', 'IHPS']).fillna(False).to_numpy(dtype=bool)
+    if unknown.any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(unknown.sum())} rows have a SampleComponent "
+            f"other than 'IHS' / 'IHPS' (GH #1577).")
+    panel = component.eq('IHPS').fillna(False).to_numpy(dtype=bool)
+    ea = df['v'].map(format_id).astype('string')
+    bad_v = panel & (ea.isna() | ea.str.startswith('cs-').fillna(False)).to_numpy(dtype=bool)
+    if bad_v.any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(bad_v.sum())} IHPS rows have no bare baseline "
+            "ea_id in `v` (GH #1577).")
+    strata_by_ea = ihps_baseline_strata(country_dir)
+    panel_ea = ea[panel]
+    unusable = sorted({e for e in panel_ea
+                       if not _single_stratum(strata_by_ea.get(e, ()))})
+    if unusable:
+        rows = int(panel_ea.isin(unusable).sum())
+        detail = {e: list(strata_by_ea.get(e, ())) for e in unusable[:10]}
+        raise IhpsStratumError(
+            f"Malawi sample: {rows} IHPS rows in {len(unusable)} baseline EAs "
+            f"have no single 2013-14 stratum: {detail} (GH #1577 ruling A (a): "
+            "no fallback).")
+    out = df.copy()
+    if isinstance(out['strata'].dtype, pd.CategoricalDtype):
+        out['strata'] = out['strata'].astype(object)
+    out.loc[panel, 'strata'] = [derive_ihps_stratum_by_baseline_ea(e, strata_by_ea)
+                                for e in panel_ea]
+    derivation = pd.Series(pd.NA, index=out.index, dtype='string')
+    derivation[panel] = IHPS_STRATUM_KEY
+    out['Derivation'] = derivation
+    return out
+
+
+def inputs_ihps_stratum_by_baseline_ea(wave):
+    """The registry ``inputs`` callable: one row per IHPS household of *wave*.
+
+    Index ``(t, i)``, ``i`` the raw panel id (``y3_hhid`` / ``y4_hhid``
+    through ``format_id``, as ``sample`` builds it);
+    ``Country.derivation_inputs`` re-keys it through ``updated_ids``.
+    Columns, under their source names: ``ea_id`` from the wave's panel cover
+    and ``stratum``, the one label ``HH_MOD_A_FILT_13.dta`` gives that EA's
+    households.
+    """
+    from lsms_library import local_tools
+    from lsms_library.paths import countries_root
+
+    country_dir = countries_root() / 'Malawi'
+    member, key = IHPS_STRATUM_COVERS[wave]
+    cover = local_tools.get_dataframe(str(country_dir / wave / 'Data' / member))
+    strata_by_ea = ihps_baseline_strata(country_dir)
+    ea = cover['ea_id'].map(format_id)
+    out = pd.DataFrame({'t': wave, 'i': cover[key].map(format_id), 'ea_id': ea,
+                        'stratum': [derive_ihps_stratum_by_baseline_ea(e, strata_by_ea)
+                                    for e in ea]})
+    return out.set_index(['t', 'i'])
+
+
 # 2024 food/sample identity dependencies (GH #1275).
 CS_24 = "cs-24-"
 

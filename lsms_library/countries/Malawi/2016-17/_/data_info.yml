@@ -8,6 +8,16 @@ sample:
             i: y3_hhid
             SampleComponent: [y3_hhid, {mapping: ihps_component}]
             v: ea_id
+    # GH #1577 ruling A (a) (@ligon 2026-12-12).  The Panel cover ships no
+    # design stratum, so this wave's `sample` hook (mapping.py) gives each IHPS
+    # row the 2013-14 `stratum` of its EA (`v`, the bare ea_id: the baseline
+    # EA, but for household 312011040112 in 2019-20 -- malawi.py) and
+    # stamps `Malawi::sample::ihps-stratum-by-baseline-ea` in `Derivation`;
+    # IHS4 rows keep the district below.  Read by the hook, not by the
+    # grabber; declared so the cover's DVC sidecar is in this table's input
+    # hash (Burkina Faso 2018-19 `unit_weights` is the precedent).
+    ihps_2013_stratum:
+        file: ../../2013-14/Data/HH_MOD_A_FILT_13.dta
     idxvars:
         i:
             - case_id
@@ -21,6 +31,8 @@ sample:
         v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: panelweight_2016
+        # The recorded district: kept on the IHS rows; on the IHPS rows the
+        # `sample` hook replaces it with the carried 2013-14 stratum.
         strata:
             - district
             - mappings: ['district', 'Alternate Spelling', 'Preferred Label']

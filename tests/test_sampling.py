@@ -2241,7 +2241,20 @@ class TestServedStrataIsFrozen:
 #: the integration of the 2026-11-13 ISA batch, which merged the #1577 report's
 #: proposed Benin and Guinea-Bissau records into their sampling.yml (both waves
 #: of each), the two files other streams of that batch held.
-SERVED_STRATA_PENDING: dict[str, str] = {}
+#:
+#: Malawi (GH #1577 ruling A (a), @ligon 2026-12-12): 2016-17 and 2019-20 are
+#: MIXED waves -- the IHPS rows serve the registered construction, the IHS4 /
+#: IHS5 cross-section rows the recorded district -- and ``served_strata`` is a
+#: per-WAVE record whose frozen vocabulary has no per-component form, so the
+#: two waves stay unrecorded under Malawi's ``sampling.yml`` header rule (as
+#: 2024-25 does).  Tagging either ``constructed`` would say every row of the
+#: wave is the construction.  Leaves when the vocabulary gains a per-component
+#: record (a ruling, not this fix).
+SERVED_STRATA_PENDING: dict[str, str] = {
+    "Malawi": ("2016-17 and 2019-20 are mixed waves (IHPS rows constructed, "
+               "IHS4/IHS5 rows the district); the frozen per-wave vocabulary "
+               "has no per-component record (GH #1577)"),
+}
 
 
 def _registered_strata_constructions():
