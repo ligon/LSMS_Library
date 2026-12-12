@@ -86,7 +86,9 @@ J1A_METRIC_UNITS = {'kilograms': 1, 'grams': 0.001, 'litres': 1, 'millilitres': 
 # 'piece' is J1's piece; the u table in _/categorical_mapping.org gives every
 # other decoded unit a label of its own (code 20, OTHER (SPECIFY), released
 # with no specify text, is 'Other unit').  A decoded unit is served in its own
-# unit, quantity as recorded: no kilogram factor is set here.
+# unit, quantity as recorded; no kilogram factor is set here.  At read time
+# the kg ladder treats a decoded unit like any other native unit, except
+# 'Other unit', whose cells _/no_kg_factor.yml declares: no kilograms.
 J1A_UNIT_CODES = {5: 'piece', 6: 'heap', 7: 'bunch', 8: 'splinter', 9: 'spoon',
                   10: 'bowl', 11: 'cane', 12: 'jug', 13: 'tin', 14: 'bucket',
                   15: 'cup', 16: 'bottle', 17: 'glass', 18: 'basket', 19: 'gallon',

@@ -1667,7 +1667,13 @@ parquet-write time via two passes inside =tanzania.py=:
 So the =u= axis on the final parquet is a 2-token vocabulary
 ({=kg=, =piece=}) -- already canonical by construction.  No =u=
 table is wired into =_/categorical_mapping.org=; the framework's
-auto-discovery on =u= would be a no-op.
+auto-discovery on =u= would be a no-op.  [2026-12-12, GH #1972: no
+longer true of 2020-21.  Its alternate-form (J1A) rows keep a decoded
+non-metric unit in its own unit, so that wave serves 18 =u= labels (=Kg=,
+=piece=, =Heap=, =Bunch=, ... =Other unit=, =Unknown=), and the =u= table
+in =_/categorical_mapping.org= (wired since this note was written) maps
+the decoded raw spellings to them.  See "2020-21 food: J1A wired" at the
+end of this file.  The other waves are still {=kg=, =piece=}.]
 
 Note that the =_/conversion_to_kgs.json= file is *dead code* in
 the current Tanzania pipeline (the =new_harmonize_units= path

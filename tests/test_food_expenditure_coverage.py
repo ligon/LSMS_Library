@@ -700,12 +700,26 @@ def test_tanzania_cells_match_the_wave_scripts():
     cells = M._REVIEWED_SOURCES["Tanzania"]
     assert list(cells) == ["2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"]
     for t, roles in cells.items():
-        folder, name = roles["produced"]["file"].split("/Data/", 1)
+        files = roles["produced"]["file"]
+        many = isinstance(files, list)
+        files = files if many else [files]
+        folder = files[0].split("/Data/", 1)[0]
         script = (root / folder / "_" / "food_acquired.py").read_text()
-        assert f"fn='../Data/{name}'" in script
         assert re.search(r"\bfood_acquired_to_canonical\(df\)", script)
-        for role, key in (("produced", "quant_own"), ("inkind", "quant_inkind")):
-            assert re.search(rf"{key}\s*=\s*'{roles[role]['quantity_field']}'", script), (t, role)
+        for n, file in enumerate(files):
+            assert file.split("/Data/", 1)[0] == folder
+            assert f"fn='../Data/{file.split('/Data/', 1)[1]}'" in script
+            for role, key in (("produced", "quant_own"), ("inkind", "quant_inkind")):
+                field = roles[role]["quantity_field"]
+                field = field[n] if many else field
+                assert re.search(rf"{key}\s*=\s*'{field}'", script), (t, role, file)
+                assert roles[role]["file"] == roles["produced"]["file"]
+                section = roles[role]["section"]
+                assert (section[n] if many else section) == ("J1A" if "_ja1" in file else "J1")
         assert (roles["produced"]["value_question"], roles["inkind"]["value_question"]) == (
             "not_asked", "no_released_value_field")
         assert "value_own" not in script and "value_inkind" not in script
+    # GH #1972: 2020-21 is built from both of its forms, J1 and the alternate J1A.
+    assert cells["2020-21"]["produced"]["file"] == [
+        "2020-21/Data/hh_sec_j1.dta", "2020-21/Data/hh_sec_ja1.dta"]
+    assert cells["2020-21"]["inkind"]["quantity_field"] == ["hh_j06_2", "hh_ja06_2"]
