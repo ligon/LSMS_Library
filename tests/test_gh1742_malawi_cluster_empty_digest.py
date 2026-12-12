@@ -43,13 +43,22 @@ def test_an_edited_makefile_does_not_match(tmp_path):
     assert country._wave_leaf_make_digest(edited) != country._MALAWI_CLUSTER_EMPTY_MAKE_DIGEST
 
 
+_MAKE_ENV = ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES')
+
+
 @pytest.mark.skipif(sys.platform != 'linux' or not shutil.which('make'),
                     reason='the receipt is admitted only on Linux with GNU make')
-def test_the_reviewed_makefile_still_has_no_country_cluster_builder():
+def test_the_reviewed_makefile_still_has_no_country_cluster_builder(monkeypatch):
     """The recheck the renewal depends on, asked of make (``make -n`` under an
-    empty root), not of a regex: the Makefile has ``%.parquet: %.py`` catch-alls."""
+    empty root), not of a regex: the Makefile has ``%.parquet: %.py`` catch-alls.
+
+    The receipt refuses inherited make directives, and ``make test`` sets
+    ``MAKEFLAGS``, so they are cleared here: this asks about the Makefile."""
+    for name in _MAKE_ENV:
+        monkeypatch.delenv(name, raising=False)
     c = country.Country('Malawi', preload_panel_ids=False)
     assert not (c.file_path / '_' / 'cluster_features.py').exists()
     assert c._has_country_builder('cluster_features') is False
-    if Path(shutil.which('make')).resolve() == Path('/usr/bin/make').resolve():
+    make = shutil.which('make', path=country._script_subprocess_env().get('PATH'))
+    if make and Path(make).resolve() == Path('/usr/bin/make').resolve():
         assert c._reviewed_cluster_empty_without_builder('cluster_features') is True

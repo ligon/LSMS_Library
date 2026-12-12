@@ -107,5 +107,7 @@ def test_changed_release_fails_rather_than_shrinks(modern_area, monkeypatch, cas
         xs.loc[0, 'plotid'] = pd.NA
     else:
         xs.loc[1, ['case_id', 'gardenid', 'plotid']] = ['shared', 1, 1]
-    with pytest.raises(ValueError):
+    # The shared cover helpers name this table, not crop_production (MW24 N3).
+    match = 'plot_features has a record outside' if case == 'outside-cover' else None
+    with pytest.raises(ValueError, match=match):
         _run(monkeypatch)

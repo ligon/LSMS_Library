@@ -121,5 +121,7 @@ def test_changed_release_fails_rather_than_shrinks(modern_e, monkeypatch, case):
         files[f'{XS}/hh_mod_e.dta'].loc[1, 'PID'] = 2
     else:
         files[f'{XS}/hh_mod_b.dta'].loc[1, 'PID'] = 2
-    with pytest.raises(ValueError):
+    # The shared cover helpers name this table, not crop_production (MW24 N3).
+    match = 'people_last7days has a record outside' if case == 'outside-cover' else None
+    with pytest.raises(ValueError, match=match):
         _run(monkeypatch)

@@ -11,12 +11,19 @@ R02 / R10 / R16 count and carries R01 as ``RaisedOrOwned``, R04 as
 ``ValuePerAnimal`` and R07 as ``HeadCount12MonthsAgo``; ``assemble_livestock``
 builds the (t, i, animal) grain.  Neither is changed here.
 
-``animal`` is the shared ``harmonize_species`` label wherever the held v01
-code means what it meant in 2019-20 (Calf, Cow, Bull, Goat, Sheep, Pig,
-Chicken-Layer, Local Hen, Chicken-Broiler, Local Cock, Duck, Dove/Pigeon, Ox,
-Donkey/Horse, Chicken).  The v01 codes whose meaning changed or is new take
-the wave-local labels in ``_WAVE_SPECIES``: 302 is STEER alone (HEIFER is the
-new 3410), 3314 adds quails, and 3411-3413 are new categories.
+``animal`` is the shared ``harmonize_species`` label for 15 of the 22 held v01
+codes.  Thirteen mean what they meant in 2019-20 (Calf, Cow, Bull, Goat, Sheep,
+Pig, Local Hen, Local Cock, Duck, Dove/Pigeon, Ox, Donkey/Horse, Chicken).  The
+other two, 310 Chicken-Layer and 312 Chicken-Broiler, take the labels of the
+IHS3 2010-11 codes, so 2024-25 serves layers and broilers separately where
+2019-20 served only the combined 3310 (Chicken, which no 2024-25 row uses).
+The v01 codes whose meaning changed or is new take the wave-local labels in
+``_WAVE_SPECIES``: 302 is STEER alone (2019-20's 302 is STEER/HEIFER; HEIFER
+is the new 3410), 3314 adds quails to 2019-20's TURKEY/GUINEA FOWL, and
+3411-3413 are new categories.
+
+A repeated (household, code) R1 record is refused, as an off-cover record or a
+blank code is: ``assemble_livestock`` would otherwise sum the two silently.
 
 Code 318 "OTHER (SPECIFY)" is served as ``Other`` (GH #1275, ruling R22 a,
 2026-12-11): three eligible IHS6 reports whose text is not released are kept
@@ -70,10 +77,13 @@ def _module_r1(relative, id_field, owner):
     fields = [id_field, *_R1_FIELDS]
     _crop_2024_require_columns(raw, fields, relative)
     cover, omit, prefix = owner
-    r1 = _crop_2024_select(raw.loc[:, fields], id_field, cover, omit=omit, prefix=prefix)
+    r1 = _crop_2024_select(raw.loc[:, fields], id_field, cover, omit=omit, prefix=prefix,
+                           table='livestock')
     codes = pd.to_numeric(r1['ag_r0a'], errors='coerce')
     if not codes.isin(_V01_CODES).all():
         raise ValueError(f'Malawi {WAVE} livestock: {relative} has a blank or unlabelled ag_r0a code')
+    if r1.assign(_code=codes).duplicated(['hhid', '_code']).any():
+        raise ValueError(f'Malawi {WAVE} livestock: {relative} repeats a (household, ag_r0a) record')
     block = _livestock_block(r1, hhid='hhid', animalcode='ag_r0a', t=WAVE)
     local = block['_animal_code'].map(_WAVE_SPECIES).astype('string')
     animal = local.where(local.notna(), block['animal'])
@@ -83,7 +93,7 @@ def _module_r1(relative, id_field, owner):
 
 
 def build_livestock():
-    xs_ids, pn_ids, refresh = _crop_2024_covers(_read(XS_COVER), _read(PN_COVER))
+    xs_ids, pn_ids, refresh = _crop_2024_covers(_read(XS_COVER), _read(PN_COVER), table='livestock')
     owners = ((xs_ids, (), CS_24), (pn_ids, refresh, ''))
     pieces = [_module_r1(relative, id_field, owner)
               for (relative, id_field), owner in zip(_MODULE_R1, owners)]

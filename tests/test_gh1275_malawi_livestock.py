@@ -98,15 +98,39 @@ def test_labels_ownership_and_blanks(modern_r1, monkeypatch):
                                  'HeadCount12MonthsAgo', 'RaisedOrOwned']
 
 
-@pytest.mark.parametrize('case', ['outside-cover', 'unlabelled-code', 'blank-code'])
-def test_changed_release_fails_rather_than_shrinks(modern_r1, monkeypatch, case):
+@pytest.mark.parametrize('case, message', [
+    ('outside-cover', 'livestock has a record outside its own cover'),
+    ('unlabelled-code', 'blank or unlabelled ag_r0a code'),
+    ('blank-code', 'blank or unlabelled ag_r0a code'),
+    # MW24 review F1: assemble_livestock group-sums (t, i, animal), so a
+    # repeated record was served as one row with its counts added.
+    ('repeated-code', r'repeats a \(household, ag_r0a\) record'),
+    ('repeated-code-panel', r'repeats a \(household, ag_r0a\) record'),
+])
+def test_changed_release_fails_rather_than_shrinks(modern_r1, monkeypatch, case, message):
     xs = modern_r1[f'{XS}/ag_mod_r1.dta']
+    pn = modern_r1[f'{PN}/ag_mod_r1_24.dta']
     if case == 'outside-cover':
         xs.loc[0, 'case_id'] = 'stranger'
     elif case == 'unlabelled-code':
         xs.loc[0, 'ag_r0a'] = 305
-    else:
+    elif case == 'blank-code':
         xs['ag_r0a'] = xs['ag_r0a'].astype('Float64')
         xs.loc[5, 'ag_r0a'] = pd.NA
-    with pytest.raises(ValueError):
+    elif case == 'repeated-code':
+        # the same household and code with different answers
+        xs.loc[len(xs)] = xs.loc[0].copy()
+        xs.loc[len(xs) - 1, 'ag_r02'] = 5
+    else:
+        pn.loc[len(pn)] = pn.loc[0].copy()
+    with pytest.raises(ValueError, match=message):
         _run(monkeypatch)
+
+
+def test_a_repeat_only_on_the_omitted_panel_copy_is_not_a_repeat(modern_r1, monkeypatch):
+    """The refreshment interview's Panel copy is omitted in full before the
+    check, so its own repeats cannot fail the IHS6 interview."""
+    pn = modern_r1[f'{PN}/ag_mod_r1_24.dta']
+    pn.loc[len(pn)] = pn.loc[1].copy()
+    out = _run(monkeypatch)
+    assert ('retained', 'Chicken') in set(out.droplevel('t').index)

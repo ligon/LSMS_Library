@@ -330,8 +330,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
     modern = {
         '_crop_2024_seed_labels': 'label, native',
         '_crop_2024_ids': 'frame, field',
-        '_crop_2024_covers': 'xs_cover, pn_cover',
-        '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix=''",
+        # GH #1275 (MW24 review N3): the keyword table names the caller's
+        # table in the refusal; its default keeps every crop caller unchanged.
+        '_crop_2024_covers': "xs_cover, pn_cover, *, table='crop_production'",
+        '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix='', table='crop_production'",
         '_crop_2024_require_columns': 'frame, columns, source',
         '_crop_2024_reported_units': 'frame, unit, text, source',
         '_crop_2024_perennial_harvest': 'frame, cropcol, half',

@@ -55,7 +55,8 @@ def _owned(relative, id_field, pid, fields, owner):
     columns = [id_field, pid, *fields]
     _crop_2024_require_columns(raw, columns, relative)
     cover, omit, prefix = owner
-    frame = _crop_2024_select(raw.loc[:, columns], id_field, cover, omit=omit, prefix=prefix)
+    frame = _crop_2024_select(raw.loc[:, columns], id_field, cover, omit=omit, prefix=prefix,
+                              table='people_last7days')
     person = _crop_2024_ids(frame, pid)
     if person.isna().any() or frame.assign(_pid=person).duplicated(['hhid', '_pid']).any():
         raise ValueError(f'Malawi {WAVE} people_last7days: blank or repeated person key in {relative}')
@@ -80,7 +81,8 @@ def _half(e_relative, b_relative, id_field, pid, owner):
 
 
 def build_people_last7days():
-    xs_ids, pn_ids, refresh = _crop_2024_covers(_read(XS_COVER), _read(PN_COVER))
+    xs_ids, pn_ids, refresh = _crop_2024_covers(_read(XS_COVER), _read(PN_COVER),
+                                                  table='people_last7days')
     owners = ((xs_ids, (), CS_24), (pn_ids, refresh, ''))
     pieces = [_half(*module, owner) for module, owner in zip(_MODULES, owners)]
     df = assemble_people_last7days(WAVE, pieces)

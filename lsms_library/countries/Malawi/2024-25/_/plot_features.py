@@ -64,7 +64,7 @@ def _module_c(relative, id_field, owner):
     _country._crop_2024_require_columns(raw, fields, relative)
     cover, omit, prefix = owner
     c = _country._crop_2024_select(raw.loc[:, fields], id_field, cover,
-                                   omit=omit, prefix=prefix)
+                                   omit=omit, prefix=prefix, table='plot_features')
     plotkey = (_country._crop_2024_ids(c, 'gardenid') + '_'
                + _country._crop_2024_ids(c, 'plotid'))
     # The helper drops a blank key and keeps the first of a repeated one;
@@ -75,7 +75,8 @@ def _module_c(relative, id_field, owner):
 
 
 def build_plot_features():
-    xs_ids, pn_ids, refresh = _country._crop_2024_covers(_read(XS_COVER), _read(PN_COVER))
+    xs_ids, pn_ids, refresh = _country._crop_2024_covers(_read(XS_COVER), _read(PN_COVER),
+                                                           table='plot_features')
     owners = ((xs_ids, (), _country.CS_24), (pn_ids, refresh, ''))
     pieces = [plot_features_for_wave(WAVE, _module_c(relative, id_field, owner), None, colmap)
               for (relative, id_field), owner in zip(_MODULE_C, owners)]
