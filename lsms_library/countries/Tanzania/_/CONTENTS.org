@@ -1669,8 +1669,8 @@ So the =u= axis on the final parquet is a 2-token vocabulary
 table is wired into =_/categorical_mapping.org=; the framework's
 auto-discovery on =u= would be a no-op.  [2026-12-12, GH #1972: no
 longer true of 2020-21.  Its alternate-form (J1A) rows keep a decoded
-non-metric unit in its own unit, so that wave serves 18 =u= labels (=Kg=,
-=piece=, =Heap=, =Bunch=, ... =Other unit=, =Unknown=), and the =u= table
+non-metric unit in its own unit, so that wave serves 17 =u= labels (=Kg=,
+=piece=, =Heap=, =Bunch=, ... =Gallon=, =Unknown=), and the =u= table
 in =_/categorical_mapping.org= (wired since this note was written) maps
 the decoded raw spellings to them.  See "2020-21 food: J1A wired" at the
 end of this file.  The other waves are still {=kg=, =piece=}.]
@@ -4287,8 +4287,8 @@ money field), Q5 own production (=hh_ja05_1/_2=) and Q6 gifts/other
 production and gifts stay unvalued, as in J1.  Q2, Q2a, Q2b and Q7-9
 describe the TOTAL consumed, not a source, so none is read; in particular
 J1A's Q2 never enters =new_harmonize_units='s total-consumption pair (J1A
-does not go through that function at all; =j1a_units= in the wave script
-does its part).  A zero quantity or spend is a non-report, as for J1.
+does not go through that function at all; =derive_j1a_units= in
+=_/_j1a_units.py= does its part).  A zero quantity or spend is a non-report, as for J1.
 
 *Items.*  =harmonize_food= has a new column =2020-21 J1A= holding J1A's raw
 spellings.  The 52 kept codes map to J1's items, the five relabelled ones
@@ -4304,30 +4304,42 @@ The script refuses a J1A item with no =harmonize_food= row.  2020-21 serves
 83 distinct =j= (was 57), and =recall.yml='s =n_items_delivered= is 83
 (edited in =.coder/coverage/food_recall.csv= and regenerated).
 
-*Units: a DECODE, disclosed.*  Codes 1-4 keep their released labels
-(=kilograms=, =grams=, =litres=, =millilitres=, plural) and become =kg= with
-J1's factors.  Codes 5-19 on =hh_ja03_1= / =hh_ja05_1= / =hh_ja06_1= carry no
-value label anywhere in the release; they are read by the same form's
-LABELLED Q2 list (=hh_ja02_1=), which the questionnaire prints in the same
-order (KILOGRAMS 1 ... PIECES 5, HEAP 6, BUNCH 7, SPLINTER 8, SPOON 9, BOWL
-10, CANE 11, JUG 12, TIN 13, BUCKET 14, CUP 15, BOTTLE 16, GLASS 17, BASKET
-18, GALON 19, OTHER (SPECIFY) 99).  The evidence is in the entry above: the
-code equals the row's own Q2 unit on 7,882 of 7,916 purchased rows, and Q3 +
-Q5 + Q6 = Q2 on 7,847 of 7,878.  It borrows another variable's labels, so it
-is an inference of meaning; it is read by the code LIST, never by a row's
-own Q2 (34 purchased rows differ).  Code 5 is J1's =piece=; every other
-decoded unit has a =u= label of its own through the =u= table in
-=_/categorical_mapping.org= (=Heap=, =Bunch=, =Splinter=, =Spoon=, =Bowl=,
-=Cane=, =Jug=, =Tin=, =Bucket=, =Cup=, =Bottle=, =Glass=, =Basket=,
-=Gallon=).  A decoded quantity is served as recorded in its own unit.  The
-script refuses any code outside 1-20.  *Not registered as a derivation,
-and that is open for review.*  The decode is disclosed here and beside the
-mapping, as categorical mappings are, and no number is constructed.  But
-the registry's rules admit an index-value derivation, and their exemption is
-for one already visible in the frame, which these labels are not: =Heap=
-does not say it was decoded, and code 5's 3,023 rows share J1's released
-=piece=.  Registering it would stamp =Derivation= on the 9,901 decoded-unit
-J1A rows (=Tanzania/_/derivations.yml= exists).
+*Units: a DECODE, registered as a derivation.*  Codes 1-4 keep their
+released labels (=kilograms=, =grams=, =litres=, =millilitres=, plural) and
+become =kg= with J1's factors.  Codes 5-19 on =hh_ja03_1= / =hh_ja05_1= /
+=hh_ja06_1= carry no value label anywhere in the release, and the J1A page
+says "QUESTIONS 3, 5, 6: USE CODES FROM QUESTION 2B", whose list is the four
+metric codes; so the instrument does not define them.  They are read by the
+same form's LABELLED Q2 list (=hh_ja02_1=), which the questionnaire prints in
+the same order (KILOGRAMS 1 ... PIECES 5, HEAP 6, BUNCH 7, SPLINTER 8, SPOON
+9, BOWL 10, CANE 11, JUG 12, TIN 13, BUCKET 14, CUP 15, BOTTLE 16, GLASS 17,
+BASKET 18, GALON 19, OTHER (SPECIFY) 99).  Evidence (rows with a positive
+quantity under a code 5-19): the code equals the row's own Q2 unit on 9,210
+of 9,240 (purchased 7,325 of 7,349, produced 1,005 of 1,007, in kind 880 of
+884); where every positive source carries the row's Q2 code, Q3 + Q5 + Q6 =
+Q2 on 7,295 of 7,322 purchased, 990 of 1,005 produced and 868 of 878 in-kind
+rows.  (The entry above, which counted code 20 in: 7,882 of 7,916 and 7,847
+of 7,878.)  It is read by the code LIST, never by a row's own Q2.  Code 5 is
+J1's =piece=; every other decoded unit has a =u= label of its own through the
+=u= table in =_/categorical_mapping.org= (=Heap=, =Bunch=, =Splinter=,
+=Spoon=, =Bowl=, =Cane=, =Jug=, =Tin=, =Bucket=, =Cup=, =Bottle=, =Glass=,
+=Basket=, =Gallon=).  A decoded quantity is served as recorded in its own
+unit.  The script refuses any code outside 1-20.
+
+It borrows another variable's labels, so it is an inference of meaning, and a
+decoded label does not say it was decoded (code 5's rows share J1's released
+=piece=).  So it is a registered derivation (review of GH #1972, 2026-12-12):
+=Tanzania::food_acquired::j1a-unit-from-q2-labels= in
+=_/derivations.yml=.  The decode, the stamp and the =inputs= callable live in
+=_/_j1a_units.py= (=tanzania.py= is digest-pinned by
+=tests/test_gh905_tanzania_signed_sums.py=, as for =_hh_crop_sales.py=).  The
+wave script stamps =Derivation= with the key on every J1A row whose unit came
+from codes 5-19, after the canonical reshape, and on no other row: not on
+codes 1-4 (=Kg=), not on =Unknown=, not on J1, not on another wave.  The
+column is =string=, NA where no key applies.  The derived food tables do not
+carry it (the GhanaLSS 12B rule); their =attrs['derivations']= names it.
+=Country('Tanzania').derivation_inputs(key)= returns the raw =hh_sec_ja1=
+rows at =(t, i, j)=, Q2 included, joining the stamped rows.
 
 - J1's =piece= is floored to an integer (the ='p'= sentinel); J1A's is not,
   so the two fractional J1A piece rows (0.5, 2.5) are served as recorded.
@@ -4339,25 +4351,32 @@ J1A rows (=Tanzania/_/derivations.yml= exists).
   the enumerators meant, it is served as =Cane=, as labelled.  Not
   reinterpreted.
 - *Code 20, OTHER (SPECIFY)*, released with no specify text: 661 rows
-  (567 purchased, 62 produced, 32 in kind; 979,525 TSh), served as
-  =u= ='Other unit'=, spend and quantity kept.  Measured on the served frame
-  with nothing declared, the kilogram ladder gave all 661 a factor (586
-  =item_unit=, 75 =unit=; 1,151.7 kg): it pools an =Other unit= label across
-  whatever different units the respondents had in mind.  So the 46
-  =(item, 'Other unit')= cells it occurs on are declared in
-  =_/no_kg_factor.yml= (the GH #1042 route; read at read time, moves no
-  cache hash) and served =none= in their native unit.  ='Unknown'= was not
-  used: that is the missing-unit sentinel, and it would merge these rows
-  with the 7 below.
+  (567 purchased, 62 produced, 32 in kind; 979,525 TSh), served as =u= =
+  =Unknown=, the missing-unit sentinel, spend and quantity kept.  An OTHER
+  (SPECIFY) with no specification records that no unit was given (Malawi
+  ruling, @ligon 2026-10-18, "exactly as =N/A= does"; this country's own
+  =plot_inputs= maps OTHER (SPECIFY) to =Unknown=, #1041), and a pseudo-unit
+  is never served (#1068/#1129).  So these rows are dropped and counted by
+  =food_quantities(units='units')= (=attrs['quantity_rows_dropped']=) and
+  =food_prices(units='unitvalue')= (=attrs['price_rows_dropped']['unknown']=),
+  kept in =food_expenditures=, and get no kilogram factor (=none=).  [Review,
+  2026-12-12: first served as ='Other unit'= with its 46 =(item, unit)= cells
+  in a =_/no_kg_factor.yml=; both are gone.]
 - 7 rows have a positive quantity and no unit (1 purchased, 5 produced, 1 in
-  kind): =u= ='Unknown'=, as elsewhere.
+  kind): =u= ='Unknown'= too, so 2020-21 serves 668 =Unknown= rows.
 - =Basket= (19 rows, none purchased) gets no kilogram factor from the ladder
   (no purchased row, and neither self-valued fallback rung serves it).
-- So 2020-21's =u= axis has 18 labels; the other waves are still {=kg=,
+- So 2020-21's =u= axis has 17 labels; the other waves are still {=kg=,
   =piece=} (bracket in "Unit handling" above).
+- *FTC labels.*  The 23 sub-items' =FTC Label= is blank, so under
+  =labels='FTC Label'= each passes through as its Preferred Label.  One of
+  those, =Mangoes=, is J1 703's FTC Label (J1's whole fruit bundle), so the
+  J1A row's FTC Label is =Mangoes (excl. Avocado, Other Fruits)=, and no
+  sub-item shares a =j= with a J1 item under that label set (pinned).
 
-*Measured* (cold, base =7d94cf909= against head, pool runs =tzja-base-*= /
-=tzja-head-*=):
+*Measured* (cold, base =7d94cf909= against head =bde54d3dd=, pool runs
+=tzja-base-*= / =tzja-head2-*=; warm = cold and 2020-21 alone = the
+all-waves slice for all six calls below, at both):
 
 - =food_acquired= 2020-21: 5,902 -> 73,649 rows; households 406 -> 4,509
   (406 J1 + 4,103 J1A).  The 187 J1A households with no row report no food
@@ -4365,22 +4384,31 @@ J1A rows (=Tanzania/_/derivations.yml= exists).
   4,103).  J1A rows: purchased 55,328, produced 8,415, in kind 4,004.  No
   other wave's row changes.  15 J1A rows checked row for row against
   =hh_sec_ja1= through =get_dataframe=, one per unit kind: 15 of 15 agree.
+  =Derivation= carries the decode's key on 9,240 rows (=piece= 3,023,
+  =Heap= 4,894, =Bunch= 550, ... =Splinter= 5), all J1A; NA on every
+  =Kg=, =Unknown= and J1 row and on every other wave.
 - =food_expenditures= 2020-21: 4,694 -> 60,010 rows; 13,719,058 ->
-  145,012,307 TSh.  The GH #828 report's unvalued 2020-21 rows: produced 819
+  145,012,307 TSh (the code-20 rows' 979,525 TSh included).  The GH #828 report's unvalued 2020-21 rows: produced 819
   -> 9,234, in kind 384 -> 4,388; its record lists both files, sections and
   quantity fields.
 - =food_quantities= 2020-21: 16,836 -> 192,735 kg; =units='units'= 5,902 ->
-  73,642 rows (the 7 =Unknown= rows are dropped, GH #1068).  =food_prices=
-  2020-21: 4,694 -> 59,444 rows (default), 60,010 (=unitvalue=).
+  72,981 rows (the 668 =Unknown= rows are dropped and counted,
+  =attrs['quantity_rows_dropped']['unknown']= 668, GH #1068).  =food_prices=
+  2020-21: 4,694 -> 59,444 rows, by default and under =unitvalue= (566
+  priceable =Unknown= rows dropped and counted,
+  =attrs['price_rows_dropped']['unknown']= 566, GH #1068/#1129).
   =kg_factor_sources= over all waves: =metric= 248,136 -> 305,975,
-  =item_unit= 3,532 -> 12,381, =unit= 62 -> 434, =none= 0 -> 687 (661 =Other
-  unit=, 19 =Basket=, 7 =Unknown=).
+  =item_unit= 3,532 -> 12,381, =unit= 62 -> 434, =none= 0 -> 687 (668
+  =Unknown=, all served =none= with no factor; 19 =Basket=).
 - *Pooled kilogram movement in the other waves* (the factors have no =t=
   axis; a movement, not a correction).  Only =piece= rows move: 2008-09 29,
   2010-11 7, 2012-13 6, 2014-15 1, 2019-20 35, and 95 J1 rows in 2020-21
   (173 rows).  Wave kg totals move by at most +0.006% (2012-13); no row is
   added or dropped, and =food_expenditures=, =units='units'= and
-  =unitvalue= do not move.  Two causes, measured by comparing
+  =unitvalue= do not move.  The J1 2020-21 slice is frame-equal in
+  =food_acquired= (on base's columns), =food_expenditures=, =units='units'=
+  and =unitvalue=, but not in the kilogram modes: 95 of its quantities and
+  75 of its prices move through the pooled factor.  Two causes, measured by comparing
   =food_kg_factors= on the base and head frames: the u-pooled =piece= factor
   moves 0.1707 -> 0.1667 kg (46 rows that stay on the =unit= rung, x0.976),
   and J1A's piece purchases move or create item-level piece factors (111
@@ -4389,10 +4417,21 @@ J1A rows (=Tanzania/_/derivations.yml= exists).
   Sugarcane 0.171 -> 1.2 kg per piece, Sweet Potatoes, Fish (dried), and
   one J1 =Tea (dry)= row 0.171 -> 0.005 kg, whose price goes 586 -> 20,000
   TSh/kg).
-- Site Q on 2020-21: upper tail 2 -> 38 =food_acquired= rows, a new lower
-  tail of 93 (e.g. 0.001 kg of maize flour), and 78 =food_prices= rows (e.g.
-  2,400,000 TSh/kg of wheat flour).  Reported, served as recorded.  The
-  other warning classes and messages are unchanged.
+- Site Q on 2020-21, reported and served as recorded, never clipped:
+  - upper tail 2 -> 38 =food_acquired= rows (150 to 11,472), 36 of them
+    J1A; 33 are =Kg= (31 J1A), 4 =Heap= and 1 =Bunch=;
+  - a new lower tail of 93 rows, all J1A =Kg=, at 0.00025-0.007 kg (32 at
+    0.001 kg, e.g. 0.001 kg of maize flour);
+  - 78 =food_prices= rows, all J1A =Kg=, at 200,000-13,333,333 TSh/kg
+    (median 1,225,000; e.g. 2,400,000 TSh/kg of wheat flour), by default
+    and under =unitvalue=.
+  The lower tail and the prices look like a gram or millilitre amount keyed
+  under the kilogram or litre code (codes 1-4), or the reverse; nothing in
+  the release says which, so nothing is changed.  The other warning
+  classes and messages are unchanged.
 - Cache: every Tanzania hash moves (26 of 26 tables, 156 of 156
-  wave-tables; =categorical_mapping.org= is a build input) and no other
-  country's; 0 =build_transforms_fingerprint=.
+  wave-tables; =categorical_mapping.org= and =_/_j1a_units.py= are build
+  inputs) and no other country's; 0 of 44 =build_transforms_fingerprint=,
+  0 of 38 =framework_imports_fingerprint=.  =Feature('food_expenditures')=
+  over Tanzania and Uganda: Uganda equal to base, Tanzania's other waves
+  equal, and =attrs['derivations']= names the key (9,240 rows).
