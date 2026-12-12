@@ -4776,3 +4776,84 @@ the all-cycle =Quantity=).  Declared =type: float=, =optional: true= in
 Cost: every Niger table re-warms (the wave script, =niger.py= and
 =_/data_scheme.yml= are build inputs of each).  Tests:
 =tests/test_gh1529_niger_3e_cycle_area.py=.
+
+* 2026-12-11 -- 2018-19 crop kilograms: the food NSU weights were measured and not adopted (GH #1555, ruling R38)
+
+*Decision.*  The food unit weights fail the pre-set bar on the units 2018-19 can use.
+They are not implemented: ruling R38 (b) falls back to (a) (coordinator judgment
+2026-12-11; the maintainer may override).  Nothing served changed.  2018-19 still
+converts only its 36 =Kg= lines (36,695 kg).  This CONFIRMS the 2026-11-09 entry
+"GH1555: own held crop form and release labels differ" ("food NSU, another wave's
+sack size and sold state cannot supply that bridge") and the Designer note "Do not
+borrow the market units".  It does not supersede either.
+
+*Method.*  Measured only.  The weights are =lsms_library.ehcvm.nsu_unit_weights= on
+=2021-22/Data/ehcvm_nsu_ner2021.dta=, exactly as food reads them (GH #1452):
+- =mu=;
+- a key's latest =annee=;
+- the national median over strata.
+Crop -> table product uses =ehcvm.nsu_product_crosswalk=, through its label and
+=harmonize_food= tiers.  Two further choices were the measuring agent's, not the ruling's:
+- the harvest unit -> table unit map, by LABEL: Botte 110, Tiya/Tia 512, Tongolo 146,
+  Sac de 50kg 138, Sac de 100kg 135, Panier 128, Unité 147.  =Kg= is metric; Autre,
+  Plat Yoruba, Tine, Sac Moyen and Gros sac have no table unit;
+- the SIZE rule.  The harvest asks no size, so Entier (6) is used if the
+  (product, unit) has it, else taille unique (0), else Moyen (2).
+The validation compares the converted quantity with 2021-22's own =s16cq16c=
+on every non-metric harvest line that carries it: 11,794 lines, of which 10,184
+have a table weight.  r = nsu_kg / survey_kg.
+
+That is one conversion table against another, not against weighed mass.
+=s16cq16c= is the enumerator's estimate: 2.5 kg on 65.4% of Tiya lines, 50 on 92% of
+=Sac de 50kg= lines, 100 on 72% of =Sac de 100kg= lines.  =Botte='s mode, 12.5, holds
+on only 17.9% of its lines.
+
+The pre-set bar was: (i) >= 80% of rows within 2x; (ii) median |log r| <= 0.25;
+(iii) no (crop, unit) cell of >= 30 rows with a median outside [0.5, 2].
+
+| population                                   |   rows | (i)   |   (ii) | (iii) outside | verdict    |
+|----------------------------------------------+--------+-------+--------+---------------+------------|
+| all covered lines, Entier-first              | 10,184 | 87.2% |  0.237 | 0 of 13       | passes     |
+| Botte + Tiya only (what 2018-19 can use)     |  8,824 | 85.6% |  0.265 | 0 of 7        | fails (ii) |
+| all covered lines, median over all sizes     | 10,184 | 61.7% |  0.580 | 3 of 13       | fails all  |
+
+Why the first row's pass is not the verdict:
+- The 1,357 sack lines pass by construction.  A =Sac de 50kg= weighs about 50 kg
+  because its label says so, on both sides (ratio ~1.000), and those lines are what
+  lift (ii) under 0.25.  2018-19's =Sac Moyen= and =Gros sac= map to no table unit.
+- (ii) sits on a MASS POINT, not on noise.  0.2369 = |ln(3.168/2.5)| (Sorgho, Tiya)
+  and 0.2647 = |ln(16.287/12.5)| (Mil, Botte).  Only 54% (all lines) and 48% (Botte + Tiya)
+  of rows have |log r| <= 0.25.
+- The four =s16cq16c= rows coded 99 or 999 move none of the numbers.
+
+Cell medians (rows >= 30): Mil|Botte 1.30, Sorgho|Botte 1.79, Niébé|Tiya 0.89,
+Mil|Tiya 0.99, Sorgho|Tiya 1.27, Sésame|Tiya 0.70, Gombo|Tiya 1.02.  The six sack
+cells fall between 0.98 and 1.03.
+
+*What 2018-19 would have converted.*  9,522 of 13,240 non-metric lines, about 3.12M kg
+(Botte 5,643, Tia 3,860, Unité 19).  By the state they record:
+- Botte|Epis, 5,598 lines.  Validated in 2021-22 (Botte|épis/coques, 4,727 lines) at
+  76.2% and 0.397, so it fails (i) and (ii) on its own.
+- Tia|Grain, 2,549 lines.  Validated (Tiya|Grains, 3,959 lines) at 97.2% and 0.113:
+  passes.
+- Tia|Décortiqué, 1,158 lines.  2021-22 asks no such state, so it is unvalidated.
+- Unité, 19 lines.  No 2021-22 validation line.
+
+The =Botte= weights rest on SIX table rows, three per product, from Dosso and Maradi in
+2021, size 0:
+- Mil: 16.3, 19.1 and 13.9 kg;
+- Sorgho: 20.7, 22.3 and 30.3 kg.
+The Tiya (Entier) weights for Mil, Sorgho, Niébé and Sésame are 2018 weighings over 13-15 strata.
+
+*Vocabulary.*  The two waves' harvest units are not one list, and the codes
+collide, so any join is by label:
+- 2018-19 =s16cq12b=: 1 Kg, 2 Unité, 3 Plat Yoruba, 4 Tine, 5 Sac Moyen, 6 Gros sac,
+  7 Botte, 8 Tia, 9 Autre;
+- 2021-22 =s16cq16b=: 1 Kg, 2 Botte, 3 Tiya, 4 Tongolo, 5 Sac de 50kg, 6 Sac de 100kg,
+  7 Panier, 9 Autre (préciser).
+The state lists differ (five answers against three).  Crop codes agree on 53 of the
+55 shared codes; 48 (Cacao / Cacaoo) and 55 (Anacarde / Autre (à préciser)) differ.
+
+Tools and outputs: =/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/pool/out/ne-tools/=
+(=r38_measure.py=, =r38_extra.py=, =r38_checks.py=, =final_checks.py=), and the runs
+=ne-r38-measure-1=, =ne-r38-extra-1=, =ne-r38-checks-1= and =ne-final-checks-1= beside it.
