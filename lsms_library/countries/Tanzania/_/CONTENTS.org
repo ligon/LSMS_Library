@@ -4079,6 +4079,150 @@ households.  So no 2020-21 household that answered J1A has a
 =food_acquired= row; 4,103 of them report a positive total consumption
 quantity (=hh_ja02_2=).  That is a build gap, not a valuation gap, and the
 GH #828 coverage report cannot see it, because it counts served rows.  It is
-left for a separate issue.  The rule at the top of this file ("retain both
-forms without inferring assignment, item eligibility or API loss") is a rule
-against inference; this is a measurement.
+left for a separate issue.  [2026-12-12: that issue is GH #1972.  The two
+forms are compared field by field in the entry below, and the build is held
+there on an unlabelled unit-code question; J1A is still not served.]  The
+rule at the top of this file ("retain both forms without inferring
+assignment, item eligibility or API loss") is a rule against inference; this
+is a measurement.
+
+* 2026-12-12 -- 2020-21 food: standard J1 against the alternate J1A, and the unit codes that hold the build (GH #1972)
+
+*Status: diagnosed, build held.*  Nothing served changes with this entry.
+=food_acquired= 2020-21 still reads only =hh_sec_j1.dta=.
+
+*Who answered which form is recorded, not inferred.*  =hh_sec_a.j1_selection=
+("HH selected for J1A Alternate Consumption") is =yes= for 4,290 households
+and =no= for 419.  The =yes= households are exactly the 4,290 in
+=hh_sec_ja1.dta= and the =no= households exactly the 419 in =hh_sec_j1.dta=,
+whose every row carries =j1_selection= 2.  No household is in both files.
+
+*Sources read.*  Questionnaire =2020-21/Documentation/nps_household_qx_y5_final_.pdf=
+(standard J1 PDF 34-38, alternate J1A PDF 39-42), both files' Stata variable
+and value labels, and the official DDI 5639 variable-level XML
+(=TZA_2020_NPS-R5_v02_M=, the public metadata export; the held
+=ddi-documentation-english_microdata-5639.pdf= is only the 12-page file
+summary).  That summary describes =hh_sec_ja1= as "basically the same as
+that of SEC J1, except that this module included an expanded list of
+Non-Standard Units (NSUs).  The number of food items was also expanded to
+75".  The J1A pages carry editorial marks ("YELLOW - ITEMS SUGGEST
+DELETING", "BLUE - ITEMS SUGGEST INCLUDING", "X = photo reference collected
+during NSU survey", "(select items are TBD)").
+
+| field             | standard J1 (=hh_sec_j1=)                           | alternate J1A (=hh_sec_ja1=)                                       |
+|-------------------+-----------------------------------------------------+--------------------------------------------------------------------|
+| households / rows | 419 / 25,140 (60 items each)                        | 4,290 / 321,750 (75 items each)                                    |
+| items             | 60 codes                                            | 52 of J1's codes, plus 23 sub-items replacing 8 J1 codes           |
+| recall            | Q1 "Within the past 7 days", Q2 "in the past 7      | identical wording, same section title                              |
+|                   | days", Q3 "during the past 7 days"; Q5, Q6 state no |                                                                    |
+|                   | window; section "CONSUMPTION OF FOOD OVER PAST ONE  |                                                                    |
+|                   | WEEK"                                               |                                                                    |
+| Q2 total consumed | =hh_j02_1/_2=, units 1-5 (kilogram, gram, litre,    | =hh_ja02_1/_2=, units 1-20 (1-5 as J1, then heap, bunch, splinter, |
+|                   | mililitre, piece)                                   | spoon, bowl, cane, jug, tin, bucket, cup, bottle, glass, basket,   |
+|                   |                                                     | gallon, 20 OTHER (SPECIFY)); =hh_ja02a_1= size small/medium/large  |
+| Q2b               | none                                                | =hh_ja02b_1/_2=, metric equivalent of Q2, codes 1-4; skipped when  |
+|                   |                                                     | Q2's unit is metric ("IF UNIT= 1, 2, 3, OR 4 >>Q3")                |
+| Q3 purchased      | =hh_j03_1/_2=, "USE CODES FROM QUESTION 2"          | =hh_ja03_1/_2=, "QUESTIONS 3, 5, 6: USE CODES FROM QUESTION 2B"    |
+| Q4 spend          | =hh_j04= TSh, the only money field                  | =hh_ja04= TSh, the only money field                                |
+| Q5 own production | =hh_j05_1/_2=                                       | =hh_ja05_1/_2=                                                     |
+| Q6 gifts, other   | =hh_j06_1/_2=                                       | =hh_ja06_1/_2=                                                     |
+| Q7-9              | none                                                | weighing of the Q2 total for selected item-unit combos             |
+|                   |                                                     | (=hh_ja07=, =hh_ja08_*=, =hh_ja09_1/_2=)                           |
+| Q3/Q5/Q6 unit     | 1-5 labelled (kilogram, gram, litre, mililitre,     | 1-4 labelled (kilograms, grams, litres, millilitres; plural);      |
+| labels            | piece)                                              | *5-20 present and UNLABELLED*, in the =.dta= and in DDI 5639       |
+
+*Items.*  J1A splits eight J1 codes and keeps the other 52:
+110 -> 11011 BUNS, 11021 CAKES AND BISCUITS; 401 -> 4011 PEAS, 4012 GREEN
+BEANS, 4013 OTHER BEANS, LENTILS, AND PULSES; 601 -> 6011 ONIONS, 6012
+TOMATOES, 6013 CARROTS AND GREEN PEPPER, OTHER VIUNGO; 602 -> 6021 CABBAGE,
+6022 CHINESS/SPINACH, 6023 OTHER GREEN VEGETABLE; 702 -> 7021 LEMON/LIME,
+7022 ORANGE/TANGERINE, 7023 OTHER CITRUS FRUITS; 703 -> 7031 MANGOES, 7032
+AVOCADO, 7033 OTHER FRUITS; 804 -> 8041 CHICKEN, 8042 OTHER POULTRY; 808 ->
+8081 DAGAA (FRESH), 8082 KOLEKOLE (FRESH), 8083 TILAPIA (FRESH), 8084 OTHER
+FRESH FISH AND SEAFOOD.  Each sub-item is part of one J1 item, so J1 is the
+coarser form and no J1A item bundles J1 items.  Five kept codes carry a
+different released label: 603 =CANNED, DRIED, AND WILD VEGETABLES=, 802
+=BEEF (INCLUDING MINCED SAUSAGE)=, 803 =PORK (INCLUDING SAUSAGES AND
+BACON)=, 810 =PACKAGED/CANNED FISH=, 1082 =BARLEY GRAIN AND OTHER CEREALS=
+(J1's 1082 label adds =WHEAT,=; both questionnaires print "01082 Barley
+grain and other cereals").
+
+*Recall.*  The same 7-day window in both forms, so the wave's single
+=recall.yml= record (7 days, one ask) can describe J1A rows.  Its
+=n_items_delivered= is generated (=.coder/coverage/food_recall.csv= and
+=scripts/promote_recall_records.py=) and would move with new items.
+
+** The question that holds the build: Q3/Q5/Q6 unit codes 5-20
+
+The release defines codes 1-4 for =hh_ja03_1=, =hh_ja05_1= and
+=hh_ja06_1=; the questionnaire tells the enumerator to use the 2B list,
+which has only those four codes.  Yet codes 5-20 occur, with no label in
+the =.dta= and no label in DDI 5639, which lists them as bare category
+values.  Measured on the source (rows with a positive quantity in that
+role):
+
+| code | under Q2's list | purchased | produced | in kind | purchase spend (TSh) |
+|------+-----------------+-----------+----------+---------+----------------------|
+|    5 | piece           |     2,479 |      304 |     240 |            4,419,551 |
+|    6 | heap            |     4,132 |      360 |     402 |            7,661,752 |
+|    7 | bunch           |       217 |      178 |     155 |              636,100 |
+|    8 | splinter        |         4 |        0 |       1 |                3,450 |
+|    9 | spoon           |        57 |        1 |       8 |               68,447 |
+|   10 | bowl            |        15 |       29 |      21 |               28,480 |
+|   11 | cane            |        84 |       13 |      10 |              245,050 |
+|   12 | jug             |         7 |       11 |       1 |               10,000 |
+|   13 | tin             |         2 |       10 |       3 |               16,500 |
+|   14 | bucket          |        25 |       23 |      14 |              100,500 |
+|   15 | cup             |       137 |       54 |      16 |              256,950 |
+|   16 | bottle          |       128 |        2 |       5 |              349,800 |
+|   17 | glass           |        33 |        0 |       0 |               50,700 |
+|   18 | basket          |         0 |       14 |       5 |                    0 |
+|   19 | gallon          |        29 |        8 |       3 |              119,900 |
+|   20 | OTHER (SPECIFY) |       567 |       62 |      32 |              979,525 |
+|------+-----------------+-----------+----------+---------+----------------------|
+|      | total           |     7,916 |    1,069 |     916 |           14,946,705 |
+|      | of all          |    55,328 |    8,415 |   4,004 |          131,293,249 |
+
+The "under Q2's list" column is a reading, not a release fact.  It is well
+supported: the code equals that row's own Q2 unit under Q2's labelled list
+for 7,882 of 7,916 purchased, 1,067 of 1,069 produced and 912 of 916 in-kind
+rows.  But it borrows another variable's labels, against the page's own
+instruction, so it is an inference of meaning.  Every non-metric unit J1A
+records on Q3/Q5/Q6, =piece= included, arrives through these codes; the
+labelled codes are all metric.  Of the 4,103 J1A households with a positive
+quantity or spend in Q3-Q6, 4,101 have at least one row with a labelled
+unit and 2 have only code 5-20 rows.  Options were reported to the
+maintainer; none is chosen here:
+
+- (a) read codes 5-20 by Q2's list, disclosed as such, with a =u= label of
+  its own for each unit J1 lacks (=piece= is J1's);
+- (b) serve those rows as recorded with =u= ='Unknown'= (the missing-unit
+  sentinel), spend kept, no kilogram factor;
+- (c) serve only the labelled-unit rows and count the 9,901 withheld
+  (purchase spend 116,346,544 of 131,293,249 TSh served);
+- (d) hold J1A until a ruling, or a World Bank answer on the code list.
+
+** Measured, and not a reason to stop
+
+- 7,403 of the 47,411 metric-labelled purchased rows have a different Q2
+  unit (Q2 heap 3,307, piece 2,351, ...): the respondent restated the
+  purchase in metric, as Q3 instructs.  Q2, Q2a, Q2b and Q7-9 describe the
+  TOTAL, not a source; none of them converts a Q3/Q5/Q6 quantity.
+- 7 rows have a positive quantity and no unit (1 purchased, 5 produced, 1 in
+  kind); 12 purchased rows have a positive quantity and no spend; no row has
+  a spend without a purchased quantity.
+- 58 rows report a positive Q2 total with Q3-Q6 all zero (J1: 4), and 187
+  J1A households report no food at all (Q1 =no= on every item, 3 rows
+  missing; J1: 13).  Such rows and households carry no source quantity, so
+  they get no =food_acquired= row in either form.
+- Two sub-items' natural labels are already J1 Preferred Labels: 8041
+  CHICKEN against "Chicken" (J1 804, chicken and other poultry) and 7033
+  OTHER FRUITS against "Other Fruits" (J1 703, mangoes, avocadoes and other
+  fruits).  A J1A label equal to either merges a sub-item into a J1 item.
+- =tanzania.harmonized_food_labels= matches raw label strings.  The five
+  relabelled kept codes would pass through unmapped unless =harmonize_food=
+  carries J1A's spellings.
+- J1A's labelled units are plural (=kilograms=), the 2020-21 wave script's
+  =unit_conversion= keys singular (=kilogram=), and =new_harmonize_units=
+  multiplies a quantity by whatever unit value is left, so an unmapped label
+  or a bare numeric code reaches the arithmetic.
