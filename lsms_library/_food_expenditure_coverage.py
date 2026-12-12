@@ -38,11 +38,14 @@ ATTRS_KEY = "food_expenditure_coverage"
 
 # Primary food_acquired bindings in the shipped wave /_/data_info.yml.
 # Only these releases and their mapping.py::food_acquired hooks were
-# reviewed. The 2021-22 Burkina file is the panel, not the cross-section.
+# reviewed. Burkina 2021-22 binds both components of the round, the panel
+# (WB 6224) and the cross-section (WB 6277), whose section 7B is the same
+# instrument with the same s07bq04 / s07bq05 questions (GH #1276); its
+# record names both files, in the binding's order.
 _SOURCE_FILES = {
     "Burkina_Faso": {
         "2018-19": "s07b_me_bfa2018.dta",
-        "2021-22": "Panel/s07b_me_bfa2021.dta",
+        "2021-22": ("Panel/s07b_me_bfa2021.dta", "Cross_Section/s07b_me_bfa2021.dta"),
     },
     "Mali": {
         "2018-19": "s07b_me_mli2018.dta",
@@ -92,7 +95,8 @@ def _roles(file, section, fields, producer, value_question="not_asked"):
 # Reviewed cells, keyed by the served ``t`` (``Country.waves``).
 _REVIEWED_SOURCES = {
     country: {
-        wave: _roles(f"{wave}/Data/{file}", "7B", _QUANTITY_FIELDS,
+        wave: _roles(f"{wave}/Data/{file}" if isinstance(file, str)
+                     else [f"{wave}/Data/{f}" for f in file], "7B", _QUANTITY_FIELDS,
                      f"{wave}/_/mapping.py::food_acquired")
         for wave, file in files.items()
     }
