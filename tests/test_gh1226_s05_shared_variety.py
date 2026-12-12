@@ -208,3 +208,42 @@ def test_burkina_generated_country_keeps_both_code_coordinate_and_quoted_count(p
     feature = Feature(TABLE)(['Burkina_Faso'], trust_cache=False, **options)
     pd.testing.assert_frame_equal(feature.xs('Burkina_Faso', level='country'), frame, check_exact=True)
     assert cache.read_bytes() == before and len(launches) == 1 and len(reads) == 3
+
+
+@pytest.mark.parametrize('country', ['Benin', 'Senegal', 'Guinea-Bissau'])
+def test_wave_module_serves_variety_through_the_shared_rule(country):
+    """GH #1226 (ruling 2026-12-12): these three counted a ``lumped`` Series inline.
+
+    ``_s05_base`` now serves ``variety`` as ``s05_preferred_variety(j, code)``,
+    the served ``j`` first and the product code as ``'string'`` second (never
+    ``'12.0'``).  Read with ``ast``: a country module is never imported here.
+    Senegal and Guinea-Bissau lump no priced code today, so a frame comparison
+    there cannot tell the arguments apart; this pins the wiring itself.
+    """
+    import ast
+
+    path = countries_root() / country / WAVE / '_' / 'mapping.py'
+    tree = ast.parse(path.read_text(encoding='utf-8'))
+    assert not [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == 'lumped']
+    base = next(n for n in ast.walk(tree)
+                if isinstance(n, ast.FunctionDef) and n.name == '_s05_base')
+    assert not [n for n in ast.walk(base)
+                if isinstance(n, ast.Attribute) and n.attr == 'value_counts']
+    assert [n for n in ast.walk(base) if isinstance(n, ast.ImportFrom)
+            and n.module == 'lsms_library.ehcvm'
+            and 's05_preferred_variety' in {a.name for a in n.names}]
+    calls = [n for n in ast.walk(base) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == 's05_preferred_variety']
+    assert len(calls) == 1 and len(calls[0].args) == 2 and not calls[0].keywords
+    item, code = calls[0].args
+    served = next(n for n in ast.walk(base) if isinstance(n, ast.Dict) and any(
+        isinstance(k, ast.Constant) and k.value == 'variety' for k in n.keys))
+    columns = {k.value: v for k, v in zip(served.keys, served.values)
+               if isinstance(k, ast.Constant)}
+    assert columns['variety'] is calls[0]
+    assert isinstance(item, ast.Name) and isinstance(columns['j'], ast.Name)
+    assert item.id == columns['j'].id
+    assert (isinstance(code, ast.Call) and isinstance(code.func, ast.Attribute)
+            and code.func.attr == 'astype' and isinstance(code.func.value, ast.Name)
+            and code.func.value.id == 'product'
+            and [a.value for a in code.args] == ['string'])
