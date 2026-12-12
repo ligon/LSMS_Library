@@ -2248,12 +2248,16 @@ class TestServedStrataIsFrozen:
 #: per-WAVE record whose frozen vocabulary has no per-component form, so the
 #: two waves stay unrecorded under Malawi's ``sampling.yml`` header rule (as
 #: 2024-25 does).  Tagging either ``constructed`` would say every row of the
-#: wave is the construction.  Leaves when the vocabulary gains a per-component
-#: record (a ruling, not this fix).
+#: wave is the construction.  The maintainer accepted this (@ligon,
+#: 2026-12-12): Malawi stays pending, untagged, and a per-component record is
+#: a GH #1577 residual (a vocabulary ruling, not a Malawi fix).  It leaves when
+#: the vocabulary gains one.
 SERVED_STRATA_PENDING: dict[str, str] = {
     "Malawi": ("2016-17 and 2019-20 are mixed waves (IHPS rows constructed, "
                "IHS4/IHS5 rows the district); the frozen per-wave vocabulary "
-               "has no per-component record (GH #1577)"),
+               "has no per-component record.  Accepted untagged by the "
+               "maintainer (2026-12-12); a per-component record is a "
+               "GH #1577 residual"),
 }
 
 

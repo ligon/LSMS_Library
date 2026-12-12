@@ -8,11 +8,19 @@ sample:
             i: y3_hhid
             SampleComponent: [y3_hhid, {mapping: ihps_component}]
             v: ea_id
+            # GH #1577: the household's IHS3 id, read by the `sample` hook
+            # (draw EA = its first 8 digits) and dropped there.  Panel only,
+            # so IHS4 rows carry NaN; the hook refuses one that does not.
+            _ihps_case_id: case_id
     # GH #1577 ruling A (a) (@ligon 2026-12-12).  The Panel cover ships no
     # design stratum, so this wave's `sample` hook (mapping.py) gives each IHPS
-    # row the 2013-14 `stratum` of its EA (`v`, the bare ea_id: the baseline
-    # EA, but for household 312011040112 in 2019-20 -- malawi.py) and
-    # stamps `Malawi::sample::ihps-stratum-by-baseline-ea` in `Derivation`;
+    # row the 2013-14 `stratum` of its DRAW EA (the first 8 digits of
+    # `case_id`, the baseline EA) and stamps
+    # `Malawi::sample::ihps-stratum-by-baseline-ea` in `Derivation`; where the
+    # released `ea_id` is not the draw EA (0 rows in 2016-17, 1 in 2019-20,
+    # asserted), `v` becomes the draw EA, stamped
+    # `Malawi::sample::ihps-v-draw-ea` too (ruling "Fix v and stratum",
+    # 2026-12-12; malawi.py).  `cluster_features` keeps the released `ea_id`.
     # IHS4 rows keep the district below.  Read by the hook, not by the
     # grabber; declared so the cover's DVC sidecar is in this table's input
     # hash (Burkina Faso 2018-19 `unit_weights` is the precedent).

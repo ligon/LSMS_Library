@@ -978,16 +978,18 @@ Malawi::sample::ihps-stratum-by-baseline-ea:
   rule: >-
     On an IHPS panel row of 2016-17 or 2019-20, strata = the `stratum` value label that
     the IHPS 2013 cover (2013-14/Data/HH_MOD_A_FILT_13.dta) gives the households of the
-    row's own `ea_id` (the served bare `v`), one of 'North - Urban', 'North - Rural',
+    row's draw EA, the first 8 digits of its `case_id` (the served bare `v`, after
+    Malawi::sample::ihps-v-draw-ea), one of 'North - Urban', 'North - Rural',
     'Center - Urban', 'Center - Rural', 'South - Urban', 'South - Rural'.  Refused, with
     no fallback, when that EA has no 2013-14 stratum, two, or a missing one.  The IHS4
     and IHS5 cross-section rows of the same waves keep the recorded district and carry
-    no key.  Ruling @ligon 2026-12-12, GH #1577 ruling A (a).
+    no key.  Ruling @ligon 2026-12-12, GH #1577 ruling A (a); keyed on the draw EA by
+    the ruling "Fix v and stratum" (@ligon 2026-12-12).
   function: lsms_library.countries.Malawi._.malawi:derive_ihps_stratum_by_baseline_ea
   inputs: lsms_library.countries.Malawi._.malawi:inputs_ihps_stratum_by_baseline_ea
   raw_variables:
-    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, ea_id
-    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, ea_id
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, case_id, ea_id
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, case_id, ea_id
     - 2013-14 HH_MOD_A_FILT_13.dta ea_id, stratum
   assumptions:
     - text: >-
@@ -1008,8 +1010,8 @@ Malawi::sample::ihps-stratum-by-baseline-ea:
         a proportional allocation" (of IHPS 2019), and Table 3.1.  Basic Information
         Documents, not the instrument.
     - text: >-
-        `ea_id` on the IHPS covers is the baseline (IHS3 2010) EA, movers and split-offs
-        included, so it names the EA the household was drawn in.
+        the IHPS keeps a household, movers and split-offs included, in the baseline
+        (IHS3 2010) EA it was drawn in, so the EA to key on is the draw EA.
       basis: questionnaire
       evidence: >-
         ihps_2016_bid_updated_final.pdf pp. 28-29 (Malawi/_/CONTENTS.org, GH #1136 v
@@ -1037,22 +1039,91 @@ Malawi::sample::ihps-stratum-by-baseline-ea:
         to 'North - Urban' ...); EAs per class 3 / 3 / 6 / 15 / 6 / 18, BID Table 3.1's
         retained column.
     - text: >-
-        the key is the row's own `ea_id` (its served `v`), not the household's 2013-14
-        EA.  The two differ on 1 of 3,178 2019-20 rows and 0 of 2,508 2016-17 rows:
-        household 312011040112, in EA 31201104 in 2013-14 and 2016-17 ('South - Rural')
-        and in EA 31441389 in 2019-20 ('South - Urban').  Keyed on `v`, it is served
-        'South - Urban' in 2019-20 and every served cluster stays inside one stratum;
-        keyed on its 2013-14 EA it would be 'South - Rural' and cluster 31441389 would
-        hold two strata.
+        the key is the household's draw EA, the first 8 digits of `case_id` (its IHS3
+        id), which is also its served `v` (Malawi::sample::ihps-v-draw-ea), rather than
+        the released `ea_id`.  The two differ on 1 of 3,178 2019-20 rows and 0 of 2,508
+        2016-17 rows: household 312011040112, released in EA 31441389 ('South - Urban')
+        in 2019-20 but drawn in, and served in 2013-14 and 2016-17 in, EA 31201104
+        ('South - Rural').  It is served 'South - Rural', the stratum its draw EA and
+        its weight belong to, and every served cluster stays inside one stratum.  Keyed
+        on the released `ea_id` it would be 'South - Urban' (the rule before this
+        ruling, 2026-12-12).
       basis: modelling-choice
       evidence: >-
-        Pool run mwa-measure3-1 at 7b7d5c1d8, 2026-12-12 (its case_id's EA, 31201104, is
-        its 2013-14 and 2016-17 EA); CONTENTS.org records the household's v change
-        (GH #1136).  The ruling names `ea_id`; it did not consider this household.
+        Ruling @ligon 2026-12-12, "Fix v and stratum" (GH #1577).  Pool run
+        mwa-measure5-2 at 60db3c5b1, 2026-12-12: the household's 2013-14 and 2016-17
+        `ea_id` and `case_id` prefix are 31201104; the reviewer's evidence for the
+        released 2019-20 `ea_id` is recorded under Malawi::sample::ihps-v-draw-ea.
   validated_against: >-
     The 2024-25 Panel cover's recorded `strata` (51 of 51 retained EAs) and the IHPS 2024
     BID Table 3.1 allocation (above).  No held 2016-17 or 2019-20 file records a stratum
     (searched by column name, CONTENTS.org 2026-12-11), so the carried value cannot be
     checked against those waves themselves.
   contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- The IHPS stratum carried forward, one spelling, ihps_strata (GH #1577 rulings A (a) and B (c))"'
+  since: '2026-12-12'
+
+Malawi::sample::ihps-v-draw-ea:
+  waves: ['2019-20']
+  columns: [v]
+  rows: {}
+  rule: >-
+    On an IHPS panel row, `v` = the household's draw EA, the first 8 digits of `case_id`
+    (its 12-digit IHS3 id), wherever the released `ea_id` differs; every other row keeps
+    the released `ea_id` (the bare IHPS `v`, GH #1136) and carries no key.  The rule
+    runs in 2016-17 and 2019-20 and changes exactly the rows asserted
+    (`malawi.IHPS_V_CORRECTIONS`: 0 in 2016-17, 1 in 2019-20, household 312011040112);
+    any other count is refused, so a new release is re-measured before it is served.
+    The corrected row also carries Malawi::sample::ihps-stratum-by-baseline-ea, so its
+    `Derivation` holds both keys joined by '+'.  Only `sample` is corrected:
+    `cluster_features` keeps the released `ea_id`.  Ruling @ligon 2026-12-12, "Fix v and
+    stratum" (GH #1577).
+  function: lsms_library.countries.Malawi._.malawi:derive_ihps_v_draw_ea
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_ihps_v_draw_ea
+  raw_variables:
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, case_id, ea_id
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, case_id, ea_id
+  assumptions:
+    - text: >-
+        the IHPS keeps every household, movers and split-offs included, in the baseline
+        (IHS3 2010) EA it was drawn in, so `ea_id` on an IHPS cover should name that EA.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf pp. 28-29 (Malawi/_/CONTENTS.org, GH #1136 v
+        follows i).  A Basic Information Document, not the instrument.
+    - text: >-
+        `case_id` is the household's IHS3 id, the baseline EA followed by a 4-digit
+        household number, so its first 8 digits are the draw EA.
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure5-2 at 60db3c5b1, 2026-12-12: every `case_id` is 12 digits,
+        and its first 8 equal `ea_id` on 4,000 of 4,000 2013-14 rows, 2,508 of 2,508
+        2016-17 rows and 3,177 of 3,178 2019-20 rows.
+    - text: >-
+        the one 2019-20 disagreement is an error in the released `ea_id`, not a move:
+        household 312011040112 (y4_hhid 2197-001; lineage y2 2796-001, y3 1732-001) is
+        released in EA 31441389, a Zomba City EA ('South - Urban'), while its own 2019-20
+        row says Central / Lilongwe City / Urban, so 31441389 is neither its draw EA nor
+        where it lives.  Its `hh_wgt` and `panelweight_2016`, 2,623.26, are EA 31201104's
+        (`hh_wgt` 2,340.31 to 2,838.59 over its other 30 households) and not 31441389's
+        (190.24 to 330.16 over 22); its `panelweight_2019`, 1,116.74, is near 31201104's
+        median (906.62) and not 31441389's (101.74); its two split-off siblings, the
+        other households with its `case_id` (y4_hhid 2198-001 and 2198-002), are in
+        31201104; it was in 31201104 in 2016-17; and the 2013 cover gave it 31201104's
+        stratum ('South - Rural').
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure5-2 at 60db3c5b1, 2026-12-12 (Panel/hh_mod_a_filt_19.dta,
+        Panel/hh_mod_a_filt_16.dta, 2013-14 HH_MOD_A_FILT_13.dta; 31441389's 2013
+        households: Zomba City 8 of 15), confirming the reviewer's evidence.
+    - text: >-
+        where the two disagree, `v` is the draw EA, not the released `ea_id`.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-12, "Fix v and stratum" (GH #1577).  No held document
+        corrects the release.
+  validated_against: >-
+    The household's own 2013-14 and 2016-17 `ea_id` (31201104), its siblings' 2019-20
+    `ea_id`, and the weights of the two EAs (above).  No held document states its
+    2019-20 EA.
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)"'
   since: '2026-12-12'

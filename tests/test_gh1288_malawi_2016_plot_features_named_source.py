@@ -56,8 +56,11 @@ def configure(tmp_path):
         ('Cross_Sectional', '', {'case_id': [101]}, '10101016', 2., 1, 1.5, 7),
         ('Panel', '_16', {'y3_hhid': [PANEL]}, '10101017', float('nan'), 2, 3., 1),
     ):
+        # GH #1577 "Fix v and stratum": the Panel cover's case_id (an IHS3 id
+        # whose first 8 digits are the draw EA) is read by the sample hook.
+        cover_ids = {'case_id': [ea + '0001']} if suffix else {}
         stata(data, f'{component}/hh_mod_a_filt{suffix}.dta',
-              {**idmap, 'ea_id': [ea], 'district': ['Chitipa'], 'region': ['North'],
+              {**idmap, **cover_ids, 'ea_id': [ea], 'district': ['Chitipa'], 'region': ['North'],
                'reside': ['Rural'], 'hh_wgt': [2.], 'panelweight_2016': [3.]})
         ident = {**idmap, 'gardenid': [1], 'plotid': [1]}
         stata(data, f'{component}/ag_mod_c{suffix}.dta',

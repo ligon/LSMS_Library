@@ -71,14 +71,16 @@
 #     is ruled on;
 #   * 2016-17 and 2019-20 are mixed (since 2026-12-12, GH #1577 ruling A
 #     (a)): their IHPS covers ship no stratum variable, so the 2,508 / 3,178
-#     IHPS rows carry 2013-14's `stratum` forward by EA, the registered
+#     IHPS rows carry 2013-14's `stratum` forward by draw EA (`case_id`'s
+#     first 8 digits; ruling "Fix v and stratum"), the registered
 #     derivation Malawi::sample::ihps-stratum-by-baseline-ea (`constructed`
 #     in sampling.py's vocabulary, stamped in `Derivation`), while the IHS4 /
 #     IHS5 rows serve the recorded district.  `served_strata` is per wave and
 #     its frozen vocabulary has no per-component record, so both stay
 #     unrecorded; tests/test_sampling.py lists Malawi in
-#     SERVED_STRATA_PENDING for that reason.  Until 2026-12-12 both halves
-#     served the district;
+#     SERVED_STRATA_PENDING for that reason, which the maintainer accepted
+#     (2026-12-12; a per-component record is a GH #1577 residual).  Until
+#     2026-12-12 both halves served the district;
 #   * 2024-25 is mixed: the 1,948 retained IHPS households get the Panel
 #     cover's own six-class `strata`, folded wave-locally to 2013-14's
 #     spelling ('North_Urban' -> 'North - Urban', since 2026-12-12), and IHS6
@@ -178,12 +180,15 @@ Sampling:
       cluster_id_note: |-
         IHS5's EAs are served `cs-19-<ea_id>` (GH #1136), so the ids 2019-20
         shares with any earlier wave are the 102 IHPS long-term panel EAs.
-        Measured: 2,371 of 2,372 linked households keep `v`, in 102 EAs whose
+        Measured: 2,372 of 2,372 linked households keep `v`, in 102 EAs whose
         served coordinates are identical to 2016-17's (102 of 102); against
-        2013-14 and 2010-11 the same 102 ids and no other.  The one that does
-        not keep `v`, 312011040112, is served in IHPS EA 31201104 in 2016-17
-        and 31441389 in 2019-20, against the baseline-EA rule: one household
-        moving between two existing ids, not a renumbering.  Before the
+        2013-14 and 2010-11 the same 102 ids and no other.  Until 2026-12-12
+        it was 2,371: household 312011040112's released 2019-20 `ea_id` is
+        31441389, not its draw EA 31201104 (its 2016-17 `v`), and by the
+        ruling "Fix v and stratum" (GH #1577) `sample` now serves the draw EA,
+        the registered correction Malawi::sample::ihps-v-draw-ea.  One
+        household, not a renumbering; `cluster_features` still places it in
+        31441389, which moves no served cluster.  Before the
         relabel the raw ids collided: 39 IHS4/IHS5 ids in one northern range
         (10101100-10401174), each naming two unrelated EAs (16 of 32 rural
         pairs more than 10 km apart), and 2 IHS3/IHS5 (8.1 and 12.1 km).  IHS5
@@ -195,7 +200,7 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35'
+      locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; the 2,372 of 2,372: measured 2026-12-12 through Country("Malawi").sample() on a cold build of the GH #1577 "Fix v and stratum" head (pool run mwa-verify-head2-1)'
 
   '2024-25':
     panel:

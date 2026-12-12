@@ -27,15 +27,20 @@ def cs_i(value):
 
 
 def sample(df):
-    """GH #1577 ruling A (a): the IHPS rows take 2013-14's design stratum.
+    """GH #1577: the IHPS rows take 2013-14's design stratum of their draw EA.
 
     The panel cover ships no stratum, so each IHPS household's ``strata`` is
-    the 2013-14 ``stratum`` of its EA (its bare ``v``, the IHPS ``ea_id``,
-    which is the baseline EA but for one 2019-20 household), stamped ``Malawi::sample::ihps-stratum-by-baseline-ea`` in
-    ``Derivation``; the IHS4 rows keep the recorded district.  A thin
+    the 2013-14 ``stratum`` of its draw EA (the first 8 digits of
+    ``case_id``, read through the Panel override's ``_ihps_case_id`` helper),
+    stamped ``Malawi::sample::ihps-stratum-by-baseline-ea`` in
+    ``Derivation``; the IHS4 rows keep the recorded district.  Where the
+    released ``ea_id`` (the bare ``v``) is not the draw EA -- none of this
+    wave's rows (asserted) -- ``v``
+    becomes the draw EA, also stamped
+    ``Malawi::sample::ihps-v-draw-ea`` (ruling "Fix v and stratum").  A thin
     caller of ``malawi.carry_ihps_stratum``, which reads the 2013-14 cover
-    this wave's ``sample`` block declares and refuses (no fallback) a panel
-    EA with no single 2013-14 stratum.
+    this wave's ``sample`` block declares and refuses (no fallback) a draw
+    EA with no single 2013-14 stratum or an unexpected correction count.
     """
     return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 

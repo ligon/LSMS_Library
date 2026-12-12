@@ -2,11 +2,18 @@
 
 Ruling (@ligon, 2026-12-12): the IHPS panel rows of ``sample()`` in 2016-17
 and 2019-20 -- whose covers ship no stratum -- get the 2013-14 six-class
-design stratum (``stratum`` of ``HH_MOD_A_FILT_13.dta``) of their EA (the
-bare ``ea_id``, the served ``v``), a REGISTERED derivation,
-``Malawi::sample::ihps-stratum-by-baseline-ea``, stamped in ``Derivation``.
-The IHS4 / IHS5 cross-section rows keep the recorded district.  A panel EA
-with no single 2013-14 stratum is refused, with no fallback.
+design stratum (``stratum`` of ``HH_MOD_A_FILT_13.dta``) of their EA, a
+REGISTERED derivation, ``Malawi::sample::ihps-stratum-by-baseline-ea``,
+stamped in ``Derivation``.  The IHS4 / IHS5 cross-section rows keep the
+recorded district.  A panel EA with no single 2013-14 stratum is refused,
+with no fallback.
+
+Ruling "Fix v and stratum" (@ligon, 2026-12-12): the EA is the household's
+DRAW EA, the first 8 digits of ``case_id``, and where the released ``ea_id``
+differs -- one 2019-20 row, household 312011040112 -- ``v`` is the draw EA,
+a second registered derivation, ``Malawi::sample::ihps-v-draw-ea``, whose key
+rides beside the stratum's (``derivations.MULTI_SEP``).  Any other count of
+corrected rows is refused.
 
 Three tiers: config (YAML, registry, source text), unit (the hook on an
 invented frame and an invented 2013-14 cover; no microdata), and served
@@ -26,11 +33,21 @@ from lsms_library.paths import countries_root
 
 MALAWI = countries_root() / 'Malawi'
 KEY = 'Malawi::sample::ihps-stratum-by-baseline-ea'
+V_KEY = 'Malawi::sample::ihps-v-draw-ea'
 CARRIED = {'2016-17': 2508, '2019-20': 3178}
+CORRECTED = {'2016-17': 0, '2019-20': 1}
 CLASSES = {f'{r} - {u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
 BASELINE = '../../2013-14/Data/HH_MOD_A_FILT_13.dta'
 
 requires_s3 = pytest.mark.requires_s3
+
+
+def _has(derivation, key):
+    """Rows whose ``Derivation`` holds *key*, alone or among ``MULTI_SEP``-joined
+    keys; a missing value holds none (so an all-NA column is all False)."""
+    from lsms_library.derivations import MULTI_SEP
+    return derivation.map(
+        lambda v: (not pd.isna(v)) and key in str(v).split(MULTI_SEP)).astype(bool)
 
 
 def _malawi_module():
@@ -48,6 +65,9 @@ def test_the_baseline_cover_is_declared_so_its_sidecar_is_hashed(wave):
     assert block['ihps_2013_stratum'] == {'file': BASELINE}
     declared = set(local_tools._collect_file_paths_from_block(block))
     assert BASELINE in declared
+    (_, overrides), = block['file'][1].items()
+    assert overrides['_ihps_case_id'] == 'case_id'      # the draw-EA helper
+    assert overrides['v'] == 'ea_id'                    # corrected by the hook, not here
     target = (MALAWI / wave / 'Data' / BASELINE).resolve()
     assert target == (MALAWI / '2013-14' / 'Data' / 'HH_MOD_A_FILT_13.dta').resolve()
     assert target.with_name(target.name + '.dvc').exists()
@@ -86,6 +106,20 @@ def test_the_registry_entry():
     assert resolve_callable(r.inputs).__name__ == 'inputs_ihps_stratum_by_baseline_ea'
 
 
+def test_the_v_correction_is_registered():
+    import lsms_library as ll
+    from lsms_library.derivations import derivation_records, resolve_callable
+    r = derivation_records('Malawi')[V_KEY]
+    assert (r.table, r.waves, r.columns, r.rows) == ('sample', ['2019-20'], ['v'], {})
+    assert set(r.bases) == {'questionnaire', 'derived-from-data', 'modelling-choice'}
+    m = _malawi_module()
+    assert m.IHPS_V_KEY == V_KEY
+    assert m.IHPS_V_CORRECTIONS == CORRECTED
+    assert resolve_callable(r.function).__name__ == 'derive_ihps_v_draw_ea'
+    assert resolve_callable(r.inputs).__name__ == 'inputs_ihps_v_draw_ea'
+    assert {KEY, V_KEY} <= set(ll.derivations('Malawi').index)
+
+
 def test_both_waves_stay_unrecorded_in_sampling_yml():
     """Mixed waves (IHPS constructed, IHS district): the frozen per-wave
     ``served_strata`` vocabulary has no per-component record, so the header
@@ -102,14 +136,18 @@ def _cover(rows):
     return pd.DataFrame(rows, columns=['ea_id', 'stratum'])
 
 
-def _frame():
+def _frame(wave='2016-17', released_v='20202020'):
+    """Two IHPS rows and one IHS row; the second household's ``case_id`` puts
+    it in EA 20202020, released in *released_v*."""
     idx = pd.MultiIndex.from_tuples(
-        [('2016-17', '0001-001'), ('2016-17', '0002-001'), ('2016-17', 'cs-17-10101017')],
+        [(wave, '0001-001'), (wave, '0002-001'), (wave, 'cs-17-10101017')],
         names=['t', 'i'])
     return pd.DataFrame({'SampleComponent': ['IHPS', 'IHPS', 'IHS'],
-                         'v': ['10101017', '20202020', 'cs-17-10101017'],
+                         'v': ['10101017', released_v, 'cs-17-10101017'],
                          'strata': ['Chitipa', 'Lilongwe', 'Chitipa'],
-                         'District': ['Chitipa', 'Lilongwe', 'Chitipa']}, index=idx)
+                         'District': ['Chitipa', 'Lilongwe', 'Chitipa'],
+                         '_ihps_case_id': [101010170001.0, '202020200002', None]},
+                        index=idx)
 
 
 def _run(monkeypatch, cover, frame=None):
@@ -126,6 +164,47 @@ def test_panel_rows_take_their_eas_2013_14_stratum(monkeypatch):
     assert out['Derivation'].tolist()[:2] == [KEY, KEY]
     assert pd.isna(out['Derivation'].iloc[2])
     assert out['District'].tolist() == _frame()['District'].tolist()
+    assert out['v'].tolist() == _frame()['v'].tolist()
+    assert '_ihps_case_id' not in out.columns
+
+
+def test_a_released_ea_other_than_the_draw_ea_is_corrected(monkeypatch):
+    """2019-20 asserts one correction: the row's ``v`` and stratum become its
+    draw EA's, and it carries both keys."""
+    from lsms_library.derivations import MULTI_SEP
+    cover = _cover([(10101017, 'North - Rural'), (20202020, 'South - Rural'),
+                    (30303030, 'South - Urban')])
+    m, out = _run(monkeypatch, cover, _frame('2019-20', released_v='30303030'))
+    assert out['v'].tolist() == ['10101017', '20202020', 'cs-17-10101017']
+    assert out['strata'].tolist() == ['North - Rural', 'South - Rural', 'Chitipa']
+    assert out['Derivation'].iloc[1] == MULTI_SEP.join(sorted([KEY, V_KEY]))
+    assert out['Derivation'].iloc[0] == KEY
+
+
+@pytest.mark.parametrize('wave, released_v', [('2016-17', '30303030'),   # 1, asserted 0
+                                              ('2019-20', '20202020'),   # 0, asserted 1
+                                              ('2013-14', '20202020')])  # not a carried wave
+def test_a_correction_count_other_than_the_asserted_one_is_refused(monkeypatch, wave, released_v):
+    m = _malawi_module()
+    cover = _cover([(10101017, 'North - Rural'), (20202020, 'South - Rural'),
+                    (30303030, 'South - Urban')])
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    with pytest.raises(m.IhpsStratumError) as info:
+        m.carry_ihps_stratum(_frame(wave, released_v), country_dir='/nowhere')
+    assert not isinstance(info.value, (ValueError, KeyError, RuntimeError))
+
+
+@pytest.mark.parametrize('row, value', [(1, '20202020002'), (1, None), (2, '101010170001')])
+def test_a_bad_or_stray_case_id_is_refused(monkeypatch, row, value):
+    """A panel ``case_id`` that is not 12 digits, or an IHS row carrying the
+    Panel-only helper."""
+    m = _malawi_module()
+    cover = _cover([(10101017, 'North - Rural'), (20202020, 'Center - Urban')])
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    frame = _frame()
+    frame.iloc[row, frame.columns.get_loc('_ihps_case_id')] = value
+    with pytest.raises(m.IhpsStratumError):
+        m.carry_ihps_stratum(frame, country_dir='/nowhere')
 
 
 @pytest.mark.parametrize('cover', [
@@ -169,9 +248,11 @@ def served():
 @pytest.mark.parametrize('wave', sorted(CARRIED))
 def test_the_key_is_on_exactly_the_panel_rows(served, wave):
     s = served[served['t'] == wave]
-    panel = s['SampleComponent'].eq('IHPS')
+    panel = s['SampleComponent'].eq('IHPS').fillna(False).astype(bool)
     assert int(panel.sum()) == CARRIED[wave]
-    assert (s.loc[panel, 'Derivation'] == KEY).all()
+    keyed = _has(s['Derivation'], KEY)
+    assert keyed[panel].all() and not keyed[~panel].any()
+    assert int(_has(s['Derivation'], V_KEY).sum()) == CORRECTED[wave]
     assert s.loc[~panel, 'Derivation'].isna().all()
     assert not s.loc[panel, 'i'].astype(str).str.startswith('cs-').any()
     assert set(s.loc[panel, 'strata']) == CLASSES
@@ -201,17 +282,41 @@ def test_each_panel_ea_serves_2013_14s_own_stratum(served, wave):
 
 
 @requires_s3
-def test_a_linked_household_keeps_its_stratum_but_one(served):
-    """Among households served IHPS rows in 2013-14, 2016-17 and 2019-20,
-    exactly one changes stratum: 312011040112, whose 2019-20 ea_id is not its
-    2013-14 EA (registered modelling choice).  A rule keyed on anything but
-    the EA -- the cover's current region x reside, say -- moves hundreds."""
+@pytest.mark.parametrize('column', ['strata', 'v'])
+def test_every_linked_household_keeps_its_stratum_and_v(served, column):
+    """Oracle independent of the rule's code: among households served IHPS
+    rows in 2013-14, 2016-17 and 2019-20, none changes stratum or ``v``.
+    Before the ruling "Fix v and stratum" one did (312011040112, released in
+    another EA in 2019-20); a rule keyed on anything but the draw EA -- the
+    cover's current region x reside, say -- moves hundreds."""
     waves = ['2013-14'] + sorted(CARRIED)
     s = served[served['t'].isin(waves) & served['SampleComponent'].fillna('IHPS').eq('IHPS')]
-    wide = s.pivot_table(index='i', columns='t', values='strata', aggfunc='first')
+    wide = s.pivot_table(index='i', columns='t', values=column, aggfunc='first')
     linked = wide.dropna()
     assert len(linked) > 1000
-    assert int((linked.nunique(axis=1) > 1).sum()) == 1
+    assert int((linked.nunique(axis=1) > 1).sum()) == 0
+
+
+@requires_s3
+def test_the_summary_counts_a_two_key_row_under_each_key(served):
+    summary = served.attrs['derivations']['Malawi']
+    assert summary[KEY]['rows'] == sum(CARRIED.values())
+    assert summary[V_KEY]['rows'] == sum(CORRECTED.values())
+    assert summary[V_KEY]['columns'] == ['v']
+
+
+@requires_s3
+@pytest.mark.parametrize('wave', ['2019-20', None])
+def test_derivation_inputs_join_the_corrected_rows(served, wave):
+    import lsms_library as ll
+    inputs = ll.Country('Malawi').derivation_inputs(V_KEY, wave=wave)
+    keyed = served[_has(served['Derivation'], V_KEY)].set_index(['t', 'i'])
+    assert len(keyed) == sum(CORRECTED.values())
+    assert set(inputs.index) == set(keyed.index)
+    joined = keyed.join(inputs, how='inner')
+    assert len(joined) == len(keyed)
+    assert (joined['v'].astype(str) == joined['case_id'].astype(str).str[:8]).all()
+    assert (joined['v'].astype(str) != joined['ea_id'].astype(str)).all()
 
 
 @requires_s3
@@ -219,10 +324,11 @@ def test_a_linked_household_keeps_its_stratum_but_one(served):
 def test_derivation_inputs_join_the_keyed_rows(served, wave):
     import lsms_library as ll
     inputs = ll.Country('Malawi').derivation_inputs(KEY, wave=wave)
-    keyed = served[(served['t'] == wave) & (served['Derivation'] == KEY)].set_index(['t', 'i'])
+    keyed = served[(served['t'] == wave) & _has(served['Derivation'], KEY)].set_index(['t', 'i'])
     assert inputs.index.is_unique
     assert set(inputs.index) == set(keyed.index)
     joined = keyed.join(inputs, how='inner')
     assert len(joined) == CARRIED[wave]
     assert (joined['strata'] == joined['stratum']).all()
-    assert (joined['v'].astype(str) == joined['ea_id'].astype(str)).all()
+    assert (joined['v'].astype(str) == joined['case_id'].astype(str).str[:8]).all()
+    assert int((joined['v'].astype(str) != joined['ea_id'].astype(str)).sum()) == CORRECTED[wave]
