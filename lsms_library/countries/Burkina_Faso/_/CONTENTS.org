@@ -5024,9 +5024,16 @@ households) is held and unread.
 for it); =food_acquired= is not =materialize: make=, so the YAML path above is what is served.
 
 Cache: =data_info.yml=, =mapping.py= and =crop_production.py= are build inputs of every
-Burkina table: Burkina's =Country._table_cache_hash= and 2021-22's =Wave._input_hash= values
-move, nothing outside Burkina, 0 =build_transforms_fingerprint=, 0
-=framework_imports_fingerprint=.  =SOURCE.org=, =sampling.yml=, =population.yml=,
+Burkina table.  Measured from =ff4f741ea= (after R2), R34 moves 25 of 559
+=Country._table_cache_hash= values, all Burkina's, and 25 of 2,345 =Wave._input_hash= values,
+all 2021-22's.  Measured from =1f773b412= (before R2, whose =categorical_mapping.org= edit
+reaches all three waves), the stack moves 25 of 559 and 75 of 2,345, all Burkina's (review
+BF4, =rvbf4-hash-*=).  Nothing outside Burkina, 0 =build_transforms_fingerprint=, 0
+=framework_imports_fingerprint=.  The #1742 pin renewal for 2021-22 =crop_production.py=
+(=1d5d290ec=, review BF4 B1: its docstring edit had taken that leaf off the owned-leaf route)
+edits =data_scheme.yml=, which =Country._table_cache_hash= hashes and =Wave._input_hash= does
+not: the 25 Burkina country hashes move once more, and no wave hash.  =SOURCE.org=, =sampling.yml=, =population.yml=,
 =derivations.yml= and this file move nothing.  Tests:
 =tests/test_gh1276_burkina_cs_food_acquired.py=, =tests/test_ehcvm_7day.py=,
-=tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=.
+=tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=,
+=tests/test_gh1742_burkina_leaf_pins.py=.
