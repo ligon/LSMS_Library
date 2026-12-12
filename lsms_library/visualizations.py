@@ -1310,6 +1310,28 @@ def _apply_where(df, where):
     return out, text
 
 
+def _default_map_wave(cf):
+    """The wave ``coordinate_map`` draws when none is named: ``(wave, phrase)``.
+
+    The most recent wave in which some cluster has both coordinates.  A wave
+    that serves clusters without coordinates (Malawi 2004-05 and 2024-25,
+    whose releases ship no geovariables) would otherwise be chosen only to
+    raise "no selected cluster has coordinates".  Where no wave has a
+    coordinate the most recent wave is returned, and the caller raises as
+    before.
+    """
+    t = cf.index.get_level_values("t")
+    waves = sorted(pd.unique(t.dropna()))
+    if {"Latitude", "Longitude"} <= set(cf.columns):
+        located = cf["Latitude"].notna().to_numpy() & cf["Longitude"].notna().to_numpy()
+        with_coords = sorted(pd.unique(t[located].dropna()))
+        if with_coords:
+            if with_coords[-1] == waves[-1]:
+                return waves[-1], "most recent"
+            return with_coords[-1], "most recent wave with coordinates"
+    return waves[-1], "most recent"
+
+
 def _cluster_frame(data, wave, size, where=None):
     """Build ``(frame, label, country, dropped)`` for the cluster leading case.
 
@@ -1327,9 +1349,9 @@ def _cluster_frame(data, wave, size, where=None):
     if "t" in cf.index.names:
         waves = list(pd.unique(cf.index.get_level_values("t").dropna()))
         if wave is None and len(waves) > 1:
-            wave = sorted(waves)[-1]
+            wave, mapped = _default_map_wave(cf)
             warnings.warn(f"{country.name} has {len(waves)} waves; mapping the "
-                          f"most recent ({wave}). Pass wave= to choose another.",
+                          f"{mapped} ({wave}). Pass wave= to choose another.",
                           stacklevel=3)
         elif wave is None:
             wave = waves[0] if waves else None
