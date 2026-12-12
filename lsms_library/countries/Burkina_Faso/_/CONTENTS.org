@@ -4886,13 +4886,50 @@ refuses to serve (=UnitWeightJoinError=) unless it reproduces the shared hook ex
 7-day entry's =inputs:= now reads each file with its own override.
 =lsms_library/_food_expenditure_coverage.py= names both files as 2021-22's reviewed binding.
 Both registry entries were re-measured on the cross-section before their keys were stamped
-there (decision 5); the numbers are in =derivations.yml= beside the panel's, and every
-assumption holds: last-purchase NA 14.2% (panel 13.4%), construction C 56,921,118 FCFA
-against A 60,147,994 and B 59,733,504, 13,745 inkind rows with no Expenditure, and the
-national weights still beat the stratum cells (by cell 0.40 / 76.7% against 0.44 / 68.2%).
-The nsu re-measurement used a script that is not the registered method (on the panel it
-gives 0.36 / 80.4% where the registry says 0.27 / 82.1%), so only the like-for-like
-comparison is claimed.  The registry's panel counts (7,065 of 52,820 purchased NA) already
+there (decision 5); the numbers are in =derivations.yml= beside the panel's.
+
+- *7-day key: the assumptions hold at the panel's rates.*  All 115,211 served purchased
+  cross-section rows carry the key, and 16,326 of them (14.2%) have NA =Expenditure= (panel
+  13.4%).  Of the lines with a last-purchase value (=s07bq08 > 0=), =s07bq06= places 10.1%
+  more than 7 days back (10,980 of 108,453; panel 9.96%, 5,008 of 50,270), and the two files'
+  =s07bq06= value labels are identical.  Construction C is 56,921,118 FCFA, against A
+  60,147,994 and B 59,733,504.  The 13,745 inkind rows carry no =Expenditure=.  The nsu key
+  sits on 119,361 rows, exactly those with =Quantity_kg= (pool runs =rvbf4-keys-1=,
+  =rvbf4-meta-1=).
+- *nsu key: "national, not by stratum" holds by the registered method, by a narrower
+  margin.*  Review BF4 re-implemented GH #1452's =review-1452/scripts/q3b.py= through
+  =get_dataframe=
+  (=/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/rvbf4/nsu_registered.py=, pool
+  run =rvbf4-nsu-reg-1=).  On the panel it reproduces the registry exactly.  The
+  cross-section's =ehcvm_nsu_bfa2021.dta= is a copy whose table equals the panel's (20,493
+  rows), not a byte copy: the two sidecars' md5 differ.
+
+| national vs stratum             | panel (= registry)                          | cross-section                                |
+|---------------------------------+---------------------------------------------+----------------------------------------------|
+| by cell                         | 0.274 / 82.1% vs 0.442 / 68.7% (179 cells)  | 0.360 / 79.2% vs 0.405 / 71.9% (313 cells)   |
+| by row                          | 0.447 / 76.9% vs 0.462 / 67.7% (3,937 rows) | 0.405 / 73.8% vs 0.467 / 66.1% (10,160 rows) |
+| slope (with key effects)        | -0.106 (-0.135)                             | +0.056 (-0.078)                              |
+| coverage, national / stratum    | 89.7 / 74.7%                                | 90.1 / 74.4%                                 |
+| kg added by stratum weights     | +4.3%                                       | +6.0%                                        |
+
+National still wins every comparison, by less.  By cell its margin in median absolute log
+error falls from 0.168 to 0.045 (within 2x, from 13.4 to 7.3 points).  By row the
+median-error margin widens, from 0.015 to 0.062, while within 2x narrows from 9.2 to 7.7
+points.  The slope without key effects changes sign and stays near 0, far from the 1 that
+would favour strata.  The check ranks the two rules against each other; there is no external
+answer key for the cross-section's weights.
+
+*Residual, label space (pre-existing, not R34's).*  6 cross-section purchased rows record the
+same unit and size CODES in =s07bq03b= and =s07bq07b= under labels that differ by a space (5
+=Sac (25 Kg)= consumed against =Sac (25kg)= purchased, 1 =Sac (50 Kg)= against =Sac (50kg)=;
+66,585 FCFA under C).  =ehcvm._unit_key= folds punctuation to a space and keeps the space, so
+the 7-day rule reads them as different units and serves them NA.  The panel has 1 such row
+(8,625 FCFA), at base =1f773b412= too (pool runs =rvbf4-labelgap-1=, =rvbf4-recount3-1=).
+It is the two variables' different value-label sets (the 7-day entry's rule,
+=derivations.yml=) meeting =_unit_key='s folding; =ehcvm.py= serves eight countries, so it is
+not changed here.
+
+The registry's panel counts (7,065 of 52,820 purchased NA) already
 differed from the served table at base (7,067 of 52,833); that drift predates R34 and is
 stated, not overwritten.
 
