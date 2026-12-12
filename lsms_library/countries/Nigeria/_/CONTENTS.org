@@ -5954,7 +5954,8 @@ unit-level spread: kg-weighted, small baskets 1.06 and 100 kg sacks 0.53, but
 baskets 0.04.  Three lines hold 820,000 kg (15.5% of the total): 6,000 and
 5,000 50-kg sacks of rice, and 2,700 100-kg sacks of guinea corn, each valued
 at under 0.40 Naira a kilogram.  Whether Site Q would name them once filled
-was not measured.  W2's served set has the same shape: one line of 700 medium pick-ups
+was not measured.  [2026-12-12, measured once built: it does not; see "W1
+release-table harvest kilogram estimate" below.]  W2's served set has the same shape: one line of 700 medium pick-ups
 of yam is 1.4M kg (15%).
 
 ** 2026-12-12 -- W1 release-table harvest kilogram estimate (GH #1518, R32 built)
@@ -5993,6 +5994,24 @@ equals their card weight, served as recorded.
 names, columns, rows and =derivation_inputs= are unchanged.  W1's inputs carry
 =source_ref=, because its =production_obs= names the 6 blank-=cropid= lines by
 row (GH #1433); none of the 6 is eligible.
+
+/Measured/ (cold, fresh roots, base =7b7d5c1d8= against the build commit, pool
+runs =r32-build-base-1= / =r32-build-head-1=).  =crop_production=, all waves:
+66,090 rows both sides, the same index; exactly 3,148 cells of =Quantity_kg=
+and 3,148 of =Derivation= change, all 2011Q1, all on the keyed rows (NaN / NA
+at base); every other cell is frame-equal, and W2's =derivation_inputs= are
+identical.  Warm equals cold on both sides, and =waves=['2011Q1']= alone
+equals the all-waves slice.  =harvest_kg= 2011Q1: 5,035,160 -> 10,318,671 kg,
+6,595 -> 9,638 rows (=metric= 6,710, =survey_kg= 3,148, =none= 3,127, was
+6,275); every other wave identical.  Site Q adds one report, the LOWER tail
+on 2011Q1 =Quantity_kg=: a yam line of 0.03 of a 15 kg basket (0.45 kg, 1/233
+of its cell's p10 of 105 kg).  Its upper rule names none of the 3,148: the
+three lines carrying 15.5% of the kilograms sit at 18.5x, 66x and 15x the
+p90 of their (t, u, j) cell (local rice in sacks 16,250 kg, guinea corn in
+sacks 4,080 kg), under its 100x.  Every other quantity report is identical.
+Cache: Nigeria only -- 24 of 547 L2-country hashes, 240 of 2,280 L2-wave, 0 of
+44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=;
+the note added to the canonical =data_info.yml= moved no other country.
 
 * 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
 
