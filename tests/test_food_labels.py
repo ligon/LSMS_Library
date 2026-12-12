@@ -649,3 +649,59 @@ def test_merge_label_ambiguity_reports_unions_by_country():
     frame.attrs = {"labels_ambiguous": {"Mali": {"n_ambiguous": 1}}}
     assert merge_label_ambiguity_reports([a, frame, {}]) == {
         "Niger": {"n_ambiguous": 2}, "Mali": {"n_ambiguous": 1}}
+
+
+# The one collision on a curated bucket column that R15 (a) was measured on:
+# Nigeria `harmonize_food` row 142 (food) gives `Unground Ogbono` the
+# Aggregate `Unground Ogbono`, and row 3190 (crop) reuses that Preferred
+# Label with Aggregate `Ogbono`.  Live config loses the collision when the
+# Nigeria curation (R16) lands, so the case is pinned to the immutable
+# pre-curation artifact GH #1537 already keeps, read by the same route.
+_GH1537_BASELINE = (Path(__file__).resolve().parent
+                    / "fixtures/gh1537/baseline-categorical_mapping.org")
+
+
+def _nigeria_baseline_harmonize_food():
+    import hashlib
+    from lsms_library.local_tools import df_from_orgfile
+    assert hashlib.sha256(_GH1537_BASELINE.read_bytes()).hexdigest() == (
+        "1ec375a0939d1bebc0398935580eba931bb798189a9940d31be1a29f34c41f29")
+    return df_from_orgfile(_GH1537_BASELINE, name="harmonize_food")
+
+
+def _ogbono_frame():
+    idx = pd.MultiIndex.from_tuples(
+        [("2018Q3", "H1", "Unground Ogbono", "kg", "purchased"),
+         ("2018Q3", "H2", "Unground Ogbono", "kg", "purchased"),
+         ("2018Q3", "H1", "Ground Ogbono", "kg", "purchased")],
+        names=["t", "i", "j", "u", "s"])
+    return pd.DataFrame({"Expenditure": [10.0, 20.0, 5.0]}, index=idx)
+
+
+def test_nigeria_pre_curation_aggregate_ogbono_collision_warns():
+    provider = SimpleNamespace(
+        name="Nigeria",
+        categorical_mapping={"harmonize_food": _nigeria_baseline_harmonize_food()})
+    with pytest.warns(LabelAmbiguousWarning, match="MORE THAN ONE target"):
+        out = _CountryCls._relabel_j(provider, _ogbono_frame(), "Aggregate",
+                                     reaggregate=False)
+    rep = out.attrs["labels_ambiguous"]
+    assert rep["column"] == "Aggregate Label"
+    assert rep["n_table_ambiguous"] == 1
+    assert rep["ambiguous"] == {"Unground Ogbono": {
+        "served": "Ogbono", "targets": ["Unground Ogbono", "Ogbono"],
+        "rows": 2}}
+    # Served last-row-wins, unchanged by R15 (a): the crop row's target.
+    assert sorted(out.index.get_level_values("j")) == [
+        "Ground Ogbono", "Ogbono", "Ogbono"]
+
+
+def test_nigeria_pre_curation_aggregate_ogbono_collision_is_fatal_when_strict(
+        monkeypatch):
+    monkeypatch.setenv("LSMS_LABELS_STRICT", "1")
+    provider = SimpleNamespace(
+        name="Nigeria",
+        categorical_mapping={"harmonize_food": _nigeria_baseline_harmonize_food()})
+    with pytest.raises(LabelAmbiguousError, match="Unground Ogbono"):
+        _CountryCls._relabel_j(provider, _ogbono_frame(), "Aggregate",
+                               reaggregate=False)
