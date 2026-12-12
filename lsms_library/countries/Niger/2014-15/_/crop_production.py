@@ -4,7 +4,8 @@ Two source files, as the instrument splits harvest from sale:
   - ECVMA2_AS2E1P2.dta : plot-crop harvest — qty + unit (AS02EQ07A /
     AS02EQ07B), the survey's own kilograms for the line (AS02EQ07C -> the
     ``Quantity_kg`` column, GH #1436) plus the harvest start/end month
-    (AS02EQ06A / AS02EQ06B).  One row per reported (field, parcel, crop) line.
+    (AS02EQ06A / AS02EQ06B; only the start is read).  One row per reported
+    (field, parcel, crop) line.
   - ECVMA2_AS2E2P2.dta : CROP level (no plot) — sold qty + unit
     (AS02EQ12A / AS02EQ12B -> the ``Unit_sold`` column, GH #824), the sold
     kilograms (AS02EQ12C -> the ``Quantity_sold_kg`` column, a total, GH #1560)
@@ -18,8 +19,14 @@ SERVED harvest line (583), keyed Niger::crop_production::hh-crop-sale-single-row
 otherwise on ONE row with plot_id = 'Farm-level' (498: 479 on two or more served lines,
 19 with no harvest row), its index the sentinels of a row with no harvest (GH
 #1457).  A line with no quantity or month is removed at the API, so it does not count
-unless it is the crop's only line.  No split, no sum, nothing dropped.  ``harvest_month`` = AS02EQ06A (month-of-harvest-start, 1-12);
-``planting_month`` is not in this module (NaN).  The modules' unlabelled
+unless it is the crop's only line.  No split, no sum, nothing dropped.
+
+``harvest_start_month`` = AS02EQ06A, 2E.6a "En quel mois avez-vous commencé la
+récolte de [NOM PRODUIT]?" (Stata label 'Mois de début de la récolte'; 1-12,
+00 = no harvest or not yet begun -> NA).  It is a harvest START, so it is not
+``harvest_month`` (GH #1045, ruling @ligon 2026-12-11, R6), which is NA here as
+in every Niger wave: the end month AS02EQ06B (2E.6b, 99 = not finished) is not
+read.  ``planting_month`` is not in this module.  The modules' unlabelled
 "don't know" codes (9999 on the quantities, 9999999 on the sale value) are
 mapped to NA, exact value only (GH #865).
 
@@ -119,7 +126,8 @@ df = pd.DataFrame({
     'Quantity':      _na_exact(srcn['AS02EQ07A'], QTY_SENTINELS).values,
     # A total for the line, not a factor per unit (GH #1436).
     'Quantity_kg':   _na_exact(srcn['AS02EQ07C'], KG_SENTINELS).values,
-    'harvest_month': hmonth.values,
+    # The month the harvest STARTED (GH #1045, R6), never harvest_month.
+    'harvest_start_month': hmonth.values,
 })
 
 # --- crop-level sale block (AS2E2), single-plot attribution --------------

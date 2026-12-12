@@ -868,7 +868,9 @@ wave parquets, 4,920 are served.  The difference is =_finalize_result='s
 =dropna(how='all')= removing rows that carry NO measurement at all --
 729 of them in 2014-15, where a plot-crop line with no quantity also has
 no =harvest_month= and no =intercropped=.  That is correct: an entirely
-empty row is not a harvest record.
+empty row is not a harvest record.  [2026-12-11, GH #1045 ruling R6: that
+month is served as =harvest_start_month= now; see "the 2014-15 harvest START
+is =harvest_start_month=".]
 
 ** =community_prices= is the one table that still DROPS instead of filling
 
@@ -3221,6 +3223,8 @@ two or more lines of which only ONE is served: the others hold no quantity or mo
 *2014-15 harvest-start month (GH #1045).* The [[https://microdata.worldbank.org/catalog/2676/variable/F19/V603?name=AS02EQ06A][v02 dictionary]]
 defines =AS02EQ06A= as a whole month from 1 to 12, with 00 for no harvest or not yet begun.
 The unfinished-harvest 99 belongs to the separate, unwired end month =AS02EQ06B=.
+[2026-12-11, GH #1045 ruling R6: =AS02EQ06A= is served as =harvest_start_month=, no longer as
+=harvest_month=; see "the 2014-15 harvest START is =harvest_start_month=".]
 The producer and its sale provenance count only valid start months as line support.
 An invented fractional month exposed the prior range-only check; historical totals above were not re-measured.
 
@@ -4113,6 +4117,58 @@ all 100 / 96 =Wave._input_hash= values (196 of 2,321), no other country's; 0 of 
 the 2026-11-12 follow-up rulings (head =3199f2f6b=): the same 49 / 196 and nothing else; the Site Q
 commit alone (=quantity_audit._SCREENED_COLUMNS= / =_NEAR_ZERO_COLUMNS=) moves 0 of 555, 0 of
 2,321, 0 of 42 and 0 of 38, because Site Q's callables are excluded from every fingerprint.
+
+* 2026-12-11 -- crop_production: the 2014-15 harvest START is =harvest_start_month= (GH #1045, ruling R6)
+
+/Ruling @ligon 2026-12-11, "R6 yes"/ (raised by the Nigeria lane of ruling A5, which moved
+Nigeria's W4/W5 "When did household start the harvest" pairs out of =planting_month= into the new
+canonical optional =harvest_start_month=).  Niger 2014-15's =AS02EQ06A= is a harvest START and was
+served as =harvest_month=; it moves to =harvest_start_month=, for consistency with Nigeria.
+
+*The source says start, in three places.*
+- Questionnaire =ecvma2_quest_ag_el_p2.pdf= (Section 2E, "QUANTIFICATION DE LA PRODUCTION DE SAISON
+  DES PLUIES PAR TYPE DE CULTURES"), 2E.6a: "En quel mois avez-vous commencé la récolte de [NOM
+  PRODUIT]? 1=Janvier ... 12=Décembre METTRE 00 SI PAS DE RECOLTE OU RECOLTE NON COMMENCEE ET PASSER
+  A 2E.7e".  2E.6b, the end: "En quel mois avez-vous terminée la récolte de [NOM PRODUIT]? Utiliser
+  les mêmes codes que 2E.6a Si la récolte n'est pas terminée, écrire "99"".
+- Stata variable labels in the held v02 =ECVMA2_AS2E1P2.dta=: =AS02EQ06A= "Mois de début de la
+  récolte", =AS02EQ06B= "Mois de fin de la récolte".  Value labels: =AS02EQ06A= 0 "Pas de recolte
+  ou non commencée", 1-12 the months; =AS02EQ06B= 1-12 and 99 "La récolte n'est pas terminée".
+- The v02 dictionary cited in the GH #1045 paragraph of "multi-plot sales" above (F19 V603, =AS02EQ06A=).
+
+*Counts* (cold, private roots; pool run =ne6-base-build-1= at =d6fff5eee=).  The source has 9,528
+lines: =AS02EQ06A= is 1-12 on 8,799 and 00 on 729 (=AS02EQ06B= is 1-12 on 8,786, 99 on 13 and blank
+on the same 729).  The wave parquet carries 8,799 months on 10,026 rows; the API serves the same
+8,799 on 2014-15's 9,297 rows (none on the 498 Farm-level rows; 23 lines carry a start month and no
+quantity, and the month alone keeps them).  By month: October 5,378, November 1,888, September
+1,157, August 154, December 125, July 54, January 29, June 8, May 3, February 2, March 1.  Every
+one of the 8,799 moves value for value; nothing else in the table does.
+
+*What is served now.*
+- =harvest_start_month=: 2014-15 only, the same month codes.  Native =Float64= (wave parquet and
+  =_finish_crop_production=, as =harvest_month= was), and the canonical text carrier at the API
+  (GH #1535): the strings ='1.0'= ... ='12.0'=, dtype =string=.  =Feature('crop_production')= stacks
+  Niger's ='10.0'= beside Nigeria's ='2018-11'= in one =string= column; nothing normalises them.
+- =harvest_month=: NA in EVERY Niger wave (it already was outside 2014-15).  Kept as a column, and
+  both months are now =optional= in =data_scheme.yml= (=harvest_month= was required), so neither
+  Site B nor the sanity checker's =no_all_null_columns= reports the empty column.
+- A start month alone still makes a line SERVED (=served_harvest_lines=, GH #1457), so the 583 sales
+  on a line and 498 on Farm-level do not move; the registry's =inputs= reader
+  (=inputs_hh_crop_sale_single_row=, =_HH_SALE_SOURCE=) names the same column.
+- The parse receipt (GH #1045, =_INTERNAL_MONTH_OPERANDS=) names the SOURCE variable =AS02EQ06A=,
+  which did not move, so it is unchanged.
+
+*Not done, and outside R6.*  =AS02EQ06B= (2E.6b, the END month) is still not read.  Whether it
+should now fill =harvest_month= (with 99 as NA or as a sentinel) is a separate question for the
+maintainer; until then Niger serves no harvest-completion month.  No other Niger wave's builder
+reads a harvest month: 2011-12's 2E asks none, and its 3E asks first-sowing month and weeks to
+harvest, not a harvest date (GH #1554 entry above).
+
+*Cache.*  A Niger re-warm and nothing else, measured on the pool against base =d6fff5eee=:
+24 of 547 =Country._table_cache_hash= (Niger 24 of 24: =niger.py=, =data_scheme.yml= and the wave
+script are in every Niger table's input hash), 96 of 2,280 =Wave._input_hash= (Niger 96 of 96), 0 of
+44 =build_transforms_fingerprint= and 0 of 38 =framework_imports_fingerprint= (=niger.py= is a
+country module, not a framework import).  This entry is documentation and moves nothing.
 
 * 2026-11-12 -- 2018-19 =s07bq07a= computed on 14.2% of records (GH #1708)
 
