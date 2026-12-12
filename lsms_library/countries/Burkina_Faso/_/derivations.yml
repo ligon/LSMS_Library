@@ -479,14 +479,16 @@ Burkina_Faso::food_acquired::nsu-national-unit-weight:
         cross-section by the registered method (GH #1452's review-1452/scripts/q3b.py,
         re-implemented through get_dataframe as
         /global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/rvbf4/nsu_registered.py, pool
-        run rvbf4-nsu-reg-1, 2026-12-11; on the panel it reproduces every figure above): by
-        cell (313 cells) 0.360 / 79.2% national against 0.405 / 71.9% stratum; by row
-        (10,160 rows) 0.405 / 73.8% against 0.467 / 66.1%; the slope +0.056, or -0.078 with
-        key effects; 74.4% of its consumed rows find a stratum cell, 90.1% a national
-        weight; stratum weights would add 6.0% to the kilograms on rows both serve; 14,749
-        of 148,358 consumed rows find no weight, among them every Choux row (2,834) and
-        every Carreau row (293).  National still wins every comparison on the
-        cross-section, by less: by cell its margin in median absolute log error falls from
+        run rvbf4-nsu-reg-1, 2026-12-11; on the panel it reproduces the comparison, slope,
+        coverage and kg figures above, but not the no-weight counts 7,052, Choux 1,337 and
+        Carreau 140, which it does not compute): by cell (313 cells) 0.360 / 79.2% national
+        against 0.405 / 71.9% stratum; by row (10,160 rows) 0.405 / 73.8% against 0.467 /
+        66.1%; the slope +0.056, or -0.078 with key effects; 74.4% of its consumed rows find
+        a stratum cell, 90.1% a national weight; stratum weights would add 6.0% to the
+        kilograms on rows both serve.  14,749 of 148,358 consumed rows find no weight, among
+        them every Choux row (2,834) and every Carreau row (293): those three are the lane's
+        join counts, not the run's, and agree with its 90.1%.  National still wins every
+        comparison on the cross-section, by less: by cell its margin in median absolute log error falls from
         the panel's 0.168 to 0.045, and within 2x from 13.4 to 7.3 points; by row the
         median-error margin widens, from 0.015 to 0.062, while within 2x narrows from 9.2 to
         7.7 points; the slope without key effects changes sign (-0.106 on the panel) and

@@ -4900,7 +4900,8 @@ there (decision 5); the numbers are in =derivations.yml= beside the panel's.
   margin.*  Review BF4 re-implemented GH #1452's =review-1452/scripts/q3b.py= through
   =get_dataframe=
   (=/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/rvbf4/nsu_registered.py=, pool
-  run =rvbf4-nsu-reg-1=).  On the panel it reproduces the registry exactly.  The
+  run =rvbf4-nsu-reg-1=).  On the panel it reproduces the registry's comparison, slope,
+  coverage and kg figures exactly; it does not compute the no-weight counts.  The
   cross-section's =ehcvm_nsu_bfa2021.dta= is a copy whose table equals the panel's (20,493
   rows), not a byte copy: the two sidecars' md5 differ.
 
