@@ -156,13 +156,30 @@ sample:
             SampleComponent: [y5_hhid, {mapping: ihps_component}]
             weight: wt_cross
             _ihs6_case_id: case_id
+            v: ea_id
+            # GH #1577 (ruling 2026-12-11, "serve correct panel stratum"): a
+            # retained IHPS household is served the IHPS design stratum, the
+            # Panel cover's own six-class `strata` ('North_Urban' ...
+            # 'South_Rural'), decoded through the file's value labels and kept
+            # as spelled there (2013-14's cover spells it 'North - Urban').
+            # Constant within each of the 102 EAs; in the 51 retained ones it
+            # is 2013-14's `stratum` EA for EA.  Bare, so the panel path never
+            # passes through the `district` mapping below.  IHS6 households,
+            # the 815 refreshment interviews included (served on their IHS6
+            # rows), keep the IHS6 district.
+            strata: strata
     idxvars:
         i:
             - case_id
             - mapping: cs_i
     myvars:
         SampleComponent: [case_id, {mapping: ihs_component}]
-        v: ea_id
+        # GH #1136 (ruling 2026-12-11): `v` follows `i`.  IHS6 EAs carry the
+        # `cs-24-` prefix (the same `cs_i`); the Panel file overrides `v`
+        # back to the bare IHPS ea_id.  The 815 refreshment interviews are
+        # served on their IHS6 rows (the hook drops the Panel copies), so their
+        # `v` is `cs-24-` too.
+        v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: wt_long
         ihps_hhid: y5_hhid

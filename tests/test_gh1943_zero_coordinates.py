@@ -324,6 +324,8 @@ def test_the_rule_is_not_folded_into_any_build_fingerprint():
 
 WAVE = "2019-20"
 XS_GEO = "Cross_Sectional/householdgeovariables_ihs5.dta"
+# IHS5 cross-section EAs are served as `cs-19-<ea_id>` (GH #1136).
+XS_EA_PREFIX = "cs-19-"
 N_ZERO_EAS = 9          # 144 of 11,434 IHS5 households, 16 per EA
 
 
@@ -370,6 +372,9 @@ class TestMalawiOracle:
 
     def test_the_nine_go_na_and_everything_else_is_identical(self, monkeypatch):
         eas, *_ = _source_zero_eas()
+        # The source is IHS5's cross-section geovariables, so its EAs are served
+        # under the households' `cs-19-` prefix (GH #1136, `v` follows `i`).
+        eas = {XS_EA_PREFIX + e for e in eas}
         raw_cf, raw = _served(True, monkeypatch)
         cf, served = _served(False, monkeypatch)
 
