@@ -1927,6 +1927,9 @@ Columns:
         grain, in the survey's own words, with no `spellings` block because the
         labels are not a vocabulary.  NA on a row with no sale, and where nothing
         was folded.  First instance: Niger 2018-19 `s16cq16c`.
+    cycle_area_native:
+      type: float
+      optional: true
   plot_inputs:
     Derivation:
       type: str
