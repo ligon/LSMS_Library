@@ -4125,9 +4125,15 @@ and area tables (two =PlotGrainMismatchWarning=; the pre-existing =on='parcel'= 
 and 2017-18 has no =plot_features= to divide by on any route, so it cannot test this change.
 Site Q unchanged: 2 reports and the same 56 offenders, none in 2017-18, before and after.
 =Feature('plot_inputs')= with Togo and Guinea-Bissau: their rows identical, Mali's as above.
-Cache: the 23 Mali 2017-18 wave-table hashes (=mapping.py= is in each) and so every Mali
-L2-country hash (23 of 547), nothing else: 0 of 2,257 other wave-table hashes, 0 of 44
-=build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.
+Cache (the review's probe, =rvml6-hash-base-1= against =rvml6-hash-head-1=, which enumerates
+every table in each country's =data_scheme=, =panel_ids= included): the 24 Mali 2017-18
+wave-table hashes (=mapping.py= is in each) and so every Mali L2-country hash (24 of 559),
+nothing else: 0 of the other 2,321 wave-table hashes, 0 of 44 =build_transforms_fingerprint=,
+0 of 38 country =framework_imports_fingerprint=.  The wave-level
+=framework_imports_fingerprint= moves for Mali/2017-18 alone (1 of 148): =mapping.py= imports
+=derivations.union_keys=, =paths.countries_root=, =get_categorical_mapping= and
+=get_dataframe= at function scope, so a later edit to any of them re-warms Mali (its 2017-18
+wave tables, and through them every Mali table).
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 

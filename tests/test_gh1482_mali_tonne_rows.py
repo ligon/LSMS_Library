@@ -89,6 +89,21 @@ class TestRule:
                        s7b((1, 1, UREE, 2.0, 'Sac', np.nan, '')))
         assert got['anchor'].isna().all()
 
+    def test_a_sac_answer_blocks_a_kg_identity(self, m):
+        # 2 t-coded + 1 kg = the 3 kg used, but a Sac answer sits beside them:
+        # a Kg anchor needs no Sac answer, so nothing is re-unitted.
+        got = reunited(m, s7d((1, 1, 1, 1, {'urea': (2.0, 'Tonne')}),
+                              (1, 1, 1, 2, {'urea': (1.0, 'Sac')}),
+                              (1, 1, 1, 3, {'urea': (1.0, 'Kilogramme')})),
+                       s7b((1, 1, UREE, 3.0, 'Kilogramme', np.nan, '')))
+        assert got['anchor'].isna().all()
+
+    def test_the_identity_is_exact(self, m):
+        # 2 t-coded against 2.5 Sac used: off by half a sack, so no anchor.
+        got = reunited(m, s7d((1, 1, 1, 1, {'urea': (2.0, 'Tonne')})),
+                       s7b((1, 1, UREE, 2.5, 'Sac', np.nan, '')))
+        assert got['anchor'].isna().all()
+
     def test_a_kg_anchor_and_a_bought_anchor_alone(self, m):
         got = reunited(m, s7d((1, 1, 1, 1, {'dap': (50.0, 'Tonne')}),
                               (1, 1, 2, 1, {'dap': (25.0, 'Kilogramme')})),
