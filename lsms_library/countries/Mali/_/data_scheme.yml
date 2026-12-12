@@ -250,9 +250,12 @@ Data Scheme:
     # categorical_mapping.org.  Five answers fold onto the bare form tokens `shelled` /
     # `unshelled` / `shell_not_applicable`; condition_native below keeps what was
     # answered.  `unknown_condition` on a blank code, a Farm-level row, a harvest
-    # derived from s16d, and every EAC-I row.  2014-15's harvest files hold no state.
-    # 2017-18 records one (s7fq13b) in a four-answer list no ruling has folded, whose
-    # codes 3 and 4 invert the EHCVM table; not read yet: CONTENTS.org.
+    # derived from s16d, a tree row and every 2014-15 row: 2014-15's harvest files hold
+    # no state.  2017-18 records one, s7fq13b, in EAC-I's own four-answer list, folded
+    # through its own table harmonize_crop_condition_eaci17 (ruling @ligon 2026-12-11,
+    # R39 option a; 1 Epis/Panicules and 3 Non-Décortiqué -> unshelled, 2 Décortiqué ->
+    # shelled, 4 Egrener -> unknown_condition), never the EHCVM table, whose codes 3 and
+    # 4 it inverts: CONTENTS.org.
     index: (t, i, plot_id, crop, condition)
     Quantity: float
     # Quantity_kg (GH #1436, ruling @ligon 2026-11-04) is the survey's own kilograms
@@ -309,7 +312,8 @@ Data Scheme:
     perennial: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded, the answer the `condition` fold cannot show.  `optional` because only
-    # the EHCVM rows that state one carry it; NA elsewhere, never a sentinel.
+    # the EHCVM and EAC-I 2017-18 rows that state one carry it (2017-18 since ruling
+    # R39 a, 2026-12-11, Egrener included); NA elsewhere, never a sentinel.
     condition_native:
       type: str
       optional: true

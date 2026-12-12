@@ -295,7 +295,7 @@
 | 3182 | Palm oil | Palm oil | --- | Fresh Nut | --- | Fresh Nut | --- | Fresh Nut | --- | Fresh Nut |
 | 3183 | Palm oil | Palm oil | --- | Palm Oil | --- | Palm Oil | --- | Palm Oil | --- | Palm Oil |
 | 3184 | Palm kernel | Palm kernel | --- | Palm Kernel | --- | Palm Kernel | --- | Palm Kernel | --- | Palm Kernel |
-| 3190 | Unground Ogbono | Ogbono | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) |
+| 3190 | Unground Ogbono | Unground Ogbono | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) | --- | Agbono(Oro Seed) |
 | 3200 | Oil bean | Oil bean | --- | Oil Bean | --- | Oil Bean | --- | Oil Bean | --- | Oil Bean |
 | 3210 | Pawpaw | Pawpaw | --- | Pawpaw | --- | Pawpaw | --- | Pawpaw | --- | Pawpaw |
 | 3220 | Avocado pear | Avocado pear | --- | Pear | --- | Pear | --- | Pear | --- | Pear |

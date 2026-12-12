@@ -1485,7 +1485,11 @@ Columns:
 
         `unknown_condition` is
         the sentinel for a record whose condition code is missing or
-        outside the source's labelled scheme -- it is a real value, never
+        outside the source's labelled scheme, or is a labelled answer a
+        ruling declines to fold (Mali EAC-I 2017-18 `s7fq13b` code 4
+        `Egrener`, 12 lines, in the file's label set but not on the printed
+        state card; ruling R39 (a), @ligon 2026-12-11, GH #1436; the answer
+        is served in `condition_native`) -- it is a real value, never
         NA, because a null index key is silently dropped by the duplicate
         collapse in a country's build script.
       spellings: &crop_condition_vocabulary
@@ -1927,6 +1931,21 @@ Columns:
         grain, in the survey's own words, with no `spellings` block because the
         labels are not a vocabulary.  NA on a row with no sale, and where nothing
         was folded.  First instance: Niger 2018-19 `s16cq16c`.
+    cycle_area_native:
+      type: float
+      optional: true
+      note: |
+        An area the survey recorded for a crop's cultivation cycle, served
+        exactly as recorded, in the survey's own units and codes, at the
+        native grain.  It is not a parcel or plot area, not a yield
+        denominator, and never multiplied by a cycle count (on a multi-cycle
+        row `Quantity` may be, so the two can sit in different windows).
+        Which cycle, and the unit, are instrument-specific and may be
+        disputed; see the country's CONTENTS.  A literal code such as 999 is
+        served as recorded where no document defines it.  NA where the wave
+        records no such area.  No `spellings` block, and no Site Q screen.
+        First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
+        rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
   plot_inputs:
     Derivation:
       type: str

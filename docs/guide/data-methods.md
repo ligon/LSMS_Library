@@ -111,7 +111,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -223,7 +227,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -275,9 +283,10 @@ numeraire : str, optional
 
 Total-basis coverage (GH #828)
 ------------------------------
-Explicit ``basis='total'`` keeps all available values. For
-the 2018-19 and 2021-22 EHCVM waves of Burkina_Faso, Mali
-and Niger, a gap is a positive physical quantity of own
+Explicit ``basis='total'`` keeps all available values. In a
+reviewed wave (the registry in
+``lsms_library/_food_expenditure_coverage.py``), a gap is a
+positive physical quantity of own
 production or gifts whose input value was missing and is
 still missing after any requested valuation. If any such
 gap remains in the accepted scopes of a ``Country`` or
@@ -290,7 +299,7 @@ the call adds neither the attr nor the warning. Totals and
 pricing are unchanged.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
-reviewed section 7B source and counts of acquisition rows,
+reviewed source and counts of acquisition rows,
 input values present (including explicit zeros), input zeros,
 observed missing inputs, rows imputed (including a separate
 count from input zeros), and rows still unvalued.
@@ -302,6 +311,13 @@ this does not mean the wave was period-converted. Failed or
 rejected results are not covered, including when period
 degradation drops the whole country. An acquisition input
 with no identifiable rows does not establish a zero gap.
+The source's ``value_question`` is ``'not_asked'`` where the
+wave's questionnaire was read and has no money field for the
+role, and ``'no_released_value_field'`` where only the
+released file was read; the latter does not say whether the
+question was asked.
+A wave built from several released files lists them all in
+``file``.
 
 Default or explicit purchased basis, waves without reviewed
 sources, alternate config trees, unchecked cache mode and
@@ -360,7 +376,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -428,7 +448,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

@@ -29,6 +29,9 @@ ROOT = countries_root()
 WAVE = '2021-22'
 FIXED = {'Niger': 's14b_me_ner2021.dta', 'Mali': 's14b_me_mli2021.dta',
          'Senegal': 's14b_me_sen2021.dta', 'Burkina_Faso': 'Panel/s14b_me_bfa2021.dta'}
+#: Burkina's round is served from both its components since R34 (GH #1276, 2026-12-11):
+#: the source frame stacks the cross-section's file under the panel's, as the wave does.
+ALSO = {'Burkina_Faso': ['Cross_Section/s14b_me_bfa2021.dta']}
 #: The labelled files; Burkina's section 14.05 carries no value labels at all.
 LABELLED = ['Niger', 'Mali', 'Senegal']
 AFFECTED = {'AffectedIncome': 'a', 'AffectedAssets': 'b', 'AffectedProduction': 'c',
@@ -143,9 +146,11 @@ def source():
 
     def read(country):
         if country not in cache:
-            path = _path(country)
-            raw = get_dataframe(str(path), convert_categoricals=False)
-            labelled = get_dataframe(str(path))
+            paths = [_path(country), *(ROOT / country / WAVE / 'Data' / f
+                                       for f in ALSO.get(country, []))]
+            raw = pd.concat([get_dataframe(str(p), convert_categoricals=False) for p in paths],
+                            ignore_index=True)
+            labelled = pd.concat([get_dataframe(str(p)) for p in paths], ignore_index=True)
             raw = raw.assign(Shock=labelled['s14bq01'].astype(object).values)
             letters = [f's14bq04{x}' for x in 'abcdef']
             copes = [c for c in raw.columns if re.fullmatch(r's14bq05__\d+', c)]

@@ -856,3 +856,32 @@ accented cover labels pass through unchanged.
 |    3 | shelled              | Décortiqué     |
 |    4 | unshelled            | Non-décortiqué |
 |    5 | shell_not_applicable | Non concerné   |
+
+# harmonize_crop_condition_eaci17 (GH #1436, ruling @ligon 2026-12-11, R39 option a):
+# EAC-I 2017-18's OWN harvest-state list, =eaci17_s7fp2.dta= =s7fq13b= ("Evaluation de
+# la production campagne 2017/18-Code Etat", value label set S7FQ13_ETAT_LDP2), the
+# state of the =s7fq13a= quantity.  Read by code; Source Label is the .dta value
+# label, and the 2017-18 build REFUSES a row whose recorded label is not the Source
+# Label of its code, so this table cannot be swapped for another without failing.
+#
+# NEVER THE EHCVM TABLE ABOVE, and never the other way round: the two lists share
+# codes 1 and 2 and invert 3 and 4 (EHCVM 3 Décortiqué / 4 Non-décortiqué; here
+# 3 Non-Décortiqué / 4 Egrener).  Read through harmonize_crop_condition_ehcvm1,
+# 7,249 rows would flip between `shelled` and `unshelled` with no error raised.
+#
+# The fold is the 2026-11-04 rule (ear and hull into `unshelled`, hulled into
+# `shelled`) applied to this list's own labels.  The printed P2 form's Q7F13 card has
+# three answers (eaci17_p2_french.pdf, PDF p. 29: "Etat: 1. Epis/Panicules; 2
+# =Décortiqué; 3= Non-Décortiqué"; English p. 29: "1. Ears/Panicles; 2 =Husked 3= Not
+# husked").  Code 4, Egrener, is in the export's labels and not on the printed card,
+# and no held document says what it means, so it folds to the sentinel
+# `unknown_condition` (ruling R39 a); its answer is still served in condition_native.
+# The list has no Grain and no Non concerné, so a shelled share here is not
+# comparable with the EHCVM waves'.
+#+NAME: harmonize_crop_condition_eaci17
+| Code | Preferred Label   | Source Label   |
+|------+-------------------+----------------|
+|    1 | unshelled         | Epis/Panicules |
+|    2 | shelled           | Décortiqué     |
+|    3 | unshelled         | Non-Décortiqué |
+|    4 | unknown_condition | Egrener        |

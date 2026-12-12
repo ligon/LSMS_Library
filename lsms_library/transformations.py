@@ -8669,6 +8669,20 @@ def fcs(food_acquired, *, groups, days, weights=None, cap=7):
     return score.to_frame('FCS').sort_index()
 
 
+#: Countries whose ``plot_inputs`` and ``plot_features`` share a complete land
+#: key, so ``fertilizer_rate(on='parcel')`` joins it whole rather than cutting
+#: the area side at its first ``_``.  Ethiopia is ``holder_parcel_field`` and
+#: Malawi ``garden_plot`` (GH #1110).  Mali, Niger and Burkina_Faso are the
+#: EHCVM ``field_parcel`` key, ``{s16aq02}_{s16aq03}``, on both the s16a parcel
+#: inputs and ``plot_features`` (GH #1696; ruling @ligon 2026-12-11, R17 a,
+#: following #1460's yield precedent).  This function's own list, not
+#: :data:`_YIELD_LITERAL_LAND_COUNTRIES`: that one also holds Senegal and
+#: CotedIvoire, whose ``plot_inputs`` keys the ruling did not cover.
+_FERTILIZER_LITERAL_LAND_COUNTRIES = frozenset({
+    'Ethiopia', 'Malawi', 'Burkina_Faso', 'Mali', 'Niger',
+})
+
+
 def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
                     area_col='Area', volume_as_mass=True, on='parcel'):
     """Fertilizer applied per unit plot area (EPAR "rate of fertilizer
@@ -8717,8 +8731,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     on : {'parcel', 'plot'}, default 'parcel'
         Land-key mode to join the two features on. The default mode NAME
         matches :func:`yield_kg` for compatibility with the original Uganda
-        bridge. The Ethiopia/Malawi native-key dispatch below is this function's;
-        :func:`yield_kg` has its own list, which also holds the EHCVM countries
+        bridge. The native-key dispatch below is this function's own list,
+        :data:`_FERTILIZER_LITERAL_LAND_COUNTRIES`; :func:`yield_kg` has its
+        own, which also holds Senegal and CotedIvoire
         (:data:`_YIELD_LITERAL_LAND_COUNTRIES`). Originally,
         with ``on='plot'`` as the default, ``fertilizer_rate(Uganda)``
         returned an EMPTY frame and said nothing (see
@@ -8731,7 +8746,12 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
           share no literal key at all -- 0 rows on ``'plot'``, 509 on
           ``'parcel'`` (historical counts). Ethiopia and Malawi already
           share literal field/plot keys, respectively ``holder_parcel_field``
-          and ``garden_plot``. For these countries this mode preserves the
+          and ``garden_plot``, and so do Mali, Niger and Burkina_Faso, whose
+          EHCVM s16a parcel inputs carry ``plot_features``' own
+          ``{s16aq02}_{s16aq03}`` key (GH #1696, ruling 2026-12-11; the
+          ``Farm-level`` s16b rows have no land key and get no rate). Their
+          pre-EHCVM waves serve no ``plot_features`` area, so they gain no
+          rate. For these countries this mode preserves the
           FULL key on both sides, retaining each field/plot's own area;
           it does not aggregate to holder, parcel or garden. The output level
           remains named ``parcel`` for compatibility. Country labels on both
@@ -8742,6 +8762,25 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         - ``'plot'``: join the literal plot key verbatim.  Use where the two
           features are known to share a vocabulary and the parcel
           extraction would be wrong.
+
+          **Frames without country provenance** (GH #1485; ruling @ligon
+          2026-12-11, R19 a: no automatic recovery).  A frame built by hand,
+          or one whose ``attrs`` a disagreeing merge or concat emptied (the
+          pandas rule: ``attrs`` survive only when every input agrees),
+          carries no country label and no paired ``attrs['country']``, so
+          ``'parcel'`` takes the legacy parcel-helper route, which cuts the
+          area key at its first ``_`` and leaves the input key whole.  For
+          the full keys of the literal-key countries above, that usually
+          joins nothing and warns :class:`PlotGrainMismatchWarning` (empty
+          for a whole cell, or the cell named in the nonempty warning);
+          where one plot's whole key equals another's first token (a plot
+          ``1`` beside ``1_2``) it can join the wrong area without a
+          warning.  Nothing is inferred from the shape of a key or from a
+          match count.  If you know both operands carry the same complete
+          plot key, pass ``on='plot'``; otherwise restore the provenance --
+          read both from one ``Country`` (whose frames carry
+          ``attrs['country']``), keep ``Feature``'s ``country`` level, or
+          set ``attrs['country']`` on BOTH operands.
 
     Returns
     -------
@@ -8781,8 +8820,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     This discloses whole-cell omissions; unmatched plots within a surviving
     cell are outside this diagnostic. No keys or rates are repaired. Callers
     who know both complete plot vocabularies agree may explicitly use
-    ``on='plot'``. For the documented Ethiopia/Malawi literal-key route,
-    preserve known country provenance on both operands. The
+    ``on='plot'``. For the documented literal-key route
+    (:data:`_FERTILIZER_LITERAL_LAND_COUNTRIES`), preserve known country
+    provenance on both operands. The
     ``plot_id='Farm-level'`` sentinel is not a land key on either side. It
     gets no rate and is never added to a plot's; do not sum it with the
     plot rows of the same household either (overlapping reports, GH #1696).
@@ -8855,8 +8895,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         # GH #1110 / ledger §§3–4: these countries' producers already
         # share a complete field/plot identity. An underscore is part of
         # that identity, not evidence for a coarser join. Explicit row labels
-        # take precedence over scalar metadata (GH #1160).
-        literal_countries = {'Ethiopia', 'Malawi'}
+        # take precedence over scalar metadata (GH #1160). GH #1696 (R17 a)
+        # added the three ISA EHCVM countries.
+        literal_countries = _FERTILIZER_LITERAL_LAND_COUNTRIES
         native_country = plot_inputs.attrs.get('country')
         feature_country = plot_features.attrs.get('country')
         if (not isinstance(native_country, str)

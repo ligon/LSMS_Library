@@ -236,7 +236,9 @@ def test_same_scope_selection_and_unsupported_bypasses(reads):
     got, caught = _invoke(c.food_expenditures, basis="total")
     assert set(got.attrs[KEY]["Burkina_Faso"]) == {NEW}
     source = _cell(got, "Burkina_Faso")["roles"]["produced"]["source"]
-    assert source["file"] == "2021-22/Data/Panel/s07b_me_bfa2021.dta"
+    # Both components of the round (GH #1276), in the binding's order.
+    assert source["file"] == ["2021-22/Data/Panel/s07b_me_bfa2021.dta",
+                              "2021-22/Data/Cross_Section/s07b_me_bfa2021.dta"]
     assert len(_coverage_warnings(caught)) == 1
     # Same shape/labels alone do not establish review on the bare transform
     # or on the unchecked-cache path.
@@ -258,12 +260,61 @@ def test_reviewed_scope_matches_the_shipped_wave_bindings():
         assert set(files) == {OLD, NEW}
         for wave, file in files.items():
             binding = C(country)[wave].resources["food_acquired"]
-            assert binding["file"] == file
+            declared = binding["file"]
+            if not isinstance(declared, str):   # a list, with per-file overrides
+                declared = tuple(next(iter(f)) if isinstance(f, dict) else f for f in declared)
+            assert declared == file
             assert binding["myvars"]["Produced"] == "s07bq04"
             assert binding["myvars"]["GiftQuantity"] == "s07bq05"
             assert "ProducedValue" not in binding["myvars"]
             assert "GiftValue" not in binding["myvars"]
 
+
+
+def test_registry_keeps_the_ehcvm_records_and_their_key_order():
+    """R6 generalised the scope to a registry; the #1891 records are unchanged."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    for country, files in M._SOURCE_FILES.items():
+        assert set(files) <= set(M._REVIEWED_SOURCES[country])
+        for wave, file in files.items():
+            cell = M._REVIEWED_SOURCES[country][wave]
+            assert list(cell) == ["produced", "inkind"]
+            for role, field in M._QUANTITY_FIELDS.items():
+                assert json.dumps(cell[role]) == json.dumps({
+                    "file": (f"{wave}/Data/{file}" if isinstance(file, str)
+                             else [f"{wave}/Data/{f}" for f in file]),
+                    "section": "7B",
+                    "quantity_question": "asked", "quantity_field": field,
+                    "value_question": "not_asked",
+                    "producer": f"{wave}/_/mapping.py::food_acquired",
+                    "producer_value": "unvalued",
+                })
+
+
+def test_value_question_vocabulary_is_closed():
+    from lsms_library import _food_expenditure_coverage as M
+
+    assert M.VALUE_QUESTIONS == ("not_asked", "no_released_value_field")
+    with pytest.raises(ValueError):
+        M._role("file", "S", "q", "producer", "asked_but_unreleased")
+    for cells in M._REVIEWED_SOURCES.values():
+        for roles in cells.values():
+            assert set(roles) <= {"produced", "inkind"}
+            for source in roles.values():
+                assert source["value_question"] in M.VALUE_QUESTIONS
+                assert source["producer_value"] == "unvalued"
+
+
+def test_reported_source_is_a_copy_of_the_registry(reads):
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(*_partition())
+    got, _ = _invoke(C("Niger").food_expenditures, basis="total")
+    _cell(got)["roles"]["produced"]["source"]["file"] = "mutated"
+    assert M._REVIEWED_SOURCES["Niger"][NEW]["produced"]["file"] == (
+        "2021-22/Data/s07b_me_ner2021.dta")
 
 def test_opt_in_valuation_and_explicit_input_zero_with_surviving_gap(reads):
     frames, _, _ = reads
@@ -503,3 +554,158 @@ def test_real_currency_market_period_relabel_poststeps_are_unchanged(reads, monk
     if "numeraire" in kwargs:
         assert got["Expenditure"].sum() == 41.0
         assert got.attrs["conversion"]["to"] == "PPP-2017"
+
+
+# --- GH #828 R6: cells added after the census ---------------------------
+
+def _r6_cells():
+    from lsms_library import _food_expenditure_coverage as M
+
+    return [(country, wave) for country, cells in M._REVIEWED_SOURCES.items()
+            for wave in cells if wave not in M._SOURCE_FILES.get(country, {})]
+
+
+@pytest.mark.parametrize("country,wave", _r6_cells())
+def test_r6_cells_disclose_through_country_and_feature(reads, country, wave):
+    """Each R6 cell reports its registry record, warns once, changes nothing else."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames[country] = _acquired(*_partition(wave))
+    expected = M._REVIEWED_SOURCES[country][wave]
+    got, caught = _assert_old_contract(C(country).food_expenditures, basis="total")
+    assert got["Expenditure"].tolist() == [60]
+    cell = _cell(got, country, wave)
+    assert cell["result"] == "served" and list(cell["roles"]) == list(expected)
+    for role, source in expected.items():
+        reported = cell["roles"][role]
+        assert json.dumps(reported["source"]) == json.dumps(source)
+        assert (reported["acquisition_rows"], reported["remaining_unvalued"]) == (1, 1)
+    warning, = _coverage_warnings(caught)
+    assert f"{country} {wave} produced: 1" in str(warning.message)
+    pooled, caught = _assert_old_contract(F("food_expenditures"), [country], basis="total")
+    assert _cell(pooled, country, wave) == cell
+    assert len(_coverage_warnings(caught)) == 1
+    lone, caught = _assert_old_contract(C(country).food_expenditures, waves=[wave],
+                                        basis="total")
+    assert list(lone.attrs[KEY][country]) == [wave]
+    silent, caught = _invoke(C(country, assume_cache_fresh=True).food_expenditures,
+                             basis="total")
+    assert KEY not in silent.attrs and not _coverage_warnings(caught)
+
+
+def test_ethiopia_cells_match_the_wave_scripts():
+    """Files and fields are the ones each ESS wave script hands the producer."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Ethiopia"
+    cells = M._REVIEWED_SOURCES["Ethiopia"]
+    assert list(cells) == ["2011-12", "2013-14", "2015-16", "2018-19", "2021-22"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        assert re.search(r"from ethiopia import .*\bfood_acquired\b", script)
+        assert "df = food_acquired(fn,myvars)" in script
+        for role, source in roles.items():
+            assert source["producer"] == "_/ethiopia.py::food_acquired"
+            assert source["file"].startswith(f"{wave}/Data/")
+            assert f"fn='../Data/{source['file'].split('/Data/', 1)[1]}'" in script
+            assert re.search(rf"quantity_{role}\s*=\s*'{source['quantity_field']}'", script)
+            assert f"value_{role}" not in script
+    assert {w: r["produced"]["value_question"] for w, r in cells.items()} == {
+        "2011-12": "not_asked", "2013-14": "not_asked", "2015-16": "not_asked",
+        "2018-19": "no_released_value_field", "2021-22": "not_asked"}
+
+def test_malawi_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Malawi wave script reads."""
+    from pathlib import Path
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Malawi"
+    cells = M._REVIEWED_SOURCES["Malawi"]
+    assert list(cells) == ["2004-05", "2010-11", "2013-14", "2016-17", "2019-20", "2024-25"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        if wave == "2024-25":
+            assert "derive_borrowed_food(read_food_wide()" in script
+            script = (root / wave / "_" / "food_borrowing.py").read_text()
+            assert "'produced': 'hh_g06', 'gifted': 'hh_g07'" in script
+            assert "f'{stem}a': f'quantity_{source}'" in script
+        else:
+            stem = "i0" if wave == "2004-05" else "hh_g0"
+            assert f"'{stem}6a': 'quantity_produced'" in script
+            assert f"'{stem}7a': 'quantity_gifted'" in script
+        assert "food_acquired_to_canonical" in script
+        files = roles["produced"]["file"]
+        files = files if isinstance(files, list) else [files]
+        for file in files:
+            assert file.startswith(f"{wave}/Data/")
+            assert file.split("/Data/", 1)[1] in script
+        assert [s["quantity_field"] for s in roles.values()] == (
+            ["i06a", "i07a"] if wave == "2004-05" else ["hh_g06a", "hh_g07a"])
+    assert {w: r["inkind"]["value_question"] for w, r in cells.items()} == {
+        "2004-05": "no_released_value_field", "2010-11": "not_asked",
+        "2013-14": "not_asked", "2016-17": "no_released_value_field",
+        "2019-20": "not_asked", "2024-25": "not_asked"}
+    producer = (root / "_" / "malawi.py").read_text()
+    assert "def food_acquired_to_canonical" in producer
+
+def test_mali_2014_15_cell_matches_the_yaml_binding():
+    from lsms_library import _food_expenditure_coverage as M
+
+    roles = M._REVIEWED_SOURCES["Mali"]["2014-15"]
+    assert list(M._REVIEWED_SOURCES["Mali"]) == ["2014-15", OLD, NEW]
+    binding = C("Mali")["2014-15"].resources["food_acquired"]
+    assert binding["file"] == ["EACIALI_p1.dta", "EACIALI_p2.dta"]
+    assert roles["produced"]["file"] == [f"2014-15/Data/{f}" for f in binding["file"]]
+    assert binding["myvars"]["QuantityProduced"] == roles["produced"]["quantity_field"] == "s13q04a"
+    assert binding["myvars"]["QuantityInkind"] == roles["inkind"]["quantity_field"] == "s13q05a"
+    assert binding["myvars"]["ExpenditurePurchased"] == "s13q03c"
+    assert not {"ExpenditureProduced", "ExpenditureInkind"} & set(binding["myvars"])
+    assert {r["value_question"] for r in roles.values()} == {"not_asked"}
+
+def test_nigeria_cells_match_the_wave_scripts():
+    """Each round's file and fields are the ones its wave script passes on."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Nigeria"
+    cells = M._REVIEWED_SOURCES["Nigeria"]
+    assert list(cells) == ["2010Q3", "2011Q1", "2012Q3", "2013Q1",
+                           "2015Q3", "2016Q1", "2018Q3", "2019Q1"]
+    for t, roles in cells.items():
+        file = roles["produced"]["file"]
+        folder, name = file.split("/Data/", 1)
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        call = re.search(rf"food_acquired_for_wave\(\s*'\.\./Data/{re.escape(name)}', '{t}'"
+                         r"(.*?)expenditure=", script, re.S)
+        assert call, (t, file)
+        for role, source in roles.items():
+            assert source["file"] == file and source["producer"] == (
+                "_/nigeria.py::food_acquired_for_wave")
+            assert re.search(rf"'{role}':\s*\{{'quantity': '{source['quantity_field']}'",
+                             call.group(1)), (t, role)
+            assert source["value_question"] == (
+                "not_asked" if folder in ("2015-16", "2018-19") else "no_released_value_field")
+
+def test_tanzania_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Tanzania wave script reads."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Tanzania"
+    cells = M._REVIEWED_SOURCES["Tanzania"]
+    assert list(cells) == ["2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"]
+    for t, roles in cells.items():
+        folder, name = roles["produced"]["file"].split("/Data/", 1)
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        assert f"fn='../Data/{name}'" in script
+        assert re.search(r"\bfood_acquired_to_canonical\(df\)", script)
+        for role, key in (("produced", "quant_own"), ("inkind", "quant_inkind")):
+            assert re.search(rf"{key}\s*=\s*'{roles[role]['quantity_field']}'", script), (t, role)
+        assert (roles["produced"]["value_question"], roles["inkind"]["value_question"]) == (
+            "not_asked", "no_released_value_field")
+        assert "value_own" not in script and "value_inkind" not in script

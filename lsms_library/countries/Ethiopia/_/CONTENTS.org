@@ -5743,3 +5743,45 @@ Ethiopia =_table_cache_hash= and 125 of 125 Ethiopia =Wave._input_hash=
 values move, 0 elsewhere (559 tables, 2,345 wave inputs); 0 of 44
 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.
 =derivations.yml= and this file are not build inputs.
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Ethiopia').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Ethiopia'][wave]=, as it already did for
+the EHCVM waves of Burkina_Faso, Mali and Niger (#1891).  Values, rows and
+defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy this rests on* (recorded above, "The ESS asks NO value of
+own-consumption"): section 5A (ESS1-3) / 6A (ESS4-5) asks Q5 own production
+and Q6 gifts and other sources as quantity + unit only, and Q4 -- the only
+money field -- is attached to Q3 purchases.  Since GH #874 the wave scripts
+read Q3/Q5/Q6 directly, so =s='produced'= and =s='inkind'= rows are served
+with a quantity and no =Expenditure=.  =basis='total'= therefore sums
+purchases only, in every wave; the warning says so and counts the rows.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind |
+|---------+----------+--------|
+| 2011-12 |   10,226 |  1,101 |
+| 2013-14 |    9,855 |  1,641 |
+| 2015-16 |   11,457 |  2,755 |
+| 2018-19 |   10,750 |  3,869 |
+| 2021-22 |    7,682 |  2,150 |
+
+*Evidence tier per wave* (the record's =value_question=): ESS1 and ESS2 --
+questionnaire read (section 5A header has one BIRR column, on Q4); ESS3 --
+the six questions are quoted above; ESS5 -- the 6A question list of
+=esps_w5_hh_questionnaire_english.xls= (Q4 "How much did you spend for
+purchase of [ITEM]?", Q5 "How much [ITEM] came from own production?", Q6
+"... from gifts and other sources?").  These are =not_asked=.  *ESS4
+(2018-19) is =no_released_value_field=*: no text could be extracted from
+the held ESS4 household questionnaire PDF, so only the release labels of
+=sect6a_hh_w4.dta= stand behind it (=s6aq05a= "5a. How much comes from own-
+production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
+Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
+record say =not_asked=.

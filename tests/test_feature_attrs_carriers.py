@@ -61,11 +61,12 @@ class TestTheRegistry:
     def test_every_carrier_is_registered(self):
         # `labels_unmatched` added for GH #787 item 3; `unit_kg` for GH #931;
         # `sampling` for GH #793; `period` for GH #851 Phase II;
-        # `coordinates_withheld` for GH #1943.
+        # `coordinates_withheld` for GH #1943; `labels_ambiguous` for GH #787
+        # item 1 (ruling R15 (a)).
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
-             "coordinates_withheld"]
+             "coordinates_withheld", "labels_ambiguous"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -87,6 +88,8 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[7].keys == ("market_fallback",)
         assert F._ATTRS_CARRIERS[7].per_country
         assert F._ATTRS_CARRIERS[7].attach is F._attach_market_fallbacks
+        assert F._ATTRS_CARRIERS[9].keys == ("labels_ambiguous",)
+        assert F._ATTRS_CARRIERS[9].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -98,7 +101,7 @@ class TestTheRegistry:
             P.ATTRS_KEY, P.ATTRS_RESOLUTION_KEY, R.ATTRS_KEY, D.ATTRS_KEY,
             "labels_unmatched", T.UNIT_KG_ATTRS_KEY, S.ATTRS_KEY,
             S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
-            "coordinates_withheld"}
+            "coordinates_withheld", "labels_ambiguous"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -107,7 +110,8 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[5].attach is S.merge_attrs
         # recall / derivations return the union rather than writing it, so they
         # are wrapped -- but the wrapper closes over the module's own function.
-        from lsms_library.country import merge_label_pass_through_reports
+        from lsms_library.country import (merge_label_ambiguity_reports,
+                                          merge_label_pass_through_reports)
         for carrier, merge in ((F._ATTRS_CARRIERS[1], R.merge_attrs),
                                (F._ATTRS_CARRIERS[2], D.merge_attrs),
                                (F._ATTRS_CARRIERS[3],
@@ -115,7 +119,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[4], T.merge_unit_kg_attrs),
                                (F._ATTRS_CARRIERS[6], R.merge_period_attrs),
                                (F._ATTRS_CARRIERS[8],
-                                sys.modules["lsms_library.coordinates"].merge_attrs)):
+                                sys.modules["lsms_library.coordinates"].merge_attrs),
+                               (F._ATTRS_CARRIERS[9],
+                                merge_label_ambiguity_reports)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"
@@ -451,6 +457,59 @@ class TestLabelsUnmatchedSurvivesAssembly:
             warnings.simplefilter("ignore")
             out = food_feature(["Liberia", "Benin"], currency=None)
         assert "labels_unmatched" not in out.attrs
+        assert "labels_ambiguous" not in out.attrs
+
+
+def _ambiguity(n):
+    """A Country-level ``labels_ambiguous`` report: FLAT, no country in it."""
+    return {"labels": "Original", "column": "Original Label",
+            "n_ambiguous": n, "n_values": 10, "rows": 2 * n,
+            "row_share": n / 10, "n_table_ambiguous": n + 1,
+            "ambiguous": {f"food{k}": {"served": "b", "targets": ["a", "b"],
+                                       "rows": 2} for k in range(n)}}
+
+
+class TestLabelsAmbiguousSurvivesAssembly:
+    """GH #787 item 1 (ruling R15 (a)): the ambiguity report is the
+    pass-through report's twin and must survive the concat the same way."""
+
+    @pytest.fixture
+    def ambiguous_feature(self, food_feature, monkeypatch):
+        real = _FoodCountry.food_prices
+
+        def food_prices(self, labels=None, units=None, **kwargs):
+            df = real(self, labels=labels, units=units, **kwargs)
+            n = {"Liberia": 2, "Benin": 0}.get(self.name, 0)
+            if labels is not None and n:
+                df.attrs["labels_ambiguous"] = _ambiguity(n)
+            return df
+        monkeypatch.setattr(_FoodCountry, "food_prices", food_prices)
+        return food_feature
+
+    def test_two_countries_one_ambiguous_carries_that_entry_keyed(
+            self, ambiguous_feature):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = ambiguous_feature(["Liberia", "Benin"], labels="Original",
+                                    currency=None)
+        assert out.attrs["labels_ambiguous"] == {"Liberia": _ambiguity(2)}
+        # The pass-through report rides beside it, independently.
+        assert out.attrs["labels_unmatched"] == {"Liberia": _report(3)}
+
+    def test_a_single_country_is_keyed_too(self, ambiguous_feature):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = ambiguous_feature(["Liberia"], labels="Original",
+                                    currency=None)
+        assert out.attrs["labels_ambiguous"] == {"Liberia": _ambiguity(2)}
+
+    def test_a_contract_B_dropped_country_carries_none(self, ambiguous_feature):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = ambiguous_feature(["Liberia", "Benin", "Togo"],
+                                    labels="Original", currency=None)
+        assert out.attrs["labels_unavailable"] == ["Togo"]
+        assert set(out.attrs["labels_ambiguous"]) == {"Liberia"}
 
 
 class TestUnitsUnavailableDegrades:

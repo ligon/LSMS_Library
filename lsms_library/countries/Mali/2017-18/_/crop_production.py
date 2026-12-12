@@ -7,11 +7,22 @@ Sources (post-harvest passage 2; cultivation passage 1):
   - eaci17_s11fp1.dta  perennial-tree roster (one row per HH-tree; no field grid)
   - eaci17_s11cp1.dta  cultivation roster -> planting month
 
-Grain: (t, i, plot_id, crop), with `condition` the sentinel on every row (s7fq13b
-is not read; GH #1436).  plot_id = "{field}_{parcel}" (s7fq01_s7fq02) for
+Grain: (t, i, plot_id, crop, condition).  plot_id = "{field}_{parcel}" (s7fq01_s7fq02) for
 seasonal crops; 'Farm-level' for perennial trees (GH #1476).  i = (grappe,
 exploitation) —
 the 2017-18 household key (cf. sample/cluster_features data_info.yml).
+
+The harvest state (GH #1436, ruling @ligon 2026-12-11, R39 option a).  s7fq13b,
+"Evaluation de la production campagne 2017/18-Code Etat", is the state of the
+s7fq13a quantity, in EAC-I's own list: 1 Epis/Panicules, 2 Décortiqué,
+3 Non-Décortiqué, 4 Egrener.  It is read by code (convert_categoricals=False)
+through harmonize_crop_condition_eaci17, the list's own table, onto the `condition`
+level (1 and 3 -> unshelled, 2 -> shelled, 4 Egrener -> unknown_condition: not on
+the printed three-answer card, and no held document says what it means), and as
+recorded into `condition_native`.  NEVER the EHCVM table: codes 3 and 4 invert it,
+and the build refuses a recorded label that is not its code's Source Label.  A
+blank code is the sentinel and NA; so is every tree row and Farm-level sale row,
+which have no s7f line.  A decode, not a derivation (mali.py).
 
 Reported, item-level columns only.  IMPORTANT: the 2017-18 sales module
 (s7g) records sold quantity / value at the (household, crop) grain, NOT
@@ -24,7 +35,8 @@ sale is split, summed or dropped.  A record that is not a sale keeps the single-
 plot rule below: a filled-in 0 on a crop's one plot, and nothing elsewhere.
 
 Variable map (Stata labels; WB MLI_EACI2.do for the field/parcel keys):
-  field=s7fq01 parcel=s7fq02 crop=s7fq03 harvest_qty=s7fq13a unit=s7fq13c
+  field=s7fq01 parcel=s7fq02 crop=s7fq03 harvest_qty=s7fq13a state=s7fq13b
+  unit=s7fq13c
   kg per ONE harvest unit=s7fq13d (served as KgFactor, below)
   harvest_finished=s7fq10 ("Fin de la récolte"; NOT s7fq06, which is 7F.06
   "Perte pré-récolte" and is not read) harvest_month=s7fq12b
@@ -114,6 +126,7 @@ from lsms_library.country import grain_reports
 from mali import (eaci17_i as mali_i, crop_production_finalize, producing_trees,
                   tree_crop_rows, stamp_tree_derivations, FARM_LEVEL,
                   derive_hh_crop_sale_attachment, ehcvm_is_sale,
+                  eaci17_crop_conditions, eaci17_crop_condition_labels,
                   stamp_hh_crop_sale, _is_quantity_sentinel,
                   eaci17_plot_ids as _plot, stamp_eaci17_harvest_to_date)
 
@@ -138,6 +151,9 @@ def _hhid(df):
 
 # --- seasonal harvest (s7f) ---
 s7f = get_dataframe('../Data/eaci17_s7fp2.dta').copy()
+# The same file by code, for the harvest state's fold (GH #1436); row for row.
+s7f_codes = get_dataframe('../Data/eaci17_s7fp2.dta', convert_categoricals=False)
+assert len(s7f_codes) == len(s7f), 's7f: the coded and labelled reads differ'
 s7f['i'] = _hhid(s7f)
 seasonal = pd.DataFrame({
     't': WAVE,
@@ -146,6 +162,10 @@ seasonal = pd.DataFrame({
     'crop': s7f['s7fq03'],
     'u': s7f['s7fq13c'],
     'Quantity': s7f['s7fq13a'],
+    # The state of that quantity: the own EAC-I fold by code, and the answer as
+    # recorded (GH #1436, ruling R39 a).  Never the EHCVM table.
+    'condition': eaci17_crop_conditions(s7f_codes['s7fq13b'], s7f['s7fq13b']).values,
+    'condition_native': eaci17_crop_condition_labels(s7f['s7fq13b']).values,
     # The instrument's kg per ONE unit of s7fq13c, as recorded (GH #1749); a 0 is
     # no answer and reads NA (Uganda q6d).  No sentinel mask: none occurs.
     'KgFactor': (lambda kg: kg.where(kg > 0))(pd.to_numeric(s7f['s7fq13d'], errors='coerce')),
