@@ -563,7 +563,8 @@ Data Scheme:
     # W5's value column prints "ESTIMATE THE VALUE OF IN-KIND PAYMENTS", so a W5
     # Value_sold can include an estimated in-kind part; no column flags it.
     # intercropped derived from
-    # the PP planting roster (sect11f s11fq2) where present (W1-W3);
+    # the PP planting roster's cropping question: sect11f s11fq2 (W1-W3), s11fq2a
+    # (W4) and s11fq4 (W5, GH #1045 R4); field crops only, so NA on tree lines;
     # perennial = True for tree/permanent-crop rows (W4/W5 secta3iii), NA on a
     # Farm-level row.
     #
@@ -619,7 +620,24 @@ Data Scheme:
     KgFactor_sold:
       type: float
       optional: true
-    planting_month: str
+    # Months are 'YYYY-MM' text (GH #1535 carrier).  GH #1045, ruling @ligon
+    # 2026-12-11 (A5): W4/W5's "When did household START THE HARVEST of
+    # [CROP]" pairs (W4 sa3iq4a1/a2, sa3iiiq8a/b; W5 sa3iq5a/b, sa3iiiq18a/b)
+    # were served as planting_month; they are harvest_start_month now, and so
+    # is W3's sa3iq4a1/a2 "WHEN DID YOU START HARVEST?" (R5).  No
+    # post-harvest file asks a planting month.  On W4/W5 ANNUAL lines it is the
+    # post-planting crop roster's answer (sect11f W4 s11fq3_1/s11fq3_2, W5
+    # s11fq11_month/_year), joined on raw (hhid, plotid, cropcode) (A5 "+"); it
+    # is NA in W1-W3, on tree lines and where no post-planting line, or several
+    # that disagree, answer it -- hence `optional` (it was required).
+    # harvest_month is the harvest END ("complete the harvest").  See
+    # _/CONTENTS.org.
+    planting_month:
+      type: str
+      optional: true
+    harvest_start_month:
+      type: str
+      optional: true
     harvest_month: str
     intercropped: bool
     perennial: bool
