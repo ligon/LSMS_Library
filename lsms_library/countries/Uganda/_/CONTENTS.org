@@ -6906,9 +6906,10 @@ The "Wired for 2018-19 only, deliberately" paragraph under =KgFactor= above pred
 | all                      |             8 |            25 |           45 |
 
 What they are, as read (a flag, not a verdict):
-- The 38 low rows on the two containers carry a factor of 0.2 to 2 (27 at exactly 1) where the wave's sales imply 12 to 38 kg a container; the six =Sack (unspecified)= rows carry 8 to 15 against 120 to 162.
+- The 38 low rows on the two containers carry a factor of 0.2 to 2 (26 at exactly 1) where the wave's sales imply 12 to 38 kg a container; the six =Sack (unspecified)= rows carry 8 to 15 against 120 to 162.
   A 1 on a 20-litre tin reads like a count of units written in the factor box, not a mass; nothing reclassifies it.
 - 16 of the 25 refused are year-like (2013 to 2019, the "year leaking into the field" noted under =KgFactor= above); the other 9 are 300 to 80,000, over the ceiling.
 - Of the 8 passing high, the five in 2013-14 (140 to 242 kg on 7 to 11 basins) are within a factor of two of =Quantity= x the price-implied mass, the line-total shape; the other three (201, 223, 230 on 1 or 2 containers) are not.
 Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported= rung serves all 53 passing named rows and =survey_median= all 25 refused ones; no named row carries survey kilograms, and the survey-kilogram screen (GH #1559) names none of them.
+2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
 Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
