@@ -36,7 +36,9 @@ def test_refresh_interview_preserves_ihs_source_label():
             {'SampleComponent': ['IHS', 'IHPS', 'IHPS'],
              '_ihs6_case_id': [None, '101', None],
              'ihps_hhid': [None, 'p_refresh', 'p_kept'],
-             'ihps_weight': [float('nan'), 2.5, 3.5]},
+             'ihps_weight': [float('nan'), 2.5, 3.5],
+             # GH #1577 ruling B (c): the IHPS stratum moves with the id and weight.
+             'ihps_strata': [None, 'South - Rural', 'North - Urban']},
             index=pd.Index(['cs-24-101', 'p_refresh', 'p_kept'], name='i'))
         out = sample(frame)
     finally:
@@ -44,3 +46,5 @@ def test_refresh_interview_preserves_ihs_source_label():
     assert out.SampleComponent.to_dict() == {'cs-24-101': 'IHS', 'p_kept': 'IHPS'}
     assert out.ihps_hhid.to_dict() == {'cs-24-101': 'p_refresh', 'p_kept': 'p_kept'}
     assert out.ihps_weight.to_dict() == {'cs-24-101': 2.5, 'p_kept': 3.5}
+    assert out.ihps_strata.to_dict() == {'cs-24-101': 'South - Rural', 'p_kept': 'North - Urban'}
+    assert str(out.ihps_strata.dtype) == 'string'
