@@ -188,7 +188,7 @@ served as `strata`, because that is what each survey's design or files offer:
 | Region alone | GhanaLSS 1991-92 onward | not recorded |
 | The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone); Uganda 2005-06 to 2010-11 | `native-label` |
 | The file's own stratum, a code | Mali 2017-18 | `native-code` |
-| The file's own code, decoded by the library to region x milieu labels | Burkina Faso 2014 (GH #1573) | not recorded |
+| The file's own code, decoded by a library lookup | Burkina Faso 2014, to region x milieu labels (GH #1573); Nigeria 2023Q3 and 2024Q1, to the six geopolitical zones | `decoded-code` |
 | Nothing | Mali 2014-15 | `absent` |
 
 This table covers the cases measured for GH #812 and #1575, not every country. So
@@ -208,20 +208,23 @@ rec = Country(c).sampling.get(wave)   # a plain dict: [wave] raises KeyError
 holds = rec.strata_holds if rec is not None else None
 ```
 
-`holds` is `native-code`, `native-label`, `constructed` or `absent`, from the
-wave's `served_strata` block in `_/sampling.yml`, which also names the source
-`variable` or the registry `derivation` and carries its own `source_type`,
-`confidence` and `locator`. `Country(c).sampling` holds only the waves a
+`holds` is `native-code`, `native-label`, `decoded-code`, `constructed` or
+`absent`, from the wave's `served_strata` block in `_/sampling.yml`, which also
+names the source `variable` or the registry `derivation` and carries its own
+`source_type`, `confidence` and `locator`. A `decoded-code` wave serves the
+label a lookup in the library gives each recorded code; the record names the
+code's `variable`, and its `locator` names the lookup (ruling R21 (a),
+2026-12-11). `Country(c).sampling` holds only the waves a
 country's file records, so use `.get(wave)`: a country with no `sampling.yml`,
-and an uncurated wave of one that has it (Burkina Faso 2014, the Cote d'Ivoire
-CILSS waves), are absent from it. The same records ride on
+and an uncurated wave of one that has it (the Cote d'Ivoire CILSS waves), are
+absent from it. The same records ride on
 `df.attrs['sampling']`, where an uncurated wave of a curated country appears as
 an `unrecorded` placeholder. A `None` from `strata_holds` means nobody has
 recorded what the wave serves, never that it serves nothing. Check the
 wave's own record instead of inferring its tag from the label. For example,
-Burkina Faso 2014's library-decoded labels are not tagged, while the two
-Guinea-Bissau EHCVM waves carry a `constructed` tag and name their registered
-derivation.
+Burkina Faso 2014's labels look like the EHCVM waves' region x milieu labels
+but are `decoded-code`, while the two Guinea-Bissau EHCVM waves carry a
+`constructed` tag and name their registered derivation.
 
 When editing `sampling.yml`, add `served_strata` beside the other fields
 inside the existing wave entry. A repeated key is a configuration error,

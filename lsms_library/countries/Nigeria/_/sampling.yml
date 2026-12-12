@@ -2,7 +2,10 @@
 #
 # The `panel` blocks describe continuity with the preceding logical visit.
 # The `served_strata` blocks describe returned values, not the sampling
-# design. The #793 design fields have not been curated here.
+# design. The #793 design fields have not been curated here.  W1-W4 serve a
+# label recorded on their own cover (`native-label`); W5's two visits serve a
+# recorded code decoded through the library's `_W5_STRATA` (`decoded-code`,
+# ruling R21 (a), 2026-12-11).
 #
 # Keys are the API wave labels, which for Nigeria are the post-planting /
 # post-harvest visits (2010Q3, 2011Q1, ...). Each visit uses its own
@@ -201,6 +204,20 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2023Q3':
+    served_strata:
+      holds: decoded-code
+      variable: 'strata (Post Planting Wave 5/Household/secta_plantingw5.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: 'Nigeria/_/nigeria.py ROUND_COVERS["2023-24"] strata=("strata", _W5_STRATA), applied by `sample_for_wave`; CONTENTS.org, "Strata", the 2026-12-11 W5 entry (measured on the held release: no value labels on `strata`; each code equals the household''s W4 cover `strata`, whose value labels name the same zones)'
+      note: |-
+        The PP cover records `strata` ("Original Strata (Zone)") as an
+        unlabelled code 1-6; the library's `_W5_STRATA` lookup serves the
+        geopolitical-zone label of each code.  It is the household's ORIGINAL
+        stratum zone: it equals the W4 cover's labelled `strata` for all 5,067
+        households, and differs from the current `zone` for 58, every one with
+        `ea` 0 (the source's mover sentinel, not proof of a move).  Decoded on
+        this visit's own cover, not carried from the PH visit.
     panel:
       household_continuity: panel
       cluster_id_continuity: wave-scoped
@@ -235,6 +252,21 @@ Sampling:
         locator: 'lsms_library/countries/Nigeria/_/sampling.yml at 79f5979cf8022e64928c5150950dfb00456994da, 2023Q3 panel.cluster_id_note and panel.locator (recorded 2026-11-04, GH #1448 over GH #1264 crosswalk); lsms_library/countries/Nigeria/_/CONTENTS.org at the same commit, "Panel crosswalk rebuilt" and "sampling.yml counts these links"'
 
   '2024Q1':
+    served_strata:
+      holds: decoded-code
+      variable: 'strata (Post Harvest Wave 5/Household/secta_harvestw5.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: 'Nigeria/_/nigeria.py ROUND_COVERS["2023-24"] strata=("strata", _W5_STRATA), applied by `sample_for_wave`; CONTENTS.org, "Strata", the 2026-12-11 W5 entry (measured on the held release: no value labels on `strata`; each code equals the household''s W4 cover `strata`, whose value labels name the same zones)'
+      note: |-
+        The PH cover records `strata` ("Original Strata (Zone)") as an
+        unlabelled code 1-6; the library's `_W5_STRATA` lookup serves the
+        geopolitical-zone label of each code.  It is the household's ORIGINAL
+        stratum zone: it equals the W4 cover's labelled `strata` for all 4,758
+        households with a W4 hhid (of 4,771), and differs from the current
+        `zone` for 54, every one with `ea` 0 (the source's mover sentinel, not
+        proof of a move).  Decoded on this visit's own cover, not carried from
+        the PP visit.
     panel:
       household_continuity: panel
       cluster_id_continuity: stable
