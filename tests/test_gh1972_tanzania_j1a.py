@@ -237,6 +237,8 @@ def test_served_j1a_household_matches_its_source_rows(served):
     c, fa = served
     hh = c.updated_ids.get('2020-21', {}).get('1000-001-06', '1000-001-06')
     rows = fa.xs(('2020-21', hh), level=['t', 'i'])
+    rows = rows.reset_index([n for n in rows.index.names if n not in ('j', 'u', 's')],
+                            drop=True)                                  # v, joined from sample()
     assert len(rows) == 22
     q = rows['Quantity']
     e = rows['Expenditure']
