@@ -1,5 +1,66 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* LSMS-ISA after v0.19.0 -- 2026-12-13 23:31 UTC -- Claude (Opus 5.5, job 42516394)
+
+Read this first. The "Active LSMS-ISA country backlog" section below is from 2026-12-06. Its development pin (=1123ff2=) and its 2026-12-09 pause entry are stale on these points:
+- #1936 merged 2026-12-10, and #1937 merged 2026-12-11 (verified with =gh=). v0.19.0 is released.
+- NOT re-verified here:
+  - =sue/isa-source-binding-wip-20261209= still exists at =f94b1e13804a13abc16211f027bfa23c84598dd4= and still must not be merged as-is.
+  - #1288, #1742 and #1080 are still OPEN. Their next steps in the 12-09 entry were not re-checked.
+
+- Release :: v0.19.0 was published 2026-12-13.
+  - Release PR #1974 was a merge commit, so master is =abfa47f9b6e77617952d064b87ee5489264d88d8= and its tree equals development =41b106c9f=.
+  - PyPI has the wheel and the sdist.
+  - Its 12 =Closes= fired.
+  - Hosted development is still =41b106c9f=.
+- Post-0.19 rulings :: The maintainer ruled the remaining ISA issues post-0.19, then ruled all six that were blocked on a decision: #1963, #1967, #1957, #1968 with #1559 Q5, #1555 and #1518.
+  - Each issue has a dated ruling comment and a "Status 2026-12-13" header, with the original body kept below =---=.
+  - Read that header first. It replaces any older "Remaining" list in the same body.
+  - New issues filed: #1975 (reviewer leftovers), #1976 (Burkina sacks and tine), #1977 (Malawi area units 2 and 3) and #1978 (Nigeria Q6 acquisition, split from #1518).
+- Durable record :: =/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/=
+  - =sweep/RULINGS-post019.md=: every decision, and at its end the BUILD QUEUE.
+  - =sweep/STATUS.md=: the lane ledger.
+  - =rulings2/=: memos =R-<issue>.md=, raw-file probes =*_probe*.py= (run in a private data root) and posted URLs in =posted.log=.
+  - Session scratch under =/local/job42516394= is reaped. Everything needed was copied here.
+- Build queue :: Each lane needs exact-SHA independent review and a cold base->head measurement in a private root. Nothing below is built.
+  - #1963 Burkina plate (=Plat yorouba=) factor. One Burkina re-warm.
+  - #1967 Malawi B, C, E and F. One Malawi re-warm.
+  - #1957 shocks: Q1 (out-of-range dates NA and counted), Q4 (Site R skips library-written parquets), item 6, and the documentation items.
+  - #1968 item 1 with #1559 Q5 (b), in =transformations.py=. Gate: count the rows the unit-class ceiling newly admits before landing, and measure the cache cost.
+  - #1555 Niger 2018-19 Tia/Grain from the food NSU Tiya weight. Reproduce R38's Grains figures first. One Niger re-warm.
+  - #1518 Nigeria:
+    - a GPS area under 10 m² is treated as no reading, as a registered derivation;
+    - a CONTENTS note on keyed estimates;
+    - Country/Feature integration checks.
+    One Nigeria re-warm.
+  - #1518 item 5 (a): the Site Q lower tail on =plot_features.Area=. Count corpus firings first.
+  - #1975: the reviewer leftovers.
+- Other open post-0.19 residuals :: The build queue above is not the whole backlog. Also open:
+  - narrowed issues #1577 and #1136;
+  - splits #1955-#1960 and #1964-#1969 (those not ruled above);
+  - #1962, #1947 and #1953;
+  - older decision and acquisition issues;
+  - #1976-#1978.
+  =sweep/STATUS.md= (2026-12-13 entries) lists them as the maintainer accepted them.
+- Merge authority (v0.19 sweep; confirm with the maintainer that it still holds) ::
+  - The coordinator may merge to development with =gh pr merge --merge --match-head-commit <sha>= after an independent reviewer APPROVEs that exact head and CI is green on it.
+  - Publishing a GitHub Release (which uploads to PyPI) needs the maintainer's explicit go.
+  - Dispatched sub-agents make no GitHub writes and run no worktree-changing git.
+- Running the probes :: From a worktree at the target commit, with:
+  - =PYTHONPATH=<wt>= and =LSMS_COUNTRIES_ROOT=<wt>/lsms_library/countries=;
+  - a private =LSMS_DATA_DIR=, =XDG_CACHE_HOME=, =TMPDIR= and =MPLCONFIGDIR=;
+  - =OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1=;
+  - the mounted venv image's python (=bin/savio_venv.sh mount=).
+  Each probe asserts it imports =lsms_library= from that worktree.
+- Standing rules for this campaign ::
+  - Never invoke the =dvc= CLI, and never remove a DVC lock.
+  - Never touch the shared =~/.local/share/lsms_library=. Use private data roots.
+  - Use =gh -R ligon/LSMS_Library=; the mirror's origin is stale.
+  - Release PRs are merge commits, never squash. Merge with =--match-head-commit=, never =--admin=.
+  - Do not push mirror-only history to GitHub.
+
+-- Claude (Opus 5.5, job 42516394)
+
 * Active LSMS-ISA country backlog -- 2026-12-06 08:13 PST -- Sue, GPT-6
 
 User requested scrum-master ownership of the eight-country backlog, country-specialist lanes, and a merge agent to reduce repetitive protected CI.
