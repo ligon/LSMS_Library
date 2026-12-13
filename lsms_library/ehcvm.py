@@ -201,6 +201,20 @@ import numpy as np
 import pandas as pd
 
 
+def s05_preferred_variety(preferred_item, native_product):
+    """Use a native S05 product code only where Preferred items coalesce.
+
+    Both Series describe the same already admitted source rows. Callers
+    supply annual scope, valid Preferred labels and string native codes;
+    this helper does not choose records, slots or a quantity convention.
+    Repeated quotes or records for one product are still one variety.
+    """
+    if not preferred_item.index.equals(native_product.index):
+        raise ValueError('S05 Preferred items and native products must align')
+    multiple = native_product.groupby(preferred_item, sort=False).transform('nunique').gt(1)
+    return native_product.where(multiple, 'unknown_variety')
+
+
 def community_price_slots(base, codes, columns, rank):
     """Expand named price slots with ``obs = slot + len(columns) * rank``.
 
@@ -932,10 +946,10 @@ NSU_TABLE_WAVE = "2021-22"
 #: because ``p50`` is scaled, and ``annee`` because the file is cumulative; Senegal's
 #: ``_nat`` because its three files are one table.
 NSU_TABLES = {
-    "Burkina_Faso": dict(table="ehcvm_nsu_bfa2021.dta", product="codpr", unit="uniteID",
+    "Burkina_Faso": dict(table="Panel/ehcvm_nsu_bfa2021.dta", product="codpr", unit="uniteID",
                          size="tailleID", weight="poids_moyen", year=None, names=None,
                          sources={"2018-19": "s07b_me_bfa2018.dta",
-                                  "2021-22": "s07b_me_bfa2021.dta"}),
+                                  "2021-22": "Panel/s07b_me_bfa2021.dta"}),
     "Mali": dict(table="ehcvm_nsu_mli2021.dta", product="produitID", unit="uniteID",
                  size="tailleID", weight="poids", year=None, names=None,
                  sources={"2018-19": "s07b_me_mli2018.dta",

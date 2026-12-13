@@ -26,6 +26,13 @@ CASES = [
     ('Burkina_Faso', '2014', 'emc2014_p3_chocs_27022015.dta', 'CS0', 'CS3', 'CS4', True),
 ]
 EFFECTS = ['AffectedIncome', 'AffectedAssets', 'AffectedProduction', 'AffectedFoodStock', 'AffectedConsumption']
+#: GH #1917: every case also serves the shocks the household reported (occurrence
+#: Yes) or ranked, followed up or not.  (occurrence, rank) source variables.
+OCCURRENCE = {('Mali', '2014-15'): ('s11q02', 's11q03'), ('Mali', '2017-18'): ('s5q02', 's5q03'),
+              ('Niger', '2011-12'): ('ms11q02', 'ms11q03'), ('Niger', '2014-15'): ('MS10Q02', 'MS10Q03'),
+              ('Burkina_Faso', '2014'): ('CS1', 'CS2')}
+#: Recorded rank answers that are not a rank (Niger, Mali).
+NOT_RANKED = {'pas parmi les trois', 'non classé', 'non concerné'}
 
 
 def _multiset(frame):
@@ -56,8 +63,12 @@ def test_pre_ehcvm_food_effects_match_independent_source_answers(country, wave, 
     suffixes = 'ABCDE' if upper else 'abcde'
     columns = [prefix + letter for letter in suffixes]
     copes = [cope + letter for letter in ('ABC' if upper else 'abc')]
-    # Preserve the established all-payload-empty exclusion, now with both answers.
-    raw = raw.loc[raw[columns + copes].notna().any(axis=1)]
+    # Preserve the established all-payload-empty exclusion, now with both answers,
+    # and serve every reported or ranked shock besides (GH #1917).
+    occ, rank = OCCURRENCE[country, wave]
+    yes = labelled[occ].astype(str).str.strip().str.lower().isin({'oui', 'yes'})
+    ranked = labelled[rank].notna() & ~labelled[rank].astype(str).str.strip().str.lower().isin(NOT_RANKED)
+    raw = raw.loc[raw[columns + copes].notna().any(axis=1) | yes | ranked]
     truth = {1: True, 2: True, 3: False, 4: False, 9: False}
     expected = pd.DataFrame({name: raw[col].map(truth) for name, col in zip(EFFECTS, columns)})
     expected.insert(0, 'Shock', labelled.loc[raw.index, shock].astype(object))
@@ -84,6 +95,8 @@ def test_split_answers_preserve_independent_missingness(country, stock, purchase
     frame = pd.DataFrame({'vague': [2], 'AffectedFoodStock': [True],
                           'StockVague2': [stock], 'AffectedConsumption': [purchases],
                           'PurchasesVague2': ['unknown labelled answer'], 'Cope1': [0]})
+    if country != 'Senegal':
+        frame['Experienced'] = 'Oui'  # GH #1917: the occurrence rule reads it
     out = module.shocks(frame)
     for name, value in [('AffectedFoodStock', stock), ('AffectedConsumption', purchases)]:
         actual = out[name].iloc[0]

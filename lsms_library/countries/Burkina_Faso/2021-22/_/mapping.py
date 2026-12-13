@@ -37,20 +37,106 @@ def sample(df):
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
 
 
-def inputs_food_acquired(wave):
-    """The registry `inputs` callable: raw section-7B answers at (t, i, j).
+# ---------------------------------------------------------------------------
+# food_acquired: both components of the round (GH #1276, R34 2026-12-11)
+# ---------------------------------------------------------------------------
+#
+# 2021-22 is one round in two WB catalog entries with the same section 7B: the panel
+# (6224, Data/Panel/) and the cross-section (6277, Data/Cross_Section/, households
+# 'CS_'-prefixed by burkina_faso.cs_i, the #1244 namespace).  data_info.yml lists
+# both files.  Three shared ehcvm functions assume ONE file: the hook
+# (food_acquired_with_unit_weights) joins the unit-weight table to the wide frame by
+# POSITION against NSU_TABLES['Burkina_Faso']['sources']['2021-22'], the panel s07b,
+# and refuses any other frame; inputs_last_purchase and inputs_unit_weight unpack a
+# one-file `file:`.  ehcvm.py serves eight countries and is not edited for one, so:
+#
+# * the panel rows go through the shared hook, unchanged;
+# * the cross-section rows go through _with_unit_weights_from, the same steps with
+#   the cross-section's own s07b as the positional source, the same national table
+#   (Panel/ehcvm_nsu_bfa2021.dta: the cross-section's copy is the same 20,493 rows)
+#   and the same two keys;
+# * every build runs _with_unit_weights_from on the panel rows too and refuses to
+#   serve unless it reproduces the shared hook exactly (_check_mirror), so the two
+#   components cannot drift onto different rules without the build failing;
+# * the two inputs callables read each file with its own per-file override.
 
-    A wave-level wrapper rather than a `functools.partial` in the country
-    module, so that binding the country name does not put this code in
-    Burkina_Faso/_/burkina_faso.py -- which is in EVERY Burkina_Faso table's cache
-    fingerprint.
-    """
-    return _inputs_last_purchase('Burkina_Faso', wave)
+_FOOD_WAVE = '2021-22'
+#: burkina_faso.CROSS_SECTION_PREFIX (GH #1244); a test pins the two equal.
+_CS_PREFIX = 'CS_'
+CROSS_SECTION_S07B = 'Cross_Section/s07b_me_bfa2021.dta'
+
+from lsms_library import ehcvm as _ehcvm  # noqa: E402
+from lsms_library.derivations import union_keys as _union_keys  # noqa: E402
 
 
-def inputs_food_acquired_unit_weight(wave):
-    """The registry `inputs` callable of the unit-weight derivation (GH #1452)."""
-    return _inputs_unit_weight('Burkina_Faso', wave)
+def _cross_section_rows(frame):
+    """True on a row whose household is a cross-section one (`CS_` prefix)."""
+    i = pd.Series(frame.index.get_level_values('i'), dtype='string')
+    return i.str.startswith(_CS_PREFIX).fillna(False).to_numpy(dtype=bool)
+
+
+def _food_data_dir():
+    from lsms_library.paths import countries_root
+    return countries_root() / 'Burkina_Faso' / _FOOD_WAVE / 'Data'
+
+
+def _national_weights():
+    spec = _ehcvm.NSU_TABLES['Burkina_Faso']
+    tab = tools.get_dataframe(_food_data_dir() / spec['table'], convert_categoricals=False)
+    return _ehcvm.nsu_unit_weights(tab, product=spec['product'], unit=spec['unit'],
+                                   size=spec['size'], weight=spec['weight'], year=spec['year'])
+
+
+def _unit_weight_factor(frame, source, report=True):
+    """ehcvm._nsu_factor, with ``source`` (a file under Data/) as the positional source."""
+    raw = tools.get_dataframe(_food_data_dir() / source, convert_categoricals=False)
+    for mine, theirs in (('Quantity', 's07bq03a'), ('LastPurchaseValue', 's07bq08')):
+        a = pd.to_numeric(frame[mine], errors='coerce').to_numpy(dtype=float)
+        b = pd.to_numeric(raw[theirs], errors='coerce').to_numpy(dtype=float)
+        if not np.array_equal(a, b, equal_nan=True):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {_FOOD_WAVE}: the wide food_acquired rows are not {source} '
+                f'row for row ({mine} != {theirs}), so its codes cannot be read by position')
+    labels = _ehcvm._served_labels('Burkina_Faso', frame.index.get_level_values('u'))
+    factor = _ehcvm.derive_nsu_kg_factor(raw['s07bq01'], raw['s07bq03b'], raw['s07bq03c'],
+                                         labels, _national_weights())
+    if report:
+        _ehcvm._report_overruled_labels('Burkina_Faso', f'{_FOOD_WAVE} ({source})', labels, factor)
+    return factor
+
+
+def _with_unit_weights_from(frame, source, report=True):
+    """ehcvm.food_acquired_with_unit_weights, with ``source`` as the positional source."""
+    factor = _unit_weight_factor(frame, source, report=report)
+    out = _ehcvm.food_acquired_ehcvm(frame.assign(kg_factor=factor), FOOD_ACQUIRED_DERIVATION)
+    kg = pd.to_numeric(out['Quantity_kg'], errors='coerce').to_numpy(dtype=float)
+    kg = np.where(out.index.duplicated(keep=False), np.nan, kg)
+    out['Quantity_kg'] = kg
+    weight_key = _ehcvm.nsu_derivation_key('Burkina_Faso')
+    current = out[_ehcvm.DERIVATION_COLUMN].astype(object)
+    joined = {v: _union_keys([v, weight_key]) for v in current.dropna().unique()}
+    stamped = current.map(joined).where(current.notna(), weight_key)
+    out[_ehcvm.DERIVATION_COLUMN] = pd.Series(
+        np.where(np.isfinite(kg), stamped.to_numpy(dtype=object), current.to_numpy(dtype=object)),
+        index=out.index, dtype='string')
+    return out
+
+
+def _check_mirror(panel, served):
+    """Refuse to serve unless _with_unit_weights_from reproduces the shared hook on the
+    panel rows: the cross-section is served by the former, the panel by the latter."""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        mirror = _with_unit_weights_from(
+            panel, _ehcvm.NSU_TABLES['Burkina_Faso']['sources'][_FOOD_WAVE], report=False)
+    try:
+        pd.testing.assert_frame_equal(mirror, served, check_exact=True)
+    except AssertionError as e:
+        raise _ehcvm.UnitWeightJoinError(
+            f'Burkina_Faso {_FOOD_WAVE}: the cross-section copy of the unit-weight hook no '
+            f'longer reproduces lsms_library.ehcvm.food_acquired_with_unit_weights on the '
+            f'panel rows; update 2021-22/_/mapping.py to match ({e})') from None
 
 
 def food_acquired(df):
@@ -64,11 +150,110 @@ def food_acquired(df):
     shape and the country-level concat aligns.  That is exactly what
     ``build_transforms.add_visit_level`` is for.
 
-    No number changes here: one constant level is appended, nothing is summed,
-    reduced or dropped.
+    The panel rows go through the shared hook and the cross-section rows through
+    its copy (see above); the two sets of households are disjoint.  No number
+    changes here: one constant level is appended, nothing is summed, reduced or
+    dropped.
     """
-    return add_visit_level(_food_acquired_with_unit_weights(
-        df, FOOD_ACQUIRED_DERIVATION, wave='2021-22'), visit=1)
+    cross = _cross_section_rows(df)
+    cross_section, df = df[cross], df[~cross]
+    out = _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
+    _check_mirror(df, out)
+    if len(cross_section):
+        out = pd.concat([out, _with_unit_weights_from(cross_section, CROSS_SECTION_S07B)])
+    return add_visit_level(out, visit=1)
+
+
+def _component_reads(wave_obj, spec):
+    """``[(file, frame)]``: each ``food_acquired`` source file read with its own
+    per-file override, as ``Wave.grab_data`` reads it."""
+    mapping = wave_obj.column_mapping('food_acquired', spec)
+    mapping.pop('df_edit', None)
+    mapping.pop('datetime_specs', None)
+    return [(fn, tools.df_data_grabber(str(wave_obj.file_path / 'Data' / fn),
+                                       cols['idxvars'], **cols['myvars']))
+            for fn, cols in mapping.items()]
+
+
+def _last_purchase_answers(wave):
+    """``[(file, frame)]``: ehcvm.inputs_last_purchase, one frame per source file."""
+    from lsms_library.country import Country
+    wave_obj = Country('Burkina_Faso')[wave]
+    spec = dict(wave_obj.resources['food_acquired'])
+    spec['idxvars'] = {k: v for k, v in spec['idxvars'].items() if k in ('i', 'j')}
+    spec['myvars'] = {name: name for name in _ehcvm.RAW_VARIABLES}
+    out = []
+    for fn, frame in _component_reads(wave_obj, spec):
+        frame = frame.reset_index()
+        frame['t'] = wave
+        frame = frame.set_index(['t', 'i', 'j'])[_ehcvm.RAW_VARIABLES]
+        out.append((fn, _ehcvm._normalise_index_as_served(frame, wave_obj)))
+    return out
+
+
+def _extracted_units(wave, fn, quantity):
+    """ehcvm._extracted_units for one source file."""
+    from lsms_library.country import Country
+    wave_obj = Country('Burkina_Faso')[wave]
+    spec = dict(wave_obj.resources['food_acquired'])
+    spec['idxvars'] = {k: v for k, v in spec['idxvars'].items() if k == 'u'}
+    spec['myvars'] = {'s07bq03a': 's07bq03a'}
+    frame = dict(_component_reads(wave_obj, spec))[fn]
+    read = pd.to_numeric(frame['s07bq03a'], errors='coerce').to_numpy(dtype=float)
+    if not np.array_equal(read, quantity, equal_nan=True):
+        raise _ehcvm.UnitWeightJoinError(
+            f'Burkina_Faso {wave}: the extraction of u is not {fn} row for row')
+    return np.asarray(_ehcvm._normalise_index_as_served(frame, wave_obj)
+                      .index.get_level_values('u'), dtype=object)
+
+
+def inputs_food_acquired(wave):
+    """The registry `inputs` callable: raw section-7B answers at (t, i, j).
+
+    A wave-level wrapper rather than a `functools.partial` in the country
+    module, so that binding the country name does not put this code in
+    Burkina_Faso/_/burkina_faso.py -- which is in EVERY Burkina_Faso table's cache
+    fingerprint.  2018-19 is ehcvm.inputs_last_purchase; 2021-22 is the same read
+    over both source files (GH #1276).
+    """
+    if wave != _FOOD_WAVE:
+        return _inputs_last_purchase('Burkina_Faso', wave)
+    return pd.concat([frame for _, frame in _last_purchase_answers(wave)])
+
+
+def inputs_food_acquired_unit_weight(wave):
+    """The registry `inputs` callable of the unit-weight derivation (GH #1452).
+
+    2018-19 is ehcvm.inputs_unit_weight; 2021-22 is the same frame built from each
+    source file against that file, then stacked (GH #1276).
+    """
+    if wave != _FOOD_WAVE:
+        return _inputs_unit_weight('Burkina_Faso', wave)
+    weights = _national_weights()
+    parts = []
+    for fn, answers in _last_purchase_answers(wave):
+        out = answers[[c for c in _ehcvm.NSU_RAW_VARIABLES if c != 's07bq01']].copy()
+        raw = tools.get_dataframe(_food_data_dir() / fn, convert_categoricals=False)
+        if len(raw) != len(out):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {wave}: {len(out)} input rows, {len(raw)} in {fn}')
+        raw_q = pd.to_numeric(raw['s07bq03a'], errors='coerce').to_numpy(dtype=float)
+        if not np.array_equal(pd.to_numeric(out['s07bq03a'], errors='coerce').to_numpy(dtype=float),
+                              raw_q, equal_nan=True):
+            raise _ehcvm.UnitWeightJoinError(
+                f'Burkina_Faso {wave}: the input frame is not {fn} row for row')
+        labels = _ehcvm._served_labels('Burkina_Faso', _extracted_units(wave, fn, raw_q))
+        out.insert(0, 's07bq01', raw['s07bq01'].to_numpy())
+        out['unit_code'] = raw['s07bq03b'].to_numpy()
+        out['size_code'] = raw['s07bq03c'].to_numpy()
+        out['nsu_kg_per_unit'] = _ehcvm.derive_nsu_kg_factor(
+            raw['s07bq01'], raw['s07bq03b'], raw['s07bq03c'], labels.to_numpy(), weights)
+        out['stated_kg'] = labels.map(_ehcvm._stated_kg).to_numpy(dtype=float)
+        found = out['nsu_kg_per_unit'].notna().to_numpy()
+        # The table's own wave: every weight is joined on the code.
+        out['nsu_join'] = pd.Series(np.where(found, 'code', None), index=out.index, dtype='string')
+        parts.append(out)
+    return pd.concat(parts)
 
 # ---------------------------------------------------------------------------
 # cluster_features: a panel grappe's 2018-19 fix (GH #1057)
@@ -147,7 +332,7 @@ def inputs_cluster_features(wave='2021-22'):
     from lsms_library.paths import countries_root
     root = countries_root() / 'Burkina_Faso'
     gps = tools.get_dataframe(root / '2018-19' / 'Data' / 'grappe_gps_bfa2018.dta')
-    cover = tools.get_dataframe(root / wave / 'Data' / 's00_me_bfa2021.dta')
+    cover = tools.get_dataframe(root / wave / 'Data' / 'Panel' / 's00_me_bfa2021.dta')
     out = gps[['grappe', *_GPS_COLUMNS.values()]].merge(
         cover[['grappe', 'grappe_EHCVM1']].drop_duplicates(), on='grappe')
     v = out['grappe'].map(tools.format_id)
@@ -239,20 +424,73 @@ def Age(value):
     return result
 
 
+#: s01q00aa (is [NAME] still a member of the household?), as the held panel file decodes
+#: it (OUI / NON).  The cross-section carries the column, blank on all 47,090 rows.
+_STILL_MEMBER = {'oui': True, 'non': False}
+
+
+def departed_members(still_member, reason, months):
+    '''GH #1565 (ruling @ligon 2026-12-01, the Guinea-Bissau form): the leavers the panel
+    s01 lists are served, flagged.  Returns ``(Departed, DepartureReason)``.
+
+    ``Departed`` is True where s01q00aa says NON and False on every other row, including
+    the rows the question was not put to (new panel members, the whole cross-section).
+    ``DepartureReason`` is s01q00b's own value label, filled only on a departed row.  Two
+    refusals keep the rule what it was measured to be (held panel s01, 2026-12-02: 4,161
+    NON, the same 4,161 rows carry a reason and every other payload column blank):
+
+    * a reason on a row that has not left (the reason belongs to a leaver only);
+    * a ``MonthsSpent`` answer on a leaver.  The ruling serves a leaver's MonthsSpent as
+      NA so household_characteristics and household size do not change; none is
+      recorded, so nothing is withheld here.  Were one recorded, withholding it would be
+      a construction needing its own registry key, as Guinea-Bissau's
+      ``departed-monthsspent-withheld``.'''
+    still = pd.Series(still_member).astype('string').str.strip().str.lower()
+    unknown = sorted(set(still.dropna()) - set(_STILL_MEMBER))
+    if unknown:
+        raise ValueError(f'Burkina_Faso 2021-22 s01q00aa: unknown answers {unknown}')
+    gone = ~still.map(_STILL_MEMBER).fillna(True).astype(bool).to_numpy()
+    # Positional throughout: the three inputs are columns of one frame, row for row.
+    reason = pd.Series(np.asarray(reason, dtype=object), index=still.index,
+                       dtype='string').str.strip()
+    stray = int((reason.notna().to_numpy() & ~gone).sum())
+    if stray:
+        raise ValueError(f'Burkina_Faso 2021-22 s01q00b: a departure reason on {stray} '
+                         'row(s) that s01q00aa does not record as having left')
+    answered = int((pd.notna(np.asarray(months, dtype=object)) & gone).sum())
+    if answered:
+        raise ValueError(f'Burkina_Faso 2021-22: {answered} leaver(s) carry an s01q12 '
+                         'answer; withholding it needs a registered derivation key')
+    return pd.Series(gone, index=still.index, dtype='boolean'), reason.where(gone)
+
+
 def household_roster(df):
     '''
-    Recover Age from date-of-birth components when s01q04a is null.
+    Recover Age from date-of-birth components when s01q04a is null, and flag the
+    leavers (``departed_members``, GH #1565).
 
     Age list in data_info.yml: [s01q04a, s01q03a(day), s01q03b(month), s01q03c(year)].
     s01q03b uses French month names (Janvier…Décembre) after categorical conversion;
     the Age() function above maps them to integers.  'Ne sait pas' maps to None, so
     age_handler falls back to year-only computation.
     Negative results (birth year recorded after interview) are nulled out.
+
+    A leaver's row is blank but for the flag and the reason; without them the framework's
+    all-null finalizer deleted it (country.py, _finalize_result).
     '''
+    df = df.copy()
+    departed, reason = departed_members(df['StillMember'], df['DepartureReason'],
+                                        df['MonthsSpent'])
+    df['Departed'], df['DepartureReason'] = departed.array, reason.array
+    df = df.drop(columns=['StillMember'])
+
     def _age_from_row(x):
         age_raw = x["Age"][0]
         # Pass None for missing/negative direct-age so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
                                    interview_date=x["interview_date"], interview_year=2021)
         # Null out any negative result (e.g. DOB slightly after interview date)
@@ -263,7 +501,23 @@ def household_roster(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/burkina_faso_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -289,7 +543,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df = df.drop(columns=cope_cols)
-    return df
+    return _experienced_shocks(df)
 
 
 # --- crop_production (GH #1436 second residual, #824, #1437) -------------------------
@@ -328,9 +582,64 @@ KEY_HH_CROP_SALE = 'Burkina_Faso::crop_production::hh-crop-sale-single-row'
 KEY_HARVEST_TO_DATE = 'Burkina_Faso::crop_production::harvest-to-date'
 KEY_HARVEST_DISPOSITIONS = 'Burkina_Faso::crop_production::harvest-from-dispositions'
 KEY_CROP_FROM_TEXT = 'Burkina_Faso::crop_production::crop-code-from-roster-text'
+KEY_SURVEY_KG = 'Burkina_Faso::crop_production::survey-kg-estimate'
+KEY_SOLD_KG = 'Burkina_Faso::crop_production::sold-kg-estimate'
 _CROP_WAVE = '2021-22'
 FARM_LEVEL = 'Farm-level'
 CROP_OBS_NA = 'unresolved_observation'
+
+#: THE SURVEY'S KILOGRAMS (GH #1722, ruling @ligon 2026-12-01, "serve both kilogram
+#: fields").  s16cq16c, "16C.16c. Estimation Quantite totale UML en kg", is the line's
+#: harvest in kg, and s16dq05c, "16D.05c. Estimation Quantite totale UML en kg du produit
+#: vendu", the sale's, both TOTALS (Mali's and Niger's rule, GH #1436 / #1560).  The held
+#: release (6224 v01 by content) labels neither value and the 6224 DDI declares no
+#: category or range for either.  s16cq16c holds no code; s16dq05c holds the module's
+#: code (S16D_CODES) on 4 sales.  Counts: Burkina_Faso/_/CONTENTS.org, 2026-12-01.
+#:
+#: THE s16d CODE (ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d"; the
+#: treatment of Niger's ruled 9999, 2026-11-12 "Sold-kg details" (b)).  s16d writes 9999,
+#: unlabelled and undeclared in the DDI, for an amount it does not know: on s16dq02a
+#: (consumed, 17 records), s16dq03a (given, 2), s16dq05a (sold, 3), s16dq05c (sold kg, 4)
+#: and s16dq18 (the expected unit price, 16, which no builder reads); s16dq13a, s16dq17a,
+#: s16dq06 and s16dq10 hold none.  An s16d QUANTITY (S16D_QUANTITIES: the 6224 DDI's
+#: continuous two-decimal "quantite" answers and the kg) is read through _s16d_quantity,
+#: NA on the code.  One value to remove to reverse it.
+S16D_CODES = (9999,)
+S16D_QUANTITIES = ('s16dq02a', 's16dq03a', 's16dq05a', 's16dq05c', 's16dq13a', 's16dq17a')
+
+
+def _s16d_quantity(values):
+    """An s16d quantity as float64, NA on the module's code (S16D_CODES)."""
+    q = pd.to_numeric(values, errors='coerce').astype('float64')
+    return q.mask(q.isin(S16D_CODES))
+
+
+def _s16d_coded(records_codes, fields):
+    """True on an s16d record any of whose ``fields`` holds the module's code."""
+    return pd.concat([pd.to_numeric(records_codes[v], errors='coerce').isin(S16D_CODES)
+                      for v in fields], axis=1).any(axis=1)
+
+
+def derive_survey_kg_estimate(kilograms, quantity):
+    """2021-22 s16cq16c -> ``Quantity_kg``: THE IDENTITY, bar a 0 beside a positive
+    s16cq16a, which is no answer rather than a harvest of nothing and is NA (8 rows).
+    Registered as Burkina_Faso::crop_production::survey-kg-estimate.  Returns float64."""
+    kg = pd.to_numeric(kilograms, errors='coerce').astype('float64')
+    return kg.mask(kg.eq(0) & pd.to_numeric(quantity, errors='coerce').gt(0))
+
+
+def derive_sold_kg_estimate(kilograms, quantity_sold, value_sold):
+    """2021-22 s16dq05c -> ``Quantity_sold_kg``: the sale's kilograms, a TOTAL, as
+    recorded, never divided into a factor.  NA on the module's code (S16D_CODES, 4 sales)
+    and on a 0 on a SALE, a record with a positive sold quantity (s16dq05a, read through
+    the same code mask) or a positive value (s16dq06): a sale of nothing is no answer (11
+    sales, every one with a positive value; 9 beside a positive sold quantity and 2 beside
+    a coded one).  Registered as Burkina_Faso::crop_production::sold-kg-estimate.
+    Returns float64."""
+    kg = _s16d_quantity(kilograms)
+    sale = (_s16d_quantity(quantity_sold).gt(0)
+            | pd.to_numeric(value_sold, errors='coerce').gt(0))
+    return kg.mask(kg.eq(0) & sale)
 
 #: Codes labelled from the file's own roster text (s16cq03b, "Roster list question", the
 #: enumerator's name for the line), measured 2026-11-13 on s16c_me_bfa2021.dta: 55 names
@@ -547,7 +856,7 @@ def _country_dir():
 
 def _raw_crop_file(name):
     from lsms_library.paths import countries_root
-    path = countries_root() / 'Burkina_Faso' / _CROP_WAVE / 'Data' / name
+    path = countries_root() / 'Burkina_Faso' / _CROP_WAVE / 'Data' / 'Panel' / name
     return (tools.get_dataframe(str(path), convert_categoricals=True),
             tools.get_dataframe(str(path), convert_categoricals=False))
 
@@ -564,13 +873,21 @@ def _crop_tables(c_lab, c_num, d_lab, d_num):
 
 
 def _dispositions(records, records_codes, unit_table):
-    """s16d, one row per (i, crop CODE), with its four dispositions on the served units."""
+    """s16d, one row per (i, crop CODE), with its four dispositions on the served units.
+
+    A record with a disposition quantity coded 9999 (18 crop records) is left out: one of
+    its parts is unknown, so no sum of the others is its harvest (ruling 2026-12-01 on
+    GH #1722, "Mask 9999 throughout s16d").  Masking the code and summing the rest would
+    serve 14 new totals that each omit a disposition the household reported.  A code in
+    the sold kilograms alone (s16dq05c) leaves the sum known and the record in."""
     from lsms_library.ehcvm import DISPOSITIONS
+    keep = ~_s16d_coded(records_codes, [f'{var}a' for var in DISPOSITIONS]).to_numpy()
+    records_codes = records_codes[keep]
     out = pd.DataFrame({
         'i': _crop_household_ids(records_codes).to_numpy(),
         'crop': pd.to_numeric(records_codes['s16dq01']).astype('int64').astype('string').to_numpy()})
     for var in DISPOSITIONS:
-        out[f'{var}a'] = pd.to_numeric(records_codes[f'{var}a'], errors='coerce').to_numpy()
+        out[f'{var}a'] = _s16d_quantity(records_codes[f'{var}a']).to_numpy()
         out[f'{var}b'] = _served_units(records_codes[f'{var}b'], unit_table).to_numpy()
     return out
 
@@ -606,12 +923,12 @@ def inputs_hh_crop_sale(wave):
         raise ValueError(f'{KEY_HH_CROP_SALE} covers {_CROP_WAVE} only, not {wave!r}')
     from lsms_library.ehcvm import is_crop_sale
     harvest, _, records, _, _ = _raw_crop_frames()
-    sold = records[is_crop_sale(records['s16dq05a'], records['s16dq06']).to_numpy()]
+    sold = records[is_crop_sale(_s16d_quantity(records['s16dq05a']), records['s16dq06']).to_numpy()]
     lines = harvest.groupby(['i', 'crop_code']).size()
     single = lines[lines == 1].index
     harvest = harvest[harvest.set_index(['i', 'crop_code']).index.isin(single)]
     out = sold[['t', 'i', 'crop', 'crop_code', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
-                's16dq05d', 's16dq06']].merge(
+                's16dq05c', 's16dq05d', 's16dq06']].merge(
                     harvest[['i', 'crop_code', 'plot_id', 's16cq02', 's16cq03']],
                     on=['i', 'crop_code'], how='inner', validate='one_to_one')
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
@@ -626,8 +943,41 @@ def inputs_harvest_to_date(wave):
     keep = (harvest['s16cq11'].astype('string').str.strip().eq('Non').fillna(False)
             & pd.to_numeric(harvest['s16cq16a'], errors='coerce').notna())
     return harvest.loc[keep.to_numpy(), ['t', 'i', 'plot_id', 'crop', 's16cq02', 's16cq03',
-                                         's16cq11', 's16cq12', 's16cq16a', 's16cq16b']].set_index(
-                                             ['t', 'i', 'plot_id', 'crop'])
+                                         's16cq11', 's16cq12', 's16cq16a', 's16cq16b',
+                                         's16cq16c']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def inputs_survey_kg_estimate(wave):
+    """Registry `inputs`: the s16c lines whose s16cq16c is served, with the quantity, unit,
+    state and finished answer beside the kilograms, as recorded, at (t, i, plot_id, crop),
+    the served line's grain."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_SURVEY_KG} covers {_CROP_WAVE} only, not {wave!r}')
+    harvest = _raw_crop_frames()[0]
+    keep = derive_survey_kg_estimate(harvest['s16cq16c'], harvest['s16cq16a']).notna()
+    return harvest.loc[keep.to_numpy(), ['t', 'i', 'plot_id', 'crop', 's16cq02', 's16cq03',
+                                         's16cq11', 's16cq16a', 's16cq16b', 's16cq16c',
+                                         's16cq16d']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def inputs_sold_kg_estimate(wave):
+    """Registry `inputs`: the s16d sales whose s16dq05c is served, as recorded, at
+    (t, i, plot_id, crop): the crop's single s16c line, or 'Farm-level' for a crop on two
+    or more lines, as the sale is placed."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_SOLD_KG} covers {_CROP_WAVE} only, not {wave!r}')
+    from lsms_library.ehcvm import is_crop_sale
+    harvest, _, records, _, _ = _raw_crop_frames()
+    keep = (is_crop_sale(_s16d_quantity(records['s16dq05a']), records['s16dq06'])
+            & derive_sold_kg_estimate(records['s16dq05c'], records['s16dq05a'],
+                                      records['s16dq06']).notna())
+    out = records[keep.to_numpy()].copy()
+    lines = harvest.groupby(['i', 'crop_code'])['plot_id'].agg(['size', 'first'])
+    placed = lines.reindex(pd.MultiIndex.from_arrays([out['i'], out['crop_code']]))
+    out['plot_id'] = np.where(placed['size'].to_numpy() == 1, placed['first'].to_numpy(),
+                              FARM_LEVEL)
+    return out[['t', 'i', 'plot_id', 'crop', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
+                's16dq05c', 's16dq06']].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
 def inputs_harvest_from_dispositions(wave):

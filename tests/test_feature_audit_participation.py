@@ -4,7 +4,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from bench.feature_audit.scan import CANONICAL_FEATURES, _assembly_invariants
+from bench.feature_audit.scan import (
+    CANONICAL_FEATURES, _CountryRows, _assembly_invariants, _country_rows,
+)
 
 
 def _assembled(counts):
@@ -15,7 +17,8 @@ def _assembled(counts):
 
 
 def _checks(result, rows, kwargs=None, check_rows=True):
-    return _assembly_invariants('1b-assembly', 'shocks', result, rows,
+    counts = {name: _CountryRows(n, n) for name, n in rows.items()}
+    return _assembly_invariants('1b-assembly', 'shocks', result, counts,
                                 kwargs or {}, check_rows=check_rows)
 
 
@@ -40,17 +43,32 @@ def test_country_exclusion_and_retained_collapse_are_counted_separately():
     missing = next(f for f in findings if f.check == 'country_exclusion')
     collapse = next(f for f in findings if f.check == 'row_conservation')
     assert missing.country == 'B' and missing.metrics['dropped'] == 7
-    assert collapse.metrics == {'assembled': 1, 'sum_parts': 2, 'dropped': 1}
+    assert collapse.country == 'A'
+    assert collapse.metrics == {
+        'assembled': 1, 'canonical_keys': 2, 'country_rows': 2, 'dropped': 1,
+    }
 
 
-def test_retained_additive_collapse_remains_a_warning_for_triage():
-    out = _assembled({'A': 1, 'B': 7})
-    out.iloc[0, 0] = 2.0  # two source rows summed into one retained row
-    findings = _checks(out, {'A': 2, 'B': 7})
-    assert not any(f.check == 'country_exclusion' for f in findings)
-    collapse = next(f for f in findings if f.check == 'row_conservation')
-    assert collapse.status == 'warn' and collapse.metrics['dropped'] == 1
-    assert 'triage losslessness' in collapse.detail
+def test_additive_collapse_conserves_keys_including_a_null_key():
+    source = pd.DataFrame(
+        {"Quantity": [1.0, 2.0, 4.0]},
+        index=pd.MultiIndex.from_tuples(
+            [("2020", "v", "h", "j", "kg", "own", 1),
+             ("2020", "v", "h", "j", "kg", "own", 2),
+             ("2020", "v", None, "j", "kg", "own", 1)],
+            names=["t", "v", "i", "j", "u", "s", "visit"],
+        ),
+    )
+    counts = {"A": _country_rows(source, "food_acquired")}
+    assert counts["A"] == _CountryRows(3, 2)
+    aggregated = source.groupby(level=list(source.index.names[:-1]), dropna=False).sum()
+    result = pd.concat({"A": aggregated}, names=["country"])
+    checks = _assembly_invariants("1b-assembly", "food_acquired", result, counts, {})
+    assert not any(f.check == "row_conservation" for f in checks)
+
+    checks = _assembly_invariants("1b-assembly", "food_acquired", result.iloc[:1], counts, {})
+    shortfall, = (f for f in checks if f.check == "row_conservation")
+    assert shortfall.country == "A" and shortfall.metrics["dropped"] == 1
 
 
 def test_an_empty_assembly_names_all_positive_built_countries():

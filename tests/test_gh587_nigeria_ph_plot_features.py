@@ -2,6 +2,8 @@
 
 No native/parser/table API is called. Script getter leaves return invented
 frames; the real sanctioned writer and existing country concatenator are used.
+W1-W3 keep every PH record; W4 keeps only its fresh GPS measurements (issue
+1899), never the previous-visit preloads.
 """
 import ast
 from copy import deepcopy
@@ -31,6 +33,11 @@ TIMES = ('2011Q1', '2013Q1', '2016Q1')
 OLD_PP_SHA = ('1d0795acfa0bbd4341c410e96d5af4c7c68bdc194d9764481befc3aeb62889c3',
               '157f5759465a232fe79faa5da96ad3fc5e29ae2425c2ba8f587e3ca8c6e0f0ab',
               '4998beaf33e5de759395ed608ff37bdb7530e4d1d12230101fdc7767451c8b94')
+W4 = '2018-19'
+W4_MD5 = '403cdaf7873753d9ddcda41629c85778'
+# Issue 1899 rewrote only the W4 docstring; the PP statements after it are
+# the base's (4412dbc44) byte for byte.
+OLD_W4_PP_BODY_SHA = 'dd8b283eb00d3251815da2291defe800193f7e908b37c120ad434e92da08f878'
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +70,37 @@ def invented(folder):
     return raw
 
 
+# W4 A1 shape: (hhid, plotid, sa1q1aa listed at PP, sa1q1a measured before,
+# prefilled_gps_area, sa1q1d flagged, sa1q4 access, sa1q9 measured now,
+# sa1q10 reason, sa1q11 area in square metres).
+W4_ROWS = [
+    (201, 1, 1, 2, np.nan, 2, 1., 1., np.nan, 2500.),    # fresh, no prior area: kept
+    (201, 2, 1, 1, 900., 1, 1., 1., np.nan, 1200.),      # remeasured: kept, never 900
+    (202, 1, 1, 1, 700., 1, 1., 2., 1., np.nan),         # failed remeasurement
+    (202, 2, 1, 1, 5000., 2, 1., np.nan, np.nan, np.nan),  # previous-visit preload only
+    (203, 1, 2, 2, np.nan, 2, 2., np.nan, np.nan, np.nan),  # no area at all
+    (203, 2, 1, 2, np.nan, 1, 1., 1., np.nan, 0.),       # success, zero area
+    (204, 1, 1, 2, np.nan, 2, 1., 1., np.nan, 2e7),      # fresh, above the 1,000 ha cap: kept
+    (204, 2, 1, 2, np.nan, 2, 1., 1., np.nan, np.nan),   # success, no area
+    (205, 1, 1, 1, 333., 1, 1., 2., 4., 333.),           # failure carrying an area
+]
+W4_KEPT = [0, 1, 6]
+
+
+def invented_w4():
+    cols = ['hhid', 'plotid', 'sa1q1aa', 'sa1q1a', 'prefilled_gps_area', 'sa1q1d',
+            'sa1q4', 'sa1q9', 'sa1q10', 'sa1q11']
+    raw = pd.DataFrame(W4_ROWS, columns=cols)
+    for col, dtype in [('hhid', 'int32'), ('plotid', 'int8'), ('sa1q1aa', 'int8'),
+                       ('sa1q1a', 'int8'), ('sa1q1d', 'int8')]:
+        raw[col] = raw[col].astype(dtype)
+    raw['sa1q3'] = 1.
+    raw['sa1q10_os'] = ''
+    raw.index = pd.Index(range(90, 0, -10), name='native_row')
+    raw.attrs = {'invented': {'source': W4, 'uninterpreted': True}}
+    return raw
+
+
 @pytest.mark.parametrize('folder,t,md5', zip(FOLDERS, TIMES, MD5))
 def test_exact_own_source_and_card_binding(folder, t, md5):
     spec = ph.ph_plot_source(folder)
@@ -78,7 +116,7 @@ def test_exact_own_source_and_card_binding(folder, t, md5):
     assert ph.ph_plot_source(folder)['unit_labels'].get(8) != 'poisoned'
 
 
-@pytest.mark.parametrize('folder', FOLDERS)
+@pytest.mark.parametrize('folder', FOLDERS + (W4,))
 def test_positive_admission_of_actual_committed_sidecar(folder):
     spec = ph.ph_plot_source(folder)
     ph.admit_ph_plot_source(folder, NIGERIA / spec['path'])
@@ -180,9 +218,73 @@ def test_invalid_keys_never_firstkeep_or_truncate(folder, failure):
     _exact(raw, before)
 
 
+def test_w4_exact_own_source_binding():
+    spec = ph.ph_plot_source(W4)
+    assert spec['t'] == nigeria.PH_QUARTER[W4] == '2019Q1' and spec['role'] == 'W4'
+    assert spec['md5'] == W4_MD5 and spec['bytes'] == 6197653
+    entry = yaml.safe_load((NIGERIA / (spec['path'] + '.dvc')).read_text(encoding='utf-8'))['outs'][0]
+    assert entry['md5'] == W4_MD5 and entry['size'] == spec['bytes']
+    assert spec['fresh'] == {'measured': 'sa1q9', 'yes': 1, 'sqm': 'sa1q11',
+                             'unit': 'square metres'}
+    assert not any('prefilled' in col for col in spec['raw_columns'])
+    assert '2023-24' not in ph._SOURCES  # W5 stays parked (issue 1900).
+
+
+def test_w4_serves_only_fresh_gps_measurements():
+    raw = invented_w4()
+    before = deepcopy(raw)
+    got = ph.ph_plot_features_for_wave(W4, raw)
+    _exact(raw, before)
+    assert got.index.tolist() == [('2019Q1', str(raw.hhid.iloc[k]), str(raw.plotid.iloc[k]))
+                                  for k in W4_KEPT]
+    assert got.Area.iloc[0] == 2500. / nigeria.SQM_PER_HECTARE
+    assert got.Area.iloc[1] == 1200. / nigeria.SQM_PER_HECTARE
+    assert pd.isna(got.Area.iloc[2])  # Existing >1000 ha policy; operand retained.
+    assert got.NativePH_W4_sa1q11.iloc[2] == 2e7
+    assert (got.AreaUnit == 'square metres').all()
+    for col in ['Tenure', 'TenureSystem', 'SoilType', 'Irrigated', 'PlotSlope',
+                'PHReportedAreaUnit', 'PHReportedAcquisition']:
+        assert got[col].isna().all()
+    # The 493/573 split is readable from the operands kept.
+    assert got.NativePH_W4_sa1q1a.tolist() == [2, 1, 2]
+    assert got.NativePH_W4_sa1q1d.tolist() == [2, 1, 2]
+    assert (got.NativePH_W4_sa1q9 == 1).all()
+
+
+def test_w4_never_serves_a_previous_visit_area():
+    raw = invented_w4()
+    got = ph.ph_plot_features_for_wave(W4, raw)
+    assert not any('prefilled' in col for col in got.columns)
+    preloads = set(raw.prefilled_gps_area.dropna())
+    served = set((got.Area.dropna() * nigeria.SQM_PER_HECTARE).round(6))
+    assert not preloads & served
+    # Moving the preload moves nothing that is served.
+    poisoned = raw.assign(prefilled_gps_area=raw.prefilled_gps_area * 1000 + 7)
+    _exact(ph.ph_plot_features_for_wave(W4, poisoned), got)
+
+
+def test_w4_validates_every_source_key_before_selecting():
+    raw = invented_w4()
+    dropped = raw.iloc[[3]].copy()  # a previous-visit-only row is not served
+    raw = pd.concat([raw, dropped])
+    with pytest.raises(ValueError, match='key'):
+        ph.ph_plot_features_for_wave(W4, raw)
+    raw = invented_w4().drop(columns=['sa1q1d'])
+    with pytest.raises(KeyError, match='operand'):
+        ph.ph_plot_features_for_wave(W4, raw)
+
+
+def test_w4_serves_no_row_when_nothing_was_measured():
+    raw = invented_w4().assign(sa1q9=np.nan, sa1q11=np.nan)
+    got = ph.ph_plot_features_for_wave(W4, raw)
+    assert got.empty and got.index.names == ['t', 'i', 'plot_id']
+    assert got.Area.dtype == pd.Float64Dtype()
+
+
 def _run_wave(folder, monkeypatch):
     script = NIGERIA / folder / '_/plot_features.py'
-    raw = invented(folder)
+    w4 = folder == W4
+    raw = invented_w4() if w4 else invented(folder)
     tree = ast.parse(script.read_text(encoding='utf-8'))
     colmap = next(n.value for n in tree.body if isinstance(n, ast.Assign)
                   and any(isinstance(t, ast.Name) and t.id == 'colmap' for t in n.targets))
@@ -221,23 +323,29 @@ def _run_wave(folder, monkeypatch):
     saved = data_root() / 'Nigeria' / folder / '_/plot_features.parquet'
     assert saved.is_file() and not (script.parent / 'plot_features.parquet').exists()
     got = pd.read_parquet(saved)
-    assert len(got) == 9 and got.index.is_unique
+    kept = W4_KEPT if w4 else range(len(raw))
+    assert len(got) == 2 + len(kept) and got.index.is_unique
     pp_t = nigeria.PP_QUARTER[folder]
     assert got.loc[pp_t].index.tolist() == [('501', '1'), ('502', '1')]
     assert got.loc[pp_t, 'Area'].tolist() == [1., 2.]
     spec = ph.ph_plot_source(folder)
-    assert got.loc[spec['t']].index.tolist() == [(str(h), str(p)) for h, p in zip(raw.hhid, raw.plotid)]
-    assert got.loc[spec['t'], f'NativePH_{spec["role"]}_sa1q12'].iloc[4] == 5
-    assert got.loc[pp_t, f'NativePH_{spec["role"]}_sa1q12'].isna().all()
+    assert got.loc[spec['t']].index.tolist() == [(str(raw.hhid.iloc[k]), str(raw.plotid.iloc[k]))
+                                                 for k in kept]
+    probe = 'sa1q11' if w4 else 'sa1q12'
+    if w4:
+        assert got.loc[spec['t'], 'NativePH_W4_sa1q11'].tolist() == [2500., 1200., 2e7]
+    else:
+        assert got.loc[spec['t'], f'NativePH_{spec["role"]}_sa1q12'].iloc[4] == 5
+    assert got.loc[pp_t, f'NativePH_{spec["role"]}_{probe}'].isna().all()
     return got
 
 
-@pytest.mark.parametrize('folder', FOLDERS)
+@pytest.mark.parametrize('folder', FOLDERS + (W4,))
 def test_actual_wave_script_writes_both_rounds_with_invented_getter_leaves(folder, monkeypatch):
     _run_wave(folder, monkeypatch)
 
 
-@pytest.mark.parametrize('folder', FOLDERS)
+@pytest.mark.parametrize('folder', FOLDERS + (W4,))
 def test_existing_empty_pp_refusal_precedes_any_ph_getter(folder, monkeypatch):
     script = NIGERIA / folder / '_/plot_features.py'
     reads = []
@@ -259,7 +367,7 @@ def test_existing_empty_pp_refusal_precedes_any_ph_getter(folder, monkeypatch):
     assert not (data_root() / 'Nigeria' / folder / '_/plot_features.parquet').exists()
 
 
-@pytest.mark.parametrize('folder', FOLDERS)
+@pytest.mark.parametrize('folder', FOLDERS + (W4,))
 def test_ph_getter_failure_never_writes_a_pp_only_partial(folder, monkeypatch):
     script = NIGERIA / folder / '_/plot_features.py'
     pp = pd.DataFrame({'Area': [1.]}, index=pd.MultiIndex.from_tuples(
@@ -296,8 +404,8 @@ def test_empty_ph_keeps_empty_identity_and_does_not_invent_rows(folder):
 
 
 def test_existing_country_compiler_reads_all_folders_once_and_keeps_new_ph(monkeypatch):
-    frames = {folder: _run_wave(folder, monkeypatch) for folder in FOLDERS}
-    for folder in ('2018-19', '2023-24'):
+    frames = {folder: _run_wave(folder, monkeypatch) for folder in FOLDERS + (W4,)}
+    for folder in ('2023-24',):
         frames[folder] = pd.DataFrame({'Area': pd.array([3.], dtype='Float64')},
             index=pd.MultiIndex.from_tuples([(nigeria.PP_QUARTER[folder], '801', '1')], names=['t', 'i', 'plot_id']))
     expected = pd.concat(list(frames.values()))
@@ -321,7 +429,9 @@ def test_existing_country_compiler_reads_all_folders_once_and_keeps_new_ph(monke
     original_writer(expected, oracle, absolute_path=True)
     _exact(got, pd.read_parquet(oracle))
     assert set(TIMES).issubset(got.index.get_level_values('t'))
-    assert not {'2019Q1', '2024Q1'}.intersection(got.index.get_level_values('t'))
+    # Issue 1899: W4 serves its fresh PH measurements; W5 stays parked (issue 1900).
+    assert (got.index.get_level_values('t') == '2019Q1').sum() == len(W4_KEPT)
+    assert '2024Q1' not in set(got.index.get_level_values('t'))
 
 
 def test_original_pp_executable_source_inverse_and_literal_ph_dependency_closure():
@@ -337,3 +447,16 @@ def test_original_pp_executable_source_inverse_and_literal_ph_dependency_closure
         assert expected in {(script.parent / p).resolve() for p in refs}
         entry = yaml.safe_load(Path(str(expected) + '.dvc').read_text(encoding='utf-8'))['outs'][0]
         assert entry['md5'] == ph.ph_plot_source(folder)['md5']
+
+
+def test_w4_pp_statements_are_unchanged_and_ph_dependency_is_literal():
+    script = NIGERIA / W4 / '_/plot_features.py'
+    text = script.read_text(encoding='utf-8')
+    start = text.index('\n# GH587: own PH A1 records;')
+    end = text.index("\nto_parquet(df, 'plot_features.parquet')", start)
+    original = text[:start] + text[end:]
+    body = original[original.index('"""', 3) + 3:]
+    assert hashlib.sha256(body.encode()).hexdigest() == OLD_W4_PP_BODY_SHA
+    refs = local_tools.scan_script_data_refs(script)
+    expected = (NIGERIA / ph.ph_plot_source(W4)['path']).resolve()
+    assert expected in {(script.parent / p).resolve() for p in refs}

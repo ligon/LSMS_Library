@@ -148,7 +148,7 @@ def test_reported_organic_use_survives_country_finalization(malawi):
     # Already-harmonized synthetic labels and a synthetic sample avoid source
     # reads while exercising the real all-null-row filter and v join.
     country._categorical_mapping_cache = {}
-    country._sample_v_cache = pd.DataFrame(
+    country.sample = lambda: pd.DataFrame(
         {'v': ['c1']}, index=pd.MultiIndex.from_tuples(
             [('1', '2010-11')], names=['i', 't']))
 
@@ -266,7 +266,7 @@ def test_reported_organic_amounts_survive_public_finalization(malawi):
     country._updated_ids_cache = {}
     country._panel_ids_attempted = True
     country._categorical_mapping_cache = {}
-    country._sample_v_cache = pd.DataFrame(
+    country.sample = lambda: pd.DataFrame(
         {'v': ['c1']}, index=pd.MultiIndex.from_tuples(
             [('1', '2010-11')], names=['i', 't']))
 
@@ -297,7 +297,7 @@ def test_organic_unlabelled_codes_survive_actual_country_unit_mapping(malawi):
     country = Country('Malawi')
     country._updated_ids_cache = {}
     country._panel_ids_attempted = True
-    country._sample_v_cache = pd.DataFrame(
+    country.sample = lambda: pd.DataFrame(
         {'v': ['c1']}, index=pd.MultiIndex.from_tuples(
             [('1', '2013-14')], names=['i', 't']))
     # Use the actual country categorical maps: its food-unit numeric aliases

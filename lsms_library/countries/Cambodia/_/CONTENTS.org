@@ -454,6 +454,23 @@ The only shock-adjacent content is per-member illness/injury in the health
 module (not a household shock-type × coping roster). `shocks` is therefore not
 implementable. Tracked in GitHub issue #352.
 
+** plot_features: no irrigation question; =Irrigated= was mis-wired (GH #1910, 2026-12-02)
+=plot_features.Irrigated= was wired to =hh_sec_8.dta= =s08q07= with a
+"irrigated? (Yes/No)" comment.  The file's own variable label is "7. Is there
+a secondary current use of this %rostertitle%?" (=s08q08= then names that
+use), so every served =Irrigated=True= row was a parcel with a secondary use
+(516 rows, coinciding with the non-null =s08q08= rows, measured cold at
+=development= 3364ad412 for GH #1906).  A scan of the variable labels of all
+33 2019-20 files (=pyreadstat= metadata; =hh_sec_2= and =hh_sec_13a= need
+=encoding='latin1'=) finds no irrigation, water-source or watering question
+anywhere -- the only "pump" hits are latrine-emptying questions in
+=hh_sec_4=.  The column is therefore removed from both =2019-20/_/data_info.yml=
+and =_/data_scheme.yml=: the survey does not ask it, at country grain.
+
+Note, in the same vein as the shocks entry above: the "Available source data"
+list calls =hh_sec_8.dta= "Non-food expenditures"; it is the *parcel roster*.
+Verify a module by its variable labels, not by that list.
+
 - Makefile :: FIXED (2026-06-08).  The generic =%.parquet= rule
   previously referenced =malawi.py= (copy-paste error from Malawi); it
   now references =cambodia.py=.  (The =food_items.org= prerequisite this
@@ -472,3 +489,10 @@ implementable. Tracked in GitHub issue #352.
   created 2026-06-08 (see "DONE food_items.org" above -- the "Known
   issues" bullet was never updated to match), and GH #783 then retired it
   into =categorical_mapping.org=.
+
+** Plot tenure and parcel acquisition (GH #1912)
+
+Section 8 Q4 of the public questionnaire records the tenure system, with separate private, state public, state private, common and Indigenous responses.
+Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and does not by itself establish ownership.
+The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
+=Tenure= is populated for explicit rented-in or free-borrowing responses.

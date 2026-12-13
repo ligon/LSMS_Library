@@ -30,6 +30,10 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library.datetime_parse import (
+    _date_script_handoff, _date_strict, _record_empty_crop_month, _require_crop_month_reports,
+    parse_datetime, wave_datetime_audit,
+)
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_harvest_block, _sale_block, assemble_crop_production,
                     attach_module_d_text, read_module_d_columns, D20_COLUMNS,
@@ -44,7 +48,23 @@ def _plotkey(df):
             + df['plotid'].apply(format_id))
 
 
-def _half(d, g, p, i_mod, q, hh_of):
+def _month_columns(frame, source, columns):
+    """Parse only the source's numeric month codes, not month names or years."""
+    for column in columns:
+        if column not in frame:
+            continue  # no authority to report an unopened column
+        values = pd.to_numeric(frame[column], errors='coerce').astype('Int64')
+        operand = f'{source}::{column}'
+        if values.empty:
+            _record_empty_crop_month(values, WAVE, operand, 'Malawi')
+        else:
+            frame[column] = parse_datetime(
+                values, calendar='gregorian', kind='month', country='Malawi',
+                table='crop_production', wave=WAVE, column=operand,
+            ).values
+
+
+def _half(d, g, p, i_mod, q, hh_of, *, seasonal_source, perennial_source):
     """Build harvest + sale pieces for one XS/Panel half.
 
     ``hh_of`` maps each raw module DataFrame's hhid column to the
@@ -58,6 +78,8 @@ def _half(d, g, p, i_mod, q, hh_of):
     # Perennial crop code lives in ag_p0c (Cross_Sectional) or crop_code
     # (Panel) -- both in the 1-18 perennial namespace.
     p_crop = 'ag_p0c' if 'ag_p0c' in p.columns else 'crop_code'
+    _month_columns(g, seasonal_source, ('ag_g05a', 'ag_g12b'))
+    _month_columns(p, perennial_source, ('ag_p06c',))
     harvest = [
         _harvest_block(g, hhid='hhid', plotkey='plotkey', cropcode='crop_code',
                        qty='ag_g13a', unit='ag_g13b', condition='ag_g13c',
@@ -92,7 +114,9 @@ p_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_p.dta', convert_categorical
 i_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_i.dta', convert_categoricals=False)
 q_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_q.dta', convert_categoricals=False)
 h, s = _half(d_xs, g_xs, p_xs, i_xs, q_xs,
-             lambda df: 'cs-17-' + df['case_id'].apply(format_id))
+             lambda df: 'cs-17-' + df['case_id'].apply(format_id),
+             seasonal_source='Cross_Sectional/ag_mod_g.dta',
+             perennial_source='Cross_Sectional/ag_mod_p.dta')
 harvest_all += h
 sale_all += s
 
@@ -103,7 +127,9 @@ p_pn = get_dataframe('../Data/Panel/ag_mod_p_16.dta', convert_categoricals=False
 i_pn = get_dataframe('../Data/Panel/ag_mod_i_16.dta', convert_categoricals=False)
 q_pn = get_dataframe('../Data/Panel/ag_mod_q_16.dta', convert_categoricals=False)
 h, s = _half(d_pn, g_pn, p_pn, i_pn, q_pn,
-             lambda df: df['y3_hhid'].apply(format_id))
+             lambda df: df['y3_hhid'].apply(format_id),
+             seasonal_source='Panel/ag_mod_g_16.dta',
+             perennial_source='Panel/ag_mod_p_16.dta')
 harvest_all += h
 sale_all += s
 
@@ -120,4 +146,9 @@ assert not df.reset_index().duplicated(_GRAIN).any(), \
     f"Non-unique (t,i,plot,crop,u,condition,production_obs) in crop_production {WAVE}"
 assert len(df) > 0, f"crop_production {WAVE} produced no rows"
 
-to_parquet(df, 'crop_production.parquet')
+reports = wave_datetime_audit('Malawi', 'crop_production', WAVE)
+if _date_strict() and not _date_script_handoff('Malawi', 'crop_production', WAVE):
+    # A paired Country reader must decide which of the physically opened
+    # reports it needs, after replay from the same descriptor as the rows.
+    _require_crop_month_reports(reports, {WAVE: WAVE}, 'Malawi')
+to_parquet(df, 'crop_production.parquet', datetime_audit=reports)

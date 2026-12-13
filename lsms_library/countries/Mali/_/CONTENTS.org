@@ -536,6 +536,13 @@ Because these labels are not =harmonize_food= Preferred Labels, they do not join
 Ethiopia and Malawi declare =Applied= =optional: true=; Mali declares plain =Applied: bool=.
 =optional= would drop it from =_required_scheme_columns= (=country.py=), switching off =_assert_built_required_columns= and Site B for it, and buys nothing: Site B warns only on a wave where the column is 100% null, both EAC-I waves serve answer rows, and the base build emitted 0 =Applied= warnings.
 
+** plot_inputs 2017-18: 86 Q7D.26 answers coded Tonne are re-unitted, withheld or kept (GH #1482, 2026-12-11)
+
+22 are served in the household's own 7B unit (=Mali::plot_inputs::tonne-code-reunited=), 48
+are served with =Quantity= NA (=Mali::plot_inputs::tonne-code-withheld=) and 16 stay Tonne.
+The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH
+#1482)" below.
+
 * cluster_features (GH #323 site 4 / GH #627)
 
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
@@ -3246,7 +3253,8 @@ in a different file.  But =eaci17_s7fp2.dta= =s7fq13b= ("Evaluation de la produc
 Etat") belongs to the =Quantity= =s7fq13a=: Epis/Panicules 5,234, Décortiqué 9,035, Non-Décortiqué 7,237,
 Egrener 12, blank 2,931, of 24,449 field lines, unique on (household, plot, crop).  The ruling names the
 EHCVM list, so =unknown_condition= there says "not read", and not "not asked", until @ligon rules on the
-fold.  Tree rows (=s11f=) carry no state in either EAC-I wave.
+fold.  Tree rows (=s11f=) carry no state in either EAC-I wave.  [2026-12-11, GH #1436, ruling R39 a: =s7fq13b=
+is now served, through a fold of EAC-I's own; see "2017-18 =s7fq13b= is served" at the end of this file.]
 
 *That list can never share the EHCVM table: codes 3 and 4 invert it.*
 
@@ -3328,6 +3336,8 @@ that blanked both would not show.
 
 The table serves 4,884 of the 8,760 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 * 2026-11-04 -- 2017-18 multi-plot sales (GH #1457)
 
 =eaci17_s7gp2= records a sale per household and crop, with no plot.  Until now a sale reached the
@@ -3372,6 +3382,8 @@ The answer distribution of vague 1's =d= sits 0.032 against 0.158 (total variati
 =e= and vague 2's =d=; vague 1's =e= sits 0.053 against 0.223 from vague 2's =f= and =e=.  No
 question about livestock was asked in vague 1, as far as this file shows; only the
 questionnaire says otherwise, and the sheet held for vague 1 does print the column.
+That sheet is cell-identical to vague 2's (lane X3, 2026-12-11, GH #1917; Burkina Faso's
+two sheets are too), so it is no evidence about what vague 1 asked.
 
 =AffectedConsumption= read =d= on the label's word, so vague 2 served livestock.  The
 hook now serves =d= in vague 1 and =e= in vague 2, and raises =ShockLayoutError= if a
@@ -3459,6 +3471,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
 
@@ -3768,6 +3783,18 @@ MD5/SHA/size/identity-exact;60textpages and15rendered pages were produced,
 all15renders personally viewed.28rotated-text notices remain; this is not
 full-document visual or as-fielded CAPI certification. No raw/API replay.
 
+** 2026-12-08 -- National Word forms distinguish the two 16C.14 menus
+
+INSTAT's [[https://microdata.instat.ml/index.php/catalog/162/download/1477][Vague 1]] and [[https://microdata.instat.ml/index.php/catalog/162/download/1478][Vague 2]] Word files identify their country-specific Excel originals and show distinct passage numbers on the 2021/22 covers.
+Both print the affirmative Q16C.11 jump to Q16C.16 and route a no-harvest answer to Q16C.14.
+Vague 1 has 8 Other at Q16C.14.
+Vague 2 has 8 flooding or heavy rain and 9 Other, confirming the regional form rather than the code-8 Other in the project-held World Bank Vague 2 PDF.
+These are print variants, not an identification of the deployed questionnaire.
+As a separate comparison, the [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=221][public Niger Designer]] enables Q16C.16a using the loss and cultivated-area answers, and applies a separate positivity check.
+Do not assume Mali used that rule.
+Request each actual revision's Q11, Q12, Q13 and Q15 route and export treatment of disabled and unanswered amounts.
+No new data access, quantity, derivation or default change.
+
 * 2026-11-09 -- GH #851: declared period conversion, collapsed EACI series retained
 
 The approved period denominator for 2014-15 is two seven-day asks, or 14
@@ -3891,7 +3918,10 @@ key with structural =Farm-level= and ONLY native q02=1. ROOT explicitly
 accepted this applied scope; No/blank/unlisted answers remain in the separate
 full raw adapter, not public applications. No amount/content gate, EAC-I
 reducer, unit conversion, parcel allocation or new nutrient fraction applies.
-The DAP catch-all stays its full native label, never pure DAP/0.18. Native
+The DAP catch-all stays its full native label, never relabelled pure DAP.
+Since GH #1696 (ruling 2026-12-01) =nitrogen_kg= gives that literal label
+DAP's 0.18 N share as a recorded assumption, named with its rows and kg N on
+=attrs['nitrogen_assumed_share']=; the served label is unchanged. Native
 input labels/codes and separate gift/purchase units remain explicit. Missing
 used units get existing Unknown; unknown public answers/key collisions refuse.
 2021 uses EHCVM21_ before the normal framework panel map. Improved stays NA
@@ -4001,6 +4031,112 @@ quantities. Any correction needs the deployed Q7D.26 entry/validation and
 editing or export rule, or an attributable producer correction for the exact
 release. No source observations or weights were reread; this is documentary
 evidence, not a new measurement, product grade or nutrient estimate.
+
+/SUPERSEDED 2026-12-11 (ruling @ligon, "A6 c"): the Tonne-coded answers are no longer all
+served as published.  The text above stands as the documentary record; what is served now is
+in "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)", next./
+
+* 2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)
+
+*RULED (@ligon, 2026-12-11, "A6 c").  This supersedes the 2026-11-28 position just above*
+("Keep Site Q report-only and the existing published quantities"): no producer rule for Q7D.26 was
+found, and the ruling acts on a within-survey reconciliation and a dose screen instead, both
+registered derivations.  It touches the 86 positive Q7D.26 answers of 2017-18 coded Tonne
+(=eaci17_s07dp2.dta=, =s7dq26{a,b,c,d}1= with unit =s7dq26{a,b,c,d}2=; card 1 Kilogramme / 2
+Tonne / 3 Sac / 4 Autre), and nothing else.  Read as recorded they were 3,127.1 t of the wave's
+3,257.9 t of kg-convertible fertilizer and 95.5% of its nitrogen.  In this order, on the
+finalised wave frame (=2017-18/_/mapping.py=, applied by =2017-18/_/plot_inputs.py= after
+=plot_inputs_finalize=):
+
+| | rows | served | key |
+|-+------+--------+-----|
+| reconciled: the household's own 7B report matches exactly | 22 (13 Sac, 9 Kg) | =u= the 7B unit, =Quantity= unchanged | =Mali::plot_inputs::tonne-code-reunited= |
+| withheld: dose read as tonnes > the wave's Kg-coded p99 | 48 (2,537 t as recorded) | =Quantity= NA, =u= Tonne | =Mali::plot_inputs::tonne-code-withheld= |
+| kept | 16 | as recorded, Tonne | none |
+
+1. *Reconcile.*  For the household and product, its positive Q7D.26 answers -- the Tonne-coded
+   ones read in the 7B unit -- must sum EXACTLY (1e-6) to its 7B.03 used quantity (=s7bq03a=,
+   "Qté totale d'intrant de ce type utilisée la saison des pluies 2017/2018") or its 7B.09 bought
+   quantity (=s7bq09a=), summed over the product's 7B types, in one unit (=s7bq03b= /
+   =s7bq09b=).  A Sac anchor needs no Kg answer, a Kg anchor no Sac answer.  The NPK slot's
+   anchor sums NPK 15/15/15 and both Complexes (Q7D.26 has no Complexe slot; "2026-11-04 --
+   the NPK slot ..." above, GH #1445); other inorganic sums PNT, KCL, Nieleni and Autres
+   engrais inorganiques.  A Tonne anchor would confirm the record, served unchanged and
+   unstamped (none here).  =derivation_inputs= returns the operands.
+2. *Withhold.*  Dose = =Quantity= x 1000 / the parcel's hectares.  The reference is the p99
+   (pandas linear) of =Quantity= / ha over the wave's positive Kilogramme-coded Q7D.26 answers
+   that have an area, pooled over the four products, COMPUTED IN THE BUILD: 594.59 kg/ha over
+   2,347 answers in this release.  Computed, not pinned, because the rule is "the p99 of the
+   same wave's Kg rows", and a pinned number would silently stop being that if the release or
+   the area changed.  The Kg sample is the released values, the EACI missing codes not masked,
+   as the ruling's 595 was measured; no positive Q7D.26 answer is a missing code (99, 999,
+   9999, 99999), so masking them moves neither the reference nor the split.  Any reference
+   from 476.2 to 617.28 kg/ha gives the same split (the largest kept dose, 476.19, is household
+   224-7's other-inorganic 1.0 t on 2.10 ha; the smallest withheld, 617.28, 323-5's DAP 1.0 t
+   on 1.62 ha).
+3. *Kept.*  The other 16 stay Tonne, among them all 8 of household 215-7 (0.3-1.4 t on 4.3-7 ha
+   GPS parcels, 43-200 kg/ha, and its own 7B.03 is in tonnes too).  Household 637-1's 12 rows
+   (1,150 t as recorded) are all withheld.
+
+*Area (one definition, the evidence report's).*  2017-18 has no =plot_features= (the EACI waves
+are deferred there), so the rule reads the parcel rosters itself: =eaci17_s07c1p2.dta= (passage
+2) GPS =s7c1q07= where positive, else the farmer's =s7c1q11a= in =s7c1q11b= (Hectare x 1, Mètre
+carré x 1e-4); where passage 2 has no area, =eaci17_s11bp1.dta= (passage 1: =s11bq07=,
+=s11bq11a/b=) the same way; the first answer per parcel, keyed (grappe, exploitation, bloc,
+parcelle).  All 86 Tonne rows have an area; 2,347 of the 2,349 positive Kg rows do.  A row with
+no area has no dose and is not withheld.
+
+*Idiosyncrasies relied on.*
+- *The 86 are not one unit.*  The evidence report (sweep =ml-tonne-evidence.md=, scripts
+  =pool/out/mlt-tools/=) found them mixed: none reads as tonnes at the controls' purchase price,
+  the 41 answers of 15 or more imply 4.1-909 t/ha, and the exact identity names Sac for 13 and
+  kg for 9.  Hence no uniform /1000.
+- *The served =u= of a reconciled row is the label this table gives Q7D.26's own card*
+  (=Sac=, =Kg=, through =mali._unit_labels=); a Sac carries no kg factor, so a re-unitted Sac
+  row leaves =nitrogen_kg=, as Q7D.26's own Sac rows do.
+- *The rule names served rows* (=t=, =i=, =plot_id=, =input=, =crop= = =(not crop-specific)=)
+  and raises (=_TonneCodeRuleError=, an =Exception=) unless each selected answer is exactly one
+  served row with its recorded quantity and =u= Tonne -- so a future collapse that merged two
+  answers fails loudly rather than re-unitting one of them.
+- *The 7B type map for the anchors is not the wave script's purchase join (=_s7b_type=)*, which
+  files the Complexes under other inorganic; the anchors follow the evidence report.  The
+  purchase annotation (=Purchased=, =Quantity_purchased=) is unchanged on every row.
+
+- *The country =Makefile= is pinned.*  Its operational text (comments excepted,
+  =country._wave_leaf_make_digest=) is fingerprinted by two reviewed gates: the =plot_features=
+  entry of "Independent Wave Leaves" in =data_scheme.yml= and =_MALI_CROP_MAKE_DIGEST= in
+  =country.py=.  Any other edit stands both down until both pins are reviewed again.  So the
+  rule's =mapping.py= is not a Make prerequisite of the 2017-18 =plot_inputs= target (a draft made
+  it one, and =test_gh1831_mali_plot_leaf_enrollment= failed): the 2017-18 wave input hash
+  already covers =mapping.py=, and a hashless wave parquet is evicted before every rebuild
+  descent (GH #479).
+- *=u= is a column of =Country('Mali').plot_inputs()= but an INDEX level of
+  =Feature('plot_inputs')=* (the canonical Index Info), so a re-unitted row changes its key
+  there; the 22 new keys collide with none.
+
+*Measured* (cold, base =9eccf3c16= against the head of this change: pool runs =ml6-vall-base-1=
+and =ml6-verify-base-1= against =ml6-verify-h5-1=, compared in =ml6-cmp-3=; the reconcile step
+alone in =ml6-vall-c1-1=, =ml6-verify-c1-1= and =ml6-cmp-2=).
+=Country('Mali').plot_inputs()= keeps its 294,636 rows and index (2017-18 alone: 128,313, equal
+to the all-wave slice); =u= changes on exactly the 22 (Tonne -> 13 Sac, 9 Kg), =Quantity= goes
+NA on exactly the 48 (2,537 t as recorded), the 16 kept rows and every other row and column are
+identical (exact, dtypes included), =Derivation= (=string=) is on 70 rows, and warm equals cold.
+=nitrogen_kg= 2017-18: 866.6 -> 42.3 t N (reconcile alone: 635.6); the four products at 1.0:
+3,257.9 -> 146.4 t (2,683.4); the other waves identical.  =fertilizer_rate= serves no Mali row
+in any wave, before or after: its default =on='parcel'= finds no land key shared by the input
+and area tables (two =PlotGrainMismatchWarning=; the pre-existing =on='parcel'= limitation),
+and 2017-18 has no =plot_features= to divide by on any route, so it cannot test this change.
+Site Q unchanged: 2 reports and the same 56 offenders, none in 2017-18, before and after.
+=Feature('plot_inputs')= with Togo and Guinea-Bissau: their rows identical, Mali's as above.
+Cache (the review's probe, =rvml6-hash-base-1= against =rvml6-hash-head-1=, which enumerates
+every table in each country's =data_scheme=, =panel_ids= included): the 24 Mali 2017-18
+wave-table hashes (=mapping.py= is in each) and so every Mali L2-country hash (24 of 559),
+nothing else: 0 of the other 2,321 wave-table hashes, 0 of 44 =build_transforms_fingerprint=,
+0 of 38 country =framework_imports_fingerprint=.  The wave-level
+=framework_imports_fingerprint= moves for Mali/2017-18 alone (1 of 148): =mapping.py= imports
+=derivations.union_keys=, =paths.countries_root=, =get_categorical_mapping= and
+=get_dataframe= at function scope, so a later edit to any of them re-warms Mali (its 2017-18
+wave tables, and through them every Mali table).
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
@@ -4484,7 +4620,9 @@ well, so fewer keyed rows carry kilograms than carry the key.
   (=s16cq11= / =s16cq12=), so their window has a size.  Whether 7F asks the same (7F.11 sits between
   "Fin de la récolte" and the harvest month, and nothing in this file says what it is) was NOT
   checked, so the 2017-18 key says "part", never how large a part.  Label =s7fq11= before reading
-  this as "the form does not ask".  The =inputs= frame for 2017-18 is
+  this as "the form does not ask".  [2026-12-11: checked.  =s7fq11= is the share left, "Pourcentage de la
+  superficie restant à récolter", answered on all 72 =Non= lines; still not read.  See the GH #1436 entry
+  of that date.]  The =inputs= frame for 2017-18 is
   therefore =s7fq10=, =s7fq13a=, =s7fq13c= and nothing else, and an un-waved
   =derivation_inputs(harvest-to-date)= now concatenates frames with different columns.
 - *The answer rides BESIDE the collapse, not through it.*  =crop_production_finalize= is shared with
@@ -4507,6 +4645,14 @@ from the file and pins no count.
 
 *Cache.*  The wave script, =mali.py= and a =data_scheme.yml= comment: one Mali re-warm, the one GH #1749
 deferred this to.  =derivations.yml= and this file are not build inputs.  The hash census was not run.
+
+* 2026-12-08 -- crop_production: 2017-18 EAC-I planting and harvest month labels (GH #1045)
+
+The own catalog 3409 [[https://microdata.worldbank.org/catalog/3409/variable/F26/V871?name=s7fq12b][seasonal harvest]] (=eaci17_s7fp2.dta:s7fq12b=) and [[https://microdata.worldbank.org/catalog/3409/variable/F46/V1383?name=s11cq14b][cultivation]] (=eaci17_s11cp1.dta:s11cq14b=) operands label codes 2, 8 and 12 as =f=, =Ao= and =d=.
+The default Stata decoder returns those labels, which the common crop finalizer does not recognize.
+The 2017-18 script translates only these exact labels on its two month-of-year operands before the existing selection and grouping.
+This is separate from the 2018-19 EHCVM roster birth-month labels, from EAC-I tree harvest durations and from EHCVM crop months, which remain structurally null.
+The codebook counts describe the source files, not the served cohort, and verification used only invented Stata records.
 
 * shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
 
@@ -4552,3 +4698,499 @@ On the held wave, 104 nonmetric tree rows lose the 373,151 kg supplied by season
 Another 71 tree rows change from =survey_median= to =metric= without a change in kilograms.
 The private pre-finalize wave comparison found identical factors and rung labels for all non-tree rows.
 The 2017-18 total falls from 32,791,070.26 kg to 32,417,919.26 kg.
+[2026-12-11, GH #1436: serving =s7fq13b= splits the =(u, condition)= cells; now 31,280,246.14 kg.  See the
+entry of that date.]
+
+* 2026-12-01 -- plot_inputs: 2018-19 s16a parcel inorganic fertilizer is served beside Farm-level (GH #1696)
+
+Ruling (@ligon, 2026-12-01, item 2): serve the 2018-19 s16a parcel fertilizer amounts as plot rows
+of the existing =plot_inputs=, on their own household x field x parcel keys, beside the s16b
+=plot_id = 'Farm-level'= rows, documented as never summed with them, and never allocate a
+household total to a parcel.  2021-22's s16a and the other EHCVM countries are later work.
+
+*What s16a asks* (the own questionnaire =mli_ehcvm1_qnr_household_excel_vague1.xls= and the
+released value labels agree): 16A.27 "Avez-vous utilisé de l'engrais inorganique/chimique sur
+cette parcelle ...?" (1 Oui / 2 Non); 16A.28 how many applications (not served); 16A.29 the
+quantity of urée (=s16aq29a1/a2=), phosphates (=b=), NPK/Formule unique (=c=) and "DAP ou
+d'autres engrais chimiques" (=d=), each "Mettre zéro si ... n'est pas utilisé", each with its own
+unit, card 1 Kilogramme / 2 Tonne / 3 Sac / 4 Autre.  That is the EAC-I shape -- a group use
+question, then a quantity per type -- so the rows follow the EAC-I convention (#1118):
+
+- one =Inorganic Fertilizer?= row per parcel with an answer, =Applied= True / False, no
+  =Quantity=, =u= =Unknown=: 7,323 rows, 3,216 True and 4,107 False;
+- one row per type whose amount is recorded, zero included, =Applied= NA, labelled with s16b's
+  public label for the same category (=Urea=, =Engrais inorganiques - Phosphates=, =NPK=,
+  =DAP et autres engrais inorganiques=): 3,213 + 3,215 + 3,215 + 3,216 = 12,859 rows, 6,588 of
+  them positive.  The catch-all stays literal.
+- =u= through the =u= table (=Kilogramme= -> =Kg=, =Tonne=, =Sac=, =Autre=; =Unknown= where an
+  amount has no unit).  The 1,173 generic =Sac= rows of the catch-all slot (4,770 =Sac= rows in
+  all) get no kg factor, so =nitrogen_kg= converts none of them, as for the EAC-I =Sac=.
+  =ehcvm_units= is the s07b food codebook and is not this card.
+- =plot_id= is plot_features' ={s16aq02}_{s16aq03}=; the 7,323 parcel keys are exactly
+  plot_features' 2018-19 keys, in 3,215 households.  =crop= is =(not crop-specific)=.
+- =Purchased=, =Quantity_purchased=, the gift carriers, =Improved=, =Input_native= and
+  =input_code_native= are NA on these rows: s16a asks no purchase, and nothing from s16b is
+  joined (the 2017-18 EAC-I script does join its household s7b purchase onto plot rows; that
+  is not copied).
+
+Built by =mali.ehcvm_parcel_inorganic_inputs= and =mali.ehcvm_plot_inputs_with_parcels=, called
+from =2018-19/_/plot_inputs.py=; =plot_inputs_finalize= is not used (EAC-I missing codes,
+summing reducer).  Three slot cells carry a unit and no amount (=a= 2, =c= 1); like the EAC-I
+content rule, a unit alone is not a row.  Every Yes parcel has at least one positive amount
+and no No parcel has any 16A.29 answer, so the use answer and the amounts agree throughout.
+
+*The two grains are never summed.*  =plot_id= alone tells them apart: in 2018-19,
+=Farm-level= is s16b (12,507 household x input rows, unchanged) and every other =plot_id= is
+s16a.  For the catch-all, 989 households report a positive amount at both grains, 262 only
+on a parcel and 2 only for the household (the s16b q03a amount).  A household total
+therefore takes one grain or the other.  The
+transforms already keep them apart: =nitrogen_kg= groups by =plot_id=, so =Farm-level= is its
+own group, and =fertilizer_rate= joins area on the plot key, which =Farm-level= never has.
+=fertilizer_rate(on='parcel')= (the default) cuts plot_features' key at its first =_= for
+Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=;
+that predates this change and is left as it was.
+
+*At this checkpoint*, the next work was manure (16A.22-24) and phytosanitary amounts (16A.30-31) in 2018-19.
+The Dec 6 entry below records that increment separately from this inorganic comparison.
+
+*What summing would do (review of GH #1696, re-measured on the cold build).*  Adding the
+=Farm-level= and parcel groups of =nitrogen_kg= over 2018-19 households raises the total from
+1,053,172 to 1,100,177 kg N, and to 1.61x the =Farm-level= figure on the 538 households with
+nitrogen at both grains (shares as at =44a92158d=, catch-all without a share).  The docstrings
+of =nitrogen_kg= and =fertilizer_rate= now say the same.
+
+*INFO, not reconciled: household =357009=.*  Its s16b catch-all row reports 2,720 in =Tonne=
+(=s16bq03b=, and the purchase in =Tonne= too), while its s16a parcel =1_2= reports 2,720 in
+=Kilogramme= in the catch-all slot (=s16aq29d1/d2=).  The s16b unit is probably miscoded
+(2,720 tonnes on one farm).  Both rows are served as recorded; the s16b row is the one 2018-19
+=QuantityImplausibleWarning= row.  Nothing is corrected, matched or reconciled across grains.
+
+* 2026-12-06 -- plot_inputs: 2018-19 s16a manure and phytosanitary records (GH #1696)
+
+The Dec 1 and Dec 2 rulings add =Manure?= (16A.22), =Manure= amounts (16A.24), =Phytosanitary products?= (16A.30), and the four own 16A.31 amount slots to the 2018-19 parcel rows.
+The two questions independently code 1 =Oui= and 2 =Non= in the v02 release.
+Each recorded answer has its own row with =Applied= True or False, no quantity, and =u= =Unknown=.
+Amounts have =Applied= NA and retain recorded zeros without implying product application.
+A blank unit on a recorded amount serves =Unknown=, and a unit alone creates no amount row.
+
+The exact v02 aggregate receipt (SHA-256 =1e5507d7a53390bbc1faecb8a79764e0bdf75cb4294412169c9c2cf0836d87b4=) reported 2,354 Q22 Yes answers, five without a manure amount, and 4,969 No.
+It reported 2,481 Q30 Yes and 4,842 No.
+There are 2,481 amounts per Q31 slot, including 6,497 recorded zeros with blank units across the four slots.
+The five Q24b units without an amount add no amount rows.
+Q23 is principal acquisition mode, not a purchase indicator.
+Its 24 unlabelled responses are not interpreted and no purchase or gift is inferred.
+
+The own Q24b card explicitly sizes three sacks at 100, 50 and 25 kg, served as =Sac (100 Kg)=, =Sac (50 Kg)= and =Sac (25 Kg)=.
+The donkey and ox carts remain distinct, with no factor for either cart, bucket, basket, other or dump truck.
+The Q31 unit fields each distinguish grams, kilograms, litres and sachets.
+Neither the generic Q29 sacks nor any s16b use/gift/purchase unit changes.
+The s16b household rows and the inorganic parcel rows keep their pre-existing values and order, with the new parcel blocks appended before the guarded two-grain write.
+=Applied= remains required for Mali.
+The literal DAP catch-all share remains 0.18, and there is no change to the pre-existing =fertilizer_rate(on='parcel')= limitation.
+
+The author's verification uses invented records and aggregate instrument counts, not a native build or native conversion comparison.
+Mali 2021-22 s16a, Burkina Faso and Niger are separate rollout steps.
+Mali 2018-19's household-refuse answer (16A.25-26) and inorganic application count (16A.28) are not projected.
+
+* 2018-19 community price keys under optional item labels (GH #1226)
+
+=SourceProductCode= keeps the recorded =s05q01= product code, not an optional label and not the household crosswalk's =Code= column.
+Under the Preferred view, =variety= is the native code when distinct s05 products share =j= and is =unknown_variety= otherwise.
+The optional =2018-19= selector can rename different Preferred items to the same coverage flag, such as =x=.
+Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
+The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
+This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.
+
+* 2026-12-06 -- plot_inputs: own 2021-22 s16a parcel blocks (GH #1696)
+
+Mali 2021-22 uses its own v01 cards for 16A.22/24, 16A.27/29 and 16A.30/31.
+The source is read with numeric codes because the answer and unit labels carry numeric prefixes and Q24a has a partial value-label card.
+In the two exact household questionnaires (catalog 6275, PDF pages 76-77), =98= on Q24a means the manure quantity is unknown.
+It contributes no amount row, even when Q24b records a unit, and does not suppress the independent =Manure?= Yes.
+Q23 is principal acquisition mode and is not served as a purchase, quantity or gift.
+Recorded zeros in Q29 and Q31 remain zeros, and no Burkina missing code is applied.
+
+Q24b distinguishes =Gros sac=, =Sac moyen= and =Petit sac= without stating a weight.
+It identifies =Camion benne= at code 9 and =Autre= at code 10.
+Neither these bags nor Q29's generic =Sac= get a kilogram factor.
+This differs from the independently sized 2018-19 Q24b bags.
+Each Q31 type uses its own unit field, even though the four unit cards use the same menu.
+
+Each s16a parcel keeps its raw =EHCVM21_= household ID and the ={s16aq02}_{s16aq03}= plot key used by =plot_features=.
+The normal framework ID walk can map only approved panel household links back to the earlier wave's household key.
+The s16b household rows still use =Farm-level= and retain their own native use, gift and purchase answers.
+They are neither summed with nor allocated to s16a parcels.
+=Applied= remains required for Mali, and the literal DAP catch-all retains the documented 0.18 modelling choice.
+The 2018-19 writer and default =fertilizer_rate(on='parcel')= route are unchanged.
+
+The held-release aggregate receipts count 6,638 complete distinct parcels and 3,286 placeholders.
+The release marginals predict 19,914 use answers and 22,881 measurable amounts, including 13,125 recorded zeros.
+These are expectations for the native replay, not measurements of this implementation.
+The source-free verification uses invented records and does not authenticate a candidate native build.
+See =.coder/ledger/1696-mali-2021-parcel-inputs.md=.
+
+
+* 2026-12-07 -- Assets preserve questionnaire items in Preferred (GH #1710)
+
+The stock =assets= declarations cover EHCVM 2018-19 and 2021-22 only.
+The older EAC-I 2014-15 and 2017-18 waves have no stock =assets= declaration.
+In both EHCVM waves the household is =(grappe, menage)= without =vague=,
+and the item ID is =s12q01=.
+The earlier note that EHCVM IDs "stay bare" does not describe the 2021-22 wave after GH #1494.
+The =EHCVM21_= namespace and the existing approved panel links are unchanged.
+
+The two wave cards each name 45 items.
+Their union has 47 source labels, including the different wording of code 25 and code 30 in the two releases.
+The 2021-22 split-system air conditioner is described as portable, and the later bicycle category also names racing bicycles.
+Neither is made synonymous with its earlier same-code label.
+Compound native items such as the living-room set and the gas-or-electric hotplate keep their stated scope.
+
+The default =assets()= uses the item-level Preferred labels.
+It does not combine reported items and retains =Quantity=, =Age=, =Value= and =Purchase Price=.
+Ask for =assets(labels='Aggregate')= to use the old broad buckets with =Value= as the only additive measure.
+An unreported value contributes no operand, and an observed zero remains zero.
+
+The sealed stock baseline found 1,043 and 1,161 repeated household/Preferred keys in 2018-19 and 2021-22, respectively,
+but no repeated native household/item keys among eligible reports.
+Both item cards and the public label paths were exercised on invented pre-finalize rows for this change.
+This is not a native replay or an assessment of survey coverage beyond the two declared waves.
+
+* 2026-12-07 -- 2018-19 plot operands read the same S16A member (GH #1696)
+
+The 2018-19 area and parcel input builders name the same =s16a_me_mli2018.dta= member, but the area builder reads numeric codes while the input builder reads decoded labels.
+The household rows in the input table still come from S16B and its area fields do not turn those records into parcel inputs.
+Sharing a path and even the same household, field and parcel keys does not prove both builders consumed the same input bytes.
+
+The private Wave pilot places a receipt on each S16A operand only after the bytes read from the local content-addressed cache match their object address and the canonical Stata decoder succeeds.
+The receipt on =plot_inputs= describes only the parcel rows and does not cover =Farm-level=.
+An earlier parquet, an unsupported read route or an unverified object can still yield the ordinary frame without the receipt.
+Invented files show that both Wave outputs retain it on warm reads without access to the corresponding source, and that different bytes behind the same name and keys yield a different receipt.
+This does not cover the 2021-22 instrument, Country or Feature assembly, or any change to =fertilizer_rate=.
+See =.coder/ledger/1696-mali-s16a-wave-receipt.md=.
+
+* 2026-12-07 -- The new S16A receipt names the exact 2021-22 member (GH #1696)
+
+The two 2021-22 plot operands use the same pinned S16A member and the same raw =EHCVM21_= household formatter.
+The private V2 receipt checks the registered v01 object address in the same local-cache read that the canonical Stata decoder accepts.
+A different object can still be served without this receipt, even if it has the same file name and field/parcel ordinals.
+The earlier 2018-19 V1 pilot does not assert the V2 release pin and is not promoted to it.
+Neither version proves that two public results applied the same household ID walk or changes the current parcel-rate default.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe, every wave but 2021-22) and, in 2021-22, the reported calendar
+=Year= and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/mali_shocks.py=: =_/mapping.py= binds it as the hook of 2014-15 and 2017-18,
+and the 2018-19 and 2021-22 hooks call it after their coping step.  It writes its
+columns only on the rows it serves, so every row served before is served again
+with the same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave    | Yes   | served before | served now | added  | Rank / date                         |
+|---------+-------+---------------+------------+--------+-------------------------------------|
+| 2014-15 | 6,237 |         5,837 |      6,237 |   +400 | ranks 2,538 / 2,114 / 1,180, NA 405 |
+| 2017-18 | 7,012 |         6,216 |      7,012 |   +796 | ranks 2,542 / 2,072 / 1,602, NA 796 |
+| 2018-19 | 9,837 |         9,837 |      9,837 |     +0 | ranks 4,928 / 3,150 / 1,759         |
+| 2021-22 | 8,760 |         4,884 |      8,760 | +3,876 | Year and Month on 8,760             |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2014-15 (EACI passage 2): the rank's =Non classé= (400 rows) and =Pas parmi les
+  trois= (4) are not ranks: =Rank= NA, and neither counts as a follow-up.  The
+  400 =Non classé= rows are exactly the rows added.  5 rows served before have no
+  rank (4 =Pas parmi les trois=, 1 blank): 1 carries effects, 1 coping only, and
+  the 3 rows of =EACI14_299003= carry nothing (below).  Its second rank is spelled
+  =Le sévère=.
+- 2017-18 (EAC-I): the household is the farm, =(grappe, exploitation)=.  Its
+  rank marks a reported shock outside the three =Non concerné= (796 rows, exactly
+  the rows added), and spells the second =Le deuxième=.
+- 2018-19 adds no row because no household reports more than three shocks: every
+  reported shock is ranked and followed up.  Burkina Faso's release of the same
+  instrument has 629 households reporting four or more, so whether Mali's release
+  kept a fourth shock's occurrence answer cannot be told from the file.
+- 2021-22 asks the month (=s14bq03a=, French month labels in lower case) and the
+  year (=s14bq03b=) of every reported shock, and no rank.  Years run 1991-2022:
+  120 shocks are dated before 2018 (249 before 2019).  They are served as
+  recorded; no recall window is cited for this wave here.
+- 2014-15: three reported shocks of household =EACI14_299003= were served before
+  with every column empty; they now carry =Experienced= True and nothing else.
+
+Cost: every Mali table re-warms (23 of 23 =_table_cache_hash=, 92 of 92
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
+
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=).  A rank or date the rule decodes to NA (a rank
+that is not a rank, a "don't know" date) does not count.  A coping slot filler or missing code
+that =coping.py= serves NA only at read time does count, since it is recorded when the hook
+runs; that moves no row in the held files.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 71 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
+[2026-12-11: superseded in part (GH #1917, ruling 2026-12-11 item 4).  "A rank or date the
+rule decodes to NA (a rank that is not a rank, a "don't know" date) does not count" no longer
+holds, nor does the 2014-15 bullet's "neither counts as a follow-up": a recorded rank or date
+answer counts whether or not it decodes, and so do the follow-ups the table does not serve
+(2021-22 =s14bq04d= and =s14bq05_autre=, a coping grid answered with nothing chosen).  See
+"2026-12-11 -- =shocks=: a follow-up the table does not serve still counts".]
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- =shocks=: a follow-up the table does not serve still counts (GH #1917)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of experienced shocks, recorded in the
+release, whether the table serves it or not.  Coordinator calls within it, open
+to the maintainer's override: a write-in that NAMES the shock is not a
+follow-up; an "Autre stratégie (à préciser)" coping answer is one.  The rule
+(=_/mali_shocks.py=) now also counts, as evidence it drops before serving
+(=_fu_*= columns, the Nigeria convention; a blank string is not an answer):
+
+- 2021-22 =s14bq04d= (variable label "14B.04d. Conséquence du choc sur
+  l'Effectif du cheptel du ménage"), read as =_fu_livestock=;
+- 2021-22 =s14bq05_autre= (variable label "14B.05_Autre. Autre stratégie"),
+  read as =_fu_coping_other=.  It is the coping write-in of option 25, not the
+  write-in of shock 122 ("Autre (à préciser)", which names the shock): it is
+  filled on 71 rows, every one with option 25 =Oui= (one more =Oui= row has no
+  text; 0 where 25 is =Non= or NA), and is =''= on the other 135,075;
+- a coping grid (=s14q05__N= / =s14bq05__N=, read as =Cope<n>=) answered with
+  nothing chosen (every cell 0, or "Non"): its coping set and positions are
+  NA, so the wave hooks mark the grid (=mark_coping_grid=, =_fu_coping_grid=)
+  before turning it into them.  No held row is such a grid;
+- a recorded rank answer that decodes to no rank (2014-15 "Non classé" and
+  "Pas parmi les trois", 2017-18 "Non concerné"), reversing the 2026-12-10
+  entry's "neither counts as a follow-up".
+- 2018-19 vague 2's =s14q04d= (the cheptel) is not served either, and needs no
+  =_fu_= read: =_food_stock_by_vague= refuses a vague-2 row that carries it
+  without =s14q04f=, and =s14q04f= is served, so it is never a row's only
+  follow-up.  Measured: 5,641 vague-2 rows carry =d=, none without =f=.
+
+Each is asked only after a Yes; the proof is the skip instruction of the
+questionnaire:
+
+- 2018-19: =mli_ehcvm1_qnr_household_excel_vague1.xls= and =..._vague2.xls=,
+  sheet =S14_Chocs=: 14.02 "1 Oui / 2 Non ► / Choc suivant" (C15-C17), and
+  "Les questions (14.04) et (14.05) (ci dessous) ne sont répondues que pour
+  les 3 chocs les plus importants énumérés à la question (14.03).  Les autres
+  lignes sont laissées blanches" (E2-E3); 14.04's fourth column is headed
+  "Effectif du Cheptel" (H15).
+- 2021-22: =mli_ehcvm2_qnr_men_excel_vague1.pdf= PDF p. 69 (printed folio 68):
+  14B.02 "2 Non ► Choc suivant"; 14B.03 "Si il y a plus de 12 mois ► Choc
+  suivant"; "Les questions (14B.04) et (14B.05) (ci dessous) ne sont répondues
+  que pour les chocs qui se sont produits au cours des 12 derniers mois"; PDF
+  p. 70 (printed 69): the 14B.05 code list, "25. Autre stratégie (à
+  préciser)".
+- The rank of 2014-15 and 2017-18 (14.03 / 5.03's "not ranked" answers):
+  =EACI2014_MEN_LOURD_P2_11082014.pdf= PDF p. 14 (printed 13) and
+  =eaci17_p2_french.pdf= PDF p. 10 (printed 9), each "1 Oui / 2 Non ► Choc
+  suivant".
+
+A column's place in 14.04 / 14B.04 does not matter to the proof: every
+consequence column sits behind the same skip, so the vague idiosyncrasy of
+2018-19 (which consequence =d= holds) does not weaken it.
+
+Rows moved: 0, as the ruling expected.  Measured natively at =9eccf3c16=
+(=get_dataframe= only; every column of each release classified as key,
+administrative or follow-up, none left over): no row answered No, or left
+unanswered, carries any follow-up, served or not.
+
+| wave    | unserved follow-up                       | Yes rows with it | not-Yes rows with it |
+|---------+------------------------------------------+------------------+----------------------|
+| 2014-15 | none (rank, effects, coping all served)  |                - |                    0 |
+| 2017-18 | none (rank, effects, coping all served)  |                - |                    0 |
+| 2018-19 | vague 2 =s14q04d= (cheptel), guarded     |            5,641 |                    0 |
+| 2018-19 | grid answered, nothing chosen            |                0 |                    0 |
+| 2021-22 | =s14bq04d= (cheptel)                     |            4,884 |                    0 |
+| 2021-22 | =s14bq05_autre= ("Autre stratégie")      |               71 |                    0 |
+| 2021-22 | grid answered, nothing chosen            |                0 |                    0 |
+
+
+The rank and date answers, "Non classé", "Pas parmi les trois" and "Non
+concerné" included, are recorded on Yes rows only in every wave (0 not-Yes rows
+hold one), so counting them moves no row either.
+
+A row with no occurrence answer whose only follow-up is one of these would be
+served with every column NA, and =_finalize_result='s all-null drop would delete
+it.  The rule raises =ShockMembershipError= instead; no held row is one.
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py= (a No row carrying only
+each unserved follow-up, through the real wave YAML and hook, is served
+=Experienced= False; a blank write-in is not; a vague-2 =s14q04d= alone is
+refused by the layout guard; the release test asserts 0 not-Yes rows with any
+follow-up).
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): 2014-15 own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Mali').food_expenditures(basis='total')= already warned
+(=FoodExpenditureCoverageWarning=, #1891) for the EHCVM waves 2018-19 and
+2021-22.  It now does the same for EACI 2014-15, and
+=attrs['food_expenditure_coverage']['Mali']['2014-15']= carries the counts.
+Values, rows and defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.  2017-18 serves no
+=food_acquired= rows and is not in the registry.
+
+*The idiosyncrasy* is the one recorded above ("The own-consumption valuation
+is not merely unwired -- EACI 2014-15 never asked it"): section 13 prints a
+=MONTANT EN FCFA= box for (13.03) purchases only, and =EACIALI_p1/p2.dta=
+have =s13q03c= and no =s13q04c= / =s13q05c=.  That questionnaire quote is
+why the record says =value_question: not_asked=.  The record names both
+passage files, because the YAML binding reads both into the one =t=.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=): 2014-15
+produced 14,866 and inkind 4,187 rows, every one with a positive quantity,
+a physical unit and no =Expenditure=.  (2018-19: 15,714 / 16,413; 2021-22:
+12,607 / 16,886 -- unchanged, already disclosed.)
+
+
+* 2026-12-11 -- crop_production: 2017-18 =s7fq13b= is served, through EAC-I's own fold (GH #1436, R39 a)
+
+*RULED (@ligon, 2026-12-11, R39 option a).*  The 2017-18 harvest state, =eaci17_s7fp2.dta= =s7fq13b=
+("Evaluation de la production campagne 2017/18-Code Etat"), is served as the EHCVM waves have served theirs
+since 2026-11-04 (option D).  The answer goes into =condition_native= as recorded, and the =condition= level
+gets its fold, read through =harmonize_crop_condition_eaci17= in =categorical_mapping.org=.  That table is
+EAC-I's own: the EHCVM one is never read here, because its codes 3 and 4 are inverted relative to this list
+(the 7,249 flips tabled in "2017-18 records a state, and it is not read", above).  This supersedes that
+entry's "=unknown_condition= there says not read".
+
+| code | =s7fq13b= label (=S7FQ13_ETAT_LDP2=) | printed Q7F13 card | rows  | =condition=         |
+|------+--------------------------------------+--------------------+-------+---------------------|
+|    1 | Epis/Panicules                       | 1. Epis/Panicules  | 5,234 | =unshelled=         |
+|    2 | Décortiqué                           | 2 Décortiqué       | 9,035 | =shelled=           |
+|    3 | Non-Décortiqué                       | 3 Non-Décortiqué   | 7,237 | =unshelled=         |
+|    4 | Egrener                              | (not printed)      |    12 | =unknown_condition= |
+| blank |                                      |                    | 2,931 | =unknown_condition= |
+
+The 1 -> =unshelled=, 2 -> =shelled=, 3 -> =unshelled= fold is the 2026-11-04 rule (ear and hull go to
+=unshelled=, grain and hulled to =shelled=).  The ruling keeps =Egrener= at =unknown_condition= and serves the
+answer: the printed card (French questionnaire p. 29, "Etat: 1. Epis/Panicules; 2 =Décortiqué; 3=
+Non-Décortiqué"; the English form, "1. Ears/Panicles; 2 =Husked 3= Not husked") has no fourth answer, and the
+only "Egren" in either form is the equipment code "Egreneuse à maïs" (114, pp. 53-54).  This is a decode, not
+a derivation: the fold is the index value beside the recorded answer, as in the EHCVM waves, so nothing is
+registered.
+
+*The build checks the label against the code.*  The wave script reads the file twice, by code
+(=convert_categoricals=False=) and by label, and =eaci17_crop_conditions= (=mali.py=) refuses any row whose
+recorded label is not its code's
+=Source Label=, any code missing from the table, and a table that is not exactly codes 1-4.  A wrong table, or
+a re-release that renumbers the list, fails the build rather than flipping states.  =crop_production_finalize=
+(shared with 2014-15) carries a stated condition through its (household, plot, crop) collapse and refuses a
+group whose rows state different conditions or answers.  None does: the file is unique on that key.
+
+*What is served.*  2017-18, 24,921 rows, as before; only the =condition= level and =condition_native= change.
+21,518 rows state a condition (=unshelled= 12,471, =shelled= 9,035, =unknown_condition= 12 =Egrener=).  3,403
+carry the sentinel and NA: the 2,931 blank lines with a crop (their =condition_native= is NA), and the 472 =Farm-level= rows (trees, =s11f=,
+and sales with no harvest plot), which have no =s7f= line.  2014-15, 2018-19 and 2021-22 are frame-equal to
+base, and every other column of 2017-18 is too.  An independent read of the file (=pandas.read_stata= on the
+blob, the fold table written out) reproduces the served (state, answer, quantity) multiset on each of the
+24,095 (household, plot) groups.
+
+*Idiosyncrasies found on the way.*
+- *The 8 lines between 2,939 and 2,931 are =Non exploitée=.*  The raw file holds 24,457 lines with 2,939
+  blank states.  The 8 =Non exploitée= lines are all blank, and the crop map drops them, so the "2,931 blank
+  of 24,449 field lines" above is the after-the-crop-map count.  No coded state lacks a quantity; of the
+  2,931 blanks, 1,831 carry one (after the 99 / 9999 "Manquant" mask).
+- *Cotton states nothing.*  1,287 of its 1,312 lines are blank, as are the vegetable lines.  The blanks are
+  not a form effect: 1,948 of 16,051 =Questionnaire Leger= lines (12.1%) and 983 of 8,398 =Lourd= lines
+  (11.7%), by =typequest= in =eaci17_s00p2=.
+- *=Egrener= is 12 lines in 5 households, all on the =Lourd= form*: 8 in grappe 215 / exploitation 3
+  (=EACI17_215003=), one each in =EACI17_233006=, =233009=, =234006= and =898003=.  Millet, sorghum and maize;
+  11 in =Sac= (=s7fq13d= 100, one at 50), one of 700 =Kg=; all answer =s7fq10= =Oui=.
+- *The same four-label set is on three loss questions*, =s7fq09c=, =s7fq28c= and =s7fq31c=.  They are not read.
+- *7F.11 is the share left to harvest.*  =s7fq11= is labelled "Pourcentage de la superficie restant à
+  récolter"; the French form p. 29 prints "Quelle pourcentage de la superficie vous reste t-il à récolter?",
+  the English "What percentage of the area do you have left to harvest?".  It is answered on all 72 lines
+  that answer =s7fq10= =Non= (1 to 100, median 40) and on 1 =Oui= line.  This settles the open point of the
+  2026-11-25 GH #1756 entry ("Label =s7fq11= before reading this as 'the form does not ask'"): the form asks,
+  as the EHCVM waves do.  It is still not read; sizing the =harvest-to-date= window from it is its own question.
+
+*What moves downstream: =harvest_kg= 2017-18, 32,417,919.26 -> 31,280,246.14 kg (-1,137,673, -3.5%).*
+=harvest_kg_factors='s =survey_median= rung takes the median of a row's own =(u, condition)= cell before its
+=u= alone (with the 7F/11F split of GH #1754), so serving the state splits 2017-18's seasonal cells.  No rung
+changes (=reported= 21,039, =survey_median= 2,170, =none= 1,639, =metric= 73, refused 2,167 as before), no
+=reported= or =metric= row moves, and no other wave moves.  659 =survey_median= rows change factor:
+
+| cell                              | rows | factor, kg/unit | valid reports in cell     | kg          |
+|-----------------------------------+------+-----------------+---------------------------+-------------|
+| =Autre=, =unknown_condition=      |  392 | 15 -> 3         | 67 (64 cotton)            | -810,123    |
+| =Charretée=, =unknown_condition=  |  136 | 250 -> 200      | 241 (211 cotton, 23 watermelon) | -271,900 |
+| =Charretée=, =shelled=            |  131 | 250 -> 200      | 92 (maize 33, sorghum 14, millet 14) | -55,650 |
+
+382 of the 392 =Autre= rows are cotton whose own report (mostly 1,000 kg per unit) is refused at the 250 kg
+ceiling; they now borrow the median of the other blank-state =Autre= reports, nearly all cotton, instead of
+the pooled 15.  A movement, not a correction: no external weight was scored.  The 2026-11-25 GH #1754 total
+(32,417,919.26 kg) is superseded here, not rewritten.  Open: =unknown_condition= is a sentinel, yet it forms
+its own median cell, and in this wave that cell is the blank-state crops (cotton, vegetables), so it acts as
+a crop-group pool rather than "no state".  =median_price_valuation(item_keys=('j','condition'), donor_keys=...)=
+also moves in 2017-18: 161 of 24,822 priced rows lose their price, 15,326 reprice, and value goes from
+5.472e9 to 5.551e9; no library caller passes =condition=, so nothing served moves (review ML4).
+
+*Cost, measured (hash probe of every country, base =1977a4a91= against =048511caa=):* =_table_cache_hash= 23 of
+547 (Mali 23/23), =Wave._input_hash= 92 of 2,280 (Mali 92/92), =build_transforms_fingerprint= 0 of 44,
+=framework_imports_fingerprint= 0 of 38.  One Mali re-warm, as predicted before the probe.
+
+
+* 2026-12-11 -- =Engrais inorganiques - Phosphates= stays unkeyed (GH #1696, R18 a)
+
+Ruling @ligon 2026-12-11 (R18 a): the phosphate slot (s16a =s16aq29b=, s16b input 4) keeps its full native label and no nutrient key, as designed, never inferred TSP and not keyed at an N share of 0.0.
+So neither =fertilizer_rate= basis counts its kilograms: =nutrient='product'= omits them as =nutrient='N'= does, and =nitrogen_kg= names the label as unmatched (=NutrientCoverageWarning=).
+A parcel holding only phosphates gets no rate, not a zero one.
+
+Served rows carrying the label, measured on a cold build of 9eccf3c16 (pool run =trans-fert-base-2=):
+
+| wave    | grain                  | rows | positive amount | zero amount |
+|---------+------------------------+------+-----------------+-------------|
+| 2018-19 | =Farm-level= (s16b)    |  443 |             443 |           0 |
+| 2018-19 | parcel (s16a)          | 3215 |             798 |        2417 |
+| 2021-22 | =Farm-level= (s16b)    |  556 |             556 |           0 |
+| 2021-22 | parcel (s16a)          | 2655 |             850 |        1805 |
+
+6,869 rows in all; no EAC-I wave carries the label.
+Of the 2,647 positive amounts, 1,480 are in a unit the kilogram conversion reads (=Kg= 1,448, =Tonne= 13, =Litre= 15, =Gramme= 4), 463,769 kg in all; =Sac= (1,162) and =Charrette= (5) state no mass.
+486 of the convertible rows (72,173 kg: 212 / 38,084 kg in 2018-19, 274 / 34,090 kg in 2021-22) are on a parcel, the only grain that can carry a rate, so these are the kilograms a parcel's product rate leaves out.
+Test: =tests/test_gh1696_mali_phosphates_unkeyed.py=.
+
+* 2026-12-11 -- The price screen now also judges the reported =KgFactor= (GH #1755, R20 b)
+
+Ruling @ligon 2026-12-11 (R20 b: "the #1755 screen only; prices stay comparison evidence").
+This supersedes the GH #1749 entry's =Screens.= paragraph above, which says the GH #1559 price screen "reads =Quantity_kg= only ... it does not judge a reported =KgFactor=".
+Site Q now also judges a positive reported =KgFactor= on a positive =Quantity=, in a unit stating no mass, against the same price-implied kilograms per unit (=quantity_audit.reported_kg_factor_price_factors=; site =reported-kg-factor-price=, =ReportedKgFactorPriceWarning=, the =LSMS_QUANTITY_STRICT= lever).
+Report only: no factor, rung or ceiling moves, and the cold and warm =crop_production= are identical to base 9eccf3c16 (pool runs =trans-crop-base-3= / =trans-crop-head-1=, =check_exact=).
+
+2017-18 (=s7fq13d=) is the only wave with a reported factor: 23,205 candidate rows, 21,038 that pass the reported-factor rules of =harvest_kg_factors= and 2,167 that they refuse (the 250 kg ceiling).
+9,981 have a price-implied mass (9,801 passing, 180 refused); 55 are named:
+| | high | low |
+|-+------+-----|
+| passing the rules | 2 (=Autre=) | 1 (=Sac=) |
+| refused by them   | 52 (45 =Autre=, 7 =Sac=) | 0 |
+The 101 =Charretée= lines at 100 x 100 (GH #1753) never have a price-implied mass, so this screen cannot speak to them.
+These equal the #1755 scratch sensitivity of 2026-11-25 (9,801 / 3; 180 / 52; carts 0).
+No row is named by both price screens: the survey-kilogram screen judges one row in this country and names none.
+A flag, not a verdict: the refused factors it calls too heavy corroborate the ceiling on those rows, and the three passing ones are factors the =reported= rung serves.
+Pinned in =tests/test_gh1755_reported_kg_factor_price_screen.py= (=TestMali=, cache-gated).
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole =s16aq02_s16aq03= key instead of cutting the area key at its first =_=.
+This supersedes the statements above that the default "cuts plot_features' key at its first =_= for Mali, which is not in its literal-key list, so the parcel rows join only under =on='plot'=", and the later entries that left that limitation or the default route unchanged.
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 953 parcel rates in 2018-19 and 783 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and the EAC-I waves (2014-15, 2017-18) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).

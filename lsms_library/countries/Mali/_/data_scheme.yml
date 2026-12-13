@@ -1,5 +1,14 @@
 Country: Mali
 
+# GH #1831: only the two stock EHCVM plot leaves own ordinary results.
+# EAC-I has no plot producer, and this does not enroll the compiler.
+Independent Wave Leaves:
+  plot_features:
+    make: '7709d73f3ab7c60a97387ff385db8602ad8560fd1e052cf18f61cf743253f2e6'
+    scripts:
+      '2018-19': 'da2a1072f2e1f1acd05b1059469dfe963c552f85439b77f081a964d7ed0677cd'
+      '2021-22': 'a4756dd4dafb4e94f741bdea966af6f8c1551811a862f2d0c3e55d7b8fd2c508'
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -103,6 +112,23 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1917 (ruling @ligon 2026-12-10): one row per shock the household
+    # reported (occurrence Yes), followed up or not, plus any row answered No or
+    # left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in
+    # every wave but 2021-22; Year and Month (the reported calendar year and
+    # month of the shock) only in 2021-22, so each is optional and NA where the
+    # wave does not ask it.  The rule is _/mali_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
   food_coping:
     # Non-FIES food-security: reduced Coping Strategies Index (rCSI)
     # day-counts (#332).  EACI 2014-15 household questionnaire Section 17
@@ -224,9 +250,12 @@ Data Scheme:
     # categorical_mapping.org.  Five answers fold onto the bare form tokens `shelled` /
     # `unshelled` / `shell_not_applicable`; condition_native below keeps what was
     # answered.  `unknown_condition` on a blank code, a Farm-level row, a harvest
-    # derived from s16d, and every EAC-I row.  2014-15's harvest files hold no state.
-    # 2017-18 records one (s7fq13b) in a four-answer list no ruling has folded, whose
-    # codes 3 and 4 invert the EHCVM table; not read yet: CONTENTS.org.
+    # derived from s16d, a tree row and every 2014-15 row: 2014-15's harvest files hold
+    # no state.  2017-18 records one, s7fq13b, in EAC-I's own four-answer list, folded
+    # through its own table harmonize_crop_condition_eaci17 (ruling @ligon 2026-12-11,
+    # R39 option a; 1 Epis/Panicules and 3 Non-Décortiqué -> unshelled, 2 Décortiqué ->
+    # shelled, 4 Egrener -> unknown_condition), never the EHCVM table, whose codes 3 and
+    # 4 it inverts: CONTENTS.org.
     index: (t, i, plot_id, crop, condition)
     Quantity: float
     # Quantity_kg (GH #1436, ruling @ligon 2026-11-04) is the survey's own kilograms
@@ -283,7 +312,8 @@ Data Scheme:
     perennial: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded, the answer the `condition` fold cannot show.  `optional` because only
-    # the EHCVM rows that state one carry it; NA elsewhere, never a sentinel.
+    # the EHCVM and EAC-I 2017-18 rows that state one carry it (2017-18 since ruling
+    # R39 a, 2026-12-11, Egrener included); NA elsewhere, never a sentinel.
     condition_native:
       type: str
       optional: true
@@ -306,7 +336,18 @@ Data Scheme:
     # source-label projection preserves each known slot on this existing key.
     # DAP catch-all stays literal, never pure DAP; NPK grade is not inferred.
     # Earlier no-block wording was incorrect; EACI-only described pre1483 wiring.
-    # s16a parcel questions remain separate; following plot/group details are EACI.
+    # EHCVM 2018-19 ALSO serves s16a PARCEL inorganic fertilizer (GH #1696,
+    # ruling @ligon 2026-12-01) on plot_id "{s16aq02}_{s16aq03}", the
+    # plot_features key, in the EACI row shape below: the s16aq27 answer on an
+    # 'Inorganic Fertilizer?' row, and s16aq29a-d amounts (zeros kept) as
+    # Urea / Engrais inorganiques - Phosphates / NPK / DAP et autres engrais
+    # inorganiques (the s16b labels), u from the u table, Applied NA.  Purchase,
+    # gift, Improved and Input_native carriers are NA there: nothing from s16b
+    # is joined or allocated to a parcel.  plot_id alone tells the grains apart
+    # (Farm-level = s16b household, anything else = s16a parcel).  NEVER sum
+    # the two grains for a household: 989 households report the DAP catch-all
+    # at both.  2021-22's s16a, the s16a manure and phytosanitary amounts are
+    # not yet served.  The following plot/group details are EACI.
     # plot  = "{field}_{parcel}" — the SAME plot id as crop_production /
     #         plot_features.  crop is the seed's crop on SEED rows: the
     #         harmonize_food Preferred Label, or the recorded label itself
@@ -357,8 +398,9 @@ Data Scheme:
     Quantity_purchased: float
     Improved: bool
     Applied: bool
-    # EHCVM Applied is the per-type Oui answer; EACI keeps its group-only
-    # interpretation above. Improved is NA in s16b and remains REQUIRED/loud.
+    # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
+    # parcel rows keep the group-only interpretation above. Improved is NA in
+    # s16b and s16a and remains REQUIRED/loud.
     Unit_purchased:
       type: str
       optional: true
@@ -506,8 +548,9 @@ Data Scheme:
     # EAC-I 2014-15: EACIS04 p1/p2. EHCVM 2018-19: s05_co_mli2018
     # (GH #821), both FCFA quote slots. The s05 source has NO quantity or
     # weight: Quantity is NA, never NumberOfUnits or a fabricated one.
-    # Its product code is variety (retaining finer identity under j mapping),
-    # vague is visit; obs=1/2, then 3/4 for a repeated source key. Sized unit
+    # SourceProductCode retains the native s05 code. Variety uses it when
+    # multiple products share j, otherwise unknown_variety (GH #1226).
+    # Vague is visit; obs=1/2, then 3/4 for a repeated source key. Sized unit
     # labels take the household's spelling, Tas (Petit), one label per source
     # unit code and no fold (GH #1453). No rows or missing-price slots are dropped.
     # 2017-18 has no community module wired. In the held 2021-22 release,
@@ -551,6 +594,9 @@ Data Scheme:
     Price: float
     Quantity: float
     Description:
+      type: str
+      optional: true
+    SourceProductCode:
       type: str
       optional: true
     materialize: make

@@ -936,6 +936,8 @@ sample of markets, and the community files stop at =s04_co=.
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Senegal hash: one re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
 
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump (63 priced codes, 63 =j=), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 126,624 rows frame-equal.  Cost: one Senegal re-warm.
+
 * 2026-11-04 -- EHCVM strata are region x milieu labels (GH #812)
 
 @ligon's ruling, option W2.  =sample.strata= in the EHCVM waves is ='<Region> Urbain|Rural'=,
@@ -1205,6 +1207,9 @@ the old pure-DAP fold for this wave only. Slots21--36 (rubber/teak through
 Their raw transport is complete; a selected such slot REFUSES public
 projection with its code until that specific curation decision is reviewed.
 There is no guessed crop, NPK grade, nutrient factor or conversion.
+At read time =nitrogen_kg= gives the literal code6 label DAP's 0.18 N share
+as a recorded assumption (GH #1696, ruling 2026-12-01), named with its rows
+and kg N on =attrs['nitrogen_assumed_share']=; the served label is unchanged.
 
 Grain stays household =(t,i,input,crop,u)=; the existing Feature assembly
 supplies structural =Farm-level=. The household =s16b= scope does not negate

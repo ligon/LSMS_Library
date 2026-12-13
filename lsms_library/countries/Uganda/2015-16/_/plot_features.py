@@ -5,12 +5,19 @@ form already (`HHID='H0081001'` short panel form, vs. 2013-14's
 `HHID=int + hh='H...'` split).  ~97.8% of HHs map cleanly via
 id_walk to sample's canonical i.
 """
-import sys
+import importlib.util
+from pathlib import Path
+
 import pandas as pd
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from uganda import plot_features_for_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# The Wave key already names this country source (#1288).
+_spec = importlib.util.spec_from_file_location(
+    'uganda', Path(__file__).absolute().parents[2] / '_' / 'uganda.py')
+_uganda = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _uganda)
+plot_features_for_wave = _uganda.plot_features_for_wave
 
 
 df_2a = get_dataframe('../Data/AGSEC2A.dta', convert_categoricals=False)

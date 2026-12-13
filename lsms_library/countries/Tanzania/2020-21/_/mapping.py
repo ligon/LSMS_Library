@@ -1,16 +1,12 @@
 """Formatting functions for Tanzania 2020-21."""
-import sys
+import importlib.util
 from pathlib import Path
 import pandas as pd
+import lsms_library.local_tools as _tools
 from lsms_library.local_tools import format_id
 
-# `mapping.py` is loaded by importlib from an absolute path, so a RELATIVE
-# sys.path entry does not find the country module.  Resolve it from __file__,
-# the same way Uganda/Ethiopia reach their `_age_helpers`.
-_COUNTRY = str(Path(__file__).resolve().parent.parent.parent / '_')
-if _COUNTRY not in sys.path:
-    sys.path.insert(0, _COUNTRY)
-import tanzania
+# Keep the configured Wave path: the mapping itself may be a symlink.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'tanzania.py'
 
 _RESIDENT_STATUS = 'HOUSEHOLD FOUND - ORIGINAL LOCATION'
 _BOOSTER = 'BOOSTER SAMPLE (NEW HOUSEHOLD)'
@@ -51,6 +47,10 @@ def cluster_features(df):
             lambda x: pd.NA if pd.isna(x) else str(x).strip().upper())
     if not bool(resident.any()):           # pragma: no cover - defensive
         return out
+    # Bind the formatter to the same country source named by this Wave's key.
+    spec = importlib.util.spec_from_file_location('_tanzania_cluster_country', _COUNTRY_SOURCE)
+    tanzania = importlib.util.module_from_spec(spec)
+    _tools._exec_declared_source_module(spec, tanzania)
     return tanzania.keep_cluster_residents(out, region='Region', scheme='y5',
                                            extra_mask=resident.to_numpy(),
                                            label='2020-21')

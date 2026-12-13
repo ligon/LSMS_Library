@@ -16,6 +16,7 @@ Emits raw sdd_hhid as ``i``; the country-level concatenator applies id_walk
 and the framework joins ``v`` from sample().
 """
 import sys
+from lsms_library.datetime_parse import datetime_reports
 
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
@@ -54,4 +55,5 @@ df = crop_production_for_wave('2019-20', seas, fruit, peren, sales=sales, colmap
 df = _hh_crop_sales.derive_hh_crop_sale_attachment(df, '2019-20', sales, colmaps)
 assert df.index.is_unique, "crop_production 2019-20: (t,i,plot_id,j,production_obs) not unique"
 assert len(df) > 0
-to_parquet(df, 'crop_production.parquet')
+to_parquet(df, 'crop_production.parquet',
+           datetime_audit=datetime_reports('Tanzania', 'crop_production'))

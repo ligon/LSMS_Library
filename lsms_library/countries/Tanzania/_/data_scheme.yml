@@ -1,5 +1,54 @@
 Country: Tanzania
 
+# These scripts share a physical folder with R4, where no geo module exists.
+Logical Table Waves:
+  household_geovariables: ['2008-09', '2010-11', '2012-13']
+  plot_geovariables: ['2008-09', '2010-11', '2012-13']
+
+# The ordinary crop route has one reviewed Python recipe per modern
+# physical Wave. The shared 2008-15 folder does not produce this table.
+Independent Wave Leaves:
+  crop_production:
+    absent_alias_groups:
+      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
+    old_answer_compiler: "21016e761d123c3388abfab8c90a41aafdf781059784ea97fb8365bf71d4c546"
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "c2cbd8cad4b4e1e2e2fb233e83eb99295a12d61c0b7ce38e7f97f78f7387ac14"
+      "2020-21": "08532d5bbe473aaca432845f0062a0e0bd2b68e14ce5b3ab6ca4b7ce09b53f29"
+  # GH #1831: only the two modern leaves produce livestock. A reviewed
+  # no-producer UPD alias is neutral only alongside an owned positive leaf.
+  livestock:
+    absent_alias_groups:
+      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "3a954b15332f2518cf5b2e384fd11b1bfa2c5f9f0f1721c1a5523feb9edbe9e7"
+      "2020-21": "0a5e4be93206d7606d1f1f90de570d09e68dc2d6821b96cb430cb092af7af8f3"
+  # GH #1831: only admitted modern plot leaves can produce. A reviewed UPD
+  # absence is neutral only for mixed ordinary publication with their rows.
+  plot_inputs:
+    absent_alias_groups:
+      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "d710f49fd72c9f417057c234352dcdd98c17196923d5ffdfa6ac59ca0eafdcfd"
+      "2020-21": "ec2adefc84e4e7b7a77497a709604d39fbbc154837333481bac4c2702a50d1a9"
+  plot_labor:
+    absent_alias_groups:
+      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "67d7630500946d7f6982c7348da541950b481297180554f6246a22c4bc6c2db4"
+      "2020-21": "a1bfff56deafc086c3cf77b3f7ba744efd243ad14866ed98d9e104b5ea9a6839"
+  plot_features:
+    absent_alias_groups:
+      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
+    make: "6daf30aecd2d23c6cc76c8c4b9d34db07f2a66d6a1721b138758b14774b5dea8"
+    scripts:
+      "2019-20": "da0c5d34d9657c34f467bc5209ec00355f8efb5aaaae429c37fc8246d339e0db"
+      "2020-21": "d7d44ca013c31a9ceb853e6cc900f3d163b9fdef99f6d7ee1676f0e20c0682a8"
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -8,6 +57,41 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  household_geovariables:
+    # Named original WB releases only. No coordinates or sample v.
+    index: (t, i)
+    SourceMember: str
+    DistanceToMajorRoad: float
+    DistanceToPopulationCentreOver20000: float
+    DistanceToMarket:
+      type: float
+      optional: true  # W1 only
+    DistanceToAgriculturalMarket:
+      type: float
+      optional: true  # W2/W3 only
+    DistanceToBorderCrossing: float
+    DistanceToDistrictHeadquarters: float
+    HouseholdElevation: float
+    HouseholdSlope: float
+    materialize: make
+
+  plot_geovariables:
+    # Rainy-season GPS-visited subset in W2/W3 (not all roster plots).
+    # W1's revised2 supplies distance, but precise fieldwork coverage is open.
+    index: (t, i, plot_id)
+    SourceMember: str
+    PlotDistanceToHousehold: float
+    PlotSlope:
+      type: float
+      optional: true  # W3 only
+    PlotElevation:
+      type: float
+      optional: true  # W3 only
+    PlotWetnessIndex:
+      type: float
+      optional: true  # W3 only
+    materialize: make
 
   cluster_features:
     index: (t, v)
@@ -21,7 +105,25 @@ Data Scheme:
     AffectedAssets: bool
     HowCoped0: str
     HowCoped1: str
-    HowCoped2: str
+    # UPD retains R3's third position; both modern Section R files have two.
+    HowCoped2:
+      type: str
+      optional: true
+    # GH #1834: one row per shock the household reported (Q1 YES), ranked or
+    # not, plus the R4 row answered NO yet ranked and followed up (Experienced
+    # False).  Effects and coping are asked only of the up-to-three ranked
+    # shocks, so they are NA on unranked rows; Rank is Q2 (1 = most severe).
+    Experienced: bool
+    Rank: int
+    # GH #1917: the year and month of the event (UPD hr_05_1 / hr_05_2), as
+    # recorded.  Recorded in rounds 1-3 only; the releases of round 4, 2019-20
+    # and 2020-21 hold no date, so both are optional.
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
     materialize: make
 
   household_roster:
@@ -88,9 +190,11 @@ Data Scheme:
     # Coping-strategies / rCSI battery (Section H "Food Security", item
     # hh_h02a..hh_h02h / hh_02_1..hh_02_8).  For each strategy the survey
     # asks "in the past 7 days, how many days had to [...]" -- a day-count
-    # 0-7.  Present in 2010-11, 2012-13, 2014-15 (multi-round upd4_hh_h.dta;
-    # round 1 / 2008-09 did NOT field the module), 2019-20 (HH_SEC_H.dta),
-    # and 2020-21 (hh_sec_h.dta).  HOUSEHOLD-level; i = each wave's roster i
+    # 0-7.  The released UPD covers 2010-11, 2012-13 and 2014-15.
+    # Retrospective UPD documentation marks the round 1 module absent;
+    # that does not establish original 2008-09 fielding (GH #587).
+    # Also served in 2019-20 (HH_SEC_H.dta) and 2020-21 (hh_sec_h.dta).
+    # HOUSEHOLD-level; i = each wave's roster i
     # (r_hhid / sdd_hhid / y5_hhid).  WIDE->LONG: one (t, i, Strategy) row
     # per strategy.  Strategy names: the five canonical rCSI strategies
     # (LessPreferred, LimitPortion, ReduceMeals, RestrictAdults, BorrowFood)

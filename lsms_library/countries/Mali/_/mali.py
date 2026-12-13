@@ -8,6 +8,8 @@ from lsms_library.transformations import U_UNKNOWN
 from lsms_library.derivations import MULTI_SEP, union_keys
 from lsms_library.build_transforms import reduce_to_agreed
 from collections import defaultdict
+from copy import deepcopy
+from decimal import Decimal
 
 def i(value):
     '''
@@ -364,7 +366,7 @@ _FR_MONTHS = {
 
 def _crop_labels(series):
     """Map a Series of decoded crop names -> harmonize_food Preferred Label."""
-    m = tools.get_categorical_mapping(tablename='harmonize_food', idxvars='Code',
+    m = tools._get_packaged_categorical_mapping(tablename='harmonize_food', idxvars='Code',
                                       **{'Preferred Label': 'Preferred Label'})
     out = series.astype('string').str.strip().map(m)
     return out.astype('string')
@@ -372,14 +374,14 @@ def _crop_labels(series):
 
 def _unit_labels(series):
     """Map a Series of decoded harvest-unit names -> u Preferred Label."""
-    m = tools.get_categorical_mapping(tablename='u', idxvars='Code',
+    m = tools._get_packaged_categorical_mapping(tablename='u', idxvars='Code',
                                       **{'Preferred Label': 'Preferred Label'})
     out = series.astype('string').str.strip().map(m)
     return out.astype('string')
 
 
 def _month_num(series):
-    """Coerce a month column (numeric code or French label) to 1-12 / NA."""
+    """Coerce an integral month code or French label to 1-12 / NA."""
     def conv(v):
         if pd.isna(v):
             return pd.NA
@@ -387,10 +389,15 @@ def _month_num(series):
         if s in ('Manquant', 'Manqant', 'NSP', '99', '99.0', ''):
             return pd.NA
         try:
-            n = int(float(s))
-            return n if 1 <= n <= 12 else pd.NA
+            n = float(s)
         except (TypeError, ValueError):
             return _FR_MONTHS.get(s.lower(), pd.NA)
+        if not 1 <= n <= 12:
+            return pd.NA
+        # Preserve the numeric text grammar without truncating fractions,
+        # including decimals that float rounds onto an integer.
+        month = int(n)
+        return month if Decimal(s) == month else pd.NA
     return series.map(conv).astype('Int64')
 
 
@@ -735,10 +742,16 @@ def crop_production_finalize(df):
         Value_sold, planting_month, harvest_month, intercropped, perennial,
     and optionally Unit_sold (decoded sold unit), KgFactor_sold (reported
     FIELD kg per sold unit), KgFactor (reported kg per harvest unit; 2017-18
-    s7fq13d only, GH #1749) and months_harvested.
+    s7fq13d only, GH #1749), months_harvested, and ``condition`` with
+    ``condition_native`` (2017-18 s7fq13b, already folded by
+    eaci17_crop_conditions, GH #1436 ruling R39 a; a row with no state line, a
+    tree or Farm-level row, takes the sentinel and NA).
     Maps crop/unit labels -- the sold unit through the SAME ``u`` table as
     the harvest unit (GH #824) -- coerces dtypes, collapses on (t, i, plot, crop),
-    and appends ``condition`` to that index as the sentinel (GH #1436).  The
+    and appends ``condition`` to that index, as the sentinel where the frame
+    carries none (2014-15: its harvest files hold no state).  A collapsed group
+    whose rows state different conditions is refused (``ValueError``), never
+    reduced: its summed Quantity would add states that do not add.  The
     collapse takes exact-duplicate index rows (a crop reported on the
     same plot more than once in a single questionnaire row-set) by summing
     the reported quantities / values and taking the first of the
@@ -770,6 +783,14 @@ def crop_production_finalize(df):
         df['months_harvested'] = pd.NA
     df['months_harvested'] = pd.to_numeric(
         df['months_harvested'], errors='coerce').astype('Int64')
+    # GH #1436 (ruling R39 a): a wave that states the harvest's condition (2017-18)
+    # arrives with it folded; a row with no state line is the sentinel and NA.
+    stated = 'condition' in df.columns
+    if stated:
+        df['condition'] = df['condition'].astype('string').fillna(CONDITION_NA)
+        if 'condition_native' not in df.columns:
+            df['condition_native'] = pd.NA
+        df['condition_native'] = df['condition_native'].astype('string')
     df = df.dropna(subset=['crop'])  # drop "Non exploitée" / unmapped residual
 
     for c in ('Quantity', 'Quantity_sold', 'Value_sold'):
@@ -812,6 +833,17 @@ def crop_production_finalize(df):
     # Positional (same groupby, same order): a NaN plot_id key makes label
     # alignment of the two results fragile.
     mixed_sold_unit = (g['Unit_sold'].nunique() > 1).to_numpy()
+    if stated:
+        # A state is never reduced: a group whose rows disagree on it is refused
+        # (none does: one s7f record per household, plot and crop, GH #1749).
+        split = ((g['condition'].nunique(dropna=False) > 1)
+                 | (g['condition_native'].nunique(dropna=False) > 1))
+        if split.any():
+            raise ValueError(f'crop_production: {int(split.sum())} (t, i, plot_id, crop) '
+                             f'key(s) whose rows state different conditions; refusing to '
+                             f'sum a Quantity across states (GH #1436)')
+        state = g['condition'].first().to_numpy()
+        state_native = g['condition_native'].first().to_numpy()
     # Factor-only exact agreement at the existing grain; never sum, weight,
     # choose a non-null winner or discard quantity rows (ledger #824 §2/4).
     # The original reducer infers this native wave from the single t index.
@@ -848,12 +880,16 @@ def crop_production_finalize(df):
                'intercropped', 'perennial']]
     # GH #1436: the EHCVM waves serve the `condition` level, and every wave the
     # country script concatenates must carry it.  2014-15's harvest files hold no
-    # state.  2017-18 records one (s7fq13b) in a list of its own that no ruling has
-    # folded, and it must never go through the EHCVM table, whose codes 3 and 4 it
-    # inverts: CONTENTS.org, "serves condition".  After the collapse, so the level
-    # moves no row.
-    out['condition_native'] = pd.array([pd.NA] * len(out), dtype='string')
-    out['condition'] = pd.array([CONDITION_NA] * len(out), dtype='string')
+    # state: the sentinel.  2017-18 records one (s7fq13b) in a list of its own,
+    # folded through its own table (ruling R39 a, eaci17_crop_conditions), never the
+    # EHCVM one, whose codes 3 and 4 it inverts: CONTENTS.org.  After the collapse,
+    # so the level moves no row.
+    if stated:
+        out['condition_native'] = pd.array(state_native, dtype='string')
+        out['condition'] = pd.array(state, dtype='string')
+    else:
+        out['condition_native'] = pd.array([pd.NA] * len(out), dtype='string')
+        out['condition'] = pd.array([CONDITION_NA] * len(out), dtype='string')
     return out.set_index('condition', append=True).sort_index()
 
 
@@ -1015,6 +1051,73 @@ def ehcvm_crop_sold_conditions(codes):
     """
     folded = ehcvm_crop_conditions(codes)
     return folded.where(folded != CONDITION_NA, pd.NA)
+
+
+# --- crop_production: the EAC-I 2017-18 harvest state (GH #1436, ruling R39 a) ---
+#
+# s7fq13b, "Evaluation de la production campagne 2017/18-Code Etat", is the state of
+# the s7fq13a quantity, in a list of its own: 1 Epis/Panicules, 2 Décortiqué,
+# 3 Non-Décortiqué, 4 Egrener.  Ruling @ligon 2026-12-11 (R39 option a): served as the
+# EHCVM waves serve theirs, the fold on the `condition` level and the answer in
+# `condition_native`, through a table of EAC-I's OWN, harmonize_crop_condition_eaci17.
+# Codes 3 and 4 invert the EHCVM table, so these helpers never read it, and the build
+# refuses a recorded label that is not its code's Source Label.  Egrener folds to the
+# sentinel; its answer is served.  A decode, not a derivation: the fold is visible as
+# the index value beside the recorded answer (CLAUDE.md "Derived Values", exempt by
+# rule), as in the EHCVM waves, whose fold is not registered either.
+
+#: The fold table of s7fq13b (Mali/_/categorical_mapping.org); never the EHCVM one.
+EACI17_CONDITION_TABLE = 'harmonize_crop_condition_eaci17'
+
+
+def _eaci17_condition_table():
+    """``harmonize_crop_condition_eaci17``, read strictly: Code -> (Preferred, Source).
+
+    Read through the UTF-8 shipped-Org reader, because the Source Labels are accented
+    and the build compares them with the recorded labels.  A missing table raises: a
+    tolerant read would serve every row as the sentinel."""
+    table = tools._get_packaged_categorical_mapping(
+        tablename=EACI17_CONDITION_TABLE, idxvars='Code', asdict=False,
+        **{'Preferred Label': 'Preferred Label', 'Source Label': 'Source Label'})
+    table.index = [int(code) for code in table.index]
+    if sorted(table.index) != [1, 2, 3, 4]:
+        raise ValueError(f'{EACI17_CONDITION_TABLE}: codes {sorted(table.index)}')
+    return table
+
+
+def eaci17_crop_conditions(codes, labels):
+    """s7fq13b codes (``convert_categoricals=False``) through the own EAC-I table.
+
+    *labels* is the same column read with ``convert_categoricals=True``, row for row.
+    Refused, never guessed (``ValueError``): a recorded code the table does not hold,
+    or a row whose recorded label is not the table's Source Label for its code, which
+    is what reading the wrong table (the EHCVM one inverts codes 3 and 4) would look
+    like.  A blank code is :data:`CONDITION_NA`; Egrener folds to it by the table."""
+    table = _eaci17_condition_table()
+    codes = pd.Series(pd.to_numeric(np.asarray(codes, dtype=object), errors='coerce'),
+                      dtype='float64')
+    recorded = crop_condition_labels(pd.Series(np.asarray(labels, dtype=object)))
+    if len(codes) != len(recorded):
+        raise ValueError('s7fq13b: the coded and labelled reads differ in length')
+    off = codes.notna() & ~codes.isin(table.index)
+    if off.any():
+        raise ValueError(f's7fq13b: codes {sorted(set(codes[off]))} are not in '
+                         f'{EACI17_CONDITION_TABLE}')
+    # Compared in Unicode NFC, so an accent's encoding is not a disagreement.
+    expected = codes.astype('Int64').map(table['Source Label']).astype('string')
+    mismatch = (expected.str.normalize('NFC').fillna('<blank>')
+                != recorded.str.normalize('NFC').fillna('<blank>')).to_numpy(dtype=bool)
+    if mismatch.any():
+        pairs = sorted({(str(c), str(r)) for c, r in zip(codes[mismatch], recorded[mismatch])})
+        raise ValueError(f's7fq13b: {int(mismatch.sum())} row(s) whose recorded label is not '
+                         f'the Source Label of their code in {EACI17_CONDITION_TABLE}: {pairs[:5]}')
+    folded = crop_condition_codes(codes, table['Preferred Label'].to_dict())
+    return folded.fillna(CONDITION_NA)
+
+
+def eaci17_crop_condition_labels(labels):
+    """The s7fq13b answer as recorded, for ``condition_native``; a blank stays NA."""
+    return crop_condition_labels(labels)
 
 
 def ehcvm_household_ids(src, wave='2018-19'):
@@ -1697,6 +1800,233 @@ def plot_inputs_finalize(df):
 
 
 # ---------------------------------------------------------------------------
+# plot_inputs, EHCVM 2018-19: s16a PARCEL inorganic fertilizer (GH #1696)
+# ---------------------------------------------------------------------------
+#
+# Ruling @ligon 2026-12-01: s16a's parcel fertilizer amounts are served as plot
+# rows on their own household x field x parcel keys, beside the s16b household
+# rows on plot_id='Farm-level' (#1483), and never summed with them: 989
+# households report the DAP catch-all at both grains.  No household amount is
+# allocated to a parcel, so no s16b purchase or gift is joined here (unlike the
+# EAC-I s7b join in 2017-18/_/plot_inputs.py).
+#
+# s16a asks, per parcel, 16A.27 "Avez-vous utilise de l'engrais inorganique/
+# chimique sur cette parcelle ...?" (1 Oui / 2 Non) and then 16A.29, the
+# quantity of each of four types, "Mettre zero si ... n'est pas utilise", each
+# with its own unit card 1 Kilogramme / 2 Tonne / 3 Sac / 4 Autre.  That is the
+# EAC-I shape (a group use question, then a quantity per type), so the rows
+# follow the EAC-I convention (#1118, 2026-10-22): the answer on its own
+# 'Inorganic Fertilizer?' row (Applied True/False, no Quantity, u Unknown), and
+# one row per type whose amount is recorded, zero included, Applied NA.  The
+# type labels are s16b's public labels for the same four categories
+# (s16b_header_adapter.PUBLIC_LABELS), so both grains share one `input`
+# vocabulary in the wave; the DAP slot is the literal catch-all, never DAP.
+# Units go through the `u` table, which already maps all four labels; the
+# generic 'Sac' keeps no kg factor.  plot_inputs_finalize is NOT used: its
+# EAC-I missing codes and summing reducer are not EHCVM rules.
+EHCVM_PARCEL_INORGANIC_USE = 's16aq27'
+EHCVM_PARCEL_INORGANIC = (
+    # (amount, unit, input label)
+    ('s16aq29a1', 's16aq29a2', 'Urea'),
+    ('s16aq29b1', 's16aq29b2', 'Engrais inorganiques - Phosphates'),
+    ('s16aq29c1', 's16aq29c2', 'NPK'),
+    ('s16aq29d1', 's16aq29d2', 'DAP et autres engrais inorganiques'),
+)
+_EHCVM_INORGANIC_SLOTS = (
+    (EHCVM_PARCEL_INORGANIC_USE, None, 'inorganic_fertilizer'),
+    *EHCVM_PARCEL_INORGANIC,
+)
+
+# Mali 2018-19's v02 cards, verified separately for Q22, Q24b, Q30 and
+# Q31a2-d2 (GH #1696 reconstruction ledger section 2). No Q23 projection:
+# principal acquisition mode is not a purchase indicator or amount.
+_EHCVM_2018_ADDITIONAL_USES = (
+    ('s16aq22', None, 'manure_use'), ('s16aq30', None, 'phytosanitary'),
+)
+_EHCVM_2018_ADDITIONAL_AMOUNTS = (
+    ('s16aq24a', 's16aq24b', 'manure'),
+    ('s16aq31a1', 's16aq31a2', 'pesticide'),
+    ('s16aq31b1', 's16aq31b2', 'fungicide'),
+    ('s16aq31c1', 's16aq31c2', 'herbicide'),
+    ('s16aq31d1', 's16aq31d2', 'other_phytosanitary'),
+)
+_EHCVM_2018_Q24B_UNITS = {
+    'Kg': 'Kg',
+    'Gros sac (sac de 100 kg)': 'Sac (100 Kg)',
+    'Sac moyen (sac 50 kg)': 'Sac (50 Kg)',
+    'Petit sac (sac de 25 kg)': 'Sac (25 Kg)',
+    'Charrette asine': 'Cart (donkey)',
+    'Charrette bovine': 'Cart (ox)',
+    'Seau': 'Seau',
+    'Panier': 'Panier',
+    'Autre (\u00e0 pr\u00e9ciser)': 'Autre',
+    'Tonne': 'Tonne',
+    'Camion benne': 'Camion benne',
+}
+# All four own cards have the same four labels. No slot lends its recorded
+# unit to another and none may use Q24b's card or the food-unit dictionary.
+_EHCVM_2018_Q31_UNITS = {'Gramme': 'Gramme', 'Kg': 'Kg',
+                         'Litres': 'Litre', 'Sachet': 'Sachet'}
+_EHCVM_YES_NO = {'Oui': True, 'Non': False}
+_PARCEL_COLUMNS = ['Quantity', 'u', 'Purchased', 'Quantity_purchased',
+                   'Improved', 'Applied']
+
+
+def ehcvm_parcel_inorganic_inputs(src, wave='2018-19'):
+    """s16a parcel inorganic-fertilizer rows on ``(t, i, plot_id, input, crop)``.
+
+    *src* is the s16a file read with ``convert_categoricals=True`` (decoded
+    use answers and unit labels).  ``plot_id`` is :func:`plot_features_for_wave`'s
+    ``{s16aq02}_{s16aq03}``.  A parcel with no answer gets no use-answer row; a
+    type with no recorded amount gets no type row (a unit alone is not one).
+    A row without a field or parcel number that carries an answer or an amount
+    refuses; one that carries neither is dropped, as plot_features drops it.
+    Never ``Farm-level``; Purchased / Quantity_purchased / Improved are NA.
+    """
+    return _ehcvm_parcel_inputs(src, wave, _EHCVM_INORGANIC_SLOTS)
+
+
+def ehcvm_2018_parcel_inputs(src):
+    """Mali 2018-19 decoded s16a, with Q22/Q24 and Q30/Q31 after Q27/Q29."""
+    codes = [code for _, _, code in _EHCVM_2018_ADDITIONAL_AMOUNTS]
+    labels = _input_labels(pd.Series(codes))
+    if labels.isna().any() or labels.str.endswith('?').any():
+        raise ValueError('harmonize_input must map Mali s16a manure and phytosanitary amounts')
+    slots = [(amount, unit, label) for (amount, unit, _), label in
+             zip(_EHCVM_2018_ADDITIONAL_AMOUNTS, labels)]
+    unit_cards = {unit: (_EHCVM_2018_Q24B_UNITS if unit == 's16aq24b'
+                         else _EHCVM_2018_Q31_UNITS) for _, unit, _ in slots}
+    return _ehcvm_parcel_inputs(
+        src, '2018-19', (*_EHCVM_INORGANIC_SLOTS, *_EHCVM_2018_ADDITIONAL_USES, *slots),
+        unit_cards=unit_cards)
+
+
+def _ehcvm_parcel_inputs(src, wave, slots, *, unit_cards=None):
+    """Project (field, unit field, label) slots in order. None unit means a use answer."""
+    identity = ['grappe', 'menage', 's16aq02', 's16aq03']
+    columns = identity + [col for field, unit, _ in slots for col in (field, unit)
+                          if col is not None]
+    missing = [column for column in columns if column not in src]
+    if missing:
+        raise ValueError(f'plot_inputs {wave} s16a lacks {missing}')
+
+    # Source row indexes are not part of the survey key.
+    src = src.reset_index(drop=True)
+    answers = {}
+    content = pd.Series(False, index=src.index)
+    for field, unit, _ in slots:
+        if unit is not None:
+            content |= src[field].notna()
+            continue
+        answer = src[field].astype('string').str.strip().replace('', pd.NA)
+        unlisted = answer.notna() & ~answer.isin(_EHCVM_YES_NO)
+        if unlisted.any():
+            raise ValueError(f'plot_inputs {wave} s16a {field} use answers not Oui/Non: '
+                             f'{sorted(set(answer[unlisted]))}')
+        answers[field] = answer
+        content |= answer.notna()
+
+    keyless = src['s16aq02'].isna() | src['s16aq03'].isna()
+    if (keyless & content).any():
+        raise ValueError(f'plot_inputs {wave} s16a: {int((keyless & content).sum())} '
+                         'rows with an answer or amount have no field/parcel number')
+    for field in identity:
+        keys = pd.to_numeric(src.loc[content, field], errors='coerce')
+        if not (keys.gt(0) & keys.mod(1).eq(0)).fillna(False).all():
+            raise ValueError(f'plot_inputs {wave} s16a {field} requires a positive integer key')
+
+    # Neither an empty placeholder nor a unit-only cell creates an input.
+    src = src.loc[content]
+    i = (ehcvm_household_ids(src, wave=wave).astype('string') if not src.empty
+         else pd.Series(index=src.index, dtype='string'))
+    plot_id = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
+               + src['s16aq03'].apply(tools.format_id).astype('string'))
+    if pd.DataFrame({'i': i, 'plot_id': plot_id}).duplicated().any():
+        raise ValueError(f'plot_inputs {wave} s16a repeats a parcel key')
+
+    def rows(mask, label, quantity, unit, applied):
+        n = int(mask.sum())
+        return pd.DataFrame({
+            't': pd.array([wave] * n, dtype='string'),
+            'i': i[mask].array,
+            'plot_id': plot_id[mask].array,
+            'input': pd.array([label] * n, dtype='string'),
+            'crop': pd.array([CROP_NA] * n, dtype='string'),
+            'Quantity': quantity[mask].to_numpy(dtype='float64'),
+            'u': pd.array(unit[mask], dtype='string'),
+            'Purchased': pd.array([pd.NA] * n, dtype='boolean'),
+            'Quantity_purchased': np.full(n, np.nan),
+            'Improved': pd.array([pd.NA] * n, dtype='boolean'),
+            'Applied': pd.array(applied[mask], dtype='boolean'),
+        })
+
+    no_amount = pd.Series(np.nan, index=src.index, dtype='float64')
+    no_unit = pd.Series(U_UNKNOWN, index=src.index, dtype='string')
+    no_answer = pd.Series(pd.NA, index=src.index, dtype='boolean')
+    pieces = []
+    use_codes = {field: code for field, unit, code in slots if unit is None}
+    use_labels = dict(zip(use_codes, _input_labels(pd.Series(list(use_codes.values())))))
+    unit_cards = unit_cards or {}
+    for field, unit, name in slots:
+        if unit is None:
+            label = use_labels[field]
+            if pd.isna(label) or not str(label).endswith('?'):
+                raise ValueError(f'harmonize_input must map {name} to a use answer')
+            answer = answers[field].loc[src.index]
+            pieces.append(rows(answer.notna(), label, no_amount, no_unit,
+                               answer.map(_EHCVM_YES_NO).astype('boolean')))
+            continue
+        quantity = pd.to_numeric(src[field], errors='raise').astype('float64')
+        if unit not in unit_cards:
+            units = ehcvm_unit_labels(src[unit])
+        else:
+            raw = src[unit].where(quantity.notna()).astype('string').str.strip()
+            raw = raw.replace('', pd.NA)
+            units = raw.map(unit_cards[unit]).astype('string')
+            unlisted = raw[raw.notna() & units.isna()]
+            if not unlisted.empty:
+                raise ValueError(f'plot_inputs {wave} s16a {unit} unlisted unit labels: '
+                                 f'{sorted(set(unlisted))}')
+        pieces.append(rows(quantity.notna(), name, quantity, units.fillna(U_UNKNOWN),
+                           no_answer))
+    out = pd.concat(pieces, ignore_index=True)
+    keys = ['t', 'i', 'plot_id', 'input', 'crop']
+    if out[keys].duplicated().any():
+        raise ValueError(f'plot_inputs {wave} s16a repeats a parcel/input key')
+    if out['plot_id'].eq(FARM_LEVEL).any():
+        raise ValueError(f'plot_inputs {wave} s16a parcel id spells {FARM_LEVEL!r}')
+    return out.set_index(keys)[_PARCEL_COLUMNS]
+
+
+def ehcvm_plot_inputs_with_parcels(household, parcels):
+    """Concatenate s16b ``Farm-level`` rows and s16a parcel rows, unchanged.
+
+    No row is summed, reconciled, deduplicated or allocated across the two
+    grains (GH #1696).  The parcel rows take the household frame's columns and
+    dtypes (the optional s16b carriers are NA on them); the household rows
+    come first, as written before.  Refuses a parcel ``plot_id`` that is
+    ``Farm-level``, a household row that is not, or a repeated key.
+    """
+    if not household.index.get_level_values('plot_id').isin([FARM_LEVEL]).all():
+        raise ValueError('s16b household rows must all be plot_id Farm-level')
+    if parcels.index.get_level_values('plot_id').isin([FARM_LEVEL]).any():
+        raise ValueError('s16a parcel rows must never be plot_id Farm-level')
+    if list(household.index.names) != list(parcels.index.names):
+        raise ValueError('household and parcel plot_inputs keys differ')
+    extra = set(parcels.columns) - set(household.columns)
+    if extra:
+        raise ValueError(f'parcel rows carry columns the household frame lacks: {extra}')
+    parcels = parcels.reindex(columns=household.columns)
+    for name, dtype in household.dtypes.items():
+        parcels[name] = parcels[name].astype(dtype)
+    out = pd.concat([household, parcels])
+    if not out.index.is_unique:
+        raise ValueError('household and parcel plot_inputs rows collide')
+    out.attrs = deepcopy(household.attrs)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # livestock (GAP 4; parity loop) — item-level (t, i, animal)
 # ---------------------------------------------------------------------------
 #
@@ -2080,7 +2410,7 @@ def inputs_gram_centilitre_poids(wave):
     from pathlib import Path
     from lsms_library.paths import countries_root
     data = Path(countries_root()) / 'Mali' / wave / 'Data'
-    crop_map = tools.get_categorical_mapping(
+    crop_map = tools._get_packaged_categorical_mapping(
         tablename='harmonize_food', idxvars='Code',
         dirs=[f'{data.parent / "_"}/', f'{data.parent.parent / "_"}/'],
         **{'Preferred Label': 'Preferred Label'})

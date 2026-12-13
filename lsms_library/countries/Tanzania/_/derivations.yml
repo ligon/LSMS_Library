@@ -108,7 +108,9 @@ Tanzania::sample::split-off-parent-cluster:
         clusterid shares region and district with the target for 238 of 238 (a random
         frame cluster matches 5).  Limits: the NPS4 head is with the frame household for
         210, in the split-off for 7, elsewhere for 4 and not found for 17, and
-        updated_ids links the split-off rather than the frame household for 13.
+        updated_ids links the split-off rather than the frame household for 6 (13
+        before the GH #1497 ruling of 2026-12-01 gave the fallback to the ORIGINAL
+        household).
     - text: A split-off belongs to the sampling cluster of the household it left, as a tracked mover does.
       basis: modelling-choice
       evidence: >-
@@ -170,3 +172,69 @@ Tanzania::crop_production::hh-crop-sale-single-row:
     no document here reports one.
   contents: 'Tanzania/_/CONTENTS.org, "2026-11-04 -- multi-plot sales (GH #1457)"'
   since: '2026-11-04'
+
+# GH #1972 (maintainer ruling 2026-12-12, option (a); registration requested in
+# review).  Own module because tests/test_gh905_tanzania_signed_sums.py pins
+# tanzania.py's digest.
+Tanzania::food_acquired::j1a-unit-from-q2-labels:
+  waves: ['2020-21']
+  columns: [u]
+  rule: >-
+    The alternate food form J1A (hh_sec_ja1.dta, 4,290 households) records each
+    source's unit in hh_ja03_1 (purchased), hh_ja05_1 (own production) and hh_ja06_1
+    (gifts and other).  The release labels codes 1-4 only (kilograms, grams, litres,
+    millilitres), which are served as kg with J1's factors and carry no key.  Codes
+    5-19 occur with no value label, in the .dta and in DDI 5639; each is served under
+    the label the same form's Q2 unit variable hh_ja02_1 gives that code (5 piece,
+    6 heap, 7 bunch, 8 splinter, 9 spoon, 10 bowl, 11 cane, 12 jug, 13 tin, 14 bucket,
+    15 cup, 16 bottle, 17 glass, 18 basket, 19 gallon), with the quantity as recorded,
+    and every such served row carries this key.  The decode is by the code list, never
+    by a row's own hh_ja02_1.  Code 20, OTHER (SPECIFY), is released with no specify
+    text and is served as Unknown, the missing-unit sentinel, with no key.  J1's rows
+    are not touched.
+  function: lsms_library.countries.Tanzania._._j1a_units:derive_j1a_units
+  inputs: lsms_library.countries.Tanzania._._j1a_units:inputs_j1a_unit_from_q2_labels
+  raw_variables: [y5_hhid, itemcode, hh_ja02_1, hh_ja02_2, hh_ja03_1, hh_ja03_2, hh_ja04,
+                  hh_ja05_1, hh_ja05_2, hh_ja06_1, hh_ja06_2]
+  assumptions:
+    - text: >-
+        The instrument does not define codes 5-19 for Q3, Q5 and Q6.  The J1A page
+        says "QUESTIONS 3, 5, 6: USE CODES FROM QUESTION 2B", and Q2B's list is the
+        four metric codes.  Its Q2 list is printed as KILOGRAMS 1, GRAMS 2, LITRE 3,
+        MILLILITRE 4, PIECES 5, HEAP 6, BUNCH 7, SPLINTER 8, SPOON 9, BOWL 10, CANE 11,
+        JUG 12, TIN 13, BUCKET 14, CUP 15, BOTTLE 16, GLASS 17, BASKET 18, GALON 19,
+        OTHER (SPECIFY) 99, the order of the release's labels on hh_ja02_1 (which
+        number OTHER 20).
+      basis: questionnaire
+      evidence: >-
+        2020-21/Documentation/nps_household_qx_y5_final_.pdf, alternate J1A, PDF p.39
+        (pages 39-42 carry editorial marks: "YELLOW - ITEMS SUGGEST DELETING", "(select
+        items are TBD)").
+    - text: >-
+        A code 5-19 on Q3, Q5 or Q6 means what the same code means on the same row's
+        Q2: the unit the household's consumption of the item was recorded in.
+      basis: derived-from-data
+      evidence: >-
+        hh_sec_ja1.dta, measured 2026-12-12.  Rows with a positive quantity under a
+        code 5-19: the code equals that row's own Q2 code on 9,210 of 9,240 (purchased
+        7,325 of 7,349, produced 1,005 of 1,007, in kind 880 of 884).  Where every
+        positive source carries the row's Q2 code (5-19), Q3 + Q5 + Q6 equals the Q2
+        quantity on 7,295 of 7,322 purchased, 990 of 1,005 produced and 868 of 878 in-kind
+        rows.  With code 20 included, as first reported: 7,882 of 7,916 purchased rows
+        match their own Q2 code, and the sum equals Q2 on 7,847 of 7,878.
+    - text: >-
+        Q2's label names the unit even where the item makes it odd: code 11 is CANE in
+        the printed list and on hh_ja02_1, and its 84 purchased rows are Irish potatoes
+        31, tomatoes 17, cooking oil 11, dagaa 7 and onions 4.  Served as Cane, not
+        reinterpreted.
+      basis: modelling-choice
+      evidence: >-
+        Ruling (a), @ligon 2026-12-12: "On TZA (a) for the unit codes."  No released
+        document defines codes 5-19 for these questions (searched: the .dta labels, DDI
+        5639, the 66 held Data files, the NPS Wave 5 report and executive summary).
+  validated_against: >-
+    tests/test_gh1972_tanzania_j1a.py: the config tier runs the wave script on invented
+    J1A rows; the served tier pins 9,240 stamped rows, their join to
+    inputs_j1a_unit_from_q2_labels, and the 99% concordance with the source's own Q2.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-12 -- 2020-21 food: J1A wired (GH #1972)"'
+  since: '2026-12-12'

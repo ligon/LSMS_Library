@@ -94,7 +94,10 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                calendar: gregorian
     merge_on:
         - v
         - i
@@ -241,6 +244,16 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1917: every shock the household reported is a row.  s14bq02 is the
+        # occurrence answer and s14bq03 (one YYYY-MM-DD string) the date of the shock; effects and coping
+        # follow only shocks of the last 12 months.  The rule is ../../_/niger_shocks.py.
+        Experienced: s14bq02
+        ShockDate: s14bq03
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a shock of the last 12 months and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 assets:
     file: s12_me_ner2021.dta

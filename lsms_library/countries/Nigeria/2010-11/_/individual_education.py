@@ -1,17 +1,14 @@
-"""Build Nigeria 2010-11 individual_education (GH individual_education).
+"""Legacy Nigeria W1 post-harvest individual_education producer.
 
-Education (GHS section 2) is collected only in the post-harvest round,
-so this single-file feature maps to the PH quarter t=2011Q1, matching
-the post-harvest slice of household_roster (i=hhid, pid=indiv).
+This script reads sect2a_harvestw1.dta for t=2011Q1 at (hhid, indiv)
+grain. The normal Wave getter uses data_info.yml instead, which serves
+both PH and PP under distinct visits.
 
-Source file:
-  - Post Harvest Wave 1/Household/sect2a_harvestw1.dta (t=2011Q1)
-
-Educational Attainment is the highest qualification (s2aq9), e.g.
-'p6', 'ss3', 'nce', '1st degree'.  Raw per-wave codes are retained
-(canonical individual_education allows raw labels).  Coverage in W1 is
-low (~640 rows): the W1 questionnaire only asked the qualification of
-members who had left school.
+s2aq9 is highest educational level completed. The separate s2aq10
+question is highest qualification attained. The PH export has 643
+attainment answers, including 274 rows labelled YES to presently being
+in school and 158 labelled NO to new household membership. These counts
+describe the export, not the questionnaire's printed skip rules (#1281).
 """
 import sys
 import pandas as pd

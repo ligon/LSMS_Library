@@ -16,7 +16,8 @@ from lsms_library import local_tools
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
-    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell)
+    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
+    r16_ogbono_cell)
 from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
 
 
@@ -40,8 +41,11 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     assert list(one.columns) == list(curation.columns)
     # Empty numeric cells promote Code to float; every old numeric code is
     # exactly representable, and format_id restores its original spelling.
-    pd.testing.assert_frame_equal(one.iloc[:-4].drop(columns='Code'),
-                                  gh587_semovita_cell(curation).drop(columns='Code'))
+    # GH #787 R16 (ruling 2026-12-11) changes one more cell, crop 3190's
+    # Aggregate Label (Ogbono -> Unground Ogbono); nothing else moves.
+    pd.testing.assert_frame_equal(
+        one.iloc[:-4].drop(columns='Code'),
+        r16_ogbono_cell(gh587_semovita_cell(curation)).drop(columns='Code'))
     np.testing.assert_array_equal(one['Code'].iloc[:-4], curation['Code'])
     assert one['Code'].iloc[:-4].map(local_tools.format_id).tolist() == (
         curation['Code'].map(local_tools.format_id).tolist())

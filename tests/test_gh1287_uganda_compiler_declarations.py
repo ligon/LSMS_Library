@@ -1,11 +1,11 @@
 """New actual-metadata compiler cases; no prior completed cohorts are replayed.
 
-Only IO leaves and the invented updated-ID file are supplied. Country.waves,
-Country.__getitem__, Wave.data_scheme and the actual local walker execute.
+Only IO leaves, generated metadata and the invented updated-ID file are
+supplied. Country.waves, Country.__getitem__, Wave.data_scheme and the actual
+local walker execute against the private configuration.
 See ledger1287-uganda-compiler-declarations §§2–5.
 """
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 
 from lsms_library import Country, local_tools
-from lsms_library.paths import countries_root
+from lsms_library.paths import countries_root, data_root
 
 UGANDA = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Uganda'
 TABLES = ('assets', 'shocks', 'months_food_inadequate', 'nonfood_expenditures',
@@ -92,18 +92,39 @@ def make_compiler(monkeypatch, tmp_path):
     old_path = list(sys.path)
 
     def make(table):
-        helper = UGANDA / '_/uganda.py'
-        spec = importlib.util.spec_from_file_location('uganda', helper)
-        module = importlib.util.module_from_spec(spec)
-        monkeypatch.setitem(sys.modules, 'uganda', module)
-        exec(compile(helper.read_bytes(), str(helper), 'exec'), module.__dict__)
-        assert Path(module.__file__).resolve() == helper.resolve()
-        waves = list(module.Waves)
         root = tmp_path / 'countries'
         general = root / 'Uganda' / '_'
         general.mkdir(parents=True)
-        scheme = general / 'data_scheme.yml'
-        scheme.write_text('Waves: ' + json.dumps(waves) + '\nData Scheme: {}\n')
+        helper = general / 'uganda.py'
+        helper_source = (UGANDA / '_' / helper.name).read_bytes()
+        helper.write_bytes(helper_source)
+        script = general / (table + '.py')
+        script.write_bytes((UGANDA / '_' / script.name).read_bytes())
+        (general / 'data_scheme.yml').write_text('Data Scheme: {}\n')
+        data = tmp_path / 'cache'
+        data.mkdir()
+        monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(root))
+        monkeypatch.setenv('LSMS_DATA_DIR', str(data))
+        countries_root.cache_clear()
+        data_root.cache_clear()
+        assert countries_root() == root and data_root() == data
+        monkeypatch.chdir(general)
+        # The remaining bare-import compilers find the same private helper
+        # by ordinary import. Do not install a preloaded module or walker.
+        monkeypatch.syspath_prepend(str(general))
+        monkeypatch.setattr(sys, 'dont_write_bytecode', True)
+        waves = Country('Uganda').waves
+
+        def set_registration(*, selected=waves, folders=None):
+            # Country.waves gives the configured Python module precedence over
+            # YAML. Keep the exact helper bytes and append only test metadata.
+            folders = folders or {}
+            helper.write_bytes(helper_source + (
+                f'\nwaves = {selected!r}\nwave_folder_map = {folders!r}\n').encode('utf-8'))
+            country = Country('Uganda')
+            assert country.waves == sorted(selected)
+            assert country.wave_folder_map == folders
+
         if table == 'months_food_inadequate':
             declared = waves[1:6]
         elif table in ('anthropometry', 'livestock', 'plot_inputs', 'plot_labor'):
@@ -119,18 +140,7 @@ def make_compiler(monkeypatch, tmp_path):
         updated = {w: {'0007': 'first-' + w, 'first-' + w: 'second-' + w} for w in waves}
         map_file = general / 'updated_ids.json'
         map_file.write_text(json.dumps(updated))
-        monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(root))
-        monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'cache'))
-        countries_root.cache_clear()
-        monkeypatch.chdir(general)
         state = {'reads': [], 'walks': [], 'writes': []}
-        original_walk = module.id_walk
-
-        def walking(frame, ids):
-            state['walks'].append(frame.copy(deep=True))
-            return original_walk(frame, ids)
-
-        monkeypatch.setattr(module, 'id_walk', walking)
         monkeypatch.setattr(local_tools, 'to_parquet',
             lambda frame, path, **kw: state['writes'].append((frame.copy(deep=True), path)))
 
@@ -147,7 +157,7 @@ def make_compiler(monkeypatch, tmp_path):
                 parts = Path(path).parts
                 assert parts[-2:] == ('_', table + '.parquet')
                 if table == 'interview_date':
-                    assert Path(path).parent.parent.parent == tmp_path / 'cache' / 'Uganda'
+                    assert Path(path).parent.parent.parent == data / 'Uganda'
                 else:
                     assert parts[0] == '..' and len(parts) == 4
                 folder = parts[-3]
@@ -159,9 +169,27 @@ def make_compiler(monkeypatch, tmp_path):
                 return frames[wave].copy(deep=True)
 
             monkeypatch.setattr(local_tools, 'get_dataframe', reader)
-            script = Path(os.environ.get('UGANDA_COMPILER_CONTROL_SCRIPT', UGANDA / '_' / (table + '.py')))
+            control = Path(os.environ.get('UGANDA_COMPILER_CONTROL_SCRIPT', script))
+            previous_profile = sys.getprofile()
+
+            def profile(frame, event, arg):
+                if previous_profile is not None:
+                    previous_profile(frame, event, arg)
+                code = frame.f_code
+                if event == 'call' and code.co_name == 'id_walk' and code.co_filename == str(helper):
+                    state['walks'].append(frame.f_locals['df'].copy(deep=True))
+
             try:
-                runpy.run_path(str(script), run_name='__main__')
+                # Ignore ambient bare-name imports for the legacy compilers.
+                # The explicit-source compilers do not consult sys.modules.
+                with monkeypatch.context() as imports:
+                    imports.delitem(sys.modules, 'uganda', raising=False)
+                    sys.setprofile(profile)
+                    try:
+                        runpy.run_path(str(control), run_name='__main__')
+                    finally:
+                        sys.setprofile(previous_profile)
+                        sys.modules.pop('uganda', None)
             finally:
                 after = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
                          for p in root.rglob('*') if p.is_file()}
@@ -169,12 +197,15 @@ def make_compiler(monkeypatch, tmp_path):
                 assert after == before, 'compiler mutated metadata'
             return state
 
-        return {'table': table, 'run': run, 'root': root, 'scheme': scheme, 'frames': frames,
+        return {'table': table, 'run': run, 'root': root, 'set_registration': set_registration, 'frames': frames,
                 'updated': updated, 'state': state, 'registered': waves, 'map_file': map_file}
 
-    yield make
-    sys.path[:] = old_path
-    countries_root.cache_clear()
+    try:
+        yield make
+    finally:
+        sys.path[:] = old_path
+        countries_root.cache_clear()
+        data_root.cache_clear()
 
 
 def oracle(ctx):
@@ -203,7 +234,8 @@ def oracle(ctx):
 @pytest.mark.parametrize('table,case', CASES, ids=[f'{t}-{c}' for t, c in CASES])
 def test_actual_declaration_and_compiler_conservation(make_compiler, table, case):
     ctx = make_compiler(table)
-    run, state, frames, root, scheme = (ctx[k] for k in ('run', 'state', 'frames', 'root', 'scheme'))
+    run, state, frames, root, set_registration = (
+        ctx[k] for k in ('run', 'state', 'frames', 'root', 'set_registration'))
     wave = '2011-12'
     native = root / 'Uganda' / wave / '_'
     marker = native / (table + '.py')
@@ -221,9 +253,9 @@ def test_actual_declaration_and_compiler_conservation(make_compiler, table, case
     if case.startswith('mapped'):
         physical = 'invented-physical'
         (root / 'Uganda' / wave).rename(root / 'Uganda' / physical)
-        scheme.write_text(scheme.read_text() + 'wave_folder_map: ' + json.dumps({wave: physical}) + '\n')
+        set_registration(folders={wave: physical})
     if case == 'registry-subset':
-        scheme.write_text('Waves: [2011-12, 2013-14]\nData Scheme: {}\n')
+        set_registration(selected=['2011-12', '2013-14'])
     if case == 'registry-addition':
         added = '2040-41'
         native_new = root / 'Uganda' / added / '_'
@@ -232,7 +264,7 @@ def test_actual_declaration_and_compiler_conservation(make_compiler, table, case
         frames[added] = native_frame(table, added)
         ctx['updated'][added] = {'0007': 'first-added', 'first-added': 'second-added'}
         ctx['map_file'].write_text(json.dumps(ctx['updated']))
-        scheme.write_text('Waves: ' + json.dumps(ctx['registered'] + [added]) + '\nData Scheme: {}\n')
+        set_registration(selected=ctx['registered'] + [added])
     if case in ('yaml-empty', 'partial-empty'):
         frames[wave] = frames[wave].iloc[:0]
     if case == 'singleton':

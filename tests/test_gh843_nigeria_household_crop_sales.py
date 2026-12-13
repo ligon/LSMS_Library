@@ -665,7 +665,7 @@ class TestTheSaleUnitIsAUnit:
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("t", sorted(PLOT_GRAIN_SALES))
 class TestW1W2OnTheRow:
-    def test_every_line_keeps_its_own_sale_and_nothing_is_added(self, served, t):
+    def test_every_line_keeps_its_own_sale_and_nothing_is_added(self, served, t, ng):
         """Re-pinned by GH #1433: every labelled line is served, each with its own
         answer.  The sales W1/W2 record on the line must not move or be added to."""
         from lsms_library.local_tools import get_dataframe, source_fingerprint
@@ -687,7 +687,15 @@ class TestW1W2OnTheRow:
         raw["i"] = _walk(t, raw["i"]).values
         rows = served[served["t"] == t]
         assert FARM_LEVEL not in set(rows["plot_id"])
-        assert rows["Derivation"].isna().all()
+        # Nothing constructed rides on these lines.  The one registered key a line
+        # may carry is GH #1518's, one per wave (W1 by ruling R32 (b), W2): it
+        # converts the line's OWN harvest Quantity to kilograms from the wave's
+        # shipped release table and adds no sale.  Exactly that wave's key,
+        # alone -- not any key, and not a key joined to another.
+        allowed = {"2011Q1": {ng.W1_CROP_CONVERSION_KEY},
+                   "2013Q1": {ng.W2_CROP_CONVERSION_KEY}}.get(t, set())
+        keys = set(rows["Derivation"].dropna().astype(str))
+        assert keys <= allowed, keys
         assert len(rows) == len(raw)
         assert pd.to_numeric(rows["Value_sold"], errors="coerce").sum() == pytest.approx(
             raw["v"].sum(), abs=1e-6)

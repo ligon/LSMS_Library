@@ -1,0 +1,68 @@
+"""Narrow W5 Date selection needs a proved shape and no competing values."""
+
+import pandas as pd
+import pytest
+
+from lsms_library import country as C, local_tools as L
+
+
+PP, PH, W3 = '2023Q3', '2024Q1', '2015Q3'
+
+
+def _frame(visits, provenance):
+    keys = pd.MultiIndex.from_arrays([visits, ['i1'] * len(visits)], names=['t', 'i'])
+    result = pd.DataFrame({
+        'int_t': pd.to_datetime(['2023-11-05 23:59:59'] * len(visits)),
+        'InterviewResult': pd.array([pd.NA] * len(visits), dtype='string'),
+        'Derivation': pd.array(provenance, dtype='string'),
+    }, index=keys)
+    result.attrs['date_owner'] = 'W5 cover'
+    return result
+
+
+@pytest.mark.parametrize('visits', [(PP,), (PH,), (PP, PH)])
+def test_w5_projection_keeps_own_all_null_field(visits):
+    combined = _frame(visits, [pd.NA] * len(visits))
+    actual = C._nigeria_w5_select_date_columns(combined, visits)
+    pd.testing.assert_frame_equal(actual, combined[['int_t', 'InterviewResult']])
+    assert actual.attrs == combined.attrs
+    assert list(combined.columns) == ['int_t', 'InterviewResult', 'Derivation']
+
+
+@pytest.mark.parametrize('got,wanted,provenance', [
+    ((PP,), (PP,), ('recorded',)),
+    ((PP, W3), (PP, W3), (pd.NA, 'W3 date-day-imputed')),
+    ((PP,), (PP, PH), (pd.NA,)),
+])
+def test_w5_projection_declines_conflicting_shape(got, wanted, provenance):
+    result = _frame(got, provenance)
+    assert C._nigeria_w5_select_date_columns(result, wanted) is result
+
+
+def test_strict_shape_receipt_is_explicit_and_generation_bound(tmp_path):
+    path = tmp_path / 'interview_date.parquet'
+    frame = _frame([PP, PH], [pd.NA, pd.NA])
+    one, two = 'a' * 64, 'b' * 64
+    key = L._NIGERIA_W5_DATE_COLUMNS_KEY
+    L.to_parquet(frame, path, absolute_path=True)
+    assert L.stamp_parquet_hash(path, one, cache_waves=[PP, PH], make_inputs={})
+
+    def read_receipt():
+        with path.open('rb') as stream:
+            return L._CountryCacheFooter(stream).metadata.get(key)
+
+    assert read_receipt() is None
+    assert L.stamp_parquet_hash(
+        path, one, _nigeria_w5_date_columns=C._nigeria_w5_date_shape_stamp(one))
+    assert read_receipt() == C._nigeria_w5_date_shape_stamp(one)
+    # A generic no-op leaves the original proof on the same artifact.
+    assert L.stamp_parquet_hash(path, one)
+    assert read_receipt() == C._nigeria_w5_date_shape_stamp(one)
+    # An actual rewrite without proof cannot transfer it, even if the
+    # generation is unchanged.
+    assert L.stamp_parquet_hash(path, one, make_inputs={'sources': {}})
+    assert read_receipt() is None
+    assert L.stamp_parquet_hash(
+        path, one, _nigeria_w5_date_columns=C._nigeria_w5_date_shape_stamp(one))
+    assert L.stamp_parquet_hash(path, two)
+    assert read_receipt() is None

@@ -49,6 +49,14 @@ $(VAR_DIR)/food_acquired.parquet: food_acquired.py $(food_acquired_parquet)
 ../2018-19/_/food_acquired.parquet: ../2018-19/_/food_acquired.py
 	(cd ../2018-19/_; python food_acquired.py)
 
+# GH #1840: the opt-in source view has one physical W4 producer for both
+# logical visits. Wave still requests the legacy in-tree target spelling.
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2018-19/_/food_own_gift_7d.parquet: ../2018-19/_/food_own_gift_7d.py
+	(cd $(<D) && python $(<F))
+
+../2018-19/_/food_own_gift_7d.parquet: $(LSMS_DATA_ROOT)/$(COUNTRY)/2018-19/_/food_own_gift_7d.parquet
+	@:
+
 food_expenditures = $(shell find $(rounds) -name food_expenditures.py)
 food_expenditures_parquet := $(food_expenditures:.py=.parquet)
 
@@ -137,8 +145,26 @@ $(VAR_DIR)/food_quantities.parquet: food_quantities.py $(food_quantities_parquet
 ../2018-19/_/interview_date.parquet: ../2018-19/_/interview_date.py
 	(cd ../2018-19/_; python interview_date.py)
 
+# W5's script writes this managed path; reuse the strict Make parent's
+# prepared physical input instead of rebuilding it at a relative target.
+interview_date_w5 := $(LSMS_DATA_ROOT)/$(COUNTRY)/2023-24/_/interview_date.parquet
+$(interview_date_w5): ../2023-24/_/interview_date.py
+	(cd $(<D) && python $(<F))
+
+../2023-24/_/interview_date.parquet: $(interview_date_w5)
+	@:
+
 interview_date = $(shell find $(rounds) -name interview_date.py)
-interview_date_parquet := $(interview_date:.py=.parquet)
+# Only the verified private Country transaction passes this Make argument.
+# Its Wave preparation already owns the managed files. The ordinary Country
+# and relative Wave targets must still run their original recipes.
+ifeq ($(origin LSMS_NIGERIA_DATE_PRIVATE_MAKE):$(LSMS_NIGERIA_DATE_PRIVATE_MAKE),command line:1)
+interview_date_parquet := $(patsubst ../%/_/interview_date.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/interview_date.parquet,$(interview_date))
+$(filter-out $(interview_date_w5),$(interview_date_parquet)): $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/interview_date.parquet: ../%/_/interview_date.py
+	(cd $(<D); python $(<F))
+else
+interview_date_parquet := $(patsubst ../2023-24/_/interview_date.parquet,$(interview_date_w5),$(interview_date:.py=.parquet))
+endif
 
 $(VAR_DIR)/interview_date.parquet: interview_date.py $(interview_date_parquet)
 	python interview_date.py

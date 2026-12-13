@@ -1,14 +1,10 @@
-"""Inert-byte controls for the 2016 Malawi labor restricted-reader route.
+"""Inert-byte controls for the real 2016 Malawi labor restricted reader.
 
-Source-only dispatch: authored for ROOT's later execution, not run by its
-worker. Extract only the actual helper AST; never import the executable wave
-script, the library, pandas or a native decoder. These controls establish byte
-routing and the existing two-stage column selection, not survey/API parity.
+Exercise path, two-stage column selection and cleanup without survey data
+or a real decoder. Never execute the top-level wave script.
 """
 import ast
 import io
-import os
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,19 +17,26 @@ SCRIPT = (Path(__file__).resolve().parents[1]
 SOURCE = 'Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
 
 
-def _isolated_reader(namespace):
+def _actual_driver_read(root, requested, reader):
     tree = ast.parse(SCRIPT.read_text())
-    node = next(n for n in tree.body
-                if isinstance(n, ast.FunctionDef) and n.name == '_read_usecols')
-    module = ast.Module(body=[node], type_ignores=[])
-    exec(compile(module, str(SCRIPT), 'exec'), namespace)
-    return namespace['_read_usecols']
+    assigned = {n.targets[0].id: n.value for n in tree.body
+                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    node = assigned['d_xs']
+    assert node.func.id == 'read_module_d_columns'
+    expression = compile(ast.Expression(node), str(SCRIPT), 'eval')
+    return eval(expression, dict(Path=Path, read_module_d_columns=reader,
+                                 D_XS_SOURCE=ast.literal_eval(assigned['D_XS_SOURCE']),
+                                 _D_LABOR_COLS=requested,
+                                 __file__=str(root / 'Malawi/2016-17/_/plot_labor.py')))
 
 
 @pytest.mark.parametrize('cached', [True, False])
 @pytest.mark.parametrize('failure_stage', [None, 'metadata', 'columns'])
 def test_labor_cached_or_fallback_bytes_two_decodes_and_cleanup(
-        tmp_path, cached, failure_stage):
+        tmp_path, monkeypatch, cached, failure_stage):
+    import pyreadstat
+    from lsms_library import local_tools
+    from lsms_library.countries.Malawi._.malawi import read_module_d_columns
     payload = b'invented non-Stata bytes\x00\xff'
     blob = tmp_path / 'inert-blob'
     blob.write_bytes(payload)
@@ -47,11 +50,11 @@ def test_labor_cached_or_fallback_bytes_two_decodes_and_cleanup(
     failure = ValueError('invented ' + str(failure_stage) + ' failure')
 
     def ensure(path):
-        assert path == SOURCE
+        assert path == str(tmp_path / SOURCE)
         calls.append('ensure')
 
     def resolve(path):
-        assert path == SOURCE
+        assert path == str(tmp_path / SOURCE)
         calls.append('resolve')
         return blob if cached else None
 
@@ -88,18 +91,18 @@ def test_labor_cached_or_fallback_bytes_two_decodes_and_cleanup(
             raise failure
         return expected, object()
 
-    read = _isolated_reader(dict(
-        os=os, tempfile=tempfile, _ensure_dvc_pulled=ensure,
-        _dvc_cache_path=resolve, _COUNTRIES_DIR=tmp_path,
-        _dvc_working_directory=dvc_directory,
-        DVCFS=SimpleNamespace(open=dvc_open),
-        pyreadstat=SimpleNamespace(read_dta=decode)))
+    monkeypatch.setattr(local_tools, '_ensure_dvc_pulled', ensure)
+    monkeypatch.setattr(local_tools, '_dvc_cache_path', resolve)
+    monkeypatch.setattr(local_tools, '_COUNTRIES_DIR', tmp_path)
+    monkeypatch.setattr(local_tools, '_dvc_working_directory', dvc_directory)
+    monkeypatch.setattr(local_tools, 'DVCFS', SimpleNamespace(open=dvc_open))
+    monkeypatch.setattr(pyreadstat, 'read_dta', decode)
     if failure_stage is not None:
         with pytest.raises(ValueError) as caught:
-            read(SOURCE, requested)
+            _actual_driver_read(tmp_path, requested, read_module_d_columns)
         assert caught.value is failure
     else:
-        assert read(SOURCE, requested) is expected
+        assert _actual_driver_read(tmp_path, requested, read_module_d_columns) is expected
 
     assert calls == ['ensure', 'resolve'] + (
         [] if cached else ['dvc_enter', 'dvc_open', 'dvc_exit'])

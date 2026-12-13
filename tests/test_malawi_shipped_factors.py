@@ -505,7 +505,14 @@ class TestAgainstCropProduction:
         """
         assert 'crop_variety' in cp.columns
         assert 'crop_variety' not in cp.index.names
-        assert not pd.isna(cp['crop_variety']).any()
+        # #1810 retains the unnamed IHS5 slot as a literal code. The
+        # named IHS6 slot and every other harvest still require a variety.
+        unnamed = ((cp.index.get_level_values('t') == '2019-20')
+                   & (cp.index.get_level_values('crop') == '49')
+                   & (cp.index.get_level_values('production_obs') == 'reported:G:49'))
+        unnamed = pd.array(unnamed, dtype='boolean').fillna(False).to_numpy(dtype=bool)
+        assert int(unnamed.sum()) == 66
+        assert (pd.isna(cp['crop_variety']).to_numpy() == unnamed).all()
 
     def test_the_kilogram_unit_is_a_no_op(self, malawi_mod, cp, shipped):
         """A shipped 'KILOGRAM' factor must be 1, or the screen rejects it."""

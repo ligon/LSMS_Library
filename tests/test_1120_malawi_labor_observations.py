@@ -138,6 +138,10 @@ def _source_string(node, tree):
     """Resolve only the drivers' static string grammar, never execute a script."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        driver_dir = ast.parse('Path(__file__).resolve().parent', mode='eval').body
+        assert ast.dump(node.left) == ast.dump(driver_dir)
+        return _source_string(node.right, tree)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return _source_string(node.left, tree) + _source_string(node.right, tree)
     if isinstance(node, ast.Name):
@@ -162,7 +166,7 @@ def test_all_six_driver_refs_equal_their_loader_literals_and_capture_before_fiel
             if not isinstance(n, ast.Assign) or not isinstance(n.targets[0], ast.Name):
                 continue
             name = n.targets[0].id
-            if isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id in ['get_dataframe', '_read_usecols']:
+            if isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id in ['get_dataframe', 'read_module_d_columns']:
                 reads[name] = n
             if name.endswith('_labor_positions'):
                 positions[name] = n

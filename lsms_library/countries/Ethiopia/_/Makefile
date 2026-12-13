@@ -82,6 +82,12 @@ $(VAR_DIR)/plot_features.parquet: plot_features.py $(plot_features_parquet)
 # wave script; the VAR_DIR rule concatenates them via the country script.
 crop_production = $(shell find $(rounds) -name crop_production.py)
 crop_production_parquet := $(crop_production:.py=.parquet)
+# Strict prepared Make has already run these five exact Wave recipes. The
+# country compiler must consume those managed leaves, not re-run relative
+# targets without their original physical MONTH receipt scope.
+ifeq ($(origin LSMS_ETHIOPIA_CROP_MONTH_PRIVATE_MAKE):$(LSMS_ETHIOPIA_CROP_MONTH_PRIVATE_MAKE),command line:1)
+crop_production_parquet := $(addprefix $(LSMS_DATA_ROOT)/Ethiopia/,$(addsuffix /_/crop_production.parquet,2011-12 2013-14 2015-16 2018-19 2021-22))
+endif
 
 ../%/_/crop_production.parquet: ../%/_/crop_production.py
 	(cd $(@D) && python crop_production.py)

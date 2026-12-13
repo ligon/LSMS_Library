@@ -1,0 +1,400 @@
+{
+ "base": "base",
+ "dev": "dev",
+ "ethiopia": {
+  "2011-12": {
+   "added_households": 0,
+   "added_households_in_new_eas": 0,
+   "admin_conflicts": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "clusters": 333,
+   "cover_only_gps_distinct": 0,
+   "cover_only_gps_mixed": 34,
+   "eas_added_to_distinct": [],
+   "eas_added_to_mixed": [],
+   "gps_distinct_conflicts": 0,
+   "gps_mixed_missing": 34,
+   "gps_pick_changes_on_reverse": 0,
+   "household_rows": 3969,
+   "i_sorted_within_v": true,
+   "new_eas": 0,
+   "served_equals_forward_pick": true,
+   "served_gps_nonnull": 333,
+   "served_rows": 333,
+   "site2_conflicting_groups": 34,
+   "site2_destroyed": 373
+  },
+  "2013-14": {
+   "added_households": 1,
+   "added_households_in_new_eas": 1,
+   "admin_conflicts": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "clusters": 434,
+   "cover_only_gps_distinct": 38,
+   "cover_only_gps_mixed": 5,
+   "eas_added_to_distinct": [],
+   "eas_added_to_mixed": [],
+   "gps_distinct_conflicts": 38,
+   "gps_mixed_missing": 5,
+   "gps_pick_changes_on_reverse": 13,
+   "household_rows": 5263,
+   "i_sorted_within_v": true,
+   "new_eas": 1,
+   "served_equals_forward_pick": true,
+   "served_gps_nonnull": 434,
+   "served_rows": 434,
+   "site2_conflicting_groups": 43,
+   "site2_destroyed": 454
+  },
+  "2015-16": {
+   "added_households": 10,
+   "added_households_in_new_eas": 10,
+   "admin_conflicts": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "clusters": 433,
+   "cover_only_gps_distinct": 72,
+   "cover_only_gps_mixed": 0,
+   "eas_added_to_distinct": [],
+   "eas_added_to_mixed": [],
+   "gps_distinct_conflicts": 72,
+   "gps_mixed_missing": 0,
+   "gps_pick_changes_on_reverse": 22,
+   "household_rows": 4964,
+   "i_sorted_within_v": true,
+   "new_eas": 1,
+   "served_equals_forward_pick": true,
+   "served_gps_nonnull": 432,
+   "served_rows": 433,
+   "site2_conflicting_groups": 72,
+   "site2_destroyed": 732
+  },
+  "2018-19": {
+   "added_households": 64,
+   "added_households_in_new_eas": 64,
+   "admin_conflicts": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "clusters": 541,
+   "cover_only_gps_distinct": 0,
+   "cover_only_gps_mixed": 0,
+   "eas_added_to_distinct": [],
+   "eas_added_to_mixed": [],
+   "gps_distinct_conflicts": 0,
+   "gps_mixed_missing": 0,
+   "gps_pick_changes_on_reverse": 0,
+   "household_rows": 6834,
+   "i_sorted_within_v": true,
+   "new_eas": 6,
+   "served_equals_forward_pick": true,
+   "served_gps_nonnull": 522,
+   "served_rows": 541,
+   "site2_conflicting_groups": 0,
+   "site2_destroyed": 0
+  },
+  "2021-22": {
+   "added_households": 29,
+   "added_households_in_new_eas": 29,
+   "admin_conflicts": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "clusters": 438,
+   "cover_only_gps_distinct": 72,
+   "cover_only_gps_mixed": 49,
+   "eas_added_to_distinct": [
+    "050606088800801"
+   ],
+   "eas_added_to_mixed": [
+    "041502088800405"
+   ],
+   "gps_distinct_conflicts": 73,
+   "gps_mixed_missing": 50,
+   "gps_pick_changes_on_reverse": 18,
+   "household_rows": 4988,
+   "i_sorted_within_v": true,
+   "new_eas": 3,
+   "served_equals_forward_pick": true,
+   "served_gps_nonnull": 435,
+   "served_rows": 438,
+   "site2_conflicting_groups": 113,
+   "site2_destroyed": 1257
+  }
+ },
+ "ethiopia_raw_source_equals_20261014_record": true,
+ "frames_identical_including_row_order": {
+  "2008-09/pre": true,
+  "2008-09/served": true,
+  "2010-11/pre": true,
+  "2010-11/served": true,
+  "2012-13/pre": true,
+  "2012-13/served": true,
+  "2014-15/pre": true,
+  "2014-15/served": true,
+  "2019-20/pre": true,
+  "2019-20/served": true,
+  "2020-21/pre": true,
+  "2020-21/served": true
+ },
+ "sample_2019_20": {
+  "household_rows_equal_as_multiset": true,
+  "households": [
+   1184,
+   1184
+  ],
+  "ids_only_in_base": 8,
+  "ids_only_in_dev": 8,
+  "same_id_value_changes": {
+   "Rural": 1,
+   "strata": 3,
+   "v": 0,
+   "weight": 8
+  }
+ },
+ "tanzania": {
+  "2008-09": {
+   "clusters": 409,
+   "contested_cells": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "household_rows": 3265,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "rural": {
+    "median_modal_share": null,
+    "served_majority": 0,
+    "served_minority": 0,
+    "ties": 0
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 0,
+   "site2_destroyed": 0
+  },
+  "2010-11": {
+   "clusters": 409,
+   "contested_cells": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 78
+   },
+   "household_rows": 3465,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 20
+   },
+   "rural": {
+    "median_modal_share": 0.8571,
+    "served_majority": 60,
+    "served_minority": 13,
+    "ties": 5
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 78,
+   "site2_destroyed": 605
+  },
+  "2012-13": {
+   "clusters": 409,
+   "contested_cells": {
+    "District": 34,
+    "Region": 0,
+    "Rural": 113
+   },
+   "household_rows": 4023,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 7,
+    "Region": 0,
+    "Rural": 27
+   },
+   "rural": {
+    "median_modal_share": 0.875,
+    "served_majority": 94,
+    "served_minority": 17,
+    "ties": 2
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 138,
+   "site2_destroyed": 1304
+  },
+  "2014-15": {
+   "clusters": 498,
+   "contested_cells": {
+    "District": 17,
+    "Region": 0,
+    "Rural": 24
+   },
+   "household_rows": 4129,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 8,
+    "Region": 0,
+    "Rural": 4
+   },
+   "rural": {
+    "median_modal_share": 0.8333,
+    "served_majority": 22,
+    "served_minority": 1,
+    "ties": 1
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 37,
+   "site2_destroyed": 404
+  },
+  "2019-20": {
+   "clusters": 147,
+   "contested_cells": {
+    "District": 35,
+    "Region": 1,
+    "Rural": 36
+   },
+   "household_rows": 679,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 27,
+    "Region": 1,
+    "Rural": 16
+   },
+   "rural": {
+    "median_modal_share": 0.75,
+    "served_majority": 25,
+    "served_minority": 6,
+    "ties": 5
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 52,
+   "site2_destroyed": 197
+  },
+  "2020-21": {
+   "clusters": 515,
+   "contested_cells": {
+    "District": 32,
+    "Region": 2,
+    "Rural": 13
+   },
+   "household_rows": 2863,
+   "i_sorted_within_v": true,
+   "mixed_missing_value": {
+    "District": 0,
+    "Region": 0,
+    "Rural": 0
+   },
+   "pick_changes_on_reverse": {
+    "District": 13,
+    "Region": 1,
+    "Rural": 9
+   },
+   "rural": {
+    "median_modal_share": 0.7143,
+    "served_majority": 5,
+    "served_minority": 7,
+    "ties": 1
+   },
+   "served_equals_forward_pick": true,
+   "site2_conflicting_groups": 42,
+   "site2_destroyed": 177
+  }
+ },
+ "tanzania_country_cluster_features_rows": 2387,
+ "tanzania_country_rural_equals_wave_pick": {
+  "2008-09": true,
+  "2010-11": true,
+  "2012-13": true,
+  "2014-15": true,
+  "2019-20": true,
+  "2020-21": true
+ },
+ "tanzania_detail_2019_20": {
+  "by_tier": {
+   "fallback": 1,
+   "resident": 35
+  },
+  "mixed_rural": 36,
+  "non_resident": [
+   {
+    "households": 4,
+    "status": {
+     "HOUSEHOLD FOUND - NEW LOCATION": 4
+    },
+    "v": "61062020"
+   }
+  ],
+  "one_sdd_cluster_token": 36
+ },
+ "tanzania_json_equal_apart_from_label": true,
+ "tanzania_sample": {
+  "2008-09": {
+   "clusters": 409,
+   "households": 3265,
+   "mixed_rural_clusters": 0
+  },
+  "2010-11": {
+   "clusters": 409,
+   "households": 3924,
+   "mixed_rural_clusters": 177
+  },
+  "2012-13": {
+   "clusters": 409,
+   "households": 5010,
+   "mixed_rural_clusters": 247
+  },
+  "2014-15": {
+   "clusters": 494,
+   "households": 4341,
+   "mixed_rural_clusters": 47
+  },
+  "2019-20": {
+   "clusters": 179,
+   "households": 1184,
+   "mixed_rural_clusters": 88
+  },
+  "2020-21": {
+   "clusters": 515,
+   "households": 4709,
+   "mixed_rural_clusters": 76
+  }
+ }
+}

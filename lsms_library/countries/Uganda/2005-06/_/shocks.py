@@ -1,30 +1,34 @@
 #!/usr/bin/env python
+from pathlib import Path
+
+import lsms_library._formatting_leaf as _leaf
 from lsms_library.local_tools import to_parquet, get_dataframe
 
-from calendar import month
 from stat import SF_APPEND
 import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np 
-from datetime import datetime
+
+_rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
+occurrence = _leaf.load_callable(_rule, "occurrence")
+served = _leaf.load_callable(_rule, "served")
 
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
-df = df[df['h16q5'].notna()] #filter for valid entry 
-
-#general hh dataset 
-date = get_dataframe('../Data/GSEC1.dta')
-
-#filter for hhs who have taken the shock questionnaire 
-date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)] 
-
-
-#calculate shock onset 
-#date['end_date'] = pd.to_datetime(date.rename(columns={'h1bq2c': 'Year', 'h1bq2b': 'month'})[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
-#date = date[["HHID", "end_date"]]
-#date = date[date['end_date'].notna()]
-#df = pd.merge(df, date, on='HHID')
+# GH #1917, THE RULE: a row is a shock the household reported (Q3 h16q3 Yes), or
+# a row with any recorded follow-up, whatever Q3 says.  Q3 routes "2= No (>> NEXT
+# ROW)" (household questionnaire, PDF p. 25, printed p. 24), so every column
+# 4-9 is asked only of a Yes.  Served: year (Q5 h16q5), duration (Q6 h16q6),
+# coping (Q7 h16q7a-c).  Read only as evidence, never served (ruling
+# 2026-12-11, item 4): the episode count (Q4 h16q4), the coping the household
+# expects if the shock recurs (Q8 h16q8a-c) and its expected difficulty (Q9
+# h16q9).  No month is asked, and no cover is read, so there is no stock path
+# to append to.
+FOLLOWUPS = ['h16q4', 'h16q5', 'h16q6', 'h16q7a', 'h16q7b', 'h16q7c',
+             'h16q8a', 'h16q8b', 'h16q8c', 'h16q9']
+df['Experienced'] = occurrence(df['h16q3'], '2005-06')
+df = df[served(df, FOLLOWUPS)]
 
 #rename shock labels to match those of other years 
 s = {'drought': 'Drought',
@@ -77,7 +81,9 @@ shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
                     "AffectedConsumption": np.nan, 
                     "HowCoped0":df.h16q7a.values.tolist(),
                     "HowCoped1":df.h16q7b.values.tolist(),
-                    "HowCoped2":df.h16q7c.values.tolist()})
+                    "HowCoped2":df.h16q7c.values.tolist(),
+                    "Experienced": df.Experienced.tolist()})
+shocks['Experienced'] = shocks['Experienced'].astype('boolean')
 shocks.insert(1, 't', '2005-06')
 shocks = shocks.set_index(['i','t','Shock'])
 

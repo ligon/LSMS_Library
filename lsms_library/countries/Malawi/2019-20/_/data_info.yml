@@ -7,15 +7,40 @@ sample:
         - Panel/hh_mod_a_filt_19.dta:
             i: y4_hhid
             SampleComponent: [y4_hhid, {mapping: ihps_component}]
+            v: ea_id
+            # GH #1577: the household's IHS3 id, read by the `sample` hook
+            # (draw EA = its first 8 digits) and dropped there.  Panel only,
+            # so IHS5 rows carry NaN; the hook refuses one that does not.
+            _ihps_case_id: case_id
+    # GH #1577 ruling A (a) (@ligon 2026-12-12).  The Panel cover ships no
+    # design stratum, so this wave's `sample` hook (mapping.py) gives each IHPS
+    # row the 2013-14 `stratum` of its DRAW EA (the first 8 digits of
+    # `case_id`, the baseline EA) and stamps
+    # `Malawi::sample::ihps-stratum-by-baseline-ea` in `Derivation`; where the
+    # released `ea_id` is not the draw EA (no household in 2016-17, one in
+    # 2019-20, asserted by identity), `v` becomes the draw EA, stamped
+    # `Malawi::sample::ihps-v-draw-ea` too (ruling "Fix v and stratum",
+    # 2026-12-12; malawi.py).  `cluster_features` keeps the released `ea_id`.
+    # IHS5 rows keep the district below.  Read by the hook, not by the
+    # grabber; declared so the cover's DVC sidecar is in this table's input
+    # hash (Burkina Faso 2018-19 `unit_weights` is the precedent).
+    ihps_2013_stratum:
+        file: ../../2013-14/Data/HH_MOD_A_FILT_13.dta
     idxvars:
         i:
             - case_id
             - mapping: cs_i
     myvars:
         SampleComponent: [case_id, {mapping: ihs_component}]
-        v: ea_id
+        # GH #1136 (ruling 2026-12-11): `v` follows `i`.  The cross-section's
+        # EAs carry its households' `cs-19-` prefix (the same `cs_i`);
+        # the Panel file overrides `v` back to the bare IHPS ea_id.  Keep this
+        # and cluster_features.df_main identical, or the v-join matches nothing.
+        v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: panelweight_2019
+        # The recorded district: kept on the IHS rows; on the IHPS rows the
+        # `sample` hook replaces it with the carried 2013-14 stratum.
         strata:
             - district
             - mappings: ['district', 'Alternate Spelling', 'Preferred Label']
@@ -52,6 +77,8 @@ cluster_features:
             - Cross_Sectional/hh_mod_a_filt.dta
             - Panel/hh_mod_a_filt_19.dta:
                 i: y4_hhid
+                # GH #1136: the IHPS EA stays bare; see `v` below.
+                v: ea_id
                 # GH #1260: is the panel household still at its baseline
                 # (IHS3) EA?  'stayer' / 'moved' / 'unrecorded' from
                 # dist_to_IHS3location, read by the `cluster_features` hook
@@ -65,7 +92,9 @@ cluster_features:
             i:
                 - case_id
                 - mapping: cs_i
-            v: ea_id
+            # GH #1136 (ruling 2026-12-11): `v` follows `i`, exactly as in
+            # `sample` -- `cs-19-` on the cross-section, bare on the Panel.
+            v: [ea_id, {mapping: cs_i}]
         myvars:
             Region: region
             District: district
@@ -329,6 +358,28 @@ shocks:
         HowCoped0: hh_u04a
         HowCoped1: hh_u04b
         HowCoped2: hh_u04c
+        # GH #1834: one row per experienced shock.  U01 screens each listed
+        # shock, U02 ranks up to three of them, and U03/U04 follow up the
+        # ranked ones only.  The country hook `shocks` (../../_/mapping.py)
+        # keeps the Yes rows plus any row with a rank or follow-up (Experienced
+        # False where U01 is No) and serves the rank as 1-3, NA if unranked.
+        Experienced: hh_u01
+        Rank: hh_u02
+        # GH #1917: answers asked only of an experienced shock, read raw as
+        # evidence for the hook (dropped there): the effect codes before their
+        # mapping, and U01's occurrence count and last month and year.
+        _followup_hh_u03a: hh_u03a
+        _followup_hh_u03b: hh_u03b
+        _followup_hh_u03c: hh_u03c
+        _followup_hh_u03d: hh_u03d
+        _followup_hh_u03e: hh_u03e
+        _followup_hh_u01_1: hh_u01_1
+        _followup_hh_u01_2a: hh_u01_2a
+        _followup_hh_u01_2b: hh_u01_2b
+        # GH #1917: when the shock last happened (U01), served as recorded;
+        # the rule parses the month label and bounds the year.
+        Month: hh_u01_2a
+        Year: hh_u01_2b
 
 assets:
     file: Cross_Sectional/HH_MOD_L.dta

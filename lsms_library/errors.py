@@ -6,6 +6,18 @@ import it without a circular reference.
 from __future__ import annotations
 
 
+class CrosswalkFormatError(RuntimeError):
+    """A present crosswalk JSON cannot safely represent its identifier maps."""
+
+
+class DeclaredWaveConfigError(RuntimeError):
+    """A declared wave's table build failed with a configuration KeyError.
+
+    Retains RuntimeError compatibility without treating this contextual
+    failure as a bare RuntimeError eligible for legacy derived fallback.
+    """
+
+
 class LabelUnavailableError(KeyError):
     """A country cannot honour a ``labels=X`` relabeling request.
 
@@ -150,6 +162,22 @@ class UnregisteredCountryError(ValueError):
         )
 
 
+class CountryInputGenerationError(Exception):
+    """An ordinary Country result could not be bound to its starting inputs.
+
+    A refusal to publish is not a missing source or an invitation to try a
+    legacy producer.
+    """
+
+
+class WaveInputGenerationError(Exception):
+    """A YAML Wave build could not stay bound to its starting inputs.
+
+    Not a RuntimeError, ValueError or OSError: a build refusal must not be
+    taken as a cache-write warning, missing source or legacy-fallback cue.
+    """
+
+
 class WaveWorkerError(Exception):
     """A wave's build failed in a parallel worker and its exception could not cross back.
 
@@ -167,3 +195,7 @@ class WaveWorkerError(Exception):
     def __init__(self, message, original_type=None):
         super().__init__(message)
         self.original_type = original_type
+
+
+class FoodExpenditureCoverageWarning(UserWarning):
+    """Explicit total-basis expenditures still lack values for observed acquisitions."""

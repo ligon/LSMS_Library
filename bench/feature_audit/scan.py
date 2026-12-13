@@ -39,10 +39,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import signal
 import sys
 import time
 import traceback
 import warnings
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from multiprocessing import TimeoutError as MPTimeoutError, get_context
 from typing import Any, Callable
@@ -61,9 +64,11 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 # each country's build serial unless the caller says otherwise.
 os.environ.setdefault("LSMS_BUILD_WORKERS", "1")
 
+import numpy as np
 import pandas as pd
 
 import lsms_library as ll
+import lsms_library.country as _country_module
 from lsms_library import diagnostics, quantity_audit
 from lsms_library.diagnostics import (
     is_this_feature_sane,
@@ -73,9 +78,15 @@ from lsms_library.diagnostics import (
 from lsms_library.feature import (
     _all_known_features,
     _canonical_index_levels,
+    _level_aliases,
     _DERIVED_SOURCE,
 )
 from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
+from lsms_library.build_transforms import GrainConflict, GrainConflictWarning
+from lsms_library.country import GrainCollapseError, GrainCollapseWarning, grain_reports
+from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
+from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
+from lsms_library.transformations import VALUATION_GEO_LEVELS, ValuationLadderWarning
 
 # ---------------------------------------------------------------------------
 # Scope: which features, and which kwargs to vary per feature
@@ -106,6 +117,24 @@ CANONICAL_FEATURES = [
 # the no-kwarg baseline is always exercised in Phase 1b.  Kept deliberately
 # narrow to the documented "interesting" axes (units modes, Aggregate relabel,
 # market widening, an age-cut) rather than a full Cartesian product.
+#
+# Which kwargs a table takes (GH #1906).  `Feature.__call__` forwards a kwarg
+# when `inspect.signature` of the country's method names it, but every
+# generated table method has the SAME signature -- (waves, market, labels,
+# age_cuts, units, volume_as_mass, currency, numeraire, basis, valuation,
+# period), measured on all 29 non-property tables -- so the signature alone
+# cannot tell where an option applies. Country and Feature share
+# `_check_table_kwargs` for table-gated options and their values (GH #1911).
+# The API gates include `age_cuts` only on roster-derived
+# tables; `units` / `volume_as_mass` only food_prices / food_quantities;
+# `basis` / `valuation` only food_expenditures (valuation needs
+# basis='total'); `period` only recall.PERIOD_TABLES (food_expenditures,
+# food_quantities); `currency` / `numeraire` only monetary tables; scalar
+# `labels` relabels `j` from the FOOD crosswalk (`_relabel_j`); `market` on
+# any table carrying (i, t) or (t, v). Feature refuses shared-gate violations
+# before building a country; Phase 2 records the error as `kwarg_build`.
+# The entries marked GH #1906 stay inside those gates and exercise code
+# paths no earlier entry reached.
 KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     "food_prices": (
         [{"units": u} for u in ("kgvalue", "unitvalue", "kgprice", "unitprice")]
@@ -114,15 +143,67 @@ KWARG_GRID: dict[str, list[dict[str, Any]]] = {
     "food_quantities": (
         [{"units": u} for u in ("kgs", "units")]
         + [{"labels": "Aggregate"}, {"market": "Region"}]
+        # GH #1906: recall-window conversion (GH #851) -- PeriodUnavailableError
+        # Contract-B degrade, attrs['period'].  One PERIOD_TABLES member per
+        # derivation transform; food_expenditures has the other.
+        + [{"period": "week"}]
+        # GH #1906: volume units left in their own unit instead of read as
+        # mass.  The default True is what every other food entry runs; the
+        # flag feeds food_kg_factors, which food_prices shares, so one table
+        # suffices.
+        + [{"volume_as_mass": False}]
     ),
-    "food_expenditures": [{"labels": "Aggregate"}, {"market": "Region"}],
+    "food_expenditures": [
+        {"labels": "Aggregate"}, {"market": "Region"},
+        # GH #1906: basis='total' serves produced / in-kind rows the default
+        # basis='purchased' drops; valuation= then values them (median-price
+        # rung, the geographic ladder via cluster_features).  Neither ran.
+        {"basis": "total"},
+        {"basis": "total", "valuation": "median_price"},
+        # GH #1906: see food_quantities.
+        {"period": "week"},
+        # GH #1906: currency conversion (conversion.convert via interview
+        # dates); every other entry runs the LCU default.  A missing factor
+        # surfaces as kwarg_all_nan.
+        {"numeraire": "PPP-2017"},
+    ],
     "food_acquired": [{"labels": "Aggregate"}],
-    "assets": [{"labels": "Aggregate"}],
+    "assets": [
+        {"labels": "Aggregate"},
+        # GH #1906: numeraire on a NON-food monetary registry (Value,
+        # Purchase Price), where food_expenditures exercises the derived-food
+        # seed in currency._DEFAULT_MONETARY.
+        {"numeraire": "PPP-2017"},
+    ],
     # no leading 0 in age_cuts: a leading 0 is deprecated and just emits a
     # warning for every country (565-sweep cluster C023, a harness artifact).
     "household_characteristics": [{"age_cuts": [5, 15, 60]}, {"market": "Region"}],
     "household_roster": [{"market": "Region"}],
+    # GH #1906: market= on a table with no `i`: only the cluster-level (t, v)
+    # fallback of _add_market_index can label it.
+    "cluster_features": [{"market": "Region"}],
+    # GH #1906: market= on a tall household table whose canonical index omits
+    # `v` -- the path that must v-join and drop_duplicates on (i, t) before
+    # the cluster merge (the k^2 Cartesian guard in _add_market_index).
+    "shocks": [{"market": "Region"}],
+    # The remaining canonical household/plot tables previously had no grid
+    # entry. Use the common geographic option, not FOOD labels on crop codes.
+    **{table: [{"market": "Region"}] for table in (
+        "sample", "crop_production", "plot_features", "plot_inputs", "plot_labor",
+        "interview_date", "individual_education",
+    )},
+    # GH #1906: scalar labels= on a registered (non-derived) table without
+    # `i`.  Its `j` is the food vocabulary (harmonize_food in the Niger and
+    # Malawi scripts), so the food crosswalk applies; crop-coded items pass
+    # through and are reported as labels_unmatched.  Not added to
+    # crop_production / plot_inputs / nonfood_expenditures, whose `j` is not
+    # the food crosswalk's (a harness artifact).
+    "community_prices": [{"labels": "Aggregate"}, {"market": "Region"}],
 }
+
+# Kwargs that transform VALUES (not just labels or shape): a column that goes
+# ~100% NaN under one of them is the "no silent fallback" contract or a bug.
+_VALUE_KWARGS = ("units", "numeraire", "period", "basis", "valuation", "volume_as_mass")
 
 # Columns that are additive across countries -> a relabel/reaggregate must
 # CONSERVE their grand total (Price is per-unit and must NOT).
@@ -167,6 +248,79 @@ _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
      "Site Q quantity plausibility screen warned. Inspect the local warning for details."),
 )
 
+# GH #1906: the other report-ledger guards' warnings, classified by TYPE the
+# same way, in every phase: (class, check, severity, fixed detail).  Their
+# text never reaches Finding.detail.  Two of them can carry survey row
+# identities: a GrainConflictWarning names "Offending groups e.g. [...]", and
+# a replayed reduce_to_agreed report reaches the reader as a
+# GrainCollapseWarning with the same examples.  The other two are routed the
+# same way so that one rule covers the family and their long prose does not
+# fragment clusters.  The structured numbers come from the ledger drains
+# below (`*_report` checks), where a report was filed for the cell.  The
+# warning finding is kept unconditionally, because the warning is the only
+# signal for a NESTED table (household_roster's v-join reads sample()), a
+# derived table whose reports are filed under its source, or an audit that
+# could not run.
+#
+# Severities keep what WARNING_TAXONOMY gave the same text: a grain collapse
+# message says "Duplicates on a declared index" -> B; Site I and Site C
+# matched no needle -> C.
+_LEDGER_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, str], ...] = (
+    (NullIndexKeyWarning, "null_index_key", "C",
+     "Site I declared-index NaN-key screen (or the market= m-label screen) "
+     "warned. Counts are in a null_index_report record where a report was "
+     "filed for this cell; otherwise inspect the local warning."),
+    (ClusterIdentityWarning, "cluster_identity", "C",
+     "Site C cluster-identity screen warned: `v` crosses a wave boundary where "
+     "it is not the same cluster id. Boundaries are in a cluster_identity_report "
+     "record where a report was filed for this cell; otherwise inspect the "
+     "local warning."),
+    (GrainCollapseWarning, "grain_collapse", "B",
+     "Grain-collapse audit warned (GH #323). Counts are in a grain_report "
+     "record where a report was filed for this cell; otherwise inspect the "
+     "local warning. Its text is withheld: it can name offending index groups."),
+    (GrainConflictWarning, "grain_conflict", "C",
+     "reduce_to_agreed(on_conflict='na') blanked conflicted cells (GH #868). "
+     "Inspect the local warning; its text is withheld because it names "
+     "offending index groups."),
+    # Not a ledger guard, but its text can quote an exception verbatim:
+    # Country._valuation_geo warns "cluster_features is unavailable ({exc!r})",
+    # and on Benin/Togo that exc is a GrainConflict naming offending groups
+    # (their cluster_features use reduce_to_agreed(on_conflict='raise')).
+    # Reached by the food_expenditures(basis='total', valuation=...) grid entry.
+    (ValuationLadderWarning, "valuation_ladder", "C",
+     "food_expenditures(valuation=...) ran its geographic price ladder on fewer "
+     "rungs than v -> District -> Region -> national (see metrics.variant). "
+     "Inspect the local warning; its text is withheld because it can quote an "
+     "exception that names offending index groups."),
+)
+
+# Fixed library phrases that say WHICH ValuationLadderWarning fired, read
+# from the message (never copied): (phrase, variant).
+_VALUATION_VARIANTS: tuple[tuple[str, str], ...] = (
+    ("cluster_features is unavailable", "geo_unavailable"),
+    ("price ladder degraded", "ladder_degraded"),
+    ("resolved to nothing", "rung_unresolved"),
+)
+
+
+def _valuation_metrics(msg: str) -> dict[str, Any]:
+    """Variant, the missing rungs (library vocabulary only) and, for an
+    unavailable cluster_features, the exception's CLASS name."""
+    out: dict[str, Any] = {"variant": next(
+        (v for phrase, v in _VALUATION_VARIANTS if phrase in msg), None)}
+    m = re.search(r"not available in cluster_features: (\[[^\]]*\])", msg)
+    if m:
+        out["missing_rungs"] = [r for r in VALUATION_GEO_LEVELS if repr(r) in m.group(1)]
+    m = re.search(r"cluster_features is unavailable \(([A-Za-z_][A-Za-z0-9_]*)\(", msg)
+    if m:
+        out["exception"] = m.group(1)
+    return out
+
+#: Marker the Site I and Site C screens put in the warning they issue when
+#: the audit itself failed (no report is filed then).
+_AUDIT_FAILED_MARKER = "could not run"
+
 
 def _classify_warning(msg: str) -> tuple[str, bool]:
     for needle, sev, expected in WARNING_TAXONOMY:
@@ -207,6 +361,34 @@ class Finding:
 # Warning-capturing build helper
 # ---------------------------------------------------------------------------
 
+class _CellDeadlineExpired(BaseException):
+    """Unwind a timed-out cell without entering data-error fallbacks."""
+
+
+@contextmanager
+def _cell_deadline(seconds):
+    """Bound a sequential audit cell on POSIX, including in a feature worker."""
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def expired(_signum, _frame):
+        raise _CellDeadlineExpired
+
+    previous_handler = signal.signal(signal.SIGALRM, expired)
+    previous_delay, previous_interval = signal.setitimer(signal.ITIMER_REAL, seconds)
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+        if previous_delay:
+            elapsed = time.monotonic() - started
+            signal.setitimer(signal.ITIMER_REAL, max(1e-6, previous_delay - elapsed),
+                             previous_interval)
+
+
 def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], str | None, float]:
     """Run *fn*, returning (result, warnings, error_repr, seconds).
 
@@ -223,32 +405,406 @@ def _build(fn: Callable[[], Any]) -> tuple[Any, list[warnings.WarningMessage], s
             with quantity_audit._site_q_strict_audit_summary():
                 result = fn()
         except Exception as e:  # noqa: BLE001 - sweep must continue
-            err = f"{type(e).__name__}: {e}"
+            if isinstance(e, _WITHHELD_ERRORS):
+                err = f"{type(e).__name__}: {_WITHHELD_NOTE}"
+            else:
+                err = _withhold_guard_text(f"{type(e).__name__}: {e}")
     return result, captured, err, time.perf_counter() - t0
+
+
+# Guard exceptions whose message can name survey row identities ("Offending
+# groups e.g. [...]"), so their text never reaches a result file (GH #1906).
+# GrainConflict is raised BY DEFAULT -- reduce_to_agreed(on_conflict='raise')
+# -- not only under a strict lever; GrainCollapseError is LSMS_GRAIN_STRICT's,
+# and a replayed cells_blanked report carries the same examples.  Matched by
+# class in `_build`, and by name in a warning that quotes one (Feature's
+# "Failed to load <t> for <C>: GrainConflict: ...") or quotes its repr
+# (`Country._valuation_geo`: "cluster_features is unavailable
+# (GrainConflict('...Offending groups e.g. [...]'))").  Either form is cut from
+# the class name to the end of the message.  The strict errors of Sites I and
+# C carry counts and curated notes only, and stay verbatim.
+_WITHHELD_ERRORS = (GrainConflict, GrainCollapseError)
+_WITHHELD_NOTE = ("message withheld by the audit harness (it can name offending "
+                  "index groups); rerun the call locally")
+_WITHHELD_RE = re.compile(
+    r"\b(" + "|".join(c.__name__ for c in _WITHHELD_ERRORS) + r")(?:: |\().*", re.S)
+
+
+def _withhold_guard_text(text: str) -> str:
+    """*text* cut after any withheld guard exception's class name, whether it
+    is quoted as ``Class: message`` or as ``Class('message')``."""
+    return _WITHHELD_RE.sub(lambda m: f"{m.group(1)}: {_WITHHELD_NOTE}", text)
+
+
+def _country_pattern(country: str) -> re.Pattern:
+    """Where a library warning names the country it is about.
+
+    Every form is anchored on a delimiter, because country names share
+    prefixes (Ethiopia / EthiopiaRHS, Tanzania / Tanzania_Kegera, Serbia /
+    Serbia and Montenegro):
+
+    * ``Country/table...`` and ``Country: ...`` -- the audit sites (Sites
+      B/R/I/C, grain, market-index) and the v-join warnings; ``Country/wave``
+      after a space anywhere ("Data scheme does not contain <t> for
+      Albania/2008");
+    * ``Failed to load <table> for Country: ...`` and ``No data for <table>
+      in Country`` -- ``Feature.__call__``'s per-country catch;
+    * ``<table>: Country's method does not accept ...`` -- its kwarg filter;
+    * ``.../countries/Country/...`` -- a path, e.g. "Makefile not found".
+    """
+    e = re.escape(country)
+    return re.compile(
+        rf"^{e}:|(?:^|\s){e}/|\bfor {e}:|\bin {e}\s*$|: {e}'s method does not accept"
+        rf"|/countries/{e}/")
+
+
+def _attribute_country(msg: str, candidates: list[str] | None) -> str | None:
+    """The one candidate country *msg* names, else None.
+
+    Used for the Phase 1b/2 assembly warnings, where several countries are
+    built in one call.  Ambiguity (two candidates named) is left None rather
+    than guessed.  Only the country NAME is taken from the message, never any
+    of its text, so this is safe for the Site Q / grain warnings whose text
+    may carry survey row identities.
+    """
+    if not candidates or not msg:
+        return None
+    hits = {c for c in candidates if _country_pattern(c).search(msg)}
+    return hits.pop() if len(hits) == 1 else None
 
 
 def _warnings_to_findings(
     phase: str, feature: str, captured: list[warnings.WarningMessage],
     kwargs: dict[str, Any], *, country: str | None = None,
+    candidates: list[str] | None = None,
 ) -> list[Finding]:
+    """Turn captured warnings into findings.
+
+    ``country`` -- the country being built (Phase 1a, one country per build):
+    every finding is attributed to it.  ``candidates`` -- the countries an
+    assembly call built (Phases 1b/2): a finding is attributed to the one
+    country its message names (:func:`_attribute_country`), else left None.
+    Cross-country warnings (the pooled-population warning, the aggregated
+    ``labels=`` / ``units=`` unavailability warnings) name no single country
+    and stay None.
+    """
     out = []
     for warning in captured:
-        for category, check, detail in _SITE_Q_WARNING_TAXONOMY:
-            if issubclass(warning.category, category):
-                out.append(Finding(
-                    phase=phase, feature=feature, country=country, check=check,
-                    status="warn", kwargs=dict(kwargs), severity="C",
-                    expected=False, detail=detail,
-                ))
-                break
+        msg = str(warning.message)
+        who = country if country is not None else _attribute_country(msg, candidates)
+        typed = _typed_warning_finding(phase, feature, warning.category, msg, who, kwargs)
+        if typed is not None:
+            out.append(typed)
+            continue
+        sev, expected = _classify_warning(msg)
+        out.append(Finding(
+            phase=phase, feature=feature, country=who, check="runtime_warning",
+            status="warn", kwargs=dict(kwargs), severity=sev,
+            expected=expected, detail=_withhold_guard_text(msg),
+        ))
+    return out
+
+
+def _warned_table(msg: str, who: str | None) -> str | None:
+    """The table a ``Country/table...`` warning is about, read from its prefix
+    only when that prefix names the attributed country (else None)."""
+    if who is None:
+        return None
+    m = re.match(rf"{re.escape(who)}/([A-Za-z_][A-Za-z0-9_]*)", msg)
+    return m.group(1) if m else None
+
+
+def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
+                           who: str | None, kwargs: dict[str, Any]) -> Finding | None:
+    """A Site Q or ledger-guard warning as its own check, or None.
+
+    Classified by the warning's TYPE, never its text, and its text is never
+    copied: see ``_SITE_Q_WARNING_TAXONOMY`` / ``_LEDGER_WARNING_TAXONOMY``.
+    A ledger-guard finding records, in ``metrics``, the table its message
+    prefix names and whether the message says the audit could not run --
+    a table name and a fixed library phrase, nothing from the survey.
+    """
+    for cls, check, detail in _SITE_Q_WARNING_TAXONOMY:
+        if issubclass(category, cls):
+            return Finding(
+                phase=phase, feature=feature, country=who, check=check,
+                status="warn", kwargs=dict(kwargs), severity="C",
+                expected=False, detail=detail,
+            )
+    for cls, check, severity, detail in _LEDGER_WARNING_TAXONOMY:
+        if issubclass(category, cls):
+            metrics: dict[str, Any] = {"table": _warned_table(msg, who)}
+            if _AUDIT_FAILED_MARKER in msg:
+                metrics["audit_failed"] = True
+            if check == "valuation_ladder":
+                metrics.update(_valuation_metrics(msg))
+            return Finding(
+                phase=phase, feature=feature, country=who, check=check,
+                status="warn", kwargs=dict(kwargs), severity=severity,
+                expected=False, detail=detail, metrics=metrics,
+            )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Report-ledger drains (GH #1906): Site I, Site C and grain collapse.
+#
+# The structured twins of the typed warnings above, the same pattern as
+# `_null_read_findings` for Site B.  Each ledger is process-wide and keyed by
+# (country, table); every value copied out is WHITELISTED -- counts, wave
+# labels, level/column names, vocabulary words -- so a report field that
+# holds survey row identities (a grain report's `examples`) or exception text
+# (`unauditable`) can never reach a result file.
+#
+# Where to drain:
+# * Phase 1a -- the cell's own (country, feature) reports, minus the two
+#   assembly-only sites below (a Feature-level collapse, a market= m label).
+# * Phases 1b/2 -- ONLY the assembly-only sites, and only reports whose
+#   content was not already in the ledger before the build: the per-country
+#   reports re-filed by every warm read were drained in 1a, and a Feature-level
+#   report identical to the baseline's is not repeated under every kwarg.
+# ---------------------------------------------------------------------------
+
+_ASSEMBLY_SITES: dict[str, frozenset[str]] = {
+    "grain": frozenset({"Feature._harmonize_country_frame"}),
+    "null_index": frozenset({"market-index"}),
+}
+
+_REPORT_CHECKS: dict[str, tuple[str, str]] = {      # kind -> (check, severity)
+    "null_index": ("null_index_report", "C"),
+    "cluster_identity": ("cluster_identity_report", "C"),
+    "grain": ("grain_report", "B"),
+}
+
+
+def _ledger_reports(country: str | None = None,
+                    table: str | None = None) -> list[tuple[str, dict]]:
+    """``(kind, report)`` from the three ledgers; a failing accessor gives []."""
+    out: list[tuple[str, dict]] = []
+    for kind, accessor in (("null_index", null_index_reports),
+                           ("cluster_identity", sampling_reports),
+                           ("grain", grain_reports)):
+        try:
+            out += [(kind, r) for r in accessor(country=country, table=table)
+                    if isinstance(r, dict)]
+        except Exception:                               # noqa: BLE001
+            continue
+    return out
+
+
+def _is_assembly_report(kind: str, report: dict) -> bool:
+    return report.get("site") in _ASSEMBLY_SITES.get(kind, ())
+
+
+def _report_key(kind: str, report: dict) -> str:
+    return kind + "|" + json.dumps(report, sort_keys=True, default=str)
+
+
+def _ledger_snapshot() -> set[str]:
+    """Content keys of the assembly-site reports already filed."""
+    return {_report_key(k, r) for k, r in _ledger_reports() if _is_assembly_report(k, r)}
+
+
+def _int(x: Any) -> int | None:
+    try:
+        return None if x is None else int(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _quantity_records(country: str | None) -> list[dict]:
+    try:
+        return quantity_audit.quantity_reports(country=country)
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _quantity_snapshot(country: str | None = None) -> set[int]:
+    # The accessor returns the live, deduplicated ledger entries. Do not
+    # serialize their potentially large, restricted offender lists to diff them.
+    return {id(report) for report in _quantity_records(country)}
+
+
+def _quantity_findings(phase: str, feature: str, snapshot: set[int], *,
+                       country: str | None = None,
+                       kwargs: dict[str, Any] | None = None) -> list[Finding]:
+    """Export only summaries of Site Q reports first filed during this build."""
+    findings = []
+    for r in _quantity_records(country):
+        if id(r) in snapshot:
+            continue
+        # The called feature and the screened source table may differ (for
+        # example food_prices reading food_acquired). Keep both scopes.
+        metrics = {k: r[k] for k in ("site", "table", "column", "direction", "wave")
+                   if k in r}
+        metrics.update({k: _int(r[k]) for k in ("rows", "n_judged", "n_implausible")
+                        if k in r})
+        detail = (f"Site Q {metrics.get('table')}/{metrics.get('column')} "
+                  f"({metrics.get('wave')}, {metrics.get('direction')}): "
+                  f"{metrics.get('n_implausible')} flagged of {metrics.get('rows')} rows")
+        findings.append(Finding(
+            phase=phase, feature=feature, country=r.get("country") or country,
+            check="quantity_report", status="warn", severity="C",
+            expected=False, kwargs=dict(kwargs or {}), detail=detail, metrics=metrics,
+        ))
+    return findings
+
+
+def _wave_counts(d: Any) -> dict[str, int] | None:
+    if not isinstance(d, dict):
+        return None
+    return {str(w): _int(n) for w, n in d.items()}
+
+
+def _str_list(xs: Any) -> list[str] | None:
+    if not isinstance(xs, (list, tuple)):
+        return None
+    return [str(x) for x in xs]
+
+
+def _null_index_metrics(r: dict) -> dict[str, Any]:
+    levels = [{"level": str(f.get("level")), "n_nan": _int(f.get("n_nan")),
+               "waves": _wave_counts(f.get("waves")),
+               "households": _wave_counts(f.get("households"))}
+              for f in (r.get("findings") or []) if isinstance(f, dict)]
+    m = {"site": r.get("site"), "table": r.get("table"), "rows": _int(r.get("rows")),
+         "levels": levels}
+    if r.get("column") is not None:
+        m["column"] = str(r.get("column"))
+    return m
+
+
+def _null_index_detail(m: dict) -> str:
+    total = sum(f["n_nan"] or 0 for f in m["levels"])
+    names = [f["level"] for f in m["levels"]]
+    waves = sorted({w for f in m["levels"] for w in (f["waves"] or {})})
+    if m["site"] == "market-index":
+        return (f"{m['table']}(market={m.get('column')!r}): {total:,} of "
+                f"{m['rows'] or 0:,} row(s) kept with m NA (no market label) in "
+                f"{len(waves)} wave(s) (site market-index)")
+    return (f"{m['table']}: declared index level(s) {names} carried {total:,} "
+            f"NaN key(s) in {len(waves)} wave(s), of {m['rows'] or 0:,} row(s) "
+            f"(site {m['site']})")
+
+
+_MEASUREMENT_KEYS = ("linked_households", "households_changed",
+                     "households_changed_net_of_movers", "clusters_renumbered")
+
+
+def _cluster_metrics(r: dict) -> dict[str, Any]:
+    bounds = []
+    for b in r.get("boundaries") or []:
+        if not isinstance(b, dict):
+            continue
+        meas = b.get("measurement")
+        if isinstance(meas, dict):
+            meas = {**{k: _int(meas.get(k)) for k in _MEASUREMENT_KEYS if k in meas},
+                    "not_applicable": _str_list(meas.get("not_applicable")),
+                    "source_type": meas.get("source_type"),
+                    "confidence": meas.get("confidence")}
         else:
-            msg = str(warning.message)
-            sev, expected = _classify_warning(msg)
-            out.append(Finding(
-                phase=phase, feature=feature, check="runtime_warning",
-                status="warn", kwargs=dict(kwargs), severity=sev,
-                expected=expected, detail=msg,
-            ))
+            meas = None
+        bounds.append({k: (str(b.get(k)) if b.get(k) is not None else None)
+                       for k in ("from", "to", "cluster_id_continuity",
+                                 "household_continuity", "source_type", "confidence")}
+                      | {"in_frame": bool(b.get("in_frame")), "measurement": meas})
+    return {"table": r.get("table"), "waves": _str_list(r.get("waves")),
+            "boundaries": bounds}
+
+
+def _cluster_detail(m: dict) -> str:
+    waves = m["waves"] or []
+    span = f"{waves[0]} .. {waves[-1]}" if waves else "?"
+    bounds = "; ".join(f"{b['from']} -> {b['to']}: {b['cluster_id_continuity']}"
+                       for b in m["boundaries"])
+    return (f"{m['table']}: `v` is not a comparable cluster id across "
+            f"{len(m['boundaries'])} wave boundary(ies) in waves {span} ({bounds})")
+
+
+def _grain_metrics(r: dict) -> dict[str, Any]:
+    m: dict[str, Any] = {
+        "site": r.get("site"), "table": r.get("table"),
+        "wave": None if r.get("wave") is None else str(r.get("wave")),
+        "kind": r.get("kind"), "levels": _str_list(r.get("levels")),
+        "rows": _int(r.get("rows")), "dropped": _int(r.get("dropped")),
+        "destroyed": _int(r.get("destroyed")),
+        "conflicting_groups": _int(r.get("conflicting_groups")),
+        "nan_key_rows": _int(r.get("nan_key_rows")),
+        "missing_levels": _str_list(r.get("missing_levels")),
+        "unauditable": bool(r.get("unauditable")),
+        "from_cache": bool(r.get("from_cache")),
+    }
+    if r.get("kind") == "cells_blanked":
+        cols = r.get("columns")
+        m.update(cells_blanked=_int(r.get("cells_blanked")), groups=_int(r.get("groups")),
+                 collapsed_rows=_int(r.get("collapsed_rows")),
+                 columns={str(c): _int(n) for c, n in cols.items()}
+                 if isinstance(cols, dict) else None)
+    if "additive" in r:
+        m["additive"] = bool(r.get("additive"))
+    if r.get("additive_reconciled") is not None:
+        m["additive_reconciled"] = _str_list(r.get("additive_reconciled"))
+    return m
+
+
+def _grain_detail(m: dict) -> str:
+    where = m["table"] + (f"/{m['wave']}" if m["wave"] else "")
+    levels = ", ".join(m["levels"] or [])
+    if m["kind"] == "cells_blanked":
+        return (f"{where}: reduce_to_agreed blanked {m.get('cells_blanked') or 0:,} "
+                f"cell(s) in {m['conflicting_groups'] or 0:,} of "
+                f"{m.get('groups') or 0:,} group(s) on ({levels})")
+    bits = [f"{where}: collapse on ({levels}) destroyed {m['destroyed'] or 0:,} of "
+            f"{m['rows'] or 0:,} row(s) ({m['conflicting_groups'] or 0:,} "
+            f"conflicting tuple(s)); {m['nan_key_rows'] or 0:,} NaN-key row(s) "
+            f"deleted"]
+    if m["unauditable"]:
+        bits.append(f"UNAUDITABLE, {m['dropped'] or 0:,} row(s) dropped")
+    if m["missing_levels"]:
+        bits.append(f"declared level(s) {m['missing_levels']} absent")
+    bits.append(f"site {m['site']}")
+    return "; ".join(bits)
+
+
+_REPORT_FORMATTERS = {
+    "null_index": (_null_index_metrics, _null_index_detail),
+    "cluster_identity": (_cluster_metrics, _cluster_detail),
+    "grain": (_grain_metrics, _grain_detail),
+}
+
+
+def _ledger_findings(phase: str, feature: str, *, country: str | None = None,
+                     snapshot: set[str] | None = None,
+                     kwargs: dict[str, Any] | None = None) -> list[Finding]:
+    """Structured findings from the Site I / Site C / grain ledgers.
+
+    ``snapshot is None`` (Phase 1a): every report filed for (``country``,
+    ``feature``) except the assembly-only sites.  Otherwise (Phases 1b/2):
+    every assembly-site report not in ``snapshot`` (``_ledger_snapshot()``
+    taken before the build), attributed to the report's own country.
+    """
+    if snapshot is None:
+        if country is None:
+            return []
+        pairs = [(k, r) for k, r in _ledger_reports(country, feature)
+                 if not _is_assembly_report(k, r)]
+    else:
+        pairs = [(k, r) for k, r in _ledger_reports()
+                 if _is_assembly_report(k, r) and _report_key(k, r) not in snapshot]
+    out = []
+    for kind, r in pairs:
+        to_metrics, to_detail = _REPORT_FORMATTERS[kind]
+        try:
+            metrics = to_metrics(r)
+            detail = to_detail(metrics)
+        except Exception as e:                          # noqa: BLE001
+            metrics, detail = {}, f"{kind} report could not be summarised: {type(e).__name__}"
+        check, severity = _REPORT_CHECKS[kind]
+        out.append(Finding(
+            phase=phase, feature=feature, country=r.get("country") or country,
+            check=check, status="warn", kwargs=dict(kwargs or {}),
+            severity=severity, expected=False, detail=detail, metrics=metrics,
+        ))
     return out
 
 
@@ -322,11 +878,111 @@ def _scale_findings(feature: str, country: str, df) -> list[Finding]:
     return out
 
 
+def _index_levels_excusing_joined_v(df, country: str, feature: str) -> dict | None:
+    """Re-grade ``index_levels_match_scheme`` for a frame the framework v-joined.
+
+    ``diagnostics._check_index_levels`` compares the served index with the
+    country's ``data_scheme.yml``, which by rule does NOT declare ``v`` (CLAUDE.md
+    "sample() and Cluster Identity"); ``Country._finalize_result`` then joins
+    ``v`` from ``sample()``.  So every v-joined table warned "Extra index levels
+    not in scheme: ['v']" (both phase-1a sanity records of the 2026-12-01
+    household_roster smoke).
+
+    Returns ``None`` when ``v`` is NOT excusable, leaving the check as
+    diagnostics graded it.  Otherwise returns ``{"extra", "expected",
+    "actual", "v_source"}`` with ``v`` removed from ``extra``; an empty
+    ``extra`` means the warning was ``v`` alone.  ``v`` is excused only under
+    the gate ``_finalize_result`` itself applies before joining: the frame
+    carries ``i`` and ``t``, the table is not in ``_no_v_join_tables()``, the
+    country declares ``sample``, and the scheme does not declare ``v``.  A
+    ``v`` on a table the framework would NOT join it to (one baked into a wave
+    parquet of a ``skip_extra`` table, say) still warns, as does any other
+    extra level.
+
+    Inside that gate a ``v`` BAKED into the parquet looks the same on the
+    served frame, because ``_join_v_from_sample`` skips a frame that already
+    carries ``v``.  The L2-country parquet tells them apart: it is written
+    before ``_finalize_result``, so a joined ``v`` is absent from it and a
+    baked one present (footer-only read, :func:`_v_in_l2_cache`).
+    ``v_source`` is ``"joined"`` (the parquet has no ``v``: excused),
+    ``"cached"`` (it has one: baked in, so the caller does NOT excuse it) or
+    ``"unverified"`` (no readable parquet, e.g. a make-backend table: excused
+    on the gate alone, and the record says so).
+
+    Fixed here rather than in ``diagnostics``, whose check the coverage grader
+    also runs on the same finalized frames.  There a warn changes no tier
+    (``SanityReport.ok`` counts only ``fail``) but it is written into each
+    cell's ``detail``.
+    """
+    names = list(df.index.names) if isinstance(df, pd.DataFrame) else []
+    if "v" not in names:
+        return None
+    try:
+        scheme = diagnostics._load_scheme(country)
+        no_join = _country_module._no_v_join_tables()
+    except Exception:                                   # noqa: BLE001
+        return None
+    expected = list(scheme.get(feature, {}).get("index", []) or [])
+    joined = ("v" not in expected and "i" in names and "t" in names
+              and feature not in no_join and "sample" in scheme)
+    if not joined or any(e not in names for e in expected):
+        return None
+    cached = _v_in_l2_cache(country, feature)
+    extra = [n for n in names if n not in expected and n != "v"]
+    return {"extra": extra, "expected": expected, "actual": names,
+            "v_source": {True: "cached", False: "joined", None: "unverified"}[cached]}
+
+
+def _l2_cache_path(country: str, feature: str):
+    from lsms_library.paths import data_root
+    return data_root(country) / "var" / f"{feature}.parquet"
+
+
+def _v_in_l2_cache(country: str, feature: str) -> bool | None:
+    """Whether the L2-country parquet carries ``v`` (index or column), or None
+    when there is no readable one.  Reads the footer only."""
+    try:
+        import pyarrow.parquet as pq
+        return "v" in pq.read_schema(_l2_cache_path(country, feature)).names
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Phase 1a -- per-country sanity (no kwargs)
 # ---------------------------------------------------------------------------
 
-def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int | None]:
+@dataclass(frozen=True)
+class _CountryRows:
+    raw: int
+    canonical: int | None
+
+
+def _country_rows(result: pd.DataFrame, feature: str) -> _CountryRows:
+    """Count native rows and observed canonical keys, including null keys."""
+    index = result.index
+    canonical = set(_canonical_index_levels(feature))
+    if not canonical:
+        return _CountryRows(len(index), len(index))
+
+    names = list(index.names)
+    if not canonical.issubset(names):
+        aliases = _level_aliases(feature)
+        names = [aliases.get(name, name) for name in names]
+    if not canonical.issubset(names) or len(set(names)) != len(names):
+        # The canonical view may need data from a value column, or the
+        # country may have a legitimately reduced grain. Leave shape
+        # diagnostics to the assembly checks rather than guessing a count.
+        return _CountryRows(len(index), None)
+
+    extra = [pos for pos, name in enumerate(names) if name not in canonical]
+    keys = index.droplevel(extra) if extra else index
+    return _CountryRows(len(index), len(keys.unique()))
+
+
+def _scan_one_country(
+    feature: str, name: str,
+) -> tuple[list[Finding], str, _CountryRows | None]:
     """Build ONE (country, feature), run sanity, return (findings, name, rows).
 
     Module-level and never-raising so it is safe to ship to a ProcessPoolExecutor
@@ -336,8 +992,10 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
     """
     findings: list[Finding] = []
     try:
+        quantity_before = _quantity_snapshot(name)
         result, captured, err, secs = _build(lambda: load_feature(ll.Country(name), feature))
         findings += _warnings_to_findings("1a-sanity", feature, captured, {}, country=name)
+        findings += _quantity_findings("1a-sanity", feature, quantity_before, country=name)
 
         if err is not None:
             findings.append(Finding(
@@ -366,18 +1024,45 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
             return findings, name, None
 
         findings += _null_read_findings(feature, name)
+        findings += _ledger_findings("1a-sanity", feature, country=name)
         findings += _scale_findings(feature, name, result)
 
         report = is_this_feature_sane(result, name, feature, stage="finalized")
         for c in report.checks:
             if c.status == "pass":
                 continue
+            detail, metrics = c.message, {}
+            if c.name == "index_levels_match_scheme" and c.status == "warn":
+                excused = _index_levels_excusing_joined_v(result, name, feature)
+                if excused is not None and excused["v_source"] == "cached":
+                    # Baked into the parquet: diagnostics' warn stands.
+                    detail = (f"{c.message} (`v` is in the cached L2 parquet: "
+                              f"baked in by the build, not joined from sample())")
+                    metrics = {"v_source": "cached"}
+                elif excused is not None:
+                    # Kept visible as an info record rather than dropped.
+                    findings.append(Finding(
+                        phase="1a-sanity", feature=feature, country=name,
+                        check="index_levels_v_joined", status="pass",
+                        detail=(f"`v` joined from sample() by _finalize_result "
+                                f"(v_source={excused['v_source']}); not an extra "
+                                f"index level"),
+                        metrics={"v_source": excused["v_source"]},
+                    ))
+                    if not excused["extra"]:
+                        continue        # `v` alone, joined by the framework
+                    detail = (f"Extra index levels not in scheme: {excused['extra']}; "
+                              f"expected: {excused['expected']}, actual: "
+                              f"{excused['actual']} (`v` excused: joined from "
+                              f"sample() by design)")
+                    metrics = {"extra": excused["extra"], "v_joined": True,
+                               "v_source": excused["v_source"]}
             findings.append(Finding(
                 phase="1a-sanity", feature=feature, country=name, check=c.name,
                 status=c.status, severity="B" if c.status == "fail" else "C",
-                expected=False, detail=c.message,
+                expected=False, detail=detail, metrics=metrics,
             ))
-        return findings, name, len(result)
+        return findings, name, _country_rows(result, feature)
     except Exception as e:  # noqa: BLE001 - a worker must never crash the pool
         findings.append(Finding(
             phase="1a-sanity", feature=feature, country=name, check="worker",
@@ -390,7 +1075,7 @@ def _scan_one_country(feature: str, name: str) -> tuple[list[Finding], str, int 
 def phase1a_country_sanity(
     feature: str, countries: list[str], jobs: int = 1,
     build_timeout: int = DEFAULT_BUILD_TIMEOUT,
-) -> tuple[list[Finding], dict[str, int]]:
+) -> tuple[list[Finding], dict[str, _CountryRows]]:
     """Build each country's table alone and run is_this_feature_sane.
 
     ``countries`` is assumed already filtered of no-microdata countries by the
@@ -398,14 +1083,14 @@ def phase1a_country_sanity(
     per-country builds fan out across a ``multiprocessing`` pool — safe because
     v0.7.3 reads are lock-free (direct S3) and each country writes a distinct L2
     cache path, so concurrent builds of different countries don't contend.  Each
-    build is bounded by ``build_timeout`` and a straggler is force-killed via
-    ``pool.terminate()`` so one hang can't block the feature.
+    build is bounded by ``build_timeout``: pool workers are terminated at
+    cleanup, while a sequential cell is interrupted by an interval timer.
 
     Returns (findings, per_country_rowcount); the row counts feed the Phase-1b
     conservation invariant.
     """
     findings: list[Finding] = []
-    rows: dict[str, int] = {}
+    rows: dict[str, _CountryRows] = {}
     targets = countries
 
     if jobs > 1 and len(targets) > 1:
@@ -438,7 +1123,17 @@ def phase1a_country_sanity(
             pool.join()
     else:
         for name in targets:
-            f_list, name, n = _scan_one_country(feature, name)
+            try:
+                with _cell_deadline(build_timeout):
+                    f_list, _, n = _scan_one_country(feature, name)
+            except _CellDeadlineExpired:
+                findings.append(Finding(
+                    phase="1a-sanity", feature=feature, country=name,
+                    check="build_timeout", status="error", severity="A",
+                    expected=False,
+                    detail=f"country build interrupted after {build_timeout}s",
+                ))
+                continue
             findings += f_list
             if n is not None:
                 rows[name] = n
@@ -450,7 +1145,7 @@ def phase1a_country_sanity(
 # ---------------------------------------------------------------------------
 
 def _assembly_invariants(
-    phase: str, feature: str, result: Any, per_country_rows: dict[str, int],
+    phase: str, feature: str, result: Any, per_country_rows: dict[str, _CountryRows],
     kwargs: dict[str, Any], check_rows: bool = True,
 ) -> list[Finding]:
     """Cross-country assembly invariants.
@@ -478,14 +1173,14 @@ def _assembly_invariants(
             present = set(result.index.get_level_values("country"))
     if check_rows and not kwargs and present is not None:
         for country, rows in per_country_rows.items():
-            if rows > 0 and country not in present:
+            if rows.raw > 0 and country not in present:
                 findings.append(Finding(
                     phase=phase, feature=feature, country=country,
                     check="country_exclusion", status="warn", severity="B",
                     expected=False, kwargs=dict(kwargs),
-                    detail=(f"{country} built {rows} rows but is absent from "
+                    detail=(f"{country} built {rows.raw} rows but is absent from "
                             "the baseline Feature() assembly"),
-                    metrics={"country_rows": rows, "dropped": rows},
+                    metrics={"country_rows": rows.raw, "dropped": rows.raw},
                 ))
 
     if not isinstance(result, pd.DataFrame) or result.empty:
@@ -515,9 +1210,12 @@ def _assembly_invariants(
             metrics={"names": names, "nrows": len(result)},
         ))
 
-    # (2) a canonical core level went missing (market legitimately drops v)
+    # (2) a canonical core level went missing.  market= replaces `v` with `m`
+    # on a HOUSEHOLD table only (`i` still identifies the row); on a
+    # cluster-grain table (`v` without `i`) `v` is the unit and must survive
+    # (GH #1909), so it is not excused there.
     core = set(canon)
-    if kwargs.get("market") is not None:
+    if kwargs.get("market") is not None and "i" in core:
         core.discard("v")
     missing = core - set(names)
     if missing:
@@ -539,23 +1237,24 @@ def _assembly_invariants(
             detail=f"m in index = {ok_m}; index = {names}",
         ))
 
-    # (4) row-count conservation vs sum of per-country builds.  Only meaningful
-    # for the no-kwarg assembly pass: kwarg variants (units modes especially)
-    # legitimately change cardinality, so a delta there is kwarg semantics, not
-    # an assembly defect -- captured separately in phase2_kwargs.
-    if check_rows and per_country_rows and present is not None:
-        expected_rows = sum(rows for c, rows in per_country_rows.items() if c in present)
-        got = len(result)
-        if got < expected_rows:
-            findings.append(Finding(
-                phase=phase, feature=feature, check="row_conservation",
-                status="warn", severity="B", expected=False, kwargs=dict(kwargs),
-                detail=(f"assembled {got} rows < sum of per-country {expected_rows} "
-                        f"({expected_rows - got} dropped via harmonize/collapse — "
-                        f"triage losslessness)"),
-                metrics={"assembled": got, "sum_parts": expected_rows,
-                         "dropped": expected_rows - got},
-            ))
+    # (4) Compare kept countries with their own distinct canonical keys.
+    # A Country can serve visit detail that Feature deliberately collapses.
+    if check_rows and not kwargs and per_country_rows and present is not None:
+        counts = result.index.get_level_values("country").value_counts()
+        for country, rows in per_country_rows.items():
+            if country not in present or rows.canonical is None:
+                continue
+            got = int(counts[country])
+            if got < rows.canonical:
+                findings.append(Finding(
+                    phase=phase, feature=feature, country=country,
+                    check="row_conservation", status="warn", severity="B",
+                    expected=False, kwargs=dict(kwargs),
+                    detail=(f"assembled {got} rows < {rows.canonical} distinct "
+                            f"canonical keys from {rows.raw} country rows"),
+                    metrics={"assembled": got, "canonical_keys": rows.canonical,
+                             "country_rows": rows.raw, "dropped": rows.canonical - got},
+                ))
 
     # (5) columns that went entirely NaN after the concat
     for col in result.columns:
@@ -569,11 +1268,38 @@ def _assembly_invariants(
     return findings
 
 
-def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[str, int]) -> tuple[list[Finding], Any]:
+def _build_baseline(feature: str, countries: list[str], build_timeout: int):
+    with _cell_deadline(build_timeout):
+        return _build(lambda: ll.Feature(feature)(countries))
+
+
+def _baseline_timeout(phase: str, feature: str, build_timeout: int) -> Finding:
+    return Finding(
+        phase=phase, feature=feature, check="assembly_timeout",
+        status="error", severity="B", expected=False,
+        detail=f"baseline Feature build interrupted after {build_timeout}s",
+    )
+
+
+def phase1b_assembly(
+    feature: str, countries: list[str], per_country_rows: dict[str, _CountryRows],
+    build_timeout: int = DEFAULT_BUILD_TIMEOUT,
+) -> tuple[list[Finding], Any]:
     if feature in _PROPERTY_FEATURES:
         return [], None  # properties don't assemble cross-country
-    result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries))
-    findings = _warnings_to_findings("1b-assembly", feature, captured, {})
+    snapshot = _ledger_snapshot()
+    quantity_before = _quantity_snapshot()
+    try:
+        result, captured, err, _ = _build_baseline(feature, countries, build_timeout)
+    except _CellDeadlineExpired:
+        findings = [_baseline_timeout("1b-assembly", feature, build_timeout)]
+        findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
+        findings += _quantity_findings("1b-assembly", feature, quantity_before)
+        return findings, None
+    findings = _warnings_to_findings("1b-assembly", feature, captured, {},
+                                    candidates=countries)
+    findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
+    findings += _quantity_findings("1b-assembly", feature, quantity_before)
     if err is not None:
         findings.append(Finding(
             phase="1b-assembly", feature=feature, check="assembly_build",
@@ -582,6 +1308,256 @@ def phase1b_assembly(feature: str, countries: list[str], per_country_rows: dict[
         return findings, None
     findings += _assembly_invariants("1b-assembly", feature, result, per_country_rows, {})
     return findings, result
+
+
+# ---------------------------------------------------------------------------
+# Phase 1c -- cross-country comparability (GH #1906)
+#
+# On the Phase-1b baseline frame, with no extra build.  Flag only; the numbers
+# go in `detail` / `metrics`.  Two checks, each its own `check` name so
+# cluster.py groups them:
+#
+# * comparability_vocabulary -- per country, values of a column with a
+#   canonical vocabulary (data_info.yml `spellings` keys, read through the same
+#   diagnostics._DECLARED_VOCABULARIES the Phase-1a `declared_spellings` check
+#   uses) that fall outside it after its variant map.  Overlaps 1a's
+#   declared_spellings in content, on purpose: this runs on the ASSEMBLED
+#   frame, after Feature's harmonisation, and reports per country side by side.
+# * comparability_scale -- per numeric column, each country's median of
+#   strictly positive values against the median of those medians; a deviation
+#   above COMPARABILITY_SCALE_RATIO is a units or scale smell (GH #879:
+#   plot_features.Area is declared hectares and some countries serve other
+#   units).
+#
+# Both consider only a column carried by >= 2 countries.  Cost is a handful of
+# integer-code passes per column: factorize + np.unique for the vocabulary,
+# a cython groupby median on the country level's codes for the scale (no
+# Python-level groupby callables: pandas deep-copies `attrs` per group).
+# ---------------------------------------------------------------------------
+
+COMPARABILITY_SCALE_RATIO = 10.0
+
+# Monetary columns are excluded from the scale check: the baseline is in each
+# country's own currency (Feature's default currency='index'), so every one
+# would flag.  Coordinates are excluded because a median of the POSITIVE
+# latitudes/longitudes is a location, not a scale (Uganda straddles the
+# equator).
+_SCALE_EXCLUDED = frozenset({"Latitude", "Longitude"})
+
+# Unit-native measures (GH #1906 review): in a frame keyed by a unit `u`
+# (food_acquired, crop_production, plot_inputs, food_quantities), a value
+# such as Quantity or KgFactor is denominated in that row's `u`, and `u` is a
+# per-country vocabulary ('Tas (Petit)', 'Heap (Small)', 'Piece'), so a
+# country's median of it describes its unit mix, not a scale.  Such a frame's
+# columns are left out, EXCEPT those whose name states the unit (Quantity_kg,
+# Quantity_sold_kg), which mean the same thing in every country.  Comparing
+# per `u` was the alternative; it was not taken because a shared native label
+# ('Piece', 'Bunch') is not a shared size either.
+_UNIT_STATED_SUFFIXES = ("_kg",)
+
+
+def _country_codes(df: pd.DataFrame):
+    """(codes, labels) of the `country` index level, without materialising it."""
+    names = list(df.index.names)
+    if "country" not in names:
+        return None, None
+    if isinstance(df.index, pd.MultiIndex):
+        pos = names.index("country")
+        return np.asarray(df.index.codes[pos]), df.index.levels[pos]
+    codes, labels = pd.factorize(df.index)
+    return codes, labels
+
+
+def _column_or_level(df: pd.DataFrame, name: str):
+    if name in df.columns:
+        return df[name]
+    if name in (df.index.names or []):
+        return pd.Series(df.index.get_level_values(name))
+    return None
+
+
+def _label_codes(df: pd.DataFrame, name: str):
+    """Read wave/currency labels without expanding a MultiIndex to strings."""
+    if name in df.columns:
+        return pd.factorize(df[name])
+    if isinstance(df.index, pd.MultiIndex) and name in df.index.names:
+        pos = df.index.names.index(name)
+        return np.asarray(df.index.codes[pos]), df.index.levels[pos]
+    if df.index.name == name:
+        return pd.factorize(df.index)
+    return np.full(len(df), -1, dtype=np.int8), ()
+
+
+def _currency_comparability_findings(feature: str, df: pd.DataFrame, codes,
+                                     countries: list[str]) -> list[Finding]:
+    """Check local currency labels, never compare nominal magnitudes."""
+    from lsms_library.currency import currency_for, is_monetary_table
+
+    monetary = {i: c for i, c in enumerate(countries) if is_monetary_table(feature, c)}
+    if not monetary:
+        return []
+    wave_codes, waves = _label_codes(df, "t")
+    currency_codes, currencies = _label_codes(df, "currency")
+    counts = pd.DataFrame(
+        {"country": codes, "wave": wave_codes, "currency": currency_codes}, copy=False,
+    ).value_counts(sort=False)
+    totals: dict[tuple[str, str | None, str], list[int]] = {}
+    for (ic, iw, ia), n in counts.items():
+        if ic not in monetary:
+            continue
+        country = monetary[ic]
+        wave = str(waves[iw]) if iw >= 0 else None
+        expected = currency_for(country, wave)
+        if pd.isna(expected):
+            continue  # unknown metadata is not a contradictory label
+        summary = totals.setdefault((country, wave, expected), [0, 0, 0])
+        summary[0] += int(n)
+        if ia < 0:
+            summary[1] += int(n)
+        elif currencies[ia] != expected:
+            summary[2] += int(n)
+    return [
+        Finding(
+            phase="1c-comparability", feature=feature, country=country,
+            check="comparability_currency", status="warn", severity="C", expected=False,
+            detail=(f"{wave or 'default'}: expected currency {expected}; "
+                    f"{missing:,} missing and {wrong:,} different of {rows:,} rows"),
+            metrics={"wave": wave, "expected_currency": expected, "rows": rows,
+                     "missing_currency_rows": missing, "wrong_currency_rows": wrong},
+        )
+        for (country, wave, expected), (rows, missing, wrong) in totals.items()
+        if missing or wrong
+    ]
+
+
+def _vocabulary_findings(feature: str, df: pd.DataFrame, codes, labels) -> list[Finding]:
+    out: list[Finding] = []
+    for col, (vocab, variant_map) in diagnostics._DECLARED_VOCABULARIES.get(feature, {}).items():
+        values = _column_or_level(df, col)
+        if values is None:
+            continue
+        v_codes, v_uni = pd.factorize(values, use_na_sentinel=True)
+        keep = (v_codes >= 0) & (codes >= 0)
+        if not keep.any():
+            continue
+        width = len(v_uni) + 1
+        pair, n = np.unique(codes[keep].astype(np.int64) * width + v_codes[keep],
+                            return_counts=True)
+        per_country: dict[str, dict[Any, int]] = {}
+        for p, cnt in zip(pair.tolist(), n.tolist()):
+            per_country.setdefault(str(labels[p // width]), {})[v_uni[p % width]] = cnt
+        if len(per_country) < 2:
+            continue
+        for country, counts in per_country.items():
+            off = {v: c for v, c in counts.items() if variant_map.get(v, v) not in vocab}
+            if not off:
+                continue
+            n_off, n_all = sum(off.values()), sum(counts.values())
+            top = sorted(off.items(), key=lambda kv: -kv[1])[:5]
+            shown = ", ".join(f"{str(v)!r} ({c:,})" for v, c in top)
+            more = f", +{len(off) - 5} more" if len(off) > 5 else ""
+            out.append(Finding(
+                phase="1c-comparability", feature=feature, country=country,
+                check="comparability_vocabulary", status="warn", severity="C",
+                expected=False,
+                detail=(f"{col!r}: {n_off:,} of {n_all:,} non-null value(s) outside "
+                        f"the canonical vocabulary {sorted(vocab)}: {shown}{more}"),
+                metrics={"column": col, "n_offending": n_off, "n_nonnull": n_all,
+                         "offending": {str(v): c for v, c in top},
+                         "n_offending_values": len(off),
+                         "vocabulary": sorted(vocab),
+                         "n_countries": len(per_country)},
+            ))
+    return out
+
+
+def _scale_comparability_findings(feature: str, df: pd.DataFrame, codes, labels,
+                                  countries: list[str]) -> list[Finding]:
+    try:
+        from lsms_library.currency import _monetary_columns
+        monetary = set(_monetary_columns(feature))
+        for c in countries:
+            monetary |= set(_monetary_columns(feature, c))
+    except Exception:                                   # noqa: BLE001
+        monetary = set()
+    out: list[Finding] = []
+    valid = codes >= 0
+    unit_native = "u" in (df.index.names or []) or "u" in df.columns
+    for col in df.columns:
+        if col in monetary or col in _SCALE_EXCLUDED:
+            continue
+        if unit_native and not str(col).endswith(_UNIT_STATED_SUFFIXES):
+            continue
+        s = df[col]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        vals = pd.to_numeric(s, errors="coerce").to_numpy(dtype="float64", na_value=np.nan)
+        mask = valid & (vals > 0)
+        if not mask.any():
+            continue
+        grouped = pd.Series(vals[mask]).groupby(codes[mask])
+        med, n = grouped.median(), grouped.count()
+        if len(med) < 2:
+            continue
+        medians = {str(labels[k]): float(m) for k, m in med.items()}
+        counts = {str(labels[k]): int(c) for k, c in n.items()}
+        base = {"column": col, "medians": medians, "n_positive": counts,
+                "n_countries": len(medians), "threshold": COMPARABILITY_SCALE_RATIO}
+        if len(medians) == 2:
+            # With two countries the median of medians is their midpoint, and
+            # only the low side could ever clear the bar: compare the pair.
+            (a, ma), (b, mb) = sorted(medians.items(), key=lambda kv: kv[1])
+            ratio = mb / ma
+            if ratio > COMPARABILITY_SCALE_RATIO:
+                out.append(Finding(
+                    phase="1c-comparability", feature=feature, country=None,
+                    check="comparability_scale", status="warn", severity="C",
+                    expected=False,
+                    detail=(f"{col!r}: median of positive values differs {ratio:.3g}x "
+                            f"between the only two countries carrying it ({a} "
+                            f"{ma:.4g}, {b} {mb:.4g}); which one is off cannot be "
+                            f"told from two (units or scale smell; cf. GH #879)"),
+                    metrics={**base, "ratio": ratio},
+                ))
+            continue
+        ref = float(np.median(list(medians.values())))
+        for country, m in medians.items():
+            dev = max(m / ref, ref / m)
+            if dev > COMPARABILITY_SCALE_RATIO:
+                out.append(Finding(
+                    phase="1c-comparability", feature=feature, country=country,
+                    check="comparability_scale", status="warn", severity="C",
+                    expected=False,
+                    detail=(f"{col!r}: median of positive values is {m:.4g} "
+                            f"(n={counts[country]:,}), {dev:.3g}x "
+                            f"{'above' if m > ref else 'below'} the cross-country "
+                            f"median of medians {ref:.4g} over {len(medians)} "
+                            f"countries (units or scale smell; cf. GH #879)"),
+                    metrics={**base, "country_median": m, "reference": ref,
+                             "ratio": dev, "direction": "high" if m > ref else "low"},
+                ))
+    return out
+
+
+def phase1c_comparability(feature: str, baseline: Any) -> list[Finding]:
+    """Cross-country comparability flags on the Phase-1b baseline (no build)."""
+    if not isinstance(baseline, pd.DataFrame) or baseline.empty:
+        return []
+    try:
+        codes, labels = _country_codes(baseline)
+        if codes is None:
+            return []
+        countries = [str(c) for c in labels]
+        return (_vocabulary_findings(feature, baseline, codes, labels)
+                + _scale_comparability_findings(feature, baseline, codes, labels,
+                                                countries)
+                + _currency_comparability_findings(feature, baseline, codes, countries))
+    except Exception as e:                              # noqa: BLE001
+        return [Finding(
+            phase="1c-comparability", feature=feature, check="comparability",
+            status="error", severity="C", expected=False,
+            detail=f"comparability check failed: {type(e).__name__}",
+        )]
 
 
 # ---------------------------------------------------------------------------
@@ -606,16 +1582,25 @@ def _nan_fractions(df: pd.DataFrame) -> dict[str, float]:
 def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                     base_totals: dict[str, float], base_nan: dict[str, float],
                     base_len: int | None,
-                    per_country_rows: dict[str, int]) -> list[Finding]:
+                    per_country_rows: dict[str, _CountryRows], *,
+                    base_unique: bool | None = None,
+                    base_index: list[str] | None = None) -> list[Finding]:
     """Build ONE Feature(feature)(countries, **kwargs) and check it against the
     no-kwarg baseline summaries.  Module-level + never-raising so it ships to a
-    pool worker; baseline *summaries* (totals/nan-fracs/len) are passed instead
-    of the baseline DataFrame, which is too big to pickle and not needed here.
+    pool worker; baseline *summaries* (totals/nan-fracs/len/index uniqueness)
+    are passed instead of the baseline DataFrame, which is too big to pickle and
+    not needed here.
     """
     findings: list[Finding] = []
     try:
+        snapshot = _ledger_snapshot()
+        quantity_before = _quantity_snapshot()
         result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries, **kwargs))
-        findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs)
+        findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
+                                         candidates=countries)
+        findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
+                                     kwargs=kwargs)
+        findings += _quantity_findings("2-kwargs", feature, quantity_before, kwargs=kwargs)
         if err is not None:
             findings.append(Finding(
                 phase="2-kwargs", feature=feature, check="kwarg_build",
@@ -628,6 +1613,34 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                                           per_country_rows, kwargs, check_rows=False)
         if not isinstance(result, pd.DataFrame) or result.empty:
             return findings
+
+        # Before GH #1909, market= always dropped `v` when it added `m`,
+        # even where `v` identified a cluster row. The remaining levels could
+        # serve a duplicated index without a collapse or a warning (measured
+        # in GH #1906: Albania + Benin
+        # cluster_features, 3,167 rows, unique on (country, t, v), not on
+        # (country, t, m)).  Only flagged when the baseline index is KNOWN to
+        # be unique, so the loss of identity is the kwarg's; worded by whether
+        # the baseline index carried `v` at all.
+        if kwargs.get("market") is not None and base_unique is True:
+            dup = result.index.duplicated(keep=False)
+            if dup.any():
+                had_v = base_index is not None and "v" in base_index
+                why = ("`v` was dropped and the remaining levels do not identify a row"
+                       if had_v else
+                       "the baseline index carried no `v`, so adding `m` alone "
+                       "duplicated rows the baseline kept apart")
+                findings.append(Finding(
+                    phase="2-kwargs", feature=feature, check="market_index_unique",
+                    status="warn", severity="B", expected=False, kwargs=dict(kwargs),
+                    detail=(f"market={kwargs['market']!r}: {int(dup.sum()):,} of "
+                            f"{len(result):,} rows sit on a duplicated index "
+                            f"{list(result.index.names)} (baseline unique on "
+                            f"{base_index}); {why}"),
+                    metrics={"rows_on_duplicated_index": int(dup.sum()),
+                             "nrows": len(result), "names": list(result.index.names),
+                             "baseline_names": base_index, "baseline_had_v": had_v},
+                ))
 
         # kwarg changing cardinality vs the no-kwarg assembled baseline is a
         # semantics signal (e.g. units price-modes drop unreported-price rows).
@@ -642,14 +1655,20 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
             ))
 
         # units mode that blows NaN-rate from <99% to ~100% on a value column
-        if "units" in kwargs:
+        # (and, GH #1906, any other value-transforming kwarg: a numeraire with
+        # no factor, a period with no recall window, ...).  units keeps its own
+        # check name so its fingerprints do not move.
+        value_kwargs = [k for k in _VALUE_KWARGS if k in kwargs]
+        if value_kwargs:
+            check = "units_all_nan" if "units" in kwargs else "kwarg_all_nan"
+            what = ", ".join(f"{k}={kwargs[k]!r}" for k in value_kwargs)
             for col, frac in _nan_fractions(result).items():
                 base = base_nan.get(col, 0.0)
                 if frac > 0.99 and base <= 0.99:
                     findings.append(Finding(
-                        phase="2-kwargs", feature=feature, check="units_all_nan",
+                        phase="2-kwargs", feature=feature, check=check,
                         status="warn", severity="C", expected=None, kwargs=dict(kwargs),
-                        detail=(f"units={kwargs['units']!r}: {col!r} is {frac:.1%} NaN "
+                        detail=(f"{what}: {col!r} is {frac:.1%} NaN "
                                 f"(baseline {base:.1%}) — by-design no-fallback or bug?"),
                         metrics={"column": col, "nan_frac": frac, "baseline_nan_frac": base},
                     ))
@@ -681,7 +1700,7 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
 
 
 def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
-                  per_country_rows: dict[str, int], jobs: int = 1,
+                  per_country_rows: dict[str, _CountryRows], jobs: int = 1,
                   build_timeout: int = DEFAULT_BUILD_TIMEOUT) -> list[Finding]:
     """Exercise the per-feature kwarg grid.  Each variant is an independent warm
     Feature() rebuild + transform, so with ``jobs > 1`` the variants run
@@ -694,13 +1713,20 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
     base_totals = _grand_totals(baseline) if isinstance(baseline, pd.DataFrame) else {}
     base_nan = _nan_fractions(baseline) if isinstance(baseline, pd.DataFrame) else {}
     base_len = len(baseline) if isinstance(baseline, pd.DataFrame) else None
+    base_unique = (bool(baseline.index.is_unique)
+                   if isinstance(baseline, pd.DataFrame) and not baseline.empty
+                   and any(kw.get("market") is not None for kw in grid) else None)
+    base_index = (list(baseline.index.names)
+                  if isinstance(baseline, pd.DataFrame) else None)
+    index_kw = {"base_unique": base_unique, "base_index": base_index}
 
     if jobs > 1 and len(grid) > 1:
         findings: list[Finding] = []
         pool = get_context("fork").Pool(processes=min(jobs, len(grid)))
         try:
             ars = [(kw, pool.apply_async(_scan_one_kwarg,
-                    (feature, countries, kw, base_totals, base_nan, base_len, per_country_rows)))
+                    (feature, countries, kw, base_totals, base_nan, base_len, per_country_rows),
+                    index_kw))
                    for kw in grid]
             for kw, ar in ars:
                 try:
@@ -724,8 +1750,17 @@ def phase2_kwargs(feature: str, countries: list[str], baseline: Any,
 
     findings = []
     for kw in grid:
-        findings += _scan_one_kwarg(feature, countries, kw, base_totals, base_nan,
-                                    base_len, per_country_rows)
+        try:
+            with _cell_deadline(build_timeout):
+                findings += _scan_one_kwarg(
+                    feature, countries, kw, base_totals, base_nan, base_len,
+                    per_country_rows, **index_kw)
+        except _CellDeadlineExpired:
+            findings.append(Finding(
+                phase="2-kwargs", feature=feature, check="kwarg_timeout",
+                status="error", severity="C", expected=False, kwargs=dict(kw),
+                detail=f"kwarg build interrupted after {build_timeout}s",
+            ))
     return findings
 
 
@@ -786,17 +1821,25 @@ def _scan_one_feature(
         skips.append((feature, "no declaring country in filter"))
         return _result(0)
 
-    per_country_rows: dict[str, int] = {}
+    per_country_rows: dict[str, _CountryRows] = {}
     baseline = None
+    baseline_timed_out = False
     if "1" in phases:
         f1a, per_country_rows = phase1a_country_sanity(
             feature, countries, 1, build_timeout)
         findings += f1a
-        f1b, baseline = phase1b_assembly(feature, countries, per_country_rows)
+        f1b, baseline = phase1b_assembly(feature, countries, per_country_rows, build_timeout)
         findings += f1b
+        baseline_timed_out = any(f.check == "assembly_timeout" for f in f1b)
+        findings += phase1c_comparability(feature, baseline)
     if "2" in phases:
-        if baseline is None and feature not in _PROPERTY_FEATURES:
-            baseline, *_ = _build(lambda: ll.Feature(feature)(countries))
+        if baseline is None and not baseline_timed_out and feature not in _PROPERTY_FEATURES:
+            quantity_before = _quantity_snapshot()
+            try:
+                baseline, *_ = _build_baseline(feature, countries, build_timeout)
+            except _CellDeadlineExpired:
+                findings.append(_baseline_timeout("2-kwargs", feature, build_timeout))
+            findings += _quantity_findings("2-kwargs", feature, quantity_before)
         findings += phase2_kwargs(
             feature, countries, baseline, per_country_rows, 1, build_timeout)
     return _result(len(countries))
@@ -806,87 +1849,207 @@ def _scan_one_feature_star(args: tuple) -> dict[str, Any]:
     return _scan_one_feature(*args)
 
 
+class _Tally:
+    """Record writer + the end-of-run summary counts."""
+
+    def __init__(self) -> None:
+        self.by_status: dict[str, int] = {}
+        self.by_sev: dict[str, int] = {}
+        self.n_records = 0
+        self.n_skips = 0
+
+    def write(self, fh, res: dict[str, Any]) -> None:
+        """One feature's skip lines, then its records; flushed."""
+        for feat, reason in res["skips"]:
+            fh.write(json.dumps({"phase": "0-scope", "status": "skip",
+                                 "feature": feat, "reason": reason}) + "\n")
+            self.n_skips += 1
+        for f in res["findings"]:
+            fh.write(json.dumps(f.to_record()) + "\n")
+            self.n_records += 1
+            self.by_status[f.status] = self.by_status.get(f.status, 0) + 1
+            if f.status in ("warn", "fail", "error"):
+                self.by_sev[f.severity or "?"] = self.by_sev.get(f.severity or "?", 0) + 1
+        fh.flush()
+
+
+def _dispatch(features: list[str], country_filter: list[str] | None,
+              phases: set[str], limit_countries: int | None, jobs: int,
+              build_timeout: int, include_no_microdata: bool,
+              handle: Callable[[dict[str, Any]], None]) -> None:
+    """Run each feature's pipeline and pass its result to *handle* as it lands."""
+    if jobs > 1 and len(features) > 1:
+        # ONE WORKER PER FEATURE: fan the outer loop across a process pool.
+        # Per-country --jobs only speeds Phase 1a (cold builds); a warm scan
+        # is dominated by the SERIAL cross-country assembly (Phase 1b), so
+        # running features concurrently is what saturates the node.  Inner
+        # phases run jobs=1 (see _scan_one_feature) to avoid nested pools.
+        argv = [(f, country_filter, phases, limit_countries,
+                 include_no_microdata, build_timeout) for f in features]
+        pool = get_context("fork").Pool(processes=min(jobs, len(features)))
+        try:
+            for i, res in enumerate(
+                    pool.imap_unordered(_scan_one_feature_star, argv), 1):
+                handle(res)
+                print(f"[{i}/{len(features)} {res['feature']}] "
+                      f"{res['n_countries']} countries  {res['elapsed']:.0f}s  "
+                      f"(+{len(res['findings'])} records)",
+                      file=sys.stderr, flush=True)
+        finally:
+            pool.close()
+            pool.join()
+    else:
+        for idx, feature in enumerate(features, 1):
+            print(f"[{idx}/{len(features)} {feature}] building...",
+                  file=sys.stderr, flush=True)
+            res = _scan_one_feature(
+                feature, country_filter, phases, limit_countries,
+                include_no_microdata, build_timeout)
+            handle(res)
+            print(f"    done in {res['elapsed']:.0f}s  "
+                  f"({res['n_countries']} countries, "
+                  f"+{len(res['findings'])} records)",
+                  file=sys.stderr, flush=True)
+
+
+# --out-dir: one <feature>.jsonl per feature, ending in one of these marker
+# records.  An INCOMPLETE marker is written instead of the completion marker
+# when the feature lost cells to a timeout or a dead / crashed worker: its
+# records are kept for inspection, but a rerun runs it again (GH #1906 review).
+# cluster.py duplicates the two strings; a test keeps them in step.
+COMPLETE_PHASE = "9-complete"
+INCOMPLETE_PHASE = "9-incomplete"
+_INCOMPLETE_CHECKS = frozenset({"build_timeout", "assembly_timeout", "kwarg_timeout", "worker"})
+
+
+def _incomplete_reasons(findings: list[Finding]) -> dict[str, int]:
+    """``{check: count}`` of the error records that mean a cell never ran."""
+    out: dict[str, int] = {}
+    for f in findings:
+        if f.status == "error" and f.check in _INCOMPLETE_CHECKS:
+            out[f.check] = out.get(f.check, 0) + 1
+    return out
+
+
+def _feature_scope(feature: str, country_filter: list[str] | None,
+                   phases: set[str], limit_countries: int | None,
+                   include_no_microdata: bool) -> dict[str, Any]:
+    """What a feature file was produced under.  A resume skips a feature only
+    when its marker records the SAME scope, so narrowing a sweep to two
+    countries, or editing the feature's kwarg grid, re-runs it.
+
+    ``--build-timeout`` is deliberately not part of it.  A feature that lost a
+    cell to a timeout (or a dead worker) gets an INCOMPLETE marker and is rerun
+    whatever the timeout; one that lost nothing does not depend on it."""
+    scope = {
+        "countries": sorted(country_filter) if country_filter else None,
+        "phases": sorted(phases),
+        "limit_countries": limit_countries,
+        "include_no_microdata": bool(include_no_microdata),
+        "kwarg_grid": KWARG_GRID.get(feature, []),
+    }
+    return json.loads(json.dumps(scope, default=str))   # compare as JSON sees it
+
+
+def _feature_file(out_dir: str, feature: str) -> str:
+    return os.path.join(out_dir, f"{feature}.jsonl")
+
+
+def _is_complete(path: str, scope: dict[str, Any]) -> bool:
+    """True when *path* ends in a completion marker recording *scope*."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [line for line in fh if line.strip()]
+        last = json.loads(lines[-1]) if lines else None
+    except (OSError, ValueError):
+        return False
+    return (isinstance(last, dict) and last.get("phase") == COMPLETE_PHASE
+            and last.get("status") == "complete" and last.get("scope") == scope)
+
+
 def run(features: list[str], country_filter: list[str] | None,
         phases: set[str], limit_countries: int | None,
-        out_path: str, jobs: int = 1,
+        out_path: str | None, jobs: int = 1,
         build_timeout: int = DEFAULT_BUILD_TIMEOUT,
-        include_no_microdata: bool = False) -> None:
-    """Stream one JSON record per check to *out_path* as each feature completes.
+        include_no_microdata: bool = False,
+        out_dir: str | None = None) -> None:
+    """Write one JSON record per check as each feature completes.
 
-    Writing incrementally (and flushing per feature) means a multi-hour sweep is
-    crash-safe and tail-able for live progress, instead of producing nothing
-    until the very end.
+    ``out_path`` (``--out``): every feature streams into one file, flushed per
+    feature, so a multi-hour sweep is tail-able for live progress.
+
+    ``out_dir`` (``--out-dir``, GH #1906): one ``<feature>.jsonl`` per feature,
+    ending in a ``9-complete`` marker that records the scope -- or a
+    ``9-incomplete`` marker when a cell was lost to a timeout or a dead worker.
+    It is written as ``<feature>.jsonl.partial`` (truncated, never appended to)
+    and renamed into place only once written, so a killed sweep leaves no file
+    that looks finished, and a rerun skips exactly the features whose file is
+    complete for the same scope.  ``cluster.py --in <out_dir>`` reads the
+    directory.
     """
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    by_status: dict[str, int] = {}
-    by_sev: dict[str, int] = {}
-    n_records = 0
-    n_skips = 0
-
-    with open(out_path, "w", encoding="utf-8") as fh:
-        def emit(findings: list[Finding]) -> None:
-            nonlocal n_records
-            for f in findings:
-                fh.write(json.dumps(f.to_record()) + "\n")
-                n_records += 1
-                by_status[f.status] = by_status.get(f.status, 0) + 1
-                if f.status in ("warn", "fail", "error"):
-                    by_sev[f.severity or "?"] = by_sev.get(f.severity or "?", 0) + 1
-            fh.flush()
-
-        def skip(feature: str, reason: str) -> None:
-            nonlocal n_skips
-            fh.write(json.dumps({"phase": "0-scope", "status": "skip",
-                                 "feature": feature, "reason": reason}) + "\n")
-            fh.flush()
-            n_skips += 1
-
-        def _handle(res: dict[str, Any]) -> None:
-            for feat, reason in res["skips"]:
-                skip(feat, reason)
-            emit(res["findings"])
-
-        if jobs > 1 and len(features) > 1:
-            # ONE WORKER PER FEATURE: fan the outer loop across a process pool.
-            # Per-country --jobs only speeds Phase 1a (cold builds); a warm scan
-            # is dominated by the SERIAL cross-country assembly (Phase 1b), so
-            # running features concurrently is what saturates the node.  Inner
-            # phases run jobs=1 (see _scan_one_feature) to avoid nested pools.
-            from multiprocessing import get_context
-            argv = [(f, country_filter, phases, limit_countries,
-                     include_no_microdata, build_timeout) for f in features]
-            pool = get_context("fork").Pool(processes=min(jobs, len(features)))
-            try:
-                for i, res in enumerate(
-                        pool.imap_unordered(_scan_one_feature_star, argv), 1):
-                    _handle(res)
-                    print(f"[{i}/{len(features)} {res['feature']}] "
-                          f"{res['n_countries']} countries  {res['elapsed']:.0f}s  "
-                          f"(+{len(res['findings'])} records)",
-                          file=sys.stderr, flush=True)
-            finally:
-                pool.close()
-                pool.join()
-        else:
-            for idx, feature in enumerate(features, 1):
-                print(f"[{idx}/{len(features)} {feature}] building...",
+    tally = _Tally()
+    if out_dir is None:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            _dispatch(features, country_filter, phases, limit_countries, jobs,
+                      build_timeout, include_no_microdata,
+                      lambda res: tally.write(fh, res))
+        target = out_path
+        n_resumed = 0
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+        scopes = {f: _feature_scope(f, country_filter, phases, limit_countries,
+                                    include_no_microdata) for f in features}
+        todo = []
+        for f in features:
+            if _is_complete(_feature_file(out_dir, f), scopes[f]):
+                print(f"[resume] {f}: complete in {_feature_file(out_dir, f)}; skipped",
                       file=sys.stderr, flush=True)
-                res = _scan_one_feature(
-                    feature, country_filter, phases, limit_countries,
-                    include_no_microdata, build_timeout)
-                _handle(res)
-                print(f"    done in {res['elapsed']:.0f}s  "
-                      f"({res['n_countries']} countries, "
-                      f"+{len(res['findings'])} records)",
-                      file=sys.stderr, flush=True)
+            else:
+                todo.append(f)
+        n_resumed = len(features) - len(todo)
+
+        def handle(res: dict[str, Any]) -> None:
+            feature = res["feature"]
+            path = _feature_file(out_dir, feature)
+            partial = path + ".partial"
+            before = tally.n_records
+            reasons = _incomplete_reasons(res["findings"])
+            marker = {
+                "phase": INCOMPLETE_PHASE if reasons else COMPLETE_PHASE,
+                "status": "incomplete" if reasons else "complete",
+                "feature": feature, "records": 0,
+                "skips": len(res["skips"]),
+                "n_countries": res["n_countries"],
+                "elapsed": round(res["elapsed"], 1),
+                "scope": scopes[feature],
+            }
+            if reasons:
+                marker["incomplete_reasons"] = reasons
+            with open(partial, "w", encoding="utf-8") as fh:
+                tally.write(fh, res)
+                marker["records"] = tally.n_records - before
+                fh.write(json.dumps(marker) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(partial, path)
+            if reasons:
+                print(f"[incomplete] {feature}: {reasons} -- no completion marker; "
+                      f"a rerun will run it again", file=sys.stderr, flush=True)
+
+        _dispatch(todo, country_filter, phases, limit_countries, jobs,
+                  build_timeout, include_no_microdata, handle)
+        target = out_dir
 
     print("\n=== feature-audit scan summary ===", file=sys.stderr)
-    print(f"features: {len(features)}  records: {n_records}  skips: {n_skips}",
+    print(f"features: {len(features)}  records: {tally.n_records}  "
+          f"skips: {tally.n_skips}"
+          + (f"  resumed (already complete): {n_resumed}" if out_dir else ""),
           file=sys.stderr)
-    print(f"by status: {by_status}", file=sys.stderr)
-    print(f"candidate findings (warn/fail/error) by severity class: {by_sev}",
+    print(f"by status: {tally.by_status}", file=sys.stderr)
+    print(f"candidate findings (warn/fail/error) by severity class: {tally.by_sev}",
           file=sys.stderr)
-    print(f"-> {out_path}", file=sys.stderr)
+    print(f"-> {target}", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -900,18 +2063,28 @@ def main(argv: list[str] | None = None) -> int:
                     help="comma list of phases to run (1,2). default 1,2")
     ap.add_argument("--limit-countries", type=int, default=None,
                     help="cap countries per feature (smoke testing)")
-    ap.add_argument("--out", default="bench/feature_audit/results.jsonl")
+    out = ap.add_mutually_exclusive_group()
+    out.add_argument("--out", default="bench/feature_audit/results.jsonl",
+                     help="one results.jsonl for every feature (default)")
+    out.add_argument("--out-dir", default=None,
+                     help="one <feature>.jsonl per feature, each ending in a "
+                          "completion marker; a rerun skips features already "
+                          "complete for the same scope (resume)")
     ap.add_argument("--jobs", "-j", type=int, default=1,
                     help="parallel Phase-1a country builds (process pool). "
                          "Size to PHYSICAL cores (e.g. 24 on a 32-core node). "
                          "default 1 = sequential")
     ap.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT,
-                    help=f"per-country build hard ceiling, seconds "
-                         f"(default {DEFAULT_BUILD_TIMEOUT}); straggler is killed")
+                    help=f"seconds per country, baseline or kwarg build, on POSIX "
+                         f"(default {DEFAULT_BUILD_TIMEOUT})")
     ap.add_argument("--include-no-microdata", action="store_true",
                     help=f"don't skip the known no-source-data countries "
                          f"({', '.join(sorted(NO_MICRODATA))})")
     args = ap.parse_args(argv)
+    if args.build_timeout <= 0:
+        ap.error("--build-timeout must be positive")
+    if not hasattr(signal, "setitimer"):
+        warnings.warn("Serial audit build timeouts require POSIX interval timers.")
 
     features = resolve_features(args.features)
     phases = set(args.phases.replace(" ", "").split(","))
@@ -921,7 +2094,7 @@ def main(argv: list[str] | None = None) -> int:
           f"build_timeout={args.build_timeout}s, skip_no_microdata=[{skipped}]",
           file=sys.stderr)
     run(features, args.countries, phases, args.limit_countries, args.out, args.jobs,
-        args.build_timeout, args.include_no_microdata)
+        args.build_timeout, args.include_no_microdata, out_dir=args.out_dir)
     return 0
 
 

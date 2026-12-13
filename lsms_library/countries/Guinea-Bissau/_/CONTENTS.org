@@ -704,6 +704,8 @@ Guinea-Bissau wave at read time (GH #1487).
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Guinea-Bissau hash: one re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
 
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump: 80 priced codes, 80 =j= (the 94 -> 95 bridge lumps nothing, as s05 holds no 95), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 80,202 rows frame-equal.  Cost: one Guinea-Bissau re-warm.
+
 * 2026-11-05 -- Interview dates as a conversion key (GH #1585)
 
 =numeraire== now dates each household by its first dated =Interview start= row,
@@ -1070,6 +1072,14 @@ That column is all NA on 2018-19's rows, and a =Feature('household_roster')= cal
 Guinea-Bissau gains it, NA for every other country (red team, 2026-11-13).  =Sobrinho(a)= (nephew / niece: 6,186 =s01= rows, 6,139 of them members) is new in this
 wave and was added to =kinship.yml= as =Sobrinho(A)= [-1, 1, consanguineal].  Ages as 2018-19's hook:
 stated years, else the birth date; 9999 is no answer; =s01q03b= =Não sabe= is no month.
+
+*2026-12-02: =Departed= is canonical* (GH #1565, ruling @ligon 2026-12-01).  The proposal above
+was promoted to an optional =household_roster= column of =lsms_library/data_info.yml= when
+Burkina Faso 2021-22 began serving its 4,161 leavers in this form.  The country-level
+declaration in =_/data_scheme.yml= (and its comment calling it a proposal) is left as it was:
+it agrees with the canonical entry (both =bool=; the canonical cast runs last), and editing it
+is a whole-country cache event for this country.  No Guinea-Bissau build input changed (0 of
+its hashes moved in the 2,879-hash census); its tables were not rebuilt for this change.
 
 ** cluster_features
 

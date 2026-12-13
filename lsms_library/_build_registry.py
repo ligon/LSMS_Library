@@ -151,6 +151,26 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.country._no_cache",
     "lsms_library.country.Wave._fresh_script_parquet",
     "lsms_library.country.Country._read_assumed_fresh_cache",
+    # GH #1829 (ruling 2026-12-01, option B): the proven-empty visit route.
+    # It runs before and around the unchanged orchestrator, never inside it:
+    # it decides whether a request whose every visit's own wave script wrote
+    # zero rows for it is answered with a marked constructed empty that no
+    # writer stores, and otherwise hands that script's retained file (a path,
+    # never a decoded frame) to the script-path read gate above, where
+    # grab_data decodes it.  The slice, index normalisation and finalizer it
+    # applies are the builder's own, still fingerprinted at their build-path
+    # call sites.  None of these is reached
+    # by the walk today (they are called from Country.__getattr__ and the
+    # excluded _fresh_script_parquet); listed so a future call from build
+    # code cannot fold the route into every hash.
+    "lsms_library.country.Country._serve_with_proven_empty_visits",
+    "lsms_library.country.Country._proven_visit_candidates",
+    "lsms_library.country.Country._wave_target_has_rule",
+    "lsms_library.country.Country._servable_cached_waves",
+    "lsms_library.country.Country._prove_empty_visits",
+    "lsms_library.country.Country._finish_proven_empty",
+    "lsms_library.country._handed_wave_output",
+    "lsms_library.country._publish_copy_exclusively",
     # GH #675: the degraded-build record.  Filing a drop, grading a stamped
     # parquet at either read gate, probing whether a dropped source is readable
     # now, and the warning are all MECHANISM -- they decide whether to serve
@@ -273,6 +293,9 @@ _EXCLUDED_CALLABLES = frozenset({
     # nothing that reaches a parquet.  Reached only through `check_quantities`.
     "lsms_library.quantity_audit.audit_survey_kg_prices",
     "lsms_library.quantity_audit.survey_kg_price_factors",
+    # GH #1755: the same screen on a reported KgFactor.  The same argument.
+    "lsms_library.quantity_audit.audit_reported_kg_factor_prices",
+    "lsms_library.quantity_audit.reported_kg_factor_price_factors",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.
@@ -303,11 +326,26 @@ _EXCLUDED_CALLABLES = frozenset({
     # re-wording the warning.
     "lsms_library.sampling.check_cluster_identity",
     "lsms_library.sampling.audit_cluster_identity",
+    # GH #1943: an exact (0, 0) coordinate pair served NA.  READ-path, like
+    # the coping normaliser: it rewrites served values on every read and never
+    # a byte of any parquet.  Reached only from the excluded
+    # `_finalize_result`; listed so a future call site cannot fold the rule
+    # into a build fingerprint.  Pinned by tests/test_gh1943_zero_coordinates.py.
+    "lsms_library.coordinates.withhold_zero_pairs",
+    "lsms_library.coordinates.zero_pair_mask",
+    "lsms_library.coordinates._wave_counts",
+    "lsms_library.coordinates._record",
+    "lsms_library.coordinates.zero_pair_reports",
+    "lsms_library.coordinates.merge_attrs",
     # GH #803: pure reporting of an in-tree parquet artefact.  Never reads the
     # file, never changes what a build writes; reached from grab_data and
     # run_make_target, so without this exclusion re-wording the warning would
     # move every table's fingerprint.
     "lsms_library.country._warn_intree_parquet_artefact",
+    # GH #1069: only formats the bare RuntimeError at exhausted routes.
+    # Preserve the caller's raise/admission policy in the build fingerprint,
+    # not the terminal diagnostic text. This does not exclude any selector.
+    "lsms_library.country._rebuild_failure_error",
     # Wave-parallel dispatch (GH #797): ORCHESTRATION, not transformation.
     # ``prebuild`` moves a wave's DataFrame from a forked worker to the
     # parent and ``relay`` replays the worker's warnings / ledger entries;
@@ -325,8 +363,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library._parallel_waves.worker_make_jobs",
     "lsms_library._parallel_waves.group_waves_by_target",
     "lsms_library._parallel_waves._datetime_ledger",
-    # GH #1045, the build-time calendar parser.  TWO different reasons share
-    # this block, and the difference matters:
+    # GH #1045, the build-time calendar parser. Distinguish the parser
+    # and evidence writers from request-time reporting and checks:
     #
     # (a) The PARSER entry points DO determine content.  They are excluded
     #     from RECURSION only: each is also tagged
@@ -339,7 +377,8 @@ _EXCLUDED_CALLABLES = frozenset({
     #     ``spec_source_vars``) would recurse into them and fold the parser into
     #     EVERY table, so a parser edit would re-warm the corpus (decision 1,
     #     #1045).  Pinned by tests/test_gh1045_parse_datetime.py, which also
-    #     pins that every table using a spec or a script call is on the list.
+    #     checks calls against the public table list or the exact explicit
+    #     internal month consumer.
     "lsms_library.datetime_parse.parse_datetime",
     "lsms_library.datetime_parse.assign_datetime",
     "lsms_library.datetime_parse.spec_source_vars",
@@ -352,7 +391,34 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.datetime_parse.wave_datetime_audit",
     "lsms_library.datetime_parse.datetime_reports",
     "lsms_library.local_tools.read_parquet_datetime_audit",
-    "lsms_library.country._replay_wave_stamp",  # wave-tier replay of the grain + date stamps: reporting only (#1045 r1 F3)
+    # Wave-tier report replay and same-open read admission. They independently
+    # verify producer evidence, without making or stamping a new artifact.
+    "lsms_library.country._replay_wave_stamp",  # #1045, #1281
+    # (c) STRICT REQUEST transport and validation (#1045). These checks
+    #     decide whether completed evidence can be served or promoted, not
+    #     which values the parser computes. Explicit parser roots still
+    #     reach report behavior and the operand/ownership maps they use.
+    "lsms_library.datetime_parse._date_strict",
+    "lsms_library.datetime_parse._interview_date_script_folders",
+    "lsms_library.datetime_parse._date_script_receipts",
+    "lsms_library.datetime_parse._strict_date_consumer",
+    "lsms_library.datetime_parse._has_internal_yaml_date",
+    "lsms_library.datetime_parse._require_scoped_date_reports",
+    "lsms_library.datetime_parse._require_tanzania_crop_month_reports",
+    "lsms_library.datetime_parse._require_crop_month_reports",
+    # The empty receipt IS output evidence. Its explicit internal month
+    # token versions the two specific Wave producers, not every caller
+    # scanned through the shared Tanzania module's imports.
+    "lsms_library.datetime_parse._record_empty_tanzania_crop_month",
+    "lsms_library.datetime_parse._record_empty_crop_month",
+    # These collectors DO choose the evidence written to Country footers.
+    # Hash each explicitly from the owning Country/table key, not via the
+    # ALL-scoped orchestrator. A change can invalidate old flattened evidence
+    # on that route without touching Wave or other Country content keys.
+    "lsms_library.country._nigeria_prepared_date_reports",
+    "lsms_library.country._tanzania_prepared_crop_month_reports",
+    "lsms_library.country._niger_prepared_crop_month_reports",
+    "lsms_library.country._prepared_crop_month_reports",
 })
 
 
@@ -379,8 +445,14 @@ _EXCLUDED_CONSTANTS = frozenset(
      "_NULL_INDEX_LEDGER", "_CLUSTER_LEDGER", "_CALL_STATE",
      # GH #1045: the build-time date-parse log, same argument.
      "_DATETIME_LEDGER",
+     # GH #1943: the read-time (0, 0) coordinate-pair log.
+     "_ZERO_PAIR_LEDGER",
      # GH #675: process-local logs / memos, same argument.
-     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES"})
+     "_BUILD_DROP_LEDGER", "_DEGRADED_ATTEMPTED", "_SOURCE_PROBES",
+     # #1742: these values are identity sentinels. The separately
+     # versioned membership set and per-table producer roots describe
+     # the guard and its actual build inputs.
+     "_STOCK_EXPLICIT_YAML_WRAPPERS"})
 
 
 def _is_build_callable(obj) -> bool:
@@ -444,6 +516,7 @@ def clear_caches() -> None:
     _module_classes.cache_clear()
     build_transforms_fingerprint.cache_clear()
     framework_imports_fingerprint.cache_clear()
+    explicit_build_dependency_fingerprint.cache_clear()
 
 
 def _import_map(fn) -> dict:
@@ -629,6 +702,20 @@ def build_transforms_fingerprint(table: str | None = None) -> str:
         if table is not None and tables and table not in tables:
             continue
         parts += _closure_parts(fn, seen)
+    return hashlib.sha256("\x1f".join(sorted(set(parts))).encode()).hexdigest()
+
+
+@functools.lru_cache(maxsize=None)
+def explicit_build_dependency_fingerprint(fn: Callable) -> str:
+    """Hash an explicitly selected build root and its ordinary closure.
+
+    The selection is the caller's scope, not a global table tag. In
+    particular, a root excluded from incidental recursion can be selected
+    here without lifting that exclusion for its other callers.
+    """
+    parts = _closure_parts(fn, set())
+    if not parts or parts[0].partition("=")[2].startswith("<unsourced "):
+        raise TypeError("Explicit build dependency must be a source-backed callable")
     return hashlib.sha256("\x1f".join(sorted(set(parts))).encode()).hexdigest()
 
 

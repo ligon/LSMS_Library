@@ -355,11 +355,17 @@ def _check_no_constant_columns(df: pd.DataFrame) -> Check:
     (Tanzania ``interview_date``: one ``date-day-imputed`` key on 1 of 22,428
     rows; GH #1045 r1).  Exempt by name, not by an "almost all NA" rule,
     which would also hide a genuinely constant survey column.
+
+    ``shocks.Experienced`` is exempt for the same reason (GH #1834): the
+    table's rows are the shocks the source records as experienced, so the
+    flag is True on every row of most waves by construction, and False only
+    on the few rows answered No yet followed up.
     """
     from .derivations import COLUMN as derivation_column
+    exempt = {derivation_column, 'Experienced'}
     constant = []
     for col in df.columns:
-        if col == derivation_column:
+        if col in exempt:
             continue
         nunique = df[col].dropna().nunique()
         if nunique <= 1 and len(df) > 1:

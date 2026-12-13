@@ -70,17 +70,18 @@ def mapping():
 def test_the_builder_reads_both_files_by_literal_path():
     text = (WAVE_DIR / "crop_production.py").read_text(encoding="utf-8")
     # Literal paths: the cache hash folds a script's literal data refs (scan_script_data_refs).
-    assert "'../Data/s16c_me_bfa2021.dta'" in text
-    assert "'../Data/s16d_me_bfa2021.dta'" in text
+    assert "'../Data/Panel/s16c_me_bfa2021.dta'" in text
+    assert "'../Data/Panel/s16d_me_bfa2021.dta'" in text
 
 
-def test_unruled_kilograms_are_not_served():
-    """Survey kg and sold kg wait for a ruling naming this country (drafted residual)."""
+def test_both_kilogram_fields_are_served():
+    """Survey kg and sold kg are served (GH #1722, ruling @ligon 2026-12-01); the rules
+    and the held-release counts are tests/test_burkina_faso_2021_crop_kg.py."""
     text = (WAVE_DIR / "crop_production.py").read_text(encoding="utf-8")
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     body = code.split('"""', 2)[-1]
-    for name in ("Quantity_kg", "Quantity_sold_kg"):
-        assert name not in body, name
+    for name in ("Quantity_kg", "Quantity_sold_kg", "s16cq16c", "s16dq05c"):
+        assert name in body, name
 
 
 def test_the_declared_index_carries_production_obs():
@@ -265,7 +266,7 @@ def test_household_id_is_the_country_rule(mapping):
 
 @pytest.fixture(scope="module")
 def raw():
-    data = ROOT / WAVE / "Data"
+    data = ROOT / WAVE / "Data" / "Panel"
     c = get_dataframe(str(data / "s16c_me_bfa2021.dta"), convert_categoricals=False)
     d = get_dataframe(str(data / "s16d_me_bfa2021.dta"), convert_categoricals=False)
     c = c[c["s16cq04"].notna()].copy()
@@ -303,7 +304,7 @@ def _lines_per_pair(c, d):
 
 @requires_s3
 def test_value_sold_is_the_raw_s16d_sum(served):
-    d = get_dataframe(str(ROOT / WAVE / "Data" / "s16d_me_bfa2021.dta"),
+    d = get_dataframe(str(ROOT / WAVE / "Data" / "Panel" / "s16d_me_bfa2021.dta"),
                       convert_categoricals=False)
     assert served["Value_sold"].sum() == pytest.approx(
         pd.to_numeric(d["s16dq06"], errors="coerce").sum(), rel=1e-12)
@@ -354,7 +355,8 @@ def test_recorded_harvest_is_partial_and_keyed(served, raw):
 @requires_s3
 def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     """A finished crop with no recorded quantity and one disposition unit (by code) gets
-    the sum of its dispositions, on its single line or on its one Farm-level row."""
+    the sum of its dispositions, on its single line or on its one Farm-level row.  A crop
+    with a disposition quantity coded 9999 gets none (ruling 2026-12-01, GH #1722)."""
     c, d = raw
     lines = c.assign(fin=pd.to_numeric(c["s16cq11"], errors="coerce").eq(1),
                      rec=pd.to_numeric(c["s16cq16a"], errors="coerce").notna())
@@ -363,12 +365,16 @@ def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     long = pd.concat([d[["hh", "s16dq01"]].assign(
         q=pd.to_numeric(d[f"{v}a"], errors="coerce"),
         u=pd.to_numeric(d[f"{v}b"], errors="coerce")) for v in DISPOSITIONS])
+    coded = set(zip(*long.loc[long["q"] == 9999, ["hh", "s16dq01"]].T.to_numpy()))
+    assert len(coded) == 18
     long = long[long["q"] > 0]
     agg = long.groupby(["hh", "s16dq01"]).agg(total=("q", "sum"), units=("u", "nunique"),
                                              unitless=("u", lambda s: s.isna().any()))
     agg.index = agg.index.set_names(["hh", "s16cq04"])
     j = pairs.join(agg, how="inner")
     want = j[j["fin"] & ~j["rec"] & j["units"].eq(1) & ~j["unitless"]]
+    assert int(want.index.isin(list(coded)).sum()) == 3
+    want = want[~want.index.isin(list(coded))]
     keyed = _keyed(served, KEY_DISP)
     assert len(keyed) == len(want)
     assert int((keyed["plot_id"] == "Farm-level").sum()) == int(want["n"].gt(1).sum())
@@ -424,7 +430,9 @@ def test_units_share_one_vocabulary(served):
     harvest = set(flat["u"].dropna())
     assert "Kilogramme" not in sold | harvest, "the read path serves 'Kg'"
     assert "Yorouba" not in sold, "code 3 is spelled once across the fields"
-    assert {"Kg", "Plat Yoruba"} <= sold
+    # GH #1723 (ruling 2026-12-01): the u table serves code 3 in 2018-19's spelling.
+    assert "Plat Yoruba" not in sold | harvest
+    assert {"Kg", "Plat yorouba"} <= sold
 
 
 @requires_s3

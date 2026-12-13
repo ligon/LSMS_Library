@@ -74,3 +74,42 @@ def inputs_c8_unrecorded_size_drop(wave):
     `rows: 0` and these are its inputs.
     """
     return _c8_raw_inputs(_folder(wave), keep='dropped')
+
+
+# ---------------------------------------------------------------------------
+# shocks (GH #1917): post-harvest Section 12
+# ---------------------------------------------------------------------------
+
+#: s12q3 "When did the most recent [SHOCK] affect your household?", value
+#: label s15aq3 of sect12_harvestw5.dta (the form prints 2022...0, 2023...1).
+#: The served Year is the label's calendar year, never the code.
+SHOCK_YEAR = {'0. 2022': 2022, '1. 2023': 2023, '2. 2024': 2024}
+
+
+def shocks(df):
+    """W5 shocks: Year and the two effects decoded, then the GH #1917 rule.
+
+    ``Year`` comes from the s12q3 label through ``SHOCK_YEAR`` (an unknown
+    label raises); ``AffectedIncome`` / ``AffectedAssets`` are s12q4a / s12q4b,
+    YES / NO as True / False.  The rule (``Nigeria/_/nigeria_shocks.py``) is
+    imported here, not at module level, so that it is not a W5 formatting
+    function.
+    """
+    from nigeria_shocks import SCREEN, NigeriaShocksError, decode, experienced_shocks
+    out = df.copy()
+    if 'Year' in out.columns:
+        years = []
+        for v in out['Year'].astype(object):
+            if v is None or (not isinstance(v, str) and pd.isna(v)):
+                years.append(pd.NA)
+            elif str(v).strip() in SHOCK_YEAR:
+                years.append(SHOCK_YEAR[str(v).strip()])
+            else:
+                raise NigeriaShocksError(
+                    f'Nigeria 2023-24 shocks: unrecognised s12q3 year {v!r} (GH #1917)')
+        out['Year'] = pd.array(years, dtype='Int64')
+    for col in ('AffectedIncome', 'AffectedAssets'):
+        if col in out.columns:
+            out[col] = pd.array([decode(v, SCREEN, col, '2023-24')
+                                 for v in out[col].astype(object)], dtype='boolean')
+    return experienced_shocks(out, '2023-24')

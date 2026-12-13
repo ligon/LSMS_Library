@@ -1,0 +1,23 @@
+name: Documentation verification
+
+on:
+  pull_request:
+    branches: [development, master]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  # Branch rulesets for development and master should require this job name
+  # from GitHub Actions. Code-only PRs can change documented behavior.
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install poetry
+      - run: poetry install --no-root --with docs
+      - run: make docs-check

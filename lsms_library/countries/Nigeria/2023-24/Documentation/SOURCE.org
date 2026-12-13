@@ -9,6 +9,9 @@ https://microdata.worldbank.org/index.php/catalog/6410
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_DOI: https://doi.org/10.48529/90ec-pv69
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/6410
+#+CATALOG_LATEST_IDNO: NGA_2023_GHSP-W5_v03_M
+#+CATALOG_LATEST_DOI: https://doi.org/10.48529/2v28-f876
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-10-23
+#+PROVENANCE_RECORDED: 2026-12-12

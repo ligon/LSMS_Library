@@ -406,6 +406,9 @@ Write access to the remote s3 repository requires additional credentials; contac
      proves that no official document exists elsewhere. Public forms do not
      alone establish fielded CAPI or released-column correspondence.
 
+     Before hand-editing an existing =SOURCE.org=, see
+     [[*Maintaining wave provenance][Maintaining wave provenance]] below.
+
      =data_access.add_wave()= fetches catalog documentation by default after
      its existing raw acquisition. =documentation=False= explicitly retains
      a data-only acquisition. For documentation-only backfill use
@@ -468,6 +471,36 @@ Write access to the remote s3 repository requires additional credentials; contac
       #+begin_src sh
       find ../Data -name \*.dta -exec rm \{\} \;
       #+end_src
+** Maintaining wave provenance
+
+Before hand-editing =#+PROVENANCE_NOTE= or =#+PROVENANCE_VALIDATION= in a wave's =Documentation/SOURCE.org=, check which branch of =scripts/backfill_wave_provenance.py= owns those fields.
+
+- In =resolve()=, a matching =(country, wave)= in =_OVERRIDES= takes precedence over a recorded URL, catalog ID or DOI.
+  Both override forms reassert the configured note.
+  A catalog-ID override also reasserts its configured validation and refuses to fall back to the recorded ID when the override's ID is absent from the catalog results.
+  An external-source override does not supply validation of its own, so the write check refuses an update that would drop an existing validation field.
+  Change an override-owned field in =_OVERRIDES= and review the accompanying =SOURCE.org= change.
+- If a country has a =_COUNTRY_CATALOG= entry that is marked not discoverable or has no catalog code, the backfill uses =_resolve_not_wb()= before any World Bank catalog lookup.
+  A country with no registry entry is left unresolved instead.
+  A =not-a-wb-dataset= record gets its generated note from that country's =reason= on every run, so edit the reason there.
+  An external record with a different stamped method keeps its existing note if present and keeps validation.
+  A recorded World Bank ID or an explicit =unknown= with a note makes this branch leave the record unresolved for manual review.
+- Outside those generated fields, an ordinary recorded World Bank ID or an already stamped external URL does not cause hand-written notes or validation to be replaced by a template.
+  Put additional wave-specific explanation in body prose rather than editing a generated note.
+  The later write checks can refuse a proposed write that would drop an existing field or alter a held release.
+  An earlier resolution does not override a later refusal.
+
+Preview before applying a backfill to an existing record.
+
+#+begin_src sh
+python scripts/backfill_wave_provenance.py --country Nigeria --dry-run \
+    --review-file /tmp/nigeria-provenance-review.org
+#+end_src
+
+The dry run does not write =SOURCE.org=, but it can still query the catalog.
+Read the review file's =changed= table for the old and proposed new value of each accepted field change, including note or validation replacements.
+Check =unresolved= separately for candidate changes the backfill refused.
+
 * Adding New Data Artifacts Using YAML
 
 This guide explains how to organize ~data_scheme.yml~, ~data_info.yml~, and optional Python helpers so the loader can build tidy DataFrames for each survey wave. Keep indentation consistent—YAML is picky, and a slipped space will raise a parsing error.

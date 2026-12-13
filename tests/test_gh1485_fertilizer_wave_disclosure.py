@@ -258,3 +258,91 @@ def test_literal_sentinel_looking_wave_values_remain_real_distinct_cells(literal
     out, messages = execute(pi, pf, on='plot')
     assert len(out) == 1 and len(messages) == 1
     assert repr(('A' if labelled else None, literal)) in messages[0]
+
+
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('nutrient', ['N', 'product'])
+@pytest.mark.parametrize('bad_area', ['infinity', 'string_infinity', 'mixed', 'overflow'])
+def test_fertilizer_rate_does_not_return_zero_for_nonfinite_grouped_area(on, nutrient, bad_area):
+    pi, pf = four_waves()
+    pi.attrs['country'] = pf.attrs['country'] = 'Malawi'
+    pi.loc[pi.index.get_level_values('t') == '2010-11', 'Quantity'] = 0.
+    control = '2016-17'
+    row = pf.index[pf.index.get_level_values('t') == control][0]
+    if bad_area == 'string_infinity':
+        pf['Area'] = pf['Area'].astype('string')
+        pf.loc[row, 'Area'] = 'inf'
+    elif bad_area == 'overflow':
+        pf.loc[row, 'Area'] = 1e308
+        pf = pd.concat([pf, pf.loc[[row]]])
+    elif bad_area == 'mixed':
+        extra = pf.loc[[row]].copy()
+        pf.loc[row, 'Area'] = np.inf
+        pf = pd.concat([pf, extra])
+    else:
+        pf.loc[row, 'Area'] = np.inf
+
+    got, messages = execute(pi, pf, nutrient=nutrient, on=on)
+    expected, _ = execute(pi.drop(control, level='t'), pf.drop(control, level='t'),
+                          nutrient=nutrient, on=on)
+    pd.testing.assert_frame_equal(got, expected, check_exact=True)
+    assert not messages
+    assert len(got) == 3
+    assert got.loc['2010-11'].iat[0, 0] == 0.
+
+
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('nutrient', ['N', 'product'])
+@pytest.mark.parametrize('country_axis', ['anonymous', 'paired', 'index', 'column', 'mixed'])
+def test_farm_level_is_never_a_matching_land_key(on, nutrient, country_axis):
+    pi, pf = four_waves()
+    pi, pf = pi.iloc[:2].copy(), pf.iloc[:2].copy()
+    farm_input = pi.iloc[[1]].rename(index={'2': 'Farm-level'}, level='plot_id')
+    farm_input['Quantity'] = 6.
+    farm_area = pf.iloc[[1]].rename(index={'2': 'Farm-level'}, level='plot_id')
+    farm_area['Area'] = 3.
+    pf = pf.rename(index={'2': 'different-plot'}, level='plot_id')
+    pi, pf = pd.concat([pi, farm_input]), pd.concat([pf, farm_area])
+    if country_axis == 'paired':
+        pi.attrs['country'] = pf.attrs['country'] = 'Mali'
+    if country_axis in {'index', 'column', 'mixed'}:
+        pi['country'] = pf['country'] = 'Mali'
+        if country_axis == 'index':
+            pi = pi.set_index('country', append=True)
+        if country_axis != 'column':
+            pf = pf.set_index('country', append=True)
+
+    got, messages = execute(pi, pf, nutrient=nutrient, on=on)
+    valid_inputs = pi[pi.index.get_level_values('plot_id') != 'Farm-level']
+    valid_areas = pf[pf.index.get_level_values('plot_id') != 'Farm-level']
+    expected, expected_messages = execute(valid_inputs, valid_areas, nutrient=nutrient, on=on)
+    pd.testing.assert_frame_equal(got, expected, check_exact=True)
+    assert messages == expected_messages
+    assert len(got) == 1
+    assert len(messages) == 1 and '2013-14' in messages[0]
+
+
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('nutrient', ['N', 'product'])
+def test_farm_level_area_does_not_make_wave_eligible_for_join_warning(on, nutrient):
+    pi, pf = four_waves()
+    pi, pf = pi.iloc[:2].copy(), pf.iloc[:2].copy()
+    pf = pf.rename(index={'2': 'Farm-level'}, level='plot_id')
+    got, messages = execute(pi, pf, nutrient=nutrient, on=on)
+    assert len(got) == 1 and not messages
+
+
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('nutrient', ['N', 'product'])
+@pytest.mark.parametrize('farm_side', ['input', 'area', 'both'])
+def test_structural_only_operand_returns_shaped_empty_without_join_warning(on, nutrient, farm_side):
+    pi, pf = four_waves()
+    pi, pf = pi.iloc[:1].copy(), pf.iloc[:1].copy()
+    if farm_side in {'input', 'both'}:
+        pi = pi.rename(index={'1': 'Farm-level'}, level='plot_id')
+    if farm_side in {'area', 'both'}:
+        pf = pf.rename(index={'1': 'Farm-level'}, level='plot_id')
+    got, messages = execute(pi, pf, nutrient=nutrient, on=on)
+    assert got.empty and not messages
+    assert got.index.names == ['t', 'i', 'plot_id' if on == 'plot' else 'parcel']
+    assert list(got.columns) == ['Nitrogen_kg_per_ha' if nutrient == 'N' else 'Fertilizer_kg_per_ha']

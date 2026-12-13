@@ -93,7 +93,7 @@ class TestRules:
     def test_a_line_the_api_removes_does_not_count_unless_it_is_alone(self, niger):
         df = pd.DataFrame({"i": ["a", "a", "b", "c", "c"], "crop": ["Mil"] * 5,
                            "Quantity": [5.0, np.nan, np.nan, np.nan, np.nan],
-                           "harvest_month": [np.nan] * 5})
+                           "harvest_start_month": [np.nan] * 5})
         assert niger.served_harvest_lines(df).tolist() == [True, False, True, True, True]
 
     def test_the_key_needs_a_plot_and_a_positive_sale(self, niger):
@@ -172,7 +172,8 @@ def _lines(wave, crops, walks):
     content = q.notna().to_numpy()
     if spec["hmonth"]:
         mo = pd.to_numeric(code[spec["hmonth"]], errors="coerce")
-        content = content | mo.between(1, 12).to_numpy()
+        whole_month = mo.where(mo.between(1, 12)).mod(1).eq(0)
+        content = content | whole_month.fillna(False).to_numpy(dtype=bool)
     if spec["hstand"]:
         content = content | lab[spec["hstand"]].astype("string").isin(["Association de cultures", "Pure"]).to_numpy()
     out = pd.DataFrame({"i": _household(code, wave).map(lambda x: m.get(x, x)).values,

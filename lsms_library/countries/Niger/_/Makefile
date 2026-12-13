@@ -49,9 +49,19 @@ NIGER_VAR_PARENT = $(patsubst ./,,$(dir $(NIGER_VAR_DIR)))
 niger_dependencies_or_fail = $(if $(filter __niger_producer_discovery_failed__,$(1)),$(error Niger producer discovery failed; refusing country compilation),$(1))
 niger_wave_dependencies = $(if $(filter $(abspath $(VAR_DIR)),$(abspath $(@D))),$(call niger_dependencies_or_fail,$(shell $(PYTHON) wave_producers.py --dependencies $(1) || printf '%s\n' __niger_producer_discovery_failed__)),__niger_outside_var_directory__)
 
-$(NIGER_VAR_PARENT)%/crop_production.parquet: $$(call niger_wave_dependencies,crop_production)
+# The reviewed strict transaction already prepared these four native Waves.
+# Only its explicit command-line opt-in bypasses the ordinary producers.
+ifeq ($(origin LSMS_NIGER_CROP_MONTH_PRIVATE_MAKE):$(LSMS_NIGER_CROP_MONTH_PRIVATE_MAKE),command line:1)
+niger_crop_prepared = $(addprefix $(LSMS_DATA_ROOT)/Niger/,$(addsuffix /_/crop_production.parquet,2011-12 2014-15 2018-19 2021-22))
+niger_crop_build = $(PYTHON) crop_production.py
+else
+niger_crop_prepared =
+niger_crop_build = $(PYTHON) wave_producers.py crop_production && $(PYTHON) crop_production.py
+endif
+
+$(NIGER_VAR_PARENT)%/crop_production.parquet: $$(call niger_wave_dependencies,crop_production) $(niger_crop_prepared)
 	@test "$(abspath $(@D))" = "$(abspath $(VAR_DIR))"
-	$(PYTHON) wave_producers.py crop_production && $(PYTHON) crop_production.py
+	$(niger_crop_build)
 
 ../%/_/crop_production.parquet: ../%/_/crop_production.py niger.py categorical_mapping.org
 	(cd $(@D) && python crop_production.py)

@@ -143,7 +143,10 @@ def household_roster(df):
     def _age_from_row(x):
         age_raw = x["Age"][0]
         # -1 is a sentinel for missing age; pass None so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
                                    interview_date=x["interview_date"], interview_year=2018)
         return np.nan if (pd.notna(result) and result < 0) else result
@@ -314,15 +317,37 @@ def _food_stock_by_vague(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/burkina_faso_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'burkina_faso_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule: every
+    shock the household reported is a row, with Experienced and Rank (s14q03).
+    The grid is marked first: a grid answered with nothing chosen has no
+    coping set, yet it is a follow-up (ruling 2026-12-11, item 4).  Vague 2's
+    s14q04d (the cheptel) is not served, and needs no mark: a vague-2 row
+    carrying it without s14q04f is refused by _food_stock_by_vague, and
+    s14q04f is served.
     """
     df = _food_stock_by_vague(df)
-    return _coping_set_from_grid(df, COPING_LABELS, country="Burkina_Faso")
+    return _experienced_shocks(
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Burkina_Faso"))
 
 
 # Own PRICE instrument, not the separate FOCUS community workbook (#1226).
@@ -371,7 +396,7 @@ def _price_u_by_code(unit_codes, community_categories, household_categories):
     """
     from lsms_library.paths import countries_root
     path = countries_root() / 'Burkina_Faso'
-    codebook = tools.get_categorical_mapping(
+    codebook = tools._get_packaged_categorical_mapping(
         tablename='ehcvm_units', idxvars='Code',
         dirs=[str(path / '2018-19' / '_'), str(path / '_')],
         **{'Preferred Label': 'Preferred Label'})
@@ -417,7 +442,7 @@ def _price_base(codes, community_categories, household_categories):
     """
     from lsms_library.paths import countries_root
     path = countries_root() / 'Burkina_Faso'
-    item_map = tools.get_categorical_mapping(
+    item_map = tools._get_packaged_categorical_mapping(
         tablename='harmonize_food', idxvars='Original Label',
         dirs=[str(path / '2018-19' / '_'), str(path / '_')],
         **{'Preferred Label': 'Preferred Label'})

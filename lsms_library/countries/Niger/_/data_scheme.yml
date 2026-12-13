@@ -6,6 +6,23 @@ Waves:
   - 2018-19
   - 2021-22
 
+# GH #1831: positive EHCVM leaves; ECVMA absences apply only in mixed publication.
+Independent Wave Leaves:
+  plot_features:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
+      "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
+    absent_physical_waves: ["2011-12", "2014-15"]
+  # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
+  plot_inputs:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
+      "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
+      "2018-19": "ade0a1899404cbd7b579501924e2efd06169f72093a37542f79329f7f7dfe670"
+      "2021-22": "f2b027e214a047eaff1cb9ad807cd4297ad6affc3b8329d615822888c23c64f3"
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -62,6 +79,23 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1917 (ruling @ligon 2026-12-10): one row per shock the household
+    # reported (occurrence Yes), followed up or not, plus any row answered No or
+    # left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in
+    # every wave but 2021-22; Year and Month (the reported calendar year and
+    # month of the shock) only in 2021-22, so each is optional and NA where the
+    # wave does not ask it.  The rule is _/niger_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
 
   assets:
     index: (t, i, j)
@@ -181,7 +215,7 @@ Data Scheme:
     #   2011-12 ecvmaas2e_p2          (plot-crop harvest + sold + value)
     #           + ecvmaas3e_p1        (dry season by crop, plot_id='Farm-level',
     #                                  GH #1462; 2014-15 asks no dry-season harvest)
-    #   2014-15 ECVMA2_AS2E1 (+AS2E2)  (harvest + months; sold crop-level)
+    #   2014-15 ECVMA2_AS2E1 (+AS2E2)  (harvest + start month; sold crop-level)
     #   2018-19 s16c                   (harvest + sold + value + intercrop)
     #   2021-22 s16c (+s16d)           (harvest + intercrop; sold crop-level)
     # crop joins food via harmonize_food Preferred Labels (so a crop that
@@ -201,9 +235,13 @@ Data Scheme:
     # include columns the source actually records"): planting_month (no
     # planting-date question in any harvest module) and a perennial flag
     # (the perennial-crop roster is a separate, un-wired instrument).
-    # harvest_month is recorded only in 2014-15 (AS02EQ06A); intercropped
-    # only in the EHCVM waves (s16cq07).  Both are present in >=1 wave so
-    # they are carried (NaN in the waves that lack them).
+    # harvest_start_month is recorded only in 2014-15 (AS02EQ06A, 2E.6a "En
+    # quel mois avez-vous commencé la récolte"); intercropped only in the
+    # EHCVM waves (s16cq07).  Both are present in >=1 wave so they are carried
+    # (NaN in the waves that lack them).  harvest_month is NaN in EVERY wave:
+    # AS02EQ06A was served there until GH #1045 ruling R6 (@ligon 2026-12-11)
+    # moved the harvest START to harvest_start_month, and the end month
+    # AS02EQ06B is not read.  See _/CONTENTS.org.
     # production_obs (GH #1360) is the canonical native crop-observation
     # coordinate (data_info.yml, GH #1198): one (plot, crop, u) can carry
     # several reported harvest lines in 2011-12 and 2021-22.  2011-12 serves
@@ -276,7 +314,16 @@ Data Scheme:
     Condition_sold:
       type: str
       optional: true
-    harvest_month: float
+    # Both months are Float64 month codes 1-12 in the native build; the API
+    # serves them through the canonical text carrier ('10.0', GH #1535).
+    # `optional`: harvest_start_month is 2014-15 only, and harvest_month is
+    # NaN in every wave, so Site B would otherwise report it.
+    harvest_start_month:
+      type: float
+      optional: true
+    harvest_month:
+      type: float
+      optional: true
     intercropped: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the 2018-19 state
     # label as recorded (s16cq12c), the answer the `condition` fold cannot show:
@@ -292,6 +339,18 @@ Data Scheme:
     condition_sold_native:
       type: str
       optional: true
+    # cycle_area_native (GH #1529, ruling @ligon 2026-12-11, R37 (a)) is section 3E's
+    # as03eq08 on the 2011-12 Farm-level rows, AS RECORDED: no code is cleared (41 of
+    # the 576 records hold a literal 999, which no document defines, and 60 hold 0)
+    # and it is never multiplied by the cycle count as03eq06, although Quantity and
+    # Quantity_kg on the same rows are.  Its window is disputed -- the French-labelled
+    # file says the average area per cycle, the questionnaire, the manual heading and
+    # the English file say the first cycle, in square metres -- and 3E is a crop line
+    # across parcels, so it is NOT a parcel area and NOT a yield denominator.  NA on
+    # every other row and wave.  `optional` because only one module asks it.
+    cycle_area_native:
+      type: float
+      optional: true
     materialize: make
 
   plot_inputs:
@@ -306,11 +365,10 @@ Data Scheme:
     # only: seed_kg / nitrogen_kg / inorganic_fertilizer any-use flags /
     # fertilizer totals are TRANSFORMATIONS over these rows, never columns.
     #
-    # GRAIN NOTE: this table serves the HOUSEHOLD x input rosters
-    # (ECVMA additionally x crop), not a plot x input table. The separate
-    # EHCVM s16a parcel source has some fertilizer responses (GH #1696);
-    # they are not supplied by these rosters. Do not allocate s16b amounts
-    # to plots by area. There is no `plot_id` in the Country table index.
+    # GRAIN: every pre-existing household input row has plot_id=Farm-level.
+    # EHCVM adds separate s16a answers and amounts on {field}_{parcel}, the
+    # plot_features key (GH #1696). Never sum both grains or allocate the
+    # household totals to parcels. Only use rows carry an Applied answer.
     #
     # All four waves have a household input roster (script-path):
     #   2011-12 ecvmaas2c_p1   (hid, crop, input)  qty/unit + purchased
@@ -332,7 +390,7 @@ Data Scheme:
     # used to be the French 'Manquant').
     # input_obs preserves ECVMA recorded slots, qualified by source release.
     # EHCVM retains unresolved_observation and its existing native grain.
-    index: (t, i, input, crop, u, input_obs)
+    index: (t, i, plot_id, input, crop, u, input_obs)
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
@@ -351,6 +409,9 @@ Data Scheme:
       optional: true
     Unit_received_as_gift:
       type: str
+      optional: true
+    Applied:
+      type: bool
       optional: true
     materialize: make
 
@@ -494,8 +555,10 @@ Data Scheme:
     #       label rather than the WB's six ind_* dummies (a wide encoding of
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
-    #   working_age -- member is of working age (Age >= 6, the survey
-    #       threshold ms01q06a>=6).
+    #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
+    #       EHCVM uses its own reported roster age or nominal survey year
+    #       minus birth year. This is not the EHCVM Section 4A filter
+    #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;
     # 2014-15 ECVMA2_MS04P1 merged to ECVMA2_MS01P1) carry the FULL schema.

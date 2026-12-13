@@ -13,7 +13,9 @@ import numpy as np
 import pandas as pd
 import pytest
 from tests.test_gh905_tanzania_vectorised_sums import SOURCE, load_helper, stub_maps, source_case
-from tests.tanzania_crop_marker_oracle import restore_original_function, relabel_expected
+from tests.tanzania_crop_marker_oracle import (
+    relabel_expected, restore_original_function, restore_pre_month_audit,
+)
 
 KINDS = ['plot_inputs', 'livestock', 'plot_labor']
 POPULATIONS = ['signed_cancellation', 'nonnegative_mixed', 'nullable', 'all_na']
@@ -43,7 +45,7 @@ def load_old():
     # UNCHANGED: marker work must not repin the numerical reference.
     # the complete digest proves this is the exact independently attested public
     # source, rather than an approximation or a second full helper fixture.
-    current = SOURCE.read_text(encoding='utf-8')
+    current = restore_pre_month_audit(SOURCE.read_text(encoding='utf-8'))
     assert current.count(VECTORIZED_LIVESTOCK) == 1
     public = restore_original_function(current).replace(VECTORIZED_LIVESTOCK, LEGACY_LIVESTOCK, 1)
     assert hashlib.sha256(public.encode('utf-8')).hexdigest() == OLD_PUBLIC_SHA256

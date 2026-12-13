@@ -254,9 +254,9 @@ def spy_on_reads(monkeypatch):
     seen = []
     real = C.Country._aggregate_wave_data
 
-    def spy(self, waves=None, method_name=None, currency=None):
+    def spy(self, waves=None, method_name=None, currency=None, **kwargs):
         seen.append((None if waves is None else list(waves), method_name))
-        return real(self, waves, method_name, currency=currency)
+        return real(self, waves, method_name, currency=currency, **kwargs)
 
     monkeypatch.setattr(C.Country, '_aggregate_wave_data', spy)
     return seen

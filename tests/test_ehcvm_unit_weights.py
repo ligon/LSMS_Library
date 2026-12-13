@@ -387,7 +387,7 @@ class TestWiring:
     def test_the_spec_is_the_one_the_tables_were_measured_on(self):
         """Why each: lsms_library/ehcvm.py and each country's CONTENTS.org."""
         got = {c: (SPEC[c]['table'], SPEC[c]['weight'], SPEC[c]['year']) for c in NSU_COUNTRIES}
-        assert got == {'Burkina_Faso': ('ehcvm_nsu_bfa2021.dta', 'poids_moyen', None),
+        assert got == {'Burkina_Faso': ('Panel/ehcvm_nsu_bfa2021.dta', 'poids_moyen', None),
                        'Mali': ('ehcvm_nsu_mli2021.dta', 'poids', None),
                        'Niger': ('ehcvm_nsu_ner2021.dta', 'mu', 'annee'),
                        'Senegal': ('ehcvm_nsu_sen2021_nat.dta', 'poids', None)}
@@ -404,7 +404,16 @@ class TestWiring:
         data = root / WAVE / 'Data'
         assert os.path.normpath(data / SPEC[country]['table']) in declared
         assert os.path.normpath(root / wave / 'Data' / SPEC[country]['sources'][wave]) in declared
-        assert info['food_acquired']['file'] == SPEC[country]['sources'][wave]
+        # The shared hook joins by position against the FIRST file.  Burkina 2021-22
+        # lists the cross-section second, and its mapping.py serves those rows through
+        # its own copy of the hook (GH #1276).
+        files = info['food_acquired']['file']
+        if not isinstance(files, str):
+            files = [next(iter(f)) if isinstance(f, dict) else f for f in files]
+            assert (country, wave) == ('Burkina_Faso', WAVE), files
+            assert files == [SPEC[country]['sources'][wave], 'Cross_Section/s07b_me_bfa2021.dta']
+            files = files[0]
+        assert files == SPEC[country]['sources'][wave]
         if wave == OLD:   # the crosswalk reads 2021-22's product labels too
             assert os.path.normpath(data / SPEC[country]['sources'][WAVE]) in declared
 
@@ -478,6 +487,11 @@ class TestInputsReadTheServedUnit:
         hook = ehcvm._nsu_factor(wide, 'Mali', WAVE)
         out = self._inputs(monkeypatch, labels)
         assert np.array_equal(out['nsu_kg_per_unit'].to_numpy(dtype=float), hook, equal_nan=True)
+
+
+#: A wave served from two components reads the second file after the first, in the
+#: order `derivation_inputs` stacks them (Burkina 2021-22's cross-section, GH #1276).
+ALSO = {('Burkina_Faso', '2021-22'): ['Cross_Section/s07b_me_bfa2021.dta']}
 
 
 def _source(country, fn, wave=WAVE, **kw):
@@ -643,7 +657,7 @@ class TestTheTablesAreWhatTheWiringSays:
 
     def test_burkina_two_columns_are_labelled_the_wrong_way_round(self):
         """A median of gram weighings is an integer or a half; a mean is rarely either."""
-        t = _source('Burkina_Faso', 'ehcvm_nsu_bfa2021.dta', convert_categoricals=False)
+        t = _source('Burkina_Faso', 'Panel/ehcvm_nsu_bfa2021.dta', convert_categoricals=False)
         spread = t['poids_sd'].astype(float) > 0
 
         def half_integer(col):
@@ -759,7 +773,9 @@ class TestDelivered:
         the library, from the raw-answer frame, checked against the file by position.
         ``mask_metric=False`` leaves ``weight`` as it came, for a test of the rows it blanks."""
         import lsms_library as ll
-        s = _source(country, SPEC[country]['sources'][wave], wave=wave, convert_categoricals=False)
+        files = [SPEC[country]['sources'][wave], *ALSO.get((country, wave), [])]
+        s = pd.concat([_source(country, f, wave=wave, convert_categoricals=False) for f in files],
+                      ignore_index=True)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             inp = ll.Country(country).derivation_inputs(

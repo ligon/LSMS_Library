@@ -52,6 +52,8 @@ recent = uga.food_expenditures(waves=['2018-19', '2019-20'])
 
 In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units='kgprice')`) `waves=` selects what is served, not what the kg factors are estimated from: they read every wave, so the result is the all-waves result restricted to those waves. That read costs what an all-waves read costs, and on a cold cache it builds every wave of `food_acquired`.
 
+The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:
@@ -70,6 +72,70 @@ wave = uga['2019-20']
 wave.data_scheme   # tables available for this wave
 df = wave.household_roster()
 ```
+
+### Native survey files
+
+Use `wave.sources` when a replication script names an original file or
+variable. These operations are separate from the harmonized table methods.
+
+```python
+wave.sources.uses(file='GSEC1.DTA', variable='REGION')
+wave.sources.files()
+native = wave.sources.read('Data/HH/gsec1.dta', columns=['REGION'])
+```
+
+The Uganda 2019-20 lookup above finds both `sample` and `cluster_features`.
+Lookup preserves the recorded names and reports the requested Wave as
+`source_wave`, the logical consumer as `feature_wave`, and the feature,
+mapped output and declaration role. Where multiple visits share a folder,
+the source label does not certify the file's collection round. Lookup
+consults configuration only. A missing result means there is no matching
+declaration, not that a file or variable is absent or unused by a Python
+or Make builder.
+
+`files()` lists tracked holdings and their recorded DVC checksums, including
+unwired files and nested paths. Both `files()` and `read()` require a sidecar
+matching the Git index or a SHA-256 entry in the installed wheel's `RECORD`.
+The sidecar must name the requested file as its sole output. A plain export
+without either authority is not supported for discovery or reads. The
+configuration-only `uses()` does not require either. This API searches the
+wave's `Data/` tree only, not sibling roots such as Togo 2018's `Data1/`.
+A bare filename matches at any depth without regard to case.
+If several files share the basename, use the path from the
+listing, such as `Data/file.dta` for the root file or
+`Data/Panel/Household/file.dta` for a nested one. A read reports ambiguity
+rather than choosing a file. Column selection also accepts a unique
+case-insensitive match and returns the columns under their original names.
+`columns=` selects output from the decoded frame. It does not limit the
+data fetched or loaded into memory.
+
+`read()` uses the library's ordinary data decoder for tracked tabular files,
+including `.DAT` files with or without companion dictionaries. A DAT
+companion must have its own verified sidecar. A local untracked dictionary
+or a symlink is refused, even when the primary payload is tracked.
+DAT payloads and admitted dictionaries are checked using their recorded
+DVC digest convention and staged privately for decoding. This does not
+modify the ordinary reader's behavior for its other callers.
+The API returns a decoded DataFrame with source names and row order, without feature renaming,
+re-keying, or filtering. It requests categorical codes where the decoder
+supports that option. It does not export the original file, grant provider
+permissions, anonymize records, or certify a producer release. Use a trusted
+checkout or installation, not a source tree being edited concurrently.
+
+For byte-verified input to the decoder, record the checksum when preparing a
+replication script and supply that value on replay:
+
+```python
+file = 'Data/HH/gsec1.dta'
+checksum = wave.sources.files().set_index('file').loc[file, 'checksum']
+# Save checksum with the replication script, and reuse it on replay.
+native = wave.sources.read(file, columns=['region'], checksum=checksum)
+```
+
+This mode is available for Stata and CSV only. It checks that the recorded
+checksum is still current and that the bytes match it before decoding. It
+does not fall back to a similarly named public download. Older DVC checksums
+that match only after line-ending normalization cannot verify exact bytes.
 
 ## Harmonization Pipeline
 
@@ -105,6 +171,34 @@ transparently before returning the DataFrame:
    `data_scheme.yml` is applied first, then the canonical
    `lsms_library/data_info.yml`, which **wins** on conflict (e.g. `Age: float`
    in Albania's `data_scheme.yml` is overridden to `Int64`).
+5. **An exact `(0, 0)` coordinate pair is missing** (GH #1943). Where a row
+   carries `Latitude == 0` **and** `Longitude == 0` (in `cluster_features` and
+   `plot_features`, in any country), both coordinates are served `NA`. The
+   point `(0, 0)` is in the Gulf of Guinea, so no survey location is there. A
+   lone zero is kept, because the prime meridian crosses Ghana and the equator
+   crosses Uganda. Nothing warns. The withheld rows are counted per wave in
+   `df.attrs['coordinates_withheld']` (`{country: {'table', 'columns', 'rows',
+   'waves'}}`, kept by `Feature()`) and in
+   `lsms_library.coordinates.zero_pair_reports()`. Like the steps above, this
+   is a read-path step, so the cached parquet and `Country[wave].<table>()`
+   keep the released pair. Malawi 2019-20 is the only live instance: 9 IHS5
+   enumeration areas.
+
+!!! note "Where several source rows share one key, one observed row is served"
+    Some tables are built from finer rows than their index. `cluster_features`
+    is read household by household and served one row per cluster `(t, v)`.
+    Where those rows disagree, the library serves one observed row: the most
+    complete one, with ties broken by the order the rows arrive in (GH #871).
+    It reports the loss as a `GrainCollapseWarning`, also available from
+    `lsms_library.country.grain_reports()`. It does not vote, average or blank.
+
+    Because of the tie-break, the value served for a contested key can depend
+    on row order. Reversing the order changes Tanzania's cluster `Rural` in 76
+    of 264 contested clusters (16 of 36 in 2019-20). It changes Ethiopia's EA
+    coordinates in 53 of the 183 EAs whose households carry different fixes.
+    For a cluster-level classification, compute one from the household rows
+    (for example `sample()`'s `Rural`) with a rule you state. See the country's
+    `CONTENTS.org` (GH #837).
 
 ## Derived Tables
 
@@ -118,6 +212,14 @@ Some tables are computed automatically from others:
 | `household_characteristics`  | `household_roster` |
 
 You call them the same way -- the derivation is transparent.
+
+For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
+`food_expenditures(basis='total')` keeps the available values and reports
+coverage only if recorded own production or gifts still lack a value after
+any requested valuation. With no remaining gap, neither the coverage attr nor
+its warning is added. The same rule applies to `Feature('food_expenditures')`.
+See [total-basis coverage](data-methods.md#food_expenditures) for the report
+and its scope.
 
 These are derived **tables**, computed at read time from a source table. That
 is a different thing from a derived **value**: a number inside a table that the

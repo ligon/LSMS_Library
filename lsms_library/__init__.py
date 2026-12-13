@@ -60,15 +60,15 @@ Data access and caching
 -----------------------
 Reads use a fallback chain: local file on disk → DVC filesystem → World
 Bank NADA download. Parquet caches are written under ``data_root()``,
-which defaults to ``~/.local/share/lsms_library/{Country}/`` and can be
+which defaults to ``~/.local/share/lsms_library/`` and can be
 overridden via ``LSMS_DATA_DIR`` or the ``data_dir`` key in
 ``~/.config/lsms_library/config.yml``.
 
-As of v0.7.0, :meth:`Country` methods check the parquet cache before
-consulting DVC, giving 10–17× cross-process speedups. The cache has no
-automatic staleness check — set ``LSMS_NO_CACHE=1`` or run
-``lsms-library cache clear --country {Country}`` after editing source
-configs or scripts.
+By default, country table reads check the cached parquet against the current
+build inputs and requested waves. Changes to those inputs trigger a rebuild
+on the next read. See the `caching guide
+<https://ligon.github.io/LSMS_Library/guide/caching/>`_ for the inputs
+covered and the rules for country and wave caches.
 
 Environment variables
 ---------------------
@@ -76,11 +76,10 @@ Environment variables
   readable from ``~/.config/lsms_library/config.yml``). Required for
   direct downloads; also unlocks the S3 read cache at import time.
 - ``LSMS_DATA_DIR`` — override the parquet cache root.
-- ``LSMS_NO_CACHE`` — only ``1``, ``true`` or ``yes`` (case-insensitive)
-  disables the L2 cache reads and skips the YAML-path L2-wave write during a
-  rebuild; all other values leave those gates on their ordinary routes.
-- ``LSMS_BUILD_BACKEND=make`` — force rebuild from source, bypassing
-  both the cache and the DVC stage layer.
+- ``LSMS_NO_CACHE`` — set to ``1``, ``true`` or ``yes`` (case-insensitive)
+  to bypass country and YAML-wave cache reads and skip the YAML-wave cache write.
+- ``LSMS_BUILD_BACKEND=make`` — select the Make build path. Eligible
+  country and wave parquets can still be reused.
 - ``LSMS_SKIP_AUTH`` — suppress the import-time authentication attempt.
 - ``LSMS_BUILD_WORKERS`` — worker processes for a cold wave-parallel build
   (default: the cgroup-visible CPU count, capped at the number of distinct

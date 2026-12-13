@@ -158,6 +158,11 @@ shocks:
         HowCoped0: MS10Q05A
         HowCoped1: MS10Q05B
         HowCoped2: MS10Q05C
+        # GH #1917: every shock the household reported is a row.  MS10Q02 is the
+        # occurrence answer, MS10Q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/niger_shocks.py.
+        Experienced: MS10Q02
+        Rank: MS10Q03
 
 food_security:
     # FAO Food Insecurity Experience Scale (FIES), ECVMA2 Section 14

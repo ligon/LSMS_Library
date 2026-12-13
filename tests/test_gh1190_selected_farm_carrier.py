@@ -248,10 +248,133 @@ def old_source(rel):
     return (ROOT / 'tests/fixtures/malawi1190_source_baseline' / name).read_text()
 
 
+def _reverse_modern_perennial_sale_hooks(tree):
+    # Project the shared functions onto their historical defaults. This is
+    # narrower than exempting entire shared functions from the inverse.
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    def remove_keyword(fn, name, value):
+        arg, = fn.args.kwonlyargs
+        assert arg.arg == name and arg.annotation is None and arg.type_comment is None
+        default, = fn.args.kw_defaults
+        assert isinstance(default, ast.Constant) and default.value is value
+        fn.args.kwonlyargs.clear()
+        fn.args.kw_defaults.clear()
+
+    def remove_guard(fn, source):
+        # An inactive arm can still change the enclosing function's scope
+        # or kind (for example, yield makes the whole function a generator).
+        expected, = ast.parse(source).body
+        guard, = [node for node in fn.body
+                  if isinstance(node, ast.If) and ast.dump(node.test) == ast.dump(expected.test)]
+        assert ast.dump(guard) == ast.dump(expected)
+        fn.body.remove(guard)
+
+    attach = functions['_attach_sales']
+    remove_keyword(attach, 'preserve_answer_masks', False)
+    remove_guard(attach, '''
+if preserve_answer_masks:
+    recorded = sale.set_index('_srow')
+    for amount, mask in (('Quantity_sold', '_quantity_recorded'),
+                         ('Value_sold', '_value_recorded')):
+        ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
+''')
+
+    inputs = functions['_inputs_sale_basis']
+    remove_keyword(inputs, 'pieces', None)
+    expected, = ast.parse(
+        'harvest, sale, raw = _crop_pieces(wave) if pieces is None else pieces'
+    ).body
+    assignment, = [node for node in inputs.body if ast.dump(node) == ast.dump(expected)]
+    assignment.value = assignment.value.body
+
+    remove_guard(functions['inputs_sale_basis_wildcard'], '''
+if wave == '2024-25':
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    d = countries_root() / 'Malawi' / wave / 'Data'
+
+    def read(path):
+        return get_dataframe(str(d / path), convert_categoricals=False)
+
+    covers = _crop_2024_covers(read('Cross_Sectional/hh_mod_a_filt.dta'),
+                              read('Panel/hh_mod_a_filt_24.dta'))
+    pieces = _crop_2024_perennial_pieces(
+        read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
+        read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
+        covers)
+    return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
+''')
+
+
 def test_old_helper_and_r1_r3_source_inverse_exact():
     rel='lsms_library/countries/Malawi/_/malawi.py'
     old=ast.parse(old_source(rel));new=ast.parse((ROOT/rel).read_text())
+
+    # #926 pinned exactly two tracked UTF-8 Org reads after this fixture's
+    # baseline. Require both pins, then reverse only those keyword additions.
+    # The rest of _food_text_vocab and every other unexempted node stay exact.
+    vocab, = [n for n in new.body
+              if isinstance(n, ast.FunctionDef) and n.name == '_food_text_vocab']
+    reads = [n for n in ast.walk(vocab) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == 'df_from_orgfile']
+    assert len(reads) == 2
+    for read in reads:
+        codec = [kw for kw in read.keywords if kw.arg == 'encoding']
+        assert len(codec) == 1
+        assert isinstance(codec[0].value, ast.Constant) and codec[0].value.value == 'utf-8'
+        read.keywords.remove(codec[0])
+
+    _reverse_modern_perennial_sale_hooks(new)
+    modern = {
+        '_crop_2024_seed_labels': 'label, native',
+        '_crop_2024_ids': 'frame, field',
+        # GH #1275 (MW24 review N3): the keyword table names the caller's
+        # table in the refusal; its default keeps every crop caller unchanged.
+        '_crop_2024_covers': "xs_cover, pn_cover, *, table='crop_production'",
+        '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix='', table='crop_production'",
+        '_crop_2024_require_columns': 'frame, columns, source',
+        '_crop_2024_reported_units': 'frame, unit, text, source',
+        '_crop_2024_perennial_harvest': 'frame, cropcol, half',
+        '_crop_2024_perennial_sales': 'frame, id_field, half',
+        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
+        # Scope of the later #1288 cache fence for the 2024-25 cover only.
+        '_refresh_pointer_identity': 'pointer',
+    }
+    error, = [node for node in new.body if isinstance(node, ast.ClassDef)
+              and node.name == 'RefreshCoverGenerationError']
+    expected_error, = ast.parse(
+        'class RefreshCoverGenerationError(Exception):\n'
+        '    """The cover was unstable; legacy fallbacks must not serve partial data."""'
+    ).body
+    assert ast.dump(error) == ast.dump(expected_error)
+    assert not any(isinstance(node, ast.ClassDef) and node.name == error.name
+                   for node in old.body)
+    new.body.remove(error)
+    old_functions = {node.name for node in old.body if isinstance(node, ast.FunctionDef)}
+    assert not modern.keys() & old_functions
+    for name, signature in modern.items():
+        fn, = [node for node in new.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        expected, = ast.parse(f'def {name}({signature}): pass').body
+        # The body runs only when called. Decorators, annotations and
+        # defaults can instead affect the module and its older callers.
+        assert not fn.decorator_list and fn.returns is None and not getattr(fn, 'type_params', ())
+        assert ast.dump(fn.args) == ast.dump(expected.args)
+
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
+    added|={'_CROPS_2024','_H_2024_FIELDS'}
+    # Allow only the self-contained newest-wave dispatch. The historical
+    # replay body, including its reader and binding map, is still compared.
+    replay, = [n for n in new.body if getattr(n, 'name', None) == 'inputs_seed_line_no_payload']
+    dispatch, = ast.parse("""
+if wave == '2024-25':
+    from lsms_library.derivations import resolve_callable
+    return resolve_callable(
+        'lsms_library.countries.Malawi.2024-25._.plot_inputs:inputs_seed_deletions')()
+""").body
+    assert ast.dump(replay.body[1]) == ast.dump(dispatch)
+    del replay.body[1]
     # Malawi 2024-25 identity helpers (GH #1275, PR #1604): an independent
     # addition after this fixture's baseline.  Named exactly, so any other
     # change to malawi.py still fails the inverse.
@@ -262,23 +385,51 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
             'D20_TEXT_COL','D20_REASON_COL','attach_module_d_text','_D20_TEXT_48',
             # its registration (ruling 2026-11-13, "Register all waves")
             'CROP_TEXT_KEYS','CROP_TEXT_WAVES','derive_cowpea_from_crop_text',
-            'union_derivation_key','_CROP_TEXT_WITNESS',
+            'union_derivation_key','_CROP_TEXT_WITNESS','_RAW_HARVEST_CODE',
+            'keep_unmapped_seasonal_harvest_code',
             'inputs_cowpea_from_crop_text',
             # GH #1712 (ruling 2026-11-13, "Drop the six")
-            '_H_EMPTY_IN_RELEASE','_blank'}
+            '_H_EMPTY_IN_RELEASE','_blank',
+            # GH #1228 (ruling 2026-12-01): 2010-11 own-G-text NSEULA, read only by
+            # derive_cowpea_from_crop_text (already exempt above)
+            '_OWN_G_CROP_TEXT_RECODE',
+            # GH #1577 ruling A (a) (2026-12-12): the IHPS stratum carried
+            # forward by EA for the 2016-17 / 2019-20 sample hooks, and its
+            # registration.  No seed or carrier definition moves.
+            'IHPS_STRATUM_KEY','IHPS_BASELINE_COVER','IHPS_STRATUM_COVERS',
+            'IhpsStratumError','ihps_baseline_strata','_single_stratum',
+            'derive_ihps_stratum_by_baseline_ea','carry_ihps_stratum',
+            'inputs_ihps_stratum_by_baseline_ea',
+            # ... and the ruling "Fix v and stratum" (2026-12-12): the draw-EA
+            # `v` correction of one 2019-20 row and its registration.
+            'IHPS_V_KEY','IHPS_CASE_ID','IHPS_V_CORRECTIONS',
+            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
-    # so every other definition of malawi.py is still compared byte for byte.
+    # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
     # Farm-level, and seed reductions. It does not modify this pinned baseline.
     changed={'_CROP_TEXT_RECODE','_crop_text_labels','_harvest_block',
              'assemble_crop_production','_CROP_SALE_SOURCES','_crop_pieces',
              'assemble_plot_inputs','_consolidate_harvest','_farm_level_sales',
              '_seed_block'}
+    # GH #1934 (commit 116ec90ee, "Malawi: retain own XS D50 exchange labor in
+    # IHS4 and IHS5"): adds the keyword-only ``other_day_cols=None`` to the
+    # plot-labor builder, which the IHS4/IHS5 XS drivers use to name their own
+    # D50 day columns. Its only top-level change to malawi.py; no seed or
+    # carrier definition moves.
+    changed|={'_plot_labor_block'}
+    # GH #1136 (ruling 2026-12-11, "v follows i"): ``_price_block`` gains the
+    # keyword ``v_prefix=''`` and ``_CK_PRICE_SOURCES`` passes ``cs-19-`` for
+    # 2019-20's IHS5 com_ck half, so its EAs match sample().v.  Community
+    # prices only; no seed or carrier definition moves.
+    changed|={'_price_block','_CK_PRICE_SOURCES'}
     added_imports={'functools'}
     def named(n,names):
         return getattr(n,'name',None) in names or isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id in names for t in n.targets)
     def owned(n):
         if isinstance(n,ast.Import) and {a.name for a in n.names}<=added_imports and not any(a.asname for a in n.names):
+            return True
+        if isinstance(n, ast.FunctionDef) and n.name in modern:
             return True
         return named(n,added|changed)
     for tree in (old,new):      # a mistyped name must not silently widen the exception
@@ -323,12 +474,17 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
-        assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        if baseline:
+            assert path=='Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta'
+        else:
+            assert Path(path).resolve() == MW/'2016-17/Data/Cross_Sectional/ag_mod_d.dta'
         return driver_inputs(wave,'Cross_Sectional')[0].copy(deep=True)
     def capture_write(frame,path):
         assert path=='plot_inputs.parquet';written.append(frame.copy(deep=True))
     monkeypatch.setattr(lt,'get_dataframe',invented_reader)
     monkeypatch.setattr(lt,'to_parquet',capture_write)
+    if wave == '2016-17' and not baseline:
+        monkeypatch.setattr(mw,'read_module_d_columns',invented_restricted)
     monkeypatch.setitem(sys.modules,'malawi',mw)
     ns={'__file__':str(script),'__name__':'invented_actual_driver','_read_usecols':invented_restricted}
     with warnings.catch_warnings():

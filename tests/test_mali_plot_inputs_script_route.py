@@ -10,7 +10,7 @@ import subprocess
 import pandas as pd
 import pytest
 
-from lsms_library import country as C
+from lsms_library import country as C, local_tools as L
 from lsms_library.paths import countries_root, data_root
 from tests.test_gh1196_parquet_index_policy import _exact
 
@@ -69,7 +69,10 @@ def test_script_classification_and_own_source_sidecar_are_retained(year, monkeyp
     # source reference, not treat a truthy marker as an empty YAML source block.
     observed = []
     original = C.source_fingerprint
-    expected = wave.file_path / 'Data' / ('s16b_me_mli' + year[:4] + '.dta')
+    # Both EHCVM waves now read their own s16a parcel module (GH #1696).
+    modules = ('s16a', 's16b')
+    expected = [wave.file_path / 'Data' / (m + '_me_mli' + year[:4] + '.dta')
+                for m in modules]
     output_probe = wave.file_path / 'Data' / 'plot_inputs.parquet'
 
     def tracked(path):
@@ -81,13 +84,13 @@ def test_script_classification_and_own_source_sidecar_are_retained(year, monkeyp
             # do not attempt a payload open to establish a missing sentinel.
             assert not path.exists() and not path.with_suffix('.parquet.dvc').exists()
             return 'missing:plot_inputs.parquet'
-        assert path == expected
+        assert path in expected
         return original(path)
 
     monkeypatch.setattr(C, 'source_fingerprint', tracked)
     digest = wave._input_hash(TABLE)
-    assert observed == [expected.resolve(), output_probe.resolve()]
-    assert expected.with_suffix('.dta.dvc').is_file()
+    assert observed == [path.resolve() for path in expected] + [output_probe.resolve()]
+    assert all(path.with_suffix('.dta.dvc').is_file() for path in expected)
     assert isinstance(digest, str) and len(digest) == 64
 
 
@@ -133,10 +136,14 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         assert stream.read() == b'invented producer-reader boundary'
         return deepcopy(frame), None
 
-    def stamp(path, country, request, wave_name):
+    def stamp(path, country, request, wave_name, *, footer, physical_rows):
+        assert footer is not None
+        assert physical_rows == len(frame)
         stamps.append((path, country, request, wave_name))
 
     monkeypatch.setattr(C, '_build_wave_script_target', producer)
+    # A retained/owned descriptor uses Country's existing decoder binding.
+    monkeypatch.setattr(L, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_replay_wave_stamp', stamp)
     if mode == 'warm-script':
@@ -151,7 +158,9 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         got, origin = wave.grab_data(TABLE, _with_origin=True)
         assert origin == 'parquet'
         _exact(got, before)
-        assert stamps == [(output, 'Mali', TABLE, year)]
+        # The mocked warm gate owns its replay. The actual cold reader
+        # supplies the footer along with the decoded producer output.
+        assert stamps == ([] if mode == 'warm-script' else [(output, 'Mali', TABLE, year)])
         assert reads == ([] if mode == 'warm-script' else [str(output)])
     assert builds == ([] if mode == 'warm-script' else [(
         wave.file_path.parent / '_', Path(year) / '_' / 'plot_inputs.parquet', False)])

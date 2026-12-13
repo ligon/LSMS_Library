@@ -183,7 +183,10 @@ def test_git_lookup_timeout_is_count_only(public_repo, tmp_path, monkeypatch, op
     assert timed_out == [operation]
 
 
-def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_names(public_repo, tmp_path):
+@pytest.mark.parametrize("github_actions", [False, True])
+def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_names(
+    public_repo, tmp_path, github_actions,
+):
     root, _, _ = public_repo
     # Keep the actual wrapper and its Git proof. Make the checked-in test
     # source local to the fixture so a timeout in the caller checkout's
@@ -201,15 +204,56 @@ def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_n
             f'print({SECRET!r}); print({SECRET!r},file=sys.stderr); sys.exit(7)')
     env = os.environ.copy()
     env.update(TMPDIR=str(private), TMP=str(private), TEMP=str(private))
+    env["GITHUB_ACTIONS"] = "true" if github_actions else "false"
     result = subprocess.run([sys.executable, str(isolated_script), '--stage', 'data-tests',
         '--junit', 'results.xml', '--public-test-failures', '--', sys.executable,
         '-c', code, '{junit}', xml], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 7 and result.stderr == '' and SECRET not in result.stdout
-    assert result.stdout == ('private-ci-check stage=data-tests exit=7\n'
-        'junit tests=2 passed=0 failures=1 errors=1 skipped=0\n'
-        'junit failures tests/test_visible.py::test_top count=1\n'
-        'junit unmapped failures=0 errors=1\n')
+    expected = [
+        'private-ci-check stage=data-tests exit=7',
+        'junit tests=2 passed=0 failures=1 errors=1 skipped=0',
+        'junit failures tests/test_visible.py::test_top count=1',
+        'junit unmapped failures=0 errors=1',
+    ]
+    lines = result.stdout.splitlines()
+    assert lines[:len(expected)] == expected
+    if github_actions:
+        notice, = lines[len(expected):]
+        title = "::notice title=LSMS protected test summary::"
+        assert notice.startswith(title) and json.loads(notice[len(title):]) == expected
+    else:
+        assert lines == expected
     assert list(private.iterdir()) == []
+
+
+@pytest.mark.parametrize(("stage", "status", "opted_in", "notice_expected"), [
+    ("data-tests", 0, True, False),
+    ("data-tests", 1, False, False),
+    ("data-prebuild", 1, True, False),
+    ("windows-script-build", 1, True, False),
+    ("data-tests", 1, True, True),
+])
+def test_github_notice_is_only_for_failed_opted_in_data_tests(
+    tmp_path, stage, status, opted_in, notice_expected,
+):
+    env = dict(os.environ, GITHUB_ACTIONS="true")
+    args = ["--public-test-failures"] if opted_in else []
+    result = subprocess.run([sys.executable, str(SCRIPT), "--stage", stage,
+        "--junit", "results.xml", *args, "--", sys.executable, "-c",
+        "import sys; print(" + repr(SECRET) + "); sys.exit(" + str(status) + ")"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == status and result.stderr == ""
+    assert SECRET not in result.stdout
+    stage_line = f"private-ci-check stage={stage} exit={status}"
+    assert result.stdout.splitlines()[:2] == [stage_line, "junit unavailable"]
+    extra = result.stdout.splitlines()[2:]
+    if notice_expected:
+        notice, = extra
+        title = "::notice title=LSMS protected test summary::"
+        assert notice.startswith(title)
+        assert json.loads(notice[len(title):]) == [stage_line, "junit unavailable"]
+    else:
+        assert extra == []
 
 
 def test_optin_requires_junit_before_child_executes(tmp_path):

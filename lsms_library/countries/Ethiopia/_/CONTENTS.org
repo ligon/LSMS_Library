@@ -1107,6 +1107,14 @@ it on every cold build -- e.g. "Ethiopia/cluster_features/2015-16 ...
 DESTROYED 732 of 4,954 rows whose values DISAGREE (72 conflicting index
 tuples)" -- and it is UNFIXED.  See GH #323 site 2.
 
+*Superseded in part (GH #837).*  A later direct raw replay finds no Region /
+District / Rural conflict in any EA, and adding Region and District to the EA
+key splits none of them.  That rules out a cross-district EA-code collision as
+the explanation; the coordinates themselves disagree.  The 2026-12-01 ruling
+keeps the observed-row pick with its audit and discloses that the pick depends
+on row order.  See "2011-12 cluster conflicts are missing GPS versus recorded
+GPS (#837)" below.
+
 Merging on the CLUSTER key =v= instead -- which is what the config used
 to do -- is a many-to-many join and produces a CARTESIAN PRODUCT
 (2013-14: 5,262 x 5,287 households over 433 EAs -> 65,508 rows, 60,221
@@ -2154,8 +2162,11 @@ to single-plot rows).  It adds no row, never overwrites a cell §11 filled,
 and asserts both.  The sale build does not use §12 Q3 as harvest: in
 W2/W3 every §12 (holder, crop) pair has a §9 field row (W2 7,399 of 7,399,
 W3 7,317 of 7,317 distinct pairs), so Q3 would double-count the harvest
-§9 serves.  The later producer can add a separate sale row (see the W1
-correction below and the 2026-11-04 Farm-level note).
+§9 serves.  (W1 is different, and since GH #1570 part A a W1 non-sale §12
+line with no §9 line serves its Q3 on its one §4 field: "W1 §12 Q3 harvest
+rows (GH #1570)", the 2026-12-09 entry at the end of this file.)  The
+later producer can add a separate sale row (see the W1 correction below and
+the 2026-11-04 Farm-level note).
 
 Every §12 line lands in exactly one of EIGHT classes (seven since GH #1461
 retired =folded key=; see "production_obs and §9 repeat records" below; the
@@ -2370,14 +2381,26 @@ does not identify fielded eligibility or explain the short §9 release.
   served, =u='Unknown'=, and no harvest =Quantity=.  This supersedes the
   W1 driver's "counted, not served" wording, not the existing eligibility
   or attachment rules.
-- *Q3 harvest is trace-only.*  W1 §12 Q3 (=ph_s12q03=, Kg in the past
-  12 months) is exposed by =inputs_sect12_sale= under
-  =Ethiopia::crop_production::sect12-sale-period=, but is not published as
-  =crop_production.Quantity=.  The [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][2026-10-23 ruling on PR #1257]]
+- *Q3 harvest was trace-only until 2026-12-09.*  W1 §12 Q3 (=ph_s12q03=,
+  Kg in the past 12 months) is exposed by =inputs_sect12_sale= under
+  =Ethiopia::crop_production::sect12-sale-period=.  The [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][2026-10-23 ruling on PR #1257]]
   scoped a follow-up Q3 harvest plus Q6-Q8 sale row with window provenance
-  to a unique, verified §4 field.  That follow-up is not deployed.  It
-  supplies no harvest branch for zero or multiple valid links, and does
-  not equate Q3's window to Q2's production period or the §9 season.
+  to a unique, verified §4 field.  Its first part (the lines that are NOT
+  a sale) is deployed: see "W1 §12 Q3 harvest rows (GH #1570)" at the end
+  of this file.  It supplies no harvest branch for zero or multiple §4
+  links, and does not equate Q3's window to Q2's production period or the
+  §9 season.  Since 2026-12-11 (ruling R31) a §12 sale eligible in the same
+  way that records Q3 is on that field row instead of a Farm-level row;
+  every other §12 sale keeps the row GH #1457 gave it (see "W1 §12 sales on
+  their field row (GH #1570, R31)" at the end of this file).
+
+*W1 mixed-stand flag (GH #1923).*  The §3 fallback uses the exact existing
+holder-parcel-field match.  Code 1 gives =False=, code 2 gives =True=, and
+a blank remains unknown rather than =True=.  The 2026-12-06 replay of the
+previous compiler found 163 §9 crop rows affected by the blank recode.
+This correction does not assign an unlinked field or change §9 harvest
+quantity, §11/§12 sale attachment, or the §12 Q3 trace-only policy (which
+GH #1570 part A later narrowed, 2026-12-09).
 
 *Pre-existing, found while doing this, NOT changed:*
 - The §11 path sums its (holder, crop) values with a bare =.sum()=, so an
@@ -3059,6 +3082,35 @@ sold units. Matching their unit vocabulary is not a same-release
 crop-by-sold-unit lookup or positive-sale coverage check. Preserve size codes,
 physical state, sale and harvest as distinct operands. This comparison
 applies no factor to sales. No default, quantity or price changes here.
+**** Held ESS3 positive-quantity and sold-unit comparison (2026-12-06)
+
+The held ESS3 v03 food recall, two sold-quantity modules, and their two released Stata factor lookups were checked separately.
+Food rows must have an affirmative seven-day item screen and a positive quantity in the named channel.
+Q2 is total consumption across sources, not the Q5 own-production portion.
+Sales need each section's own affirmative sold flag and positive sold quantity.
+No section 9 harvest unit was used as a sold unit.
+The table counts records within each channel, not households or joint transactions.
+
+| Channel | Own unit field | Affirmative positive rows | Unique positive national factor key | Also exact unit-label agreement |
+|---------+----------------+---------------------------+-------------------------------------+---------------------------------|
+| Food purchases (Q3) | =hh_s5aq03_b= | 52,997 | 50,228 | 42,329 |
+| Total food consumed (Q2) | =hh_s5aq02_b= | 66,962 | 63,596 | 53,129 |
+| Food from own production (Q5) | =hh_s5aq05_b= | 11,457 | 10,939 | 8,836 |
+| Crop sold (section 11) | =ph_s11q03_b= | 1,986 | 1,894 | 1,888 |
+| Crop sold (section 12) | =ph_s12q0b= | 2,631 | 2,189 | 1,949 |
+
+The factor checks use =item_cd_cf= for food and =crop_code= for crops, never a cross-file equality of commodity codes.
+Unit-label agreement allows case folding and removal of an echoed copy of the native numeric code, not renaming or collapsing sizes.
+For example, reported unit 172 says Sini Large in the food module and Sini Medium in the factor lookup, despite an exact numeric factor-key hit.
+Other disagreements include spelling, unmatched aliases and encoding artifacts, so a label mismatch is not always a physical difference.
+
+Among positive purchases, 61 commodity-name and native-unit cells overlap with section 11 sales and 27 with section 12 sales.
+Requiring each side's own factor, unit label, and item or crop checks leaves 59 and 23 cells, respectively.
+These are diagnostic cells at commodity and unit grain, not household links and not a claim of physical-state equivalence.
+None has producer evidence that the food and sold crop were reported in the same physical state, so the result is zero confirmed pairs, not zero possible pairs.
+Keep raw and processed states separate and do not fold Enset, Bula or Kocho by name or code.
+To progress [[https://github.com/ligon/LSMS_Library/issues/833][GH #833]], obtain a producer instrument, crosswalk, or correction that identifies the physical state of both the consumed commodity and sold crop for a named native unit.
+No conversions were applied and no API behavior changed.
 
 ** _/food_acquired.py lacks the id_walk that _/crop_production.py has
 
@@ -3130,6 +3182,39 @@ cells across W2/W3/W5 and remove household grain before the core loss audit.
 The source-grain scientific question remains #837; this review adopts no
 completion or blanking exception to the signed contract. See
 =slurm_logs/release_landing_2026-10-14/cluster837.org= and its raw-source JSON.
+
+*Ruled and disclosed (GH #837, @ligon 2026-12-01; recounted 2026-12-02 at
+development =d72af44fc=).*  Kept as served and audited: where the households
+of a 2013-14, 2015-16 or 2021-22 EA carry different recorded fixes,
+=cluster_features= serves the coordinates of ONE household, chosen by the
+GH #871 most-complete-row rule, and the Site-2 audit reports the loss.  No
+source-specific coordinate treatment is adopted.  The served fix is one
+household's published (offset) coordinate, not a verified EA location.
+
+*The served fix depends on row order.*  =most_complete_row= breaks ties on the
+order the rows arrive in, and today's builds deliver each EA's households in
+household-id order.  Re-running the selector on the same household frames in
+REVERSED order serves a different fix in 13 of 38 (2013-14), 22 of 72
+(2015-16) and 18 of 73 (2021-22) EAs with distinct recorded fixes.  An EA that
+only mixes missing and recorded GPS is served its one recorded fix whatever
+the order.
+
+*Recount.*  The raw cover/geovariable replay above reproduces its JSON
+exactly: distinct nonmissing GPS conflicts in 0 / 38 / 72 / 0 / 72 EAs, mixed
+missing/recorded GPS in 34 / 5 / 0 / 0 / 49, and no Region / District / Rural
+conflict.  The household frame that reaches the projection is now a little
+larger than the cover.  GH #1120 (2026-10-30, below) adds
+agriculture-cover-only households in EAs the household cover lacks: 0 / 1 /
+10 / 64 / 29 households in 0 / 1 / 1 / 6 / 3 new EAs.  Two of the three new
+2021-22 EAs add to the counts.  =050606088800801= has two distinct fixes among
+its 10 households, and 5 of the 9 households of =041502088800405= have none.
+On the served path 2021-22 therefore has 73 distinct-fix EAs and 50 mixed
+ones; the other waves are as above.  The Site-2 loss is now 373/3,969 (34
+groups), 454/5,263 (43), 732/4,964 (72), zero in 2018-19, and 1,257/4,988
+(113).  Served EAs with GPS: 333/333, 434/434, 432/433, 522/541 and 435/438.
+Every difference from the 2026-10-14 figures lies in the GH #1120 EAs.
+GH #1497 changed only Tanzania files.  Drivers and counts:
+=slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
 
 ** cluster_features District is not a district, and Region is not harmonized
 
@@ -3255,11 +3340,17 @@ onto the sanctioned path instead (=data_scheme.yml= + each wave's
 - =AffectedFoodStock= (=hh_s8q03_d= W1-W3, =s9q03d= W4-W5) -- asked in all
   five waves, declared =bool=, same mapping as its four siblings.
 - =Occurrence= (=hh_s8q05=, "how many times in the last 12 months") --
-  *W1-W3 only*, and NOT filled to 0.  Verified against the raw files: the
-  W4/W5 instrument has *no occurrence variable at all* -- =sect9_hh_w4.dta=
-  and =sect9_hh_w5.dta= ship =s9q01=, =s9q03a..e= and =s9q04_1..3= and
-  nothing else in that battery (the only remaining "05" column is the
-  survey-admin =saq05=).  The question was dropped, not renamed.
+  *W1-W3 only*, and NOT filled to 0.
+  W4 and W5 do not supply this episode count.
+  The [[https://microdata.worldbank.org/catalog/2053/download/40394#page=27][W1 household form]] puts both count questions to the right of the top-three severity gate, so an unranked row's blank is not a zero count or a No on the earlier screen.
+  Only the 12-month count (Q5), not the longer-recall count (Q6), is served.
+  Q6's window differs by wave: "During the last 5 years" in the W1 and W2 releases' variable label for =hh_s8q06=, "During the last 2 years" in W3's (read from the held files, GH #1917 review, 2026-12-11).
+
+  The archived =ETH_2021_ESPS-W5_v03_M= file dictionary (MD5 =6c2695681776091fbf8480fefba90e8f=, PDF p. 38) lists the 12-month Yes/No screen =s9q01= and severity rank =s9q02= alongside the effects and coping fields in =sect9_hh_w5.dta=.
+  It lists no episode count or last-occurrence date.
+  The [[https://microdata.worldbank.org/catalog/6161/download/78631#page=43][W5 enumerator manual]] limits effects and coping to ranked shocks.
+  This identifies W5 fields and the instructed routing without verifying the executed skip, the joint native answers or W4's field inventory.
+  Until GH #1917 (2026-12-10) the W5 producer read effects and coping, not the screen or rank; every wave now reads both (see "shocks: every reported shock is a row" below).
 
   It is nevertheless declared *required* (=Occurrence: int=, 3,440 / 3,058
   / 5,520 values in W1/W2/W3 and 0 in W4/W5).  =optional: true= would have
@@ -3513,6 +3604,18 @@ reviewer's second reading, so those three rest on this branch's run alone.  The 
 * interview_date: the =##N/A##= placeholder, and what W5 dates (GH #1038, 2026-10-18)
 
 Only W4 and W5 declare =interview_date=; W1-W3 have no entry.
+
+** ESS2 (2013-14): roster age and the household-cover interview date (GH #1045)
+
+W2 =household_roster= uses nominal July 1, 2013 for DOB-based =Age= in =2013-14/_/mapping.py=, not a recorded interview date.
+The household module was fielded in February-April 2014 in overall field visit 3.
+In =sect_cover_hh_w2.dta=, =hh_saq13_*= is the first attempt on the household form, not the first field visit or necessarily the date Section 1 was completed.
+The reviewed v03 cover had 5,253 complete valid dates for the first attempt among 5,262 households, with 5,096 in that fieldwork window.
+Changing =Age= requires roster-completion timing or an agreed approximation and fallback.
+Serving a public W2 =interview_date= would make the existing automatic currency-factor lookup use that date instead of nominal January 1 for matched households.
+Review that release choice separately from the choice of an =Age= reference.
+Neither change has been made, and the other waves' date coverage and sources are unchanged.
+See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
 
 ** The placeholder
 
@@ -4669,9 +4772,14 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *W1 §9 is a 7,750-row file against §4's 29,317 (above, "Unexplained; recorded").*  So 821 of W1's 1,754 §11 sales (820,239 Birr) have no §9 row, and 774 of those 821 have a §4 line: they were planted.  The Farm-level row holds the sale as recorded.  It does NOT resolve why W1 §9 is short.
 - *W1 §12 had 1,683 no-§9-row sales (1.83M Birr) in this 2026-11-04 build.*
   Those sale rows have no harvest. The printed §9 exclusion is not an
-  unconditional release filter, and §12 Q3 is a trace input, not a served
-  harvest quantity (2026-11-27 correction above). See the report for the
-  historical count.
+  unconditional release filter, and for a SALE line §12 Q3 was still a trace
+  input, not a served harvest quantity (2026-11-27 correction above; since
+  2026-12-09, GH #1570 part A, the Q3 of an ELIGIBLE non-sale line -- its
+  (household, holder, crop) on exactly one §4 field, with no §9 line -- is
+  served; since 2026-12-11, R31 (iv), the Q3 of the 805 eligible sale lines
+  that record a positive Q3 is served too, on their field row, with the sale
+  moved there: "W1 §12 sales on their field row" below). See the report for
+  the historical count.
 - *W5 §11 lists 84 (holder, crop) pairs twice* under two =harvestedcrop_id=, and the values differ on 80.  The sum predates this; =hh-crop-sale-records-summed= and =-two-units= name it, on Nigeria's ruling B.
 - *Two served lines of one crop on ONE plot (GH #1461, W4 1 sale 600 Birr; W5 7, 31,870 Birr) go to Farm-level.*  The plot is knowable.  Nigeria's ruling is pending on the same question.
 - *=Quantity_sold= on a §9 row stays as it is: only where the sale's unit equals =u=.*  That leaves 1 / 1,915 / 695 / 343 / 393 §9 rows with a value and no quantity, while a Farm-level row shows both, in its own =Unit_sold=.  Filling those rows would be a separate change.
@@ -4746,6 +4854,19 @@ not to be extrapolated. Crop-cut selection is therefore not a documented
 restriction on that self-report roster. These are instrument instructions,
 not proof that each released source row follows them or that every section 4
 row belongs in section 9.
+
+The producer's [[https://microdata.worldbank.org/catalog/2053/download/40406#page=25][W1 fieldwork report, Section 7.6 (p. 25)]]
+reports a different practice: field staff collected holder-reported harvest
+only for crop/fields selected for a crop cut.
+That helps explain why Section 9 is sparse but does not classify individual
+released omissions or establish non-overlap with Section 12 Q3.
+The same report (pp. 24--25) describes in-field Amharic changes, incomplete
+SurveyBe exports, and a paper roster-ID transfer problem.
+Its Section 7.7 omission is specifically Section 12 Q19 (utilization of
+permanent tree and root crops in the fielded paper form), not evidence
+about the fielding of Q3 or Q6--8.
+The final fielded instructions and release roster/skip/export crosswalk
+still need to reconcile the instrument and the fieldwork report.
 
 Preserve the window tension: the PH form p6 asks about the last completed
 agricultural season and gives a clipped no-harvest-zero instruction; manual
@@ -5241,3 +5362,426 @@ The production binding already uses =s11q01b=; this corrects only the driver's i
 
 This closes the listed held export-card field identities, not the earlier W1/W2 grams, blank components or W1 Birr Decimal questions (GH #1570).
 No factor direction, fielded routing, holder uniqueness, plot linkage, coverage, arithmetic, weights or production behavior follow from matching headers.
+
+* 2026-12-10 -- shocks: every reported shock is a row (GH #1917)
+
+Ruling 2026-12-10 (A2 (a) and A3 of the ISA sweep addendum): serve every
+experienced shock, with =Experienced= and =Rank= (the GH #1834 representation
+Tanzania and Malawi already serve), under ONE membership rule -- a row is served
+when the occurrence answer is Yes, or when any follow-up asked only of
+experienced shocks is recorded, whatever the occurrence answer says.
+
+*The idiosyncrasy.*  Every ESS wave asks a 12-month Yes/No screen of each listed
+shock (W1-W3 =hh_s8q01=, W4-W5 =s9q01=), ranks up to three of those reported
+(=hh_s8q02= / =s9q02=), and asks the effects (Q3), coping (Q4) and, in W1-W3,
+two episode counts (Q5 =hh_s8q05=, the last 12 months; Q6 =hh_s8q06=, the last
+5 years in the W1 and W2 releases' variable labels and the last 2 years in
+W3's) only of the RANKED ones -- the gate recorded under "shocks: one builder" above from
+the W1 household form and the W5 enumerator manual (this entry did not re-read
+either document; the held files bear it out: effects and coping without a rank
+are rare, table below).  The five YAML blocks read the follow-ups and
+never the screen, so an unranked Yes reached the finalizer with every column
+NA and =dropna(how='all')= deleted it.  The rank labels are TEXT in W4-W5
+(="1. 1st Severe"=, ="2. 2nd Severe"=, ="3. 3rd Severe"=, as the archived W5 v03
+codebook prints them; W4's held export spells them the same) and
+="Most Severe"= / ="Second Most Severe"= / ="Third Most Severe"= in W1-W3; the
+screen is ="Yes"= / ="No"= in W1-W3 and ="1. YES"= / ="2. NO"= in W4-W5.
+
+*What changed.*  Each wave's =data_info.yml= reads the screen as =Experienced=
+and the rank as =Rank=; =_/ethiopia_shocks.py= (bound as the =shocks= hook in
+the new =_/mapping.py=, the Tanzania/Malawi layout) decodes both label families
+(numeric ranks 1-3 accepted too), raises on any other label, and keeps a row
+when the screen is Yes, or a rank, or any other column the wave reads is
+recorded.  "Any other column" is exactly the set the all-null drop already
+served, so every row served before is kept with its values.  Every row to
+serve, served before or added, must carry a complete =(i, Shock)= key that no
+other row of the release holds (a bare No included); otherwise the build
+raises =EthiopiaShocksError=, naming and counting the keys, and the read
+serves nothing.  A blank or repeated key means the identifier is broken, and a
+smaller table must not stand in for that (an =Exception= subclass, so no
+fallback that retries a failed build catches it; held releases: none).  Where
+the wave builds in a parallel worker (=LSMS_BUILD_WORKERS= above 1, or unset,
+on a multi-wave read) the class does not pickle back, so the caller gets
+=errors.WaveWorkerError= whose message begins =EthiopiaShocksError:= --
+measured, and still no country table is written.  A broken key on a row that
+is NOT served (a bare No, an unanswered row) is deliberately not refused.  This
+replaced a first version that dropped such a row with a build-time warning,
+which a warm read then served silently (review, 2026-12-11).  The W1-W3 =Occurrence= count is
+unchanged (the recall-scoped count is not ruled).  *No wave records the
+shock's date* (the five held files carry no date, month or year field), so
+there is no =Year= / =Month= and no calendar conversion.
+
+*Native reconciliation*, on the held files (=sect8_hh_w1/w2/w3.dta=,
+=sect9_hh_w4/w5.dta=), against cold builds in two empty data roots (base
+=6cd9162e2=, this branch):
+
+| wave    |   Yes | Yes, no follow-up | Yes, rank only | No + follow-up | unanswered + follow-up | ranked | served before | after | added |
+|---------+-------+-------------------+----------------+----------------+------------------------+--------+---------------+-------+-------|
+| 2011-12 | 3,630 |                59 |             19 |              1 |               0 (of 0) |  3,571 |         3,553 | 3,631 |    78 |
+| 2013-14 | 3,153 |                24 |              4 |              4 |              0 (of 90) |  3,083 |         3,128 | 3,157 |    29 |
+| 2015-16 | 5,676 |               135 |              0 |              0 |               0 (of 0) |  5,510 |         5,541 | 5,676 |   135 |
+| 2018-19 | 4,035 |               299 |              0 |              0 |               0 (of 0) |  3,736 |         3,736 | 4,035 |   299 |
+| 2021-22 | 6,593 |               770 |              0 |              0 |               0 (of 0) |  5,823 |         5,823 | 6,593 |   770 |
+| total   | 23,087 |            1,287 |             23 |              5 |                      0 | 21,723 |        21,781 | 23,092 | 1,311 |
+
+1,310 of the 1,311 added rows are Yes -- the triage estimate exactly.  The
+other is W2 household =130101088801304095= (served as =i= =13010101304095=,
+the id =id_walk= maps it to), "Loss of Non-farm Jobs", answered
+No and ranked Second Most Severe with nothing else recorded (=Experienced=
+False, =Rank= 2).  =Experienced= is False on 5 served rows (W1 1, W2 4), all of
+them No answers that carry a rank or another follow-up; four were served
+before.  W2's 90 unanswered screens carry no follow-up, so none is a row.  The
+release breaks the routing in both directions and is served as recorded:
+follow-ups without a rank on 1 (W1) / 50 (W2, 48 of them Yes) / 31 (W3) rows,
+a rank with no other follow-up on the 24 rows above.  W5's "6,593 Yes and 5,823
+valid ranks" (the published margins) are the held file's counts.
+
+Key check, over every row of the five files: each has a complete =(i, Shock)=
+key after =format_id=, and no key repeats -- each file is a full household by
+shock-type grid (3,969 x 18, 5,262 x 19, 4,954 x 20, 6,770 x 20, 4,959 x 19) --
+so no added row can collide with a kept one; the served frame's index is unique after =id_walk= and
+=grain_reports()= files nothing for =shocks= on either side.  Base rows are
+frame-equal on the base columns (values and dtypes) in the all-wave cold read,
+each single-wave read and a fresh-process warm read; the added rows have every
+base column NA, =HowCopedSet= and =Occurrence= included (the coping read path
+gives them no filler).  =food_coping= is frame-equal (111,080 rows).
+
+*Left out here, served since ruling 4 (entry "2026-12-11", below).*  Three
+held rows answer No and carry ONLY the episode count Q6 (=hh_s8q06=), which the
+table does not serve: W1 household =12010100401074= ("Involuntary Loss of
+House/Farm" and "Local Unrest/Violence", Q6 = 2 each) and W2
+=071006088802401118= ("Great Loss/Death of Livestock", Q6 = 1).  This entry left
+them out as an open question; the maintainer ruled on 2026-12-11 that any
+recorded follow-up counts, served or not, so they are rows now.  The counts in
+the table and paragraph above are this entry's, before that ruling.
+
+*Found while doing this, not fixed here.*  In =sect9_hh_w5.dta= the weight
+=pw_w5= is NA on exactly the 88,398 UNRANKED rows, row for row, so only 3,105 of
+the file's 4,959 households carry it there; W4's =pw_w4= is complete.  No table
+reads the weight from this file (=sample()= is the weight source).  The three
+2021-22 =Shock= labels still served with their numeric prefixes (item 2 of
+"Two things found while doing this", above) are unchanged, and added rows of
+those types carry the same labels.
+
+*Cache cost*, measured over all 38 countries (base =6cd9162e2= vs this
+branch): =Country._table_cache_hash= 24 of 547 (Ethiopia 24 of 24),
+=Wave._input_hash= 120 of 2,280 (Ethiopia 120 of 120; 30 are =None= on both
+sides), =framework_imports_fingerprint= 1 of 38 (Ethiopia), and
+=build_transforms_fingerprint= 0 of 44.  One Ethiopia re-warm; nothing else
+moves.
+
+* 2026-12-11 -- shocks: an unserved follow-up counts too (GH #1917, ruling 4)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of an experienced shock, recorded in the
+release, whether the table serves it or not.  A write-in that NAMES the shock
+is not a follow-up (a coordinator call under the same ruling, open to the maintainer's override).  Nor is
+=hh_s8q0a= ("Shock Description"), which W1-W3 pre-fill on every row of the
+household x shock grid and the table correctly does not read: an "any recorded
+column" reading would make every row a row.
+
+*What changed.*  =_/ethiopia_shocks.py= reads every column named =_fu_<var>=
+(the Nigeria convention) as membership evidence only: a row with an answer
+there is a row, and the =_fu_= columns are dropped before anything is served.
+*A blank string is not an answer*: the W4-W5 =*_os= write-ins are =''=, never
+NA, on every row without one (=s9q04_os= and =shock_type_os= alike), so an
+=isna()= test would count all 135,400 / 94,221 rows as answered.  W1-W3 read
+=_fu_hh_s8q06: hh_s8q06=, the episode count Q6 (variable labels: "During the
+last 5 years, how many times did [shock] occur?" in W1 and W2, "the last 2
+years" in W3; asked only of ranked shocks).  The recall-scoped count itself is
+still not served.  The rule that a row to serve must carry a sound =(i, Shock)=
+key (=EthiopiaShocksError=) applies to rows served on evidence alone as well.
+
+*The rows it adds*, measured on the held files independently of the hook:
+
+| wave    | served before | after | added | the added rows                                                                                   |
+|---------+---------------+-------+-------+--------------------------------------------------------------------------------------------------|
+| 2011-12 |         3,631 | 3,633 |     2 | =12010100401074=: "Involuntary Loss of House/Farm" (Q6 = 2), "Local Unrest/Violence" (Q6 = 2)    |
+| 2013-14 |         3,157 | 3,158 |     1 | =071006088802401118=: "Great Loss/Death of Livestock" (Q6 = 1)                                   |
+| 2015-16 |         5,676 | 5,676 |     0 | Q6 is recorded on 5,508 rows, every one already served                                           |
+| total   |        23,092 | 23,095 |     3 |                                                                                                  |
+
+All three answer No, carry no rank and nothing else the table serves: they are
+served with =Experienced= False, =Rank= NA and every served column NA.  *None
+records a zero.*  Q6 = 0 is recorded on 10 (W1), 50 (W2) and 0 (W3) rows, all
+of them Yes rows already served; Q6 is recorded on 3 / 4 non-Yes rows in W1 /
+W2, and the other four (W1 1, W2 3) were already rows for another follow-up.
+=Experienced= is now False on 8 served rows (W1 3, W2 5), and still NA on
+none: W2's 90 unanswered screens carry no Q6 either.  The key check holds on
+the new rows (complete, unrepeated; the files are full household x shock grids).
+
+*W4-W5: the "other consequence" write-in counts, the shock write-in does not.*
+2018-19 and 2021-22 read =_fu_s9q04_os: s9q04_os=, an "other, specify" text
+asked only of ranked shocks, so a follow-up.  Its release label is "Other
+specify: Record the other consequence of the shock" (W5: "4_os. Other specify:
+Record the other consequence of the shock"), and some of its values are not
+coping strategies, so it is the other-consequence write-in, not a coping one
+(review of 2026-12-11; this entry first called it "the coping write-in").
+It is recorded on 22 (W4) and 24 (W5) rows, every one a Yes row already served, so it adds *0 rows*.
+=shock_type_os= ("other shock, specify") names the shock rather than following
+it up, so it is deliberately not read (coordinator call under ruling 4,
+2026-12-11); it is recorded on 43 W4 rows, all already served, and on none in
+W5, so the exclusion costs 0 rows today.  The ruling names Nigeria's
+=shock_other= / =s15aq1b= as the same kind of write-in.
+
+*Verified at the branch head* (cold builds in two empty data roots, base
+=9eccf3c16=):  every base row is present and identical (=check_exact=, values
+and dtypes) in the all-wave read and each single-wave read; the only added
+rows are the three above, with every column but =Experienced= (False) NA; the
+index is unique with no null key; W4-W5 stay at 4,035 / 6,593 on the real
+string dtype of =s9q04_os=, so =''= is not counted; a fresh-process warm read
+equals the cold one; =food_coping= is frame-equal (111,080 rows);
+=grain_reports()= files nothing for =shocks=.  Through =Country= the W2 row's
+household is =07100602401118=, the W1 id =id_walk= maps
+=071006088802401118= to; the wave-grain read keeps the W2 id.
+
+*Cache cost*, over all 38 countries (base =9eccf3c16=): =Country._table_cache_hash=
+24 of 547 (Ethiopia 24 of 24), =Wave._input_hash= 120 of 2,280 (Ethiopia 120
+of 120; 30 are =None= on both sides), =build_transforms_fingerprint= 0 of 44,
+=framework_imports_fingerprint= 0 of 38.  One Ethiopia re-warm.
+
+* 2026-12-09 -- W1 §12 Q3 harvest rows (GH #1570)
+
+Part A of the [[https://github.com/ligon/LSMS_Library/pull/1257#issuecomment-6366560103][ruling @ligon 2026-10-23 on PR #1257]], item 1: "W1 tree crops:
+serve them as new rows.  Harvest comes from §12 Q3 and the sale from Q6-Q8.
+Rows are keyed to the crop's §4 field where it is unique and stamped with the
+window derivation."  Item 2 ("A several-plot crop gets no §12 sale, and §11
+wins on a collision") is kept.  Only the §12 lines that are NOT a sale are
+served here; a sale keeps its GH #1457 Farm-level row, and moving it onto a
+field row (part B) needs its own decision.
+
+*What is served.*  =ethiopia._sect12_harvest_lines= puts every W1 §12 line in
+exactly one class (precedence as listed; the partition is asserted and
+=Sect12HarvestWarning= reports it at build time, in the =make= subprocess, like
+=Sect12SaleWarning=).  A =served= line gets one row on its §4 field:
+=Quantity= = Q3 as recorded (a recorded 0 is 0 kg), =u='Kg'=,
+=production_obs='reported:s12:<holder>:<crop code>'=, =planting_month= and
+=intercropped= from the same §4 / §3 joins a §9 row uses, =perennial= from the
+code, =harvest_month= NA, and NO sale columns (Q6-Q8 are in
+=derivation_inputs=; a recorded Q6 = No is NOT served as 0 sold on these rows,
+which is the part-B decision too).  =Derivation= is
+=Ethiopia::crop_production::sect12-q3-harvest= (=derivations.yml=), whose
+inputs callable returns the served lines with their §4 =parcel_id= /
+=field_id= and joins one-to-one on =(t, i, j, plot_id)=.
+
+Measured, cold, base =a5dd9448d= against this change, private roots
+(=Country('Ethiopia').crop_production()=): 95,932 -> 98,350 rows, +2,418, all
+2011-12, all stamped; every base row identical in value and dtype; every other
+wave identical.
+
+| class | lines | positive-Q3 lines | kg (positive Q3) |
+|---|---|---|---|
+| placeholder (no holder or no code) | 873 | 0 | 0 |
+| repeated (holder, crop) | 0 | 0 | 0 |
+| collides_s11 | 0 | 0 | 0 |
+| no_s4_field | 400 | 335 | 30,416 |
+| several_s4_fields | 2,428 | 2,280 | 418,280 |
+| s9_partner (the overlap guard) | 431 | 406 | 37,074 |
+| conflicting_crop | 61 | 56 | 2,694 |
+| sale_at_farm_level (part B) | 817 | 805 | 145,453 |
+| no_q3 (Q3 blank) | 444 | 0 | 0 |
+| *served* | *2,418* | *2,344* (+74 zero) | *197,737* |
+| total | 7,872 | | |
+
+Served: 1,304 households, 2,253 fields; 1,341 perennial rows (98,698 kg) and
+1,077 not (99,039 kg); Q6 = No on 2,397, blank on 17, Yes on 4 (Yes with no
+positive Q7/Q8, so not a sale).  Largest labels: Leafy Greens 241, Berbere
+218, Pumpkin 193, Enset 174, Coffee 150.
+
+*Idiosyncrasies this relies on.*
+- §12 is keyed (household, holder, crop), asked "FOR ALL REPORTED IN SECTION
+  4", with no parcel or field: the field is the one §4 field of (household,
+  holder, native code), else no row (a harvest is not split, as a sale is not).
+- W1 §9's header says EXCLUDE TREE/ROOT CROPS, yet 1,606 released §9 keys
+  carry §12 codes (2026-11-27 correction): the printed exclusion is not a
+  filter, so any (holder, crop) with a §9 line is held (=s9_partner=), never
+  served beside it.
+- W1 §9 is short (7,750 rows against §4's 29,317; fieldwork report §7.6:
+  holder-reported harvest only on crop-cut fields, 2026-11-09 entry).  That,
+  with the printed tree/root exclusion, helps explain why most §12 crops have
+  no §9 row; the report does not classify individual released omissions
+  (2026-11-09 entry), and the shortness is NOT resolved here: §9's missing
+  field crops stay missing.
+- =conflicting_crop= holds a line whose holder has a §9 line naming no crop the
+  survey identifies (4 lines with no code, one coded 90, which §9's own value
+  labels do not carry: harmonize gives 'Other Land Use'), or whose holder
+  (§9, §12) or field (§4) has another native code served under the same label
+  (mostly Kale / Lettuce / Spinach -> Leafy Greens).  Conservative; a ruling
+  can release them.
+- Q3 is a 12-month window beside §9's last-completed-season rows: the stamp
+  says so; nothing rescales it.  Q2 (production period) is not used.
+- In W2/W3 every §12 pair has a §9 row (above), so the pass is W1 only.
+
+*Against the 2026-12-06 triage census* (=ethiopia-1570-w1-native-eligibility-receipt.json=
+on scratch): unique §4 field 4,171 here vs 4,170; §9 partner 431 vs 430
+(not reconciled; raw-key and =format_id= matching agree here); conflicting 61
+here (14 unidentified-§9 lines + 47 same-label) vs 61; the triage's 2,288
+"no-sale" lines required Q3 > 0, Q6 = No, an ordered Q2 and a §3 match --
+2,292 of the 2,418 served meet Q3 > 0, Q6 = No and a complete Q2.  The other
+126 are recorded zeros (74), a positive Q3 with an incomplete Q2 (36), and a
+positive Q3 with Q6 blank or Yes and no positive Q7/Q8 (16); none is a sale,
+and a §3 match is not required (as for the 156 §9 rows that have none).
+
+*Site Q.*  Four new rows warn (=QuantityImplausibleWarning=, 2011-12, served
+as recorded): Hops 8,400 and 4,200 kg, Garlic 2,960 kg, Kariya 2,000 kg.  No
+other warning class changed.
+
+*Cache.*  =ethiopia.py=, =data_scheme.yml= and the W1 script are build inputs
+of every Ethiopia table, so this is one Ethiopia cold re-warm and no other
+country's: measured base -> this change, 25 of 25 Ethiopia
+=_table_cache_hash= and 125 of 125 Ethiopia =Wave._input_hash= values move;
+0 of 97 tables and 0 of 624 wave inputs in Uganda, Malawi, Niger and
+EthiopiaRHS; 0 of 5 =build_transforms_fingerprint= values.
+
+*Still open (GH #1570).*  Part B: the 805 positive-sale lines (Farm-level today)
+and whether a non-sale row should carry Q6 = No as 0 sold.  Part D: W1/W2 gram
+components, the W1 Birr Decimal question, value-only §9 rows, Farm-level
+Q7 = 0.  The held classes above.  [Part B was ruled 2026-12-11 (R31 a), and
+Part D split into its own issue: see "W1 §12 sales on their field row (GH
+#1570, R31)" below.  The table above is part A's; its =sale_at_farm_level=
+row is now 12 lines, the other 805 being =served_sale=.]
+
+* 2026-12-11 -- W1 §12 sales on their field row (GH #1570, R31)
+
+*Ruling* (@ligon, 2026-12-11, "R31 a", on GH #1570's open questions):
+(i) the 2026-10-23 PR #1257 ruling holds with NO non-overlap precondition
+between Q3's 12 months and §9's season; the overlap guard is the hold on
+=s9_partner= (431) and =conflicting_crop= (61) lines.  (ii) every non-sale
+§12 crop, perennial or not, as built.  (iii) the 126 edge rows (74 recorded
+Q3 = 0, 36 positive Q3 with an incomplete Q2, 16 positive Q3 with Q6 blank or
+Yes and no positive Q7/Q8) are served as recorded.  (iv) "the 805 W1
+positive-sale lines on Farm-level carriers are re-keyed to their unique-field
+rows; the 2,397 recorded Q6=No part-A rows are served as 0 sold.  No sale is
+ever served on two rows."  (v) Part D (grams, Birr Decimal, §9 value-only
+rows, Farm-level Q7 = 0) goes to a new issue; nothing here touches it.
+
+*A recorded No is 0 sold.*  A served §12 Q3 row takes its sale from its own
+line's Q6-Q8 exactly as a §9 row that §12 fills does (=derive_sect12_sale=;
+=ethiopia._sect12_q3_row_sale=): Q6 = No with Q7 and Q8 blank is
+=Quantity_sold= = =Value_sold= = 0, and the row carries
+=sect12-sale-period= beside =sect12-q3-harvest=.  2,397 rows change, and
+only in those three columns (NA -> 0, 0, and the second key).  The other 21
+served lines (Q6 blank 17, Yes with Q7 and Q8 blank 4) fill nothing and keep
+the harvest key alone.
+
+*A sale moves onto its field row.*  The 817 =sale_at_farm_level= lines of
+part A (eligible for a field row in every respect but being a sale) split on
+Q3:
+- 805 record a positive Q3: class =served_sale=.  Each one's GH #1457
+  Farm-level row is removed, and its =Quantity_sold=, =Value_sold= and
+  =Unit_sold= are copied unchanged onto a field row like a =served= one
+  (=Quantity= = Q3, =u= = Kg, =production_obs= = =reported:s12:<holder>:<code>=,
+  so the record keeps its name); =Derivation= is the Farm-level row's keys
+  plus =sect12-q3-harvest=.  The sale is moved, never re-derived, so a value-only
+  line whose Q7 is 0 stays a missing =Quantity_sold= (Part D).  The build
+  asserts one Farm-level row per moved line, and one line per removed row.
+  The triage's 805 are exactly these.
+- 12 have Q3 blank: no harvest was recorded, so there is no harvest for a
+  field row to carry; they stay =sale_at_farm_level= and keep their
+  Farm-level row, unchanged.  Not a choice made here: the ruling's 805 are
+  the sales that record Q3.  (Potato 0307050240517101, Sugar Cane
+  0309040070213001 and 0410090360510001, Berbere 0401010220230401, Kariya
+  0407120230200301, Pumpkin 0410090360502401, Chat 0412060280100601 and
+  0412060280104101, Other vegetable 0418070110602301 and 0418070110606501,
+  Hops 0418070110617101, Banana 0718010230213701.)
+
+| class | lines | positive Q3 | kg |
+|---|---|---|---|
+| placeholder | 873 | 0 | 0 |
+| repeated, collides_s11 | 0 | 0 | 0 |
+| no_s4_field | 400 | 335 | 30,416 |
+| several_s4_fields | 2,428 | 2,280 | 418,280 |
+| s9_partner | 431 | 406 | 37,074 |
+| conflicting_crop | 61 | 56 | 2,694 |
+| sale_at_farm_level (Q3 blank) | 12 | 0 | 0 |
+| no_q3 | 444 | 0 | 0 |
+| *served_sale* | *805* | *805* | *145,453* |
+| *served* | *2,418* | *2,344* | *197,737* |
+| total | 7,872 | | |
+
+*Conservation*, cold, base =9eccf3c16= -> this change, all waves:
+| wave | rows | Quantity (kg, sum) | Quantity_sold (sum) | Value_sold (Birr) | Farm-level rows |
+|---|---|---|---|---|---|
+| 2011-12 base | 10,615 | 653,661 | 450,171.47 | 3,598,745.5 | 2,869 |
+| 2011-12 now | 13,033 | 996,851 | 450,171.47 | 3,598,745.5 | 2,064 |
+| 2013-14 .. 2021-22 | identical, every row | | | | |
+
+W1: +2,418 rows (the =served= lines); harvest +343,190 kg = 197,737 (=served=)
++ 145,453 (=served_sale=, exactly the moved lines' Q3); sold quantity and
+value unchanged to the cent; 805 Farm-level rows removed and 805 field rows
+added, matched 1:1 on (t, i, j, =production_obs=) with =Quantity_sold=,
+=Value_sold= and =Unit_sold= equal on every pair; non-missing
+=Quantity_sold= / =Value_sold= cells +2,397 each (the recorded Nos).  Of the
+805 moved: 802 carry a positive =Value_sold=, 798 a positive =Quantity_sold=;
+7 are value-only (6 with Q7 blank, 1 with Q7 = 0 -- Part D).  Index unique,
+no null key; a fresh-process warm read equals cold; W1 built alone equals
+its slice of the all-waves build.
+
+*Year-like Q3.*  Nine served W1 §12 lines record a Q3 between 1990 and 2012,
+all whole numbers: Berbere 2004 and Other tuber or stem 2004, Banana 2003,
+Kariya 2000, Peach 2000, Leafy Greens 2000 (two households), all Q6 = No; and
+two moved sales, Chat/Kat 2000 (Q7 20 kg, Q8 200 Birr) and Pumpkin 2000 (Q7
+1,670 kg, Q8 2,000 Birr).  They read like years, but nothing in the file says
+they are, and the Pumpkin's 1,670 kg sold fits a 2,000 kg harvest.  Served as
+recorded, under the ruling's "as recorded" (iii); the key discloses the
+window, not a check of the value.
+
+*Site Q and =LSMS_QUANTITY_STRICT=.*  Base -> now, the rows it names in W1 =Quantity= (2011-12,
+=u= = Kg, comparison cell (t, u, j)): Garlic 2,960 kg (a =served= row, p90
+of the cell 25 kg), Hops 8,400 kg (=served=, p90 50) and Kariya 4,000 kg (a
+moved sale: Q7 30 kg, Q8 45 Birr; p90 21).  Part A's Hops 4,200 and Kariya
+2,000 rows are no longer named: the moved sales' harvests raised their cells'
+p90.  Every other named row, in every wave and screened column, is
+unchanged.  So =LSMS_QUANTITY_STRICT=1= still raises =QuantityImplausibleError=
+on a W1 read, now naming these 3 rows; it did not raise on W1 before part A.
+All three are served as recorded.
+
+*Cache.*  =ethiopia.py=, =data_scheme.yml= and the W1 script are build inputs
+of every Ethiopia table: one Ethiopia cold re-warm, no other country.
+Measured base =9eccf3c16= -> this change, all countries: 25 of 25
+Ethiopia =_table_cache_hash= and 125 of 125 Ethiopia =Wave._input_hash=
+values move, 0 elsewhere (559 tables, 2,345 wave inputs); 0 of 44
+=build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=.
+=derivations.yml= and this file are not build inputs.
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Ethiopia').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Ethiopia'][wave]=, as it already did for
+the EHCVM waves of Burkina_Faso, Mali and Niger (#1891).  Values, rows and
+defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy this rests on* (recorded above, "The ESS asks NO value of
+own-consumption"): section 5A (ESS1-3) / 6A (ESS4-5) asks Q5 own production
+and Q6 gifts and other sources as quantity + unit only, and Q4 -- the only
+money field -- is attached to Q3 purchases.  Since GH #874 the wave scripts
+read Q3/Q5/Q6 directly, so =s='produced'= and =s='inkind'= rows are served
+with a quantity and no =Expenditure=.  =basis='total'= therefore sums
+purchases only, in every wave; the warning says so and counts the rows.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind |
+|---------+----------+--------|
+| 2011-12 |   10,226 |  1,101 |
+| 2013-14 |    9,855 |  1,641 |
+| 2015-16 |   11,457 |  2,755 |
+| 2018-19 |   10,750 |  3,869 |
+| 2021-22 |    7,682 |  2,150 |
+
+*Evidence tier per wave* (the record's =value_question=): ESS1 and ESS2 --
+questionnaire read (section 5A header has one BIRR column, on Q4); ESS3 --
+the six questions are quoted above; ESS5 -- the 6A question list of
+=esps_w5_hh_questionnaire_english.xls= (Q4 "How much did you spend for
+purchase of [ITEM]?", Q5 "How much [ITEM] came from own production?", Q6
+"... from gifts and other sources?").  These are =not_asked=.  *ESS4
+(2018-19) is =no_released_value_field=*: no text could be extracted from
+the held ESS4 household questionnaire PDF, so only the release labels of
+=sect6a_hh_w4.dta= stand behind it (=s6aq05a= "5a. How much comes from own-
+production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
+Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
+record say =not_asked=.

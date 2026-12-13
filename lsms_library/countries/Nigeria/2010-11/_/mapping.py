@@ -19,7 +19,10 @@
 #
 # This module is also loaded by `Wave.formatting_functions` for every
 # 2010-11 YAML build, so it must stay import-cheap (no data reads at import)
-# and must not define a callable named after a 2010-11 table or column.
+# and must not define a callable named after a 2010-11 table or column --
+# except a deliberate table hook.  It holds one: `assets` (GH #1730), which
+# moved here from the former wave module `2010-11.py` so that a single module
+# defines it (`Wave.formatting_functions` merges the two in set order).
 import contextlib
 import os
 import sys
@@ -119,6 +122,114 @@ def stamp_w1_card_weight(harvest):
     derivation[np.isfinite(kg)] = CARD_WEIGHT_DERIVATION
     out['Derivation'] = derivation
     return out
+
+
+#: GH #1730: the per-unit roster's unit number (sect5b_plantingw1
+#: `item_number`, 1..n within a household x asset), read by `data_info.yml`'s
+#: `df_detail` only so that `assets` can count and order a key's units.
+ASSET_UNIT = '_item_number'
+
+
+def assets(df):
+    """W1 assets: per-unit rows for the canonical collapse (GH #1730).
+
+    Ruling @ligon 2026-12-01.  `data_info.yml` left-merges the per-unit roster
+    sect5b_plantingw1 onto the household x asset grid sect5_plantingw1, so a
+    grid key with detail arrives as one row per unit (`Quantity` repeated from
+    the grid) and a grid-only key as one row with no unit.  Core's (t, i, j)
+    collapse (`country._normalize_dataframe_index`) then treats W1 as it
+    treats W2: it SUMS `Value` (`feature._ADDITIVE_MEASURE_COLUMNS`) and
+    SELECTS the most complete row for `Quantity` and `Age`, which is the
+    first unit that reports an age.  Age is reported, not averaged.
+
+    This hook reduces nothing.  It
+
+    * orders each key's units by unit number, so that "first" means unit
+      number rather than file order (the two agree on the held file, as
+      `item_seq` and file order agree in W2);
+    * blanks `Value` on every unit of a key that is not EXACT-COUNT and FULLY
+      PRICED -- the roster's units for the key number exactly the grid's
+      `Quantity`, and each has a recorded resale amount (zero is recorded).
+      The collapse sums a blanked key to NA (`min_count=1`), so `Value` is the
+      sum of the complete reported unit amounts on the exact-count keys and
+      missing on the others; excess units are not trimmed and missing
+      amounts are not filled.  `Age` is not restricted: W2's rule serves it
+      on keys whose counts differ too;
+    * drops the unit number, which must be neither served nor audited.
+
+    The resale amount (`s5q4`, labelled "if you wanted to sell one of this
+    today, how much would you...") is hypothetical, not an observed sale.
+    """
+    if ASSET_UNIT not in df.columns:
+        return df
+    levels = list(df.index.names)
+    out = (df.set_index(ASSET_UNIT, append=True)
+             .sort_index(level=[*levels, ASSET_UNIT], sort_remaining=False)
+             .reset_index(ASSET_UNIT))
+    counts = out.groupby(level=levels, sort=False)[[ASSET_UNIT, 'Value']].transform('count')
+    n_units = counts[ASSET_UNIT].to_numpy(dtype=float, na_value=np.nan)
+    n_priced = counts['Value'].to_numpy(dtype=float, na_value=np.nan)
+    grid = out['Quantity'].to_numpy(dtype=float, na_value=np.nan)
+    out['Value'] = out['Value'].where((n_units == grid) & (n_priced == n_units))
+    return out.drop(columns=ASSET_UNIT)
+
+
+def shocks(df):
+    """W1 shocks: one row per experienced shock (GH #1917).
+
+    The occurrence rule lives in ``Nigeria/_/nigeria_shocks.py`` (on sys.path
+    above); it is imported here, not at module level, so that it does not
+    become a W1 formatting function.  W1's ``Rank`` is read from its three
+    export columns by ``w1_rank``: served where they hold one distinct labelled
+    value, NA elsewhere (ruling 2026-12-11, item 3; see ``data_info.yml``).  A
+    row whose recorded rank is withheld carries
+    ``Nigeria::shocks::w1-rank-withheld`` in ``Derivation`` (coordinator call
+    2026-12-11; ``Nigeria/_/derivations.yml``).
+    """
+    from nigeria_shocks import experienced_shocks, w1_rank, w1_rank_withheld
+    return experienced_shocks(df, '2010-11', rank=w1_rank(df, '2010-11'),
+                              derivation=w1_rank_withheld(df, '2010-11'))
+
+
+#: The W1 shocks file (post-harvest Section 15A), as data_info.yml reads it.
+W1_SHOCKS_FILE = 'Post Harvest Wave 1/Household/sect15a_harvestw1.dta'
+
+#: The raw variables of W1's one rank question, in export order.
+W1_RANK_VARIABLES = ['s15aq4a', 's15aq4b', 's15aq4c']
+
+
+def inputs_shocks_w1_rank_withheld(wave='2010-11'):
+    """Registry `inputs` of ``Nigeria::shocks::w1-rank-withheld``.
+
+    Re-reads the W1 shocks file through the wave's own column mapping (so
+    ``t``, ``i`` and ``Shock`` are formatted as served) and returns, at
+    ``(t, i, Shock)``, the rows the hook stamps -- a rank recorded and ``Rank``
+    withheld -- with the ORIGINAL variables ``s15aq4a`` / ``s15aq4b`` /
+    ``s15aq4c`` as the file's own labels (a code without a label arrives as a
+    bare number).  ``i`` is the survey's ``hhid``; ``Country.derivation_inputs``
+    re-keys it through ``updated_ids`` as the served table is.
+    """
+    if wave != '2010-11':
+        raise ValueError(f'Nigeria::shocks::w1-rank-withheld is a 2010-11 derivation, not {wave!r}')
+    from nigeria_shocks import w1_rank_withheld
+
+    from lsms_library.country import Country
+    from lsms_library.local_tools import df_data_grabber
+
+    wave_obj = Country('Nigeria')[W1_PH_ROUND]
+    spec = dict(wave_obj.resources['shocks'])
+    spec['myvars'] = {name: name for name in W1_RANK_VARIABLES}
+    mapping = wave_obj.column_mapping('shocks', spec)
+    mapping.pop('df_edit', None)
+    (filename, cols), = mapping.items()
+    if filename != W1_SHOCKS_FILE:
+        raise ValueError(f'W1 shocks reads {filename!r}, not {W1_SHOCKS_FILE!r}')
+    raw = df_data_grabber(str(wave_obj.file_path / 'Data' / filename),
+                          cols['idxvars'], **cols['myvars'])
+    rank_cells = raw.rename(columns={name: f'_fu_rank_{k}'
+                                     for k, name in enumerate(W1_RANK_VARIABLES, 1)})
+    keyed = pd.Series(w1_rank_withheld(rank_cells, wave), index=raw.index).notna()
+    return raw.loc[keyed.to_numpy(), W1_RANK_VARIABLES].sort_index()
 
 
 def inputs_food_acquired_w1_card_weight(wave='2010-11'):

@@ -62,8 +62,9 @@ cell has fertilizer and positive-area rows but no matching keys. Anonymous
 warnings use no country from one-sided or conflicting metadata. The rates and
 join policy remain unchanged; unmatched plots within a surviving cell are outside
 this whole-cell check. Where both full plot vocabularies are known to agree,
-callers can explicitly choose `on='plot'`. The documented Ethiopia/Malawi literal
-route also uses known country provenance retained on both inputs. The warning
+callers can explicitly choose `on='plot'`. The documented literal route
+(Ethiopia, Malawi and, since GH #1696, Mali, Niger and Burkina_Faso) also uses
+known country provenance retained on both inputs. The warning
 discloses omissions and does not recover missing rates.
 The crop reducers `harvest_kg`, `gross_crop_revenue` and `crop_diversity`
 likewise prepend supplied country identity, including singleton and empty
@@ -82,16 +83,58 @@ Other transforms have their own documented grouping and joining contracts.
 `gross_crop_revenue` sums reported `Value_sold` by default. It does not
 estimate harvest prices or call `median_price_valuation`.
 
-`median_price_valuation` uses the same `item_keys` to pool observed sale
-prices and to look up a price for each row being valued. When `condition`
-is one of those keys on `crop_production`, both sides use the row's harvest
-condition, not the separately recorded `Condition_sold`. The transform
-does not fill a missing condition from the other field. A match on
-`unknown_condition` is not evidence that the sale and harvest states agree.
-If there is no usable sale price in the row's item-key group, even the
-national fallback leaves its price missing. On data pooled by `Feature`,
-keep countries separate. The transform adds a carried wave key (`t`) by
-default, but does not automatically add `country`.
+By default, `median_price_valuation` uses the same `item_keys` to pool
+observed sale prices and to look up a price for each row being valued. When
+`condition` is one of those keys on `crop_production`, both sides use the
+row's harvest condition, not the separately recorded `Condition_sold`. By
+default the transform does not fill a missing condition from the other
+field. A match on `unknown_condition` is not evidence that the sale and
+harvest states agree. If there is no usable sale price in the row's
+item-key group, even the national fallback leaves its price missing. On
+data pooled by `Feature`, keep countries separate. The transform adds a
+carried wave key (`t`) by default, but does not automatically add
+`country`.
+
+Pooling sales by their own state is an explicit option, `donor_keys`
+([#1698](https://github.com/ligon/LSMS_Library/issues/1698), ruled
+2026-12-01). The default is unchanged.
+
+```python
+median_price_valuation(crops, ['v'], item_keys=('j', 'condition'),
+                       donor_keys={'condition': 'Condition_sold'})
+```
+
+With the option, a row with a usable sale price joins the price pool under
+the state it was sold in. Every row is still valued under its harvest
+`condition`. Where `Condition_sold` is missing (NA), including a wave that
+does not record it, the sale stays in its harvest-condition pool. Such a
+wave is therefore priced as it is by default, unless `pool_waves=True`,
+which lets another wave's sale-state prices into its cells. A frame with no
+`Condition_sold` column at all raises an error. A recorded
+`unknown_condition` sale is pooled as `unknown_condition`, and
+`shell_not_applicable` remains a separate state. There is no fallback
+across states: the threshold, the national rung and the national median
+draw only on sales pooled under the row's own harvest condition, so a
+harvest state that no sale reports stays unpriced. The
+`donor_key_substitution` entry in the result's `attrs` gives the number of
+sales that moved and the number held at their harvest condition. The
+mapping accepts other item keys, but `{'condition': 'Condition_sold'}` is
+the only substitution that has been ruled on and checked against survey
+data.
+
+The option changes coverage, mostly downward. The issue's replay of 266,160
+served crop rows in Burkina Faso, Malawi, Mali and Niger (ten waves,
+2026-11-26) changed only the sale-side key. It counted rows with positive
+convertible harvest kg, excluding unknown plot IDs. Of those, 115,038 were
+valued before and 103,336 after: 414 rows were newly valued, and 12,116
+lost a price. Of those losses, 10,259 are on `unknown_condition` harvest
+rows; in Malawi 2019-20, mango and cassava account for 3,512 of those rows.
+Plotted rows account for 11,886 of the losses, and Farm-level rows that
+carry harvest account for 230. In Niger 2021-22, 1,698 unshelled sorghum
+rows lose their price because the cell's two sales move to the states they
+reported. As the issue notes, such a loss "can replace a cross-state price
+with accurate non-coverage, not necessarily make the new method worse".
+These are row counts, not households or weighted totals.
 
 ### Nigeria's early crop sales cover the main buyer
 
@@ -146,7 +189,7 @@ served as `strata`, because that is what each survey's design or files offer:
 | Region alone | GhanaLSS 1991-92 onward | not recorded |
 | The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone); Uganda 2005-06 to 2010-11 | `native-label` |
 | The file's own stratum, a code | Mali 2017-18 | `native-code` |
-| The file's own code, decoded by the library to region x milieu labels | Burkina Faso 2014 (GH #1573) | not recorded |
+| The file's own code, decoded by a library lookup | Burkina Faso 2014, to region x milieu labels (GH #1573); Nigeria 2023Q3 and 2024Q1, to the six geopolitical zones | `decoded-code` |
 | Nothing | Mali 2014-15 | `absent` |
 
 This table covers the cases measured for GH #812 and #1575, not every country. So
@@ -166,20 +209,23 @@ rec = Country(c).sampling.get(wave)   # a plain dict: [wave] raises KeyError
 holds = rec.strata_holds if rec is not None else None
 ```
 
-`holds` is `native-code`, `native-label`, `constructed` or `absent`, from the
-wave's `served_strata` block in `_/sampling.yml`, which also names the source
-`variable` or the registry `derivation` and carries its own `source_type`,
-`confidence` and `locator`. `Country(c).sampling` holds only the waves a
+`holds` is `native-code`, `native-label`, `decoded-code`, `constructed` or
+`absent`, from the wave's `served_strata` block in `_/sampling.yml`, which also
+names the source `variable` or the registry `derivation` and carries its own
+`source_type`, `confidence` and `locator`. A `decoded-code` wave serves the
+label a lookup in the library gives each recorded code; the record names the
+code's `variable`, and its `locator` names the lookup (ruling R21 (a),
+2026-12-11). `Country(c).sampling` holds only the waves a
 country's file records, so use `.get(wave)`: a country with no `sampling.yml`,
-and an uncurated wave of one that has it (Burkina Faso 2014, the Cote d'Ivoire
-CILSS waves), are absent from it. The same records ride on
+and an uncurated wave of one that has it (the Cote d'Ivoire CILSS waves), are
+absent from it. The same records ride on
 `df.attrs['sampling']`, where an uncurated wave of a curated country appears as
 an `unrecorded` placeholder. A `None` from `strata_holds` means nobody has
 recorded what the wave serves, never that it serves nothing. Check the
 wave's own record instead of inferring its tag from the label. For example,
-Burkina Faso 2014's library-decoded labels are not tagged, while the two
-Guinea-Bissau EHCVM waves carry a `constructed` tag and name their registered
-derivation.
+Burkina Faso 2014's labels look like the EHCVM waves' region x milieu labels
+but are `decoded-code`, while the two Guinea-Bissau EHCVM waves carry a
+`constructed` tag and name their registered derivation.
 
 When editing `sampling.yml`, add `served_strata` beside the other fields
 inside the existing wave entry. A repeated key is a configuration error,
@@ -192,6 +238,23 @@ depends on what was built before it (absent on a cold call, all NA after an
 all-wave call; identically on the v0.17.0 base).
 
 ### Error Handling
+
+A keyword the request itself gets wrong is refused before any country is
+built, with the exception and message `Country(...).<table>` raises (GH
+#1911). That covers a table-gated option passed to a table that does not take
+it (`units=` on `shocks`, `basis=` off `food_expenditures`, `age_cuts=` off
+`household_characteristics`, `volume_as_mass=False` off `food_prices` /
+`food_quantities`, `period=` off the flow tables) and an invalid value of one
+(`basis='bogus'`, an unknown `valuation=` rung, a non-string `labels=`). No
+country can honour such a request, so it is not degraded into an empty frame.
+The checks run in a fixed order: an unknown table name first (with a
+suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
+`Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
+warning.
+Two values are not yet checked up front, because their rules live in the
+transforms and run after each country's read: a `units=` mode the table does
+not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly
+increasing. Each still fails per country, as "Failed to load".
 
 If a country's data fails to load, `Feature` emits a warning and continues
 with the countries that succeeded:

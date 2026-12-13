@@ -64,6 +64,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from importlib.resources import files
+from pathlib import Path
 
 import pandas as pd
 import yaml
@@ -126,10 +127,15 @@ def _load_data_info() -> dict:
         return yaml.safe_load(f) or {}
 
 
-@lru_cache(maxsize=None)
-def _load_country_scheme(country: str) -> dict:
-    """The ``Data Scheme`` mapping from *country*'s ``data_scheme.yml``."""
+def _country_scheme_path(country: str) -> Path:
     path = countries_root() / country / "_" / "data_scheme.yml"
+    # Relative overrides mean the current directory is part of the input.
+    # Do not stat or resolve symlinks in the common absolute-path case.
+    return path if path.is_absolute() else path.absolute()
+
+
+@lru_cache(maxsize=None)
+def _load_country_scheme_at(path: Path) -> dict:
     if not path.exists():
         return {}
     with open(path, "r", encoding="utf-8") as f:
@@ -138,6 +144,17 @@ def _load_country_scheme(country: str) -> dict:
         return {}
     scheme = data.get("Data Scheme", {})
     return scheme if isinstance(scheme, dict) else {}
+
+
+def _load_country_scheme(country: str) -> dict:
+    """The ``Data Scheme`` mapping from *country*'s selected config root."""
+    return _load_country_scheme_at(_country_scheme_path(country))
+
+
+# Preserve the cache controls used by callers that isolate temporary schemes.
+_load_country_scheme.cache_clear = _load_country_scheme_at.cache_clear
+_load_country_scheme.cache_info = _load_country_scheme_at.cache_info
+_load_country_scheme.cache_parameters = _load_country_scheme_at.cache_parameters
 
 
 def currency_for(country: str, wave: str | None = None):
@@ -168,7 +185,6 @@ def currency_for(country: str, wave: str | None = None):
     return pd.NA
 
 
-@lru_cache(maxsize=None)
 def _monetary_columns(table: str, country: str | None = None) -> frozenset[str]:
     """Column names in *table* denominated in local currency.
 
@@ -178,6 +194,12 @@ def _monetary_columns(table: str, country: str | None = None) -> frozenset[str]:
     ``monetary: false`` in either YAML source to opt out (e.g. a real / deflated
     column); an explicit ``false`` wins.
     """
+    path = _country_scheme_path(country) if country else None
+    return _monetary_columns_at(table, path)
+
+
+@lru_cache(maxsize=None)
+def _monetary_columns_at(table: str, path: Path | None) -> frozenset[str]:
     cols: set[str] = set(_DEFAULT_MONETARY.get(table, frozenset()))
     opt_out: set[str] = set()
 
@@ -194,10 +216,15 @@ def _monetary_columns(table: str, country: str | None = None) -> frozenset[str]:
                 opt_out.add(col)
 
     _scan(_load_data_info().get("Columns", {}).get(table))
-    if country:
-        _scan(_load_country_scheme(country).get(table))
+    if path is not None:
+        _scan(_load_country_scheme_at(path).get(table))
 
     return frozenset(cols - opt_out)
+
+
+_monetary_columns.cache_clear = _monetary_columns_at.cache_clear
+_monetary_columns.cache_info = _monetary_columns_at.cache_info
+_monetary_columns.cache_parameters = _monetary_columns_at.cache_parameters
 
 
 def is_monetary_table(table: str, country: str | None = None) -> bool:

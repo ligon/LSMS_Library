@@ -111,7 +111,9 @@ def _run_actual_script(monkeypatch, wave, *, drift=False, optimize=0):
     assert result.attrs == {'witness': ('result', wave)}
 
 
-@pytest.mark.parametrize('wave', WAVES)
+# 2015-16 now uses a declared source rather than the module-name shim below.
+# Its ordinary Wave coverage lives in test_gh1288_uganda_2015_anthro_named_source.py.
+@pytest.mark.parametrize('wave', [wave for wave in WAVES if wave != '2015-16'])
 def test_current_authoritative_getter_and_processing_are_unchanged(monkeypatch, wave):
     _run_actual_script(monkeypatch, wave)
 

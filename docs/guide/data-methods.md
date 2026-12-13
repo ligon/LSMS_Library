@@ -19,14 +19,15 @@ These methods are **created at attribute-access time** from the country's
 up -- which is why they are documented here instead of under
 [API / Country](../api/country.md).
 
-They share one keyword-argument surface. Not every method accepts every
-kwarg: passing one where it does not apply raises `TypeError` naming the
-methods that do accept it, rather than being silently ignored.
+The methods share a signature. Table-specific options such as `units=`
+raise `TypeError` on tables that do not support them. Scalar `labels=` values
+select a variant of the `j` index level and leave tables without `j` as they are.
+Use the dictionary form to target other mapped columns or index levels.
 
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level |
+| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
@@ -36,6 +37,16 @@ methods that do accept it, rather than being silently ignored.
 | `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+
+`market=` depends on the table's unit. On a **household** table (one with an
+`i` level) `m` replaces `v`, inserted after `t`, and its label comes from
+`sample()` first, then from `cluster_features` on `(t, v)`. On a
+**cluster-grain** table (`v` and no `i`: `cluster_features`,
+`community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
+`(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
+neither source can label is kept with `m` NA and reported. When no
+geography is available for the request, the country name serves as the
+single market and the fallback is reported in `df.attrs['market_fallback']`.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
@@ -63,7 +74,15 @@ waves : list of str, optional
     ``food_acquired`` (GH #1487).
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -92,7 +111,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -167,7 +190,15 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -196,7 +227,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -245,6 +280,52 @@ numeraire : str, optional
     country or date absent from the factor table, or a
     blank cell, yields ``NA`` with a warning.  See
     :func:`lsms_library.conversion.convert`.
+
+Total-basis coverage (GH #828)
+------------------------------
+Explicit ``basis='total'`` keeps all available values. In a
+reviewed wave (the registry in
+``lsms_library/_food_expenditure_coverage.py``), a gap is a
+positive physical quantity of own
+production or gifts whose input value was missing and is
+still missing after any requested valuation. If any such
+gap remains in the accepted scopes of a ``Country`` or
+``Feature`` call, it emits one
+``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds
+``attrs['food_expenditure_coverage'][country][wave]``. The
+report includes the accepted, reviewed observations from
+that call, even those with no gap. Without a remaining gap
+the call adds neither the attr nor the warning. Totals and
+pricing are unchanged.
+
+``roles`` entries for ``produced`` and ``inkind`` give the
+reviewed source and counts of acquisition rows,
+input values present (including explicit zeros), input zeros,
+observed missing inputs, rows imputed (including a separate
+count from input zeros), and rows still unvalued.
+Counts are at harmonized acquisition grain, before zeros and
+nulls are omitted or expenditures are summed. They do not give
+response rates. An absent role is not an unasked question.
+A wave may have counts but ``result='no_expenditure_rows'``;
+this does not mean the wave was period-converted. Failed or
+rejected results are not covered, including when period
+degradation drops the whole country. An acquisition input
+with no identifiable rows does not establish a zero gap.
+The source's ``value_question`` is ``'not_asked'`` where the
+wave's questionnaire was read and has no money field for the
+role, and ``'no_released_value_field'`` where only the
+released file was read; the latter does not say whether the
+question was asked.
+A wave built from several released files lists them all in
+``file``; where those files are different forms with their own
+variable names (Tanzania 2020-21, J1 and J1A), ``section`` and
+``quantity_field`` are lists parallel to ``file``.
+
+Default or explicit purchased basis, waves without reviewed
+sources, alternate config trees, unchecked cache mode and
+legacy expenditure builds do not report coverage. Neither
+does the standalone ``food_expenditures_from_acquired``
+transform, which takes a frame without source provenance.
 ```
 
 ## `household_characteristics()`
@@ -260,7 +341,15 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -289,7 +378,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -320,7 +413,15 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -349,7 +450,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

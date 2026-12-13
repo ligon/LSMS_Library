@@ -1,6 +1,278 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
+
+*Ruling (@ligon, 2026-12-12, "Fix v and stratum").*  In 2019-20 household =312011040112= is served =v= 31201104, its draw EA, and =strata= ='South - Rural'=, as a registered correction.  This supersedes the idiosyncrasy recorded in the entry below, which kept its released =ea_id= (31441389) as a modelling choice, and the GH #1136 notes of 2026-12-09 and 2026-12-11 that it moved "against the baseline-EA rule".
+
+*The rule, not the id.*  On an IHPS row of 2016-17 or 2019-20 the DRAW EA is the first 8 digits of =case_id=, the household's 12-digit IHS3 id (baseline EA + household number).  Where the released =ea_id= differs, =sample()= serves the draw EA as =v= and stamps =Malawi::sample::ihps-v-draw-ea= (=_/derivations.yml=; function =malawi.derive_ihps_v_draw_ea=, inputs =malawi.inputs_ihps_v_draw_ea=) beside =Malawi::sample::ihps-stratum-by-baseline-ea=, the two joined by ='+'= (=derivations.MULTI_SEP=).  The stratum is keyed on the draw EA too.  The hook reads =case_id= through a helper in the Panel-file override (=_ihps_case_id=) and drops it.  It FAILS CLOSED, on identity: =malawi.IHPS_V_CORRECTIONS= names the corrected households as =(case_id, panel id)= pairs -- none in 2016-17, =('312011040112', '2197-001')= in 2019-20 -- and any other set raises =IhpsStratumError= naming the extra and the missing pairs, even at the same count; so does a panel =case_id= that is not 12 digits or a cross-section row that carries one.  The panel id (=y4_hhid=, the =i= the hook sees before =id_walk=) is in the pair because a =case_id= is shared with the split-offs: 2198-001 and 2198-002 also carry 312011040112, so a =case_id= alone could not tell a re-release that fixed this household and mis-released a sibling.  [Identity check since 2026-12-12, after review; at =2e6b42a04= the guard was a count.]  A new release is therefore re-measured before it is served.
+
+*Idiosyncrasy: one IHPS household's released 2019-20 =ea_id= is wrong.*  Measured (pool run =mwa-measure5-2=, at =60db3c5b1=): =case_id='s first 8 digits equal =ea_id= on 4,000 of 4,000 2013-14 rows, 2,508 of 2,508 2016-17 rows and 3,177 of 3,178 2019-20 rows, and every =case_id= is 12 digits.  The one is y4 =2197-001= (lineage y2 =2796-001= -> y3 =1732-001=), released in EA 31441389, a Zomba City EA (8 of its 15 2013 households; ='South - Urban'=), while its own 2019 row says Central / Lilongwe City / Urban: neither its draw EA nor where it lives.  Its =hh_wgt= and =panelweight_2016= (2,623.26) are EA 31201104's (=hh_wgt= 2,340.31-2,838.59 over its other 30 households), not 31441389's (190.24-330.16 over 22); its =panelweight_2019= (1,116.74) is near 31201104's median (906.62), not 31441389's (101.74); the two other households with its =case_id=, split-offs y4 =2198-001= and =2198-002=, are in 31201104; and it was in 31201104 in 2016-17.  The reviewer found this; the pool run confirmed every number.
+
+*Only =sample= is corrected.*  =cluster_features= reads =ea_id= itself (=df_main=, Panel override =v: ea_id=) and still places this household in 31441389.  Every household table takes =v= from =sample()= through the v-join, so this household's 2019-20 rows move to 31201104 there.
+
+*Served, cold* (pool runs =mwa-v2-base-2= at base =7b7d5c1d8=, =mwa-v2-prev-2= at =60db3c5b1=, =mwa-v2-head-2= at =e811fc484=, compared in =mwa-compare2-1=).  Against =60db3c5b1=, =sample()= changes exactly three cells of one 2019-20 IHPS row, all waves and 2019-20 alone: =v= 31441389 -> 31201104, =strata= ='South - Urban'= -> ='South - Rural'=, and =Derivation=, which gains the second key; every other wave alone is unchanged.  Against base, =v= moves on that row and no other, beside the =strata= / =Derivation= / =ihps_strata= changes of the entry below.  =household_roster= (8 rows), =food_acquired= (17), =housing= (1) and =interview_date= (1) change only that household's 2019-20 =v=, cold and warm, every other cell equal; =cluster_features=, =community_prices= and =community_prices(market='Region')= are frame-equal.  =Feature('sample')(['Malawi','Mali'])=: Mali equal, Malawi the same three cells.  Warm equals cold, except =interview_date='s =visit= level (=Int64= cold, =int64= warm, at all three commits); a lone wave equals the all-waves slice.  Warning sets, =ClusterIdentityWarning= included, are identical on every build call; the only differences are on the new =derivation_inputs= calls.  Linked households keeping =v= at 2016-17 -> 2019-20: 2,372 of 2,372 (2,371 before); of the 1,833 households served IHPS rows in 2013-14, 2016-17 and 2019-20, none changes =v= or stratum (1 and 1 at =60db3c5b1=).  =derivation_inputs= joins the stratum key's 2,508 / 3,178 keyed rows (5,686 with no wave), =v= = =case_id='s first 8 digits on every one, and the new key's one corrected row, with or without =wave=.  Cache (pool run =mwa-hash-head2-1=): against base, every Malawi =_table_cache_hash= (25 of 547) and =Wave._input_hash= (150 of 2,280) moves and nothing else, 0 of 44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=; against =60db3c5b1= the same 25 and 150 move again, since =malawi.py= and both waves' =data_info.yml= / =mapping.py= changed.
+
+* 2026-12-12 -- The IHPS stratum carried forward, one spelling, =ihps_strata= (GH #1577 rulings A (a) and B (c))
+
+*Rulings (@ligon, 2026-12-12).*  A (a): the 2016-17 and 2019-20 IHPS panel rows of =sample()= get the 2013-14 six-class design stratum (=stratum= of =HH_MOD_A_FILT_13.dta=), carried forward by the household's EA, as a registered derivation.  "Regularize spellings of strata": 2024-25's Panel-cover labels are served in 2013-14's spelling.  B (c): the 815 2024-25 refreshment households keep the IHS6 district in =strata=, matching their =weight=, and an optional =ihps_strata= column carries the Panel cover's stratum on all 2,763 IHPS 2024 households.  Option (d), a recorded stratum in IHPS release 3819 files we do not hold, is filed separately; nothing was acquired.
+
+*What is served.*
+- 2016-17 / 2019-20, IHPS rows (2,508 / 3,178, =SampleComponent= ='IHPS'=): =strata= is the 2013-14 =stratum= of the row's =ea_id= (its bare =v=), and =Derivation= is =Malawi::sample::ihps-stratum-by-baseline-ea= (=_/derivations.yml=).  [2026-12-12, entry above: of the row's draw EA, =case_id='s first 8 digits, which is its =v= after the correction; one row also carries =Malawi::sample::ihps-v-draw-ea=.]  The function is =malawi.derive_ihps_stratum_by_baseline_ea=, called by each wave's =sample= hook through =malawi.carry_ihps_stratum=; each wave's =sample= block declares =../../2013-14/Data/HH_MOD_A_FILT_13.dta= (=ihps_2013_stratum=) so that cover's sidecar is in the table's input hash.  It fails closed (=IhpsStratumError=, an =Exception= subclass) when a panel EA has no 2013-14 stratum, two, or a missing one.
+- The IHS4 / IHS5 rows of those waves keep the recorded district and carry no key.  2004-05, 2010-11 and 2013-14 are unchanged.
+- A new source dependency: 2016-17's and 2019-20's =sample= now read the 2013-14 cover too.  Its only new cost is a lone =sample(waves=['2016-17'])= or =sample(waves=['2019-20'])=, which raises =FileNotFoundError= where that cover cannot be fetched, where base served it.  Household tables lose nothing new: the v-join reads the all-wave =sample()=, which already read the same cover for 2013-14's own =sample= at base, so in such an outage base already served them without =v= (=SampleUnavailableWarning=, GH #1546), and this head does the same.  The exception is a root that holds no 2013-14 wave at all: =tests/test_gh1288_malawi_2016_plot_features_named_source.py='s synthetic root had to be given an invented 2013-14 cover.  There is no fallback to the district.  [Reworded 2026-12-12; the first wording overstated the cost.]
+- 2024-25: the Panel file's =strata= override goes through =mapping.py='s =ihps_stratum_spelling=, ='North_Urban'= -> ='North - Urban'= and so on for the six; any other label raises =IhpsStratumSpellingError=.  A wave-local fold, not a country =strata= table: a table named =strata= would be auto-applied to every wave's =strata=, the district labels included.
+- 2024-25 =ihps_strata= (declared =optional: true= in =_/data_scheme.yml=): the same folded Panel-cover value, read from the Panel file only, moved by the =sample= hook onto the 815's IHS6 rows beside =ihps_hhid= / =ihps_weight=.  With =ihps_weight= it rebuilds the IHPS 2024 cross-section's design: =s[s.ihps_weight.notna()]=, weight =ihps_weight=, strata =ihps_strata=.  A recorded value: no =Derivation= key.  Null on IHS6-only households and in every other wave.
+
+*Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  =Cross_Sectional/hh_mod_a_filt.dta= (2024-25, 12,888 households) carries =strata= besides =district= (pool run =mwa-measure4-1=): 33 distinct numeric codes (=102=, =206=, =210=, =999= ...; pool run =mwa-compare-1=), not examined further.  So =ihps_strata= is declared in the Panel file's override and NOT in =myvars=, which would read the IHS6 variable on every IHS6 row.  IHS6 rows serve the district, as before.
+
+*Idiosyncrasy: one IHPS household's =ea_id= is not its baseline EA.*  [2026-12-12, superseded by the ruling "Fix v and stratum" (entry above): the household is now served its draw EA, 31201104, as =v=, and ='South - Rural'=.  What follows records the rule before that ruling.]  =ea_id= on the IHPS covers is the IHS3 baseline EA, movers and split-offs included (IHPS 2016 BID pp. 28-29), and =case_id= is that EA + household number.  Measured on the 2016-17 and 2019-20 Panel covers (pool runs =mwa-measure-1=, =mwa-measure3-1=): 0 of 2,508 and 1 of 3,178 rows have an =ea_id= other than their =case_id='s EA.  The one is household =312011040112= (already recorded above under GH #1136 as moving between two existing ids): EA 31201104 (='South - Rural'=) in 2013-14 and 2016-17, EA 31441389 (='South - Urban'=) in 2019-20.  The rule keys on the row's =ea_id=, as the ruling names it, so this household is served ='South - Urban'= in 2019-20 and every served cluster stays inside one stratum.  Registered as the derivation's fifth assumption (=modelling-choice=); keyed on its 2013-14 EA it would be ='South - Rural'= and cluster 31441389 would hold two strata.  Not a ruling: flagged for one.
+
+*The three facts behind the rule, re-measured 2026-12-12* (pool runs =mwa-measure-1=, =mwa-measure3-1=, at =7b7d5c1d8=):
+1. A design stratum is fixed when the sample is drawn: the IHPS 2016 BID p. 5 ("the stratification of the IHPS 2010 sample by region, urban and rural strata was still maintained with a proportional allocation"), and the IHPS 2024 BID (IHPS 2019's stratification "was preserved through a proportional allocation"; Table 3.1).
+2. =stratum= is EA-constant in 2013-14: 4,000 households in 204 EAs, 0 missing, 0 EAs with two labels; its urban/rural half equals =baseline_rural= in every row.  The same 102 EAs are on the 2016-17 and 2019-20 covers, all among the 204: 0 panel rows without a stratum, 0 with two.  So the STOP did not fire.  The 102 EAs' carried strata are North-Urban 6, North-Rural 6, Center-Urban 12, Center-Rural 30, South-Urban 12, South-Rural 36, exactly twice Table 3.1's retained allocation (3 / 3 / 6 / 15 / 6 / 18).
+3. 2024-25's own =strata= agrees with 2013-14's =stratum= in 51 of 51 retained EAs, one to one over the six classes (EAs per class 3 / 3 / 6 / 15 / 6 / 18).  The 815 refreshment households' Panel =strata= matches their IHS6 cover's region x reside on every one of them (pool run =mwa-measure4-1=).
+
+*Served, cold, base =7b7d5c1d8= against =7576e99e7=* (pool runs =mwa-verify-base-1= / =-head-1=, compared in =mwa-compare-1=): =sample()= keeps its 71,954 rows; =strata= changes on exactly the 2016-17 IHPS rows (2,508), the 2019-20 IHPS rows (3,178) and the 2024-25 retained rows (1,948, spelling only); =Derivation= is the key on exactly the 5,686 carried rows; =ihps_strata= is non-null on exactly the 2,763 rows =ihps_weight= is, equals =strata= on the 1,948 retained rows, and on the 815 equals the Panel cover's own value through its =case_id= (815 of 815) while their =strata= stays the IHS6 district.  No other cell, row or dtype moves, in any wave alone or all together.  =household_roster=, =food_acquired=, =cluster_features=, =community_prices= and =housing= are frame-equal, cold and warm, with no new column, so nothing gains =Derivation= through the v-join.  =Feature('sample')(['Malawi','Mali'])=: Mali's rows are equal but for the all-NA =ihps_strata= column the concat adds.  Warm equals cold at both commits.  A lone wave equals the all-waves slice once the slice's all-NA columns are dropped, at base as at head, and equals the same wave read warm from the all-waves parquet.  Warning sets are identical, base against head, on every call.  =derivation_inputs= joins 2,508 / 3,178 of 2,508 / 3,178 keyed rows one to one, =strata= = =stratum= and =v= = =ea_id= on every one.  Cache: every Malawi =_table_cache_hash= (25 of 547) and =Wave._input_hash= (150 of 2,280) moves, nothing else; 0 of 44 =build_transforms_fingerprint= and 0 of 38 =framework_imports_fingerprint=.
+
+Carried distribution (households): 2016-17 Center-Rural 836, South-Rural 833, Center-Urban 317, South-Urban 262, North-Urban 133, North-Rural 127; 2019-20 Center-Rural 1,087, South-Rural 1,047, Center-Urban 395, South-Urban 312, North-Rural 172, North-Urban 165.
+
+*Sampling records.*  2016-17 and 2019-20 are now MIXED waves (=constructed= on the IHPS rows, the district on the cross-section), like 2024-25.  =served_strata= is per wave and its frozen vocabulary has no per-component record, so both stay unrecorded under the =_/sampling.yml= header rule, and =tests/test_sampling.py= lists Malawi in =SERVED_STRATA_PENDING= with that reason.  It has no exit until the vocabulary gains a per-component record, which needs its own ruling.
+
+* 2026-12-11 -- 2024-25 cluster_features: the IHS6 cover, coordinate-free (GH #1275, R23 a)
+
+*Ruling (@ligon, 2026-12-11, R23 a).*  "Expose a coordinate-free IHS6-only =cluster_features= for the 806 EAs with consistent cover labels.  Retained IHPS stays unmatched (=m=NA= with the #1424 warning).  Sample membership and weights are unchanged."
+=2024-25/_/data_info.yml= declares =cluster_features= from =Cross_Sectional/hh_mod_a_filt.dta= alone.  Its =i= and =v= are spelled exactly as in =sample=, through the wave's =cs_i= (so =v= is =cs-24-<ea_id>=, entry below), and the cover's =region= / =district= / =reside= are served as =Region= / =District= / =Rural=.
+The 2024-25 community files (=com_ck.dta=, =com_ck_24.dta=) stay unwired, so =community_prices= serves no 2024-25 row.
+
+*Idiosyncrasy: the IHS6 cover's labels are EA-constant; the Panel cover's are not.*
+Recounted through =get_dataframe= (pool run =mw24r23-recount-1=): 12,888 households in 806 EAs (2 to 70 households, median 16; 764 EAs hold 16).  Every EA carries exactly one =region=, one =district= and one =reside=, by label and by code, with no null.
+The Panel cover's 1,948 retained households sit in 51 baseline EAs whose labels disagree within the EA (=region= in 35, =district= in 49, =reside= in 44), because they record where each household lives now.  So by ruling the retained EAs get no row.  No retained EA id equals an IHS6 one.
+Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection to =(t, v)= is lossless, so Site 2 is silent.  For each of the 12,888 IHS6 households, =sample()='s =Region=, =District= and =Rural= agree with its EA's row.
+
+*No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
+- in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
+- requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
+So the lone-wave frame equals the all-waves slice only on its own three columns.
+
+*What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
+- *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).
+- *Cluster-grain tables*: =cluster_features= has no retained EA to label, and its 806 rows get =m= with 0 NA.
+- *Unmatched where a consumer joins on =(t, v)=*:
+  - =malawi.with_region(crop_production)=: 2024-25 =region= NA goes from 55,220 of 55,220 rows to 6,950 (1,495 retained households, 0 IHS6).
+  - =food_expenditures(valuation='median_price')=: 2024-25 used to fall from =v= straight to the national rung.  Now IHS6 rows take the District and Region rungs.  37,726 of 330,536 rows change, all of them IHS6 rows (10,904 of 12,888 households; 22,153 up, 15,573 down), and no retained-household row changes.  The 2024-25 total moves 739,580,758 -> 747,371,415 (+1.05%), and every other wave is unchanged.  A =ValuationLadderWarning= now names the 48,067 rows whose =v= has no geography (it used to say the ladder had no District or Region rung at all).
+- =legacy_locality=: =m= NA on 0 rows, unchanged.
+- =visualizations.coordinate_map('Malawi')= with no =wave= still maps 2019-20 (810 points, as before), and warns that it chose the "most recent wave with coordinates".  At the lane's =98ce5f0e1= it picked 2024-25, the latest wave in =cluster_features=, and raised =ValueError: Malawi 2024-25: no selected cluster has coordinates=; commit =5d1fd48db= (=visualizations._default_map_wave=) skips a wave none of whose clusters has both coordinates.  That also moves Uganda's default map: it used to raise on 2019-20, and now maps 2018-19 (618 points).
+- A =market== request on a cluster-grain table builds =cluster_features= for every wave (=_market_lookup=), so =cluster_features(waves=['2024-25'], market='Region')= also reports Site 2's 2013-14, 2016-17 and 2019-20 collapses.  That is not new: =waves=['2004-05']= and =['2010-11']= with =market= report them too, before and after.
+- Pre-2024-25 rows of every table above are frame-equal before and after.  So is each table's 2024-25 slice apart from =cluster_features= itself, and each warm read is frame-equal to its cold build.
+
+*An empty 2024-25 answer raises, as an empty 2004-05 answer does* (GH #1742; measured by emptying the wave's =cluster_features= read in pool run =mw24r23-empty-head-3=, never with real data).  The 2024-25 YAML wires no =Latitude= / =Longitude=, so its empty frame lacks two required columns.  =cluster_features(waves=['2024-25'])= then takes =_constructed_wave_empty= cold and warm, and both raise the same =RuntimeError= ("successful empty YAML result is missing required declared column(s) ['Latitude', 'Longitude']").  With a stale digest the receipt is false, and a warm read serves 0 rows with five columns where the cold read raises.  That is measured for 2004-05 at =27ac106da= (=mw24r23-empty-base-2=), a true warm read that reads no source.  Overriding the constant in-process at head also serves 2024-25 as 0 rows with five columns, but that call rebuilt rather than read warm, because the constant is a hash input.  An empty source file never gets that far: with 0 rows, =df_data_grabber= fails on the =cs_i= index mapping (=ValueError: If using all scalar values, you must pass an index=), on every request.
+
+Cache (hash probe, the commit before against this one): every Malawi L2-country hash moves (25 of 25), and the L2-wave hashes of 2024-25 only (25 of Malawi's 150).  No other country moves, and =build_transforms_fingerprint= and =framework_imports_fingerprint= do not move.
+The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.
+
+* 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
+
+*Ruling (@ligon, 2026-12-11, "v follows i").*  A cross-section EA's served =v= carries its households' round prefix: =cs-17-=, =cs-19-= and =cs-24-= on the IHS4, IHS5 and IHS6 halves of 2016-17, 2019-20 and 2024-25.
+The prefix comes from each wave's own =cs_i=, the function that already builds =i=, in =sample= (all three waves) and =cluster_features= (2016-17, 2019-20); the Panel file's override keeps =v: ea_id=.
+IHS2 (2004-05), IHS3 (2010-11) and every IHPS EA stay bare, =i= is unchanged, and every source file is still read by its raw =ea_id=.
+=community_prices= 2019-20 labels its IHS5 (=Cross_Sectional/com_ck.dta=) half =cs-19-= in the wave script and in =malawi._CK_PRICE_SOURCES=, so its derivation inputs still join the served rows; 2016-17 and 2024-25 serve no community prices.
+
+*Idiosyncrasy: the raw serials collide across lists.*  =ea_id= ends in a sample serial (2026-12-09 entry below), so two independent cross-sections reuse ids within one TA.
+Measured on the served frames of base =9eccf3c16= (an id "collides" when it names EAs of two different lists):
+
+| lists                   | ids shared, naming different EAs                       | after the relabel |
+|-------------------------+--------------------------------------------------------+-------------------|
+| IHS2 / IHS3             | 3                                                      | 3                 |
+| IHS2 / IHS4             | 1 (=30820710=)                                         | 0                 |
+| IHS3 / IHS4             | 6 besides =30305580=, 3.2-29.9 km apart (one is =10404186=, an IHPS EA dropped in 2016) | 0 |
+| IHS3 / IHS5             | 2 (8.1, 12.1 km)                                       | 0                 |
+| IHS3 / IHS6             | 2                                                      | 0                 |
+| IHS4 / IHS5             | 39                                                     | 0                 |
+| IHS4 / IHS6             | 195                                                    | 0                 |
+| IHS5 / IHS6             | 51                                                     | 0                 |
+| IHS4 / IHPS, in 2016-17 | 1 (=30305580=, two EAs served as one cluster)          | 0                 |
+
+The IHS4/IHS6 195 and the IHS3/IHS6 2 cross two boundaries, so only Site C's span rule ever saw them; the 2026-12-09 table counts adjacent waves only.
+After the relabel every id two waves share from 2010-11 onward is an IHPS baseline EA, and 0 of 71,954 =sample()= rows have a =v= prefix that disagrees with =i='s.
+=SampleComponent= agrees: =IHS= rows carry a prefixed =v= and =IHPS= rows a bare one, in all three mixed waves.
+
+*=sampling.yml= is re-derived from that measurement* (cold builds of =9eccf3c16= and of the relabel, linkage through =_/panel_ids.json=):
+
+| boundary           | before                                           | after (=cluster_id_continuity=)                                                  |
+|--------------------+--------------------------------------------------+----------------------------------------------------------------------------------|
+| 2004-05 -> 2010-11 | =redefined= (3 ids)                              | =redefined=, unchanged                                                           |
+| 2010-11 -> 2013-14 | =stable=                                         | =stable=: 204 shared ids, 3,104 of 3,104 linked keep =v=, coordinates identical  |
+| 2013-14 -> 2016-17 | =redefined= (2 adjacent, 8 by span, 1 within)    | =stable=: 102 shared ids, 1,908 of 1,908 keep =v=, coordinates identical 102/102 |
+| 2016-17 -> 2019-20 | =redefined= (40 adjacent, 2 by span)             | =stable=: 102 shared ids, 2,371 of 2,372 keep =v=, coordinates identical 102/102 |
+| 2019-20 -> 2024-25 | =redefined= (51 adjacent, 197 by span)           | =stable=: 51 shared ids, 1,338 of 1,338 keep =v=; 2024-25 serves no coordinates  |
+
+So Site C now warns on a Malawi frame only when it spans 2004-05 and 2010-11.
+What =v= still does not do, recorded in the notes: a mover keeps the IHS3 baseline =v= (IHPS 2016 BID pp. 28-29), so =v= is "baseline EA", not "current EA"; household =312011040112= is served in IHPS EA 31201104 in 2016-17 and 31441389 in 2019-20, one household moving between two existing ids; [2026-12-12, superseded by the ruling "Fix v and stratum" (top entry): =sample()= now serves it its draw EA, 31201104, in 2019-20, so 2,372 of 2,372 linked households keep =v= at 2016-17 -> 2019-20 (the table above records 2026-12-11)]; and 2024-25's 51 retained EAs are checked by id and household linkage only.
+
+*The 815 refreshment interviews of 2024-25* are served once, on their IHS6 rows (the =sample= hook drops the Panel copies), so their =v= is =cs-24-= plus the IHS6 =ea_id=: 815 households in 51 EAs.
+Those EAs become IHPS panel EAs.  *Open:* the next IHPS round must serve them under the same =cs-24-= labels (not bare) for its boundary to stay =stable=.
+
+*EA =30305580= is two EAs* (correcting the "genuine shared EA" readings in the GH #323 and GH #1260 sections and "Overlap warning", all below).
+IHS4 and the IHPS both used the id in 2016-17, and until this change both halves were served as one cluster.
+The evidence is a read-only measurement at =9eccf3c16= by a parallel lane of the 2026-12-11 sweep, not reproduced here:
+- the id match carries no identity: IHS4's last three digits are its own geographic serial (rank + 100 over all 779 EAs; TA 30305 holds IHS4 EAs 578-582 consecutively), and IHS3's serials are not geographic;
+- the undisplaced geovariables differ: 8 of 10 calibrated variables have disjoint household ranges in the two halves (=dist_road= 15-16 against 17-19 km, =af_bio_12= 1276-1290 against 1305-1323, land cover 16 of 16 cropland mosaic against 20 of 20 shrubland);
+- under a same-EA null (3,895 random splits of IHS4 EAs) 0 variables were disjoint in 3,892 draws and 1 in 3, never 2 or more, while different EAs in one TA give 8 or more in 42% of pairs;
+- controls: the IHS3 re-release is 100% equal, and IHPS 2013 and 2016 stayers 93-94% exactly equal; IHS3 2010's =30305580= matches the IHPS half.
+Served now: =30305580= (the IHPS EA, its stayers' fix as before) and =cs-17-30305580= (16 IHS4 households, none panel, IHS4's own fix 4.1 km away).
+=cluster_features= 2016-17 goes from 880 to 881 clusters, and Site 2's destroyed rows from 2,563 to 2,547 (111 conflicting groups either way); 2013-14 and 2019-20 are unchanged.
+
+*Tests moved to the new facts* (commit "Malawi: cross-section EAs carry their households' cs-YY- prefix"):
+- =test_gh323_malawi_cluster_key.py=: =v= is the 8-digit EA code after the wave's own prefix, and no wave carries another wave's prefix.
+- =test_gh1260_malawi_panel_geo.py=: 881 clusters in 2016-17; =test_coinciding_ea_id_is_two_clusters= replaces =test_shared_ea_serves_the_ihps_stayer_fix=, and =test_2013_14_short_term_ea_id_reused_by_ihs4_is_its_own_cluster= replaces =test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fix=.
+- =test_gh1943_zero_coordinates.py=: the nine (0, 0) EAs are served =cs-19-=.
+- =test_gh1288_malawi_named_ihps_source.py=: the synthetic IHS EA is =cs-17-= / =cs-19-=.
+- New =test_gh1136_malawi_cs_ea_labels.py= pins the rule (config tier) and, with credentials, that =v= follows =i= in =sample()=, that no cluster mixes the halves, and that 2019-20 =community_prices= =v= is a subset of =sample()='s.
+
+Cache: the relabel re-warms every Malawi table (three =data_info.yml=, =malawi.py= and the 2019-20 =community_prices.py=); =sampling.yml= and this file move no hash.
+
+** The IHPS design stratum (GH #1577)
+
+*Ruling (@ligon, 2026-12-11, "serve correct panel stratum").*  IHPS panel households are served the IHPS design stratum, the panel cover's own six-class region x urban/rural variable, as its value labels decode it.
+No mapping is invented, and the panel path never passes through the =district= table.
+Cross-section rows keep the recorded district, and 2004-05 and 2010-11 are unchanged.
+
+*Idiosyncrasy: only two of the four IHPS covers ship the design stratum.*
+Searched 2026-12-11 by column name (=/strat/i=) in each panel cover, and for 2016-17 and 2019-20 also in the Panel =hh_meta=, =ag_meta=, =com_meta=, =fs_meta=, geovariables and (2016) member-database files; the BIDs were not searched for a released stratum file:
+
+| wave    | panel cover                    | design stratum shipped                                                                                                      | served now                                      |
+|---------+--------------------------------+-----------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------|
+| 2013-14 | =HH_MOD_A_FILT_13.dta=         | =stratum=: six labels ='North - Urban'= ... ='South - Rural'=, constant within all 204 EAs, urban/rural half = =baseline_rural= in every EA | =stratum= (was =district=)                      |
+| 2016-17 | =Panel/hh_mod_a_filt_16.dta=   | none                                                                                                                        | district, unchanged                             |
+| 2019-20 | =Panel/hh_mod_a_filt_19.dta=   | none                                                                                                                        | district, unchanged                             |
+| 2024-25 | =Panel/hh_mod_a_filt_24.dta=   | =strata=: six labels ='North_Urban'= ... ='South_Rural'=, constant within each of its 102 EAs; 51 of 51 retained EAs equal 2013-14's =stratum= | =strata= on the 1,948 retained households (was district) |
+
+Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
+IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
+Every other row and column of =sample()= is unchanged; the other tables carry no =strata=.
+=_/sampling.yml= records 2013-14 as =served_strata: native-label= (=stratum (HH_MOD_A_FILT_13.dta)=); the header says why no other wave is recorded.
+
+[2026-12-12: superseded -- ruling A (a) took option (a), and ruling B (c) settled the 815; see "2026-12-12 -- The IHPS stratum carried forward" above.  Kept as the record of the options.]
+*Open, needs a ruling: 2016-17 and 2019-20 panel households.*  Their covers ship no stratum, so they still get the recorded district (the ruling's STOP).
+Options: (a) carry 2013-14's =stratum= forward by baseline EA, as a registered derivation tagged =constructed= (all 102 panel EAs are among the 204 EA-constant 2013-14 EAs, and 2024-25's own =strata= agrees with it in 51 of 51 retained EAs); (b) keep the district; (c) serve =NA= on panel rows; (d) look for a stratum in the IHPS release (3819) files not held.
+Until then a panel household's =strata= changes kind across waves (='North - Urban'= in 2013-14, a district in 2016-17 and 2019-20, ='North_Urban'= in 2024-25), and in 2024-25 the IHPS-weighted rows (=ihps_weight= present) mix two stratifications: 1,948 with the IHPS stratum and 815 with the IHS6 district.
+The 2024-25 spelling is not folded to 2013-14's.  [2026-12-12: superseded -- folded wave-locally, ='North_Urban'= -> ='North - Urban'=; see the entry above.]
+
+* 2026-12-10 -- An exact (0, 0) coordinate pair is missing (GH #1943)
+
+*Idiosyncrasy: the IHS5 geovariables give each EA ONE displaced fix, stamped on
+every household, and for 9 EAs that fix is (0, 0).*
+=Cross_Sectional/householdgeovariables_ihs5.dta= has =ea_lat_mod= = =ea_lon_mod= = 0
+on all 16 households of each of 9 EAs, 144 of 11,434 rows: 10103113, 10203133,
+10309162, 10407184, 10741231, 10743232, 10744233, 20202267, 21075471.  The file
+has no lone zero.  Because the fix is EA-constant, a cluster is (0, 0) on every
+household or on none.  On the pre-collapse wave frame, 0 of 819 2019-20 clusters
+mix a (0, 0) household with a located one, so withholding the pair after the
+collapse loses no fix the build could have kept.  Why the release carries zeros
+is not established.
+
+*The IHPS 2019 panel file has 5 (0, 0) households too*
+(=Panel/householdgeovariables_y4.dta=, =lat_mod= / =lon_mod=, 5 of 3,178; no lone
+zero, 3 NA).  They are the "5 of 3,175 2019 coordinates [that] lie outside
+Malawi's bounding box" in the GH #1260 notes below.  They never reached the
+served frame: after the GH #1260 stayer-fix hook, 0 panel rows are (0, 0).  No
+other Malawi geovariables file holds a (0, 0) pair or a lone zero (2010-11 XS
+and Panel, 2013-14, 2016-17 XS and Panel; 2004-05 and 2024-25 ship none).
+
+*The rule is general, and it lives in the framework (ruling @ligon,
+2026-12-10).*  An exact (0, 0) pair means missing in every country.  Both
+coordinates are served NA at read time by =lsms_library/coordinates.py=, called
+from =Country._finalize_result=.  A lone zero is kept.  The rule edits no Malawi
+file, so no Malawi hash moves (0 of 559 =_table_cache_hash=, 0 of 2,345
+=Wave._input_hash= corpus-wide).
+
+*What is served* (cold, private roots, base =969605a47=):
+- =Country('Malawi').cluster_features()=: in 2019-20, 9 of 819 clusters now have
+  Latitude and Longitude NA (they were 0.0).  Every other cell is frame-equal to
+  base.
+- =attrs['coordinates_withheld']= is ={'Malawi': {'table': 'cluster_features',
+  ..., 'rows': 9, 'waves': {'2019-20': 9}}}=, and =Feature()= keeps it.
+- Not covered, by design: =Country('Malawi')['2019-20'].cluster_features()= (the
+  Wave API) and the cached =var/cluster_features.parquet= still hold the released
+  (0, 0), as they hold raw kinship labels.
+
+The cold census covered the 12 countries whose =cluster_features= carry the
+pair, plus Burkina Faso =plot_features= (the only other table that carries it).
+Malawi 2019-20 is the only instance.  In those tables no other served coordinate
+is a lone zero, and none lies outside its country's approximate bounding box
+(0.3 degree margin).
+
+* 2026-12-09 -- sampling.yml: =v= across wave boundaries (GH #1136 FIX-2, GH #1577)
+
+=_/sampling.yml= now records a =panel:= block for every boundary, so Site C (=ClusterIdentityWarning=) speaks for Malawi.
+2013-14 is =panel= / =stable=; the other four boundaries are =redefined= and warn.
+[Superseded 2026-12-11 for =v= (GH #1136, entry above): cross-section EAs are served =cs-YY-=, the boundaries from 2010-11 on are all =stable=, and only 2004-05 -> 2010-11 warns.  The table below is the pre-relabel measurement and stays as measured.]
+
+The idiosyncrasy: =ea_id= has one format in every wave (district, TA, 3 digits), but the last three digits are not one kind of number.
+In 2004-05 they are the census EA number within the TA (110 values over 564 EAs, 1998 frame).
+In 2010-11 they are a serial 1-768, each once.
+In the IHS4, IHS5 and IHS6 cross-sections they are a serial from 100, increasing in geographic order (IHS4 100-878 over 779 EAs, IHS5 100-816 over 717, IHS6 100-913 over 806 with 794 distinct).
+That structure is measured, not documented; for IHS5 the BID confirms only that the digits are not the census EA number: "the last three digits of IHS5 ea_id have been replaced with a randomly generated three digit code" (p. 34, footnote 6).
+IHPS EAs keep the IHS3 baseline =ea_id= for every household, movers included (IHPS 2016 BID pp. 28-29), so movers are invisible to a =v= comparison.
+So "EA(3)" in "Cluster (PSU)" below is an EA *number* only in 2004-05.
+
+Measured through =sample()= and =cluster_features()= on a cold private build of =2925e0d50= (linked = same walked =i= in both waves):
+
+| boundary           | linked households keeping =v= | shared ids | shared ids with no linked household  |
+|--------------------+-------------------------------+------------+--------------------------------------|
+| 2004-05 -> 2010-11 | 0 linked                      |          3 | 3 (2004-05 serves no coordinates)    |
+| 2010-11 -> 2013-14 | 3,104 of 3,104                |        204 | 0                                    |
+| 2013-14 -> 2016-17 | 1,908 of 1,908                |        103 | 1 (10404186, 17.5 km)                |
+| 2016-17 -> 2019-20 | 2,371 of 2,372                |        141 | 39 IHS4 vs IHS5, 10101100-10401174   |
+| 2019-20 -> 2024-25 | 1,338 of 1,338                |        102 | 51 IHS5 vs IHS6, the same range      |
+
+Every linked IHPS EA serves identical coordinates on both sides (0 km); 2024-25 serves no coordinates.
+The 39 IHS4/IHS5 ids: of the 37 with coordinates on both sides, 16 of 32 rural pairs are more than 10 km apart and 2 more than 20 km; 1 of 5 urban pairs is more than 4 km apart.
+The one 2016-17 -> 2019-20 panel household that changes =v= is =312011040112= (IHPS EA 31201104 -> 31441389), against the baseline-EA rule.  [2026-12-12, superseded by the ruling "Fix v and stratum" (top entry): its released 2019-20 =ea_id= is an error, and =sample()= now serves its draw EA, 31201104, so no linked household changes =v= there (2,372 of 2,372).]
+
+*This qualifies the reading below that IHS4 "draws 5 more IHS3 EAs again" and IHS5 "draws 2"* ("Sampling universe, exclusions and sub-samples", GH #1260 entry).
+Those shared ids end in serials of two different sample lists, so a shared id is a coincidence within one TA, not evidence of a re-draw.
+Their distances (IHS3 vs IHS4 3.2-29.9 km, 4 of 6 more than 10 km) exceed what two displacements of one rural point usually give.
+That answers the entry's own "/Not investigated/: 29.9 km".
+The entry and =test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fix= are left as they are; the coordinates they pin are unchanged.
+[2026-12-11: that test is now =test_2013_14_short_term_ea_id_reused_by_ihs4_is_its_own_cluster=; the IHS4 id is served =cs-17-=.]
+Not verified: whether EA =30305580=, in both halves of 2016-17 with fixes 4.1 km apart, is one EA or an IHPS EA and an IHS4 serial that coincide.
+[2026-12-11: two EAs whose ids coincide (entry above); now served as two clusters.]
+
+Found, not fixed: 9 IHS5 cross-section EAs (144 rows of =householdgeovariables_ihs5.dta=) record =ea_lat_mod= and =ea_lon_mod= as 0, and =cluster_features= serves them at (0, 0).
+[GH #1943, 2026-12-10: fixed; an exact (0, 0) pair is now served as missing in every country (entry at the top of this file).]
+The IHS5 BID (p. 35) says coordinates are suppressed in some remote locations; it does not say that 0 is the code.
+
+=served_strata= is not recorded for any wave.
+[Superseded 2026-12-11 (GH #1577, entry above): 2013-14 now serves the IHPS =stratum= and is recorded =native-label=; 2024-25's retained IHPS households get the Panel cover's =strata=.]
+2010-11 onward serve the recorded district, which =sampling.py= leaves unrecorded until that case is ruled on.
+2004-05 serves its own =strata= through the =district= table, which renames 3 of its 30 labels (="Blantyre, non-city"= -> =Blantyre=, likewise Lilongwe and Zomba), so it is not declared bare.
+The design strata differ by component: IHS2, IHS3 and IHS4 use the 4 cities plus rural districts (DDI 2307, 1003, 2936); IHPS uses region x urban/rural (the 2013-14 cover's unserved =stratum=; IHPS 2024 BID Table 3.1); IHS6 uses 32 districts (IHPS 2024 BID p. 14).
+
+* 2026-12-07 -- 2024-25 rainy plot inputs (GH #1275 and #1174)
+
+The D, G and H producer keeps the whole IHS6 interview for the shared refresh households and retains distinct IHPS interviews by their current =y5_hhid=.
+The G and H coordinates preserve original within-file positions, not positions after the owner filter.
+Dry-season inputs are not wired.
+
+Both held v01 H files use H07a/b and H10 for the own purchase and H37/H38 for free seed.
+Neither carries the historical Panel H16/H26 purchase or H34-H36 third-source fields.
+H07_1a/b identify payers and H09/H40 are transport, not acquisition value or quantity.
+H can attach to one known G observation of its own native crop and half and also stays in its own Farm-level components, without arbitrary text fields.
+The code 48/49 Other slots and code 50 =Cowpea (Khobwe)= use the existing modern crop names, not text interpretation.
+
+D keeps the enumerator D39d/j total kilograms, never a filled-in total from native b/c or h/i.
+D38 gives the use answer without filtering the type slots, as in the older producer.
+The source records D39f as a separate second application question, so any disagreement with a recorded second slot is a review point, not a new filter.
+Organic and the two agrochemical slots keep the existing gates and native units.
+
+The modern =seed-line-no-payload= replay uses the same owned prefinal assembly as the wave writer.
+It discloses G lines missing all admitted output payload, not every blank planted amount, and does not count omitted IHPS copies.
+A recorded zero, False or attached H answer is payload even without a planted amount.
+Unserved seed observations are not assertions that no seed was used or that the raw line contains no other survey answer.
+Generated controls only are reported in =.coder/ledger/1275-malawi-plot-inputs.md=, with no modern native deletion count.
+
 * 2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)
 
 The 815 IHPS refreshment interviews are the same as their IHS6 cross-sectional counterparts, not 815 new interviews.
@@ -76,6 +348,80 @@ alias to the later Module D route. No mapping changes here. =MSEWULA= is not
 treated as a spelling variant, =NKHOBWE= is not resolved by =Khobwe=, the six
 conflicting Module G codes stay as released, and =MPHODZA= in Module I needs
 its own sale evidence.
+/2026-12-02:/ that decision is made and implemented; see the next entry.
+
+* 2026-12-02 -- 2010-11 own-text NSEULA on code 48 is cowpea (GH #1228)
+
+Ruling (@ligon, 2026-12-01): reopen "local names stay unmapped" for one case only,
+2010-11 Full_Sample Module G text exactly =NSEULA= on crop code 48, on the evidence
+of the previous entry (Guide to Agricultural Production, printed p.151).  Run the
+same-release cross-tab first; relabel only if row keys, quantities and sale
+attachment are clean.  No global alias, no =MSEWULA= / =NKHOBWE=, no other codes or
+modules.
+
+*The cross-tab* (held =Full_Sample/Agriculture/ag_mod_g.dta= and =ag_mod_i.dta=,
+read through =get_dataframe=, 2026-12-02):
+- =ag_g0d_os= has 476 valid answers, before and after the repeat-record policy: the
+  public card's count.  Exactly =NSEULA= 79, also the card's: 77 on code 48, one on
+  42 (nkhwani) and one on 46 (pea).  That accounts for the historical 77 against the
+  public 79.  The normaliser adds no spelling, and none of the 79 is a repeat
+  record.  =MSEWULA= 8, all on code 48.  No other text resembles either.
+- Code 48 has 328 lines: =COWPEAS= 157, =NSEULA= 77, =NKHUNGUDZU= 31, =CUCUMBER= 10,
+  =MSEWULA= 8, =CHITOWE= 6, =MANKHAMBA= 5, a tail of 32 more, and 2 blank.
+- *Row keys.*  The 77 lines sit on 77 distinct household-plots in 71 households.
+  None shares its plot with another code-48 line.  So no served key
+  =(t, i, plot_id, crop, u, condition, production_obs)= is shared with a =COWPEAS= line,
+  which the relabel would sum into, or with another =Other= line, which it would
+  split from.  None is on =unknown_plot=.
+- *Quantities.*  All 77 report a harvest (642.5 native units in all) and a seed
+  amount.  Units: Kilogramme 39, 50 kg Bag 14, Basket (Dengu) 8, Pail (Large) 5,
+  Other (Specify) 2, blank 9.  States: shelled 62, unshelled 5, not applicable 1,
+  unknown 9.
+- *Sales.*  70 of the 71 households have no code-48 line but =NSEULA=.  One also has
+  an =NKHUNGUDZU= line.  The 71 households have 71 Module I code-48 lines, whose own
+  =ag_i0b_os= says =NSEULA= 69, =COWPEAS= 1 and =NKHUNGUZU= 1.  Three were sold, for
+  69,400 MWK, and all three are named =NSEULA= in Module I, in =NSEULA=-only households.
+
+*The change.*  =malawi._OWN_G_CROP_TEXT_RECODE= admits =NSEULA= for the text column
+=ag_g0d_os= only, inside the registered rule =derive_cowpea_from_crop_text=, under the
+same two keys.  Only the 2010-11 scripts and =_CROP_SALE_SOURCES['2010-11']= name that
+column.  The Module D route of 2016-17 / 2019-20 reads =_CROP_TEXT_RECODE= alone, so
+it cannot reach the name.  The code stays 48, as for the 157.
+
+*Measured*: a 2010-11 wave build before (development =3364ad412=) and after, on held
+sources in a private root.  Both builds replicate =Malawi/2010-11/_/crop_production.py=,
+plus the Module G seed block of =plot_inputs=.
+- =crop_production=: 34,981 rows either way, and every column but =crop= and
+  =Derivation= is equal.  Exactly 77 plot rows move from =Other= to
+  =Cowpea (Khobwe)= and gain =Malawi::crop_production::cowpea-from-crop-text=.  No
+  Farm-level row moves.  The sums of =Quantity=, =Quantity_sold= and =Value_sold= are
+  unchanged.  In 2010-11, =Cowpea (Khobwe)= rows go 160 -> 237 (3 of them Farm-level)
+  and =Other= rows 210 -> 133.  =attrs['crop_text_recovered']= goes 157 -> 234, and
+  the code-48 lines left =Other= go 171 -> 94 (92 with a text not on the list, 2 blank).
+- *Sale attachment.*  All 29,055 sale decisions keep their outcome, rung and basis.
+  Every sale tally is equal: suppressed, basis mismatch, every ladder rung, the
+  price-reference cells, and Farm-level.  Three relabelled rows carry a sale (69,400
+  MWK), each an exact match whose own Module I text says =NSEULA=.  The household
+  with mixed lines keeps =Other= on its sale lines.  Module I's text is still not
+  read for routing.
+- =derivation_inputs=: 234 lines (157 =COWPEAS=, 77 =NSEULA=), unique on
+  =(i, crop, plot_id)=.  All 234 keyed plot rows join their own line, and the 3 keyed
+  Farm-level rows join their households.  The raw sale lines behind the sale-basis
+  keys (=_crop_pieces=) relabel 69 Module I code-48 lines, all in =NSEULA=-only
+  households (=NSEULA= 68, =COWPEAS= 1).
+- =plot_inputs= (Module G seed rows; Modules D and H not read): 77 seed rows move in
+  =crop= and =Derivation= only, all with a planted amount.  Module H attaches by
+  native code (=_attach_to_single_seed_observation=), so no purchase or gift can move.
+
+*Not measured here*: the Country-level consumers that key on =crop= (=harvest_kg=,
+=crop_diversity=).  A Country build reaches waves outside this data grant.  By the
+157 precedent (entry "DONE 2010-11" below), expect 2010-11 =Other= kilograms to
+move to =Cowpea (Khobwe)= with unchanged wave totals.  Expect =crop_diversity='s
+count basis to change only where a household now grows two named crops.
+
+*Left as they are*: the =NSEULA= lines on codes 42 and 46 keep their codes' labels,
+like the six =COWPEAS= lines on coded crops.  The 8 =MSEWULA= lines stay =Other=, as do
+the 2016-17 XS =COWPEAS(NSEULA)= in Module D and any =NSEULA= in a Module D text.
 
 * 2026-11-13 -- GH #1228 later waves: the season, the Module D join, and the registered relabel
 
@@ -238,6 +584,17 @@ lines carry it (the =_farm_level_sales= rule GH #1457 already applied for 2010-1
 - =_assert_label_is_text_only= refuses to stamp if a =harmonize_crop= code ever maps to
   =Cowpea (Khobwe)=, because the stamp reads the label as "set from a text".
 
+*2026-11-26 native-code retention (GH #1724).*
+The IHS5 cross-section Module G release lists 66 entries under numeric code 49,
+with no category label for the G code in the NSO dictionary.
+Keep those seasonal rows as literal =49=, as the seed table already does.
+The raw code is not a crop's identity, is not a new country-wide map and is
+not merged with code 48.
+Their native quantities, units, and states are retained.
+The display fallback runs after the existing sale decisions, so it neither
+changes sale price-reference cells nor relocates sale amounts.
+The Panel and earlier waves keep their existing mapping and filters.
+
 *2026-11-26 update (GH #1724).* Crop-text provenance stays distinct from the displayed crop.
 
 The #1228 key follows the existing text-match witness, not any crop that
@@ -323,8 +680,11 @@ entry named five helpers, which was wrong.
 - the one =COWPEAS(NSEULA)=, and the one =COWPEAS= on a D row without a code-48 slot;
 - 2013-14, which holds no text.
 
-*2024-25 (IHS6 / IHPS 2024), measured and NOT relabelled* (outside the ruling;
-=crop_production= is not wired for this wave).
+*2024-25 (IHS6 / IHPS 2024), measured and NOT relabelled* (outside the ruling).
+At this checkpoint =crop_production= was not yet wired. The later
+[[*2026-11-26 -- 2024-25 crop_production covers rainy harvest and sales (GH #1724 / #1275)][rainy harvest and sales producer]]
+preserves the native crop codes and does not extend the text rule or cover
+dry-season or tree crops.
 - *Idiosyncrasy: IHS6 has a cowpea code.*  Module G lists =48 OTHER (SPECIFY) 1=, =49 OTHER
   (SPECIFY) 2= and =50 COW PEAS (KHOBWE)= (1,223 XS / 273 Panel G rows on 50).  D's two
   texts pair with 48 and 49 (160 / 9 plots carry both).
@@ -333,9 +693,61 @@ entry named five helpers, which was wrong.
 - The season measures hold as for the earlier waves (one season 8,836 of 9,570 and 1,848
   of 2,054; D and G the same day 9,257 of 9,627 and 1,958 of 2,068).  2024-25 also
   exports =hh_x02= and Module E's own =ag_e00= (red team).
-- If code 50 is mapped to =Cowpea (Khobwe)= in the country-level =harmonize_crop=,
-  =_assert_label_is_text_only= stops every =crop_production= and =plot_inputs= build.
-  The stamp would then have to read the code, not the label.
+- At this checkpoint, mapping code 50 to =Cowpea (Khobwe)= in the country-level
+  =harmonize_crop= would have stopped =crop_production= and =plot_inputs= under
+  the old =_assert_label_is_text_only= guard. The provenance update above
+  removed that guard. The text key now records an actual text match, not a
+  shared crop label.
+
+* 2026-11-26 -- 2024-25 crop_production covers rainy harvest and sales (GH #1724 / #1275)
+
+The 2024-25 producer reports the rainy-season G13 actual harvest and Module I
+household-crop sales only. It keeps IHS6 in full for the 815 refresh interviews
+shared with IHPS and includes distinct retained IHPS interviews. The cover
+bridge uses the retained panel's current =y5_hhid=, not its baseline =case_id=.
+Dry-season and tree harvests and sales are not covered.
+
+Module G contributes 36,405 plot-crop records, including 3,917 zero and 17 blank
+G13 quantities. Twenty-five positive G13 quantities have not completed harvest
+in G07. They are harvest to date, not expected harvest (G08) or a basis for
+inferring a season. Preserving the zero and blank records does not make them
+positive harvests.
+
+All 8,786 positive Module I records use =Farm-level= because I records a crop
+sale but not its plot. Nothing is allocated, even if there is only one G plot.
+=Unit_sold= and =Condition_sold= retain I's own codes in the served vocabulary.
+No historical sale-ladder refusal or crop-text derivation applies to these
+rows. G and I retain separate native codes 48 / 49 for the two Other slots and
+code 50 directly names =Cowpea (Khobwe)=. Neither D text nor the legacy
+unit-text recodes are used. No conversion, sampling-weight, or historical
+crop decisions follow from this coverage.
+
+* 2026-12-06 -- 2024-25 perennial harvest and sales (GH #1724)
+
+The 2026-12-02 ruling adds Modules P and Q without changing rainy G and I or adding dry-season coverage.
+P and Q follow the same IHS6-first interview ownership as G and I.
+P names its crop =ag_p0c= in the IHS6 cross-section and =crop_code= in IHPS, while both Q sources use =crop_code=.
+Published marginal missing counts do not identify which answers fall on the same row.
+A coded P harvest without a usable plot keeps =unknown_plot=, while an amount without a crop code fails rather than acquiring a guessed crop.
+
+The held v01 P sources repeat 177 household-plot-crop keys (164 cross-sectional and 13 panel) with no identical full rows.
+Nineteen groups differ in recovered unit, and =ag_p0_crops= is not unique within the repeated keys in either half.
+The native review found 237 excess lines at the canonical grain and four positive Q records with one P plot and several P lines in the sale's recovered unit.
+These counts come from the independent aggregate review of =8a274b4f0947=, which stopped at the previous P uniqueness guard before writing.
+As in older waves, every admitted P line contributes to one row per full canonical key, including plot, =reported:P:<original code>=, recovered unit and condition.
+The quantities of same-key lines are summed, with an all-blank group left blank and a recorded zero retained, and dates keep the first nonmissing response.
+Neither the native crop key nor the whole row is used to deduplicate the reported lines.
+
+P harvest has no reported shelled/unshelled state for the ladder, and its Fresh/Dry answer is not one.
+After P lines are consolidated, each compatible same-unit Q sale attaches once through =sale-basis-unknown-wildcard= on the single known P plot, using Q's own state.
+A blank sale quantity or value stays blank under this attachment, while an explicit zero stays zero.
+The rule does not add the separate different-unit fallback to modern Q, and a Q sale that cannot attach stays on its own Farm-level row.
+P and Q recover only the existing exact code-13 unit-text matches from their own =ag_p09b_oth= and =ag_q02b_oth= respectively.
+Both the unit and its specify-text column must be present in each P and Q source, even when their cells are blank.
+On admitted P and Q observations, a reported code outside the unit map fails before matching and is not treated as a blank answer.
+Two genuinely blank unit cells retain the older wildcard behavior.
+Do not infer crop identity from specify text, infer a season, or use later IHPS release metadata as proof of the held v01 source contents.
+See =.coder/ledger/1724-malawi-2024-perennial-reconstruction.md= for the held sources and verification scope.
 
 * 2026-11-13 -- plot_inputs: the six all-null native Module H columns dropped (GH #1712)
 
@@ -461,21 +873,24 @@ which move from =u='kg'= to the bucket label; nothing else changes.  The wave's
 =food_quantities(units='kgs')= falls from 713,917 to 706,492 kg (-1.04%), and
 earlier waves move by -0.001% to -0.010% through the pooled kg ladder.
 
-*=check_panel_consistency('Malawi')= now FAILS one check.*
-=panel_ids_targets_exist= reports "1948/7634 current-wave targets MISSING
-(26%)": the 1,948 2024-25 panel links have no =household_roster= row, because
-=household_roster= is not wired for 2024-25.  The households exist in =sample=.
-=attrition_monotonic= also warns "(2019-20,2024-25): zero overlap" for the same
-reason.  The report is now 5 pass, 2 warn, 1 fail (development: 7 pass, 1
-warn).  Nothing gates on it; wiring the 2024-25 roster clears both.
+*Historical =check_panel_consistency('Malawi')= result before the 2024-25 roster landed.*
+The food/sample-only release reported 1,948 of 7,634 current-wave panel targets missing from =household_roster= even though the households appeared in =sample=.
+The same release reported zero roster overlap from 2019-20 to 2024-25 (five passes, two warnings and one failure overall).
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] recovered all 1,948 targets and cleared that attrition warning, as recorded for [[https://github.com/ligon/LSMS_Library/pull/1875][PR #1875]].
+The longstanding updated-ID coverage warning is separate and was not cleared.
 
-*Panel-ID guard scope (red team F3).*  =Panel IDs: guard_minted_from= in
-=data_scheme.yml= is read only by =_/panel_ids.py=, which writes the committed
-JSON that both backends serve.  =country.py= is development's, so the guard moves
-no other country's cache hash.  Residual: the Country DataFrame fallback ignores
-=guard_minted_from=, reachable only if the committed JSON is absent.  It would
-then rebuild 2024-25 with plain =update_id= and re-mint the 25 ids the guard
-avoids; =tests/test_malawi_panel_id_guard.py= pins that behaviour.
+*Panel-ID guard scope (red team F3).*  =Panel IDs: guard_minted_from= in =data_scheme.yml= is read only by =_/panel_ids.py=, the offline writer of the committed crosswalk.
+Both runtime backends ordinarily serve the complete committed pair, rather than running that publisher.
+The Country DataFrame fallback uses plain =update_id= instead, as pinned in =tests/test_malawi_panel_id_guard.py=.
+The earlier F3 review reported 25 prevented reissues when assessing the guarded writer, not a count rerun for this note.
+
+*2026-12-08 qualification (#1275).*  On generated covers with the exact hosted code, no resolved =panel_ids= can reach that legacy fallback even when =updated_ids= is still present.
+A later split then reused an earlier ID in the public Sample fixture.
+The opposite partial state, a valid primary with the companion missing, fails instead of rebuilding.
+A selected syntactically corrupt JSON raises =JSONDecodeError=, but a companion not selected by the DataFrame branch is not read.
+Each role first checks its managed JSON before the in-package file, so a custom managed pair can also bypass the committed guard without using the fallback.
+Both files are tracked and no managed JSON override was present in the checked data root.
+This is generated behavior, not an observed native reissue or a new rule for incomplete packages.
 
 *Make.*  The 2024-25 =food_acquired= wave parquet now depends on
 =2024-25/_/food_borrowing.py= and =borrow_dictionaries.json= as well as its
@@ -532,6 +947,14 @@ sample households and 331,677 food rows, 169,995 of them with borrowed kilograms
 No shared rewarm is claimed here.
 
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
+
+* 2026-11-27 -- IHS2 roster bare Other leaves kinship missing (GH #1102)
+
+The cross-sectional 2004-05 IHS2 is not the later IHS3/IHPS panel baseline.
+Its =b04= releases code 16 as =Other=, distinct from =Other relative= (12)
+and the explicit =Other non-relative= (15). By the 2026-11-27 ruling, the
+roster preserves =Other= and leaves =Generation=, =Distance=, and =Affinity=
+missing at read time, for this wave only. The named responses are unchanged.
 
 * 2026-11-07 -- Nonseed deletion provenance (GH #1174)
 
@@ -1354,6 +1777,7 @@ The ruling is the smallest step.  Of 2010-11's 328 code-48 G lines, 157 say exac
 =COWPEAS= in =ag_g0d_os= (=malawi._CROP_TEXT_RECODE=; no other spelling occurs on
 code 48 in that wave), and they are served =crop = 'Cowpea (Khobwe)'=.
 The other 171 lines in the 2010-11 code-48 cohort stayed =Other= under this ruling, including 77 =NSEULA= and 8 =MSEWULA=.
+/2026-12-02:/ the 77 =NSEULA= now take the label too (ruling 2026-12-01; entry of that date at the top), so 94 stay =Other=.
 See the 2026-11-27 note for =NSEULA= species evidence and the 2026-11-13 note for the later-wave ruling.
 
 *No crop code is reserved.*  The instrument has none, and the #1228 diagnostic says
@@ -1455,7 +1879,8 @@ sales from plot-crop harvests.  2010 I has its own =ag_i0b_os= "Crop Code
 condition; the existing sale reducer is unchanged.
 
 Food labels attest =khobwe= as cowpea, not an independent equivalence for
-=NKHOBWE=.  NKHOBWE, NSEULA and MSEWULA remain unassigned.  No synthetic crop
+=NKHOBWE=.  NKHOBWE, NSEULA and MSEWULA remain unassigned (/2026-12-02:/ except 2010-11 own-text
+NSEULA on code 48, top of file).  No synthetic crop
 code is reserved: absence from a label dictionary is not absence from raw
 codes or factor keys.  D identity/reference period, I routing, local names
 and namespace choices remain human-review questions on #1228.
@@ -2596,20 +3021,20 @@ read the per-wave =panel_ids:= blocks in =data_info.yml= (2013-14, 2016-17,
 2019-20) at run time and kept the result only as a cache parquet.
 =panel_ids.py= reads those SAME blocks -- it restates no file or column name
 -- and writes the two JSON files.  Regenerate with =make panel-ids= and review
-the diff.  The blocks stay: they are the one place the wiring is written, and
-=LSMS_BUILD_BACKEND=make= still derives the dicts from them directly.
-/Qualified 2026-11-12 (PR #1604 review): measured at the Country level, both
-the default and the make backend serve the committed JSON; the blocks are read
-directly by the wave-level =Country[w].panel_ids()= and by the no-JSON
-DataFrame fallback, which ignores =guard_minted_from=./
+the diff.
+The blocks stay as the Wave-level wiring read by =Country[w].panel_ids()= and by the legacy Country DataFrame fallback.
+/Qualified 2026-11-12 (PR #1604 review) and 2026-12-08 (GH #1275)./
+At Country level both backends use the same JSON precedence, usually serving the committed pair.
+The fallback requires no resolved primary =panel_ids=, not absence of both JSON files, and does not apply =guard_minted_from=.
 
 Verified against development =9a0ed5f3c= on cold builds: =panel_ids= (5,686
 entries) and =updated_ids= (4,000 / 2,508 / 3,178 for 2013-14 / 2016-17 /
 2019-20) equal entry for entry; =sample()= and =household_roster()= equal
 under =assert_frame_equal= in all five waves; =check_panel_consistency= 7
-pass, 1 warn, 0 fail before and after.  /Since 2026-11-12 (PR #1604) it is 5
-pass, 2 warn, 1 fail: the 1,948 2024-25 links have no =household_roster= row,
-because that table is not wired for 2024-25 (entry at the top of this file)./  One representation change:
+pass, 1 warn, 0 fail before and after.
+The food/sample-only 2024-25 addition subsequently reported five passes, two warnings and one failure because it did not yet include the modern roster.
+The [[*2026-11-25 -- 2024-25 household roster (GH #1275, roster slice)][later roster check]] cleared the missing-target failure and the associated 2019-20 to 2024-25 zero-overlap warning.
+One representation change follows.
 =Country('Malawi').panel_ids= is now a plain dict of ="t,i" -> "t0,i0"=
 strings, as for the other nine countries; design B returned a
 =RecursiveDict= keyed by tuples.
@@ -2995,6 +3420,7 @@ The name =sample().strata= does not by itself identify the survey's design strat
 In 2004-05 the library reads the IHS2 cover's =strata= (30 occupied labels), not its =dist= (26 codes).
 In 2010-11 it reads =hh_a01= (31 occupied labels).
 In 2013-14 it reads =district= rather than the panel cover's separate six-class =stratum= (region x rural).
+[Superseded 2026-12-11 (GH #1577): 2013-14 reads =stratum=, bare, and 2024-25's retained IHPS households read the Panel cover's =strata=; see the entry at the top.]
 Every one of the 31 served district labels in that wave spans more than one recorded =stratum= value.
 The mixed waves from 2016-17 onward read each component cover's own =district=.
 
@@ -3013,6 +3439,10 @@ Every wave's =v= is the same object in the same format: the *fully qualified
 8-digit Malawi enumeration-area code*, =region(1) + district(2) + TA(2) +
 EA(3)= -- e.g. =10101016= is EA 016 of TA 01 of district 01 (Chitipa) of
 region 1 (North).
+[2026-12-11, GH #1136: on the IHS4, IHS5 and IHS6 cross-section halves =v= is
+=cs-17-= / =cs-19-= / =cs-24-= followed by that code, as =i= is; see the entry
+at the top.  The format is common, the meaning of the last three digits is not
+(2026-12-09 entry).]
 
 *** GH #323: 2004-05's cluster key was not a cluster key
 
@@ -3101,6 +3531,9 @@ EA =30305580= is sampled in *both* the Cross_Sectional and the Panel halves.
 That is a genuine shared EA (same district), not a code collision -- the two
 halves spelled its region =Southern= and =South=, which used to read as a
 disagreement.  The =region= table is now applied at extraction, so it does not.
+[Superseded 2026-12-11 (GH #1136): it is a code collision.  The two halves'
+=30305580= are two EAs whose ids coincide (entry at the top), and since the
+relabel they are served as =30305580= (IHPS) and =cs-17-30305580= (IHS4).]
 
 **** 2019-20 (IHS5 + IHPS5)
 All 250 cells are in the panel half.  Unlike 2016-17, IHPS-2019 records
@@ -3202,6 +3635,9 @@ so the =i= merge stays exact (wave frames 14,955 and 14,612 rows, unchanged)
 and =merge_how= stays =outer=, which keeps the orphan signal for free.  5
 (2016) and 3 (2019) panel households have a null coordinate; 5 of 3,175 2019
 coordinates lie outside Malawi's bounding box.
+/Since GH #1943 (2026-12-10):/ those 5 are exact (0, 0) pairs in
+=householdgeovariables_y4.dta=.  The stayer-fix hook already kept them out of
+the served frame, and the framework now serves any (0, 0) pair as NA.
 
 *The panel coordinates are NOT EA-constant, and that is the survey, not a
 key.*  Unlike the IHS files (one displaced fix per EA), IHPS gives each
@@ -3273,7 +3709,11 @@ NaN.
 
 *EA =30305580=* is sampled in both halves of 2016-17.  Its 16 IHS4
 households share one fix; its 20 IHPS stayers share another, *4.1 km away*
-(IHS4 and IHPS displace independently).  The cluster serves the *IHPS*
+(IHS4 and IHPS displace independently).  [Superseded 2026-12-11 (GH #1136):
+not one EA displaced twice but two EAs whose ids coincide (entry at the top).
+The 16 IHS4 households are now their own cluster, =cs-17-30305580=, serving
+IHS4's fix; =30305580= serves the stayers' fix as below.  Site 2 in 2016-17
+goes 2,563 / 111 -> 2,547 / 111.]  The cluster serves the *IHPS*
 stayers' fix: it is the EA's coordinate in 2010-11, 2013-14 and 2019-20, so
 keeping IHS4's would make this the only one of 102 panel EAs whose
 coordinate jumps in 2016-17.  Its =Region= / =District= / =Rural= are
@@ -3371,6 +3811,11 @@ Development (=8a8278a2a=) -> this change, cold:
   fix, *17.5 km* away.  (The shared EA of 2016-17 is the panel-side case of
   the same fact, 4.1 km.)  Pinned by count, not id, in
   =test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fix=.
+  [Superseded 2026-12-11 (GH #1136): "drawn again" is a coincidence of
+  serials, not a re-draw (2026-12-09 entry), and the shared EA of 2016-17 is
+  two EAs (entry at the top).  IHS4's ids are served =cs-17-= now, so none of
+  them is the =v= of an IHS3 or IHPS EA; the pin is
+  =test_2013_14_short_term_ea_id_reused_by_ihs4_is_its_own_cluster=.]
   Beyond IHPS, IHS4 draws 5 more IHS3 EAs again (served 3.2-29.9 km from
   their 2010-11 coordinate, median 15.7) and IHS5 draws 2 (8.2 / 12.2 km);
   the 102 long-term panel EAs move 0 km in both.  So a cross-wave join on
@@ -3418,6 +3863,9 @@ Development (=8a8278a2a=) -> this change, cold:
 - *9 IHS5 cross-sectional clusters already served coordinates outside
   Malawi's bounding box* (144 households, north of -9 and west of 32), before
   and after this change.
+  /Since GH #1943 (2026-12-10):/ all 144 are exact (0, 0) pairs (9 EAs x 16
+  households), and those 9 clusters are now served with Latitude and Longitude
+  NA.  See the 2026-12-10 entry at the top.
 - /Resolved by GH #1278:/ 2019-20's =function: cs_i= was not a recognised key,
   so the IHS5 cross-sectional =i= was the bare 12-digit =case_id=.  =df_main=
   and =df_geo= spelled it identically, so the join was exact, and panel ids
@@ -3959,6 +4407,8 @@ EA =30305580= is sampled in *both* the Cross_Sectional and the Panel halves of
 this wave -- a genuine shared EA, not a code collision.  See *GH #323: 2016-17
 (IHS4 + IHPS4)* above for the measurement.  Relevant here because it means the
 two universes are not merely adjacent in this wave, they touch.
+[Superseded 2026-12-11 (GH #1136): two EAs whose ids coincide, so the two
+universes share no EA in this wave (entry at the top of this file).]
 
 **** Where these statements live
 
@@ -5430,6 +5880,18 @@ households' observations merely because plot identity is missing. Missing-plot
 representation, other #1120/#637 scope and #1228/#1190/#1174/#1278 caveats remain
 separate; this checkpoint does not close the whole backlog.
 
+* IHS4 cross-sectional Module D declaration in plot_features and plot_labor (GH #1288)
+
+Use the wave-relative =../Data/Cross_Sectional/ag_mod_d.dta= binding for
+both drivers, as in =crop_production=, so the Wave hash and strict Country
+Make inventory see the actual DVC pointer.
+The older countries-root-relative literal let the ordinary restricted decode
+work while both build-input scanners looked for a different path.
+Use the existing =read_module_d_columns= exception for the file's unused
+Latin-1 text, retaining the exact columns and the original physical labor
+positions. The labor provenance helper resolves the same tracked source
+identity as before. No new survey values or taxonomy are inferred here.
+
 * 2016 plot_features restricted reader uses held cached bytes (GH #1287)
 
 The source-level fix from #1351 is now reused by =plot_features=: after
@@ -5767,7 +6229,13 @@ value 4), and =HeadSold= holds 1,800,000 and 750,000, so many read as kwacha
 keyed into a count.  Not all: one commercial-scale poultry row's purchase and
 sale totals both divide to exactly its own per-head value.  Livestock is not in
 =quantity_audit._SCREENED_COLUMNS=, so nothing names these; drafted as a
-framework issue.
+framework issue.  [2026-12-11, GH #1275 (MW24 review N4): stale.  Commit
+247e36939 added =livestock= to =_SCREENED_COLUMNS= (the head columns), so Site
+Q now names these rows without changing them.  Cold at =27ac106da=, rows named
+per wave (=HeadCount= / =HeadAcquired= / =HeadSold= / =HeadCount12MonthsAgo=):
+2016-17 1 / 3 / 6 / 2, 2019-20 3 / 9 / 5 / 11, and 2024-25 3 / 13 / 10 / 10,
+four cells (entry "2024-25 livestock: Module R1" below).  The values are still
+served as recorded.]
 
 Cost: =malawi.py= is in every Malawi table's hash, so one full Malawi re-warm
 (22 of 22 table hashes, 110 of 110 wave hashes; Uganda and Niger 0 of 43 and 0
@@ -5813,6 +6281,21 @@ Registration moves every Malawi =Country._table_cache_hash=, because the wave
 set is folded into the hash, and no existing wave's =Wave._input_hash=.  When
 =food_acquired= is wired for 2024-25, pooled kg factors change for every Malawi
 wave at read time (GH #1487).
+** 2026-12-08 -- rainy-plot GPS zero remains an open decision (GH #1275)
+
+The Panel's own Version 1 Basic Information Document (July 2026) records Survey Solutions field validation, daily Stata diagnostics, headquarters checks in Stata and R, and a final range and consistency review.
+Its confidentiality note concerns removal of GPS coordinates, not the validity of the acreage recorded in =ag_c04c=.
+The cross-sectional IHS6 had its own separate post-field editing.
+See the [[https://microdata.worldbank.org/catalog/8520/download/359668#page=37][IHPS Basic Information Document, chapter 7]] and [[https://microdata.worldbank.org/index.php/catalog/8507/#data_processing][IHS6 processing notes]].
+
+The [[https://docs.mysurvey.solutions/release-notes/version-5-26/#changes-to-export-of-data][stock Survey Solutions Stata convention]] does not use zero for a skipped or enabled but unanswered field.
+That does not identify the deployed C04c rules or any later edits to this variable in either owning release.
+Preserve the original numeric zero separately from missing.
+The nine recorded zeros with a positive unit-qualified farmer amount still need an explicit choice of which source supplies =Area=.
+Seek the fielded C04c enable, range, override and rounding rules and the applicable cleaning or export operation separately for IHS6 v01 =ag_mod_c.dta= and IHPS v01 =ag_mod_c_24.dta=, or an authoritative equivalent.
+This is not a decision to expose =plot_features= or change which release owns overlapping interviews.
+/Decided 2026-12-11 (ruling R24 a): see "2024-25 plot_features: Module C area by the older-wave rule" below./
+
 * 2026-11-04 -- a blank harvest plot key is =unknown_plot= (GH #1476)
 
 The note "Existing missing plots: current 41 versus historical 40" left this open; this
@@ -6010,6 +6493,7 @@ U02 separately ranks the three most severe shocks in the last twelve months and 
 The producer keeps =hh_u03d= stocks and =hh_u03e= purchases separate, and the three =hh_u04a/b/c= positions follow the existing #1562 coping rules.
 There are 30,568 answered IHS6 records in 12,183 households and 4,512 answered retained IHPS records in 1,820 households.
 One ranked retained record has no answers in the five effect or three coping fields and is omitted by the existing all-blank payload rule.
+(Since GH #1834 that record is served, with its rank and its blank answers; see [[#shocks-every-experienced][the 2026-12-01 note]].)
 Neither open-ended coping text nor sample weights enter the table.
 
 * shocks: occurrence and follow-up in IHS5 2019-20 cross-section (GH #1834)
@@ -6038,6 +6522,214 @@ Do not use =Country.shocks()= row counts for incidence or as a denominator
 for outcomes among all experienced shocks in this wave. The check did not
 reconcile native keys or exercise the full public route. This note covers
 only the IHS5 cross-section, not the panel or other waves.
+
+/Superseded for serving (2026-12-01):/ every shock answered Yes at U01 is now
+a row, with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+[2026-12-11, GH #1917: the date is served too, as =Month= / =Year=; see
+"The shock's month and year" below.]
+
+* 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
+:PROPERTIES:
+:CUSTOM_ID: shocks-every-experienced
+:END:
+
+Ruling (@ligon, 2026-12-01, issue 1834): serve the unranked experienced
+shocks too.  Module U asks U01 (was the household negatively affected) of
+each listed shock, U02 ranks up to three of those (IHS5 and IHS6: within the
+last 12 months), and only the ranked ones get U03 effects and U04 coping.
+IHS2 Module AB (2004-05) has the same design: =ab01=, =ab03= (code 9 "Not
+ranked"), then =ab04= and =ab07a-c=.  The finalizer's all-null drop deleted
+every unranked Yes row.  That drop is unchanged; the table now carries the
+answer that keeps the row:
+
+- The rule: a row is served when U01 / =ab01= is Yes, or when the release
+  carries an answer asked only of experienced shocks (a U02 rank, a U03
+  effect or a U04 coping answer) whatever U01 says.  A No or unanswered row
+  with no rank and no follow-up is not a row.  [2026-12-11, GH #1917 A3: the
+  follow-ups now include answers the table does not serve (the date, the
+  count, the "other, specify" texts); see the A3 note below.]
+- =Experienced= is the U01 / =ab01= answer as recorded.  It is False on the
+  five rows answered No yet followed up [eleven since A3, 2026-12-11; see
+  below], which base also served and which
+  stay (maintainer ruling 2026-12-01, "Keep with Experienced=False"):
+  2010-11 =205075710100= Earthquakes (unranked); 2013-14 =0775-001= FLOODS
+  (third), =1377-002= LOSS OF EMPLOYMENT (most severe), =2351-001= LOW
+  AGRICULTURAL PRICES (third) and =2745-001= END OF ASSISTANCE (unranked),
+  native =y2_hhid= keys before the panel walk.  No row with U01 unanswered
+  carries a follow-up.
+- =Rank= is U02 / =ab03= as 1-3, NA where unranked.  Effects and coping are
+  NA on unranked rows because they were not asked.  An unranked shock is not
+  necessarily a milder one: in IHS5/IHS6 U02 also excludes shocks outside the
+  last 12 months (see the 2019-20 note above).
+- One rule, =experienced_shocks= in =_/malawi_shocks.py=, exposed as the
+  country =df_edit= hook =shocks= of every wave by =_/mapping.py=; the
+  2024-25 hook calls it after its IHS6/IHPS grid checks, which still see the
+  full U01 grid, and refuses an export that carries no U01 or U02.  An
+  unknown label raises.  It is not in =malawi.py=, whose definitions
+  =tests/test_gh1190_selected_farm_carrier.py= pins against a baseline.
+- Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence month
+  and year (=hh_u01_2a/b=), which no canonical =shocks= column holds.
+  [2026-12-11, GH #1917: the month and year are now served as =Month= and
+  =Year=; the count still is not.  See "The shock's month and year" below.]
+
+Measured cold and warm in a private root, keyed against a base =44a92158d=
+build: every base row is kept with its existing columns equal (0 removed),
+and every added row is a Yes row with no effect or coping answer.
+
+| wave | served before | served now | ranked | households before | households now |
+|------+---------------+------------+--------+-------------------+----------------|
+| 2004-05 | 28,389 | 48,939 | 28,368 | 10,706 | 10,716 |
+| 2010-11 | 17,422 | 20,487 | 17,394 | 8,478 | 8,487 |
+| 2013-14 | 9,952 | 15,099 | 9,936 | 3,821 | 3,828 |
+| 2016-17 | 27,904 | 38,604 | 27,901 | 12,426 | 12,426 |
+| 2019-20 | 21,024 | 44,757 | 21,024 | 9,397 | 10,229 |
+| 2024-25 | 35,080 | 100,328 | 35,081 | 14,003 | 14,513 |
+
+In 2019-20, 832 households answered Yes to at least one shock (3,094 rows)
+and ranked none; they had no served row and now have one per shock.
+
+Recall differs by wave, so row counts are not comparable across waves: U01 /
+=ab01= covers five years in 2004-05, twelve months in 2010-11, 2013-14 and
+2016-17, and three years in 2019-20 and 2024-25 (the export labels; the IHS6
+form says five, see the 2026-11-25 note).  In 2019-20 and 2024-25 U02 ranks
+only within the last twelve months.
+
+Rows that break the routing are served as recorded.  Among Yes rows in the
+source: ranked with no follow-up answer, 2010-11 9, 2013-14 17 and 2024-25
+IHPS 1; unranked with follow-up answers, 2004-05 21, 2010-11 36, 2013-14 32
+and 2016-17 3.  2004-05, 2010-11 and 2013-14 have 46, 21 and 4 rows with no
+U01/ab01 answer and no follow-up; they are not served.
+
+Straight-lining, served as recorded, inflates any incidence computed from
+row counts:
+
+- 2019-20: 147 households answered Yes to all 23 listed shocks, earthquakes,
+  landslides and a birth included (3,381 rows), and 173 answered Yes to 20 or
+  more.  3,112 of those 3,381 rows carry no count, date or rank.
+- 2024-25: 75 served households answered Yes to all 32 (63 IHS6, 12 retained
+  IHPS; 2,400 rows), and 176 answered Yes to 20 or more.  In the source
+  exports, 1,888 of the 2,016 IHS6 rows and 526 of the 576 IHPS rows of
+  households answering Yes to all 32 carry no count, date or rank.
+- Earlier waves have no household with Yes to every shock.
+
+2004-05 keeps its existing grain defect: =sec_ab= repeats some
+(household, shock code) pairs and two codes share the label "Other".  The
+existing collapse (GH #323 report) now sees the 49,038 Yes rows and destroys
+93 disagreeing rows in 91 index tuples (before: 291 rows in 288 tuples of all
+203,044 grid rows); no base row changes.
+
+** 2026-12-11 -- Unserved follow-ups count too (GH #1917, A3)
+
+Ruling (2026-12-11, item 4): membership counts any follow-up the instrument
+asks only of experienced shocks, recorded in the source, whether the table
+serves it or not.  An "other, specify" coping answer is a follow-up; a
+write-in that names the shock (=hh_u0a_os=, =hh_u01b=, =ab02oth=) is not.
+Raw values are judged, not decoded ones, and a blank string is not an answer.
+Each wave now reads those answers raw as =_followup_<var>= myvars, which the
+rule counts and drops: the effect codes before their mapping (=ab04=,
+=hh_u03a-e=), IHS2's =ab05= (who was affected), =ab06a/b= (how long ago) and
+=ab07a-coth= (coping, specify), IHS3's =hh_u04a-c_os=, IHS5's and IHS6's
+U01 count and last month and year (=hh_u01_1=, =hh_u01_2a/b=) and IHS6's
+=hh_u04_oth=.  IHS6's =happened12MonthsAgo= is computed by the CAPI, not
+asked, so it is not evidence.
+
+Re-measured natively per wave (raw exports, private root; "follow-up" =
+any of the above, served or not):
+
+| wave | rows | Yes | No | unanswered | not-Yes with a follow-up | served before | served now |
+|------+------+-----+----+------------+--------------------------+---------------+------------|
+| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 0 (46 carry only =ab03= 9) | 48,939 | 48,939 |
+| 2010-11 | 257,691 | 20,486 | 237,184 | 21 | 7 (No) | 20,487 | 20,493 |
+| 2013-14 | 92,000 | 15,095 | 76,901 | 4 | 4 (No) | 15,099 | 15,099 |
+| 2016-17 | 286,281 | 38,604 | 247,677 | 0 | 0 | 38,604 | 38,604 |
+| 2019-20 | 262,982 | 44,757 | 218,225 | 0 | 0 | 44,757 | 44,757 |
+| 2024-25 | 500,832 | 106,057 | 394,775 | 0 | 0 | 100,328 | 100,328 |
+
+(2004-05 is served after its existing grain collapse; 2024-25 after the IHS6
+precedence over the 815 refresh copies.  No base row is removed in any wave.)
+
+- *The six added rows, 2010-11.*  Six rows answered No at U01 carry only a
+  coping "specify" text: =310031000330=, =310032260089=, =311022660297=,
+  =311104620014= and =311104620042= ("GANYU"), =314325230232= ("REPORTED TO
+  POLICE").  They are served with =Experienced= False and every other column
+  NA.  In each household the same text sits on the household's Yes rows coded
+  20 "Other (specify)", and no Yes row coded 20 lacks its text, so this is not
+  a shifted line; it reads like a specify field carried onto a No row, which
+  the release does not let us tell apart from a real answer.  So the line
+  "It is False on the five rows answered No yet followed up" above is now
+  eleven rows: 2010-11 seven, 2013-14 four.
+- *IHS2's "Not ranked" (ab03 code 9) is not counted.*  It is the rank answer
+  of all 20,634 unranked Yes rows and of the 46 rows with no =ab01= answer,
+  and of no No row.  Those 46 rows (13 households; 21 of the rows are one
+  household, =30203048422=) carry nothing else.  Counting it would serve
+  nothing (every served column would be NA, so the finalizer's all-null drop
+  deletes them), but it would put them in the grain collapse: one of their
+  keys repeats a Yes row's.  So "No row with U01 unanswered carries a
+  follow-up" and "46, 21 and 4 rows with no U01/ab01 answer and no follow-up"
+  above stand, on that reading.
+- No raw follow-up column is populated on most not-Yes rows (no CAPI default).
+
+** 2026-12-11 -- The shock's month and year (GH #1917)
+
+Ruling A2 (2026-12-10): serve the shock's date where the release records
+it.  IHS5 (2019-20) and IHS6 with the retained IHPS (2024-25) follow U01
+with the month and year the shock last happened (=hh_u01_2a=, labelled
+JANUARY-DECEMBER; =hh_u01_2b=).  They are served as =Month= (1-12) and
+=Year=, Int64, as recorded, by the same rule (=experienced_shocks=), so the
+line "Not served: U01's occurrence count (=hh_u01_1=) and last-occurrence
+month and year (=hh_u01_2a/b=), which no canonical =shocks= column holds"
+above is now true of the count only.  The raw reads still decide which rows
+are served (A3, above).
+
+- *Where there is none.*  2004-05's =ab06a= / =ab06b= record how long ago the
+  shock happened (years, months): an elapsed time, not a date, and not
+  converted.  IHS3 (2010-11), IHPS 2013-14 and IHS4 (2016-17) record no
+  date.  Those waves serve no =Year= or =Month=; nothing is derived from the
+  interview date or the recall window.
+- *The rule.*  A month is 1-12 or its English name; a year is a four-digit
+  year no later than the wave's last calendar year (2020, 2025): a date after
+  the interview is impossible, an old one only implausible, so it is kept.
+  Don't-know (the label, or year 9999) is NA.  Any other value is served NA
+  and counted in a =ShockDateWarning=; nothing is rolled or imputed.  An
+  unrecognised label raises.
+- *Measured* (cold, private root, keyed on =(t, i, Shock)= against the raw
+  export; IHS6 precedence over the 815 refresh copies as served):
+
+  | wave | served | with =Year= | with =Month= | years | dated, unranked |
+  |------+--------+-------------+--------------+-------+-----------------|
+  | 2019-20 | 44,757 | 39,213 | 39,213 | 2016-2020 | 18,189 |
+  | 2024-25 | 100,328 | 96,072 | 96,119 | 2019-2025 | 60,991 |
+
+  Every served year and month equals the raw answer (0 mismatches, 0 served
+  rows without a native key); no don't-know and no impossible value occurs,
+  so nothing is blanked.  47 2024-25 rows carry a month and no year.  The
+  rest of the Yes rows carry no date (5,544 and 4,209).  5,449 dated
+  2024-25 rows sit on the 815 IHPS refresh copies, which are not served
+  (IHS6 precedence).  No row moves: =Year= and =Month= are new columns on
+  the rows already served.  Cold against base =9eccf3c16=, every base row's
+  columns are equal, and the only added rows are A3's six; the =shocks=
+  frame from a fresh-process warm read equals the cold build's.
+- In the release the date is recorded on shocks answered Yes at U01, ranked
+  or not (18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows
+  carry one; measured in the exports, the date question was not re-read in
+  the questionnaires), so an unranked row can carry one, and it can fall
+  outside U02's twelve months.  It is the LAST occurrence: =hh_u01_1= (times
+  in the recall period) is still not served.
+- *Recall is not settled for 2024-25.*  Both exports label U01 "last 3
+  Years", but the IHS6 form asks about five (2026-11-25 note above).  The
+  served 2024-25 years run 2019-2025 (2019: 894 rows, 2020: 1,830), which
+  fits five years, not three; 2019-20's run 2016-2020.  The year rule bounds
+  only from above, so nothing is blanked for falling before either window.
+- Not compared: whether the 5,449 dated refresh-copy rows carry the same
+  date as their IHS6 twins (the 2026-11-25 ruling compared effects and
+  coping only).
+- Cache: this entry's =data_scheme.yml=, =data_info.yml= and
+  =malawi_shocks.py= edits move every Malawi hash, as A3's and #1934's do;
+  one re-warm covers all three.  The review probe of 2026-12-11 measured 26
+  of 26 Malawi =Country._table_cache_hash= values and 104 of 104 Malawi
+  =Wave._input_hash= values (counting a wave only for the tables it declares)
+  at each of the three commits, with Tanzania's 27 and 89 moving too at the
+  A3 and date commits; this entry first said 25 and 150, a different count.
 
 * 2026-11-08 -- TLU coverage is disclosed; anonymous fertilizer keys remain unresolved (GH #1485)
 
@@ -6157,6 +6849,58 @@ are unchanged. This is a dependency-discovery repair, not a change to native
 rows, identifiers, eligibility, quantities, costs, units or scientific defaults.
 No actual source/API/build parity or whole-GH1288 closure follows from the
 source-only controls; see =.coder/ledger/1288-malawi-source-literals.md=.
+
+* 2026-12-09 -- IHS3 cross-sectional plot labor branches (GH #1934)
+
+The 2010-11 IHS3 Full_Sample Module D questionnaire (catalog 1003, PDF pp. 17-19) routes =D45= Yes (=1=) to combined hired labor =D46= and codes No (=2=) for the split =D47/D48= route.
+A separate =D49= Yes (=1=) routes exchange/free labor to =D50=, whereas No (=2=) uses the split =D52/D54= fields.
+The =D50= heading and data labels say all activities, but the printed question body says non-harvest.
+The driver keeps reported exchange/free days without claiming a complete activity total.
+It uses the combined own-wave report only on its affirmative flag without a prior nonzero split-day report or a split cash wage.
+The earlier source-discovery entry did not change selection and did not test completeness of these branches.
+The =unknown_plot= observation identity and the later-wave split contracts are unchanged.
+See =.coder/ledger/1275-malawi-ihs3-labor-branch.md=.
+
+* 2026-12-07 -- 2016-17 restricted Module D declaration (GH #1288 / #1275)
+
+The 2016-17 =plot_inputs= driver declares its cross-sectional Module D path relative to the driver, so both Wave hashing and strict Country Make reach its tracked sidecar.
+The former countries-root-relative spelling still read the right resident file outside strict Make, but the private Make source collector rebased it to a nonexistent path.
+The driver now uses the same =read_module_d_columns= helper as =crop_production= with its own unchanged column list.
+The Latin-1 exception remains, and neither the =plot_features= nor the =plot_labor= reader changes.
+
+* 2026-12-09 -- IHS4 and IHS5 cross-sectional exchange/free plot days (GH #1934)
+
+The own 2016-17 and 2019-20 Cross_Sectional Module D files (catalogs 2936 and 3818) contain reported exchange/free days in =D50a/b/c=, but no alternate =D52/D54= day fields.
+The earlier driver assumed the absence of split day fields meant exchange/free labor was unavailable.
+The two XS leaves now name their own D50 fields and leave the separate Panel halves on =D52/D54=.
+The 2016-17 XS column-restricted reader still avoids the unrelated undecodable free-text field.
+The =cs-17-= and =cs-19-= household prefixes and source-qualified =unknown_plot= observations are unchanged.
+Neither release establishes hired all/split precedence without an exported D45 switch, and this change does not choose it.
+See =.coder/ledger/1934-malawi-ihs4-ihs5-d50.md=.
+
+** 2026-12-09 -- What the released labels say D50 covers (review of PR #1936)
+
+Source: the Stata variable labels of the four Module D files these leaves read, metadata only (L1 md5 =b9aaed5a29a621d346909c1db6436ff9= 2016-17 XS =ag_mod_d=, =da110f4097edb8a2e9ad9b7023bbf0fa= 2019-20 XS =ag_mod_d=, =3bc4d30f85381185eec5113f1234141a= Panel =ag_mod_d_16=, =cef1da3044b24be467610ed077c3f01d= Panel =ag_mod_d_19=).
+The IHS4 and IHS5 questionnaires were not read.
+- *XS =D50= is labelled non-harvest.*  In both XS files =ag_d50a= reads "# days men from other HHs worked on[PLOT]for any and all non-harvest activities"; =ag_d50b= and =ag_d50c= read "any & all non-harvest activities" and "any & all non-harvest activ..".  Panel =ag_d52a/b/c= carry the same three labels.
+- *=ag_d51a-c= does not make it all-activity.*  The XS =ag_d51a-c= reads "HH exchange/free labor came from to work for any/all activities", but the 2019-20 Panel =ag_d53a-c= reads "any/all activiti.." beside its non-harvest =ag_d52=, while the 2016-17 Panel =ag_d53a-c= reads "non-harvest".
+- *XS has no harvest exchange/free field.*  Neither XS file has =ag_d45=, =ag_d49= or =ag_d52= to =ag_d54=, and no other XS column label mentions free, exchange or other-household labor.  The Panel halves do: 2016-17 Panel =ag_d54a-c= reads "# days ... from other HHs worked on[PLOT]for HARVESTING, for free".  The 2019-20 Panel =ag_d54a-c= label stops at Stata's 80 characters before naming the activity ("D54a. During the [REFERENCE RAINY SEASON], how many days did men from other hous"); its =ag_d55a-c= ("... come to work on this plot harvesting?") is indirect support only.
+- *So =other= days do not cover the same activities in the two halves.*  In 2016-17 and 2019-20 they are =D50= (labelled non-harvest) for =cs-17-= / =cs-19-= households and =D52 + D54= (non-harvest plus harvest) for Panel households.  Read the questionnaires before treating XS =other= days as all-season totals or pooling them with the Panel half.  [2026-12-11: the questionnaires were read for GH #1934; see the =D50= bullet of that entry below.  Its IHS4 p. 16 wording lists no harvesting; IHS5 p. 15 adds it.]
+- This is about the IHS4 and IHS5 releases only.  The IHS3 2010-11 entry above, whose =D50= data labels say all activities, is a different release and is not contradicted here.
+
+** 2026-12-11 -- Cross-sectional hired labor: split first, =D46= fallback (GH #1934, option B)
+
+The IHS4 and IHS5 agriculture questionnaires are held locally as L1 blobs (=15107f083eac4477bd4d25fc0e33fc2b= IHS4 pp. 14-16, =86cc1f419c1320eb969d11a6d24a63e0= IHS5 pp. 13-15), so two sentences above are superseded.
+"The IHS4 and IHS5 questionnaires were not read": they were read for this entry, as extracted text, with skip targets attributed to questions by adjacency (review of PR #1936, sweep ADDENDUM-1934).
+"Neither release establishes hired all/split precedence without an exported D45 switch, and this change does not choose it": what =D46= is is established, and the precedence is now chosen by ruling.
+- *The instrument keeps IHS3's design.*  =D45= "IS THIS A CROSS-SECTIONAL HOUSEHOLD?" routes to =D46=, hired days "for any and all types of activities"; =D47= / =D48= are the non-harvest / harvest split, the only hired block the Panel halves carry.  Every released =ag_d46*= label says "non-harvest"; that is a label copy error (so is =ag_d48c=).  No =D45= is exported, but every row of a =Cross_Sectional= file is a cross-section household, so IHS3's =D45 == 1= gate holds on every row.
+- *Both blocks were recorded.*  1,900 (2016-17) and 2,100 (2019-20) rows fill both, which the printed skip after =D46= would not allow.  Where both are filled they disagree on 1,013 / 1,024 rows, in both directions, and about 30% of the exact matches with harvest days answer =D46= as non-harvest only (169 / 178 =D46 == D47= against 378 / 446 =D46 == D47 + D48=).  The instrument does not say which block wins.
+- *Ruling (2026-12-11, option B): split first, =D46= fallback*, the IHS3 =_bind_combined_labor= rule.  A row with no split report (no nonzero =D47= / =D48= day and no =D47= / =D48= wage) is served from its =D46= days and wages, which the drivers =_admit_all_activity_hired= write into the split slots before =_plot_labor_block= sees them.  A recorded zero =D46= day alone serves nothing.  The 2016-17 restricted reader now also requests =ag_d46a1-3= / =ag_d46b1-3=.
+- *Measured cold* (private roots, base =9eccf3c16=): =plot_labor= 88,088 -> 89,313 rows.  +520 hired rows in 2016-17 (wave 24,426 -> 24,946) and +705 in 2019-20 (29,776 -> 30,481), every one a known plot of a =cs-= household.  Cross-section hired goes 2,222 -> 2,742 rows and 55,793 -> 60,829 person-days (2016-17), 2,730 -> 3,435 and 82,338 -> 107,137 (2019-20).  Every base row keeps its values and dtypes.  The added rows reconcile with a native read of =ag_d46a/b=: same keys, days and wages.
+- *One cell carries most of 2019-20's gain*: case 104011740093, 15,000 =D46= days on one plot.  Cells of 1,200 to 25,000 hired days sit in both blocks, so no precedence removes them, and =plot_labor= is not screened by Site Q.
+- *=D50=, the instrument against the labels.*  The questionnaires put cross-section =D50= under "ALL ACTIVITIES": IHS4 p. 16 "for any and all activities, such as land preparation, planting, ridging, weeding and fertilizing, free of charge", IHS5 p. 15 "... weeding and fertilizing, harvesting, free of charge".  Both are routed from =D49= "IS THIS A CROSS-SECTIONAL HOUSEHOLD?".  So the bullet "XS =D50= is labelled non-harvest" above is true of the labels only, and in the instrument the served cross-section =other= days are all-activity exchange days, as the Panel's =D52 + D54= are.  One difference: IHS4's "all activities" example list names no harvesting; IHS5's does.
+- No =Derivation= key is stamped: =plot_labor= declares none, and the IHS3 rule stamps none either.
+- The two drivers' digests under =Independent Wave Leaves= in =_/data_scheme.yml= (GH #1831) are renewed with them; the D50 leaf test checks them.
 
 * 2026-11-09 -- Livestock country-cache ID stage (GH #1288)
 
@@ -6417,6 +7161,9 @@ nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
 - *"Did not do anything"* / *"DID NOT DO ANYTHING"*: alone it is the set; beside a strategy (257-530
   rows per wave) it leaves the set and keeps its position.
 - Not wired, as before: the "other, specify" text (=ab07*oth=, =hh_u04*_os=).
+  [2026-12-11, GH #1917 A3: still not served, but read raw as a follow-up
+  for row membership; #1562's filler code 99 and "Dont know" would count
+  too, and 0 not-Yes rows carry one.]
 
 * 2026-11-25 -- Interview source for the three stacked sample waves (GH #1704)
 
@@ -6450,3 +7197,246 @@ All 815 refresh dates agree with the corresponding IHS6 dates; the builder check
 One retained IHPS cover row is blank despite the catalogue's valid-character count; it stays undated.
 The existing visit melt serves 14,835 =visit=1= dates, 12,888 IHS6 and 1,947 retained IHPS.
 The sample population and older waves' recorded visit keys are unchanged.
+
+
+* 2026-12-08 -- Modern rainy harvest-end code 13 is not a calendar month (GH #1045)
+
+The held joint IHS6/IHPS agriculture questionnaire (World Bank document 359618, PDF pp. 24 and 57) defines calendar month codes 1 through 12.
+Rainy G12 distinguishes the start and end of harvest. Perennial P06 asks for the last completed production period, or the past 12 months when there is no particular period; its end month is not the rainy harvest-end response.
+The printed =13= among the nearby unit choices is not a calendar code.
+
+Both exact v01 public release dictionaries list a separate, unlabeled numeric =13= in the rainy END field, =ag_g12b=: 2,432 cases in [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1958?name=ag_g12b][IHS6 =ag_mod_g=]] and 346 in [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2044?name=ag_g12b][IHPS =ag_mod_g_24=]].
+These are release-file marginals, not counts of served or retained plots and not respondent-level proof of G07 routing.
+The matching IHS6 [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1942?name=ag_g05a][G planting month]] and [[https://microdata.worldbank.org/catalog/8507/variable/F56/V2591?name=ag_p06c][P production end month]] list only 1--12 and system missing.
+The earlier exact public 2016 and 2019 cross-sectional and 2016 panel end-month cards likewise show only 1--12 and system missing.
+The exact 2019 IHPS v06 card also separately lists 96 unlabeled =a= entries; do not equate those with numeric 13, or carry a modern code rule backwards.
+
+The [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1957?name=ag_g12a][IHS6 v01 start card]] lists 2,420 unlabeled =13= entries.
+The [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2043?name=ag_g12a][IHPS start card]] lists 342 in the v02 view. An indexed v01 snapshot of that URL shows the same count.
+Do not sum either pair of start and end margins as distinct plots.
+The [[https://microdata.worldbank.org/catalog/8507/download/359619][agriculture and fishery enumerator manual]] and the [[https://microdata.worldbank.org/catalog/8520/download/359662][IHPS copy]] match the same tracked manual digest.
+The Module G guidance moves on to H after G04; it does not supply a rule for G12.
+
+The same-file marginals rule out interpreting =13= as a synonym for recorded G07 No.
+The [[https://microdata.worldbank.org/catalog/8507/variable/F42/V1944?name=ag_g07][IHS6 completion field]] has 17 recorded No and 2,179 nonmissing answers.
+Of the 2,432 end-month =13= entries, at least 2,415 are not recorded No and at least 253 have no G07 answer.
+The public v02 [[https://microdata.worldbank.org/catalog/8520/variable/F45/V2030?name=ag_g07][IHPS completion field]] has 6,839 answered G07, only 79 No, and its end-month card also lists 346 codes of =13=.
+Within that v02 file, at least 267 of those entries must therefore have G07 Yes.
+The indexed v01 views give the same margins, but the stable card URLs do not identify the held file bytes.
+These are bounds from published margins, not a matched-record comparison, a new label for =13=, or evidence about retained-only Panel rows.
+
+The current crop producer leaves code 13 as missing rather than filling a month or dropping the crop observation.
+Two in-memory generated controls through the exact modern producer preserved that behavior with and without strict-date mode, including a recorded zero quantity and an independent perennial end month. The resulting Parquet carried no calendar report.
+Do not call code 13 a month, a proved sentinel, an unfinished harvest, or a malformed answer from these summaries alone.
+The missing evidence is the deployed G12 endpoint list/routing or an attributable release note for each cut.
+Preserve G/P meanings, harvest and sale quantities, planted-year non-use, and the existing whole-cover ownership.
+No source rows, production cache, or calendar policy changed for this note.
+
+* 2026-12-11 -- shocks: the occurrence count stays unserved, and what =Rank= NA means (GH #1917, R27)
+
+Ruled 2026-12-11 (option (b) of the coordinator's list item R27; maintainer:
+"defaults"): no =Occurrences= or =LastOccurrence= column is registered now;
+revisit when another country needs one.  So U01's occurrence count
+=hh_u01_1= (IHS5 2019-20, IHS6 and the retained IHPS 2024-25) stays
+unserved: it is read only as membership evidence (A3, above).  The ruling's
+option text names the last date =hh_u01_2a/b= as well, but that is already
+served, as =Month= and =Year= (the last occurrence; "The shock's month and
+year" above), so (b) leaves only the count unserved.
+
+The disclosure (b) asks for: in 2019-20 and 2024-25 =Rank= NA on a row
+answered Yes does not say the shock was milder.  U01 asks about the whole
+recall period (three years by both exports' labels; five on the IHS6 form),
+U02 ranks only shocks of the last twelve months, and U03/U04 follow only the
+ranked ones.  So an unranked row is either a shock of the last twelve months
+the household did not rank among its three most severe, or an older one that
+U02 could not rank, and the frame does not say which.  The two U01 answers
+that bear on it are the count, which is not served, and the last date, which
+is: 18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows carry a
+last date, and a shock last seen more than twelve months before the
+interview cannot have been ranked.  That split was not measured here.  Where
+none of count, date or rank is recorded, nothing distinguishes the two:
+3,112 of the 3,381 rows of the 147 households answering Yes to all 23
+shocks in 2019-20 carry none of them (the straight-lining above).  The
+other waves' windows were not compared here.
+
+No served value changes.
+
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Malawi').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Malawi'][wave]=, as it already did for
+the EHCVM waves of Burkina_Faso, Mali and Niger (#1891).  Values, rows and
+defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy.*  Module G (Module I in IHS2, =sec_i.dta=) asks G04
+purchases, G05 "How much did you spend?" (MK), G06 "How much came from
+own-production?" and G07 "How much came from gifts and other sources?".
+G06 and G07 are quantity + unit only, and
+=malawi.food_acquired_to_canonical= serves them with no =Expenditure=, so
+=basis='total'= sums purchases only, in every wave.  "Gifts and other
+sources" is the instrument's own wording: =s='inkind'= is not gifts alone.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind | files read                                  |
+|---------+----------+--------+---------------------------------------------|
+| 2004-05 |   49,926 | 17,977 | =sec_i.dta=                                 |
+| 2010-11 |   40,795 | 20,237 | =Full_Sample/Household/hh_mod_g1.dta=       |
+| 2013-14 |   14,183 |  8,107 | =HH_MOD_G1_13.dta= (panel only)             |
+| 2016-17 |   37,529 | 28,755 | cross-section + =Panel/hh_mod_g1_16.dta=    |
+| 2019-20 |   38,901 | 32,294 | cross-section + =Panel/hh_mod_g1_19.dta=    |
+| 2024-25 |   41,055 | 42,436 | cross-section + =Panel/hh_mod_g1_24.dta=    |
+
+The registry names both files of each two-file wave; 2024-25 is reached
+through =2024-25/_/food_borrowing.py=, which binds the same =hh_g06a= /
+=hh_g07a=.
+
+*Evidence tier per wave* (the record's =value_question=): IHS3, IHPS 2013,
+IHS5/IHPS 2019 and IHS6/IHPS 2024 -- the household questionnaire's Module G
+header row (=G02 ITEM CODE | G03 QUANTITY UNIT | G04 QUANTITY UNIT | G05 MK
+| G06 QUANTITY UNIT | G07 QUANTITY UNIT=) has one money column, on G05:
+=not_asked=.  *Two waves are =no_released_value_field=*: 2004-05, because
+no text could be extracted from the held IHS2 questionnaire PDF; and
+2016-17, because the held questionnaire is IHS4's and the IHPS 2016
+instrument behind =Panel/hh_mod_g1_16.dta= is not held (the panel file's
+labels say "How much came from own-production? QUANTITY", and its only
+money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
+weaker tier of its files.
+
+
+* 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
+
+=2024-25/_/plot_features.py= serves Module C area through the same
+=plot_features_for_wave= rule as 2010-11 to 2019-20 (ruling R24 a).  GPS
+=ag_c04c= (acres) is =Area= in hectares wherever it is recorded; the farmer
+estimate =ag_c04a= / =ag_c04b= is =AreaSelfReported= and fills =Area= only where
+GPS is blank.  IHS6 owns the 815 refreshment interviews, as in the other
+2024-25 tables.  Measured natively on the held v01 files (independent code,
+pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
+=mw24-compare-1=):
+
+| retained rows                         | 21,654 (IHS6 18,783, retained IHPS 2,871) |
+| Panel copy rows omitted               | 1,306                                     |
+| GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
+| =Area= non-null / =Area= == 0, served | 21,624 / 10                               |
+| =Area= from the estimate (GPS blank)  | 3,480: 74 hectare or m2, 5 blank unit     |
+| Country rows                          | 21,624 (30 with no area at all omitted)   |
+| unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
+| GPS above the 2,500-acre clamp        | 0                                         |
+
+- *The nine recorded GPS zeros are served as =Area= 0.*  All nine are IHS6 and
+  all have a positive farmer amount with a known unit, which stays in
+  =AreaSelfReported=.  A zero is not missing: it is never replaced by the
+  estimate.  The tenth =Area= 0 is a zero estimate with a blank unit (next item).
+- *A blank area unit is read as square metres (inherited, every wave).*  Five
+  IHS6 plots have a farmer estimate (0, 0.5, 0.5, 0.75, 1.25), a blank
+  =ag_c04b= and no GPS.  =plot_features_for_wave= converts with
+  =where(unit != k, ...)=, and a blank unit makes each condition NA, which
+  =where= treats as "replace", so the last step (square metres) wins:
+  =AreaSelfReported= and =Area= are the estimate / 10,000 ha.  The estimates
+  look like acres.  The older waves carry the same rows (blank unit, an
+  estimate, no GPS; raw rows before ownership): 2010-11 11, 2013-14 6, 2016-17
+  8, 2019-20 7.  Ruling R24 a serves the helper unchanged, so this is not fixed
+  here.  Found 2026-12-11 by the native reconciliation, which left these five
+  NA.
+- *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
+  =Area= came from a hectare or square-metre estimate.  =Area= itself is in
+  hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
+  the inherited helper behaviour of every wave, not new here.
+- *Module D is not wired for this wave.*  The ruling covers Module C area;
+  =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
+  =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
+  reports them per wave.  The held v01 Module D files carry =ag_d14=, =ag_d25a=
+  and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
+  "Residential"); =ag_d21= (soil type) is absent from both halves.
+- The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
+  blank or repeated; the driver raises if one is.  Measured 2026-12-11 (pool
+  run =mw24-cf-head-1=): 21,128 of the 21,624 served keys are =plot_inputs=
+  keys.  8,539 of its 29,667 keys have no =plot_features= row: 8,510 have an
+  =F=-prefixed garden id, the same class as 2019-20's 7,829 (all =F=, base and
+  head alike), and 29 are =R=-prefixed (2019-20: none).  496 served keys have
+  no =plot_inputs= row (2019-20: 732).
+- The 2024-25 script is enrolled in =Independent Wave Leaves=, as
+  =plot_inputs='s 2024-25 is.
+
+* 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
+
+=2024-25/_/livestock.py= serves Module R1 (=Cross_Sectional/ag_mod_r1.dta=,
+=Panel/ag_mod_r1_24.dta=) through the unchanged =_livestock_block= keep rule
+(R01 Yes, or a positive R02 / R10 / R16) and =assemble_livestock=.  IHS6 owns
+the 815 refreshment interviews; their Panel copies (7,497 R1 rows) are omitted
+in full.  Measured natively on the held v01 files (independent code, pool run
+=mw24-native-1=): 13,580 eligible (household, species) rows for 6,658
+households, no blank code, no repeated (household, code).
+
+- *Code 318 "OTHER (SPECIFY)" is served as =Other=* (ruling R22 a).  Three
+  eligible reports, all IHS6, each with a head count (10, 11, 12) and a value
+  per animal; per the ruling there is no specify text, and the driver uses no
+  text field (it reads R1 through =get_dataframe=, so the column is loaded,
+  never used).  *Older waves still drop code
+  318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
+  eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
+  2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
+  across waves on this point.
+- *The v01 species list is not the 2019-20 list.*  Both held dictionaries label
+  the same 22 codes.  302 is STEER alone (HEIFER is the new 3410), 3314 adds
+  quails, and 3411 (rabbits/hare/guinea pig), 3412 (chicks) and 3413
+  (beekeeping) are new; 310 CHICKEN-LAYER and 312 CHICKEN-BROILER are asked
+  beside the combined 3310, which no eligible row uses.  Codes whose meaning
+  is unchanged keep the shared =harmonize_species= label (=Cow=, =Goat=, =Ox=,
+  =Donkey/Horse= ...); the changed and new ones take wave-local labels =Steer=,
+  =Turkey/Guinea Fowl/Quails=, =Heifer=, =Rabbits/Hare/Guinea Pig=, =Chicks=,
+  =Beekeeping=, one label per code.  New codes 3410-3413: 1,403 rows.
+- *Layers and broilers are separate again.*  2024-25 serves 310
+  =Chicken-Layer= and 312 =Chicken-Broiler= as two species, where 2019-20 had
+  only the combined 3310 =Chicken=; a chicken series across the two waves must
+  add them (GH #1275, MW24 review).
+- *19 beekeeping rows have R01 Yes and no amount at all*; they are served with
+  =RaisedOrOwned= True and every count blank, as GH #1435 serves such rows.
+- None of the new labels has a TLU factor; =TLUCoverageWarning= reports them,
+  as it already reports most Malawi labels.
+- *Site Q names 2024-25 head counts in money magnitudes, served as recorded.*
+  3 =HeadCount=, 13 =HeadAcquired=, 10 =HeadSold= and 10
+  =HeadCount12MonthsAgo= rows exceed 100x their species' p90, among them a
+  Dove/Pigeon =HeadCount= and =HeadCount12MonthsAgo= of 99,999 (a likely
+  sentinel), 460,000 cows acquired and 800,000 chicks sold.  The stock rule
+  does not clip them, as in 2016-17 and 2019-20 (measured 2026-12-11: maxima
+  1,800,000 head sold, 150,000 head).  The GH #855 entry's "Livestock is not in
+  =quantity_audit._SCREENED_COLUMNS=, so nothing names these" predates commit
+  247e36939, which screens the livestock head columns; base =4a71be85a= already
+  warns for 2016-17 and 2019-20.
+
+* 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
+
+=2024-25/_/people_last7days.py= serves the three 7-day hours totals and the
+eligibility flag (ruling R25 a), through the unchanged IHS4/IHS5 block:
+=farm_hrs= = E07a+E07b+E07c, =SB_hrs= = E08+E09, =wage_hrs= = E11+E10 (wage +
+ganyu), each summing the answered activities only; the =*_work= flags are read
+from those hours.  IHS6 keys on =case_id= / =PID=; the retained IHPS half keys
+on =y5_hhid= / =id_code= (its =PID= is the longitudinal person id, not the
+roster key).  IHS6 owns the 815 refreshment interviews; their Panel copies
+(3,575 person lines) are omitted.  Measured natively on the held v01 files
+(independent code, pool run =mw24-native-1=): 64,386 person lines (IHS6
+55,911, retained IHPS 8,475); Module E and Module B list exactly the same
+persons in each half.
+
+- *An unknown age stays unknown.*  =working_age= is roster =hh_b05a >= 5=,
+  NA where the age is blank (two lines).  The older waves' block reads a blank
+  age as False; this wave does not.  Both blank-age lines have no hours
+  answer either, so the stock finalizer omits them at Country (64,384 rows),
+  as the ruling accepts.
+- 8,177 under-fives have every hours field blank and =working_age= False; two
+  eligible persons answered nothing.
+- *=wage_industry= is NA for this wave.*  E20b's 12-month industry code has no
+  release dictionary for either v01 file (#1275), and the older WB ranges are
+  not applied.  Site B reports the column per wave.
+- *No age column.*  An optional modern age flipped the older-wave schema from
+  eight columns cold to nine warm (#1275); none is added, so the table keeps
+  its eight columns in every wave.
+- *Hours are served as recorded, uncapped.*  =hh_e10= (ganyu) reaches 7,000
+  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  Site Q does not
+  screen this table; nothing here clips them.

@@ -14,8 +14,7 @@ fixed Tajikistan; PRs #244 (Guyana, Azerbaijan, Serbia and Montenegro)
 and #255 (Serbia/2007) handled the rest.  The framework warning here
 is the regression net so any future drift surfaces immediately.
 
-These tests bypass the live ``sample()`` build by pre-populating
-``Country._sample_v_cache`` with synthetic data, then call
+These tests supply a synthetic ``sample()`` result and call
 ``_join_v_from_sample`` directly.
 """
 import warnings
@@ -24,22 +23,20 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
+from lsms_library.country import SampleUnavailableWarning
 
 
 def _make_country() -> ll.Country:
     """Pick any country whose data_scheme declares both sample and
     household_roster.  Uganda fits and is always available in the
-    skipif matrix.  We mock _sample_v_cache so no real I/O happens.
+    skipif matrix.  We mock sample() so no real I/O happens.
     """
     return ll.Country("Uganda")
 
 
 def _set_synthetic_sample(country: ll.Country, sample_df: pd.DataFrame) -> None:
-    """Pre-populate the v cache so _join_v_from_sample uses our synthetic data."""
-    # _join_v_from_sample reads _sample_v_cache directly; populate it with
-    # a DataFrame that has v and is indexed by (i, t) -- the same shape
-    # ``sample()[['v']]`` would return.
-    country._sample_v_cache = sample_df
+    """Supply the complete synthetic Sample frame at (i, t)."""
+    country.sample = lambda: sample_df
 
 
 def _roster(rows: list[tuple]) -> pd.DataFrame:
@@ -193,11 +190,13 @@ def test_warns_only_for_fully_nan_waves_when_mixed():
 
 
 def test_no_warn_when_sample_unavailable():
-    """If sample() build failed (cache=False), the function returns df early
-    and emits no silent-skip warning -- a different failure mode (sample
-    unavailable) is logged via logger.info, not the silent-skip path."""
+    """Unavailable Sample returns df without the no-overlap warning."""
     country = _make_country()
-    country._sample_v_cache = False  # sample() failed to build
+
+    def unavailable():
+        raise FileNotFoundError("invented cover")
+
+    country.sample = unavailable
 
     roster = _roster([
         ("hh1", "2020-21"),
@@ -210,11 +209,39 @@ def test_no_warn_when_sample_unavailable():
 
     silent_skip = [w for w in wlist if "100% NaN v" in str(w.message)]
     assert not silent_skip, (
-        f"Should not warn when sample is unavailable (cache=False); got: "
+        f"Should not warn about overlap when sample is unavailable; got: "
         f"{[str(w.message) for w in silent_skip]}"
     )
     # And the function should return df unchanged.
     assert result.index.names == ["i", "t"], (
-        f"When cache is False, df should pass through unchanged; "
+        f"When Sample is unavailable, df should pass through unchanged; "
         f"got index names {result.index.names}"
     )
+
+
+@pytest.mark.parametrize("unavailable", ["source", "column"])
+def test_same_instance_uses_current_sample_and_recovers_from_unavailability(unavailable):
+    country = ll.Country("Tanzania", preload_panel_ids=False)
+    year = "2019-20"
+    roster = _roster([("invented", year)])
+    missing = (FileNotFoundError("invented cover") if unavailable == "source"
+               else _sample([("invented", year, "unused")]).drop(columns="v"))
+    refusal = ValueError("Sample refused")
+    stages = iter([missing, _sample([("invented", year, "first")]),
+                  _sample([("invented", year, "second")]), refusal])
+
+    def read_sample():  # The real join must still request all waves.
+        next_result = next(stages)
+        if isinstance(next_result, Exception):
+            raise next_result
+        return next_result
+
+    country.sample = read_sample
+    reason = "could not read a source" if unavailable == "source" else "has no `v` column"
+    with pytest.warns(SampleUnavailableWarning, match=reason):
+        assert country._join_v_from_sample(roster) is roster
+    for cluster in ("first", "second"):
+        assert country._join_v_from_sample(roster).index.get_level_values("v").tolist() == [cluster]
+    with pytest.raises(ValueError, match="Sample refused") as caught:
+        country._join_v_from_sample(roster)
+    assert caught.value is refusal

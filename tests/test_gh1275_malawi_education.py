@@ -69,7 +69,7 @@ def test_keeps_local_person_keys_and_the_two_kinds_of_null(modules):
 
     # The existing Country finalizer drops the hollow row, not explicit NONE.
     c = wave.country
-    c._sample_v_cache = pd.DataFrame(
+    c.sample = lambda: pd.DataFrame(
         {'v': ['1', '2', '3']},
         index=pd.MultiIndex.from_tuples(
             [(WAVE, 'cs-24-ihs-a'), (WAVE, 'cs-24-ihs-b'), (WAVE, 'ihs-b')],

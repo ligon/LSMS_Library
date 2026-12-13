@@ -203,7 +203,8 @@ jobs:
   # pip.  The runner's own Git / MinGW / chocolatey tools are stripped from
   # PATH and make/sh/find are asserted to resolve inside the conda env, so
   # this measures what a user with only that environment gets.  Cold-builds
-  # two Uganda script-path tables and checks them against the Linux build:
+  # two Uganda script-path tables and checks them against the Linux build.
+  # Historical public references before the Uganda asset label split:
   #   Uganda:shocks rows=14459 waves=8 digest=e5ccef565a6d
   #   Uganda:assets rows=116808 waves=8 digest=9202ed542a14
   # Re-measured for the 2026-11-13 ISA batch integration (GH #1562, the coping
@@ -220,14 +221,32 @@ jobs:
   # Shocks went 14,457 -> 14,459 when #1478 kept the two AGSEC1-only Uganda
   # 2015-16 shock rows (#1434); assets is unchanged.  The same method at
   # cbcf85f8f, the last green Windows push, reproduces the old pin
-  # (14457:0ab2ea4c79dd).  --public-pins prints each pin's expected values,
-  # the actual row count and a digest match/mismatch verdict, so a stale pin
-  # is diagnosable from the log.  The actual digest is never printed (it is
-  # additive over rows; see scripts/private_ci_check.py), so a re-pin is
-  # always measured on Linux.  The pin holds for one tree: any change to the
-  # served Uganda shocks or assets columns or rows needs a re-measurement.
+  # (14457:0ab2ea4c79dd).  This Uganda asset-label generation uses a
+  # separately measured private reference while retaining the same full
+  # comparison for shocks and assets.  The log reports counts and match
+  # verdicts only.  Any change to the served columns or rows needs a new
+  # measurement on the exact candidate before using a different reference.
   # GH #805: 2,012 HowCoped cells now decode U+0085 as U+2026; the
   # aggregate-only proof is in slurm_logs/framework_campaign_2026-10-20/windows/.
+  # GH #1917 (2026-12-10): shocks serves every shock the household reported,
+  # adding the Experienced column, so it goes 14,459 -> 14,547 rows (the 88
+  # Yes answers with no timing field) and 11 -> 12 columns, and its digest
+  # moves from e5ccef565a6d to 0be66a3b9f14.  Measured on Linux at e15aff9cf,
+  # cold, in two separate empty data roots (identical results), with
+  # scripts/windows_build_check.py; the same method at development 969605a47,
+  # whose push passed this job, reproduces 14459:e5ccef565a6d.  Assets is
+  # unchanged: 116,808 rows and one digest across all three roots, so its
+  # private reference stands.
+  # GH #1917, second step (2026-12-10 rulings): one membership rule (a No
+  # with a recorded follow-up is a row, Experienced=False; +4), the 6 Yes rows
+  # the stock build steps dropped (+6, no value invented), Month, and the
+  # registered estimated year stamped in Derivation, so shocks goes 14,547 ->
+  # 14,557 rows and 12 -> 14 columns, and its digest moves from 0be66a3b9f14
+  # to 7daa8b5f99c6.  Measured on Linux at 53715c86d, cold, in two separate
+  # empty data roots (identical results), with scripts/windows_build_check.py;
+  # the same method at d6d176407 reproduces 14547:0be66a3b9f14.  Assets is
+  # unchanged: 116,808 rows and one digest at 53715c86d and at d6d176407, so
+  # its private reference stands.
   # Secrets are restricted to integration pushes or an explicit maintainer
   # dispatch; pull requests (including forks) never execute this job.
   windows-script-build:
@@ -271,19 +290,16 @@ jobs:
           PROBE_STRIP: '\Git\,mingw64,chocolatey'
           REQUIRE_CONDA_TOOLS: "1"
           REQUIRE_INSTALLED_LIBRARY: "1"
-          EXPECT: "Uganda:shocks=14459:e5ccef565a6d,Uganda:assets=116808:9202ed542a14"
+          LSMS_UGANDA_ASSETS_WINDOWS_V2: ${{ secrets.LSMS_UGANDA_ASSETS_WINDOWS_V2 }}
           LSMS_DATA_DIR: ${{ runner.temp }}\lsmsdata
           LSMS_BUILD_WORKERS: "1"
           PYTHONUNBUFFERED: "1"
-        # System Python owns capture; the existing installed-wheel check runs
-        # inside it with the same conda environment and arguments.  The
-        # wrapper still publishes no child text: --public-pins adds only the
-        # EXPECT pins above, each table's parsed row count, and whether its
-        # digest matched.
+        # The private wrapper validates the presence of the new asset
+        # reference before the installed-wheel child runs. It fixes the
+        # Uganda table pair and never forwards child text or either digest.
         run: >-
           python "%GITHUB_WORKSPACE%\scripts\private_ci_check.py"
-          --stage windows-script-build --public-pins --
-          python "%GITHUB_WORKSPACE%\scripts\windows_build_check.py" Uganda:shocks Uganda:assets
+          --stage windows-script-build --private-uganda-windows-pins
 
   # DVC remote reachability (GH #750).  Every .dvc sidecar's blob must be on
   # the S3 remote; a sidecar that was `dvc add`ed and never `dvc push`ed is

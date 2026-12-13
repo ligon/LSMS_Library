@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import subprocess
 import warnings
 from pathlib import Path
 
@@ -220,12 +222,39 @@ class TestDeclared:
                                     "Condition_sold", "condition_sold_native"}
         assert callable(rec.resolve("function")) and callable(rec.resolve("inputs"))
 
-    def test_make_reaches_every_wave(self):
-        text = (_root() / "_" / "Makefile").read_text(encoding="utf-8")
-        rule = next(line for line in text.splitlines()
-                    if line.startswith("$(VAR_DIR)/crop_production.parquet:"))
-        for wave in ("2014-15", "2017-18", "2018-19", "2021-22"):
-            assert f"../{wave}/_/crop_production.parquet" in rule
+    @pytest.mark.parametrize("selection", ["ordinary", "ambient", "prepared"])
+    def test_make_reaches_every_wave(self, selection, tmp_path, monkeypatch):
+        make = shutil.which("make")
+        if make is None:
+            pytest.skip("GNU Make not installed")
+        flag = "LSMS_MALI_CROP_MONTH_PRIVATE_MAKE"
+        monkeypatch.delenv(flag, raising=False)
+        for name in ("MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEFILES"):
+            monkeypatch.delenv(name, raising=False)
+        if selection == "ambient":
+            monkeypatch.setenv(flag, "1")
+
+        data = tmp_path / "data"
+        target = data / "Mali/var/crop_production.parquet"
+        waves = ("2014-15", "2017-18", "2018-19", "2021-22")
+        prepared = selection == "prepared"
+        inputs = [f"../{wave}/_/crop_production.parquet" for wave in waves]
+        if prepared:
+            owned = [data / "Mali" / wave / "_/crop_production.parquet" for wave in waves]
+            for path in owned:
+                path.parent.mkdir(parents=True)
+                path.touch()
+            inputs = [str(path) for path in owned]
+        cmd = [make, "-n", "-p", "-rR", f"LSMS_DATA_ROOT={data}",
+               f"VAR_DIR={target.parent}"]
+        if prepared:
+            cmd.append(f"{flag}=1")
+        result = subprocess.run([*cmd, str(target)], cwd=_root() / "_",
+                                capture_output=True, text=True, check=True, timeout=15)
+        prefix = f"{target}: "
+        (rule,) = [line.removeprefix(prefix) for line in result.stdout.splitlines()
+                   if line.startswith(prefix)]
+        assert rule.split() == ["crop_production.py", *inputs]
 
 
 # ---------------------------------------------------------------------------

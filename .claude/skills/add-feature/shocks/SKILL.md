@@ -20,11 +20,52 @@ shocks:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    Experienced: bool  # optional canonical; where the source has an occurrence question
+    Rank: int          # optional canonical; where the source ranks the shocks
 ```
 
 - **Index:** household (`i`) × wave (`t`) × shock type (`Shock`)
 - **Effect columns:** nullable boolean — did the shock affect income/assets/production/food purchases/food stocks?
 - **Coping columns:** categorical — up to 3 coping strategies per shock
+- **Occurrence and rank (ruling 2026-12-01, GH #1834):** where the instrument
+  asks an occurrence question of every listed shock, ranks up to three and asks
+  the follow-ups only of the ranked ones (Tanzania Section R, Malawi Module U /
+  AB), serve every experienced shock as a row. `Experienced` is the occurrence
+  answer as recorded; `Rank` is 1-3, NA where unranked. A row is served when
+  the answer is Yes, or when the release carries a rank or follow-up answer
+  whatever the answer says (then `Experienced` is False). A No answer with no
+  rank and no follow-up is not a row. Do NOT relax the finalizer's all-null
+  drop and do NOT drop the flag: on an unranked row it is the row's only
+  content. See `lsms_library/data_info.yml`, the rule in
+  `Tanzania/_/tanzania_shocks.py` and `Malawi/_/malawi_shocks.py`, and the
+  country `_/mapping.py` that exposes it as the `shocks` hook. Do not add it to
+  `tanzania.py` or `malawi.py`: tests pin those modules (GH #905 digest,
+  GH #1190 AST baseline).
+- **One membership rule for every country (ruling 2026-12-10, GH #1917):** a
+  row is served when the answer is Yes, or when ANY follow-up asked only of
+  experienced shocks is recorded (timing, duration, effects, coping, rank),
+  whatever the answer says, and whether the table serves that follow-up or
+  not (ruling 2026-12-11, item 4). Read an unserved follow-up as membership
+  evidence only (a `_fu_<var>` or `_followup_<var>` column the rule counts and
+  drops before serving); a blank string is not an answer. A write-in that
+  NAMES the shock is not a follow-up, an "other, specify" answer to a
+  follow-up is (a coordinator call, open to the maintainer's override). Served
+  today, each with its rule in `<Country>/_/<country>_shocks.py`: Uganda
+  (`Experienced`; no shock is ranked), Nigeria, Ethiopia, Niger, Burkina Faso,
+  Mali, Tanzania and Malawi (`Experienced`, and `Rank` where it is asked: not in
+  EHCVM 2021-22 or Nigeria 2023-24). Nigeria 2010-11 ships its one rank
+  question as three columns: `Rank` is served where they hold one distinct
+  labelled value and withheld otherwise, the withheld rows keyed
+  `Nigeria::shocks::w1-rank-withheld` (ruling 2026-12-11, item 3).
+  `Year`, `Month` and `Duration` (as reported) are optional canonical columns
+  where the instrument asks them: Uganda all three (2009-10 to 2011-12 ask no
+  year, so their `Year` is ESTIMATED and keyed `Uganda::shocks::year-inferred`,
+  5,496 rows); Niger, Burkina Faso and Mali 2021-22 `Year` and `Month`;
+  Malawi 2019-20 / 2024-25 and Tanzania UPD rounds 1-3 `Year` and `Month`;
+  Nigeria 2023-24 `Year`. A grid of one occurrence flag per calendar year is
+  `Years`, a comma-joined string (Albania 2012; Nigeria 2010-11 to 2018-19,
+  ruling 2026-12-11, item 2), never `Year`. `Onset` is Uganda's alone. See the
+  `shocks` notes in `lsms_library/data_info.yml`.
 
 **Maintainer ruling, 2026-11-06:** follow Ethiopia's two-column model.
 `AffectedConsumption` means the qualitative effect on **food purchases**;
@@ -44,8 +85,9 @@ Reference: Uganda's shocks implementation in `lsms_library/countries/Uganda/` (u
 | Uganda | Section 16 | `GSEC16.dta` | |
 | Malawi 2010+ | Module U | `hh_mod_u.dta` / `HH_MOD_U.dta` | |
 | Malawi 2004-05 | Module AB | `sec_ab.dta` | Earlier survey instrument |
-| Tanzania | Section S | `HH_SEC_S.dta` / `hh_sec_s.dta` | |
-| Ethiopia | Module 8 | `sect8_hh_*.dta` | |
+| Tanzania | Section R | `HH_SEC_R.dta` / `hh_sec_r.dta`; UPD `upd4_hh_r.dta` (2008-15) | |
+| Ethiopia 2011-12 to 2015-16 (W1-W3) | Module 8 | `sect8_hh_w1/w2/w3.dta` | |
+| Ethiopia 2018-19, 2021-22 (W4-W5) | Section 9 | `sect9_hh_w4.dta` / `sect9_hh_w5.dta` | |
 
 **Always verify** by checking the World Bank data dictionary for the specific catalog number. Each wave's `Documentation/SOURCE.org` has the catalog URL — append `/data-dictionary` to browse modules online.
 
@@ -58,7 +100,8 @@ Most LSMS-ISA shocks modules follow this structure:
 | Target | Typical variable | Description |
 |--------|-----------------|-------------|
 | Shock (index) | `hh_u0a` | Shock type (categorical) |
-| — (filter) | `hh_u01` | Whether experienced (Yes/No) |
+| Experienced | `hh_u01` | Whether experienced (Yes/No); selects rows in the country hook |
+| Rank | `hh_u02` | Rank among the three most significant (1-3) |
 | AffectedIncome | `hh_u03a` | Effect on income |
 | AffectedAssets | `hh_u03b` | Effect on assets |
 | AffectedProduction | `hh_u03c` | Effect on food production |
@@ -189,8 +232,17 @@ Key lessons from this implementation:
 1. The 2004-05 wave uses a completely different module (AB vs U) and variable structure
 2. Household ID changes: `case_id` in most waves, `y2_hhid` in 2013-14
 3. File paths change: flat in early waves, `Cross_Sectional/` subdirectory in later waves
-4. All 5 waves handled purely via `data_info.yml` — no Python scripts needed
-5. The raw data includes rows for all possible shock types per household (experienced or not); rows where the shock was not experienced have NaN effect values
+4. Every wave is a `data_info.yml` block, plus ONE country-level `df_edit`
+   hook, `shocks` in `Malawi/_/mapping.py` (rule in `malawi_shocks.py`),
+   that applies the occurrence rule and maps the rank labels (2024-25's own
+   hook calls it after its IHS6/IHPS checks)
+5. The raw data includes rows for all possible shock types per household
+   (experienced or not). Rows where the shock was not experienced, AND
+   experienced rows that were not ranked, have NaN effect values; only the
+   occurrence answer tells them apart (GH #1834)
+6. Recall differs by wave (Malawi U01: 5 years in 2004-05, 12 months in
+   2010-11 to 2016-17, 3 years by the export labels in 2019-20 and 2024-25),
+   so row counts are not comparable across waves
 
 ## EHCVM Cope1-26 binary → HowCoped0-2 text conversion
 

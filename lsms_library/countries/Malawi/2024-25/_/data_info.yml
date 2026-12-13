@@ -105,6 +105,28 @@ shocks:
             HowCoped0: hh_u04a
             HowCoped1: hh_u04b
             HowCoped2: hh_u04c
+            # GH #1834: U01 screen and U02 rank.  The wave hook applies the
+            # country rule (_/malawi_shocks.py): Yes rows plus any row with a
+            # rank or follow-up; the rank as 1-3, NA where unranked.
+            Experienced: hh_u01
+            Rank: hh_u02
+            # GH #1917: answers asked only of an experienced shock, read raw as
+            # evidence for the rule (dropped there): the effect codes before
+            # their mapping, U01's occurrence count and last month and year, and
+            # the coping "other, specify" text.
+            _followup_hh_u03a: hh_u03a
+            _followup_hh_u03b: hh_u03b
+            _followup_hh_u03c: hh_u03c
+            _followup_hh_u03d: hh_u03d
+            _followup_hh_u03e: hh_u03e
+            _followup_hh_u01_1: hh_u01_1
+            _followup_hh_u01_2a: hh_u01_2a
+            _followup_hh_u01_2b: hh_u01_2b
+            # GH #1917: when the shock last happened (U01), served as recorded;
+            # the rule parses the month label and bounds the year.
+            Month: hh_u01_2a
+            Year: hh_u01_2b
+            _followup_hh_u04_oth: hh_u04_oth
     shocks_panel_cover:
         file: Panel/hh_mod_a_filt_24.dta
         idxvars:
@@ -122,11 +144,12 @@ sample:
     # The Panel file's own hh_wgt is labelled 'Baseline Sampling Weight' and
     # panelweight_2019 is the previous round's: neither describes this wave.
     #
-    # ihps_hhid / ihps_weight are y5_hhid and wt_cross on all 2,763 IHPS 2024
-    # households, the 815 included: the hook moves them from the dropped Panel
-    # row onto the household's IHS6 row.  That is the panel link for a later
-    # round, and with it the IHPS 2024 cross-section can still be rebuilt:
-    #     s[s.ihps_weight.notna()]
+    # ihps_hhid / ihps_weight / ihps_strata are y5_hhid, wt_cross and the
+    # Panel cover's `strata` on all 2,763 IHPS 2024 households, the 815
+    # included: the hook moves them from the dropped Panel row onto the
+    # household's IHS6 row.  That is the panel link for a later round, and
+    # with them the IHPS 2024 cross-section's design can still be rebuilt:
+    #     s[s.ihps_weight.notna()]   # weight ihps_weight, strata ihps_strata
     file:
         - Cross_Sectional/hh_mod_a_filt.dta
         - Panel/hh_mod_a_filt_24.dta:
@@ -134,13 +157,40 @@ sample:
             SampleComponent: [y5_hhid, {mapping: ihps_component}]
             weight: wt_cross
             _ihs6_case_id: case_id
+            v: ea_id
+            # GH #1577 (ruling 2026-12-11, "serve correct panel stratum"): a
+            # retained IHPS household is served the IHPS design stratum, the
+            # Panel cover's own six-class `strata` ('North_Urban' ...
+            # 'South_Rural'), decoded through the file's value labels.
+            # Constant within each of the 102 EAs; in the 51 retained ones it
+            # is 2013-14's `stratum` EA for EA.  Not through the `district`
+            # mapping below.  IHS6 households, the 815 refreshment interviews
+            # included (served on their IHS6 rows), keep the IHS6 district.
+            # One spelling (ruling @ligon 2026-12-12, "regularize spellings of
+            # strata"): mapping.py's `ihps_stratum_spelling` serves the six in
+            # 2013-14's spelling ('North_Urban' -> 'North - Urban'), one to one
+            # (51 of 51 retained EAs), and refuses any other label.
+            strata: [strata, {mapping: ihps_stratum_spelling}]
+            # GH #1577 ruling B (c) (@ligon 2026-12-12): the same recorded
+            # six-class stratum, in the same spelling, on all 2,763 IHPS 2024
+            # households; the hook moves the 815 refreshment households' onto
+            # their IHS6 rows, beside ihps_hhid / ihps_weight, whose `strata`
+            # stays the IHS6 district.  Here and not in myvars: the IHS6 cover
+            # has a `strata` variable of its own, so a myvars entry would read
+            # it on every IHS6 row.  A recorded value, not a derivation.
+            ihps_strata: [strata, {mapping: ihps_stratum_spelling}]
     idxvars:
         i:
             - case_id
             - mapping: cs_i
     myvars:
         SampleComponent: [case_id, {mapping: ihs_component}]
-        v: ea_id
+        # GH #1136 (ruling 2026-12-11): `v` follows `i`.  IHS6 EAs carry the
+        # `cs-24-` prefix (the same `cs_i`); the Panel file overrides `v`
+        # back to the bare IHPS ea_id.  The 815 refreshment interviews are
+        # served on their IHS6 rows (the hook drops the Panel copies), so their
+        # `v` is `cs-24-` too.
+        v: [ea_id, {mapping: cs_i}]
         weight: hh_wgt
         panel_weight: wt_long
         ihps_hhid: y5_hhid
@@ -151,6 +201,29 @@ sample:
         Rural: reside
         Region: region
         District: district
+
+
+cluster_features:
+    # GH #1275 (ruling R23 a, 2026-12-11): the IHS6 cross-section cover only,
+    # coordinate-free.  Each of its 806 EAs carries one Region / District /
+    # reside over all its households, so the household -> cluster projection
+    # loses nothing (Malawi/_/CONTENTS.org, the 2026-12-11 R23 entry).  `v`
+    # follows `i` through the same `cs_i` as `sample` (GH #1136), so these are
+    # sample's `cs-24-` clusters, the 51 EAs of the 815 refreshment interviews
+    # included.  The retained IHPS EAs get no row: their cover labels are the
+    # household's current location and disagree within a baseline EA.
+    # Neither release ships geovariables, so there is no Latitude /
+    # Longitude, as in 2004-05.  Sample membership and weights are unchanged.
+    file: Cross_Sectional/hh_mod_a_filt.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+        v: [ea_id, {mapping: cs_i}]
+    myvars:
+        Region: region
+        District: district
+        Rural: reside
 
 
 interview_date:

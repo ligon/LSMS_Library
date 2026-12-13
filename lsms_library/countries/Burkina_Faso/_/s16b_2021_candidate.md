@@ -40,7 +40,7 @@ The new normal `2021-22/_/plot_inputs.py` uses existing native-script
 registration. It passes sanctioned `get_dataframe`, `get_categorical_mapping`
 and `to_parquet` leaves plus current `burkina_faso.i` and `format_id` to the
 country-local driver. No compiler, framework, global schema or Makefile edit.
-The source file is exactly `../Data/s16b_me_bfa2021.dta`, read numerically once. The exact source path is a literal argument in the
+The source file is exactly `../Data/Panel/s16b_me_bfa2021.dta`, read numerically once. The exact source path is a literal argument in the
 wave wrapper so the existing `scan_script_data_refs` cache scanner sees its
 DVC sidecar; the driver refuses a different path.
 This is the panel file; no Cross_Section operand is introduced.

@@ -1,6 +1,7 @@
 """Food purchases and food stocks are distinct answers in Module U / IHSES20.
 
-Synthetic rows exercise the actual YAML extraction and Iraq's experience gate.
+Synthetic rows exercise the actual YAML extraction and the Iraq and Malawi
+experience gates (Malawi keeps unranked experienced shocks, GH #1834).
 The source oracle uses numeric response codes and joins on household and shock,
 so swapping the two answers cannot pass on aggregate counts alone.
 """
@@ -17,13 +18,25 @@ from lsms_library.paths import countries_root
 
 ROOT = countries_root()
 CASES = [
-    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 17422),
-    ('Malawi', '2013-14', 'HH_MOD_U_13.dta', 'y2_hhid', 9952),
-    ('Malawi', '2016-17', 'Cross_Sectional/hh_mod_u.dta', 'case_id', 27904),
-    ('Malawi', '2019-20', 'Cross_Sectional/HH_MOD_U.dta', 'case_id', 21024),
+    # Malawi rows are the U01 Yes rows, ranked or not, plus the rows answered
+    # No yet followed up (2010-11: 7, 2013-14: 4; GH #1834), counting the
+    # follow-ups the table does not serve (GH #1917).
+    ('Malawi', '2010-11', 'Full_Sample/Household/hh_mod_u.dta', 'case_id', 20493),
+    ('Malawi', '2013-14', 'HH_MOD_U_13.dta', 'y2_hhid', 15099),
+    ('Malawi', '2016-17', 'Cross_Sectional/hh_mod_u.dta', 'case_id', 38604),
+    ('Malawi', '2019-20', 'Cross_Sectional/HH_MOD_U.dta', 'case_id', 44757),
     ('Iraq', '2012', '2012ihses20_shocks.dta', 'questid', 8812),
 ]
 PARAMS = pytest.mark.parametrize('country,wave,file,hhid,rows', CASES)
+_EFFECT_CODES = tuple(f'hh_u03{x}' for x in 'abcde')
+# GH #1917: every Malawi follow-up asked only of an experienced shock, served
+# or not, judged raw (the effect codes before their mapping included).
+MALAWI_RAW_FOLLOWUPS = {
+    '2010-11': _EFFECT_CODES + ('hh_u04a_os', 'hh_u04b_os', 'hh_u04c_os'),
+    '2013-14': _EFFECT_CODES,
+    '2016-17': _EFFECT_CODES,
+    '2019-20': _EFFECT_CODES + ('hh_u01_1', 'hh_u01_2a', 'hh_u01_2b'),
+}
 
 
 def _columns(country):
@@ -65,8 +78,21 @@ def test_distinct_answers_and_missingness_through_extraction(
         raw[field] = ['coping answer'] * 5
     if country == 'Iraq':
         raw['q2001'] = ['yes'] * 4 + ['no']
+    else:
+        # GH #1834: U01 screen and U02 rank; the last shock is unranked.
+        upper = wave == '2013-14'
+        raw['hh_u01'] = ['YES' if upper else 'Yes'] * 5
+        raw['hh_u02'] = ['MOST SEVERE' if upper else 'Most Severe'] * 4 + [None]
+        # GH #1917: the unserved follow-ups the wave reads raw, unanswered here.
+        for name, spec in mapping['myvars'].items():
+            source = spec[0] if isinstance(spec, (list, tuple)) else spec
+            if name.startswith('_followup_') and source not in raw:
+                raw[source] = np.nan
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: raw.copy())
     out = local_tools.df_data_grabber('synthetic', mapping['idxvars'], **mapping['myvars'])
+    # Wave.grab_data prefixes the wave as ``t`` before the hook; the Malawi
+    # rule needs it to bound a shock's year (GH #1917).
+    out = pd.concat({wave: out}, names=['t'])
     if edit is not None:
         out = edit(out)
     n = 4 if country == 'Iraq' else 5
@@ -79,7 +105,11 @@ def test_distinct_answers_and_missingness_through_extraction(
             out[column].reset_index(drop=True).astype('boolean'),
             pd.Series(expected[:n], dtype='boolean', name=column))
     assert out['HowCoped0'].eq('coping answer').all()
-    assert 'Experienced' not in out
+    if country == 'Iraq':
+        assert 'Experienced' not in out
+    else:
+        assert out['Experienced'].all()
+        assert out['Rank'].tolist()[:4] == [1] * 4 and pd.isna(out['Rank'].iloc[4])
     if wave in ('2016-17', '2019-20'):
         prefix = 'cs-17-' if wave == '2016-17' else 'cs-19-'
         assert out.index.get_level_values('i').str.startswith(prefix).all()
@@ -119,8 +149,21 @@ def test_source_questions_and_every_served_answer(country, wave, file, hhid, row
         [[wave] * len(raw), ids, labelled[shock].map(local_tools.format_id)],
         names=['t', 'i', 'Shock'])
     if country == 'Iraq':
-        expected = expected.loc[raw['q2001'].eq(1).to_numpy()]
-    expected = expected.dropna(how='all').sort_index()
+        expected = expected.loc[raw['q2001'].eq(1).to_numpy()].dropna(how='all')
+    else:
+        # GH #1834: every shock reported at U01, plus any row with a rank or
+        # a follow-up answer, with the U01 answer as recorded and the rank.
+        followed = expected.notna().any(axis=1) | raw['hh_u02'].notna().to_numpy()
+        for field in MALAWI_RAW_FOLLOWUPS[wave]:
+            values = raw[field]
+            mark = values.notna()
+            if values.dtype == object or pd.api.types.is_string_dtype(values.dtype):
+                mark &= values.astype('string').str.strip().ne('').fillna(False).astype(bool)
+            followed |= mark.to_numpy()
+        expected['Experienced'] = raw['hh_u01'].map({1: True, 2: False}).astype('boolean').array
+        expected['Rank'] = raw['hh_u02'].astype('Int64').array
+        expected = expected.loc[(raw['hh_u01'].eq(1).to_numpy() | followed.to_numpy())]
+    expected = expected.sort_index()
     actual = ll.Country(country).shocks(waves=[wave]).reorder_levels(
         ['t', 'i', 'Shock']).sort_index()
     assert len(actual) == len(expected) == rows
@@ -134,5 +177,10 @@ def test_source_questions_and_every_served_answer(country, wave, file, hhid, row
     for col in copes:
         if not actual[col].astype('string').equals(expected[col].astype('string')):
             raise AssertionError(f'{country}/{wave}: {col} differs from source')
+    if country == 'Malawi':
+        if not actual['Experienced'].equals(expected['Experienced']):
+            raise AssertionError(f'{country}/{wave}: Experienced differs from source')
+        if not actual['Rank'].equals(expected['Rank'].astype('Int64')):
+            raise AssertionError(f'{country}/{wave}: Rank differs from source')
     # Real answers distinguish the questions, not just their labels.
     assert (actual['AffectedConsumption'] != actual['AffectedFoodStock']).any()

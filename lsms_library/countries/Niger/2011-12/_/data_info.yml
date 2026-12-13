@@ -158,6 +158,11 @@ shocks:
         HowCoped0: ms11q05a
         HowCoped1: ms11q05b
         HowCoped2: ms11q05c
+        # GH #1917: every shock the household reported is a row.  ms11q02 is the
+        # occurrence answer, ms11q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/niger_shocks.py.
+        Experienced: ms11q02
+        Rank: ms11q03
 
 assets:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta

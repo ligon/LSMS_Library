@@ -1,17 +1,13 @@
 """Formatting functions for Tanzania 2019-20."""
-import sys
+import importlib.util
 from pathlib import Path
 import pandas as pd
+import lsms_library.local_tools as _tools
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root
 
-# `mapping.py` is loaded by importlib from an absolute path, so a RELATIVE
-# sys.path entry does not find the country module.  Resolve it from __file__,
-# the same way Uganda/Ethiopia reach their `_age_helpers`.
-_COUNTRY = str(Path(__file__).resolve().parent.parent.parent / '_')
-if _COUNTRY not in sys.path:
-    sys.path.insert(0, _COUNTRY)
-import tanzania
+# Keep the configured Wave path: the mapping itself may be a symlink.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'tanzania.py'
 
 _RESIDENT_STATUS = 'HOUSEHOLD FOUND - ORIGINAL LOCATION'
 SPLIT_OFF_PARENT_DERIVATION = 'Tanzania::sample::split-off-parent-cluster'
@@ -125,6 +121,10 @@ def cluster_features(df):
     resident = (out['_status'].astype(str).str.upper().str.strip()
                 == _RESIDENT_STATUS)
     out = out.drop(columns='_status')
+    # Bind the formatter to the same country source named by this Wave's key.
+    spec = importlib.util.spec_from_file_location('_tanzania_cluster_country', _COUNTRY_SOURCE)
+    tanzania = importlib.util.module_from_spec(spec)
+    _tools._exec_declared_source_module(spec, tanzania)
     return tanzania.keep_cluster_residents(out, region='Region', scheme='sdd',
                                            extra_mask=resident.to_numpy(),
                                            label='2019-20')

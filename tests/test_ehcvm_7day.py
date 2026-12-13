@@ -73,7 +73,10 @@ BEFORE_SUM = {
     ('Niger', '2018-19'): 84_069_921.87,
     ('Niger', '2021-22'): 99_448_402.27,
     ('Burkina_Faso', '2018-19'): 65_315_307.5,
-    ('Burkina_Faso', '2021-22'): 39_905_158.0,
+    # 2021-22 (R34, GH #1276, 2026-12-11): both components of the round, the panel's
+    # 39,905,158 (6224) plus the cross-section's 83,572,255 (6277), each the positive
+    # s07bq08 total of its file.
+    ('Burkina_Faso', '2021-22'): 123_477_413.0,
     ('CotedIvoire', '2018-19'): 119_107_505.0,
     ('CotedIvoire', '2021-22'): 170_793_500.0,
 }
@@ -110,7 +113,9 @@ AFTER = {
     ('Niger', '2018-19'): (46_636_756.04, 8_141),
     ('Niger', '2021-22'): (67_358_383.42, 7_112),
     ('Burkina_Faso', '2018-19'): (52_466_280.38, 9_386),
-    ('Burkina_Faso', '2021-22'): (27_888_221.36, 6_148),
+    # R34 (GH #1276, 2026-12-11): the panel's (27,888,221.36, 6,148), unchanged, plus
+    # the cross-section's (56,921,117.82, 13,745).
+    ('Burkina_Faso', '2021-22'): (84_809_339.18, 19_893),
     ('CotedIvoire', '2018-19'): (105_011_084.65, 35_289),
     # GH #1697 (2026-11-12): 121,393,491.0 before the H rows were withheld.
     ('CotedIvoire', '2021-22'): (118_357_863.94, 29_050),

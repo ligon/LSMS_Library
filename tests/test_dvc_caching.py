@@ -99,8 +99,19 @@ class TestDVCCaching:
     def _patch_canonical_dtypes(self):
         with patch("lsms_library.country._load_canonical_dtypes", return_value={}):
             yield
-        from lsms_library.country import _load_canonical_dtypes
+        from lsms_library.country import (_canonical_index_level_aliases,
+                                          _canonical_index_levels,
+                                          _load_canonical_dtypes,
+                                          _no_v_join_tables)
         _load_canonical_dtypes.cache_clear()
+        # Tests here patch ``lsms_library.country.files`` with a mock.  These
+        # lru_cached loaders catch the failed read of data_info.yml and cache
+        # their fallback (``_NO_V_JOIN_FALLBACK``, ``{}``) for the rest of the
+        # process, so a later test on the same worker (the GH #449 Tanzania
+        # geovariables tests) saw the wrong v-join exemptions.  Clear them.
+        _no_v_join_tables.cache_clear()
+        _canonical_index_level_aliases.cache_clear()
+        _canonical_index_levels.cache_clear()
 
     def test_cache_creation_on_first_call(self, mock_country_structure, sample_dataframe, tmp_path):
         """Test that first call creates cache file."""

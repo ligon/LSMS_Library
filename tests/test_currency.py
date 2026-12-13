@@ -17,8 +17,10 @@ from lsms_library.currency import (
     CURRENCY_LEVEL,
     attach_currency,
     is_monetary_table,
+    _load_country_scheme,
     _monetary_columns,
 )
+from lsms_library.paths import countries_root
 
 _ISO_4217 = re.compile(r"[A-Z]{3}")
 
@@ -93,6 +95,51 @@ def test_monetary_columns_detection():
     assert _monetary_columns("household_roster") == frozenset()
     assert is_monetary_table("food_expenditures")
     assert not is_monetary_table("household_roster")
+
+
+@pytest.mark.parametrize("lookup", ["schema", "columns"])
+@pytest.mark.parametrize("override", ["absolute", "relative"])
+def test_currency_memoization_tracks_the_effective_config_path(tmp_path, monkeypatch, lookup, override):
+    roots = []
+    for marker, flag in (("LocalNominalA", False), ("LocalNominalB", True)):
+        root = tmp_path / marker / "config"
+        scheme = root / "Uganda" / "_" / "data_scheme.yml"
+        scheme.parent.mkdir(parents=True)
+        scheme.write_text(
+            "Data Scheme:\n  livestock:\n"
+            f"    {marker}: {{type: float, monetary: true}}\n"
+            f"    ValuePerAnimal: {{type: float, monetary: {str(flag).lower()}}}\n",
+            encoding="utf-8",
+        )
+        roots.append((root, marker, flag))
+
+    observed = []
+    try:
+        for root, marker, flag in (*roots, roots[0]):
+            with monkeypatch.context() as m:
+                if override == "relative":
+                    m.chdir(root.parent)
+                    m.setenv("LSMS_COUNTRIES_ROOT", "config")
+                else:
+                    m.setenv("LSMS_COUNTRIES_ROOT", str(root))
+                # This is the documented root reset. Neither currency cache
+                # needs clearing when the selection changes to another path.
+                countries_root.cache_clear()
+                assert countries_root().absolute() == root
+                if lookup == "schema":
+                    result = _load_country_scheme("Uganda")
+                    assert set(result["livestock"]) == {marker, "ValuePerAnimal"}
+                    assert result["livestock"]["ValuePerAnimal"]["monetary"] is flag
+                else:
+                    result = _monetary_columns("livestock", "Uganda")
+                    assert result.intersection({"LocalNominalA", "LocalNominalB"}) == {marker}
+                    assert ("ValuePerAnimal" in result) is flag
+                observed.append(result)
+        assert observed[0] is observed[2]  # reopening the first path reuses its memo
+    finally:
+        countries_root.cache_clear()
+        _load_country_scheme.cache_clear()
+        _monetary_columns.cache_clear()
 
 
 # ---------------------------------------------------------------------------

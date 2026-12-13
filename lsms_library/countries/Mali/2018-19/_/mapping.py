@@ -393,15 +393,36 @@ def _food_stock_by_vague(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/mali_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'mali_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'mali_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule: every
+    shock the household reported is a row, with Experienced and Rank (s14q03).
+    The grid is marked first: a grid answered with nothing chosen has no
+    coping set, yet it is a follow-up (ruling 2026-12-11, item 4).  Vague 2's
+    s14q04d (the cheptel) is not served, and needs no mark: a vague-2 row
+    carrying it without s14q04f is refused by _food_stock_by_vague, and
+    s14q04f is served.
     """
     df = _food_stock_by_vague(df)
-    return _coping_set_from_grid(df, COPING_LABELS, country="Mali")
+    return _experienced_shocks(_coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Mali"))
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -475,9 +496,10 @@ def community_prices_s05(codes, labels):
     never a count of one and never inferred from the unit label. See ledger
     821 §2-5 and CONTENTS.org. No per-kg price is computed.
 
-    The s05 product code retains the source's finer product/variety identity
-    when harmonize_food maps several labels to one j. Each unit-size code keeps
-    a label of its own, spelled in the household's sized form (GH #1453,
+    Keep the native s05 product code as provenance. In the Preferred view
+    it is also the variety where distinct products share j (GH #1226).
+    Each unit-size code keeps a label of its own, spelled in the household's
+    sized form (GH #1453,
     :func:`_s05_unit_label`). A repeated public source key gets obs 3/4, then
     5/6, in file order (Niger's slot + 2*rank convention), including identical
     repeats. Missing or nonpositive prices remain observations; no EAC-I
@@ -494,31 +516,32 @@ def community_prices_s05(codes, labels):
     pairs = pd.DataFrame({'code': codes['s05q02'], 'u': served_units}).dropna().drop_duplicates()
     if pairs['code'].duplicated().any() or pairs['u'].duplicated().any():
         raise ValueError('s05 unit codes and served labels must be one to one')
-    item_map = tools.get_categorical_mapping(
+    item_map = tools._get_packaged_categorical_mapping(
         tablename='harmonize_food', idxvars='Code',
         **{'Preferred Label': 'Preferred Label'})
+    product = pd.to_numeric(codes['s05q01'], errors='raise').astype('Int64').astype('string')
     base = pd.DataFrame({
         't': '2018-19',
         'v': codes['grappe'].map(tools.format_id).astype('string'),
         'j': description.map(item_map).fillna(description),
         'u': served_units.astype('string'),
-        'variety': codes['s05q01'].map(tools.format_id).astype('string'),
         'visit': pd.to_numeric(codes['vague']).astype('Int64'),
         'Description': description,
+        'SourceProductCode': product,
+        'Quantity': pd.Series(pd.NA, index=codes.index, dtype='Float64'),
     })
-    keys = ['t', 'v', 'j', 'u', 'variety', 'visit']
+    keys = ['t', 'v', 'j', 'u', 'SourceProductCode', 'visit']
     if base[keys].isna().any().any():
         raise ValueError('s05 has a missing observation key; cannot silently discard it')
+    if base.groupby('SourceProductCode', sort=False)['j'].nunique().gt(1).any():
+        raise ValueError('s05 product code does not identify one Preferred item')
+    # Ledger 1226 section 3: count all supplied product records, not only
+    # positive prices. Repeats of one product still count as one variety.
+    from lsms_library.ehcvm import community_price_slots, s05_preferred_variety
+    base['variety'] = s05_preferred_variety(base['j'], base['SourceProductCode'])
     rank = base.groupby(keys, sort=False, dropna=False).cumcount()
-    pieces = []
-    for slot, column in enumerate(('s05q03', 's05q04'), 1):
-        piece = base.copy()
-        piece['obs'] = slot + 2 * rank
-        piece['Price'] = pd.to_numeric(codes[column], errors='raise').astype('Float64')
-        piece['Quantity'] = pd.Series(pd.NA, index=piece.index, dtype='Float64')
-        pieces.append(piece)
-    out = pd.concat(pieces, ignore_index=True)
+    out = community_price_slots(base, codes, ('s05q03', 's05q04'), rank)
     # Current map_index recognizes cluster tables (v and j without i).
     # No household identifier or household-ID walk belongs to this source.
     return out.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])[
-        ['Price', 'Quantity', 'Description']].sort_index()
+        ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()

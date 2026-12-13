@@ -16,17 +16,19 @@
 | Rukingiri            | Rukungiri       |
 | Serere (From Soroti) | Serere          |
 
-# Aggregate Label, the staples whose labels name a processing state (GH #833, ruling
-# 2026-11-04): Maize, Millet, Cassava, Sweet Potatoes, Ground Nuts and Sim Sim keep one
-# bucket per state.  Variety still folds (white and yellow maize flour are one bucket).
-# The BARE name is the harvest-state bucket (grains, fresh, fresh, in shell, seed)
-# because harmonize_crop's labels reuse it: crop_production.j joins
-# food_acquired(labels='Aggregate').j on the bare name, and these are the states most
-# of those crop rows are in.  Millet is as ruled, code 115 on Millet and code 1151 on
-# Millet (flour), and what code 115 holds is not settled: the forms print "Millet"
+# Aggregate Label, the staples whose labels name a processing state (GH #833, rulings
+# 2026-11-04 and 2026-12-01): Maize, Millet, Cassava, Sweet Potatoes, Ground Nuts and
+# Sim Sim, and since 2026-12-01 Beans, Ginger and Soybean, keep one bucket per state.
+# Variety still folds (white and yellow maize flour are one bucket).  The BARE name is
+# the harvest-state bucket (grains, fresh, fresh, in shell, seed; dry beans, fresh
+# ginger, dry soybeans) because harmonize_crop's labels reuse it: crop_production.j
+# joins food_acquired(labels='Aggregate').j on the bare name, and these are the states
+# most of those crop rows are in.  Millet is as ruled, code 115 on Millet and code 1151
+# on Millet (flour), and what code 115 holds is not settled: the forms print "Millet"
 # until 2018-19, while the Stata value labels say "Millet (flour)" in 2010-11 to
-# 2015-16.  Other Aggregates holding two states (Beans, Peas, Rice, Ginger, Soybean)
-# were not part of the ruling.  CONTENTS.org has the before and after.
+# 2015-16.  Peas (145, 162) and Rice (110, 1101-1103) still hold two states each: the
+# 2026-12-01 ruling holds them until what codes 145 and 110 hold is established.
+# CONTENTS.org has the before and after.
 #+name: harmonize_food
 | Code | Preferred Label                | Aggregate Label    | Nutrition Label                |
 |------+--------------------------------+--------------------+--------------------------------|
@@ -70,7 +72,7 @@
 |  137 | Cabbages                       | Cabbages           | Cabbages                       |
 |  138 | Dodo                           | Dodo               | Dodo                           |
 |  139 | Other Vegetables               | Other Veg.         | Other Vegetables               |
-|  140 | Beans (fresh)                  | Beans              | Beans (fresh)                  |
+|  140 | Beans (fresh)                  | Beans (fresh)      | Beans (fresh)                  |
 |  141 | Beans (dry)                    | Beans              | Beans (dry)                    |
 |  142 | Ground Nuts (in shell)         | Ground Nuts        | Ground Nuts (in shell)         |
 |  143 | Ground Nuts (shelled)          | Ground Nuts (shelled) | Ground Nuts (shelled)          |
@@ -172,7 +174,7 @@
 | 1313 | Plantains                      | Plantains          | Plantains                      |
 | 1351 | Garlic                         | Garlic             | Garlic                         |
 | 1352 | Ginger (fresh)                 | Ginger             | Ginger (fresh)                 |
-| 1353 | Ginger (powder)                | Ginger             | Ginger (powder)                |
+| 1353 | Ginger (powder)                | Ginger (powder)    | Ginger (powder)                |
 | 1371 | Cabbage (red)                  | Cabbages           | Cabbage (red)                  |
 | 1372 | Cabbage (green)                | Cabbages           | Cabbage (green)                |
 | 1391 | Other Spices                   | Other Spices       | Other Spices                   |
@@ -203,7 +205,7 @@
 | 1741 | Yams (arrowroot)               | Yam                | Yams (arrowroot)               |
 | 1742 | Sugarcane                      | Sugarcane          | Sugarcane                      |
 | 1743 | Jackfruit (fresh)              | Jackfruit          | Jackfruit (fresh)              |
-| 1761 | Soybeans (fresh)               | Soybean            | Soybeans (fresh)               |
+| 1761 | Soybeans (fresh)               | Soybean (fresh)    | Soybeans (fresh)               |
 | 1762 | Soybeans (dry)                 | Soybean            | Soybeans (dry)                 |
 
 #+name: Roof
@@ -738,7 +740,8 @@
 #
 # Since GH #833 (2026-11-04) the join is on a bucket of one state: crop 'Maize' meets
 # food 'Maize', which is grains, and no longer meets maize flour or cobs.  The crop's own
-# state is its `condition` level.
+# state is its `condition` level.  Since 2026-12-01 the same holds for 'Beans' and
+# 'Soybean', which meet dry food only, and 'Ginger', which meets fresh food only.
 #
 # Deliberately NOT changed: Field / Cow / Pigeon / Chick Peas would all
 # have to fold into the single food label 'Peas', and Avocado / Pineapple /
@@ -1896,3 +1899,81 @@
 | 41530004 | 319 | 6         |
 | 41530007 | 321 | 7         |
 | 41530009 | 322 | 9         |
+
+# GH #1710. Literal labels from Uganda's eight stock item cards.
+# Keep instrument-qualified and separately reported items distinct in Preferred.
+# Aggregate preserves each old effective global bucket, not source-code meanings.
+# The later lowercase "Internet access" was unmatched (no retained rows), unlike
+# earlier "Internet Access". "Washing machine/Driers" was also unmatched
+# with no retained rows. Leave both and bare first-wave 113/114/115 untouched.
+# Mixed-j parquet emits the three unlabelled codes below with .0.
+# Preserve each literal only as itself in Preferred; do not assign a name.
+# No specify/free text informed this table.
+#+name: harmonize_assets
+| Original Label                                    | Preferred Label                       | Aggregate Label      |
+|---------------------------------------------------+---------------------------------------+----------------------|
+| House                                             | House                                 | House                |
+| house                                             | House                                 | House                |
+| Owner occupied House                              | Owner-Occupied House                  | House                |
+| Other Buildings                                   | Other Buildings                       | OtherBuilding        |
+| Other buildings                                   | Other Buildings                       | OtherBuilding        |
+| other buildings                                   | Other Buildings                       | OtherBuilding        |
+| Land                                              | Land                                  | Land                 |
+| Non-Agricultural Land                             | Non-Agricultural Land                 | Land                 |
+| Non-agricultural land                             | Non-Agricultural Land                 | Land                 |
+| furniture                                         | Furniture                             | Furniture            |
+| furnishings                                       | Furnishings                           | Furniture            |
+| Furniture/Furnishings                             | Furniture / Furnishings               | Furniture            |
+| Furniture/furnishigs                              | Furniture / Furnishings               | Furniture            |
+| bednets                                           | Bednet                                | Bednet               |
+| hh appliances                                     | Household Appliances                  | Appliances           |
+| Household appliances                              | Household Appliances                  | Appliances           |
+| Household Appliances e.g. Kettle, Flat iron, etc. | Household Appliances                  | Appliances           |
+| Household Appliances e.g. Kettle, Flat iron, etc  | Household Appliances                  | Appliances           |
+| other hh assets                                   | Other Household Assets                | Appliances           |
+| Other household assets e.g. lawn mowers, etc.     | Other Household Assets                | Appliances           |
+| Other household assets e.g. lawn mowers, etc      | Other Household Assets                | Appliances           |
+| electronic equipment                              | Electronic Equipment                  | Electronics          |
+| Other electronic equipment                        | Other Electronic Equipment            | Electronics          |
+| Internet Access                                   | Internet Access                       | Electronics          |
+| Generators                                        | Generator                             | Generator            |
+| generators                                        | Generator                             | Generator            |
+| Solar panel/electric inverters                    | Solar Panel / Electric Inverters      | Solar Panel          |
+| solar panel/electric inverters                    | Solar Panel / Electric Inverters      | Solar Panel          |
+| Bicycle                                           | Bicycle                               | Bicycle              |
+| biycle                                            | Bicycle                               | Bicycle              |
+| Motor cycle                                       | Motorcycle                            | Motorcycle           |
+| motor cycle                                       | Motorcycle                            | Motorcycle           |
+| Motor vehicle                                     | Motor Vehicle                         | Car                  |
+| Boat                                              | Boat                                  | Boat                 |
+| Boat /Canoe                                       | Boat / Canoe                          | Boat                 |
+| Other Transport equipment                         | Other Transport Equipment             | Other Transport      |
+| other transport equiptment                        | Other Transport Equipment             | Other Transport      |
+| transport equipment for enterprise                | Transport Equipment for Enterprise    | Other Transport      |
+| jewelly watches                                   | Jewelry / Watches (GSEC12A)           | Jewelry              |
+| Jewelry and Watches                               | Jewelry and Watches                   | Jewelry              |
+| Mobile phone                                      | Phone (Mobile)                        | Phone (Mobile)       |
+| mobile phone                                      | Phone (Mobile)                        | Phone (Mobile)       |
+| Fixed phone                                       | Phone (Landline)                      | Phone (Landline)     |
+| hoe                                               | Hoe                                   | Hoe                  |
+| ploughs                                           | Plough                                | Plough               |
+| pangas                                            | Panga                                 | Panga/Machete        |
+| wheel barrows                                     | Wheelbarrow                           | Wheelbarrow          |
+| other agricultural equipment                      | Other Agricultural Equipment          | Agricultural Tools   |
+| other enterprise equipment                        | Other Enterprise Equipment            | Enterprise Equipment |
+| Television                                        | TV                                    | TV                   |
+| Televsion                                         | TV                                    | TV                   |
+| Home theatre / music system                       | Home Theatre / Music System           | TV                   |
+| Radio                                             | Radio                                 | Radio                |
+| Radio/ Cassette                                   | Radio / Cassette                      | Radio                |
+| Radio/Cassette                                    | Radio / Cassette                      | Radio                |
+| Cassette/DVD/CD                                   | Cassette / DVD / CD                   | DVD/CD Player        |
+| Computer                                          | Computer                              | Computer             |
+| Computer - Desktop/Laptop/Tablet/iPad             | Computer - Desktop/Laptop/Tablet/iPad | Computer             |
+| Other 1 (specify)                                 | Other 1 (Specify)                     | Other                |
+| Other 2 (specify)                                 | Other 2 (Specify)                     | Other                |
+| Cooker                                            | Cooker                                | Cooker               |
+| Refrigerator                                      | Refrigerator                          | Refrigerator         |
+| 113.0                                             | 113.0                                 | Other                |
+| 114.0                                             | 114.0                                 | Other                |
+| 115.0                                             | 115.0                                 | Other                |

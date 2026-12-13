@@ -1,5 +1,37 @@
 Country: Nigeria
 
+# Independent Python compilers for the ordinary Country fallback, not Make.
+# No separate prerequisite recipe or other managed outputs. A script here
+# opts into an explicit private destination without changing its inputs.
+# Remove a declaration if a custom Make rule must own the default fallback.
+Country Fallback Scripts:
+  - anthropometry
+  - crop_production
+  - livestock
+  - people_last7days
+  - plot_inputs
+  - plot_labor
+
+# #1831: reviewed one-command Wave leaves, not the coupled Country target.
+# When executable Make text or a producer changes, re-verify the independent
+# leaf recipe and its sole managed output before renewing this paired proof.
+# Unmatched recipes still use their usual runner; inert Make comments are ignored.
+Independent Wave Leaves:
+  housing:
+    make: 7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece
+    scripts:
+      '2010-11': 8d644d9f827c0b0d25c82285b79744d466bf4b0416c673def46e09756d867258
+      '2012-13': 7fda49c72e2168196285fc45b8f4f9732afe4296d6e673f9ca91125d5dbeedf4
+      '2015-16': 8f1d305205beacc439e16bf20c5c2872cf93bf5773a0187e741a81af6acc8030
+      '2018-19': 7ed42d88d7893db0d5e586833b87594a35b9ed2dadbcbb53b79ba320213735d0
+      '2023-24': 2be7d763cac73346c5082ca42b1f9ed0f63f7ce3a87380e011b97a3e7530d250
+  # W5 PP-only physical owner. Its same-open PH slice can be empty.
+  # Earlier release-bound PH producers and the Country compiler are not enrolled.
+  plot_features:
+    make: 7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece
+    scripts:
+      '2023-24': adae45a99a990cc7ccccd4386705afa1505a347cae10c50c9ec5b372ce8a4d04
+
 Data Scheme:
   sample:
     # ONE COVER PAGE PER ROUND (GH #1120 D1, ruling @ligon 2026-10-23): the
@@ -78,7 +110,15 @@ Data Scheme:
     # quarter (2011Q1, 2013Q1, 2016Q1, 2019Q1) whose file it is; it used to be
     # served under both quarters.  W1-W3 rank four strategies (HowCoped0..3);
     # W4 is "select all that apply", so it serves HowCopedSet and NA positions.
+    # W5 (2024Q1, post-harvest Section 12; GH #1917) ranks four, as W1-W3 do.
     # See CONTENTS.org, "shocks".
+    #
+    # GH #1917 (ruling 2026-12-10): one row per EXPERIENCED shock.  A row is
+    # served when the occurrence screen is Yes or any follow-up asked only of
+    # experienced shocks is recorded; Experienced is the screen as recorded
+    # (False on the two W3 rows answered NO yet followed up).  The rows the
+    # all-null drop used to delete (W1 226, W2 110) are served with Experienced
+    # True and no coping.  The rule: nigeria_shocks.py.
     index: (t, i, Shock)
     HowCoped0: str
     HowCoped1: str
@@ -87,6 +127,36 @@ Data Scheme:
       type: str
       optional: true
     HowCopedSet: str
+    Experienced: bool
+    # The severity rank, 1 = most severe (W2-W4 s15aq4; W1 s15aq4a/b/c where
+    # the three export columns hold one distinct value, ruling 2026-12-11).
+    # A W1 rank recorded but withheld (the columns disagree, or a code is
+    # unlabelled) carries Nigeria::shocks::w1-rank-withheld in the canonical
+    # Derivation column (_/derivations.yml).  Optional: W5 asks no rank.
+    Rank:
+      type: int
+      optional: true
+    # The reported calendar year of the MOST RECENT occurrence, W5 only
+    # (s12q3).  W1-W4 record a multi-valued year grid instead, served as
+    # Years; no wave asks a month.
+    Year:
+      type: int
+      optional: true
+    # W1-W4 only (s15aq3a..): the calendar years flagged in the grid,
+    # ascending and comma-joined, NA where none is flagged (ruling 2026-12-11,
+    # item 2; Albania 2012's Years).  W1's cells are counts, a year flagged
+    # when its count is above 0.  Optional: W5 asks one year instead (Year).
+    Years:
+      type: str
+      optional: true
+    # W5 only (s12q4a / s12q4b): did the most recent shock decrease income /
+    # assets.  W1-W4 ask no effect question beyond who was affected.
+    AffectedIncome:
+      type: bool
+      optional: true
+    AffectedAssets:
+      type: bool
+      optional: true
 
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s axis carries acquisition
@@ -116,6 +186,25 @@ Data Scheme:
     Quantity: float
     Expenditure: float
     materialize: make
+  food_own_gift_7d:
+    # Opt-in W4 only (#1840). Own production and gifts/other consumed over
+    # seven days, not all consumption or the 30-day-last-purchase event.
+    # The physical 2018-19 producer requires both releases when cold.
+    index: (t, i, j, u, s)
+    Quantity: float
+    Quantity_kg:
+      type: float
+      optional: true
+    RecallDays: int
+    ConsumptionSource: str
+    Operand: str
+    QuantityStatus: str
+    UnitStatus: str
+    MetricStatus: str
+    FactorStatus: str
+    TotalStatus: str
+    ItemStatus: str
+
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register
   # them here.  Explicit declarations with a non-canonical index spec
@@ -145,8 +234,8 @@ Data Scheme:
     # the PP quarter (GH #1713, ruling @ligon 2026-11-13); W3-W5 PP do not
     # ask it ("2. EDUCATION ... PH ONLY", W3 PP questionnaire), recorded as
     # correctly-empty verdicts in .coder/coverage/absent_verdicts.csv.  The
-    # PP and PH series are different questions to different members and are
-    # not pooled.  Three W2 PP cells hold a code their value labels do not
+    # PP and PH series are visit-specific and are not pooled.
+    # Three W2 PP cells hold a code their value labels do not
     # define (4, 19, 20): served 'Unknown' (2012-13/_/mapping.py, D4).
     # Quarter t values label logical visits; PH fieldwork can extend
     # beyond calendar Q1.
@@ -155,11 +244,12 @@ Data Scheme:
     # (sect2_harvestw5).  Raw "NN. LEVEL" / cased labels are harmonized
     # onto the canonical ordinal vocabulary via the row-additive
     # harmonize_education table (global base + Nigeria delta in
-    # _/categorical_mapping.org). W1 coverage is low (~640 rows); the
-    # held W2 file has 313 answers from new members aged 5+ who ever
-    # attended school, including 175 current students (CONTENTS.org, #1292).
-    # This contradicts the W2 left-school-only explanation. W1 and the
-    # exact printed W2 skip sequence remain unverified.
+    # _/categorical_mapping.org). The W1 PH export has 643 attainment
+    # answers, including 274 labelled YES to presently being in school and
+    # 158 labelled NO to new household membership (CONTENTS.org, #1281).
+    # W2 PH has 313 answers on rows labelled YES to new membership, age 5+
+    # and ever attended school, including 175 labelled YES to currently
+    # being in school (#1292). These export patterns are not skip rules.
     index: (t, i, pid)
     Educational Attainment: str
 
@@ -176,6 +266,10 @@ Data Scheme:
     # (hhid,item_cd,item_seq) = 0 -- item_seq is precisely the level the
     # canonical (t,i,j) grain drops.)  W1/W3/W4 have no such roster and are
     # already unique on (t,i,j).
+    # [2026-12-01, GH #1730: W1 DOES have one, sect5b_plantingw1 (`item_number`
+    # 1..n), and its per-unit rows now reach this collapse as W2's do; Value
+    # is kept only on keys whose unit count equals the grid's and whose units
+    # are all priced (2010-11/_/mapping.py:assets).  W3/W4 remain unique.]
     #
     # Core collapses the per-unit rows with groupby().first(), which keeps unit
     # #1 and DISCARDS the rest.  MEASURED (2026-07-13, LSMS_NO_CACHE=1):
@@ -275,8 +369,10 @@ Data Scheme:
     # Lasting plot characteristics from the post-planting Agriculture
     # module (GH #167).  Nigeria is post-planting/post-harvest; lasting
     # historical PP blocks map to their PP quarters. GH587 additionally
-    # binds W1–W3 PH A1 source records to2011Q1/2013Q1/2016Q1.
-    # W4 unknown-unit current area and W5 prior GPS remain separate holds.
+    # binds W1-W3 PH A1 source records to 2011Q1/2013Q1/2016Q1, every
+    # record.  Issue 1899 binds W4's to 2019Q1, but only the plots
+    # measured by GPS at that visit (sa1q11, square metres), never the
+    # previous-visit preloads.  W5 prior GPS remains a separate hold.
     # Area (sect11a1) is joined onto plot detail (sect11b/sect11b1) on
     # (hhid, plotid) -- two files per wave -> materialize: make.
     # Latitude / Longitude deferred (no decimal-degree parcel coords;
@@ -408,6 +504,33 @@ Data Scheme:
     NativePH_W3_sa1q12:
       type: int
       optional: true
+    NativePH_W4_hhid:
+      type: int
+      optional: true
+    NativePH_W4_plotid:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1aa:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1a:
+      type: int
+      optional: true
+    NativePH_W4_sa1q1d:
+      type: int
+      optional: true
+    NativePH_W4_sa1q3:
+      type: int
+      optional: true
+    NativePH_W4_sa1q4:
+      type: int
+      optional: true
+    NativePH_W4_sa1q9:
+      type: int
+      optional: true
+    NativePH_W4_sa1q11:
+      type: float
+      optional: true
     materialize: make
 
   crop_production:
@@ -440,7 +563,8 @@ Data Scheme:
     # W5's value column prints "ESTIMATE THE VALUE OF IN-KIND PAYMENTS", so a W5
     # Value_sold can include an estimated in-kind part; no column flags it.
     # intercropped derived from
-    # the PP planting roster (sect11f s11fq2) where present (W1-W3);
+    # the PP planting roster's cropping question: sect11f s11fq2 (W1-W3), s11fq2a
+    # (W4) and s11fq4 (W5, GH #1045 R4); field crops only, so NA on tree lines;
     # perennial = True for tree/permanent-crop rows (W4/W5 secta3iii), NA on a
     # Farm-level row.
     #
@@ -496,7 +620,24 @@ Data Scheme:
     KgFactor_sold:
       type: float
       optional: true
-    planting_month: str
+    # Months are 'YYYY-MM' text (GH #1535 carrier).  GH #1045, ruling @ligon
+    # 2026-12-11 (A5): W4/W5's "When did household START THE HARVEST of
+    # [CROP]" pairs (W4 sa3iq4a1/a2, sa3iiiq8a/b; W5 sa3iq5a/b, sa3iiiq18a/b)
+    # were served as planting_month; they are harvest_start_month now, and so
+    # is W3's sa3iq4a1/a2 "WHEN DID YOU START HARVEST?" (R5).  No
+    # post-harvest file asks a planting month.  On W4/W5 ANNUAL lines it is the
+    # post-planting crop roster's answer (sect11f W4 s11fq3_1/s11fq3_2, W5
+    # s11fq11_month/_year), joined on raw (hhid, plotid, cropcode) (A5 "+"); it
+    # is NA in W1-W3, on tree lines and where no post-planting line, or several
+    # that disagree, answer it -- hence `optional` (it was required).
+    # harvest_month is the harvest END ("complete the harvest").  See
+    # _/CONTENTS.org.
+    planting_month:
+      type: str
+      optional: true
+    harvest_start_month:
+      type: str
+      optional: true
     harvest_month: str
     intercropped: bool
     perennial: bool
@@ -544,12 +685,17 @@ Data Scheme:
     # named nonstandard unit, with an exact native crop and unit match to a
     # unique positive finite kg=1 rate in w2agnsconversion.csv. Its key is
     # Nigeria::crop_production::w2-release-kg. The Q6 quantity convention
-    # remains unverified. W3 (2016Q1) uses Quantity x the ag_conv_w3 factor at
+    # remains unverified. W1 (2011Q1) applies the same rule to its own
+    # w1agnsconversion.csv (no kg flag; the rate is the card weight) on the
+    # sized MASS codes 11-83 only, never the litre jerry cans 91-95: key
+    # Nigeria::crop_production::w1-release-kg (ruling R32 (b), 2026-12-12).
+    # On a container line Q6 is a count, so this is a count x card weight.
+    # W3 (2016Q1) uses Quantity x the ag_conv_w3 factor at
     # the native (crop, sized unit, own zone) key, registered as
     # Nigeria::crop_production::w3-ag-conversion. W3 metric units and the 9
     # card-contradicting table rows are not read, and jerry cans use 1 l = 1 kg.
-    # Neither estimate is a weighed total or a reported KgFactor (W4/W5).
-    # NaN outside the qualified W2/W3 rows. See _/CONTENTS.org.
+    # No estimate is a weighed total or a reported KgFactor (W4/W5).
+    # NaN outside the qualified W1/W2/W3 rows. See _/CONTENTS.org.
     Quantity_kg:
       type: float
       optional: true

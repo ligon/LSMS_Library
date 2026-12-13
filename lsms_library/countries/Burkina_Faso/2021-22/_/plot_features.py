@@ -18,12 +18,21 @@ ehcvm_i here would instead strand every 3-digit-menage household off
 sample().  (plot_features 2021-22 already reconciled 100% before #460;
 this keeps it so while #460 fixes the 2018-19 mismatch.)
 """
-import sys
+import importlib.util
+from pathlib import Path
+
 import pandas as pd
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from burkina_faso import plot_features_for_wave, i as country_i
+from lsms_library._parcel_operand import attach_wave, capture_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# Both exports come from the configured country source named by the build key.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'burkina_faso.py'
+_spec = importlib.util.spec_from_file_location('_burkina_2021_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
+country_i = _country.i
 
 
 def _old_i(grappe, menage):
@@ -33,7 +42,9 @@ def _old_i(grappe, menage):
 
 # convert_categoricals=False keeps the integer s16a codes that the
 # categorical_mapping.org harmonize_* tables key on.
-src = get_dataframe('../Data/s16a_me_bfa2021.dta', convert_categoricals=False)
+with capture_wave('../Data/Panel/s16a_me_bfa2021.dta', country='Burkina_Faso',
+                  wave='2021-22', table='plot_features') as source_evidence:
+    src = get_dataframe('../Data/Panel/s16a_me_bfa2021.dta', convert_categoricals=False)
 
 colmap = dict(
     grappe        = 'grappe',
@@ -57,4 +68,6 @@ df = plot_features_for_wave('2021-22', src, colmap, id_fn=_old_i)
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2021-22"
 assert len(df) > 0, "plot_features 2021-22 produced no rows"
 
+attach_wave(df, source_evidence, country='Burkina_Faso',
+            wave='2021-22', table='plot_features')
 to_parquet(df, 'plot_features.parquet')

@@ -120,3 +120,52 @@ already selects a complete observed row. Tanzania district harmonization
 remains distinct from removing its household-grain audit. Record rejection
 of c8bf36d81's blanket blanking hooks and link this evidence; do not mark
 all coordinate or administrative disagreements resolved.
+
+* Ruling, recount and disclosure (2026-12-02)
+Ruling (@ligon, 2026-12-01): keep both as served and audited. Ethiopia W2/W3/W5
+keep the most-complete observed-row GPS pick with its audit; Tanzania keeps
+household =sample.Rural= with the observed-row =cluster_features= projection and
+its audit. Follow-through: disclose the order dependence and recount after
+#1497 (landed in #1905, =3364ad412=).
+
+Drivers in [[file:cluster837/recount_20261202/][recount_20261202/]]:
+=recount_tanzania.py=, =recount_ethiopia.py= and =compare_revisions.py=; the
+counts-only result is =recount_20261202/summary.json=. They ran with the
+private roots, reader credentials and heavy lock of the 2026-12-01 brief and
+=LSMS_BUILD_WORKERS=1=. Each revision first built into its own empty L2, with
+one shared private L1; the committed drivers then reran on those roots with
+the same counts. Revisions: development =d72af44fc= and =44a92158d=, the first
+parent of the #1905 merge, as an extracted =git archive=.
+=cluster837/raw_source.py= was rerun unchanged on =d72af44fc=.
+
+Tanzania. Every count of record reproduces on both revisions, and the
+household frames and served tables are identical, row for row and in row
+order, in every round. #1497 re-keys =i= through =updated_ids= after the
+Site-2 projection, which runs on raw =sdd_hhid=, so it cannot reach this
+table. In =sample()= it relabels 16 2019-20 households (8 canonical ids move
+to the ORIGINAL household); the multiset of household rows is unchanged.
+2019-20: 679 rows in, 147 clusters, contested Region 1 / District 35 / Rural
+36, 197 rows lost in 52 groups. 35 of the 36 are mixed among resident frame
+households and 1 (=61062020=, four NEW LOCATION households) is the unfiltered
+fallback. All 36 have one =sdd_cluster= token, 6 serve the less frequent
+class and 5 are ties. Reversing input order changes the served Rural in 16 of
+the 36, and in 20 / 27 / 4 / 16 / 9 = 76 of 264 across 2010-11 to 2020-21.
+Reversal changes District in 55 of 118 and Region in 2 of 3.
+
+Ethiopia. =raw_source.py= reproduces =ethiopia-raw-source.json= exactly (the
+parsed JSON compares equal): 0 / 38 / 72 / 0 / 72 distinct GPS, 34 / 5 / 0 /
+0 / 49 mixed, no administrative conflict. The served-path frame now carries
+GH #1120's agriculture-cover-only households (0 / 1 / 10 / 64 / 29 in 0 / 1 /
+1 / 6 / 3 new EAs). Two new W5 EAs add one distinct-fix and one mixed EA, so
+W5 is 73 and 50 on that path, and its loss is 1,257 of 4,988 rows in 113
+groups. W1-W4 conflict and loss counts are unchanged; only their row
+denominators grow. Reversing input order changes the served fix in 13 of 38,
+22 of 72 and 18 of 73 distinct-fix EAs.
+
+Disclosed in =Tanzania/_/CONTENTS.org= and =Ethiopia/_/CONTENTS.org=
+("Ruled and disclosed"), the =country.most_complete_row= docstring and
+=docs/guide/country.md= (Harmonization Pipeline). Cache scope: none. A
+source-only probe of =build_transforms_fingerprint= (28 tables) and of the
+Tanzania and Ethiopia =Country._table_cache_hash= (50) and =Wave._input_hash=
+(275) values moved 0 of each. A no-op statement in =most_complete_row=, the
+positive control, moved all of them.

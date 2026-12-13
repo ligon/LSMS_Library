@@ -386,7 +386,9 @@ fe.attrs['derivations']
 The `'in': 'food_acquired'` is the pointer: the row label stops at the table
 where the derivation was made. Pinned by
 `tests/test_ghanalss_12b.py` (the derived food tables must not be asked to
-reduce the string column).
+reduce the string column). The same holds for the roster:
+`household_characteristics` carries `household_roster`'s summary, labelled
+`'in': 'household_roster'` (ruling 2026-12-11, A8; GH #1939).
 
 **A derivation already visible in the frame is exempt.** The column is a signal
 only if it is rare. An index value that changes the vocabulary (`u = 'Value'`,

@@ -1,0 +1,38 @@
+# GH #1045 — Uganda 2011–12 shock month, characterization only
+
+## Charter and baseline
+
+Freeze the 2011–12 stock producer's source-free behavior before considering any audit-only migration. The accepted 2009–10 continuation is `8277e3a794b4e7ed90fb6e213c20f15a043b6893`. Its 2011–12 `_/shocks.py` blob `c3e4ba452a2bdcf76d68ad7cbb9bec2c9fa81ccd` matches hosted development `1123ff278a988a77447e02d8a1921cec8a3b6e23`. No product or registration edit is in scope.
+
+## Existing machinery and constraints
+
+- Uganda `_/CONTENTS.org` already records the public day producer and later-wave audits. The public Gregorian household interview route builds from cover `year/month/day` through `assign_datetime`, unlike the internal shock endpoints. The dated TODO, WAITING and LOGBOOK entries for geography, sampling and recall do not govern this producer. It describes the 2009–10 prefixed label admission and 2010–11 inferred year, but does not say to generalize either producer's cover-date filtering to 2011–12.
+- `2011-12/_/shocks.py` opens exact `../Data/GSEC16.dta` then `../Data/GSEC1.dta`, filters null `h16q02a`, restricts covers by uppercase `HHID`, admits shock labels with pandas `%B`, builds cover dates from `year/month` and a local day 1, then inner-joins without dropping matched `NaT` covers. 2009–10 instead slices `.str[:3]` before `%b`. Both 2009–10 and 2010–11 drop incomplete assembled cover dates before the merge. The unchanged consecutive early-wave routing evidence is `uganda-1045-early-shocks-reconciliation.oXv7IbWp/ROUTING.org`.
+- `shock_yr` infers year from duration, shock month and cover month/year. Duration is not a clipping or admission input. The emitted Onset is the signed monthly period delta; internal day 1 is not a reported day. See `.coder/ledger/STANDING.md`, `.coder/ledger/1045-calendar-inventory.org`, and `.coder/ledger/1045-uganda-2010-11-shock-characterization.md` for established boundaries; reuse `datetime_parse.parse_datetime`, not a new parser.
+
+## Gates
+
+Run the real pinned producer on invented frames under its actual I/O boundary. Pin ordered typed payload, duration branch boundaries, uppercase case-sensitive paths and merge, valid/missing duplicate covers, non-null versus parser-empty shock labels, unmatched rows and the order of refusals. Shadow only the already-admitted numeric shock-month operand and return stock values unchanged. Native incidence, any new missing-cover rule, inference policy, clipping and public dates are excluded.
+
+## Measured result
+
+- An unmatched shock drops in a mixed cohort; an entirely empty merge raises at `shock_year` assignment under the pinned pandas 3 runtime. A *matched* missing cover month or year reaches the unguarded `NaT.n` failure, including when another cover row on that household is complete. Valid duplicates preserve both cover rows in original match order. Malformed unmatched shock labels refuse before cover assembly; malformed matched cover numerics refuse during cover assembly. A non-null empty shock label is admitted to missing and refuses at `NaT.n` when matched.
+- The output matches exact typed and ordered expectations for 13 rows, including durations longer than, equal to and shorter than 12, zero and missing. The inherited “suppose onset must >= duration” comment is not an invariant: invented Duration 13 can yield Onset -1 and Duration 12 can yield 11. No incidence or behavior policy follows.
+- Shadowing the admitted numeric month preserves index, native result dtype after cast, and values including missingness. Twelve canonical labels plus an unmatched empty label give 13 attempted, 12 parsed and one missing, with no month/day imputation. Explicitly absent shock labels never reach this stage. The shadow returns the original pandas result, registers nothing and changes no writer inputs.
+- Next review is limited to an audit call after strict admission and before cover date assembly, using existing report/dependency machinery for exact `Uganda/shocks/2011-12/h16q02a`. Do not copy the former waves' missing-cover filter or alter the inferred year, amount, endpoint calculation, public date, or unrelated registrations. Characterization alone does not authorize a native run or an implementation.
+
+## Approved audit-only implementation
+
+Start exactly at characterized `c7155c7637b2b96007dd2f9c6136bbcfc43eac8b` (manifest `f87ae2a448f00fce689baab446d433edb7e00bf9f30ad8994b7a8038c3767461`). Use Git and rg. Reuse `datetime_parse.parse_datetime`, `wave_datetime_audit`, `replay_datetime_audit` and `internal_month_operand_fingerprint`, as demonstrated by the exact W09/W10 ledger and tests. `Wave._input_hash` and `Country._table_cache_hash` already fold the scoped dependency. `CALENDAR_TABLES`, public date casting and `local_tools.to_parquet` require no edit.
+
+Mirror the W10 numeric round-trip guard only, not its join. Keep `%B`, `h16q02a.notna()`, source order and spelling, cover restriction, no missing-cover gate, original `shock_yr`, signed period calculation and writer-frame schema. Call only on the existing numeric month before cover conversion; verify exact nullable equality and restore the original month dtype. Register only `Uganda/2011-12/shocks/h16q02a`, and pass its report to the existing wave writer. No inferred-year audit, day, derivation or new public column.
+
+Verification must compare a generated cohort and failure cases with the exact stock file, carry the stock characterization, prove scoped writer and in-memory replay and reject a corrupted shared month. Record the one-time fingerprint closure separately from recurring parser dependencies. Country `CONTENTS.org` may record the missing matched cover distinction without generalizing W10 or changing unrelated notes. No protected inputs, native run, cache read, hosting or review-stack action.
+
+## Audit verification
+
+Product commit `848dd41003ec618874a3648810fe27f4f2dd597e` changes only W11's imports, admitted numeric month and writer, plus its exact registry key and append-only country note. It does not edit other producers, schemes, framework functions or public dates. The original 15 stock controls pass; the candidate has 17 W11 controls. Test-only corrupt month and missing stamp mutations are caught. Transplanting W09 prefix admission or the W09/W10 cover filter still fails the original stock controls.
+
+Exact stock/candidate comparison matched 1,152 ordered typed output rows across every shock/cover month pair and eight duration values. An additional 22 invoked edges matched in success/refusal, exact error message, write behavior and parse/merge timing. Merge operands themselves matched including dtype, index and missingness. The grid reports 1,154 attempted, 1,153 parsed and one missing before the cover merge, without imputation; no native incidence follows. A cleared ledger replay exposes the sole stamped W11 report for W11 only. No actual parquet was opened or written in these mocked tests.
+
+The 71 source-free regression tests span seven shock waves and the scoped registry guards (two existing on-disk cases excluded). Of 230 declared-only metadata hashes, the one-time script delta moves 21 W11 Wave keys and 28 Uganda Country keys, with 181 stable. The parser-only mutation moves seven admitted shocks Wave keys plus the Uganda shocks Country key and the existing registered interview-date digest. It does not move the W11 sample key, sibling sample keys, unregistered countries or the global shocks digest. See private `uganda-1045-w11-author.nehTXW3D` for the verified source delta, declared-only census and test artifacts. No native or held-payload verification, release, merge or CI is claimed here.

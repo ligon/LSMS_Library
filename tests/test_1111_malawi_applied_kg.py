@@ -123,6 +123,9 @@ def drive(monkeypatch):
 
         def read_dta(path, usecols=None, **kwargs):
             frame = source(captures['dvcfs'][-1])
+            if kwargs.get('metadataonly'):
+                from types import SimpleNamespace
+                return None, SimpleNamespace(column_names=list(frame.columns))
             return (frame if usecols is None else frame[usecols]), None
 
         monkeypatch.setattr(local_tools, '_ensure_dvc_pulled',

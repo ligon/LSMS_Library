@@ -62,8 +62,8 @@ plot_features:
     # AreaUnit is the constant 'square meters' (mapping.py AreaUnit()) --
     # a PROVENANCE label for the native unit, not the served unit.
     # Irrigated: 'Not irrigated' -> False, any irrigation method -> True.
-    # SoilType / TenureSystem absent in the source (q09a05 is land-use,
-    # q09a08 is slope -- neither a soil class).
+    # q09a06 combines household status with public/private land types.
+    # SoilType is absent (q09a05 is land use and q09a08 is slope).
     file:
         - ../Data/plot.dta
     idxvars:
@@ -76,7 +76,12 @@ plot_features:
         AreaUnit:
             - q09a04
             - mapping: AreaUnit
-        Tenure: q09a06
+        Tenure:
+            - q09a06
+            - mapping: PlotTenure
+        TenureSystem:
+            - q09a06
+            - mapping: PlotTenureSystem
         Irrigated:
             - q09a09
             - mapping: Irrigated

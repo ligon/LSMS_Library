@@ -1061,6 +1061,36 @@ households=, region fallback where =match != 'cluster'= --- is a separate
 consumer step (plausibly a =_FOOD_DERIVED=-style country transform, since
 it is "fill missing =food_prices= from another table").  Not yet wired.
 
+*** Community start-time provenance and order sensitivity (2026-12-08, #1045)
+
+The registered 2019-20 and 2020-21 release dictionaries declare the separately named community =cm_start= as a 19-character start-time field.
+They do not specify a separator, date order, locale, timezone, or observed precision.
+The community questionnaires' slash-marked CA7 interview-date item is separate and is not a declared format for the start time.
+The household =hh_a18= format is not evidence for this community field.
+See the [[https://microdata.worldbank.org/catalog/3885/data-dictionary/F61?file_name=CM_SEC_A][2019-20 community dictionary]] and [[https://microdata.worldbank.org/catalog/5639/data-dictionary/F30][2020-21 community dictionary]].
+
+On the private #1045 candidate with the household grammar fixed, reversing the first two invented community rows was enough to swap whether a slash-format timestamp or an ISO boundary timestamp supplied a unique date match.
+Both invented strings fit the reported width.
+In both waves, the one-candidate geographical match, the zero-candidate fallback and the timestamp one second past the boundary were unchanged.
+Cold and warm Country and singleton Feature agreed within each order.
+These are generated controls of the existing community parser, not evidence that either grammar occurs in either held release or that an actual assignment changes.
+
+The 2019-20 candidate key is region and ward with a 14-day window.
+The 2020-21 key includes region, ward, EA and cluster sequence. Its 7-day test breaks only residual collisions.
+Read the 2020-21 driver docstring's shorter description in light of this actual key.
+A later format-only check of the two exact registered community covers verified the tracked byte digests and decoded only =cm_start=.
+In 2019-20 (WB3885 v06) it found 97 =YYYY-MM-DDTHH:MM:SS= strings and 2 empty of 99.
+In 2020-21 (WB5639 v02) it found 484 such strings and 4 empty of 488.
+Both columns have the Stata =%19s= display format.
+The explicit and inferred parses agree in every position and have the same dtype in each separate cover.
+This is not a native household linkage rerun, new assignment count, or evidence of the clocks' timezones.
+
+The matcher now checks the ASCII civil clock shape before parsing with =%Y-%m-%dT%H:%M:%S=.
+Unrecognized text is not date evidence, and its order does not change admission of neighboring valid text.
+Already decoded dates and timestamps retain their existing interpretation, precision and timezone behavior.
+The household grammar, bounds, inclusive date windows, geographic priority and regional fallback remain unchanged.
+Neither clock becomes a public =interview_date= operand or a strict Date audit in this feature.
+
 *** GPS-aided extension attempt for 2019-20 (2026-06-14, transient — coords NOT stored)
 
 Tried to push 2019-20 past 51/99 using location.  Conclusion: **2019-20 is
@@ -1167,11 +1197,65 @@ Consequences for the data:
 Source: NPS 2020/21 Basic Information Document, pp. 7--8.
 
 
-** TODO Wire WB geovariables (weather/distance/soil) for older NPS waves (#449)
+** WAITING Reconcile W1-W3 geovariables coverage and source provenance (#449)
 
-Held since 2026-11-04 in =2008-15/Data/NPS-R{1,2,3}/=; see that dated entry.  No table reads them.
+This entry now tracks only coverage and source provenance.
 
-- GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]]
+[[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=.
+The coordinate-free =household_geovariables= and =plot_geovariables= tables are available at =(t, i)= and =(t, i, plot_id)=, respectively, for 2008-09, 2010-11 and 2012-13 only.
+The physical =2008-15/= folder also backs W4, but the geovariables producers do not serve that round or later waves.
+The bridge matches the original household key to the exact =(round, r_hhid)= in the UPD cover and leaves the existing household ID walk to the framework.
+Repeated descendant =UPHI= rows assert the same interviewed household membership and do not multiply a geovariable row.
+Cluster identity (=v=) stays with =sample()=.
+
+Household fields are distances, elevation and slope, with W1's nearest market distinct from W2/W3's nearest agricultural market.
+The plot table serves plot-to-household distance in all three waves and slope, elevation and potential wetness in W3 only.
+W2/W3 plots are the documented rainy-season GPS-visited subset, not the full plot roster.
+Climate, crop windows, other soil and land-cover measures, EA and coordinates are not served by these tables.
+
+- GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
+- W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
+  The original same-release WB2252 =HH_SEC_A= cover is not held in the registered W3 files.
+  An exact original cover comparison or producer evidence is still needed.
+  This is separate from the 47 blank-key W3 plot records without measurements.
+  Every valid W3 plot household matched.
+- W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
+- Source provenance :: The exact UPD input and key-construction manifest and the alternate W2 members' release relationship are still unverified.
+  The selected WB1050 members remain the serving sources, with no fallback to the held alternates.
+
+*** W3 public UPD revision note and the earlier keys (2026-12-08)
+
+The NBS [[https://microdata.worldbank.org/catalog/3814/download/48979#page=14][UPD Basic Information Document, 2019 cover, PDF p. 14]] records two corrections of previously disseminated Round 3 =y3_hhid= values in the UPD.
+It warns that exact matching to old releases can differ.
+It does not identify the original archive or Section A member or show that either correction caused one of our two unmatched W3 geovariable keys.
+The equal counts alone do not give that link.
+Seek the input member and release manifest or other attributable construction record before an aggregate-only comparison.
+The World Bank and Tanzanian catalogue copies of the W2 guide are byte-identical, not independent witnesses to the alternate pair's revision relationship.
+Keep the accepted grain, W2 member and coordinate exclusion unchanged.
+
+*** W1 public plot margins and the revised2 release (2026-12-08)
+
+The W1 v03 English-label long-rainy plot roster lists 5,128 rows and 856 valid GPS area values.
+The published minimum is zero, so valid does not mean positive.
+The English-label short-only plot roster lists 86 rows and 12 valid GPS area values.
+The parallel Swahili cards list reported-area fields but not the GPS =area= field.
+See the [[https://microdata.worldbank.org/index.php/catalog/76/variable/F59/V1850?name=area][English long-rainy area]] and [[https://microdata.worldbank.org/catalog/76/variable/F60/V1854?name=area][English short-only area]], and the [[https://microdata.worldbank.org/index.php/catalog/76/data-dictionary/F21?file_name=SEC_2A_Swahili_Labels][Swahili 2A]] and [[https://microdata.worldbank.org/index.php/catalog/76/data-dictionary/F22?file_name=SEC_2B_Swahili_Labels][Swahili 2B]] cards.
+
+The held =Plot.Geovariables_Y1_revised2= member has 862 rows, matching neither the 856 valid long-rainy values nor the raw sum of 868 valid entries across the rosters before checking keys.
+Neither raw margin is a proxy for the revised2 coverage.
+These counts do not establish whether the rosters overlap, whether six keys differ, which season any released plot belongs to, or whether any particular visit yielded a usable GPS area.
+The [[https://microdata.worldbank.org/index.php/catalog/76][v03 study notes]] describe a separate household member's revision and do not bind that history to the plot member's =revised2= suffix.
+The documented GPS sampling design does not identify the released plot universe.
+
+The next check needs the exact English-label members or the producer's release manifest.
+Within separately approved access, compare distinct =(hhid, plotnum)= across both rosters and revised2, and distinguish reported area, missing GPS area, zero GPS area and positive GPS area.
+Report aggregate overlaps and unmatched counts only.
+This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
+
+*** Historical catalogue inventory (2026-06-14)
+
+The inventory below describes the pre-acquisition state.
+The dated 2026-11-04 and 2026-12-06 entries record the eight archive members subsequently held, staging and the independent native acceptance.
 
 The WB LSMS-ISA *geovariables* module (GPS+raster-derived rainfall/climate,
 distance-to-road/market, soil quality, terrain, EVI, =ea_id= + offset GPS;
@@ -1583,7 +1667,13 @@ parquet-write time via two passes inside =tanzania.py=:
 So the =u= axis on the final parquet is a 2-token vocabulary
 ({=kg=, =piece=}) -- already canonical by construction.  No =u=
 table is wired into =_/categorical_mapping.org=; the framework's
-auto-discovery on =u= would be a no-op.
+auto-discovery on =u= would be a no-op.  [2026-12-12, GH #1972: no
+longer true of 2020-21.  Its alternate-form (J1A) rows keep a decoded
+non-metric unit in its own unit, so that wave serves 17 =u= labels (=Kg=,
+=piece=, =Heap=, =Bunch=, ... =Gallon=, =Unknown=), and the =u= table
+in =_/categorical_mapping.org= (wired since this note was written) maps
+the decoded raw spellings to them.  See "2020-21 food: J1A wired" at the
+end of this file.  The other waves are still {=kg=, =piece=}.]
 
 Note that the =_/conversion_to_kgs.json= file is *dead code* in
 the current Tanzania pipeline (the =new_harmonize_units= path
@@ -1730,6 +1820,19 @@ sibling would have written (line 6; measured traceback, red team r1).  If one ev
 =_resolve_data_path='s patterns and would write *in-tree* (the GH #803 class);
 they are the only three of ~620 =to_parquet= call sites in the corpus with that
 spelling.  Retiring them is a separate change (#788 ruling).
+
+/Resolved 2026-12-07 (#1281, applying #788):/ the three obsolete scripts
+named above were retired. Only the canonical read-time =food_acquired=
+derivation serves these tables. With a malformed Wave declaration, the
+obsolete route could write an unserved in-tree result from two old relative
+operands. With a separately planted managed result, it could also return
+the unchanged stale result despite its cache warning. These were invented
+replays, not evidence of an affected production cache. After retirement
+the original declaration error reaches Country and the usual Feature
+build-failure warning, without probing a legacy result. A truly undeclared
+subset remains empty. Tanzania's Makefile, live Wave bindings and all
+food estimands are unchanged; the historical examples below describe their
+earlier configurations.
 
 *** Test...
 #+begin_src python :results output
@@ -1911,6 +2014,14 @@ Longitude are therefore NOT emitted.
   (+ =_plot_harmonized_codes=, =_map_plot_codes=).
 - =Tanzania/2019-20/_/plot_features.py=, =Tanzania/2020-21/_/plot_features.py= :: per-wave scripts.
 - =Tanzania/_/plot_features.py= :: country concatenator (concat + id_walk).
+
+** 2026-12-09 -- Ordinary publication of modern plot features (GH #1831)
+
+The two exact positive modern plot source recipes may enter the existing guarded Country publisher.
+A late same-generation singleton still returns its own plot features, without replacing a proved wider file.
+This does not affect the separate Country compiler, the named Area and SelfReportedArea fields, the Sample join, or the unavailable earlier agricultural sources.
+GPS-measured area provides no authority to reveal coordinates.
+Validation here uses generated operands.
 
 * plot_inputs: total units and duplicate crops (GH #1118, #637)
 
@@ -2119,6 +2230,13 @@ The source is unique on =(hhid, plot, cropid)= within each module and no key is 
 The collapse is gone: a repeated native record or a quantity without a crop code now raises instead of being reduced.
 Like Uganda's, the coordinate is not a panel entity: a code's token is stable across waves only because the crop-code list is.
 
+*Reported end-month codes (GH #1045).*  The two modern producers audit the numeric month in =ag4a_24_2=, =ag6a_07_4=, and =ag6b_07_4= separately.
+Only 4A defines 0 as an unfinished harvest, so it remains a missing end month even in strict mode.
+It is not a parse error, and it is distinct from a reported quantity of zero.
+There is no inferred year or day, and the native numeric values and public nullable text carrier (#1535) are unchanged.
+
+The seasonal routing is documented by the [[https://microdata.worldbank.org/catalog/3885/variable/F42/V1436?name=ag4a_24_2][2019-20]] and [[https://microdata.worldbank.org/catalog/5639/variable/F43/V1448?name=ag4a_24_2][2020-21]] codebooks.
+
 Sales follow the module.  =5A= asks about =4A='s crops, =7A= about =6A='s and =7B= about =6B='s, so each sale module attaches only to its own harvest module's rows, and the single-plot rule is applied within that module.
 Without this, a sale would be stamped on both rows of a code recorded in two modules.
 In the held sources every sale has a harvest row in its own module (0 orphans).
@@ -2169,6 +2287,28 @@ households (10, in 8 clusters) carry new-format IDs (11 or 12 characters,
 the 2014-15 refresh layout).  (Corrected 2026-10-19 after red team r1 R3; this
 paragraph used to say "6 keep the round-3 id", and that no renumbered id
 occurred on the other side at all.)
+
+** Exact held-cover check, December 7, 2026 (GH #1135)
+
+At development =881d9bb0=, the held UPD4 cover and committed =updated_ids.json= reproduce the public Sample keys and =v= for R2 through R4.
+For R2 to R3, *81 of the 82* distinct, reciprocal one-to-one ID changes differ only in the final digit, accounting for 591 household keys with changed cluster IDs out of 2,904 matched keys.
+The raw tracking-line side still gives 81 of 83 distinct pairs, from 1,565 changed lines among 7,082.
+All 82 served pairs occur in the raw tracking-line graph, but the two denominators are not interchangeable.
+
+The held R3 =ha_11= location field is nonmissing for all 2,904 matched keys.
+Of the 591 with changed =v=, 527 report the same location, 49 local tracking, and 15 distance tracking.
+Of the 2,313 with unchanged =v=, 357 still report local or distance tracking.
+The [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSHouseholdQY3.pdf#page=1][NBS R3 cover, A10--A11]] separates original versus split-off household from recorded location.
+The [[https://www.nbs.go.tz/nbs/takwimu/Statistical_Methods_and_Standards/TZNPS_2012-2013_BID-DEC2014.pdf#page=9][NBS basic information document, Tracking]] distinguishes whole-household relocation (T-1) from eligible-member tracking (T-2).
+Neither a changed =v= nor a tracking category alone determines that the whole household moved or that the physical EA changed.
+No net-of-movers estimate is entered.
+
+For R3 to R4, 556 served keys match; 521 carry =v= at both endpoints.
+Among the latter, all 35 apparent matches to R4 Refresh use identical native household-ID text across rounds but share no UPD4 tracking line.
+The independent R4 frame field classifies these endpoints as Refresh, not Extended.
+The 486 complete-v Extended matches have 73 changed IDs, with 55 changes and 398 unchanged IDs supported by a common UPHI line.
+This is a check of source support, not a new panel-link acceptance rule: the remaining Extended matches need the appropriate fielded linkage evidence, and a shared UPHI does not verify physical EA continuity.
+The current typed measurements, served data, household mapping and warning rules are unchanged.
 
 The count describes ID pairs, not household moves or unchanged physical EAs.
 The NBS [[https://microdata.worldbank.org/index.php/catalog/2252][Round 3 study description]] (Data collection, Field Work) says the fieldwork clusters grouped Round 2 households with nearby local and distance-tracking cases, including households outside the same EA.
@@ -2363,6 +2503,67 @@ with =pd.read_parquet= and grouping =District= by =(t, v)=.
 boundary genuinely contains both; modal share within a contested cluster is
 0.75-0.88.  This is real sub-cluster variation, not a merge of two clusters.
 
+*Ruled and disclosed (GH #837, @ligon 2026-12-01; recounted 2026-12-02 at
+development =d72af44fc=).*  Kept as served and audited: =sample().Rural= stays
+at household grain, and =cluster_features= keeps the GH #871 observed-row
+projection onto =(t, v)= with its Site-2 loss report.  So the =Rural= of a
+contested cluster is ONE resident household's answer.  It is not a majority,
+a share or a verified town boundary, and no projected label is assigned back
+to the households.
+
+*The served class depends on row order.*  =most_complete_row= breaks ties on
+the order the rows arrive in, and here they almost always tie: Region, District
+and Rural are recorded for every resident household (0 mixed missing/recorded
+groups in any round).  Today's builds deliver each cluster's households in
+household-id order, so in practice the cluster is described by its
+lowest-numbered resident household.  Re-running the selector on the same
+household frames in REVERSED order changes the served class in 76 of the 264
+contested clusters:
+
+| round   | contested Rural | changes if order reversed | less frequent class served | exact ties |
+|---------+-----------------+---------------------------+----------------------------+------------|
+| 2010-11 |              78 |                        20 |                         13 |          5 |
+| 2012-13 |             113 |                        27 |                         17 |          2 |
+| 2014-15 |              24 |                         4 |                          1 |          1 |
+| 2019-20 |              36 |                        16 |                          6 |          5 |
+| 2020-21 |              13 |                         9 |                          7 |          1 |
+| total   |             264 |                        76 |                         44 |         14 |
+
+The same rule decides the other two attributes: reversal changes =District= in
+55 of its 118 contested clusters and =Region= in 2 of 3.  The median modal
+share per round is 0.71 (2020-21) to 0.88 (2012-13).  The row order carries no
+substantive meaning, so a contested cluster's =Rural= should be read as
+arbitrary between the classes its households report.  For a cluster-level
+classification, compute one from the household rows (for example the urban
+share of =sample().Rural= by =(t, v)=) and state the rule.
+=GrainCollapseWarning= and =lsms_library.country.grain_reports()= name the
+affected clusters on every read.
+
+*2019-20 recount after GH #1497.*  Measured on development =d72af44fc= and on
+=44a92158d=, the parent of the #1905 merge that landed #1497, with the same
+result: 679 resident household rows in, 147 clusters out, contested cells
+Region 1 / District 35 / Rural 36, and 197 rows lost in 52 conflicting
+clusters.  Of the 36 mixed-Rural clusters, 35 keep both classes among frame
+households found at their original location whose =t0_region= matches the
+cluster geocode.  The 36th (=61062020=) comes through the unfiltered fallback:
+its four households were all found at a new location.  Each of the 36 has one
+nonblank =sdd_cluster= token.  The less frequent class is served in 6 unequal
+clusters, 5 are exact ties, and reversal changes 16 of the 36.
+
+#1497 moved nothing here.  Both revisions give identical household frames and
+identical served tables, row for row and in the same row order, in every
+round.  The reason is that the projection runs on the wave's own =sdd_hhid=,
+before =_finalize_result= re-keys =i= through =updated_ids=.  In =sample()=,
+#1497 only relabels 16 households in 2019-20: the 8 moved canonical ids now
+name the ORIGINAL households, and the 8 split-offs keep their own =sdd_hhid=.
+Each household row keeps its own =v=, =Rural=, strata and weight, so per
+canonical id =04060190020673-s02= now reads =Urban= (was =Rural=).  The
+household-grain counts are unchanged.  Clusters whose =sample().Rural= is
+mixed: 0 / 177 / 247 / 47 / 88 / 76 of 409 / 409 / 409 / 494 / 179 / 515
+(2008-09 to 2020-21).  These include movers and split-offs, which
+=cluster_features= excludes.  Drivers and counts:
+=slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
+
 *Region (3).*  Two 2020-21 clusters and one 2019-20 cluster sit across a
 post-2012 region boundary (SINGIDA/SIMIYU, GEITA/SHINYANGA, and a Pemba/Unguja
 pair).
@@ -2390,6 +2591,9 @@ region code.  These are carried through as-is rather than repaired by guesswork.
   selection; district harmonization and finer-grain interpretation remain
   #837 residuals. No new blanking exception was adopted. See
   =slurm_logs/release_landing_2026-10-14/cluster837.org=.
+  /Both residuals were later ruled/: District left as served (2026-11-03) and
+  household-grain Rural kept with the observed-row projection (2026-12-01).
+  See "Ruled and disclosed" under "The residue, honestly" above.
 
 - *2019-20 =sample.v= for the 326 split-off households.*  The file stamps them with
   a =clusterid= that is not a sampling cluster.  Fixed in part (GH #1441, ruling
@@ -2805,6 +3009,55 @@ is not an independent scientific oracle for IDs or population. This accepts
 one of twelve compiler runtime cells, not whole #1287, panel/grain policy or
 country closure. Back-casting, Extended/Refresh and WAITING #114 remain live.
 
+** Ordinary Country livestock publication (GH #1831)
+
+On generated Stata, a late ordinary 2019-20-only build replaced a wider
+same-key file covering 2019-20 and 2020-21, even though both callers got the
+right rows. The next wider read then needed a rebuild. The stock positive
+SDD and Y5 leaves are now pinned in =Independent Wave Leaves= so that the
+existing ordinary Linux/GNU Make admission path can credit their actual
+invocation-owned outputs and keep the wider file.
+
+This applies to plans consisting of those reviewed positive leaves, not to
+plans including UPD visits or to custom/explicit Make. The strict Country
+Make prepared-prerequisite route (#1288), sources, and household ID walk
+are unchanged. No native livestock replay was done for this change.
+
+The mixed ordinary route now also preserves wider same-key coverage when a
+requested UPD visit contributes no livestock producer and the build has an
+invocation-owned modern result.
+All four old labels share the one script-only =2008-15= directory, which has no
+livestock script or YAML producer in the reviewed configuration.
+This adds no old livestock rows, does not certify an unknown or changed old
+route, and does not change an old-only request, explicit Make or the UPD keys.
+
+* Ordinary Country plot publication (GH #1831)
+
+With invented Stata at both modern releases' native keys, a late one-wave
+build of =plot_inputs= or =plot_labor= replaced a same-key two-wave Country
+file. Both callers had the right typed public frames, but the next wider
+read needed a rebuild. The ordinary positive builds ran the relative Wave
+Make targets, not the existing Country compilers. The four independent
+modern producers now pin their exact script and operational Make digests
+for the existing cooperative writer. Normal Wave decoding, the household
+ID walk, plot grain normalization and the final =sample().v= join remain.
+
+The plot-input NA crop reduction key is distinct from the served
+=(not crop-specific)= marker after #1119. Reported units and both #905
+singleton-only reducers are unchanged. SDD roster IDs are not family
+days. Y5 has recorded family days and retains its existing Sample
+geography and weights. This first checkpoint covered positive modern
+ordinary publication only, not native validation or a new Country Make or
+configured-stage contract.
+
+The later mixed ordinary checks cover =plot_inputs=, =plot_labor= and
+=plot_features=. They retain the wider current file after a narrower mixed
+call if the completed build includes a reviewed modern producer and the
+shared UPD directory demonstrably has no producer for that table.
+The UPD Sample cover and distinct =plot_geovariables= path remain available
+for their own declared roles. No UPD plot, panel or household key is
+inferred, and old-only or explicit Make routes are unchanged.
+
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
 At exact runtime source =64dd533394e27bd9c0d4ea7bada042a9a43b6eca=,
@@ -3201,6 +3454,29 @@ This completes the held-UPD check only. GH #587 and its original-round authority
 gap remain open; NPS backcasting, WAITING #114, panel/ID/weight rules and all
 source/code/defaults are unchanged.
 
+* 2026-12-01 -- =food_coping= 2008-09 is =correctly-empty= for coverage only (GH #1898)
+
+The maintainer ruled on 2026-12-01 (@ligon, in the split of GH #587) that the
+Tanzania =food_coping= 2008-09 matrix cell is =correctly-empty=, as a
+coverage-only verdict.  For that one coverage cell this supersedes the
+instruction above, "Do not infer =not-asked=, =correctly-empty= or a new table
+from the UPD annotation".  The row in =.coder/coverage/absent_verdicts.csv=
+(filed 2026-12-02) cites the held UPD questionnaire pp. 68-70 and BID p. 17
+(above), the NBS Wave 2, 3 and 4 reports (PDF pp. 44, 65 and 67), which
+describe the 2008-09 food-security module as unavailable or not covered, and
+the published Year 1 workbook comparison (GH #587, 2026-11-28 checkpoint).
+Measured 2026-12-02 in a private root: =upd4_hh_h.dta= has 23,122 rows,
+8,163 / 9,998 / 4,961 in rounds 2 / 3 / 4, and no round-1 row, so no 2008-09
+row is served.
+
+Original 2008-09 fielding stays unauthenticated.  The verdict does not
+authenticate the administered 2008 field pack, addenda, routing or the
+original-to-UPD lineage; the producer enquiry is parked in GH #1902.  The
+2008-09 wave declaration and the producer stay as they are, and
+=_/data_scheme.yml:92-93= and the two =food_coping.py= docstrings, which
+describe fielding rather than coverage, are unchanged.  The GH #1901 regrade
+moves the snapshot cell.
+
 * 2026-11-09 -- GH #905: singleton-only plot-input reducer candidate (source stage)
 
 The current =plot_inputs_for_wave= nonunique-index branch sends *every* group
@@ -3426,6 +3702,11 @@ two coping slots. The pooled UPD third rank (=hr_06_3=) reflects R3's
 three-slot form, not a third R4 question. See the
 [[https://microdata.worldbank.org/catalog/3814/download/48978#page=127][Universal Panel Questionnaire, PDF pp. 127-128]].
 
+[2026-12-11: stale for serving.  Since GH #1834 every experienced shock is
+served, and since GH #1917 A3 a row is also admitted by any follow-up asked
+only of experienced shocks, served or not; see the 2026-12-11 sections
+below and the GH #1834 serving note.  The collapse of agreeing back-cast
+copies still holds.]
 The UPD wave producer selects =hr_01= answers of =YES= and projects effects
 and coping without the screen or rank. It collapses back-cast copies
 whose projected answers agree at =(t, r_hhid, Shock)=. Conflicting
@@ -3437,8 +3718,722 @@ step and the full public route. It showed affirmative rows with all-null
 projected follow-ups dropping in finalization, before coping normalization,
 including an invented nonblank effect that mapped to null.
 
+[Superseded for serving by GH #1834 (2026-12-01) and #1917 A3 (2026-12-11).]
 Do not use =Country.shocks()= row counts for incidence or as a denominator
 for outcomes among all experienced shocks in R4. An absent follow-up
 cannot distinguish a skip, a missing answer or a value mapped to null.
 Native keys were not reconciled. This note does not resolve fielding in
 other rounds or the separate [[#issue-114][food #114 WAITING]].
+
+* 2026-12-11 -- shocks: unserved follow-ups count too, every round (GH #1917, A3)
+
+Ruling (2026-12-11, item 4): membership counts any follow-up the instrument
+asks only of experienced shocks, recorded in the source, whether the table
+serves it or not; raw values are judged, and a blank string is not an
+answer.  Each route now reads those answers raw as =_followup_<var>=, which
+=experienced_shocks= (=_/tanzania_shocks.py=) counts and drops: the UPD's
+=hr_03= before its effect mapping, =hr_04= and the =hr_05_1= / =hr_05_2=
+year and month of the event; the 2019-20 and 2020-21 =hh_r03= before its
+mapping.  Those two releases ask nothing else of a shock (=hh_r01-hh_r04_2=
+is the whole of Section R).
+
+Re-measured natively (UPD de-replicated to =(round, r_hhid, hr_00)=; the
+modern files as released):
+
+| wave | rows | YES | NO | unanswered | not-YES with a follow-up | served |
+|------+------+-----+----+------------+--------------------------+--------|
+| 2008-09 | 10,241 | 10,241 | 0 | 0 | 0 | 10,241 |
+| 2010-11 | 74,556 | 10,216 | 64,321 | 19 | 0 | 10,216 |
+| 2012-13 | 95,190 | 10,741 | 84,429 | 20 | 0 | 10,741 |
+| 2014-15 | 73,797 | 8,526 | 65,253 | 18 | 1 (=4085-001=) | 8,527 |
+| 2019-20 | 8,534 | 864 | 7,670 | 0 | 0 | 864 |
+| 2020-21 | 80,053 | 5,067 | 74,986 | 0 | 0 | 5,067 |
+
+So the rule moves no Tanzania row: the served counts equal base in every
+wave.  The UPD's round 1 holds only the rows answered YES (no NO row is
+released), so its occurrence grid cannot be reconstructed.  Every 2019-20 and
+2020-21 YES row is ranked.  No raw follow-up is populated on most not-YES
+rows (no CAPI default).
+
+[Review of 2026-12-11: =2020-21/_/shocks.py= does not read =_followup_hh_r03=,
+although that wave's =data_info.yml= declares it and the paragraph above says
+it is read; 2019-20's script does.  No row depends on it today (2020-21 has no
+not-YES row with a follow-up, above); a follow-up issue, not fixed here.
+Cache: the review probe measured 27 of 27 Tanzania =Country._table_cache_hash=
+values and 89 of 89 Tanzania =Wave._input_hash= values (a wave counted only
+for the tables it declares) moving at this entry's commit and again at the
+date entry's below; Malawi's move with them.  One re-warm covers both.]
+
+* 2026-12-11 -- shocks: the event's year and month, UPD rounds 1-3 (GH #1917)
+
+Ruling A2 (2026-12-10): serve the shock's date where the release records
+it.  The UPD records the year and month of the event (=hr_05_1=, =hr_05_2=,
+labelled JANUARY-DECEMBER and "DON'T KNOW") in rounds 1-3 only; round 4,
+2019-20 and 2020-21 record no date (=hh_r01-hh_r04_2= is the whole of the
+modern Section R).  They are served as =Year= and =Month=, Int64, as
+recorded, by =experienced_shocks=; the raw reads still decide which rows
+are served (A3, above).
+
+- *The rule* is Malawi's: a month is 1-12 or its English name; a year is a
+  four-digit year no later than the round's last calendar year (2009, 2011,
+  2013).  Don't-know (the label, or year 9999) is NA.  Any other value is
+  served NA and counted in a =ShockDateWarning=; nothing is rolled or
+  imputed.  An unrecognised label raises.  The 2008-15 script now applies
+  the round's wave label before the rule, which needs it to bound the year.
+- *Measured* (cold, private root, keyed on =(t, i, Shock)= against
+  =upd4_hh_r= de-replicated to =(round, r_hhid, hr_00)=):
+
+  | wave | served | with =Year= | with =Month= | "DON'T KNOW" month | year served NA |
+  |------+--------+-------------+--------------+--------------------+----------------|
+  | 2008-09 | 10,241 | 7,388 | 7,379 | 9 | 0 |
+  | 2010-11 | 10,216 | 7,454 | 7,199 | 254 | 1 (2090, counted) |
+  | 2012-13 | 10,741 | 8,244 | 7,823 | 422 | 1 (9999, don't know) |
+  | 2014-15 | 8,527 | 0 | 0 | - | - |
+
+  Every served year and month equals the raw answer under the rule (0
+  mismatches, 0 served rows without a native key).  Every dated row is
+  ranked: in the release the date is recorded only on ranked shocks.  No
+  row moves: =Year= and =Month= are new columns on the rows already served.
+  Cold against base =9eccf3c16=, all 45,656 rows' columns are equal; the
+  =shocks= frame from a fresh-process warm read equals the cold build's
+  (frame equality of this table only, not the full-Country predicate noted
+  under UPD shocks above).
+- *Open call, not taken here.*  Round 1 has three events dated 1904, 1905
+  and 1906 (and 1985, 1986 x2).  They are served as recorded: they are not
+  impossible, and reading 1904 as 2004 would be imputing.  The year rule
+  bounds only from above, so years before Q1's five-year recall (below) are
+  served: more than five years before the round's first calendar year,
+  45 in 2008-09 (before 2003), 24 in 2010-11 (before 2005) and 34 in
+  2012-13 (before 2007).  A reader who restricts to a recall window should
+  filter on =Year=.
+- The warning is raised inside the 2008-15 script's =make= subprocess and on
+  a cold build only, so a caller does not see it; the counts are here.
+
+* 2026-12-01 -- GH #1497 ruling: the ORIGINAL household takes the head-tracking fallback
+
+Ruling (@ligon, 2026-12-01, on the issue): when a split family's former head is
+absent, or present but no longer head, the canonical =i= goes to the ORIGINAL
+(=hh_a10=) frame household, not the first cover row. =panel_ids.py= now applies
+=original_household_fallback= to the 2019-20 linkage after the pinned
+=_map_with_head_tracking= (=tanzania.py= unchanged, #905 digest). The committed
+=updated_ids.json= and =panel_ids.json= follow. 2020-21 is unchanged: its
+fallback (native label =head=, lowercase) is the separate follow-up recorded on
+the issue on 2026-11-25.
+
+- ORIGINAL means =hh_a10= =ORIGINAL HOUSEHOLD=: 858 households, exactly the frame
+  (nonblank =sdd_cluster=). A fallback family is one in which no household's
+  current =HEAD= has =hh_b06= 1, which is the helper's own test.
+- The whole 2019-20 cover has 206 split families. In 181 the current head was
+  previous member 1 (unchanged). The other 25 are fallback families:
+  - 19 have one ORIGINAL household, which now holds the canonical id. In 11 it
+    was already the first cover row. In 8 the link moves from a split-off to the
+    ORIGINAL household and the canonical id stays the same. Seven of the 8 are
+    among the ruling's 17 families. The eighth, =0218-001= (four households,
+    former head present as a non-head in a split-off), is outside the 238-pair
+    cohort only because its split-offs carry a frame =clusterid=. The rule as
+    worded covers it, and a second ruling the same day kept it ("keep 0218").
+    The 8 moved links are listed below.
+  - 6 have no ORIGINAL household; every member is a split-off. Second ruling,
+    2026-12-01: "Former head's household". Where the former head is observed,
+    the household holding them takes the canonical id; where not, the first
+    cover row keeps it. The former head is the roster person whose OWN previous
+    household is the family's =y4_hhid= and whose =hh_b06= is 1. The individual
+    panel key places the same three people in the same households.
+    | family   | canonical id       | holder       | why                                         |
+    |----------+--------------------+--------------+---------------------------------------------|
+    | 0627-001 | 17040230010020-s02 | 0627-001-001 | former head there (SPOUSE)                  |
+    | 0684-005 | 0684-005           | 0684-005-001 | former head there (SON/DAUGHTER)            |
+    | 0687-006 | 0687-006           | 0687-006-001 | former head there (SPOUSE)                  |
+    | 0129-004 | 0129-004           | 0129-004-003 | no former head observed; first cover row    |
+    | 0448-002 | 0448-002           | 0448-002-002 | no former head observed; first cover row    |
+    | 0684-001 | 18060110010040     | 0684-001-002 | no former head observed; first cover row    |
+    In all three observed cases the former head is in household -001, which is
+    also the first cover row, so the second ruling moves no key. The rule is
+    recorded in =original_household_fallback= so that a later release where the
+    two differ follows it.
+  - Refused rather than resolved (none observed): a family with more than one
+    ORIGINAL household, and a family with no ORIGINAL household whose former head
+    lives outside it.
+- The 238 split-off/frame pairs moved from frame 218 / split 13 / neither 7 to
+  228 / 6 / 4. All 20 fallback pair occurrences (17 families) now link the frame
+  household. The other 218 pairs are unchanged.
+- There are still 907 SDD links: 899 are identical, and 8 keys are replaced in
+  place with their values unchanged. =panel_ids.json= changes the same 8 keys.
+  The 2008-15 and 2020-21 sections of both files are byte-identical. The map is
+  injective, has no chained id, and has no target held by a household that keeps
+  its own id. One =id_walk= renames 907 households and a second changes none.
+- For longitudinal use of 2014-15 to 2019-20, 8 ORIGINAL households now carry
+  their 2014-15 household's canonical id. The 8 split-offs that carried it start
+  as new households under their own =sdd_hhid=. The moved links, listed as family
+  (=y4_hhid=), canonical id, then the household that held it -> the one that holds it now:
+
+  | family   | canonical id       | was (split-off) | now (ORIGINAL) |
+  |----------+--------------------+-----------------+----------------|
+  | 0067-001 | 03020073010086     | 0067-001-001    | 0067-001-002   |
+  | 0106-001 | 04060190020673-s02 | 0106-001-002    | 0106-001-003   |
+  | 0175-008 | 0175-008           | 0175-008-002    | 0175-008-003   |
+  | 0218-001 | 07010163570091     | 0218-001-001    | 0218-001-003   |
+  | 0228-001 | 07010211740071     | 0228-001-003    | 0228-001-005   |
+  | 0467-001 | 11060023310075     | 0467-001-002    | 0467-001-003   |
+  | 0610-103 | 0610-103           | 0610-103-002    | 0610-103-007   |
+  | 0850-001 | 55020180210034     | 0850-001-002    | 0850-001-003   |
+
+  =0218-001= is the one family outside the ruling's 17.
+- Each household's =v=, strata, =Rural= and weights still come from its own cover
+  row (#1441), so nothing changes per household. Per canonical id, each moved id's
+  2019-20 row now carries the ORIGINAL household's values. =v= is the same for all
+  8, because the family's split-offs carry its cluster. Each weight is now a different
+  household's, and strata change for 3 ids:
+  - 0106-001: =TANGA - RURAL= -> =TANGA - URBAN= (=Rural= RURAL -> URBAN);
+  - 0218-001: =SINGIDA - URBAN= -> =DAR ES SALAAM=;
+  - 0610-103: =KATAVI - RURAL= -> =SIMIYU - RURAL=.
+- The generator replay reproduced both committed files byte for byte before the
+  change. The 2020-21 sources were outside the grant and were not read. That
+  wave's entries were carried from the committed files, which is exact because
+  it is the last wave and chains only to 2014-15.
+- Cache: =panel_ids.py= and both JSON files are =binp:= / =cbinp:= inputs, so
+  every Tanzania wave and country fingerprint moves. Tests:
+  =tests/test_gh1497_tanzania_original_fallback.py=.
+
+/Superseded for serving (2026-12-01):/ every experienced shock is now a row,
+with =Experienced= and =Rank=; see [[#shocks-every-experienced][the next note]].
+
+* 2026-12-01 -- shocks: every experienced shock is served, with its rank (GH #1834)
+:PROPERTIES:
+:CUSTOM_ID: shocks-every-experienced
+:END:
+
+Ruling (@ligon, 2026-12-01, issue 1834): serve the unranked experienced
+shocks too.  Every Section R form here asks Q1 (did the event severely affect
+the household) of each listed shock, Q2 ranks up to three of those, and only
+the ranked ones get Q3/Q4 (=hr_03=, =hr_06_*=; =hh_r03=, =hh_r04_*=).  The
+finalizer's all-null drop deleted every unranked YES row.  That drop is
+unchanged; the table now carries the answer that keeps the row:
+
+- The rule: a row is served when Q1 is YES, or when the release carries an
+  answer asked only of experienced shocks (a Q2 rank, a Q3 effect or a Q4
+  coping answer) whatever Q1 says.  A NO or unanswered row with no rank and
+  no follow-up is not a row.  [2026-12-11, GH #1917 A3: the follow-ups now
+  include answers the table does not serve, UPD =hr_04= and the event date
+  =hr_05_1= / =hr_05_2=; see the A3 section above.]
+- =Experienced= is Q1 (=hr_01= / =hh_r01=) as recorded.  It is False on one
+  row: R4 household 4085-001 (chronic illness, answered NO, ranked third,
+  income loss, did nothing), not served before and now served as recorded
+  (maintainer ruling 2026-12-01, "Keep with Experienced=False").  The rows
+  with Q1 unanswered (R2 19, R3 20, R4 18: all of 3570-001 and one of
+  1972-001) carry no follow-up and are not served.
+- =Rank= is Q2 as 1-3 (=MOST SEVERE= = 1), NA where unranked.  Effects and
+  coping are NA on unranked rows because they were not asked.
+- One rule, =experienced_shocks= in =_/tanzania_shocks.py=, exposed as the
+  country =df_edit= hook =shocks= by =_/mapping.py= for the 2019-20 and
+  2020-21 YAML blocks (the served route there: YAML before the wave
+  scripts), and called by all three wave =shocks.py=.  An unknown Q1/Q2
+  label raises.  It is not in =tanzania.py=, whose bytes the GH #905 digest
+  tests pin.
+
+Measured cold and warm in a private root, keyed against a base
+=44a92158d= build: every base row is kept with its existing columns equal,
+and every added row is an unranked YES row with no follow-up, except three
+R1 ranked rows that the release leaves without follow-ups and the R4 row of
+4085-001.
+
+| wave | served before | served now | ranked |
+|------+---------------+------------+--------|
+| 2008-09 (R1) | 7,391 | 10,241 | 7,393 |
+| 2010-11 (R2) | 7,455 | 10,216 | 7,455 |
+| 2012-13 (R3) | 8,247 | 10,741 | 8,247 |
+| 2014-15 (R4) | 6,722 | 8,527 | 6,723 |
+| 2019-20 | 864 | 864 | 864 |
+| 2020-21 | 5,067 | 5,067 | 5,067 |
+
+Most unranked rows are the cap of three: in households that ranked three
+sit 2,780 of R1's 2,848 unranked rows, 2,658 of R2's 2,761, 2,380 of R3's
+2,494 and 1,774 of R4's 1,804.  Five households reported shocks and ranked
+none (R1 2, R2 2, R4 1: 8659-001, six shocks); they had no served row and
+now have one per shock.  Rank is served as recorded: ranked rows sharing a
+rank within a household number 203 / 84 / 100 / 30 in R1-R4 (88 / 41 / 48 /
+14 households), and 22 / 4 / 2 / 2 households rank more than three.  R1
+keeps one unranked row with follow-ups.  In 2019-20 and 2020-21 every YES
+row is ranked, so those waves gain only the two columns.
+
+Row counts are now the number of reported shocks, and Q1's recall differs by
+round: five years in R1-R3 and two years in R4, 2019-20 and 2020-21 (the
+pooled =hr_01= and the =hh_r01= labels; the standalone R4 dictionary's five
+years conflicts with the form, see the note above).  Counts are therefore not
+comparable across rounds.  R1 and R2 have no coping in this release (GH
+#1733), so =HowCoped*= is NA on every row there.
+
+* 2026-12-06 -- GH #449 source-free geovariables reconstruction
+
+The [[https://github.com/ligon/LSMS_Library/issues/449#issuecomment-7323197628][December 1 ruling]] selects the WB1050 =HH.Geovariables_Y2= household member and separate household and plot grains with no coordinates.
+The named WB1050 =Plot.Geovariables_Y2= member is independently grounded by F120, the official R2 cleaner and its distinct held pointer.
+Identical field names and earlier row counts do not tie the national plot card to either archived member or establish which WB variant supersedes the other.
+The excluded alternates remain held and are not fallback inputs.
+The WB2252 household dictionary reverses the WB76 and WB1050 =dist04=/=dist05= fields: W3 uses =dist04= for district headquarters and =dist05= for the border.
+W1 =dist03= refers to the nearest market, whereas W2 and W3 refer to the nearest agricultural market.
+
+The country-local =tanzania_geovariables.py= now has a six-source manifest, a coordinate-free field projection and the exact round-qualified UPD cover bridge.
+Repeated UPHI cover lines assert the same interviewed household membership and never multiply a source row.
+Rows whose source keys are malformed, duplicated, unmatched or ambiguous stay reviewable by position in the projected source frame.
+The bridge emits raw =r_hhid= and leaves the committed ID walk and any join to =sample().v= to the existing framework.
+No native source has been opened to test this implementation, and neither table is registered or served.
+
+W2 and W3 document rainy-season plots visited for GPS area measurement, not the full roster.
+W1 =Plot.Geovariables_Y1_revised2= is keys-only at this stage because precise member-level coverage and the distance unit are not authenticated.
+The 2008-15 physical folder backs R4 as well as R1-R3, so a script in that folder alone is not a valid declaration of eligibility.
+See =.coder/ledger/449-tanzania-geovars-reconstruction.md= for the source seals, invented-data verification and remaining serving work.
+
+** 2026-12-06 -- Public adapters staged, native review outstanding
+
+=Country('Tanzania').household_geovariables()= serves =(t,i)= and =plot_geovariables()= serves =(t,i,plot_id)= in the staged implementation, with the usual Country index ordering.
+Both are also registered in =Feature= with a =country= index level.
+Only W1-W3 declare these tables, even though they share a physical folder with W4.
+An eligible read may build the shared W1-W3 script output before selecting the requested logical waves.
+Neither table reads =sample()= or serves =v=.
+An analyst can explicitly join to =sample()= on =(t,i)= to obtain sampling cluster membership.
+
+Households carry the vetted WB distances in kilometres, elevation in metres and slope in percent.
+The nearest market (W1) and nearest agricultural market (W2/W3) remain distinct columns.
+Plots carry distance in kilometres in W1-W3 and slope in percent, elevation in metres and potential wetness index in W3.
+This is the rainy-season GPS-visited subset where documented (W2/W3), not the full plot roster.
+The exact W1 revised2 member's own Stata header confirms =dist01= is plot-to-household distance in kilometres.
+That header does not establish which plots were visited or bind the member to a similarly named questionnaire field, so precise W1 coverage remains unverified.
+=SourceMember= identifies a source observation even when it has no nonmissing measurements.
+Other geovariables, including climate and crop windows, soil quality, land-cover fields, EA and coordinates, are not enabled by this change.
+
+Each build reads one exact WB3814 cover projection (=round, r_hhid=) and the matching three pinned geo members for its grain.
+The cover spans all four UPD rounds but does not grant eligibility outside W1-W3.
+Before the existing once-only household ID walk, zero or ambiguous exact matches and malformed or duplicate source keys are withheld and counted by reason without logging household identifiers.
+Private review positions remain available from the extractor and bridge.
+The exact UPD construction manifest and the reason for the historically unmatched W3 households remain open.
+See the #449 ledger for the independent, aggregate-only native acceptance plan.
+
+** 2026-12-06 -- Independent native acceptance, integration pending
+
+Independent verification of the exact serving candidate =7221990e5339= used the six release geovariable members and one sealed WB3814 UPD cover.
+It matched each admitted source row's final key, measurements, missingness and provenance through cold Country and Feature, fresh warm reads and scoped Make.
+
+| Wave    | Household admitted | Plot admitted |
+|---------+--------------------+---------------|
+| 2008-09 |              2,990 |           862 |
+| 2010-11 |              3,917 |         4,724 |
+| 2012-13 |              4,986 |         5,406 |
+|---------+--------------------+---------------|
+| Total   |             11,893 |        10,992 |
+
+Two valid W3 household-table keys had no exact same-round UPD cover key.
+All 2,689 valid W3 plot household keys matched.
+The earlier distinct-key tally of 2,689/2,690 counted a blank token, not an unmatched valid plot household.
+All 47 excluded W3 plot records have both key fields blank and no measurements in the four projected covariates.
+
+Each eligible cold wave applied the committed household ID mapping once.
+The fresh warm paths neither reread sources nor reapplied the mapping.
+W4 invoked neither producer.
+The exact W1 revised2 header documents kilometres without resolving the W1 GPS-visit universe.
+The two W3 household misses, exact UPD input manifest and W2 alternate provenance remain open.
+The review did not use the modern Sample covers, geographic coordinates in its independent projection, or #450 data.
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Tanzania').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Tanzania'][wave]= for all six waves.
+Values, rows and defaults are unchanged; the registry entry is in
+=lsms_library/_food_expenditure_coverage.py=.
+
+*The idiosyncrasy.*  Section J1 asks own production and "gifts and other
+sources" as quantity + unit; "How much did you spend?" (=hj_04= / =hh_j04=)
+is the one money field, on purchases, and =hj_05= is the purchase
+*location*, not a value.  =tanzania.food_acquired_to_canonical= serves
+=s='produced'= / =s='inkind'= with no =Expenditure=, so =basis='total'=
+sums purchases only.  The four 2008-15 waves are one released file
+(=upd4_hh_j1.dta=, the UPD =round= column), so the registry names that file
+for each of the four =t=.  The counts are of SERVED rows, after the
+=r_hhid= / =UPHI= handling of #114 above.
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| wave    | produced | inkind |
+|---------+----------+--------|
+| 2008-09 |    8,356 |  2,037 |
+| 2010-11 |    9,402 |  3,252 |
+| 2012-13 |   11,179 |  4,112 |
+| 2014-15 |    8,712 |  3,708 |
+| 2019-20 |    1,969 |  1,385 |
+| 2020-21 |      819 |    384 |
+
+*Evidence tier, per role* (the record's =value_question=): own production is
+=not_asked= in every wave, on the C4 review recorded at the top of this file
+(GH #846: "own-production consumption quantity/unit without a monetary
+response", all six waves).  Gifts are =no_released_value_field=: #846 did
+not review them, so only the release labels stand behind them
+(=hj_07_2= / =hh_j06_2= "How much came from gifts and other sources?
+[QTY]", and no gift value variable in any of the three files).
+
+*2020-21 alternate form.*  The served wave reads the standard J1
+(=hh_sec_j1.dta=).  The released alternate J1A (=hh_sec_ja1.dta=) is read
+by no script (all 419 households in =hh_sec_j1.dta= carry =j1_selection= 2,
+and no J1A household appears in that file); its labels
+were checked here and carry no own-production or gift value either
+(=hh_ja04= spend is the only money field), so no role is valued in either
+form.  *They are missing* (measured cold at =3ef92743=, pool run
+=cov-tzja-1=): =sample()= serves 4,709 households in 2020-21, which are
+exactly the 419 J1 households plus the 4,290 J1A households (no household is
+in both files), and =food_acquired= serves 406 households, all of them J1
+households.  So no 2020-21 household that answered J1A has a
+=food_acquired= row; 4,103 of them report a positive total consumption
+quantity (=hh_ja02_2=).  That is a build gap, not a valuation gap, and the
+GH #828 coverage report cannot see it, because it counts served rows.  It is
+left for a separate issue.  [2026-12-12: that issue is GH #1972.  The two
+forms are compared field by field in the entry below, and the build is held
+there on an unlabelled unit-code question; J1A is still not served.]
+[2026-12-12, later: superseded.  J1A is now read and served, under the
+maintainer's ruling (a); 2020-21 =food_acquired= serves 4,509 households.
+See "2020-21 food: J1A wired" below.]  The
+rule at the top of this file ("retain both forms without inferring
+assignment, item eligibility or API loss") is a rule against inference; this
+is a measurement.
+
+* 2026-12-12 -- 2020-21 food: standard J1 against the alternate J1A, and the unit codes that hold the build (GH #1972)
+
+*Status: diagnosed, build held.*  Nothing served changes with this entry.
+=food_acquired= 2020-21 still reads only =hh_sec_j1.dta=.  [2026-12-12,
+later: the maintainer ruled option (a) below; the build is in "2020-21 food:
+J1A wired" at the end of this file.]
+
+*Who answered which form is recorded, not inferred.*  =hh_sec_a.j1_selection=
+("HH selected for J1A Alternate Consumption") is =yes= for 4,290 households
+and =no= for 419.  The =yes= households are exactly the 4,290 in
+=hh_sec_ja1.dta= and the =no= households exactly the 419 in =hh_sec_j1.dta=,
+whose every row carries =j1_selection= 2.  No household is in both files.
+
+*Sources read.*  Questionnaire =2020-21/Documentation/nps_household_qx_y5_final_.pdf=
+(standard J1 PDF 34-38, alternate J1A PDF 39-42), both files' Stata variable
+and value labels, and the official DDI 5639 variable-level XML
+(=TZA_2020_NPS-R5_v02_M=, the public metadata export; the held
+=ddi-documentation-english_microdata-5639.pdf= is only the 12-page file
+summary).  That summary describes =hh_sec_ja1= as "basically the same as
+that of SEC J1, except that this module included an expanded list of
+Non-Standard Units (NSUs).  The number of food items was also expanded to
+75".  The J1A pages carry editorial marks ("YELLOW - ITEMS SUGGEST
+DELETING", "BLUE - ITEMS SUGGEST INCLUDING", "X = photo reference collected
+during NSU survey", "(select items are TBD)").
+
+| field             | standard J1 (=hh_sec_j1=)                           | alternate J1A (=hh_sec_ja1=)                                       |
+|-------------------+-----------------------------------------------------+--------------------------------------------------------------------|
+| households / rows | 419 / 25,140 (60 items each)                        | 4,290 / 321,750 (75 items each)                                    |
+| items             | 60 codes                                            | 52 of J1's codes, plus 23 sub-items replacing 8 J1 codes           |
+| recall            | Q1 "Within the past 7 days", Q2 "in the past 7      | identical wording, same section title                              |
+|                   | days", Q3 "during the past 7 days"; Q5, Q6 state no |                                                                    |
+|                   | window; section "CONSUMPTION OF FOOD OVER PAST ONE  |                                                                    |
+|                   | WEEK"                                               |                                                                    |
+| Q2 total consumed | =hh_j02_1/_2=, units 1-5 (kilogram, gram, litre,    | =hh_ja02_1/_2=, units 1-20 (1-5 as J1, then heap, bunch, splinter, |
+|                   | mililitre, piece)                                   | spoon, bowl, cane, jug, tin, bucket, cup, bottle, glass, basket,   |
+|                   |                                                     | gallon, 20 OTHER (SPECIFY)); =hh_ja02a_1= size small/medium/large  |
+| Q2b               | none                                                | =hh_ja02b_1/_2=, metric equivalent of Q2, codes 1-4; skipped when  |
+|                   |                                                     | Q2's unit is metric ("IF UNIT= 1, 2, 3, OR 4 >>Q3")                |
+| Q3 purchased      | =hh_j03_1/_2=, "USE CODES FROM QUESTION 2"          | =hh_ja03_1/_2=, "QUESTIONS 3, 5, 6: USE CODES FROM QUESTION 2B"    |
+| Q4 spend          | =hh_j04= TSh, the only money field                  | =hh_ja04= TSh, the only money field                                |
+| Q5 own production | =hh_j05_1/_2=                                       | =hh_ja05_1/_2=                                                     |
+| Q6 gifts, other   | =hh_j06_1/_2=                                       | =hh_ja06_1/_2=                                                     |
+| Q7-9              | none                                                | weighing of the Q2 total for selected item-unit combos             |
+|                   |                                                     | (=hh_ja07=, =hh_ja08_*=, =hh_ja09_1/_2=)                           |
+| Q3/Q5/Q6 unit     | 1-5 labelled (kilogram, gram, litre, mililitre,     | 1-4 labelled (kilograms, grams, litres, millilitres; plural);      |
+| labels            | piece)                                              | *5-20 present and UNLABELLED*, in the =.dta= and in DDI 5639       |
+
+*Items.*  J1A splits eight J1 codes and keeps the other 52:
+110 -> 11011 BUNS, 11021 CAKES AND BISCUITS; 401 -> 4011 PEAS, 4012 GREEN
+BEANS, 4013 OTHER BEANS, LENTILS, AND PULSES; 601 -> 6011 ONIONS, 6012
+TOMATOES, 6013 CARROTS AND GREEN PEPPER, OTHER VIUNGO; 602 -> 6021 CABBAGE,
+6022 CHINESS/SPINACH, 6023 OTHER GREEN VEGETABLE; 702 -> 7021 LEMON/LIME,
+7022 ORANGE/TANGERINE, 7023 OTHER CITRUS FRUITS; 703 -> 7031 MANGOES, 7032
+AVOCADO, 7033 OTHER FRUITS; 804 -> 8041 CHICKEN, 8042 OTHER POULTRY; 808 ->
+8081 DAGAA (FRESH), 8082 KOLEKOLE (FRESH), 8083 TILAPIA (FRESH), 8084 OTHER
+FRESH FISH AND SEAFOOD.  Each sub-item is part of one J1 item, so J1 is the
+coarser form and no J1A item bundles J1 items.  Five kept codes carry a
+different released label: 603 =CANNED, DRIED, AND WILD VEGETABLES=, 802
+=BEEF (INCLUDING MINCED SAUSAGE)=, 803 =PORK (INCLUDING SAUSAGES AND
+BACON)=, 810 =PACKAGED/CANNED FISH=, 1082 =BARLEY GRAIN AND OTHER CEREALS=
+(J1's 1082 label adds =WHEAT,=; both questionnaires print "01082 Barley
+grain and other cereals").
+
+*Recall.*  The same 7-day window in both forms, so the wave's single
+=recall.yml= record (7 days, one ask) can describe J1A rows.  Its
+=n_items_delivered= is generated (=.coder/coverage/food_recall.csv= and
+=scripts/promote_recall_records.py=) and would move with new items.
+
+** The question that holds the build: Q3/Q5/Q6 unit codes 5-20
+
+The release defines codes 1-4 for =hh_ja03_1=, =hh_ja05_1= and
+=hh_ja06_1=; the questionnaire tells the enumerator to use the 2B list,
+which has only those four codes.  Yet codes 5-20 occur, with no label in
+the =.dta= and no label in DDI 5639, which lists them as bare category
+values.  Measured on the source (rows with a positive quantity in that
+role):
+
+| code | under Q2's list | purchased | produced | in kind | purchase spend (TSh) |
+|------+-----------------+-----------+----------+---------+----------------------|
+|    5 | piece           |     2,479 |      304 |     240 |            4,419,551 |
+|    6 | heap            |     4,132 |      360 |     402 |            7,661,752 |
+|    7 | bunch           |       217 |      178 |     155 |              636,100 |
+|    8 | splinter        |         4 |        0 |       1 |                3,450 |
+|    9 | spoon           |        57 |        1 |       8 |               68,447 |
+|   10 | bowl            |        15 |       29 |      21 |               28,480 |
+|   11 | cane            |        84 |       13 |      10 |              245,050 |
+|   12 | jug             |         7 |       11 |       1 |               10,000 |
+|   13 | tin             |         2 |       10 |       3 |               16,500 |
+|   14 | bucket          |        25 |       23 |      14 |              100,500 |
+|   15 | cup             |       137 |       54 |      16 |              256,950 |
+|   16 | bottle          |       128 |        2 |       5 |              349,800 |
+|   17 | glass           |        33 |        0 |       0 |               50,700 |
+|   18 | basket          |         0 |       14 |       5 |                    0 |
+|   19 | gallon          |        29 |        8 |       3 |              119,900 |
+|   20 | OTHER (SPECIFY) |       567 |       62 |      32 |              979,525 |
+|------+-----------------+-----------+----------+---------+----------------------|
+|      | total           |     7,916 |    1,069 |     916 |           14,946,705 |
+|      | of all          |    55,328 |    8,415 |   4,004 |          131,293,249 |
+
+The "under Q2's list" column is a reading, not a release fact.  It is well
+supported, twice over:
+
+- the code equals that row's own Q2 unit under Q2's labelled list for 7,882
+  of 7,916 purchased, 1,067 of 1,069 produced and 912 of 916 in-kind rows;
+- the quantities add up in Q2's unit: where every positive source carries
+  the row's Q2 code, Q3 + Q5 + Q6 equals the Q2 quantity on 7,847 of 7,878
+  purchased, 1,047 of 1,066 produced and 899 of 910 in-kind rows.  The
+  metric rows behave as the form intends: where Q2's unit is not metric, the
+  metric sources sum to Q2b on 7,124 of 7,257 purchased, 1,745 of 1,783
+  produced and 588 of 598 in-kind rows; where Q2's unit is metric, they sum
+  to Q2 on 39,869 of 40,154 purchased rows.
+
+But it borrows another variable's labels, so it is an inference of meaning.
+The page does not settle it either way: its "USE CODES FROM QUESTION 2B"
+would rule codes 5-20 out, but the J1A pages are a marked-up draft (they
+print OTHER as 99 where the release's Q2 list has 20, and no Q3/Q5/Q6 code
+above 20 occurs).  Every non-metric unit J1A records on Q3/Q5/Q6, =piece=
+included, arrives through these codes; the labelled codes are all metric.
+Of the 4,103 J1A households with a positive quantity or spend in Q3-Q6,
+4,101 have at least one row with a labelled unit and 2 have only code 5-20
+rows.
+
+*Searched for a released definition of codes 5-20, and found none:* the
+=.dta= value labels; DDI 5639's variable categories (bare values); its 67
+file names and the 66 held =2020-21/Data= files (no unit or conversion-factor
+file; =hh_sec_ja1= has no "specify" text for code 20); the NPS Wave 5 report
+(125 pages, including Appendix A on the consumption aggregate) and the
+8-page executive summary, neither of which mentions J1A, an alternate form,
+NSUs or non-standard units.
+
+Options were reported to the maintainer; none is chosen here.  [Ruled
+2026-12-12, maintainer: "On TZA (a) for the unit codes."  Built as "2020-21
+food: J1A wired" below: codes 5-19 by Q2's list, a registered derivation;
+code 20, on review, served as =Unknown= under the standing OTHER (SPECIFY)
+rulings, not decoded.]  Household
+counts are source-level arithmetic (406 served J1 households plus the J1A
+households with a row), not a build:
+
+- (a) read codes 5-20 by Q2's list, disclosed as such, with a =u= label of
+  its own for each unit J1 lacks (=piece= is J1's): 4,509 households.  Code
+  20 is OTHER (SPECIFY) with no specify text, so its 661 rows (979,525 TSh)
+  have no unit under (a) either and need their own answer (no household
+  depends on them alone, so the 4,509 holds either way).  (a) also ends
+  the two-token =u= axis that "Unit handling" above describes ("the =u=
+  axis on the final parquet is a 2-token vocabulary ({=kg=, =piece=})"):
+  the wave's =unit_conversion= has no entry for a non-standard unit, so
+  those rows would reach the kilogram ladder in their native unit;
+- (b) serve those rows as recorded with =u= ='Unknown'= (the missing-unit
+  sentinel), spend kept, no kilogram factor: 4,509 households;
+- (c) serve only the labelled-unit rows and count the 9,901 withheld
+  (purchase spend 116,346,544 of 131,293,249 TSh served): 4,507 households;
+- (d) hold J1A until a ruling, or a World Bank answer on the code list: 406
+  households, as today.
+
+** Measured, and not a reason to stop
+
+- 7,403 of the 47,411 metric-labelled purchased rows have a different Q2
+  unit (Q2 heap 3,307, piece 2,351, ...): the respondent restated the
+  purchase in metric, as Q3 instructs.  Q2, Q2a, Q2b and Q7-9 describe the
+  TOTAL, not a source; none of them converts a Q3/Q5/Q6 quantity.
+- 7 rows have a positive quantity and no unit (1 purchased, 5 produced, 1 in
+  kind); 12 purchased rows have a positive quantity and no spend; no row has
+  a spend without a purchased quantity.
+- 58 rows report a positive Q2 total with Q3-Q6 all zero (J1: 4), and 187
+  J1A households report no food at all (Q1 =no= on every item, 3 rows
+  missing; J1: 13).  Such rows and households carry no source quantity, so
+  they get no =food_acquired= row in either form.
+- Two sub-items' natural labels are already J1 Preferred Labels: 8041
+  CHICKEN against "Chicken" (J1 804, chicken and other poultry) and 7033
+  OTHER FRUITS against "Other Fruits" (J1 703, mangoes, avocadoes and other
+  fruits).  A J1A label equal to either merges a sub-item into a J1 item.
+- =tanzania.harmonized_food_labels= matches raw label strings.  The five
+  relabelled kept codes would pass through unmapped unless =harmonize_food=
+  carries J1A's spellings.
+- J1A's labelled units are plural (=kilograms=), the 2020-21 wave script's
+  =unit_conversion= keys singular (=kilogram=), and =new_harmonize_units=
+  multiplies a quantity by whatever unit value is left, so an unmapped label
+  or a bare numeric code reaches the arithmetic.
+
+* 2026-12-12 -- 2020-21 food: J1A wired (GH #1972)
+
+*Ruling.*  Maintainer, 2026-12-12: "On TZA (a) for the unit codes."
+=2020-21/_/food_acquired.py= now reads the alternate form =hh_sec_ja1.dta=
+beside =hh_sec_j1.dta=.  The J1 block is unchanged and its rows are
+byte-identical (5,902 rows, 406 households, =assert_frame_equal= against
+base =7d94cf909=).  J1A rows are concatenated after it on the same
+=[t, i, j, u, s]= grain.
+
+*What is read.*  Q3 purchased (=hh_ja03_1/_2=), Q4 spend (=hh_ja04=, the only
+money field), Q5 own production (=hh_ja05_1/_2=) and Q6 gifts/other
+(=hh_ja06_1/_2=), in J1's =purchased= / =produced= / =inkind= roles.  Own
+production and gifts stay unvalued, as in J1.  Q2, Q2a, Q2b and Q7-9
+describe the TOTAL consumed, not a source, so none is read; in particular
+J1A's Q2 never enters =new_harmonize_units='s total-consumption pair (J1A
+does not go through that function at all; =derive_j1a_units= in
+=_/_j1a_units.py= does its part).  A zero quantity or spend is a non-report, as for J1.
+
+*Items.*  =harmonize_food= has a new column =2020-21 J1A= holding J1A's raw
+spellings.  The 52 kept codes map to J1's items, the five relabelled ones
+(603, 802, 803, 810, 1082) included.  The 23 sub-items get labels of their
+own (Codes 61-83), never a J1 item: J1A splits a J1 item, so a J1A row is
+FINER than a J1 row, and the two forms' item lists are served side by side
+rather than reconciled.  8041 CHICKEN is "Chicken (excl. Other Poultry)" and
+7033 OTHER FRUITS is "Other Fruits (excl. Mangoes, Avocado)", because the
+natural labels are J1 Preferred Labels.  None of the 23 new labels appears
+in =harmonize_crop= or =harmonize_community_price=, so they do not join
+=crop_production.j= or =community_prices.j= (=Onions= is a food label only).
+The script refuses a J1A item with no =harmonize_food= row.  2020-21 serves
+83 distinct =j= (was 57), and =recall.yml='s =n_items_delivered= is 83
+(edited in =.coder/coverage/food_recall.csv= and regenerated).
+
+*Units: a DECODE, registered as a derivation.*  Codes 1-4 keep their
+released labels (=kilograms=, =grams=, =litres=, =millilitres=, plural) and
+become =kg= with J1's factors.  Codes 5-19 on =hh_ja03_1= / =hh_ja05_1= /
+=hh_ja06_1= carry no value label anywhere in the release, and the J1A page
+says "QUESTIONS 3, 5, 6: USE CODES FROM QUESTION 2B", whose list is the four
+metric codes; so the instrument does not define them.  They are read by the
+same form's LABELLED Q2 list (=hh_ja02_1=), which the questionnaire prints in
+the same order (KILOGRAMS 1 ... PIECES 5, HEAP 6, BUNCH 7, SPLINTER 8, SPOON
+9, BOWL 10, CANE 11, JUG 12, TIN 13, BUCKET 14, CUP 15, BOTTLE 16, GLASS 17,
+BASKET 18, GALON 19, OTHER (SPECIFY) 99).  Evidence (rows with a positive
+quantity under a code 5-19): the code equals the row's own Q2 unit on 9,210
+of 9,240 (purchased 7,325 of 7,349, produced 1,005 of 1,007, in kind 880 of
+884); where every positive source carries the row's Q2 code, Q3 + Q5 + Q6 =
+Q2 on 7,295 of 7,322 purchased, 990 of 1,005 produced and 868 of 878 in-kind
+rows.  (The entry above, which counted code 20 in: 7,882 of 7,916 and 7,847
+of 7,878.)  It is read by the code LIST, never by a row's own Q2.  Code 5 is
+J1's =piece=; every other decoded unit has a =u= label of its own through the
+=u= table in =_/categorical_mapping.org= (=Heap=, =Bunch=, =Splinter=,
+=Spoon=, =Bowl=, =Cane=, =Jug=, =Tin=, =Bucket=, =Cup=, =Bottle=, =Glass=,
+=Basket=, =Gallon=).  A decoded quantity is served as recorded in its own
+unit.  The script refuses any code outside 1-20.
+
+It borrows another variable's labels, so it is an inference of meaning, and a
+decoded label does not say it was decoded (code 5's rows share J1's released
+=piece=).  So it is a registered derivation (review of GH #1972, 2026-12-12):
+=Tanzania::food_acquired::j1a-unit-from-q2-labels= in
+=_/derivations.yml=.  The decode, the stamp and the =inputs= callable live in
+=_/_j1a_units.py= (=tanzania.py= is digest-pinned by
+=tests/test_gh905_tanzania_signed_sums.py=, as for =_hh_crop_sales.py=).  The
+wave script stamps =Derivation= with the key on every J1A row whose unit came
+from codes 5-19, after the canonical reshape, and on no other row: not on
+codes 1-4 (=Kg=), not on =Unknown=, not on J1, not on another wave.  The
+column is =string=, NA where no key applies.  The derived food tables do not
+carry it (the GhanaLSS 12B rule); their =attrs['derivations']= names it.
+=Country('Tanzania').derivation_inputs(key)= returns the raw =hh_sec_ja1=
+rows at =(t, i, j)=, Q2 included, joining the stamped rows.
+
+- J1's =piece= is floored to an integer (the ='p'= sentinel); J1A's is not,
+  so the two fractional J1A piece rows (0.5, 2.5) are served as recorded.
+- *=Cane= is the release's label, and the rows it is on are not cane.*
+  Code 11 is CANE in the printed list and in =hh_ja02_1='s labels, but its
+  84 purchased rows are Irish potatoes 31, tomatoes 17, cooking oil 11,
+  dagaa 7, onions 4, ...; Q2's own =cane= rows are tomatoes 49, maize
+  flour 44, Irish potatoes 43, dagaa 30, cooking oil 28.  Whatever container
+  the enumerators meant, it is served as =Cane=, as labelled.  Not
+  reinterpreted.
+- *Code 20, OTHER (SPECIFY)*, released with no specify text: 661 rows
+  (567 purchased, 62 produced, 32 in kind; 979,525 TSh), served as =u= =
+  =Unknown=, the missing-unit sentinel, spend and quantity kept.  An OTHER
+  (SPECIFY) with no specification records that no unit was given (Malawi
+  ruling, @ligon 2026-10-18, "exactly as =N/A= does"; this country's own
+  =plot_inputs= maps OTHER (SPECIFY) to =Unknown=, #1041), and a pseudo-unit
+  is never served (#1068/#1129).  So these rows are dropped and counted by
+  =food_quantities(units='units')= (=attrs['quantity_rows_dropped']=) and
+  =food_prices(units='unitvalue')= (=attrs['price_rows_dropped']['unknown']=),
+  kept in =food_expenditures=, and get no kilogram factor (=none=).  [Review,
+  2026-12-12: first served as ='Other unit'= with its 46 =(item, unit)= cells
+  in a =_/no_kg_factor.yml=; both are gone.]
+- 7 rows have a positive quantity and no unit (1 purchased, 5 produced, 1 in
+  kind): =u= ='Unknown'= too, so 2020-21 serves 668 =Unknown= rows.
+- =Basket= (19 rows, none purchased) gets no kilogram factor from the ladder
+  (no purchased row, and neither self-valued fallback rung serves it).
+- So 2020-21's =u= axis has 17 labels; the other waves are still {=kg=,
+  =piece=} (bracket in "Unit handling" above).
+- *FTC labels.*  The 23 sub-items' =FTC Label= is blank, so under
+  =labels='FTC Label'= each passes through as its Preferred Label.  One of
+  those, =Mangoes=, is J1 703's FTC Label (J1's whole fruit bundle), so the
+  J1A row's FTC Label is =Mangoes (excl. Avocado, Other Fruits)=, and no
+  sub-item shares a =j= with a J1 item under that label set (pinned).
+
+*Measured* (cold, base =7d94cf909= against head =bde54d3dd=, pool runs
+=tzja-base-*= / =tzja-head2-*=; warm = cold and 2020-21 alone = the
+all-waves slice for all six calls below, at both):
+
+- =food_acquired= 2020-21: 5,902 -> 73,649 rows; households 406 -> 4,509
+  (406 J1 + 4,103 J1A).  The 187 J1A households with no row report no food
+  at all; every J1A household with a positive =hh_ja02_2= has a row (4,103 of
+  4,103).  J1A rows: purchased 55,328, produced 8,415, in kind 4,004.  No
+  other wave's row changes.  15 J1A rows checked row for row against
+  =hh_sec_ja1= through =get_dataframe=, one per unit kind: 15 of 15 agree.
+  =Derivation= carries the decode's key on 9,240 rows (=piece= 3,023,
+  =Heap= 4,894, =Bunch= 550, ... =Splinter= 5), all J1A; NA on every
+  =Kg=, =Unknown= and J1 row and on every other wave.
+- =food_expenditures= 2020-21: 4,694 -> 60,010 rows; 13,719,058 ->
+  145,012,307 TSh (the code-20 rows' 979,525 TSh included).  The GH #828 report's unvalued 2020-21 rows: produced 819
+  -> 9,234, in kind 384 -> 4,388; its record lists both files, sections and
+  quantity fields.
+- =food_quantities= 2020-21: 16,836 -> 192,735 kg; =units='units'= 5,902 ->
+  72,981 rows (the 668 =Unknown= rows are dropped and counted,
+  =attrs['quantity_rows_dropped']['unknown']= 668, GH #1068).  =food_prices=
+  2020-21: 4,694 -> 59,444 rows, by default and under =unitvalue= (566
+  priceable =Unknown= rows dropped and counted,
+  =attrs['price_rows_dropped']['unknown']= 566, GH #1068/#1129).
+  =kg_factor_sources= over all waves: =metric= 248,136 -> 305,975,
+  =item_unit= 3,532 -> 12,381, =unit= 62 -> 434, =none= 0 -> 687 (668
+  =Unknown=, all served =none= with no factor; 19 =Basket=).
+- *Pooled kilogram movement in the other waves* (the factors have no =t=
+  axis; a movement, not a correction).  Only =piece= rows move: 2008-09 29,
+  2010-11 7, 2012-13 6, 2014-15 1, 2019-20 35, and 95 J1 rows in 2020-21
+  (173 rows).  Wave kg totals move by at most +0.006% (2012-13); no row is
+  added or dropped, and =food_expenditures=, =units='units'= and
+  =unitvalue= do not move.  The J1 2020-21 slice is frame-equal in
+  =food_acquired= (on base's columns), =food_expenditures=, =units='units'=
+  and =unitvalue=, but not in the kilogram modes: 95 of its quantities and
+  75 of its prices move through the pooled factor.  Two causes, measured by comparing
+  =food_kg_factors= on the base and head frames: the u-pooled =piece= factor
+  moves 0.1707 -> 0.1667 kg (46 rows that stay on the =unit= rung, x0.976),
+  and J1A's piece purchases move or create item-level piece factors (111
+  rows stay on =item_unit=: Coconuts x1.003, Ripe Bananas x1.67, Plantains
+  x0.83, Cassava Fresh x1.07; 16 rows move from =unit= to =item_unit=:
+  Sugarcane 0.171 -> 1.2 kg per piece, Sweet Potatoes, Fish (dried), and
+  one J1 =Tea (dry)= row 0.171 -> 0.005 kg, whose price goes 586 -> 20,000
+  TSh/kg).
+- Site Q on 2020-21, reported and served as recorded, never clipped:
+  - upper tail 2 -> 38 =food_acquired= rows (150 to 11,472), 36 of them
+    J1A; 33 are =Kg= (31 J1A), 4 =Heap= and 1 =Bunch=;
+  - a new lower tail of 93 rows, all J1A =Kg=, at 0.00025-0.007 kg (32 at
+    0.001 kg, e.g. 0.001 kg of maize flour);
+  - 78 =food_prices= rows, all J1A =Kg=, at 200,000-13,333,333 TSh/kg
+    (median 1,225,000; e.g. 2,400,000 TSh/kg of wheat flour), by default
+    and under =unitvalue=.
+  The lower tail and the prices look like a gram or millilitre amount keyed
+  under the kilogram or litre code (codes 1-4), or the reverse; nothing in
+  the release says which, so nothing is changed.  The other warning
+  classes and messages are unchanged.
+- Cache: every Tanzania hash moves (26 of 26 tables, 156 of 156
+  wave-tables; =categorical_mapping.org= and =_/_j1a_units.py= are build
+  inputs) and no other country's; 0 of 44 =build_transforms_fingerprint=,
+  0 of 38 =framework_imports_fingerprint=.  =Feature('food_expenditures')=
+  over Tanzania and Uganda: Uganda equal to base, Tanzania's other waves
+  equal, and =attrs['derivations']= names the key (9,240 rows).

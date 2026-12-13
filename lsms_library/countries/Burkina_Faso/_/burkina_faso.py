@@ -315,3 +315,209 @@ def interview_date(df):
     'Interview end'; collapsing `visit` with `first` reproduces the legacy
     single-date table."""
     return tools.melt_visit_intervals(df)
+
+
+# GH #1696: own EHCVM parcel input cards and the existing plot_features key
+# (Burkina s16a ledger sections 2-4). The 2021-22 source is Panel only.
+_S16A_INPUT_KEY = ['t', 'i', 'plot_id', 'input', 'crop', 'u']
+_S16A_KEY_FIELDS = ['grappe', 'menage', 's16aq02', 's16aq03']
+_S16A_USE = (
+    ('s16aq22', 'manure_use'),
+    ('s16aq27', 'inorganic_fertilizer'),
+    ('s16aq30', 'phytosanitary'),
+)
+_S16A_AMOUNTS = (
+    ('s16aq24a', 's16aq24b', 'Engrais organiques-Fumure'),
+    ('s16aq29a1', 's16aq29a2', 'Engrais inorganiques - Ur\u00e9e'),
+    ('s16aq29b1', 's16aq29b2', 'Engrais inorganiques - Phosphates'),
+    ('s16aq29c1', 's16aq29c2', 'Engrais inorganiques - NPK/Formule unique'),
+    ('s16aq29d1', 's16aq29d2', 'DAP et autres engrais inorganiques'),
+    ('s16aq31a1', 's16aq31a2', 'Produits phytosanitaires - Pesticides'),
+    ('s16aq31b1', 's16aq31b2', 'Produits phytosanitaires - Fongicides'),
+    ('s16aq31c1', 's16aq31c2', 'Produits phytosanitaires - Herbicides'),
+    ('s16aq31d1', 's16aq31d2', 'Autres produits phytosanitaires'),
+)
+_S16A_Q24_COMMON = {
+    1: 'Kg', 2: 'Gros sac', 3: 'Sac moyen', 4: 'Petit sac',
+    5: 'Charrette asine', 6: 'Charrette bovine', 7: 'Seau', 8: 'Panier',
+}
+_S16A_Q24 = {
+    '2018-19': {**_S16A_Q24_COMMON, 9: 'Autre (\u00e0 pr\u00e9ciser)'},
+    '2021-22': {
+        **_S16A_Q24_COMMON, 9: 'Camion benne', 10: 'Autre (\u00e0 sp\u00e9cifier)',
+        11: 'Unknown [Burkina_Faso 2021-22 s16aq24b=11]',
+    },
+}
+_S16A_Q29 = {
+    '2018-19': {1: 'Kilogramme', 2: 'Tonne', 3: 'Sac', 4: 'Autre'},
+    '2021-22': {
+        1: 'Kilogramme', 2: 'Tonne', 3: 'Sac', 4: 'Sac (25 kg)',
+        5: 'Sac (50 kg)', 6: 'Sac (100 kg)', 7: 'Autre',
+    },
+}
+_S16A_Q31 = {1: 'Gramme', 2: 'Kg', 3: 'Litres', 4: 'Sachet'}
+_S16A_PANEL_Q23 = {
+    1: 'Parcage direct (animaux dans la parcelle avec intention)',
+    2: 'Parcage indirect (animaux dans la parcelle sans intention)',
+    3: 'Achat',
+    4: "animaux propres (d\u00e9chets d'animaux produits \u00e0 la maison)",
+    5: 'Autre',
+    6: 'Unknown [Burkina_Faso 2021-22 s16aq23=6]',
+}
+_S16A_YES_NO = {1: True, 2: False}
+_S16A_CROP_NA = '(not crop-specific)'
+_S16A_UNIT_NA = 'Unknown'
+_S16A_FARM_LEVEL = 'Farm-level'
+
+
+def _s16a_decode(values, card, wave, field, dtype='string'):
+    """Decode one exact own card, refusing new nonmissing source codes."""
+    unknown = values.notna() & ~values.isin(card)
+    if unknown.any():
+        raise ValueError(f'plot_inputs {wave} s16a {field}: '
+                         f'{int(unknown.sum())} unlisted source code(s)')
+    return values.map(card).astype(dtype)
+
+
+def ehcvm_s16a_plot_inputs(source, wave):
+    """Own parcel use answers and measured amounts on the plot_features key.
+
+    No household values or inferred amounts enter this projection. Preserve
+    reported zeros and independent use answers, including Panel Q22 Yes when
+    Q24a is blank or 9999. Q23 is a separate provenance field on the Panel
+    Q22 answer, not a purchase flag or quantity (Burkina ledger section 3).
+    """
+    from lsms_library.ehcvm import served_unit_labels
+
+    if wave not in _S16A_Q24:
+        raise ValueError(f'unsupported Burkina s16a wave: {wave}')
+    panel = wave == '2021-22'
+    required = [*_S16A_KEY_FIELDS, *(field for field, _ in _S16A_USE),
+                *(c for amount, unit, _ in _S16A_AMOUNTS for c in (amount, unit))]
+    if panel:
+        required.append('s16aq23')
+    missing = [c for c in required if c not in source]
+    if missing or not source.columns.is_unique:
+        raise ValueError(f'plot_inputs {wave} s16a invalid source columns; missing {missing}')
+    src = source.loc[:, required].reset_index(drop=True)
+    for field in required:
+        if not pd.api.types.is_numeric_dtype(src[field]) or pd.api.types.is_bool_dtype(src[field]):
+            raise ValueError(f'plot_inputs {wave} s16a {field} requires numeric source data')
+
+    answers = {field: _s16a_decode(src[field], _S16A_YES_NO, wave, field, 'boolean')
+               for field, _ in _S16A_USE}
+    amounts = {field: src[field].astype('Float64') for field, _, _ in _S16A_AMOUNTS}
+    if not all(np.isfinite(values.dropna()).all() for values in amounts.values()):
+        raise ValueError(f'plot_inputs {wave} s16a quantities must be finite')
+    if panel:
+        amounts['s16aq24a'] = amounts['s16aq24a'].mask(amounts['s16aq24a'].eq(9999))
+        acquisition = _s16a_decode(src['s16aq23'], _S16A_PANEL_Q23, wave, 's16aq23')
+        if (acquisition.notna() & ~answers['s16aq22'].fillna(False)).any():
+            raise ValueError(f'plot_inputs {wave} s16a Q23 without an explicit Q22 Yes')
+    else:
+        acquisition = pd.Series(pd.NA, index=src.index, dtype='string')
+
+    # A blank one-field answer does not erase the other fields on the parcel.
+    content = pd.DataFrame({**answers, **amounts}).notna().any(axis=1)
+    keys = src.loc[content, _S16A_KEY_FIELDS]
+    if not (keys.gt(0) & keys.mod(1).eq(0)).fillna(False).all(axis=None):
+        raise ValueError(f'plot_inputs {wave} s16a content needs positive integer parcel keys')
+    native_hh = keys[['grappe', 'menage']]
+    hh = pd.Series(
+        [i(row) if panel else ehcvm_i(row.iloc[0], row.iloc[1])
+         for _, row in native_hh.iterrows()], index=keys.index, dtype='string')
+    plot_id = (keys['s16aq02'].map(tools.format_id).astype('string') + '_'
+               + keys['s16aq03'].map(tools.format_id).astype('string'))
+    if pd.DataFrame({'i': hh, 'plot_id': plot_id}).duplicated().any():
+        raise ValueError(f'plot_inputs {wave} s16a repeats a parcel key')
+    input_map = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        **{'Preferred Label': 'Preferred Label'})
+
+    def rows(mask, label, *, quantity=None, unit=_S16A_UNIT_NA, applied=None,
+             provenance=None):
+        index = src.index[mask]
+        return pd.DataFrame({
+            't': wave, 'i': hh.loc[index], 'plot_id': plot_id.loc[index],
+            'input': label, 'crop': _S16A_CROP_NA, 'u': unit,
+            'Quantity': pd.Series(quantity, index=index, dtype='Float64'),
+            'Applied': pd.Series(applied, index=index, dtype='boolean'),
+            's16aq23': pd.Series(provenance, index=index, dtype='string'),
+        }, index=index)
+
+    pieces = []
+    for field, native in _S16A_USE:
+        label = input_map.get(native)
+        if not label or not label.endswith('?'):
+            raise ValueError(f'plot_inputs {wave} s16a {field} requires a use-answer label')
+        answer = answers[field]
+        pieces.append(rows(answer.notna(), label, applied=answer,
+                           provenance=acquisition if field == 's16aq22' else None))
+
+    for field, unit_field, native in _S16A_AMOUNTS:
+        # The already-ruled Panel literal and 2018 DAP fold match s16b.
+        label = native if panel and field == 's16aq29d1' else input_map.get(native)
+        if not label or label.endswith('?'):
+            raise ValueError(f'plot_inputs {wave} s16a {field} requires an input label')
+        quantity = amounts[field]
+        mask = quantity.notna()
+        if unit_field == 's16aq24b':
+            card = _S16A_Q24[wave]
+        elif unit_field.startswith('s16aq29'):
+            card = _S16A_Q29[wave]
+        else:
+            card = _S16A_Q31
+        own_unit = _s16a_decode(src.loc[mask, unit_field], card, wave, unit_field)
+        labels = own_unit.dropna().unique()
+        unit = own_unit.replace(dict(zip(labels, served_unit_labels('Burkina_Faso', labels))))
+        pieces.append(rows(mask, label, quantity=quantity, unit=unit.fillna(_S16A_UNIT_NA)))
+
+    out = pd.concat(pieces, ignore_index=True).set_index(_S16A_INPUT_KEY)
+    if not out.index.is_unique:
+        raise ValueError(f'plot_inputs {wave} s16a repeats a parcel/input key')
+    return out
+
+
+def ehcvm_plot_inputs_with_parcels(household, parcels):
+    """Keep all s16b reports before s16a on disjoint keys, never pooled."""
+    if list(household.index.names) != [key for key in _S16A_INPUT_KEY if key != 'plot_id']:
+        raise ValueError('unexpected Burkina s16b plot_inputs key')
+    if list(parcels.index.names) != _S16A_INPUT_KEY:
+        raise ValueError('unexpected Burkina s16a plot_inputs key')
+    if parcels.index.get_level_values('plot_id').isin([_S16A_FARM_LEVEL]).any():
+        raise ValueError('s16a parcel rows must never be plot_id Farm-level')
+
+    attrs = household.attrs.copy()
+    farm_id = pd.array([_S16A_FARM_LEVEL] * len(household), dtype='string')
+    household = (household.assign(plot_id=farm_id)
+                 .set_index('plot_id', append=True).reorder_levels(_S16A_INPUT_KEY))
+    household['Applied'] = pd.Series(pd.NA, index=household.index, dtype='boolean')
+    household['s16aq23'] = pd.Series(pd.NA, index=household.index, dtype='string')
+    # Raw Panel s16b integers remain exact integers when unrelated parcels
+    # need NA. Promote only to the corresponding nullable width, not float.
+    types = {}
+    if not parcels.empty:
+        for name, dtype in household.dtypes.items():
+            if name not in parcels and isinstance(dtype, np.dtype) and dtype.kind in 'iu':
+                prefix = 'Int' if dtype.kind == 'i' else 'UInt'
+                types[name] = f'{prefix}{8 * dtype.itemsize}'
+    household = household.astype(types)
+    extra = set(parcels) - set(household)
+    if extra:
+        raise ValueError(f'unexpected Burkina s16a plot_inputs columns: {sorted(extra)}')
+    parcels = parcels.copy()
+    # Reconcile string representations without changing keys on either
+    # grain or the dtypes of the existing household index levels.
+    parcels.index = parcels.index.set_levels([
+        labels.astype(old.dtype)
+        for labels, old in zip(parcels.index.levels, household.index.levels)])
+    for name, dtype in household.dtypes.items():
+        if name in parcels:
+            parcels[name] = parcels[name].astype(dtype)
+        else:
+            parcels[name] = pd.Series(index=parcels.index, dtype=dtype)
+    out = pd.concat([household, parcels.loc[:, household.columns]])
+    if not out.index.is_unique:
+        raise ValueError('Burkina household and parcel plot_inputs rows collide')
+    out.attrs = attrs
+    return out

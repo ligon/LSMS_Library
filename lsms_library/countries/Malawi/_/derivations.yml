@@ -104,7 +104,7 @@ Malawi::food_acquired::borrow-ihs5-factor:
   since: '2026-11-07'
 
 Malawi::crop_production::sale-basis-unknown-wildcard:
-  waves: ['2010-11', '2013-14', '2016-17', '2019-20']
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [Quantity_sold, Value_sold]
   rule: >-
     The sale is attached to the single-plot harvest row in its own unit when
@@ -112,9 +112,10 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     off-scheme S/U code, or a module that asks no S/U at all): the survey
     did not answer on that side, so there is nothing to contradict -- and
     nothing to match, which is why unknown-against-unknown is this rung and
-    not an exact match.  Every Module P harvest row (P asks no condition)
+    not an exact match.  Every Module P harvest row (P asks no S/U)
     and every 2010-11 / 2013-14 Module Q sale (Q has no ag_q02c before
-    2016-17) reaches its row here.  1:1 gate as on every rung.
+    2016-17) can reach its row here.  1:1 gate as on every rung.
+    The 2024-25 rung covers only P/Q, never rainy G/I.
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_wildcard
   raw_variables:
@@ -123,6 +124,7 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     - ag_mod_g.ag_g0d / ag_g0b / crop_code, ag_g13a, ag_g13b, ag_g13c
     - ag_mod_p.ag_p0d / ag_p0c / crop_code, ag_p09a, ag_p09b
     - 'unit specify text, 2016-17+ (GH #856, a 13 OTHER (SPECIFY) unit restating 90 KG BAG / BASKET (DENGU) is served code 3 / 11) -- ag_mod_i.ag_i02b_oth, ag_mod_q.ag_q02b_oth, ag_mod_g.ag_g13b_oth, ag_mod_p.ag_p09b_oth'
+    - '2024-25 only: IHS6 P ag_p0c / IHPS P crop_code, both P ag_p09a/b and ag_p09b_oth, both Q crop_code and ag_q01/ag_q02a/ag_q02b/ag_q02b_oth/ag_q02c/ag_q03, linked to each current A cover'
   assumptions:
     - text: >-
         Module Q asks no shelled/unshelled question before 2016-17, and
@@ -725,7 +727,7 @@ Malawi::community_prices::struck-item-one-unit:
 # such a line is "seed not used" or "amount unknown" is not settled by the instrument, so
 # nothing is served for it and the loss is registered here.
 Malawi::plot_inputs::seed-line-no-payload:
-  waves: ['2010-11', '2013-14', '2016-17', '2019-20']
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [Quantity, Quantity_purchased, Unit_purchased, Purchased, Improved, Applied, Quantity_received_as_gift, Unit_received_as_gift, Received_as_gift]
   rows: 0
   rule: >-
@@ -734,13 +736,15 @@ Malawi::plot_inputs::seed-line-no-payload:
     wave and var/ parquets with no payload, and _finalize_result's dropna(how='all') stops
     serving it.  No 0 is minted.  A unit alone (ag_g04b, 2 lines in 2010-11) is not a
     payload, because u is an index level.  The dropped lines have nowhere to carry a key;
-    derivation_inputs returns them.
+    derivation_inputs returns them. For 2024-25 this is tested on the producer's owned
+    prefinal G observations. An omitted IHPS copy is not a seed-payload deletion.
   function: lsms_library.countries.Malawi._.malawi:derive_seed_line_no_payload
   inputs: lsms_library.countries.Malawi._.malawi:inputs_seed_line_no_payload
   raw_variables:
     - ag_mod_g.ag_g04a, ag_g04b, ag_g0f (2016-17+) (the seed answers, all blank here but for the 2 units)
     - ag_mod_g crop and plot keys (blank on 1,018 of the lines)
-    - ag_mod_h.ag_h07a, ag_h16a, ag_h26a, ag_h38a (no attached purchase or free seed)
+    - ag_mod_h.ag_h07a, ag_h16a, ag_h26a, ag_h38a (historical purchase/free-seed slots)
+    - 2024-25 ag_mod_h.ag_h07a/b and ag_h10, ag_h37 and ag_h38a/b (own purchase or free-seed payload)
   assumptions:
     - text: >-
         a line with no seed answer follows the framework's rule for a row with no payload,
@@ -755,6 +759,8 @@ Malawi::plot_inputs::seed-line-no-payload:
     An independent read of all six Module G files, matching each served Seed row to its
     line by position (input_obs), finds the same lines the callable returns: 1,355
     (459 / 185 / 672 / 39 by wave, cold build of 74e60f713), none with a planted amount.
+    The 2024-25 producer and replay agree in generated controls; no modern native
+    deletion count is asserted here.
   contents: 'Malawi/_/CONTENTS.org, "The seed half, counted"'
   since: '2026-11-05'
 
@@ -813,13 +819,16 @@ Malawi::crop_production::cowpea-from-crop-text:
     ag_d20_oth, joined on (household, gardenid, plotid) and taken only where the plot has
     exactly one D row, exactly one "Other Crop" text (ag_d20_oth or ag_d20b_oth), that text
     in ag_d20_oth (code 48's; ag_d20b_oth names code 49's crop), one D code-48 slot and one
-    G code-48 line (ruling 2026-11-12, "Join D, single-text only").  The code stays 48:
+    G code-48 line (ruling 2026-11-12, "Join D, single-text only").  In 2010-11 only, a
+    code-48 line whose own ag_g0d_os is exactly NSEULA (same normalisation) is served the
+    same label (ruling 2026-12-01); no other text column admits it.  The code stays 48:
     production_obs (reported:G:48) and crop_variety still say what was recorded, and a sale
     attaches by the code exactly as before.  A Farm-level code-48 sale row takes the label
     only where every code-48 harvest line of its household carries it (the GH #1457 rule).
-    Every other code-48 line keeps 'Other'; local names (NKHOBWE, NSEULA, MSEWULA, and the
-    one COWPEAS(NSEULA)) are not mapped; 2013-14 holds no text.  The key sits beside any
-    sale-basis key the row already carries, joined with '+'.
+    Every other code-48 line keeps 'Other'; the other local names (NKHOBWE, MSEWULA, the
+    one 2016-17 COWPEAS(NSEULA), and NSEULA in any Module D text) are not mapped, and an
+    NSEULA on another code keeps that code's label; 2013-14 holds no text.  The key sits
+    beside any sale-basis key the row already carries, joined with '+'.
   function: lsms_library.countries.Malawi._.malawi:derive_cowpea_from_crop_text
   inputs: lsms_library.countries.Malawi._.malawi:inputs_cowpea_from_crop_text
   raw_variables:
@@ -870,13 +879,35 @@ Malawi::crop_production::cowpea-from-crop-text:
       basis: modelling-choice
       evidence: >-
         Rulings @ligon 2026-11-12 ("Join D, single-text only") and 2026-11-13; GH #1457.
+    - text: >-
+        NSEULA, written in 2010-11 Module G's specify field of a crop coded OTHER (SPECIFY),
+        names cowpea (Vigna unguiculata).  It names the species, not a cultivar, harvested
+        part, unit or condition, and does not say the local types are identical.
+      basis: config-comment
+      evidence: >-
+        Ruling @ligon 2026-12-01 on GH #1228, citing the Guide to Agricultural Production
+        (Malawi, 2012 merged edition 3), printed p.151, section 3.2.6, which uses Nseula for
+        determinate cowpea; CONTENTS.org, "2026-11-27 -- Nseula is documented as cowpea".
+        No survey instrument or label states it.
+    - text: >-
+        NSEULA is admitted only from that text, exactly, and only on code 48: not from a
+        Module D text (2016-17 / 2019-20), not on another code (one each on 42 and 46), and
+        MSEWULA and NKHOBWE are not treated as its spellings.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-01 ("no global alias, no MSEWULA / NKHOBWE, no other codes or
+        modules"), after the authorized same-release cross-tab: 476 valid ag_g0d_os answers,
+        79 exactly NSEULA, 77 of them on code 48, each the only code-48 line of its plot
+        (CONTENTS.org, "2026-12-02 -- 2010-11 own-text NSEULA on code 48 is cowpea").
   validated_against: >-
     An independent oracle reading Modules G and D directly
-    (tests/test_gh1228_malawi_cowpea_label.py): 157 (2010-11), 302 (2016-17: 238 + 64) and
-    697 (2019-20: 584 + 113) harvest lines, keys and quantities equal to the served rows;
-    every keyed plot row joins its own line on (t, i, crop, plot_id), and every keyed
-    Farm-level sale its household's lines on (t, i, crop).  Cold builds, CONTENTS.org
-    2026-11-13.
+    (tests/test_gh1228_malawi_cowpea_label.py): 234 (2010-11: 157 COWPEAS + 77 NSEULA),
+    302 (2016-17: 238 + 64) and 697 (2019-20: 584 + 113) harvest lines, keys and
+    quantities equal to the served rows; every keyed plot row joins its own line on
+    (t, i, crop, plot_id), and every keyed Farm-level sale its household's lines on
+    (t, i, crop).  Cold builds, CONTENTS.org 2026-11-13.  The NSEULA lines: a 2010-11
+    wave build before and after (CONTENTS.org 2026-12-02) differs on exactly 77 plot rows,
+    in crop and Derivation only; every sale decision and quantity is unchanged.
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'
 
@@ -918,9 +949,184 @@ Malawi::plot_inputs::cowpea-from-crop-text:
       evidence: >-
         Malawi::crop_production::cowpea-from-crop-text, its fourth assumption (rulings
         @ligon 2026-11-12, "Join D, single-text only", and 2026-11-13).
+    - text: >-
+        2010-11 own-text NSEULA names cowpea, as under
+        Malawi::crop_production::cowpea-from-crop-text.
+      basis: config-comment
+      evidence: >-
+        Malawi::crop_production::cowpea-from-crop-text, its fifth assumption (ruling @ligon
+        2026-12-01, Guide to Agricultural Production printed p.151).
+    - text: >-
+        NSEULA only from 2010-11 Module G's own text, exactly, on code 48, as under
+        Malawi::crop_production::cowpea-from-crop-text.
+      basis: modelling-choice
+      evidence: >-
+        Malawi::crop_production::cowpea-from-crop-text, its sixth assumption (ruling @ligon
+        2026-12-01).
   validated_against: >-
     The served seed rows' (t, i, plot_id) are a subset of the same oracle's lines in every
     wave; every keyed row joins its own line on (t, i, crop, plot_id).  CONTENTS.org
-    2026-11-13.
+    2026-11-13.  The 2010-11 NSEULA lines (ruling 2026-12-01): 77 Module G seed rows move,
+    in crop and Derivation only, all with a planted amount (CONTENTS.org 2026-12-02).
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'
+
+Malawi::sample::ihps-stratum-by-baseline-ea:
+  waves: ['2016-17', '2019-20']
+  columns: [strata]
+  rows: {SampleComponent: IHPS}
+  rule: >-
+    On an IHPS panel row of 2016-17 or 2019-20, strata = the `stratum` value label that
+    the IHPS 2013 cover (2013-14/Data/HH_MOD_A_FILT_13.dta) gives the households of the
+    row's draw EA, the first 8 digits of its `case_id` (the served bare `v`, after
+    Malawi::sample::ihps-v-draw-ea), one of 'North - Urban', 'North - Rural',
+    'Center - Urban', 'Center - Rural', 'South - Urban', 'South - Rural'.  Refused, with
+    no fallback, when that EA has no 2013-14 stratum, two, or a missing one.  The IHS4
+    and IHS5 cross-section rows of the same waves keep the recorded district and carry
+    no key.  Ruling @ligon 2026-12-12, GH #1577 ruling A (a); keyed on the draw EA by
+    the ruling "Fix v and stratum" (@ligon 2026-12-12).
+  function: lsms_library.countries.Malawi._.malawi:derive_ihps_stratum_by_baseline_ea
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_ihps_stratum_by_baseline_ea
+  raw_variables:
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, case_id, ea_id
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, case_id, ea_id
+    - 2013-14 HH_MOD_A_FILT_13.dta ea_id, stratum
+  assumptions:
+    - text: >-
+        a design stratum is fixed when the sample is drawn, and the IHPS rounds of 2016
+        and 2019 kept the six strata of the 2010 draw over the 102 baseline EAs they
+        retained, so a panel household's stratum is the one its EA was drawn in.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf (held, 2016-17/Documentation), p. 5: "the IHPS
+        2010) had been selected ... to be representative at the national-, regional-,
+        urban/rural levels and for each of the following 6 strata"; and "starting in
+        2016, the IHPS target household sample was adjusted as the households that have
+        been associated with 102 out of 204 baseline EAs. Although the IHPS 2016 cannot
+        be tabulated by region, the stratification of the IHPS 2010 sample by region,
+        urban and rural strata was still maintained with a proportional allocation".
+        ihps_bid.pdf (held, 2024-25/Documentation): "the stratification of the IHS3
+        Panel Survey by region, as well as urban and rural strata, was preserved through
+        a proportional allocation" (of IHPS 2019), and Table 3.1.  Basic Information
+        Documents, not the instrument.
+    - text: >-
+        the IHPS keeps a household, movers and split-offs included, in the baseline
+        (IHS3 2010) EA it was drawn in, so the EA to key on is the draw EA.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf pp. 28-29 (Malawi/_/CONTENTS.org, GH #1136 v
+        follows i).  A Basic Information Document, not the instrument.
+    - text: >-
+        the 2013-14 `stratum` is EA-constant: all 204 IHPS 2013 EAs carry exactly one
+        of the six labels (4,000 households, 0 missing), its urban/rural half equals
+        `baseline_rural` in every row, and the 102 EAs of 2016-17 and of 2019-20 (the
+        same 102) are all among them.  So no panel row has no stratum or two.
+      basis: derived-from-data
+      evidence: >-
+        Pool runs mwa-measure-1 and mwa-measure3-1 at 7b7d5c1d8, 2026-12-12.  2016-17
+        2,508 panel rows, 2019-20 3,178: 0 unmatched, 0 with two strata.  The carried
+        strata of the 102 EAs are North-Urban 6, North-Rural 6, Center-Urban 12,
+        Center-Rural 30, South-Urban 12, South-Rural 36, twice the IHPS 2024 BID Table
+        3.1 retained allocation (3 / 3 / 6 / 15 / 6 / 18).
+    - text: >-
+        the 2024-25 Panel cover's own recorded `strata` agrees with the carried 2013-14
+        `stratum` in 51 of 51 retained EAs, one to one over the six classes, so the
+        stratum did survive two rounds unchanged where the survey recorded it again.
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure-1 at 7b7d5c1d8, 2026-12-12: 1,948 retained households in 51
+        EAs, each EA one label in each cover, every pair on the diagonal ('North_Urban'
+        to 'North - Urban' ...); EAs per class 3 / 3 / 6 / 15 / 6 / 18, BID Table 3.1's
+        retained column.
+    - text: >-
+        the key is the household's draw EA, the first 8 digits of `case_id` (its IHS3
+        id), which is also its served `v` (Malawi::sample::ihps-v-draw-ea), rather than
+        the released `ea_id`.  The two differ on 1 of 3,178 2019-20 rows and 0 of 2,508
+        2016-17 rows: household 312011040112, released in EA 31441389 ('South - Urban')
+        in 2019-20 but drawn in, and served in 2013-14 and 2016-17 in, EA 31201104
+        ('South - Rural').  It is served 'South - Rural', the stratum its draw EA and
+        its weight belong to, and every served cluster stays inside one stratum.  Keyed
+        on the released `ea_id` it would be 'South - Urban' (the rule before this
+        ruling, 2026-12-12).
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-12, "Fix v and stratum" (GH #1577).  Pool run
+        mwa-measure5-2 at 60db3c5b1, 2026-12-12: the household's 2013-14 and 2016-17
+        `ea_id` and `case_id` prefix are 31201104; the reviewer's evidence for the
+        released 2019-20 `ea_id` is recorded under Malawi::sample::ihps-v-draw-ea.
+  validated_against: >-
+    The 2024-25 Panel cover's recorded `strata` (51 of 51 retained EAs) and the IHPS 2024
+    BID Table 3.1 allocation (above).  No held 2016-17 or 2019-20 file records a stratum
+    (searched by column name, CONTENTS.org 2026-12-11), so the carried value cannot be
+    checked against those waves themselves.
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- The IHPS stratum carried forward, one spelling, ihps_strata (GH #1577 rulings A (a) and B (c))"'
+  since: '2026-12-12'
+
+Malawi::sample::ihps-v-draw-ea:
+  waves: ['2019-20']
+  columns: [v]
+  rows: {}
+  rule: >-
+    On an IHPS panel row, `v` = the household's draw EA, the first 8 digits of `case_id`
+    (its 12-digit IHS3 id), wherever the released `ea_id` differs; every other row keeps
+    the released `ea_id` (the bare IHPS `v`, GH #1136) and carries no key.  The rule
+    runs in 2016-17 and 2019-20 and must change exactly the households asserted, by
+    identity (`malawi.IHPS_V_CORRECTIONS`, `(case_id, panel id)` pairs: none in 2016-17;
+    in 2019-20 household 312011040112, y4_hhid 2197-001, the panel id because its
+    split-offs share the case_id); any other set -- an extra household or a missing
+    one, even at the same count -- is refused, so a new release is re-measured before
+    it is served.
+    The corrected row also carries Malawi::sample::ihps-stratum-by-baseline-ea, so its
+    `Derivation` holds both keys joined by '+'.  Only `sample` is corrected:
+    `cluster_features` keeps the released `ea_id`.  Ruling @ligon 2026-12-12, "Fix v and
+    stratum" (GH #1577).
+  function: lsms_library.countries.Malawi._.malawi:derive_ihps_v_draw_ea
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_ihps_v_draw_ea
+  raw_variables:
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, case_id, ea_id
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, case_id, ea_id
+  assumptions:
+    - text: >-
+        the IHPS keeps every household, movers and split-offs included, in the baseline
+        (IHS3 2010) EA it was drawn in, so `ea_id` on an IHPS cover should name that EA.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf pp. 28-29 (Malawi/_/CONTENTS.org, GH #1136 v
+        follows i).  A Basic Information Document, not the instrument.
+    - text: >-
+        `case_id` is the household's IHS3 id, the baseline EA followed by a 4-digit
+        household number, so its first 8 digits are the draw EA.
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure5-2 at 60db3c5b1, 2026-12-12: every `case_id` is 12 digits,
+        and its first 8 equal `ea_id` on 4,000 of 4,000 2013-14 rows, 2,508 of 2,508
+        2016-17 rows and 3,177 of 3,178 2019-20 rows.
+    - text: >-
+        the one 2019-20 disagreement is an error in the released `ea_id`, not a move:
+        household 312011040112 (y4_hhid 2197-001; lineage y2 2796-001, y3 1732-001) is
+        released in EA 31441389, a Zomba City EA ('South - Urban'), while its own 2019-20
+        row says Central / Lilongwe City / Urban, so 31441389 is neither its draw EA nor
+        where it lives.  Its `hh_wgt` and `panelweight_2016`, 2,623.26, are EA 31201104's
+        (`hh_wgt` 2,340.31 to 2,838.59 over its other 30 households) and not 31441389's
+        (190.24 to 330.16 over 22); its `panelweight_2019`, 1,116.74, is near 31201104's
+        median (906.62) and not 31441389's (101.74); its two split-off siblings, the
+        other households with its `case_id` (y4_hhid 2198-001 and 2198-002), are in
+        31201104; it was in 31201104 in 2016-17; and the 2013 cover gave it 31201104's
+        stratum ('South - Rural').
+      basis: derived-from-data
+      evidence: >-
+        Pool run mwa-measure5-2 at 60db3c5b1, 2026-12-12 (Panel/hh_mod_a_filt_19.dta,
+        Panel/hh_mod_a_filt_16.dta, 2013-14 HH_MOD_A_FILT_13.dta; 31441389's 2013
+        households: Zomba City 8 of 15), confirming the reviewer's evidence.
+    - text: >-
+        where the two disagree, `v` is the draw EA, not the released `ea_id`.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-12, "Fix v and stratum" (GH #1577).  No held document
+        corrects the release.
+  validated_against: >-
+    The household's own 2013-14 and 2016-17 `ea_id` (31201104), its siblings' 2019-20
+    `ea_id`, and the weights of the two EAs (above).  No held document states its
+    2019-20 EA.
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)"'
+  since: '2026-12-12'

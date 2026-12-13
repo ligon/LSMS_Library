@@ -13,10 +13,18 @@ species via the harmonize_species categorical table (with the 2010-11 6B
 code_overrides where that wave's scheme diverges).  See
 uganda.LIVESTOCK_COLMAPS for the per-wave column map.
 """
-import sys
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from uganda import livestock_for_wave, LIVESTOCK_COLMAPS
+import importlib.util
+from pathlib import Path
+
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# This country module is already a declared input to the Wave key.
+_spec = importlib.util.spec_from_file_location(
+    'uganda', Path(__file__).absolute().parents[2] / '_' / 'uganda.py')
+_uganda = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _uganda)
+livestock_for_wave = _uganda.livestock_for_wave
+LIVESTOCK_COLMAPS = _uganda.LIVESTOCK_COLMAPS
 
 t = '2011-12'
 colmap = LIVESTOCK_COLMAPS[t]

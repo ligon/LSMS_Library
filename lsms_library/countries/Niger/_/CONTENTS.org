@@ -175,21 +175,21 @@ above for why =v= is =grappe= alone and not =(vague, grappe)=.
 
 ** 2021-22 -- EHCVM 2021/22 (WB catalog 6276; NER_2021_EHCVM-2_v01_M) -- GAP
 
-*No universe or target-population statement was found for this wave, anywhere.*
-Recorded as a gap rather than filled by adjacency.
+*Formal household or institutional universe not established in the sources reviewed.*
+The INS poverty report does supply a geographic field statement below.
 
 What was searched (2026-07-21): =lsms_library/countries/Niger/2021-22/Documentation/=,
-which contains *only* =SOURCE.org= -- no PDFs, no DVC-tracked documentation of
-any kind; then WB catalog 6276: the study-description page, the full DDI/XML
+which then had the =SOURCE.org= catalog pointer; then WB catalog 6276: the study-description page, the full DDI/XML
 metadata export (the string "universe" does not occur anywhere in the 1.8 MB
 XML), the related-materials listing (2 household questionnaires + Basic
 Information Document in English and French), and both Basic Information
 Documents, grepped for =universe|univers|population cible|target
 population|base de sondage|champ|couvre|excluant|exclu|represent|coverage|frame=.
 
-*Where the (non-)statement lives.*  Nothing for this wave exists in this repo
-beyond the catalog URL in =SOURCE.org=.  Everything below is WB catalog
-metadata, i.e. a moving target that the library does not hold a copy of.
+*Source roles.*  =SOURCE.org= records the historical WB6276 v01 reference. The
+wave now has tracked sidecars for both BIDs and both questionnaires. The live
+catalog displays v02, which is not verification of the held release. The
+catalog and both BIDs do not supply a formal household universe.
 
 The strongest available claims, verbatim from the catalog study description at
 https://microdata.worldbank.org/index.php/catalog/6276 -- *these are coverage
@@ -207,10 +207,15 @@ laundered into one*:
 Sic: "Commision".  "Covers all regions" describes where the sample was drawn;
 it does not name the set of units the sample stands for.
 
-*Exclusions: none stated.*  No institutional-population exclusion, no dropped
-region, no security carve-out appears in the catalog metadata, the DDI/XML, or
-either language version of the Basic Information Document.  That is an absence
-of a statement -- it is not evidence that nothing was excluded.
+*Geographic field exclusions.*  The July search found no exclusion in the
+catalog, DDI/XML or either BID. The Niger INS [[https://stat-niger.org/wp-content/uploads/rapport_enquete/EHCVM/rapport_profil_pauvrete.pdf#page=14][September 2023 poverty report]],
+§1.3.3, PDF p. 14, states that the 2021–22 field excludes the departments
+of Bosso (Diffa) and Banibangou (Tillabéri). This can coexist with a
+claim of geographic coverage across all eight regions. The report separately
+records that 25 selected enumeration areas were not interviewed, leaving
+555 of 580. Do not equate planned field exclusions with non-interview,
+or infer an institutional exclusion, omitted household identity or
+weight rule from those figures. See GH #1134.
 
 *The 2021-22 Basic Information Document is a visibly incomplete template.*  Its
 French version's sampling-frame paragraph reads, verbatim, with the placeholder
@@ -232,8 +237,8 @@ population and housing census (RGPH) of [SPECIFY THE YEAR]".  A document with
 unfilled template slots in its sampling chapter is weak evidence about anything
 in that chapter.
 
-*The inference that was available and was declined.*  2021-22 is a cluster
-panel on the 2018/19 frame, so inheriting the 2018-19 universe sentence ("all
+*The inference that was available and was declined.*  The BID planned
+2021–22 as a cluster panel linked to 2018–19. Inheriting the 2018–19 universe sentence ("all
 de jure households excluding prisons, hospitals, military barracks, and school
 dormitories") would be defensible.  *No document says so*, so it is not
 recorded here as this wave's universe.  The same inference was available and
@@ -329,7 +334,8 @@ all four Niger waves pools more than one declared population:
   subtraction.
 - 2018-19 :: "all de jure households" minus institutional populations, with no
   geographic subtraction stated -- and the statement is NADA boilerplate.
-- 2021-22 :: no declared universe at all.
+- 2021-22 :: a documented geographic field exclusion, but no formal household
+  or institutional universe established in the sources cited above.
 
 Nothing in the documentation reconciles these, and nothing here reconciles them
 either.
@@ -704,10 +710,8 @@ After this fix landed (2018-19):
 - =food_acquired()= index level =u=: 44/44 clean (was 37/44).
 - =food_acquired()= index level =j=: 135/135 clean (was 86/135).
 
-The 2021-22 wave was already clean: 34/34 =u= values and 154/154
-=j= values were free of mojibake at extraction time, so its
-=mapping.py= keeps the bare =food_acquired = food_acquired_to_canonical=
-alias.
+The 2021-22 wave was already clean at that measurement (34/34 =u= values and 154/154 =j= values).
+Its current =mapping.py= uses the NSU-weighted reshape and fills missing units, without the 2018-19 mojibake hook.
 
 Cache caveat: anyone with cached parquets predating this commit must
 run =lsms-library cache clear --country Niger= to pick up the fix on
@@ -726,6 +730,38 @@ the mojibake fix landed -- the underlying labels are canonical
 French names (with a handful of preserved local-language entries for
 which a follow-up =u= table could be added if the harmonization plan
 requires it).
+
+** Curated raw keys also support the Original view (GH #926)
+
+=food_acquired(labels='Original')= reverses the country crosswalk. It
+takes the last nonblank Original Label for each Preferred Label. It is
+not each row's own source label. For example =Arachide grillée= maps
+back to =Arachide grillÃ©e= even though the raw and clean input spellings
+both reach the same default =j= before the 2018-19 wave hook. The
+source-free regression checks this one lookup and display example.
+Since 2026-12-11 (ruling R15 (a), GH #787 item 1) the reversal still serves
+that last nonblank label, and says so: a Preferred Label with more than one
+Original Label raises =LabelAmbiguousWarning= and is listed in
+=attrs['labels_ambiguous']= (=food_acquired= serves 125 of the column's 153
+ambiguous labels, on 223,514 rows).  Under =LSMS_LABELS_STRICT= Niger raises
+=LabelPassThroughError= first, as before.
+=tests/test_gh926_niger_curated_labels.py= pins the raw spelling and the warning.
+
+The older-wave NSU crosswalk also reads the same table. With invented
+inputs, the existing =PastÃ¨que, Melon= row supplies the preferred
+stem for a differently punctuated label, allowing a stem match which
+otherwise does not occur. This shows a code-path dependency, not a
+measured release match. Do not infer that a raw row is unused from clean
+default output alone.
+
+*Held-release check, 2026-12-07 (GH #926).*
+All 49 retained damaged product keys occur in the registered 2018-19 S07B, on 35,460 of 107,269 source records.
+Deleting those rows removes those exact lookup hits but leaves the product-label projection after the 2018-19 decode unchanged.
+The registered 2021-22 S07B has no product string changed by that decoder, but the country-wide reverse =Original= lookup still selects 29 of the older damaged spellings on its actual preferred product inputs (13,912 positive-consumption source records).
+The same projection selects 34 such spellings in 2018-19 (12,963 positive-consumption source records).
+These are source-record projections, not counts of served rows after reshape and aggregation.
+The older-wave NSU release comparison found no changed factor when those 49 keys or the one key in the invented stem case were omitted.
+Neither result changes the encoding or the supported =Original= display.
 
 * The =u= sentinel: a quantity recorded with no unit (GH #842 / #847)
 
@@ -839,7 +875,9 @@ wave parquets, 4,920 are served.  The difference is =_finalize_result='s
 =dropna(how='all')= removing rows that carry NO measurement at all --
 729 of them in 2014-15, where a plot-crop line with no quantity also has
 no =harvest_month= and no =intercropped=.  That is correct: an entirely
-empty row is not a harvest record.
+empty row is not a harvest record.  [2026-12-11, GH #1045 ruling R6: that
+month is served as =harvest_start_month= now; see "the 2014-15 harvest START
+is =harvest_start_month=".]
 
 ** =community_prices= is the one table that still DROPS instead of filling
 
@@ -1379,7 +1417,19 @@ not committed.
   =visit= is the fielding period, not a repeat visit -- the same reading as
   =food_acquired='s =visit: vague=.  1: 42,117 rows, 2: 42,327.
 - =variety= = =unknown_variety=, the canonical sentinel: s05 names no
-  variety.
+  variety.  [2026-12-09, GH #1226: the 2026-11-04 ruling (one variety
+  convention, Benin's: the native product code only where =harmonize_food=
+  lumps two priced codes into one =j=, else =unknown_variety=) changes no
+  Niger row.  Measured cold on the held file: 55 s05 product codes map to
+  55 distinct =j=, at most one code per =j= over the whole wave and per
+  =(t, v, j, u, visit)= key, and =ehcvm.s05_preferred_variety= returns
+  =unknown_variety= for all 42,247 source rows.  It cannot fire here as
+  the code stands: =_s05_code_maps= raises when two product codes share a
+  served =j=, so a future =harmonize_food= edit that lumps two s05 codes
+  fails the build instead of serving the code as =variety=.  That refusal
+  is stricter than the ruled convention; to adopt the convention in that
+  case, drop the product half of the guard and call
+  =s05_preferred_variety=, as =Mali/2018-19/_/mapping.py= does.]
 - =obs= (D1, D5): =s05q03= -> 1, =s05q04= -> 2, both served as recorded,
   no flag; a (grappe, product, unit-size) key's second, disagreeing record
   -> 3 / 4 (slot + 2 x rank, file order).  Served: obs 1 and 2 42,087 each,
@@ -1455,10 +1505,16 @@ fingerprints, 92 of 2,109 wave hashes (Niger only, all four waves) -- one
 Niger re-warm.  No canonical =data_info.yml= edit was needed: =Derivation=
 was already declared optional for =community_prices= (Nigeria #834).
 
-*Still not done.*  The coverage snapshot =.coder/coverage/latest.csv= still
-grades 2018-19 =absent= until the next =make matrix=.  =food_acquired.u=
-carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join
-household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
+*Coverage checkpoint (2026-12-07).* The =.coder/coverage/latest.csv= snapshot at =881d9bb0d= lists 2018-19 =community_prices= as declared, with 84,444 rows and its existing warnings.
+This supersedes the older =absent= entry and does not establish that a cold S07B label read avoids household observations (GH #1226).
+
+*Shared slot expansion (2026-12-09, GH #1226).* =_s05_community_prices= now expands the two price slots with =ehcvm.community_price_slots=, as Benin, Burkina Faso, Guinea-Bissau, Mali and Senegal 2018-19 do.
+Niger keeps its own admission (=Existe= = 1), exact-copy drop, local price coercion, positive-price filter and same-slot copy drop.
+Measured cold in separate private data roots, base =2925e0d50= against the branch: =community_prices(waves=['2018-19'])= is 84,444 rows and all-waves =community_prices()= 130,457 rows in both, frame-equal with =attrs= equal, and so is the 2018-19 L2-wave parquet; a fresh-process warm read equals the cold build in both arms.
+Cost: =niger.py= moves every Niger hash (25 of 25 country tables, 100 of 100 wave tables; 0 in nine other countries, 0 of 34 =build_transforms_fingerprint=).
+Because =niger.py= now imports =community_price_slots=, =framework_imports_fingerprint= folds that helper into every Niger hash, so a later edit to that helper re-warms Niger too.
+
+=food_acquired.u= carries =s07bq03c= since GH #1224 (2026-11-03), so sized community rows join household rows directly: 339 of 936 household (t, j, u) cells, up from 41 of 448.
 
 ** CS07's =Quantity= is a WEIGHT, and sometimes in the wrong unit
 
@@ -2802,6 +2858,9 @@ to 0.225.  Cold, base =b95e927f3=.
 =nitrogen_kg= is rainy-only while =crop_production= is not.  =as03eq08=, 3E's own area, so 3E's kilograms
 have no yield.  Separately, =Oignon frais= is 186 rows in 2011-12, 94 in 2014-15, 114 in 2018-19 and 4 in
 2021-22; the last is unexplained.
+[2026-12-11: superseded for =as03eq08= (GH #1529, ruling R37 (a)).  It is read now, and served as
+=cycle_area_native= on the 2011-12 =Farm-level= rows; 3E's kilograms still have no yield.  See
+"2026-12-11 -- crop_production: section 3E's area is served as recorded".]
 
 *=Condition_sold= (2018-19 =s16cq16c=, 2021-22 =s16dq05d=).*  The state of what was sold, a separate
 answer from =condition=, read through the same =harmonize_crop_condition_*= tables.  Column, so NA on
@@ -3133,6 +3192,8 @@ only other strategy is a Deuxième, so =Autre stratégie= is served first.
 
 The table serves 2,876 of the 6,055 reported shocks: the rest carry no follow-up, are all-NA
 and are dropped.  That is with the maintainer, and unchanged here.
+[2026-12-10: superseded (GH #1917).  Every reported shock is now a row; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 * 2026-11-04 -- multi-plot sales (GH #1457)
 
 2014-15 AS2E2 and 2021-22 s16d record a sale per household and crop.  Until now one reached the table only on a
@@ -3169,13 +3230,23 @@ two or more lines of which only ONE is served: the others hold no quantity or mo
 =niger.served_harvest_lines= no longer counts such a line unless it is the crop's only one, so these 19 sit on their row: 2014-15 is 583 sales on a line
 (78,919,660 FCFA) and 498 on Farm-level (34,249,850 FCFA), rows 9,316 -> 9,297.  2021-22 has none, because its lines carry =intercropped=, and does not move.
 
+*2014-15 harvest-start month (GH #1045).* The [[https://microdata.worldbank.org/catalog/2676/variable/F19/V603?name=AS02EQ06A][v02 dictionary]]
+defines =AS02EQ06A= as a whole month from 1 to 12, with 00 for no harvest or not yet begun.
+The unfinished-harvest 99 belongs to the separate, unwired end month =AS02EQ06B=.
+[2026-12-11, GH #1045 ruling R6: =AS02EQ06A= is served as =harvest_start_month=, no longer as
+=harvest_month=; see "the 2014-15 harvest START is =harvest_start_month=".]
+The producer and its sale provenance count only valid start months as line support.
+An invented fractional month exposed the prior range-only check; historical totals above were not re-measured.
+
 * 2026-11-04 -- =shocks= 2018-19: the =s14q04= labels are wrong (GH #1556)
 
 The =.dta= labels (and the DDI, which repeats them) read =d= stock, =e= achat, =f=
 achats again, with no livestock.  The questionnaire prints six columns (sheet
 =S14_Chocs= of both vague files): revenus, avoirs, production agricole, effectif du
-cheptel, stock, achats.  The file behaves like the questionnaire in both vagues, and
-=f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
+cheptel, stock, achats.  (The vague-1 file's sheet is cell-identical to vague 2's,
+as Burkina Faso's is, so the questionnaire is no separate evidence about vague 1;
+lane X3, 2026-12-11, GH #1917.)  The file behaves like the questionnaire in both
+vagues, and =f= is filled in both.  Measured blind to the labels, per vague 1 / vague 2:
 P(Non-concerné | no animals in =s17=) - P(Non-concerné | animals) is 0.50 / 0.44 on
 =d= and 0.03 / 0.00 on =e=; P(Diminué | animal-disease shock) - P(Diminué | other
 shocks) is 0.44 / 0.58 on =d= and -0.14 / -0.36 on =e=.  2021-22, whose labels name
@@ -3220,6 +3291,20 @@ The date used for numeraire conversion is still the lowest dated visit ordinal.
 No fieldwork filter or timezone correction is imposed, and the two ECVMA waves
 continue not to declare this table.
 
+** Niger EHCVM roster: the own visit-1 reference clock (GH #1045)
+
+Both EHCVM rosters take =s00q23a= from their own cover, using the above
+Gregorian ISO grammar and the 2018-19-only =##N/A##= declaration.
+This is internal to =Age=, not a served date or DOB.
+2018-19 still decodes French DOB month words and 2021-22 still reads
+numeric DOB components with dot sentinels for day and year.
+An unavailable clock still invokes the existing nominal-year fallback.
+Invented non-ISO input shows the prior generic inference could compute a
+fractional age while the public clock rejected the same string.
+The roster now reports that parse defect and uses the established fallback.
+This is a generated compatibility check, not evidence of native non-ISO
+clocks or a change in age, household ID, visit, or timezone policy.
+
 
 * 2026-11-06 -- shocks: purchases and food stocks are separate answers
 
@@ -3259,6 +3344,9 @@ answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
 policy is unchanged. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
+[2026-12-10: superseded for the shock-row policy (GH #1917).  Every reported shock
+is now a row, so rows have been added since this entry; see "2026-12-10 --
+=shocks=: every reported shock is a row (GH #1917)".]
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
 
@@ -3757,6 +3845,22 @@ filters if reconciling its share. No native data was opened and no crop
 mapping, quantity, coverage rule or sample changed for this note.
 
 
+** 2026-12-08 -- National Designer separates crop selection and harvested use (GH #1530)
+
+The INS [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=201][national Designer generated 2021-11-16]] enables 16A on the second-contact field =visite2=, not the separate identifying =vague= (PDF pp. 5 and 10).
+The rainy-season Yes answer enables the field list and nested parcel lists.
+Both 16C and 16D require the same Yes and second-contact condition (pp. 219 and 222).
+On each parcel the 16C.03 multi-select generates that parcel's crop roster.
+Section 16D instead enables one fixed household crop code when there is a matching crop in any parcel for which the harvest is recorded complete or less than 100 percent of the area remains to be harvested.
+The [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=268][complete Appendix A condition]] does not test positive kilogram mass or describe an export join, and is more specific than the printed transfer of crops from 16C.
+
+The Designer uses code 33 for onion in the parcel menus and the fixed 16D roster.
+It lists one code 55, Other, rather than the two code-55 entries in the previously reviewed printable annexes (pp. 222-223 and [[https://www.stat-niger.org/anado/index.php/catalog/191/download/1491#page=339][338-339]]).
+No published Designer snapshot authenticates the door-to-door version, the export into the own crop/utilization releases, or the missing household gate answers.
+Request the deployed questionnaire version and native roster-to-export specification for each field window, independently of the Table 21 aggregation and weighting question.
+Do not infer that every 16C row should create a 16D row, reassign the released code 55, or infer a national decline from the raw count difference.
+
+
 * 2026-11-10 -- Own departure form versus released fields (GH #1565)
 
 Bounded documentary authority only; no native/API read or policy change.
@@ -3857,6 +3961,21 @@ remain intact; public access does not establish an open redistribution licence.
 See =Documentation/SOURCE.org= for exact public identities and partial status.
 Evidence and choice brief: dispatch77b4ce99, ledger
 =1529-niger-primary-peer-archive-77b4ce99-20261110.md=; whole1529 stays open.
+
+** 2026-12-08 -- The 2011 guide distinguishes first planting and release labels
+
+The exact [[https://microdata.fao.org/index.php/catalog/1313/download/4863#page=28][October 2013 ECVM/A-2011 Basic Information Document, PDF p. 28]] describes the 3E area as an average for the first planting and identifies a first-cycle harvest.
+The two own Visit 1 forms ask for first-cycle area in square metres.
+A single recorded cycle skips the interval to the second planting, not the area question.
+The guide does not identify what was averaged.
+The French and English release dictionaries have the same 37 field names in order and agree in the checked published summaries, but the French area and native-unit harvest labels refer to each cycle rather than the first.
+This does not authenticate equivalence of the records or prove the fielded/export rule.
+
+The [[https://microdata.fao.org/index.php/catalog/1313/download/4863#page=12][producer's data entry account]] identifies in-field CSPro range and consistency checks followed by distinct data cleaning.
+Seek the actual Visit 1 Section 3E application revision, the Q3E.6--9 validation and missingness rules, and the cleaning/export correspondence for both release variants.
+Do not transfer the sold-kilogram sentinel to =as03eq08=.
+The first/average meaning as stored, 999, and the yield or parcel denominator remain unqualified under GH #1529.
+The current harvest and sales policies stay as ruled.
 
 ** Two French documents now remotely verified after separate authorization
 
@@ -4010,6 +4129,58 @@ all 100 / 96 =Wave._input_hash= values (196 of 2,321), no other country's; 0 of 
 the 2026-11-12 follow-up rulings (head =3199f2f6b=): the same 49 / 196 and nothing else; the Site Q
 commit alone (=quantity_audit._SCREENED_COLUMNS= / =_NEAR_ZERO_COLUMNS=) moves 0 of 555, 0 of
 2,321, 0 of 42 and 0 of 38, because Site Q's callables are excluded from every fingerprint.
+
+* 2026-12-11 -- crop_production: the 2014-15 harvest START is =harvest_start_month= (GH #1045, ruling R6)
+
+/Ruling @ligon 2026-12-11, "R6 yes"/ (raised by the Nigeria lane of ruling A5, which moved
+Nigeria's W4/W5 "When did household start the harvest" pairs out of =planting_month= into the new
+canonical optional =harvest_start_month=).  Niger 2014-15's =AS02EQ06A= is a harvest START and was
+served as =harvest_month=; it moves to =harvest_start_month=, for consistency with Nigeria.
+
+*The source says start, in three places.*
+- Questionnaire =ecvma2_quest_ag_el_p2.pdf= (Section 2E, "QUANTIFICATION DE LA PRODUCTION DE SAISON
+  DES PLUIES PAR TYPE DE CULTURES"), 2E.6a: "En quel mois avez-vous commencé la récolte de [NOM
+  PRODUIT]? 1=Janvier ... 12=Décembre METTRE 00 SI PAS DE RECOLTE OU RECOLTE NON COMMENCEE ET PASSER
+  A 2E.7e".  2E.6b, the end: "En quel mois avez-vous terminée la récolte de [NOM PRODUIT]? Utiliser
+  les mêmes codes que 2E.6a Si la récolte n'est pas terminée, écrire "99"".
+- Stata variable labels in the held v02 =ECVMA2_AS2E1P2.dta=: =AS02EQ06A= "Mois de début de la
+  récolte", =AS02EQ06B= "Mois de fin de la récolte".  Value labels: =AS02EQ06A= 0 "Pas de recolte
+  ou non commencée", 1-12 the months; =AS02EQ06B= 1-12 and 99 "La récolte n'est pas terminée".
+- The v02 dictionary cited in the GH #1045 paragraph of "multi-plot sales" above (F19 V603, =AS02EQ06A=).
+
+*Counts* (cold, private roots; pool run =ne6-base-build-1= at =d6fff5eee=).  The source has 9,528
+lines: =AS02EQ06A= is 1-12 on 8,799 and 00 on 729 (=AS02EQ06B= is 1-12 on 8,786, 99 on 13 and blank
+on the same 729).  The wave parquet carries 8,799 months on 10,026 rows; the API serves the same
+8,799 on 2014-15's 9,297 rows (none on the 498 Farm-level rows; 23 lines carry a start month and no
+quantity, and the month alone keeps them).  By month: October 5,378, November 1,888, September
+1,157, August 154, December 125, July 54, January 29, June 8, May 3, February 2, March 1.  Every
+one of the 8,799 moves value for value; nothing else in the table does.
+
+*What is served now.*
+- =harvest_start_month=: 2014-15 only, the same month codes.  Native =Float64= (wave parquet and
+  =_finish_crop_production=, as =harvest_month= was), and the canonical text carrier at the API
+  (GH #1535): the strings ='1.0'= ... ='12.0'=, dtype =string=.  =Feature('crop_production')= stacks
+  Niger's ='10.0'= beside Nigeria's ='2018-11'= in one =string= column; nothing normalises them.
+- =harvest_month=: NA in EVERY Niger wave (it already was outside 2014-15).  Kept as a column, and
+  both months are now =optional= in =data_scheme.yml= (=harvest_month= was required), so neither
+  Site B nor the sanity checker's =no_all_null_columns= reports the empty column.
+- A start month alone still makes a line SERVED (=served_harvest_lines=, GH #1457), so the 583 sales
+  on a line and 498 on Farm-level do not move; the registry's =inputs= reader
+  (=inputs_hh_crop_sale_single_row=, =_HH_SALE_SOURCE=) names the same column.
+- The parse receipt (GH #1045, =_INTERNAL_MONTH_OPERANDS=) names the SOURCE variable =AS02EQ06A=,
+  which did not move, so it is unchanged.
+
+*Not done, and outside R6.*  =AS02EQ06B= (2E.6b, the END month) is still not read.  Whether it
+should now fill =harvest_month= (with 99 as NA or as a sentinel) is a separate question for the
+maintainer; until then Niger serves no harvest-completion month.  No other Niger wave's builder
+reads a harvest month: 2011-12's 2E asks none, and its 3E asks first-sowing month and weeks to
+harvest, not a harvest date (GH #1554 entry above).
+
+*Cache.*  A Niger re-warm and nothing else, measured on the pool against base =d6fff5eee=:
+24 of 547 =Country._table_cache_hash= (Niger 24 of 24: =niger.py=, =data_scheme.yml= and the wave
+script are in every Niger table's input hash), 96 of 2,280 =Wave._input_hash= (Niger 96 of 96), 0 of
+44 =build_transforms_fingerprint= and 0 of 38 =framework_imports_fingerprint= (=niger.py= is a
+country module, not a framework import).  This entry is documentation and moves nothing.
 
 * 2026-11-12 -- 2018-19 =s07bq07a= computed on 14.2% of records (GH #1708)
 
@@ -4284,6 +4455,12 @@ a different roster and are not touched.
 =_/data_scheme.yml= and NA on the ECVMA waves.  Each unit is decoded from its own value labels and served in
 the vocabulary of =u= (=ehcvm.served_unit_labels=).  =u= and =input_obs= are unchanged.
 
+/2026-12-09 (review of PR #1936):/ "NA on the ECVMA waves" holds for a multi-wave frame.  The four
+EHCVM-only columns (=Unit_purchased=, =Received_as_gift=, =Quantity_received_as_gift=,
+=Unit_received_as_gift=) are not emitted by the ECVMA leaves, so a single-wave ECVMA request omits them, as
+that wave's cold build does.  See "Ordinary plot-input Wave column membership (GH #1742)" below for the
+routes that covers.
+
 *Idiosyncrasies this rests on.*
 - *The shared tail is not edited.*  =niger._finish_plot_inputs= keeps only =Quantity=, =Purchased= and
   =Quantity_purchased=, and =niger.py= is in every Niger wave's hash.  The two EHCVM scripts therefore
@@ -4359,3 +4536,456 @@ Ask INS for the deployed questionnaire revision(s) and the checklist/detail-to-l
 The separate [[https://datacatalog.ihsn.org/catalog/12263/data-dictionary/F29?file_name=s16a_me_ner2021][released s16a parcel roster]] asks about manure and NPK quantities at the parcel level.
 Representing those observations is a separate question (GH #1696).
 It does not justify splitting any s16b household amount among parcels.
+
+* 2026-12-06 -- Assets distinguish surveyed items from value buckets (GH #1710)
+
+The [[https://github.com/ligon/LSMS_Library/issues/1710#issuecomment-7323198308][December 1 ruling]] keeps the default =assets()= at item grain and makes the old coarse labels available through =assets(labels='Aggregate')= on both Country and Feature.
+In Aggregate only =Value= is added within the full key.
+A group with all values missing remains missing, and an actual zero remains zero.
+=Quantity=, =Age= and =Purchase Price= remain item-level measurements and are not returned as attributes of the aggregate.
+Niger's ECVMA occurrences read current value from Section 07 question 06 and purchase price from question 05, and the EHCVM occurrences read current value from Section 12 question 09 and purchase price from question 08.
+
+** Own cards, not a common set of numeric codes
+
+#+name: tab:niger-asset-item-cards
+| Wave    | Registered release              | Item field | Card codes | Retained raw rows | Old duplicate groups |
+|---------+---------------------------------+------------+------------+-------------------+----------------------|
+| 2011-12 | NER_2011_ECVMA_v01_M             | ms07q01    |         33 |            19,506 |                1,890 |
+| 2014-15 | NER_2014_ECVMA-II_v02_M          | MS07Q01    |         34 |            17,267 |                1,374 |
+| 2018-19 | NER_2018_EHCVM_v02_M             | s12q01     |         45 |            26,566 |                  565 |
+| 2021-22 | NER_2021_EHCVM-2_v01_M           | s12q01     |         45 |            31,139 |                  655 |
+
+These are counts from the separate exact-header and aggregate co-report receipts at =76b0a181d=, not a candidate replay of native data.
+Every retained raw household/code key in the four receipts is complete and unique.
+The 2014-15 native key includes =EXTENSION=, and a split-off remains a different household under GH #679.
+The 2011-12 card leaves code 166 unlabelled, but 259 retained rows report it.
+It is =Unlabelled Asset (2011-12 Code 166)= at Preferred and =Other= at Aggregate.
+The next wave labels code 166 =Bicyclette=, which does not establish the earlier code's meaning.
+The 2021-22 evidence is from the held v01 release, not the current catalog's v02.
+
+** Preferred and Aggregate decisions
+
+The country =harmonize_assets= table covers 100 exact source labels across the four cards and code 166, with 71 Preferred labels.
+Every own card has distinct Preferred labels for all of its own codes, and every source label has exactly its previous effective coarse target in Aggregate.
+Different wave labels are joined only where they express the same item, such as =Armchair=/=Fauteuil=, =Bed and mattress=/=Lit + Matelas=, and the dining sets that specify a table and chairs.
+The two French =Salon= variants specify the same armchairs and coffee table, so they share a name, but the less specific English =Living room set= is kept separate.
+A combined bed and mattress is not a simple bed, and the dining set is not a standalone table or chair.
+
+ECVMA separately lists the gas hotplate and gas cooker.
+The EHCVM card distinguishes the gas-or-electric cooker, the gas-or-electric hotplate, the microwave-or-electric oven and the improved stove.
+Each of those responses remains its own item rather than an inference about a fuel or component.
+EHCVM codes 31, 32 and 39 report a still camera, a camcorder and a video camera respectively.
+All three pairs are co-reported in the 2021-22 receipt, so the two video labels cannot be collapsed as translations.
+The receipts also distinguish a tablet from a computer.
+Do not apply a card's qualifier to another card that does not record it, as with a pedestal fan versus a fan and a portable air conditioner versus an air conditioner or a split system.
+Keep =Refrigerator / Freezer= separate from the EHCVM refrigerator and from the EHCVM freezer.
+Similarly, an English tape player is not necessarily the French video recorder, and the private car, personal car and excluded-use/company-car responses are retained as printed distinctions.
+
+The map and documentation edit does not change any raw source declaration or an identifier rule.
+On invented data the public APIs preserve the default rows, order, household keys and payload, and recover the old coarse Value totals.
+An independent native API replay remains separate, and the warning continues to apply while its other countries are unverified.
+
+** Evidence and cache footprint
+
+- Own item cards :: =assets-1710-niger-four-wave-codebook-seal.json=, SHA-256 =4614e75ab8c22344f39e0d125f42d120a3c86f92a1631e622701bcd00ed81283=.
+- Aggregate co-reports :: =assets-1710-niger-four-wave-native-cooccurrence.json=, SHA-256 =50a19e7f57764176022eb6afe9e4d7b7ed51ed460e9b03abb19dbffb30674c66=.
+- Metadata-only comparison :: 25 of 556 country/table and 100 of 2,323 wave/table hash slots changed, all Niger with 25 per wave.
+  No shared build-transform fingerprint (0 of 42) or framework-import fingerprint (0 of 38) changed.
+  The shared Org table and every other country's Org mapping are unchanged.
+
+* 2026-12-06 -- EHCVM parcel inputs beside household inputs (GH #1696)
+
+The Dec 1/2 rulings add the own 2018-19 and 2021-22 s16a observations to =plot_inputs= without allocating or matching any household quantity to a parcel.
+All prior inputs, including the independent ECVMA 2011-12 rainy 2C and dry 3C slots and the 2014-15 EXTENSION key, now have =plot_id= =Farm-level=.
+The existing household presentation of use quantities, purchase, gift, units, seed crops and =input_obs= is unchanged.
+The parcel identifier is =s16aq02_s16aq03= inside the same =E_= household key as =plot_features= and comes from the same source file.
+The earlier statement that parcel observations were "a separate question" is the preceding checkpoint, not a second allocation rule.
+
+=Manure?= (Q22), =Inorganic Fertilizer?= (Q27) and =Phytosanitary products?= (Q30) carry explicit Yes/No as optional =Applied= with no amount and =u= =Unknown=.
+The Q24, Q29 and Q31 amounts are separate from the use answers and from each other.
+A recorded zero is retained, a missing amount with a unit does not create a row, and an amount without its own unit serves =Unknown=.
+The parcel rows do not infer household gift or purchase from principal acquisition mode Q23.
+Household refuse Q25-26 and application counts are not projected.
+The code 6 catch-all and corresponding parcel amount retain Niger's existing =DAP= convention without changing its nominal nitrogen basis.
+For parcel rates specify =on='plot'= and do not mix =Farm-level= with the plots.
+
+** Own cards and reported uncertainty
+
+- 2018-19 Q24b :: 100, 50 and 25 kg are explicit on the three manure sack labels.
+  Q29's generic sack has no stated mass.
+- 2021-22 Q24a and Q24b :: Both own passage forms, PDF p. 72, prescribe 98 for unknown manure quantity under corralling.
+  The held-mask receipt finds 284 such quantities, all with Q22 Yes and a blank unit.
+  Those records retain the use answer only.
+  The sack size labels in this Q24b card carry no stated kg, and no Burkina amount rule is applied.
+- 2021-22 Q29 :: Each own inorganic amount/unit slot has explicitly labelled 5, 10, 25 and 50-kg sacks.
+  The wording of one section does not supply a mass to a sack in another.
+- Both s16b cards :: The 50/100-kg sacks were already explicitly recorded and mapped for used, gifted and purchased units.
+  No new household factors or unit labels are introduced.
+  Sacks without stated mass, carts and baskets do not acquire an invented factor.
+
+The own-card receipt and the exact scalar check distinguish pandas object containers from Stata storage.
+The two phosphate amount fields are Stata int8 and 2021-22's fungicide amount is int16.
+Their integer observations, including recorded zeros, need no text parser.
+The independently sealed slot census, before native key admission, counts 20,052 / 17,187 explicit answers and 10,161 / 6,333 quantitative slots (5,103 / 3,194 zeros).
+The 2021-22 quantities exclude the 284 unknown manure amounts.
+The three missing 2018-19 answers are on the same source row and it has no amount or unit in the selected fields.
+The author's tests use invented records and do not establish served counts or native plot linkage.
+
+* 2026-12-09 -- Ordinary plot-input Wave column membership (GH #1742)
+
+The two ECVMA leaves emit =Quantity=, =Purchased=, =Quantity_purchased= and a nullable =Applied=, even though =Applied= is missing throughout their own output.
+The four EHCVM acquisition columns are absent from those physical older outputs, not four emitted all-missing fields as the November pooled-frame note could suggest.
+The two EHCVM leaves emit those acquisition fields before =Applied=, and their parcel answers remain separate from household reports.
+On an admitted ordinary wider build, a singleton warm read follows its own Wave's emitted column order using the existing same-file evidence.
+A wider file without that evidence retains its existing serving behavior.
+This does not change the =plot_id= dtype convention or admit configured stages or the explicit Country compiler.
+See =.coder/ledger/1742-niger-plot-inputs-ordinary.md=.
+
+* 2026-12-10 -- The constructed =Farm-level= plot key is a nullable string (GH #1742)
+
+=niger._finish_plot_inputs= supplies =plot_id = 'Farm-level'= to every household-grain input record: all of 2011-12 and 2014-15, and the S16B rows of the two EHCVM waves.
+It now builds that column as =StringDtype('string')= (missing value =pd.NA=), the dtype the S16A parcel ids already carry.
+Before, it was pandas 3's inferred default =str= (=StringDtype(na_value=nan)=).
+So a cold single-wave 2011-12 or 2014-15 read, whose Wave parquet holds household records only, served =plot_id= as =str=.
+A warm read of the same wave narrowed from the all-waves file served =string=, because the EHCVM parcel ids made the pooled column =string=.
+The EHCVM waves were already =string= cold and warm.
+Measured cold on real blobs, development =969605a47= against this change (private roots, a fresh root per single-wave read): =plot_inputs= 2011-12 (9,605 rows) and 2014-15 (8,179) differ from base only in that index dtype.
+The labels, rows, columns, column dtypes, values and attrs are equal, and cold now equals the warm narrowed read.
+Every other read is frame-equal to base: 2018-19, 2021-22, all waves (97,353 rows), warm, and =plot_features=.
+A supplied =plot_id= keeps its own dtype.
+The edit is in =niger.py=, so every Niger table's Country and Wave hash moves (24 of 24 and 96 of 96); no other country's does.
+See =.coder/ledger/1742-niger-plot-inputs-index-dtype.md=.
+
+* 2026-12-07 -- Separate S16A receipts for the two EHCVM releases (GH #1696)
+
+The two EHCVM plot builders use the same own S16A member at each wave and the same raw =E_= household and field/parcel spelling.
+The private release receipt nevertheless uses each wave's independent pinned object address.
+An ordinary output from a different address or from another decoder is not proof for that release.
+The two older ECVMA waves, and =Farm-level= rows in either EHCVM wave, cannot acquire the parcel receipt from their siblings.
+The receipt does not certify the later public household identity or change the parcel-rate default.
+
+
+* 2026-12-08 -- EHCVM =working_age= is not the Section 4A eligibility gate (GH #1927)
+
+The existing =people_last7days= flag applies a six-year threshold in both EHCVM Waves.
+It uses reported =s01q04a=, or nominal survey year minus usable =s01q03c=, and stays missing when neither yields age.
+The earlier ECVMA Waves have a separate released age field, =ms01q06a= or =MS01Q06A=.
+Do not read the ECVMA variable citation as an EHCVM field or compare this flag with Section 4A participation as if it reconstructed interview eligibility.
+
+The published EHCVM Section 4A instruments start at age five.
+The documented EHCVM age calculation uses the household's own first-contact date.
+The published 2021 Designer specimen also gates the roster on a household-membership condition.
+Its exact expansion and the release-specific operands remain under review in [[https://github.com/ligon/LSMS_Library/issues/1927][GH #1927]].
+No rows, weights, flags, age logic, or threshold change accompanies this correction.
+
+*Ruled 2026-12-11 (GH #1927, option (a) of the coordinator's list item R40; maintainer:
+"defaults").*  The EHCVM builder (=niger.people_last7days_ehcvm=, 2018-19 and 2021-22) keeps
+ECVMA's threshold, =working_age= = Age >= 6, as the ECVMA scripts do (2011-12 =ms01q06a=,
+2014-15 =MS01Q06A=), although the printed EHCVM Section 4A floor is 5.  It is an age flag, and
+must never be called Section 4A eligibility: the 4A gate is completed age at first contact plus
+a household-membership condition, so moving the flag to a reported Age >= 5 (option (b)) would
+relabel the threshold, not reconstruct the gate, and would re-warm Niger, Burkina Faso and the
+non-ISA EHCVM countries (Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and
+EAC-I; none is published for EHCVM.  No served value changes.
+
+* 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
+occurrence answer is Yes, or when any follow-up asked only of experienced shocks
+is recorded (rank, date, effects, coping), whatever the answer says.  The YAML
+read only the follow-ups, so =_finalize_result='s all-null drop deleted every
+reported shock that carried none.  Each wave now also reads the occurrence answer
+(=Experienced=, nullable bool, as recorded), the severity rank (=Rank=, Int64,
+1 = most severe, every wave but 2021-22) and, in 2021-22, the reported calendar
+=Year= and =Month= of the shock (Int64).  No wave asks a duration.  The rule is
+=_/niger_shocks.py=: =_/mapping.py= binds it as the hook of 2011-12 and 2014-15,
+and the 2018-19 and 2021-22 hooks call it after their coping step.  It writes its
+columns only on the rows it serves, so every row served before is served again
+with the same values (frame-equal on the old columns, cold build against base
+=d6d176407=), and every added row carries no effect or coping.
+
+| wave    | Yes    | served before | served now | added  | Rank / date                         |
+|---------+--------+---------------+------------+--------+-------------------------------------|
+| 2011-12 |  4,362 |         4,298 |      4,362 |    +64 | ranks 2,399 / 1,321 / 578, NA 64    |
+| 2014-15 |  3,781 |         3,781 |      3,781 |     +0 | ranks 2,004 / 1,180 / 447, NA 150   |
+| 2018-19 |  6,551 |         6,551 |      6,551 |     +0 | ranks 3,890 / 1,868 / 793           |
+| 2021-22 |  6,055 |         2,876 |      6,055 | +3,179 | Year and Month on 6,054             |
+
+No row in any release is answered No, or left unanswered, yet followed up, so
+=Experienced= is True on every served row.  Every added row has a complete
+=(i, Shock)= key that no other served row holds.  The idiosyncrasies:
+
+- 2011-12 is the English release: occurrence =Yes= / =No=, ranks =le plus
+  sévère= / =le sévère= / =le moins sévère des trois=, and a fourth answer, =pas
+  parmi les trois=, which is not a rank: =Rank= NA, and it does not count as a
+  follow-up.  The 64 rows added are 31 reported shocks answered =pas parmi les
+  trois= and 33 with no rank answer.  2014-15 spells the labels capitalised.
+- 2014-15 asked effects and coping beyond the three ranked shocks: 150 rows
+  carry a follow-up with no rank (148 effects, 2 coping only).  Their rank
+  answer is =Pas parmi les trois= on 148 rows and blank on 2.  They were served
+  before and keep =Rank= NA.
+- 2018-19 adds no row because no household reports more than three shocks: every
+  reported shock is ranked and followed up.  Burkina Faso's release of the same
+  instrument has 629 households reporting four or more, so whether Niger's
+  release kept a fourth shock's occurrence answer cannot be told from the file.
+- 2021-22 stores the date (=s14bq03=) as one =YYYY-MM-DD= string, blank on every
+  row that did not reach the question.  =Year= and =Month= are its first two
+  parts; the day is not served (15 on 3,787 rows and 01 on 606, which look like
+  defaults rather than answers).  38 dates fall before 2018; they are served
+  as recorded.  One reported shock carries
+  effects but no date.
+
+Cost: every Niger table re-warms (24 of 24 =_table_cache_hash=, 96 of 96
+=Wave._input_hash=); nothing outside Niger, Burkina Faso and Mali moves.  This
+entry declares =Year= and =Month= in =_/data_scheme.yml=; their canonical
+declarations (=lsms_library/data_info.yml=, =Columns: shocks=) came with #1917's
+Uganda lane.  The rule raises on a month label it does not recognise, a month
+outside 1-12 or a year outside 1900-2100 other than 9999 (a follow-up issue,
+not ruled: Malawi and Tanzania serve such a value NA and count it).
+
+Membership is judged in the build-time hook, on the values the served columns hold there:
+=Experienced=, =Rank=, =Year=, =Month= (decoded by the rule), the =Affected*= columns and the
+coping columns (=HowCoped<n>=, =HowCopedSet=) and =Derivation=.  A rank or date the rule
+decodes to NA (a rank that is not a rank, a "don't know" date) does not count.  A coping slot
+filler or missing code that =coping.py= serves NA only at read time does count, since it is
+recorded when the hook runs; that moves no row in the held files.  2021-22's =s14bq05_autre= (the
+"other strategy" text) is not served and is filled on 52 rows, all reported.  The choice cannot move a row in the held
+files: no row answered No, or left unanswered, holds a value in ANY follow-up column of
+the source file, served or not (measured over every column; such rows carry only keys,
+the passage and the section respondent's id).
+
+[2026-12-11: superseded in part (GH #1917, ruling 2026-12-11 item 4).  "A rank or date the
+rule decodes to NA (a rank that is not a rank, a "don't know" date) does not count" no longer
+holds, nor does the 2011-12 bullet's "it does not count as a follow-up": a recorded rank or
+date answer counts whether or not it decodes, and so do the follow-ups the table does not
+serve (2018-19 =s14q04d=, 2021-22 =s14bq04d= and =s14bq05_autre=, a coping grid answered with
+nothing chosen).  See "2026-12-11 -- =shocks=: a follow-up the table does not serve still
+counts".]
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py=.
+
+* 2026-12-11 -- =shocks=: a follow-up the table does not serve still counts (GH #1917)
+
+Ruling 2026-12-11, item 4 (the literal reading of A3): membership counts ANY
+follow-up the instrument asks only of experienced shocks, recorded in the
+release, whether the table serves it or not.  Coordinator calls within it, open
+to the maintainer's override: a write-in that NAMES the shock is not a
+follow-up; an "Autre stratégie (à préciser)" coping answer is one.  The rule
+(=_/niger_shocks.py=) now also counts, as evidence it drops before serving
+(=_fu_*= columns, the Nigeria convention; a blank string is not an answer):
+
+- 2018-19 =s14q04d= (14.04, "Effectif du Cheptel"; its =.dta= label says stock,
+  the one-letter slip of the 2026-11-04 entry above) and 2021-22 =s14bq04d=
+  (14B.04d, "Conséquence du choc sur l'Effectif du cheptel du ménage"), read as
+  =_fu_livestock=;
+- 2021-22 =s14bq05_autre= (variable label "14B.05_Autre. Autre stratégie"),
+  read as =_fu_coping_other=.  It is the coping write-in of option 25, not the
+  write-in of shock 122 ("Autre (à préciser)", which names the shock): it is
+  filled on exactly the 52 rows whose option 25 is =Oui= (0 where 25 is =Non=
+  or NA), and is =''= on the other 145,632;
+- a coping grid (=Cope<n>=, =s14q05__N= / =s14bq05__N=) answered with nothing
+  chosen (every cell 0, or "Non"): its coping set and positions are NA, so the
+  wave hooks mark the grid (=mark_coping_grid=, =_fu_coping_grid=) before
+  turning it into them.  No held row is such a grid;
+- a recorded rank answer that decodes to no rank (2011-12 and 2014-15 "pas
+  parmi les trois"), and a recorded 2021-22 date string that is not blank,
+  reversing the 2026-12-10 entry's "does not count".
+
+Each is asked only after a Yes; the proof is the skip instruction of the
+questionnaire:
+
+- 2018-19: =ner_ehcvm1_qnr_household_excel_vague1.xls= and =..._vague2.xls=,
+  sheet =S14_Chocs=: 14.02 "1 Oui / 2 Non ► / Choc suivant" (C15-C17), and
+  "Les questions (14.04) et (14.05) (ci dessous) ne sont répondues que pour
+  les 3 chocs les plus importants énumérés à la question (14.03).  Les autres
+  lignes sont laissées blanches" (E2-E3); 14.04's fourth column is headed
+  "Effectif du Cheptel" (H15).
+- 2021-22: =ner_ehcvm2_qnr_men_excel_vague1.pdf= p. 67 (printed folio 67):
+  14B.02 "2 Non ► Choc suivant"; 14B.03 "Si il y a plus de 12 mois ► Choc
+  suivant"; "Les questions (14B.04) et (14B.05) (ci dessous) ne sont répondues
+  que pour les chocs qui se sont produits au cours des 12 derniers mois"; the
+  14B.05 code list ends "25. Autre stratégie (à préciser) / 26. Aucune
+  stratégie".
+- The rank of 2011-12 and 2014-15 (14.03's "not ranked" answer):
+  =ECVMA_Quest_MEN_P1_V10_ENG.pdf= PDF p. 48 (printed 47), "1 Yes / 2 No ►
+  Next shock"; =ecvma2_quest_men_p1.pdf= PDF p. 61 (printed 60), "2 Non ►
+  Ligne suivante".
+
+A column's place in 14.04 / 14B.04 does not matter to the proof: every
+consequence column sits behind the same skip, so the 2018-19 label slip (the
+=.dta= calls =d= the stock) does not weaken it.
+
+Rows moved: 0, as the ruling expected.  Measured natively at =9eccf3c16=
+(=get_dataframe= only; every column of each release classified as key,
+administrative or follow-up, none left over): no row answered No, or left
+unanswered, carries any follow-up, served or not.
+
+| wave    | unserved follow-up                        | Yes rows with it | not-Yes rows with it |
+|---------+-------------------------------------------+------------------+----------------------|
+| 2011-12 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2014-15 | none (rank, effects, coping all served)   |                - |                    0 |
+| 2018-19 | =s14q04d= (cheptel)                       |            6,551 |                    0 |
+| 2018-19 | grid answered, nothing chosen             |                0 |                    0 |
+| 2021-22 | =s14bq04d= (cheptel)                      |            2,876 |                    0 |
+| 2021-22 | =s14bq05_autre= ("Autre stratégie")       |               52 |                    0 |
+| 2021-22 | grid answered, nothing chosen             |                0 |                    0 |
+
+The rank and date answers are recorded on Yes rows only in every wave (0 not-Yes
+rows hold one), so "pas parmi les trois" moves no row either.
+
+A row with no occurrence answer whose only follow-up is one of these would be
+served with every column NA, and =_finalize_result='s all-null drop would delete
+it.  The rule raises =ShockMembershipError= instead; no held row is one.
+
+Tests: =tests/test_gh1917_ehcvm_shocks_occurrence.py= (a No row carrying only
+each unserved follow-up, through the real wave YAML and hook, is served
+=Experienced= False; a blank write-in is not; the release test asserts 0 not-Yes
+rows with any follow-up).
+
+
+* 2026-12-11 -- crop_production: section 3E's area is served as recorded (GH #1529, ruling R37 (a))
+
+*RULED (@ligon, 2026-12-11, R37 (a)).*  3E.8 =as03eq08= (=ecvmaas3e_p1.dta=, the
+2010/11 contre-saison asked in passage 1) is served as recorded in the new
+column =cycle_area_native= on the 2011-12 =plot_id = 'Farm-level'= rows, the
+section-3E rows (one per crop line, all fields combined; see "the dry season:
+read in 2011-12, not asked in 2014-15 (GH #1462)").  NA on every rainy 2E row
+and in every other wave.  This supersedes the "Unread, and recorded as such"
+note's =as03eq08= clause (it is read now); 3E's kilograms still have no yield.
+
+What the held French file records (576 records, counted before the build
+drops the one byte-identical repeat):
+
+- the value is never missing; 60 records hold 0, 41 hold a literal 999
+  (27 one-cycle, 14 multi-cycle), 261 exceed 999 and the maximum is 300,000;
+- the variable carries no Stata value label, and neither the questionnaire nor
+  the manual defines a code, so 999 (and 99, which also occurs) is SERVED AS
+  999 -- it may be a code, it may be an area, and nothing here decides;
+- 49 records report more than one cycle (=as03eq06=).
+
+Three things the column does NOT do, by ruling:
+
+1. It is never multiplied by =as03eq06=, though =Quantity= and =Quantity_kg=
+   on the same rows are (=dry-season-cycle-total=).  On a multi-cycle row the
+   two therefore sit in different windows, and =Quantity / cycle_area_native=
+   is not a yield even before the questions below.
+2. Its window is disputed and stays so: the French-labelled file's variable
+   label reads "superficie moyenne consacrée à chaque cycle de culture"; the
+   French questionnaire (res. 31148, PDF p.28), the English file (DDI PDF
+   pp.841-842) and the manual heading (res. 31157, PDF p.89, "Superficie
+   moyenne en mètre carré consacrée au premier cycle") name the first cycle and
+   square metres.  The name =cycle_area_native= claims neither a window nor a
+   unit.
+3. 3E is a crop line across parcels, so this is not a parcel area and not a
+   yield denominator; it joins nothing in =plot_features=.
+
+Decode, not a registered derivation: nothing is computed, nothing is cleared,
+and the column's name implies no window (the reason =dry-season-sale-window=
+registers its identity is that =Quantity_sold= sits under a name shared with
+the all-cycle =Quantity=).  Declared =type: float=, =optional: true= in
+=_/data_scheme.yml= and in the canonical =lsms_library/data_info.yml=.
+
+Cost: every Niger table re-warms (the wave script, =niger.py= and
+=_/data_scheme.yml= are build inputs of each).  Tests:
+=tests/test_gh1529_niger_3e_cycle_area.py=.
+
+* 2026-12-11 -- 2018-19 crop kilograms: the food NSU weights were measured and not adopted (GH #1555, ruling R38)
+
+*Decision.*  The food unit weights fail the pre-set bar on the units 2018-19 can use.
+The bar was set before the measurement, but that population (Botte + Tiya) was
+chosen after the data were seen: on the protocol population, every covered 2021-22
+line, all three criteria pass (the table's first row).
+They are not implemented: ruling R38 (b) falls back to (a) (coordinator judgment
+2026-12-11; the maintainer may override).  Nothing served changed.  2018-19 still
+converts only its 36 =Kg= lines (36,695 kg).  This CONFIRMS the 2026-11-09 entry
+"GH1555: own held crop form and release labels differ" ("food NSU, another wave's
+sack size and sold state cannot supply that bridge") and the Designer note "Do not
+borrow the market units".  It does not supersede either.
+
+*Method.*  Measured only.  The weights are =lsms_library.ehcvm.nsu_unit_weights= on
+=2021-22/Data/ehcvm_nsu_ner2021.dta=, exactly as food reads them (GH #1452):
+- =mu=;
+- a key's latest =annee=;
+- the national median over strata.
+Crop -> table product uses =ehcvm.nsu_product_crosswalk=, through its label and
+=harmonize_food= tiers.  Two further choices were the measuring agent's, not the ruling's:
+- the harvest unit -> table unit map, by LABEL: Botte 110, Tiya/Tia 512, Tongolo 146,
+  Sac de 50kg 138, Sac de 100kg 135, Panier 128, Unité 147.  =Kg= is metric; Autre,
+  Plat Yoruba, Tine, Sac Moyen and Gros sac have no table unit;
+- the SIZE rule.  The harvest asks no size, so Entier (6) is used if the
+  (product, unit) has it, else taille unique (0), else Moyen (2), else the median
+  over the sizes it has.
+The validation compares the converted quantity with 2021-22's own =s16cq16c=
+on every non-metric harvest line that carries it: 11,794 lines, of which 10,184
+have a table weight.  r = nsu_kg / survey_kg.
+
+That is one conversion table against another, not against weighed mass.
+=s16cq16c= is an "Estimation" (the instrument prints "Estimation Quantité totale UML en
+kg" and does not say whose): 2.5 kg on 65.4% of Tiya lines, 50 on 92% of
+=Sac de 50kg= lines, 100 on 72% of =Sac de 100kg= lines.  =Botte='s mode, 12.5, holds
+on only 17.9% of its lines.
+
+The pre-set bar was: (i) >= 80% of rows within 2x; (ii) median |log r| <= 0.25;
+(iii) no (crop, unit) cell of >= 30 rows with a median outside [0.5, 2].
+
+| population                                   |   rows | (i)   |   (ii) | (iii) outside | verdict    |
+|----------------------------------------------+--------+-------+--------+---------------+------------|
+| all covered lines, Entier-first              | 10,184 | 87.2% |  0.237 | 0 of 13       | passes     |
+| Botte + Tiya only (what 2018-19 can use)     |  8,824 | 85.6% |  0.265 | 0 of 7        | fails (ii) |
+| all covered lines, median over all sizes     | 10,184 | 61.7% |  0.580 | 3 of 13       | fails all  |
+
+Why the first row's pass is not the verdict:
+- The 1,357 sack lines pass by construction.  A =Sac de 50kg= weighs about 50 kg
+  because its label says so, on both sides (ratio ~1.000), and those lines are what
+  lift (ii) under 0.25.  2018-19's =Sac Moyen= and =Gros sac= map to no table unit.
+- (ii) sits on a MASS POINT, not on noise.  0.2369 = |ln(3.168/2.5)| (Sorgho, Tiya)
+  and 0.2647 = |ln(16.287/12.5)| (Mil, Botte).  Only 54% (all lines) and 48% (Botte + Tiya)
+  of rows have |log r| <= 0.25.
+- The four =s16cq16c= rows coded 99 or 999 move none of the numbers.
+
+Cell medians (rows >= 30): Mil|Botte 1.30, Sorgho|Botte 1.79, Niébé|Tiya 0.89,
+Mil|Tiya 0.99, Sorgho|Tiya 1.27, Sésame|Tiya 0.70, Gombo|Tiya 1.02.  The six sack
+cells fall between 0.98 and 1.03.
+
+*What 2018-19 would have converted.*  9,522 of 13,240 non-metric lines, about 3.12M kg
+(Botte 5,643, Tia 3,860, Unité 19).  By the state they record:
+- Botte|Epis, 5,598 lines.  Validated in 2021-22 (Botte|épis/coques, 4,727 lines) at
+  76.2% and 0.397, so it fails (i) and (ii) on its own.
+- Tia|Grain, 2,549 lines.  Validated (Tiya|Grains, 3,959 lines) at 97.2% and 0.113:
+  passes.
+- Tia|Décortiqué, 1,158 lines.  2021-22 asks no such state, so it is unvalidated.
+- Unité, 19 lines.  No 2021-22 validation line.
+- The other 198 lines: Tia|Epis 61, Tia|Non-décortiqué 59, Tia|Non concerné 33,
+  Botte|Grain 21, Botte|Non-décortiqué 11, Botte|Décortiqué 10, Botte|Non concerné 3
+  (counted by review NE4).
+
+The =Botte= weights rest on SIX table rows, three per product, from Dosso and Maradi in
+2021, size 0:
+- Mil: 16.3, 19.1 and 13.9 kg;
+- Sorgho: 20.7, 22.3 and 30.3 kg.
+The Tiya (Entier) weights for Mil, Sorgho, Niébé and Sésame are 2018 weighings over 13-15 strata.
+
+*Vocabulary.*  The two waves' harvest units are not one list, and the codes
+collide, so any join is by label:
+- 2018-19 =s16cq12b=: 1 Kg, 2 Unité, 3 Plat Yoruba, 4 Tine, 5 Sac Moyen, 6 Gros sac,
+  7 Botte, 8 Tia, 9 Autre;
+- 2021-22 =s16cq16b=: 1 Kg, 2 Botte, 3 Tiya, 4 Tongolo, 5 Sac de 50kg, 6 Sac de 100kg,
+  7 Panier, 9 Autre (préciser).
+The state lists differ (five answers against three).  Crop codes agree on 53 of the
+55 shared codes; 48 (Cacao / Cacaoo) and 55 (Anacarde / Autre (à préciser)) differ.
+
+Tools and outputs: =/global/scratch/fsa/fc_jevons/ligon/isa-sweep-20261209/pool/out/ne-tools/=
+(=r38_measure.py=, =r38_extra.py=, =r38_checks.py=, =final_checks.py=), and the runs
+=ne-r38-measure-1=, =ne-r38-extra-1=, =ne-r38-checks-1= and =ne-final-checks-1= beside it.
+
+
+* 2026-12-11 -- =fertilizer_rate(on='parcel')= joins the whole parcel key (GH #1696, R17 a)
+
+Ruling @ligon 2026-12-11 (R17 a, following GH #1460's yield precedent): Mali, Niger and Burkina_Faso join =transformations._FERTILIZER_LITERAL_LAND_COUNTRIES= beside Ethiopia and Malawi.
+The default =on='parcel'= now joins the s16a parcel inputs to =plot_features= on the whole =s16aq02_s16aq03= key instead of cutting the area key at its first =_=.
+This supersedes the 2026-12-06 entry's "For parcel rates specify =on='plot'="; the advice not to mix =Farm-level= with the plots stands.
+The default is now the =on='plot'= result under the level name =parcel=: frame-equal for N and product, from =Country= and =Feature= operands (pool runs =trans-fert-base-2= / =trans-fert-head-1= / =trans-fert-cmp-2=, =check_exact=).
+It serves 317 parcel rates in 2018-19 and 466 in 2021-22, where it served none and warned "NO value in common".
+=Farm-level= (s16b) still gets no rate, and the ECVMA waves (2011-12, 2014-15) gain none: they serve no =plot_features= area.
+The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
+A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).

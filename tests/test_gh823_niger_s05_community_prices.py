@@ -178,6 +178,59 @@ class TestReadings:
         assert long.empty
 
 
+    def test_shared_expansion_preserves_filtered_slot_order_and_exact_values(self, niger):
+        # Non-monotone and disjoint input indexes exercise the existing positional
+        # pairing contract. Filtered records refer to unmapped product/unit codes:
+        # admission has to happen before the local bridge and before slot ranking.
+        codes, labels = _s05([
+            (4, 2, "1", 7, 1000, "100", 100.0),
+            (4, 2, "1", 7, 1000, "100", 100.0),  # exact raw duplicate
+            (99, 1, 2, 999, 9999, 700, 800),
+            (4, 2, 1, 7, 1000, 100.0, "250.5"),  # one same-slot copy
+            (4, 2, 1, 7, 1000, "bad", 9999),    # malformed vs positive s05 value
+            (99, 1, 0, 999, 9999, 700, 800),
+            (6, 1, 1, 41, 1252, 0, -1),
+            (7, 1, 1, 130, 1431, None, "45"),
+            (8, 1, 1, 7, 1000, "45", None),
+            (4, 2, 1, 7, 1000, 250.5, None),    # repeats the OTHER slot, retained
+            (99, 1, None, 999, 9999, 1000, 1000),
+            (99, 1, "no", 999, 9999, 1000, 1000),
+            (7, 1, 1, 130, 1431, 35, 45),       # nonblank later first slot
+            (11, 1, 1, 7, 1000, 99999, 1e-7),   # no CS07 sentinel exclusions
+        ])
+        codes.index = [13, 11, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+        labels.index += 100
+        labels.loc[[100, 101, 103], "s05q01"] = [
+            " Recorded mil ", "Ignored copy", "Recorded mil"]
+        saved = codes.copy(deep=True)
+        result = niger._s05_community_prices(
+            codes, labels,
+            {7: "Mil", 41: "Poisson", 130: "The"},
+            {1000: "Kg", 1252: "Louche (Moyen)", 1431: "Tas (Petit)"},
+        )
+        # Oracle lists the original slot-major row positions after all removals.
+        # It does not call the shared helper or use its rank formula.
+        expected = pd.DataFrame({
+            "v": pd.array(["4", "8", "4", "7", "11", "4", "4", "4", "7", "11"],
+                          dtype="string"),
+            "j": pd.array(["Mil", "Mil", "Mil", "The", "Mil",
+                           "Mil", "Mil", "Mil", "The", "Mil"], dtype="string"),
+            "u": pd.array(["Kg", "Kg", "Kg", "Tas (Petit)", "Kg",
+                           "Kg", "Kg", "Kg", "Tas (Petit)", "Kg"], dtype="string"),
+            "variety": "unknown_variety",
+            "visit": [2, 1, 2, 1, 1, 2, 2, 2, 1, 1],
+            "obs": [1, 1, 7, 3, 1, 2, 4, 6, 2, 2],
+            "Description": pd.array(
+                ["Recorded mil", "Mil", "Mil", "Thé vert", "Mil",
+                 "Recorded mil", "Recorded mil", "Mil", "Thé vert", "Mil"], dtype="string"),
+            "Price": pd.array(
+                [100, 45, 250.5, 35, 99999, 100, 250.5, 9999, 45, 1e-7],
+                dtype="Float64"),
+        }, index=[0, 5, 6, 7, 8, 9, 10, 11, 13, 17])
+        pd.testing.assert_frame_equal(result, expected, check_exact=True)
+        pd.testing.assert_frame_equal(codes, saved, check_exact=True)
+
+
 class TestDerivation:
     def test_quantity_one_and_key_on_every_row(self, built):
         _, served = built

@@ -60,10 +60,11 @@ Data Scheme:
     #            irrigated" source method -> True)
     # SoilType is NOT declared: q09a05 ("Kind of land") is a land-use
     # class (Plantation/Tree crop/Grassland/...) and q09a08 is slope,
-    # neither a soil classification.  TenureSystem absent in the source.
+    # neither a soil classification. q09a06 also records the land class.
     # The 2001 wave (TLSLS-1) has no plot/land module -> 2007-08 only.
     index: (t, i, plot_id)
     Area: float
     AreaUnit: str
     Tenure: str
+    TenureSystem: str
     Irrigated: bool

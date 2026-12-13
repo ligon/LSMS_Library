@@ -23,6 +23,7 @@ committed page is stale.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -60,14 +61,15 @@ These methods are **created at attribute-access time** from the country's
 up -- which is why they are documented here instead of under
 [API / Country](../api/country.md).
 
-They share one keyword-argument surface. Not every method accepts every
-kwarg: passing one where it does not apply raises `TypeError` naming the
-methods that do accept it, rather than being silently ignored.
+The methods share a signature. Table-specific options such as `units=`
+raise `TypeError` on tables that do not support them. Scalar `labels=` values
+select a variant of the `j` index level and leave tables without `j` as they are.
+Use the dictionary form to target other mapped columns or index levels.
 
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level |
+| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
@@ -77,6 +79,16 @@ methods that do accept it, rather than being silently ignored.
 | `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+
+`market=` depends on the table's unit. On a **household** table (one with an
+`i` level) `m` replaces `v`, inserted after `t`, and its label comes from
+`sample()` first, then from `cluster_features` on `(t, v)`. On a
+**cluster-grain** table (`v` and no `i`: `cluster_features`,
+`community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
+`(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
+neither source can label is kept with `m` NA and reported. When no
+geography is available for the request, the country name serves as the
+single market and the fallback is reported in `df.attrs['market_fallback']`.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
@@ -100,21 +112,31 @@ help(ll.Country('GhanaLSS').food_prices)
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate the data-method reference.")
+    parser.add_argument("--check", action="store_true",
+                        help="fail if the committed page differs, without writing it")
+    args = parser.parse_args()
     sys.path.insert(0, str(REPO))
     import lsms_library as ll
 
     parts = [HEADER]
     for country, method, why in SPECIMENS:
-        try:
-            doc = getattr(ll.Country(country), method).__doc__ or "(no docstring)"
-        except Exception as exc:  # pragma: no cover - config-dependent
-            print(f"WARNING: {country}.{method} unavailable: {exc}", file=sys.stderr)
-            continue
+        doc = getattr(ll.Country(country), method).__doc__
+        if not doc:
+            raise ValueError(f"Missing docstring for {country}.{method}")
         parts.append(f"\n## `{method}()`\n\nDocuments: {why}.\n\n```\n{doc.rstrip()}\n```\n")
     parts.append(FOOTER)
 
+    page = "".join(parts)
+    if args.check:
+        if not OUT.is_file() or OUT.read_text(encoding="utf-8") != page:
+            print(f"{OUT.relative_to(REPO)} is missing or stale. Run make docs-gen.",
+                  file=sys.stderr)
+            return 1
+        return 0
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("".join(parts))
+    OUT.write_text(page, encoding="utf-8")
     print(f"wrote {OUT.relative_to(REPO)} ({OUT.stat().st_size:,} bytes)")
     return 0
 

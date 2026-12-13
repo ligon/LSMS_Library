@@ -64,6 +64,14 @@ def ea(x):
     return format_id(x)
 
 
+def _read_comm_mapping(directory, table, key, value):
+    from lsms_library.local_tools import get_categorical_mapping
+
+    raw = get_categorical_mapping(tablename=table, idxvars=key,
+                                  dirs=[str(directory)], **{value: value})
+    return {format_id(k): format_id(v) for k, v in raw.items()}
+
+
 @functools.lru_cache(maxsize=None)
 def _comm_frame_ea_map():
     """``{7-character comm: 8-digit frame EA}`` from the reviewed table (GH #1133).
@@ -75,12 +83,8 @@ def _comm_frame_ea_map():
     go back through ``format_id`` so the keys match the str ``comm`` of GSEC1.
     """
     from pathlib import Path
-    from lsms_library.local_tools import get_categorical_mapping
-
-    raw = get_categorical_mapping(tablename='comm_frame_ea', idxvars='comm7',
-                                  dirs=[str(Path(__file__).resolve().parent)],
-                                  comm8='comm8')
-    return {format_id(k): format_id(e) for k, e in raw.items()}
+    return _read_comm_mapping(Path(__file__).resolve().parent,
+                              'comm_frame_ea', 'comm7', 'comm8')
 
 
 def comm_frame_ea(value):
@@ -113,6 +117,10 @@ def comm_frame_ea(value):
     rather than as ``v`` itself: the country ``v`` serves every wave, and the
     table must reach only the two 7-character waves.
     """
+    return _render_comm_frame_ea(value, _comm_frame_ea_map)
+
+
+def _render_comm_frame_ea(value, lookup):
     if isinstance(value, pd.Series):
         if len(value) != 1:
             raise ValueError(
@@ -122,19 +130,15 @@ def comm_frame_ea(value):
     code = format_id(value)
     if code is None:
         return None
-    return _comm_frame_ea_map().get(code, code)
+    return lookup().get(code, code)
 
 
 @functools.lru_cache(maxsize=None)
 def _comm_ea_map():
     """``{8-digit frame EA: ea}`` from the reviewed ``comm_ea`` table (GH #1459)."""
     from pathlib import Path
-    from lsms_library.local_tools import get_categorical_mapping
-
-    raw = get_categorical_mapping(tablename='comm_ea', idxvars='comm8',
-                                  dirs=[str(Path(__file__).resolve().parent)],
-                                  ea='ea')
-    return {format_id(k): format_id(e) for k, e in raw.items()}
+    return _read_comm_mapping(Path(__file__).resolve().parent,
+                              'comm_ea', 'comm8', 'ea')
 
 
 def comm_ea(value):
@@ -154,10 +158,36 @@ def comm_ea(value):
     Like ``comm_frame_ea`` it takes a one-column row or a scalar, and it starts from
     ``comm_frame_ea``, because 2009-10 and 2010-11 write ``comm`` in 7 characters.
     """
-    frame_ea = comm_frame_ea(value)
+    return _render_comm_ea(value, comm_frame_ea, _comm_ea_map)
+
+
+def _render_comm_ea(value, render_frame, lookup):
+    frame_ea = render_frame(value)
     if frame_ea is None or len(frame_ea) != 8 or not frame_ea.isdigit():
         return None
-    return _comm_ea_map().get(frame_ea, frame_ea)
+    return lookup().get(frame_ea, frame_ea)
+
+
+def _provenance_comm_ea():
+    """Return a mapper and numbering lookup local to one frame provenance call.
+
+    Registry functions outlive a Wave formatter load. Read the current Org
+    on each invocation, lazily and at most once per table, not once per row.
+    """
+    from lsms_library.paths import countries_root
+    directory = countries_root() / 'Uganda' / '_'
+
+    @functools.lru_cache(maxsize=1)
+    def frame_lookup():
+        return _read_comm_mapping(directory, 'comm_frame_ea', 'comm7', 'comm8')
+
+    @functools.lru_cache(maxsize=1)
+    def ea_lookup():
+        return _read_comm_mapping(directory, 'comm_ea', 'comm8', 'ea')
+
+    render_frame = functools.partial(_render_comm_frame_ea, lookup=frame_lookup)
+    mapper = functools.partial(_render_comm_ea, render_frame=render_frame, lookup=ea_lookup)
+    return mapper, ea_lookup
 
 
 # ---------------------------------------------------------------------------
@@ -707,7 +737,8 @@ _EA_OWN_COMM_KEY = 'Uganda::sample::ea-own-comm'
 
 def derive_comm_ea(inputs):
     """``ea`` of an early-wave household from its raw ``comm`` (GH #1459)."""
-    return inputs['comm'].map(comm_ea).rename('ea')
+    mapper, _ = _provenance_comm_ea()
+    return inputs['comm'].map(mapper).rename('ea')
 
 
 def _inputs_comm_ea(wave, linked):
@@ -715,8 +746,9 @@ def _inputs_comm_ea(wave, linked):
     if wave not in _EA_COMM_WAVES:
         raise ValueError(f'Uganda comm_ea: {wave} takes no ea from comm (GH #1459)')
     raw = _uganda_cover(f'{wave}/Data/GSEC1.dta')[['HHID', 'comm']]
-    ea = derive_comm_ea(raw)
-    on_table = ea.isin(set(_comm_ea_map().values()))
+    mapper, ea_lookup = _provenance_comm_ea()
+    ea = raw['comm'].map(mapper)
+    on_table = ea.isin(set(ea_lookup().values()))
     out = raw.loc[ea.notna() & (on_table if linked else ~on_table)]
     return out.assign(t=wave, i=out['HHID'].map(format_id)).set_index(['t', 'i'])
 
@@ -757,7 +789,7 @@ _EA_COMM_COVERS = ('2005-06/Data/GSEC1.dta', '2010-11/Data/GSEC1.dta',
 _EA_2013_14_COVER = '2013-14/Data/GSEC1.dta'
 
 
-def _ea_fill_targets(wave):
+def _ea_fill_targets(wave, mapper=None):
     """Raw ``HHID`` of the 2009-10 cover households whose own ``comm`` gives no ``ea``.
 
     These are the households GH #1536 may fill: 2009-10's movers and split-offs
@@ -769,7 +801,7 @@ def _ea_fill_targets(wave):
         raise ValueError(f'Uganda {_EA_SAME_HOUSEHOLD_KEY}: {wave} fills no ea (GH #1536)')
     cover = _uganda_cover('2009-10/Data/GSEC1.dta')
     hhid = cover['HHID'].map(format_id)
-    return set(hhid[cover['comm'].map(comm_ea).isna()].dropna())
+    return set(hhid[cover['comm'].map(comm_ea if mapper is None else mapper).isna()].dropna())
 
 
 def _ea_from_another_wave(df, column):
@@ -827,7 +859,8 @@ def derive_ea_same_household(inputs):
     """
     flat = inputs.reset_index()
     comm_rows = flat['_source'].isin(_EA_COMM_COVERS)
-    flat['_label'] = np.where(comm_rows, flat['comm'].map(comm_ea),
+    mapper, _ = _provenance_comm_ea()
+    flat['_label'] = np.where(comm_rows, flat['comm'].map(mapper),
                               flat['ea'].map(format_id))
     by_hh = {}
     for source, col in ((True, 'comm_waves'), (False, 'later')):
@@ -851,12 +884,13 @@ def inputs_ea_same_household(wave):
     2013-14 ``GSEC1`` row by ``HHID_old`` (``HHID``, ``HHID_old``, ``ea``).
     ``_source`` names the cover.  A household with no such row has nothing to show.
     """
-    targets = _ea_fill_targets(wave)
+    mapper, _ = _provenance_comm_ea()
+    targets = _ea_fill_targets(wave, mapper)
     pieces = []
     for rel in _EA_COMM_COVERS:
         raw = _uganda_cover(rel)[['HHID', 'comm']]
         key = raw['HHID'].map(format_id)
-        keep = key.isin(targets) & raw['comm'].map(comm_ea).notna()
+        keep = key.isin(targets) & raw['comm'].map(mapper).notna()
         pieces.append(raw.loc[keep].assign(i=key[keep], _source=rel))
     raw = _uganda_cover(_EA_2013_14_COVER)[['HHID', 'HHID_old', 'ea']]
     key = raw['HHID_old'].map(format_id)
@@ -1495,7 +1529,7 @@ ACRES_PER_HECTARE = 2.471053814671653  # 1 ha = 2.471... acres
 HECTARES_PER_ACRE = 1.0 / ACRES_PER_HECTARE  # 0.404686 ha / acre
 
 
-def _harmonized_codes(tablename, key='Code', value='Preferred Label'):
+def _harmonized_codes(tablename, key='Code', value='Preferred Label', *, encoding=None):
     """Load a Code -> Preferred Label dict from categorical_mapping.org.
 
     Mirrors the shape of ``harmonized_unit_labels`` but returns integer
@@ -1504,8 +1538,10 @@ def _harmonized_codes(tablename, key='Code', value='Preferred Label'):
     """
     from lsms_library.local_tools import get_categorical_mapping
 
-    raw = get_categorical_mapping(tablename=tablename, idxvars=key,
-                                  **{value: value})
+    options = {value: value}
+    if encoding is not None:
+        options['encoding'] = encoding
+    raw = get_categorical_mapping(tablename=tablename, idxvars=key, **options)
     out = {}
     for k, v in raw.items():
         try:
@@ -1540,7 +1576,7 @@ def _harmonize_acquire_table():
     orgfn = next((c for c in candidates if os.path.exists(c)), candidates[0])
 
     df = df_from_orgfile(orgfn, name='harmonize_acquire',
-                         set_columns=True, to_numeric=True)
+                         set_columns=True, to_numeric=True, encoding='utf-8')
     out = {}
     for _, row in df.iterrows():
         wv = str(row['Wave']).strip()
@@ -1657,9 +1693,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
     entirely: they come from the GPS ``geovars`` raster file keyed on the
     household (not the parcel) and are not survey-reported plot attributes.
     """
-    tenure_system_map = _harmonized_codes('harmonize_tenure_system')
-    soil_map = _harmonized_codes('harmonize_soil')
-    water_map = _harmonized_codes('harmonize_water')
+    tenure_system_map = _harmonized_codes('harmonize_tenure_system', encoding='utf-8')
+    soil_map = _harmonized_codes('harmonize_soil', encoding='utf-8')
+    water_map = _harmonized_codes('harmonize_water', encoding='utf-8')
     acquire_map = _harmonize_acquire_table()
 
     pieces = []
@@ -1750,7 +1786,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             cert = pd.to_numeric(src[cert_col], errors='coerce').astype('Int64')
             plot_certificate = pd.Series(pd.NA, index=src.index, dtype='boolean')
             plot_certificate = plot_certificate.mask(cert.isin([1, 2, 3]), True)
-            plot_certificate = plot_certificate.mask(cert == 4, False)
+            plot_certificate = plot_certificate.mask(cert.eq(4).fillna(False), False)
 
         # PlotOwned (GAP-6 parity): reported ownership flag derived from
         # the how-acquired question.  AGSEC2A acquire codes 1 (Purchased)
@@ -1779,8 +1815,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             plot_owned = pd.Series(pd.NA, index=src.index, dtype='boolean')
             plot_owned = plot_owned.mask(acq_a.isin(acq_owned_codes), True)
             plot_owned = plot_owned.mask(acq_a.isin(acq_notowned_codes), False)
-        # Certificate implies ownership.
-        plot_owned = plot_owned.mask(plot_certificate == True, True)
+        # Only an affirmative certificate overrides the acquisition evidence.
+        plot_owned = plot_owned.mask(plot_certificate.fillna(False), True)
 
         # ErosionProtection (GAP-6 parity): reported presence of an
         # erosion-control / water-harvesting facility on the parcel.
@@ -1797,8 +1833,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             if pd.api.types.is_numeric_dtype(es):
                 en = pd.to_numeric(es, errors='coerce').astype('Int64')
                 erosion_protection = pd.Series(pd.NA, index=src.index, dtype='boolean')
-                # 8 == 'None' in the method codelist.
-                erosion_protection = erosion_protection.mask(en == 8, False)
+                # Only reported code 8 means no facility; missing is unknown.
+                erosion_protection = erosion_protection.mask(en.eq(8).fillna(False), False)
                 erosion_protection = erosion_protection.mask(
                     en.notna() & (en != 8), True)
             else:

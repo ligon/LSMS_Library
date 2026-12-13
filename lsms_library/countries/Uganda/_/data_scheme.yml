@@ -4,6 +4,21 @@ Country: Uganda
 Cache Dependencies:
   income: [earnings, enterprise_income]
 
+# #1831: allow ordinary plot publication using only invocation-owned Wave
+# outputs from this reviewed direct GNU Make leaf plan, not the Country compiler.
+Independent Wave Leaves:
+  plot_features:
+    make: '9d96cb75c062a0e4300430c70c82919280066e82ba192c8118ff085ebbb4c9cb'
+    scripts:
+      '2005-06': '1c4a28d27258f2ffb177169bde77f0c1b1871136b533721f379e7cce838767eb'
+      '2009-10': '1b3a38bbd7263ff82bbd9ad358d9406d89b8c9bc651792ed2ccbf859fb4bbc2a'
+      '2010-11': '8420266a15ad7d497bcdd868cc38f91534d337015368d905343262c2b9d426f8'
+      '2011-12': 'd9d606863dc2929f50b44bc8a6155faba5c9707ef9b117244aa34cf5451f1322'
+      '2013-14': '1f522d2a1e3a4917419f6f0ae26127b3a526871714c6311ae21bbfc423c74548'
+      '2015-16': 'a294b82058ea323277a149ed866396059ab1a9bfe16c3e5c06c05c3d1ad6258e'
+      '2018-19': 'b00a119b1a114ef20e8efe8559589171abedd3217602ab0bbfb4f8e9727bcfb1'
+      '2019-20': 'a3e28068936f7921573b9b3af68f399d2e10f25925cc64591366bf5c2454dcf0'
+
 Data Scheme:
   people_last7days:
     index: (i, t)

@@ -50,7 +50,15 @@ $(VAR_DIR)/food_coping.parquet: food_coping.py ../2014-15/_/food_coping.parquet
 ../%/_/crop_production.parquet: ../%/_/crop_production.py
 	(cd $(@D) && python crop_production.py)
 
-$(VAR_DIR)/crop_production.parquet: crop_production.py ../2014-15/_/crop_production.parquet ../2017-18/_/crop_production.parquet ../2018-19/_/crop_production.parquet ../2021-22/_/crop_production.parquet
+# Only the reviewed strict transaction may substitute its original private
+# physical Wave outputs for in-tree target names.
+ifeq ($(origin LSMS_MALI_CROP_MONTH_PRIVATE_MAKE):$(LSMS_MALI_CROP_MONTH_PRIVATE_MAKE),command line:1)
+mali_crop_inputs := $(addprefix $(LSMS_DATA_ROOT)/Mali/,$(addsuffix /_/crop_production.parquet,2014-15 2017-18 2018-19 2021-22))
+else
+mali_crop_inputs := ../2014-15/_/crop_production.parquet ../2017-18/_/crop_production.parquet ../2018-19/_/crop_production.parquet ../2021-22/_/crop_production.parquet
+endif
+
+$(VAR_DIR)/crop_production.parquet: crop_production.py $(mali_crop_inputs)
 	python crop_production.py
 
 # plot_inputs (item-level ag inputs, GAP 2 / parity loop).  The input

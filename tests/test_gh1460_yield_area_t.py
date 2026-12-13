@@ -2,7 +2,8 @@
 
 Nigeria's `plot_features` is on the post-planting quarter and its `crop_production`
 on the post-harvest one, so the two share no `t` and `yield_kg` returned nothing.
-Since GH #587 its W1-W3 post-harvest rounds serve plot areas too (GH #1701).
+Since GH #587 its W1-W3 post-harvest rounds serve plot areas too (GH #1701), and
+since GH #1899 W4's does for the plots measured afresh at that visit.
 """
 import inspect
 import itertools
@@ -129,7 +130,7 @@ class _InventedNigeria:
     """Nigeria's rounds with invented rows: one plot, 10 kg, in every harvest round.
 
     Its area is 2 ha at post planting in every wave and 5 ha at post harvest in
-    W1-W3, so a yield of 5 used the first and 2 the second (10/7 used both).
+    W1-W4, so a yield of 5 used the first and 2 the second (10/7 used both).
     """
 
     wave_folder_map = {
@@ -144,7 +145,8 @@ class _InventedNigeria:
 
     def plot_features(self):
         return _pf([(t, 'h1', '1', 2.0) for t in self.waves if t.endswith('Q3')]
-                   + [(t, 'h1', '1', 5.0) for t in ('2011Q1', '2013Q1', '2016Q1')])
+                   + [(t, 'h1', '1', 5.0)
+                      for t in ('2011Q1', '2013Q1', '2016Q1', '2019Q1')])
 
 
 def _by_round(yields):
@@ -177,9 +179,9 @@ class TestTheDocumentedExample:
         assert _by_round(printed['moved']) == dict.fromkeys(
             ['2011Q1', '2013Q1', '2016Q1', '2019Q1', '2024Q1'], 5.0)
 
-    def test_post_harvest_area_serves_w1_to_w3_only(self, printed):
+    def test_post_harvest_area_serves_w1_to_w4_only(self, printed):
         assert _by_round(printed['direct']) == dict.fromkeys(
-            ['2011Q1', '2013Q1', '2016Q1'], 2.0)
+            ['2011Q1', '2013Q1', '2016Q1', '2019Q1'], 2.0)
 
     def test_its_post_harvest_rounds_are_the_ones_nigeria_serves(self, printed):
         """The wave scripts append post-harvest rows through this adapter only."""
@@ -190,7 +192,8 @@ class TestTheDocumentedExample:
     def test_the_whole_frame_is_still_refused(self):
         c = _InventedNigeria()
         with pytest.raises(ValueError, match=(
-                r"\['2011Q1', '2013Q1', '2016Q1'\], which plot_features already")):
+                r"\['2011Q1', '2013Q1', '2016Q1', '2019Q1'\], which plot_features "
+                "already")):
             yield_kg(c.crop_production(), c.plot_features(), area_t=pp_ph_area_t(c))
 
 
@@ -202,12 +205,13 @@ def test_nigeria_yields_appear():
         c = ll.Country('Nigeria')
         cp, pf = c.crop_production(), c.plot_features()
         pair = pp_ph_area_t(c)
-        # GH #587 adds original PH area records to W1–W3. The explicit
-        # PP→PH mapping is only valid for PP rows; mapping a frame that already
-        # contains those PH targets must still refuse double-counting.
+        # GH #587 adds original PH area records to W1-W3, and GH #1899 W4's
+        # fresh ones. The explicit PP->PH mapping is only valid for PP rows;
+        # mapping a frame that already contains those PH targets must still
+        # refuse double-counting.
         pp = pf.loc[pf.index.get_level_values('t').astype(str).isin(pair)]
         out = yield_kg(cp, pp, area_t=pair)
-        ph_rounds = {'2011Q1', '2013Q1', '2016Q1'}
+        ph_rounds = {'2011Q1', '2013Q1', '2016Q1', '2019Q1'}
         ph = pf.loc[pf.index.get_level_values('t').astype(str).isin(ph_rounds)]
         assert ph_rounds <= set(ph.index.get_level_values('t').astype(str))
         ph_out = yield_kg(cp, ph)

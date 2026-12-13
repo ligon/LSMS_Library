@@ -32,6 +32,9 @@ SPLIT = ['Mali', 'Senegal', 'Burkina_Faso']
 #: animals, and the most any column may show in a vague that never asked about livestock.
 OWNERSHIP_MARGIN = 0.10
 NO_LIVESTOCK_QUESTION = 0.15
+#: GH #1917: these countries serve every shock the household reported, so their
+#: hooks read the occurrence answer (``Experienced``) as well.
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
 
 
 def _block(country):
@@ -62,13 +65,15 @@ def _module(country):
     return module
 
 
-def _frame(**extra):
+def _frame(country=None, **extra):
     base = {'vague': [1, 1, 2, 2, 2],
             'AffectedFoodStock': [True, False, True, True, np.nan],
             'AffectedConsumption': [np.nan, np.nan, True, False, np.nan],
             'StockVague2': [False, True, False, False, np.nan],
             'PurchasesVague2': [np.nan, np.nan, 'Diminué', 'Inchangé', np.nan],
             'Cope1': [1, 0, 1, 1, np.nan]}
+    if country in OCCURRENCE_RULE:
+        base['Experienced'] = ['Oui'] * 5
     base.update(extra)
     return pd.DataFrame(base)
 
@@ -76,14 +81,14 @@ def _frame(**extra):
 @pytest.mark.parametrize('country', SPLIT)
 class TestStockByVague:
     def test_each_vague_serves_its_own_stock_column(self, country):
-        out = _module(country).shocks(_frame())
+        out = _module(country).shocks(_frame(country))
         assert out['AffectedFoodStock'].tolist()[:4] == [True, False, False, False]
         assert out['AffectedConsumption'].tolist()[:4] == [False, True, True, False]
         assert pd.isna(out['AffectedConsumption'].iloc[4])
         assert pd.isna(out['AffectedFoodStock'].iloc[4])
 
     def test_helpers_do_not_reach_the_table(self, country):
-        out = _module(country).shocks(_frame())
+        out = _module(country).shocks(_frame(country))
         assert not {'vague', 'StockVague2', 'PurchasesVague2', 'Cope1'} & set(out.columns)
 
     @pytest.mark.parametrize('bad', [
@@ -94,7 +99,7 @@ class TestStockByVague:
     def test_a_release_with_another_layout_is_refused(self, country, bad):
         module = _module(country)
         with pytest.raises(module.ShockLayoutError):
-            module.shocks(_frame(**bad))
+            module.shocks(_frame(country, **bad))
 
     def test_the_refusal_survives_the_fallback_catches(self, country):
         """The class survives the catches at one worker; the text survives everywhere.
@@ -109,21 +114,28 @@ class TestStockByVague:
         assert not issubclass(module.ShockLayoutError, (ValueError, KeyError, RuntimeError))
         filled = {'PurchasesVague2': ['Diminué', np.nan, 'Diminué', 'Inchangé', np.nan]}
         with pytest.raises(module.ShockLayoutError) as refused:
-            module.shocks(_frame(**filled))
+            module.shocks(_frame(country, **filled))
         assert 's14q04f should be blank in vague 1' in str(refused.value)
         assert '1 filled in vague 1' in str(refused.value)
 
 
 # ---------------------------------------------------------------------------- source-gated
 
-def _source(country):
+def _source(country, occurrence=False):
     data = ROOT / country / WAVE / 'Data'
     code = FILES[country]
     raw = get_dataframe(str(data / f's14_me_{code}2018.dta'), convert_categoricals=False)
-    raw = raw.assign(Shock=get_dataframe(str(data / f's14_me_{code}2018.dta'))['s14q01'].astype(object).values)
+    labelled = get_dataframe(str(data / f's14_me_{code}2018.dta'))
+    raw = raw.assign(Shock=labelled['s14q01'].astype(object).values)
     letters = [f's14q04{x}' for x in 'abcdef']
     copes = [c for c in raw.columns if c.startswith('s14q05__')]
-    raw = raw[raw[letters + copes].notna().any(axis=1)].copy()
+    payload = raw[letters + copes].notna().any(axis=1).to_numpy(copy=True)
+    if occurrence and country in OCCURRENCE_RULE:
+        # GH #1917: the served rows are also every shock reported (s14q02) or ranked
+        # (s14q03), followed up or not.
+        payload |= (labelled['s14q02'].astype(str).str.strip().str.lower().eq('oui').to_numpy()
+                    | labelled['s14q03'].notna().to_numpy())
+    raw = raw[payload].copy()
     animals = get_dataframe(str(data / f's17_me_{code}2018.dta'), convert_categoricals=False)
     owners = animals.loc[pd.to_numeric(animals['s17q03']) == 1, ['grappe', 'menage']].drop_duplicates()
     owners = owners.assign(owns=True)
@@ -135,10 +147,10 @@ def _source(country):
 def source():
     cache = {}
 
-    def read(country):
-        if country not in cache:
-            cache[country] = _source(country)
-        return cache[country]
+    def read(country, occurrence=False):
+        if (country, occurrence) not in cache:
+            cache[country, occurrence] = _source(country, occurrence)
+        return cache[country, occurrence]
     return read
 
 
@@ -208,7 +220,7 @@ class TestAgainstTheSource:
         ('Niger', lambda raw: _truth(raw['s14q04e']), lambda raw: _truth(raw['s14q04f'])),
         *((c, _by_layout, _purchases_by_layout) for c in SPLIT)])
     def test_served_is_the_stock_and_purchases_of_each_layout(self, country, rule, purchase_rule, source):
-        raw = source(country)
+        raw = source(country, occurrence=True)
         served = ll.Country(country).shocks(waves=[WAVE]).reset_index()
         cols = ['Shock', 'AffectedIncome', 'AffectedAssets', 'AffectedProduction', 'AffectedConsumption', 'AffectedFoodStock']
         assert _multiset(served[cols]) == _multiset(_expected(raw, rule, purchase_rule)[cols])

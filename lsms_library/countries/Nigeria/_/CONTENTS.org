@@ -125,6 +125,32 @@ does --- was rejected here because it fabricates a number no respondent
 reported and would silently move =food_expenditures=.  Worth revisiting as its
 own issue.
 
+**** W4 only: opt-in seven-day own-production and gifts/other quantities (GH #1840)
+
+Call =Country('Nigeria').food_own_gift_7d()= for 2018Q3 and 2019Q1, or pass =waves=['2018Q3']= or =waves=['2019Q1']=.
+This is consumption from Q6a (own production) and Q7a (gifts AND other sources), not the sum of all sources and not a generic =period= conversion.
+It uses each visit's Q2 unit and size and, when usable, Q2 survey Kg/L factor. Q2 total only checks the source amounts and never fills them.
+Q1 Yes is an item screen, not evidence of household exposure or a count of independently asked questions.
+Both W4 source files and their operand headers must be usable to build the physical wave from cold, even for a one-quarter selection.
+Both logical visits use one explicit 2018-19 Make target and one managed wave parquet.
+An uncached ordinary Country call also uses the existing all-wave Nigeria =sample()= to attach clusters, even for a one-quarter selection (GH #1897).
+Older and newer visits do not declare this view, and an older-quarter-only request is empty.
+=Feature('food_own_gift_7d')= assembles only Nigeria's declared view. The ordinary Country and Feature period behavior stays unchanged.
+
+The W4 two-release census found 94,609 PP and 95,400 PH Q1 Yes rows.
+Both channel amounts were recorded as positive or zero on those rows, and both were blank on every Q1 No.
+No nonaffirmative positives, repeated affirmative household-item keys, or sums exceeding Q2 were observed.
+Native quantity remains usable where the metric factor is missing: 150 PP / 113 PH positive own amounts and 99 PP / 47 PH positive gifts/other amounts lack a factor.
+Two affirmative PH records without a Q2 unit report zero in both channels, not a blank amount and not a metric zero.
+On the opt-in view, the recorded zero stays zero. A blank or invalid channel stays missing and carries =QuantityStatus=, not an invented zero.
+=UnitStatus=, =MetricStatus=, =FactorStatus=, =TotalStatus=, =ItemStatus=, the native =Operand= and =RecallDays= are stored as columns, not just transient attributes.
+A genuinely blank Q2 unit stays =Unknown=.
+An unrecognized recorded unit keeps its literal code qualified by quarter and native field, so a unit named only in the other quarter does not acquire that name here.
+No such unrecognized recorded unit was found in the held W4 census.
+A metric quantity is unavailable without a decoded unit and a positive finite recorded factor, even if the native amount is zero.
+A repeated affirmative source key or positive amount without Q1 Yes is refused rather than used to infer routing.
+No purchase quantity, expenditure, or imputation enters this table.
+
 **** DONE The window is on the row: a registered identity derivation (GH #881, 2026-11-03)
 
 Ruling @ligon 2026-11-03, option A.  Every =s='purchased'= row of both W4
@@ -672,7 +698,14 @@ on those labels get =KgFactorSource= =none=.  Restoring the size on the crop
 rung) would not need it.  *Before adopting the card there, run the same
 quantity-mode split*: the food side shows the card weight is right for a
 fraction of a container and wrong, by a median 31x, for a count of them.
-Left as a residual of GH #1035.
+Left as a residual of GH #1035.  (Split run 2026-12-11, GH #1518: see "W1
+harvest containers" below.  The 4.89M kg and 3,092 rows here are now 5.04M
+and 3,196.)  [2026-12-12: no longer "NOT changed".  Ruling R32 (b) serves the
+3,148 eligible mass-coded lines =Quantity_kg = Q6 x rate= on the =survey_kg=
+rung, the jerry cans excluded; see "W1 release-table harvest kilogram
+estimate" below.  The quantity-mode split was run first and is disclosed in
+that key's assumptions; the food side's below-one-container rule is NOT
+applied on the crop side.]
 
 * food_acquired: the World Bank's own W2 / W3 food conversion tables (GH #1502, 2026-11-13)
 
@@ -1468,6 +1501,36 @@ The first eight planting and harvest visits serve a label from their own visit's
 This includes the W2 PP agriculture-only cover households and the two W3 PH roster-only households, whose own codes take the matching PH cover labels.
 Each W5 cover instead supplies unlabelled codes, to which the library applies =_W5_STRATA=.
 Keep those two lookup visits untagged under the existing native-record vocabulary. None of these observations establishes cross-visit design strata.
+
+*2026-12-11 -- the two W5 visits are tagged =decoded-code= (GH #1577, ruling R21 (a)).*
+This supersedes "Keep those two lookup visits untagged" just above.  Ruling R21 (a)
+(@ligon, 2026-12-11) added =holds: decoded-code= to =sampling.py= for a recorded code the
+library decodes through a lookup of its own, and =_/sampling.yml= now tags 2023Q3 and
+2024Q1 with it (=variable= the visit's own cover =strata=; locator =_W5_STRATA=).  The
+lookup had no recorded provenance; it is measured now, on the held release at
+=8d397da40= (pool runs =fws-strata-evidence-1=, =fws-ng-strata-movers-1=, independent
+code):
+
+- Both W5 covers' =strata= is =int8= with variable label =Original Strata (Zone)= and
+  *no value labels*; codes 1-6, 830-871 households each (PP, 5,067) and 771-822 (PH,
+  4,771).
+- *The code is the household's ORIGINAL stratum zone, not its current zone* (new
+  idiosyncrasy).  It equals the W4 covers' =strata= for every W5 household (PP 5,067
+  of 5,067; PH 4,771 of 4,771, every one with a W4 =hhid= on the W4 PP cover, and the
+  4,758 of them also on the W4 PH cover agree there too), and W4 labels code k
+  =k. North Central= ... =k. South West=, the six names =_W5_STRATA= serves.  Against
+  the W5 cover's own =zone= (labelled the same way) it differs for 58 PP and 54 PH
+  households, and every one of them has =ea= 0, the source sentinel described under
+  "Labelled same-location PH answers" above (=hh_moved= reads =2. NO, IN ORIGINAL
+  DWELLING= for 31 PP and 47 PH of them, so =ea= 0 is not proof of a move here
+  either).  So =strata= and =Region= (=zone=) are not interchangeable for those
+  households.
+- Served =sample()= counts per label equal the cover's counts per code for all six
+  codes on both visits (5,067 and 4,771 rows, every household on its own cover; no
+  household reaches =strata= through the roster locator).
+
+Not established: that =strata= is a design stratum in the BID's sense.  The tag
+records what is served (a decoded code), not the design.
 
 ** Weight variables
 
@@ -3095,6 +3158,175 @@ harvest, and the rows are now every line.
 country re-warm: 20 of 20 =Country._table_cache_hash= and 200 of 200 =Wave._input_hash=.
 Uganda, GhanaLSS, Malawi, Tanzania and all 31 =build_transforms_fingerprint= do not move.
 
+* crop_production months: the harvest START is not a planting month (GH #1045, ruling 2026-12-11, A5)
+
+*The idiosyncrasy.*  No post-harvest crop file asks when the crop was PLANTED.  W4 and W5
+ask two other dates on each post-harvest crop line, a harvest start and a harvest end
+(held Stata labels, read 2026-12-11):
+
+| round | file | harvest START | harvest END (=harvest_month=) |
+|-+-+-+-|
+| 2019Q1 | =secta3i_harvestw4= | =sa3iq4a1/a2= "When did household start the harvest of [CROP] from [PLOT]? (MONTH / YEAR)" | =sa3iq6c1/2= "When did your household complete harvest of [CROP] ..." |
+| 2019Q1 | =secta3iii_harvestw4= | =sa3iiiq8a/b= "When did HH start the harvest of [TREE/PERMANENT CROP] from [PLOT]?" | =sa3iiiq12a/b= "... complete the harvest ..." |
+| 2024Q1 | =secta3i_harvestw5= | =sa3iq5a/b=, the W4 wording | =sa3iq14a/b= |
+| 2024Q1 | =secta3iii_harvestw5= | =sa3iiiq18a/b=, the W4 wording | =sa3iiiq22a/b= |
+
+Until this ruling the four START pairs were served as =planting_month= (the builder's
+own docstring said "planting/harvest-start"), so =Feature('crop_production')= stacked
+Nigeria's harvest start beside other countries' planting months under one name, and
+=planting_month= was declared REQUIRED here.
+
+*Ruling* (@ligon, 2026-12-11, "A5 a+").  (a) The four pairs move to a new optional
+canonical column =harvest_start_month= (=lsms_library/data_info.yml=: text, the
+=harvest_month= carrier of GH #1535); =planting_month= becomes optional here.
+(+) The true planting month, attached from the post-planting round, is a separate
+change recorded in its own subsection, so this one stands without it.
+
+*What moved* (cold, private roots; base =9eccf3c16=; all waves and each quarter alone):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| =planting_month= non-null, before | 11,726 | 8,619 |
+| =harvest_start_month= non-null, after | 11,726 | 8,619 |
+| =planting_month= non-null, after | 0 | 0 |
+
+=harvest_start_month= equals the old =planting_month= value for value, on every row.
+The row set, the index and every other column are identical, value and dtype; the
+other quarters do not move, and a fresh-process warm read equals the cold one.
+=planting_month= is then NA in every wave.  Site B no longer reports =planting_month=
+required-empty in 2011Q1 / 2013Q1 / 2016Q1, since it is optional; =harvest_start_month=
+reports nothing, and every other warning and audit report is unchanged.
+
+*Not wired, and outside the ruling (wired since by R5, below).*  W3 =secta3i_harvestw3= asks the same START pair,
+=sa3iq4a1/a2= ("WHEN DID YOU START HARVEST? (MONTH / YEAR)", 10,278 non-null, modal
+Nov 2,485 / Oct 2,427 / Dec 1,680); no frame names it, so =harvest_start_month= is NA in 2016Q1.  W3's
+=harvest_month= is =sa3iq6c1/2= ("DATE YOU COMPLETED HARVEST").  W1 and W2 serve no
+crop month at all.
+
+*W3's harvest start, wired (GH #1045 R5, 2026-12-11).*  =sa3iq4a1/a2= is now W3's
+=harvest_start_month=, read straight off the =secta3i= line like W4 / W5's pairs (no
+join), as 'YYYY-MM' text.  10,278 lines answer the month and 10,278 the year; 10,277
+answer both and are served, of 11,956 annual lines (one line has a month and no year, one
+a year and no month: NA, as in W4 / W5).  Months: Jan 639, Feb 190, Mar 54,
+Apr 54, May 72, Jun 123, Jul 344, Aug 656, Sep 1,553, Oct 2,427, Nov 2,485, Dec 1,680
+(modal Nov / Oct / Dec); years 2015 9,462, 2016 815.  The question is W4 / W5's without
+[CROP] / [PLOT] in its wording, and in the held file the start month carries no value
+labels where W4 / W5's (and W3's own completion month =sa3iq6c1=) carry a set; its
+values are the integers 1-12 and nothing else, so they read as W4 / W5's codes do.  The
+joint (start, end) table of the served lines equals the raw file's.  No other column
+moves.
+
+*Found while reading the precedent, not changed here (2026-12-11; wired by R4, below).*  =intercropped= is
+NA on every 2019Q1 and 2024Q1 line, and Site B says so.  =_align_intercropped= decodes
+=s11fq2=, W1-W3's "What was the method of cropping?".  W4's =sect11f_plantingw4= has no
+=s11fq2= (its question is =s11fq2a=, "Is the [CROP] on [PLOT] a purestand or
+inter-cropped with another crop?", 1 PURESTAND / 2 INTER-CROPPING), so the W4 call
+returns =None= without a word.  W5 is not wired, and must not be wired the same way:
+there =s11fq2= is "Is [CROP] a field crop or tree crop planted on [PLOT]?" (1 / 2), which
+the W1-W3 decoder would read as "every tree crop is intercropped"; W5's cropping
+question is =s11fq4=, worded as W4's =s11fq2a=.  Both are answered for every field crop
+and for no tree crop: W4 10,275 inter-cropping / 4,000 purestand, W5 7,077 / 3,037, so
+the loss is real.  Only the key, =(hhid, plotid, cropcode)= through =format_id=,
+carries over to W4 / W5.
+
+*=intercropped= on W4 / W5, wired (GH #1045 R4, 2026-12-11).*  W4 and W5 now decode their
+own cropping question, =s11fq2a= / =s11fq4= (1 PURESTAND -> =False=, 2 INTER-CROPPING ->
+=True=, anything else NA), on the same key; W1-W3 keep =s11fq2= and its 1 / 2-7 decoding.
+A roster that cannot be read, or lacks the key or the question, now raises, where it
+returned =None= and served the whole wave NA.  Served on the PH annual lines (cold,
+private root; an oracle re-implemented from source agrees on every row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| =True= (inter-cropping) | 10,188 | 7,041 |
+| =False= (purestand) | 3,939 | 3,016 |
+| matched, partner's answer blank | 20 | 0 |
+| unmatched | 35 | 0 |
+| ambiguous (no post-planting key repeats) | 0 | 0 |
+
+The 20 are 2019Q1 annual lines, all crop code 3030, whose post-planting partner is a
+tree-crop line (=s11fq0= 2), which is never asked the question.  Tree lines
+(=secta3iii=, 1,055 / 483) stay NA, and so do Farm-level rows: the roster asks the
+cropping question of field crops only (a tree crop is asked, in W4's =s11fq4=, the SHARE
+of the plot it covers, which is not the same question), and the tree frame is not
+joined.  Only =intercropped= moves, and only on those W4 / W5 lines; no library
+transform reads it (=crop_diversity=, =harvest_kg=, =yield_kg=, =gross_crop_revenue=
+measured frame-equal).  W1-W3 unchanged: a repeated key there serves its first answered
+line (=drop_duplicates=), as before.
+
+*Cost.*  =nigeria.py=, =_/crop_production.py= and =data_scheme.yml= are in every Nigeria
+table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240 of 240
+=Wave._input_hash=; no other country, and 0 of 44 =build_transforms_fingerprint= and 0 of
+38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
+moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
+
+** The planting month, from the post-planting round (A5 "+", 2026-12-11)
+
+*Source.*  The post-planting crop roster =sect11f= asks it of FIELD crops: W4 =s11fq3_1=
+"When was most of the [CROP] seeds palnted [sic] on [PLOT] this agricultural season?",
+year =s11fq3_2= ("When did you plant the seeds for [CROP] on [PLOT]? (YEAR)"); W5
+=s11fq11_month= / =s11fq11_year=, the same wording.  14,275 W4 and 10,114 W5 lines carry
+one, every field-crop line (W4 =s11fq0=, W5 =s11fq2= = 1).  A tree crop (1,088 / 492
+lines) is asked only a planting YEAR (=s11fq6= / =s11fq16=, "In what year were most of
+[TREE/PERMANENT CROP] planted on [PLOT]?"); by ruling that is not served, and no
+year-only column exists.
+
+*Join rule* (=nigeria._pp_planting_months=, =_align_pp_planting_month=).  The W4 / W5
+ANNUAL line (=secta3i=) takes the month of the post-planting line with the same raw
+=(hhid, plotid, cropcode)=, through =format_id= as =_align_intercropped= keys it, inside
+=_/crop_production.py= and so before any =id_walk=; both rounds of a wave share =hhid=.
+A key on several post-planting lines serves a month only where every line records that
+month; lines that disagree, or a month beside a line with none, serve NA (a missing
+answer is not completed from another line).  A line with no post-planting partner stays
+NA, and so do tree lines (=secta3iii=) and Farm-level rows.  The month and year are read
+as recorded, 'YYYY-MM' through =_month_str=.  Rows do not move across =t=: the month rides
+on the post-harvest line, under its PH quarter.  A post-planting file that cannot be read,
+or lacks a key or month column, raises (as =_intercropped_from_planting= has since R4,
+above); it is never served as an all-NA column.
+
+*Coverage* (served annual lines; cold, private root; an oracle re-implemented from source
+without the helpers agrees row for row):
+
+| | 2019Q1 | 2024Q1 |
+|-+-+-|
+| annual lines | 14,182 | 10,057 |
+| matched, month served | 14,127 | 10,057 |
+| matched, post-planting line has no month | 20 | 0 |
+| matched, ambiguous | 0 | 0 |
+| unmatched | 35 | 0 |
+| post-planting keys matching no served line | 162 | 66 |
+| ... carrying a month, matching no annual line | 148 | 57 |
+
+No post-planting key repeats in W4 or W5, so the ambiguity rule never fires there.  All 20
+"no month" lines are annual post-harvest lines whose post-planting partner is a TREE-crop
+line.  No tree line's partner is a field-crop line with a month.
+
+*Sanity.*  Modal planting months: W4 May 4,086, June 3,082, April 2,818; W5 June 2,967,
+April 2,547, May 2,451.  Years: W4 2018 on 13,489 lines and 2017 on 638; W5 2023 on all.
+From planting to the harvest START (=harvest_start_month=) is 5 months at the median in
+both waves (p10 3, p90 8).  The harvest start precedes planting on 31 W4 / 22 W5 lines,
+falls in the same month on 75 / 51, and is more than 12 months later on 225 / 4: served
+as recorded.
+
+*Not a registered derivation*, following its precedent: =_align_intercropped= attaches a
+post-planting answer to the post-harvest lines on the same key, and neither attach has a
+=_/derivations.yml= key.  The served value is the respondent's own answer, unchanged;
+the join is the one decision.  Registering both is a residual.
+
+*Not wired, report only.*  W1-W3's =sect11f= ask it too, =s11fq3a= / =s11fq3b= ("When
+did you plant the seeds for the [CROP] on [PLOT]? (Month / Year)"): 10,979 / 11,207 /
+10,819 months.  Their keys repeat (38 / 10 / 4 keys, 14 / 3 / 1 disagreeing), and W1 has
+98 lines with no key and years such as 0, 9, 999, 1500, 8000 and 9300.  The same key
+already joins them for =intercropped=.  Wiring them is a separate ruling.
+
+*Measured movement* (cold, private roots, against base =9eccf3c16=, all waves and each of
+the ten quarters alone): only =planting_month= moves, and only on the 14,127 + 10,057
+matched W4 / W5 annual lines, each equal to the oracle's month (0 mismatches); rows,
+index, =harvest_start_month=, =harvest_month= and every other column are unchanged, and
+warm equals cold.  =harvest_kg=, =harvest_kg_factors=, =yield_kg=, =gross_crop_revenue=
+and =crop_diversity= on Nigeria are frame-equal to base.
+
 * crop_production: a unit =_canon_unit= cannot place is =Unknown= (GH #1047)
 
 =u= is a *column* here (the declared index is =(t, i, plot_id, crop, production_obs)=), and
@@ -3535,13 +3767,14 @@ prerequisite even though both are in the cache hash.
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,
-but the date is stored three ways:
+but the date is stored differently by wave:
 
 | wave | variables | as read by =df_data_grabber= |
 |-+-+-|
 | W1, W2 | =saq13d/m/y= | numeric day / month / year |
 | W3 | =saq13d/m/y= (+ =saq13= =ddmmyyyy= text, PH only) | *month is the Stata LABEL* (='9. SEPTEMBER'=) under the default read; the script reads codes (=convert_categoricals=False=) since 2026-10-19 |
 | W4 | =InterviewStart= | =datetime64[ms]=, time of day included |
+| W5 | =InterviewStart= | text =YYYY-MM-DDTHH:MM:SS=, time of day included |
 
 *W4 (fixed 2026-10-18).*  The script stored =pd.to_datetime(x).date= without
 the call --- the text of a bound method --- so every W4 row parsed to NaT at
@@ -3556,9 +3789,28 @@ level) and were served =(t, i)= only through =local_tools.map_index='s legacy
 j->i swap.  They now write =i=, as =data_scheme.yml= declares; W1/W2's served
 rows are byte-identical.
 
-The country-level =_/interview_date.py= only concatenates the four wave
-parquets, which the framework also does --- a GH #788 retirement candidate,
-not touched here.
+The country-level =_/interview_date.py= only concatenates the physical wave
+parquets, which the framework also does --- a GH #788 retirement candidate.
+
+** W5 household covers carry their own visit timestamps (GH #1045)
+
+W5 v02's two household covers record =InterviewStart= to the second in
+Gregorian =YYYY-MM-DDTHH:MM:SS= text.
+The post-planting cover belongs to =2023Q3= and the post-harvest cover
+belongs to =2024Q1= regardless of the recorded civil date.
+The release's [[https://microdata.worldbank.org/index.php/catalog/6410#data_collection][data collection notes]] document follow-up past both nominal quarters.
+The date producer does not use a prefill from the other visit or assume W4's clock.
+It preserves the naive timestamp with no date floor, fieldwork-window filter or time zone.
+The included =InterviewResult= still describes the visit and does not gate admission.
+A blank clock does not yield a date row, even if a result was recorded.
+The shared physical output carries a separate build audit for each logical visit.
+
+*** Strict Make selected Date shape (GH #1742)
+A private generated control shows that the country concatenator can carry W3's real first-day =Derivation= into a W5-only selection as an all-missing column, even if the country cache started cold.
+The original W5 physical producer emits =int_t= and =InterviewResult= for its two cover roles, not a W5 imputation field.
+The reviewed strict Make route may retain that ordered W5 shape only when its own prepared bytes prove both logical visits.
+An old or unproved combined file stays row-only, and a mixed W3/W5 request retains W3's genuine provenance.
+The same rule does not follow from nullness, the date audit, or a country coverage stamp.
 
 ** DONE W3 (2015Q3 / 2016Q1) served NO rows: its month arrived as label text
    CLOSED: [2026-10-19]
@@ -3617,9 +3869,19 @@ at the post-harvest visit.  They are served under =t = '2015Q3'= with that
 carry a PP-round row at all is a decision (drafted as a residual under GH
 #1037, 2026-10-19).
 
-** W4 =InterviewStart= time of day is probably NOT local Nigerian time
+** Roster Age uses a nominal year, not the visit clock (GH #1045)
 
-W4 is the only wave with a time of day (CAPI timestamp, minutes non-zero on
+The five roster producers supply the physical wave's first calendar year
+to =age_handler= for both planting and harvest. None supplies a visit
+date. A usable reported Age wins; birth year is only a fallback. The
+extracted birth day and month are not age operands here. Keep the roster
+source columns, quarter labels and person keys separate from this
+calculation. W5's derived birth-year field is not a recorded interview
+date. This does not change the W4 or W5 interview-clock boundary below.
+
+** W4 =InterviewStart= has no verified time zone
+
+Among W1--W4, only W4 carries a CAPI timestamp (minutes non-zero on
 98% of rows).  W1--W3 record a paper start hour (=saq14ah=), which is local.
 Measured 2026-10-19 on the raw cover pages:
 
@@ -3629,15 +3891,27 @@ Measured 2026-10-19 on the raw cover pages:
 | 2018Q3, =InterviewStart= | 4--8 (6: 647, 5: 626) | 2,284 of 5,224 | 6 |
 | 2019Q1, =InterviewStart= | 3--5 (4: 775) | 3,136 of 5,012 | 6 |
 
-The W4 distribution is the paper one shifted about five hours earlier, and
-PH sits an hour earlier than PP.  That fits a device or server clock on US
-Eastern time (PP 2018-07-18 .. 11-04 falls wholly in EDT, WAT-5 h; PH
-2019-01-07 .. 04-16 mostly in EST, WAT-6 h).  It is a fit, not a proof: no
-other W4 field records a clock to check against.  If it holds, the ~12 rows
-with a served hour >= 19 (and PH rows >= 18) are local early-morning
-interviews whose DATE is one day early.  *The time of day is KEPT* (no
-=.dt.normalize()=) pending @ligon's time-of-day decision under GH #1045; do
-not normalise it here.
+The W4 distribution is roughly five hours earlier than the paper-hour
+pattern, and PH is about an hour earlier than PP.
+A US Eastern clock is one possible fit, not a field or export determination.
+Even under that hypothesis, the PP date range ends on the November 4, 2018
+US transition date and the PH date range crosses March 10, 2019.
+Neither calendar window establishes one fixed offset for every row.
+See the [[https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst][NIST transition rules]].
+*The time of day is KEPT* pending the GH #1045 time-of-day decision.
+Do not normalize or move a date using these histograms.
+
+The NBS v03 DDI identifies comparison candidates in three other W4 files.
+PP =aux_plantingw4= (F20) has an =InterviewStart= and section clocks.
+PH =aux_harvestw4= (F66) has section clocks, and PH =sectaa_harvestw4=
+(F67) has another =InterviewStart=.
+These roles have a household field and exact tracked Stata pointers.
+The DDI does not establish a unique join, separate time source, recorded
+offset, or whether the values were copied from the cover.
+The [[https://docs.mysurvey.solutions/faq/date-and-time-formats/][2018 Survey Solutions guide]] distinguishes a current-time answer in the
+device timezone from calculated dates without adjustment and UTC event clocks.
+The deployed field, export version, Stata conversion and independent offset
+reference are still needed before interpreting any clock as local or UTC.
 
 GH #1045 audits the decoded Stata =%tc= series separately for the two logical rounds, preserving the naive clock and millisecond storage.
 The [[https://microdata.nigerianstat.gov.ng/index.php/metadata/export/81/ddi][NBS v03 dictionary]] names the household-cover fields (F98/V3073 and F99/V3097) and distinguishes 39 blank planting dates from 13 blank harvest dates.
@@ -3672,7 +3946,8 @@ So =interview_date= is a *visit* date, not an interview date, for 419 rows
 /Rulings (@ligon, 2026-11-04)/: keep the dated non-interview rows and add
 =InterviewResult=; do not gate the roster on it.
 
-*Which tables carry it: =interview_date= (eight rounds) and =sample= (all ten).*
+*Which tables carry it when #1096 landed: =interview_date= (eight rounds) and =sample= (all ten).*
+The W5 date producer above also uses this vocabulary.
 The declarations are =Columns > interview_date > InterviewResult= and =Columns >
 sample > InterviewResult= (=str=, =optional=) in the canonical =data_info.yml=, and
 =InterviewResult: str= in this country's =data_scheme.yml=.  =household_roster= does
@@ -3732,7 +4007,7 @@ crosswalk uses =HHTrack= in W2 and W3.  The 5 are =HHTrack= 5 "tracked and
 interviewed" with a cover saying other (2012Q3, 3) or refused (2016Q1, 2).  That is
 why 419 here is 414 of the 942 plus these 5.
 
-*What the column does not reach*, of the 942:
+*What the column did not reach at the 2026-11-04 ruling*, of the 942:
 
 | | household-rounds |
 |-+-|
@@ -3743,8 +4018,9 @@ why 419 here is 414 of the 942 plus these 5.
 
 That table is =interview_date=.  /Ruling (@ligon, 2026-11-04): =sample= carries the
 column too./  =sample()= reaches 919 of the 942: everything above except the 23 on no
-cover, whose =sample= row serves NA.  Whether W5 should have an =interview_date= is a
-residual.  =sample= serves every cover row, dated or not, on all 49,089 rows:
+cover, whose =sample= row serves NA.
+W5's dated rows were outside the date table at that ruling.
+=sample= serves every cover row, dated or not, on all 49,089 rows:
 
 | =InterviewResult= | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
 |-+-+-+-+-+-+-+-+-+-+-|
@@ -3841,6 +4117,22 @@ sub-module -- not a guess from the comments, which are visibly copy-pasted.
 *Out of scope for #817, which was about the table's shape.*  Recorded here so
 the next person does not read the absence of the column as evidence the windows
 agree.
+
+** Stock coverage and a W5-only request (GH #1288)
+
+The reviewed country concatenator reads the four W1--W4 physical producers.
+Those scripts supply eight logical PP/PH visits.
+Neither W5 visit, =2023Q3= or =2024Q1=, declares this table in the stock configuration.
+
+On the ordinary backend, a request restricted to those W5 visits can return the typed empty result without reading older nonfood inputs or building Sample.
+This answer is scoped to the reviewed stock Make recipe, the country compiler and the four Wave sources.
+A configured stage, changed producer, custom Makefile or older visit in the selection keeps ordinary build dispatch.
+The shortcut does not write a cache, stamp coverage or determine whether nonfood expenditure was fielded.
+
+The explicit =make= backend still uses its normal builder and cache-verification route.
+A generated warm check with a valid managed nonfood artifact returned the same empty schema for both W5 visits without rereading nonfood inputs, but rebuilt Sample for all ten logical visits.
+The all-visit Sample rule and the unresolved pooled recall above are unchanged.
+See [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] for the generated checks and the scope of that evidence.
 
 ** =demands.org= describes the PRE-canonical shape and does not run
 
@@ -3975,9 +4267,9 @@ in school in 2012-2013. Of 26,305 unique =(hhid, indiv)= rows:
 - Those 313 are EXACTLY the rows with non-null =s2aq9=. Of them, 175 are
   currently in school and 138 are not. There are 25,992 null attainment
   cells; this file is not a full-population attainment series.
-- This establishes the observed routing pattern, not every printed skip
-  instruction: the W2 household questionnaire blobs were unavailable in
-  the selected cache. The W1 left-school explanation is not adjudicated.
+- The released W2 rows establish the observed answer pattern, not the printed skip instructions.
+  The W2 household questionnaire blobs were unavailable in the selected cache.
+  This W2-only check did not adjudicate the W1 left-school explanation.
 
 The currently selected PH series and the separate PP education measurement
 must remain distinct. Both declared W2 PP education blobs (Stata and CSV)
@@ -4027,8 +4319,8 @@ script or the YAML block removes the PH quarter too.  Measured 2026-11-13
 | 2018Q3 | none | =pp_w4_household_quest.pdf=: sections 1, 3, 3B, 4A-4C, 5, 7A, 7B, 8, 9, 11 (PH prints "SECTION 2: EDUCATION") |
 | 2023Q3 | none | =ghs_panel_w5_pp_household_questionnaire.pdf=: sections 1, 1A-1E, 3-11, 16, no education for current members; the roster asks a LEAVER's education at departure (=s1q39b=) and as of now (=s1q39c=: 3,327 rows, every one =s1q4= = NO; red team delta review) (PH prints "SECTION 2: EDUCATION") |
 
-So W1 / W2 PP record attainment for every member aged 5+ -- far more than the
-served PH new-member blocks (643 / 313 rows) -- while W3-W5 PP do not ask it.
+The W1 and W2 PP exports carry many more attainment answers than their PH counterparts (643 and 313 PH answers, respectively).
+W3-W5 PP do not ask this question.
 The questionnaire text was read through a crude text-layer extraction of the
 held PDFs (the W2 PDFs did not extract).
 
@@ -4041,8 +4333,8 @@ held PDFs (the W2 PDFs did not extract).
   quarter; the PH entry is unchanged. Measured cold (burst job 41275807,
   =reports/nigeria/out/v1-f6361d068/=): 2010Q3 gains 17,116 rows, 2012Q3
   17,403 (no duplicate =(i, pid)=); 2011Q1's 643, 2013Q1's 313 and W3-W5 are
-  unchanged (0 values differ).  The PP and PH series are different questions
-  to different members and are not pooled.
+  unchanged (0 values differ).
+  The PP and PH measurements are not pooled.
 
   /Source-read clarification (2026-11-27, #1281)./ On current development,
   cold Country controls for all four W1/W2 visits used both configured
@@ -4078,6 +4370,17 @@ held PDFs (the W2 PDFs did not extract).
 - *W3-W5 PP are =correctly-empty=*: three rows in
   =.coder/coverage/absent_verdicts.csv= (D1, D2, C4; the evidence is the
   table above).  =latest.csv= is not regenerated here.
+
+** 2026-12-06 -- W1 post-harvest attainment is not limited to school leavers or new members (GH #1281)
+
+In the released W1 PH section 2A, =s2aq9= is "highest educational level completed" and =s2aq10= is the separate "highest qualification attained" question.
+Among the 643 rows with a non-null =s2aq9=, 274 are labelled YES to "are you presently in school" (=s2aq13=), and 158 are labelled NO to new household membership (=s2aq4=).
+Only 441 attainment answers are on rows labelled YES to all three items: new membership, age five or older (=s2aq1=), and ever attended school (=s2aq6=).
+These are exact observations of the released rows, not a reconstruction of the questionnaire's printed skip rules.
+
+The normal =Wave.individual_education()= getter uses the YAML block before considering the legacy PH-only script.
+The [[https://github.com/ligon/LSMS_Library/issues/1281][four-visit replay]] at =1123ff278a988= matched each visit's source keys, missing mask and labels through Wave, and retained exactly the non-null attainment rows through Country and singleton Feature.
+The PP and PH data remain separate.
 
 * 2026-10-30 -- Household roster actual runtime checkpoint (GH #1287)
 
@@ -4530,7 +4833,10 @@ canonical edit moves no cache hash (census: 0 of 531 non-Nigeria tables).
 *Still open (GH #1518 residual)*: W1 / W2 harvest kilograms.  Their own
 =w1agnsconversion.csv= / =w2agnsconversion.csv= are unwired, and the food
 side's #1035 evidence says a card weight fits a fraction of a container and
-not a count of them -- the quantity-mode split comes first.
+not a count of them -- the quantity-mode split comes first.  [2026-12-12:
+closed for both.  W2 is served since 2026-11-27 ("W2 release-table harvest
+kilogram estimate" below); W1 since ruling R32 (b), after the split was run
+("W1 release-table harvest kilogram estimate" below).]
 
 ** 2026-11-25 -- W3 crop sales call the cans by their own unit (GH #1721)
 
@@ -4605,6 +4911,42 @@ fresh / dry attribute is added to the native name, and every quarter map is
 unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 10,446 =food_acquired= rows, 1 of 121 labels; 808 =community_prices= rows,
 1 of 143), so Nigeria now passes no label through on either table.
+
+** 2026-12-11 -- crop 3190 takes food 142's Aggregate, Unground Ogbono (GH #787)
+
+/Ruling (2026-12-11, R16 a)/: set crop code 3190's Aggregate to =Unground
+Ogbono=, matching food code 142.
+
+*The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
+rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows) in one table.  66 crop rows
+REUSE a food row's Preferred Label, 41 distinct labels between them
+(=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
+last-row-wins, and the crop rows come after the food rows.  So for a shared
+label, the CROP row's Aggregate decides the bucket for the food of that name
+too.  Crop 3190 (Agbono / Oro seed) had Preferred =Unground Ogbono= and
+Aggregate =Ogbono=, while food 142 has =Unground Ogbono= / =Unground Ogbono=
+and food 143 =Ground Ogbono= / =Ground Ogbono=.  So =labels='Aggregate'= served
+the food =Unground Ogbono= under =Ogbono=, a bucket no food row names.  It was
+the only shared label whose two rows disagreed.  The palm-oil crop rows
+3180-3183 already carried food 50's =Palm oil=, and that is the precedent.
+
+*What changed*: one cell, 3190's Aggregate Label.  No row, code, quarter
+cell or Preferred Label moves, and no build reads the Aggregate column.  Every
+Preferred Label now has one Aggregate, and all 41 shared labels agree.
+=Ogbono= is no longer an Aggregate.  This is curation (a crosswalk bucket),
+not a derivation: no value is computed and no registry entry applies.  The
+legacy food map =aggregate_items.json= (see "a FOOD map" above) still puts
+both Ogbonos under "Ogbono".  It is untouched; only the Makefile-only
+=food_quantities.py= / =unitvalues.py= read it (=demands.org= also opens it,
+as a document, not a build).
+
+*Cache.*  =categorical_mapping.org= is a build input.  Every Nigeria hash
+moves (25 of 25 =_table_cache_hash=, 250 of 250 =Wave._input_hash=); no
+other country's hash moves, and neither do any of the 45
+=build_transforms_fingerprint= or 169 =framework_imports_fingerprint= values
+(pool runs =ng-r16-hash-base-1= / =ng-r16-hash-head-1=).  Nigeria re-warms
+cold, and because no build reads the Aggregate column, the rebuild serves the
+same default frames.  Only =labels='Aggregate'= output changes.
 
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
@@ -4700,6 +5042,8 @@ and native label provide no unit/routing/version bridge. W5 has no corresponding
 fresh-area field in this inspected112-variable export. Keep both cells held
 separately: no current-area units, PP carry, fielding or whole587 closure inferred.
 W4's own cover/A1 says W4 while its ToC footer says W3; retain that version tension.
+(2026-12-02: the W4 PH manual later supplied the =sa1q11= unit, and W4 now
+serves its fresh measurements at =2019Q1=; see the GH #1899 entry below.)
 Closed forms/sidecars/typed-header/numeric evidence is in burst report
 =587-nigeria-five-PH-plot-features-authority-20261110/=; no PP native replay,
 new local-unit factors, sample/panel/weights or geovar policy is selected.
@@ -4799,6 +5143,45 @@ agree on PH. They do not establish unarchived instrument revisions.
 A =correctly-empty= classification for W5 PP standard housing is a
 supported decision candidate, not applied here. No grade, source pin,
 served table, earlier visit, or plot-area policy is changed.
+
+* 2026-12-01 -- opposite-visit =housing= cells are =correctly-empty= (GH #1898)
+
+Ruled by @ligon on 2026-12-01, in the split of GH #587: the five Nigeria
+=housing= cells at the visit each wave's producer does not serve are
+=correctly-empty=.  Their rows were filed in =.coder/coverage/absent_verdicts.csv=
+on 2026-12-02, in the form of the 2026-11-13 =shocks= rows (see the
+2026-11-13 integration entry below).  For 2023Q3 this supersedes "a supported
+decision candidate, not applied here" in the 2026-11-28 entry above.
+
+| cell   | producer serves, rows (snapshot)          | the opposite visit's household form, contents page                       |
+|--------+-------------------------------------------+---------------------------------------------------------------------------|
+| 2010Q3 | 2011Q1, PH =sect8_harvestw1=, 4,899       | W1 PP p4: sections 1-10; no housing                                       |
+| 2012Q3 | 2013Q1, PH =sect8_harvestw2=, 4,756       | W2 PP p4: sections 1-10; no housing                                       |
+| 2016Q1 | 2015Q3, PP =sect11_plantingw3=, 4,589     | W3 PH p4: "8 HOUSING MOVED TO PP"; 11 is NON-FOOD EXPENDITURE             |
+| 2019Q1 | 2018Q3, PP =sect11_plantingw4=, 5,047     | W4 PH p4: no housing section; 11 is NON-FOOD EXPENDITURE                  |
+| 2023Q3 | 2024Q1, PH =sect9_harvestw5=, 4,715       | W5 PP p4: 8 PETROL, 9 FOOD SECURITY, 10 ASSETS, 11 OTHER HOUSEHOLD INCOME |
+
+*W5 post-planting Section 11 is not housing.*  In W3 and W4 the post-planting
+Section 11 is the housing module.  In W5 the one-file
+=Post Planting Wave 5/Household/sect11_plantingw5.dta= carries the Stata data
+label "Nigeria GHS-Panel Wave 5 PP HH Section 11 - Other Household Income" and
+fifteen variables: the location keys, =hhid=, =s13q00= (respondent),
+=Sec13__id= (income code 101-107), =s13q1= (any income from the type), =s13q2=
+(amount in the past 12 months) and =s13q3_1..5= (who decides).  Its 33,397
+rows are 4,771 households times seven income codes, and no variable name or
+label mentions roof, floor, wall, dwelling or housing (held bytes, md5 equal
+to the =.dvc=, read 2026-12-02 in a private root).  The
+[[https://microdata.worldbank.org/catalog/6410/data-dictionary/F26?file_name=sect11_plantingw5][WB DDI, file F26]]
+and the post-planting household form, PDF p. 113 ("SECTION 11: OTHER HOUSEHOLD
+INCOME"), agree.  The 2023Q3 close covers the standard roof/floor module only;
+the 2024Q1 producer and every native source are unchanged.
+
+The questionnaires were read from the public World Bank copies whose md5
+equals the held =.dvc= (text layer on every page, pypdf).  Each verdict row
+carries the page and file evidence; this note is the index.  The rows reach
+the snapshot through the GH #1901 regrade.  No producer, wave declaration,
+served table or fingerprint changes; the runtime route for these visits stays
+with GH #1829 and #1281.
 
 * 2026-11-12 -- C8 decoder: two W4/W5 labels were PLACED WRONGLY, not unplaced (GH #587)
 
@@ -5111,7 +5494,7 @@ Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" and
 Canonical contract: =lsms_library/data_info.yml= =shocks=; read-time rules =lsms_library/coping.py=,
 labels in =_/coping.yml=.  This file had no shocks passage before.
 
-- *Served once, under the post-harvest quarter.*  Each wave's =sect15a_harvestw*= (post-harvest
+- *W1-W4 serve once, under the post-harvest quarter.*  Each =sect15a_harvestw*= (post-harvest
   section 15A) was read by a YAML block with no round pin, and a block "reads one file and is stamped
   with every round of its directory" (see =Why not YAML= under the panel crosswalk above), so every
   household-shock was served under BOTH quarters: 22,550 rows for 11,275, the two copies identical row
@@ -5121,6 +5504,21 @@ labels in =_/coping.yml=.  This file had no shocks passage before.
   no =shocks= rows.  Measured cold, one quarter alone in an empty root (burst job 41276342):
   =shocks(waves=['2010Q3'])= returns 0 rows and =shocks(waves=['2011Q1'])= 2,202 (base: 2,200 for
   either quarter, the same rows).
+- *W5 post-harvest asks about economic shocks but is not wired (GH #1917).*  The registered 2023-24
+  PH household form, PDF pp. 120-121, puts economic shocks in Section 12 and anchors Q1 to January 2022.
+  It lists up to four coping actions in order of importance, not a top-three severity gate.
+  W5 code 22 is Did Nothing and code 96 is Other, whereas the W2 and W3 forms use 21 and 22 respectively.
+  Do not carry an older action-code map over without checking the exact release.
+  The exact PH interviewer manual, PDF p. 84, asks Q2-Q5 for each Yes on Q1.
+  The form's loss-and-Did-Nothing filter is for Q6, not the initial coping question.
+  The manual describes Q6 through Did Nothing alone, so these documents do not establish the deployed Q6 routing.
+  The tracked PH household =sect12_harvestw5.dta.dvc= is a candidate for a separate release-column and grain check.
+  Its name and the public form are not proof of export contents, fielded routing, local data availability or respondent coverage.
+  Section 10 food-consumption shocks are separate.  The PP form has a distinct migration prompt, not the same household roster.
+  Neither W5 quarter has a declared =shocks= producer or changes the earlier W1-W4 pinning.
+  /Superseded 2026-12-10 (GH #1917)/: W5 is wired, under =2024Q1=; the held export was read and
+  measured, which settles the export-contents and Q6-routing questions this bullet left open.  See
+  "shocks: every experienced shock, W5 wired" below.
 - *=assets= had the same defect and is pinned the same way*, to the post-planting quarter its
   =sect5_planting*= files belong to: =2010Q3= / =2012Q3= / =2015Q3= / =2018Q3= (both W2 =dfs:=
   sub-frames carry the pin, so the merge on =t= still lines up).  *W1 serves =Age= and =Value= as NA*
@@ -5137,6 +5535,32 @@ labels in =_/coping.yml=.  This file had no shocks passage before.
   per-quarter Value totals are unchanged (2012Q3 N576,299,043 cold, base and candidate): W2's per-unit
   =item_seq= rows are summed on Value since PR #629, so the =data_scheme.yml= "KNOWN OPEN DEFECT" note
   now describes Age only.
+- *W1 =assets= now wires =Age= and =Value= (GH #1730, ruling @ligon 2026-12-01)*, superseding the NA
+  columns above.  The block takes W2's =dfs:= shape: the grid =sect5_plantingw1= (=Quantity=, as before)
+  LEFT-merged with the per-unit roster =sect5b_plantingw1= (=s5q3= age, =s5q4= unit resale amount,
+  =item_number= 1..n), both pinned to =2010Q3=.  =merge_how: left= keeps exactly the 38,947 grid keys:
+  the 180 roster-only keys are not added.  The per-unit rows reach the canonical =(t, i, j)= collapse,
+  which sums =Value= and selects the most complete row for =Quantity= / =Age=, as it does for W2.  The
+  =assets= hook (now in =2010-11/_/mapping.py=; the wave module =2010-11.py= is gone, so no second module
+  can define the hook) orders each key's units by =item_number=, blanks =Value= on every key that is not
+  exact-count and fully priced, and drops the unit number.
+  - *Which keys.*  Of the 38,947 grid keys, 1,746 have no roster units, 36,434 have exactly as many
+    units as the grid's =Quantity=, 203 have fewer and 564 more.  36,301 of the exact-count keys price
+    every unit (zero is a recorded price on 84 unit lines).  =Value= is the sum of the reported unit
+    amounts on those 36,301 keys (N556,361,810 in all) and missing on the other 2,646: excess units are
+    not trimmed and missing amounts are not filled.  =s5q4= ("if you wanted to sell one of this today,
+    how much would you...") is hypothetical, so the sum is a reported resale value, not an observed sale.
+  - *Which age.*  W2's served =Age= is the age of the first unit, by =item_seq=, that reports one:
+    measured on the held W2 files, equal to that on all 39,678 roster keys and to unit 1's age on all but
+    two whose unit 1 has none.  It is served on count-mismatch keys too (4,427 in W2), so W1 serves it on
+    every grid key with roster units: 37,160 keys carry an =Age= (36,393 exact-count, 767 not), and on 8
+    of them unit 1 has no age and the next reporting unit's is served.  No mean: "Age is reported, not
+    averaged".
+  - *Audit.*  W1 now files its own =GrainCollapseWarning=, replayed warm: 58,274 per-unit rows, 19,327
+    collapsed, 12,447 destroyed in 6,178 keys whose units disagree on =Age=.  It is the W2 report's
+    counterpart (11,936 of 175,857 there) and was reproduced by an independent count from the two files.
+    The two W1 =NullReadWarning=s (=Age=, =Value= 100% null) are gone.  W2-W4 frames are unchanged, and
+    =assets(waves=['2011Q1'])= still answers 0 rows with the three columns.
 - *W1-W3 rank four strategies.*  The questionnaires head four columns 1st..4th
   (=GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf= p70; =W2_PH_HH_Questionnaire.pdf= p76;
   =PH_W3_Household_Quest.pdf= p63), and =s15aq5d= was not wired: 274 / 165 / 150 rows lost their
@@ -5154,6 +5578,191 @@ labels in =_/coping.yml=.  This file had no shocks passage before.
   NOT classed as missing codes (undocumented, not documented-missing; the ruling names only ='99.0'=)
   and stay as recorded, a question to the user in the GH #1562 report.  =s15aq7_os= (W4 "other,
   specify" text, 14 rows) is not wired.
+
+* 2026-12-10 -- shocks: every experienced shock, W5 wired (GH #1917)
+
+Rulings 2026-12-10 (sweep addendum A2 (a) and A3): one membership rule in every wave.  A row is
+served when the occurrence screen is Yes, *or* when any follow-up asked only of experienced shocks is
+recorded (how many times, which years, rank, effects, coping, who was affected, "other" text),
+whatever the screen says.  =Experienced= is the screen as recorded (NA where unanswered); =Rank= is
+the severity rank where one is served.  The rule is =_/nigeria_shocks.py=, called by each wave's
+=mapping.py= =shocks= hook (W4's after it builds its set; W5's after it decodes =Year= and the
+effects).  The follow-ups the table does not serve are read as =_fu_*= columns, used for membership
+and dropped.  A blank string is not an answer: W3's year flags are ='X'= / =''= and every =*_os=
+column is non-null on every row.
+
+- *What was lost.*  The W1-W4 blocks read only the coping slots, so a Yes with no coping answer
+  reached the finalizer as an all-null row and =dropna(how='all')= deleted it.  Held files (keys
+  =(hhid, shock_cd)= complete and unique in all five):
+
+  | wave        | rows    | Yes    | No      | unanswered | Yes, no follow-up | not Yes, followed | base   | served | added  |
+  |-------------+---------+--------+---------+------------+-------------------+-------------------+--------+--------+--------|
+  | W1 2011Q1   | 2,428   | 2,428  | 0       | 0          | 6                 | 0                 | 2,202  | 2,428  | 226    |
+  | W2 2013Q1   | 105,358 | 2,992  | 99,863  | 2,503      | 4                 | 0                 | 2,882  | 2,992  | 110    |
+  | W3 2016Q1   | 100,804 | 2,321  | 89,319  | 9,164      | 0                 | 2 (No)            | 2,323  | 2,323  | 0      |
+  | W4 2019Q1   | 109,538 | 3,870  | 105,668 | 0          | 0                 | 0                 | 3,870  | 3,870  | 0      |
+  | W5 2024Q1   | 136,735 | 12,238 | 124,497 | 0          | 0                 | 0                 | --     | 12,238 | 12,238 |
+
+  W1's export holds only its 2,428 Yes rows.  The 336 added W1/W2 rows are Yes rows with no coping
+  answer; 10 of them have no follow-up at all.  W3's two rows
+  answered =2. NO= yet ranked, coped with and flagged were already served (they have coping); they now
+  say =Experienced= False.
+
+- *Measured cold* (base =6cd9162e2= and the branch, each in its own empty root): 11,277 rows -> 23,851.
+  Every base row is served, frame-equal on the five base columns; every added row has =Experienced=
+  True; the W1/W2 added rows carry no coping and =HowCopedSet= NA (=coping.py= keeps a row with no
+  positions and gives it no set).  A fresh-process warm read equals the cold build.  Cold one-quarter
+  requests for =2010Q3=, =2012Q3=, =2015Q3=, =2018Q3= and =2023Q3= return 0 rows without raising;
+  =2011Q1= and =2024Q1= alone equal their slices of the all-wave build.  The only Site B warning is the
+  2019Q1 =HowCoped0..2= one described above; the new columns are optional.
+
+- *=Rank=, W2-W4.*  =s15aq4= (value label S15Q4: =MOST SEVERE= / =MORE SEVERE= / =SEVERE=, code-prefixed
+  in W3/W4) is served as 1 / 2 / 3: W2 2,597 ranked (1,551 / 663 / 383), W3 2,248 (1,248 / 605 / 395),
+  W4 3,632 (2,346 / 917 / 369).  An unknown label raises (=NigeriaShocksError=).  Served as recorded,
+  as the canonical =Rank= note says of released rows that break the routing.  W4 is a clean top-three
+  rank: on all 2,346 ranked households no value repeats, no household ranks more than three, and each
+  has one rank 1.  W2 and W3 are not: of 1,839 / 1,453 ranked households, 91 / 131 repeat a value
+  (46 / 86 give two or more shocks rank 1), 12 / 25 rank more than three shocks (up to 6 / 7), and
+  338 / 320 rank shocks but none 1.  Read W2/W3 =Rank= as the recorded severity answer, not as a
+  within-household order.
+- *=Rank=, W1: withheld pending a ruling (2026-12-10); ruled 2026-12-11, see the Superseded note.*  The form asks one question ("Rank the 3 most significant
+  shocks ... (1) most severe; (2) second; (3) third", =GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf=
+  p70), but the export ships three columns =s15aq4a/b/c= (labelled "Shock1/2/3", values =most severe= /
+  =second most severe= / =third most severe=).  On the 2,428 rows: 1,946 carry one value in one
+  column, 29 repeat one value across columns, *227 carry different values in different columns*, 9 carry a code the
+  value labels do not define (7, 9, 4, 6), 217 none.  No document says how to read the three as one
+  rank, so =Rank= is NA in W1 and the three columns are membership evidence only.
+  /Superseded 2026-12-11 (GH #1917, ruling item 3, option (b))/: =Rank= is served where the three
+  columns hold exactly one distinct labelled value, NA elsewhere.
+  - *Served, measured cold* (base =9eccf3c16= vs head, each from a =git archive= in its own empty
+    root): 1,975 W1 rows go from =Rank= NA to a value (1,946 one column, 18 two agreeing, 11 three
+    agreeing): 1 on 1,188, 2 on 532, 3 on 255.  Nothing else moves: every row and every other cell of
+    the table is identical.  NA stays on 453: the 227 that disagree, the 9 with an unlabelled code and
+    the 217 with none.  =2010-11/_/mapping.py= =shocks= calls =nigeria_shocks.w1_rank=, which reads the
+    W1 wording through its own map (=W1_RANK=: =most severe= / =second most severe= / =third most
+    severe=), never through W2-W4's =RANK=.  An unknown label raises =NigeriaShocksError=; so does a
+    bare 1, 2 or 3 (the value labels define those codes, so a bare one means the labels were not
+    applied).  The unlabelled codes arrive as bare numbers (=7.0= x5, =9.0= x2, =4.0=, =6.0=) and make
+    the row NA.
+  - *The served value is a decode; the withholding is a registered derivation*
+    (=Nigeria::shocks::w1-rank-withheld=, =_/derivations.yml=; coordinator call 2026-12-11, superseding
+    this lane's first reading that withholding constructs nothing).  A served rank is the recorded label
+    of every non-empty cell of its row, unaltered, so it carries no key.  But without a key the 236 rows
+    whose recorded answer is withheld (227 disagree, 9 unlabelled) read exactly as the 217 the household
+    did not rank: both are =Rank= NA.  CLAUDE.md "Derived Values" fits a branch selection and a
+    withholding alike, and the registry has precedents (=Togo::food_acquired::s07bq03a-floored-count-withheld=,
+    =Mali::food_acquired::rice-ration-block-withheld=).  So the 236 carry the key in =Derivation=; the
+    1,975 served and the 217 unranked carry none.  The hook stamps it after the row selection (the table
+    has no collapse), and =Country('Nigeria').derivation_inputs('Nigeria::shocks::w1-rank-withheld')=
+    returns the 236 rows' =s15aq4a/b/c= at =(t, i, Shock)=.
+  - *What the three columns are not.*  The column is not the rank: =s15aq4a= ("Shock1") alone holds
+    =most severe= 1,297 times, =second most severe= 569 and =third most severe= 268, so the value, not
+    the position, is the answer.  Nor are they per-episode ranks: two- or three-column rows do not track
+    the occurrence count =s15aq2= (63 two-column and 33 three-column rows report one occurrence).  How
+    the export came to carry the one question in three columns is undocumented.
+- *Calendar-year flags: all four of W1-W4, not served (2026-12-10); served as =Years= since 2026-12-11.*  =s15aq3a..= is one column per calendar year:
+  W1 2007-2011 (the cells are counts 0-8, not 1/0: 28 rows exceed 1), W2 2009-2013 (1 / 0), W3 2014-2016
+  (='X'= / =''=), W4 2017-2019 (1 / 0).  (The sweep addendum named only W1 and W4.)  Served rows by the
+  number of years flagged:
+
+  | wave | 0   | 1     | 2     | 3   | 4  | 5   |
+  |------+-----+-------+-------+-----+----+-----|
+  | W1   | 78  | 1,467 | 461   | 166 | 68 | 188 |
+  | W2   | 242 | 2,182 | 402   | 110 | 20 | 36  |
+  | W3   | 1   | 1,543 | 503   | 276 |    |     |
+  | W4   |     | 2,755 | 1,036 | 79  |    |     |
+
+  19% (W2) to 36% (W1) of the rows flag several years, so there is no one =Year= to serve; picking
+  one would be an unregistered derivation.  Not served until a ruling (the Albania 2012 =Years= string
+  is the precedent).  No Nigeria wave records a month.
+  /Superseded 2026-12-11 (GH #1917, ruling item 2)/: served as =Years=; see "shocks: =Years= ..."
+  below.
+- *W5 (2023-24), post-harvest Section 12, wired* (=sect12_harvestw5=; PH form pp. 120-121).  Read once,
+  under =2024Q1= (a file-list =t:= pin, as W1-W4); the PP round has no shocks module.
+  - =s12q1= ("affected by [SHOCK] since January 2022") -> =Experienced=.
+  - =s12q3= ("When did the most recent [SHOCK] affect your household?", labels ='0. 2022'= /
+    ='1. 2023'= / ='2. 2024'=) -> =Year= (Int64; 718 / 6,209 / 5,311), the year of the MOST RECENT
+    occurrence, decoded from the label through =2023-24/_/mapping.py= =SHOCK_YEAR= (an unknown label
+    raises).
+  - =s12q4a= / =s12q4b= (did it decrease income / assets) -> =AffectedIncome= (9,391 True, 2,847 False)
+    and =AffectedAssets= (4,758 / 7,480), optional Nigeria columns, answered on every row.
+  - =s12q5_1..4= ("SELECT UP TO 4 IN ORDER OF IMPORTANCE") -> =HowCoped0..3=, ranked as in W1-W3
+    (filled on 12,238 / 6,601 / 3,242 / 1,118 rows).  No severity rank is asked (=Rank= NA).
+  - Not served: =s12q2= (how many times since January 2022: an occurrence count, which no ruling covers)
+    and =s12q6= (why the household did nothing; no canonical column).  On the held export =s12q6= is
+    non-null on exactly the form's filter, =(Q4a = Yes or Q4b = Yes) and Q5 = 22=: 1,124 rows.
+  - Every Yes row has a coping answer and both effects; no No row has any follow-up.
+  - *Coping codes.*  The attached value label (named =s15aq5=, as in W1-W4) has 28 labels, 1-27 and 96, every
+    one an action; every recorded code is labelled.  =22. DID NOTHING= (1,849, always in the first slot
+    and always alone) is a "did nothing" answer in =_/coping.yml=, scoped to =2024Q1=.
+    =21. WAS COVERED BY INSURANCE POLICY= and =96. OTHER (SPECIFY)= are real answers.  No filler,
+    terminator or missing code, so no filler entry.
+  - *Shock codes* are a new list of 29 (Floods, Irregular rains, ..., 96 Other), not W1-W4's; served as
+    labelled.
+  - *Mojibake served as read* (GH #805): coping code 27 is =USED MORE PUBLIC= + =Â= + a no-break space +
+    =TRANSPORTATION=, shock code 5 is =Very high temperatures (&gt;40Â°C)= (an HTML entity and a
+    double-encoded degree sign), and in the unserved =s12q6= the apostrophe of "DIDN'T" is three
+    Latin-1 characters.
+- *Membership evidence only, not served:* occurrence counts (all waves), the year flags (W1-W4; served
+  as =Years= since 2026-12-11, and still evidence), W1's three rank columns (read for =Rank= since
+  2026-12-11, served where they hold one labelled value; the columns themselves are not served, and stay
+  evidence), who was affected (W1-W3 =s15aq6a..c=), the "other, specify" texts, W5's =s12q6=.
+  - *Not evidence: the "specify other shock" write-in* (=shock_other= W2-W5, =s15aq1b= W1), which no
+    block reads, because it names the shock rather than following it up.  In W3, 6 rows of
+    =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
+    340001, 360002) and nothing else, so they are not served; counting the write-in would add them
+    with =Experienced= False.  *Decided 2026-12-11, not open* (ruling item 4, GH #1917; the
+    write-in reading is a coordinator call stated to the maintainer, open to override): a write-in
+    that NAMES the shock is not a follow-up, so the 6 rows stay unserved; a write-in that specifies a
+    follow-up answer (an "other, specify" coping answer, the =*_os= columns) is one, and is read as
+    evidence.  Read literally against every column of the five files, no follow-up goes unread: the
+    columns no block reads are geography (=zone= .. =ea=), =shock_desc=, this write-in, W2's
+    =tracked_obs= and W5's =s12q0= ("respondent for section 12", recorded on every row).
+  - *W2's =shock_other= is mostly a code, not a write-in.*  Of its 18,786 non-blank cells, 18,694 hold
+    a bare code and 92 a text: ='2'= on 18,366 rows answered =NO= and on 1 answered =YES=, ='1'= on 326
+    answered =YES=, ='.'= on 1 answered =NO=; the 92 texts are all on =YES= rows (measured 2026-12-11 on
+    =sect15a_harvestw2.dta=; the field is a string, its codes track the screen on all but one row).
+    So a "recorded" =shock_other= in W2 says nothing the screen does not, and could not serve as
+    evidence even under the opposite reading of the write-in.  (The "other, specify" texts above are
+    the coping ones, =*_os=.)
+- *Cache cost.*  Every Nigeria table and nothing else: =Country._table_cache_hash= 24 of 547 (24 of 24
+  Nigeria), =Wave._input_hash= 240 of 2,280 (every Nigeria wave-table), =build_transforms_fingerprint=
+  0 of 44, =framework_imports_fingerprint= 0 of 38 (base =6cd9162e2=).  A =.py= in a wave's or the
+  country's =_/= is in every table's input hash, wherever the rule lives.
+
+* 2026-12-11 -- shocks: =Years= from the W1-W4 calendar-year grid (GH #1917)
+
+Ruling 2026-12-11 (maintainer, item 2, option (a), "the Albania 2012 precedent"), with the
+coordinator's detail: serve the calendar-year flag grid as one string, the flagged years in ascending
+order, joined with a comma; nothing where no year is flagged.
+
+- *The precedent, matched exactly.*  =Albania/2012/_/shocks.py= builds =Years= as
+  =','.join(str(y) ...)= over =M6D_2008..M6D_2012=, =pd.NA= when no year is flagged, =.astype('string')=;
+  Albania's =data_scheme.yml= declares =Years: str= and the API serves dtype =string= (cold, 1,532 rows,
+  values like ='2008,2011'=).  Nigeria's =Years= is the same: no space after the comma, ascending,
+  =string= dtype, NA where none is flagged.  The canonical =Years= declaration (optional =str=) was added
+  to =lsms_library/data_info.yml= with this change; neither country declared it there before.
+- *Which cells flag a year.*  W2 and W4 record 1 / 0, W3 ='X'= / =''=, and *W1 records a COUNT per
+  year* (0-8; 28 rows exceed 1): a year is flagged when its cell is above 0, or ='X'=.  The W1 counts are
+  not served anywhere (a coordinator call within the ruling, not put to the maintainer as an option); a
+  user who needs them reads =s15aq3a..e= of =sect15a_harvestw1= directly.  Any other cell (another string,
+  a negative or fractional number) raises =NigeriaShocksError=; none occurs.
+- *Membership is unchanged.*  The grid stays membership evidence, so a recorded 0 that flags no year
+  still makes a row followed up.  The served rows are exactly the 23,851 of before.
+- *Measured cold* (base =9eccf3c16= and head, each from a =git archive= in its own empty root): every
+  row and every base column identical (values and dtypes); =Years= is the one new column.  Served rows
+  by the number of years =Years= lists (0 = NA), reproducing the grid census of the 2026-12-10 entry:
+
+  | wave        | NA     | 1     | 2     | 3   | 4  | 5   |
+  |-------------+--------+-------+-------+-----+----+-----|
+  | W1 2011Q1   | 78     | 1,467 | 461   | 166 | 68 | 188 |
+  | W2 2013Q1   | 242    | 2,182 | 402   | 110 | 20 | 36  |
+  | W3 2016Q1   | 1      | 1,543 | 503   | 276 |    |     |
+  | W4 2019Q1   | 0      | 2,755 | 1,036 | 79  |    |     |
+  | W5 2024Q1   | 12,238 |       |       |     |    |     |
+
+  W5 asks one year, the most recent occurrence (=Year=), not a grid, so its =Years= is NA.  Do not read
+  W1-W3's =Years= against W4's: the recall windows differ (five years W1-W3, "since 2017" W4).
 
 * 2026-11-13 -- PH community prices aligned with PP: W3 Kg / l, blank units (GH #587)
 
@@ -5263,13 +5872,146 @@ matches from the earlier held comparison are native candidates, not a
 promise of new API or yield rows. The 93 unlabelled-basis matches (code 0,
 not established as litres), 68 missing pairs and six off-route kg matches
 from that comparison do not enter this assignment. W1's released lookup
-has no counterpart basis discriminator and is not adopted here.
+has no counterpart basis discriminator and is not adopted here.  [2026-12-12:
+adopted for W1 by ruling R32 (b), with the missing discriminator replaced by
+the card: only the sized MASS codes 11-83 are eligible, never the litre jerry
+cans 91-95 the lookup also rates; see "W1 release-table harvest kilogram
+estimate" below.]
 
 The new rule adds no lines and writes neither =KgFactor= nor sale fields
 or denominators. Native standard kg/g and litre/centilitre rows keep the
 old rungs. The W2 planting attachment stays keyed by native household,
 plot and crop, and does not set the harvest factor. W3's distinct release
 lookup, other rounds and the choice between PP and PH areas are unchanged.
+
+** 2026-12-11 -- W1 harvest containers: what the W2 rule would serve there (GH #1518, a count only)
+
+Nothing is served differently: this records a measurement taken for a pending
+ruling (R32, "option (b)": mirror the W2 rule above on W1's own lookup).  Cold,
+base =b652e5f5c=, pool runs =ng-r32-count-1=, =ng-r32-supp-1=, =ng-r32-w2kg-1=.
+[2026-12-12: superseded.  The ruling came ("We want (b)", @ligon) and the rule
+is built; "Nothing is served differently" and "pending ruling" no longer hold.
+The eligibility rules below are the built rule's spec, and the count
+reproduces exactly (3,148 lines, 5,283,511 kg); see "W1 release-table harvest
+kilogram estimate" below.]
+
+/Idiosyncrasies of W1 =secta3_harvestw1= =sa3q6b= and its lookup./
+- The card is 1 kg, 2 g, 3 litre, then 33 sized codes (11-14 sack, 21-24
+  basket, 31-34 basin, 41-43 bunch, 51-53 yam tuber, 61-63 bundle, 71-74
+  wheelbarrow, 81-83 pick-up, 91-95 jerry can / keg, "lt.").  There is no
+  millilitre code, unlike the food card.  Raw codes 0 (1 row) and 5 (11 rows)
+  carry no label.  The bundle labels are cut at 60 characters, so their
+  weights (15 / 25 / 40 kg) are legible only in the lookup.
+- =w1agnsconversion.csv= has 2,111 rows, 113 crop codes and the 33 sized
+  codes, with no repeated key and no non-positive rate.  On every row whose card
+  label states a weight, the rate IS that weight (1,775 of 1,775).  The lookup
+  repeats the card per crop and carries no crop-specific weight.  Not every crop
+  has every code, but no eligible line misses.
+- On a container line, =sa3q6a= is a COUNT.  Of the 3,148 eligible lines, 10
+  have Q6 < 1, 286 have Q6 = 1, 2,814 are integers > 1 and 38 are fractions > 1
+  (median 10, p90 100, p99 1,600).  So the #1035 food rule (the card is right
+  only below one container) would admit 10 lines here.
+
+/The count./  Of 13,018 raw lines, 3,148 are eligible (Q3 Yes, Q6 finite and
+positive, a labelled mass code, a unique positive rate, a retained line):
+5,283,511 kg.  The rest are a standard unit (kg / g / l, 6,637), Q3 not Yes
+(2,936), Q6 not positive (162), a blank unit (50), a volume label (41, of
+which 38 are palm oil in jerry cans), a line not retained (33), or an
+unlabelled code (11).  The "3,194 with a positive quantity" of the #1035
+residual above are these 3,148, the 41 volume lines and 5 lines with Q3 = 2.
+By crop: yam 627 lines / 1.39M kg, guinea corn 384 / 1.02M, rice 101 / 0.94M,
+maize 440 / 0.46M, millet 221 / 0.41M, cassava 220 / 0.31M.  All 3,148 lines
+join one served =crop_production= row, each served =none= today, with
+=Quantity= equal to Q6.  Filling =Quantity_kg= on them would take 2011Q1
+=harvest_kg= from 5,035,160 to 10,318,671 kg, and lines with a kilogram from
+6,696 to 9,844 of 9,952.  Those three are raw-line counts and are not
+reconciled with the served frame, whose 2011Q1 gives 6,710 =metric= rows and
+6,595 =harvest_kg= rows (review NG4).  No other wave and no other line would
+move.  (The
+#1035 residual's "4.89M kg" for 2011Q1 is now 5.04M, and its "3,092 served
+rows ... =none=" on those labels are now 3,196 (3,155 on mass labels, 41 on
+=Jerry Can=); the 3,148 eligible lines are among them, all =none=.)
+
+/Is the card weight right for a count of containers?/  The valuation test
+is =sa3q18= / (Q6 x rate) over the crop's median =sa3q18= / Q6 on its own kg
+lines (crops with 10 or more).  It is a cross-check, not an answer key: bulk
+harvests may be valued lower per kg.
+
+| | W1 eligible | W2 served (the precedent) |
+|-+-+-|
+| lines judged | 2,922 | 4,820 |
+| median ratio | 0.875 | 0.78 |
+| within 2x | 59% | 56% |
+| kg at the rate / valuation-implied kg | 5.03M / 2.15M (0.43) | 8.69M / 3.46M (0.40) |
+
+Main-buyer sales recorded in the same container code, priced per kg at the
+card weight, sit at a median of 0.99 of the crop's price on its kilogram sales
+(1,109 lines).  The food side's median, under the same kind of test, is 0.032
+(#1035 above).  So the crop side does not show the food side's 31x error that
+the #1035 residual warns of.  Its disagreement is a
+unit-level spread: kg-weighted, small baskets 1.06 and 100 kg sacks 0.53, but
+50 kg sacks 0.19, yam tubers 0.09-0.48, and the largest wheelbarrows and
+baskets 0.04.  Three lines hold 820,000 kg (15.5% of the total): 6,000 and
+5,000 50-kg sacks of rice, and 2,700 100-kg sacks of guinea corn, each valued
+at under 0.40 Naira a kilogram.  Whether Site Q would name them once filled
+was not measured.  [2026-12-12, measured once built: it does not; see "W1
+release-table harvest kilogram estimate" below.]  W2's served set has the same shape: one line of 700 medium pick-ups
+of yam is 1.4M kg (15%).
+
+** 2026-12-12 -- W1 release-table harvest kilogram estimate (GH #1518, R32 built)
+
+Ruling R32 (b), @ligon 2026-12-12, "We want (b)": the W2 rule above, on W1's
+own =w1agnsconversion.csv=, disclosed and not tuned.  On each eligible 2011Q1
+line =Quantity_kg= = Q6 (=sa3q6a=) x the lookup's rate at the exact native
+(=agcropid= = =sa3q2=, =nscode= = =sa3q6b=) key, =Derivation= =
+=Nigeria::crop_production::w1-release-kg=, read by =harvest_kg= on its
+=survey_kg= rung.  The eligibility is the count entry's, unchanged: Q3 Yes, Q6
+finite and positive, a labelled sized code stated in kilograms (11-83), a
+unique positive rate, a retained line.  It reproduces exactly: 3,148 lines,
+5,283,511 kg.  No other line, no other wave and no other column moves.
+
+/The idiosyncrasy the rule rests on./  W1's lookup has no basis column (W2's
+has =kg=, and only =kg = 1= is read there), and it rates the jerry cans 91-95
+(10 / 20 / 25 / 50 / 200) exactly as it rates a sack, although their card
+labels state LITRES.  So nothing in the lookup keeps a litre out: the
+exclusion is the eligible code set in =nigeria.py=
+(=_W1_A3_SIZED - _W1_A3_VOLUME=), and a test fails if it is dropped.  Those
+codes are the food side's =W1_PH_CARD_KG= (11-83) and =W1_PH_CARD_LITRES=
+(91-95) in =2010-11/_/mapping.py= -- one card, two modules, pinned equal by a
+test.  The 41 jerry-can lines (38 palm oil) keep no estimate; code 3 (litres)
+keeps its metric rung.
+
+/What is disclosed and not corrected/ (all in the registry entry's
+assumptions): Q6 on a container line is a COUNT (3,138 of 3,148 lines are one
+or more), so the food side's #1035 rule (the card weight only below one
+container) is NOT applied here, and =Nigeria::food_acquired::w1-card-weight=
+is unchanged; the valuation cross-check (median 0.875, 59% within 2x,
+kg-weighted 0.43, the 50 kg sack 0.19: large containers may be overstated);
+three lines carrying 15.5% of the kilograms; 97 lines (172,572 kg) whose Q6
+equals their card weight, served as recorded.
+
+/Code./  One rule, one spec per wave (=_CROP_RELEASE= in =nigeria.py=); W2's
+names, columns, rows and =derivation_inputs= are unchanged.  W1's inputs carry
+=source_ref=, because its =production_obs= names the 6 blank-=cropid= lines by
+row (GH #1433); none of the 6 is eligible.
+
+/Measured/ (cold, fresh roots, base =7b7d5c1d8= against the build commit, pool
+runs =r32-build-base-1= / =r32-build-head-1=).  =crop_production=, all waves:
+66,090 rows both sides, the same index; exactly 3,148 cells of =Quantity_kg=
+and 3,148 of =Derivation= change, all 2011Q1, all on the keyed rows (NaN / NA
+at base); every other cell is frame-equal, and W2's =derivation_inputs= are
+identical.  Warm equals cold on both sides, and =waves=['2011Q1']= alone
+equals the all-waves slice.  =harvest_kg= 2011Q1: 5,035,160 -> 10,318,671 kg,
+6,595 -> 9,638 rows (=metric= 6,710, =survey_kg= 3,148, =none= 3,127, was
+6,275); every other wave identical.  Site Q adds one report, the LOWER tail
+on 2011Q1 =Quantity_kg=: a yam line of 0.03 of a 15 kg basket (0.45 kg, 1/233
+of its cell's p10 of 105 kg).  Its upper rule names none of the 3,148: the
+three lines carrying 15.5% of the kilograms sit at 18.5x, 66x and 15x the
+p90 of their (t, u, j) cell (local rice in sacks 16,250 kg, guinea corn in
+sacks 4,080 kg), under its 100x.  Every other quantity report is identical.
+Cache: Nigeria only -- 24 of 547 L2-country hashes, 240 of 2,280 L2-wave, 0 of
+44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=;
+the note added to the canonical =data_info.yml= moved no other country.
 
 * 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
 
@@ -5287,3 +6029,149 @@ Among those W1 lines, seven answer No and two are blank at Q14.
 In both rounds together, 11 lines with positive main and other pairs and both units use different original unit codes.
 One of those pairs has the same harmonized label despite different native units.
 Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
+
+* 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
+
+Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
+post-planting plot area moved onto the harvest round by =area_t=
+(=transformations.pp_ph_area_t=), as W4 and W5 must, so one area route serves
+all five waves.  The W1-W3 post-harvest rounds' own plot areas (GH #587, merged
+in #1690) stay served on =plot_features= as an alternative, not the default.
+Never sum the two: =yield_kg= refuses an =area_t= target round that
+=plot_features= already serves (=transformations._area_on_harvest_rounds=), so
+pass the post-planting rows only, as the =pp_ph_area_t= docstring example does
+(run as printed by =tests/test_gh1460_yield_area_t.py::TestTheDocumentedExample=).
+No served table or hash changes; the historical 17,751-yield figure is not
+rechecked here.
+
+* 2026-12-02 -- W4 post-harvest plot areas: the fresh GPS measurements only (GH #1899)
+
+Ruling (@ligon, 2026-12-01, split from GH #587): under =2019Q1=, W4
+=plot_features= serves only the own post-harvest plot areas measured at that
+visit, never the previous-visit preloads.  W5 (=2024Q1=) stays parked (GH #1900).
+
+/Source and unit./  =2018-19/Data/secta1_harvestw4.dta= (sidecar md5
+=403cdaf7873753d9ddcda41629c85778=, 6,197,653 bytes) is admitted by path, md5
+and size before the read (=nigeria_ph_plot_features._SOURCES=).  Its fields:
+=sa1q9= "WAS [PLOT] MEASURED BY GPS?" (=1. YES= / =2. NO=), =sa1q10= why not,
+=sa1q11= "WHAT IS THE AREA OF [PLOT]?".  =sa1q11= is in square metres on the
+authority of the W4 PH interviewer manual, Section 11M Q9-Q11, pp. 97-98 ("DOUBLE
+CHECK that the GPS units is displaying the area in m2 ... RECORD the number as
+displayed").  The W4 BID p. 47 (the separate PH follow-up questions in A1) and the
+World Bank release dictionary (catalog 3557, F94) establish the routing, not the
+unit: the dictionary's =sa1q11= label names none (only =prefilled_gps_area= says
+"SQUARE METERS"); see the GH #587 checkpoint of 2026-11-25.  Two remeasured plots
+report =sa1q11= equal to their preload and post-planting GPS to 0.1 m2 ((110089, 1)
+1005.4; (200168, 3) 1994.1), probably transcribed rather than read; they are served
+as recorded and counted in the ruled 1,066 (review 2026-12-02).  The numeric range was
+not used to infer the unit.  This supersedes the 2026-11-10 entry's "no
+unit/routing/version bridge" for =sa1q11=; the cover/ToC version tension
+recorded there stands.
+
+/What is served./  A plot is kept where =sa1q9= is 1 and =sa1q11= is positive.
+=Area= = =sa1q11= / 10,000 (=SQM_PER_HECTARE=); the existing 1,000 ha cap
+blanks none (largest 6.2219 ha).  =AreaUnit= is =square metres=, the reading's
+unit.  W4's A1 has no estimate, unit card or acquisition question, so
+=PHReportedAreaUnit=, =PHReportedAcquisition=, =Tenure= and the post-planting
+attributes are NA (a new =NullReadWarning= names =Tenure= at =2019Q1=).  The
+raw operands are =NativePH_W4_= =hhid=, =plotid=, =sa1q1aa= (listed as
+cultivated at PP), =sa1q1a= (GPS-measured at the previous visit), =sa1q1d=
+(flagged for remeasurement), =sa1q3=, =sa1q4=, =sa1q9= and =sa1q11=.
+=prefilled_gps_area= is not carried, as a row, an =Area= or an operand.
+
+| own PH A1 household-plot keys                                 |   rows | served |
+|---------------------------------------------------------------+--------+--------|
+| measured now, positive area, no prior area (=sa1q1a= 2)       |    493 | yes    |
+| measured now, positive area, prior area, flagged (=sa1q1d= 1) |    573 | yes    |
+| measurement attempted and failed (reason in =sa1q10=)         |  1,001 | no     |
+| not attempted                                                 |  8,894 | no     |
+| total                                                         | 10,961 |        |
+
+Of the 9,895 rows not served, 6,254 carry only a positive previous-visit area
+(6,140 not attempted, 114 failed remeasurements) and 3,641 carry neither
+(2,754 not attempted, 887 failed).  The GH #1899 body's "2,640" subtracts the
+114 twice.  All 2,067 attempted rows are listed as cultivated at PP and still
+held (=sa1q4= 1).  Two of the 573 remeasured plots report the same number as
+their preload; their =Area= is still =sa1q11=.
+
+/Why W4 differs from W1-W3./  W1-W3 serve every post-harvest plot record, with
+or without an area (=ph_plot_features_for_wave=, "no current-access/new-plot
+filter").  W4's A1 instead preloads the previous visit's GPS area for 6,827
+plots and measures afresh only plots with no previous measurement or flagged
+for remeasurement; serving the preloads would serve post-planting area under
+the post-harvest =t=.  The narrower W4 rule is deliberate.
+
+/Caveat./  The published summary and the manual disagree about whether
+genuinely new plots could be added at post harvest, and the A1 file alone does
+not authenticate prior roster membership: a plot with no prior area is not
+thereby a new plot.
+
+/Yields./  The GH #1701 default is unchanged: the post-planting area moved
+onto the harvest round by =area_t= serves all five waves.  W4's own
+post-harvest area joins W1-W3's as an alternative (=pp_ph_area_t= docstring);
+a whole frame passed with =area_t= is refused, now naming =2019Q1= too.
+
+/Measured/ (private roots, reader credentials, base =4412dbc44= against
+=cf78ce291=, cold then warm): =Country('Nigeria').plot_features()= serves
+1,066 rows at =2019Q1=, keys equal to the fresh A1 keys, every =Area= exactly
+=sa1q11= / 10,000, no =v= missing.  Every other round (2018Q3 11,072 rows and
+W1-W3 included) is frame-equal to base on the base columns; the nine new
+columns are NA there.  =crop_production=, the default moved yields (24,387
+rows; 6,672 at =2019Q1=) and the W1-W3 direct yields are frame-equal to base;
+the W1-W4 direct route adds 923 yields at =2019Q1=.
+=Feature('plot_features')(['Nigeria'])= assembles 57,469 rows.  Warm equals
+cold throughout.
+
+/Cache./  Editing =_/nigeria_ph_plot_features.py= and =_/data_scheme.yml=
+moves every Nigeria hash: 24 of 24 =_table_cache_hash= and 116 of 116
+=Wave._input_hash=, 0 of 24 =build_transforms_fingerprint=; Uganda, Ethiopia
+and GhanaLSS move 0 (the =transformations.py= edit is docstring only).  So
+Nigeria re-warms cold, every table.
+
+* 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
+
+=Country('Nigeria').food_expenditures(basis='total')= (and the =Feature=
+twin) now emits =FoodExpenditureCoverageWarning= and adds
+=attrs['food_expenditure_coverage']['Nigeria'][t]= for the eight rounds that
+serve =food_acquired= (2010Q3 ... 2019Q1).  Values, rows and defaults are
+unchanged; the registry entry is in =lsms_library/_food_expenditure_coverage.py=.
+2023Q3 and 2024Q1 serve no =food_acquired= rows (no W5 script, above) and are
+not in the registry.
+
+*The idiosyncrasies this rests on*, both recorded above ("food_acquired
+acquisition sources (GH #591)"): the questionnaire was renumbered after W1,
+so own production and gifts are q5a/q6a in W1 and q6a/q7a in W2-W4; and the
+only money field is q4 (W1-W3) or, in W4, q10 -- the most recent purchase in
+30 days.  Both are purchase-side, so =s='produced'= and =s='inkind'= are
+served with a quantity and no =Expenditure=, and =basis='total'= sums
+purchases only.  In W4 that sum is also a 30-day purchase event (GH #881),
+which this disclosure does not change.  The registry is keyed by the served
+round =t=, not the wave folder: each round names its own file (PP section 7B,
+PH section 10B).
+
+Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
+these rows has a positive quantity, a physical unit and no =Expenditure=):
+
+| t      | produced | inkind |
+|--------+----------+--------|
+| 2010Q3 |    8,217 |  1,223 |
+| 2011Q1 |    8,123 |  1,532 |
+| 2012Q3 |    9,339 |  3,209 |
+| 2013Q1 |    9,816 |  3,807 |
+| 2015Q3 |   10,566 |  4,587 |
+| 2016Q1 |    8,968 |  4,321 |
+| 2018Q3 |   11,912 |  6,577 |
+| 2019Q1 |   12,703 |  7,206 |
+
+*Evidence tier* (the record's =value_question=): W3 and W4, both rounds,
+=not_asked= -- the questionnaire's food-module header row has one NAIRA
+column (W3: =QUANTITY UNIT | QUANTITY UNIT | NAIRA | QUANTITY UNIT |
+QUANTITY UNIT | QUANTITY UNIT=; W4: the Q10 spend on the most recent
+purchase), and W4 Q6/Q7 read "Of the [QUANTITY] [UNIT] [ITEM] consumed in
+the last 7 days, how much came from own-production? / gifts and other
+sources?".  W1 and W2 are =no_released_value_field=: no food-module text
+could be extracted from the held W1 questionnaires, and W2's PDF text layer
+is font-encoded.  Their CSVs carry no value column for either role -- W1's
+=s7bq5c= / =s7bq6c= are free-text sub-unit names (=CUP=, =BOTTLE=, =TIN=,
+...), measured 2026-12-11, not amounts -- and the Stata labels are the GH
+#591 table above.

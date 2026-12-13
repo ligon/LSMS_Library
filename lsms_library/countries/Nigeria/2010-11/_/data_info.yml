@@ -11,18 +11,55 @@ Wave: 2010-11
 # state/lga/ea `v`, GH #323, and the `moved-{hhid}` singleton are unchanged).
 
 assets:
-    # GH #1562: read ONCE, under the post-planting quarter its file belongs to.
+    # GH #1562: read ONCE, under the post-planting quarter its files belong to.
     # This folder is read once per round, so an unpinned block was served under
     # both quarters (the shocks defect; individual_education pins the same way).
-    file:
-        - Post Planting Wave 1/Household/sect5_plantingw1.dta:
-            t: '2010Q3'
-    idxvars:
-        t: hhid
-        i: hhid
-        j: item_cd
-    myvars:
-        Quantity: s5q1
+    # Both sub-frames carry the pin, as in 2012-13, so the merge on t lines up.
+    #
+    # GH #1730 (ruling @ligon 2026-12-01): W2's shape.  df_qty is the household
+    # x asset grid (Quantity, unchanged); df_detail is the PER-UNIT roster, one
+    # row per unit numbered by item_number, with its age (s5q3) and resale
+    # amount (s5q4).  `merge_how: left`: the grid decides which keys exist, so
+    # the 180 detail-only keys are not added (W2's grid lists every item, so
+    # its outer merge never had to decide).  The per-unit rows reach the
+    # canonical (t, i, j) collapse, which sums Value and keeps one unit's Age,
+    # as it does for W2.  mapping.py:assets restricts Value to the keys whose
+    # unit count equals the grid count and whose every unit is priced, orders
+    # each key's units by item_number, and drops `_item_number`, which is read
+    # only for that.
+    dfs:
+        - df_qty
+        - df_detail
+    df_qty:
+        file:
+            - Post Planting Wave 1/Household/sect5_plantingw1.dta:
+                t: '2010Q3'
+        idxvars:
+            t: hhid
+            i: hhid
+            j: item_cd
+        myvars:
+            Quantity: s5q1
+    df_detail:
+        file:
+            - Post Planting Wave 1/Household/sect5b_plantingw1.dta:
+                t: '2010Q3'
+        idxvars:
+            t: hhid
+            i: hhid
+            j: item_cd
+        myvars:
+            Age: s5q3
+            Value: s5q4
+            _item_number: item_number
+    merge_on:
+        - i
+        - j
+    merge_how: left
+    final_index:
+        - t
+        - i
+        - j
 
 shocks:
     # GH #1562 (ruling 2026-11-13).  Read ONCE, under the post-harvest quarter
@@ -42,19 +79,53 @@ shocks:
         HowCoped1: s15aq5b
         HowCoped2: s15aq5c
         HowCoped3: s15aq5d
+        # GH #1917 (ruling 2026-12-10): one row per experienced shock.  The
+        # mapping.py `shocks` hook (rule in ../../_/nigeria_shocks.py) keeps a
+        # row whose screen is Yes or that carries any follow-up, serves the
+        # screen as Experienced, and drops the _fu_* membership-only columns.
+        # This export holds only the 2,428 Yes rows; 226 of them have no coping
+        # answer and were dropped before.  Rank: the one printed rank question
+        # ("Rank the 3 most significant shocks", form p70) ships as three
+        # columns s15aq4a/b/c.  The hook serves Rank where they hold exactly one
+        # distinct labelled value (1,975 rows) and NA where they disagree (227),
+        # hold an unlabelled code (9) or are empty (217) (ruling 2026-12-11,
+        # item 3); the 236 withheld (227 + 9) carry
+        # Nigeria::shocks::w1-rank-withheld in Derivation (coordinator call
+        # 2026-12-11).  The three columns themselves, read as _fu_rank_1..3, are
+        # not served (see
+        # CONTENTS.org, GH #1917), so they are membership evidence only.  The
+        # year columns s15aq3a..e (2007..2011) are a multi-valued grid, not one
+        # date, so no Year: the rule serves them as Years, the flagged years
+        # ascending and comma-joined (ruling 2026-12-11, item 2; Albania 2012's
+        # Years).  Here each cell is a COUNT for that year (0-8): a count above
+        # 0 flags the year, and the counts are not served (coordinator call).
+        Experienced: s15aq1
+        _fu_count: s15aq2
+        _fu_year_2007: s15aq3a
+        _fu_year_2008: s15aq3b
+        _fu_year_2009: s15aq3c
+        _fu_year_2010: s15aq3d
+        _fu_year_2011: s15aq3e
+        _fu_rank_1: s15aq4a
+        _fu_rank_2: s15aq4b
+        _fu_rank_3: s15aq4c
+        _fu_affected_1: s15aq6a
+        _fu_affected_2: s15aq6b
+        _fu_affected_3: s15aq6c
 
 individual_education:
     # GH #171: highest education level completed per household member.
-    # Post-harvest section 2 (sect2a_harvestw1) records s2aq9 ("highest
-    # level completed") only for members who had LEFT school -> low
-    # coverage (~640 rows) in W1.  Raw labels mapped onto the canonical
-    # ordinal vocabulary via the row-additive harmonize_education table
-    # (global base + Nigeria delta in _/categorical_mapping.org).
+    # Post-harvest section 2A (sect2a_harvestw1) records highest level
+    # completed in s2aq9, not highest qualification attained (s2aq10).
+    # Of 643 attainment answers, 274 are on rows labelled YES to presently
+    # in school, and 158 are on rows labelled NO to new household membership.
+    # These are export counts, not printed skip rules (GH #1281).
+    # harmonize_education maps the labels (global base + Nigeria delta).
     # GH #1713 (ruling @ligon 2026-11-13, "Wire W1/W2 PP + verdicts"): the
     # POST-PLANTING round fields its own full Section 2 (sect2_plantingw1,
     # 23,321 members; s2q7 "highest educational level completed" on 17,116),
-    # served under its own t = 2010Q3.  Distinct series, never pooled with
-    # the PH new-member block.
+    # served under its own t = 2010Q3. It is never pooled with the PH series.
+    # This YAML binding takes precedence over the legacy PH-only script.
     file:
         - Post Harvest Wave 1/Household/sect2a_harvestw1.dta:
             t: '2011Q1'

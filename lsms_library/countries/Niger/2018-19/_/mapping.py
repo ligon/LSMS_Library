@@ -706,14 +706,32 @@ COPING_LABELS = {
 }
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/niger_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule: every
+    shock the household reported is a row, with Experienced and Rank (s14q03).
+    The grid is marked first: a grid answered with nothing chosen has no
+    coping set, yet it is a follow-up (ruling 2026-12-11, item 4).
     """
-    return _coping_set_from_grid(df, COPING_LABELS, country="Niger")
+    return _experienced_shocks(_coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Niger"))
 
 
 def v(value):
@@ -809,8 +827,11 @@ def household_roster(df):
 
     def _age_from_row(x):
         age_raw = x['Age'][0]
-        # 9999 is not a valid age (> 130); treat as missing
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        # Treat 9999 and an overflowing numeric stated age as missing.
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(
             age=age_val,
             d=x['Age'][1],

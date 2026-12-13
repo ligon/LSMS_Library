@@ -646,7 +646,8 @@ def _finish_crop_production(df, t):
     that passes no ``condition`` gets :data:`CONDITION_NA`; one that passes no
     ``production_obs`` gets :data:`CROP_OBS_NA`; one that passes no
     ``condition_native``, ``Condition_sold``, ``condition_sold_native``,
-    ``Quantity_kg`` or ``Quantity_sold_kg`` carries NA there."""
+    ``Quantity_kg``, ``Quantity_sold_kg`` or ``cycle_area_native`` carries NA
+    there."""
     for col in ['Quantity', 'Quantity_sold', 'Value_sold']:
         df[col] = pd.to_numeric(df.get(col), errors='coerce').astype('Float64')
     # Quantity_kg (GH #1436): the survey's total for the line, where its harvest
@@ -672,15 +673,28 @@ def _finish_crop_production(df, t):
     no_sold_answer = (df['Quantity_sold_kg'].eq(0).fillna(False).astype(bool)
                       & df['Quantity_sold'].gt(0).fillna(False).astype(bool))
     df['Quantity_sold_kg'] = df['Quantity_sold_kg'].mask(no_sold_answer)
-    # harvest_month: only 2014-15 records it; NaN elsewhere (still carried
-    # because >=1 wave has it).  planting_month / perennial are omitted from
-    # the schema entirely — no Niger wave records them.
-    if 'harvest_month' not in df.columns:
-        df['harvest_month'] = pd.NA
-    df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Float64')
+    # harvest_start_month: only 2014-15 records it (AS02EQ06A, the month the
+    # harvest STARTED); NaN elsewhere.  harvest_month is NaN in every wave: that
+    # start month was served there until GH #1045 ruling R6 (@ligon 2026-12-11),
+    # and no wave's harvest END month (2014-15 AS02EQ06B) is read.  Both are
+    # Float64 here; the canonical text carrier applies at the API (GH #1535).
+    # planting_month / perennial are omitted from the schema entirely — no Niger
+    # harvest module records them.
+    for col in ('harvest_start_month', 'harvest_month'):
+        if col not in df.columns:
+            df[col] = pd.NA
+        df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
     if 'intercropped' not in df.columns:
         df['intercropped'] = pd.NA
     df['intercropped'] = df['intercropped'].astype('boolean')
+    # cycle_area_native (GH #1529, ruling @ligon 2026-12-11, R37 (a)): section 3E's
+    # as03eq08 on the 2011-12 Farm-level rows, AS RECORDED -- no code cleared (its
+    # literal 999 and 0 stay), never multiplied by the cycle count.  NA on every other
+    # row.  Only a numeric cast here; nothing is masked.
+    if 'cycle_area_native' not in df.columns:
+        df['cycle_area_native'] = pd.NA
+    df['cycle_area_native'] = pd.to_numeric(df['cycle_area_native'],
+                                            errors='coerce').astype('Float64')
     df['t'] = t
     df['crop'] = df['crop'].astype('string')
     df['u'] = df['u'].astype('string')
@@ -726,7 +740,8 @@ def _finish_crop_production(df, t):
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs',
             'Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold',
             'Unit_sold', 'Condition_sold',
-            'harvest_month', 'intercropped', 'condition_native', 'condition_sold_native']
+            'harvest_start_month', 'harvest_month', 'intercropped', 'condition_native',
+            'condition_sold_native', 'cycle_area_native']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs'])
     return df
@@ -751,10 +766,18 @@ def is_crop_sale(frame):
             | pd.to_numeric(frame['Value_sold'], errors='coerce').astype('float64').gt(0))
 
 
+def _ecvma2_harvest_start_month(values):
+    """AS02EQ06A, the month the harvest began, is a civil month code; 0 means no
+    harvest or not yet begun.  Served as ``harvest_start_month`` (GH #1045, R6)."""
+    month = pd.to_numeric(values, errors='coerce')
+    return month.where(month.isin(range(1, 13)))
+
+
 def served_harvest_lines(df):
     """True on a harvest line a crop-level sale can sit on: one that will be SERVED.
 
-    A line with no quantity, month, stand or native state is all-NA on its columns, so
+    A line with no quantity, month (harvest start or end), stand or native state is
+    all-NA on its columns, so
     ``_finalize_result``'s ``dropna(how='all')`` removes it at the API unless a sale
     keeps it.  So it does not count as a line of its crop, and does not take the sale,
     where the crop has a line that does serve.  A crop with no such line keeps all of
@@ -762,7 +785,8 @@ def served_harvest_lines(df):
     mean a Farm-level row.  (GH #1457: 19 sales in 2014-15; none in 2021-22, whose
     lines carry ``intercropped``.)
     """
-    columns = [c for c in ('Quantity', 'harvest_month', 'intercropped', 'condition_native')
+    columns = [c for c in ('Quantity', 'harvest_start_month', 'harvest_month', 'intercropped',
+                           'condition_native')
                if c in df.columns]
     content = df[columns].notna().any(axis=1)
     keys = ['i', 'crop']
@@ -837,8 +861,8 @@ def inputs_hh_crop_sale_single_row(wave):
     # The same count as the wave script's: the served lines.
     lines = lines.assign(
         Quantity=_na_exact(lines[spec['harvest_qty']], spec.get('qty_codes', ())),
-        harvest_month=(pd.to_numeric(lines[spec['harvest_month']], errors='coerce').where(
-            lambda m: m.between(1, 12)) if spec.get('harvest_month') else pd.NA),
+        harvest_start_month=(_ecvma2_harvest_start_month(lines[spec['harvest_start_month']])
+                             if spec.get('harvest_start_month') else pd.NA),
         intercropped=(pd.to_numeric(lines[spec['harvest_stand']], errors='coerce').where(
             lambda v: v.isin([1, 2])) if spec.get('harvest_stand') else pd.NA))
     lines = lines[served_harvest_lines(lines)]
@@ -861,7 +885,7 @@ _HH_SALE_SOURCE = {
     '2014-15': dict(harvest='NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta',
                     sale='NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta',
                     harvest_crop='CULTURE', sale_crop='AS02EQ110B',
-                    harvest_qty='AS02EQ07A', harvest_month='AS02EQ06A',
+                    harvest_qty='AS02EQ07A', harvest_start_month='AS02EQ06A',
                     hh=['GRAPPE', 'MENAGE', 'EXTENSION'],
                     qty='AS02EQ12A', value='AS02EQ13', qty_codes=(9999,), value_codes=(9999999,),
                     raw=['AS02EQ110B', 'AS02EQ12A', 'AS02EQ12B', 'AS02EQ12C', 'AS02EQ13']),
@@ -1257,10 +1281,13 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
             + numeric.astype('Int64').astype('string'))
 
 
+_PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
+
+
 def _finish_plot_inputs(df, t):
     """Common tail for the wave-level plot_inputs scripts: coerce numeric
     columns, guarantee the full schema column set, build the
-    (t, i, input, crop, u, input_obs) index. Mirrors _finish_crop_production.
+    (t, i, plot_id, input, crop, u, input_obs) index.
 
     Drops rows with no input identity (input NA) — a roster placeholder
     line, not a reported input.  The `crop` index level is filled with the
@@ -1275,7 +1302,13 @@ def _finish_plot_inputs(df, t):
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
+    if 'Applied' not in df.columns:
+        df['Applied'] = pd.NA
+    df['Applied'] = df['Applied'].astype('boolean')
     df['t'] = t
+    if 'plot_id' not in df.columns:
+        # Match the existing parcel key dtype without altering supplied IDs.
+        df['plot_id'] = pd.Series(FARM_LEVEL, index=df.index, dtype='string')
     df['input'] = df['input'].astype('string')
     if 'crop' not in df.columns:
         df['crop'] = pd.NA
@@ -1292,11 +1325,136 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = ['t', 'i', 'input', 'crop', 'u', 'input_obs',
-            'Quantity', 'Purchased', 'Quantity_purchased']
-    df = df[[c for c in keep if c in df.columns]]
-    df = df.set_index(['t', 'i', 'input', 'crop', 'u', 'input_obs'])
-    return df
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased', 'Applied']
+    return df[keep].set_index(_PLOT_INPUT_KEYS)
+
+
+# Each input pair reads its own numeric unit field. These menus are shared
+# only where both own cards actually have the same codes (ledger #1696, sec. 3).
+_PARCEL_USES = {'s16aq22': 'Manure?', 's16aq27': 'Inorganic Fertilizer?',
+                's16aq30': 'Phytosanitary products?'}
+_PARCEL_AMOUNTS = {
+    's16aq24a': ('s16aq24b', 'Organic manure'),
+    's16aq29a1': ('s16aq29a2', 'Urea'),
+    's16aq29b1': ('s16aq29b2', 'Phosphate'),
+    's16aq29c1': ('s16aq29c2', 'NPK'),
+    's16aq29d1': ('s16aq29d2', 'DAP'),
+    's16aq31a1': ('s16aq31a2', 'Pesticide'),
+    's16aq31b1': ('s16aq31b2', 'Fungicide'),
+    's16aq31c1': ('s16aq31c2', 'Herbicide'),
+    's16aq31d1': ('s16aq31d2', 'Other phytosanitary'),
+}
+_PARCEL_Q24_CORE = {1: 'Kg', 5: 'Charrette asine', 6: 'Charrette bovine',
+                    7: 'Seau', 8: 'Panier'}
+_PARCEL_Q24_UNIT = {
+    '2018-19': _PARCEL_Q24_CORE | {
+        2: 'Sac de 100 kg', 3: 'Sac de 50 kg', 4: 'Sac (25 Kg)', 9: 'Autre'},
+    '2021-22': _PARCEL_Q24_CORE | {
+        2: 'Gros sac', 3: 'Sac Moyen', 4: 'Petit sac', 9: 'Camion benne', 10: 'Autre'},
+}
+_PARCEL_Q29_UNIT = {
+    '2018-19': {1: 'Kg', 2: 'Tonne', 3: 'Sac', 4: 'Autre'},
+    '2021-22': {1: 'Kg', 2: 'Sac de 5 kg', 3: 'Sac de 10 kg', 4: 'Sac (25 Kg)',
+                5: 'Sac de 50 kg', 6: 'Tiya', 7: 'Tas', 9: 'Autre'},
+}
+_PARCEL_Q31_UNIT = {1: 'Gramme', 2: 'Kg', 3: 'Litre', 4: 'Sachet'}
+
+
+def _parcel_source_numbers(values, context):
+    """Require numeric observations, including integers in object containers."""
+    if (not pd.api.types.is_numeric_dtype(values.dtype)
+            or pd.api.types.is_bool_dtype(values.dtype)):
+        if pd.api.types.infer_dtype(values, skipna=True) not in (
+                'integer', 'floating', 'mixed-integer-float', 'empty'):
+            raise ValueError(f'{context} requires numeric source values')
+    try:
+        numbers = pd.to_numeric(values, errors='raise').astype('Float64')
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f'{context} requires numeric source values') from None
+    if not np.isfinite(numbers.dropna()).all():
+        raise ValueError(f'{context} requires finite source values')
+    return numbers
+
+
+def _parcel_input_quantity(values, wave, field):
+    quantity = _parcel_source_numbers(values, f'Niger plot_inputs {wave} s16a {field}')
+    if wave == '2021-22' and field == 's16aq24a':
+        # Both own questionnaires p. 72: 98 means unknown under corralling.
+        # It affects only this amount, never the independent Q22 answer.
+        quantity = quantity.mask(quantity.eq(98))
+    return quantity
+
+
+def ehcvm_parcel_plot_inputs(src, wave):
+    """Project own s16a records; never use s16b acquisition, area or a reducer."""
+    context = f'Niger plot_inputs {wave} s16a'
+    identities = ['grappe', 'menage', 's16aq02', 's16aq03']
+    columns = identities + list(_PARCEL_USES) + [
+        col for amount, (unit, _) in _PARCEL_AMOUNTS.items() for col in (amount, unit)]
+    if not src.columns.is_unique:
+        raise ValueError(f'{context} repeats a source column')
+    if missing := [column for column in columns if column not in src]:
+        raise ValueError(f'{context} lacks {missing}')
+    src = src.loc[:, columns].reset_index(drop=True)
+
+    answers = {field: _parcel_source_numbers(src[field], f'{context} {field}')
+               for field in _PARCEL_USES}
+    for field, value in answers.items():
+        if (value.notna() & ~value.isin((1, 2))).any():
+            raise ValueError(f'{context} {field} requires own use codes 1/2')
+    quantities = {field: _parcel_input_quantity(src[field], wave, field)
+                  for field in _PARCEL_AMOUNTS}
+    content = pd.DataFrame({**answers, **quantities}).notna().any(axis=1)
+    key = src.loc[content, identities].copy()
+    for field in identities:
+        values = _parcel_source_numbers(key[field], f'{context} {field}')
+        if not (values.notna() & values.gt(0) & values.mod(1).eq(0)).all():
+            raise ValueError(f'{context} {field} requires a positive integer parcel key')
+
+    # The same keys and formatting as plot_features_for_wave, not another
+    # identity inferred from the household roster or from plot area.
+    household = (key[['grappe', 'menage']].apply(i, axis=1).astype('string') if len(key)
+                 else pd.Series(index=key.index, dtype='string'))
+    plot = key['s16aq02'].map(tools.format_id).astype('string') + '_' + (
+        key['s16aq03'].map(tools.format_id).astype('string'))
+    ids = pd.DataFrame({'i': household, 'plot_id': plot})
+    if ids.duplicated().any():
+        raise ValueError(f'{context} repeats a parcel key')
+
+    pieces = []
+    for field, name in _PARCEL_USES.items():
+        answer = answers[field].dropna()
+        pieces.append(ids.loc[answer.index].assign(
+            input=name, Applied=answer.map({1: True, 2: False}).astype('boolean')))
+    for field, (unit, name) in _PARCEL_AMOUNTS.items():
+        quantity = quantities[field].dropna()
+        codes = _parcel_source_numbers(src.loc[quantity.index, unit], f'{context} {unit}')
+        card = (_PARCEL_Q24_UNIT[wave] if unit == 's16aq24b' else
+                _PARCEL_Q29_UNIT[wave] if unit.startswith('s16aq29') else _PARCEL_Q31_UNIT)
+        if (codes.notna() & ~codes.isin(card)).any():
+            raise ValueError(f'{context} {unit} contains a code outside its own unit card')
+        pieces.append(ids.loc[quantity.index].assign(
+            input=name, Quantity=quantity, u=codes.map(card).astype('string')))
+
+    parcels = _finish_plot_inputs(pd.concat(pieces, ignore_index=True), wave)
+    if not parcels.index.is_unique:
+        raise ValueError(f'{context} repeats a parcel/input key')
+    return parcels
+
+
+def ehcvm_plot_inputs_with_parcels(household, parcels):
+    """Append parcel records beside the old household roster, without a join."""
+    if (not household.index.get_level_values('plot_id').isin([FARM_LEVEL]).all()
+            or parcels.index.get_level_values('plot_id').isin([FARM_LEVEL]).any()
+            or household.index.names != parcels.index.names
+            or set(parcels.columns) - set(household.columns)):
+        raise ValueError('Niger plot_inputs cannot combine invalid household or parcel grains')
+    parcels = parcels.reindex(columns=household.columns).astype(household.dtypes.to_dict())
+    combined = pd.concat([household, parcels])
+    if not combined.index.is_unique:
+        raise ValueError('Niger plot_inputs household and parcel rows repeat an input key')
+    combined.attrs = dict(household.attrs)
+    return combined
 
 
 # ---------------------------------------------------------------------------
@@ -1631,7 +1789,7 @@ def _finish_plot_labor(df, t):
 #   Industry   — broad industry of the (main) job: Agriculture / Fishing /
 #                Mining / Manufacturing / Construction / Services (str;
 #                ECVMA only — derived from the WB code's section-code ranges)
-#   working_age— member is of working age (Age >= 6, the survey threshold)
+#   working_age— existing Age >= 6 flag, not the EHCVM Section 4A filter
 #
 # NO rollups (the WB nb_members_working_age HH total is a transformation, not
 # a column here).  Industry is stored as ONE harmonized label rather than the
@@ -1717,10 +1875,10 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     _finish_people_last7days.
 
     AGE: the EHCVM s01 roster fills age-in-years (`age_col`, s01q04a) for only
-    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest --
-    exactly the two inputs household_roster's age_handler resolves.  We mirror
-    that: prefer reported years, else survey_year - birth_year (9999 sentinel
-    -> NA).  working_age = Age >= 6 (the survey threshold)."""
+    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest.
+    Prefer reported years, else nominal survey_year - birth_year (9999
+    sentinel -> NA).  working_age is the existing Age >= 6 flag, not the
+    EHCVM Section 4A eligibility rule (GH #1927)."""
     key = ['grappe', 'menage', pid_col]
     roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
@@ -1947,10 +2105,10 @@ def _community_prices_maps(dirs=None):
     sees; a caller running elsewhere (a registry ``inputs`` callable) passes
     the absolute wave and country ``_/`` directories instead."""
     kw = {} if dirs is None else {'dirs': [str(d) for d in dirs]}
-    item_map = tools.get_categorical_mapping(
+    item_map = tools._get_packaged_categorical_mapping(
         tablename='harmonize_food', idxvars='Original Label',
         **kw, **{'Preferred Label': 'Preferred Label'})
-    unit_map = tools.get_categorical_mapping(
+    unit_map = tools._get_packaged_categorical_mapping(
         tablename='u', idxvars='Original Label',
         **kw, **{'Preferred Label': 'Preferred Label'})
     return item_map, unit_map
@@ -2429,23 +2587,24 @@ def _s05_community_prices(codes, labels, j_by_code, u_by_code):
     u = codes['s05q02'].map(lambda c: u_by_code[int(c)]).astype('string')
     visit = pd.to_numeric(codes['vague']).astype('int64')
     description = labels['s05q01'].astype('string').str.strip()
-    pieces = []
-    for slot, col in enumerate(S05_PRICE_SLOTS, start=1):
-        pieces.append(pd.DataFrame({
-            'v': v.values, 'j': j.values, 'u': u.values,
-            'variety': S05_VARIETY, 'visit': visit.values,
-            'obs': (slot + len(S05_PRICE_SLOTS) * rank).values, 'slot': slot,
-            'Description': description.values,
-            'Price': pd.to_numeric(codes[col], errors='coerce')
-                       .astype('Float64').values,
-        }))
-    out = pd.concat(pieces, ignore_index=True)
+    from lsms_library.ehcvm import community_price_slots
+    base = pd.DataFrame({
+        'v': v.values, 'j': j.values, 'u': u.values,
+        'variety': S05_VARIETY, 'visit': visit.values,
+        'Description': description.values,
+    }, index=codes.index)
+    # Niger admits only valid positive prices. Coerce locally before the
+    # shared strict expander, after raw-copy detection (ledger #1226 §§2-4).
+    prices = codes[list(S05_PRICE_SLOTS)].apply(pd.to_numeric, errors='coerce')
+    out = community_price_slots(base, prices, S05_PRICE_SLOTS, rank)
+    # The shared helper returns one complete block per slot, in slot order.
+    # Keep that slot for copy checks independently of obs and its repeat rank.
+    out['slot'] = np.repeat(np.arange(1, len(S05_PRICE_SLOTS) + 1), len(base))
     out = out[out['Price'].notna() & (out['Price'] > 0)]
     out = (out.sort_values('obs', kind='stable')
               .drop_duplicates(_S05_CONTENT, keep='first')
-              .drop(columns='slot')
               .sort_index())
-    return out
+    return out[['v', 'j', 'u', 'variety', 'visit', 'obs', 'Description', 'Price']]
 
 
 def _s05_raw_inputs(decode=lambda s: s, wave='2018-19'):
@@ -2513,6 +2672,7 @@ def concat_wave_parquets(table, waves=None):
 
     country = Country('Niger')
     pieces = []
+    parcel_parts = []
     seen_physical, seen_logical = set(), set()
     for t in country.waves if waves is None else waves:
         wave = country[t]
@@ -2535,5 +2695,12 @@ def concat_wave_parquets(table, waves=None):
                 f'but its parquet was not built; refusing '
                 f'to concatenate the other waves without it (GH #1123).  Run that '
                 f'wave script and read its error.')
-        pieces.append(tools.get_dataframe(fn))
-    return pd.concat(pieces)
+        piece = tools.get_dataframe(fn)
+        pieces.append(piece)
+        if table == 'plot_inputs':
+            parcel_parts.append((t, piece))
+    result = pd.concat(pieces)
+    if table == 'plot_inputs':
+        from lsms_library._parcel_operand import attach_country_build
+        attach_country_build(result, parcel_parts, country=country.name, table=table, raw_households=True)
+    return result

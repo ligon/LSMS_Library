@@ -1,8 +1,10 @@
-"""Own-source W1–W3 PH plot reports (GH587), distinct from the PP cards.
+"""Own-source W1-W4 PH plot reports (GH587), distinct from the PP cards.
 
 The admitted sources are PH A1 exports, not copies of the PP rows. Raw bound
 operands and native routing survive even when canonical attributes are unknown.
-W4 current-area units and W5 prior-area representation remain separate holds.
+W1-W3 serve every PH record. W4 deliberately serves fewer: only the plots
+measured by GPS at that visit, never its previous-visit preloads (issue 1899).
+W5's prior-area representation remains a separate hold (issue 1900).
 """
 from copy import deepcopy
 from pathlib import Path
@@ -124,7 +126,30 @@ _SOURCES = {'2010-11': {'t': '2011Q1',
                                 2: '2. RENTED FOR CASH OR INKIND GOODS FROM OTHER HOUSEHOLD',
                                 3: '3. USED FREE OF CHARGE',
                                 4: '4. DISTRIBUTED BY COMMUNITY OR FAMILY',
-                                5: '5. FAMILY/INHERITANCE'}}}
+                                5: '5. FAMILY/INHERITANCE'}},
+ # Issue 1899 (ruling 2026-12-01): admitted by path, md5 and size. W4's A1
+ # has no area estimate, unit card or acquisition question; its area is the
+ # GPS reading of this visit (sa1q11, square metres by the W4 PH manual
+ # Section 11M Q9-Q11, BID p. 47 and the release dictionary). sa1q9 code 1
+ # is the release label '1. YES' to "WAS [PLOT] MEASURED BY GPS?".
+ '2018-19': {'t': '2019Q1',
+             'role': 'W4',
+             'path': '2018-19/Data/secta1_harvestw4.dta',
+             'md5': '403cdaf7873753d9ddcda41629c85778',
+             'bytes': 6197653,
+             'raw_columns': ['hhid',
+                             'plotid',
+                             'sa1q1aa',
+                             'sa1q1a',
+                             'sa1q1d',
+                             'sa1q3',
+                             'sa1q4',
+                             'sa1q9',
+                             'sa1q11'],
+             'fresh': {'measured': 'sa1q9',
+                       'yes': 1,
+                       'sqm': 'sa1q11',
+                       'unit': 'square metres'}}}
 
 
 def ph_plot_source(folder):
@@ -164,10 +189,11 @@ def _raw_operand(series):
 def ph_plot_features_for_wave(folder, raw):
     """Preserve each PH plot record with its own area/card/routing operands.
 
-    No current-access/new-plot filter, PP join, dedup, ID walk or local unit
-    factor. Only the existing metric area policy is used. Family/inheritance
+    W1-W3: no current-access/new-plot filter, PP join, dedup, ID walk or local
+    unit factor. Only the existing metric area policy is used. Family/inheritance
     and community-or-family remain their literal native reports; neither is
-    forced into a narrower canonical tenure category.
+    forced into a narrower canonical tenure category. W4 differs on purpose:
+    see :func:`_fresh_ph_plot_features`.
     """
     spec = _SOURCES[folder]
     missing = set(spec['raw_columns']) - set(raw.columns)
@@ -185,6 +211,8 @@ def ph_plot_features_for_wave(folder, raw):
         names=['t', 'i', 'plot_id'])
     if not index.is_unique:
         raise ValueError('Nigeria PH plot_features: duplicate normalized plot key')
+    if 'fresh' in spec:
+        return _fresh_ph_plot_features(spec, raw, index)
 
     number = lambda name: pd.to_numeric(raw[name], errors='coerce').astype('Float64')
     unit = number(spec['unit'])
@@ -214,6 +242,44 @@ def ph_plot_features_for_wave(folder, raw):
     out['PlotSlope'] = pd.array([pd.NA] * len(raw), dtype='Float64')
     out['PHReportedAreaUnit'] = pd.array(unit.map(spec['unit_labels']), dtype='string')
     out['PHReportedAcquisition'] = pd.array(acquire.map(spec['acquire_labels']), dtype='string')
+    for name in spec['raw_columns']:
+        out[f'NativePH_{spec["role"]}_{name}'] = _raw_operand(raw[name])
+    out.attrs = deepcopy(raw.attrs)
+    return out
+
+
+def _fresh_ph_plot_features(spec, raw, index):
+    """W4: only the plots measured by GPS at this visit (issue 1899 ruling).
+
+    Unlike W1-W3, which keep every PH record with or without an area, W4
+    keeps a plot only where its GPS measurement succeeded at this visit and
+    the area read from the device is positive: 1,066 of the release's 10,961
+    plots, 493 with no prior area and 573 flagged for remeasurement. The A1
+    also preloads the previous visit's area (``prefilled_gps_area``) for
+    plots it did not remeasure; that is not post-harvest area and is never
+    served, as a row, an ``Area`` or an operand. The A1 file alone does not
+    authenticate prior roster membership, so a plot with no prior area is
+    not thereby a new plot. Keys are validated over every source row first.
+    """
+    fresh = spec['fresh']
+    measured = pd.to_numeric(raw[fresh['measured']], errors='coerce')
+    sqm = pd.to_numeric(raw[fresh['sqm']], errors='coerce').astype('Float64')
+    keep = ((measured == fresh['yes']) & (sqm > 0)).fillna(False).to_numpy(dtype=bool)
+    raw, index, sqm = raw[keep], index[keep], sqm[keep]
+    area = sqm / SQM_PER_HECTARE
+    # Existing PP metric plausibility policy; the raw operand remains intact.
+    area = area.where((area <= 1000) | area.isna(), pd.NA)
+    out = pd.DataFrame(index=index)
+    out['Area'] = pd.array(area, dtype='Float64')
+    # The device reading's unit; W4 has no native unit card to report.
+    out['AreaUnit'] = pd.array([fresh['unit']] * len(raw), dtype='string')
+    for name in ['Tenure', 'TenureSystem', 'SoilType']:
+        out[name] = pd.array([pd.NA] * len(raw), dtype='string')
+    for name in ['Irrigated', 'PlotCertificate', 'ErosionProtection', 'Fallow']:
+        out[name] = pd.array([pd.NA] * len(raw), dtype='boolean')
+    out['PlotSlope'] = pd.array([pd.NA] * len(raw), dtype='Float64')
+    for name in ['PHReportedAreaUnit', 'PHReportedAcquisition']:
+        out[name] = pd.array([pd.NA] * len(raw), dtype='string')
     for name in spec['raw_columns']:
         out[f'NativePH_{spec["role"]}_{name}'] = _raw_operand(raw[name])
     out.attrs = deepcopy(raw.attrs)

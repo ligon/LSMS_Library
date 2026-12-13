@@ -9,34 +9,33 @@ Module D plot-labor layout is the IHS4/IHS5 generation:
   * family labor = ag_d4{2,3,4}b{n} * ag_d4{2,3,4}c{n} day*#people products
     across occurrence suffixes n;
   * hired labor  = ag_d47a1/a2/a3 + ag_d48a1/a2/a3 days, wages ag_d47b1/b2/b3
-    + ag_d48b1/b2/b3 (the '1/2/3' hired suffix);
-  * other labor  = ag_d52a/b/c + ag_d54a/b/c -- PRESENT in the Panel half,
-    but the Cross_Sectional Module D drops those columns, so the CS half
-    emits only family + hired rows (reported, not faked).
+    + ag_d48b1/b2/b3 (the '1/2/3' hired suffix).  The Cross_Sectional half
+    was also asked the all-activity block D46 (ag_d46a1-3 days, ag_d46b1-3
+    wages); where it reports no split, D46 is admitted (split first, D46
+    fallback, GH #1934 -- see _admit_all_activity_hired);
+  * other labor = reported exchange/free days. The Cross_Sectional half
+    uses its own D50a/b/c; only the Panel half has split D52/D54 days.
 
 The Cross_Sectional ag_mod_d.dta has a latin-1 bad byte in an unused
-free-text column; we read only the labor columns via _read_usecols (same
-recipe as plot_inputs 2016-17).  This is the SAME Module D block the WB
+free-text column; read_module_d_columns selects only the labor columns.
+This is the same Module D block the WB
 code (MWI_IHPS3.do:737-) reads then collapses to per-plot totals.  See
 lsms_library/countries/Malawi/_/malawi.py:_plot_labor_block.
 """
-import os
+from pathlib import Path
 import sys
 import numpy as np
-import tempfile
 
 sys.path.append('../../_/')
-import pyreadstat
 
-from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
-                                       DVCFS, _ensure_dvc_pulled,
-                                       _dvc_working_directory, _COUNTRIES_DIR,
-                                       _dvc_cache_path)
+from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_plot_labor_block, assemble_plot_labor,
-                    _labor_source_reference)
+                    _labor_source_reference, read_module_d_columns)
 
 
 WAVE = '2016-17'
+D_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_d.dta'
+D_XS_OTHER_DAYS = ('ag_d50a', 'ag_d50b', 'ag_d50c')
 
 # Module D labor columns (avoid the latin-1 free-text column by restricting
 # the read on the Cross_Sectional half).
@@ -45,40 +44,11 @@ for _blk in ('ag_d42', 'ag_d43', 'ag_d44'):
     for _n in range(1, 14):
         _D_LABOR_COLS += [f'{_blk}b{_n}', f'{_blk}c{_n}']
 for _n in (1, 2, 3):
-    _D_LABOR_COLS += [f'ag_d47a{_n}', f'ag_d47b{_n}',
+    _D_LABOR_COLS += [f'ag_d46a{_n}', f'ag_d46b{_n}',
+                      f'ag_d47a{_n}', f'ag_d47b{_n}',
                       f'ag_d48a{_n}', f'ag_d48b{_n}']
-# "other" labor columns (present only in the Panel half).
-_D_LABOR_COLS += ['ag_d52a', 'ag_d52b', 'ag_d52c',
-                  'ag_d54a', 'ag_d54b', 'ag_d54c']
-
-
-def _read_usecols(countries_rel, usecols):
-    """Read only ``usecols`` from a DVC-tracked .dta that a full read cannot
-    decode (latin-1 bad byte in an unused column).  Absent columns are
-    silently skipped by pyreadstat."""
-    _ensure_dvc_pulled(countries_rel)
-    # Reuse the accepted plot_inputs/plot_features cached-byte route; keep
-    # labor's metadata-only column discovery below, including absent columns.
-    cache_path = _dvc_cache_path(countries_rel)
-    if cache_path is not None:
-        with open(cache_path, 'rb') as f:
-            data = f.read()
-    else:
-        with _dvc_working_directory(_COUNTRIES_DIR):
-            with DVCFS.open(countries_rel) as f:
-                data = f.read()
-    with tempfile.NamedTemporaryFile(suffix='.dta', delete=False) as tmp:
-        tmp.write(data)
-        tmp_path = tmp.name
-    try:
-        # Restrict to columns actually present (usecols errors on absent).
-        df0, meta = pyreadstat.read_dta(tmp_path, metadataonly=True)
-        present = [c for c in usecols if c in meta.column_names]
-        df, _ = pyreadstat.read_dta(tmp_path, usecols=present,
-                                    apply_value_formats=False)
-        return df
-    finally:
-        os.unlink(tmp_path)
+# The XS source exports its own D50, not the Panel split day fields.
+_D_LABOR_COLS += D_XS_OTHER_DAYS
 
 
 def _plotkey(df):
@@ -86,18 +56,47 @@ def _plotkey(df):
             + df['plotid'].apply(format_id))
 
 
+def _admit_all_activity_hired(frame):
+    """Split first, D46 fallback, on the Cross_Sectional half (GH #1934).
+
+    The IHS3 rule (2010-11/_/plot_labor.py:_bind_combined_labor), its D45
+    switch met by construction: this export carries no D45, and every row is
+    a cross-section household, asked D46 for all activities.  A recorded
+    nonzero split day or any recorded split wage keeps the split; otherwise
+    the D46 days and wages enter the D47 slots and D48 is masked, so
+    _plot_labor_block counts the D46 report once.  The released D46 labels
+    say "non-harvest"; the questionnaire asks it for all activities.
+    """
+    slots = ('a1', 'a2', 'a3', 'b1', 'b2', 'b3')
+    combined, first, second = ([f'ag_d{q}{s}' for s in slots] for q in (46, 47, 48))
+    split = frame.reindex(columns=first + second)
+    reported = split.notna()
+    for slot, a, b in zip(slots, first, second):
+        if slot.startswith('a'):
+            # Zero days alone carry no split report; zero wages do.
+            reported[a] &= split[a].ne(0)
+            reported[b] &= split[b].ne(0)
+    use = ~reported.any(axis=1)
+    actual = frame.reindex(columns=combined)
+    for observed, a, b in zip(combined, first, second):
+        frame[a] = np.where(use, actual[observed], split[a])
+        # Even a split zero must not turn a missing D46 day into zero.
+        frame[b] = split[b].mask(use)
+
+
 pieces = []
 
-# --- Cross_Sectional half (cs-17 prefix; no "other" labor columns) ---
-d_xs = _read_usecols('Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta',
-                     _D_LABOR_COLS)
+# --- Cross_Sectional half (cs-17 prefix; its own D50 exchange/free days) ---
+d_xs = read_module_d_columns(
+    Path(__file__).resolve().parent / D_XS_SOURCE, _D_LABOR_COLS)
 d_xs_labor_positions = np.arange(len(d_xs), dtype=np.int64)
 d_xs['hhid'] = 'cs-17-' + d_xs['case_id'].apply(format_id)
 d_xs['plotkey'] = _plotkey(d_xs)
+_admit_all_activity_hired(d_xs)
 pieces.append(_plot_labor_block(d_xs, hhid='hhid', plotkey='plotkey', t=WAVE,
-                                hired_suffix='1/2/3', include_other=False,
+                                hired_suffix='1/2/3', other_day_cols=D_XS_OTHER_DAYS,
                                 source_ref=_labor_source_reference(
-                                    'Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta', script_path=__file__),
+                                    D_XS_SOURCE, script_path=__file__),
                                 row_positions=d_xs_labor_positions))
 
 # --- Panel half (bare y3_hhid; has "other" labor) ---

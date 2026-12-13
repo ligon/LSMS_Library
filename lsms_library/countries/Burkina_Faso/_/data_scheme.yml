@@ -1,5 +1,21 @@
 Country: Burkina Faso
 
+# #1742: exact EHCVM crop producers only, for retained emitted columns.
+# 2014, other tables, opaque cache reads and configured stages are not owners.
+# Recheck both relative Make leaves and declared inputs before renewing a pin.
+Independent Wave Leaves:
+  crop_production:
+    make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
+    scripts:
+      '2018-19': e54890b246897cfe90085d6556beba63d401c9a76057f9ab1100f2380f554704
+      '2021-22': e27929d81a250c816c6d4675f726c71f48352d3d27236cda4722265a46c9d1ff
+  # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
+  plot_features:
+    make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
+    scripts:
+      "2018-19": "74d732a1570f62809036f96c9f2f1a6c1adc1d197436ed5ea30bdfed570fb40f"
+      "2021-22": "b9d2f4c0e175195ad5baae61d198178c3b043c0a9bcb4a3ce076279c9e5d3b77"
+
 Data Scheme:
   sample:
     index: (i, t)
@@ -29,6 +45,12 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
+    # 2021-22 only (GH #1565, ruling @ligon 2026-12-01): s01q00b's own label of why a
+    # panel member left, filled only on the 4,161 rows with the canonical `Departed`
+    # True (data_info.yml), NA everywhere else; 2014 and 2018-19 do not ask.
+    DepartureReason:
+      type: str
+      optional: true
 
   individual_education:
     index: (t, i, pid)
@@ -108,6 +130,23 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1917 (ruling @ligon 2026-12-10): one row per shock the household
+    # reported (occurrence Yes), followed up or not, plus any row answered No or
+    # left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in
+    # every wave but 2021-22; Year and Month (the reported calendar year and
+    # month of the shock) only in 2021-22, so each is optional and NA where the
+    # wave does not ask it.  The rule is _/burkina_faso_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
 
   plot_features:
     # Lasting parcel-level characteristics from the EHCVM agriculture
@@ -201,11 +240,23 @@ Data Scheme:
     # attached to the crop's single line or a Farm-level row (option (d)), matched by
     # crop CODE; a finished crop's harvest is the sum of its s16d dispositions where they
     # share one unit (ruling @ligon 2026-11-13, Mali's rule); a recorded quantity is a
-    # partial harvest-to-date; see 2021-22/_/crop_production.py.  2014 is not built.
+    # partial harvest-to-date; see 2021-22/_/crop_production.py.
+    # 2014 (EMC, GH #824 (a), ruling @ligon 2026-12-01 "Approve the proposed source-only
+    # crop table"): one row per recorded crop line of emc2014_agri_caracteristiques_cultures
+    # (Y01 present), every value as recorded; a household with no crop line is not served
+    # and is not a zero producer.  i = 'EMC_' + zd + menage.zfill(3) (GH #1244).  plot_id is
+    # the crop file's own parcel ordinal, 'Y02=<n>', joined to no parcel file (the plot-area
+    # join is held); 'Y02=99' (48 lines, 13 households) is served like any ordinal and
+    # counts as a parcel.  crop is Y04B (blank 'unknown_crop'; a bare code keeps
+    # 'Unknown [Burkina_Faso 2014 Y04B=<code>]'); condition is 'unknown_condition' (no
+    # state is asked); production_obs is the constructed row token.  Y09A/B/C and
+    # Y22A/B/C/Y23 are harvest-to-date and sold-to-date, each with its own unit and its
+    # own kg per unit (KgFactor / KgFactor_sold below); Y07 'Non' with a recorded Y09A is
+    # keyed harvest-to-date.  See 2014/_/mapping.py, adapt_emc_crops.
     # crop joins food via harmonize_food Preferred Labels; u via
     # the u table; unmapped labels pass through unchanged.  u is in the
     # index because one (plot, crop) can be reported in several units.
-    # plot = "{field_no}_{parcel_no}" aligns with plot_features' plot_id.
+    # plot = "{field_no}_{parcel_no}" aligns with plot_features' plot_id (EHCVM waves).
     # i is the canonical EHCVM id (burkina_faso.ehcvm_i: grappe + '0' +
     # 2-digit menage) reconciling 100% with sample().  harvest_month NA
     # (no planting/harvest-date question in s16c); intercropped from
@@ -224,10 +275,51 @@ Data Scheme:
     # and repeats (household, field, parcel, crop) on two pairs of distinct lines, so it
     # serves the CONSTRUCTED `row:<source_fingerprint>:<n>` (the zero-based row of the
     # held s16c release); 2018-19, unique without it, and every Farm-level row carry
-    # `unresolved_observation`.
+    # `unresolved_observation`.  2014 serves the constructed token on every line.
     index: (t, i, plot_id, crop, u, condition, production_obs)
     Quantity: float
+    # KgFactor (GH #824 (a)) is the kilograms per ONE harvest unit `u` as the survey
+    # reports it: 2014 Y09C ("Equivalent de l'unite UML en kg deja recolte"); NA in the
+    # EHCVM waves (Quantity_kg is the 2021-22 total).  MOSTLY a factor, SOMETIMES the
+    # line's total: 399 of the 31,414 positive answers beside a positive Y09A equal
+    # Y09A x the unit's stated mass (Sac gros 263, Sac moyen 72, Kg 64), and nothing in
+    # the line says which.  Served as recorded with the counts disclosed (ruling @ligon
+    # 2026-12-02, "Serve, disclose the counts"); harvest_kg's reported-factor screen
+    # rejects most of them, and the 122 it passes overstate harvest_kg by 31,500 kg
+    # (0.16%).  See CONTENTS.org, "2014 (EMC) crop_production".
+    KgFactor:
+      type: float
+      optional: true
+    # Quantity_kg (GH #1722, ruling @ligon 2026-12-01) is the survey's own kilograms for
+    # the line, a TOTAL and not a factor: 2021-22 s16cq16c ("Estimation Quantite totale
+    # UML en kg"), on the 108 lines that state more than 0 kg (a 0 beside a positive
+    # s16cq16a is NA), keyed survey-kg-estimate.  Every one is an unfinished line, so it
+    # covers what Quantity covers there and carries harvest-to-date too.  NA on a derived
+    # harvest and in 2018-19, whose s16cq16c is the SOLD product's state.  harvest_kg
+    # reads it first (survey_kg).
+    Quantity_kg:
+      type: float
+      optional: true
     Quantity_sold: float
+    # Quantity_sold_kg (GH #1722, ruling @ligon 2026-12-01; Mali's and Niger's "Treat 2021
+    # as totals") is the sale's kilograms, a TOTAL read literally: 2021-22 s16dq05c, NA on
+    # the module's code 9999 (NA in every s16d quantity, ruling 2026-12-01, Quantity_sold
+    # included) and on a 0 on a sale.  It rides with
+    # the sale, on the single line or the Farm-level row, keyed sold-kg-estimate.  NA in
+    # 2018-19.  Not a factor per sold unit, and nothing reads it by default:
+    # median_price_valuation takes it only as an explicit kg_qty.
+    Quantity_sold_kg:
+      type: float
+      optional: true
+    # KgFactor_sold (GH #824 (a)) is the kilograms per ONE sold unit `Unit_sold` as the
+    # survey reports it: 2014 Y22C ("Equivalent de l'unite UML en kg deja ete vendue"),
+    # never the harvest's KgFactor.  median_price_valuation prefers it, screened, to a
+    # label conversion of Quantity_sold.  NA in the EHCVM waves.  Like KgFactor it is
+    # sometimes the sale's total: 38 answers equal Y22A x the unit's stated mass, and the
+    # 16 the screen passes understate their price by a factor of the sold quantity.
+    KgFactor_sold:
+      type: float
+      optional: true
     Value_sold: float
     # THE SALE HAS ITS OWN UNIT (GH #824; Niger 2018-19 precedent).  `u` is
     # the HARVEST unit (s16cq12b); s16cq16b records the unit of the sold
@@ -260,6 +352,16 @@ Data Scheme:
     condition_sold_native:
       type: str
       optional: true
+    # 2014 (EMC) native codes, as recorded (GH #824 (a); s16b_2021's retained answers are
+    # the precedent): Y01 the crop-line ordinal, on every 2014 line, and Y07 the
+    # completion code (1 Oui, 2 Non).  NA in the EHCVM waves.  Y01 keeps the three 2014
+    # lines with no crop, harvest or sale from the finaliser's all-null drop.
+    Y01:
+      type: int
+      optional: true
+    Y07:
+      type: int
+      optional: true
 
     materialize: make
 
@@ -272,22 +374,24 @@ Data Scheme:
     # unit, purchase/gift flags + quantities with their OWN unit columns,
     # and (seed rows)
     # the seed's crop on the shared harmonize_food labels.  REPORTED values
-    # only. Own s16b in 2018-19 and the newly wired2021-22 records HOUSEHOLD x input
-    # grain, NOT plot x input: s16b has no parcel column.  The separate
-    # s16a parcel module does ask fertilizer quantities and their units
-    # (e.g. s16aq29c1/c2 for NPK); it is not read by this builder.  Its
-    # integration is held in GH #1483; see CONTENTS.org's dated entry.
-    # The GAP-2 name `plot_inputs` is kept but `plot_id` is NOT in the index.  input ->
-    # harmonize_input; u -> the u table; the EHCVM roster has no crop
-    # column so seed crop is resolved from the seed label via
-    # harmonize_seed_crop.  Non-crop-specific rows carry the sentinel
-    # '(not crop-specific)' and a missing unit carries 'Unknown' (the corpus
-    # missing-unit sentinel, GH #1041 / #1118; it was a minted 'Manquant') — a NaN
-    # index level would be dropped by the framework's canonical NaN-key
-    # de-dup collapse. 2018 i uses burkina_faso.ehcvm_i; own2021 uses
-    # burkina_faso.i before the framework walk; no new sample reconcile is claimed.
-    # ENCODING: s16b read default (utf-8) so accented labels match the maps.
-    index: (t, i, input, crop, u)
+    # only. s16b has no parcel column; these household x input reports
+    # are tagged Farm-level. The own s16a parcel reports (GH #1696) use
+    # the actual plot_features key. The two grains overlap and must
+    # never be summed or allocated to one another. 2021-22 is Panel only.
+    # A use-answer row carries Applied and no quantity; amount rows keep
+    # recorded zeros and their own units. input -> harmonize_input; u -> u.
+    # Non-crop-specific input uses '(not crop-specific)'; a missing unit
+    # uses 'Unknown' (GH #1041 / #1118). 2018 i uses ehcvm_i; own 2021 i
+    # uses burkina_faso.i before the existing framework walk.
+    index: (t, i, plot_id, input, crop, u)
+    Applied:
+      type: bool
+      optional: true
+    # 2021-22 Panel Q23 is the reported principal mode of acquiring
+    # manure, not an amount or an inference for Purchased. On Manure? only.
+    s16aq23:
+      type: str
+      optional: true
     Quantity: float
     Purchased: bool
     Quantity_purchased: float

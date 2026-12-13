@@ -175,6 +175,11 @@ shocks:
         HowCoped0: CS4A
         HowCoped1: CS4B
         HowCoped2: CS4C
+        # GH #1917: every shock the household reported is a row.  CS1 is the
+        # occurrence answer, CS2 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/burkina_faso_shocks.py.
+        Experienced: CS1
+        Rank: CS2
 
 assets:
     file: emc2014_p1_biensdurables_27022015.dta

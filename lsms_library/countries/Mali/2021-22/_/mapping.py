@@ -202,7 +202,23 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return raw.iloc[~full]
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/mali_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'mali_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'mali_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -242,7 +258,7 @@ def shocks(df):
             [CODE25_RANK_DERIVATION if stamp else pd.NA for stamp in inferred],
             dtype='string',
         )
-    return df.drop(columns=cope_cols)
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 def panel_ids(df):

@@ -1551,6 +1551,7 @@ those codes moves.  Read a wave's label before reading a bucket as a series.
   clean swap.  It is pre-existing at =Preferred Label=, and nothing is swapped without a source.
 - /Other Aggregates hold two states and were not ruled on/: =Beans= (fresh, dry), =Peas=
   (=Peas=, dry), =Rice= (=Rice flour=), =Ginger= (fresh, powder), =Soybean= (fresh, dry).
+  Ruled 2026-12-01: Beans, Ginger and Soybean are split and Peas and Rice held (next section).
 
 *What the split costs (cold, merge of development =14c0f5790=).*
 
@@ -1570,6 +1571,105 @@ those codes moves.  Read a wave's label before reading a bucket as a series.
 - /Pooled./  In =Feature('food_expenditures')(..., labels='Aggregate')= Uganda's =Maize= goes from
   10,197 rows to 302, beside Nigeria's 3,249 and GhanaLSS's 4,512.  That aligns better, since Nigeria
   keeps =Maize flour= apart, and Uganda's =Millet (flour)= (421 rows) now meets GhanaLSS's (187).
+
+* Beans, Ginger and Soybean keep their states apart too (GH #833, 2026-12-01)
+
+/Ruling @ligon, 2026-12-01/ ([[https://github.com/ligon/LSMS_Library/issues/833#issuecomment-7324968545][#833]]): keep processing states apart under
+=labels='Aggregate'=, as the 2026-11-04 rule above did.  Beans, Ginger and Soybean, whose labels
+name a state, are split now.  Peas (145, 162) and Rice (110, 1101-1103) are held until what codes
+145 and 110 hold is established.  Millet 115 is unchanged.  The mechanism is the one above: three
+=Aggregate Label= cells of =harmonize_food=.  =Preferred Label=, =Nutrition Label= and every default
+read are unchanged.
+
+| code | Preferred Label    | Aggregate before | Aggregate after   |
+|------+--------------------+------------------+-------------------|
+|  140 | =Beans (fresh)=    | =Beans=          | =Beans (fresh)=   |
+|  141 | =Beans (dry)=      | =Beans=          | =Beans=           |
+| 1352 | =Ginger (fresh)=   | =Ginger=         | =Ginger=          |
+| 1353 | =Ginger (powder)=  | =Ginger=         | =Ginger (powder)= |
+| 1761 | =Soybeans (fresh)= | =Soybean=        | =Soybean (fresh)= |
+| 1762 | =Soybeans (dry)=   | =Soybean=        | =Soybean=         |
+
+A new bucket is named for its family's bare Aggregate, as =Millet Flour= went to =Millet (flour)=,
+so =Soybeans (fresh)= goes to =Soybean (fresh)=.  Three Preferred Labels move, all served.  The
+column goes from 90 labels to 93, and from 86 to 89 served.
+
+*The bare name is the state most crop rows are in.*  =harmonize_crop= writes =Beans= (crop codes
+210 and 211), =Soybean= (320) and =Ginger= (840), so the bare name stays on the harvest state.  The
+crop =condition= counts, all waves, with green and fresh levels together and dry-at-harvest and
+dried levels together:
+
+| crop      |   rows |    dry | fresh or green | unknown or other | largest level            |
+|-----------+--------+--------+----------------+------------------+--------------------------|
+| =Beans=   | 28,538 | 17,919 |          9,771 |              848 | =dried_grain= 15,847     |
+| =Soybean= |  1,663 |  1,580 |             45 |               38 | =dried_grain= 1,368      |
+| =Ginger=  |     10 |      0 |             10 |                0 | =fresh= 10               |
+
+So =Beans= and =Soybean= are dry and =Ginger= is fresh.  Sales lean the same way: =Condition_sold=
+is dry on 6,028 of 7,324 bean sale rows (fresh 207, none recorded 1,089) and on 1,014 of 1,166
+soybean ones (fresh 6).  Beans is the closest call.  A third of bean crop rows are fresh or
+green (=fresh_in_pods= 8,422 alone), and they now meet dry food beans only.  As with =Maize=, the crop's
+own state is its =condition= level.
+
+*The join holds at the same counts.*  126,432 of 134,164 crop rows and 42,957 of 46,918 sale rows
+(=Quantity_sold= > 0) have a =j= on the food Aggregate axis, before and after.  Matched within
+the same wave, 123,340 crop rows and 41,585 sale rows join, also unchanged: food =Beans (dry)= is
+answered in every wave, and =Ginger (fresh)= and =Soybeans (dry)= in both waves where any ginger or
+soybean food is.
+
+*What moved, =food_expenditures(labels='Aggregate')= (default basis), UGX, all waves, cold:*
+
+| before             | after                                      |
+|--------------------+--------------------------------------------|
+| =Beans= 37,539,676 | =Beans= 33,606,866, =(fresh)= 3,932,810    |
+| =Ginger= 139,250   | =Ginger= 124,025, =(powder)= 15,225        |
+| =Soybean= 80,250   | =Soybean= 75,450, =(fresh)= 4,800          |
+
+The total is 726,299,304.83 both ways, and =food_quantities(labels='Aggregate')= keeps its
+89,099,532.79.  Outside the three families every Aggregate row is frame-equal; inside them, each
+index key's sum over the new buckets equals the old bucket's.  =food_expenditures(labels='Aggregate')=
+goes from 243,043 rows to 243,417, since 372 household-waves report both bean states and 2 both
+ginger states; =food_quantities= goes from 348,747 to 349,651; =food_acquired= keeps its 355,571.
+
+*What a bucket means across waves.*  Beans (140, 141) is answered in all eight waves.  Ginger and
+Soybean carry 2018-19 codes and are answered in 2018-19 and 2019-20 only.  =Soybean (fresh)= is
+one household in =food_expenditures= (4 =food_acquired= rows), so the split costs that bucket
+nothing but a thin cell.  The released Stata value labels name the state on every code in every
+wave that has it: 140 =beans fresh=, =Beans fresh)=, =Beans (fresh)=, =Bean( fresh)=; 141 =beans
+dry=, =Beans (dry)=; 1352 =Ginger fresh= and 1353 =Ginger powder=; 1761 and 1762 =Soya beans
+(fresh)= and =(dry)=.
+
+*Price does not decide it.*  Purchases in kg, median UGX per kg:
+
+|                 | 2005-06 | 2009-10 | 2010-11 | 2011-12 | 2013-14 | 2015-16 | 2018-19 | 2019-20 |
+|-----------------+---------+---------+---------+---------+---------+---------+---------+---------|
+| =Beans (dry)=   |     800 |   1,500 |   1,800 |   2,000 |   2,000 |   2,400 |   2,400 |   3,000 |
+| =Beans (fresh)= |     800 |   1,500 |   1,800 |   2,000 |   2,000 |   2,400 |   2,000 |   2,500 |
+| rows, dry       |     655 |     532 |     496 |     576 |     580 |     562 |     609 |     537 |
+| rows, fresh     |      35 |      72 |      51 |      41 |      46 |      26 |      23 |      24 |
+
+The two bean states cost the same until 2015-16, and the labels still keep them apart.  That is
+#833's rule: price magnitude does not license a fold.  Ginger and soybean have 1-13 kg purchases a
+wave, and none in the fresh-soybean or powder buckets.
+
+*Still held: Peas and Rice.*  Food code 145 says only =Peas= in the table (448 =food_expenditures=
+rows, every wave), beside =Peas (dry)= on 162 (815 rows, from 2010-11).  Its released value label
+is =peas= / =Peas= in 2005-06 and 2009-10, when there is no 162, and =Peas (fresh)= from 2010-11,
+when 162 =Peas(dry)= starts.  That is the same Stata label set that is wrong on code 143 (above),
+so it is a lead on what 145 holds, not the evidence the ruling waits for.  Rice is held with nothing
+served behind its second state: code 110 is =Rice= in every wave, and codes 1101-1103 (white,
+brown, flour) are in no wave's food-consumption file (=GSEC14A= in 2005-06, =GSEC15B= after), so
+the =Rice= bucket is code 110 alone.  No crop label is =Peas=: crop codes 221-224 keep four pea
+species.
+
+/Ruled 2026-12-11/ (maintainer: "defaults", on the coordinator's list items R28 and R29):
+- *Peas, R28 option (b): the hold is kept, and the question goes to UBOS.*  The release
+  dictionaries label 145 fresh and 162 dry from 2010-11 on, but this file rejects that label set for
+  code 143 (above), so it is not accepted for 145 either; a wave-conditioned =Aggregate= route
+  (option (a)) is not built.  145 stays =Peas= under =labels='Aggregate'= until UBOS says what it
+  holds.
+- *Rice, R29 option (a): the hold is released as moot.*  Codes 1101-1103 are in no food file, so
+  there is nothing to split; 110 stays =Rice=, and no served value changes.
 
 * =people_last7days= counts MEMBERS, not visitors
 
@@ -2009,6 +2109,10 @@ inference in =transformations._get_kg_factors=.
 7 037/7 041; 2019-20 6 977/8 429 + 7 366/9 356).  Wiring the others would MOVE
 kilograms that already resolve through the unit label, so it needs its own
 before/after — see Known Issues.
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20; 2009-10 stays unwired.  See "Reported harvest rates at native observation grain
+(GH #849, 2026-10-22)" and "2026-12-11 -- The price screen now judges the reported =KgFactor=
+(GH #1755, R20 b)".]
 
 *The factor does NOT reconstruct 5A's missing unit*, and nobody should try:
 factor 20 is consistent with Tin (Debe) (20 lts), Basket (20 kg) and "Others
@@ -2466,6 +2570,14 @@ no later wave does.  So Uganda's children are =consanguineal= through
 =Affinity == 'consanguineal'= silently drops every 2018-20 child.  Do not
 "repair" it by filing the 2018-20 code consanguineal -- its wording admits the
 spouse's children, which is exactly what the ruling says not to guess.
+
+* 2026-11-27 -- UNHS baseline roster bare other leaves kinship missing (GH #1102)
+
+UNHS 2005-06, the UNPS baseline, releases =h2q5= code 12 as =other=,
+distinct from =Other relatives= (9) and the explicit =Non-relative= (11).
+By the 2026-11-27 ruling, the roster preserves =other= and leaves
+=Generation=, =Distance=, and =Affinity= missing at read time, for this
+wave only. The named responses and the GH #698 kinship rule are unchanged.
 
 * Known Issues
 ** DONE =earnings= shipped a dense phantom panel, and the column was named =earnings= (GH #772)
@@ -3114,6 +3226,10 @@ that.  See "2026-10-30 -- PART harvest is separate from condition ..." and
 "2026-11-09 -- Remaining processing-state scope and current holds" below.
 
 ** TODO =KgFactor= is wired for 2018-19 only; every other wave ships one too
+[2026-12-11: superseded (GH #849, 2026-10-22).  6d is wired in every wave from 2010-11 to
+2019-20, the 2019-20 =_1= / =_2= slots included; 2009-10 stays unwired.  See "Reported
+harvest rates at native observation grain (GH #849, 2026-10-22)" and "2026-12-11 -- The price
+screen now judges the reported =KgFactor= (GH #1755, R20 b)".]
 
 Added 2026-09-09 with #842.  UNPS asks q6d ("Record the conversion factor into
 kg") beside every harvest record, in *every* wave, and the column is now
@@ -4091,34 +4207,37 @@ Whether the later labels describe the survey's design strata, or
 whether a common geography would be valid for pooled analysis,
 remains open.
 
-** TODO Section 15 Part D (=gsec15d=, the 365-day durables flow) and Part E (=gsec15e=) are unwired
+** TODO Annual durable flows and non-consumption payments are separate, unwired inputs
 
-/Recorded 2026-09-12./
+/Recorded 2026-09-12.  Version-bound questionnaire check 2026-12-08./
 
-=nonfood_expenditures= reads =GSEC15C= only -- Section 15 *Part C*, the 30-day
-non-durable tier.  The household questionnaire fields two further consumption
-tiers that ship as their own files and that nothing in this repository reads
-(=grep -rn 'gsec15d\|gsec15e' lsms_library/= returns nothing):
+=nonfood_expenditures= reads the 30-day non-durable section, =GSEC14B= in 2005-06 and =GSEC15C= thereafter.
+It reads neither annual input described here.
+The annual durable flow is also distinct from the present value of assets owned (=gsec14.dta= =h14q05=), which is a stock, not an acquisition or consumption flow.
+Non-consumption payments, such as taxes, fees, transfers and interest, are not part of a consumption total.
 
-- *Part D*, =gsec15d.dta=, "Semi-Durable Goods and Durable Goods and Service
-  (During the last 365 days)": =CED03= purchases value, =CED04= consumption out
-  of household / enterprise stock, =CED05= received in-kind or free.  *Values
-  only* -- no unit, no quantity, no price column exists.  Items are clothing
-  and footwear (201-209), furniture and furnishings (301-306), household
-  appliances and equipment (401-411: TV, refrigerator, computers, bicycles,
-  motors, motorcycles, phone handsets, jewellery), glass/tableware/utensils
-  (501-506), education (601-606), services N.E.S. (701) and insurance premiums
-  (702_1-702_4).
-- *Part E*, =gsec15e.dta=, "Non-consumption Expenditure": =CEE03=, one value
-  per item over the last 365 days -- income tax, property rates, user fees,
-  other financial-service fees, local service tax, pension and social security
-  payments, remittances and transfers, funerals, interest on loans.
+- 2005-06 (catalogue 1001, =UGA_2005-2009_UNPS_v03_M=) :: Section 14C asks about 365-day durable and semi-durable flows and records three values by item in =GSEC14C= (=H14cq2=, with amounts =H14cq3=, =H14cq4= and =H14cq5=).
+  The interviewer manual distinguishes actual purchase values, stock valued at producer prices, and in-kind or free receipts valued at market prices.
+  Section 14D is the separate 12-month non-consumption table, =GSEC14D=, with =Itmcd= and =Value=.
+  Neither questionnaire section prints a Yes/No gate or an amount multiplier.
+  See the [[https://microdata.worldbank.org/index.php/catalog/1001/related-materials][household questionnaire and interviewer manual]] (physical PDF pp. 22--23 and 34--35), and the [[https://catalog.ihsn.org/catalog/2180/data-dictionary/F64?file_name=2005_GSEC14C][14C]] and [[https://catalog.ihsn.org/catalog/2180/data-dictionary/F65?file_name=2005_GSEC14D][14D]] file dictionaries.
+- 2019-20 (catalogue 3902, =UGA_2019_UNPS_v03_M=) :: Part D asks about 365-day durable and semi-durable flows and prints UGX separately for =CED03= (purchases), =CED04= (stock taken into consumption) and =CED05= (in-kind or free).
+  These are amounts, not quantities or unit prices.
+  Part E asks for a separate 365-day payment value, =CEE03=.
+  The page does not specify its currency or multiplier.
+  A No at =CED02.1= or =CEE02.1= goes to the next item before the amounts, while the later =CED06= gate concerns only the quality follow-up.
+  The study guide documents keys =hhid/CED02= and =hhid/CEE02= respectively, not actual row uniqueness or visit ownership.
+  See the [[https://microdata.worldbank.org/index.php/catalog/3902/related-materials][household questionnaire and study guide]] (physical PDF pp. 23--26 and 17), and the [[https://microdata.worldbank.org/catalog/3902/data-dictionary/F101?file_name=GSEC15D][Part D]] and [[https://microdata.worldbank.org/catalog/3902/data-dictionary/F102?file_name=GSEC15E][Part E]] file dictionaries.
 
-Part D is the durable-goods *flow*, and this country's =assets= table serves
-only a *stock* value (=gsec14.dta= =h14q05=, "What is the Total estimated value
-of the [ASSET] owned at present?"), so the flow is not recoverable from
-anything currently served.  Part E is *not consumption* and must not be folded
-into an expenditure total if it is ever wired.
+Seven post-baseline waves track a =GSEC15D= member and five track =GSEC15E=.
+The two 2019-20 registrations under =Data/HH= and =Data1/HH= declare matching sizes and hashes within each part, not two sets of interviews.
+A missing tracked member is not evidence of zero payments or of the question not being fielded.
+
+The published 2019-20 summaries distinguish numeric zero from system missing and have fewer valid purchase and payment amounts than Yes responses in their respective screens.
+Do not treat No as zero or Yes as complete, or join item codes across parts or waves without a checked crosswalk.
+For example, code =801= is household functions on the 2005-06 durable form, but income tax on the 2019-20 non-consumption form.
+Actual key uniqueness, visit multiplicity, numeric storage scales, skip representation and runtime source selection remain unverified.
+The instrument check used only public documentation matched to tracked sidecars, not survey data, and does not change the public table.
 
 * nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
 
@@ -4646,6 +4765,25 @@ The older country-builder subset and warm-write measurements above remain
 historical evidence; they are not guarantees about this new route.
 The separate area/key limitation (GH #1205) and support-string null-policy
 observation (GH #1196) remain outside this change.
+
+* Direct crop Wave reuse requires a producer stamp (GH #1281, 2026-12-08)
+
+A generated 2019-20 legacy parquet retained two A rows after the B harvest
+became readable again; the direct =Wave.grab_data= served that same hashless
+file without running the updated producer.
+Both harvest files and their distinct crop rosters are declared.
+A genuinely opened empty B file is valid and can still leave A-only output.
+Row counts and the returned seasons therefore cannot prove or disprove
+complete reads.
+
+The seven producing Wave scripts publish their own starting input key only
+after all declared reads and a matching final key check.
+A direct request rebuilds an old unproved or stale artifact and admits the
+key on the descriptor actually read, including after the Make invocation.
+The 2005-06 barren request, other Uganda tables and other countries retain
+their previous rules.
+This is a generated cache-ownership check, not a result about native
+absence of a season or a change to survey grain or timing.
 
 * Constructed empty crop columns retain declaration order (GH #1215, 2026-10-22)
 
@@ -5361,6 +5499,8 @@ in this release; closing them needs producer correspondence, not more search.
 *2015-16 =shocks= had the same hole (GH #1434, 2026-11-04).*  =shocks.py= reaches
 the sample's =HHID= and its interview month through =gsec1.hh=, and an inner merge
 deleted the 2 valid shock rows (of 1,023) of 2 households only =AGSEC1= records.
+[GH #1917, 2026-12-09: 1,059 rows now, with the 36 Yes rows that record no
+year; all 36 resolve to a =sample()= household.]
 They now use =AGSEC1='s =hh -> HHID= pair and its own date, on the housing rules
 above; 0 valid rows are in neither cover, so the 51 keys above carry no shock.
 =interview= is labelled "Hh with food consumption", and =nonresp= is "Interview result" on
@@ -5370,6 +5510,13 @@ only ones with an =AGSEC1= interview date, and 2 of the 120 answers report a sho
 the 2,622 households both covers hold, =AGSEC1='s date equals =gsec1='s on all 2,619 where
 both record one.  Both =Onset= values are under 12 months.  /The 2 kept rows carry NaN
 =weight= and zero =panel_weight=/ (=hwgt_W5=), so no weighted statistic moves.
+
+The household cover also stays primary when its recorded pair has a blank
+interview month: an agreeing agricultural pair must not fill that date.
+The GH #1045 internal Gregorian check is only on the admitted =GSEC16.h16q02a=
+shock month; it does not send either cover through the public date parser.
+The month diagnostic is a wave audit, not a new date, imputation or =Derivation=
+field in =shocks=.
 
 * Seven-wave plot-input compiler runtime checkpoint (GH #1287, 2026-10-31)
 
@@ -5570,6 +5717,36 @@ global data_info.yml adding optional crop KgFactor_sold for Mali #824. No Uganda
 producer/core source changed, and no later-base runtime/hash pass is claimed.
 See =.coder/ledger/1287-uganda-assets-runtime-checkpoint.md= and
 =Uganda/1287-assets-public-checkpoint/REPORT.md=. Other cells/#1287 remain separate.
+
+* 2026-12-07 -- Stock asset item labels and explicit Aggregate (GH #1710)
+
+Uganda's =assets= table reports owned-stock Value from GSEC12A in 2005-06 and GSEC14/GSEC14A in later waves, not the Section 15D annual durables expenditure flow.
+The eight held source-card projections at hosted =1123ff278a9= retain 116,808 ordered Value rows with no incomplete or duplicate native coded or decoded household/item keys.
+Direct application of the old effective labels to those Wave leaves, before the household panel walk, creates 4,235 duplicate groups across 8,470 rows.
+Each group contains two distinct reported items and two reported Values, and 4,098 groups have different Values.
+The earlier 4,237 is the historical served result in the 2026-10-15 compiler note, not a count reproduced by this pre-panel diagnosis or a target for it.
+
+The local =harmonize_assets= table gives each item in a source card its own Preferred label and preserves combined answers as combined.
+Among the historic aliases, 2005-06 furniture and furnishings, appliances and other household assets, and general and enterprise transport equipment are distinct.
+Later distinctions include Internet access versus other electronic equipment, the separately numbered Other response slots, and television versus home theatre or music system.
+No free text was read for the Other slots.
+Spelling variants share a label only when their source wording supports it and the old bucket agrees.
+A same-numbered code in another wave is not a cross-wave item definition.
+Bare first-wave =113=, =114= and =115= and the two old unmatched late-wave spellings =Internet access= and =Washing machine/Driers= keep their passthrough behavior.
+Neither late-wave spelling appears in a retained stock row.
+Neither spelling is assigned an equivalence by code number alone.
+
+The independent ordinary 2005-06 hosted replay found a separate storage effect.
+The mixed item index writes the three unresolved codes as the literal parquet strings =113.0=, =114.0= and =115.0=.
+The inherited table sent all three to Other, yielding one additional group in the 3,376 serialized legacy groups beyond the 3,375 known first-wave card groups in the typed, pre-serialization projection.
+Uganda's local table now preserves only these exact strings as distinct Preferred labels, without naming them or changing the bare spellings.
+Their former Other bucket remains available only in explicit Aggregate, including when later named Other response slots are requested.
+This does not redefine the eight-Wave 4,235 count or the historical served 4,237.
+
+=labels='Aggregate'= keeps the old coarse buckets by summing only Value, with the stock currency and zero-versus-missing rules.
+The Wave scripts, ownership/zero-value filters, country compiler and household walk remain unchanged.
+Invented inputs exercise the public label routes and the separate compiler boundary.
+Native public post-walk and fresh-warm acceptance require a separate review.
 
 * Qualified fixed-native livestock compiler and consumers (GH #1287, 2026-10-31)
 
@@ -5883,6 +6060,20 @@ Its alternate sample path has the same declared bytes.
 The country compiler keeps dates without a derivation key and carries each
 wave's parse report so the diagnostics are available on warm reads.
 
+** 2026-12-06 -- Internal shock month in 2013-14 (GH #1045)
+
+Only the =h16q02a= operand in 2013-14 =shocks= uses this calendar audit.
+The old full-month =%B= admission remains in place, and the parser audits the resulting month number, not the reported year.
+The inner =HHID= join to this wave's =GSEC1= cover and the signed =Onset= in elapsed months are unchanged.
+[GH #1917, 2026-12-09: for the dated rows.  The 10 Yes rows with no =h16q2y= are appended
+after that join with =Year= / =Onset= NA; the month 6 of them record is neither audited nor served.
+[Superseded 2026-12-10: those 6 months are now audited (=n= 1,572 -> 1,578)
+and served as =Month=; see "2026-12-10 -- =shocks=: one rule" below.]
+A blank month on either side leaves =Onset= blank and does not erase the separately reported =Year=.
+The first-of-month anchors stay internal and do not yield a date, imputation, or =Derivation= in =shocks=.
+The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
+Nothing changes in 2015-16 or the public =interview_date= producer.
+
 
 * Uganda plot_features: qualified fixed-STORAGE compiler/consumer checkpoint
 
@@ -5932,6 +6123,16 @@ archived pre-export OUTER and committed running3 phase RECEIVER differ from fina
 closed receipts. Result review=b6574c5c=, rootacceptance=RESULT-ACCEPTANCE.json=
 in =1287-plot-features-root-result-v6=. See the matching public report and ledger.
 No count 61 precedes reviewed merge; broader #1287/fourteen-country scope stays open.
+
+
+** 2026-12-09 -- Plot-features Wave source binding (GH #1288)
+
+The seven Wave recipes other than 2015-16 formerly imported =uganda= by name, so valid old timestamp bytecode could supply a different area helper from the country source named by the opening keys.
+Each now executes the declared lexical =Uganda/_/uganda.py= source, as the 2015-16 recipe already does.
+Invented local AGSEC2A and AGSEC2B inputs distinguish stale from clean source in all seven actual Wave builds, including 2013-14's =hh= and 2019-20's separate =Agric/= paths.
+Fresh Wave reads for 2005-06 and 2019-20 reuse their existing hashless script outputs with no local source payloads or Make.
+This adds no Country compiler, Sample, strict, native arithmetic or survey acceptance to the fixed-STORAGE checkpoint above.
+The parcel grain, scientific rules and source roles stay unchanged.
 
 
 * 2026-11-01 UTC -- Food-acquired compiler/consumer checkpoint (GH #1287)
@@ -6146,6 +6347,15 @@ become codes absent from the UNPS v03 card, which lists those items at
 land on a jam/marmalade label. These controls cannot exclude a producer
 item-specific export mapping.
 
+The published FAO guide's
+[[https://openknowledge.fao.org/bitstreams/8049c193-d08b-43f7-aa94-76bfeb62b7cc/download#page=22][Figure 1 (PDF p. 22)]] and the earlier UN background paper's
+[[https://unstats.un.org/UNSDWebsite/statcom/session_55/documents/BG-3i-ProcessingFoodComsuptionData-E.pdf#page=23][Figure 2 (PDF p. 23)]] call their illustration UNPS.
+The displayed =108_1= / =108_2= cassava pair, yams =108_4=, sugarcane
+=147_3= and separate =CEB05A= preparation column match the UNHS form
+above, not the own UNPS grid with =CEB03C= for quantity units.
+The illustration is not independent evidence of the deployed UNPS
+roster or the =CEB01= export crosswalk.
+
 The open dependency is still the deployed UNPS Section 15B roster/question
 GUID and exact version for each wave, its option-to-release =CEB01= export
 specification, or an attributable producer correction identifying affected
@@ -6158,6 +6368,9 @@ remeasured. The public documents do not establish a swap rule.
 The six-family Aggregate change above is already merged in PR #1534
 (=3aefbbedf7f59775c2ea6097fb4c0f8afa2d9c98=); it is not a new refill task.
 The narrowed #833 body leaves Beans, Peas, Rice, Ginger and Soybean unruled.
+(Ruled 2026-12-01: Beans, Ginger and Soybean split, Peas and Rice held; see
+"Beans, Ginger and Soybean keep their states apart too".  Ruled 2026-12-11: the Peas
+hold is kept pending UBOS, and the Rice hold is released as moot; same section.)
 [[file:PROCESSING_STATE_REVIEW.md][The residual-state memo]] binds their twelve current food-code rows and the
 separate crop namespace, without selecting a new fold or split.
 
@@ -6227,6 +6440,13 @@ measurements apply to an unpeeled food code. The remaining work is readable
 authorized Kidmose Table 2 and methods and the underlying calculation and
 preparation record if the workbook and paper do not supply it. No served
 values, source wording, crosswalk or previous #1000 and #967 rulings changed.
+
+*2026-12-08 access follow-up, documentary only.*
+Aarhus University lists a separate same-author chapter, [[https://pure.au.dk/portal/en/publications/provitamin-a-carotenoids-in-different-coloured-sweet-potato-varie/][Provitamin A carotenoids in different coloured sweet potato varieties]] (2006, pp. 83--85).
+The [[https://www.shaker.de/de/site/content/shop/index.asp?ID=8&ISBN=978-3-8322-5479-7&lang=de][publisher record]] identifies the proceedings as ISBN =978-3-8322-5479-7= and offers a public contents list, not public chapter text.
+This is a secondary acquisition lead, not a verified copy of the 2007 journal Table 2 or evidence that the chapter used the same assays.
+The first request remains an authorized copy of the journal article (PII =S1466856407000458=), with Table 2 on p. 402, its headers and footnotes, and the sample preparation and analysis methods.
+No qualified table was obtained, so neither the three cultivar pairs nor the stated mean was independently verified and no values or provenance decisions changed.
 
 * 2026-11-12 -- =nutrition.py= imports the transform behind =food_quantities()=; the #967 fixture entry moves (GH #1509)
 
@@ -6358,7 +6578,8 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   with it in a later slot.
 - *Except as the FIRST and only answer* (ruling 2026-11-13, "Coping follow-ups", "Did nothing when
   alone"): code 40 in =HowCoped0= with nothing else recorded (later slots empty or 40) is the
-  household's "did nothing", 55 / 41 rows.  It is served as Uganda's own "did nothing" label, "Did
+  household's "did nothing", 55 / 41 rows (56 / 46 since GH #1917 served the Yes rows with no
+  reported year; code-40 cells 1,035 / 1,065 -> 1,046 / 1,128).  It is served as Uganda's own "did nothing" label, "Did
   nothing" (2018-19's), in =HowCoped0= AND in the set, so position and set agree as for every other lone
   "did nothing" answer; =HowCoped1/2= are NA.  The parquet keeps "Nothing else".  First and followed by a
   strategy (3 / 3 rows) it stays a filler: =HowCoped0= NA, a recorded gap.  A slot-aware class in
@@ -6369,12 +6590,421 @@ Nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   the set counts it once.
 - *"Did nothing"* (2018-19, 2019-20) is a "did nothing" answer: alone it is the set; beside a strategy
   (69 / 70 rows) it leaves the set and keeps its position.
-- *Not fixed:* 2005-06's relabel map folds formal and informal borrowing into "Obtained credit" and crop
-  choice and technology into "Changed cropping practices" (14 rows repeat a label the source does not;
-  audit F6).  The set de-duplicates them, which hides the fold rather than repairing it.
+- *Kept by ruling (GH #1734, @ligon 2026-12-01):* 2005-06's relabel map
+  (=2005-06/_/shocks.py:46-63=) folds codes 7/8 (formal and informal
+  borrowing) into "Obtained credit" and codes 13/14 (changed crop choices,
+  improved technology) into "Changed cropping practices (crop choices or
+  technology)".  The source distinguishes all four (DDI =H16q7a=, held value
+  labels).  On development =47df62d49= the four codes fill 82, 184, 296 and 56
+  ranked cells of the 3,644 served 2005-06 rows (82, 185, 297 and 56 of 3,651
+  since GH #1917; codes 4 and 15 unchanged at 20 and 545); four rows carry both 13 and 14,
+  none both 7 and 8, so splitting would give four coping sets a distinct
+  strategy (the 14 rows of audit F6 is the historical count).  A private
+  four-label overlay was measured and not adopted: it changes 618 ranked cells
+  and 604 set strings and moves all 28 Uganda country and 28 2005-06 wave
+  hashes.  The ruling keeps the broader labels, so =HowCopedSet= counts a
+  household that used both members of a pair once.  Codes 4 and 15 are not part
+  of this fold (GH #1811 below).
 
 - GH #1811 restores both recorded GSEC16 answers that the 2005-06 relabel map omitted.
   Code 4 (withdrawing children for wage employment) appears in 20 retained ranks and
   code 15 (self-employment) in 545.  Both remain distinct and in their native ranks.
   The existing read-time set changes on 564 records, of which 207 had no served
   strategy before.  Row eligibility and the separately tracked #1734 folds do not change.
+
+* 2026-12-07 -- 2018-19 shock month admission (GH #1045)
+
+The stock shock producer admits a nonmissing =s16q02y= and excludes numeric
+year =1=.  [GH #1917, 2026-12-09: the Yes rows with no =s16q02y= are now
+appended with =Year= / =Onset= NA (none in the held release); the dated rows,
+the year-1 exclusion and the inner cover merge are unchanged.  [Superseded
+2026-12-10 for the rows those two drop: the year-1 row is served with =Year=
+NA and its month audited (=n= 1,474 -> 1,475), and the 2 rows of a household
+absent from =GSEC1= are served with =Onset= NA; see "2026-12-10 -- =shocks=: one rule" below.] Its correction =replace(20018, 2018)= executes on the entire
+shock frame, not only on the year column.
+An invented nonyear numeric sentinel pins that behavior without claiming
+that such a value occurs outside the year field in the survey.
+The own =Data/GSEC1= cover is restricted on lowercase =hhid= before parsing
+its numeric year and month. Its day is not a shock input.
+The stock inner merge and signed month difference are unchanged, including
+refusal on a matched blank endpoint.
+Only the already-admitted shock month is audited. No public date,
+day imputation or derivation is added.
+
+* 2026-12-07 -- 2019-20 shock month admission (GH #1045)
+
+=shocks= joins the =Data/HH/gsec1= cover's own character year and month on
+lowercase =hhid=, not the agricultural bridge or the day-precision
+=interview_date= table.
+The native producer keeps a recorded shock year, signed month offset and
+unmodified duration (including recorded zero).
+[GH #1917, 2026-12-09: this is about the dated rows; a Yes row with no
+=s16q02y= is appended without the cover (none in the held release).
+Superseded 2026-12-10: a served shock the inner merge drops is now appended
+with =Onset= NA instead of contributing no row (none in the held release);
+see "2026-12-10 -- =shocks=: one rule" below.]
+A missing month on an unmatched shock contributes no row; a matched blank
+endpoint still refuses at the old month-difference step, rather than serving
+an imputed month, a new null Onset, or a different subset.
+These are executable invented controls, not a finding about native incidence.
+The audit describes only admitted shock months before the cover merge and
+adds no public date, day imputation, or derivation.
+
+* 2026-12-07 -- 2009-10 shock month prefix (GH #1045)
+
+The stock month parser takes the first three characters of =h16q02a=
+before =%b=, not the later full-label =%B= gate.
+An annotation or alternate spelling with the same valid prefix can pass;
+leading whitespace or an invalid prefix can still refuse before merging.
+Invented matched empty or mixed numeric labels can instead reach the old
+missing-period failure. None of these controls establishes native incidence.
+The uppercase =HHID= join uses the cover's =h1bq2c= year and =h1bq2b=
+month, removing missing assembled dates before joining.
+The admitted numeric month alone is audited. The cover day, inferred
+Year, signed Onset, Duration and public schema are unchanged.
+[GH #1917, 2026-12-09: the 6 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA, and add =Experienced=; this audit
+does not see them.  2026-12-10: a served shock the cover join drops is
+appended too, with =Year= / =Onset= / =Derivation= NA and its audited =Month=
+(none in the held release); see "2026-12-10 -- =shocks=: one rule" below.]
+
+* 2026-12-07 -- 2010-11 inferred shock year (GH #1045)
+
+The shock questionnaire records an onset month but not a year or day.
+=shocks.Year= comes from =shock_yr=, which uses the recorded duration and
+the cover's year and month after the uppercase =HHID= join.
+The producer removes cover rows without an assembled month before joining,
+but does not collapse a duplicate dated cover.
+The code comment "suppose onset must >= duration" is not an invariant.
+An invented 13-month case can yield =Onset= of -1, and an exactly-12-month
+case can yield 11. This does not establish a native duration above 12.
+Source-free characterization does not change the year heuristic or serve
+a day, new public field, or audit report.
+[GH #1917, 2026-12-09: the 16 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA; they never reach =shock_yr=, which
+would infer a year from the duration alone.  2026-12-10: the 3 dated Yes rows
+of households whose cover has no interview month, which the producer's cover
+filter drops, are appended too, with =Year= / =Onset= / =Derivation= NA and
+=Month= served; see "2026-12-10 -- =shocks=: one rule" below.]
+
+The separately scoped internal-month step audits the admitted numeric
+=h16q02a= month before the cover merge.
+It leaves the original =%B= gate, inferred year, cover filter, and offset
+arithmetic unchanged and adds no public day, date, or derivation.
+
+* 2026-12-07 -- 2011-12 shock month and matched cover (GH #1045)
+
+This wave admits full month labels using =%B=, unlike the 2009-10 =%b=
+prefix route.
+Unlike 2009-10 and 2010-11, it does not drop missing assembled cover dates
+before the uppercase =HHID= inner join.
+A matched cover without a year or month still refuses at the period
+difference, even when a duplicate cover has a valid date.
+An unmatched shock drops from a mixed cohort; an entirely unmatched
+cohort instead reaches the old empty =shock_year= assignment failure.
+These are invented controls, not a claim about native incidence.
+Only the admitted numeric =h16q02a= is audited, before assembling the
+cover date.
+The report belongs to 2011-12 =shocks=; the separate public =interview_date=
+producer and the inferred =Year=, signed =Onset= and recorded =Duration=
+are unchanged.
+The internal month anchors do not create a public day, date, or derivation.
+[GH #1917, 2026-12-09: the 13 Yes rows with no month are now appended after
+the cover join with =Year= / =Onset= NA, so neither refusal above sees them.
+2026-12-10: a served shock the inner join drops ("an unmatched shock drops
+from a mixed cohort") is appended too, with =Year= / =Onset= / =Derivation=
+NA (none in the held release); see "2026-12-10 -- =shocks=: one rule" below.]
+
+* 2026-12-09 -- =shocks= rows are the shocks the household REPORTED (GH #1917)
+
+*The idiosyncrasy.*  Section 16 screens every listed shock type for occurrence
+and routes No to the next type; the follow-ups are put to every Yes, and no
+shock is ranked (the 1st/2nd/3rd order is of COPING answers within one shock,
+GH #1562 above).  The occurrence answer, the timing field and its precision
+change by wave:
+
+| wave | occurrence | timing (old row filter) | Year |
+|---+---+---+---|
+| 2005-06 | =h16q3= (=yes=/=no=, five years) | =h16q5= year of the most serious episode | reported |
+| 2009-10, 2010-11, 2011-12 | =h16q01= | =h16q02a= month (no year asked) | inferred by =shock_yr= |
+| 2013-14, 2015-16 | =h16q01= | =h16q2y= year | reported |
+| 2018-19 | =s16q01= (=yes=/=No=) | =s16q02y= year | reported |
+| 2019-20 | =s16q01= (twelve months) | =s16q02y= year | reported |
+
+Every wave script used to keep a row only when that timing field was recorded,
+never reading the occurrence answer, so a Yes with the field blank was dropped
+without a trace.  Measured on the held releases (Yes / dated / Yes with no
+timing / No yet dated): 2005-06 3,650 / 3,644 / 7 / 1; 2009-10 2,673 / 2,667 /
+6 / 0; 2010-11 1,557 / 1,544 / 16 / 3; 2011-12 1,299 / 1,288 / 13 / 2; 2013-14
+1,581 / 1,572 / 10 / 1; 2015-16 1,059 / 1,023 / 36 / 0; 2018-19 1,475 / 1,475 /
+0 / 0; 2019-20 1,252 / 1,252 / 0 / 0.  So 88 reported shocks were missing, 36
+of them with no other follow-up recorded either (each of 2015-16's 36 records
+=h16q02a=, =h16q02b=, all four =h16q3*= effects and all three =h16q4*= coping
+slots, and no year).
+
+*The rule now* (=_/uganda_shocks.py=, loaded by path by all eight wave
+scripts): a row is served when the occurrence answer is Yes, or when the timing
+field is recorded whatever the answer says.  =Experienced= is the answer as
+recorded (canonical optional column, as in Tanzania and Malawi since GH #1834),
+so the 7 dated No rows -- served before -- are kept with =Experienced=False=.
+A Yes with no timing field is served with =Year= and =Onset= NA and its other
+answers as recorded.  In 2009-10 to 2011-12 it is appended after the stock
+path rather than threaded through it, because =shock_yr= returns a year from
+the duration alone when the month is blank (its =>12= and ===12= branches) and
+the interview cover is needed only for =Year= / =Onset=; 2013-14, 2018-19 and
+2019-20 append the same way, so an untimed row needs no cover; 2005-06 (no
+cover) and 2015-16 (its =hh -> HHID= bridge keeps an unresolved key) widen the
+filter instead.  So 2015-16's GH #1045 month audit now also counts the 36
+months of its untimed rows (=n= 1,023 -> 1,059, all parsed; =Onset= stays NA
+without a year); every other wave's audit is unchanged, and 2013-14's does not
+see the 6 months its untimed rows record.  A No with no timing field is not
+a row even where it carries another answer (2010-11 1, 2011-12 1, 2013-14 2): never served, and no ruling
+covers it.  [Superseded 2026-12-10 by THE RULE, next entry: those 4 rows are
+served with =Experienced=False=, and 2013-14's audit sees those 6 months.]
+
+Measured cold, base =2925e0d50= against this change, in separate private data
+roots: =shocks()= 14,459 -> 14,547 rows (+7, +6, +16, +13, +10, +36, 0, 0 by
+wave); every base row is served with identical values in every base column;
+the 88 new rows all carry =Experienced=True= and NA =Year= / =Onset=.  A root
+warmed by base and then read by this change serves the identical frame: the
+moved hashes rebuild it, and no base wave parquet is served.  The
+read-time coping counts move with them (the GH #1562 and #1734 bullets above
+carry the new figures).
+
+*Not fixed here, a different loss* (stock behaviour, entries above): 6 Yes
+rows are still not served -- 2010-11 drops 3 dated rows of households whose
+cover has no interview month (the producer removes undated covers before its
+inner join), 2018-19 drops 2 rows of households absent from =GSEC1= and 1 row
+whose year is recorded as =1=.  [Superseded 2026-12-10, next entry: all 6
+are served.]
+
+*=AffectedIncome= in 2018-19 and 2019-20 is =s10q03a=, and that is right.*
+Both released =GSEC16= files name the income-effect column =s10q03a=, beside
+=s16q03b/c/d=; there is no =s16q03a=.  It holds Yes/No like its siblings and
+is recorded on 1,473 rows in 2018-19 (its siblings 1,474, 1,475 and 1,474;
+1,475 rows answer Yes) and on 1,252 in 2019-20 (all four equal, the 1,252
+Yes rows), so it reads as the Q3a answer under a mislabelled name, not another
+section's question.  Its Stata variable label was not read.
+
+Cost: the eight wave scripts and the new =_/uganda_shocks.py= are build inputs,
+so every Uganda L2-wave and L2-country hash moves (a full Uganda re-warm); no
+other country's.  Tests: =tests/test_gh1917_uganda_shocks_occurrence.py=.
+
+* 2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)
+
+*Rulings* (2026-12-10, A3 and the date columns): one rule for every country --
+a row is served when the occurrence answer is Yes, or when ANY follow-up asked
+only of experienced shocks is recorded, whatever the answer says; =Experienced=
+is the answer as recorded.  =Year= (reported), =Month= (new) and =Duration=
+are optional shocks columns; Uganda keeps =Onset=; Uganda 2009-10 to 2011-12's
+estimated =Year= is registered as a derivation and still served.  On the 6 Yes
+rows the previous entry left unserved, the coordinator ruled (same day): serve
+all 6 and invent no value; a year recorded as =1= is out of range and served
+NA.
+
+*The follow-ups* are the answers each wave serves: the year (2005-06 =h16q5=,
+2013-14 / 2015-16 =h16q2y=, 2018-19 / 2019-20 =s16q02y=), the month
+(=h16q02a= / =s16q02a=, 2009-10 on), the duration (=h16q6=, =h16q02b=,
+=s16q02b=), the four effects (=h16q3a-d=; =s10q03a=, =s16q03b-d=; not asked in
+2005-06) and the three coping slots (=h16q7a-c=, =h16q4a-c=, =s16q04a-c=).
+2005-06 also records a count (=h16q4=), hypothetical coping (=h16q8a-c=) and
+=h16q9=; none is served, and on the held release none is recorded on a row
+the rule would not already serve, so leaving them out changes no membership.
+[Superseded 2026-12-11 (ruling 4): the three now count as evidence, read and
+not served, with the same 0-row result; see "2026-12-11 -- =shocks=: an unserved follow-up is evidence too" below.]
+
+*What moved*, measured cold in separate private roots, base =d6d176407=
+against this branch:
+
+| wave | base rows | rows | No + follow-up (THE RULE) | stock losses now served |
+|---+---+---+---+---|
+| 2005-06 | 3,651 | 3,651 | 0 | 0 |
+| 2009-10 | 2,673 | 2,673 | 0 | 0 |
+| 2010-11 | 1,557 | 1,561 | 1 | 3 |
+| 2011-12 | 1,301 | 1,302 | 1 | 0 |
+| 2013-14 | 1,582 | 1,584 | 2 | 0 |
+| 2015-16 | 1,059 | 1,059 | 0 | 0 |
+| 2018-19 | 1,472 | 1,475 | 0 | 3 |
+| 2019-20 | 1,252 | 1,252 | 0 | 0 |
+| all | 14,547 | 14,557 | 4 | 6 |
+
+No base row is lost, and every base row keeps every base value
+(=assert_frame_equal=, exact, on the all-waves frame and each wave's own call).
+- The 4: 2010-11 =1053003001= Drought/Irregular Rains (No; coping only),
+  2011-12 =2113000702= Floods (No; the four effects, all No), 2013-14
+  =411300060107= Loss of Employment (No; duration 2 only) and =H30701-04-04=
+  Death of Other Household Member(s) (No; coping only).  =Experienced= False;
+  no year, month or =Onset=.  =Experienced= False is now 1 / 0 / 4 / 3 / 3 /
+  0 / 0 / 0 by wave; no served row has it NA.
+- The 6: 2010-11 =4023001103=, =4043001208=, =4083000203= (Drought, Yes,
+  month April) belong to households whose cover records no interview month,
+  so no year can be estimated: =Year=, =Onset= and =Derivation= NA, =Month= 4,
+  other answers as recorded.  2018-19 =e07bc322c4884559b4b8ca75c945dd3e=
+  (two shocks, Yes) is absent from =GSEC1=: =Year= 2017 as reported, =Onset=
+  NA.  2018-19 =H38403-04-01= Other (Specify), Yes, records =s16q02y= = =1=
+  (raw value =1=, one row in the release): served with =Year= NA -- out of
+  range, so missing and counted here, never coerced and never passed
+  through -- =Month= 7, =Onset= NA.
+
+*How the scripts do it.*  Each wave keeps its stock path for the rows it always
+built and then appends every served row that path did not emit
+(=uganda_shocks.unreached=, keyed on the source household and shock).  An
+appended row carries its answers as recorded and nothing the stock path
+computes.  A (household, shock) pair named twice among served rows refuses
+(none in the release).
+
+*=Month=* (=Int64=, 1-12) is served as recorded in 2009-10 to 2019-20 through
+the stock month admission: the first three letters (=%b=) in 2009-10, whose
+labels mix =Jun= and =April=, the full name (=%B=) after.  No day, never
+imputed, whether or not a year is recorded; 2005-06 asks no month.  Rows with
+a month: 2,667 / 1,544 / 1,288 / 1,577 / 1,059 / 1,475 / 1,252 (2009-10 on).
+It reaches rows with no year too: 2013-14's 6 and 2015-16's 36 Yes rows that
+record a month and no year.  The GH #1045 month audit now counts every served
+month: 2013-14 =n= 1,572 -> 1,578 (the 6) and 2018-19 1,474 -> 1,475 (the
+year-1 row); every other wave's report is unchanged.  So an unadmitted label
+on a no-year row now refuses, as it already did on a dated one; one quirk is
+the stock 2009-10 admission's: a non-string or empty label becomes NA (the
+audit counts it =missing=) rather than refusing on a row the cover lacks.
+None occurs in the release.
+
+*The estimated year* (=Uganda::shocks::year-inferred=, =_/derivations.yml=;
+waves 2009-10 to 2011-12; columns =Year= and =Onset=, because =Onset= is
+computed from the estimated year -- the ruling names only =Year=).  The
+construction is the old =shock_yr=, which the three scripts each carried a
+copy of, now one function, =uganda_shocks.estimated_year=; the served values
+are unchanged.  Every row whose year was estimated carries the key in
+=Derivation=: 2,667 / 1,541 / 1,288, 5,496 rows, and no other row.
+=Country('Uganda').derivation_inputs(key)= returns the same 5,496 rows on
+=(t, i, Shock)=, one to one with the keyed rows, and =derive_shock_year= on
+them reproduces every served =Year= and =Onset= exactly.  Its inputs callable
+reads =GSEC16= and =GSEC1= itself; its assumptions are the variable labels (a
+month and a duration, no year) and the construction itself, a
+=modelling-choice=.  Placement: =_/uganda_shocks.py=, beside the occurrence
+rule, which every wave script already loads by path; as any file in =_/= it
+is in every Uganda table's input hash, so the cost is the Uganda re-warm this
+change pays anyway.
+
+*Served dtypes* (the declared schema, GH #1917 Part 1): =Year= and =Onset=
+=Int64= (base served =Float64=, from the country concat of =Int64= and
+2005-06's =float64=), =Duration= =Float64= (was =float64=), =Month= =Int64=,
+=Derivation= =string=.  No value changes.
+
+*Not covered here*: the recall-scoped occurrence COUNT and multi-valued
+calendar-year flag grids (not ruled); 2005-06's =h16q4= count, =h16q8a-c= and
+=h16q9= stay unserved.  [2026-12-11: still unserved, now counted as
+membership evidence; see "2026-12-11 -- =shocks=: an unserved follow-up is evidence too" below.]
+
+Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the rule, =Month=,
+the stock losses, the year-1 row, the registered derivation, the release
+oracle); the GH #1045 / #1434 / 2005-06 coping fixtures now record a No
+answer WITH follow-ups, so their dropped rows are now appended rows.
+
+* 2026-12-11 -- =shocks=: an unserved follow-up is evidence too (GH #1917)
+
+*Ruling* (2026-12-11, item 4, the literal reading of THE RULE): membership
+counts ANY follow-up the instrument asks only of experienced shocks,
+recorded in the source, whether or not the table serves it.  For Uganda this
+is code fidelity: no served row changes.
+
+*Which columns.*  From 2009-10 on, every follow-up column in =GSEC16= is
+already served; the files' only other columns are identifiers, the shock
+code, the occurrence answer, 2011-12's =result_code= and 2013-14's =wgt_X=,
+none of them a follow-up.  2005-06's =GSEC16= records three that are not
+served: =h16q4= ("how many times during the past 5years"), =h16q8a-c= ("if the
+same event happens today for your hh what types of co[ping]", first to
+third) and =h16q9= ("over all will it be easier or harder").
+
+*Proof they are asked only after a Yes.*  The 2005-06 household
+questionnaire (=Documentation/UNHS.2005-06.Household.Questionnaire.FINAL.pdf=,
+a scan with no text layer; Section 16 is on PDF p. 25, printed p. 24) prints
+column 3, "Did you experience [...] during the past 5 years?", with the codes
+"1= Yes  2= No (>> NEXT ROW)".  The skip covers the whole row, columns 4 to 9:
+4 "How many times during the past 5 years?", 5 "When did the most serious one
+occur?", 6 "How long did the most serious shock last? (months)", 7a-c "How did
+your household cope with this event?", 8a-c "If the same event happens today,
+for your household what types of coping strategies you are likely to resort
+to?" and 9 "Overall, will it be easier or harder?".  So the hypothetical
+question 8 is asked only of a shock the household experienced, like the rest.
+The Interviewer Manual (=UNHS.2005-06.Interviewer.Manual.FINAL.pdf=, Section
+16, PDF p. 36, printed p. 34) says "In Column (3), ask if the household
+experienced a shock [...] in the past 5 years (since March 2001).  Note the
+skip pattern carefully.", and on PDF p. 37 (printed p. 35) "Column (8) seeks
+to capture the cop[ing] mechanism if the same event happens again" and "In
+column (9), ask the respondent what the level of difficulty of the shock will
+be if the same event happens today".  The data agree with the routing:
+=h16q8a-c= and =h16q9= are recorded on 3,076 / 1,443 / 459 and 3,072 Yes rows
+and on no No or unanswered row.
+
+*Measured on the held release* (native, independent of the scripts): of
+32,968 not-Yes rows (32,962 No, 6 unanswered), =h16q4= is recorded on 1 and
+=h16q8a-c= / =h16q9= on none.  That one row, =3041000406= "death of head of
+the hh", answered No, records =h16q4= 1, =h16q5= 2005 and =h16q7a-b=; it was
+served before with =Experienced=False=.  So 0 not-Yes rows rest on an
+unserved follow-up alone, and the served rows are unchanged (3,651).  No
+follow-up column in any wave holds a blank string.
+
+*How the scripts do it.*  =uganda_shocks.followed_up= takes the wave's whole
+follow-up list, served or not, and =recorded= reads a cell as an answer when
+it is not NA and not a blank string (the Ethiopia convention; 0 blanks in any
+wave, so no row moves).  A listed column missing from the file raises
+=KeyError=, as before.  The 2005-06 script lists =h16q4=, =h16q8a-c= and
+=h16q9= beside the served follow-ups; it builds its frame from named columns,
+so they are never served.
+
+*An idiosyncrasy the manual adds.*  The manual's column 6 is a different
+question from the form's: "In column (6), record the total loss associated
+with the event.  You will note that shocks like death of a household member
+cannot be quantified." (PDF p. 37).  The printed form asks "How long did the
+most serious shock last? (months)" and the release's variable label agrees
+("how long did the most serious shock occur. months"), so =Duration= stays
+the form's question; the manual's text looks like a draft that was not
+updated.  The form greys columns 6 and 8-9 for the two death rows (109
+death of the head, 110 death of other members; the scan is skewed, so this
+is read with the data's help), and the release agrees: of their 98 and 424
+Yes rows, none records =h16q6=, =h16q8a= or =h16q9=, while every other shock
+type records them on nearly every Yes row.  So =Duration= is NA by design on
+those rows, not missing.  Also: 2 Yes rows record =h16q4= = 0 ("how many
+times" zero on a reported shock); they are served, Yes being the rule, and
+the count is not served.
+
+Tests: =tests/test_gh1917_uganda_shocks_occurrence.py= (the evidence-only
+columns on an invented frame, a blank string, and the release census pinned
+at 1 / 0 / 0 / 0 / 0); =tests/test_uganda_2005_shocks_coping.py= (fixture
+gains the three columns).
+
+
+* 2026-12-11 -- The price screen now judges the reported =KgFactor= (GH #1755, R20 b)
+
+Ruling @ligon 2026-12-11 (R20 b: "the #1755 screen only; prices stay comparison evidence").
+Site Q now judges a positive reported =KgFactor= on a positive =Quantity=, in a unit stating no mass, against the price-implied kilograms per unit of the same wave's own sales (=quantity_audit.reported_kg_factor_price_factors=; site =reported-kg-factor-price=, =ReportedKgFactorPriceWarning=, the =LSMS_QUANTITY_STRICT= lever).
+Report only: no factor, rung or ceiling moves, and the cold and warm =crop_production= are identical to base 9eccf3c16 (pool runs =trans-crop-base-3= / =trans-crop-head-1=, =check_exact=).
+The waves judged are the six whose 6d is wired ("Reported harvest rates at native observation grain (GH #849, 2026-10-22)"); 2009-10's is unwired, so it has nothing to judge.
+The "Wired for 2018-19 only, deliberately" paragraph under =KgFactor= above predates #849.
+
+| wave    | candidates | judged (passing / refused) | named |
+|---------+------------+----------------------------+-------|
+| 2010-11 |     20,276 | 2,986 (2,983 / 3)          |    14 |
+| 2011-12 |     15,088 | 4,916 (4,915 / 1)          |    14 |
+| 2013-14 |     13,253 | 3,580 (3,572 / 8)          |    13 |
+| 2015-16 |     17,278 | 4,138 (4,134 / 4)          |     7 |
+| 2018-19 |     15,083 | 1,647 (1,643 / 4)          |     9 |
+| 2019-20 |     16,184 | 3,698 (3,691 / 7)          |    21 |
+| all     |     97,162 | 20,965 (20,938 / 27)       |    78 |
+
+"Passing" and "refused" are the reported-factor rules of =harvest_kg_factors= (=_screen_reported_factors=: a =Kg= factor near 1, the 250 kg ceiling, no year-like value).
+| unit                     | high, passing | high, refused | low, passing |
+|--------------------------+---------------+---------------+--------------|
+| =Plastic Basin (15 lts)= |             7 |            19 |           21 |
+| =Tin (Debe) (20 lts)=    |             1 |             5 |           17 |
+| =Sack (unspecified)=     |             0 |             1 |            6 |
+| =Bunch (Small)=          |             0 |             0 |            1 |
+| all                      |             8 |            25 |           45 |
+
+What they are, as read (a flag, not a verdict):
+- The 38 low rows on the two containers carry a factor of 0.2 to 2 (26 at exactly 1) where the wave's sales imply 12 to 38 kg a container; the six =Sack (unspecified)= rows carry 8 to 15 against 120 to 162.
+  A 1 on a 20-litre tin reads like a count of units written in the factor box, not a mass; nothing reclassifies it.
+- 16 of the 25 refused are year-like (2013 to 2019, the "year leaking into the field" noted under =KgFactor= above); the other 9 are 300 to 80,000, over the ceiling.
+- Of the 8 passing high, the five in 2013-14 (140 to 242 kg on 7 to 11 basins) are within a factor of two of =Quantity= x the price-implied mass, the line-total shape; the other three (201, 223, 230 on 1 or 2 containers) are not.
+Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported= rung serves all 53 passing named rows and =survey_median= all 25 refused ones; no named row carries survey kilograms, and the survey-kilogram screen (GH #1559) names none of them.
+2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
+Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.

@@ -28,12 +28,19 @@ from lsms_library.paths import countries_root
 ROOT = countries_root()
 WAVE = '2021-22'
 FIXED = {'Niger': 's14b_me_ner2021.dta', 'Mali': 's14b_me_mli2021.dta',
-         'Senegal': 's14b_me_sen2021.dta', 'Burkina_Faso': 's14b_me_bfa2021.dta'}
+         'Senegal': 's14b_me_sen2021.dta', 'Burkina_Faso': 'Panel/s14b_me_bfa2021.dta'}
+#: Burkina's round is served from both its components since R34 (GH #1276, 2026-12-11):
+#: the source frame stacks the cross-section's file under the panel's, as the wave does.
+ALSO = {'Burkina_Faso': ['Cross_Section/s14b_me_bfa2021.dta']}
 #: The labelled files; Burkina's section 14.05 carries no value labels at all.
 LABELLED = ['Niger', 'Mali', 'Senegal']
 AFFECTED = {'AffectedIncome': 'a', 'AffectedAssets': 'b', 'AffectedProduction': 'c',
             'AffectedConsumption': 'f', 'AffectedFoodStock': 'e'}
 KEPT_LABELS = {1: 'Utilisation de son épargne', 25: 'Autre stratégie', 26: 'Aucune stratégie'}
+#: GH #1917: these countries serve every shock the household reported, followed up or
+#: not; their hooks read the occurrence answer (``Experienced``) and the shock's date.
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
+DATE = {'Niger': ['s14bq03'], 'Mali': ['s14bq03a', 's14bq03b'], 'Burkina_Faso': ['s14bq03a', 's14bq03b']}
 
 
 def _wired_waves():
@@ -74,6 +81,8 @@ def _served(country, **cope):
     module = _hook(country)
     row = {f'Cope{n}': 'Non' for n in (1, 2, 3, 25, 26)}
     row.update({k.replace('c', 'Cope'): v for k, v in cope.items()})
+    if country in OCCURRENCE_RULE:
+        row['Experienced'] = 'Oui'
     out = module.shocks(pd.DataFrame([row]))
     assert not [c for c in out.columns if c.startswith('Cope')]
     labels = module.COPING_LABELS
@@ -137,13 +146,22 @@ def source():
 
     def read(country):
         if country not in cache:
-            path = _path(country)
-            raw = get_dataframe(str(path), convert_categoricals=False)
-            shock = get_dataframe(str(path))['s14bq01']
-            raw = raw.assign(Shock=shock.astype(object).values)
+            paths = [_path(country), *(ROOT / country / WAVE / 'Data' / f
+                                       for f in ALSO.get(country, []))]
+            raw = pd.concat([get_dataframe(str(p), convert_categoricals=False) for p in paths],
+                            ignore_index=True)
+            labelled = pd.concat([get_dataframe(str(p)) for p in paths], ignore_index=True)
+            raw = raw.assign(Shock=labelled['s14bq01'].astype(object).values)
             letters = [f's14bq04{x}' for x in 'abcdef']
             copes = [c for c in raw.columns if re.fullmatch(r's14bq05__\d+', c)]
-            cache[country] = (raw[raw[letters + copes].notna().any(axis=1)].copy(), copes)
+            kept = raw[letters + copes].notna().any(axis=1).to_numpy(copy=True)
+            if country in OCCURRENCE_RULE:
+                # GH #1917: also every shock reported (s14bq02) or dated, followed up or not.
+                kept |= labelled['s14bq02'].astype(str).str.strip().str.lower().eq('oui').to_numpy()
+                for column in DATE[country]:
+                    value = labelled[column].astype(object)
+                    kept |= (value.notna() & value.astype(str).str.strip().ne('')).to_numpy()
+            cache[country] = (raw[kept].copy(), copes)
         return cache[country]
     return read
 

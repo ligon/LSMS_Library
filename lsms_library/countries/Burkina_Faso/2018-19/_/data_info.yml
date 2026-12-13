@@ -75,7 +75,11 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                calendar: gregorian
+                sentinels: ['##N/A##']
     merge_on:
         - v
         - i
@@ -228,6 +232,11 @@ shocks:
         Cope24: s14q05__24
         Cope25: s14q05__25
         Cope26: s14q05__26
+        # GH #1917: every shock the household reported is a row.  s14q02 is the
+        # occurrence answer, s14q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/burkina_faso_shocks.py.
+        Experienced: s14q02
+        Rank: s14q03
 
 assets:
     file: s12_me_bfa2018.dta
@@ -249,8 +258,8 @@ food_acquired:
     # labels: the table uses that wave's codes, which are not this wave's.
     unit_weights:
         file:
-            - ../../2021-22/Data/ehcvm_nsu_bfa2021.dta
-            - ../../2021-22/Data/s07b_me_bfa2021.dta
+            - ../../2021-22/Data/Panel/ehcvm_nsu_bfa2021.dta
+            - ../../2021-22/Data/Panel/s07b_me_bfa2021.dta
     idxvars:
         v: grappe
         visit: vague
