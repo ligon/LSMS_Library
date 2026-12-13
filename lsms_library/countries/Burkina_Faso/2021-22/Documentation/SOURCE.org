@@ -6,15 +6,19 @@ https://microdata.worldbank.org/index.php/catalog/6224
 #+CATALOG_SUBDIR: 6224 Panel
 #+CATALOG_SUBDIR: 6277 Cross_Section
 #+CATALOG_HELD: 6277 BFA_2021_EHCVM-2_v01_M
+#+CATALOG_LATEST: 6277 BFA_2021_EHCVM-2_v02_M 2026-12-12
 #+CATALOG_IDNO: BFA_2021_EHCVM-P_v01_M
 #+CATALOG_TITLE: Enquête Harmonisée sur le Conditions de Vie des Ménages, Panel Survey 2021-2022
 #+CATALOG_YEARS: 2021-2022
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/6224
+#+CATALOG_LATEST_IDNO: BFA_2021_EHCVM-P_v06_M
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12
 
+* Notes (preserved from the original SOURCE.org)
 * Partial cross-section declarations (GH #1276, 2026-10-29)
 
 On that date catalog 6277 (EHCVM-2) supplied three =Data/Cross_Section/=

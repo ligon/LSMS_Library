@@ -9,6 +9,8 @@ https://microdata.worldbank.org/index.php/catalog/2247
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_DOI: https://doi.org/10.48529/mccp-y123
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/2247
+#+CATALOG_LATEST_IDNO: ETH_2013_ESS_v04_M
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12

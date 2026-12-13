@@ -8,6 +8,8 @@ https://microdata.worldbank.org/index.php/catalog/6275
 #+CATALOG_YEARS: 2021-2022
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/6275
+#+CATALOG_LATEST_IDNO: MLI_2021_EHCVM-2_v02_M
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12
