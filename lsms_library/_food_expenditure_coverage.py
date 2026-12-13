@@ -83,7 +83,9 @@ def _roles(file, section, fields, producer, value_question="not_asked"):
     """``fields`` maps each non-purchase role to its released quantity field.
 
     ``file`` is a path under the country directory, or a list of paths where
-    the served wave is built from more than one released file.
+    the served wave is built from more than one released file.  Where those
+    files are different forms with their own variable names (Tanzania 2020-21,
+    J1 and J1A), ``section`` and each field are lists parallel to ``file``.
     ``value_question`` may be one value for every role or a ``{role: value}``.
     """
     vq = value_question if isinstance(value_question, dict) else dict.fromkeys(
@@ -211,9 +213,13 @@ _REVIEWED_SOURCES["Nigeria"] = {
 # "not_asked": the C4 review recorded in Tanzania/_/CONTENTS.org (GH #846)
 # finds a quantity/unit pair without a money response in all six waves'
 # household food modules.  Gifts were not part of that review, so only the
-# release labels stand behind them.  2020-21 serves the standard J1
-# (``hh_sec_j1.dta``); the alternate J1A file is not read by the producer
-# and its labels carry no own-production or gift value either.
+# release labels stand behind them.  2020-21 serves both of its forms
+# (GH #1972): the standard J1 (``hh_sec_j1.dta``, 419 households) and the
+# alternate J1A (``hh_sec_ja1.dta``, 4,290), whose Q5 / Q6 are the same
+# quantity-and-unit questions under ``hh_ja`` names and whose one money field
+# is ``hh_ja04``, on purchases.  The J1A pages were read (questionnaire PDF
+# 39-42), so own production is "not_asked" there too; gifts again rest on
+# the release labels.  Section, file and field are listed per form.
 _TANZANIA_PRODUCER = "_/tanzania.py::food_acquired_to_canonical"
 _TANZANIA_VQ = {"produced": "not_asked", "inkind": "no_released_value_field"}
 _UPD_J1 = {"produced": "hj_06_2", "inkind": "hj_07_2"}
@@ -224,7 +230,10 @@ _REVIEWED_SOURCES["Tanzania"] = {
        for t in ("2008-09", "2010-11", "2012-13", "2014-15")},
     "2019-20": _roles("2019-20/Data/HH_SEC_J1.dta", "J1", _NPS_J1,
                       _TANZANIA_PRODUCER, _TANZANIA_VQ),
-    "2020-21": _roles("2020-21/Data/hh_sec_j1.dta", "J1", _NPS_J1,
+    "2020-21": _roles(["2020-21/Data/hh_sec_j1.dta", "2020-21/Data/hh_sec_ja1.dta"],
+                      ["J1", "J1A"],
+                      {"produced": ["hh_j05_2", "hh_ja05_2"],
+                       "inkind": ["hh_j06_2", "hh_ja06_2"]},
                       _TANZANIA_PRODUCER, _TANZANIA_VQ),
 }
 
