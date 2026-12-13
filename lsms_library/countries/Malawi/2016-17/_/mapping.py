@@ -40,7 +40,7 @@ def sample(df):
     ``Malawi::sample::ihps-v-draw-ea`` (ruling "Fix v and stratum").  A thin
     caller of ``malawi.carry_ihps_stratum``, which reads the 2013-14 cover
     this wave's ``sample`` block declares and refuses (no fallback) a draw
-    EA with no single 2013-14 stratum or an unexpected correction count.
+    EA with no single 2013-14 stratum or an unexpected corrected household.
     """
     return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 

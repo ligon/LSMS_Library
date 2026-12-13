@@ -1070,9 +1070,12 @@ Malawi::sample::ihps-v-draw-ea:
     On an IHPS panel row, `v` = the household's draw EA, the first 8 digits of `case_id`
     (its 12-digit IHS3 id), wherever the released `ea_id` differs; every other row keeps
     the released `ea_id` (the bare IHPS `v`, GH #1136) and carries no key.  The rule
-    runs in 2016-17 and 2019-20 and changes exactly the rows asserted
-    (`malawi.IHPS_V_CORRECTIONS`: 0 in 2016-17, 1 in 2019-20, household 312011040112);
-    any other count is refused, so a new release is re-measured before it is served.
+    runs in 2016-17 and 2019-20 and must change exactly the households asserted, by
+    identity (`malawi.IHPS_V_CORRECTIONS`, `(case_id, panel id)` pairs: none in 2016-17;
+    in 2019-20 household 312011040112, y4_hhid 2197-001, the panel id because its
+    split-offs share the case_id); any other set -- an extra household or a missing
+    one, even at the same count -- is refused, so a new release is re-measured before
+    it is served.
     The corrected row also carries Malawi::sample::ihps-stratum-by-baseline-ea, so its
     `Derivation` holds both keys joined by '+'.  Only `sample` is corrected:
     `cluster_features` keeps the released `ea_id`.  Ruling @ligon 2026-12-12, "Fix v and

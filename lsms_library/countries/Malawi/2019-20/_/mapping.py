@@ -34,13 +34,13 @@ def sample(df):
     ``case_id``, read through the Panel override's ``_ihps_case_id`` helper),
     stamped ``Malawi::sample::ihps-stratum-by-baseline-ea`` in
     ``Derivation``; the IHS5 rows keep the recorded district.  Where the
-    released ``ea_id`` (the bare ``v``) is not the draw EA -- one row of this
-    wave (asserted) -- ``v``
+    released ``ea_id`` (the bare ``v``) is not the draw EA -- one household
+    of this wave, asserted by identity -- ``v``
     becomes the draw EA, also stamped
     ``Malawi::sample::ihps-v-draw-ea`` (ruling "Fix v and stratum").  A thin
     caller of ``malawi.carry_ihps_stratum``, which reads the 2013-14 cover
     this wave's ``sample`` block declares and refuses (no fallback) a draw
-    EA with no single 2013-14 stratum or an unexpected correction count.
+    EA with no single 2013-14 stratum or an unexpected corrected household.
     """
     return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 

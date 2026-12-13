@@ -17,8 +17,8 @@ sample:
     # row the 2013-14 `stratum` of its DRAW EA (the first 8 digits of
     # `case_id`, the baseline EA) and stamps
     # `Malawi::sample::ihps-stratum-by-baseline-ea` in `Derivation`; where the
-    # released `ea_id` is not the draw EA (0 rows in 2016-17, 1 in 2019-20,
-    # asserted), `v` becomes the draw EA, stamped
+    # released `ea_id` is not the draw EA (no household in 2016-17, one in
+    # 2019-20, asserted by identity), `v` becomes the draw EA, stamped
     # `Malawi::sample::ihps-v-draw-ea` too (ruling "Fix v and stratum",
     # 2026-12-12; malawi.py).  `cluster_features` keeps the released `ea_id`.
     # IHS5 rows keep the district below.  Read by the hook, not by the

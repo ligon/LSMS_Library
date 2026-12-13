@@ -35,7 +35,10 @@ MALAWI = countries_root() / 'Malawi'
 KEY = 'Malawi::sample::ihps-stratum-by-baseline-ea'
 V_KEY = 'Malawi::sample::ihps-v-draw-ea'
 CARRIED = {'2016-17': 2508, '2019-20': 3178}
-CORRECTED = {'2016-17': 0, '2019-20': 1}
+# The corrected households, by identity: (case_id, the wave's own panel id).
+CORRECTED = {'2016-17': frozenset(), '2019-20': frozenset({('312011040112', '2197-001')})}
+# The same guard for the invented frames below: their second household.
+SYNTHETIC = {'2016-17': frozenset(), '2019-20': frozenset({('202020200002', '0002-001')})}
 CLASSES = {f'{r} - {u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
 BASELINE = '../../2013-14/Data/HH_MOD_A_FILT_13.dta'
 
@@ -150,9 +153,16 @@ def _frame(wave='2016-17', released_v='20202020'):
                         index=idx)
 
 
-def _run(monkeypatch, cover, frame=None):
+def _module(monkeypatch, cover):
+    """The country module, reading *cover* and guarding the invented ids."""
     m = _malawi_module()
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    monkeypatch.setattr(m, 'IHPS_V_CORRECTIONS', SYNTHETIC)
+    return m
+
+
+def _run(monkeypatch, cover, frame=None):
+    m = _module(monkeypatch, cover)
     return m, m.carry_ihps_stratum(_frame() if frame is None else frame, country_dir='/nowhere')
 
 
@@ -185,22 +195,34 @@ def test_a_released_ea_other_than_the_draw_ea_is_corrected(monkeypatch):
                                               ('2019-20', '20202020'),   # 0, asserted 1
                                               ('2013-14', '20202020')])  # not a carried wave
 def test_a_correction_count_other_than_the_asserted_one_is_refused(monkeypatch, wave, released_v):
-    m = _malawi_module()
     cover = _cover([(10101017, 'North - Rural'), (20202020, 'South - Rural'),
                     (30303030, 'South - Urban')])
-    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    m = _module(monkeypatch, cover)
     with pytest.raises(m.IhpsStratumError) as info:
         m.carry_ihps_stratum(_frame(wave, released_v), country_dir='/nowhere')
     assert not isinstance(info.value, (ValueError, KeyError, RuntimeError))
+
+
+def test_the_right_count_on_the_wrong_household_is_refused(monkeypatch):
+    """The guard is on identity: one corrected row, as asserted, but the
+    first household instead of the asserted second one.  The message names
+    both the extra and the missing household."""
+    cover = _cover([(10101017, 'North - Rural'), (20202020, 'South - Rural'),
+                    (30303030, 'South - Urban')])
+    m = _module(monkeypatch, cover)
+    frame = _frame('2019-20', released_v='20202020')          # the asserted one stays
+    frame.iloc[0, frame.columns.get_loc('v')] = '30303030'    # another one moves
+    with pytest.raises(m.IhpsStratumError) as info:
+        m.carry_ihps_stratum(frame, country_dir='/nowhere')
+    assert "('101010170001', '0001-001')" in str(info.value)   # not asserted
+    assert "('202020200002', '0002-001')" in str(info.value)   # asserted, not found
 
 
 @pytest.mark.parametrize('row, value', [(1, '20202020002'), (1, None), (2, '101010170001')])
 def test_a_bad_or_stray_case_id_is_refused(monkeypatch, row, value):
     """A panel ``case_id`` that is not 12 digits, or an IHS row carrying the
     Panel-only helper."""
-    m = _malawi_module()
-    cover = _cover([(10101017, 'North - Rural'), (20202020, 'Center - Urban')])
-    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **k: cover.copy())
+    m = _module(monkeypatch, _cover([(10101017, 'North - Rural'), (20202020, 'Center - Urban')]))
     frame = _frame()
     frame.iloc[row, frame.columns.get_loc('_ihps_case_id')] = value
     with pytest.raises(m.IhpsStratumError):
@@ -252,7 +274,7 @@ def test_the_key_is_on_exactly_the_panel_rows(served, wave):
     assert int(panel.sum()) == CARRIED[wave]
     keyed = _has(s['Derivation'], KEY)
     assert keyed[panel].all() and not keyed[~panel].any()
-    assert int(_has(s['Derivation'], V_KEY).sum()) == CORRECTED[wave]
+    assert int(_has(s['Derivation'], V_KEY).sum()) == len(CORRECTED[wave])
     assert s.loc[~panel, 'Derivation'].isna().all()
     assert not s.loc[panel, 'i'].astype(str).str.startswith('cs-').any()
     assert set(s.loc[panel, 'strata']) == CLASSES
@@ -301,8 +323,21 @@ def test_every_linked_household_keeps_its_stratum_and_v(served, column):
 def test_the_summary_counts_a_two_key_row_under_each_key(served):
     summary = served.attrs['derivations']['Malawi']
     assert summary[KEY]['rows'] == sum(CARRIED.values())
-    assert summary[V_KEY]['rows'] == sum(CORRECTED.values())
+    assert summary[V_KEY]['rows'] == sum(map(len, CORRECTED.values()))
     assert summary[V_KEY]['columns'] == ['v']
+
+
+@requires_s3
+def test_the_corrected_row_is_the_measured_household(served):
+    """Pins WHICH household is corrected, not how many: the served (walked)
+    ``i`` and the registry inputs' ``case_id`` are both 312011040112."""
+    import lsms_library as ll
+    keyed = served[_has(served['Derivation'], V_KEY)]
+    assert set(zip(keyed['t'], keyed['i'].astype(str))) == {('2019-20', '312011040112')}
+    inputs = ll.Country('Malawi').derivation_inputs(V_KEY).reset_index()
+    assert set(inputs['case_id'].astype(str)) == {c for c, _ in CORRECTED['2019-20']}
+    assert set(inputs['ea_id'].astype(str)) == {'31441389'}
+    assert set(keyed['v'].astype(str)) == {'31201104'}
 
 
 @requires_s3
@@ -311,7 +346,7 @@ def test_derivation_inputs_join_the_corrected_rows(served, wave):
     import lsms_library as ll
     inputs = ll.Country('Malawi').derivation_inputs(V_KEY, wave=wave)
     keyed = served[_has(served['Derivation'], V_KEY)].set_index(['t', 'i'])
-    assert len(keyed) == sum(CORRECTED.values())
+    assert len(keyed) == sum(map(len, CORRECTED.values()))
     assert set(inputs.index) == set(keyed.index)
     joined = keyed.join(inputs, how='inner')
     assert len(joined) == len(keyed)
@@ -331,4 +366,4 @@ def test_derivation_inputs_join_the_keyed_rows(served, wave):
     assert len(joined) == CARRIED[wave]
     assert (joined['strata'] == joined['stratum']).all()
     assert (joined['v'].astype(str) == joined['case_id'].astype(str).str[:8]).all()
-    assert int((joined['v'].astype(str) != joined['ea_id'].astype(str)).sum()) == CORRECTED[wave]
+    assert int((joined['v'].astype(str) != joined['ea_id'].astype(str)).sum()) == len(CORRECTED[wave])
