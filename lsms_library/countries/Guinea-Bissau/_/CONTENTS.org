@@ -704,6 +704,8 @@ Guinea-Bissau wave at read time (GH #1487).
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Guinea-Bissau hash: one re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
 
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump: 80 priced codes, 80 =j= (the 94 -> 95 bridge lumps nothing, as s05 holds no 95), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 80,202 rows frame-equal.  Cost: one Guinea-Bissau re-warm.
+
 * 2026-11-05 -- Interview dates as a conversion key (GH #1585)
 
 =numeraire== now dates each household by its first dated =Interview start= row,
