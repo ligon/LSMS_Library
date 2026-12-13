@@ -700,7 +700,12 @@ quantity-mode split*: the food side shows the card weight is right for a
 fraction of a container and wrong, by a median 31x, for a count of them.
 Left as a residual of GH #1035.  (Split run 2026-12-11, GH #1518: see "W1
 harvest containers" below.  The 4.89M kg and 3,092 rows here are now 5.04M
-and 3,196.)
+and 3,196.)  [2026-12-12: no longer "NOT changed".  Ruling R32 (b) serves the
+3,148 eligible mass-coded lines =Quantity_kg = Q6 x rate= on the =survey_kg=
+rung, the jerry cans excluded; see "W1 release-table harvest kilogram
+estimate" below.  The quantity-mode split was run first and is disclosed in
+that key's assumptions; the food side's below-one-container rule is NOT
+applied on the crop side.]
 
 * food_acquired: the World Bank's own W2 / W3 food conversion tables (GH #1502, 2026-11-13)
 
@@ -4828,7 +4833,10 @@ canonical edit moves no cache hash (census: 0 of 531 non-Nigeria tables).
 *Still open (GH #1518 residual)*: W1 / W2 harvest kilograms.  Their own
 =w1agnsconversion.csv= / =w2agnsconversion.csv= are unwired, and the food
 side's #1035 evidence says a card weight fits a fraction of a container and
-not a count of them -- the quantity-mode split comes first.
+not a count of them -- the quantity-mode split comes first.  [2026-12-12:
+closed for both.  W2 is served since 2026-11-27 ("W2 release-table harvest
+kilogram estimate" below); W1 since ruling R32 (b), after the split was run
+("W1 release-table harvest kilogram estimate" below).]
 
 ** 2026-11-25 -- W3 crop sales call the cans by their own unit (GH #1721)
 
@@ -5864,7 +5872,11 @@ matches from the earlier held comparison are native candidates, not a
 promise of new API or yield rows. The 93 unlabelled-basis matches (code 0,
 not established as litres), 68 missing pairs and six off-route kg matches
 from that comparison do not enter this assignment. W1's released lookup
-has no counterpart basis discriminator and is not adopted here.
+has no counterpart basis discriminator and is not adopted here.  [2026-12-12:
+adopted for W1 by ruling R32 (b), with the missing discriminator replaced by
+the card: only the sized MASS codes 11-83 are eligible, never the litre jerry
+cans 91-95 the lookup also rates; see "W1 release-table harvest kilogram
+estimate" below.]
 
 The new rule adds no lines and writes neither =KgFactor= nor sale fields
 or denominators. Native standard kg/g and litre/centilitre rows keep the
@@ -5877,6 +5889,11 @@ lookup, other rounds and the choice between PP and PH areas are unchanged.
 Nothing is served differently: this records a measurement taken for a pending
 ruling (R32, "option (b)": mirror the W2 rule above on W1's own lookup).  Cold,
 base =b652e5f5c=, pool runs =ng-r32-count-1=, =ng-r32-supp-1=, =ng-r32-w2kg-1=.
+[2026-12-12: superseded.  The ruling came ("We want (b)", @ligon) and the rule
+is built; "Nothing is served differently" and "pending ruling" no longer hold.
+The eligibility rules below are the built rule's spec, and the count
+reproduces exactly (3,148 lines, 5,283,511 kg); see "W1 release-table harvest
+kilogram estimate" below.]
 
 /Idiosyncrasies of W1 =secta3_harvestw1= =sa3q6b= and its lookup./
 - The card is 1 kg, 2 g, 3 litre, then 33 sized codes (11-14 sack, 21-24
@@ -5937,8 +5954,64 @@ unit-level spread: kg-weighted, small baskets 1.06 and 100 kg sacks 0.53, but
 baskets 0.04.  Three lines hold 820,000 kg (15.5% of the total): 6,000 and
 5,000 50-kg sacks of rice, and 2,700 100-kg sacks of guinea corn, each valued
 at under 0.40 Naira a kilogram.  Whether Site Q would name them once filled
-was not measured.  W2's served set has the same shape: one line of 700 medium pick-ups
+was not measured.  [2026-12-12, measured once built: it does not; see "W1
+release-table harvest kilogram estimate" below.]  W2's served set has the same shape: one line of 700 medium pick-ups
 of yam is 1.4M kg (15%).
+
+** 2026-12-12 -- W1 release-table harvest kilogram estimate (GH #1518, R32 built)
+
+Ruling R32 (b), @ligon 2026-12-12, "We want (b)": the W2 rule above, on W1's
+own =w1agnsconversion.csv=, disclosed and not tuned.  On each eligible 2011Q1
+line =Quantity_kg= = Q6 (=sa3q6a=) x the lookup's rate at the exact native
+(=agcropid= = =sa3q2=, =nscode= = =sa3q6b=) key, =Derivation= =
+=Nigeria::crop_production::w1-release-kg=, read by =harvest_kg= on its
+=survey_kg= rung.  The eligibility is the count entry's, unchanged: Q3 Yes, Q6
+finite and positive, a labelled sized code stated in kilograms (11-83), a
+unique positive rate, a retained line.  It reproduces exactly: 3,148 lines,
+5,283,511 kg.  No other line, no other wave and no other column moves.
+
+/The idiosyncrasy the rule rests on./  W1's lookup has no basis column (W2's
+has =kg=, and only =kg = 1= is read there), and it rates the jerry cans 91-95
+(10 / 20 / 25 / 50 / 200) exactly as it rates a sack, although their card
+labels state LITRES.  So nothing in the lookup keeps a litre out: the
+exclusion is the eligible code set in =nigeria.py=
+(=_W1_A3_SIZED - _W1_A3_VOLUME=), and a test fails if it is dropped.  Those
+codes are the food side's =W1_PH_CARD_KG= (11-83) and =W1_PH_CARD_LITRES=
+(91-95) in =2010-11/_/mapping.py= -- one card, two modules, pinned equal by a
+test.  The 41 jerry-can lines (38 palm oil) keep no estimate; code 3 (litres)
+keeps its metric rung.
+
+/What is disclosed and not corrected/ (all in the registry entry's
+assumptions): Q6 on a container line is a COUNT (3,138 of 3,148 lines are one
+or more), so the food side's #1035 rule (the card weight only below one
+container) is NOT applied here, and =Nigeria::food_acquired::w1-card-weight=
+is unchanged; the valuation cross-check (median 0.875, 59% within 2x,
+kg-weighted 0.43, the 50 kg sack 0.19: large containers may be overstated);
+three lines carrying 15.5% of the kilograms; 97 lines (172,572 kg) whose Q6
+equals their card weight, served as recorded.
+
+/Code./  One rule, one spec per wave (=_CROP_RELEASE= in =nigeria.py=); W2's
+names, columns, rows and =derivation_inputs= are unchanged.  W1's inputs carry
+=source_ref=, because its =production_obs= names the 6 blank-=cropid= lines by
+row (GH #1433); none of the 6 is eligible.
+
+/Measured/ (cold, fresh roots, base =7b7d5c1d8= against the build commit, pool
+runs =r32-build-base-1= / =r32-build-head-1=).  =crop_production=, all waves:
+66,090 rows both sides, the same index; exactly 3,148 cells of =Quantity_kg=
+and 3,148 of =Derivation= change, all 2011Q1, all on the keyed rows (NaN / NA
+at base); every other cell is frame-equal, and W2's =derivation_inputs= are
+identical.  Warm equals cold on both sides, and =waves=['2011Q1']= alone
+equals the all-waves slice.  =harvest_kg= 2011Q1: 5,035,160 -> 10,318,671 kg,
+6,595 -> 9,638 rows (=metric= 6,710, =survey_kg= 3,148, =none= 3,127, was
+6,275); every other wave identical.  Site Q adds one report, the LOWER tail
+on 2011Q1 =Quantity_kg=: a yam line of 0.03 of a 15 kg basket (0.45 kg, 1/233
+of its cell's p10 of 105 kg).  Its upper rule names none of the 3,148: the
+three lines carrying 15.5% of the kilograms sit at 18.5x, 66x and 15x the
+p90 of their (t, u, j) cell (local rice in sacks 16,250 kg, guinea corn in
+sacks 4,080 kg), under its 100x.  Every other quantity report is identical.
+Cache: Nigeria only -- 24 of 547 L2-country hashes, 240 of 2,280 L2-wave, 0 of
+44 =build_transforms_fingerprint=, 0 of 38 =framework_imports_fingerprint=;
+the note added to the canonical =data_info.yml= moved no other country.
 
 * 2026-11-26 -- W1/W2 crop sales to the main buyer and other buyers (GH #824)
 
