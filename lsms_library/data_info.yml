@@ -1650,7 +1650,11 @@ Columns:
         nonstandard unit and a unique positive finite kg-marked
         `w2agnsconversion.csv` rate at the exact native crop and unit codes.
         The key is `Nigeria::crop_production::w2-release-kg`. This does not
-        establish the W2 quantity convention. Nigeria 2015-16 (2016Q1) reads
+        establish the W2 quantity convention. Nigeria 2010-11 (2011Q1) applies
+        the same rule to `w1agnsconversion.csv` on the sized mass codes only
+        (that lookup has no kg flag; its rate is the card weight), as
+        `Nigeria::crop_production::w1-release-kg`; on a container line Q6 is
+        a count. Nigeria 2015-16 (2016Q1) reads
         `ag_conv_w3` on crop code, sized unit code and the household's zone
         (GH #1518), registered as `Nigeria::crop_production::w3-ag-conversion`.
         Each estimate carries its own `Derivation` key. So `survey_kg` here says the kilograms come

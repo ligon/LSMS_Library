@@ -1469,6 +1469,123 @@ Nigeria::crop_production::w2-release-kg:
     Nigeria/_/CONTENTS.org, "W2 release-table harvest kilogram estimate" (GH #1518)
   since: '2026-11-27'
 
+# GH #1518, ruling R32 (b) (@ligon 2026-12-12, "We want (b)"): the W2 rule
+# above, applied to W1's own lookup.  Disclosed, not tuned: the evidence that
+# large containers may be overstated is stated below, and nothing corrects it.
+Nigeria::crop_production::w1-release-kg:
+  waves: ['2010-11']
+  columns: [Quantity_kg]
+  rows: {t: '2011Q1'}
+  rule: >-
+    On retained 2011Q1 A3 lines (secta3_harvestw1) with Q3 Yes (sa3q3=1), a
+    positive finite Q6 amount (sa3q6a), and a labelled sized container of
+    the harvest card stated in kilograms (sa3q6b 11-14 sack/bag, 21-24
+    basket, 31-34 basin, 41-43 bunch, 51-53 yam tuber, 61-63 bundle, 71-74
+    wheelbarrow, 81-83 pick-up van; the bundle labels are cut before their
+    weight, which only the lookup shows), multiply
+    sa3q6a by the unique positive finite conversion from
+    w1agnsconversion.csv at the exact native (agcropid = sa3q2, nscode =
+    sa3q6b) key, keeping only a finite positive product.  Not converted: the
+    standard codes 1 kg, 2 g and 3 litres (they keep their metric rung), the
+    jerry-can / keg codes 91-95 (their labels state litres), the unlabelled
+    raw codes 0 and 5, and a blank unit.  All other lines are unchanged.
+    W2's product rule (Nigeria::crop_production::w2-release-kg): a count of
+    containers times the card weight, not enumerator-weighed mass, a
+    reported KgFactor, or a sale conversion.  The survey_kg rung does not
+    replace this Derivation identity.  3,148 lines, 5,283,511 kg.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w1_crop_release_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w1_crop_release_kg
+  raw_variables: [hhid, plotid, cropid, sa3q2, sa3q3, sa3q6a, sa3q6b,
+                  cropname, agcropid, nscode, conversion]
+  assumptions:
+    - text: >-
+        the lookup rate is the card weight.  On every lookup row whose card
+        label states a quantity the rate equals it (1,775 of 1,775: 1,746 on
+        the mass codes, 29 on the litre codes 91-95).  The lookup repeats
+        the card for each crop and carries no crop-specific weight; the
+        bundle weights (61-63: 15 / 25 / 40 kg) are legible only there,
+        because Stata cut their labels at 60 characters.  The lookup has no
+        kg / litre column, unlike W2's.
+      basis: derived-from-data
+      evidence: >-
+        2010-11/Data/w1agnsconversion.csv (2,111 rows, 113 crop codes, the 33
+        sized nscodes, 0 repeated keys, 0 non-positive rates) against the
+        sa3q6b value labels: pool run ng-r32-count-1 (base b652e5f5c); the
+        1,746 mass rows re-measured for this entry on the held release.
+    - text: >-
+        the rate is applied to the recorded Q6 amount, which on a container
+        line is a COUNT: of the 3,148 lines, 10 are below 1, 286 equal 1,
+        2,814 are integers above 1 and 38 fractions above 1 (median 10, p90
+        100, p99 1,600).  The food side's #1035 rule (the card weight only
+        below one container) is not applied; it would admit 10 lines.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling R32 (b), 2026-12-12 (GH #1518), "We want (b)", on
+        the batch-4 eligibility count (ng-r32-count-1); the split re-measured
+        for this entry.  Food-side precedent and its contrary evidence:
+        Nigeria::food_acquired::w1-card-weight (median 0.032 on whole
+        containers).
+    - text: >-
+        valuation cross-check, not an answer key: sa3q18 / (Q6 x rate) over
+        the crop's median sa3q18 / Q6 on its own kilogram lines (crops with 10
+        or more, by served crop label).  W1, 2,922 lines judged: median
+        0.875, 59% within 2x.  W2 as served (the precedent), 4,820 judged:
+        median 0.78, 56% within 2x.  Kilogram-weighted the card gives 5.03M kg
+        against 2.15M valuation-implied, a ratio of 0.43 (W2 0.40), and by
+        unit the 50 kg sack 0.19, the 100 kg sack 0.53 and the small basket
+        1.06, the largest wheelbarrows and baskets 0.04: large containers may
+        be overstated.  Bulk harvests may also be valued lower per kilogram.
+        Disclosed, not corrected.
+      basis: derived-from-data
+      evidence: >-
+        W1 figures re-measured for this entry on the held release (2,922 /
+        0.875 / 59.3% / 5,026,197 against 2,150,409 kg / 50 kg sack 0.187 /
+        100 kg sack 0.534 / small basket 1.061).  The W2 figures and the
+        wheelbarrow / basket 0.04 are the batch-4 lane's (ng-r32-count-1,
+        ng-r32-supp-1, ng-r32-w2kg-1), not re-measured here.
+    - text: >-
+        three lines carry 15.5% of the kilograms (820,000 kg: 6,000 and 5,000
+        50 kg sacks of rice, 2,700 100 kg sacks of guinea corn), each valued
+        at under 0.40 Naira a kilogram (0.15, 0.12 and 0.35).  Served as
+        recorded.
+      basis: derived-from-data
+      evidence: >-
+        re-measured for this entry (300,000 + 270,000 + 250,000 kg of
+        5,283,511; sa3q18 N45,000, N94,500, N30,000); first reported by the
+        batch-4 lane (ng-r32-supp-1).
+    - text: >-
+        97 lines (172,572 kg) record a Q6 equal to their card weight (28 of
+        them 15 on a small basket), which may be a kilogram figure keyed as a
+        count.  The food side keeps such rows on its inference; here they are
+        served as recorded, Q6 x rate.
+      basis: modelling-choice
+      evidence: >-
+        ruling R32 (b), 2026-12-12: the count==card-weight lines "are
+        disclosed in the assumptions, not corrected"; count re-measured for
+        this entry (ng-r32-count-1 first).
+    - text: >-
+        volume units are excluded.  Codes 91-95 ('jerry can, keg, rubber of
+        palm oil: small(10 lt.)' ... 'drum (200 lt.)') state litres, and a
+        kilogram built from litres would assert 1 l = 1 kg as a survey
+        figure; 41 lines (38 of them palm oil) keep no estimate.  The lookup
+        carries 91-95 at positive rates (10 / 20 / 25 / 50 / 200) and has no
+        basis column, so the exclusion is the eligible code set, never the
+        lookup.  Code 3 (litres) keeps its metric rung.
+      basis: variable-label
+      evidence: >-
+        secta3_harvestw1.dta sa3q6b value labels; food-side precedent
+        Nigeria::food_acquired::w1-card-weight (W1_PH_CARD_LITRES recorded,
+        not served).
+  validated_against: >-
+    Sales recorded in the same container code, priced per kilogram at the
+    card weight, sit at a median 0.99 of the crop's price on its kilogram
+    sales (1,109 lines; batch-4 lane ng-r32-count-1, not re-measured).
+    Nothing independent checks the kilograms themselves, and the Q6
+    reporting convention is not independently established.
+  contents: >-
+    Nigeria/_/CONTENTS.org, "W1 release-table harvest kilogram estimate" (GH #1518)
+  since: '2026-12-12'
+
 # GH #1917, coordinator call 2026-12-11 on ruling item 3 (option (b)).  A
 # WITHHOLDING, keyed on the rows it leaves NA so that a withheld answer can be
 # told from a shock the household did not rank: both read Rank NA otherwise.

@@ -4,8 +4,8 @@
 Natural grain (t, i, plot_id, crop, production_obs): one row per harvest line of
 the post-harvest crop module (secta3*).  Stores REPORTED item-level fields --
 no yield, no main_crop, no value shares (those are transformations) -- plus
-registered release-table harvest estimates in Quantity_kg for W2 and W3
-(GH #1518, below).
+registered release-table harvest estimates in Quantity_kg for W1, W2 and W3
+(GH #1518, below; W1 by ruling R32 (b), 2026-12-12).
 
 production_obs (GH #1433) names the line, because harmonize_food folds several codes
 onto one label (Yam--roots is 1120-1124) and the W1-W3 rosters can repeat a code on
@@ -115,7 +115,7 @@ import pandas as pd
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, source_fingerprint, to_parquet
 from nigeria import (PH_QUARTER, W3_HARVEST_UNIT_OVERRIDE, crop_production_for_wave,
-                     crop_production_w2,
+                     crop_production_w1, crop_production_w2,
                      _align_pp_planting_month, _crop_labels, _pp_planting_months,
                      format_id, hh_crop_sale_records)
 
@@ -176,16 +176,21 @@ t = PH_QUARTER['2010-11']
 f = '../2010-11/Data/Post Harvest Wave 1/Agriculture/secta3_harvestw1.dta'
 raw = get_dataframe(f, convert_categoricals=False)
 dec = get_dataframe(f, convert_categoricals=True)
+# Required release lookup, declared literally for the managed build manifest
+# (GH #1518, ruling R32 (b) 2026-12-12).  Only this wave's native crop and
+# sized MASS unit (never a jerry can, never the sale unit); see
+# nigeria._CROP_RELEASE.
+w1_conv = get_dataframe('../2010-11/Data/w1agnsconversion.csv', convert_categoricals=False)
 inter = _align_intercropped(
     raw, 'hhid', 'plotid', 'sa3q2',
     '../2010-11/Data/Post Planting Wave 1/Agriculture/sect11f_plantingw1.dta')
-pieces.append(crop_production_for_wave(t, [dict(
+pieces.append(crop_production_w1(dict(
     df=raw, dec=dec, hhid='hhid', plot='plotid', crop='sa3q2',
     line='cropid', source_ref=source_fingerprint(f),
     qty='sa3q6a', unit='sa3q6b',
     qty_sold='sa3q11a', unit_sold='sa3q11b', value_sold='sa3q12', sold_on='plot',
     value_harvested='sa3q18',
-    intercropped=inter, perennial=False)], crop_labels))
+    intercropped=inter, perennial=False), crop_labels, w1_conv))
 
 # ----------------------------- W2 2012-13 -----------------------------
 f = '../2012-13/Data/Post Harvest Wave 2/Agriculture/secta3_harvestw2.dta'

@@ -144,11 +144,12 @@ sample:
     # The Panel file's own hh_wgt is labelled 'Baseline Sampling Weight' and
     # panelweight_2019 is the previous round's: neither describes this wave.
     #
-    # ihps_hhid / ihps_weight are y5_hhid and wt_cross on all 2,763 IHPS 2024
-    # households, the 815 included: the hook moves them from the dropped Panel
-    # row onto the household's IHS6 row.  That is the panel link for a later
-    # round, and with it the IHPS 2024 cross-section can still be rebuilt:
-    #     s[s.ihps_weight.notna()]
+    # ihps_hhid / ihps_weight / ihps_strata are y5_hhid, wt_cross and the
+    # Panel cover's `strata` on all 2,763 IHPS 2024 households, the 815
+    # included: the hook moves them from the dropped Panel row onto the
+    # household's IHS6 row.  That is the panel link for a later round, and
+    # with them the IHPS 2024 cross-section's design can still be rebuilt:
+    #     s[s.ihps_weight.notna()]   # weight ihps_weight, strata ihps_strata
     file:
         - Cross_Sectional/hh_mod_a_filt.dta
         - Panel/hh_mod_a_filt_24.dta:
@@ -160,14 +161,24 @@ sample:
             # GH #1577 (ruling 2026-12-11, "serve correct panel stratum"): a
             # retained IHPS household is served the IHPS design stratum, the
             # Panel cover's own six-class `strata` ('North_Urban' ...
-            # 'South_Rural'), decoded through the file's value labels and kept
-            # as spelled there (2013-14's cover spells it 'North - Urban').
+            # 'South_Rural'), decoded through the file's value labels.
             # Constant within each of the 102 EAs; in the 51 retained ones it
-            # is 2013-14's `stratum` EA for EA.  Bare, so the panel path never
-            # passes through the `district` mapping below.  IHS6 households,
-            # the 815 refreshment interviews included (served on their IHS6
-            # rows), keep the IHS6 district.
-            strata: strata
+            # is 2013-14's `stratum` EA for EA.  Not through the `district`
+            # mapping below.  IHS6 households, the 815 refreshment interviews
+            # included (served on their IHS6 rows), keep the IHS6 district.
+            # One spelling (ruling @ligon 2026-12-12, "regularize spellings of
+            # strata"): mapping.py's `ihps_stratum_spelling` serves the six in
+            # 2013-14's spelling ('North_Urban' -> 'North - Urban'), one to one
+            # (51 of 51 retained EAs), and refuses any other label.
+            strata: [strata, {mapping: ihps_stratum_spelling}]
+            # GH #1577 ruling B (c) (@ligon 2026-12-12): the same recorded
+            # six-class stratum, in the same spelling, on all 2,763 IHPS 2024
+            # households; the hook moves the 815 refreshment households' onto
+            # their IHS6 rows, beside ihps_hhid / ihps_weight, whose `strata`
+            # stays the IHS6 district.  Here and not in myvars: the IHS6 cover
+            # has a `strata` variable of its own, so a myvars entry would read
+            # it on every IHS6 row.  A recorded value, not a derivation.
+            ihps_strata: [strata, {mapping: ihps_stratum_spelling}]
     idxvars:
         i:
             - case_id

@@ -936,6 +936,8 @@ sample of markets, and the community files stop at =s04_co=.
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Senegal hash: one re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
 
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump (63 priced codes, 63 =j=), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 126,624 rows frame-equal.  Cost: one Senegal re-warm.
+
 * 2026-11-04 -- EHCVM strata are region x milieu labels (GH #812)
 
 @ligon's ruling, option W2.  =sample.strata= in the EHCVM waves is ='<Region> Urbain|Rural'=,

@@ -68,6 +68,15 @@ the food conversions' input formats and assumptions do not fit this CSV.
 The W2 held correspondence must be run independently under its separate grant.
 W1 output basis, code-0 basis, unmatched pairs and Q6 quantity convention remain
 open. No change to the global schema or the plot-area denominator policy.
+[2026-12-12: W1 is now served by ruling R32 (b) as
+`Nigeria::crop_production::w1-release-kg`, the volume codes 91-95 excluded by
+code; the Q6 convention is disclosed as a count, not established. Code-0 basis
+and unmatched pairs (W2) remain open. The helpers named below were generalised
+in place: `_w2_crop_conversion_table` -> `_crop_release_table`,
+`_w2_crop_release_trace` -> `_crop_release_trace`, `_w2_numbers` ->
+`_release_numbers`, with one spec per wave in `_CROP_RELEASE`; W2's output and
+`derivation_inputs` are unchanged (measured). See Nigeria `_/CONTENTS.org`,
+"W1 release-table harvest kilogram estimate".]
 
 ## Phase 3 — anchored verification
 
