@@ -59,6 +59,16 @@ Data Scheme:
     ihps_weight:
       type: float
       optional: true
+    # 2024-25 only (GH #1577 ruling B (c), @ligon 2026-12-12): the IHPS 2024
+    # design stratum, the Panel cover's recorded six-class `strata` in 2013-14's
+    # spelling ('North - Urban' ...), on the same 2,763 rows as ihps_weight.
+    # With ihps_weight it rebuilds the IHPS 2024 cross-section's design.  On the
+    # 1,948 retained households it equals `strata`; on the 815 refreshment
+    # households `strata` is the IHS6 district, matching their `weight`.  A
+    # recorded value, not a derivation.  Null elsewhere.
+    ihps_strata:
+      type: str
+      optional: true
     # Source component for stacked sample waves (GH #1704). A 2024-25
     # refresh interview is an IHS row even when it also carries ihps_weight.
     SampleComponent:

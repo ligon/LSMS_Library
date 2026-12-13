@@ -145,8 +145,51 @@ def housing(df):
     return df.loc[~copy].drop(columns=helpers)
 
 
+# GH #1577 (ruling @ligon 2026-12-12, "regularize spellings of strata"): one
+# stratum, one spelling.  The Panel cover labels the six IHPS design strata
+# 'North_Urban' ...; 2013-14's cover, served since GH #1577 ruling A, labels
+# them 'North - Urban' ....  Each of the 51 retained EAs carries one label in
+# each cover, and the two agree one to one (pool run mwa-measure-1,
+# 2026-12-12: 3 / 3 / 6 / 15 / 6 / 18 EAs, every pair on the diagonal).  A
+# wave-local fold, not a country `strata` table, so no district label of any
+# wave can move.
+IHPS_2024_STRATUM_SPELLING = {
+    'North_Urban': 'North - Urban',
+    'North_Rural': 'North - Rural',
+    'Center_Urban': 'Center - Urban',
+    'Center_Rural': 'Center - Rural',
+    'South_Urban': 'South - Urban',
+    'South_Rural': 'South - Rural',
+}
+
+
+class IhpsStratumSpellingError(Exception):
+    """A Panel cover `strata` label outside the six (GH #1577).
+
+    An ``Exception`` subclass, not a ``ValueError``: a refusal must never be
+    read as an absent or failed build (CLAUDE.md, "A Failure Must Not Read
+    as Absence").
+    """
+
+
+def ihps_stratum_spelling(row):
+    """The Panel cover's `strata` label in 2013-14's spelling; refuse any other."""
+    label = row.iloc[0]
+    if pd.isna(label):
+        return pd.NA
+    try:
+        return IHPS_2024_STRATUM_SPELLING[str(label)]
+    except KeyError:
+        raise IhpsStratumSpellingError(
+            f'Malawi 2024-25 sample: Panel cover strata label {label!r} is not '
+            'one of the six IHPS design strata (GH #1577)') from None
+
+
 def sample(df):
-    """Move the 815's IHPS id and weight to their IHS6 rows, drop the copies.
+    """Move the 815's IHPS id, weight and stratum to their IHS6 rows, drop the copies.
+
+    The IHS6 row keeps its own ``strata`` (the IHS6 district, GH #1577 ruling
+    B (c)); the IHPS stratum rides in ``ihps_strata``.
 
     Fails closed: a refreshment household with no IHS6 row in this wave's
     cover would otherwise lose its weight and its link without a trace.
@@ -160,9 +203,11 @@ def sample(df):
     if missing:
         raise ValueError(f'{len(missing)} IHPS 2024 refreshment households '
                          'have no IHS6 row in the cover file')
-    for col in ('ihps_hhid', 'ihps_weight'):
+    for col in ('ihps_hhid', 'ihps_weight', 'ihps_strata'):
         carried = pd.Series(copies[col].to_numpy(), index=target.to_numpy())
         kept[col] = kept[col].where(kept[col].notna(), kept_i.map(carried))
+    # The same string dtype `strata` is served in (GH #1577 ruling B (c)).
+    kept['ihps_strata'] = kept['ihps_strata'].astype('string')
     return kept
 
 def interview_date(df):

@@ -392,7 +392,18 @@ if wave == '2024-25':
             '_H_EMPTY_IN_RELEASE','_blank',
             # GH #1228 (ruling 2026-12-01): 2010-11 own-G-text NSEULA, read only by
             # derive_cowpea_from_crop_text (already exempt above)
-            '_OWN_G_CROP_TEXT_RECODE'}
+            '_OWN_G_CROP_TEXT_RECODE',
+            # GH #1577 ruling A (a) (2026-12-12): the IHPS stratum carried
+            # forward by EA for the 2016-17 / 2019-20 sample hooks, and its
+            # registration.  No seed or carrier definition moves.
+            'IHPS_STRATUM_KEY','IHPS_BASELINE_COVER','IHPS_STRATUM_COVERS',
+            'IhpsStratumError','ihps_baseline_strata','_single_stratum',
+            'derive_ihps_stratum_by_baseline_ea','carry_ihps_stratum',
+            'inputs_ihps_stratum_by_baseline_ea',
+            # ... and the ruling "Fix v and stratum" (2026-12-12): the draw-EA
+            # `v` correction of one 2019-20 row and its registration.
+            'IHPS_V_KEY','IHPS_CASE_ID','IHPS_V_CORRECTIONS',
+            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
