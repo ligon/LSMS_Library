@@ -12,12 +12,14 @@ Ruling "Fix v and stratum" (@ligon, 2026-12-12): the EA is the household's
 DRAW EA, the first 8 digits of ``case_id``, and where the released ``ea_id``
 differs -- one 2019-20 row, household 312011040112 -- ``v`` is the draw EA,
 a second registered derivation, ``Malawi::sample::ihps-v-draw-ea``, whose key
-rides beside the stratum's (``derivations.MULTI_SEP``).  Any other count of
-corrected rows is refused.
+rides beside the stratum's (``derivations.MULTI_SEP``).  The guard is on
+identity: any other set of corrected ``(case_id, panel id)`` pairs is refused,
+even at the same count.
 
 Three tiers: config (YAML, registry, source text), unit (the hook on an
 invented frame and an invented 2013-14 cover; no microdata), and served
-(``requires_s3``: counts and class labels, never a household id).  The
+(``requires_s3``: counts and class labels; the one household id asserted is
+the corrected household's, which is what the identity guard pins).  The
 served oracle is 2013-14's OWN served ``sample()``, not the registry's
 ``inputs`` callable, which shares the function under test.
 """
