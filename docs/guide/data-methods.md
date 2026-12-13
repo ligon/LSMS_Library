@@ -317,7 +317,9 @@ role, and ``'no_released_value_field'`` where only the
 released file was read; the latter does not say whether the
 question was asked.
 A wave built from several released files lists them all in
-``file``.
+``file``; where those files are different forms with their own
+variable names (Tanzania 2020-21, J1 and J1A), ``section`` and
+``quantity_field`` are lists parallel to ``file``.
 
 Default or explicit purchased basis, waves without reviewed
 sources, alternate config trees, unchecked cache mode and
