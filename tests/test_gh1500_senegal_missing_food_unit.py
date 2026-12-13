@@ -359,4 +359,7 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_ast():
     # Re-pinned 2026-11-13 for GH #1562: the `shocks` hook now writes HowCopedSet
     # from the s14q05__N grid (`ehcvm.coping_set_from_grid`, imported as
     # `_coping_set_from_grid`) and HowCoped0..2 NA; no food hook changed.
-    assert hashlib.sha256(normal.encode()).hexdigest() == '8e8141f0d5df304fc6ec4797b410d5ee9b7f62495647eeb4bdcd76f3942d54ab'
+    # Re-pinned 2026-12-12 for GH #1226: `_s05_base` (community prices) serves
+    # `variety` through `ehcvm.s05_preferred_variety` instead of an inline
+    # `lumped` count; served rows unchanged (measured); no food hook changed.
+    assert hashlib.sha256(normal.encode()).hexdigest() == 'b4b2dd5b6463fb2529e8915580fe3f3313366d94fde8850ba7ca7ab962685cae'

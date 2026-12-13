@@ -746,6 +746,8 @@ Benin wave at read time (GH #1487).
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Benin hash: one Benin re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
 
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety= (the rule above, ruled 2026-11-04 and confirmed as R4; Mali 2018-19 calls it too) instead of its own =lumped= count, and refuses a priced code with no served =j=, where the count raised =KeyError=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 222,296 rows frame-equal, the ten lumped codes still their own =variety= on 21,478 rows.  Cost: one Benin re-warm.
+
 * 2026-11-04 -- =crop_production= serves =condition= and the recorded answer (GH #1436)
 
 Ruling @ligon 2026-11-04, option (D), set on Niger in #1471: the fold stays on the
