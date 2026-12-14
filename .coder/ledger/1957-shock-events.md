@@ -50,3 +50,23 @@ Test cold and warm reads with distinct wave findings, a new process, a
 parallel worker, and strict reads of a wave with three empty optional fields.
 Check that a release change which introduces an unknown label remains a
 build failure through Make.
+
+### Follow-up on the Tanzania subset and the explicit Make backend
+
+The first native 2010-11 cold request showed the same report twice.
+`Country._serve_with_proven_empty_visits` first checks the slice for
+#1829 and a positive visit then reuses the same bytes. The #891 union on
+a later 2014-15 request may include that 2010-11 visit for publication.
+Follow `datetime_parse._strict_date_consumer` for the request boundary.
+The full ledger is needed until the cache is written. Only the requested
+rounds belong in the caller's report. Include a parallel build because
+`_parallel_waves.relay` carries both warnings and filed reports.
+
+On development and on the first candidate the explicit Make backend
+refused to serve Tanzania after the country recipe overwrote the prepared
+2019-20 input. `Country._aggregate_wave_data.fresh_make_country` already
+checks all prepared hashes and reads the union of their date stamps. Use
+the existing Tanzania livestock command-line opt-in for the three known
+shock files, with their own inventory and YAML ownership. Keep all checks
+and direct Make rules intact. See `test_gh1288_tanzania_livestock_prepared_make.py`,
+`test_gh1288_shocks_leaf_generation.py` and Tanzania's `_/Makefile`.
