@@ -17,13 +17,15 @@ What each wave asks (``countries/Niger/_/CONTENTS.org``, GH #1917 entry):
   coping follow the three only.  The rank's fourth answer, "pas parmi les
   trois", is not a rank: ``Rank`` NA; it is a recorded answer to a question
   asked only of experienced shocks, so it counts as a follow-up.
-- 2018-19 (``s14q02`` / ``s14q03``), EHCVM: occurrence over three years, the
-  three most severe, effects and coping of those three.
+- 2018-19 (``s14q02`` / ``s14q03``), EHCVM: occurrence over three years
+  (both household workbooks, S14_Chocs C5), the three most severe, effects
+  and coping of those three.
 - 2021-22 (``s14bq02`` / ``s14bq03``): occurrence over three years, then the
-  date of the shock; effects and coping only within twelve months.  The
-  release stores the date as one ``YYYY-MM-DD`` string, blank on every row
-  that did not reach the question; ``Year`` and ``Month`` are its first two
-  parts and the day is not served.
+  date of the shock. Effects and coping follow only within twelve months
+  (``ner_ehcvm2_qnr_men_excel_vague1.pdf`` and ``...vague2.pdf``, PDF p. 67,
+  14B.02–03). The release stores the date as one ``YYYY-MM-DD`` string,
+  blank on every row that did not reach the question. ``Year`` and ``Month``
+  are its first two parts and the day is not served.
 
 The rule writes ``Experienced`` only on the rows it serves and leaves the
 others' new columns NA.  A row it does not serve therefore carries nothing,
@@ -44,22 +46,18 @@ whose only follow-up is one of these would be served with every column NA and
 deleted by the all-null drop, so it raises instead.  In the held releases no
 row answered No or left unanswered carries any of them, so they move no row.
 
-An unknown label or a malformed date raises :class:`ShockMembershipError`
-rather than being read as No, unranked or undated.
+An unknown label or malformed date raises :class:`ShockMembershipError`.
+An impossible numeric year or month is counted and served NA on its own
+(GH #1957). Earlier dates are counted against the occurrence window and kept.
 """
 import re
 
 import numpy as np
 import pandas as pd
 
-
-class ShockMembershipError(Exception):
-    """A shocks answer this reading does not cover, or a new row with no key.
-
-    Subclasses ``Exception``, not ``ValueError`` / ``KeyError`` /
-    ``RuntimeError``: a refused release must fail the build loudly, not read as
-    a failed build a fallback may retry.
-    """
+from lsms_library.shock_events import (
+    ShockMembershipError, any_recorded, recorded as _recorded, shock_component,
+)
 
 
 COUNTRY = 'Niger'
@@ -92,12 +90,6 @@ _GRID_CELL = re.compile(r'^Cope\d+$')
 GRID_EVIDENCE = FOLLOW_UP_PREFIX + 'coping_grid'
 
 
-def _recorded(values):
-    """True where an answer is recorded: not NA, and not a blank string."""
-    return np.array([bool(v.strip()) if isinstance(v, str) else not pd.isna(v)
-                     for v in values.astype(object)], dtype=bool)
-
-
 def mark_coping_grid(df):
     """``df`` with ``_fu_coping_grid``: True where any coping-grid cell is recorded.
 
@@ -113,9 +105,7 @@ def mark_coping_grid(df):
     if not cells:
         raise ShockMembershipError(f'{COUNTRY} shocks: no Cope<n> coping grid columns '
                                    'to mark (GH #1917)')
-    answered = np.zeros(len(df), dtype=bool)
-    for c in cells:
-        answered |= _recorded(df[c])
+    answered = any_recorded(df[cells])
     out = df.copy()
     out[GRID_EVIDENCE] = pd.array([True if a else pd.NA for a in answered], dtype='boolean')
     return out
@@ -125,40 +115,12 @@ def _label(value, table, what):
     if pd.isna(value):
         return pd.NA
     key = str(value).strip().lower()
+    if not key:
+        return pd.NA
     if key in table:
         return pd.NA if table[key] is None else table[key]
     raise ShockMembershipError(f'{COUNTRY} shocks: unrecognised {what} value {value!r} '
                                f'(GH #1917); add its label rather than serve it as missing')
-
-
-def _number(value, what):
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        raise ShockMembershipError(f'{COUNTRY} shocks: {what} {value!r} is not a number') from None
-
-
-def _year(value):
-    if pd.isna(value):
-        return pd.NA
-    number = _number(value, 'year')
-    if number in DONT_KNOW:
-        return pd.NA
-    if not number.is_integer() or not 1900 <= number <= 2100:
-        raise ShockMembershipError(f'{COUNTRY} shocks: year {value!r} is not a calendar year')
-    return int(number)
-
-
-def _month(value):
-    if pd.isna(value):
-        return pd.NA
-    if not isinstance(value, str):
-        number = _number(value, 'month')
-        if number in DONT_KNOW:
-            return pd.NA
-        if number.is_integer() and 1 <= number <= 12:
-            return int(number)
-    return _label(value, MONTH, 'month')
 
 
 def _date_parts(value):
@@ -167,10 +129,19 @@ def _date_parts(value):
     match = _DATE.match(str(value).strip())
     if not match:
         raise ShockMembershipError(f'{COUNTRY} shocks: shock date {value!r} is not YYYY-MM-DD')
-    year, month = _year(match.group(1)), int(match.group(2))
-    if not 1 <= month <= 12:
-        raise ShockMembershipError(f'{COUNTRY} shocks: shock date {value!r} has month {month}')
-    return year, month
+    return match.group(1), match.group(2)
+
+
+def _date_component(df, column):
+    if column not in df:
+        return pd.array([pd.NA] * len(df), dtype='Int64')
+    # 14B.02 asks about the last three years. A 2021 interview can reach
+    # into 2018. The twelve-month gate applies only to effects and coping.
+    return shock_component(
+        df[column], country=COUNTRY, wave=df.index.get_level_values('t'),
+        column=column, month_labels=MONTH, unknown_labels=(),
+        sentinels=DONT_KNOW, earliest={'2021-22': 2018}, error=ShockMembershipError,
+    )
 
 
 def experienced_shocks(df):
@@ -198,23 +169,19 @@ def experienced_shocks(df):
     if 'Rank' in out.columns:
         rank = pd.array([_label(v, RANK, 'rank') for v in out['Rank'].astype(object)],
                         dtype='Int64')
-    year = pd.array([pd.NA] * len(out), dtype='Int64')
-    month = pd.array([pd.NA] * len(out), dtype='Int64')
-    if 'Year' in out.columns:
-        year = pd.array([_year(v) for v in out['Year'].astype(object)], dtype='Int64')
-    if 'Month' in out.columns:
-        month = pd.array([_month(v) for v in out['Month'].astype(object)], dtype='Int64')
     if 'ShockDate' in out.columns:
-        parts = [_date_parts(v) for v in out['ShockDate'].astype(object)]
-        year = pd.array([p[0] for p in parts], dtype='Int64')
-        month = pd.array([p[1] for p in parts], dtype='Int64')
+        parts = [_date_parts(v) for v in out['ShockDate']]
+        out['Year'] = [p[0] for p in parts]
+        out['Month'] = [p[1] for p in parts]
+    year = _date_component(out, 'Year')
+    month = _date_component(out, 'Month')
     out = out.drop(columns=[c for c in (*NEW_COLUMNS, *SOURCE_COLUMNS, *evidence_columns)
                             if c in out.columns])
 
     # Rows served before: anything recorded in the follow-up columns the wave
     # already served (effects, coping, the coping set, its Derivation key).
     # A decoded rank or date is a recorded one, so ``evidence`` covers them.
-    before = out.notna().any(axis=1).to_numpy(dtype=bool)
+    before = any_recorded(out)
     served = occurred.fillna(False).to_numpy(dtype=bool) | before | evidence
     new = served & ~before
     # A row with no occurrence answer whose only follow-up is one the table
@@ -243,6 +210,9 @@ def experienced_shocks(df):
             raise ShockMembershipError(f'{COUNTRY} shocks: {int((repeated & new[served]).sum())} '
                                        f'experienced shock(s) with no follow-up share a key '
                                        f'with another served row (GH #1917)')
+    # A blank coping string alone would survive the all-null drop.
+    if not served.all():
+        out.loc[~served, :] = pd.NA
     out['Experienced'] = occurred.copy()
     out.loc[~served, 'Experienced'] = pd.NA
     out['Rank'] = rank
