@@ -613,7 +613,13 @@ def replay_datetime_audit(reports: Any, country: str, table: str,
         report = {**report, "country": country, "table": table, "from_cache": True}
         if wave is not None and report.get("wave") is None:
             report["wave"] = wave
-        _record_datetime_report(report)
+        if table == "shocks" and report.get("site") == "shock_date":
+            # Preserve the shock-specific warning class and integer semantics
+            # after Make and across cached reads (GH #1957).
+            from .shock_events import _record_shock_date
+            _record_shock_date(report)
+        else:
+            _record_datetime_report(report)
 
 
 def partial_date_inputs() -> pd.DataFrame:
