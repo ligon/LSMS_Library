@@ -44,9 +44,17 @@ def test_dates_are_served_as_recorded(country):
     rule, warning = _rule(country)
     years = [2019.0, 9999.0, 1905.0, None, 2016.0, 2020.0, '2018']
     months = ['JANUARY', "DON'T KNOW", 12.0, 'March', None, 7, ' ']
-    with warnings.catch_warnings():
-        warnings.simplefilter('error', warning)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always', warning)
         out = rule(_frame('2019-20', years, months))
+    # GH #1957: IHS5 U01 (p. 74) asks about three years. Tanzania's
+    # 2019-20 form supplies no event-date question or corresponding window.
+    messages = [str(w.message) for w in caught if issubclass(w.category, warning)]
+    if country == 'Malawi':
+        assert len(messages) == 1
+        assert '1 recorded year(s) precede' in messages[0] and '2016' in messages[0]
+    else:
+        assert not messages
     assert out['Year'].dtype == 'Int64' and out['Month'].dtype == 'Int64'
     # 9999 and "don't know" are NA; an old year is implausible, not impossible.
     assert _values(out['Year']) == [2019, None, 1905, None, 2016, 2020, 2018]

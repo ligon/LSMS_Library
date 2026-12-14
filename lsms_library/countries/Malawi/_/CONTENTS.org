@@ -6597,8 +6597,9 @@ only within the last twelve months.
 Rows that break the routing are served as recorded.  Among Yes rows in the
 source: ranked with no follow-up answer, 2010-11 9, 2013-14 17 and 2024-25
 IHPS 1; unranked with follow-up answers, 2004-05 21, 2010-11 36, 2013-14 32
-and 2016-17 3.  2004-05, 2010-11 and 2013-14 have 46, 21 and 4 rows with no
-U01/ab01 answer and no follow-up; they are not served.
+and 2016-17 3. In 2010-11 and 2013-14, 21 and 4 rows respectively have no
+U01 answer and no follow-up. The 46 unanswered =ab01= rows in 2004-05
+carry the rank filler (GH #1957 below). None of these rows is served.
 
 Straight-lining, served as recorded, inflates any incidence computed from
 row counts:
@@ -6638,7 +6639,7 @@ any of the above, served or not):
 
 | wave | rows | Yes | No | unanswered | not-Yes with a follow-up | served before | served now |
 |------+------+-----+----+------------+--------------------------+---------------+------------|
-| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 0 (46 carry only =ab03= 9) | 48,939 | 48,939 |
+| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 46 (=ab03= 9 only, GH #1957) | 48,939 | 48,939 |
 | 2010-11 | 257,691 | 20,486 | 237,184 | 21 | 7 (No) | 20,487 | 20,493 |
 | 2013-14 | 92,000 | 15,095 | 76,901 | 4 | 4 (No) | 15,099 | 15,099 |
 | 2016-17 | 286,281 | 38,604 | 247,677 | 0 | 0 | 38,604 | 38,604 |
@@ -6658,15 +6659,21 @@ precedence over the 815 refresh copies.  No base row is removed in any wave.)
   the release does not let us tell apart from a real answer.  So the line
   "It is False on the five rows answered No yet followed up" above is now
   eleven rows: 2010-11 seven, 2013-14 four.
-- *IHS2's "Not ranked" (ab03 code 9) is not counted.*  It is the rank answer
-  of all 20,634 unranked Yes rows and of the 46 rows with no =ab01= answer,
-  and of no No row.  Those 46 rows (13 households; 21 of the rows are one
-  household, =30203048422=) carry nothing else.  Counting it would serve
-  nothing (every served column would be NA, so the finalizer's all-null drop
-  deletes them), but it would put them in the grain collapse: one of their
-  keys repeats a Yes row's.  So "No row with U01 unanswered carries a
-  follow-up" and "46, 21 and 4 rows with no U01/ab01 answer and no follow-up"
-  above stand, on that reading.
+- *IHS2's "Not ranked" (=ab03= code 9) counts as an answer* under the
+  2026-12-13 ruling (GH #1957), superseding the earlier exception here.
+  All 20,634 unranked Yes rows, all 46 rows with no =ab01= answer and no
+  No rows carry it. Those 46 rows in 13 households carry nothing else.
+  They enter the wave with every served column NA, including =Rank=.
+  At =(case_id, ab02)= they occupy 45 distinct keys and share one with a
+  Yes row. At =(i, Shock)=, codes 117 and 118 both read "Other". There
+  are 39 distinct keys, three shared with four Yes rows.
+- The wave therefore grows from 49,038 to 49,084 rows. Seven extra copies
+  agree on an empty payload. The three shared keys add four disagreements
+  with Yes answers. The existing grain audit records 109 dropped rows
+  (was 99), 97 destroyed disagreements (was 93) and 94 conflicting groups
+  (was 91). The more complete Yes rows still win. Of the 48,975 rows left,
+  the finalizer drops the 36 wholly empty rows. All 48,939 served rows
+  are unchanged. The index retains one additional unused household label.
 - No raw follow-up column is populated on most not-Yes rows (no CAPI default).
 
 ** 2026-12-11 -- The shock's month and year (GH #1917)
@@ -6695,7 +6702,7 @@ are served (A3, above).
 - *Measured* (cold, private root, keyed on =(t, i, Shock)= against the raw
   export; IHS6 precedence over the 815 refresh copies as served):
 
-  | wave | served | with =Year= | with =Month= | years | dated, unranked |
+  | wave | served | with =Year= | with =Month= | years | unranked with =Year= |
   |------+--------+-------------+--------------+-------+-----------------|
   | 2019-20 | 44,757 | 39,213 | 39,213 | 2016-2020 | 18,189 |
   | 2024-25 | 100,328 | 96,072 | 96,119 | 2019-2025 | 60,991 |
@@ -6709,20 +6716,22 @@ are served (A3, above).
   the rows already served.  Cold against base =9eccf3c16=, every base row's
   columns are equal, and the only added rows are A3's six; the =shocks=
   frame from a fresh-process warm read equals the cold build's.
-- In the release the date is recorded on shocks answered Yes at U01, ranked
-  or not (18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows
-  carry one; measured in the exports, the date question was not re-read in
-  the questionnaires), so an unranked row can carry one, and it can fall
-  outside U02's twelve months.  It is the LAST occurrence: =hh_u01_1= (times
-  in the recall period) is still not served.
-- *Recall is not settled for 2024-25.*  Both exports label U01 "last 3
-  Years", but the IHS6 form asks about five (2026-11-25 note above).  The
-  served 2024-25 years run 2019-2025 (2019: 894 rows, 2020: 1,830), which
-  fits five years, not three; 2019-20's run 2016-2020.  The year rule bounds
-  only from above, so nothing is blanked for falling before either window.
-- Not compared: whether the 5,449 dated refresh-copy rows carry the same
-  date as their IHS6 twins (the 2026-11-25 ruling compared effects and
-  coping only).
+- In 2024-25, 60,991 unranked rows carry a =Year=. All 47 month-only rows
+  are unranked, bringing the number with either component to 61,038.
+  These dates record the last occurrence and can precede U02's twelve
+  months. The occurrence count =hh_u01_1= remains unserved.
+- *Recall and early years (GH #1957, 2026-12-13).* U01 on the held IHS5
+  household questionnaire (p. 74) asks about three years. U01 on the joint
+  IHS6/IHPS questionnaire (p. 85) asks about five, despite both exports'
+  "last 3 Years" labels. Count and keep years earlier than the first
+  possible interview year less the stated duration. None precede 2016 or
+  2019 respectively. Using the shorter label in 2024-25 would flag 894
+  answers in 2019 and 1,830 in 2020.
+- *Refresh copies (GH #1957).* On the panel cover, 815 households have
+  blank =y4_hhid=. Link their =y5_hhid= to =case_id= and compare with IHS6
+  on =(case_id, hh_u0a)=. The full grid matches one to one. All 5,449
+  dated rows agree on both month and year and the other 20,631 are blank
+  on both sides. IHS6 still supplies those interviews.
 - Cache: this entry's =data_scheme.yml=, =data_info.yml= and
   =malawi_shocks.py= edits move every Malawi hash, as A3's and #1934's do;
   one re-warm covers all three.  The review probe of 2026-12-11 measured 26
@@ -7251,8 +7260,9 @@ ranked ones.  So an unranked row is either a shock of the last twelve months
 the household did not rank among its three most severe, or an older one that
 U02 could not rank, and the frame does not say which.  The two U01 answers
 that bear on it are the count, which is not served, and the last date, which
-is: 18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows carry a
-last date, and a shock last seen more than twelve months before the
+is served. A last =Year= is recorded on 18,189 unranked 2019-20 rows and
+60,991 unranked 2024-25 rows. Including 47 with only a =Month= brings the
+2024-25 count to 61,038. A shock last seen more than twelve months before the
 interview cannot have been ranked.  That split was not measured here.  Where
 none of count, date or rank is recorded, nothing distinguishes the two:
 3,112 of the 3,381 rows of the 147 households answering Yes to all 23
