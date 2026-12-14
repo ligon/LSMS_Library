@@ -154,6 +154,53 @@ def test_get_dataframe_reports_end_to_end_and_returns_the_data_unchanged(tmp_pat
     pd.testing.assert_frame_equal(got, expected)
 
 
+@pytest.mark.parametrize("layout", ["T/var", "T/_", "T/2014-15/_"])
+def test_library_parquets_use_the_declared_column_check(tmp_path, monkeypatch, layout):
+    """GH #1957. The three optional columns of a Tanzania wave can all be empty."""
+    from lsms_library import paths
+    from lsms_library.local_tools import get_dataframe, to_parquet
+
+    root = tmp_path / "data"
+    monkeypatch.setattr(paths, "data_root", lambda: root)
+    monkeypatch.setenv("LSMS_READ_STRICT", "1")
+    path = root / layout / "shocks.parquet"
+    path.parent.mkdir(parents=True)
+    expected = _frame(5, 9, 3)
+    # A script can write a hashless parquet.
+    to_parquet(expected, path, absolute_path=True)
+    got = get_dataframe(path)
+    pd.testing.assert_frame_equal(got, expected)
+    check_declared_columns(got, ["c0"], country="T", table="shocks")
+    assert not null_read_reports()
+    with pytest.raises(NullReadError, match="c8"):
+        check_declared_columns(got, ["c0", "c8"], country="T", table="shocks")
+
+
+def test_raw_sources_still_get_the_parse_check(tmp_path, monkeypatch):
+    from lsms_library import paths
+    from lsms_library.local_tools import get_dataframe, to_parquet
+
+    root = tmp_path / "data"
+    monkeypatch.setattr(paths, "data_root", lambda: root)
+    monkeypatch.setenv("LSMS_READ_STRICT", "1")
+    for folder in (tmp_path / "other" / "T" / "var", root / "T" / "2014-15" / "Data"):
+        folder.mkdir(parents=True)
+        source = folder / "raw.parquet"
+        to_parquet(_frame(5, 9, 3), source, absolute_path=True)
+        with pytest.raises(NullReadError, match="raw.parquet"):
+            get_dataframe(source)
+    outputs = root / "T" / "var"
+    outputs.mkdir(parents=True)
+    link = outputs / "source.parquet"
+    link.symlink_to(source)
+    with pytest.raises(NullReadError):
+        get_dataframe(link)
+    csv = outputs / "raw.csv"
+    csv.write_text("a,b,c\n1,,\n2,,\n")
+    with pytest.raises(NullReadError, match="raw.csv"):
+        get_dataframe(csv)
+
+
 def test_healthy_read_is_silent(tmp_path):
     from lsms_library.local_tools import get_dataframe
 
