@@ -89,3 +89,8 @@ eligibility, even when the other half supplies the column. The 2024–25
 driver already checks its fields. Retain the direct `hh_b05a` lookup
 from the base and apply the nullable comparison to its values. Exercise
 both halves with blank cells and with the column removed.
+
+The hours diagnostic applies across countries. Niger's `_/CONTENTS.org`
+(GH #877) documents average weekly hours for 2011–12 and 2014–15.
+Use the survey's reference period in the warning and keep the
+comparison within each activity, country and wave.

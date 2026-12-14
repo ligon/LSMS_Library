@@ -7478,6 +7478,14 @@ of estimated acres to GPS acres.  Against acre-coded median ratios of
 hectares and none as square meters.  Against parity the counts are 18,
 9 and 0.  The assumption is strongest in aggregate.
 
+In the held releases, 23 of 71,464 plot yields and 20 of 47,308
+fertilizer rates change with the acre assumption. Large yields can
+also come from the reported harvest. In 2019-20 the five plots above
+one million kg/ha all use GPS area. Their converted harvest totals
+7,500,620 kg, including 7,500,600 kg from quantities labelled =50 kg Bag=.
+Site Q flags a high =Quantity= on each of those plots. The records
+alone cannot establish what unit the respondent intended.
+
 ** C. Code 318 in every wave
 
 The shared =harmonize_species= label =Other= restores 458 eligible R1
