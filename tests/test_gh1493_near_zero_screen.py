@@ -174,12 +174,12 @@ class TestCheckQuantities:
                              table='food_acquired')
 
     def test_the_low_tail_message_does_not_blame_one_cause(self):
-        """A float residue is 3 of 1,201 rows, so the message must not say it is
-        the answer; and it must not call a small amount an error."""
+        """The cause of Senegal's three historical flags remains unknown."""
         with pytest.warns(QuantityImplausibleWarning) as caught:
             check_quantities(_frame([1e-19] + _typical()), country='T', table='food_acquired')
         message = str(caught[0].message)
         assert "'Value' unit" in message and 'gram or millilitre' in message
+        assert 'subtraction' not in message
         assert 'may be real' in message
         assert 'have each been the answer' not in message
 

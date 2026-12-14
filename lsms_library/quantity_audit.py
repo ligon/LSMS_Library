@@ -586,7 +586,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # 2005-06 plot at 100.05x whose wave cell held 22 zero areas).
     "plot_features": ("Area",),
     # GH #1493: a price is a ratio, so a near-zero quantity puts its error here.
-    # Senegal 2018-19 serves two prices near 1e22.  941 of 5,347,847 rows
+    # Before GH #1519 Senegal 2018-19 served two prices near 1e22.
+    # The historical count was 941 of 5,347,847 rows
     # (0.018%) on 2026-11-04, Site Q's rate on food_acquired, and only the
     # country being read warns.
     "food_prices": ("Price",),
@@ -1140,12 +1141,10 @@ def audit_near_zero(df: Any, column: str, *, country: str, table: str
     Reports a strictly positive value more than :data:`QUANTITY_OUTLIER_K` times
     below the :data:`QUANTITY_LOW_REFERENCE_QUANTILE` of the positive values in
     its cell, on the same ladder with no floor.  ``ratio`` is reference over
-    value.  Senegal 2018-19 holds three quantities near 1e-19, the residue of a
-    float subtraction, and each puts its error into a price, but those are the
-    rare case: most rows it names sit under a ``Value`` unit or a gram or
-    millilitre unit, and why is not established.  It flags, and does not say a
-    row is wrong: a small amount may be real.  A zero is never judged: it records
-    none, not almost none.
+    value. The Senegal 2018–19 release includes three quantities near
+    1e-19 whose cause is unknown. The library serves these as NA (GH #1519).
+    Most historical flags were under a ``Value``, gram or millilitre unit.
+    A small amount may be real. A zero is never judged.
     """
     return audit_quantities(df, column, country=country, table=table,
                             tails=("low",))
@@ -2061,10 +2060,8 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         tail = (f"more than {report['k']:,.0f}x below the "
                 f"{report['reference_quantile'] * 100:.0f}th percentile")
         answers = ("most such rows in this corpus sit under a 'Value' unit or a "
-                   "gram or millilitre unit, which reads like another scale or a "
-                   "larger unit keyed under a small one, though that is not "
-                   "established; a few are the residue of a floating-point "
-                   "subtraction, and a small amount may be real")
+                   "gram or millilitre unit. Check the recorded scale. A small "
+                   "amount may be real")
     comparison = ("same wave, unit and crop where at least "
                   f"{report['min_cell']} such rows exist; zeros never set the scale")
     source = "wave's source column and its unit label"
