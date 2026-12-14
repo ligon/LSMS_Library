@@ -933,9 +933,10 @@ Columns:
         reporting use in S17_4. In the release, 11 of the 1,358 served
         shocks have an S17_4 No. A product alone cannot establish use.
         The three product positions are outside HowCoped and HowCopedSet
-        (GH1562). The filler "no other product" is served NA. Of 3,522
-        occurrences marked Yes in S17_1, 2,164 have no substantive product
-        and drop out as all-null rows (GH1957). Name flagged for review.
+        (GH1562). The filler "no other product" is served NA. The wave
+        hook keeps 3,522 Yes answers on severe impact in the past year
+        (S17_1). Of those, 2,164 have no substantive product and drop out
+        as all-null rows at Country level (GH1957). Name flagged for review.
     ForestProduct1:
       type: str
       optional: true
@@ -1041,11 +1042,11 @@ Columns:
         CONTENTS.org (ruling "Keep with Experienced=False" for Tanzania and
         Malawi).  Guatemala 2000 serves its RESUMEN flag, plus the
         detail-module shocks RESUMEN does not flag (True by construction, its
-        own note).  Iraq 2012 (q2001) and Liberia 2018-19 (S17_1) read the
-        occurrence answer only to keep the rows answered Yes and then drop it
-        (the shocks hooks in Iraq/2012/_/2012.py and Liberia/2018-19/_/
-        mapping.py): neither serves this column, and a shock answered No or
-        left unanswered is not a row there, follow-ups or not.
+        own note). Iraq 2012 (q2001) and Liberia 2018-19 (S17_1) keep
+        only Yes answers at the wave hook and omit this flag. Liberia
+        asks about severe negative impact in the past year. A No leaves
+        occurrence uncertain. See ForestProduct0 for the additional
+        all-null drop.
         Recall differs by wave, so row counts are not comparable across waves:
         Tanzania five years (R1-R3), two years (R4, 2019-20, 2020-21); Malawi
         five years (2004-05), twelve months (2010-11, 2013-14, 2016-17),

@@ -82,3 +82,14 @@ membership, product slots and the all-null rule unchanged.
   Feature on keys and values in all three countries. The sorted Country
   frame digests match base. The same 80 focused checks passed on both
   trees.
+
+### Independent review of the instrument descriptions
+
+The W5 household workbook and manual include an event missing from
+the Ethiopian release. Liberia's printed list contains five events
+with no matching release name and repeats a code. Record the differences
+in each country's `CONTENTS.org`. Preserve all release codes and
+existing event membership. The Nigeria W5 YAML comment now records the
+Q2 decision. The shared column notes distinguish the Liberian S17_1
+severe-impact question from an occurrence screen. Its product slots
+alone cannot establish use.

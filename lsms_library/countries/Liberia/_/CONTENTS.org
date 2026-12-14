@@ -394,7 +394,15 @@ the canonical =shocks= schema.  *The names are flagged for review.*  The slot fi
 product" (named by the ruling; 577 served cells) is served NA in its position, by =2018-19/_/mapping.py=
 =shocks= at build time.  Liberia's =shocks= therefore carries no =HowCoped<n>= and no =HowCopedSet=.
 
-** Which experienced shocks reach the table (GH #1957, 2026-12-14)
+** Which reports of severe impact reach the table (GH #1957, 2026-12-14)
+
+The form on p. 31 lists 19 events. Both drought and floods have the
+printed code 101. The public file has 14 rows per household with
+=shock_id= values 1 to 14, even when =shock_name= is a literal dot.
+Five events on the form have no matching release name. They are
+a large fall in crop sale prices (106), a large rise in agricultural
+input prices (108), severe water shortage (109), household break-up
+(114) and Other (119). Use the release names when comparing coverage.
 
 The table keeps a household's Yes on the severe-impact question only
 when there is also a recorded product. Counting its rows as all reported

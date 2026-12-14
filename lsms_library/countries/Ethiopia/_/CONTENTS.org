@@ -5531,6 +5531,14 @@ row carries both write-ins. W5 has no shock-name entries. The builder
 ignores the name under the same rule as Nigeria's =shock_other= and
 =s15aq1b= (GH #1957, ruling of 2026-12-13).
 
+The W5 manual (PDF pp. 43–44) says there are 20 events and gives 20
+as the code for an Other action. The workbook (=Sect9-SHOCK=, cells A28:B31)
+includes event 116, involuntary loss of house or land. That event is
+absent from the 19 event labels in =sect9_hh_w5.dta=. In W4 the
+release codes 17–20 mean loss of house or land, displacement, local
+unrest or violence, and Other. In W5 the last three use codes 17–19.
+In both waves Q4 keeps 19 for doing nothing and 20 for Other.
+
 *Verified at the branch head* (cold builds in two empty data roots, base
 =9eccf3c16=):  every base row is present and identical (=check_exact=, values
 and dtypes) in the all-wave read and each single-wave read; the only added

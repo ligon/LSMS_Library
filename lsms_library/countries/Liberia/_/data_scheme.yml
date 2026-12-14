@@ -59,7 +59,7 @@ Data Scheme:
     # income, assets, production or consumption, so Affected* is omitted.
     # ForestProduct0/1/2 replaced HowCoped0/1/2 under GH #1562 (ruling
     # 2026-11-13, "LBR own column"). The filler "no other product" is NA.
-    # Column names flagged for review.  Section 17's eight questions
+    # Column names flagged for review.  Section 17's seven questions (1, 3–8)
     # (liberia_hh_forestry_qx_final.pdf p31: affected; hindered forest access;
     # used forest products to recover; which products; consumed or sold;
     # source; importance) include no "what did the household do" question, so
