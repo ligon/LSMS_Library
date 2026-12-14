@@ -121,3 +121,14 @@ tagged total that `inputs_partial_sum_hours` could never replay.
 Use `_hours_fields` to check each layout before summing. Leave the
 shared reducer and its other callers alone. A missing answer within
 a present column still permits a partial sum.
+
+### Preserve the GH #1190 source comparison
+
+The full source comparison in `test_gh1190_selected_farm_carrier.py`
+failed after the independent Module C and E changes. The diff against
+`dc2144c84` has eight new helpers, three new constants and three changed
+function bodies. Reuse the test's signature checks for the helpers,
+require single literal assignments for the constants and project just
+the three bodies back to the fixture. Keep the fixture, shared reducers,
+seed carrier and livestock comparison intact. See
+[`1190-selected-farm-carrier.md`](1190-selected-farm-carrier.md) §4.
