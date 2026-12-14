@@ -7710,10 +7710,22 @@ class Country:
         make = shutil.which('make', path=path)
         if not make or not python or Path(python).resolve() != Path(sys.executable).resolve():
             return None
-        try:
-            version = subprocess.run([make, '--version'], env=env,
-                                     capture_output=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
+        # A slow first exec on a shared filesystem need not disqualify a
+        # reviewed producer (GH #1957). Still require a verified GNU Make.
+        for timeout in (5, 15):
+            try:
+                version = subprocess.run([make, '--version'], env=env,
+                                         capture_output=True, timeout=timeout)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+            except (OSError, subprocess.SubprocessError):
+                return None
+        else:
+            warnings.warn(
+                f"{self.name}/{method_name} make --version timed out twice. "
+                "Using the regular build path because GNU Make could not be verified.",
+                RuntimeWarning, stacklevel=2)
             return None
         if (version.returncode or not isinstance(version.stdout, bytes)
                 or not version.stdout.startswith(b'GNU Make ')):

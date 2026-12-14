@@ -12,6 +12,34 @@ from lsms_library import Country, country
 SOURCE = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Nigeria'
 
 
+@pytest.mark.skipif(sys.platform != 'linux' or not shutil.which('make'),
+                    reason='requires the bounded Linux GNU Make route')
+@pytest.mark.parametrize('second', ['success', 'timeout', 'other_make'])
+def test_slow_make_probe_rechecks_the_version(monkeypatch, second):
+    """GH #1957. Slow startup cannot establish that the command is GNU Make."""
+    for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS', 'LSMS_NO_CACHE'):
+        monkeypatch.delenv(key, raising=False)
+    obj = Country('Nigeria', preload_panel_ids=False)
+    attempts = []
+
+    def probe(args, *, env, capture_output, timeout):
+        assert args[1:] == ['--version'] and capture_output
+        attempts.append(timeout)
+        if len(attempts) == 1 or second == 'timeout':
+            raise country.subprocess.TimeoutExpired(args, timeout)
+        version = b'GNU Make 4.4' if second == 'success' else b'other make'
+        return country.subprocess.CompletedProcess(args, 0, stdout=version)
+
+    monkeypatch.setattr(country.subprocess, 'run', probe)
+    if second == 'timeout':
+        with pytest.warns(RuntimeWarning, match='Nigeria/housing.*timed out'):
+            assert obj._owned_wave_contract('housing') is None
+    else:
+        contract = obj._owned_wave_contract('housing')
+        assert (contract is not None) == (second == 'success')
+    assert len(attempts) == 2 and 0 < attempts[0] < attempts[1]
+
+
 def test_operational_make_digest_keeps_recipe_and_continuation_text(tmp_path):
     file = tmp_path / 'Makefile'
     file.write_bytes(b'# introductory comment\nthing: input\\\n # continued text\n\tpython make_it.py\n')

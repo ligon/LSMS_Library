@@ -195,6 +195,30 @@ def _context_from_path(source: Any) -> tuple[str | None, str | None]:
     return country, wave
 
 
+def _is_output_parquet(source: Any) -> bool:
+    """Recognize library materializations in the data root (GH #1957).
+
+    Scripts can write hashless intermediates. Use the country, companion
+    and wave output layouts, leaving raw files under Data/ and external
+    parquets subject to the parse check. Resolve links before classifying.
+    """
+    if not isinstance(source, (str, os.PathLike)):
+        return False
+    try:
+        path = Path(source)
+        if path.suffix.lower() != ".parquet":
+            return False
+        from .paths import data_root
+        resolved = path.resolve()
+        if resolved.suffix.lower() != ".parquet":
+            return False
+        parts = resolved.relative_to(data_root().resolve()).parts
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return False
+    return ((len(parts) == 3 and parts[1] in {"var", "_"})
+            or (len(parts) == 4 and parts[2] == "_"))
+
+
 def audit_read(df: Any, source: Any, *, country: str | None = None,
                wave: str | None = None) -> dict[str, Any] | None:
     """Measure whether a freshly-read frame is structurally right and empty.
@@ -207,13 +231,15 @@ def audit_read(df: Any, source: Any, *, country: str | None = None,
     * a 0-row frame -- every column of an empty table is vacuously all-null, and
       an empty extract is a different defect with a different fix;
     * a frame with no columns;
+    * library output parquets. Site B checks their required columns on
+      every serve and allows waves with intentionally empty optional fields;
     * anything that is not a ``DataFrame`` (``get_dataframe`` can hand back
       other shapes on some paths).
     """
     if not isinstance(df, pd.DataFrame):
         return None
     nrow, ncol = df.shape
-    if nrow == 0 or ncol == 0:
+    if nrow == 0 or ncol == 0 or _is_output_parquet(source):
         return None
     allnull = _all_null_columns(df)
     frac = len(allnull) / ncol
