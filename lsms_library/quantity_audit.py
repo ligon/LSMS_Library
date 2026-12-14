@@ -557,8 +557,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "livestock": ("HeadCount", "HeadAcquired", "HeadSold",
                   "HeadCount12MonthsAgo", "HeadBornOrReceived", "HeadEaten",
                   "HeadLostOrDied"),
-    # GH #1967 F. Seven-day individual hours, upper tail only. A short
-    # activity is plausible. The screen never caps or recomputes a total.
+    # GH #1967 F. Individual hours, upper tail only. Reference periods
+    # vary across surveys (e.g. Niger, GH #877). A short activity is plausible.
     "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
     # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
     # sale totals can be recorded or derived. Screen each on the generic
@@ -2065,8 +2065,8 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         comparison = (
             "same activity, country, wave and any period/season/visit "
             f"with at least {report['min_cell']} positive reports of hours")
-        source = "person's seven-day total"
-        answers = "check which activities were answered and the hours reported for each"
+        source = "person's hours for this activity"
+        answers = "check the survey's reference period and which questions were answered"
     elif report["table"] == "plot_features" and direction == "low":
         comparison = (f"same wave, at least {report['min_cell']} positive areas "
                       "in hectares, zeros excluded")

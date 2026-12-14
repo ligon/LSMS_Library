@@ -142,6 +142,7 @@ def test_site_q_individual_hours_are_report_only_and_strict_audits_redact(monkey
     with pytest.warns(q.QuantityImplausibleWarning, match='pid=private-person') as raised:
         assert q.check_quantities(frame, **context) is frame
     assert 'positive reports of hours' in str(raised[0].message)
+    assert 'reference period' in str(raised[0].message)
     [report] = q.quantity_reports(**context)
     assert report['column'] == column and report['direction'] == 'high'
     [offender] = report['offenders']

@@ -2147,6 +2147,14 @@ at =(t, i, plot_id)= and aliases =gps_m2=, =estimate= and =unit_code= for
 leaves 22 W4 PP farmer estimates in square metres below 10 m² and two
 zero-acre estimates (W1 PH, W5 PP) in the data.
 
+Of the 22 W4 estimates, two link to a positive harvest. Both are 1 m²
+and both trigger the Site Q low-area warning. Together the plots have
+400 kg of harvest on 2 m² of estimated PP area. The same keys have a
+combined 2,492.8 m² in fresh PH measurements (=sa1q11=, GH #1899).
+For these two plots the ratio of total harvest to total area is
+2,000,000 kg/ha using PP and about 1,605 kg/ha using PH. The floor
+applies only to GPS. Neither visit replaces the other.
+
 /A different check./ In 24 PP records the positive GPS number in square
 metres equals the positive estimate in a known, different unit (absolute
 difference below 0.000001). W1 has eight (six acres, one heap, one plot),
