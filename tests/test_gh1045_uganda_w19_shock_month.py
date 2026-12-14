@@ -102,7 +102,9 @@ def test_w19_preserves_signed_offsets_exact_rows_and_output_dtypes(monkeypatch):
         "Experienced": pd.array([False] * n, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
-    report, = options["datetime_audit"]
+    report, year = options["datetime_audit"]
+    assert (year["column"], year["wave"], year["n"], year["missing"],
+            year["out_of_range"], year["outside_window"]) == ("Year", "2019-20", 7, 1, 0, 2)
     assert (report["country"], report["table"], report["wave"], report["column"],
             report["kind"]) == ("Uganda", "shocks", "2019-20", "s16q02a", "month")
     # Audit the prejoin admission, including an unmatched missing operand.

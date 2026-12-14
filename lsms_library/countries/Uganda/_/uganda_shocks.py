@@ -39,7 +39,18 @@ path.  It reads no data at import.
 """
 import pandas as pd
 
+from lsms_library.shock_events import (
+    ShockMembershipError, any_recorded, recorded, shock_component,
+)
+
 ANSWERS = {'yes': True, 'no': False}
+
+# Section 16 asks about the past five years in 2005–06 (household form
+# PDF p. 25), twelve months later (2013–14 p. 32, 2015–16 p. 38, 2018–19
+# and 2019–20 p. 47). Use the first possible interview year minus recall.
+# First occurrence may precede the screen, so count and keep these years.
+EARLIEST = {'2005-06': 2000, '2013-14': 2012, '2015-16': 2014,
+            '2018-19': 2017, '2019-20': 2018}
 
 #: Registry key of the estimated year (countries/Uganda/_/derivations.yml).
 YEAR_INFERRED = 'Uganda::shocks::year-inferred'
@@ -62,7 +73,7 @@ def occurrence(values, wave):
     read as No, and so does a column with no answer at all, which is what a
     renamed or missing source column would look like.
     """
-    labels = pd.Series(values).astype(object).map(_label)
+    labels = pd.Series(values).astype(object).where(recorded(values)).map(_label)
     unknown = set(labels.dropna()) - set(ANSWERS)
     if unknown:
         raise ValueError(f'Uganda {wave} shocks: unrecognised occurrence labels '
@@ -76,13 +87,6 @@ def occurrence(values, wave):
                      for v in labels], dtype='boolean')
 
 
-def recorded(values):
-    """Mask of the cells holding an answer: not NA, and not a blank string."""
-    cells = pd.Series(values).astype(object)
-    return (cells.notna() & ~cells.map(lambda v: isinstance(v, str) and not v.strip())
-            ).to_numpy(dtype=bool)
-
-
 def followed_up(df, followups):
     """Mask of the rows on which any of ``followups`` is recorded.
 
@@ -90,10 +94,7 @@ def followed_up(df, followups):
     membership evidence whether or not it is served (ruling 2026-12-11,
     item 4).  A missing column raises (``KeyError``).
     """
-    found = pd.Series(False, index=df.index)
-    for col in followups:
-        found |= recorded(df[col])
-    return found.to_numpy(dtype=bool)
+    return any_recorded(df[list(followups)])
 
 
 def served(df, followups):
@@ -104,6 +105,66 @@ def served(df, followups):
     """
     yes = df['Experienced'].astype('boolean').fillna(False).to_numpy(dtype=bool)
     return yes | followed_up(df, followups)
+
+
+def require_content(shocks):
+    """Check after decoding, with the keys in the index (GH #1957, ledger §2).
+
+    A missing occurrence with only Q4, Q8 or Q9 in 2005–06, for example,
+    qualifies as a row but would disappear in the finalizer's all-null drop.
+    """
+    empty = ~any_recorded(shocks)
+    if empty.any():
+        raise ShockMembershipError(
+            f'Uganda shocks: {int(empty.sum())} shock(s) with no occurrence answer '
+            'carry only follow-ups the table does not serve (GH #1957)')
+
+
+def reported_year(values, wave):
+    """Audit the reported component once, before any cover join (ledger §4)."""
+    years = shock_component(values, country='Uganda', wave=wave, column='Year',
+                            earliest=EARLIEST, emit=False)
+    # The existing month arithmetic assembles dates from numeric components.
+    # pandas cannot assemble an Int64 year containing pd.NA.
+    return years.to_numpy(dtype=float, na_value=float('nan'))
+
+
+def _impossible_month(labels):
+    """A numeric impossibility is distinct from a malformed month name."""
+    numbers = pd.to_numeric(labels, errors='coerce')
+    return numbers.notna() & ~numbers.isin(range(1, 13))
+
+
+def admit_month(labels, wave):
+    """Keep #1045's admission and audit separate from #1957's exceptions.
+
+    A numeric 13 is out of range. A numeric 1 is no more a full English
+    month name than 'Jan'. In 2009–10 only, take the first three characters
+    before %b, including its historical behaviour on mixed numeric labels.
+    """
+    impossible = _impossible_month(labels)
+    admitted = labels[~impossible]
+    if wave == '2009-10' and len(admitted):
+        parsed = pd.to_datetime(admitted.str[:3], format='%b').dt.month
+    else:
+        parsed = pd.to_datetime(admitted, format='%B').dt.month
+    if impossible.any():
+        shock_component(labels[impossible], country='Uganda', wave=wave,
+                        column='Month', emit=False)
+    return parsed, impossible
+
+
+def strict_onset(df):
+    """Signed months on a matched cover, retaining #1045's endpoint check.
+
+    The dated part can be empty when every shock has an impossible component.
+    Subtracting empty Period arrays raises in pandas 3.0.6, before the shocks
+    can be appended with their remaining answers.
+    """
+    if df.empty:
+        return pd.Series(index=df.index, dtype='Int64')
+    offsets = df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')
+    return offsets.apply(lambda x: x.n)
 
 
 def unreached(df, emitted, keys):
@@ -131,13 +192,13 @@ def month_number(labels, *, prefix=False):
     string or a number included: malformed is not missing.
     """
     text = pd.Series(labels).astype(object)
-    recorded = text.notna().to_numpy(dtype=bool)
-    if not recorded.any():
+    present = text.notna().to_numpy(dtype=bool)
+    if not present.any():
         return pd.array([pd.NA] * len(text), dtype='Int64')
-    good = text[recorded].map(lambda v: isinstance(v, str) and v != '')
+    good = text[present].map(lambda v: isinstance(v, str) and v != '')
     if not good.all():
         raise ValueError(f'Uganda shocks: month labels neither name a month nor are '
-                         f'blank: {sorted(map(repr, set(text[recorded][~good])))}')
+                         f'blank: {sorted(map(repr, set(text[present][~good])))}')
     parsed = (pd.to_datetime(text.str[:3], format='%b') if prefix
               else pd.to_datetime(text, format='%B'))
     return pd.array(parsed.dt.month, dtype='Int64')
@@ -248,7 +309,8 @@ def inputs_shock_year(wave):
     dated = pd.to_datetime(cover.rename(columns={ycol: 'year', mcol: 'month'})[
         ['year', 'month']].assign(DAY=1)).notna()
     cover = cover[dated.to_numpy()]
-    rows = shocks.loc[shocks['h16q02a'].notna(),
+    month = shocks['h16q02a']
+    rows = shocks.loc[month.notna() & ~_impossible_month(month),
                       ['HHID', 'h16q00', 'h16q01', 'h16q02a', 'h16q02b']]
     rows = rows.merge(cover, on='HHID')
     rows['t'] = wave
