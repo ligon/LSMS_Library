@@ -4891,6 +4891,9 @@ Cost: every Niger table re-warms (the wave script, =niger.py= and
 
 * 2026-12-11 -- 2018-19 crop kilograms: the food NSU weights were measured and not adopted (GH #1555, ruling R38)
 
+[2026-12-13. The maintainer adopted this method for =Tia= of =Grain=
+only. See "2018-19 Tia of Grain (GH #1555)" below.]
+
 *Decision.*  The food unit weights fail the pre-set bar on the units 2018-19 can use.
 The bar was set before the measurement, but that population (Botte + Tiya) was
 chosen after the data were seen: on the protocol population, every covered 2021-22
@@ -4989,3 +4992,65 @@ It serves 317 parcel rates in 2018-19 and 466 in 2021-22, where it served none a
 =Farm-level= (s16b) still gets no rate, and the ECVMA waves (2011-12, 2014-15) gain none: they serve no =plot_features= area.
 The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
 A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).
+
+* 2026-12-13 -- 2018-19 Tia of Grain (GH #1555)
+
+*Ruling @ligon, option (a).* The 2026-12-11 hold above is lifted for
+harvests recorded as =Tia= and =Grain= in 2018-19. The release calls
+the unit =Tia= (code 8), absent from the workbook menu described on
+2026-11-09. Use the release's harvest state =s16cq12c=. The served
+=shelled= level pools =Grain= with =Décortiqué=. Only the first has
+a 2021-22 comparison. The 2018-19 =s16cq16c= remains the sold state.
+
+=Niger::crop_production::tia-grain-nsu= marks the =Quantity_kg= line
+total. Multiply positive =s16cq12a= by the R38 food NSU weight for the
+crop's Tiya (512). The method above applies in full, including the
+label crosswalk and size priority for each matched product before taking
+a median over products. A crop match lacking a Tiya weight stays missing.
+The exact producer release and 16C transformation would supersede this
+estimate. The fielded CAPI and export protocol remain unresolved.
+
+*Post-selection.* The choice of =Grain= came after the R38 data were seen.
+Rerunning the recorded R38 tools on the same releases reproduced 3,959
+covered 2021-22 =Tiya= / =Grains= lines, 97.2% within 2× and a median
+absolute log error of 0.113. This measures agreement with the survey's
+own conversion, =s16cq16c= in 2021-22. It gives no independent weighing.
+The unrounded all-state Mil/Tiya median ratio is 0.984528225 (printed
+as 0.99 above). The registry gives all five Tiya cells of at least 30
+lines to six decimal places.
+
+*The wave total is partial.* Of 4,167 positive Tia lines, 2,611 (62.7%)
+record Grain, totalling 81,900 Tia. Of those, 1,005 match a product by
+label and 1,544 through =harmonize_food=. All 2,549 matches have a weight,
+covering 80,602 Tia. The other 62 have no product match. All 1,263
+=Décortiqué=, 192 =Non-décortiqué=, 62 =Epis= and 39 =Non concerné=
+Tia lines stay missing, as do all other non-metric units.
+
+All eight matched products have an =Entier= weight. In this release
+2,533 lines use 2018 weighings. Another 16 use 2021 weighings, including
+seven lines whose product weight rests on one stratum.
+
+| NSU product         | Lines | Year | Strata | kg per Tiya |
+|---------------------+-------+------+--------+-------------|
+| Niébé/Haricots secs |  1533 | 2018 |     15 |    2.233308 |
+| Sorgho              |   405 | 2018 |     15 |    3.168195 |
+| Mil                 |   400 | 2018 |     15 |    2.461321 |
+| Sésame              |   190 | 2018 |     13 |    1.758778 |
+| Haricot vert        |     9 | 2021 |     12 |    0.630167 |
+| Maïs en grain       |     6 | 2021 |      1 |    2.650500 |
+| Gombo frais         |     5 | 2018 |      5 |    1.250000 |
+| Fonio               |     1 | 2021 |      1 |    2.294833 |
+
+| 2018-19 positive harvest lines | Lines | kg served |
+|--------------------------------+-------+-----------|
+| Direct =Kg=                     |    36 |  36695.00 |
+| Tia of Grain with a weight     |  2549 | 192294.07 |
+| No kilograms                   | 10695 |        NA |
+| Partial =harvest_kg=            | 13280 | 228989.07 |
+
+The cold comparison with 41b106c9f keeps all 13,717 served lines, including
+those without a positive quantity. =yield_kg(on='plot')= covers 2,059
+plots, up from 35. Two of those 35 also carry a converted Tia harvest.
+The sale-price screen has no price-implied comparator for these Tia lines.
+The ruling's 814,859 kg for 2021-22 predates GH #1436. Both cold builds
+give 2,954,596.86 kg for that wave.
