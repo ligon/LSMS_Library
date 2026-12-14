@@ -79,3 +79,13 @@ The four decisions are settled. #1977 remains separate.
   `_format_offender` and `_format_quantity_report` — OK (§§2, 4, 5).
   The existing high-tail rule reports 86,333 farm and 7,000 wage hours.
   The strict audit summary includes no household or person key.
+
+### Independent review of 6c46bae07
+
+The modern roster halves in `2016-17` and `2019-20` supply Module B
+directly (`_/people_last7days.py:34–46`). A guard on the entire age
+column would silently convert a schema failure in one half to missing
+eligibility, even when the other half supplies the column. The 2024–25
+driver already checks its fields. Retain the direct `hh_b05a` lookup
+from the base and apply the nullable comparison to its values. Exercise
+both halves with blank cells and with the column removed.

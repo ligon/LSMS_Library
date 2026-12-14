@@ -5019,9 +5019,9 @@ def assemble_plot_inputs(t, input_pieces, seed_purchase_pieces=None,
 # `collapse (max) livestock, by(<hhid>)`).  We keep the PRE-collapse roster
 # at its natural grain, which is strictly richer than their binary.  That
 # binary is only APPROXIMATELY `livestock().groupby(['t','i']).size() > 0`:
-# 38 / 2 / 33 / 31 households by wave answer ag_r00 Yes with no served row, and
-# 2 / 0 / 1 / 0 served households do not answer Yes.  Read ag_r00 for the exact
-# binary; see CONTENTS.org.
+# With code 318 included (GH #1967), 0 / 0 / 6 / 5 households in the first
+# four waves answer ag_r00 Yes with no served row. Another 2 / 0 / 1 / 0
+# served households do not answer Yes. Read ag_r00 for the exact binary.
 #
 # One row per (household, species).  Reported item columns (only those the
 # survey records; missing-in-wave -> NaN):
@@ -5767,11 +5767,12 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     if layout == 'legacy' and 'hh_e02' in d.columns:
         wa = d['hh_e02'].astype('string').str.strip().str.upper() != 'X'
         out['working_age'] = wa.astype('boolean').values
-    elif roster is not None and roster_hhid is not None and 'hh_b05a' in roster:
+    elif roster is not None and roster_hhid is not None:
         r = roster.copy()
         r['_i'] = r[roster_hhid].apply(format_id).map(pre)
         r['_pid'] = r[roster_pid].apply(format_id)
-        # Comparing ordinary float NaN to five would record a known child.
+        # The roster must supply the age field. Within it, a missing age
+        # leaves eligibility unknown instead of recording a known child.
         age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
         r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])

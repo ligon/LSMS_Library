@@ -7494,9 +7494,11 @@ The shared =harmonize_species= label =Other= restores 458 eligible R1
 rows alongside the three already served in 2024-25.  It adds 38 / 2 /
 27 / 26 households to the first four rosters.  Against =ag_r00= this
 leaves 0 / 0 / 6 / 5 households answering Yes without a served row,
-and still 2 / 0 / 1 / 0 served without Yes.  The R01 ownership or
-positive R02, R10 or R16 filter is unchanged.  A missing count stays
-missing.
+and still 2 / 0 / 1 / 0 served without Yes.  For 2024-25 the same
+comparison gives 6,670 Yes answers and 6,658 households in the roster.
+All 6,658 answered Yes.  The other 12 have no eligible species row.
+The R01 ownership or positive R02, R10 or R16 filter is unchanged.
+A missing count stays missing.
 
 ** F. Answered activities and the age threshold
 
@@ -7510,7 +7512,9 @@ remain unkeyed.
 
 The IHS3 and IHPS 2013 eligibility marker =hh_e02= uses “X” for ineligible
 and an empty string for eligible.  From IHS4 the test is roster
-=hh_b05a >= 5=, with missing age yielding NA.  Of 935 missing ages in
+=hh_b05a >= 5=, with missing age yielding NA.  Both the cross-section
+and the panel must supply the age column.  A missing column fails
+the build, even when the other half supplies it.  Of 935 missing ages in
 2016-17, 934 are in the panel.  Those 934 have answers to =hh_b06a= and
 =hh_b06b=, but the eligibility rule uses only =hh_b05a=.  The 674 with
 hours stay in the table, 338 with positive work and 336 with zeros.
