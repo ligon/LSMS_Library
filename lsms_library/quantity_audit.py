@@ -557,6 +557,9 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "livestock": ("HeadCount", "HeadAcquired", "HeadSold",
                   "HeadCount12MonthsAgo", "HeadBornOrReceived", "HeadEaten",
                   "HeadLostOrDied"),
+    # GH #1967 F. Seven-day individual hours, upper tail only. A short
+    # activity is plausible. The screen never caps or recomputes a total.
+    "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
     # `Quantity_kg` (GH #1436) is the survey's own total, read first by the crop
     # ladder and served as recorded, so this is the only place an impossible one
     # is named.  `Quantity_sold_kg` (GH #1560, ruling @ligon 2026-11-12) is its
@@ -1068,7 +1071,15 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
     keys = {axis: named[axis] for axis in ("t", "u", "j")
             if named[axis] is not None}
     rungs = None
-    if table in {"livestock", "plot_inputs"}:
+    if table == "people_last7days":
+        # Check one activity within one recall occasion. pid identifies
+        # the person in the diagnostic, never in the comparison cell.
+        for axis in ("country", "period", "season", "visit", "pid"):
+            named[axis] = _axis(df, axis)
+        keys = {axis: named[axis] for axis in ("country", "t", "period", "season", "visit")
+                if named[axis] is not None}
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
+    elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
         # inferred period is introduced.  Keep missing labels as groups too.
@@ -1153,7 +1164,7 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "ratio": round(float(ratio[pos]), 1),
             "rung": None if rung[pos] is None else str(rung[pos]),
         }
-        for axis in ("animal", "input", "period", "season", "visit"):
+        for axis in ("animal", "input", "period", "season", "visit", "pid"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
         if "Unit_sold" in named:
@@ -1892,7 +1903,7 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
         parts.append(f"animal={offender['animal']}")
     elif offender["j"] is not None:
         parts.append(offender["j"])
-    for axis in ("input", "period", "season", "visit"):
+    for axis in ("pid", "input", "period", "season", "visit"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
     if "Unit_sold" in offender:
@@ -2048,6 +2059,13 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
                    "subtraction, and a small amount may be real")
     comparison = ("same wave, unit and crop where at least "
                   f"{report['min_cell']} such rows exist; zeros never set the scale")
+    source = "wave's source column and its unit label"
+    if report["table"] == "people_last7days":
+        comparison = (
+            "same activity, country, wave and any period/season/visit "
+            f"with at least {report['min_cell']} positive reports of hours")
+        source = "person's seven-day total"
+        answers = "check which activities were answered and the hours reported for each"
     if report["table"] in {"livestock", "plot_inputs"}:
         comparison = (
             "country, wave, unit and any period/season/visit kept separate; "
@@ -2081,7 +2099,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         f"NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they "
         f"are stored, because clipping an implausible value would hide the "
         f"defect rather than fix it. Read this as a work queue: check the "
-        f"wave's source column and its unit label ({answers}). "
+        f"{source} ({answers}). "
         f"Use quantity_reports() to "
         f"get the rows programmatically. Set {_QUANTITY_STRICT_ENV}=1 to make "
         f"this fatal."

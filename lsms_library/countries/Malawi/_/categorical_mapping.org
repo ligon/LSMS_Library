@@ -904,8 +904,8 @@
 # canonical label may be reached from several codes across the two
 # schemes (e.g. 314 Turkey & 316 Guinea fowl from 2010-11 are kept
 # distinct, while the later merged 3314 -> "Turkey/Guinea Fowl").  Code
-# 318 "Other (Specify)" maps to NaN (no canonical species) and so is
-# dropped from the animal index, like crop_production's "Other" crop.
+# 318 "Other (Specify)" is Other for all waves (GH #1967 C). Keep the
+# reported category without inferring a species from free text.
 # The cattle subtypes (Calf, Steer/Heifer, Cow, Bull, Ox) are kept as
 # separate reported species rather than rolled into one "Cattle" label,
 # preserving the survey's item-level distinction; a tropical-livestock-
@@ -931,7 +931,7 @@
 |  315 | Duck              |
 |  316 | Guinea Fowl       |
 |  317 | Beehive           |
-|  318 | ---               |
+|  318 | Other             |
 |  319 | Dove/Pigeon       |
 | 3304 | Ox                |
 | 3305 | Donkey/Horse      |
