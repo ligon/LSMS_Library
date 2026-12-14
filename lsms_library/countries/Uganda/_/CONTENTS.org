@@ -7008,3 +7008,77 @@ What they are, as read (a flag, not a verdict):
 Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported= rung serves all 53 passing named rows and =survey_median= all 25 refused ones; no named row carries survey kilograms, and the survey-kilogram screen (GH #1559) names none of them.
 2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
 Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
+
+* 2026-12-13 -- Reported shock dates and the answers behind a row (GH #1957)
+
+Section 16 asks whether the household experienced a shock during the recall
+period. From 2013-14 it separately asks when the shock /first/ occurred. An
+earlier onset can therefore be a valid answer. The baseline instead dates
+the most serious episode. The December 13 ruling keeps early years and
+counts those before the first calendar year the recall period could reach
+in the wave. This conservative test subtracts the stated period from the
+first wave year. It does not date an interview or impute a day.
+
+| wave    | household questionnaire PDF page | period    | first year | earlier years kept | impossible years |
+|---------+----------------------------------+-----------+------------+--------------------+------------------|
+| 2005-06 |                               25 | 5 years   |       2000 |                  1 |                0 |
+| 2013-14 |                               32 | 12 months |       2012 |                 12 |                0 |
+| 2015-16 |                               38 | 12 months |       2014 |                  8 |                0 |
+| 2018-19 |                               47 | 12 months |       2017 |                 15 |                1 |
+| 2019-20 |                               47 | 12 months |       2018 |                  2 |                0 |
+
+The baseline interviewer manual (PDF p. 36) also says “since March 2001”.
+The table follows the form's five-year prompt. Its one early answer is
+1999. The 84 answers of 2000 lie on the conservative boundary.
+
+The 2018-19 release has one =s16q02y= of =20018=, repaired to 2018 as
+before. No other Section 16 follow-up on the served rows has that value.
+A different row has year =1=. Its =Year= and =Onset= stay NA, its =Month=
+stays 7 and the wave now counts the impossible year. The five =Year=
+reports above survive in the wave and country parquet footers and replay
+as =ShockDateWarning= on the requested waves. The seven existing GH #1045
+month reports still cover the admitted month labels.
+
+A numeric month outside 1–12, including a fractional month, now counts
+separately as an impossible =Month=. It leaves the reported year intact
+and gives no =Onset=. None occurs on the held rows. The other labels keep
+the GH #1045 rules. In 2009-10 a three-letter English prefix suffices, so
+both =Jun= and =April= pass. On a row lacking a matching cover an empty
+label or a number in a mixture of names and numbers can yield a missing
+prefix and NA =Month=. A bad prefix still fails. Later waves require full
+English names. The checks on the cover itself remain independent.
+
+2009-10 to 2011-12 ask no year. The occurrence prompt says twelve months
+(2009-10 DDI PDF p. 165, 2010-11 and 2011-12 household forms pp. 36 and
+33). Their /estimated/ years do not enter a reported-year count. The
+ruling names =Year= for registration. =Uganda::shocks::year-inferred=
+also lists =Onset= because its signed offset uses that estimate. Registry
+inputs reproduce both columns on exactly 5,496 rows. Without an admitted
+month no estimate or key is made.
+
+The all-wave Country call appends =Month= and =Derivation= after
+=Experienced= because 2005-06 supplies neither. The waves asking a month
+place it beside =Year=. The all-wave Country index measured here and at
+=41b106c9f= is =(i,t,Shock)=. The October 31 checkpoint says “framework
+per-wave raw walk/current finalization emits =(t,i,Shock)=”. That order
+differs from the current default Country result. The Make backend still
+returns the compiler's =(i,t)= index with =Shock= first among the columns.
+Moving =Shock= onto that index reproduces the default ordered row digest.
+The default =Feature('shocks')(['Uganda'])= returns =(country,t,i,Shock)=.
+
+Membership uses the raw answers before date checks and coping recodes.
+Zero, False and fillers count. Whitespace alone does not. An unanswered
+occurrence supported only by hidden answers (for example Q4, Q8 or Q9
+in 2005-06) would disappear in the final all-null drop. The producer now
+raises =ShockMembershipError= in that case. No such row occurs here.
+The 14,557 rows, their order and all served values match =41b106c9f=.
+
+* 2010-11 -- Missing harvest state on Others specify (GH #1968)
+
+The independent review of PR #1979 at =dc2144c84= measured 705 changes
+to the median fallback for unit 99 (=Others specify=). The harvest state
+was blank on 703 rows and outside the scheme on two (codes 0 and 8).
+Using the unit median raised support from 8 to 59 reports and the factor
+from 8 to 20 kg per unit. Of the 705 quantities, 696 were zero. The nine
+positive quantities totalled 251 units and added 3,012 kg across the same
+13,888 plot-crops. The 250 kg ceiling stayed in force.

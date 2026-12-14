@@ -190,11 +190,16 @@ def test_bridge_and_signed_months_preserve_order_types_and_primary_blank(monkeyp
     )
     pd.testing.assert_index_equal(out.index, idx, exact=True)
     pd.testing.assert_series_equal(out["Year"], pd.Series(
-        pd.array([2015] * 7 + [None, 2104, 2015], dtype="Int64"), index=idx, name="Year"))
+        pd.array([2015] * 7 + [None, None, 2015], dtype="Int64"), index=idx, name="Year"))
+    # GH #1957 supersedes the synthetic 2104 pass-through, even when the
+    # cover happens to use the same year. The independent month survives.
+    assert any(r["wave"] == "2015-16" and r["column"] == "Year"
+               and r["n"] == 10 and r["out_of_range"] == 1
+               for r in DP.datetime_reports("Uganda", "shocks"))
     pd.testing.assert_series_equal(out["Month"], pd.Series(
         pd.array([3, 5, 6, 3, 5, 12, None, 7, 1, 3], dtype="Int64"), index=idx, name="Month"))
     pd.testing.assert_series_equal(out["Onset"], pd.Series(
-        pd.array([6, None, None, 0, -1, 1, None, None, 0, 2], dtype="Int64"),
+        pd.array([6, None, None, 0, -1, 1, None, None, None, 2], dtype="Int64"),
         index=idx, name="Onset"))
     pd.testing.assert_series_equal(out["Duration"], pd.Series(
         [2.0, 2.0, 2.0, 0.0, 14.0, 2.0, float("nan"), 3.0, 2.0, 1.0],
@@ -323,7 +328,8 @@ def test_w15_internal_month_stock_writer_and_replay(tmp_path, monkeypatch):
         wave_file = private_data / "Uganda/2015-16/_/shocks.parquet"
         country_file = private_data / "Uganda/var/shocks.parquet"
         reports = local_tools.read_parquet_datetime_audit(wave_file)
-        attached, = reports
+        attached, year = reports
+        assert (year["column"], year["parsed"], year["out_of_range"]) == ("Year", 3, 0)
         assert (attached["country"], attached["table"], attached["wave"],
                 attached["column"], attached["kind"]) == (
                     "Uganda", "shocks", "2015-16", "h16q02a", "month")
@@ -332,7 +338,7 @@ def test_w15_internal_month_stock_writer_and_replay(tmp_path, monkeypatch):
         assert not attached.get("from_cache", False)
         # Ordinary Country aggregation replays the Wave stamp when it reads
         # the produced Wave parquet, even in this cold Country call.
-        replayed = [{**attached, "from_cache": True}]
+        replayed = [{**r, "from_cache": True} for r in reports]
         assert local_tools.read_parquet_datetime_audit(country_file) == replayed
         assert DP.partial_date_inputs().empty
         assert read_count.read_text().splitlines() == list(frames)

@@ -12,8 +12,10 @@ from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-occurrence, served, unreached, appended_shocks = _leaf.load_bindings(
-    _rule, callables=("occurrence", "served", "unreached", "appended_shocks"))
+(occurrence, served, unreached, appended_shocks, admit_month,
+ reported_year, require_content) = _leaf.load_bindings(_rule, callables=(
+    "occurrence", "served", "unreached", "appended_shocks", "admit_month",
+    "reported_year", "require_content"))
 FOLLOWUPS = ['h16q2y', 'h16q02a', 'h16q02b', 'h16q3a', 'h16q3b', 'h16q3c', 'h16q3d',
              'h16q4a', 'h16q4b', 'h16q4c']
 
@@ -38,7 +40,7 @@ date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)]
 #calculate shock onset 
 # Keep exact %B admission on the cooked source labels. The shared parser
 # receives only the admitted month, not the reported year or an invented day.
-legacy_month = pd.to_datetime(timed.h16q02a, format='%B').dt.month
+legacy_month, _ = admit_month(timed.h16q02a, '2013-14')
 shock_month = parse_datetime(
     legacy_month, calendar='gregorian', kind='month', country='Uganda',
     wave='2013-14', table='shocks', column='h16q02a')
@@ -47,6 +49,8 @@ if not shock_month.values.equals(legacy_month.astype('Int64')):
 timed['h16q02a'] = shock_month.values.astype(legacy_month.dtype)
 months = timed['h16q02a']
 df = timed[timed['h16q2y'].notna()]
+source['h16q2y'] = reported_year(source.h16q2y, '2013-14')
+df['h16q2y'] = source['h16q2y']
 df['start_date'] = pd.to_datetime(df.rename(columns={'h16q2y': 'year', 'h16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
 date = date[["HHID", "end_date"]]
@@ -98,5 +102,6 @@ shocks = shocks.astype({'Shock': 'category',
 shocks.insert(1, 't', '2013-14')
 shocks = shocks.set_index(['i','t','Shock'])
 
+require_content(shocks)
 to_parquet(shocks, 'shocks.parquet',
            datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2013-14'))
