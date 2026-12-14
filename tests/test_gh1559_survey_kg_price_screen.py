@@ -412,8 +412,9 @@ def mali():
 
 #: (wave, direction) -> rows named on a cold build of this branch (burst job
 #: 41275992, development f138a3d61 plus this screen).  A movement here is a data
-#: change to explain, not a pin to bump.  Niger 2018-19 asks no kilograms, so it
-#: has nothing to judge; Mali has 70 survey-kg rows in units stating no mass, and
+#: change to explain, not a pin to bump. Niger 2018-19 now has Tia of Grain
+#: estimates (GH #1555), but no corresponding price-implied masses. Mali has
+#: 70 survey-kg rows in units stating no mass, and
 #: one of them has a price-implied mass (no firing).
 NIGER_FIRING = {("2011-12", "high"): 6, ("2011-12", "low"): 6,
                 ("2014-15", "high"): 89, ("2014-15", "low"): 26,
@@ -432,6 +433,12 @@ def _count(reports):
 
 @pytest.mark.requires_s3
 class TestNiger:
+    def test_tia_estimates_have_no_price_comparator(self, niger):
+        factors = survey_kg_price_factors(niger[0]).xs("2018-19", level="t")
+        assert factors["kg_survey"].count() == 2549
+        assert factors["kg_price_implied"].isna().all()
+        assert factors["kg_price_flag"].isna().all()
+
     def test_the_screen_ran(self, niger):
         _, caught, _ = niger
         assert not [w for w in caught if "could not run" in str(w.message)]

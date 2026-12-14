@@ -1,11 +1,12 @@
 """Build crop_production for Niger EHCVM 2018-19 (GAP 1, item-level).
 
-Single source file: s16c_me_ner2018.dta (agriculture crop/harvest module).
+Harvest records from s16c_me_ner2018.dta (agriculture crop/harvest module).
 One row per reported (field, parcel, crop) harvest record.  Harvest qty +
 unit (s16cq12a / s16cq12b), sold qty + unit (s16cq16a / s16cq16b -> the
 ``Unit_sold`` column, GH #824), sale
 value (s16cq17), and the intercrop flag (s16cq07) are ALL recorded at this
-plot-crop grain in 2018-19, so no cross-file join is needed.
+plot-crop grain in 2018-19. The partial Quantity_kg estimate uses the food
+NSU release for Tia of Grain only (GH #1555).
 
 Index = (t, i, plot_id, crop, u, condition, production_obs); plot =
 "{s16cq02}_{s16cq03}" aligns with plot_features' plot_id.  ``condition`` is the
@@ -25,6 +26,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
+from mapping import TIA_GRAIN_KEY, derive_tia_grain_kg, tia_grain_rows
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
                    _crop_conditions, _crop_condition_labels, _crop_sold_conditions,
                    _finish_crop_production)
@@ -34,6 +36,9 @@ from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
 # strings that harmonize_food / the u table key on.
 src = get_dataframe('../Data/s16c_me_ner2018.dta', convert_categoricals=True)
 src_codes = get_dataframe('../Data/s16c_me_ner2018.dta', convert_categoricals=False)
+# Literal path so the 2021-22 NSU sidecar enters this wave's input hash.
+kg_inputs = tia_grain_rows(src_codes, '../Data/s16c_me_ner2018.dta',
+                           '../../2021-22/Data/ehcvm_nsu_ner2021.dta')
 
 crop_map, unit_map = _crop_maps()
 
@@ -58,6 +63,7 @@ df = pd.DataFrame({
     # @ligon 2026-11-04).  By label, from the converted read.
     'condition_native': _crop_condition_labels(src['s16cq12c']).values,
     'Quantity':      src['s16cq12a'].values,
+    'Quantity_kg':   derive_tia_grain_kg(kg_inputs).values,
     'Quantity_sold': src['s16cq16a'].values,
     'Value_sold':    src['s16cq17'].values,
     # The SOLD unit (s16cq16b), a second unit on the same line (GH #824);
@@ -73,6 +79,8 @@ df = pd.DataFrame({
 })
 
 df = _finish_crop_production(df, '2018-19')
+df['Derivation'] = pd.Series(TIA_GRAIN_KEY, index=df.index, dtype='string').where(
+    df['Quantity_kg'].notna())
 
 assert df.index.is_unique, 'crop_production 2018-19 repeats a native harvest line'
 assert len(df) > 0, 'crop_production 2018-19 produced no rows'

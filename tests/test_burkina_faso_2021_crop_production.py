@@ -493,10 +493,15 @@ def test_inputs_join_to_the_keyed_served_rows(served, key):
 
 
 @requires_s3
-def test_2018_19_is_untouched_by_the_new_wave():
+def test_2018_19_has_only_its_own_plate_estimates():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         df = ll.Country(COUNTRY).crop_production(waves=["2018-19"])
     assert len(df) == 15_587
     assert set(df.index.get_level_values("production_obs")) == {OBS_NA}
-    assert "Derivation" not in df.columns or df["Derivation"].isna().all()
+    plate = ((df.index.get_level_values("u") == "Plat yorouba")
+             | df["Unit_sold"].eq("Plat yorouba").fillna(False))
+    assert int(plate.sum()) == 2178
+    assert df.loc[plate, "Derivation"].dropna().tolist() == [
+        "Burkina_Faso::crop_production::emc-plate-kg"] * 2178
+    assert df.loc[~plate, "Derivation"].isna().all()
