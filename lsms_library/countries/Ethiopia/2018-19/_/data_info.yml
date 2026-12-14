@@ -157,12 +157,10 @@ shocks:
         # are asked only of the ranked shocks; every shock answered Yes is a row.
         Experienced: s9q01
         Rank: s9q02
-        # GH #1917 (ruling 2026-12-11, item 4): any follow-up asked only of an
-        # experienced shock counts toward membership, served or not.  The
-        # coping write-in s9q04_os ("other, specify") is not served; the hook
-        # reads it as evidence and drops it (the _fu_ prefix; '' is no answer).
-        # shock_type_os, which NAMES the shock, is not a follow-up and is
-        # deliberately not read (coordinator call, 2026-12-11).
+        # The release labels s9q04_os "Record the other consequence of the
+        # shock". A nonblank answer counts as follow-up evidence only. The
+        # hook drops the text. The separate shock_type_os names the shock
+        # and does not count (GH #1917 item 4, confirmed in GH #1957).
         _fu_s9q04_os: s9q04_os
 
 assets:

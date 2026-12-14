@@ -71,13 +71,14 @@ shocks:
     # labels (drought, floods, large rise in price of food, death of a
     # member, ...).  S17_1 = "severely negatively affected in the past 12
     # months" (yes/no) -> Experienced.  S17_5_A/B/C = first/second/third
-    # forest product collected to recover -> ForestProduct0/1/2 (populated only
-    # where S17_4=yes, ~38% of experienced shocks).  They are PRODUCTS, not
-    # coping strategies, so not HowCoped<n> and not in HowCopedSet (ruling
-    # 2026-11-13, GH #1562, "LBR own column"); mapping.shocks serves the filler
-    # "no other product" NA.  Rows whose shock_name is
-    # the Stata '.' sentinel (84 HH with the module left blank) format_id to
-    # None and are dropped by the null-index guard.
+    # forest product collected to recover -> ForestProduct0/1/2.  Of the
+    # 3,522 Yes rows, 1,358 have products, including 11 with S17_4=No.
+    # Finalization drops the 2,164 rows with all three slots missing.
+    # Products stay out of HowCoped<n> and HowCopedSet (GH #1562).
+    # mapping.shocks masks "no other product" as NA.
+    # The 994 missing shock names coincide with unanswered S17_1 screens.
+    # They affect 84 households, only 11 of which lack all 14 names.
+    # See Liberia/_/CONTENTS.org (GH #1957).
     file:
         - "../Data/Household/sect17_public.dta"
     idxvars:
