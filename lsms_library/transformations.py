@@ -4905,11 +4905,11 @@ def _survey_median_factors(df, reported, *, min_reports, sentinel=None):
     The survey's own weights filling the survey's own gaps.  For each row,
     take the median of the *reported* ``KgFactor`` of every row sharing its
     unit and condition within the same country-wave, provided at least
-    *min_reports* of them reported one; where that group is too thin, fall
-    back to the same country-wave's ``u`` alone.  Returns NaN where neither
-    group clears the bar.  In Mali 2017-18, both groups also distinguish
-    seasonal (7F) from perennial (11F), so the tree roster cannot borrow
-    seasonal reports (GH #1754).
+    *min_reports* of them reported one.  A thin group or the sentinel
+    ``unknown_condition`` falls back to the same country-wave's ``u`` alone.
+    Returns NaN where neither group clears the bar.  In Mali 2017-18,
+    both groups distinguish seasonal (7F) from perennial (11F), so the
+    tree roster cannot borrow seasonal reports (GH #1754).
 
     Grouping notes
     --------------
@@ -4969,7 +4969,12 @@ def _survey_median_factors(df, reported, *, min_reports, sentinel=None):
             continue
         seen.append(list(group))
         by = [keys[k].set_axis(rep.index) for k in group]
-        g = rep.groupby(by, dropna=False)
+        donors = rep
+        if 'condition' in group:
+            # GH #1968. A missing state has no median of its own. Keep
+            # these reports in the unit pool for all conditions.
+            donors = rep.mask(keys['condition'].eq('unknown_condition'))
+        g = donors.groupby(by, dropna=False)
         med = g.transform('median').astype('float64').to_numpy()
         n = g.transform('count').astype('float64').to_numpy()
         cand = np.where(n >= min_reports, med, np.nan)
@@ -5530,8 +5535,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     ``survey_median``
         The median reported ``KgFactor`` of the same ``(u, condition)``
         within the same country-wave, where at least *min_reports* rows
-        report one; falling back to ``u`` alone.  In Mali 2017-18, both
-        groups also distinguish seasonal and perennial harvests (GH #1754).
+        report one.  Thin groups and ``unknown_condition`` use the median
+        for ``u`` across all conditions, including reports with missing state.
+        Both groups distinguish seasonal and perennial harvests in Mali
+        2017-18 (GH #1754).
         See :func:`_survey_median_factors`.
     ``metric``
         A factor that is READ, never estimated: the country's DECLARED unit
@@ -5972,8 +5979,9 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     instrument wrote down, e.g. UNPS ``a5?q6d``); a **shipped** factor from
     an externally supplied conversion table, when the caller passes one as
     *shipped_factors*; the **median of reported**
-    factors for the same ``(u, condition)`` in the same country-wave, where
-    at least ``min_reports`` rows report one; the library's **inferred**
+    factors for the same ``(u, condition)`` in the same country-wave (unit
+    alone for a thin group or ``unknown_condition``), where at least
+    ``min_reports`` rows report one; the library's **inferred**
     factor from the shared unit→kg machinery (:func:`_get_kg_factors` via
     :func:`_kg_factor_series` — the same factors
     :func:`food_quantities_from_acquired` applies to ``food_acquired``); and
@@ -6002,8 +6010,8 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         Forwarded to :func:`_get_kg_factors`; treat ``1 litre = 1 kg`` for
         fluid units (juice/beer harvest rows) when True.
     min_reports : int, default :data:`SURVEY_MEDIAN_MIN_REPORTS`
-        How many rows of a ``(u, condition)`` group must carry a reported
-        ``KgFactor`` before their median is used to fill that group's
+        How many rows of a ``(u, condition)`` or unit-only group must report
+        a ``KgFactor`` before their median is used to fill that group's
         unreported rows.  Inert on a frame with no ``KgFactor`` column.
     shipped_factors : pd.DataFrame, optional
         An externally shipped kg-per-unit table, forwarded verbatim to
