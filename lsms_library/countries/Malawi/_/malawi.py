@@ -5708,8 +5708,14 @@ def _hours_fields(layout):
 
 def derive_partial_sum_hours(labor, layout):
     """Sum the answered activities, including zero. All blank stays blank."""
+    groups = _hours_fields(layout)
+    # Each native half must carry the questions needed to replay its sums.
+    # _sum_cols permits absent columns for other tables.
+    missing = [field for fields in groups.values() for field in fields if field not in labor]
+    if missing:
+        raise KeyError(f"Malawi Module E ({layout}) lacks hours fields {missing}")
     return pd.DataFrame({name: _sum_cols(labor, fields).astype('Float64')
-                         for name, fields in _hours_fields(layout).items()})
+                         for name, fields in groups.items()})
 
 
 def _summed_hours_rows(hours, layout):

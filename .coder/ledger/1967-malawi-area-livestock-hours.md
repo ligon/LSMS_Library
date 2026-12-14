@@ -111,3 +111,13 @@ already won. Share the estimate conversion and select that first
 usable raw row before checking the unit. Keep the GPS from the same
 source row in the trace. The independently selected GPS field can
 still supply the plot's `Area`.
+
+### Distinguish a missing hours question from a skipped answer
+
+The 2024–25 driver checks all seven modern hours fields. Older
+drivers rely on `_sum_cols`, a shared reducer that skips absent
+columns. In review, removing one activity column could leave a
+tagged total that `inputs_partial_sum_hours` could never replay.
+Use `_hours_fields` to check each layout before summing. Leave the
+shared reducer and its other callers alone. A missing answer within
+a present column still permits a partial sum.

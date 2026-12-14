@@ -7516,7 +7516,9 @@ multi-activity sum.  All waves combine wage and ganyu hours.  From
 is an answer.  No answers leave a missing total.  Of 232,738 keyed
 people, 39 have at least one partial sum and 232,699 have only complete
 sums.  The two IHPS 2013 people with only direct farm or business answers
-remain unkeyed.
+remain unkeyed.  A skipped question permits a partial sum.  If a source
+file lacks a question column for its layout, the build fails because
+the registered inputs could no longer reproduce the sum.
 
 The IHS3 and IHPS 2013 eligibility marker =hh_e02= uses “X” for ineligible
 and an empty string for eligible.  From IHS4 the test is roster

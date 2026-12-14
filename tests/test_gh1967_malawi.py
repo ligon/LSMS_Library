@@ -124,6 +124,19 @@ def test_modern_roster_requires_the_age_column_even_when_all_ages_are_blank(
         block(roster.drop(columns='hh_b05a'))
 
 
+@pytest.mark.parametrize('layout,columns', [
+    ('legacy', ['hh_e07', 'hh_e08', 'hh_e10', 'hh_e11']),
+    ('modern', ['hh_e07a', 'hh_e07b', 'hh_e07c', 'hh_e08', 'hh_e09', 'hh_e10', 'hh_e11']),
+])
+def test_hours_require_each_source_column_but_allow_unanswered_cells(layout, columns):
+    labor = pd.DataFrame({c: [None] for c in columns})
+    labor['hh_e10'] = 2
+    assert mw.derive_partial_sum_hours(labor, layout).wage_hrs.item() == 2
+    for field in columns:
+        with pytest.raises(KeyError, match=field):
+            mw.derive_partial_sum_hours(labor.drop(columns=field), layout)
+
+
 def test_legacy_single_answers_do_not_trigger_the_multi_activity_key():
     labor = pd.DataFrame({
         'id': 'h', 'pid': [1, 2, 3, 4], 'hh_e02': ['', 'X', None, ''],
