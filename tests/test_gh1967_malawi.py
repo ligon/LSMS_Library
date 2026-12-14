@@ -91,6 +91,29 @@ def test_modern_hours_sum_partial_complete_and_zero_with_unknown_age():
     assert out.Derivation.dropna().to_dict() == dict.fromkeys(['1', '2', '3'], HOURS)
 
 
+@pytest.mark.parametrize('wave,hhid,pid,prefix', [
+    ('2016-17', 'case_id', 'pid', 'cs-17-'),
+    ('2016-17', 'y3_hhid', 'id_code', None),
+    ('2019-20', 'case_id', 'PID', 'cs-19-'),
+    ('2019-20', 'y4_hhid', 'id_code', None),
+])
+def test_modern_roster_requires_the_age_column_even_when_all_ages_are_blank(
+        wave, hhid, pid, prefix):
+    roster = pd.DataFrame({hhid: ['h'], pid: [1], 'hh_b05a': [None]})
+    labor = roster[[hhid, pid]].assign(
+        hh_e07a=1, hh_e07b=0, hh_e07c=0, hh_e08=0, hh_e09=0, hh_e10=0, hh_e11=0)
+
+    def block(half):
+        return mw._people_last7days_block(
+            labor, t=wave, hhid=hhid, pid=pid, layout='modern', i_prefix=prefix,
+            roster=half, roster_hhid=hhid, roster_pid=pid)
+
+    result = block(roster)
+    assert pd.isna(result.working_age.item()) and result.farm_hrs.item() == 1
+    with pytest.raises(KeyError, match='hh_b05a'):
+        block(roster.drop(columns='hh_b05a'))
+
+
 def test_legacy_single_answers_do_not_trigger_the_multi_activity_key():
     labor = pd.DataFrame({
         'id': 'h', 'pid': [1, 2, 3, 4], 'hh_e02': ['', 'X', None, ''],

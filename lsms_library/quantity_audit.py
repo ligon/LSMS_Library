@@ -560,11 +560,9 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # GH #1967 F. Seven-day individual hours, upper tail only. A short
     # activity is plausible. The screen never caps or recomputes a total.
     "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
-    # `Quantity_kg` (GH #1436) is the survey's own total, read first by the crop
-    # ladder and served as recorded, so this is the only place an impossible one
-    # is named.  `Quantity_sold_kg` (GH #1560, ruling @ligon 2026-11-12) is its
-    # sold-side twin, a total served as recorded, screened the same way on the
-    # generic (t,u,j) ladder: report-only, as everywhere here.
+    # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
+    # sale totals can be recorded or derived. Screen each on the generic
+    # (t,u,j) ladder without changing its value or provenance (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
                         "Sale_price"),
     "food_acquired": ("Quantity",),
