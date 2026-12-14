@@ -55,7 +55,13 @@ df['start_date'] = pd.to_datetime(df.rename(columns={'h16q2y': 'year', 'h16q02a'
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
 date = date[["HHID", "end_date"]]
 df = pd.merge(df, date, on='HHID')
-df['Onset'] = (df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')).dropna().apply(lambda x: x.n)
+if df.empty:
+    # All answers may need the append path below. Empty Period subtraction
+    # can fail before those rows are reached (GH #1957).
+    df['Onset'] = pd.Series(index=df.index, dtype='Int64')
+else:
+    offsets = df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')
+    df['Onset'] = offsets.dropna().apply(lambda x: x.n)
 
 shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
                     "Shock":df.h16q00.values.tolist(), 

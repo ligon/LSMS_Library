@@ -143,3 +143,30 @@ def test_only_an_impossible_year_still_serves_the_month(monkeypatch, wave):
     out = _run(monkeypatch, wave, frames)
     assert len(out) == 1 and out.Month.tolist() == [5]
     assert out[["Year", "Onset"]].isna().all().all()
+
+
+@pytest.mark.parametrize("year,month,matched,expected_year,expected_month", [
+    (float("nan"), 13, True, None, None),
+    (2013, 13, False, 2013, None),
+    (float("nan"), "May", True, None, 5),
+    (2013, "May", False, 2013, 5),
+    (1, 13, False, None, None),
+])
+def test_2013_preserves_the_only_shock_when_no_row_can_be_dated(
+        monkeypatch, year, month, matched, expected_year, expected_month):
+    frames = _grid("2013-14")
+    key = "../Data/GSEC16.dta"
+    src = frames[key] = frames[key].iloc[:1].copy()
+    src["h16q2y"] = year
+    src["h16q02a"] = month
+    if not matched:
+        cover = frames["../Data/GSEC1.dta"]
+        frames["../Data/GSEC1.dta"] = cover.loc[~cover.HHID.isin(src.HHID)]
+    out = _run(monkeypatch, "2013-14", frames)
+    assert len(out) == 1
+    row = out.iloc[0]
+    assert bool(row.Experienced) and pd.isna(row.Onset)
+    assert pd.isna(row.Year) if expected_year is None else row.Year == expected_year
+    assert pd.isna(row.Month) if expected_month is None else row.Month == expected_month
+    reports = dates.wave_datetime_audit("Uganda", "shocks", "2013-14")
+    assert sum(r["out_of_range"] for r in reports) == int(month == 13) + int(year == 1)
