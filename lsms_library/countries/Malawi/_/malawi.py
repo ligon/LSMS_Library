@@ -894,6 +894,22 @@ def derive_blank_area_unit_acres(estimate, unit):
     return hectares.where(_blank(unit) & hectares.le(1000))
 
 
+def _plot_area_estimate(estimate, raw_unit):
+    """Use the same estimate, source label and assumption in a build and its trace."""
+    est = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    unit = pd.to_numeric(raw_unit, errors='coerce').astype('Float64')
+    # A nullable comparison can redirect an NA to every replacement in
+    # a chain of where() calls. Keep the blank-unit branch explicit.
+    hectares = derive_blank_area_unit_acres(est, raw_unit)
+    assumed = hectares.notna().astype('boolean')
+    hectares = hectares.mask(unit.eq(1).fillna(False), est * ACRES_TO_HECTARES)
+    hectares = hectares.mask(unit.eq(2).fillna(False), est)
+    hectares = hectares.mask(unit.eq(3).fillna(False), est / 10000.0)
+    hectares = hectares.where(hectares.le(1000))
+    label = unit.mask(assumed, 1).map({1: 'acres', 2: 'hectares', 3: 'square meters'})
+    return hectares, label.where(hectares.notna()), assumed
+
+
 def plot_features_for_wave(t, df_c, df_d, colmap):
     """Build canonical ``plot_features`` for one Malawi IHS/IHPS wave.
 
@@ -986,20 +1002,10 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     area_unit = pd.Series('acres', index=df.index, dtype='string').where(area_ha.notna())
     assumed = pd.Series(False, index=df.index, dtype='boolean')
     if est_col and unit_col and est_col in df.columns and unit_col in df.columns:
-        est = pd.to_numeric(df[est_col], errors='coerce').astype('Float64')
-        unit = pd.to_numeric(df[unit_col], errors='coerce').astype('Float64')
-        # A nullable comparison can redirect an NA to *every* replacement
-        # in a chain of where() calls. Keep the blank-unit branch explicit.
-        est_ha = derive_blank_area_unit_acres(est, df[unit_col])
-        assumed = est_ha.notna().astype('boolean')
-        est_ha = est_ha.mask(unit.eq(1).fillna(False), est * ACRES_TO_HECTARES)
-        est_ha = est_ha.mask(unit.eq(2).fillna(False), est)
-        est_ha = est_ha.mask(unit.eq(3).fillna(False), est / 10000.0)
-        est_ha = est_ha.where(est_ha.le(1000))
+        est_ha, label, assumed = _plot_area_estimate(df[est_col], df[unit_col])
         # GPS is always in acres, including a recorded zero. Only the
         # estimate fallback takes its label from ag_c04b (GH #1967 E).
-        label = unit.mask(assumed, 1).map({1: 'acres', 2: 'hectares', 3: 'square meters'})
-        area_unit = area_unit.fillna(label.where(est_ha.notna()))
+        area_unit = area_unit.fillna(label)
         area_ha = area_ha.fillna(est_ha)
 
     # SoilType
@@ -5884,10 +5890,14 @@ def _plot_hours_sources(wave, table):
 def inputs_blank_area_unit_acres(wave):
     """Return the raw estimate, unit and GPS on each keyed plot, including GPS wins."""
     pieces = []
+    fields = ['ag_c04a', 'ag_c04b', 'ag_c04c']
     for raw, source in _plot_hours_sources(wave, 'plot_features'):
-        derived = derive_blank_area_unit_acres(raw['ag_c04a'], raw['ag_c04b'])
-        pieces.append(raw.loc[derived.notna(), ['ag_c04a', 'ag_c04b', 'ag_c04c']]
-                      .assign(source=source))
+        hectares, _, assumed = _plot_area_estimate(raw['ag_c04a'], raw['ag_c04b'])
+        # Match the first usable estimate in plot_features_for_wave before
+        # filtering on its assumption. Keep that row's raw fields together.
+        usable = raw[fields].assign(_assumed=assumed).loc[hectares.notna()]
+        first = usable.groupby(level=['t', 'i', 'plot_id'], sort=False).head(1)
+        pieces.append(first.loc[first['_assumed'], fields].assign(source=source))
     return pd.concat(pieces, verify_integrity=True)
 
 

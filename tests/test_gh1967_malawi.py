@@ -49,12 +49,22 @@ def test_plot_estimate_and_unit_follow_their_own_sources():
         'gps': AREA, 'blank': AREA, 'zero estimate': AREA}
 
 
-def test_plot_stamp_follows_first_usable_estimate():
-    out = _plots([('a', None, None, 1), ('a', 2, None, None),
-                  ('b', 3, 2, None), ('b', 4, None, None)])
+def test_plot_stamp_and_trace_follow_first_usable_estimate(monkeypatch):
+    rows = [('a', None, None, 1), ('a', 2, None, None),
+            ('b', 3, 2, None), ('b', 4, None, None),
+            ('c', 1001, 2, None), ('c', 5, ' ', 7), ('c', 6, None, None)]
+    out = _plots(rows)
     assert out.loc['a', 'Derivation'] == AREA
     assert out.loc['b', 'AreaSelfReported'] == 3
     assert pd.isna(out.loc['b', 'Derivation'])
+    raw = pd.DataFrame(rows, columns=['plot_id', 'ag_c04a', 'ag_c04b', 'ag_c04c'])
+    raw = raw.assign(t='2010-11', i='h').set_index(['t', 'i', 'plot_id'])
+    monkeypatch.setattr(mw, '_plot_hours_sources', lambda *args: [(raw, 'C')])
+    inputs = mw.inputs_blank_area_unit_acres('2010-11').droplevel(['t', 'i'])
+    assert inputs.index.equals(out.Derivation.dropna().index)
+    assert inputs.ag_c04a.to_dict() == {'a': 2, 'c': 5}
+    assert pd.isna(inputs.loc['a', 'ag_c04c'])
+    assert inputs.loc['c', 'ag_c04c'] == 7
 
 
 def test_other_uses_the_same_gate_as_every_other_species():

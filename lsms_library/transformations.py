@@ -6295,10 +6295,11 @@ def pp_ph_area_t(country):
     post harvest, so it is the default for every wave, W1-W4 included (GH
     #1701, ruled 2026-12-01): one area route keeps the five waves comparable.
     ``direct`` stays available for W1-W4 as an alternative, not the default.
-    W1-W3 serve every post-harvest plot record, but W4's own post-harvest area
-    (2019Q1) covers only the 1,066 plots measured by GPS at that visit, never
-    the previous-visit preloads (GH #1899), and W5 serves none.  Do not sum the
-    two areas.
+    W1-W3 serve every post-harvest plot record. W4 (2019Q1) keeps the
+    1,066 plots measured by GPS at that visit (GH #1899). Of those, 1,065
+    supply an area. The 4.62 m² reading falls below the GPS threshold
+    (GH #1518). W4 never uses the earlier visit's preloads. W5 has no
+    post-harvest area. Do not sum areas from the two visits.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design
@@ -6433,9 +6434,9 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         Supplied country labels prepend ``country`` to these levels; both
         operands must carry non-null country labels or both must omit them.
         ``Area`` is canonically hectares, so that is kg/ha.  Do not read the unit
-        off ``plot_features.AreaUnit``, which names what the survey reported before
-        conversion: Malawi's says ``acres`` over hectare values, and Nigeria's and
-        Ethiopia's hold native labels.  ``attrs`` carries
+        off ``plot_features.AreaUnit``, which describes the source unit.
+        For example, Malawi labels GPS readings as ``acres`` and estimates
+        according to their recorded or assumed unit.  ``attrs`` carries
         ``survey_kg_rows_by_wave``, ``survey_kg_off_label`` and ``derivations`` from
         :func:`harvest_kg`: what the kilograms are, which no ``Yield_kg`` value can say
         (GH #1436).

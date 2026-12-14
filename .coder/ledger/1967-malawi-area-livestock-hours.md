@@ -100,3 +100,14 @@ even though `_cell_references` excludes it from the reference. The new
 hours screen must exclude nonfinite answers from both steps, as
 documented in `audit_quantities`. Keep a finite high value beside
 the infinities to verify that the report still identifies it.
+
+### Plot trace and the first usable estimate
+
+The held Module C keys with a plot ID are unique (GH #637 and the
+native checks above). With a repeated key, `plot_features_for_wave`
+takes the first usable estimate. Filtering the raw rows for blank
+units first can return an input from a later row when a coded answer
+already won. Share the estimate conversion and select that first
+usable raw row before checking the unit. Keep the GPS from the same
+source row in the trace. The independently selected GPS field can
+still supply the plot's `Area`.
