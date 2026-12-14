@@ -5688,9 +5688,8 @@ column is non-null on every row.
     and =AffectedAssets= (4,758 / 7,480), optional Nigeria columns, answered on every row.
   - =s12q5_1..4= ("SELECT UP TO 4 IN ORDER OF IMPORTANCE") -> =HowCoped0..3=, ranked as in W1-W3
     (filled on 12,238 / 6,601 / 3,242 / 1,118 rows).  No severity rank is asked (=Rank= NA).
-  - Not served: =s12q2= (how many times since January 2022: an occurrence count, which no ruling covers)
-    and =s12q6= (why the household did nothing; no canonical column).  On the held export =s12q6= is
-    non-null on exactly the form's filter, =(Q4a = Yes or Q4b = Yes) and Q5 = 22=: 1,124 rows.
+  - The hook uses =s12q2= (count since January 2022, ruling R27 b) and =s12q6=
+    (reason for doing nothing) as membership evidence only. See the W5 check below.
   - Every Yes row has a coping answer and both effects; no No row has any follow-up.
   - *Coping codes.*  The attached value label (named =s15aq5=, as in W1-W4) has 28 labels, 1-27 and 96, every
     one an action; every recorded code is labelled.  =22. DID NOTHING= (1,849, always in the first slot
@@ -5711,8 +5710,7 @@ column is non-null on every row.
     block reads, because it names the shock rather than following it up.  In W3, 6 rows of
     =22. OTHER (SPECIFY)= answered =2. NO= carry a write-in name (hhid 20002, 30094, 200002, 280075,
     340001, 360002) and nothing else, so they are not served; counting the write-in would add them
-    with =Experienced= False.  *Decided 2026-12-11, not open* (ruling item 4, GH #1917; the
-    write-in reading is a coordinator call stated to the maintainer, open to override): a write-in
+    with =Experienced= False. Under GH #1917 item 4 (confirmed in GH #1957 on 2026-12-13), a write-in
     that NAMES the shock is not a follow-up, so the 6 rows stay unserved; a write-in that specifies a
     follow-up answer (an "other, specify" coping answer, the =*_os= columns) is one, and is read as
     evidence.  Read literally against every column of the five files, no follow-up goes unread: the
@@ -5744,9 +5742,9 @@ order, joined with a comma; nothing where no year is flagged.
   to =lsms_library/data_info.yml= with this change; neither country declared it there before.
 - *Which cells flag a year.*  W2 and W4 record 1 / 0, W3 ='X'= / =''=, and *W1 records a COUNT per
   year* (0-8; 28 rows exceed 1): a year is flagged when its cell is above 0, or ='X'=.  The W1 counts are
-  not served anywhere (a coordinator call within the ruling, not put to the maintainer as an option); a
-  user who needs them reads =s15aq3a..e= of =sect15a_harvestw1= directly.  Any other cell (another string,
-  a negative or fractional number) raises =NigeriaShocksError=; none occurs.
+  available only in =s15aq3a..e= of =sect15a_harvestw1= (confirmed in GH #1957 on 2026-12-13).
+  Other strings and negative or fractional numbers raise =NigeriaShocksError=.
+  None occur in these files.
 - *Membership is unchanged.*  The grid stays membership evidence, so a recorded 0 that flags no year
   still makes a row followed up.  The served rows are exactly the 23,851 of before.
 - *Measured cold* (base =9eccf3c16= and head, each from a =git archive= in its own empty root): every
@@ -5763,6 +5761,37 @@ order, joined with a comma; nothing where no year is flagged.
 
   W5 asks one year, the most recent occurrence (=Year=), not a grid, so its =Years= is NA.  Do not read
   W1-W3's =Years= against W4's: the recall windows differ (five years W1-W3, "since 2017" W4).
+
+** W5 household shocks and the reason for doing nothing (GH #1957, 2026-12-14)
+
+The post-harvest household form (PDF pp. 120–121, Section 12) asks about
+each shock since January 2022. Q5 records up to four actions in order
+of importance. The interviewer manual (PDF p. 84) describes Q6 in terms
+of doing nothing. The form also requires a loss of income or assets.
+The v02 release follows the form on every row.
+
+In =sect12_harvestw5.dta= (MD5 =04a7ecd636763606441a82c9201cd2c0=),
+each of 4,715 households has 29 distinct shock codes. Q5 has an answer
+on exactly the 12,238 Q1 Yes rows, including 2,649 reporting neither
+loss. The cold =2024Q1= table matches those keys, both effects, the
+year, all four Q5 positions and the corresponding sets.
+
+Code 22 appears alone in the first position on 1,849 rows. All retain
+=22. DID NOTHING= in both =HowCoped0= and =HowCopedSet=. Q6 has an
+answer on exactly the 1,124 of these reporting an income loss alone
+(733), an asset loss alone (24) or both (367). The other 725 remain
+in the table with their Q5 answer. Applying the Q6 filter to Q5 would
+discard 11,114 recorded responses.
+
+The =2023Q3= planting visit is =correctly-empty=. In the W5 post-planting
+household form, the cover identifies the questionnaire despite the
+“Agriculture Questionnaire” footer on the contents page (PDF p. 4).
+Section 1D Q8D (p. 42) asks about an unexpected event only of individuals
+whose migration plans failed for that financial reason. Section 9 Q5
+(p. 108) asks about causes of a food shortage. Neither measures the
+household shock roster. The Section 12 planting file belongs to the
+agriculture instrument. Only the harvest household file feeds =shocks=.
+Both the default and =market='Region'= planting requests return zero rows.
 
 * 2026-11-13 -- PH community prices aligned with PP: W3 Kg / l, blank units (GH #587)
 

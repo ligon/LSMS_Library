@@ -5514,15 +5514,22 @@ the new rows (complete, unrepeated; the files are full household x shock grids).
 2018-19 and 2021-22 read =_fu_s9q04_os: s9q04_os=, an "other, specify" text
 asked only of ranked shocks, so a follow-up.  Its release label is "Other
 specify: Record the other consequence of the shock" (W5: "4_os. Other specify:
-Record the other consequence of the shock"), and some of its values are not
-coping strategies, so it is the other-consequence write-in, not a coping one
-(review of 2026-12-11; this entry first called it "the coping write-in").
-It is recorded on 22 (W4) and 24 (W5) rows, every one a Yes row already served, so it adds *0 rows*.
-=shock_type_os= ("other shock, specify") names the shock rather than following
-it up, so it is deliberately not read (coordinator call under ruling 4,
-2026-12-11); it is recorded on 43 W4 rows, all already served, and on none in
-W5, so the exclusion costs 0 rows today.  The ruling names Nigeria's
-=shock_other= / =s15aq1b= as the same kind of write-in.
+Record the other consequence of the shock"). The 2026-12-11 review found
+that some of the text described consequences beyond coping strategies.
+
+*Why the Q4 field is easy to misread (GH #1957).* Q4 asks how the household
+responded to the shock (W4 household form p. 42, W5 household workbook
+=Sect9-SHOCK= row 3 and interviewer manual PDF p. 43). In the two Section 9
+releases, =s9q04_os= is nonblank exactly when one of =s9q04_1..3= carries
+=20. OTHER (SPECIFY)=. All 22 W4 and 24 W5 cases have a Yes and a rank.
+The hook counts the write-in as evidence only. It adds no rows and the
+text stays out of the coping positions and set.
+
+The separate =shock_type_os= names the event. Its 43 W4 entries all sit on
+shock type 20 (Other), including seven unranked Yes responses. Just one
+row carries both write-ins. W5 has no shock-name entries. The builder
+ignores the name under the same rule as Nigeria's =shock_other= and
+=s15aq1b= (GH #1957, ruling of 2026-12-13).
 
 *Verified at the branch head* (cold builds in two empty data roots, base
 =9eccf3c16=):  every base row is present and identical (=check_exact=, values
