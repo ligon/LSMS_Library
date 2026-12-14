@@ -5117,7 +5117,9 @@ blob, the fold table written out) reproduces the served (state, answer, quantity
   the English "What percentage of the area do you have left to harvest?".  It is answered on all 72 lines
   that answer =s7fq10= =Non= (1 to 100, median 40) and on 1 =Oui= line.  This settles the open point of the
   2026-11-25 GH #1756 entry ("Label =s7fq11= before reading this as 'the form does not ask'"): the form asks,
-  as the EHCVM waves do.  It is still not read; sizing the =harvest-to-date= window from it is its own question.
+  as the EHCVM waves do.  GH #1968 (2026-12-13) leaves =s7fq11= unread alongside =s7fq09c=, =s7fq28c=
+  and =s7fq31c=.  Remaining area alone cannot tell us the share of production left.  All 72 =Non= rows
+  already carry =Mali::crop_production::harvest-to-date= under GH #1756.  Of these, 54 resolve to kilograms.
 
 *What moves downstream: =harvest_kg= 2017-18, 32,417,919.26 -> 31,280,246.14 kg (-1,137,673, -3.5%).*
 =harvest_kg_factors='s =survey_median= rung takes the median of a row's own =(u, condition)= cell before its
@@ -5194,6 +5196,31 @@ It serves 953 parcel rates in 2018-19 and 783 in 2021-22, where it served none a
 =Farm-level= (s16b) still gets no rate, and the EAC-I waves (2014-15, 2017-18) gain none: they serve no =plot_features= area.
 The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
 A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).
+
+* 2026-12-13 -- Missing harvest condition uses the unit median (GH #1968)
+
+This resolves the open question under GH #1436 above.  A report with =unknown_condition= counts toward the
+unit median if it passes the usual screens, but missing state no longer forms a median cell.  The 250 kg
+ceiling stays in force.  Both medians still separate 7F from 11F (GH #1754) and respect wave boundaries.
+
+Paired cold builds against =41b106c9f= give the same =crop_production= rows, 2,167 refusals and 2,170
+=survey_median= assignments.  Only 2017-18 harvests change.  All 528 changed factors are on 7F lines
+with a blank =s7fq13b= and a refused report.  The 12 =Egrener= lines keep their own reports.
+
+| 7F unit and condition         | median fills | donors before / after | kg per unit | change in kg |
+|-------------------------------+--------------+-----------------------+-------------+--------------|
+| =Autre=, blank                |          392 |              67 / 183 |     3 -> 15 |  +810,123.12 |
+| =Charretée=, blank            |          136 |           241 / 2,148 |  200 -> 250 |  +271,900.00 |
+| =Charretée=, =shelled=        |          131 |               92 / 92 |         200 |         0.00 |
+
+The same 23,256 plot-crops total 32,362,269.26 kg, up from 31,280,246.14 kg.  Cotton accounts for 492
+of the 528 changes and 1,043,787.12 of the 1,082,023.12 kg increase.  Of the 382 cotton =Autre= lines
+affected, 378 report 1,000 kg per unit.  The ten largest increases together account for 848,588 kg.
+These comparisons do not establish the mass of a cotton =Autre= unit.
+
+The reference =kg_survey_median= also changes for 406 lines that keep their own reported factor, including
+=Bassine= and =Panier=.  Disagreements with the median rise from 6,001 to 6,029 of the same 21,039 reports.
+See =tests/test_gh1749_mali_kgfactor.py= for the donor counts and measured harvest changes.
 
 * 2026-12-13 -- =shocks= keeps the 120 years before 2018 (GH #1957)
 

@@ -268,6 +268,31 @@ def test_survey_median_falls_back_from_condition_to_unit_alone():
     assert f["kg_per_unit"].iloc[-1] == 50.0
 
 
+@pytest.mark.parametrize("as_column", [False, True])
+def test_unknown_condition_uses_and_contributes_to_the_unit_median(as_column):
+    """GH #1968. Even a well-supported missing state has no fine median."""
+    n = SURVEY_MEDIAN_MIN_REPORTS
+    df = pd.concat([
+        _sack_group(n, factor=3, condition="unknown_condition"),
+        _sack_group(n, factor=15, condition="shell_not_applicable"),
+    ])
+    if as_column:
+        df = df.reset_index("condition")
+    # The first group's last row has a refused report. The second has a gap.
+    df.iloc[n, df.columns.get_loc("KgFactor")] = 1000
+    f = harvest_kg_factors(df)
+    assert f.kg_reported_rejected.iloc[n]
+    assert f.KgFactorSource.iloc[[n, -1]].tolist() == ["survey_median"] * 2
+    assert f.kg_survey_median.tolist() == [9.] * (n + 1) + [15.] * (n + 1)
+    assert f.kg_per_unit.tolist() == [3.] * n + [9.] + [15.] * (n + 1)
+
+    # Both sets of donors are needed to clear this bar.
+    pooled = harvest_kg_factors(df, min_reports=2 * n)
+    assert pooled.kg_survey_median.eq(9.).all()
+    too_thin = harvest_kg_factors(df, min_reports=2 * n + 1)
+    assert too_thin.kg_survey_median.isna().all()
+
+
 def test_survey_median_does_not_cross_a_wave():
     rows = [("2018-19", f"r{k}", f"r{k}-1-1", "Maize", "sack", "dried", "A",
              1.0, 100.0) for k in range(SURVEY_MEDIAN_MIN_REPORTS)]
@@ -631,7 +656,22 @@ def test_uganda_harvest_kg_baseline():
     # GH #1460, ruled @ligon 2026-11-04: `harvest_kg` excludes `unknown_plot` and
     # reports it, per the consumer rule in lsms_library/data_info.yml.
     assert len(res) == 88_980
-    assert res["Harvest_kg"].sum() == pytest.approx(42_026_694.99297963, rel=1e-9)
+    # GH #1968, cold against 41b106c9f. Only 2010-11 gains kilograms.
+    # Of 705 gaps, 696 carry zero quantity and nine contribute 251 units.
+    unit = ((cp.index.get_level_values("t") == "2010-11")
+            & (cp.index.get_level_values("u") == "Others specify"))
+    cell = unit & (cp.index.get_level_values("condition") == "unknown_condition")
+    f = harvest_kg_factors(cp)
+    fine = f.loc[cell, "kg_reported"].dropna()
+    coarse = f.loc[unit, "kg_reported"].dropna()
+    assert (len(fine), fine.median()) == (8, 8)
+    assert (len(coarse), coarse.median()) == (59, 20)
+    served = cell & f.KgFactorSource.eq("survey_median")
+    quantity = cp.loc[served, "Quantity"]
+    assert (len(quantity), quantity.eq(0).sum(), quantity.sum()) == (705, 696, 251)
+    assert f.loc[served, "kg_per_unit"].eq(20).all()
+    # 42,026,694.99297963 + 251 * (20 - 8).
+    assert res["Harvest_kg"].sum() == pytest.approx(42_029_706.99297963, rel=1e-9)
     assert res.attrs["unknown_plot_excluded"] == {
         "rows": 403, "rows_with_kg": 304, "kg": pytest.approx(70_277.25)}
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: Uganda has no `Quantity_kg`.

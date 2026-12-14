@@ -338,20 +338,24 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     assert '        LastPurchaseUnitSize: s07bq07c\n' in block
 
 
-def test_all_other_mapping_symbols_and_imports_keep_the_base_ast():
+def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     """Protect all non-food hooks, including scalar formatters and community prices."""
-    tree = ast.parse(MAPPING.read_text(encoding='utf-8'))
+    source = MAPPING.read_text(encoding='utf-8')
+    tree = ast.parse(source)
     assert sum(isinstance(n, ast.ImportFrom)
                and n.module == 'lsms_library.transformations'
                and [(a.name, a.asname) for a in n.names] == [('U_UNKNOWN', None)]
                for n in tree.body) == 1
-    body = [n for n in tree.body
-            if not (isinstance(n, ast.FunctionDef) and n.name == 'food_acquired')
-            and not (isinstance(n, ast.ImportFrom)
-                     and n.module == 'lsms_library.transformations'
-                     and [(a.name, a.asname) for a in n.names] == [('U_UNKNOWN', None)])]
-    normal = ast.dump(ast.Module(body=body, type_ignores=[]), include_attributes=False)
-    # Base-source AST identity, not a data fixture or generated output baseline.
+    # GH #1975. Python 3.12 adds type_params to the AST dump of unchanged
+    # functions. Use the AST only to locate the hook and pin all other text,
+    # including the U_UNKNOWN import. read_text normalizes line endings.
+    hooks = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'food_acquired']
+    assert len(hooks) == 1
+    hook = hooks[0]
+    lines = source.split('\n')
+    del lines[hook.lineno - 1:hook.end_lineno]
+    protected = '\n'.join(lines).encode('utf-8')
+
     # Re-pinned 2026-11-12 for GH #1519: the shared hook is imported as
     # `_shared_food_acquired_with_unit_weights` and wrapped by a module-level
     # `_food_acquired_with_unit_weights` plus the near-zero helpers; `food_acquired`
@@ -362,4 +366,4 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_ast():
     # Re-pinned 2026-12-12 for GH #1226: `_s05_base` (community prices) serves
     # `variety` through `ehcvm.s05_preferred_variety` instead of an inline
     # `lumped` count; served rows unchanged (measured); no food hook changed.
-    assert hashlib.sha256(normal.encode()).hexdigest() == 'b4b2dd5b6463fb2529e8915580fe3f3313366d94fde8850ba7ca7ab962685cae'
+    assert hashlib.sha256(protected).hexdigest() == 'ddb49bdc9b0eed413f8b5ece40ea1d9c603538465032e9ab7fabfe3bd442050a'

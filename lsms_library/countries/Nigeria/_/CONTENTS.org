@@ -2106,10 +2106,63 @@ convertible units: acres (x0.404686), hectares (x1), square metres
 and W5's square-foot 8/9 and football-field 10) have no in-repo
 conversion factor -- for those rows =Area= is taken from GPS, and where
 GPS is missing =Area= is NaN while =AreaUnit= carries the native label.
+The GPS preference now starts at 10 m² (GH #1518, below).
 A >1000 ha plausibility clamp drops data-entry errors to NaN.
-Net: ~86.6% of rows have a non-null Area; non-standard units dominate
+At the original PP build, ~86.6% of rows had a non-null Area. Non-standard units dominate
 W1--W3 (per the refuter, convertible-unit share is W1 29% / W2 28% /
 W3 25% / W4 56% / W5 49%).
+
+*** GPS readings below 10 square metres (GH #1518, 2026-12-13)
+
+[[https://github.com/ligon/LSMS_Library/issues/1518#issuecomment-7682544121][Ruling, item 5 (b10)]]. In both rounds, treat a direct GPS reading below
+10 m², including zero, as missing before trying the farmer's own estimate.
+Accept exactly 10 m². This is a deliberate tolerance choice. Cultivated
+plots of 1 to under 10 m² are possible, so this goes beyond the impossible-only
+rule of GH #1957 Q2(i). The estimate keeps its own unit conversion and the
+1,000 ha upper bound still applies after selection.
+
+The ruling counted the five post-planting =sect11a1= files. Checking the
+four separately served post-harvest A1 files added four readings.
+
+| wave | PP positive below 10 m² | PP zero | PP estimate used | PP Area withheld | PH GPS below 10 m² |
+|------+-------------------------+---------+------------------+------------------+--------------------|
+| W1   |                      22 |       1 |                9 |               14 |                3.0 |
+| W2   |                       0 |       0 |                0 |                0 |               8.53 |
+| W3   |                       3 |       0 |                0 |                3 |                  0 |
+| W4   |                       1 |       0 |                0 |                1 |               4.62 |
+| W5   |                       2 |       0 |                0 |                2 |       no PH block |
+
+Eight of the 22 positive W1 readings fall back to an estimate (seven in
+acres, one in hectares). The zero also has an acre estimate. None of the
+four PH records has a convertible estimate. W4's fresh =sa1q11= of 4.62 m²
+is on the same plot as the 3.77 m² PP reading. It remains one of the 1,066
+measured plots under GH #1899. Its =Area= is now missing, and the previous
+visit's preload is never used.
+
+Of the 33 screened records, nine carry =Nigeria::plot_features::gps-floor-estimate=
+and 24 carry =Nigeria::plot_features::gps-floor-withheld=. Both sets retain
+their keys and native units. =derivation_inputs= returns the raw field names
+at =(t, i, plot_id)= and aliases =gps_m2=, =estimate= and =unit_code= for
+=derive_plot_area=. An originally blank GPS field gets neither key. This
+leaves 22 W4 PP farmer estimates in square metres below 10 m² and two
+zero-acre estimates (W1 PH, W5 PP) in the data.
+
+/A different check./ In 24 PP records the positive GPS number in square
+metres equals the positive estimate in a known, different unit (absolute
+difference below 0.000001). W1 has eight (six acres, one heap, one plot),
+W2 seven, W3 five, W4 two and W5 two. Only six lie below 10 m², all W1.
+Five of these repeat 6, 6, 7, 8 and 9 acres as square metres, suggesting
+keying into the GPS field. Equality can also be coincidental. No additional
+area is changed for this check. One W2 match lacks a unit and is excluded
+from the 24, as are matches where both quantities are in square metres.
+
+/Integration./ Compared with the R32 release (41b106c9f), all 57,469 plot
+rows remain. PP area moved to PH (GH #1701) loses 19 yields, gains one on
+the former W1 zero and changes eight on the W1 estimates. The sum of
+=Yield_kg= in 2011Q1 moves from 1,010,983,687 to 90,696,856 kg/ha. The direct
+PH alternative loses just the W4 yield on the plot above. Both Country and
+Feature keep the 66,090 crop lines, including 2,424 =Farm-level= sales rows,
+and the same 48,149 =harvest_kg= rows.
 
 *** Heaps, ridges and stands: evaluated and not wired (GH #860, 2026-11-04)
 
@@ -5907,6 +5960,11 @@ the card: only the sized MASS codes 11-83 are eligible, never the litre jerry
 cans 91-95 the lookup also rates; see "W1 release-table harvest kilogram
 estimate" below.]
 
+The 2026-12-13 ruling confirms the W2 exclusions. On the held release all
+93 code-0 matches and all 68 unmatched lines have missing =Quantity_kg=
+and no harvest conversion. The Q6 reporting convention remains a separate
+documentary question (GH #1978).
+
 The new rule adds no lines and writes neither =KgFactor= nor sale fields
 or denominators. Native standard kg/g and litre/centilitre rows keep the
 old rungs. The W2 planting attachment stays keyed by native household,
@@ -5963,8 +6021,8 @@ rows ... =none=" on those labels are now 3,196 (3,155 on mass labels, 41 on
 
 /Is the card weight right for a count of containers?/  The valuation test
 is =sa3q18= / (Q6 x rate) over the crop's median =sa3q18= / Q6 on its own kg
-lines (crops with 10 or more).  It is a cross-check, not an answer key: bulk
-harvests may be valued lower per kg.
+lines with Q3 Yes (crops with 10 or more). Bulk harvests may be valued lower
+per kg, which limits this cross-check.
 
 | | W1 eligible | W2 served (the precedent) |
 |-+-+-|
@@ -6098,7 +6156,9 @@ unit/routing/version bridge" for =sa1q11=; the cover/ToC version tension
 recorded there stands.
 
 /What is served./  A plot is kept where =sa1q9= is 1 and =sa1q11= is positive.
-=Area= = =sa1q11= / 10,000 (=SQM_PER_HECTARE=); the existing 1,000 ha cap
+Since GH #1518 one of these 1,066 records (4.62 m²) has missing =Area=
+and retains its device reading. For the rest,
+=Area= = =sa1q11= / 10,000 (=SQM_PER_HECTARE=). The existing 1,000 ha cap
 blanks none (largest 6.2219 ha).  =AreaUnit= is =square metres=, the reading's
 unit.  W4's A1 has no estimate, unit card or acquisition question, so
 =PHReportedAreaUnit=, =PHReportedAcquisition=, =Tenure= and the post-planting

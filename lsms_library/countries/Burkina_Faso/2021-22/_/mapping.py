@@ -960,6 +960,14 @@ def inputs_survey_kg_estimate(wave):
                                          's16cq16d']].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
+def _place_crop_records(harvest, records):
+    """Label s16d inputs with the plot or Farm-level row receiving the answer."""
+    lines = harvest.groupby(['i', 'crop_code'])['plot_id'].agg(['size', 'first'])
+    placed = lines.reindex(pd.MultiIndex.from_arrays([records['i'], records['crop_code']]))
+    return records.assign(plot_id=np.where(
+        placed['size'].to_numpy() == 1, placed['first'].to_numpy(), FARM_LEVEL))
+
+
 def inputs_sold_kg_estimate(wave):
     """Registry `inputs`: the s16d sales whose s16dq05c is served, as recorded, at
     (t, i, plot_id, crop): the crop's single s16c line, or 'Farm-level' for a crop on two
@@ -971,13 +979,21 @@ def inputs_sold_kg_estimate(wave):
     keep = (is_crop_sale(_s16d_quantity(records['s16dq05a']), records['s16dq06'])
             & derive_sold_kg_estimate(records['s16dq05c'], records['s16dq05a'],
                                       records['s16dq06']).notna())
-    out = records[keep.to_numpy()].copy()
-    lines = harvest.groupby(['i', 'crop_code'])['plot_id'].agg(['size', 'first'])
-    placed = lines.reindex(pd.MultiIndex.from_arrays([out['i'], out['crop_code']]))
-    out['plot_id'] = np.where(placed['size'].to_numpy() == 1, placed['first'].to_numpy(),
-                              FARM_LEVEL)
+    out = _place_crop_records(harvest, records[keep.to_numpy()])
     return out[['t', 'i', 'plot_id', 'crop', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
                 's16dq05c', 's16dq06']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def _crop_disposition_totals(harvest, records, records_codes, unit_table):
+    """Reproduce the builder's eligible one-unit harvests, aligned with s16d."""
+    from lsms_library.ehcvm import harvest_totals
+    lines = pd.DataFrame({'i': harvest['i'].to_numpy(),
+                          'crop': harvest['crop_code'].astype('string').to_numpy(),
+                          'Quantity': pd.to_numeric(harvest['s16cq16a'], errors='coerce').to_numpy(),
+                          'finished': harvest['s16cq11'].astype('string').to_numpy()})
+    totals = harvest_totals(lines, _dispositions(records, records_codes, unit_table))
+    pair = pd.MultiIndex.from_arrays([records['i'], records['crop_code'].astype('string')])
+    return totals.reindex(pair).set_axis(records.index)
 
 
 def inputs_harvest_from_dispositions(wave):
@@ -986,22 +1002,39 @@ def inputs_harvest_from_dispositions(wave):
     crop's single s16c line, or 'Farm-level' for a crop on two or more lines."""
     if wave != _CROP_WAVE:
         raise ValueError(f'{KEY_HARVEST_DISPOSITIONS} covers {_CROP_WAVE} only, not {wave!r}')
-    from lsms_library.ehcvm import DISPOSITIONS, harvest_totals
+    from lsms_library.ehcvm import DISPOSITIONS
     harvest, _, records, records_codes, unit_table = _raw_crop_frames()
-    lines = pd.DataFrame({'i': harvest['i'].to_numpy(),
-                          'crop': harvest['crop_code'].astype('string').to_numpy(),
-                          'Quantity': pd.to_numeric(harvest['s16cq16a'], errors='coerce').to_numpy(),
-                          'finished': harvest['s16cq11'].astype('string').to_numpy()})
-    totals = harvest_totals(lines, _dispositions(records, records_codes, unit_table))
-    pair = pd.MultiIndex.from_arrays([records['i'], records['crop_code'].astype('string')])
-    out = records[pair.isin(totals.index)].copy()
-    n = totals['lines'].reindex(pd.MultiIndex.from_arrays(
-        [out['i'], out['crop_code'].astype('string')])).to_numpy()
-    plot = harvest.drop_duplicates(['i', 'crop_code']).set_index(['i', 'crop_code'])['plot_id']
-    out['plot_id'] = [plot.get((i, c)) if k == 1 else FARM_LEVEL
-                      for i, c, k in zip(out['i'], out['crop_code'], n)]
+    totals = _crop_disposition_totals(harvest, records, records_codes, unit_table)
+    out = _place_crop_records(harvest, records[totals['Quantity'].notna()])
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     return out[['t', 'i', 'plot_id', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def plate_inputs(plate_unit):
+    """2021-22 raw codes and amounts for #1963, one row per estimated role.
+
+    All 23 recorded plate harvests already have kg in the held release.
+    A plate sale can have its own estimate on a derived harvest row.
+    """
+    from lsms_library.ehcvm import DISPOSITIONS
+    harvest, c, records, d, unit_table = _raw_crop_frames()
+    totals = _crop_disposition_totals(harvest, records, d, unit_table)
+    placed = _place_crop_records(harvest, records)
+    fields = ['i', 'plot_id', 'crop']
+    c_raw = c[['s16cq02', 's16cq03', 's16cq04', 's16cq11', 's16cq16a', 's16cq16b', 's16cq16c']]
+    d_raw = d[['s16dq01', 's16dq05c', 's16dq06']
+              + [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']]
+    line = (c['s16cq16b'].eq(3) & derive_survey_kg_estimate(c['s16cq16c'], c['s16cq16a']).isna())
+    sale = (d['s16dq05b'].eq(3)
+            & derive_sold_kg_estimate(d['s16dq05c'], d['s16dq05a'], d['s16dq06']).isna())
+    disposition = totals['u'].eq(plate_unit).fillna(False)
+    sources = placed[fields].join(d_raw)
+    # Assign before selecting. Assigning a full Series to a zero-row selection
+    # (all 23 plate harvests have kg) would recreate rows with empty keys.
+    return pd.concat([
+        harvest[fields].join(c_raw).assign(role='harvest', plates=c['s16cq16a']).loc[line],
+        sources.assign(role='harvest', plates=totals['Quantity']).loc[disposition],
+        sources.assign(role='sale', plates=_s16d_quantity(d['s16dq05a'])).loc[sale]])
 
 
 def inputs_crop_code_from_text(wave):

@@ -711,6 +711,16 @@ Columns:
     AreaUnit:
       type: str
       note: original survey unit before conversion to hectares
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi reads a blank unit beside an area estimate as acres
+        (GH #1967), even where GPS supplies Area. Nigeria treats direct
+        GPS readings below 10 m² as missing in both planting and harvest
+        visits (GH #1518). Its keys distinguish an estimate substituted
+        for that reading from a plot retained with Area missing.
     Tenure:
       type: str
       note: |
@@ -1228,6 +1238,14 @@ Columns:
         filter on the country's own labels.  Nigeria alone serves it (GH #1096);
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
+  people_last7days:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi identifies people with hours summed over the answered
+        activities, including partial and complete sums (GH #1967).
   individual_education:
     Educational Attainment:
       type: str
@@ -1651,11 +1669,13 @@ Columns:
       type: float
       optional: true
       note: |
-        The harvest of this LINE in kilograms, AS THE SURVEY WROTE IT DOWN --
+        Harvest kilograms for this line. A recorded total takes precedence,
         e.g. Niger 2011-12 `as02eq07c` "quantite en kgs recoltee", or 2021-22
-        `s16cq16c` "Estimation Quantite totale UML en kg" -- OR, where a
-        ruling says so, `Quantity` times the survey's own SHIPPED conversion
-        table at the line's native key. Nigeria 2012-13 (2013Q1) estimates
+        `s16cq16c` "Estimation Quantite totale UML en kg". A registered
+        derivation may supply missing kilograms on the following terms.
+
+        Nigeria uses the survey's own shipped conversion table at the
+        line's native key. Nigeria 2012-13 (2013Q1) estimates
         qualified Q3 Yes lines with a positive finite Q6 amount in a named
         nonstandard unit and a unique positive finite kg-marked
         `w2agnsconversion.csv` rate at the exact native crop and unit codes.
@@ -1667,11 +1687,25 @@ Columns:
         a count. Nigeria 2015-16 (2016Q1) reads
         `ag_conv_w3` on crop code, sized unit code and the household's zone
         (GH #1518), registered as `Nigeria::crop_production::w3-ag-conversion`.
-        Each estimate carries its own `Derivation` key. So `survey_kg` here says the kilograms come
-        from the survey's own material, not that an enumerator wrote them.  A
-        TOTAL, not a factor: within a unit it scales with `Quantity`, where a
-        factor per unit would not move.  NaN where the survey does not record
-        it; optional because most countries never ask.
+
+        Burkina Faso 2018-19 and 2021-22 Panel use
+        `Burkina_Faso::crop_production::emc-plate-kg` on crop unit 3,
+        including harvests reconstructed from single-unit dispositions
+        (GH #1963). The weight is the 2014 EMC median kg per plate for
+        that crop with at least 30 reports, otherwise 3 kg. The rule
+        pools harvest states.
+
+        Niger 2018-19 uses `Niger::crop_production::tia-grain-nsu` for
+        positive Tia harvests recorded as Grain with a matching crop weight
+        in the 2021-22 food NSU Tiya table (GH #1555). The native state
+        matters because the served `shelled` group also includes Décortiqué.
+        The Grain restriction followed inspection of the comparison data.
+        Totals for this wave remain partial.
+
+        Each estimate carries its own `Derivation` key. The `survey_kg`
+        rung includes both recorded and derived totals. A total scales
+        with `Quantity` within a unit at a fixed weight per unit. It is
+        missing where neither source supplies kilograms.
 
         `harvest_kg` reads it first (`KgFactorSource == 'survey_kg'`, ruling
         @ligon 2026-11-04, GH #1436), ahead of a reported `KgFactor`, and serves
@@ -1680,8 +1714,7 @@ Columns:
         `Quantity_kg / Quantity` is what `kg_survey` reports, and it enters no
         median and no sibling row.
 
-        THE SURVEY'S, NOT NECESSARILY WEIGHED.  It says who supplied the number,
-        as `survey_kg` does on the food ladder.  Niger and Mali 2021-22 label it
+        The total can itself be an estimate. Niger and Mali 2021-22 label it
         an estimate, and it is exactly 2.5 per Tiya on 2,881 of Niger's 4,402
         Tiya rows, so a registered key names those rows in `Derivation`.  It has
         junk of its own, and a low or high total is served as recorded and at most
@@ -1715,10 +1748,14 @@ Columns:
       type: float
       optional: true
       note: |
-        The SALE in kilograms, AS THE SURVEY WROTE IT DOWN: the sold-side twin
-        of `Quantity_kg`.  A TOTAL for the sale this row carries, in the window
-        of `Quantity_sold`, not a factor per sold unit; within a sold unit it
-        scales with `Quantity_sold`.  First instances (GH #1560 / #1571, ruling
+        The sale in kilograms, the sold-side twin of `Quantity_kg`. A recorded
+        total takes precedence. For Burkina Faso 2018-19 and 2021-22 Panel,
+        `Burkina_Faso::crop_production::emc-plate-kg` fills missing sold kg
+        for positive sales in crop unit 3 using the same 2014 per-crop
+        weight as above. The sold unit and amount govern the sale even
+        where the harvest uses another unit. The total covers the window
+        of `Quantity_sold`. At a fixed unit weight it scales with
+        `Quantity_sold`. First instances (GH #1560 / #1571, ruling
         @ligon 2026-11-12, "Treat 2021 as totals"): Niger 2011-12 `as02eq12c`
         and `as03eq11c`, 2014-15 `AS02EQ12C`, Niger and Mali 2021-22
         `s16dq05c` ("Estimation Quantite totale UML en kg"), which is served as

@@ -592,11 +592,8 @@ def cluster_features_for_wave(folder):
 # plot_features (GH #167)
 # ---------------------------------------------------------------------
 
-# Post-planting quarter assigned as the single `t` for each wave's
-# plot_features.  Lasting plot attributes are recorded only in the
-# post-planting round (the post-harvest sect11 files are crop-level), so
-# each wave contributes exactly one t value.  These are a subset of the
-# quarter-based t values used elsewhere for Nigeria (see `waves`).
+# Quarter of each wave's post-planting block of plot_features. W1–W4
+# separately append own post-harvest A1 records (#587, #1899).
 PP_QUARTER = {
     '2010-11': '2010Q3',
     '2012-13': '2012Q3',
@@ -2483,6 +2480,109 @@ _AREA_UNIT_TO_HA = {        # convertible estimate units only
     7: 1.0 / SQM_PER_HECTARE,
 }
 
+GPS_ESTIMATE_KEY = 'Nigeria::plot_features::gps-floor-estimate'
+GPS_WITHHELD_KEY = 'Nigeria::plot_features::gps-floor-withheld'
+
+
+def derive_plot_area(gps_m2, estimate, unit_code):
+    """Nigeria PP and PH plot areas in hectares and the #1518 branch taken.
+
+    The 10 m² tolerance applies only to the device reading, before conversion.
+    An absent reading takes the same fallback without a screening key. A
+    retained plot with no usable fallback still carries the withholding key.
+    """
+    gps = pd.to_numeric(gps_m2, errors='coerce').astype('Float64')
+    est = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    unit = pd.to_numeric(unit_code, errors='coerce')
+    screened = gps.lt(10).fillna(False)
+    area = gps.mask(screened) / SQM_PER_HECTARE
+    fallback = est * unit.map(_AREA_UNIT_TO_HA).astype('Float64')
+    area = area.fillna(fallback)
+    # The existing upper cap runs after selection. An oversized GPS reading
+    # therefore cannot send the row back to the farmer estimate.
+    area = area.mask(area.gt(1000))
+    key = pd.Series(pd.NA, index=gps.index, dtype='string')
+    key.loc[screened & area.notna()] = GPS_ESTIMATE_KEY
+    key.loc[screened & area.isna()] = GPS_WITHHELD_KEY
+    return pd.DataFrame({'Area': area, 'Derivation': key})
+
+
+# The PP wave scripts own the literal source declarations. Keep these
+# trace bindings in step with their filenames and colmaps (tested).
+# File, GPS m², farmer estimate, estimate unit.
+_PP_PLOT_AREA = {
+    '2010-11': ('Post Planting Wave 1/Agriculture/sect11a1_plantingw1.dta',
+                's11aq4d', 's11aq4a', 's11aq4b'),
+    '2012-13': ('Post Planting Wave 2/Agriculture/sect11a1_plantingw2.dta',
+                's11aq4c', 's11aq4a', 's11aq4b'),
+    '2015-16': ('sect11a1_plantingw3.dta', 's11aq4c', 's11aq4a', 's11aq4b'),
+    '2018-19': ('sect11a1_plantingw4.dta', 's11aq4c', 's11aq4aa', 's11aq4b'),
+    '2023-24': ('Post Planting Wave 5/Agriculture/sect11a1_plantingw5.dta',
+                's11mq3', 's11aq3_number', 's11aq3_unit'),
+}
+
+
+def _plot_area_inputs(wave, key):
+    """Native readings and common operand names for replay across rounds."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    from lsms_library.countries.Nigeria._ import nigeria_ph_plot_features as ph
+
+    folder = wave_folder_map.get(wave, wave)
+    if folder not in PP_QUARTER:
+        raise ValueError(f'{key}: unknown Nigeria wave {wave!r}')
+    if wave == folder:
+        parts = [_plot_area_inputs(PP_QUARTER[folder], key)]
+        if folder in ph._SOURCES:
+            parts.append(_plot_area_inputs(PH_QUARTER[folder], key))
+        return pd.concat(parts)
+
+    if wave == PP_QUARTER[folder]:
+        file, gps, est, unit = _PP_PLOT_AREA[folder]
+        raw = get_dataframe(_data_path(folder, file), convert_categoricals=False)
+        derived = derive_plot_area(raw[gps], raw[est], raw[unit])
+        keep = derived.Derivation.eq(key).fillna(False)
+        trace = raw.loc[keep, ['hhid', 'plotid', gps, est, unit]].copy()
+        trace.index = pd.MultiIndex.from_arrays(
+            [[wave] * len(trace), trace.hhid.map(format_id), trace.plotid.map(format_id)],
+            names=['t', 'i', 'plot_id'])
+    else:
+        if folder not in ph._SOURCES:
+            raise ValueError(f'{key}: no direct PH plot area for {wave!r}')
+        spec = ph.ph_plot_source(folder)
+        file = countries_root() / 'Nigeria' / spec['path']
+        ph.admit_ph_plot_source(folder, file)
+        raw = get_dataframe(file, convert_categoricals=False)
+        # Reuse PH validation and membership, including W4's fresh-only rule.
+        frame = ph.ph_plot_features_for_wave(folder, raw)
+        if 'fresh' in spec:
+            gps, est, unit = spec['fresh']['sqm'], None, None
+            names = ['hhid', 'plotid', spec['fresh']['measured'], gps]
+        else:
+            gps, est, unit = spec['gps'], spec['estimate'], spec['unit']
+            names = ['hhid', 'plotid', gps, est, unit]
+        prefix = f'NativePH_{spec["role"]}_'
+        trace = frame.loc[frame.Derivation.eq(key), [prefix + x for x in names]].copy()
+        trace.columns = names
+
+    trace['gps_m2'] = trace[gps]
+    # Typed missing operands keep W4 PH from turning the pooled numeric
+    # columns into object arrays.
+    missing = pd.Series(pd.NA, index=trace.index, dtype='Float64')
+    trace['estimate'] = trace[est] if est else missing
+    trace['unit_code'] = trace[unit] if unit else missing
+    return trace.sort_index()
+
+
+def inputs_plot_gps_estimate(wave):
+    """Exact operands for screened GPS readings replaced by an estimate."""
+    return _plot_area_inputs(wave, GPS_ESTIMATE_KEY)
+
+
+def inputs_plot_gps_withheld(wave):
+    """Exact operands for screened GPS readings with no usable estimate."""
+    return _plot_area_inputs(wave, GPS_WITHHELD_KEY)
+
 
 def _harmonize_acquire_table():
     """Return {(Wave, Code): Preferred Label} from harmonize_acquire in
@@ -2552,9 +2652,8 @@ def _map_codes(series, code_map):
 def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     """Build canonical ``plot_features`` for one Nigeria GHS-Panel wave.
 
-    Nigeria is a post-planting / post-harvest survey; lasting plot
-    attributes live only in the post-planting round, so each wave maps
-    to a single ``t`` (the PP quarter).  The area question (sect11a1)
+    This builds the PP quarter. The W1–W4 scripts append the separate
+    PH reports after this block. The area question (sect11a1)
     and the plot-detail question (sect11b / sect11b1) are separate
     files joined on (hhid, plotid).
 
@@ -2594,6 +2693,7 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     -------
     pd.DataFrame indexed by ``(t, i, plot_id)`` with columns
         ``Area`` (hectares float), ``AreaUnit`` (native unit label),
+        ``Derivation`` (GPS screen outcome where applicable),
         ``Tenure``, ``TenureSystem``, ``SoilType`` (str),
         ``Irrigated`` (nullable boolean), ``PlotCertificate`` (nullable
         boolean: holds a land-ownership certificate), ``ErosionProtection``
@@ -2621,24 +2721,9 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
                  if c.get('area_unit') in a.columns
                  else pd.Series(pd.NA, index=a.index, dtype='Int64'))
 
-    # GPS measurement (square metres) -> hectares.
-    area_ha = pd.Series(pd.NA, index=a.index, dtype='Float64')
-    if c.get('area_gps') in a.columns:
-        gps = pd.to_numeric(a[c['area_gps']], errors='coerce').astype('Float64')
-        area_ha = gps / SQM_PER_HECTARE
-
-    # Fall back to the farmer estimate ONLY for convertible units
-    # (acres / hectares / square metres).  Non-standard units have no
-    # conversion factor -> leave Area NaN (GPS-only).
-    if c.get('area_est') in a.columns:
-        est = pd.to_numeric(a[c['area_est']], errors='coerce').astype('Float64')
-        factor = unit_code.map(_AREA_UNIT_TO_HA).astype('Float64')
-        est_ha = est * factor                 # NaN where unit non-convertible
-        area_ha = area_ha.where(area_ha.notna(), est_ha)
-
-    # Plausibility clamp: > 1000 ha is a data-entry error for a Nigerian
-    # smallholder plot; drop to NaN.
-    area_ha = area_ha.where((area_ha <= 1000) | area_ha.isna(), pd.NA)
+    missing = pd.Series(pd.NA, index=a.index, dtype='Float64')
+    derived = derive_plot_area(a.get(c.get('area_gps'), missing),
+                               a.get(c.get('area_est'), missing), unit_code)
 
     # AreaUnit: native reported unit label (documents the unit even where
     # Area is NaN for non-standard units / missing GPS).
@@ -2647,7 +2732,8 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     pieces = pd.DataFrame({
         'i': hh.values,
         'plot_id': plot_id.values,
-        'Area': area_ha.values,
+        'Area': derived.Area.array,
+        'Derivation': derived.Derivation.array,
         'AreaUnit': area_unit.values,
     })
 
@@ -2749,7 +2835,7 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     pieces = pieces[['t', 'i', 'plot_id', 'Area', 'AreaUnit', 'Tenure',
                      'TenureSystem', 'SoilType', 'Irrigated',
                      'PlotCertificate', 'ErosionProtection', 'Fallow',
-                     'PlotSlope']]
+                     'PlotSlope', 'Derivation']]
     pieces = pieces.set_index(['t', 'i', 'plot_id'])
     return pieces
 

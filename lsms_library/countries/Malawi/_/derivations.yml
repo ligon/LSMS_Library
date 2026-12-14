@@ -46,6 +46,61 @@
 # summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
 # key: it is the survey's "did not sell", not a sale.
 
+Malawi::plot_features::blank-area-unit-acres:
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [AreaSelfReported, Area, AreaUnit]
+  rule: >-
+    Read a blank ag_c04b beside ag_c04a as acres. Multiply by 0.404686 and
+    retain estimates up to 1,000 hectares in AreaSelfReported. Only where
+    usable GPS is absent does the estimate also supply Area and its source
+    unit (acres). A GPS zero is a measurement. An explicit Other or unknown
+    code never qualifies.
+  function: lsms_library.countries.Malawi._.malawi:derive_blank_area_unit_acres
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_blank_area_unit_acres
+  raw_variables: [ag_c04a, ag_c04b, ag_c04c]
+  assumptions:
+    - text: Reported plot units make acres the strongest prior.
+      basis: derived-from-data
+      evidence: >-
+        In IHS3, 18,830 of 18,895 labelled units are acres, 52 hectares
+        and 13 square meters. Of 27 blank-unit estimates with GPS, 19 read
+        as acres fall within a factor of two of the observed range of
+        acre-coded estimate/GPS medians (1.04–1.11), versus 10 as hectares
+        and none as square meters.
+    - text: Extend the acre reading to estimates without GPS in all five waves.
+      basis: modelling-choice
+      evidence: GH #1967 B, maintainer ruling of 2026-12-13.
+  validated_against: >-
+    Native Module C inputs and GPS comparison in CONTENTS.org. The comparison
+    supports a default, without identifying each missing unit.
+  contents: 'Malawi/_/CONTENTS.org, GH #1967 B and E'
+  since: '2026-12-13'
+
+Malawi::people_last7days::partial-sum-hours:
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [farm_hrs, SB_hrs, wage_hrs]
+  rule: >-
+    Sum answered activities within each seven-day total. A recorded zero
+    counts and all blank stays blank. Wage work combines hh_e11 and hh_e10
+    (ganyu) in every wave. From 2016-17 farm combines hh_e07a/b/c and
+    business combines hh_e08/09. Key both partial and complete sums.
+    Earlier farm and business hours are single answers (hh_e07, hh_e08)
+    and cannot trigger this key on their own.
+  function: lsms_library.countries.Malawi._.malawi:derive_partial_sum_hours
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_partial_sum_hours
+  raw_variables: [hh_e07, hh_e07a, hh_e07b, hh_e07c, hh_e08, hh_e09, hh_e11, hh_e10]
+  assumptions:
+    - text: >-
+        A subtotal of answered activities is useful even when a component
+        is missing. It need not capture every hour worked.
+      basis: modelling-choice
+      evidence: GH #1275 R25 a and GH #1967 F, maintainer rulings of 2026-12-11 and 2026-12-13.
+  validated_against: >-
+    Household Module E, with separate controls for a zero, skipped components,
+    a complete sum and an unanswered activity group in tests/test_gh1967_malawi.py.
+  contents: 'Malawi/_/CONTENTS.org, GH #1967 F'
+  since: '2026-12-13'
+
 Malawi::food_acquired::borrow-ihs5-factor:
   waves: ['2024-25']
   columns: [Quantity_kg]
