@@ -8052,9 +8052,16 @@ class Country:
                            and (self.file_path / "2008-15/_/interview_date.py").is_file()
                            and not any(self[w].resources.get(method_name) for w in shared)
                            and not self._has_country_builder(method_name))
-        with (_strict_date_consumer(self.name, method_name,
-                                    self.waves if selected is None else selected,
-                                    self.wave_folder_map) if scoped_date else nullcontext()):
+        if method_name == 'shocks':
+            from .shock_events import _shock_date_consumer
+            consumer = _shock_date_consumer(self.name, self.waves if selected is None else selected)
+        elif scoped_date:
+            consumer = _strict_date_consumer(self.name, method_name,
+                                             self.waves if selected is None else selected,
+                                             self.wave_folder_map)
+        else:
+            consumer = nullcontext()
+        with consumer:
             candidates = self._proven_visit_candidates(method_name, selected)
             if not candidates:
                 return self._aggregate_wave_data(selected, method_name, currency=currency)
