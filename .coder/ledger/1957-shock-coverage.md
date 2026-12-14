@@ -74,7 +74,7 @@ membership, product slots and the all-null rule unchanged.
   Finalization removes 2,164 with no products. Of the 1,358 left, 11
   record No on product use. The country notes and both YAML comments
   now distinguish the recorded products, screen and follow-ups.
-- **Inputs and results, OK (§4).** All four edited YAML files parse
+- **Inputs and results at `57b70f4ee`, OK (§4).** All four edited YAML files parse
   identically to base. For these edits alone, Ethiopia's 25 country
   and 50 wave hashes change, Liberia's 10 country and 10 wave hashes
   change, and Nigeria's hashes stay fixed. Build-transform fingerprints
@@ -85,11 +85,21 @@ membership, product slots and the all-null rule unchanged.
 
 ### Independent review of the instrument descriptions
 
-The W5 household workbook and manual include an event missing from
-the Ethiopian release. Liberia's printed list contains five events
+The Ethiopian W5 manual gives a count of 20 events. The household
+workbook names event 116, absent from the release's 19 labels.
+Liberia's printed list contains five events
 with no matching release name and repeats a code. Record the differences
 in each country's `CONTENTS.org`. Preserve all release codes and
 existing event membership. The Nigeria W5 YAML comment now records the
 Q2 decision. The shared column notes distinguish the Liberian S17_1
 severe-impact question from an occurrence screen. Its product slots
 alone cannot establish use.
+
+With `ab29d17e2` included, five country YAML files have comment edits.
+All five parse identically to base. Holding the framework fixed and
+changing just these countries' configs relative to `f9505a222` moves
+60 of 60 country hashes and 110 of 405 logical wave hashes. Nigeria
+now contributes 25 country and 50 wave hashes because 2023Q3 and
+2024Q1 share the W5 folder. Ethiopia and Liberia retain the counts
+above. None of the 28 build-transform fingerprints in this comparison
+move. The shared Make edits have a separate, corpus-wide cost.
