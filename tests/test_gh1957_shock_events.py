@@ -11,7 +11,7 @@ from lsms_library import datetime_parse as dates
 from lsms_library import local_tools
 from lsms_library.shock_events import (
     ShockDateWarning, ShockMembershipError, any_recorded, recorded,
-    serve_shock_dates, shock_component,
+    _shock_date_consumer, serve_shock_dates, shock_component,
 )
 
 
@@ -96,8 +96,38 @@ def test_malformed_wave_or_date_is_loud():
     args = dict(country='T', column='Year')
     with pytest.raises(ValueError, match='calendar year'):
         shock_component([2001], wave='2001-99', **args)
-    for bad in ['next year', True]:
+    for bad in ['next year', True, 'NaN', 'Inf', '2_021']:
         with pytest.raises(ValueError, match='unrecognised year'):
             shock_component([bad], wave='2021-22', **args)
     with pytest.raises(ValueError, match='needs its wave'):
         serve_shock_dates(pd.DataFrame({'Year': [2001]}), 'T')
+
+
+def test_subset_files_the_union_and_emits_only_the_consumed_waves():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always', ShockDateWarning)
+        with _shock_date_consumer('T', ['2008-09']):
+            # A probe and the actual visit read the same report.
+            for _ in range(2):
+                shock_component([2090], country='T', wave='2008-09', column='Year')
+            shock_component([13], country='T', wave='2010-11', column='Month')
+            stamp = dates.datetime_reports('T', 'shocks')
+            assert len(stamp) == 2 and not caught
+        assert len(caught) == 1 and '2008-09' in str(caught[0].message)
+        assert [r['wave'] for r in dates.datetime_reports('T', 'shocks')] == ['2008-09']
+        with _shock_date_consumer('T', ['2010-11']):
+            dates.replay_datetime_audit(stamp, 'T', 'shocks', waves=['2010-11'])
+        assert len(caught) == 2 and '2010-11' in str(caught[1].message)
+
+
+def test_failure_unwinds_the_consumer_without_replaying_an_earlier_call():
+    args = dict(country='T', wave='2010-11', column='Year')
+    with pytest.raises(ValueError, match='unrecognised'):
+        with _shock_date_consumer('T', ['2010-11']):
+            shock_component(['bad label'], **args)
+    with pytest.warns(ShockDateWarning, match='2010-11'):
+        shock_component([2090], **args)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', ShockDateWarning)
+        with _shock_date_consumer('T', ['2010-11']):
+            pass

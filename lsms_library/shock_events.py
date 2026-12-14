@@ -5,13 +5,15 @@ they admit, and whether the instrument supplies a recall window.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import re
 import warnings
 
 import numpy as np
 import pandas as pd
 
-from .datetime_parse import _file_datetime_report
+from . import datetime_parse as _dates
 
 
 class ShockMembershipError(Exception):
@@ -60,15 +62,48 @@ def _last_year(label):
     raise ValueError(f'Shock date needs a calendar year for wave {label!r}')
 
 
+# A cold subset may read the same Wave in the proven-empty check and the
+# actual build. It may also build unrequested waves for the cache union.
+_SHOCK_CONSUMER = ContextVar('lsms_shock_consumer', default=None)
+
+
+@contextmanager
+def _shock_date_consumer(country, waves):
+    """Publish all reports with the cache, then warn once in the caller.
+
+    Forked workers inherit this scope and return reports through the normal
+    date ledger. Standalone Wave calls still warn directly.
+    """
+    key = (country, 'shocks')
+    keep = set(map(str, waves))
+    _dates._DATETIME_LEDGER.pop(key, None)
+    token = _SHOCK_CONSUMER.set(country)
+    try:
+        yield
+    finally:
+        _SHOCK_CONSUMER.reset(token)
+    reports = _dates._DATETIME_LEDGER.get(key)
+    if reports:
+        # Country has finished writing any wider #891 coverage at this point.
+        reports[:] = [r for r in reports if r.get('site') != 'shock_date'
+                      or str(r.get('wave')) in keep]
+        for report in reports:
+            if report.get('site') == 'shock_date':
+                _warn_shock_date(report)
+
+
 def _record_shock_date(report, *, emit=True):
     """Use the date ledger for cache and worker transport and retain the filter.
 
     A bundled wave script files all rounds. Only the consuming process knows
     which logical rounds to re-emit. Nonanswers are counted but stay quiet.
     """
-    _file_datetime_report(report)
-    if not emit:
-        return
+    _dates._file_datetime_report(report)
+    if emit and _SHOCK_CONSUMER.get() != report['country']:
+        _warn_shock_date(report)
+
+
+def _warn_shock_date(report):
     bad = report['out_of_range']
     early = report['outside_window']
     if not (bad or early):
@@ -134,7 +169,9 @@ def shock_component(values, *, country, wave, column, month_labels=None,
                     report['sentinel'] += 1
                     continue
         try:
-            if pd.api.types.is_bool(value):
+            if pd.api.types.is_bool(value) or (isinstance(value, str) and not re.fullmatch(
+                    r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',
+                    value.strip())):
                 raise ValueError
             number = float(value)
         except (ValueError, TypeError):
