@@ -110,11 +110,35 @@ class TestCheckQuantities:
         got = quantity_reports('T', table)
         assert [r['direction'] for r in got] == ['low']
 
-    def test_a_small_plot_is_a_plot(self):
-        df = _frame([1e-6] + _typical(), column='Area')
-        with warnings.catch_warnings():
-            warnings.simplefilter('error', QuantityImplausibleWarning)
-            check_quantities(df, country='T', table='plot_features')
+    def test_a_small_plot_is_retained_and_compared_within_its_wave(self):
+        # GH #1518. In hectares, the first plot is tiny by w1 standards.
+        # The same area is ordinary in w2. Zero never sets the reference.
+        df = pd.concat([
+            _frame([1e-6, 0.0, 2.0 / QUANTITY_OUTLIER_K] + _typical(), 'Area'),
+            _frame(_typical(value=1e-6), 'Area', t='w2'),
+        ]).droplevel(['j', 'u'])
+        df['AreaUnit'] = 'acres'  # provenance only
+        before = df.copy()
+        with pytest.warns(QuantityImplausibleWarning) as caught:
+            got = check_quantities(df, country='T', table='plot_features')
+        assert got is df
+        pd.testing.assert_frame_equal(df, before)
+        assert len(caught) == 1
+        message = str(caught[0].message)
+        assert 'hectares' in message and 'gram or millilitre' not in message
+        [report] = quantity_reports('T', 'plot_features')
+        assert (report['wave'], report['direction'], report['column']) == (
+            'w1', 'low', 'Area')
+        assert report['n_implausible'] == 1
+        assert report['offenders'][0]['value'] == 1e-6
+        assert report['offenders'][0]['reference'] == 2.0
+        assert quantity_reports('Elsewhere', 'plot_features') == []
+
+    def test_small_plots_respect_the_existing_strict_lever(self, monkeypatch):
+        monkeypatch.setenv('LSMS_QUANTITY_STRICT', 'yes')
+        with pytest.raises(QuantityImplausibleError, match='below the 10th percentile'):
+            check_quantities(_frame([1e-6] + _typical(), column='Area'),
+                             country='T', table='plot_features')
 
     def test_an_unscreened_table_costs_a_lookup(self):
         with warnings.catch_warnings():
