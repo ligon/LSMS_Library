@@ -5130,3 +5130,33 @@ not: the 25 Burkina country hashes move once more, and no wave hash.  =SOURCE.or
 =tests/test_gh1276_burkina_cs_food_acquired.py=, =tests/test_ehcvm_7day.py=,
 =tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=,
 =tests/test_gh1742_burkina_leaf_pins.py=.
+
+* 2026-12-13 -- =shocks= date coverage in both 2021-22 components (GH #1957)
+
+The held =bfa_ehcvm2_vague1.pdf= and =bfa_ehcvm2_vague2.pdf= (PDF p. 69)
+ask about occurrence "Au cours des 3 dernières années" at 14B.02. The
+twelve-month skip at 14B.03 governs effects and coping. A 2021 interview
+can reach into 2018, so the date audit counts years before 2018 and keeps
+them. The 430 answers in 2018 stay outside that count.
+
+The #1917 date counts above describe only the panel. R34 added the 6277
+cross-section. Measured separately on =s14b_me_bfa2021.dta= in each
+component, =s14bq03b= gives the year and =s14bq03a= the month.
+
+| component           | Yes    | Year   | Month  | Year 9999 | Month 9999 | Both 9999 |
+|---------------------+--------+--------+--------+-----------+------------+-----------|
+| Panel 6224          |  7,701 |  7,681 |  7,084 |        20 |        617 |         7 |
+| Cross_Section 6277  | 16,310 | 16,256 | 14,888 |        54 |      1,422 |        36 |
+
+The 74 unknown years and 2,039 unknown months ("Ne sait pas") count
+as recorded answers and are served NA. This leaves 31 reported shocks
+with a month alone. No year precedes 2018 and neither component holds
+an impossible value. Q1 supersedes the numeric range refusal in the
+2026-12-10 entry. Each impossible number would be counted and served NA
+independently of the other answer. An unknown label still raises
+=ShockMembershipError=.
+
+Q3 confirms the write-in decision left open on 2026-12-11. The 62
+panel and 106 cross-section responses in =s14bq05_autre= count as
+follow-ups. The 228,698 blank strings in that field do not. The
+separate coping slots and grid cells contain no blank strings.

@@ -5194,3 +5194,25 @@ It serves 953 parcel rates in 2018-19 and 783 in 2021-22, where it served none a
 =Farm-level= (s16b) still gets no rate, and the EAC-I waves (2014-15, 2017-18) gain none: they serve no =plot_features= area.
 The literal route needs the country on both operands (a =Country= frame's =attrs['country']=, or =Feature='s =country= level); frames without it keep the old route and its warning (GH #1485).
 A read-time transform: no cache hash moved (0 of 547 =_table_cache_hash=, 2,280 =Wave._input_hash=, 44 + 38 fingerprints).
+
+* 2026-12-13 -- =shocks= keeps the 120 years before 2018 (GH #1957)
+
+The 2026-12-10 entry left the occurrence window unsourced. Both
+=mli_ehcvm2_qnr_men_excel_vague1.pdf= and =mli_ehcvm2_qnr_men_excel_vague2.pdf=
+(PDF p. 69) ask about shocks "Au cours des 3 dernières années" at 14B.02.
+The twelve-month skip at 14B.03 governs effects and coping. A 2021 interview
+can reach into 2018. The audit therefore counts the 120 reports before 2018
+(earliest 1991) and keeps them. Another 129 are dated 2018. This is a
+conservative count by year, without an interview-date join.
+
+All 8,760 reported shocks have both a calendar year (=s14bq03b=) and
+a month (=s14bq03a=). Q1 supersedes the numeric range refusal in the
+2026-12-10 entry. An impossible number would be counted and served NA
+independently of the other answer. None occurs in the held release.
+An unknown label still raises =ShockMembershipError=. =ShockDateWarning=
+reports the early years on builds and cached reads including 2021-22.
+
+Q3 confirms the write-in decision left open on 2026-12-11. The 71
+coping write-ins count as follow-ups. Blank text cannot establish
+membership. The 2014-15 code 99 (=Manquant=) counts as a recorded
+answer before #1562 clears the slot.
