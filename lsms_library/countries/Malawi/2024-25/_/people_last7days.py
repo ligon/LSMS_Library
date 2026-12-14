@@ -12,9 +12,9 @@ hours totals and the eligibility flag, nothing more.
   wage_hrs = hh_e11 + hh_e10 (wage + ganyu), each summing the answered
   activities only and blank where none is answered; the ``*_work`` flags are
   read from those hours (``> 0`` True, ``0`` False, blank NA), and
-  ``wage_work`` is wage OR ganyu.  This is the stock IHS4/IHS5 block, unchanged.
-  ``working_age`` is roster ``hh_b05a >= 5``, and NA where the age is unknown
-  (the older waves' block reads an unknown age as False; this wave does not).
+  ``wage_work`` is wage OR ganyu. The shared block records the hours
+  derivation and keeps unknown ages missing (GH #1967 F).
+  ``working_age`` is roster ``hh_b05a >= 5``, and NA where the age is unknown.
   ``wage_industry`` is NA: the 12-month industry code E20b has no release
   dictionary for either v01 file, and no older coding is substituted.
 No age column is added (an optional age flipped the older-wave schema between
@@ -23,8 +23,6 @@ answer at all and an unknown age.
 """
 from pathlib import Path
 import sys
-
-import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 
@@ -69,14 +67,9 @@ def _half(e_relative, b_relative, id_field, pid, owner):
     block = _people_last7days_block(
         labor, t=WAVE, hhid=id_field, pid=pid, layout='modern', i_prefix=owner[2] or None,
         roster=roster, roster_hhid=id_field, roster_pid=pid)
-    # The stock block reads an unknown age as False; keep it unknown.
-    age = labor[['hhid', '_pid']].merge(roster[['hhid', '_pid', 'hh_b05a']], how='left',
-                                        on=['hhid', '_pid'], validate='one_to_one')['hh_b05a']
     if not (block['i'].tolist() == labor['hhid'].tolist()
             and block['pid'].tolist() == labor['_pid'].tolist()):
         raise ValueError(f'Malawi {WAVE} people_last7days: person keys moved in {e_relative}')
-    unknown = pd.to_numeric(age, errors='coerce').isna().to_numpy()
-    block['working_age'] = block['working_age'].astype('boolean').mask(unknown)
     return block
 
 

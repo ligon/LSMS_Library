@@ -2850,7 +2850,7 @@ country, no framework fingerprint.  Tests:
 * plot_features (GH #167)
 
 Lasting plot-level characteristics.  Schema: =(t, i, plot_id)= index;
-columns =Area= (hectares, float), =AreaUnit= (str, always 'acres'),
+columns =Area= (hectares, float), =AreaUnit= (source unit of =Area=, GH #1967 E),
 =Tenure= (str), =TenureSystem= (str), =SoilType= (str), =Irrigated=
 (nullable bool).  Latitude / Longitude deferred (Malawi plot GPS is
 offset / redacted in the public release).
@@ -2874,7 +2874,8 @@ live in =categorical_mapping.org=.  Registered =materialize: make= in
 Area: prefer GPS-measured =ag_c04c= (acres) x0.404686; else
 farmer-estimate =ag_c04a= converted via the =ag_c04b= unit code
 (1 Acre, 2 Hectare, 3 Square Meters, 4 Other).  GPS acres > 2500 are
-clamped to NaN (data-entry errors).
+clamped to NaN (data-entry errors).  For blank-unit estimates, see the
+2026-12-13 GH #1967 B and E entry below.
 
 Wave-specific notes (validated against the recon refuter pass,
 =slurm_logs/2026-06-03_session/RECON_Malawi.md=):
@@ -2944,7 +2945,8 @@ the *pre-collapse* roster, which is strictly richer.  Their binary is
 only approximately =livestock().groupby(['t','i']).size() > 0=: measured
 2026-11-04 against raw =ag_r00=, 38 / 2 / 33 / 31 households by wave answer Yes
 with no served row, and 2 / 0 / 1 / 0 served households do not answer Yes.  Read
-=ag_r00= for the exact binary.  A TLU rollup
+=ag_r00= for the exact binary.  GH #1967 C below updates these counts
+after restoring code 318.  A TLU rollup
 =Sigma(head x species-TLU-factor)= is a =transformations= concern, NOT a
 stored column.
 
@@ -2972,9 +2974,9 @@ Chicken-layer 310 / -broiler 312, Turkey 314 / Guinea fowl 316, Beehive
 scheme (Bull 304, Ox 3304, Donkey/Horse 3305, Chicken 3310,
 Turkey/Guinea Fowl 3314, Dove/Pigeon 319).  Each code -> one canonical
 species (no within-wave collapse, so =(t, i, animal)= stays unique); code
-318 "Other (Specify)" -> NaN -> dropped from the index.  (This used to say
-"like =crop_production='s "Other" crop"; it is not like it: crop codes 48 and
-1018 map to the label =Other= and are SERVED -- 2,665 rows, GH #856.)
+318 "Other (Specify)" maps to =Other= under GH #1967 C.  Its former blank
+mapping dropped the row.  Crop codes 48 and 1018 already mapped to =Other=
+and were served (2,665 rows, GH #856).
 
 Keep-filter: a roster row is retained when the household genuinely holds
 the species -- per-species ownership flag =ag_r01= == Yes, OR any
@@ -7332,7 +7334,7 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   all have a positive farmer amount with a known unit, which stays in
   =AreaSelfReported=.  A zero is not missing: it is never replaced by the
   estimate.  The tenth =Area= 0 is a zero estimate with a blank unit (next item).
-- *A blank area unit is read as square metres (inherited, every wave).*  Five
+- *Before GH #1967 B a blank unit was read as square metres.*  Five
   IHS6 plots have a farmer estimate (0, 0.5, 0.5, 0.75, 1.25), a blank
   =ag_c04b= and no GPS.  =plot_features_for_wave= converts with
   =where(unit != k, ...)=, and a blank unit makes each condition NA, which
@@ -7340,13 +7342,11 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   =AreaSelfReported= and =Area= are the estimate / 10,000 ha.  The estimates
   look like acres.  The older waves carry the same rows (blank unit, an
   estimate, no GPS; raw rows before ownership): 2010-11 11, 2013-14 6, 2016-17
-  8, 2019-20 7.  Ruling R24 a serves the helper unchanged, so this is not fixed
-  here.  Found 2026-12-11 by the native reconciliation, which left these five
-  NA.
-- *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
-  =Area= came from a hectare or square-metre estimate.  =Area= itself is in
-  hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
-  the inherited helper behaviour of every wave, not new here.
+  8, 2019-20 7.  Ruling R24 a kept the helper unchanged.  The native
+  reconciliation on 2026-12-11 left these five NA.
+- *Before GH #1967 E =AreaUnit= said =acres= on every row with an =Area=*,
+  including the 74 whose =Area= came from a hectare or square-metre estimate.
+  The helper used the GPS instrument's unit in every wave.
 - *Module D is not wired for this wave.*  The ruling covers Module C area;
   =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
   =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
@@ -7377,11 +7377,10 @@ households, no blank code, no repeated (household, code).
   eligible reports, all IHS6, each with a head count (10, 11, 12) and a value
   per animal; per the ruling there is no specify text, and the driver uses no
   text field (it reads R1 through =get_dataframe=, so the column is loaded,
-  never used).  *Older waves still drop code
+  never used).  *Before GH #1967 C older waves dropped code
   318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
   eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
-  2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
-  across waves on this point.
+  2019-20 110.  Ruling R22 a covered 2024-25 only.
 - *The v01 species list is not the 2019-20 list.*  Both held dictionaries label
   the same 22 codes.  302 is STEER alone (HEIFER is the new 3410), 3314 adds
   quails, and 3411 (rabbits/hare/guinea pig), 3412 (chicks) and 3413
@@ -7425,8 +7424,8 @@ roster key).  IHS6 owns the 815 refreshment interviews; their Panel copies
 persons in each half.
 
 - *An unknown age stays unknown.*  =working_age= is roster =hh_b05a >= 5=,
-  NA where the age is blank (two lines).  The older waves' block reads a blank
-  age as False; this wave does not.  Both blank-age lines have no hours
+  NA where the age is blank (two lines).  The older waves read a blank age as
+  False until GH #1967 F.  Both blank-age lines have no hours
   answer either, so the stock finalizer omits them at Country (64,384 rows),
   as the ruling accepts.
 - 8,177 under-fives have every hours field blank and =working_age= False; two
@@ -7435,8 +7434,85 @@ persons in each half.
   release dictionary for either v01 file (#1275), and the older WB ranges are
   not applied.  Site B reports the column per wave.
 - *No age column.*  An optional modern age flipped the older-wave schema from
-  eight columns cold to nine warm (#1275); none is added, so the table keeps
-  its eight columns in every wave.
+  eight columns cold to nine warm (#1275).  GH #1967 F adds only provenance
+  to the eight columns in every wave.
 - *Hours are served as recorded, uncapped.*  =hh_e10= (ganyu) reaches 7,000
-  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  Site Q does not
-  screen this table; nothing here clips them.
+  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  GH #1967 F
+  adds the Site Q screen while preserving both totals.
+
+* 2026-12-13 -- Plot units, other livestock and seven-day hours (GH #1967)
+
+Measured against the raw C, R1, E and B files and a cold build at
+=41b106c9f=.  Both new =Derivation= keys join to their raw answers via
+=Country.derivation_inputs(key)=, including the retained IHPS halves.
+IHS6 still owns the 815 shared refreshment interviews.
+
+| Wave    | Blank-unit estimates | Also fill Area | AreaUnit changes | Other rows | People with sums | Any partial sum |
+|---------+----------------------+----------------+------------------+------------+------------------+-----------------|
+| 2010-11 |                   28 |             11 |                6 |        250 |            46879 |              22 |
+| 2013-14 |                   16 |              6 |                0 |         16 |            16868 |               5 |
+| 2016-17 |                    8 |              8 |               25 |         82 |            56687 |               6 |
+| 2019-20 |                    7 |              7 |               38 |        110 |            56099 |               3 |
+| 2024-25 |                    5 |              5 |               74 |          3 |            56205 |               3 |
+
+** B and E. Source unit and blank-unit estimates
+
+=Area= and =AreaSelfReported= are in hectares.  =AreaUnit= follows the
+measurement selected for =Area=.  GPS (=ag_c04c=) means =acres=, even at
+zero.  On the estimate fallback it names the unit of =ag_c04a=.  This
+corrects 109 labels to =hectares= and 34 to =square meters=.  The recorded
+codes 2 and 3 keep their usual conversions pending GH #1977.
+
+=Malawi::plot_features::blank-area-unit-acres= marks 64 usable estimates
+with a blank =ag_c04b=, including 27 where GPS supplies =Area=.  The other
+37 also fill =Area=.  A 2024-25 zero is unchanged numerically, so 63
+=AreaSelfReported= and 36 =Area= values move.  A recorded code 0 or 4
+does not qualify.  The upper limits remain 2,500 GPS acres and 1,000
+estimated hectares.
+
+IHS3 records 18,830 acres, 52 hectares and 13 square meters among the
+labelled units, plus three unlabelled code zeros.  We compared the 27
+blank-unit estimates with GPS (17 IHS3 and 10 IHPS 2013) using the ratio
+of estimated acres to GPS acres.  Against acre-coded median ratios of
+1.04 to 1.11, 19 fall within a factor of two when read as acres, 10 as
+hectares and none as square meters.  Against parity the counts are 18,
+9 and 0.  The assumption is strongest in aggregate.
+
+** C. Code 318 in every wave
+
+The shared =harmonize_species= label =Other= restores 458 eligible R1
+rows alongside the three already served in 2024-25.  It adds 38 / 2 /
+27 / 26 households to the first four rosters.  Against =ag_r00= this
+leaves 0 / 0 / 6 / 5 households answering Yes without a served row,
+and still 2 / 0 / 1 / 0 served without Yes.  The R01 ownership or
+positive R02, R10 or R16 filter is unchanged.  A missing count stays
+missing.
+
+** F. Answered activities and the age threshold
+
+=Malawi::people_last7days::partial-sum-hours= marks any answered
+multi-activity sum.  All waves combine wage and ganyu hours.  From
+2016-17 the farm and business totals also combine activities.  A zero
+is an answer.  No answers leave a missing total.  Of 232,738 keyed
+people, 39 have at least one partial sum and 232,699 have only complete
+sums.  The two IHPS 2013 people with only direct farm or business answers
+remain unkeyed.
+
+The IHS3 and IHPS 2013 eligibility marker =hh_e02= uses “X” for ineligible
+and an empty string for eligible.  From IHS4 the test is roster
+=hh_b05a >= 5=, with missing age yielding NA.  Of 935 missing ages in
+2016-17, 934 are in the panel.  Those 934 have answers to =hh_b06a= and
+=hh_b06b=, but the eligibility rule uses only =hh_b05a=.  The 674 with
+hours stay in the table, 338 with positive work and 336 with zeros.
+All three work flags and every hours total are preserved.
+
+The old False was the sole value on 261 rows in 2016-17 and three in
+2019-20.  With age unknown and all other fields blank, the usual
+all-null filter omits these 264 rows, as it already did for two in
+2024-25.  The result has 271,833 people.  Use the household roster for
+membership.  Absence from this table cannot establish work status.
+
+Site Q reports two upper-tail values unchanged.  In 2019-20
+=hh_e07b= contributes 86,333 farm hours (positive p90 28).  In 2024-25
+=hh_e10= contributes 7,000 wage hours (p90 48).  The diagnostic uses
+the standard 100 times p90 rule, with no 168-hour cap.

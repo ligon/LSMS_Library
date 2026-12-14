@@ -711,6 +711,13 @@ Columns:
     AreaUnit:
       type: str
       note: original survey unit before conversion to hectares
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi reads a blank unit beside an area estimate as acres
+        (GH #1967), even where GPS supplies Area.
     Tenure:
       type: str
       note: |
@@ -1218,6 +1225,14 @@ Columns:
         filter on the country's own labels.  Nigeria alone serves it (GH #1096);
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
+  people_last7days:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi identifies people with hours summed over the answered
+        activities, including partial and complete sums (GH #1967).
   individual_education:
     Educational Attainment:
       type: str
