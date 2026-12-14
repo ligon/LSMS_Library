@@ -154,7 +154,12 @@ def test_get_dataframe_reports_end_to_end_and_returns_the_data_unchanged(tmp_pat
     pd.testing.assert_frame_equal(got, expected)
 
 
-@pytest.mark.parametrize("layout", ["T/var", "T/_", "T/2014-15/_"])
+@pytest.mark.parametrize("layout", [
+    "T/var", "T/_", "T/2014-15/_",
+    ".lsms_make_private/T/2014-15/_", ".lsms_make_private/T/var",
+    ".lsms_make_private/.verified_selected",
+    "T/var/.lsms-country-script-private", "T/2014-15/_/.lsms-wave-handoff-private",
+])
 def test_library_parquets_use_the_declared_column_check(tmp_path, monkeypatch, layout):
     """GH #1957. The three optional columns of a Tanzania wave can all be empty."""
     from lsms_library import paths
@@ -183,7 +188,11 @@ def test_raw_sources_still_get_the_parse_check(tmp_path, monkeypatch):
     root = tmp_path / "data"
     monkeypatch.setattr(paths, "data_root", lambda: root)
     monkeypatch.setenv("LSMS_READ_STRICT", "1")
-    for folder in (tmp_path / "other" / "T" / "var", root / "T" / "2014-15" / "Data"):
+    for folder in (tmp_path / "other" / "T" / "var",
+                   root / ".lsms_make_private/T/2014-15/Data",
+                   root / ".verified_unowned",
+                   root / "T/Data/_",
+                   root / "T" / "2014-15" / "Data"):
         folder.mkdir(parents=True)
         source = folder / "raw.parquet"
         to_parquet(_frame(5, 9, 3), source, absolute_path=True)

@@ -215,8 +215,21 @@ def _is_output_parquet(source: Any) -> bool:
         parts = resolved.relative_to(data_root().resolve()).parts
     except (OSError, RuntimeError, TypeError, ValueError):
         return False
-    return ((len(parts) == 3 and parts[1] in {"var", "_"})
-            or (len(parts) == 4 and parts[2] == "_"))
+    # The Country Make transaction first prepares the same layout below
+    # its private root, then reads a verified snapshot of the chosen output.
+    if parts and parts[0].startswith(".lsms_make_"):
+        parts = parts[1:]
+        if len(parts) == 2 and parts[0].startswith(".verified_"):
+            return True
+    if len(parts) == 3:
+        return parts[1] in {"var", "_"}
+    if len(parts) not in (4, 5) or parts[1] == "Data":
+        return False
+    from .local_tools import _COUNTRY_SCRIPT_PREFIX, _WAVE_HANDOFF_PREFIX
+    if len(parts) == 4:
+        return (parts[2] == "_" or
+                (parts[1] == "var" and parts[2].startswith(_COUNTRY_SCRIPT_PREFIX)))
+    return parts[2] == "_" and parts[3].startswith(_WAVE_HANDOFF_PREFIX)
 
 
 def audit_read(df: Any, source: Any, *, country: str | None = None,
