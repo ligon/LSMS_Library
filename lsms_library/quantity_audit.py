@@ -557,11 +557,12 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "livestock": ("HeadCount", "HeadAcquired", "HeadSold",
                   "HeadCount12MonthsAgo", "HeadBornOrReceived", "HeadEaten",
                   "HeadLostOrDied"),
-    # `Quantity_kg` (GH #1436) is the survey's own total, read first by the crop
-    # ladder and served as recorded, so this is the only place an impossible one
-    # is named.  `Quantity_sold_kg` (GH #1560, ruling @ligon 2026-11-12) is its
-    # sold-side twin, a total served as recorded, screened the same way on the
-    # generic (t,u,j) ladder: report-only, as everywhere here.
+    # GH #1967 F. Individual hours, upper tail only. Reference periods
+    # vary across surveys (e.g. Niger, GH #877). A short activity is plausible.
+    "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
+    # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
+    # sale totals can be recorded or derived. Screen each on the generic
+    # (t,u,j) ladder without changing its value or provenance (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
                         "Sale_price"),
     "food_acquired": ("Quantity",),
@@ -585,7 +586,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # 2005-06 plot at 100.05x whose wave cell held 22 zero areas).
     "plot_features": ("Area",),
     # GH #1493: a price is a ratio, so a near-zero quantity puts its error here.
-    # Senegal 2018-19 serves two prices near 1e22.  941 of 5,347,847 rows
+    # Before GH #1519 Senegal 2018-19 served two prices near 1e22.
+    # The historical count was 941 of 5,347,847 rows
     # (0.018%) on 2026-11-04, Site Q's rate on food_acquired, and only the
     # country being read warns.
     "food_prices": ("Price",),
@@ -595,13 +597,16 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: :data:`QUANTITY_OUTLIER_K` times below its cell's
 #: :data:`QUANTITY_LOW_REFERENCE_QUANTILE`.  On 2026-11-04, 1,201 of 11,238,869
 #: positive ``food_acquired`` rows (0.011%) and 24 of 590,407 ``crop_production``
-#: (0.004%).  ``plot_features.Area`` is not here, because a small plot is a plot.
-#: Nor is ``food_prices.Price``: a low price is a high quantity, which the upper
+#: (0.004%).  Small areas also warrant inspection since a yield divides by
+#: area (GH #1518). At 41b106c9f the rule names 1,234 of 534,437 positive
+#: areas across 27 country-waves. The screen retains even the smallest plot.
+#: Skip ``food_prices.Price``. A low price is a high quantity, which the upper
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
     "food_acquired": ("Quantity",),
+    "plot_features": ("Area",),
 }
 
 #: Alternate spellings of the identifying axes, in preference order.  All of
@@ -1068,7 +1073,22 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
     keys = {axis: named[axis] for axis in ("t", "u", "j")
             if named[axis] is not None}
     rungs = None
-    if table in {"livestock", "plot_inputs"}:
+    if table == "people_last7days" or (table == "plot_features" and column == "Area"):
+        # A direct audit of a stacked Feature must use the same country
+        # and wave boundaries as the individual Country calls.
+        axes = ("country", "t")
+        named["country"] = _axis(df, "country")
+        if table == "people_last7days":
+            # Compare each activity within an occasion. pid identifies the
+            # person in the report, never in the comparison cell.
+            axes += ("period", "season", "visit")
+            for axis in ("period", "season", "visit", "pid"):
+                named[axis] = _axis(df, axis)
+            # Only finite hours qualify for the reference or the high tail.
+            q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in axes if named[axis] is not None}
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
+    elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
         # inferred period is introduced.  Keep missing labels as groups too.
@@ -1121,12 +1141,10 @@ def audit_near_zero(df: Any, column: str, *, country: str, table: str
     Reports a strictly positive value more than :data:`QUANTITY_OUTLIER_K` times
     below the :data:`QUANTITY_LOW_REFERENCE_QUANTILE` of the positive values in
     its cell, on the same ladder with no floor.  ``ratio`` is reference over
-    value.  Senegal 2018-19 holds three quantities near 1e-19, the residue of a
-    float subtraction, and each puts its error into a price, but those are the
-    rare case: most rows it names sit under a ``Value`` unit or a gram or
-    millilitre unit, and why is not established.  It flags, and does not say a
-    row is wrong: a small amount may be real.  A zero is never judged: it records
-    none, not almost none.
+    value. The Senegal 2018–19 release includes three quantities near
+    1e-19 whose cause is unknown. The library serves these as NA (GH #1519).
+    Most historical flags were under a ``Value``, gram or millilitre unit.
+    A small amount may be real. A zero is never judged.
     """
     return audit_quantities(df, column, country=country, table=table,
                             tails=("low",))
@@ -1153,7 +1171,7 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "ratio": round(float(ratio[pos]), 1),
             "rung": None if rung[pos] is None else str(rung[pos]),
         }
-        for axis in ("animal", "input", "period", "season", "visit"):
+        for axis in ("animal", "input", "period", "season", "visit", "pid"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
         if "Unit_sold" in named:
@@ -1892,7 +1910,7 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
         parts.append(f"animal={offender['animal']}")
     elif offender["j"] is not None:
         parts.append(offender["j"])
-    for axis in ("input", "period", "season", "visit"):
+    for axis in ("pid", "input", "period", "season", "visit"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
     if "Unit_sold" in offender:
@@ -2042,13 +2060,23 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         tail = (f"more than {report['k']:,.0f}x below the "
                 f"{report['reference_quantile'] * 100:.0f}th percentile")
         answers = ("most such rows in this corpus sit under a 'Value' unit or a "
-                   "gram or millilitre unit, which reads like another scale or a "
-                   "larger unit keyed under a small one, though that is not "
-                   "established; a few are the residue of a floating-point "
-                   "subtraction, and a small amount may be real")
+                   "gram or millilitre unit. Check the recorded scale. A small "
+                   "amount may be real")
     comparison = ("same wave, unit and crop where at least "
                   f"{report['min_cell']} such rows exist; zeros never set the scale")
-    if report["table"] in {"livestock", "plot_inputs"}:
+    source = "wave's source column and its unit label"
+    if report["table"] == "people_last7days":
+        comparison = (
+            "same activity, country, wave and any period/season/visit "
+            f"with at least {report['min_cell']} positive reports of hours")
+        source = "person's hours for this activity"
+        answers = "check the survey's reference period and which questions were answered"
+    elif report["table"] == "plot_features" and direction == "low":
+        comparison = (f"same wave, at least {report['min_cell']} positive areas "
+                      "in hectares, zeros excluded")
+        answers = ("a small plot may be real. Check the GPS measurement, "
+                   "reported area and unit before dividing by the area for yield")
+    elif report["table"] in {"livestock", "plot_inputs"}:
         comparison = (
             "country, wave, unit and any period/season/visit kept separate; "
             + ("species kept separate at every rung; " if report["table"] == "livestock"
@@ -2081,7 +2109,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         f"NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they "
         f"are stored, because clipping an implausible value would hide the "
         f"defect rather than fix it. Read this as a work queue: check the "
-        f"wave's source column and its unit label ({answers}). "
+        f"{source} ({answers}). "
         f"Use quantity_reports() to "
         f"get the rows programmatically. Set {_QUANTITY_STRICT_ENV}=1 to make "
         f"this fatal."

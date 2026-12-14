@@ -95,7 +95,9 @@ def test_w18_preserves_stock_replacement_and_exact_typed_output(monkeypatch):
         "Experienced": pd.array([False] * n, dtype="boolean"),
     }).set_index(["i", "t", "Shock"])
     pd.testing.assert_frame_equal(out, expected, check_exact=True)
-    report, = options["datetime_audit"]
+    report, year = options["datetime_audit"]
+    assert (year["column"], year["wave"], year["n"], year["missing"],
+            year["out_of_range"], year["outside_window"]) == ("Year", "2018-19", 7, 1, 1, 0)
     assert (report["country"], report["table"], report["wave"], report["column"],
             report["kind"]) == ("Uganda", "shocks", "2018-19", "s16q02a", "month")
     assert (report["n"], report["parsed"], report["missing"],

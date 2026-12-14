@@ -341,6 +341,15 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
         # Scope of the later #1288 cache fence for the 2024-25 cover only.
         '_refresh_pointer_identity': 'pointer',
+        # GH #1967 B/E/F. Independent plot-area and hours derivations.
+        'derive_blank_area_unit_acres': 'estimate, unit',
+        '_plot_area_estimate': 'estimate, raw_unit',
+        '_hours_fields': 'layout',
+        'derive_partial_sum_hours': 'labor, layout',
+        '_summed_hours_rows': 'hours, layout',
+        '_plot_hours_sources': 'wave, table',
+        'inputs_blank_area_unit_acres': 'wave',
+        'inputs_partial_sum_hours': 'wave',
     }
     error, = [node for node in new.body if isinstance(node, ast.ClassDef)
               and node.name == 'RefreshCoverGenerationError']
@@ -361,6 +370,20 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         # defaults can instead affect the module and its older callers.
         assert not fn.decorator_list and fn.returns is None and not getattr(fn, 'type_params', ())
         assert ast.dump(fn.args) == ast.dump(expected.args)
+
+    # GH #1967 adds only literal keys and source paths at module scope.
+    for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES'):
+        assignment, = [n for n in new.body if isinstance(n, ast.Assign)
+                       and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)
+                       and n.targets[0].id == name]
+        ast.literal_eval(assignment.value)
+        new.body.remove(assignment)
+    # Project only these bodies back onto the fixture. The final comparison
+    # still checks signatures, decorators, _sum_cols and all livestock code.
+    for name in ('plot_features_for_wave', '_people_last7days_block', 'assemble_people_last7days'):
+        before, = [n for n in old.body if isinstance(n, ast.FunctionDef) and n.name == name]
+        after, = [n for n in new.body if isinstance(n, ast.FunctionDef) and n.name == name]
+        after.body = before.body
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     added|={'_CROPS_2024','_H_2024_FIELDS'}

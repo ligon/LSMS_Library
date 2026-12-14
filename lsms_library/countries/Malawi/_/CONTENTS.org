@@ -2850,7 +2850,7 @@ country, no framework fingerprint.  Tests:
 * plot_features (GH #167)
 
 Lasting plot-level characteristics.  Schema: =(t, i, plot_id)= index;
-columns =Area= (hectares, float), =AreaUnit= (str, always 'acres'),
+columns =Area= (hectares, float), =AreaUnit= (source unit of =Area=, GH #1967 E),
 =Tenure= (str), =TenureSystem= (str), =SoilType= (str), =Irrigated=
 (nullable bool).  Latitude / Longitude deferred (Malawi plot GPS is
 offset / redacted in the public release).
@@ -2874,7 +2874,8 @@ live in =categorical_mapping.org=.  Registered =materialize: make= in
 Area: prefer GPS-measured =ag_c04c= (acres) x0.404686; else
 farmer-estimate =ag_c04a= converted via the =ag_c04b= unit code
 (1 Acre, 2 Hectare, 3 Square Meters, 4 Other).  GPS acres > 2500 are
-clamped to NaN (data-entry errors).
+clamped to NaN (data-entry errors).  For blank-unit estimates, see the
+2026-12-13 GH #1967 B and E entry below.
 
 Wave-specific notes (validated against the recon refuter pass,
 =slurm_logs/2026-06-03_session/RECON_Malawi.md=):
@@ -2944,7 +2945,8 @@ the *pre-collapse* roster, which is strictly richer.  Their binary is
 only approximately =livestock().groupby(['t','i']).size() > 0=: measured
 2026-11-04 against raw =ag_r00=, 38 / 2 / 33 / 31 households by wave answer Yes
 with no served row, and 2 / 0 / 1 / 0 served households do not answer Yes.  Read
-=ag_r00= for the exact binary.  A TLU rollup
+=ag_r00= for the exact binary.  GH #1967 C below updates these counts
+after restoring code 318.  A TLU rollup
 =Sigma(head x species-TLU-factor)= is a =transformations= concern, NOT a
 stored column.
 
@@ -2972,9 +2974,9 @@ Chicken-layer 310 / -broiler 312, Turkey 314 / Guinea fowl 316, Beehive
 scheme (Bull 304, Ox 3304, Donkey/Horse 3305, Chicken 3310,
 Turkey/Guinea Fowl 3314, Dove/Pigeon 319).  Each code -> one canonical
 species (no within-wave collapse, so =(t, i, animal)= stays unique); code
-318 "Other (Specify)" -> NaN -> dropped from the index.  (This used to say
-"like =crop_production='s "Other" crop"; it is not like it: crop codes 48 and
-1018 map to the label =Other= and are SERVED -- 2,665 rows, GH #856.)
+318 "Other (Specify)" maps to =Other= under GH #1967 C.  Its former blank
+mapping dropped the row.  Crop codes 48 and 1018 already mapped to =Other=
+and were served (2,665 rows, GH #856).
 
 Keep-filter: a roster row is retained when the household genuinely holds
 the species -- per-species ownership flag =ag_r01= == Yes, OR any
@@ -6597,8 +6599,9 @@ only within the last twelve months.
 Rows that break the routing are served as recorded.  Among Yes rows in the
 source: ranked with no follow-up answer, 2010-11 9, 2013-14 17 and 2024-25
 IHPS 1; unranked with follow-up answers, 2004-05 21, 2010-11 36, 2013-14 32
-and 2016-17 3.  2004-05, 2010-11 and 2013-14 have 46, 21 and 4 rows with no
-U01/ab01 answer and no follow-up; they are not served.
+and 2016-17 3. In 2010-11 and 2013-14, 21 and 4 rows respectively have no
+U01 answer and no follow-up. The 46 unanswered =ab01= rows in 2004-05
+carry the rank filler (GH #1957 below). None of these rows is served.
 
 Straight-lining, served as recorded, inflates any incidence computed from
 row counts:
@@ -6638,7 +6641,7 @@ any of the above, served or not):
 
 | wave | rows | Yes | No | unanswered | not-Yes with a follow-up | served before | served now |
 |------+------+-----+----+------------+--------------------------+---------------+------------|
-| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 0 (46 carry only =ab03= 9) | 48,939 | 48,939 |
+| 2004-05 | 203,044 | 49,038 | 153,960 | 46 | 46 (=ab03= 9 only, GH #1957) | 48,939 | 48,939 |
 | 2010-11 | 257,691 | 20,486 | 237,184 | 21 | 7 (No) | 20,487 | 20,493 |
 | 2013-14 | 92,000 | 15,095 | 76,901 | 4 | 4 (No) | 15,099 | 15,099 |
 | 2016-17 | 286,281 | 38,604 | 247,677 | 0 | 0 | 38,604 | 38,604 |
@@ -6658,15 +6661,21 @@ precedence over the 815 refresh copies.  No base row is removed in any wave.)
   the release does not let us tell apart from a real answer.  So the line
   "It is False on the five rows answered No yet followed up" above is now
   eleven rows: 2010-11 seven, 2013-14 four.
-- *IHS2's "Not ranked" (ab03 code 9) is not counted.*  It is the rank answer
-  of all 20,634 unranked Yes rows and of the 46 rows with no =ab01= answer,
-  and of no No row.  Those 46 rows (13 households; 21 of the rows are one
-  household, =30203048422=) carry nothing else.  Counting it would serve
-  nothing (every served column would be NA, so the finalizer's all-null drop
-  deletes them), but it would put them in the grain collapse: one of their
-  keys repeats a Yes row's.  So "No row with U01 unanswered carries a
-  follow-up" and "46, 21 and 4 rows with no U01/ab01 answer and no follow-up"
-  above stand, on that reading.
+- *IHS2's "Not ranked" (=ab03= code 9) counts as an answer* under the
+  2026-12-13 ruling (GH #1957), superseding the earlier exception here.
+  All 20,634 unranked Yes rows, all 46 rows with no =ab01= answer and no
+  No rows carry it. Those 46 rows in 13 households carry nothing else.
+  They enter the wave with every served column NA, including =Rank=.
+  At =(case_id, ab02)= they occupy 45 distinct keys and share one with a
+  Yes row. At =(i, Shock)=, codes 117 and 118 both read "Other". There
+  are 39 distinct keys, three shared with four Yes rows.
+- The wave therefore grows from 49,038 to 49,084 rows. Seven extra copies
+  agree on an empty payload. The three shared keys add four disagreements
+  with Yes answers. The existing grain audit records 109 dropped rows
+  (was 99), 97 destroyed disagreements (was 93) and 94 conflicting groups
+  (was 91). The more complete Yes rows still win. Of the 48,975 rows left,
+  the finalizer drops the 36 wholly empty rows. All 48,939 served rows
+  are unchanged. The index retains one additional unused household label.
 - No raw follow-up column is populated on most not-Yes rows (no CAPI default).
 
 ** 2026-12-11 -- The shock's month and year (GH #1917)
@@ -6695,7 +6704,7 @@ are served (A3, above).
 - *Measured* (cold, private root, keyed on =(t, i, Shock)= against the raw
   export; IHS6 precedence over the 815 refresh copies as served):
 
-  | wave | served | with =Year= | with =Month= | years | dated, unranked |
+  | wave | served | with =Year= | with =Month= | years | unranked with =Year= |
   |------+--------+-------------+--------------+-------+-----------------|
   | 2019-20 | 44,757 | 39,213 | 39,213 | 2016-2020 | 18,189 |
   | 2024-25 | 100,328 | 96,072 | 96,119 | 2019-2025 | 60,991 |
@@ -6709,20 +6718,22 @@ are served (A3, above).
   the rows already served.  Cold against base =9eccf3c16=, every base row's
   columns are equal, and the only added rows are A3's six; the =shocks=
   frame from a fresh-process warm read equals the cold build's.
-- In the release the date is recorded on shocks answered Yes at U01, ranked
-  or not (18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows
-  carry one; measured in the exports, the date question was not re-read in
-  the questionnaires), so an unranked row can carry one, and it can fall
-  outside U02's twelve months.  It is the LAST occurrence: =hh_u01_1= (times
-  in the recall period) is still not served.
-- *Recall is not settled for 2024-25.*  Both exports label U01 "last 3
-  Years", but the IHS6 form asks about five (2026-11-25 note above).  The
-  served 2024-25 years run 2019-2025 (2019: 894 rows, 2020: 1,830), which
-  fits five years, not three; 2019-20's run 2016-2020.  The year rule bounds
-  only from above, so nothing is blanked for falling before either window.
-- Not compared: whether the 5,449 dated refresh-copy rows carry the same
-  date as their IHS6 twins (the 2026-11-25 ruling compared effects and
-  coping only).
+- In 2024-25, 60,991 unranked rows carry a =Year=. All 47 month-only rows
+  are unranked, bringing the number with either component to 61,038.
+  These dates record the last occurrence and can precede U02's twelve
+  months. The occurrence count =hh_u01_1= remains unserved.
+- *Recall and early years (GH #1957, 2026-12-13).* U01 on the held IHS5
+  household questionnaire (p. 74) asks about three years. U01 on the joint
+  IHS6/IHPS questionnaire (p. 85) asks about five, despite both exports'
+  "last 3 Years" labels. Count and keep years earlier than the first
+  possible interview year less the stated duration. None precede 2016 or
+  2019 respectively. Using the shorter label in 2024-25 would flag 894
+  answers in 2019 and 1,830 in 2020.
+- *Refresh copies (GH #1957).* On the panel cover, 815 households have
+  blank =y4_hhid=. Link their =y5_hhid= to =case_id= and compare with IHS6
+  on =(case_id, hh_u0a)=. The full grid matches one to one. All 5,449
+  dated rows agree on both month and year and the other 20,631 are blank
+  on both sides. IHS6 still supplies those interviews.
 - Cache: this entry's =data_scheme.yml=, =data_info.yml= and
   =malawi_shocks.py= edits move every Malawi hash, as A3's and #1934's do;
   one re-warm covers all three.  The review probe of 2026-12-11 measured 26
@@ -7116,7 +7127,7 @@ payers and H09/H40 transport are never borrowed. Missing own unit is Unknown;
 unlisted units keep the existing source-qualified decoder label and raw scalar.
 
 =Source_path/Source_sidecar_sha256/Source_half/Source_row= and named field columns
-identify provenance; all native H scalar columns are retained literally, including
+identify provenance. All native H scalar columns retain the recorded text, including
 blank source text and contradictory flags. Only the closed H35/H35__0 source
 binding supplies =Acquisition_source=; other source answers remain under original
 native names, without a new semantic binding. =Binding_status= discloses 2013
@@ -7124,6 +7135,16 @@ truncations, 2016 H07a/H38a label contradictions and 2019 H36a truncation. Earli
 unqualified quantity-label statements above are not erased or adjudicated here.
 These are current field bindings with documentary limitations, not a questionnaire
 routing claim or a new interpretation of the labels.
+
+*Cache caveat for native Module H answers.*  On the same 301,807 rows
+of =Country('Malawi').plot_inputs()=, the keys, missing cells and text
+of each answer agreed between fresh and cached reads.  Across =ag_h06a=,
+=ag_h06b=, =ag_h14a=, =ag_h14b=, =ag_h15=, =ag_h23=, =ag_h25=,
+=ag_h39a= and =ag_h39b=, 30,237 cells were floats on a fresh build and
+strings on a cached read, including 15,210 in =ag_h06a=.
+=local_tools.to_parquet= writes mixed object columns as strings.  A
+comparison with a numeric literal can therefore lose matches after
+caching.  Both the baseline and the #1967 build show this behavior.
 
 Old attached summaries remain alternate projections of some of these components:
 never add legacy purchase/gift fields to Acquisition quantities as transactions.
@@ -7251,8 +7272,9 @@ ranked ones.  So an unranked row is either a shock of the last twelve months
 the household did not rank among its three most severe, or an older one that
 U02 could not rank, and the frame does not say which.  The two U01 answers
 that bear on it are the count, which is not served, and the last date, which
-is: 18,189 unranked 2019-20 rows and 60,991 unranked 2024-25 rows carry a
-last date, and a shock last seen more than twelve months before the
+is served. A last =Year= is recorded on 18,189 unranked 2019-20 rows and
+60,991 unranked 2024-25 rows. Including 47 with only a =Month= brings the
+2024-25 count to 61,038. A shock last seen more than twelve months before the
 interview cannot have been ranked.  That split was not measured here.  Where
 none of count, date or rank is recorded, nothing distinguishes the two:
 3,112 of the 3,381 rows of the 147 households answering Yes to all 23
@@ -7332,7 +7354,7 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   all have a positive farmer amount with a known unit, which stays in
   =AreaSelfReported=.  A zero is not missing: it is never replaced by the
   estimate.  The tenth =Area= 0 is a zero estimate with a blank unit (next item).
-- *A blank area unit is read as square metres (inherited, every wave).*  Five
+- *Before GH #1967 B a blank unit was read as square metres.*  Five
   IHS6 plots have a farmer estimate (0, 0.5, 0.5, 0.75, 1.25), a blank
   =ag_c04b= and no GPS.  =plot_features_for_wave= converts with
   =where(unit != k, ...)=, and a blank unit makes each condition NA, which
@@ -7340,13 +7362,11 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   =AreaSelfReported= and =Area= are the estimate / 10,000 ha.  The estimates
   look like acres.  The older waves carry the same rows (blank unit, an
   estimate, no GPS; raw rows before ownership): 2010-11 11, 2013-14 6, 2016-17
-  8, 2019-20 7.  Ruling R24 a serves the helper unchanged, so this is not fixed
-  here.  Found 2026-12-11 by the native reconciliation, which left these five
-  NA.
-- *=AreaUnit= says =acres= on every row with an =Area=*, including the 74 whose
-  =Area= came from a hectare or square-metre estimate.  =Area= itself is in
-  hectares on every row; =AreaUnit= records the GPS instrument's unit.  This is
-  the inherited helper behaviour of every wave, not new here.
+  8, 2019-20 7.  Ruling R24 a kept the helper unchanged.  The native
+  reconciliation on 2026-12-11 left these five NA.
+- *Before GH #1967 E =AreaUnit= said =acres= on every row with an =Area=*,
+  including the 74 whose =Area= came from a hectare or square-metre estimate.
+  The helper used the GPS instrument's unit in every wave.
 - *Module D is not wired for this wave.*  The ruling covers Module C area;
   =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
   =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
@@ -7377,11 +7397,10 @@ households, no blank code, no repeated (household, code).
   eligible reports, all IHS6, each with a head count (10, 11, 12) and a value
   per animal; per the ruling there is no specify text, and the driver uses no
   text field (it reads R1 through =get_dataframe=, so the column is loaded,
-  never used).  *Older waves still drop code
+  never used).  *Before GH #1967 C older waves dropped code
   318* (entry "=animal= is the =harmonize_species= Preferred Label" above):
   eligible 318 rows before ownership, 2010-11 250, 2013-14 16, 2016-17 82,
-  2019-20 110.  The ruling covers 2024-25 only, so the table is not uniform
-  across waves on this point.
+  2019-20 110.  Ruling R22 a covered 2024-25 only.
 - *The v01 species list is not the 2019-20 list.*  Both held dictionaries label
   the same 22 codes.  302 is STEER alone (HEIFER is the new 3410), 3314 adds
   quails, and 3411 (rabbits/hare/guinea pig), 3412 (chicks) and 3413
@@ -7425,8 +7444,8 @@ roster key).  IHS6 owns the 815 refreshment interviews; their Panel copies
 persons in each half.
 
 - *An unknown age stays unknown.*  =working_age= is roster =hh_b05a >= 5=,
-  NA where the age is blank (two lines).  The older waves' block reads a blank
-  age as False; this wave does not.  Both blank-age lines have no hours
+  NA where the age is blank (two lines).  The older waves read a blank age as
+  False until GH #1967 F.  Both blank-age lines have no hours
   answer either, so the stock finalizer omits them at Country (64,384 rows),
   as the ruling accepts.
 - 8,177 under-fives have every hours field blank and =working_age= False; two
@@ -7435,8 +7454,99 @@ persons in each half.
   release dictionary for either v01 file (#1275), and the older WB ranges are
   not applied.  Site B reports the column per wave.
 - *No age column.*  An optional modern age flipped the older-wave schema from
-  eight columns cold to nine warm (#1275); none is added, so the table keeps
-  its eight columns in every wave.
+  eight columns cold to nine warm (#1275).  GH #1967 F adds only provenance
+  to the eight columns in every wave.
 - *Hours are served as recorded, uncapped.*  =hh_e10= (ganyu) reaches 7,000
-  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  Site Q does not
-  screen this table; nothing here clips them.
+  hours in a 7-day week, and two =wage_hrs= totals exceed 168.  GH #1967 F
+  adds the Site Q screen while preserving both totals.
+
+* 2026-12-13 -- Plot units, other livestock and seven-day hours (GH #1967)
+
+Measured against the raw C, R1, E and B files and a cold build at
+=41b106c9f=.  Both new =Derivation= keys join to their raw answers via
+=Country.derivation_inputs(key)=, including the retained IHPS halves.
+IHS6 still owns the 815 shared refreshment interviews.
+
+| Wave    | Blank-unit estimates | Also fill Area | AreaUnit changes | Other rows | People with sums | Any partial sum |
+|---------+----------------------+----------------+------------------+------------+------------------+-----------------|
+| 2010-11 |                   28 |             11 |                6 |        250 |            46879 |              22 |
+| 2013-14 |                   16 |              6 |                0 |         16 |            16868 |               5 |
+| 2016-17 |                    8 |              8 |               25 |         82 |            56687 |               6 |
+| 2019-20 |                    7 |              7 |               38 |        110 |            56099 |               3 |
+| 2024-25 |                    5 |              5 |               74 |          3 |            56205 |               3 |
+
+** B and E. Source unit and blank-unit estimates
+
+=Area= and =AreaSelfReported= are in hectares.  =AreaUnit= follows the
+measurement selected for =Area=.  GPS (=ag_c04c=) means =acres=, even at
+zero.  On the estimate fallback it names the unit of =ag_c04a=.  This
+corrects 109 labels to =hectares= and 34 to =square meters=.  The recorded
+codes 2 and 3 keep their usual conversions pending GH #1977.
+
+=Malawi::plot_features::blank-area-unit-acres= marks 64 usable estimates
+with a blank =ag_c04b=, including 27 where GPS supplies =Area=.  The other
+37 also fill =Area=.  A 2024-25 zero is unchanged numerically, so 63
+=AreaSelfReported= and 36 =Area= values move.  A recorded code 0 or 4
+does not qualify.  The upper limits remain 2,500 GPS acres and 1,000
+estimated hectares.
+
+IHS3 records 18,830 acres, 52 hectares and 13 square meters among the
+labelled units, plus three unlabelled code zeros.  We compared the 27
+blank-unit estimates with GPS (17 IHS3 and 10 IHPS 2013) using the ratio
+of estimated acres to GPS acres.  Against acre-coded median ratios of
+1.04 to 1.11, 19 fall within a factor of two when read as acres, 10 as
+hectares and none as square meters.  Against parity the counts are 18,
+9 and 0.  The assumption is strongest in aggregate.
+
+In the held releases, 23 of 71,464 plot yields and 20 of 47,308
+fertilizer rates change with the acre assumption. Large yields can
+also come from the reported harvest. In 2019-20 the five plots above
+one million kg/ha all use GPS area. Their converted harvest totals
+7,500,620 kg, including 7,500,600 kg from quantities labelled =50 kg Bag=.
+Site Q flags a high =Quantity= on each of those plots. The records
+alone cannot establish what unit the respondent intended.
+
+** C. Code 318 in every wave
+
+The shared =harmonize_species= label =Other= restores 458 eligible R1
+rows alongside the three already served in 2024-25.  It adds 38 / 2 /
+27 / 26 households to the first four rosters.  Against =ag_r00= this
+leaves 0 / 0 / 6 / 5 households answering Yes without a served row,
+and still 2 / 0 / 1 / 0 served without Yes.  For 2024-25 the same
+comparison gives 6,670 Yes answers and 6,658 households in the roster.
+All 6,658 answered Yes.  The other 12 have no eligible species row.
+The R01 ownership or positive R02, R10 or R16 filter is unchanged.
+A missing count stays missing.
+
+** F. Answered activities and the age threshold
+
+=Malawi::people_last7days::partial-sum-hours= marks any answered
+multi-activity sum.  All waves combine wage and ganyu hours.  From
+2016-17 the farm and business totals also combine activities.  A zero
+is an answer.  No answers leave a missing total.  Of 232,738 keyed
+people, 39 have at least one partial sum and 232,699 have only complete
+sums.  The two IHPS 2013 people with only direct farm or business answers
+remain unkeyed.  A skipped question permits a partial sum.  If a source
+file lacks a question column for its layout, the build fails because
+the registered inputs could no longer reproduce the sum.
+
+The IHS3 and IHPS 2013 eligibility marker =hh_e02= uses “X” for ineligible
+and an empty string for eligible.  From IHS4 the test is roster
+=hh_b05a >= 5=, with missing age yielding NA.  Both the cross-section
+and the panel must supply the age column.  A missing column fails
+the build, even when the other half supplies it.  Of 935 missing ages in
+2016-17, 934 are in the panel.  Those 934 have answers to =hh_b06a= and
+=hh_b06b=, but the eligibility rule uses only =hh_b05a=.  The 674 with
+hours stay in the table, 338 with positive work and 336 with zeros.
+All three work flags and every hours total are preserved.
+
+The old False was the sole value on 261 rows in 2016-17 and three in
+2019-20.  With age unknown and all other fields blank, the usual
+all-null filter omits these 264 rows, as it already did for two in
+2024-25.  The result has 271,833 people.  Use the household roster for
+membership.  Absence from this table cannot establish work status.
+
+Site Q reports two upper-tail values unchanged.  In 2019-20
+=hh_e07b= contributes 86,333 farm hours (positive p90 28).  In 2024-25
+=hh_e10= contributes 7,000 wage hours (p90 48).  The diagnostic uses
+the standard 100 times p90 rule, with no 168-hour cap.

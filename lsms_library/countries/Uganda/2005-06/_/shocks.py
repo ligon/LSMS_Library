@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import lsms_library._formatting_leaf as _leaf
+from lsms_library.datetime_parse import wave_datetime_audit
 from lsms_library.local_tools import to_parquet, get_dataframe
 
 from stat import SF_APPEND
@@ -11,8 +12,8 @@ import pandas as pd
 import numpy as np 
 
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-occurrence = _leaf.load_callable(_rule, "occurrence")
-served = _leaf.load_callable(_rule, "served")
+occurrence, served, reported_year, require_content = _leaf.load_bindings(
+    _rule, callables=("occurrence", "served", "reported_year", "require_content"))
 
 #shock dataset
 df = get_dataframe('../Data/GSEC16.dta')
@@ -72,7 +73,7 @@ df.h16q7c = df.h16q7c.map(d)
 
 shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
                     "Shock":df.h16q2.values.tolist(), 
-                    "Year": df.h16q5.tolist(),
+                    "Year": reported_year(df.h16q5, '2005-06'),
                     "Onset": np.nan, 
                     "Duration":df.h16q6.values.tolist(),
                     "AffectedIncome": np.nan, 
@@ -87,4 +88,6 @@ shocks['Experienced'] = shocks['Experienced'].astype('boolean')
 shocks.insert(1, 't', '2005-06')
 shocks = shocks.set_index(['i','t','Shock'])
 
-to_parquet(shocks, 'shocks.parquet')
+require_content(shocks)
+to_parquet(shocks, 'shocks.parquet',
+           datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2005-06'))

@@ -44,8 +44,8 @@ shocks:
     # effects, then applies the rule in ../../_/nigeria_shocks.py.
     #   s12q1   screen "Has your household been affected by [SHOCK] since
     #           January 2022?"  -> Experienced (12,238 '1. YES' of 136,735)
-    #   s12q2   "How many times ... since January 2022?"  An occurrence COUNT
-    #           (unruled, GH #1917): membership evidence only, not served.
+    #   s12q2   "How many times ... since January 2022?" The occurrence
+    #           count supplies membership evidence only (R27 b, GH #1957).
     #   s12q3   "When did the most recent [SHOCK] affect your household?"
     #           ('0. 2022' / '1. 2023' / '2. 2024') -> Year, the reported
     #           calendar year of the MOST RECENT occurrence.  No month is asked.

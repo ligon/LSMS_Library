@@ -3755,11 +3755,11 @@ released), so its occurrence grid cannot be reconstructed.  Every 2019-20 and
 2020-21 YES row is ranked.  No raw follow-up is populated on most not-YES
 rows (no CAPI default).
 
-[Review of 2026-12-11: =2020-21/_/shocks.py= does not read =_followup_hh_r03=,
-although that wave's =data_info.yml= declares it and the paragraph above says
-it is read; 2019-20's script does.  No row depends on it today (2020-21 has no
-not-YES row with a follow-up, above); a follow-up issue, not fixed here.
-Cache: the review probe measured 27 of 27 Tanzania =Country._table_cache_hash=
+[The 2026-12-11 review found that =2020-21/_/shocks.py= omitted the raw
+=_followup_hh_r03= declared in =data_info.yml=. GH #1957 aligns this
+script with both modern YAML waves and the 2019-20 script. All 5,067
+recorded Q3 answers in 2020-21 occur on YES rows, so membership is unchanged.
+The review probe measured 27 of 27 Tanzania =Country._table_cache_hash=
 values and 89 of 89 Tanzania =Wave._input_hash= values (a wave counted only
 for the tables it declares) moving at this entry's commit and again at the
 date entry's below; Malawi's move with them.  One re-warm covers both.]
@@ -3798,16 +3798,26 @@ are served (A3, above).
   =shocks= frame from a fresh-process warm read equals the cold build's
   (frame equality of this table only, not the full-Country predicate noted
   under UPD shocks above).
-- *Open call, not taken here.*  Round 1 has three events dated 1904, 1905
-  and 1906 (and 1985, 1986 x2).  They are served as recorded: they are not
-  impossible, and reading 1904 as 2004 would be imputing.  The year rule
-  bounds only from above, so years before Q1's five-year recall (below) are
-  served: more than five years before the round's first calendar year,
-  45 in 2008-09 (before 2003), 24 in 2010-11 (before 2005) and 34 in
-  2012-13 (before 2007).  A reader who restricts to a recall window should
-  filter on =Year=.
-- The warning is raised inside the 2008-15 script's =make= subprocess and on
-  a cold build only, so a caller does not see it; the counts are here.
+- *Early years (GH #1957, 2026-12-13).* Count and keep years before the
+  five-year recall in rounds 1-3 (Universal Panel Questionnaire, Module R,
+  pp. 127-129, Q1 and the pooled =hr_01= labels). The earliest possible
+  interview year less five gives a conservative threshold. There are 45
+  answers before 2003 in 2008-09, 24 before 2005 in 2010-11 and 34 before
+  2007 in 2012-13. Round 1 retains 1904, 1905, 1906, 1985 and 1986 twice.
+- *Repeated interviews and diagnostics (GH #1957).* Of 449,435 UPD lines,
+  329,686 belong to 134,035 repeated =(round, r_hhid, hr_00)= groups.
+  The nine raw answers agree within every group. Check them first, then
+  count once per household event. Counting descendants would report 80,
+  60 and 69 early years and two copies of the one impossible 2090.
+  That year is NA, with September kept. The 685 unknown months
+  and the 9999 year are separate, quiet missing codes.
+- The pooled script stamps the calendar reports into its parquet. The
+  reader emits =ShockDateWarning= for the requested rounds on build and
+  replay. Round 4 has no date and a read of it alone is quiet, including
+  under =LSMS_READ_STRICT=1=. An unknown month label still stops Make with
+  =CalledProcessError= and the label in the underlying =ValueError= on
+  stderr. The private country Make target uses the prepared UPD table and
+  two modern YAML tables together. Direct Make keeps its wave recipes.
 
 * 2026-12-01 -- GH #1497 ruling: the ORIGINAL household takes the head-tracking fallback
 

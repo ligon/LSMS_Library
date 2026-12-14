@@ -195,6 +195,43 @@ def _context_from_path(source: Any) -> tuple[str | None, str | None]:
     return country, wave
 
 
+def _is_output_parquet(source: Any) -> bool:
+    """Recognize library materializations in the data root (GH #1957).
+
+    Scripts can write hashless intermediates. Use the country, companion
+    and wave output layouts, leaving raw files under Data/ and external
+    parquets subject to the parse check. Resolve links before classifying.
+    """
+    if not isinstance(source, (str, os.PathLike)):
+        return False
+    try:
+        path = Path(source)
+        if path.suffix.lower() != ".parquet":
+            return False
+        from .paths import data_root
+        resolved = path.resolve()
+        if resolved.suffix.lower() != ".parquet":
+            return False
+        parts = resolved.relative_to(data_root().resolve()).parts
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return False
+    # The Country Make transaction first prepares the same layout below
+    # its private root, then reads a verified snapshot of the chosen output.
+    if parts and parts[0].startswith(".lsms_make_"):
+        parts = parts[1:]
+        if len(parts) == 2 and parts[0].startswith(".verified_"):
+            return True
+    if len(parts) == 3:
+        return parts[1] in {"var", "_"}
+    if len(parts) not in (4, 5) or parts[1] == "Data":
+        return False
+    from .local_tools import _COUNTRY_SCRIPT_PREFIX, _WAVE_HANDOFF_PREFIX
+    if len(parts) == 4:
+        return (parts[2] == "_" or
+                (parts[1] == "var" and parts[2].startswith(_COUNTRY_SCRIPT_PREFIX)))
+    return parts[2] == "_" and parts[3].startswith(_WAVE_HANDOFF_PREFIX)
+
+
 def audit_read(df: Any, source: Any, *, country: str | None = None,
                wave: str | None = None) -> dict[str, Any] | None:
     """Measure whether a freshly-read frame is structurally right and empty.
@@ -207,13 +244,15 @@ def audit_read(df: Any, source: Any, *, country: str | None = None,
     * a 0-row frame -- every column of an empty table is vacuously all-null, and
       an empty extract is a different defect with a different fix;
     * a frame with no columns;
+    * library output parquets. Site B checks their required columns on
+      every serve and allows waves with intentionally empty optional fields;
     * anything that is not a ``DataFrame`` (``get_dataframe`` can hand back
       other shapes on some paths).
     """
     if not isinstance(df, pd.DataFrame):
         return None
     nrow, ncol = df.shape
-    if nrow == 0 or ncol == 0:
+    if nrow == 0 or ncol == 0 or _is_output_parquet(source):
         return None
     allnull = _all_null_columns(df)
     frac = len(allnull) / ncol

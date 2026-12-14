@@ -4862,12 +4862,10 @@ KG_FACTOR_DISAGREEMENT_TOLERANCE = 0.10
 #: ``kg_per_unit`` value -- it makes a DEFINITIONAL factor countable apart
 #: from a price-ratio guess, which the food ladder has done since GH #850.
 #:
-#: ``survey_kg`` (GH #1436, ruling @ligon 2026-11-04) is first: the survey wrote
-#: this line's kilograms down, the optional canonical ``Quantity_kg``, a TOTAL for
-#: the line and not a factor per unit.  It means what the food ladder's rung of
-#: the same name means, that the kilograms are the survey's and not the library's.
-#: It does NOT mean weighed: Niger and Mali 2021-22 label theirs "Estimation", and
-#: food's Nigeria ``s10bq2_cvn`` and Malawi ``cfactor`` are conversions too.
+#: ``survey_kg`` (GH #1436) takes the line's ``Quantity_kg`` first.  This
+#: layer includes recorded totals and registered estimates.  See the input
+#: row's ``Derivation`` for how a particular estimate was made.  Even a
+#: recorded total can be an estimate, as in Niger and Mali 2021-22.
 KG_FACTOR_LAYERS = ('survey_kg', 'reported', 'shipped', 'survey_median', 'metric',
                     'inferred', 'none')
 
@@ -5358,10 +5356,8 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
                      index=df.index, dtype='float64')
 
 
-#: The two records that say what the kilograms ARE, carried from the frame to
-#: :func:`harvest_kg` and :func:`yield_kg` (GH #1436).  ``derivations`` is the frame's
-#: own ``attrs`` record, where a survey's estimate is named, and is absent when the frame
-#: has lost it.
+#: Coverage and unit checks carried to :func:`harvest_kg` and :func:`yield_kg`
+#: alongside the input's ``derivations`` metadata when available (GH #1436).
 SURVEY_KG_BY_WAVE_ATTR = 'survey_kg_rows_by_wave'
 SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
 _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR)
@@ -5396,9 +5392,8 @@ def _survey_kg_totals(df):
 def _survey_kg_rows_by_wave(df, usable):
     """Rows the ``survey_kg`` rung serves, per wave: ``{wave: n}``, every wave in the
     frame with 0 included, or ``{country: {wave: n}}`` on a frame with a ``country``
-    level.  Plain strings and ints, so the record survives ``df.to_parquet``.  The
-    rung's name is one string across waves that differ, so this is what lets a reader
-    see that a wave has no survey kilograms at all (Niger 2018-19).
+    level.  Plain strings and ints, so the record survives ``df.to_parquet``.
+    Zero means no row in that wave has a usable ``Quantity_kg``.
     """
     waves = _level_or_column(df, 't')
     if waves is None:
@@ -5493,12 +5488,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     each row)
 
     ``survey_kg``
-        The row's own ``Quantity_kg``: the survey's kilograms for the LINE, a
-        total and not a factor (GH #1436).  Finite and > 0, on any unit, the
-        missing-unit sentinel included: it needs no unit, and it pools with
-        nothing.  ``kg_per_unit`` is the factor it IMPLIES, ``Quantity_kg /
-        Quantity``, as on the food ladder, so ``Quantity * kg_per_unit`` is the
-        survey's total; where that quotient cannot be formed (a missing or zero
+        The line's finite, positive ``Quantity_kg`` takes precedence even
+        when the unit is missing (GH #1436). This can be a recorded total
+        or an estimate, such as a Tia harvest in Niger 2018-19 or a plate
+        harvest in Burkina Faso. Check the input row's ``Derivation`` to
+        identify registered estimates. The total applies to this row alone.
+        ``kg_per_unit`` is the implied factor ``Quantity_kg / Quantity``.
+        Where that quotient cannot be formed (a missing or zero
         ``Quantity``) the row keeps the factor of the layers below, still reports
         ``survey_kg``, and :func:`harvest_kg` serves ``Quantity_kg`` regardless.
         An implied factor is NOT a reported one: it is not screened against
@@ -5552,10 +5548,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         The shared unit→kg machinery, unchanged: :func:`_kg_factor_series`
         → :func:`_get_kg_factors` (hand-coded metric tokens, the
         explicit-metric label parser, then price-ratio inference), with the
-        declared masses laid over it at the seeds' precedence.  This is the
-        ONLY layer that acts on a frame with no ``KgFactor`` column, so such a
-        frame gets exactly the factors it got before this function existed
-        -- apart from the declared units, which is the point of GH #931.
+        declared masses laid over it at the seeds' precedence. Without a
+        ``KgFactor`` column only the reported and survey median layers are
+        unavailable.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -5852,7 +5847,7 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     met_ok = ~np.isnan(metric)
     inf_ok = ~np.isnan(inferred_arr)
 
-    # GH #1436: the survey's own kilograms, a total for the line.  From here on
+    # GH #1436: recorded or derived kilograms for this line.  From here on
     # the frame's other rows see nothing of them: `survey_median` above read
     # `reported` only, so an implied factor cannot fill a sibling row, and
     # `_kg_inference_frame`'s read of `Quantity_kg` needs an `Expenditure` that no
@@ -5970,32 +5965,23 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     For each reported harvest row, convert the native-unit ``Quantity`` to
     kilograms, then sum within each plot-crop.
 
-    A row whose survey states its kilograms outright (**survey_kg**, the optional
-    ``Quantity_kg``, a total for the line, GH #1436) contributes exactly that, in
-    any unit or none; an estimate where the instrument says so, not a weighing
-    (Niger and Mali 2021-22 are registered: their ``Derivation`` says so).  Every
-    other row's kg-per-unit factor is built by a LAYERED procedure, in
-    precedence order: the row's own **reported** ``KgFactor`` (what the
-    instrument wrote down, e.g. UNPS ``a5?q6d``); a **shipped** factor from
-    an externally supplied conversion table, when the caller passes one as
-    *shipped_factors*; the **median of reported**
-    factors for the same ``(u, condition)`` in the same country-wave (unit
-    alone for a thin group or ``unknown_condition``), where at least
-    ``min_reports`` rows report one; the library's **inferred**
-    factor from the shared unit→kg machinery (:func:`_get_kg_factors` via
-    :func:`_kg_factor_series` — the same factors
-    :func:`food_quantities_from_acquired` applies to ``food_acquired``); and
-    otherwise **none**, in which case the row contributes nothing.  The
-    survey's own number wins wherever it exists, on the same principle by
-    which ``food_acquired``'s exact per-row ``Quantity_kg`` already beats an
-    inferred factor.
+    A finite, positive ``Quantity_kg`` supplies the whole line's mass, even
+    if the unit or quantity is missing (**survey_kg**, GH #1436). It can
+    come from the survey or from a registered conversion. Inspect the
+    input row's ``Derivation`` before treating the total as a measurement.
 
-    Which layer served each row is DISCLOSED, not assumed: the counts ride
-    on ``result.attrs['kg_factor_sources']`` and the per-row provenance is
-    available from :func:`harvest_kg_factors`, which also reports how often
-    the survey's factor and the library's inferred one DISAGREE.  A frame
-    with no ``KgFactor`` column can only reach the inferred layer, so it
-    gets exactly the result it got before the column existed.
+    For other rows, :func:`harvest_kg_factors` tries the reported
+    ``KgFactor``, a caller-supplied *shipped_factors* lookup, then a median
+    of valid reports for the same unit and condition in the same country
+    and wave. Mali 2017-18 also separates seasonal and perennial harvests.
+    A thin group or ``unknown_condition`` uses the unit alone.
+    Each median requires at least ``min_reports`` reports. The remaining
+    layers use metric units and inferred factors. By default, a row
+    with no usable total or factor contributes nothing.
+
+    ``result.attrs['kg_factor_sources']`` counts the rows served by each
+    layer. :func:`harvest_kg_factors` identifies the layer for each row
+    and compares reported and inferred factors.
 
     Parameters
     ----------
@@ -6071,15 +6057,14 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         ``result.attrs['kg_factor_declared_from']`` where the declared
         ``u_kg`` table came from (GH #931).
 
-        What the kilograms ARE rides beside them (GH #1436):
-        ``result.attrs['survey_kg_rows_by_wave']`` counts the rows the survey's own
-        total served, per wave, 0 included, and ``result.attrs['derivations']`` is the
-        input frame's record, which names a registered construction such as
-        ``survey-kg-estimate`` (absent if the frame lost it).  ``survey_kg`` says the
-        kilograms are the survey's; only these say whether a wave has any, and that a
-        wave's are an estimate.  ``result.attrs['survey_kg_off_label']`` counts the totals
-        outside :data:`SURVEY_KG_LABEL_BAND` of their unit's label, and served anyway;
-        :func:`harvest_kg_factors` names the rows.
+        ``result.attrs['survey_kg_rows_by_wave']`` counts rows served from
+        ``Quantity_kg`` by wave, including zeros for waves with no usable
+        totals. It counts recorded and derived totals together. Where
+        present, ``result.attrs['derivations']`` describes the input frame's
+        registered estimates, including ``survey-kg-estimate`` in Niger
+        and Mali 2021-22. ``result.attrs['survey_kg_off_label']`` counts
+        totals outside :data:`SURVEY_KG_LABEL_BAND` of their unit's label.
+        They still contribute. :func:`harvest_kg_factors` names the rows.
 
     Notes
     -----
@@ -6101,9 +6086,9 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     factor map only resolves units that *name* their metric content (e.g.
     "Basket (10 kg)", "Nice cup (60g)") plus the hand-coded metric tokens,
     so on Uganda it converts ~21% of crop rows *through that layer alone*
-    (28 147 of 133 683, measured 2026-09-09).  ``Harvest_kg`` is therefore a
-    *lower bound* on the WB figure for plots dominated by non-metric
-    containers; magnitudes agree on metric-reported plots.
+    (28 147 of 133 683, measured 2026-09-09). Check the other layers before
+    comparing totals. Unconverted containers can leave a harvest incomplete,
+    and different container weights can move the estimate in either direction.
 
     Closing that gap is a per-country job in four forms, none of them a
     change to this transform: extend the country's ``u``-table
@@ -6128,10 +6113,9 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     sides.  ``u='Unknown'`` (:data:`U_UNKNOWN`) is the absence of a unit, not
     a unit, so a "group" of such rows pools containers of unrelated sizes: a
     median over them is a number about nothing, and filling other such rows
-    with it would fabricate weights.  A row with no unit recorded therefore
-    gets kilograms from its OWN reported ``KgFactor`` or from nothing at all
-    -- which is why wiring ``KgFactor`` is the only thing that can ever
-    convert Uganda's 2018-19 season-A rows.
+    with it would fabricate weights. A row with no unit recorded can
+    still use a line total in ``Quantity_kg`` or its own reported
+    ``KgFactor``, as in Uganda's 2018-19 season A.
     """
     df = _country_index_for_transform(crop_production.copy(), 'crop_production')
     if 'Quantity' not in df.columns:
@@ -6144,8 +6128,8 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
                                  unit_kg=unit_kg)
     kg_per_unit = factors['kg_per_unit']
     kg = qty * kg_per_unit
-    # GH #1436: the survey's total itself, not quantity x implied factor, which
-    # would lose the rows that state kilograms beside a missing or zero quantity.
+    # GH #1436: use the line total directly so a missing or zero native
+    # quantity cannot erase a usable mass.
     survey = factors['KgFactorSource'].to_numpy() == 'survey_kg'
     if survey.any():
         kg = kg.where(~survey, _as_float(df['Quantity_kg']))
@@ -6311,10 +6295,11 @@ def pp_ph_area_t(country):
     post harvest, so it is the default for every wave, W1-W4 included (GH
     #1701, ruled 2026-12-01): one area route keeps the five waves comparable.
     ``direct`` stays available for W1-W4 as an alternative, not the default.
-    W1-W3 serve every post-harvest plot record, but W4's own post-harvest area
-    (2019Q1) covers only the 1,066 plots measured by GPS at that visit, never
-    the previous-visit preloads (GH #1899), and W5 serves none.  Do not sum the
-    two areas.
+    W1-W3 serve every post-harvest plot record. W4 (2019Q1) keeps the
+    1,066 plots measured by GPS at that visit (GH #1899). Of those, 1,065
+    supply an area. The 4.62 m² reading falls below the GPS threshold
+    (GH #1518). W4 never uses the earlier visit's preloads. W5 has no
+    post-harvest area. Do not sum areas from the two visits.
 
     The earlier ``t`` of a folder is the planting round.  A folder holding one
     round has nothing to pair.  One holding more than two is not this design
@@ -6449,22 +6434,20 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         Supplied country labels prepend ``country`` to these levels; both
         operands must carry non-null country labels or both must omit them.
         ``Area`` is canonically hectares, so that is kg/ha.  Do not read the unit
-        off ``plot_features.AreaUnit``, which names what the survey reported before
-        conversion: Malawi's says ``acres`` over hectare values, and Nigeria's and
-        Ethiopia's hold native labels.  ``attrs`` carries
+        off ``plot_features.AreaUnit``, which describes the source unit.
+        For example, Malawi labels GPS readings as ``acres`` and estimates
+        according to their recorded or assumed unit.  ``attrs`` carries
         ``survey_kg_rows_by_wave``, ``survey_kg_off_label`` and ``derivations`` from
         :func:`harvest_kg`: what the kilograms are, which no ``Yield_kg`` value can say
         (GH #1436).
 
     Notes
     -----
-    Inherits the unit-conversion coverage caveat of :func:`harvest_kg`
-    (only metric-named ``u`` rows convert), so ``Yield_kg`` is a *lower
-    bound* on the WB figure for parcels dominated by non-metric containers.
-    Where the harvest converts and the area key matches, magnitudes track
-    the WB ``yield_kg`` distribution.  Its kilograms are :func:`harvest_kg`'s,
-    so a row with a ``Quantity_kg`` serves the survey's own total
-    (``survey_kg``, GH #1436). Neither ``Farm-level`` nor ``unknown_plot``
+    :func:`harvest_kg` uses each finite, positive ``Quantity_kg`` first
+    (``survey_kg``, GH #1436). This includes recorded and derived totals.
+    Check ``Derivation`` on the harvest rows for registered estimates.
+    Rows without a usable total or conversion can leave the numerator
+    incomplete. Neither ``Farm-level`` nor ``unknown_plot``
     identifies a land key. A nonfinite summed area produces no yield.
     """
     if on not in {'parcel', 'plot'}:

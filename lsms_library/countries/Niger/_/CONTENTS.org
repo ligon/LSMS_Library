@@ -5054,3 +5054,27 @@ plots, up from 35. Two of those 35 also carry a converted Tia harvest.
 The sale-price screen has no price-implied comparator for these Tia lines.
 The ruling's 814,859 kg for 2021-22 predates GH #1436. Both cold builds
 give 2,954,596.86 kg for that wave.
+
+* 2026-12-13 -- =shocks= keeps the 38 dates before 2018 (GH #1957)
+
+Both household forms (=ner_ehcvm2_qnr_men_excel_vague1.pdf= and
+=ner_ehcvm2_qnr_men_excel_vague2.pdf=, PDF p. 67) ask about shocks
+"Au cours des 3 dernières années" at 14B.02. The twelve-month skip at
+14B.03 governs effects and coping. The date itself precedes that skip.
+
+Of 6,055 reported shocks in 2021-22, 6,054 have a =s14bq03= date. A
+2021 interview can reach into 2018, so the audit counts only the 38 years
+before 2018 (earliest 2012). It keeps those dates and the 106 dates in
+2018. This is a conservative count by year, without an interview-date join.
+Splitting the recorded string and omitting the day is a parse (Q3).
+
+Q1 supersedes the numeric range refusal in the 2026-12-10 entry. An
+impossible year or month is counted and served NA independently of its
+sibling. None occurs in the held release. A malformed date still raises
+=ShockMembershipError=. =ShockDateWarning= reports the early years on
+both the build and cached reads that include 2021-22.
+
+Q3 confirms the write-in decision left open on 2026-12-11. The 52
+coping write-ins count as follow-ups. Blank text cannot establish
+membership. The ECVMA code 99 (=99.0= in 2011-12 and =Manquant= in
+2014-15) still counts as a recorded answer before #1562 clears the slot.

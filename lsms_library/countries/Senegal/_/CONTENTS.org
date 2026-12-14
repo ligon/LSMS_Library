@@ -938,6 +938,15 @@ sample of markets, and the community files stop at =s04_co=.
 
 *2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump (63 priced codes, 63 =j=), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 126,624 rows frame-equal.  Cost: one Senegal re-warm.
 
+If a priced product code has no served =j=, =_s05_base= raises
+=ValueError("Senegal s05: a priced product code has no served j")= before
+calling the shared helper.  The old inline rule raised =KeyError: nan=.
+On a cold, serial =community_prices()= call, the script fails and =make=
+exits nonzero, so the caller gets =CalledProcessError= (GH #1975).
+
+Changing the logic of =ehcvm.s05_preferred_variety= requires a cache
+rebuild in all four callers (Benin, Senegal, Guinea-Bissau and Mali).
+
 * 2026-11-04 -- EHCVM strata are region x milieu labels (GH #812)
 
 @ligon's ruling, option W2.  =sample.strata= in the EHCVM waves is ='<Region> Urbain|Rural'=,

@@ -25,14 +25,16 @@ released files with an oracle that imports nothing from ``countries/``.
 from __future__ import annotations
 
 import collections
+import pickle
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library import Country, local_tools
+from lsms_library import Country, datetime_parse, local_tools
 from lsms_library._formatting_leaf import load_callable
 from lsms_library.paths import countries_root, data_root
+from lsms_library.shock_events import ShockDateWarning, ShockMembershipError
 from lsms_library.yaml_utils import load_yaml
 
 ROOT = countries_root()
@@ -102,6 +104,14 @@ def _served(country, wave):
     return served
 #: The date each timing stands for in the 2021-22 waves: (year, month).
 DATES = {1: (2021, 8), 2: (2020, 1), 3: (2019, 12)}
+
+
+@pytest.fixture(autouse=True)
+def isolated_date_reports():
+    # Invented rows must never contribute counts to a later release build.
+    datetime_parse._clear_datetime_reports()
+    yield
+    datetime_parse._clear_datetime_reports()
 
 
 def _source(entry):
@@ -249,10 +259,10 @@ def test_an_unknown_occurrence_label_is_refused_through_the_wave(wave_build, cou
     raw = _raw(country, wave)
     block = load_yaml(ROOT / country / wave / '_' / 'data_info.yml')['shocks']['myvars']
     raw[_source(block['Experienced'])] = raw[_source(block['Experienced'])].replace({'Oui': 'Peut-être'})
-    # By name: the leaf namespace is cached, but a fresh load is a fresh class.
-    with pytest.raises(Exception, match='unrecognised occurrence') as refused:
+    with pytest.raises(ShockMembershipError, match='unrecognised occurrence') as refused:
         wave_build(country, wave, raw)
-    assert type(refused.value).__name__ == 'ShockMembershipError'
+    restored = pickle.loads(pickle.dumps(refused.value))
+    assert type(restored) is ShockMembershipError and restored.args == refused.value.args
 
 
 # --------------------------------------------------------------- unserved follow-ups
@@ -314,9 +324,20 @@ def test_a_blank_write_in_is_not_an_answer(wave_build, country):
 def test_an_unanswered_row_with_only_an_unserved_follow_up_is_refused(wave_build, country, wave):
     """Served, it would be NA in every column, and the all-null drop would delete it."""
     raw = _with_evidence(country, wave, '_fu_livestock', UNANSWERED_ROW)
-    with pytest.raises(Exception, match='every column would be NA') as refused:
+    with pytest.raises(ShockMembershipError, match='every column would be NA') as refused:
         wave_build(country, wave, raw)
-    assert type(refused.value).__name__ == 'ShockMembershipError'
+    assert type(refused.value) is ShockMembershipError
+
+
+@pytest.mark.parametrize('country,wave', [('Niger', '2011-12'), ('Burkina_Faso', '2014'),
+                                          ('Mali', '2014-15')])
+def test_blank_coping_alone_does_not_survive_finalization(wave_build, country, wave):
+    raw = _raw(country, wave)
+    myvars = load_yaml(ROOT / country / wave / '_' / 'data_info.yml')['shocks']['myvars']
+    raw.loc[NO_ROW, _source(myvars['HowCoped0'])] = ' \t'
+    raw.loc[UNANSWERED_ROW, _source(myvars['HowCoped1'])] = ''
+    _, public = wave_build(country, wave, raw)
+    assert set(_by_row(public)) == set(_served(country, wave))
 
 
 @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali'])
@@ -346,7 +367,7 @@ def rule(request):
 
 def _frame(**cols):
     n = len(next(iter(cols.values())))
-    index = pd.MultiIndex.from_tuples([('w', f'h{k}', f's{k}') for k in range(n)], names=INDEX)
+    index = pd.MultiIndex.from_tuples([('2021-22', f'h{k}', f's{k}') for k in range(n)], names=INDEX)
     return pd.DataFrame(cols, index=index)
 
 
@@ -359,6 +380,7 @@ def test_the_three_rules_are_one_rule():
 
 def test_the_refusal_is_not_a_builtin_a_fallback_could_catch(rule):
     _, error, _ = rule
+    assert error is ShockMembershipError
     assert not issubclass(error, (ValueError, KeyError, RuntimeError))
 
 
@@ -409,7 +431,7 @@ def test_dates(rule):
         assert (out['Year'].iloc[0], out['Month'].iloc[0]) == (2021, 8)
         assert out[['Year', 'Month']].iloc[1:].isna().all().all()
         assert 'ShockDate' not in out
-        for bad in ('15/08/2021', '2021-13-01'):
+        for bad in ('15/08/2021', '2021-8-01', '2021-xx-01', '2021-08'):
             with pytest.raises(error, match='shock date'):
                 fn(_frame(Experienced=['Oui'], ShockDate=[bad]))
         return
@@ -418,10 +440,11 @@ def test_dates(rule):
                     Year=[2021.0, 9999.0, 2019.0]))
     assert out['Month'].tolist() == [8, 3, pd.NA]
     assert out['Year'].tolist() == [2021, pd.NA, 2019]
-    with pytest.raises(error, match='month'):
-        fn(_frame(Experienced=['Oui'], Month=['Brumaire'], Year=[2021.0]))
+    for bad in ('Brumaire', 'May', 'Dont know'):
+        with pytest.raises(error, match='month'):
+            fn(_frame(Experienced=['Oui'], Month=[bad], Year=[2021.0]))
     with pytest.raises(error, match='year'):
-        fn(_frame(Experienced=['Oui'], Month=[1.0], Year=[21.5]))
+        fn(_frame(Experienced=['Oui'], Month=[1.0], Year=['unknown']))
     if country == 'Burkina_Faso':
         dk = fn(_frame(Experienced=['Oui'], Month=['Ne sait pas'], Year=[9999.0]))
         assert dk[['Year', 'Month']].isna().all().all() and bool(dk['Experienced'].iloc[0])
@@ -430,6 +453,79 @@ def test_dates(rule):
         dk = fn(_frame(Experienced=['Oui', 'Non'], Month=[None, 'Ne sait pas'], Year=[2021.0, 9999.0]))
         assert dk['Experienced'].tolist() == [True, False]
         assert dk[['Year', 'Month']].iloc[1].isna().all()
+
+
+def test_impossible_dates_keep_the_other_component_and_count_each_reason(rule):
+    fn, _, country = rule
+    if country == 'Niger':
+        src = dict(ShockDate=['2021-13-01', '2023-11-01', '1899-12-15', '2018-01-01',
+                              '2022-00-01', '9999-05-01', '0000-01-01', '', '2100-13-01'])
+    else:
+        src = dict(Year=[2021, 2023, 1899, 2018, 2022, 9999, 21.5, None, 2100],
+                   Month=[13, 11, 'décembre', 1, 0, 5, 1.0, None, '13'])
+    with pytest.warns(ShockDateWarning) as notices:
+        out = fn(_frame(Experienced=['Oui'] * 7 + ['Non', 'Non'], **src))
+    assert len(notices) == 2
+    assert out['Year'].tolist() == [2021, pd.NA, 1899, 2018, 2022, pd.NA, pd.NA, pd.NA, pd.NA]
+    assert out['Month'].tolist() == [pd.NA, 11, 12, 1, pd.NA, 5, 1, pd.NA, pd.NA]
+    assert out['Experienced'].tolist() == [True] * 7 + [pd.NA, False]
+    reports = datetime_parse.datetime_reports(country, 'shocks')
+    assert len(reports) == 2 and {r['wave'] for r in reports} == {'2021-22'}
+    fields = ('n', 'parsed', 'missing', 'sentinel', 'out_of_range', 'outside_window', 'window_start')
+    assert {r['column']: tuple(r[k] for k in fields) for r in reports} == {
+        'Year': (9, 4, 1, 1, 3, 1, 2018), 'Month': (9, 5, 1, 0, 3, 0, None)}
+
+
+def test_an_impossible_date_alone_cannot_be_silently_lost(rule):
+    fn, error, country = rule
+    src = (dict(ShockDate=['', '9999-13-01']) if country == 'Niger'
+           else dict(Year=[None, 9999], Month=[None, 13]))
+    with pytest.warns(ShockDateWarning, match='1 recorded month'):
+        with pytest.raises(error, match='every column would be NA'):
+            fn(_frame(Experienced=['Oui', None], **src))
+
+
+def test_only_blanks_are_empty_and_fillers_are_evidence(rule):
+    fn, error, _ = rule
+    out = fn(_frame(Experienced=['Oui', 'Non', 'Non', 'Non', 'Non', ' ', 'Non'],
+                    Rank=[' '] * 7,
+                    HowCoped0=['', ' ', '99.0', 'Manquant', 'Dont know', None, 0],
+                    AffectedIncome=[None] * 5 + [False, None]))
+    assert out['Experienced'].tolist() == [True, pd.NA, False, False, False, pd.NA, False]
+    assert out.iloc[1].isna().all()
+    assert not out['AffectedIncome'].iloc[5]
+    with pytest.raises(error, match='every column would be NA'):
+        fn(_frame(Experienced=['Oui', None], HowCoped0=[None, ' '],
+                  _fu_livestock=[None, 'Diminué']))
+
+
+@pytest.mark.parametrize('country', RULES)
+def test_date_warnings_replay_on_the_wave_and_country_reads(wave_build, country):
+    wave = '2021-22'
+    raw = _raw(country, wave)
+    if country == 'Niger':
+        raw.loc[NO_ROW, 's14bq03'] = '2021-13-01'
+        raw.loc[0, 's14bq03'] = '2017-08-15'
+    else:
+        raw.loc[NO_ROW, 's14bq03a'] = '13'
+        raw.loc[NO_ROW, 's14bq03b'] = 2021
+        raw.loc[0, 's14bq03b'] = 2017
+    with pytest.warns(ShockDateWarning) as cold:
+        _, public = wave_build(country, wave, raw)
+    row = _by_row(public)[1, 'Incendie']
+    assert not row.Experienced and row.Year == 2021 and pd.isna(row.Month)
+    assert _by_row(public)[1, 'Sécheresse'].Year == 2017
+    messages = sorted(str(w.message) for w in cold if w.category is ShockDateWarning)
+    assert len(messages) == 2
+    # First reads the wave into a country cache, second reads that cache.
+    for _ in range(2):
+        datetime_parse._clear_datetime_reports()
+        with pytest.warns(ShockDateWarning) as warm:
+            served = Country(country, preload_panel_ids=False).shocks(waves=[wave])
+        assert sorted(str(w.message) for w in warm if w.category is ShockDateWarning) == messages
+        reports = datetime_parse.datetime_reports(country, 'shocks')
+        assert len(reports) == 2 and all(r['from_cache'] for r in reports)
+        pd.testing.assert_frame_equal(served.reorder_levels(INDEX).sort_index(), public, check_exact=True)
 
 
 def test_not_ranked_is_rank_na_but_a_follow_up(rule):
@@ -567,3 +663,17 @@ def test_served_rows_are_the_reported_shocks_of_the_release(country, wave):
     assert _multiset(served[cols]) == _multiset(expected[cols])
     unasked = [c for c in ('Rank', 'Year', 'Month') if c not in expected]
     assert served[unasked].isna().all().all()
+    if wave == '2021-22':
+        # 14B.02 spans three years. A 2021 interview can include 2018.
+        reports = datetime_parse.datetime_reports(country, 'shocks')
+        assert len(reports) == 2 and {r['wave'] for r in reports} == {wave}
+        early = {'Niger': 38, 'Burkina_Faso': 0, 'Mali': 120}[country]
+        assert int(served['Year'].lt(2018).sum()) == early
+        for report in reports:
+            col = report['column']
+            assert report['parsed'] == served[col].notna().sum()
+            assert report['out_of_range'] == 0
+            assert report['outside_window'] == (early if col == 'Year' else 0)
+            # Both Burkina components, including R34's 6277 cross-section.
+            codes = {'Year': 20 + 54, 'Month': 617 + 1422}
+            assert report['sentinel'] == (codes[col] if country == 'Burkina_Faso' else 0)

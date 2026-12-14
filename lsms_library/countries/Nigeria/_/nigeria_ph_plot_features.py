@@ -15,9 +15,7 @@ import yaml
 
 from lsms_library.local_tools import format_id
 from lsms_library.paths import countries_root
-from lsms_library.countries.Nigeria._.nigeria import (
-    HECTARES_PER_ACRE, SQM_PER_HECTARE, PP_QUARTER,
-)
+from lsms_library.countries.Nigeria._.nigeria import PP_QUARTER, derive_plot_area
 
 # Exact own PH sidecars and independently sealed typed header dictionaries.
 # A new release must be reviewed before these dictionaries can be applied.
@@ -190,7 +188,7 @@ def ph_plot_features_for_wave(folder, raw):
     """Preserve each PH plot record with its own area/card/routing operands.
 
     W1-W3: no current-access/new-plot filter, PP join, dedup, ID walk or local
-    unit factor. Only the existing metric area policy is used. Family/inheritance
+    unit factor. Area follows the shared GPS and estimate policy. Family/inheritance
     and community-or-family remain their literal native reports; neither is
     forced into a narrower canonical tenure category. W4 differs on purpose:
     see :func:`_fresh_ph_plot_features`.
@@ -216,12 +214,7 @@ def ph_plot_features_for_wave(folder, raw):
 
     number = lambda name: pd.to_numeric(raw[name], errors='coerce').astype('Float64')
     unit = number(spec['unit'])
-    gps = number(spec['gps'])
-    estimate = number(spec['estimate'])
-    factor = unit.map({5: HECTARES_PER_ACRE, 6: 1.0, 7: 1.0 / SQM_PER_HECTARE})
-    area = (gps / SQM_PER_HECTARE).where(gps.notna(), estimate * factor)
-    # Existing PP metric plausibility policy; the raw operands remain intact.
-    area = area.where((area <= 1000) | area.isna(), pd.NA)
+    derived = derive_plot_area(raw[spec['gps']], raw[spec['estimate']], unit)
     units = {1: 'heaps', 2: 'ridges', 3: 'stands', 4: 'plots', 5: 'acres',
              6: 'hectares', 7: 'square metres'}
     if 8 in spec['unit_labels']:
@@ -232,7 +225,8 @@ def ph_plot_features_for_wave(folder, raw):
     # likewise do not establish a narrower ownership category.
     tenure = acquire.map({1: 'owned', 2: 'rented_in'})
     out = pd.DataFrame(index=index)
-    out['Area'] = pd.array(area, dtype='Float64')
+    out['Area'] = derived.Area.array
+    out['Derivation'] = derived.Derivation.array
     out['AreaUnit'] = pd.array(unit.map(units), dtype='string')
     out['Tenure'] = pd.array(tenure, dtype='string')
     for name in ['TenureSystem', 'SoilType']:
@@ -266,11 +260,12 @@ def _fresh_ph_plot_features(spec, raw, index):
     sqm = pd.to_numeric(raw[fresh['sqm']], errors='coerce').astype('Float64')
     keep = ((measured == fresh['yes']) & (sqm > 0)).fillna(False).to_numpy(dtype=bool)
     raw, index, sqm = raw[keep], index[keep], sqm[keep]
-    area = sqm / SQM_PER_HECTARE
-    # Existing PP metric plausibility policy; the raw operand remains intact.
-    area = area.where((area <= 1000) | area.isna(), pd.NA)
+    # Apply the tolerance after deciding membership. W4 has no estimate.
+    missing = pd.Series(pd.NA, index=raw.index, dtype='Float64')
+    derived = derive_plot_area(sqm, missing, missing)
     out = pd.DataFrame(index=index)
-    out['Area'] = pd.array(area, dtype='Float64')
+    out['Area'] = derived.Area.array
+    out['Derivation'] = derived.Derivation.array
     # The device reading's unit; W4 has no native unit card to report.
     out['AreaUnit'] = pd.array([fresh['unit']] * len(raw), dtype='string')
     for name in ['Tenure', 'TenureSystem', 'SoilType']:

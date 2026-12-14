@@ -4,7 +4,7 @@ Invented inputs only.  The driver is run as its own ``__main__``; the frame it
 would write is captured.  IHS6 owns the shared refreshment interview, the
 Panel half keys on ``id_code`` (not its longitudinal ``PID``), partial totals
 sum the answered activities, an unknown age stays unknown, industry is NA,
-and the table keeps its eight columns.
+and GH #1967 adds provenance to the eight original columns.
 """
 from pathlib import Path
 import runpy
@@ -22,7 +22,7 @@ XS, PN = 'Cross_Sectional', 'Panel'
 N = None
 SEVEN = ['hh_e07a', 'hh_e07b', 'hh_e07c', 'hh_e08', 'hh_e09', 'hh_e10', 'hh_e11']
 COLUMNS = ['farm_work', 'SOB_work', 'wage_work', 'farm_hrs', 'SB_hrs', 'wage_hrs',
-           'wage_industry', 'working_age']
+           'wage_industry', 'working_age', 'Derivation']
 
 
 def _e(key, pid, rows):
@@ -90,6 +90,10 @@ def test_hours_eligibility_and_shape(modern_e, monkeypatch):
     out = _run(monkeypatch)
     assert list(out.index.names) == ['t', 'i', 'pid'] and out.index.is_unique
     assert list(out.columns) == COLUMNS
+    answered = out[['farm_hrs', 'SB_hrs', 'wage_hrs']].notna().any(axis=1)
+    assert out.loc[answered, 'Derivation'].eq(
+        'Malawi::people_last7days::partial-sum-hours').fillna(False).all()
+    assert out.loc[~answered, 'Derivation'].isna().all()
     rows = out.droplevel('t')
     assert set(rows.index) == {('cs-24-shared', '1'), ('cs-24-own', '1'), ('cs-24-own', '2'),
                                ('cs-24-own', '3'), ('cs-24-own', '4'), ('retained', '1')}

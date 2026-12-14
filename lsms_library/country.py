@@ -7710,10 +7710,22 @@ class Country:
         make = shutil.which('make', path=path)
         if not make or not python or Path(python).resolve() != Path(sys.executable).resolve():
             return None
-        try:
-            version = subprocess.run([make, '--version'], env=env,
-                                     capture_output=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
+        # A slow first exec on a shared filesystem need not disqualify a
+        # reviewed producer (GH #1957). Still require a verified GNU Make.
+        for timeout in (5, 15):
+            try:
+                version = subprocess.run([make, '--version'], env=env,
+                                         capture_output=True, timeout=timeout)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+            except (OSError, subprocess.SubprocessError):
+                return None
+        else:
+            warnings.warn(
+                f"{self.name}/{method_name} make --version timed out twice. "
+                "Using the regular build path because GNU Make could not be verified.",
+                RuntimeWarning, stacklevel=2)
             return None
         if (version.returncode or not isinstance(version.stdout, bytes)
                 or not version.stdout.startswith(b'GNU Make ')):
@@ -8040,9 +8052,16 @@ class Country:
                            and (self.file_path / "2008-15/_/interview_date.py").is_file()
                            and not any(self[w].resources.get(method_name) for w in shared)
                            and not self._has_country_builder(method_name))
-        with (_strict_date_consumer(self.name, method_name,
-                                    self.waves if selected is None else selected,
-                                    self.wave_folder_map) if scoped_date else nullcontext()):
+        if method_name == 'shocks':
+            from .shock_events import _shock_date_consumer
+            consumer = _shock_date_consumer(self.name, self.waves if selected is None else selected)
+        elif scoped_date:
+            consumer = _strict_date_consumer(self.name, method_name,
+                                             self.waves if selected is None else selected,
+                                             self.wave_folder_map)
+        else:
+            consumer = nullcontext()
+        with consumer:
             candidates = self._proven_visit_candidates(method_name, selected)
             if not candidates:
                 return self._aggregate_wave_data(selected, method_name, currency=currency)
@@ -8494,7 +8513,7 @@ class Country:
                             build_root: Path | None = None,
                             wave_only: bool = False,
                             _path_only: bool = False,
-                            _prepared_livestock: bool = False):
+                            _prepared_tanzania: bool = False):
             """
             Execute legacy Makefile targets either at the country level or for a specific wave.
 
@@ -8675,8 +8694,8 @@ class Country:
                                          f'VAR_DIR={managed_country / "var"}'])
                     if private_date_make:
                         make_cmd.append(private_date_make)
-                    if _prepared_livestock:
-                        make_cmd.append('LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE=1')
+                    if _prepared_tanzania:
+                        make_cmd.append(f'LSMS_TANZANIA_{method_name.upper()}_PRIVATE_MAKE=1')
                     make_cmd.append(str(target))
                     make_env = build_env()
                     # GH #381: classify a proven missing requested target
@@ -10644,13 +10663,16 @@ class Country:
                 # Only the selected PRIVATE output is removed before the actual
                 # country build. Live prerequisites remain byte-for-byte intact.
                 target.unlink(missing_ok=True)
-                prepared_livestock = (
-                    self.name == 'Tanzania' and method_name == 'livestock'
-                    and _tanzania_private_livestock_make(
-                        self.file_path, root, prepared, self._make_wave_inputs(method_name)))
+                prepared_tanzania = False
+                if (self.name, method_name) == ('Tanzania', 'livestock'):
+                    prepared_tanzania = _tanzania_private_livestock_make(
+                        self.file_path, root, prepared, self._make_wave_inputs(method_name))
+                elif (self.name, method_name) == ('Tanzania', 'shocks'):
+                    prepared_tanzania = _tanzania_private_shocks_make(
+                        self.file_path, root, prepared, self._make_wave_inputs(method_name))
                 output = run_make_target(method_name, strict_country_make=True,
                                          build_root=root, _path_only=True,
-                                         _prepared_livestock=prepared_livestock)
+                                         _prepared_tanzania=prepared_tanzania)
                 if (output is None or not output.is_file() or output.is_symlink()
                         or not output.resolve().is_relative_to(root.resolve())
                         or ((mali_crop_month_make_inputs is not None
@@ -13336,14 +13358,32 @@ def _tanzania_private_crop_make(country_path: Path) -> bool:
     return _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE')
 
 
+def _tanzania_prepared_inputs(country_path, root, prepared, ownership, known, flag) -> bool:
+    """Allow a private recipe only for the exact reviewed Wave inputs."""
+    return (ownership == known and len(prepared) == len(known)
+            and set(prepared) == {root / path for path in known}
+            and not any(os.getenv(key) for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
+            and _tanzania_private_make_flag(country_path, flag))
+
+
 def _tanzania_private_livestock_make(country_path, root, prepared, ownership) -> bool:
     """The #1288 Country recipe may consume these two prepared script leaves."""
     known = {Path('Tanzania') / folder / '_' / 'livestock.parquet': ([folder], False)
              for folder in ('2019-20', '2020-21')}
-    return (ownership == known and len(prepared) == len(known)
-            and set(prepared) == {root / path for path in known}
-            and not any(os.getenv(key) for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
-            and _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE'))
+    return _tanzania_prepared_inputs(country_path, root, prepared, ownership, known,
+                                     'LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE')
+
+
+def _tanzania_private_shocks_make(country_path, root, prepared, ownership) -> bool:
+    """Keep the shared UPD script and both modern YAML owners intact (GH #1957)."""
+    known = {
+        Path('Tanzania/2008-15/_/shocks.parquet'): (
+            ['2008-09', '2010-11', '2012-13', '2014-15'], False),
+        Path('Tanzania/2019-20/_/shocks.parquet'): (['2019-20'], True),
+        Path('Tanzania/2020-21/_/shocks.parquet'): (['2020-21'], True),
+    }
+    return _tanzania_prepared_inputs(country_path, root, prepared, ownership, known,
+                                     'LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE')
 
 
 def _tanzania_prepared_crop_month_reports(root, prepared, ownership):
