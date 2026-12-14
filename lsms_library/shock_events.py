@@ -122,7 +122,7 @@ def _warn_shock_date(report):
 
 
 def shock_component(values, *, country, wave, column, month_labels=None,
-                    unknown_labels=_DONT_KNOW, sentinels=None, earliest=None,
+                    unknown_labels=None, sentinels=None, earliest=None,
                     wave_folder=None, error=ValueError, emit=True):
     """Parse one Year or Month without rolling, imputing or losing its sibling.
 
@@ -135,6 +135,10 @@ def shock_component(values, *, country, wave, column, month_labels=None,
         raise ValueError(f'Unknown shock calendar component {column!r}')
     kind = column.lower()
     labels = _MONTHS if month_labels is None else month_labels
+    # Keep this vocabulary visible to the build fingerprint. Some instruments
+    # supply an empty set and use only their own month labels.
+    if unknown_labels is None:
+        unknown_labels = _DONT_KNOW
     if sentinels is None:
         sentinels = (9999,) if column == 'Year' else ()
     waves = [wave] * len(values) if isinstance(wave, str) else wave

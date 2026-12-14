@@ -70,3 +70,14 @@ the existing Tanzania livestock command-line opt-in for the three known
 shock files, with their own inventory and YAML ownership. Keep all checks
 and direct Make rules intact. See `test_gh1288_tanzania_livestock_prepared_make.py`,
 `test_gh1288_shocks_leaf_generation.py` and Tanzania's `_/Makefile`.
+
+### Review of the shared nonanswer vocabulary
+
+The closure walk in `_build_registry._closure_parts` follows globals
+used in the function body. Binding `_DONT_KNOW` as a default argument
+hid the month vocabulary from the wave and country hashes. A change
+that reclassified May as a nonanswer then left all six countries' keys
+unchanged. Resolve the default inside `shock_component`, as for
+`_MONTHS`. Keep the explicit empty tuple for the EHCVM adapters.
+The mutation test checks both the parsed value and the script import
+fingerprint.

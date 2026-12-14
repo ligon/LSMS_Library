@@ -6,9 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lsms_library import _build_registry as registry
 from lsms_library import _parallel_waves as parallel
 from lsms_library import datetime_parse as dates
 from lsms_library import local_tools
+from lsms_library import shock_events
 from lsms_library.shock_events import (
     ShockDateWarning, ShockMembershipError, any_recorded, recorded,
     _shock_date_consumer, serve_shock_dates, shock_component,
@@ -90,6 +92,26 @@ def test_no_invented_window_or_implicit_vocabulary():
         months = shock_component(['Mai', 'Ne sait pas', '13', 9999, 2.5, '12'], **args)
     assert months.tolist() == [5, pd.NA, pd.NA, pd.NA, pd.NA, 12]
     assert dates.datetime_reports()[-1]['sentinel'] == 2
+
+
+def test_nonanswer_vocabulary_is_a_build_input(tmp_path, monkeypatch):
+    # Names used only in a function signature escape the closure walk.
+    leaf = tmp_path / 'shocks.py'
+    leaf.write_text('from lsms_library.shock_events import shock_component\n')
+    args = dict(country='T', wave='2021-22', column='Month')
+    try:
+        registry.clear_caches()
+        before = registry.framework_imports_fingerprint((leaf,))
+        assert before and shock_component(['May'], **args)[0] == 5
+        with monkeypatch.context() as patch:
+            patch.setattr(shock_events, '_DONT_KNOW', shock_events._DONT_KNOW | {'may'})
+            registry.clear_caches()
+            after = registry.framework_imports_fingerprint((leaf,))
+            assert after and after != before
+            assert pd.isna(shock_component(['May'], **args)[0])
+            assert shock_component(['May'], unknown_labels=(), **args)[0] == 5
+    finally:
+        registry.clear_caches()
 
 
 def test_malformed_wave_or_date_is_loud():
