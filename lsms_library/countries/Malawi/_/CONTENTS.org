@@ -7127,7 +7127,7 @@ payers and H09/H40 transport are never borrowed. Missing own unit is Unknown;
 unlisted units keep the existing source-qualified decoder label and raw scalar.
 
 =Source_path/Source_sidecar_sha256/Source_half/Source_row= and named field columns
-identify provenance; all native H scalar columns are retained literally, including
+identify provenance. All native H scalar columns retain the recorded text, including
 blank source text and contradictory flags. Only the closed H35/H35__0 source
 binding supplies =Acquisition_source=; other source answers remain under original
 native names, without a new semantic binding. =Binding_status= discloses 2013
@@ -7135,6 +7135,16 @@ truncations, 2016 H07a/H38a label contradictions and 2019 H36a truncation. Earli
 unqualified quantity-label statements above are not erased or adjudicated here.
 These are current field bindings with documentary limitations, not a questionnaire
 routing claim or a new interpretation of the labels.
+
+*Cache caveat for native Module H answers.*  On the same 301,807 rows
+of =Country('Malawi').plot_inputs()=, the keys, missing cells and text
+of each answer agreed between fresh and cached reads.  Across =ag_h06a=,
+=ag_h06b=, =ag_h14a=, =ag_h14b=, =ag_h15=, =ag_h23=, =ag_h25=,
+=ag_h39a= and =ag_h39b=, 30,237 cells were floats on a fresh build and
+strings on a cached read, including 15,210 in =ag_h06a=.
+=local_tools.to_parquet= writes mixed object columns as strings.  A
+comparison with a numeric literal can therefore lose matches after
+caching.  Both the baseline and the #1967 build show this behavior.
 
 Old attached summaries remain alternate projections of some of these components:
 never add legacy purchase/gift fields to Acquisition quantities as transactions.
