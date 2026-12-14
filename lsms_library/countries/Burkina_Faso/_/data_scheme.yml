@@ -7,8 +7,8 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': e54890b246897cfe90085d6556beba63d401c9a76057f9ab1100f2380f554704
-      '2021-22': e27929d81a250c816c6d4675f726c71f48352d3d27236cda4722265a46c9d1ff
+      '2018-19': 9794f7855636c9f6babd4fd827db775f765d6db92dc26518a27874b29499575c
+      '2021-22': 94c0763d6cb08c6dc2aa0af774717b869e66077623c4b196c9c2322203ccf674
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
     make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
@@ -231,8 +231,9 @@ Data Scheme:
   crop_production:
     # Item-level crop harvest (GAP 1; EHCVM parity loop 2026-06-15, cloned
     # self-contained from Niger).  One row per REPORTED (field, parcel,
-    # crop) harvest line — REPORTED values only (harvest_kg / yield /
-    # main_crop are transformations, never columns).  2018-19: s16c
+    # crop) harvest line. Registered derivations below include the GH #1963
+    # plate estimates. harvest_kg, yield and main_crop are transformations.
+    # 2018-19: s16c
     # records harvest qty+unit (s16cq12a/b), sold qty+unit (s16cq16a/b),
     # sale value (s16cq17) and the intercrop flag (s16cq07) at this plot-crop
     # grain.  2021-22 (panel only, GH #1436): s16c holds the harvest (s16cq16a/b,
@@ -280,7 +281,7 @@ Data Scheme:
     Quantity: float
     # KgFactor (GH #824 (a)) is the kilograms per ONE harvest unit `u` as the survey
     # reports it: 2014 Y09C ("Equivalent de l'unite UML en kg deja recolte"); NA in the
-    # EHCVM waves (Quantity_kg is the 2021-22 total).  MOSTLY a factor, SOMETIMES the
+    # EHCVM waves (Quantity_kg is a total).  MOSTLY a factor, SOMETIMES the
     # line's total: 399 of the 31,414 positive answers beside a positive Y09A equal
     # Y09A x the unit's stated mass (Sac gros 263, Sac moyen 72, Kg 64), and nothing in
     # the line says which.  Served as recorded with the counts disclosed (ruling @ligon
@@ -294,9 +295,12 @@ Data Scheme:
     # the line, a TOTAL and not a factor: 2021-22 s16cq16c ("Estimation Quantite totale
     # UML en kg"), on the 108 lines that state more than 0 kg (a 0 beside a positive
     # s16cq16a is NA), keyed survey-kg-estimate.  Every one is an unfinished line, so it
-    # covers what Quantity covers there and carries harvest-to-date too.  NA on a derived
-    # harvest and in 2018-19, whose s16cq16c is the SOLD product's state.  harvest_kg
-    # reads it first (survey_kg).
+    # covers what Quantity covers there and carries harvest-to-date too.
+    # 2018-19 s16cq16c is the SOLD product's state. In both EHCVM waves where
+    # a harvest in Plat yorouba (code 3) has no recorded kg, including a finished
+    # one-unit disposition total, emc-plate-kg fills the total from the 2014 Y09C
+    # crop median (at least 30 reports, otherwise 3 kg, no state match, GH #1963).
+    # harvest_kg reads Quantity_kg first (survey_kg).
     Quantity_kg:
       type: float
       optional: true
@@ -305,9 +309,10 @@ Data Scheme:
     # as totals") is the sale's kilograms, a TOTAL read literally: 2021-22 s16dq05c, NA on
     # the module's code 9999 (NA in every s16d quantity, ruling 2026-12-01, Quantity_sold
     # included) and on a 0 on a sale.  It rides with
-    # the sale, on the single line or the Farm-level row, keyed sold-kg-estimate.  NA in
-    # 2018-19.  Not a factor per sold unit, and nothing reads it by default:
-    # median_price_valuation takes it only as an explicit kg_qty.
+    # the sale, on the single line or the Farm-level row, keyed sold-kg-estimate.
+    # For a sale in plates without recorded kg, including 2018-19, emc-plate-kg
+    # uses the same crop rate on Quantity_sold independently of the harvest.
+    # median_price_valuation takes the total only as an explicit kg_qty.
     Quantity_sold_kg:
       type: float
       optional: true

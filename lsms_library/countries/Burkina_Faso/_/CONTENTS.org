@@ -5130,3 +5130,58 @@ not: the 25 Burkina country hashes move once more, and no wave hash.  =SOURCE.or
 =tests/test_gh1276_burkina_cs_food_acquired.py=, =tests/test_ehcvm_7day.py=,
 =tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=,
 =tests/test_gh1742_burkina_leaf_pins.py=.
+
+* 2026-12-13 -- Crop unit 3 in kilograms (GH #1963)
+
+@ligon's decision (b) extends the 2026-12-02 unit spelling decision (#1723)
+and the 2026-12-01 recorded totals (#1722). In 2018-19 and the 2021-22 Panel,
+crop code 3 for the unit (=Plat yorouba=) now gives an estimated total when
+the corresponding role has a positive quantity and no recorded kg. The key
+is =Burkina_Faso::crop_production::emc-plate-kg=. The harvest uses =u=, the
+sale uses =Unit_sold=, and either or both totals can be estimated on one row.
+The harvest enters =survey_kg=. The sale total remains opt-in for valuation.
+There is no change to 2014, to food or input units, or to sacks and tine (#1976).
+
+*Calibration.* The 2014 EMC file gives 4,476 =Plat Yoruba= records with
+positive =Y09A= and =Y09C=. Taking the median =Y09C= within trimmed =Y04B=
+where at least 30 reports gives 2 kg for =Arachide= and =Gombo=, 1.5 for
+=Oseille= and 3 for =Niébé=, =Sorgho=, =Mil=, =Maïs=, =Riz Paddy=, =Sésame=
+and =Voandzou=. Otherwise use the pooled median, 3 kg. The frozen rates
+in =_/burkina_faso.py= leave each EHCVM crop script dependent only on its
+own survey. There is no match on harvest state. EMC sometimes records
+totals in =Y09C= (see R20 b above). In the 2021-22 check against 359
+positive sales excluding 9999, the crop rate lay within a factor of two
+of =s16dq05c / s16dq05a= on 91.6%, with median absolute log error 0.
+This check was not preregistered. Both rounds give stated weights.
+=s16dq05c= is a sale total and never supplies the rate.
+
+*Cold builds against =41b106c9f=, measured 2026-12-13.* All 56,580 rows
+and their native quantities remain. Added totals by role are
+
+| Wave | Role | Lines | Estimated kg | Lines using pooled rate | kg at pooled rate |
+|------+-------+-------+--------------+-------------------------+-------------------|
+| 2018-19 | harvest | 1,968 | 223,933.75 | 21 | 1,893 |
+| 2018-19 | sale | 783 | 121,225 | 14 | 43,542 |
+| 2021-22 | finished harvest | 1,231 | 156,994.75 | 36 | 2,631 |
+| 2021-22 | sale | 4 | 270 | 0 | 0 |
+
+The 2021-22 harvests come from existing single-unit disposition totals,
+including 215 on =Farm-level= rows (39,421.5 kg). All 23 directly recorded
+plate harvests already have kg. The four plate sales with missing kg have a
+positive sold quantity and either 0 or 9999 for =s16dq05c= (two each).
+An unknown disposition still prevents a sum. All 108 recorded harvest and
+1,533 recorded sale totals keep their own keys and values. The new key
+appears on 2,178 rows in 2018-19 and 1,232 in 2021-22. The 3,986 rows in
+=derivation_inputs= distinguish harvest and sale by =role= and show the raw
+answers, =plates= and =kg_per_plate=. See =tests/test_burkina_faso_2021_crop_kg.py=.
+
+*Price caveat.* In 2018-19, 17 sales in plates have a harvest reported in
+=Kg=. On 10 the estimated sale exceeds that harvest (47,650 kg sold against
+17,535 kg harvested). These 10 account for 39.3% of the 121,225 estimated
+kg sold, and include the three largest estimates. Eight use the pooled rate,
+giving 42,930 kg sold against 15,035 kg harvested. On five of those eight the
+native plate count exactly equals the kg harvested. The other six sales
+using the pooled rate are on harvests in plates (four, 543 estimated kg
+sold) and =Sac gros= (two, 69 kg). As under #824, a disagreement flags a
+denominator to check before pooling prices. It cannot tell us which answer
+to replace. Both units and amounts stay as reported.

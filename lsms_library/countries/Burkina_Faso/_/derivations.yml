@@ -543,10 +543,10 @@ Burkina_Faso::crop_production::hh-crop-sale-single-row:
     sale is served on that line: Quantity_sold = s16dq05a (NA on the module's code 9999, 3
     sales, ruling 2026-12-01 on GH #1722), Unit_sold = s16dq05b on the
     served unit labels, Value_sold = s16dq06, Condition_sold and condition_sold_native =
-    s16dq05d (GH #1528's fold), Quantity_sold_kg = s16dq05c (GH #1722, under
-    sold-kg-estimate), as recorded, and that row carries this key.  What is
-    derived is the ATTACHMENT, not the numbers.  Any other sale is served on one row of
-    that household and crop with plot_id = 'Farm-level' and no key, because its index
+    s16dq05d (GH #1528's fold), and any recorded Quantity_sold_kg = s16dq05c (GH #1722,
+    under sold-kg-estimate).  This key names the attachment. An estimate for missing
+    sale kg has its own key, emc-plate-kg (GH #1963). Any other sale is served on one row of
+    that household and crop with plot_id = 'Farm-level' and no attachment key, because its index
     value already discloses it.  No sale is split, summed, scaled or dropped.  This key
     shares a row with other keys through derivations.MULTI_SEP, in sorted order.
   function: lsms_library.ehcvm:derive_hh_crop_sale_attachment
@@ -804,11 +804,79 @@ Burkina_Faso::crop_production::crop-code-from-roster-text:
 
 # GH #1722, ruling @ligon 2026-12-01 ("serve both kilogram fields"): Mali's and Niger's two
 # estimate keys (GH #1436; GH #1560 "Sold-kg details" (c)) for this wave's s16c and s16d.
+Burkina_Faso::crop_production::emc-plate-kg:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity_kg, Quantity_sold_kg]
+  rule: >-
+    For crop unit code 3 (Plat yorouba), multiply the positive number of plates
+    by the crop's median 2014 EMC kilograms per plate if at least 30 reports,
+    otherwise by 3 kg. Fill only the missing total for each role independently.
+    Use Quantity and u for harvest, Quantity_sold and Unit_sold for sale. In
+    2021-22 Panel this includes finished one-unit harvests already reconstructed
+    by harvest-from-dispositions. Keep the existing line or Farm-level placement.
+    Recorded totals under survey-kg-estimate and sold-kg-estimate take priority
+    after the GH #1722 missing-value rules. The harvest total enters survey_kg.
+    Inputs distinguish harvest and sale by role and give plates and kg_per_plate
+    alongside the raw wave answers. Both roles can share one served row.
+  function: lsms_library.countries.Burkina_Faso._.burkina_faso:derive_emc_plate_kg
+  inputs: lsms_library.countries.Burkina_Faso._.burkina_faso:inputs_emc_plate_kg
+  raw_variables: [s16cq04, s16cq12a, s16cq12b, s16cq16a, s16cq16b, s16cq16c,
+                  s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a,
+                  s16dq05b, s16dq05c, s16dq06, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        EMC Y09C asks for the mass of one local unit of harvest. The 2021-22
+        s16dq05c is the total kg sold and is never used as a per-unit factor.
+      basis: variable-label
+      evidence: >-
+        EMC Y09C "Equivalent de l'unite UML en kg deja recolte" and EHCVM-2
+        s16dq05c "Estimation Quantite totale UML en kg du produit vendu" (GH #1722).
+    - text: >-
+        The 2014 Y09C answers sometimes contain totals. R20 b (GH #1755)
+        flagged 87 high Plat yorouba factors that passed the reported-factor
+        screen and 3 high factors that failed it. The frozen medians use all 4,476
+        records with Y09B = Plat Yoruba and positive Y09A and Y09C, grouped by
+        trimmed Y04B. The ten crops with at least 30 reports have medians of
+        2 kg for Arachide and Gombo, 1.5 kg for Oseille and 3 kg for Niébé,
+        Sorgho, Mil, Maïs, Riz Paddy, Sésame and Voandzou.
+      basis: derived-from-data
+      evidence: >-
+        emc2014_agri_caracteristiques_cultures.dta, md5 d02097d373403f431ad563d548a0041d.
+        The pooled median is 3 kg and 74.1% of the reports give exactly 3 kg.
+    - text: >-
+        Apply one rate per crop to harvest, sale and disposition totals across
+        the EHCVM waves without matching harvest state (shelled or unshelled).
+        Below 30 reports use the pooled median of 3 kg.
+      basis: modelling-choice
+      evidence: >-
+        GH #1963 option (b), ruling @ligon 2026-12-13. In 2018-19, 147 of 188
+        groundnut plate harvests were unshelled. The 2021-22 sale median is
+        3 kg per plate compared with the EMC harvest median of 2 kg.
+    - text: >-
+        A sale recorded in plates can conflict with the harvest recorded in
+        kg. In 2018-19 the estimated sale exceeds the harvest on 10 of 17 such
+        lines, accounting for 47,650 of 121,225 estimated kg sold. Eight of
+        those ten use the pooled 3 kg rate. Preserve both native units and flag
+        the disagreement in price work (GH #824).
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2018.dta, s16cq12a/b against s16cq16a/b. On five of the
+        eight lines the number of plates sold exactly matches the kg harvested.
+  validated_against: >-
+    The 2026-12-13 check against 359 positive 2021-22 sales excluding the
+    s16d code 9999 was not preregistered. The crop rate was within a factor
+    of two of s16dq05c / s16dq05a on 91.6%, with median absolute log error 0.
+    The agreement compares two rounds of stated kilograms. Neither is a weighed
+    mass. tests/test_burkina_faso_2021_crop_kg.py checks the calibration, raw
+    totals, held-release coverage and role-specific inputs.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-13 -- Crop unit 3 in kilograms (GH #1963)"'
+  since: '2026-12-13'
+
 Burkina_Faso::crop_production::survey-kg-estimate:
   waves: ['2021-22']
   columns: [Quantity_kg]
   rule: >-
-    Identity on a 2021-22 row with a Quantity_kg: 16C.16c s16cq16c, "Estimation Quantite
+    Identity on a 2021-22 row with a recorded Quantity_kg: 16C.16c s16cq16c, "Estimation Quantite
     totale UML en kg", served as recorded as the TOTAL kilograms of the line and read first
     by the crop ladder (survey_kg).  The key says
     what the number is: the instrument calls it an estimate, so a row's kilograms are the
@@ -816,7 +884,8 @@ Burkina_Faso::crop_production::survey-kg-estimate:
     (8 lines) is no answer and is NA.  The held release puts every positive answer (108) on an
     unfinished line with a recorded quantity, so every keyed row also carries
     harvest-to-date: the kilograms are the part harvested so far.  A harvest-from-dispositions
-    row has none.  Shares a row with harvest-to-date, hh-crop-sale-single-row,
+    row has no recorded kg and may carry emc-plate-kg (GH #1963).
+    Shares a row with harvest-to-date, hh-crop-sale-single-row,
     sold-kg-estimate and crop-code-from-roster-text through derivations.MULTI_SEP, in sorted
     order.  In 2018-19 the name s16cq16c is the sold product's state, and is not read here.
   function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_survey_kg_estimate
@@ -851,10 +920,11 @@ Burkina_Faso::crop_production::sold-kg-estimate:
   waves: ['2021-22']
   columns: [Quantity_sold_kg]
   rule: >-
-    Identity on a 2021-22 row with a Quantity_sold_kg: 16D.05c s16dq05c, "Estimation Quantite
+    Identity on a 2021-22 row with a recorded Quantity_sold_kg: 16D.05c s16dq05c, "Estimation Quantite
     totale UML en kg du produit vendu", served as recorded as the TOTAL kilograms of the sale,
     never divided into a factor per sold unit, with the module's code 9999 (4 sales) and a 0
-    on a sale (11 sales) NA.  It rides with the sale, on the crop's single
+    on a sale (11 sales) NA.  Where the sold amount is in plates, emc-plate-kg
+    (GH #1963) can fill this gap under its own key. It rides with the sale, on the crop's single
     s16c line or its Farm-level row, and joins any key already there with sorted '+'.  Nothing
     reads it by default: median_price_valuation takes it only as an explicit kg_qty.
   function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_sold_kg_estimate
