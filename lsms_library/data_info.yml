@@ -717,7 +717,10 @@ Columns:
       note: >-
         As under `food_acquired.Derivation`, the registry key for a constructed
         value. Malawi reads a blank unit beside an area estimate as acres
-        (GH #1967), even where GPS supplies Area.
+        (GH #1967), even where GPS supplies Area. Nigeria treats direct
+        GPS readings below 10 m² as missing in both planting and harvest
+        visits (GH #1518). Its keys distinguish an estimate substituted
+        for that reading from a plot retained with Area missing.
     Tenure:
       type: str
       note: |
