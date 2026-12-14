@@ -134,6 +134,23 @@ class TestCheckQuantities:
         assert report['offenders'][0]['reference'] == 2.0
         assert quantity_reports('Elsewhere', 'plot_features') == []
 
+    @pytest.mark.parametrize('as_column', [False, True])
+    def test_area_reference_and_counts_stay_in_the_country(self, as_column):
+        # Both countries use the same wave label. Pooling their scales can
+        # either flag all the small country's plots or hide a genuine low.
+        a = _frame(_typical(30, .001), 'Area').droplevel(['j', 'u'])
+        b = _frame([.003] + _typical(30, 10), 'Area').droplevel(['j', 'u'])
+        for other in (b, pd.concat([b] * 10)):
+            pooled = pd.concat({'A': a, 'B': other}, names=['country'])
+            if as_column:
+                pooled = pooled.reset_index('country')
+            [report] = audit_near_zero(pooled, 'Area', country='all',
+                                       table='plot_features')
+            assert report['country'] == 'B' and report['rows'] == len(other)
+            assert report['n_implausible'] == len(other) // len(b)
+            assert all(o['value'] == .003 and o['reference'] == 10
+                       for o in report['offenders'])
+
     def test_small_plots_respect_the_existing_strict_lever(self, monkeypatch):
         monkeypatch.setenv('LSMS_QUANTITY_STRICT', 'yes')
         with pytest.raises(QuantityImplausibleError, match='below the 10th percentile'):

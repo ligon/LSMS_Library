@@ -1072,13 +1072,20 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
     keys = {axis: named[axis] for axis in ("t", "u", "j")
             if named[axis] is not None}
     rungs = None
-    if table == "people_last7days":
-        # Check one activity within one recall occasion. pid identifies
-        # the person in the diagnostic, never in the comparison cell.
-        for axis in ("country", "period", "season", "visit", "pid"):
-            named[axis] = _axis(df, axis)
-        keys = {axis: named[axis] for axis in ("country", "t", "period", "season", "visit")
-                if named[axis] is not None}
+    if table == "people_last7days" or (table == "plot_features" and column == "Area"):
+        # A direct audit of a stacked Feature must use the same country
+        # and wave boundaries as the individual Country calls.
+        axes = ("country", "t")
+        named["country"] = _axis(df, "country")
+        if table == "people_last7days":
+            # Compare each activity within an occasion. pid identifies the
+            # person in the report, never in the comparison cell.
+            axes += ("period", "season", "visit")
+            for axis in ("period", "season", "visit", "pid"):
+                named[axis] = _axis(df, axis)
+            # Only finite hours qualify for the reference or the high tail.
+            q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in axes if named[axis] is not None}
         rungs = [(",".join(keys) or "whole-frame", list(keys))]
     elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,

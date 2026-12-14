@@ -42,3 +42,18 @@ Before enabling the rule, a private cold sweep of all 23 countries at
 `41b106c9f` found 1,234 hits in 534,437 positive areas (579,455 total).
 The 27 country-wave reports are tractable. The largest count is 444 across
 two waves of Côte d'Ivoire. Inspect the source before interpreting a flag.
+
+### Direct calls on a cross-country frame
+
+Review at `764871c59` found that the original area ladder used the
+wave alone on a pooled frame. That can hide a small plot in one
+country or flag every plot in another. Normal Country and Feature
+calls already screen each country before stacking. For direct calls,
+use a single `country,t` comparison when both axes exist, like the
+country-aware cells in GH #1482. Reuse `_reports_for` to keep counts
+and offender lists separate. Check a country level and a country column.
+
+In the four-country Feature for Burkina Faso, Mali, Niger and Senegal,
+the common 2018–19 and 2021–22 waves have 59,982 plots. Pooling had
+flagged 183 and 108 low areas. The country checks flagged 166 and 109,
+with 94 plot decisions changing across the two waves.

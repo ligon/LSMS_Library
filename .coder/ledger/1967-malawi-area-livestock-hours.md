@@ -94,3 +94,9 @@ The hours diagnostic applies across countries. Niger's `_/CONTENTS.org`
 (GH #877) documents average weekly hours for 2011–12 and 2014–15.
 Use the survey's reference period in the warning and keep the
 comparison within each activity, country and wave.
+
+The generic upper comparison can name positive infinity as an outlier
+even though `_cell_references` excludes it from the reference. The new
+hours screen must exclude nonfinite answers from both steps, as
+documented in `audit_quantities`. Keep a finite high value beside
+the infinities to verify that the report still identifies it.

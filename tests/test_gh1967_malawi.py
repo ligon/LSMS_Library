@@ -156,6 +156,17 @@ def test_site_q_individual_hours_are_report_only_and_strict_audits_redact(monkey
     pd.testing.assert_frame_equal(frame, before, check_exact=True)
 
 
+def test_hours_screen_names_only_finite_outliers():
+    hours = pd.array([float('inf'), -float('inf'), None, 7000, *([5] * 30)],
+                     dtype='Float64')
+    frame = pd.DataFrame({'farm_hrs': hours})
+    [report] = q.audit_quantities(frame, 'farm_hrs', table='people_last7days',
+                                  country='Malawi')
+    assert report['rows'] == len(frame)
+    assert [o['value'] for o in report['offenders']] == [7000]
+    assert report['max_ratio'] == 1400
+
+
 @pytest.mark.parametrize('axis', ['country', 't', 'period', 'season', 'visit'])
 def test_site_q_does_not_pool_thin_hours_groups(axis):
     frame = pd.DataFrame({axis: ['thin'] * 29 + ['other'] * 31,
