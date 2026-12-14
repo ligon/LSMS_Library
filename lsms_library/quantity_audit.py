@@ -595,13 +595,16 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: :data:`QUANTITY_OUTLIER_K` times below its cell's
 #: :data:`QUANTITY_LOW_REFERENCE_QUANTILE`.  On 2026-11-04, 1,201 of 11,238,869
 #: positive ``food_acquired`` rows (0.011%) and 24 of 590,407 ``crop_production``
-#: (0.004%).  ``plot_features.Area`` is not here, because a small plot is a plot.
-#: Nor is ``food_prices.Price``: a low price is a high quantity, which the upper
+#: (0.004%).  Small areas also warrant inspection since a yield divides by
+#: area (GH #1518). At 41b106c9f the rule names 1,234 of 534,437 positive
+#: areas across 27 country-waves. The screen retains even the smallest plot.
+#: Skip ``food_prices.Price``. A low price is a high quantity, which the upper
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
     "food_acquired": ("Quantity",),
+    "plot_features": ("Area",),
 }
 
 #: Alternate spellings of the identifying axes, in preference order.  All of
@@ -2048,6 +2051,11 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
                    "subtraction, and a small amount may be real")
     comparison = ("same wave, unit and crop where at least "
                   f"{report['min_cell']} such rows exist; zeros never set the scale")
+    if report["table"] == "plot_features" and direction == "low":
+        comparison = (f"same wave, at least {report['min_cell']} positive areas "
+                      "in hectares, zeros excluded")
+        answers = ("a small plot may be real. Check the GPS measurement, "
+                   "reported area and unit before dividing by the area for yield")
     if report["table"] in {"livestock", "plot_inputs"}:
         comparison = (
             "country, wave, unit and any period/season/visit kept separate; "
