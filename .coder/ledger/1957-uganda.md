@@ -112,3 +112,14 @@ pre-existing missing 2005–06 Shock key outside this change.
   on the existing missing 2005–06 Shock key. At `da7448a7f` read-strict
   Make hit Site R in the staged output path. The shared layer handles
   that check separately. Neither failure was recast as a successful run.
+
+### 2013–14 unmatched visit, independent review of d92c3a475
+
+The 2013–14 producer computes elapsed months only after an inner
+HHID join. At line 58 an empty matched set reaches a pandas Period
+subtraction before the existing `unreached` step can rescue the shock.
+This includes a lone impossible month with an absent year or cover.
+Exercise both cases and a reported month without a year using the
+GH1917 grid. Preserve the existing `dropna` on matched offsets. The
+other endpoint checks in `uganda_shocks.strict_onset` require both dates
+on matched rows, which would reject partial 2013–14 records.
