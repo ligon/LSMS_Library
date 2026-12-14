@@ -1526,23 +1526,26 @@ Nigeria::crop_production::w1-release-kg:
         Nigeria::food_acquired::w1-card-weight (median 0.032 on whole
         containers).
     - text: >-
-        valuation cross-check, not an answer key: sa3q18 / (Q6 x rate) over
-        the crop's median sa3q18 / Q6 on its own kilogram lines (crops with 10
-        or more, by served crop label).  W1, 2,922 lines judged: median
+        The valuation cross-check divides sa3q18 / (Q6 x rate) by the
+        crop's median sa3q18 / Q6 on its own kilogram lines with Q3 Yes
+        (at least 10 per served crop label). W1, 2,922 lines judged: median
         0.875, 59% within 2x.  W2 as served (the precedent), 4,820 judged:
         median 0.78, 56% within 2x.  Kilogram-weighted the card gives 5.03M kg
         against 2.15M valuation-implied, a ratio of 0.43 (W2 0.40), and by
         unit the 50 kg sack 0.19, the 100 kg sack 0.53 and the small basket
-        1.06, the largest wheelbarrows and baskets 0.04: large containers may
-        be overstated.  Bulk harvests may also be valued lower per kilogram.
-        Disclosed, not corrected.
+        1.06, the largest wheelbarrows and baskets 0.04. In the other
+        direction, small basin 3.2 and large basin 2.05. Large containers
+        may be overstated. Bulk harvests may also be valued lower per kilogram.
+        The released factors stay unchanged.
       basis: derived-from-data
       evidence: >-
         W1 figures re-measured for this entry on the held release (2,922 /
         0.875 / 59.3% / 5,026,197 against 2,150,409 kg / 50 kg sack 0.187 /
-        100 kg sack 0.534 / small basket 1.061).  The W2 figures and the
-        wheelbarrow / basket 0.04 are the batch-4 lane's (ng-r32-count-1,
-        ng-r32-supp-1, ng-r32-w2kg-1), not re-measured here.
+        100 kg sack 0.534 / small basket 1.061). The W1 basin ratios are
+        valuation-implied kilograms divided by table kilograms within each
+        code (31 small, 3.2064 and 33 large, 2.0542, GH #1518). The W2 figures
+        and the wheelbarrow / basket 0.04 come from the batch-4 checks
+        (ng-r32-count-1, ng-r32-supp-1, ng-r32-w2kg-1).
     - text: >-
         three lines carry 15.5% of the kilograms (820,000 kg: 6,000 and 5,000
         50 kg sacks of rice, 2,700 100 kg sacks of guinea corn), each valued
@@ -1585,6 +1588,61 @@ Nigeria::crop_production::w1-release-kg:
   contents: >-
     Nigeria/_/CONTENTS.org, "W1 release-table harvest kilogram estimate" (GH #1518)
   since: '2026-12-12'
+
+# GH #1518. Both paths retain the plot. The key distinguishes a substitute
+# estimate from a withheld area and both from an originally blank GPS cell.
+Nigeria::plot_features::gps-floor-estimate: &plot_gps_floor
+  waves: ['2010-11', '2012-13', '2015-16', '2018-19', '2023-24']
+  columns: [Area]
+  rule: >-
+    A direct GPS reading below 10 m², including zero, is treated as missing.
+    This key marks the plots then served with the farmer's own estimate
+    in hectares (acres × 0.404686, hectares unchanged, square metres ÷ 10,000).
+    The estimate has no lower screen. The existing 1,000 ha upper bound
+    applies after selection.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_plot_area
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_plot_gps_estimate
+  raw_variables: [hhid, plotid, s11aq4d, s11aq4c, s11aq4a, s11aq4aa, s11aq4b,
+                  s11mq3, s11aq3_number, s11aq3_unit, sa1q9d, sa1q9c, sa1q9a,
+                  sa1q9b, sa1q9, sa1q11]
+  assumptions:
+    - text: >-
+        The 10 m² threshold is a deliberate Nigeria-specific tolerance
+        choice. Plots of 1 to under 10 m² are possible. Treating those
+        readings as missing departs from the impossible-only rule of
+        GH #1957 Q2(i). Exactly 10 m² is accepted.
+      basis: modelling-choice
+      evidence: >-
+        GH #1518 ruling, 2026-12-13, item 5 (b10). Two W1 readings of
+        0.2 and 0.1 m² account for about 870 million kg/ha in the sum of
+        yields. A reading can also repeat a farmer estimate in a different
+        unit. Neither observation establishes an instrument limit.
+    - text: >-
+        Of 29 screened post-planting readings, nine W1 plots have usable
+        estimates (eight reported in acres and one in hectares) and 20 have none.
+        Four more direct post-harvest readings, one each in W1–W4, have
+        no usable estimate. W4 keeps only fresh measurements under GH #1899
+        and never uses the previous visit's preload. W5 has no PH plot block.
+      basis: derived-from-data
+      evidence: >-
+        The five sect11a1 planting files and the four admitted secta1
+        harvest files. Inputs preserve native names and supply gps_m2,
+        estimate and unit_code for replay. W4 planting uses s11aq4aa
+        as its estimate and W4 harvest has only sa1q11 where sa1q9 = 1
+        and the source area is positive.
+  contents: >-
+    Nigeria/_/CONTENTS.org, "GPS readings below 10 square metres" (GH #1518)
+  since: '2026-12-13'
+
+Nigeria::plot_features::gps-floor-withheld:
+  <<: *plot_gps_floor
+  rule: >-
+    A direct GPS reading below 10 m², including zero, is treated as missing.
+    This key marks plots whose Area then stays missing because the farmer's
+    estimate is absent, lacks a conversion to hectares or exceeds 1,000 ha.
+    Keep the plot and its native unit. The W4 post-harvest area question
+    has no estimate fallback.
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_plot_gps_withheld
 
 # GH #1917, coordinator call 2026-12-11 on ruling item 3 (option (b)).  A
 # WITHHOLDING, keyed on the rows it leaves NA so that a withheld answer can be

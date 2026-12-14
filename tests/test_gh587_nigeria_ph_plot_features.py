@@ -180,12 +180,18 @@ def test_free_private_use_is_not_communal_and_family_is_not_narrowed(folder):
 
 @pytest.mark.parametrize('folder', FOLDERS)
 def test_only_existing_matching_metric_policy_and_own_other_card(folder):
+    spec = ph.ph_plot_source(folder)
     got = ph.ph_plot_features_for_wave(folder, invented(folder))
     assert got.Area.iloc[0] == 1.0  # GPS wins over the estimate.
     assert got.Area.iloc[1] == 2 * nigeria.HECTARES_PER_ACRE
     assert got.Area.iloc[2] == 3.0
     assert pd.isna(got.Area.iloc[3])  # No factor for native unit8.
-    assert got.Area.iloc[4] == 0.0  # Retain reported zero; no cleaning.
+    # GH #1518 screens the GPS zero. Its raw answer and plot stay observable.
+    assert got.index[4] == (spec['t'], '103', '1')
+    assert got[f'NativePH_{spec["role"]}_{spec["gps"]}'].iloc[4] == 0.0
+    assert pd.isna(got.Area.iloc[4])
+    assert got.Derivation.iloc[4] == nigeria.GPS_WITHHELD_KEY
+    assert got.Derivation.notna().sum() == 1
     assert pd.isna(got.Area.iloc[5])  # Existing >1000ha policy, raw retained.
     assert pd.isna(got.Area.iloc[6])
     if folder == FOLDERS[0]:
