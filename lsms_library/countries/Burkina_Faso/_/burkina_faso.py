@@ -198,6 +198,101 @@ def _map_codes(series, code_map):
     return out.astype('string').where(out.notna(), pd.NA)
 
 
+# GH #1963, ruling 2026-12-13.  Frozen medians of 2014 EMC Y09C, on positive
+# Y09A and Y09C with Y09B = Plat Yoruba and at least 30 reports per Y04B.
+# The two EHCVM crop leaves read only their own survey.  The calibration test
+# recomputes this whole table from the EMC file, including the 3 kg cells.
+EMC_PLATE_KG = {
+    'Niébé': 3.0, 'Sorgho': 3.0, 'Mil': 3.0, 'Maïs': 3.0, 'Riz Paddy': 3.0,
+    'Sésame': 3.0, 'Voandzou': 3.0, 'Arachide': 2.0, 'Gombo': 2.0, 'Oseille': 1.5,
+}
+PLATE_UNIT = 'Plat yorouba'
+KEY_EMC_PLATE_KG = 'Burkina_Faso::crop_production::emc-plate-kg'
+
+
+def check_plate_codes(codes, units):
+    """Bind the #1723 crop spelling to unit code 3 in both directions, before placement."""
+    plate = pd.to_numeric(codes, errors='coerce').eq(3).fillna(False)
+    if not np.array_equal(plate, units.eq(PLATE_UNIT).fillna(False)):
+        raise ValueError(f'Burkina Faso crop unit code 3 and {PLATE_UNIT!r} disagree')
+
+
+def _plate_rates(crop):
+    return crop.map(EMC_PLATE_KG).fillna(3.0)
+
+
+def derive_emc_plate_kg(plates, crop):
+    """Estimate a harvest or sale total in kg from a positive count of plates."""
+    quantity = pd.to_numeric(plates, errors='coerce').astype('float64')
+    with np.errstate(over='ignore'):
+        kg = quantity * _plate_rates(crop)
+    return kg.where(kg.gt(0) & np.isfinite(kg))
+
+
+def add_emc_plate_kg(frame):
+    """Fill each role independently after unit folding, placement and recorded kg."""
+    from lsms_library.derivations import union_keys
+    out = frame.copy()
+    if not out.index.get_level_values('t').isin(['2018-19', '2021-22']).all():
+        raise ValueError(f'{KEY_EMC_PLATE_KG} covers the two EHCVM waves only')
+    crop = out.index.get_level_values('crop').to_series(index=out.index)
+    added = pd.Series(False, index=out.index)
+    for field, units in [('Quantity', out.index.get_level_values('u')),
+                         ('Quantity_sold', out['Unit_sold'])]:
+        target = field + '_kg'
+        if target not in out:
+            out[target] = pd.Series(pd.NA, index=out.index, dtype='Float64')
+        plate = pd.Series(units, index=out.index).eq(PLATE_UNIT).fillna(False)
+        need = plate & out[target].isna()
+        estimates = derive_emc_plate_kg(out.loc[need, field], crop[need]).dropna()
+        out.loc[estimates.index, target] = estimates
+        added.loc[estimates.index] = True
+    if 'Derivation' not in out:
+        out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    out.loc[added, 'Derivation'] = pd.array(
+        [union_keys((key, KEY_EMC_PLATE_KG)) for key in out.loc[added, 'Derivation']],
+        dtype='string')
+    return out
+
+
+def _plate_inputs_2018():
+    """The two quantities have distinct unit codes on the same plot-crop record."""
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Burkina_Faso'
+    path = root / '2018-19' / 'Data' / 's16c_me_bfa2018.dta'
+    raw = tools.get_dataframe(path, convert_categoricals=False)
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label', dirs=[str(root / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    raw = raw.loc[:, ['grappe', 'menage', 's16cq02', 's16cq03', 's16cq04',
+                      's16cq12a', 's16cq12b', 's16cq16a', 's16cq16b']].copy()
+    raw['i'] = [ehcvm_i(g, m) for g, m in zip(raw['grappe'], raw['menage'])]
+    raw['plot_id'] = (raw['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + raw['s16cq03'].map(tools.format_id).astype(str))
+    raw['crop'] = labels['s16cq04'].astype('string').replace(crop_map)
+    return pd.concat([
+        raw.assign(role=role, plates=raw[qty]).loc[raw['crop'].notna() & raw[unit].eq(3)]
+        for role, qty, unit in [('harvest', 's16cq12a', 's16cq12b'),
+                                ('sale', 's16cq16a', 's16cq16b')]])
+
+
+def inputs_emc_plate_kg(wave):
+    """Original answers, plate count and applied rate for each estimated role."""
+    from lsms_library.derivations import resolve_callable
+    if wave == '2018-19':
+        raw = _plate_inputs_2018()
+    elif wave == '2021-22':
+        raw = resolve_callable(
+            'lsms_library.countries.Burkina_Faso.2021-22._.mapping:plate_inputs')(PLATE_UNIT)
+    else:
+        raise ValueError(f'{KEY_EMC_PLATE_KG} does not cover {wave!r}')
+    raw = raw.loc[derive_emc_plate_kg(raw['plates'], raw['crop']).notna()].copy()
+    raw['kg_per_plate'] = _plate_rates(raw['crop'])
+    raw['t'] = wave
+    return raw.set_index(['t', 'i', 'plot_id', 'crop', 'role'])
+
+
 def plot_features_for_wave(t, source, colmap, id_fn=None):
     """Build canonical ``plot_features`` for one Burkina Faso EHCVM wave.
 
