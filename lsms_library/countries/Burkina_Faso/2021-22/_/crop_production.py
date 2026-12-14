@@ -53,13 +53,17 @@ Quantity_kg is s16cq16c, "Estimation Quantite totale UML en kg", the line's TOTA
 and NA), keyed Burkina_Faso::crop_production::survey-kg-estimate.  All 108 are unfinished
 lines with a recorded Quantity, so each also carries harvest-to-date: the kilograms cover
 what Quantity covers, the part harvested so far, and harvest_kg reads them first
-(survey_kg).  A derived harvest has none.  Quantity_sold_kg is s16dq05c, the sale's
+(survey_kg).  A derived harvest has no recorded kg.  Quantity_sold_kg is s16dq05c, the sale's
 kilograms, a literal TOTAL and never a factor (KgFactor_sold is not served), riding with
 the sale on its single line or its Farm-level row, keyed ::sold-kg-estimate: 1,533 of the
 1,548 sales, the 4 answers of the module's code and the 11 zeros on a sale (a sale of
 nothing is no answer) being NA.  Nothing reads it by default: median_price_valuation takes
 it only as an explicit kg_qty.  In 2018-19 the name s16cq16c is the SOLD product's state,
 so none of this reaches that wave's builder.
+
+GH #1963 fills missing kilogram totals for unit code 3 after the recorded totals
+above have been placed and checked. The 2014 EMC crop median applies separately
+to a harvest (including a total from dispositions) and a sale.
 
 THE s16d CODE (ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d"; Niger's
 treatment).  Every s16d quantity is read NA on 9999 (mapping.S16D_CODES): Quantity_sold on
@@ -78,7 +82,7 @@ from lsms_library.ehcvm import (crop_condition_codes, crop_condition_labels,
                                 derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
                                 hh_crop_records, is_crop_sale, stamp_harvest_to_date)
 from lsms_library.local_tools import get_categorical_mapping, get_dataframe, to_parquet
-from burkina_faso import i as country_i
+from burkina_faso import add_emc_plate_kg, check_plate_codes, i as country_i
 from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_CROP_FROM_TEXT,
                      KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE,
                      KEY_SOLD_KG, KEY_SURVEY_KG, _crop_household_ids, _crop_plot_ids,
@@ -132,6 +136,9 @@ rec_codes = get_dataframe('../Data/Panel/s16d_me_bfa2021.dta', convert_categoric
 RAW_VALUE_SOLD = pd.to_numeric(rec_codes['s16dq06'], errors='coerce').sum()
 
 crop_table, unit_table = _crop_tables(src, codes, rec, rec_codes)
+# One code table serves the harvest, the sale and all four dispositions.
+unit_codes = pd.Series(list(unit_table))
+check_plate_codes(unit_codes, _served_units(unit_codes, unit_table))
 # The zero-based row of the held release, taken before any filter (GH #1360).
 observations = _crop_row_observations(len(codes), SOURCE, script_path=__file__)
 observations.index = codes.index
@@ -261,6 +268,7 @@ df = df.set_index(INDEX)[
     ['Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold', 'Unit_sold',
      'harvest_month', 'intercropped',
      'condition_native', 'Condition_sold', 'condition_sold_native', 'Derivation']]
+df = add_emc_plate_kg(df)
 
 # THE GUARD.  The declared index is unique, so the framework collapses nothing.  On the
 # key WITHOUT production_obs, two pairs of s16c lines repeat (measured: 2 groups, 4 rows);
