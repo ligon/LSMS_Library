@@ -107,4 +107,28 @@ of §4. Both now have regression tests on the public paths.
 
 The two callers of `_read_size` and both calls to `_validate_waves` were
 rechecked. The seven focused modules passed 243 cases with three optional
-data checks skipped. The strict API audit and documentation build passed.
+data checks skipped before the compact spelling cases below were added.
+The strict API audit and documentation build passed.
+
+**Final checks.** Repeating the qualifier review with no space between
+the word and the number exposed a boundary problem. The IU parser now
+checks the words after removing the size. The default dimension selection
+and the explicit kg case both exclude these observations. With an explicit
+dimension an unanchored package can retain a native price. The seven
+modules passed 264 tests with three data checks skipped after these cases
+were added. The roster metadata check requires that neither the roster
+nor its derived household characteristics carry food conversion coverage.
+
+**Scale check.** Sharing package effects over both places and rounds with
+local prices produced one grouped design of 1,637 rows by 1,318 columns.
+It exceeded the initial two-million-entry bound. An independent synthetic
+check removed the 1,310 local price effects by subtracting the within-cell
+means and solving for the eight package effects at the report level.
+The largest absolute differences from the grouped solver were below
+3e-13 on the log coefficients and 7e-16 on the covariance entries.
+The original SVD now allows four million design entries per component.
+A 2,000-square synthetic case added about 246 MiB at peak with one BLAS
+thread. A 2,001-square case was refused before allocating the matrix.
+The size bound is on the regression, separate from the costs of storing
+the catalogue and its support lists. No new dependencies or estimation
+rules were introduced.
