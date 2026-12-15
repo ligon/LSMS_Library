@@ -138,6 +138,10 @@ computed from the same bill and quantity.
   currencies are fitted separately. Check the support before widening a
   scope. Automatic selection of pooling and international mappings are
   outside this estimator.
+- For large models the solver groups identical regressors before fitting.
+  A connected component is limited to two million entries in its grouped
+  design matrix. Narrow the scope or work with fewer periods and markets if
+  a component exceeds the limit.
 - `unit`, `currency`, `period`, `stage` and `form` also accept a Series
   with the exact input index and order. Use aligned boolean Series for
   `eligible` and `holdout`. A held-out row excludes its whole household
@@ -187,6 +191,8 @@ baskets, holds out a suspect tonne, and uses `Metrology.from_tables`
 to supply independent quotes and weighings. The methods agree on a
 price of 500 per basket. The weighing gives 4 kg. Dividing by the
 estimated price of 100 per kg gives a 5 kg economic equivalent.
+The [supplier reference](../api/metrology.md) lists the catalogue,
+manifest and report fields for a new method.
 
 `cd.feature("prices")()`, `cd.feature("conversions")()` and
 `cd.feature("measurements")(table="food_acquired", role="acquisition")`

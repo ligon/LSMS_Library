@@ -80,6 +80,7 @@ nav:
       - Country: api/country.md
       - Wave: api/wave.md
       - Feature: api/feature.md
+      - Metrology: api/metrology.md
       - Transformations: api/transformations.md
       - Coverage: api/coverage.md
       - Visualizations: api/visualizations.md
