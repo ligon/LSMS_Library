@@ -1,0 +1,214 @@
+"""Read-time mass and volume annotations on one country's native food reports."""
+
+from __future__ import annotations
+
+import re
+
+import numpy as np
+import pandas as pd
+
+from . import transformations as T
+
+
+IU_COLUMNS = ("Quantity_iu", "iu", "Quantity_iu_se", "iu_source", "iu_rung")
+
+# The existing parser can read an endpoint of a range or the inner size of
+# a multipack. Neither supplies a single exact size for a reported package.
+_UNCERTAIN_SIZE = re.compile(
+    r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>±~×*]"
+    r"|\b(?:up to|above|below|about|over|under|at least|at most|less than|more than)\b"
+)
+
+
+def _read_size(label):
+    """Return dimension, multiplier and whether an ambiguous size was seen."""
+    if not isinstance(label, str):
+        return None, np.nan, False
+    # A cubic centimetre is a millilitre. Leaving that spelling to the
+    # mass ladder would let the price ratio redefine it in kilograms.
+    text = re.sub(r"(?<![a-z])(?:cubic centimet(?:er|re)s?|cm[³3])\b", "ml",
+                  label.strip().lower())
+    text = text.replace("milliliter", "millilitre").replace("centiliter", "centilitre")
+    if text in T.KNOWN_METRIC:
+        unit = "L" if text in T._FLUID_UNITS else "kg"
+        return unit, float(T.KNOWN_METRIC[text]), False
+
+    sizes = []
+    for pattern, scale, volume in T._EXPLICIT_METRIC_PATTERNS:
+        if pattern.fullmatch("1 " + text):  # Bare abbreviations such as "ltr".
+            return ("L" if volume else "kg"), float(scale), False
+        sizes.extend((m, volume) for m in pattern.finditer(text))
+    # "1 kg/L" also has two units even though only one has a number.
+    remainder = text
+    if len(sizes) == 1:
+        match, _ = sizes[0]
+        remainder = text[:match.start()] + " " + text[match.end():]
+    extra = set(re.findall(r"[a-z]+", remainder)).intersection(T.KNOWN_METRIC)
+    if not sizes and not extra:
+        return None, np.nan, False
+    fluid = any(volume for _, volume in sizes) or extra.intersection(T._FLUID_UNITS)
+    unit = "L" if fluid else "kg"
+    factor = T._parse_explicit_metric(text)
+    # A questionnaire code before the name of a unit is not a size (#1454).
+    if (len(sizes) != 1 or extra or _UNCERTAIN_SIZE.search(text)
+            or re.fullmatch(r"\d+\.\s+\D+", text)
+            or factor is None or not np.isfinite(factor) or factor <= 0):
+        return unit, np.nan, True
+    return unit, float(factor), False
+
+
+def explicit_unit(label: object) -> tuple[str, float] | None:
+    """Return the dimension and scale of a single stated size, if defined.
+
+    Use the ladder's unit and number vocabulary (metrology-iu ledger §2).
+    The parser's volume scales count litres here. No density enters.
+    """
+    unit, scale, ambiguous = _read_size(label)
+    return None if unit is None or ambiguous else (unit, scale)
+
+
+def _unit_info(units, unit_kg):
+    """Resolve each distinct spelling once, then expand in report order."""
+    codes, labels = pd.factorize(units, use_na_sentinel=False)
+    vocabulary = pd.DataFrame({"u": labels.astype("string").str.strip()})
+    declared = T._declared_kg_factors(vocabulary, unit_kg)[0] if unit_kg else None
+    currency = T._is_currency_denominated(vocabulary["u"])
+    missing = T._unit_sentinel_mask(vocabulary)
+    volume = np.zeros(len(labels), dtype=bool)
+    scale = np.full(len(labels), np.nan)
+    ambiguous = np.zeros(len(labels), dtype=bool)
+    seeds = {}
+    for i, label in enumerate(labels):
+        if currency[i] or missing[i]:
+            continue
+        unit, scale[i], ambiguous[i] = _read_size(label)
+        volume[i] = unit == "L"
+        if volume[i] or ambiguous[i]:
+            continue
+        # Declarations outrank generic mass spellings (#919). Never promote
+        # a declaration to a definition with a known zero standard error.
+        key = str(label).lower()
+        if declared is not None and np.isfinite(declared[i]):
+            seeds[key] = declared[i]
+            scale[i] = np.nan
+        elif np.isfinite(scale[i]):
+            seeds[key] = scale[i]
+    return seeds, scale[codes], volume[codes], currency[codes], ambiguous[codes]
+
+
+class _Reports:
+    """Native responses and positional masks shared by both read paths."""
+
+    def __init__(self, df, unit_kg=None):
+        collisions = set(IU_COLUMNS).intersection(df.columns)
+        if collisions:
+            raise ValueError(f"Food IU columns already present: {sorted(collisions)}")
+        self.native = df
+        self.work, _ = T._with_u_in_index(df)
+        self.seeds, scale, self.volume, currency, self.blocked = _unit_info(
+            self.work.index.get_level_values("u"), unit_kg
+        )
+        q = self.quantity = T._as_float(df["Quantity"])
+        self.valid = np.isfinite(q) & (q >= 0) & ~currency
+        with np.errstate(over="ignore", invalid="ignore"):
+            self.coded = q * scale
+        self.total = np.full(len(df), np.nan)
+        self.conflict = np.zeros(len(df), dtype=bool)
+        if "Quantity_kg" in df:
+            total = T._as_float(df["Quantity_kg"])
+            # A finite per-line total already incorporates the count. A
+            # positive count and a zero mass (or vice versa) cannot agree.
+            usable = (self.valid & ~self.volume & np.isfinite(total)
+                      & (total >= 0) & ((q == 0) == (total == 0)))
+            self.total[usable] = total[usable]
+            # Do not quietly price an invalid survey mass as if it were absent.
+            self.blocked |= df["Quantity_kg"].notna().to_numpy() & ~usable
+            self.conflict = (np.isfinite(self.coded) & ~self.volume & np.isfinite(total)
+                             & ~np.isclose(self.coded, total, rtol=1e-9, atol=0))
+
+    def evidence(self, allow_inferred):
+        """Expose only ladder inputs. Keep bills on the native frame intact."""
+        columns = [c for c in ("s", "j", "Derivation") if c in self.work]
+        evidence = self.work[columns].copy()
+        evidence["Quantity"] = self.quantity
+        if "Quantity_kg" in self.work:
+            evidence["Quantity_kg"] = self.total
+        if allow_inferred and "Expenditure" in self.work:
+            # volume_as_mass=False alone still allows price inference for a
+            # litre and a litre's survey kg could anchor another unit's price.
+            bill = T._as_float(self.work["Expenditure"])
+            priced = self.valid & (self.quantity > 0) & np.isfinite(bill) & (bill > 0)
+            donor = priced & ~self.volume & ~self.blocked & ~self.conflict
+            # The legacy price baseline uses its own fixed mass scales.
+            # A country override makes that baseline inapplicable here.
+            overridden = [u for u, kg in T._BASELINE_UNIT_CONVERSION.items()
+                          if u in self.seeds and self.seeds[u] != kg]
+            if overridden:
+                units = self.work.index.get_level_values("u").astype(str).str.lower()
+                donor &= ~units.isin(overridden)
+            evidence["Expenditure"] = np.where(donor, bill, np.nan)
+        return evidence
+
+    def serve(self, rows=slice(None), factors=None):
+        """Apply an optional row-aligned ladder to gaps in the reports."""
+        result = self.native.iloc[rows].copy(deep=False)
+        amount = self.total[rows].copy()
+        source = np.full(len(result), "survey_kg", dtype=object)
+        rung = source.copy()
+        coded = self.coded[rows]
+        exact = np.isfinite(coded)
+        if factors is not None:
+            fill = self.valid[rows] & ~exact & ~np.isfinite(amount) & ~self.blocked[rows]
+            rung[fill] = factors["KgFactorSource"].to_numpy()[fill]
+            source[fill] = "price_equivalent"
+            source[rung == "metric"] = "declared"
+            with np.errstate(over="ignore", invalid="ignore"):
+                amount[fill] = self.quantity[rows][fill] * factors["kg_per_unit"].to_numpy()[fill]
+
+        amount[exact] = coded[exact]
+        source[exact] = "exact"
+        rung[exact] = "metric"
+        rung[self.conflict[rows]] = "metric_vs_survey_kg"
+        resolved = self.valid[rows] & np.isfinite(amount)
+        source[~resolved] = "unsupported"
+        rung[~resolved] = "none"
+
+        result["Quantity_iu"] = np.where(resolved, amount, np.nan)
+        result["iu"] = pd.array(np.where(self.volume[rows], "L", "kg"), dtype="string")
+        result.loc[~resolved, "iu"] = pd.NA
+        result["Quantity_iu_se"] = np.where(resolved & exact, 0.0, np.nan)
+        result["iu_source"] = pd.array(source, dtype="string")
+        result["iu_rung"] = pd.array(rung, dtype="string")
+        return result
+
+
+def annotate_reported(df):
+    """Convert as coded and retain survey totals, without consulting a ladder."""
+    return _Reports(df).serve()
+
+
+def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True):
+    """Add IU values to the original reports without changing their grain.
+
+    A stated mass or volume is converted as coded. A conflicting reported
+    mass remains visible in Quantity_kg. A survey total for a local measure
+    is already the whole line's kg, including when the native unit is unknown.
+    Otherwise use country declarations and, if enabled, the existing per-row
+    price ladder. A no_kg cell vetoes the latter only (#1042).
+
+    Quantity_iu_se is in levels, zero for a definition conditional on the code
+    and missing when the evidence gives no standard error. iu_rung identifies
+    the ladder layer, including its separate non-purchase fallbacks. A missing
+    or negative count and a currency-only report never produce an IU value.
+    """
+    reports = _Reports(df, unit_kg)
+    # Pool over every wave, then apply exactly the same slice to both sides
+    # (#1487). A join on a repeated native index would multiply reports.
+    if serve_waves is not None:
+        serve_waves = tuple(serve_waves)
+    factors = T.food_kg_factors(
+        reports.evidence(allow_inferred), volume_as_mass=False, unit_kg=reports.seeds,
+        no_kg=no_kg, serve_waves=serve_waves,
+    )[["kg_per_unit", "KgFactorSource"]]
+    rows = T._served_rows(df, serve_waves)
+    return reports.serve(slice(None) if rows is None else rows, factors)
