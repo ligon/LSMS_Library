@@ -29,7 +29,10 @@ _SCOPE = {
     "country": (),
 }
 _EMPTY = ((), ())
-_MAX_DESIGN_ELEMENTS = 2_000_000
+# Bound the actual grouped design. A 2,000-square component added about
+# 246 MiB at peak with one BLAS thread, including SVD and covariance.
+# See the scale checks in the metrology-iu ledger.
+_MAX_DESIGN_ELEMENTS = 4_000_000
 
 
 def _factor_node(row, u, scopes):
@@ -255,7 +258,7 @@ def estimate(records, *, scopes=None):
 
     Classical log standard errors assume independent homoskedastic errors
     within a connected component. They are missing without residual degrees
-    of freedom. The dense solver limits each component to 2,000,000 design
+    of freedom. The dense solver limits each component to 4,000,000 design
     entries after grouping identical rows.
     """
     fields(records, UNIT_KEY + ["Quantity", "Expenditure", "eligible"])

@@ -146,9 +146,12 @@ computed from the same bill and quantity.
   scope. Automatic selection of pooling and international mappings are
   outside this estimator.
 - For large models the solver groups identical regressors before fitting.
-  A connected component is limited to two million entries in its grouped
-  design matrix. Narrow the scope or work with fewer periods and markets if
-  a component exceeds the limit.
+  A connected component is limited to four million entries in its grouped
+  design matrix. The catalogue also lists the supporting places and periods
+  for each estimate. For broad sharing, fitting one good at a time can
+  save memory without changing any estimates. If a single component is too
+  large, narrow the scope or use fewer periods and markets. That changes
+  the evidence used in the fit.
 - `unit`, `currency`, `period`, `stage` and `form` also accept a Series
   with the exact input index and order. Use aligned boolean Series for
   `eligible` and `holdout`. A held-out row excludes its whole household
