@@ -1,0 +1,148 @@
+"""Map an explicitly selected set of native food reports to equation (8)."""
+from __future__ import annotations
+
+from hashlib import sha256
+
+import numpy as np
+import pandas as pd
+
+from .._food_iu import IU_COLUMNS, explicit_unit
+from ..currency import currency_for
+from ..transformations import _is_currency_denominated, _unit_sentinel_mask
+from ._capeau_dercon import estimate
+from ._contract import UNIT_KEY, label
+from ._frames import EXACT, _canonical, _table
+
+
+def _aligned(value, index, name, *, boolean=False):
+    """A caller-supplied series refers to the original reports, in their exact order."""
+    if isinstance(value, pd.Series):
+        if not value.index.identical(index):
+            raise ValueError(f"{name} must have the exact food index and order")
+        if boolean and (not pd.api.types.is_bool_dtype(value) or value.isna().any()):
+            raise ValueError(f"{name} must contain nonmissing booleans")
+        return value.array
+    if boolean or not label(value):
+        raise TypeError(f"Supply {name} as an aligned Series" + ("" if boolean else " or label"))
+    return value
+
+
+def _report_index(food, country, currency):
+    if (not isinstance(food, pd.DataFrame) or food.empty
+            or not isinstance(food.index, pd.MultiIndex)
+            or not {"t", "i", "j", "u", "s"}.issubset(food.index.names)
+            or not {"Quantity", "Expenditure"}.issubset(food)
+            or not food.columns.is_unique or set(IU_COLUMNS).intersection(food)):
+        raise ValueError("Supply native food_acquired with Quantity, Expenditure and t, i, j, u, s")
+    if not food.index.is_unique:
+        raise ValueError("Provide unique native keys, including visits or observation IDs")
+    rows = food.copy()
+    if "country" not in rows.index.names:
+        country = country if country is not None else food.attrs.get("country")
+        if not label(country):
+            raise ValueError("Specify country for a single-country food table")
+        rows = pd.concat({country: rows}, names=["country"])
+    elif country is not None:
+        raise ValueError("The country is already specified in the index")
+    names = ["country", "t"] + [n for n in rows.index.names if n not in ("country", "t")]
+    rows = rows.reorder_levels(names)
+    if "currency" in names or "currency" in rows:
+        if currency is not None:
+            raise ValueError("The currency is already specified in the reports")
+        if "currency" in names:
+            rows = rows.reset_index(level="currency")
+        currency = rows.pop("currency").array
+    elif currency is None:
+        cells = rows.index.to_frame(index=False)[["country", "t"]]
+        codes, pairs = pd.factorize(pd.MultiIndex.from_frame(cells))
+        currency = pd.array([currency_for(c, t) for c, t in pairs], dtype="string").take(codes)
+    else:
+        currency = _aligned(currency, food.index, "currency")
+    if not rows.index.is_unique or any((c < 0).any() for c in rows.index.codes):
+        raise ValueError("Supply complete, unique report keys independent of the currency label")
+    return rows, currency
+
+
+def _native_units(rows):
+    """Normalize only definitions with the same unit magnitude in v1.
+
+    A '50 kg sack' cannot stand in for one kg. The IU reader can convert
+    its count directly, without treating it as a price observation per kg.
+    """
+    units = rows.index.get_level_values("u")
+    codes = {value: key for key, value in EXACT.items()}
+    mapping = {}
+    for u in units.unique():
+        size = explicit_unit(u)
+        mapping[u] = u if size is None else codes.get(size)
+    normalized = pd.Series(units.map(mapping), index=rows.index, dtype="string")
+    return normalized.mask(_unit_sentinel_mask(rows) | _is_currency_denominated(units))
+
+
+def fit_food(food, *, unit, country, currency, market, period, form, stage,
+             scopes, eligible, holdout, groups):
+    """Prepare the records, feed the solver, and save the actual admission decisions."""
+    from . import Metrology
+
+    rows, currency = _report_index(food, country, currency)
+    keys = rows.index.to_frame()
+    if market is None:
+        market = "m" if "m" in keys else "v"
+    if not isinstance(market, str) or market not in keys:
+        raise ValueError("market must name a report index level (e.g. 'v', 'm' or 'country')")
+    requested = keys[["country", "t"]].copy()
+    requested["period"] = keys.t if period is None else _aligned(period, food.index, "period")
+    requested["market"] = keys[market].astype("string")
+    requested["good"] = keys.j
+    for name, value in [("form", form), ("stage", stage), ("unit", unit)]:
+        requested[name] = _aligned(value, food.index, name)
+    requested["currency"] = currency
+    requested["u"] = _native_units(rows)
+
+    # Only nonmissing purchases can train or check a purchase price. A flag
+    # holds out every occurrence of that household, across waves and goods.
+    if groups is None:
+        ids = keys.i.astype("string")
+        group = keys.country.str.len().astype("string") + ":" + keys.country + ids
+    else:
+        group = pd.Series(_aligned(groups, food.index, "groups"), index=rows.index)
+        if group.isna().any() or not all(label(v) for v in group):
+            raise ValueError("Provide a nonmissing string dependency group per report")
+    held = pd.Series(False, index=rows.index)
+    if holdout is not None:
+        mask = _aligned(holdout, food.index, "holdout", boolean=True)
+        held = group.isin(group[mask])
+    purchased = keys.s.eq("purchased")
+    admit = purchased & ~held
+    if eligible is not None:
+        admit &= _aligned(eligible, food.index, "eligible", boolean=True)
+    records = requested[UNIT_KEY].assign(Quantity=rows.Quantity, Expenditure=rows.Expenditure,
+                                         eligible=admit)
+    prices, conversions, admitted = estimate(records, scopes=scopes)
+    evaluation = pd.Series("unknown", index=rows.index)
+    evaluation.loc[admitted] = "in_fit"
+    evaluation.loc[held & purchased] = "held_out"
+    targets = requested.drop(columns=["country", "t"]).assign(
+        lot=1, group=group, evaluation=evaluation)
+
+    # Preserve the source content separately from the choice of training rows.
+    raw = pd.concat([rows.index.to_frame(index=False), rows.reset_index(drop=True)], axis=1)
+    source = sha256(_canonical(_table(raw))).hexdigest()
+    evidence = sha256(_canonical(_table(records[admitted]))).hexdigest()
+    manifest = dict(
+        method="capeau_dercon", version="1", evidence_id=evidence,
+        lot_rule="constant", native_rule="constant",
+        domain=dict(good="food_acquired j within country", market=market,
+                    period="t" if period is None else "supplied period within t",
+                    unit="kg or L", currency="currency per report", lot="standard units",
+                    form="reported food form", stage="transaction stage"),
+        options=dict(scopes=dict(scopes or {}), observations=int(admitted.sum()),
+                     solver="Equation (8), least squares, exponentiated log levels",
+                     support="Immediate counts and connected places and periods"),
+        uncertainty="Classical log standard errors conditional on independent report errors",
+        validation="Entire dependency groups held out. Only purchase bills used for checks.",
+    )
+    report = dict(rows=rows, targets=targets, quantity="Quantity",
+                  value="Expenditure", source_id=source)
+    return Metrology.from_tables(manifest, prices=prices, conversions=conversions,
+                                 reports={("food_acquired", "acquisition"): report})

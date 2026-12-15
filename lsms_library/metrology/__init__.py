@@ -310,7 +310,49 @@ class Metrology:
             check_status=why, check_ratio=(v.where(keep) / q.where(keep)) / k.native_price)
         return self._identified(out, meta)[list(rows) + MEASURES]
 
+    @staticmethod
+    def ladder():
+        """Use the live country ladder for food in international units.
+
+        This provider reads the current country tables. It has no saved
+        fit ID. It is the default for ``units='iu'`` without a provider.
+        """
+        from ._food import FoodLadder
+        return FoodLadder()
+
+    @staticmethod
+    def capeau_dercon(food, *, unit, country=None, currency=None, market=None,
+                      period=None, form="as_reported", stage="retail",
+                      scopes=None, eligible=None, holdout=None, groups=None):
+        """Fit equation (8) to purchases and attach the original food reports.
+
+        Pass a native food_acquired frame and ``unit='kg'``, ``unit='L'`` or
+        an aligned Series of target units. The country comes from the index,
+        frame metadata or the country argument. Currency comes from the
+        reports or the survey's per-wave currency, unless supplied explicitly.
+        Market names an index level (default m, then v). Period defaults to
+        t. Period, form, stage and currency can be labels or aligned Series.
+
+        Each native package is local by default. Use e.g.
+        ``scopes={'basket': 'market'}`` for an effect shared over time.
+        'wave' shares across places within a period, 'country' across both.
+        Prices stay local. No quality or quantity adjustment is made.
+
+        Only matched, positive purchase bills and counts enter the fit.
+        Optional eligible and holdout are aligned boolean Series. Holding
+        out one row excludes its whole dependency group (country and
+        household by default, or globally unique names in an aligned groups
+        Series). Log standard errors assume independent report errors.
+        """
+        from ._fit_food import fit_food
+        return fit_food(food, unit=unit, country=country, currency=currency,
+                        market=market, period=period, form=form, stage=stage,
+                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+
     def bind(self, table_name):
+        from ._food import FOOD_TABLES, FoodView
+        if table_name in FOOD_TABLES:
+            return FoodView(self, table_name)
         if table_name not in (*KEY, "measurements"):
             raise ValueError(f"Unknown Metrology table {table_name!r}")
         return _Bound(self, table_name)
