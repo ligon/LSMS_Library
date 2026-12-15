@@ -11296,8 +11296,8 @@ class Country:
                         if units == 'iu':
                             # A separate read-time view keeps this option out of
                             # the build dependencies of nutrition scripts (#1509).
-                            from .metrology._food import ladder_quantities
-                            transform_fn = ladder_quantities
+                            from ._food_iu import annotate_food
+                            transform_fn = annotate_food
                             transform_kwargs['allow_inferred'] = allow_inferred
                         else:
                             if units is not None:
@@ -11364,6 +11364,13 @@ class Country:
                         if isinstance(fa, pd.DataFrame) and (no_source or proved_empty or not fa.empty
                                                             or units == 'iu'):
                             derived = transform_fn(fa, **transform_kwargs)
+                            if units == 'iu':
+                                from .metrology._food import period_visits, quantities
+                                if period is not None:
+                                    # Use commensurable visit amounts for the
+                                    # recall shortfall, never raw unit counts.
+                                    fa = period_visits(derived)
+                                derived = quantities(derived)
                             scheme_entry = self._materialization_entry(name)
                             derived = self._finalize_result(derived, scheme_entry, name,
                                                             currency=currency,
@@ -11598,6 +11605,18 @@ class Country:
                                 unit_kg=self._unit_kg_factors(),
                                 no_kg=self._no_kg_factor_cells(),
                                 allow_inferred=allow_inferred)
+                            if pool:
+                                # The ladder used all waves. Recompute metadata
+                                # from the served slice, even when the slice has
+                                # no derivations or curated recall records.
+                                for attr in ('population', 'population_resolution',
+                                             'sampling', 'sampling_resolution',
+                                             'recall', 'derivations'):
+                                    result.attrs.pop(attr, None)
+                                attach_population(result, self.name)
+                                attach_sampling(result, self.name, known_waves=self.waves)
+                                attach_recall(result, self.name)
+                                attach_derivations(result, self.name, name)
                         else:
                             result = self._serve_with_proven_empty_visits(
                                 waves, name, currency=currency)

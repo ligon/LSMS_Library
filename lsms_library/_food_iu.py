@@ -16,8 +16,9 @@ IU_COLUMNS = ("Quantity_iu", "iu", "Quantity_iu_se", "iu_source", "iu_rung")
 # The existing parser can read an endpoint of a range or the inner size of
 # a multipack. Neither supplies a single exact size for a reported package.
 _UNCERTAIN_SIZE = re.compile(
-    r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>±~×*]"
-    r"|\b(?:up to|above|below|about|over|under|at least|at most|less than|more than)\b"
+    r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>≤≥±~≈×*+]"
+    r"|\b(?:up to|above|below|about|over|under|at least|at most|less than|more than"
+    r"|approx(?:imately)?|around|environ)\b"
 )
 
 
@@ -36,6 +37,8 @@ def _read_size(label):
     # mass ladder would let the price ratio redefine it in kilograms.
     text = re.sub(r"(?<![a-z])(?:cubic centimet(?:er|re)s?|cm[³3])\b", "ml",
                   label.strip().lower())
+    # Only the qualified spelling establishes that a ton means a tonne.
+    text = re.sub(r"(?<![a-z])metric[ -]+ton(?:ne)?s?\b", "tonne", text)
     text = text.replace("milliliter", "millilitre").replace("centiliter", "centilitre")
     if text in T.KNOWN_METRIC:
         unit = "L" if text in T._FLUID_UNITS else "kg"
@@ -51,14 +54,20 @@ def _read_size(label):
     if len(sizes) == 1:
         match, _ = sizes[0]
         remainder = text[:match.start()] + " " + text[match.end():]
-    extra = set(re.findall(r"[a-z]+", remainder)).intersection(T.KNOWN_METRIC)
+    # Include parser aliases (e.g. ltr) when looking for a second unit.
+    extra = {word for word in re.findall(r"[a-z]+", remainder)
+             if word in T.KNOWN_METRIC or any(pattern.fullmatch("1 " + word)
+                                             for pattern, _, _ in T._EXPLICIT_METRIC_PATTERNS)}
     if not sizes and not extra:
         return None, np.nan, False
     fluid = any(volume for _, volume in sizes) or extra.intersection(T._FLUID_UNITS)
     unit = "L" if fluid else "kg"
     factor = T._parse_explicit_metric(text)
-    # A questionnaire code before the name of a unit is not a size (#1454).
-    if (len(sizes) != 1 or extra or _UNCERTAIN_SIZE.search(text)
+    # An additional number can be a pack count, a fraction of the
+    # package or another endpoint. A questionnaire code can also look
+    # like a package size (#1454).
+    if (len(sizes) != 1 or extra or any(c.isnumeric() for c in remainder)
+            or _UNCERTAIN_SIZE.search(text)
             or re.fullmatch(r"\d+\.\s+\D+", text)
             or factor is None or not np.isfinite(factor) or factor <= 0):
         return unit, np.nan, True
@@ -113,12 +122,16 @@ class _Reports:
         if collisions:
             raise ValueError(f"Food IU columns already present: {sorted(collisions)}")
         self.native = df
-        self.work, _ = T._with_u_in_index(df)
+        self.has_unit = "u" in df.index.names or "u" in df.columns
+        # A value-only instrument can have no unit field at all. A
+        # temporary missing level leaves its original report unchanged.
+        self.work, _ = T._with_u_in_index(df if self.has_unit else df.assign(u=pd.NA))
         self.seeds, scale, self.volume, currency, self.ambiguous = _unit_info(
             self.work.index.get_level_values("u"), unit_kg
         )
         self.blocked = self.ambiguous.copy()
-        q = self.quantity = T._as_float(df["Quantity"])
+        q = self.quantity = (T._as_float(df["Quantity"]) if "Quantity" in df
+                             else np.full(len(df), np.nan))
         self.valid = np.isfinite(q) & (q >= 0) & ~currency
         with np.errstate(over="ignore", invalid="ignore"):
             self.coded = q * scale
@@ -217,9 +230,13 @@ def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_infer
     # (#1487). A join on a repeated native index would multiply reports.
     if serve_waves is not None:
         serve_waves = tuple(serve_waves)
+    rows = T._served_rows(df, serve_waves)
+    if rows is None:
+        rows = slice(None)
+    if not reports.has_unit or "Quantity" not in df:
+        return reports.serve(rows)
     factors = T.food_kg_factors(
         reports.evidence(allow_inferred), volume_as_mass=False, unit_kg=reports.seeds,
         no_kg=no_kg, serve_waves=serve_waves,
     )[["kg_per_unit", "KgFactorSource"]]
-    rows = T._served_rows(df, serve_waves)
-    return reports.serve(slice(None) if rows is None else rows, factors)
+    return reports.serve(rows, factors)

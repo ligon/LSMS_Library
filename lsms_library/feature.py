@@ -217,7 +217,7 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
                                period: str, convertible, *,
-                               known_waves=None) -> pd.DataFrame:
+                               known_waves=None, unavailable=()) -> pd.DataFrame:
     """The ``period=`` wave-grain degrade (GH #851): convert a SLICE.
 
     *df* is the same invocation's full unconverted, normally postprocessed
@@ -280,8 +280,11 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     if "iu_coverage" in sliced.attrs:
         from .metrology._food import coverage_summary
         counts = df.attrs["iu_coverage"]["by_wave"]
+        # A money-only wave supplies no totals for the period converter
+        # to inspect. Its unresolved reports still count towards coverage.
+        dropped = {str(w) for w in unavailable}
         sliced.attrs["iu_coverage"] = coverage_summary(
-            {wave: counts[wave] for wave in waves if wave in counts})
+            {wave: sources for wave, sources in counts.items() if wave not in dropped})
     _population.attach(sliced, country)
     _recall_attach(sliced, country)
     _derivations_attach(sliced, country, table)
@@ -986,7 +989,7 @@ def _harmonize_country_frame(
             df = flat.set_index(names + missing)
             names = list(df.index.names)
         have_all_canonical = all(lvl in names for lvl in canonical_levels)
-        if have_all_canonical:
+        if have_all_canonical or preserve_reports:
             # Put the canonical levels in canonical ORDER (then any extras).  Do
             # this even when there is no extra level to drop, so that the
             # positional set_names in __call__ aligns levels by MEANING, not
@@ -1341,6 +1344,14 @@ class Feature:
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
+        if checked["units"] == "iu":
+            # These are selections. Repeated country labels must not double
+            # the totals, and all countries must see the same wave iterator.
+            if isinstance(targets, (str, bytes)) or isinstance(kwargs.get("waves"), (str, bytes)):
+                raise TypeError("Pass sequences of country and wave labels")
+            targets = list(dict.fromkeys(targets))
+            if kwargs.get("waves") is not None:
+                kwargs["waves"] = list(kwargs["waves"])
         frames: list[pd.DataFrame] = []
         canonical_levels = _canonical_index_levels(self.table_name)
         required_levels = _required_index_levels(self.table_name)
@@ -1497,7 +1508,7 @@ class Feature:
                                     del continuation
                                 df = _convert_convertible_waves(
                                     df, name, self.table_name, period, e.convertible,
-                                    known_waves=c.waves)
+                                    known_waves=c.waves, unavailable=e.unavailable)
                 counts = coverage_slot.get("counts") if coverage_slot is not None else None
                 if not isinstance(df, pd.DataFrame) or df.empty:
                     if (isinstance(df, pd.DataFrame) and "iu_coverage" in df.attrs

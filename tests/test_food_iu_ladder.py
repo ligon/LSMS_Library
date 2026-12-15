@@ -22,6 +22,7 @@ def test_exact_unit_vocabulary_uses_the_existing_scales_but_separates_dimensions
 
 @pytest.mark.parametrize("label,unit,scale", [
     (" kg ", "kg", 1), ("Gramme", "kg", .001), ("tonne", "kg", 1_000),
+    ("Metric ton", "kg", 1_000), ("2 metric tonnes", "kg", 2_000),
     ("Packet (1/4 kg)", "kg", .25), ("500 g Bag", "kg", .5),
     ("L", "L", 1), ("ltr", "L", 1), ("Mili Liter", "L", .001),
     ("1,5 L carton", "L", 1.5), ("25 cl", "L", .25),
@@ -41,7 +42,10 @@ def test_definition_and_standard_error(label, unit, scale):
 @pytest.mark.parametrize("label", [
     "Packet (1/4 L or 1/4 kg)", "above 1 kg", "Jar (1 - 2 L)", "1/0 kg",
     "2x500g", "500 g x 2", "100. Kg", "1 kg or 2 kg", "0 ml", "basket",
-    "-2 kg", "1 kg/L", "kg or 1 L", "less than 1 litre", None, pd.NA,
+    "6 bottles of 500 ml", "Pack of 6 (500ml)", "2 packets of 500 g",
+    "1/2 of 20 kg bag", "2 or 5 kg", "1 à 3 kg", "approx. 10 kg", "10kg+",
+    "1 kg/ltr", "1 kg / 4", "≥ 1 kg", "≤ 2 kg",
+    "-2 kg", "1 kg/L", "kg or 1 L", "less than 1 litre", "ton", None, pd.NA,
 ])
 def test_an_ambiguous_or_absent_size_is_not_an_exact_conversion(label):
     assert explicit_unit(label) is None

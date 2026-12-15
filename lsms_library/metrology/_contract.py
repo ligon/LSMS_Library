@@ -7,7 +7,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from ._frames import EXACT, _canonical, _numeric, _table
+from .._food_iu import explicit_unit
+from ._frames import _canonical, _numeric, _table
 
 SCHEMA = "lsms-metrology/1"
 BASE = ["country", "t", "period", "market", "good", "form", "stage", "unit", "currency"]
@@ -83,6 +84,11 @@ def _index_ok(index):
     return index.is_unique and "fit_id" not in index.names and not missing
 
 
+def definitions(units):
+    """Resolve the distinct stated sizes, even without a matching price cell."""
+    return {u: size for u in units.dropna().unique() if (size := explicit_unit(u))}
+
+
 def targets(df, key, *, catalog=False):
     fields(df, key)
     if not catalog and not _index_ok(df.index):
@@ -99,8 +105,10 @@ def targets(df, key, *, catalog=False):
     if not df.unit.dropna().isin(["kg", "L"]).all():
         raise ValueError("Unknown standard unit")
     if "u" in key:
-        for u, standard in zip(df.u, df.unit):
-            if u in EXACT and pd.notna(standard) and EXACT[u][0] != standard:
+        for u, standard in df[["u", "unit"]].dropna().drop_duplicates().itertuples(
+                index=False, name=None):
+            size = explicit_unit(u)
+            if size and size[0] != standard:
                 raise ValueError("Incompatible dimensions")
 
 
@@ -181,9 +189,8 @@ def reference(df, name, manifest):
         _scope(df, "native", native)
         if (df.price_equivalent_cov_log.notna() & ~(equiv & native)).any():
             raise ValueError("Covariance needs the joint estimates")
-        if (df.u.isin(EXACT) & ~exact).any():
+        if (df.u.isin(definitions(df.u)) & ~exact).any():
             raise ValueError("Defined units require exact factors")
-        from .._food_iu import explicit_unit
         for row in df[exact].itertuples():
             # A producer can also supply an explicitly sized report label.
             # The recorded magnitude, its dimension and its scale must agree.
@@ -297,8 +304,6 @@ def unpack(doc, *, catalog=False):
 
 def _check_acquisition(rows, targets, quantity):
     """One acquisition has a single count and cannot change a stated size."""
-    from .._food_iu import explicit_unit
-
     if "Quantity" in rows and quantity != "Quantity":
         raise ValueError("Use Quantity as the food acquisition count")
     if "Quantity_kg" in rows:

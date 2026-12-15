@@ -399,6 +399,8 @@ def test_supplied_factors_obey_the_same_food_exclusions_and_priority(weighed):
     for raw, mass in [("sack", 0.), ("sack", -2.), (" Value ", None),
                       ("L or kg", None), ("Unknown", None)]:
         fit = supply(weighed=weighed, views={ROLE: acquisition(raw, mass=mass)})
+        checked = fit.measurements(ROLE[0], role=ROLE[1])
+        assert checked[["equivalent_quantity", "physical_quantity", "check_ratio"]].isna().all().all()
         assert fit.feature("food_quantities")(units="iu").empty
         assert fit.feature("food_acquired")(units="iu").iu_source.item() == "unsupported"
     fit = supply(weighed=weighed, views={ROLE: acquisition("local", "g", 9.)})
@@ -420,3 +422,12 @@ def test_extreme_bills_can_have_a_representable_validation_ratio(price):
                                 conversions=conversions, reports={ROLE: view})
     result = fit.measurements(ROLE[0], role=ROLE[1])
     assert result.check_ratio.item() == pytest.approx(price, abs=0)
+
+
+@pytest.mark.parametrize("spelling", ["1 kg", "500 g", "2 L"])
+@pytest.mark.parametrize("weighed", [True, False])
+def test_suppliers_cannot_change_defined_sizes_into_fitted_or_weighed_factors(spelling, weighed):
+    manifest, prices, conversions = catalogues(weighed=weighed)
+    conversions.loc[0, "u"] = spelling
+    with pytest.raises(ValueError, match="dimensions|Defined units"):
+        Metrology.from_tables(manifest, prices=prices, conversions=conversions)

@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
-from lsms_library.metrology._food import ladder_quantities
+from lsms_library._food_iu import annotate_food
+from lsms_library.metrology._food import quantities
 from lsms_library.transformations import food_quantities_from_acquired
 
 
@@ -173,14 +174,14 @@ def test_totals_include_zero_and_separate_dimensions_and_sources():
         t="t", i="1", j="j", u=["Kg", "Gram", "ml", "kg", "Value", "Unknown"],
         s=["purchased"] * 3 + ["produced"] * 3, Quantity=[2, 250, 500, 0, 90, 3],
     )).set_index(["t", "i", "j", "u", "s"])
-    q = ladder_quantities(df)
+    q = quantities(annotate_food(df))
     assert q.xs("L", level="u").Quantity.item() == .5
     assert q.xs("kg", level="u").xs("purchased", level="s").Quantity.item() == 2.25
     assert q.xs("produced", level="s").Quantity.item() == 0.
     assert q.attrs["iu_coverage"]["unresolved"] == 2
     assert list(q) == ["Quantity"]
-    assert ladder_quantities(df.iloc[:0]).empty
-    assert ladder_quantities(df.iloc[-2:]).empty
+    assert quantities(annotate_food(df.iloc[:0])).empty
+    assert quantities(annotate_food(df.iloc[-2:])).empty
     assert "Value" in food_quantities_from_acquired(df, units="kgs").index.get_level_values("u")
 
 
@@ -381,3 +382,147 @@ def test_missing_target_or_ineligible_control_cannot_choose_the_dimension():
     fit = ll.Metrology.capeau_dercon(rows, period=periods)
     assert fit.manifest["options"]["observations"] == 0
     assert fit.feature("food_acquired")(units="iu").iu_source.tolist() == ["exact", "unsupported"]
+
+
+def test_suspect_tonne_is_checked_against_an_independent_bill_without_recoding():
+    rows = pd.DataFrame(dict(
+        i=["a", "b"], t="2019-20", v="A", s="purchased", j="beans",
+        u=["kg", "Metric tons"], Quantity=[1., 100.], Expenditure=[100., 10_000.],
+        Price=[100., 100.],
+    )).set_index(["i", "t", "v", "j", "u", "s"])
+    held = pd.Series([False, True], index=rows.index)
+    fit = ll.Metrology.capeau_dercon(rows, country="Uganda", holdout=held)
+    measured = fit.measurements("food_acquired", role="acquisition")
+    assert measured.evaluation.tolist() == ["in_fit", "held_out"]
+    assert pd.isna(measured.check_ratio.iloc[0])
+    assert measured.check_ratio.iloc[1] == pytest.approx(.001)
+    annotated = fit.feature("food_acquired")(units="iu", currency=None)
+    pd.testing.assert_frame_equal(
+        annotated.droplevel("country").reorder_levels(rows.index.names)[list(rows)], rows)
+    assert annotated.Quantity_iu.to_list() == [1., 100_000.]
+    assert annotated.Quantity_iu_se.to_list() == [0., 0.]
+
+
+def test_grouping_preserves_large_household_ids_on_a_mixed_country_slice():
+    df = food().iloc[:4].reset_index()
+    df["country"] = ["One", "One", "One", "Two"]
+    df["i"] = pd.Series([2**53, 2**53 + 1, 1.5, "a"], dtype=object)
+    df["u"] = "kg"
+    df = df.set_index(["country", *food().index.names])
+    fit = ll.Metrology.capeau_dercon(df, currency="XTS")
+    amounts = fit.feature("food_quantities")(["One"], units="iu")
+    assert set(amounts.index.get_level_values("i")) == {2**53, 2**53 + 1, 1.5}
+    assert amounts.xs(2**53 + 1, level="i").Quantity.item() == 500.
+
+
+def test_pinned_reports_keep_mass_disagreements_even_without_price_keys():
+    rows = food().iloc[:3].reset_index()
+    rows["u"] = ["kg", "Bag (2 kg)", "500 g"]
+    rows["Quantity_kg"] = [0., -1., 0.]
+    rows = rows.set_index(food().index.names)
+    fit = ll.Metrology.capeau_dercon(
+        rows, country="Uganda", period=pd.Series(None, index=rows.index, dtype="string"))
+    view = fit.feature("food_acquired")(units="iu")
+    assert view.iu_rung.eq("metric_vs_survey_kg").all()
+    measured = fit.measurements("food_acquired", role="acquisition")
+    assert measured.quantity_as_coded.to_list() == [1., 1000., .5]
+    assert measured.price_status.eq("missing_key").all()
+
+
+def test_live_read_reuses_the_source_location_and_retains_column_sources(live, monkeypatch):
+    c, df, _ = live
+
+    def no_second_join(frame):
+        pytest.fail("repeated sample keys would multiply existing report locations")
+
+    monkeypatch.setattr(c, "_join_v_from_sample", no_second_join)
+    totals = c.food_quantities(units="iu")
+    assert totals.index.is_unique and set(totals.index.get_level_values("v")) == {"A"}
+    source_column = df.iloc[:2].reset_index("s")
+    source_column["s"] = ["produced", "purchased"]
+    source_column = source_column.rename(index={"basket": "kg"}, level="u")
+    split = quantities(annotate_food(source_column))
+    assert split.xs("produced", level="s").Quantity.item() == 2.
+    assert split.xs("purchased", level="s").Quantity.item() == 1.
+
+
+def test_feature_cannot_turn_a_visit_into_a_location_or_repeat_a_country(live):
+    _, df, _ = live
+    df.index = df.index.droplevel("v")
+    selected = ll.Feature("food_acquired")(
+        ["Uganda", "Uganda"], waves=iter(["2018-19"]), units="iu", currency=None)
+    assert len(selected) == 3
+    assert selected.visit.tolist() == [1, 2, 1]
+    assert set(selected.index.get_level_values("t")) == {"2018-19"}
+    assert set(selected.index.get_level_values("i")) == {"h", "z"}
+    assert set(selected.index.get_level_values("u")) == {"basket", "Value"}
+
+
+def test_wave_subset_recomputes_metadata_excluding_other_rounds(live):
+    c, df, _ = live
+    for key in ("sampling", "population", "recall", "derivations"):
+        df.attrs[key] = {"Uganda": {"2019-20": "unselected"}}
+    subset = c.food_acquired(waves=["2018-19"], units="iu")
+    for key in ("sampling", "population", "recall", "derivations"):
+        assert "2019-20" not in subset.attrs.get(key, {}).get("Uganda", {})
+        assert "2019-20" in df.attrs[key]["Uganda"]
+
+
+def test_recall_shortfall_is_invariant_to_reporting_grams_or_kg(live, monkeypatch):
+    from importlib import import_module
+    recall = import_module("lsms_library.recall")
+    c, _, _ = live
+    record = recall.RecallRecord(country="Uganda", wave="2018-19", basis="questionnaire",
+                                 recall_days=7, n_asks=2)
+    monkeypatch.setattr(recall, "recall_records", lambda country: {"2018-19": record})
+    for u, q, expected in [("kg", 1., -.25), ("g", 1000., -.25), ("L", 1., None)]:
+        raw = pd.DataFrame(dict(i=["a", "a", "b"], t="2018-19", v="A", j="grain",
+                                s="purchased", u=["kg", "kg", u], visit=[1, 2, 1],
+                                Quantity=[1., 1., q]))
+        raw = raw.set_index(["i", "t", "v", "j", "u", "s", "visit"])
+        monkeypatch.setattr(c, "_aggregate_wave_data", lambda *args, **kwargs: raw)
+        totals = c.food_quantities(units="iu", period="week", allow_inferred=False)
+        info = totals.attrs["period"]["Uganda"]
+        if expected is None:
+            assert info["shortfall_source"] == "not-measured"
+        else:
+            assert info["waves"]["2018-19"]["shortfall"]["understatement"] == expected
+
+
+def test_period_fallback_keeps_unresolved_only_waves_in_the_denominator(live, monkeypatch):
+    from importlib import import_module
+    recall = import_module("lsms_library.recall")
+    c, df, _ = live
+    records = {wave: recall.RecallRecord(country="Uganda", wave=wave, basis="questionnaire",
+                                         recall_days=7, n_asks=1)
+               for wave in ("2015-16", "2018-19")}
+    monkeypatch.setattr(recall, "recall_records", lambda country: records)
+    other = df.iloc[[2]].rename(index={"2018-19": "2015-16"}, level="t")
+    monkeypatch.setattr(c, "_aggregate_wave_data", lambda *args, **kwargs: pd.concat([df, other]))
+    with pytest.warns(UserWarning, match="period"):
+        result = ll.Feature("food_quantities")(["Uganda"], units="iu", period="week")
+    info = result.attrs["iu_coverage"]["Uganda"]
+    assert set(info["by_wave"]) == {"2018-19", "2015-16"}
+    assert (info["rows"], info["unresolved"]) == (4, 2)
+
+
+def test_value_only_instrument_never_creates_an_unobserved_unit_or_quantity():
+    native = food().iloc[:2].reset_index("u", drop=True).drop(columns=["Quantity", "Price"])
+    reports = annotate_food(native)
+    pd.testing.assert_frame_equal(reports[list(native)], native)
+    assert reports.iu_source.eq("unsupported").all()
+    assert "Quantity" not in reports and "u" not in reports.index.names
+    result = quantities(reports)
+    assert result.empty and result.attrs["iu_coverage"]["unresolved"] == len(native)
+    totals = annotate_food(native.assign(Quantity=1., Quantity_kg=[3., None]))
+    assert totals.iu_source.tolist() == ["survey_kg", "unsupported"]
+    assert quantities(totals).Quantity.item() == 3.
+
+
+def test_undeclared_source_and_extra_visit_never_rename_the_household(live):
+    _, df, _ = live
+    df.index = df.index.droplevel("s")
+    view = ll.Feature("food_acquired")(["Uganda"], units="iu", currency=None)
+    assert "s" not in view.index.names and "visit" in view
+    assert set(view.index.get_level_values("i")) == set(df.index.get_level_values("i"))
+    assert "s" not in quantities(annotate_food(df)).index.names

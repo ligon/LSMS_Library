@@ -9,7 +9,7 @@ from .._food_iu import IU_COLUMNS, _Reports, explicit_unit
 from ..currency import currency_for
 from ..transformations import _is_currency_denominated, _unit_sentinel_mask
 from ._capeau_dercon import estimate
-from ._contract import UNIT_KEY, _raw_table, label
+from ._contract import UNIT_KEY, _raw_table, definitions, label
 from ._frames import EXACT, _canonical, _numeric
 
 
@@ -97,8 +97,7 @@ def _native_units(rows):
 
 def _dimensions(requested, rows, admit):
     """Choose a dimension only. This never supplies a price or a factor."""
-    dimensions = {u: size[0] for u in requested.u.dropna().unique()
-                  if (size := explicit_unit(u))}
+    dimensions = {u: size[0] for u, size in definitions(requested.u).items()}
     stated = requested.u.map(dimensions).astype("string")
     positive = _numeric(rows.Quantity, "Quantity").gt(0) & _numeric(
         rows.Expenditure, "Expenditure").gt(0)

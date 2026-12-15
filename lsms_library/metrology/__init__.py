@@ -16,10 +16,10 @@ import pandas as pd
 
 from ._contract import (
     IDS, KEY, MEASURES, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
-    label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
+    definitions, label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
     unpack, with_anchors,
 )
-from ._frames import EXACT, _canonical, _numeric, _subset, _table
+from ._frames import _canonical, _numeric, _subset, _table
 
 __all__ = ["Metrology", "PRICE_KEY", "UNIT_KEY"]
 
@@ -286,17 +286,27 @@ class Metrology:
         v = (_numeric(rows[spec["value"]], "bill") if spec["value"] is not None
              else pd.Series(np.nan, index=rows.index))
         count = q.where(q >= 0)
-        coded = mapping.u.map({u: value for u, (_, value) in EXACT.items()}).astype(float)
-        coded = coded.fillna(k.factor.where(k.factor_status.eq("exact")))
+        usable = count
+        if ((table, role) == ("food_acquired", "acquisition")
+                and "u" in rows.index.names and spec["quantity"] == "Quantity"):
+            from .._food_iu import _Reports
+            from ..transformations import _unit_sentinel_mask
+            # A supplier's target label cannot turn a currency amount or
+            # a range of sizes into a count of packages.
+            reported = _Reports(rows)
+            count = count.where(reported.valid & ~reported.ambiguous & ~_unit_sentinel_mask(rows))
+            usable = count.where(~reported.blocked)
+        scales = {u: value for u, (_, value) in definitions(mapping.u).items()}
+        coded = mapping.u.map(scales).astype(float)
         coded = coded.where(mapping.unit.notna())
         # A bill used in estimation or of uncertain provenance cannot test itself.
         why = pd.Series("compared", index=rows.index)
         why.loc[k.native_price.isna()] = "unsupported"
-        equivalent_count = count
+        equivalent_count = usable
         if meta["native_rule"] == "one":
             why.loc[q.ne(1)] = "unsupported_count"
-            equivalent_count = count.where(q.eq(1))
-        why.loc[~(q.gt(0) & v.gt(0))] = "no_pair"
+            equivalent_count = usable.where(q.eq(1))
+        why.loc[~(usable.gt(0) & v.gt(0))] = "no_pair"
         for state in ("in_fit", "unknown"):
             why.loc[mapping.evaluation.eq(state)] = state
         keep = why.eq("compared")
@@ -314,7 +324,7 @@ class Metrology:
         out = out.assign(
             table=table, role=role, source_id=spec["source_id"],
             native_quantity=q, native_value=v, quantity_as_coded=count * coded,
-            physical_quantity=count * k.factor.where(k.factor_status.eq("weighed")),
+            physical_quantity=usable * k.factor.where(k.factor_status.eq("weighed")),
             equivalent_quantity=equivalent_count * k.price_equivalent,
             check_status=why, check_ratio=ratio)
         return self._identified(out, meta)[list(rows) + MEASURES]

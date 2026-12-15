@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict, annotate_food
+from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict
 from ..transformations import _unit_sentinel_mask
 from ._contract import MEASURES
 
@@ -53,29 +53,52 @@ def merge_iu_coverage(sources):
             for country, counts in attrs.get("iu_coverage", {}).items()}
 
 
-def ladder_quantities(food, **kwargs):
-    """Run the same country conversion as food_acquired(units='iu') before summing."""
-    return quantities(annotate_food(food, **kwargs))
+def period_visits(reports):
+    """Supply the recall diagnostic with comparable quantities in each wave."""
+    if "Quantity" not in reports:
+        return None
+    if "visit" not in reports.index.names and "visit" not in reports:
+        return reports
+    # A single understatement ratio for mixed mass and volume has no
+    # unit. Missing conversions could also hide an entire visit.
+    carrying = pd.to_numeric(reports.Quantity, errors="coerce").fillna(0).ne(0)
+    units = reports.loc[carrying, "iu"]
+    if units.isna().any() or units.groupby(level="t", observed=True).nunique().gt(1).any():
+        return None
+    return reports[["visit"] if "visit" in reports else []].assign(Quantity=reports.Quantity_iu)
 
 
-def quantities(reports, *, keep_location=False):
+def quantities(reports):
     """Sum converted rows only, keeping litres, kilograms and sources distinct.
 
-    On the live path the country finalizer restores v from sample. A pinned
-    report must use its own location. Shared factor errors cannot be summed
-    as though observations were independent, so SEs stay on report rows.
+    Reuse the location on the acquisition. A second sample join could
+    multiply a household with repeated sample keys. Shared factor errors
+    cannot be summed as independent errors, so SEs stay on report rows.
     """
-    dims = ["country", "t"]
-    if keep_location:
-        dims += ["v", "m"]
-    dims += ["i", "j", "u", "s"]
+    required = ["t", "i", "j"]
+    if "s" in reports:
+        required.append("s")
+    missing = [key for key in required if key not in reports.index.names]
+    if missing:
+        if any(key not in reports for key in missing):
+            from ..errors import UnitsUnavailableError
+            raise UnitsUnavailableError(units="iu", missing=missing, table="food_quantities")
+        reports = reports.set_index(missing, append=True)
+    if "v" in reports and "v" not in reports.index.names:
+        reports = reports.set_index("v", append=True)
+    dims = ["country", "t", "v", "m", "i", "j", "u", "s"]
     keys = [n for n in dims if n == "u" or n in reports.index.names]
     keep = reports["Quantity_iu"].notna().to_numpy()
     amounts = reports.loc[keep, "Quantity_iu"].rename("Quantity")
     arrays = [reports.loc[keep, "iu"].array if n == "u"
               else amounts.index.get_level_values(n) for n in keys]
     amounts.index = pd.MultiIndex.from_arrays(arrays, names=keys)
-    result = amounts.groupby(level=keys, observed=True, dropna=False).sum(min_count=1).to_frame()
+    # Group the integer codes and restore the original labels. Grouping
+    # object levels directly can round large IDs when a country slice
+    # contains integers and floats. Code -1 also retains missing keys.
+    result = amounts.groupby(list(amounts.index.codes), sort=False).sum(min_count=1).to_frame()
+    result.index = amounts.index[~amounts.index.duplicated()]
+    result = result.sort_index()
     result.attrs = {k: reports.attrs[k] for k in ("fit_id", "id_converted") if k in reports.attrs}
     result.attrs["iu_coverage"] = _coverage(reports)
     return result
@@ -125,7 +148,7 @@ def _fitted_reports(measured, allow_inferred):
         out.loc[use, "iu"] = measured.unit[use]
         out.loc[use, "iu_source"] = source
         if uncertainty is None:
-            conflict = _mass_conflict(amount, inputs.total)
+            conflict = inputs.conflict | _mass_conflict(amount, inputs.total)
             out.loc[use, "iu_rung"] = "metric"
             out.loc[use & conflict & measured.unit.eq("kg"), "iu_rung"] = "metric_vs_survey_kg"
             out.loc[use, "Quantity_iu_se"] = 0.
@@ -193,7 +216,7 @@ class FoodView:
                                          countries=countries, waves=waves)
         reports = _fitted_reports(measured, allow_inferred)
         if self.name == "food_quantities":
-            result = quantities(reports, keep_location=True)
+            result = quantities(reports)
             result.attrs["iu_coverage"] = {
                 country: _coverage(group)
                 for country, group in reports.groupby(level="country", observed=True)}

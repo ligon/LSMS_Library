@@ -274,10 +274,6 @@ def estimate(records, *, scopes=None):
     if not isinstance(scopes, Mapping):
         raise TypeError("Supply a mapping of native units to sharing rules")
     units = set(rows.u.dropna())
-    for key in rows[["u", "unit"]].dropna().drop_duplicates().itertuples():
-        size = explicit_unit(key.u)
-        if size and size[0] != key.unit:
-            raise ValueError(f"Incompatible dimensions for {key.u!r} and {key.unit!r}")
     for u, scope in scopes.items():
         if u not in units or explicit_unit(u) or not isinstance(scope, str) or scope not in _SCOPE:
             raise ValueError(f"Invalid sharing rule {u!r} -> {scope!r}")
