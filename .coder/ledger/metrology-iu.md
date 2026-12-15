@@ -90,3 +90,21 @@ the harmonizer has one in Feature. The three country nutrition scripts in
 Ethiopia, GhanaLSS and Uganda depend on the existing quantity transform.
 Leaving that transform unchanged keeps the new view out of those builds.
 No country files, raw inputs, dependencies, baselines or cache schemas changed.
+
+**Review corrections.** The first independent review reproduced two violations
+of §4. Both now have regression tests on the public paths.
+
+- A range endpoint or partial container can look like one explicit size to
+  the existing parser. The common IU reader excludes recognized qualifiers
+  before serving an exact quantity or admitting an estimation control.
+  The ambiguity flag also blocks price inference. A separate, usable
+  survey mass keeps its own provenance. The added tests cover English and
+  French labels, including fractions joined to the next word or number.
+- The Country dispatcher used to validate a fitted selection against the
+  current survey calendar. Both fitted food views now use the same saved
+  wave labels as Feature. The tests cover historical labels and empty
+  selections and require live reads to keep their invalid-wave error.
+
+The two callers of `_read_size` and both calls to `_validate_waves` were
+rechecked. The seven focused modules passed 243 cases with three optional
+data checks skipped. The strict API audit and documentation build passed.
