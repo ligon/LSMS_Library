@@ -17,13 +17,18 @@ IU_COLUMNS = ("Quantity_iu", "iu", "Quantity_iu_se", "iu_source", "iu_rung")
 # perfectly readable size. It cannot supply a fixed offset for the fit.
 _UNCERTAIN_SIZE = re.compile(
     r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>≤≥±~≈×*+%?]"
+)
+# Match words after removing the size. A word boundary alone cannot
+# separate a qualifier from a digit in e.g. "under1kg" or "deux500ml".
+_SIZE_QUALIFIER = re.compile(
     # A fraction can run into the container name, as in "halfsack".
-    r"|\b(?:half|quarter|demi|moiti[ée])"
-    r"|\b(?:up\s+to|above|below|over|under|or|at\s+(?:least|most)|less|more"
-    r"|smaller|larger|greater|min(?:imum)?|max(?:imum)?|about|around|approx(?:imately)?"
+    r"\b(?:half|quarter|demi|moiti[ée])"
+    r"|\b(?:up(?:to|wards?)?|down(?:wards?)?|above|below|over|under|or"
+    r"|at[\s-]*(?:least|most)|(?:less|more)(?:than)?|smaller|larger|greater"
+    r"|min(?:imum)?|max(?:imum)?|about|around|roughly|approx(?:imately)?"
     r"|halves|thirds?|part|fraction|double|triple|pair|dozen"
     r"|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
-    r"|environ|moins|plus|jusqu['’]à|quarts?|tiers|paire|douzaine"
+    r"|environ|(?:moins|plus)(?:de)?|jusqu['’]?[aà]|quarts?|tiers|paire|douzaine"
     r"|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze)\b"
 )
 
@@ -73,7 +78,7 @@ def _read_size(label):
     # package or another endpoint. A questionnaire code can also look
     # like a package size (#1454).
     if (len(sizes) != 1 or extra or any(c.isnumeric() for c in remainder)
-            or _UNCERTAIN_SIZE.search(text)
+            or _UNCERTAIN_SIZE.search(text) or _SIZE_QUALIFIER.search(remainder)
             or re.fullmatch(r"\d+\.\s+\D+", text)
             or factor is None or not np.isfinite(factor) or factor <= 0):
         return unit, np.nan, True

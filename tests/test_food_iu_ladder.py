@@ -51,6 +51,10 @@ def test_definition_and_standard_error(label, unit, scale):
     "la moitié d'un sac de 5 kg", "environ 1 L", "2 L maximum",
     "Halfsack (5kg)", "halfof2 kg", "demibouteille de 1 L", "two 500 ml bottles",
     "paire de boîtes de 250 g", "quarterbag (2kg)", "dozen eggs 60 g each",
+    "5 kg and up", "5 kg & down", "3 L upwards", "max1kg", "above1kg",
+    "approx1kg", "under1kg", "at least1kg", "UP TO1kg", "environ1L",
+    "two500ml", "deux500g", "upto2L", "atleast5kg", "morethan5kg",
+    "plusde1kg", "moinsde2kg", "around500g", "min2 kg", "up to5 kg",
     "-2 kg", "1 kg/L", "kg or 1 L", "less than 1 litre", "ton", None, pd.NA,
 ])
 def test_an_ambiguous_or_absent_size_is_not_an_exact_conversion(label):

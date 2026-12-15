@@ -397,10 +397,13 @@ def test_an_invalid_survey_total_or_ambiguous_size_cannot_train_or_receive_a_fac
         ll.Metrology.capeau_dercon(rows.assign(Quantity_kg=True), country="Uganda")
 
 
-def test_thresholds_and_partial_packages_cannot_anchor_prices():
+@pytest.mark.parametrize("labels", [
+    ["1kg or more", "moins de 5 kg", "1 litre or smaller", "half of a 5 kg sack"],
+    ["5 kg and up", "under5kg", "max5kg", "environ1L"],
+])
+def test_thresholds_and_partial_packages_cannot_anchor_prices(labels):
     rows = food().iloc[:5].reset_index()
-    rows["u"] = ["1kg or more", "moins de 5 kg", "1 litre or smaller",
-                 "half of a 5 kg sack", "basket"]
+    rows["u"] = labels + ["basket"]
     rows["Quantity"] = 1.
     rows["Expenditure"] = [100., 500., 200., 250., 300.]
     rows = rows.set_index(food().index.names)
@@ -408,6 +411,14 @@ def test_thresholds_and_partial_packages_cannot_anchor_prices():
     assert fit.manifest["options"]["observations"] == 0
     assert fit.prices().empty
     assert fit.feature("food_acquired")(units="iu").Quantity_iu.isna().all()
+    # A specified dimension permits a native basket price. An actual
+    # reference observation is still needed to infer kilograms per basket.
+    kg = ll.Metrology.capeau_dercon(rows, country="Uganda", unit="kg")
+    assert kg.manifest["options"]["observations"] == 1
+    observations = kg.measurements("food_acquired", role="acquisition")
+    assert observations.reference_price.isna().all()
+    assert observations.equivalent_quantity.isna().all()
+    assert observations.native_price.iloc[-1] == pytest.approx(300.)
 
 
 def test_missing_target_or_ineligible_control_cannot_choose_the_dimension():
