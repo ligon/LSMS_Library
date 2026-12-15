@@ -1048,6 +1048,13 @@ class Feature:
     trust_cache : bool, optional
         If *True*, read existing cached parquets without validation (fast).
         Can be overridden per-call. Default ``False``.
+    provider : optional, keyword-only
+        A pinned source whose ``bind(table_name)`` returns a table with
+        ``fit_id``, ``description``, ``countries``, ``columns`` and a ``read``
+        method. Binding happens once. That table owns the entire query,
+        including the country index, currency and any additional options.
+        Country assembly, cache overrides and numeraire conversion are
+        unavailable on this path.
 
     Examples
     --------
@@ -1059,12 +1066,22 @@ class Feature:
     >>> df = roster(trust_cache=True)    # fast read from cache
     """
 
-    def __init__(self, table_name: str, trust_cache: bool = False) -> None:
+    def __init__(self, table_name: str, trust_cache: bool = False,
+                 *, provider: Any = None) -> None:
         self.table_name = table_name
         self.trust_cache = trust_cache
         self._countries: list[str] | None = None
+        self._bound = None
+        if provider is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            self._bound = provider.bind(table_name)
+            if self._bound is None:
+                raise ValueError(f"Provider did not bind feature {table_name!r}")
 
     def __repr__(self) -> str:
+        if self._bound is not None:
+            return f"Feature({self.table_name!r}, provider=<fit_id={self._bound.fit_id!r}>)"
         return f"Feature({self.table_name!r})"
 
     def __getattribute__(self, name: str) -> Any:
@@ -1084,6 +1101,8 @@ class Feature:
     def _build_proxied_doc(self) -> str | None:
         """The underlying ``Country(...).<table>`` docstring, prefixed with the
         cross-country contract.  Falls back to the class docstring on any error."""
+        if self._bound is not None:
+            return self._bound.description
         try:
             from . import Country
             ctries = self.countries
@@ -1101,14 +1120,18 @@ class Feature:
 
     @property
     def countries(self) -> list[str]:
-        """Countries that declare this table in their data_scheme.yml."""
+        """Countries available from the bound table or country data schemes."""
+        if self._bound is not None:
+            return list(self._bound.countries)
         if self._countries is None:
             self._countries = _discover_countries_for_table(self.table_name)
         return self._countries
 
     @property
     def columns(self) -> list[str]:
-        """Required columns from the global data_info.yml for this table."""
+        """Guaranteed columns from the bound table or global data_info.yml."""
+        if self._bound is not None:
+            return list(self._bound.columns)
         all_columns = _load_global_columns()
         table_cols = all_columns.get(self.table_name, {})
         return [
@@ -1242,6 +1265,15 @@ class Feature:
             index (GH #1456), so ``groupby('country')`` still works; ``attrs``
             names the countries a ``labels=`` or ``units=`` request dropped.
         """
+        if "provider" in kwargs:
+            raise TypeError("Pass provider= when constructing Feature")
+        if self._bound is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            if numeraire is not None:
+                raise TypeError("numeraire is unavailable with a provider")
+            return self._bound.read(countries=countries, currency=currency, **kwargs)
+
         from . import Country
 
         # Reject an unknown / mistyped table name with a helpful error instead of
