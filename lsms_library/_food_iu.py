@@ -13,12 +13,18 @@ from . import transformations as T
 
 IU_COLUMNS = ("Quantity_iu", "iu", "Quantity_iu_se", "iu_source", "iu_rung")
 
-# The existing parser can read an endpoint of a range or the inner size of
-# a multipack. Neither supplies a single exact size for a reported package.
+# A range, threshold, fraction of a package or multipack can contain a
+# perfectly readable size. It cannot supply a fixed offset for the fit.
 _UNCERTAIN_SIZE = re.compile(
-    r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>≤≥±~≈×*+]"
-    r"|\b(?:up to|above|below|about|over|under|at least|at most|less than|more than"
-    r"|approx(?:imately)?|around|environ)\b"
+    r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>≤≥±~≈×*+%?]"
+    # A fraction can run into the container name, as in "halfsack".
+    r"|\b(?:half|quarter|demi|moiti[ée])"
+    r"|\b(?:up\s+to|above|below|over|under|or|at\s+(?:least|most)|less|more"
+    r"|smaller|larger|greater|min(?:imum)?|max(?:imum)?|about|around|approx(?:imately)?"
+    r"|halves|thirds?|part|fraction|double|triple|pair|dozen"
+    r"|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
+    r"|environ|moins|plus|jusqu['’]à|quarts?|tiers|paire|douzaine"
+    r"|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze)\b"
 )
 
 

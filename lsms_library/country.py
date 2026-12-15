@@ -11259,14 +11259,10 @@ class Country:
                     # Attach the LCU label as an index level so the post-step
                     # convert() can relabel it to the target basis.
                     currency = 'index'
-                # Validate before valuation's geographic lookup or a legacy
-                # derived fallback can touch data (ledger 1210, sections 2/4).
-                if waves is not None:
-                    waves = self._validate_waves(waves)
                 if units == 'iu':
                     from .metrology import Metrology
                     if isinstance(metrology, Metrology):
-                        # The fit owns its reports and their target mapping.
+                        # The fit owns its wave labels, reports and target mapping.
                         # Never join a snapshot to today's cache by household.
                         if market is not None or numeraire is not None:
                             raise TypeError("A fitted result fixes its market and currency basis")
@@ -11274,9 +11270,13 @@ class Country:
                             self.name, waves=waves, currency=currency,
                             units=units, allow_inferred=allow_inferred,
                         )
-                    if 'food_acquired' not in self.data_scheme:
-                        raise UnitsUnavailableError(units=units, missing=['food_acquired'],
-                                                    country=self.name, table=name)
+                # Validate live requests before valuation's geographic lookup
+                # or any derived fallback can touch data (ledger 1210, §§2/4).
+                if waves is not None:
+                    waves = self._validate_waves(waves)
+                if units == 'iu' and 'food_acquired' not in self.data_scheme:
+                    raise UnitsUnavailableError(units=units, missing=['food_acquired'],
+                                                country=self.name, table=name)
                 # Set when a derivation failed and the legacy path is being tried.
                 derive_failure = None
                 # For derived food tables, try deriving from food_acquired first

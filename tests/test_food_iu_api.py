@@ -120,6 +120,27 @@ def test_country_and_feature_use_the_pinned_reports_without_any_live_read(monkey
         c.food_quantities(units="iu", metrology=fit, period="week")
 
 
+@pytest.mark.parametrize("name", ["food_acquired", "food_quantities"])
+def test_pinned_wave_selection_uses_only_the_saved_reports(name, monkeypatch):
+    rows = food().rename(index={"2019-20": "archived"}, level="t")
+    saved = ll.Metrology.capeau_dercon(rows, currency="UGX")
+    country = ll.Country("Uganda", preload_panel_ids=False)
+    method = getattr(country, name)
+    with pytest.raises(KeyError):
+        method(units="iu", waves=["archived"])  # Live reads still validate.
+
+    def no_live_validation(*args, **kwargs):
+        pytest.fail("a saved fit consulted the current survey calendar")
+
+    monkeypatch.setattr(country, "_validate_waves", no_live_validation)
+    for waves in [["archived"], ["absent"], []]:
+        result = method(units="iu", metrology=saved, waves=waves)
+        expected = saved.feature(name)(units="iu", waves=waves, currency=None)
+        pd.testing.assert_frame_equal(
+            result, expected.droplevel("country").reorder_levels(result.index.names))
+        assert result.empty == ("archived" not in waves)
+
+
 def test_fit_can_split_markets_stages_and_dimensions():
     rows = food().iloc[:4].copy()
     second = rows.rename(index={"millet": "oil"}, level="j")
@@ -374,6 +395,19 @@ def test_an_invalid_survey_total_or_ambiguous_size_cannot_train_or_receive_a_fac
     assert fit.feature("food_quantities")(units="iu").Quantity.sum() == pytest.approx(11.)
     with pytest.raises(ValueError, match="Quantity_kg"):
         ll.Metrology.capeau_dercon(rows.assign(Quantity_kg=True), country="Uganda")
+
+
+def test_thresholds_and_partial_packages_cannot_anchor_prices():
+    rows = food().iloc[:5].reset_index()
+    rows["u"] = ["1kg or more", "moins de 5 kg", "1 litre or smaller",
+                 "half of a 5 kg sack", "basket"]
+    rows["Quantity"] = 1.
+    rows["Expenditure"] = [100., 500., 200., 250., 300.]
+    rows = rows.set_index(food().index.names)
+    fit = ll.Metrology.capeau_dercon(rows, country="Uganda")
+    assert fit.manifest["options"]["observations"] == 0
+    assert fit.prices().empty
+    assert fit.feature("food_acquired")(units="iu").Quantity_iu.isna().all()
 
 
 def test_missing_target_or_ineligible_control_cannot_choose_the_dimension():

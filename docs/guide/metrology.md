@@ -56,6 +56,11 @@ million. A stated volume stays in litres even when a kg total is available.
 The IU view cannot reconstruct a volume if a country loader already
 converted it to mass.
 
+A label such as “1 kg or more” describes a bound. The reader excludes
+recognized bounds, ranges and partial packages from exact conversions
+and from the regression. A separate survey weight can still supply the
+line's mass.
+
 Set `allow_inferred=False` to omit **price equivalents**. Country declarations
 and survey kg totals can still depend on earlier estimates. To restrict a
 calculation to a particular kind of evidence, filter `iu_source` on the
@@ -96,8 +101,10 @@ same_lines = cd.feature("food_acquired")(["Uganda"], units="iu")
 
 These calls return only the reports attached to `cd`, here the beans
 sample. They do not read other foods, join to a newer survey or refit
-after filtering by country or wave. The country view uses the country's
-index order. A bound Feature keeps the fit's country and report keys.
+after filtering by country or wave. Both views select wave labels from
+the saved reports, so an absent wave returns an empty slice. The country
+view uses the country's index order. A bound Feature keeps the fit's
+country and report keys.
 Use `currency="column"` for a currency column on the report view.
 
 The initial estimator follows equation (8) of
