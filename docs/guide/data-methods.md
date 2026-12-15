@@ -29,8 +29,10 @@ Use the dictionary form to target other mapped columns or index levels.
 | `waves=` | all | subset of waves; defaults to all available |
 | `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
-| `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
+| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
+| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
@@ -150,7 +152,7 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     :func:`lsms_library.transformations.food_prices_from_acquired`
     and ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
 volume_as_mass : bool, optional
-    When ``True`` (default), treat ``1 litre = 1 kg`` for
+    Outside IU mode, when ``True`` (default), treat ``1 litre = 1 kg`` for
     fluid units (litre, ml, cl) -- a specific-gravity-1
     approximation, roughly right for water-based foods
     and moderately wrong for cooking oil and alcohol.
@@ -175,6 +177,127 @@ numeraire : str, optional
     country or date absent from the factor table, or a
     blank cell, yields ``NA`` with a warning.  See
     :func:`lsms_library.conversion.convert`.
+```
+
+## `food_quantities()`
+
+Documents: units, metrology, allow_inferred.
+
+```
+Return food_quantities as a DataFrame, aggregated across *waves*.
+
+Parameters
+----------
+waves : list of str, optional
+    Subset of waves to include.  Defaults to all available.
+    In a kilogram mode, *waves* selects what is served, not
+    what the factors are estimated from: they read every
+    wave, so the result is the all-waves result restricted
+    to *waves*, and a cold call builds every wave of
+    ``food_acquired`` (GH #1487).
+market : str, optional
+    Column from cluster_features (e.g. 'Region') to add as
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
+labels : str or dict, optional
+    **Scalar form** -- label column to use for the ``j`` index
+    on derived food tables (food_expenditures,
+    food_quantities, food_prices).  Defaults to
+    ``'Preferred'`` (current behaviour).  Other values (e.g.
+    ``'Aggregate'``) select a same-named column from the
+    country's ``food_items`` / ``harmonize_food`` table;
+    ``food_expenditures`` and ``food_quantities`` are
+    re-aggregated after renaming.  A scalar targets ``j`` and
+    ONLY ``j``, even on a table that also has a mapped column.
+    **Dict form** -- ``{target: variant}``, where *target*
+    names a column or index level (case-insensitive) and
+    *variant* selects the ``'<variant> Label'`` column (falling
+    back to ``'<variant>'``) of the country's same-named
+    ``categorical_mapping`` table.  E.g.
+    ``labels={'Rural': 'Settlement'}`` decodes the raw
+    settlement code to the finer ladder instead of the
+    canonical ``Urban``/``Rural``.  The key ``'j'`` is routed to
+    the scalar behaviour, so ``labels={'j': 'Aggregate'}`` and
+    ``labels='Aggregate'`` are the same request.
+    A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
+    is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
+    Every TEXT column of the food label table is selectable
+    (``'Original'`` on EHCVM countries, per-wave columns); a
+    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    ``j`` the column does not label passes through unrenamed and
+    is reported on ``result.attrs['labels_unmatched']`` with a
+    ``LabelPassThroughWarning`` (fatal under
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
+    when the country cannot honour the request -- it curates no
+    such label column, or the result has no such target at all;
+    ``Feature`` degrades over both.  A plain ``KeyError`` means
+    the mapping table is MALFORMED (no ``Preferred Label``, or
+    no key column left), which stays loud.
+metrology : Metrology, optional
+    With units='iu', use the attached food reports of this fit.
+    By default use the country's food ladder over all waves.
+allow_inferred : bool, optional
+    Set False with units='iu' to exclude economic equivalents.
+    International units always keep litres separate from kg.
+units : {'kgs', 'units', 'iu'}, optional
+    Quantity basis.  Default ``'kgs'`` (kilograms
+    where the unit is convertible; native quantity
+    carried with native u-tag where it isn't).
+    ``'units'`` returns native Quantity per (t,v,i,j,u,s);
+    rows with u='Unknown' are dropped, not summed, and
+    counted in ``attrs['quantity_rows_dropped']``
+    (GH #1068). 'iu' sums converted quantities only,
+    with u='kg' and u='L' kept separate. Check
+    attrs['iu_coverage'] for unresolved reports.
+    See
+    :func:`lsms_library.transformations.food_quantities_from_acquired`
+    and ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
+volume_as_mass : bool, optional
+    Outside IU mode, when ``True`` (default), treat ``1 litre = 1 kg`` for
+    fluid units (litre, ml, cl) -- a specific-gravity-1
+    approximation, roughly right for water-based foods
+    and moderately wrong for cooking oil and alcohol.
+    Pass ``False`` to drop fluid units from the hand-coded
+    factor map and from the explicit-metric label parser;
+    their kg conversion (if any) then comes purely from
+    data-driven price-ratio inference.  See GH #231.
+period : {'day', 'week', 'month', 'year'}, optional
+    Rescale each wave from the window its survey recorded
+    to this one (``month`` = 365.25/12 days, ``year`` =
+    365.25): value x period_days / exposure_days, where
+    exposure is ``recall_days * n_asks`` from
+    ``ll.recall()`` -- or the column's own count where the
+    record has ``n_asks_by_column`` (Burkina Faso 2014
+    quantities: 1 ask of 4).  Default ``None`` returns the recorded
+    window unchanged.  Raises ``PeriodUnavailableError``
+    (a ``ValueError``) naming every wave whose window is
+    not established -- not recorded, a weak rung, or
+    varying within the wave -- and the waves that do
+    convert (pass them as ``waves=``); ``Feature`` drops
+    only the unknown waves, with one warning and
+    ``attrs['period_unavailable']``.  The conversion is
+    recorded on ``attrs['period']``, which also discloses,
+    per wave, how many households the served
+    ``food_acquired`` ``visit`` level shows asked FEWER
+    times than declared and the understatement that
+    implies (``shortfall``; the exposure is still one
+    constant per wave, option A, @ligon 2026-10-20) --
+    an upper bound, since a food-row count understates
+    the asks: a visit with no purchases has no rows.
+    GH #851; see ``docs/guide/recall.md``.
+    ``food_prices`` refuses it: a price is not a flow.
 ```
 
 ## `food_expenditures()`

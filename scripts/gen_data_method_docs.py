@@ -35,6 +35,7 @@ OUT = REPO / "docs" / "guide" / "data-methods.md"
 #: single method can never document the whole surface.
 SPECIMENS = [
     ("GhanaLSS", "food_prices", "units, volume_as_mass, currency, numeraire"),
+    ("GhanaLSS", "food_quantities", "units, metrology, allow_inferred"),
     ("GhanaLSS", "food_expenditures", "basis, valuation, period"),
     ("GhanaLSS", "household_characteristics", "age_cuts"),
     ("GhanaLSS", "household_roster", "the common kwargs alone"),
@@ -71,8 +72,10 @@ Use the dictionary form to target other mapped columns or index levels.
 | `waves=` | all | subset of waves; defaults to all available |
 | `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
-| `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
+| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
+| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
