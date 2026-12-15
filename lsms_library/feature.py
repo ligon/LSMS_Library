@@ -50,6 +50,7 @@ from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
 from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
 from .coordinates import merge_attrs as _coordinates_merge_attrs
+from .metrology._food import merge_iu_coverage as _merge_iu_coverage
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
 from .country import merge_label_ambiguity_reports as _labels_ambiguity_merge_reports
@@ -208,11 +209,15 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         _merge_into("labels_ambiguous", _labels_ambiguity_merge_reports),
         per_country=True,
     ),
+    _AttrsCarrier(
+        "iu_coverage", ("iu_coverage",),
+        _merge_into("iu_coverage", _merge_iu_coverage), per_country=True,
+    ),
 )
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
                                period: str, convertible, *,
-                               known_waves=None) -> pd.DataFrame:
+                               known_waves=None, unavailable=()) -> pd.DataFrame:
     """The ``period=`` wave-grain degrade (GH #851): convert a SLICE.
 
     *df* is the same invocation's full unconverted, normally postprocessed
@@ -269,8 +274,17 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     for the same waves carries the numbers.
     """
     t = df.index.get_level_values("t").astype("string")
-    sliced = df.loc[t.isin([str(w) for w in convertible])]
+    waves = [str(w) for w in convertible]
+    sliced = df.loc[t.isin(waves)]
     sliced.attrs = dict(df.attrs)
+    if "iu_coverage" in sliced.attrs:
+        from .metrology._food import coverage_summary
+        counts = df.attrs["iu_coverage"]["by_wave"]
+        # A money-only wave supplies no totals for the period converter
+        # to inspect. Its unresolved reports still count towards coverage.
+        dropped = {str(w) for w in unavailable}
+        sliced.attrs["iu_coverage"] = coverage_summary(
+            {wave: sources for wave, sources in counts.items() if wave not in dropped})
     _population.attach(sliced, country)
     _recall_attach(sliced, country)
     _derivations_attach(sliced, country, table)
@@ -907,6 +921,7 @@ def _harmonize_country_frame(
     aliases: dict[str, str] | None = None,
     sentinels: dict[str, Any] | None = None,
     alignment_report: dict[str, Any] | None = None,
+    preserve_reports: bool = False,
 ) -> pd.DataFrame:
     """Coerce a single country's frame toward the canonical shape before concat.
 
@@ -947,7 +962,9 @@ def _harmonize_country_frame(
     # Drop columns that are entirely missing (e.g. a `date`/`v` column left
     # populated only on other countries).  Concat re-introduces them as NaN
     # where another country supplies values, so no information is lost.
-    all_nan = [c for c in df.columns if df[c].isna().all()]
+    # Even a wholly unknown conversion or standard error is part of the
+    # acquisition view's contract. The native columns travel with it.
+    all_nan = [] if preserve_reports else [c for c in df.columns if df[c].isna().all()]
     if all_nan:
         warnings.warn(
             f"{table_name}: dropping all-NaN column(s) {all_nan} from {country} "
@@ -972,7 +989,7 @@ def _harmonize_country_frame(
             df = flat.set_index(names + missing)
             names = list(df.index.names)
         have_all_canonical = all(lvl in names for lvl in canonical_levels)
-        if have_all_canonical:
+        if have_all_canonical or preserve_reports:
             # Put the canonical levels in canonical ORDER (then any extras).  Do
             # this even when there is no extra level to drop, so that the
             # positional set_names in __call__ aligns levels by MEANING, not
@@ -991,6 +1008,10 @@ def _harmonize_country_frame(
             # same MultiIndex names (keeps single-country reductions intact).
             extra = [n for n in names if n not in canonical_levels]
             if extra and len(names) > len(extra):
+                if preserve_reports:
+                    # Keep e.g. visit as a column. Two visits can use
+                    # different evidence and their SEs cannot be summed.
+                    return df.reset_index(level=extra)
                 warnings.warn(
                     f"{table_name}: dropping extra index level(s) {extra} from "
                     f"{country} before cross-country concat"
@@ -1048,6 +1069,13 @@ class Feature:
     trust_cache : bool, optional
         If *True*, read existing cached parquets without validation (fast).
         Can be overridden per-call. Default ``False``.
+    provider : optional, keyword-only
+        A source whose ``bind(table_name)`` returns a table with
+        ``fit_id``, ``description``, ``countries``, ``columns`` and a ``read``
+        method. Binding happens once. That table owns the entire query,
+        including the country index, currency and any additional options.
+        Saved fits read their own evidence. The live food ladder uses
+        country assembly. Neither accepts cache overrides or a numeraire.
 
     Examples
     --------
@@ -1059,12 +1087,24 @@ class Feature:
     >>> df = roster(trust_cache=True)    # fast read from cache
     """
 
-    def __init__(self, table_name: str, trust_cache: bool = False) -> None:
+    def __init__(self, table_name: str, trust_cache: bool = False,
+                 *, provider: Any = None) -> None:
         self.table_name = table_name
         self.trust_cache = trust_cache
         self._countries: list[str] | None = None
+        self._bound = None
+        if provider is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            self._bound = provider.bind(table_name)
+            if self._bound is None:
+                raise ValueError(f"Provider did not bind feature {table_name!r}")
 
     def __repr__(self) -> str:
+        if self._bound is not None:
+            if self._bound.fit_id is None:
+                return f"Feature({self.table_name!r}, provider=<live>)"
+            return f"Feature({self.table_name!r}, provider=<fit_id={self._bound.fit_id!r}>)"
         return f"Feature({self.table_name!r})"
 
     def __getattribute__(self, name: str) -> Any:
@@ -1084,6 +1124,8 @@ class Feature:
     def _build_proxied_doc(self) -> str | None:
         """The underlying ``Country(...).<table>`` docstring, prefixed with the
         cross-country contract.  Falls back to the class docstring on any error."""
+        if self._bound is not None:
+            return self._bound.description
         try:
             from . import Country
             ctries = self.countries
@@ -1101,14 +1143,18 @@ class Feature:
 
     @property
     def countries(self) -> list[str]:
-        """Countries that declare this table in their data_scheme.yml."""
+        """Countries available from the bound table or country data schemes."""
+        if self._bound is not None:
+            return list(self._bound.countries)
         if self._countries is None:
             self._countries = _discover_countries_for_table(self.table_name)
         return self._countries
 
     @property
     def columns(self) -> list[str]:
-        """Required columns from the global data_info.yml for this table."""
+        """Guaranteed columns from the bound table or global data_info.yml."""
+        if self._bound is not None:
+            return list(self._bound.columns)
         all_columns = _load_global_columns()
         table_cols = all_columns.get(self.table_name, {})
         return [
@@ -1242,6 +1288,15 @@ class Feature:
             index (GH #1456), so ``groupby('country')`` still works; ``attrs``
             names the countries a ``labels=`` or ``units=`` request dropped.
         """
+        if "provider" in kwargs:
+            raise TypeError("Pass provider= when constructing Feature")
+        if self._bound is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            if numeraire is not None:
+                raise TypeError("numeraire is unavailable with a provider")
+            return self._bound.read(countries=countries, currency=currency, **kwargs)
+
         from . import Country
 
         # Reject an unknown / mistyped table name with a helpful error instead of
@@ -1273,6 +1328,8 @@ class Feature:
         gated = {k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS}
         checked = _check_table_kwargs(self.table_name, **gated)
         kwargs.update({k: checked[k] for k in gated})
+        if checked["metrology"] is not None:
+            raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
         if currency is not None and currency not in {'index', 'column'}:
             raise ValueError(
                 f"currency must be 'index', 'column', or None; got {currency!r}"
@@ -1287,6 +1344,14 @@ class Feature:
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
+        if checked["units"] == "iu":
+            # These are selections. Repeated country labels must not double
+            # the totals, and all countries must see the same wave iterator.
+            if isinstance(targets, (str, bytes)) or isinstance(kwargs.get("waves"), (str, bytes)):
+                raise TypeError("Pass sequences of country and wave labels")
+            targets = list(dict.fromkeys(targets))
+            if kwargs.get("waves") is not None:
+                kwargs["waves"] = list(kwargs["waves"])
         frames: list[pd.DataFrame] = []
         canonical_levels = _canonical_index_levels(self.table_name)
         required_levels = _required_index_levels(self.table_name)
@@ -1391,6 +1456,7 @@ class Feature:
         disclose = self.table_name == "food_expenditures" and kwargs.get("basis") == "total"
         food_coverage: dict[str, dict] = {}
         empty_food_coverage: dict[str, dict] = {}
+        empty_iu_coverage = {}
 
         for name in targets:
             try:
@@ -1442,9 +1508,13 @@ class Feature:
                                     del continuation
                                 df = _convert_convertible_waves(
                                     df, name, self.table_name, period, e.convertible,
-                                    known_waves=c.waves)
+                                    known_waves=c.waves, unavailable=e.unavailable)
                 counts = coverage_slot.get("counts") if coverage_slot is not None else None
                 if not isinstance(df, pd.DataFrame) or df.empty:
+                    if (isinstance(df, pd.DataFrame) and "iu_coverage" in df.attrs
+                            and self.table_name == "food_quantities" and checked["units"] == "iu"):
+                        empty_iu_coverage[name] = df.attrs["iu_coverage"]
+                        continue
                     warnings.warn(
                         f"No data for {self.table_name} in {name}"
                     )
@@ -1478,6 +1548,8 @@ class Feature:
                     df, canonical_levels, name, self.table_name, fabricate_missing,
                     aliases=aliases, sentinels=sentinels,
                     alignment_report=alignment_report,
+                    preserve_reports=(self.table_name == "food_acquired"
+                                      and checked["units"] == "iu"),
                 )
                 if required_levels and _reject_missing_index(name, df, {}):
                     continue
@@ -1580,6 +1652,13 @@ class Feature:
             return result
 
         def _mark_unavailable(result: pd.DataFrame, n_kept: int) -> pd.DataFrame:
+            if empty_iu_coverage:
+                # A money-only survey has valid reports and no metric totals.
+                # Its denominator still belongs in the coverage record.
+                result.attrs["iu_coverage"] = {
+                    **empty_iu_coverage, **result.attrs.get("iu_coverage", {})}
+                if result.empty and "Quantity" not in result:
+                    result["Quantity"] = pd.Series(index=result.index, dtype="Float64")
             if index_unavailable:
                 warnings.warn(
                     f"{self.table_name}: missing required index level(s) for "

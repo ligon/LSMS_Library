@@ -41,6 +41,7 @@ NOT_CARRIED = {
     "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
     "labels_ambiguous": "the labels= ambiguity report on a `j` level; this table has no `j`",
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
+    "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
     "coordinates_withheld": (

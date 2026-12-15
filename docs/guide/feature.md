@@ -152,6 +152,19 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+## Prices and international units
+
+`ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the
+native reports. A country-specific index level such as `visit` becomes a
+column in this cross-country view so individual reports remain available.
+`ll.Feature("food_quantities")(["Uganda"], units="iu")` sums converted
+amounts and keeps kg and L separate. Each country uses its own food ladder.
+
+Pass `provider=fit` when constructing a Feature to read a particular
+[Metrology result](metrology.md). The same fit can supply `prices`,
+`conversions` and `measurements` and, when it contains food reports, the two
+IU views. A saved fit retains its own report keys, including visits.
+
 ## Design Decisions
 
 ### Lazy Loading
