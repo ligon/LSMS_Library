@@ -64,4 +64,29 @@ cross-country product mapping, quantity discount model or changes to farm caps.
 
 ### Phase 3 — verification
 
-Pending integrated tests and comparison against §§2–5.
+**OK (anchored on §§2–5).** Repeated the symbol and formula searches on the
+base and the implementation using ripgrep and git. This included log
+differences, unit parsing, price ratios, conversion schedules, catalogue
+identity, household groups, attachment of wave metadata, recall shortfalls
+and sums at the native grain. No repository Metrology or equation (8)
+supplier predated this change. The review found and resolved the following
+overlaps and definition conflicts before sign-off.
+
+| Symbols checked | Reuse and definition check | Checks run |
+|---|---|---|
+| `_food_iu._read_size`, `explicit_unit`, `_unit_info`, `_mass_conflict` | OK (anchored on §§2–4). Reuse the existing pattern scales, metric-number parser, volume vocabulary, declarations, currency and missing-unit masks. Refuse extra numeric tokens, ranges and incompatible dimensions. Follow `nigeria_harvest.py` for the 1e-6 relative and zero absolute survey tolerance. | `test_food_iu_ladder`, `test_food_iu_api`, existing volume and ladder tests. Rechecked float32 rounding on Malawi. |
+| `_food_iu._Reports`, `evidence`, `serve`, `annotate_reported`, `annotate_food` | OK (anchored on §§2–5). Call `food_kg_factors`, `_with_u_in_index` and `_served_rows`. Apply the result by position. The crop helper `_survey_kg_totals` refuses zero, while a food line can have a measured zero count and a zero total. Keep stated volumes out of the kg donor pool. | Duplicate keys, source and declaration precedence, conflicting masses, missing quantities, vetoes, nonpurchase tiers, exact wave slices, no inference and country-level comparisons. |
+| `_frames`, `_contract`, the Metrology reader, lookup, comparison and storage methods | OK (anchored on §§2–4). Use the workshop v1 schema, validation of fields, scopes, covariance, definitions and overlap, ordered report keys, SHA-256 content pin and separate source roles. Share stated sizes with the live reader. Preserve numpy scalar values and integer counts. No implicit join to today's data. | `test_metrology_reader`, `test_metrology_provider` and the original 117 workshop checks against the production package, including saved pins, two suppliers and four roles. |
+| `_capeau_dercon` factor nodes, report moments, components, solution, support, conversions and `estimate` | OK (anchored on §§2–5). Port the pilot log regression and fixed offsets. Group identical regressors and retain the within-group residual sum of squares and report count. Keep native contrasts in unanchored components. Only anchored components supply standard prices. Price-derived quantities remain economic equivalents. | `test_capeau_dercon`, 100 pilot comparisons and independent report-level least squares on 140 synthetic samples. Matched 16,502 coefficient and identification checks plus 21,609 log SE and covariance checks. |
+| `_fit_food` alignment, identifiers, native codes, dimensions, admission, `fit_food` and `Metrology.capeau_dercon` | OK (anchored on §§3–5). Require original purchase counts and bills. Do not silently pool numeric and text IDs. Only eligible controls can assign a dimension. Exclude the full dependency group, including other rounds. A bill-derived Price cannot validate itself. | `test_food_iu_api`, `test_metrology_reader`, independent two-country fit, supplied-role and withheld-tonne examples. A bill ratio of 0.001 preserves a 100-tonne report as coded. |
+| `_food` selectors, `FoodLadder`, `FoodView`, fitted annotations, `period_visits`, `quantities`, coverage summaries and merger | OK (anchored on §§2–5). Separate physical and economic amounts, propagate the log SE for each report and keep shared-error uncertainty out of sums. Group native index codes to avoid rounding large IDs. Reuse a location already present. Measure shortfall only for commensurable visit flows. | Large IDs, repeated visits and sample keys, zero and unresolved groups, currency-only reports, kg versus grams in recall diagnostics, market, aggregate labels, wave and source totals on synthetic and private warm data. |
+| Country dispatcher, `_check_table_kwargs`, `_KG_FACTOR_MODES`, `_finalize_result`, Feature binding, `_harmonize_country_frame`, `_convert_convertible_waves`, `_ATTRS_CARRIERS` | OK (anchored on §§2–4). Activate only for an explicit provider or IU selection. Keep v out of the cache, retain `id_converted`, reattach wave records from the served slice and keep extra acquisition keys as columns in a live Feature. Use existing typed refusals and coverage carriers. | Public calls, provider, discovery, carrier and legacy tests. The common fingerprint and all 38 per-country code fingerprints match the base. Uganda's legacy kgs and native units hashes match. |
+| Public export, generated data-method docs, reference, guide and example | OK (anchored on §§1–3). Export one class, bind the existing Feature, regenerate from the documented dispatcher and keep the example independent of the workshop directory. | Strict API audit, strict documentation build, synthetic example and all six guide blocks on private Uganda cache copies. |
+
+**Impact.** The shared dispatcher, finalizer and Feature assembly are the
+highest-risk surfaces. At the base, the shared finalizer has five call sites
+in `country.py`, the argument gate has two across Country and Feature, and
+the harmonizer has one in Feature. The three country nutrition scripts in
+Ethiopia, GhanaLSS and Uganda depend on the existing quantity transform.
+Leaving that transform unchanged keeps the new view out of those builds.
+No country files, raw inputs, dependencies, baselines or cache schemas changed.
