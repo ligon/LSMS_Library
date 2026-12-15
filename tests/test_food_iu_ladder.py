@@ -106,6 +106,14 @@ def test_declared_factors_apply_only_to_mass_and_vetoes_only_to_inference():
     np.testing.assert_allclose(result["Quantity_iu_se"], [np.nan] * 3 + [0, 0, np.nan, np.nan])
 
 
+def test_small_float32_rounding_is_not_a_survey_conflict():
+    native = food(["g", "g", "g"], [300., 300., 0.],
+                  Quantity_kg=np.array([.3, 300., 1e-12], dtype="float32"))
+    out = annotate_food(native)
+    assert out.iu_rung.tolist() == ["metric", "metric_vs_survey_kg", "metric_vs_survey_kg"]
+    assert out.Quantity_iu.tolist() == [.3, .3, 0.]
+
+
 def test_volumes_with_reported_kg_cannot_anchor_another_units_price():
     native = food(["L", "Bottle (500ml)", "tin"], [1, 2, 3],
                   Expenditure=[10, 20, 60], Quantity_kg=[.9, .75, None])

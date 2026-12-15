@@ -290,3 +290,94 @@ def test_iu_does_not_translate_a_standard_litre_with_a_native_unit_table(live):
     c._categorical_mapping_cache = {"u": pd.DataFrame({
         "Original Label": ["L", "kg"], "Preferred Label": ["Litre", "Kgs"]})}
     assert set(c.food_quantities(units="iu").index.get_level_values("u")) == {"kg", "L"}
+
+
+def test_auto_target_keeps_named_package_magnitudes_and_requires_one_dimension(tmp_path):
+    rows = pd.DataFrame(dict(
+        i=["a", "b", "c"], t="2019-20", v="A", s="purchased", j="beans",
+        u=["Bag (50 kg)", "Cup (0.5lt)", "basket"],
+        Quantity=[2, 4, 1], Expenditure=[10000., 150., 300.],
+    )).set_index(["i", "t", "v", "j", "u", "s"])
+    fit = ll.Metrology.capeau_dercon(rows, country="Uganda")
+    assert fit.prices().set_index("unit").price.to_dict() == pytest.approx({"kg": 100, "L": 75})
+    measured = fit.measurements("food_acquired", role="acquisition")
+    assert measured.quantity_as_coded.iloc[:2].tolist() == [100., 2.]
+    assert measured.unit.isna().tolist() == [False, False, True]
+    assert measured.equivalent_quantity.isna().all()
+    observed = fit.feature("food_acquired")(units="iu")
+    assert observed.Quantity_iu.iloc[:2].tolist() == [100., 2.]
+    assert pd.isna(observed.Quantity_iu.iloc[2])
+    assert fit.manifest["options"]["observations"] == 2
+    fit.save(tmp_path / "metric.json")
+    assert ll.Metrology.open(tmp_path / "metric.json") == fit
+
+    # Held-out reports cannot determine the dimension of a training row.
+    held = pd.Series([False, True, False], index=rows.index)
+    mass = ll.Metrology.capeau_dercon(rows, country="Uganda", holdout=held)
+    result = mass.feature("food_acquired")(units="iu")
+    assert result.Quantity_iu.iloc[2] == pytest.approx(3.)
+    assert result.iu.tolist() == ["kg", "L", "kg"]
+    with pytest.raises(ValueError, match="dimensions"):
+        ll.Metrology.capeau_dercon(rows, country="Uganda", unit="kg")
+
+
+def test_no_automatic_dimension_without_an_anchor():
+    rows = food().iloc[2:5]
+    fit = ll.Metrology.capeau_dercon(rows)
+    assert fit.prices().empty and fit.conversions().empty
+    assert fit.feature("food_acquired")(units="iu").Quantity_iu.isna().all()
+    labelled = ll.Metrology.capeau_dercon(rows, unit="kg")
+    assert labelled.prices().price_status.tolist() == ["unanchored"]
+    assert labelled.feature("food_quantities")(units="iu").empty
+
+
+@pytest.mark.parametrize("name", ["v", "i", "u"])
+def test_distinct_native_codes_do_not_collapse_to_one_label(name):
+    rows = food().iloc[:2].reset_index()
+    rows[name] = pd.Series([1, "1"], dtype=object)
+    rows = rows.set_index(food().index.names)
+    with pytest.raises(ValueError, match=f"Distinct {name} IDs|native unit u"):
+        ll.Metrology.capeau_dercon(rows, country="Uganda")
+
+
+def test_numeric_ids_object_scalars_and_boolean_categories_round_trip(tmp_path):
+    rows = food().iloc[:4].reset_index()
+    rows["i"] = [1, 2, 3, 4]
+    rows["v"] = 1
+    rows["detail"] = np.array([np.int64(9007199254740993), np.float32(.1),
+                               np.bool_(True), None], dtype=object)
+    rows = rows.set_index(food().index.names)
+    keep = pd.Series([True, True, True, False], dtype="category", index=rows.index)
+    fit = ll.Metrology.capeau_dercon(rows, country="Uganda", eligible=keep)
+    assert fit.manifest["options"]["observations"] == 3
+    assert fit.prices().market.tolist() == ["1"]
+    fit.save(tmp_path / "fit.json")
+    result = ll.Metrology.open(tmp_path / "fit.json").feature("food_acquired")(units="iu")
+    assert result.detail.iloc[0] == 9007199254740993
+    assert result.detail.iloc[1] == np.float32(.1)
+    assert result.index.get_level_values("i").tolist() == [1, 2, 3, 4]
+
+
+def test_an_invalid_survey_total_or_ambiguous_size_cannot_train_or_receive_a_factor():
+    rows = food().iloc[:6].reset_index()
+    rows["u"] = ["kg", "basket", "basket", "basket", "L or 1 kg", "1/0 kg"]
+    rows["Quantity_kg"] = [1., None, 0., -2., None, None]
+    rows["Quantity"] = [1., 2., 1., 1., 1., 1.]
+    rows["Expenditure"] = [100., 1000., 5000., 1200., 500., 30.]
+    rows = rows.set_index(food().index.names)
+    fit = ll.Metrology.capeau_dercon(rows, country="Uganda", unit="kg")
+    assert fit.manifest["options"]["observations"] == 2
+    actual = fit.feature("food_acquired")(units="iu")
+    assert actual.Quantity_iu.iloc[:2].tolist() == pytest.approx([1, 10])
+    assert actual.Quantity_iu.iloc[2:].isna().all()
+    assert fit.feature("food_quantities")(units="iu").Quantity.sum() == pytest.approx(11.)
+    with pytest.raises(ValueError, match="Quantity_kg"):
+        ll.Metrology.capeau_dercon(rows.assign(Quantity_kg=True), country="Uganda")
+
+
+def test_missing_target_or_ineligible_control_cannot_choose_the_dimension():
+    rows = food().iloc[[0, 2]]
+    periods = pd.Series([None, "t1"], index=rows.index)
+    fit = ll.Metrology.capeau_dercon(rows, period=periods)
+    assert fit.manifest["options"]["observations"] == 0
+    assert fit.feature("food_acquired")(units="iu").iu_source.tolist() == ["exact", "unsupported"]

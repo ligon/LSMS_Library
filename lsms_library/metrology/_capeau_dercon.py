@@ -17,6 +17,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from .._food_iu import explicit_unit
 from ._contract import BASE, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
 from ._frames import EXACT, _numeric
 
@@ -32,7 +33,7 @@ _MAX_DESIGN_ELEMENTS = 2_000_000
 
 
 def _factor_node(row, u, scopes):
-    if u in EXACT:
+    if explicit_unit(u) is not None:
         return None
     keys = _SCOPE[scopes.get(u, "local")]
     return ("k", u, *(getattr(row, key) for key in keys))
@@ -153,7 +154,7 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
     factor_n = 0
     factor_extent = native_extent = _EMPTY
     if k is None:
-        factor, factor_se, status, factor_n = EXACT[u][1], 0., "exact", None
+        factor, factor_se, status, factor_n = explicit_unit(u)[1], 0., "exact", None
         if a and a.anchored:
             native, native_se = price * factor, price_se
             native_extent = a.extent
@@ -199,7 +200,7 @@ def _estimate_block(rows, scopes, prices, conversions):
         if math.isnan(row.log_value):
             continue
         k = _factor_node(row, row.u, scopes)
-        offset = math.log(EXACT[row.u][1]) if k is None else 0.
+        offset = math.log(explicit_unit(row.u)[1]) if k is None else 0.
         edges[p, k].add(row.log_value - offset)
         counts[p] += 1
         if k is not None:
@@ -273,8 +274,12 @@ def estimate(records, *, scopes=None):
     if not isinstance(scopes, Mapping):
         raise TypeError("Supply a mapping of native units to sharing rules")
     units = set(rows.u.dropna())
+    for key in rows[["u", "unit"]].dropna().drop_duplicates().itertuples():
+        size = explicit_unit(key.u)
+        if size and size[0] != key.unit:
+            raise ValueError(f"Incompatible dimensions for {key.u!r} and {key.unit!r}")
     for u, scope in scopes.items():
-        if u in EXACT or u not in units or not isinstance(scope, str) or scope not in _SCOPE:
+        if u not in units or explicit_unit(u) or not isinstance(scope, str) or scope not in _SCOPE:
             raise ValueError(f"Invalid sharing rule {u!r} -> {scope!r}")
     scopes = dict(sorted(scopes.items()))
 

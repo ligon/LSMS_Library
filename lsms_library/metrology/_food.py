@@ -8,8 +8,8 @@ import json
 import numpy as np
 import pandas as pd
 
-from .._food_iu import IU_COLUMNS, annotate_food, annotate_reported
-from ..transformations import _is_currency_denominated, _unit_sentinel_mask
+from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict, annotate_food
+from ..transformations import _unit_sentinel_mask
 from ._contract import MEASURES
 
 FOOD_TABLES = ("food_acquired", "food_quantities")
@@ -101,11 +101,12 @@ def _fitted_reports(measured, allow_inferred):
     required = {"country", "t", "i", "j", "u", "s"}
     if not required.issubset(raw.index.names) or "Quantity" not in raw:
         raise ValueError("Expected food_acquired reports indexed by country, t, i, j, u, s")
-    out = annotate_reported(raw)
+    inputs = _Reports(raw)
+    out = inputs.serve()
     unsupported = out.Quantity_iu.isna()
-    eligible = unsupported & ~_is_currency_denominated(raw.index.get_level_values("u"))
-    eligible &= ~_unit_sentinel_mask(raw)
-    out.loc[unsupported, "iu_rung"] = measured.factor_status.loc[unsupported]
+    eligible = inputs.valid & ~inputs.ambiguous & ~_unit_sentinel_mask(raw)
+    gaps = eligible & ~inputs.blocked & unsupported
+    out.loc[gaps, "iu_rung"] = measured.factor_status.loc[gaps]
     # The report mapping can specify a defined unit even for a local spelling.
     for column, source, uncertainty in (
         ("quantity_as_coded", "exact", None),
@@ -115,14 +116,18 @@ def _fitted_reports(measured, allow_inferred):
         if source == "price_equivalent" and not allow_inferred:
             continue
         amount = measured[column]
-        use = eligible & out.Quantity_iu.isna() & np.isfinite(amount)
+        use = eligible & np.isfinite(amount)
+        if source != "exact":
+            use &= ~inputs.blocked & out.Quantity_iu.isna()
         if not use.any():
             continue
         out.loc[use, "Quantity_iu"] = amount[use]
         out.loc[use, "iu"] = measured.unit[use]
         out.loc[use, "iu_source"] = source
         if uncertainty is None:
+            conflict = _mass_conflict(amount, inputs.total)
             out.loc[use, "iu_rung"] = "metric"
+            out.loc[use & conflict & measured.unit.eq("kg"), "iu_rung"] = "metric_vs_survey_kg"
             out.loc[use, "Quantity_iu_se"] = 0.
         else:
             # Delta method for a fixed count times an estimated factor.

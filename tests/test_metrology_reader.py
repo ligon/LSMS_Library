@@ -371,3 +371,52 @@ def test_reject_inconsistent_metric_schedules_and_manifest():
                     dict(options={"bad": (1, 2)}), dict(options={"bad": np.inf})):
         with pytest.raises(ValueError):
             Metrology.from_tables(dict(m, **changes), prices=p, conversions=k)
+
+
+def acquisition(raw, mapped="sack", mass=None, *, unit="kg", quantity="Quantity"):
+    index = pd.MultiIndex.from_tuples(
+        [("A", "t1", "1", "grain", raw, "purchased")],
+        names=["country", "t", "i", "j", "u", "s"])
+    rows = pd.DataFrame(dict(Quantity=2., Count=3., Expenditure=200., Quantity_kg=mass),
+                        index=index)
+    targets = pd.DataFrame([dict(TERMS, u=mapped, unit=unit, lot=1.,
+                                 evaluation="external", group="a")], index=index)
+    return dict(rows=rows, targets=targets, quantity=quantity, value="Expenditure",
+                source_id="supply")
+
+
+@pytest.mark.parametrize("args", [
+    dict(raw="g", mapped="kg"), dict(raw="kg", mapped="L", unit="L"),
+    dict(raw="Bag (50 kg)", mapped="kg"), dict(raw="sack", quantity="Count"),
+])
+def test_acquisition_cannot_redefine_a_reported_size_or_count(args):
+    with pytest.raises(ValueError, match="stated unit|acquisition count"):
+        supply(views={ROLE: acquisition(**args)})
+
+
+@pytest.mark.parametrize("weighed", [False, True])
+def test_supplied_factors_obey_the_same_food_exclusions_and_priority(weighed):
+    for raw, mass in [("sack", 0.), ("sack", -2.), (" Value ", None),
+                      ("L or kg", None), ("Unknown", None)]:
+        fit = supply(weighed=weighed, views={ROLE: acquisition(raw, mass=mass)})
+        assert fit.feature("food_quantities")(units="iu").empty
+        assert fit.feature("food_acquired")(units="iu").iu_source.item() == "unsupported"
+    fit = supply(weighed=weighed, views={ROLE: acquisition("local", "g", 9.)})
+    annotated = fit.feature("food_acquired")(units="iu")
+    assert annotated.Quantity_kg.item() == 9.
+    assert annotated.Quantity_iu.item() == .002
+    assert annotated.iu_rung.item() == "metric_vs_survey_kg"
+    assert fit.feature("food_quantities")(units="iu").Quantity.item() == .002
+
+
+@pytest.mark.parametrize("price", [1e-200, 1e200])
+def test_extreme_bills_can_have_a_representable_validation_ratio(price):
+    manifest, prices, conversions = catalogues(weighed=True)
+    conversions.loc[0, "native_price"] = price
+    view = acquisition("sack")
+    view["rows"]["Quantity"] = 1 / price
+    view["rows"]["Expenditure"] = price
+    fit = Metrology.from_tables(dict(manifest, native_rule="constant"), prices=prices,
+                                conversions=conversions, reports={ROLE: view})
+    result = fit.measurements(ROLE[0], role=ROLE[1])
+    assert result.check_ratio.item() == pytest.approx(price, abs=0)

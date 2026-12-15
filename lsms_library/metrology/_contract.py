@@ -181,10 +181,14 @@ def reference(df, name, manifest):
         _scope(df, "native", native)
         if (df.price_equivalent_cov_log.notna() & ~(equiv & native)).any():
             raise ValueError("Covariance needs the joint estimates")
-        if not exact.astype(bool).equals(df.u.isin(EXACT).astype(bool)):
+        if (df.u.isin(EXACT) & ~exact).any():
             raise ValueError("Defined units require exact factors")
+        from .._food_iu import explicit_unit
         for row in df[exact].itertuples():
-            if row.factor != EXACT[row.u][1] or row.factor_se_log != 0:
+            # A producer can also supply an explicitly sized report label.
+            # The recorded magnitude, its dimension and its scale must agree.
+            if (explicit_unit(row.u) != (row.unit, row.factor)
+                    or row.factor_se_log != 0):
                 raise ValueError("Wrong conversion for a defined unit")
     return df
 
@@ -291,6 +295,24 @@ def unpack(doc, *, catalog=False):
                          for j, (c, dtype) in enumerate(zip(columns, dtypes))})
 
 
+def _check_acquisition(rows, targets, quantity):
+    """One acquisition has a single count and cannot change a stated size."""
+    from .._food_iu import explicit_unit
+
+    if "Quantity" in rows and quantity != "Quantity":
+        raise ValueError("Use Quantity as the food acquisition count")
+    if "Quantity_kg" in rows:
+        _numeric(rows.Quantity_kg, "Quantity_kg")
+    if "u" not in rows.index.names:
+        return
+    codes = targets[["u", "unit"]].assign(raw=rows.index.get_level_values("u"))
+    for mapped, unit, raw in codes.drop_duplicates().itertuples(index=False, name=None):
+        stated = explicit_unit(raw)
+        if stated is not None and ((pd.notna(mapped) and explicit_unit(mapped) != stated)
+                                   or (pd.notna(unit) and unit != stated[0])):
+            raise ValueError("Acquisition mapping contradicts a stated unit or package size")
+
+
 def pack_report(table, role, *, source_id, rows, targets, quantity, value):
     """A role keeps its original grain. No join or allocation by item."""
     if not all(label(v) for v in (table, role, source_id, quantity)):
@@ -306,6 +328,8 @@ def pack_report(table, role, *, source_id, rows, targets, quantity, value):
     fields(targets, MAP)
     if not targets.index.identical(rows.index):
         raise ValueError("Targets must have the exact same native index and order")
+    if (table, role) == ("food_acquired", "acquisition"):
+        _check_acquisition(rows, targets, quantity)
     for col in (quantity, value):
         if col is not None and (col not in rows or np.isinf(_numeric(rows[col], col)).any()):
             raise ValueError(f"Invalid report column {col}")

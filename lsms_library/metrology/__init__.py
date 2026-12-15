@@ -287,6 +287,7 @@ class Metrology:
              else pd.Series(np.nan, index=rows.index))
         count = q.where(q >= 0)
         coded = mapping.u.map({u: value for u, (_, value) in EXACT.items()}).astype(float)
+        coded = coded.fillna(k.factor.where(k.factor_status.eq("exact")))
         coded = coded.where(mapping.unit.notna())
         # A bill used in estimation or of uncertain provenance cannot test itself.
         why = pd.Series("compared", index=rows.index)
@@ -299,6 +300,14 @@ class Metrology:
         for state in ("in_fit", "unknown"):
             why.loc[mapping.evaluation.eq(state)] = state
         keep = why.eq("compared")
+        with np.errstate(over="ignore", under="ignore", divide="ignore"):
+            per_unit = v.where(keep) / q.where(keep)
+            ratio = per_unit / k.native_price
+            # A representable ratio can be lost in the intermediate
+            # division. In that case form the predicted bill first.
+            extreme = keep & (~np.isfinite(per_unit) | per_unit.lt(np.finfo(float).tiny))
+            if extreme.any():
+                ratio.loc[extreme] = v[extreme] / (q[extreme] * k.native_price[extreme])
         out = pd.concat([rows, mapping.rename(columns={"u": "native_unit"}),
                          p[PRICE].rename(columns={"price": "reference_price"}),
                          k[OUTPUT["conversions"]]], axis=1)
@@ -307,7 +316,7 @@ class Metrology:
             native_quantity=q, native_value=v, quantity_as_coded=count * coded,
             physical_quantity=count * k.factor.where(k.factor_status.eq("weighed")),
             equivalent_quantity=equivalent_count * k.price_equivalent,
-            check_status=why, check_ratio=(v.where(keep) / q.where(keep)) / k.native_price)
+            check_status=why, check_ratio=ratio)
         return self._identified(out, meta)[list(rows) + MEASURES]
 
     @staticmethod
@@ -321,13 +330,16 @@ class Metrology:
         return FoodLadder()
 
     @staticmethod
-    def capeau_dercon(food, *, unit, country=None, currency=None, market=None,
+    def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
                       scopes=None, eligible=None, holdout=None, groups=None):
         """Fit equation (8) to purchases and attach the original food reports.
 
-        Pass a native food_acquired frame and ``unit='kg'``, ``unit='L'`` or
-        an aligned Series of target units. The country comes from the index,
+        Pass a native food_acquired frame. By default a local unit takes
+        the dimension of eligible metric purchases of that good, form and
+        stage in its country only when they agree. Otherwise its target
+        stays missing. Specify ``unit='kg'``, ``unit='L'`` or an aligned
+        Series for explicit targets. The country comes from the index,
         frame metadata or the country argument. Currency comes from the
         reports or the survey's per-wave currency, unless supplied explicitly.
         Market names an index level (default m, then v). Period defaults to

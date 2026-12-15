@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 
 import numpy as np
@@ -18,6 +19,13 @@ _UNCERTAIN_SIZE = re.compile(
     r"\d\s*(?:[-–—x]|to)\s*\d|(?:^|[\s(])[-−x]\s*\d|[<>±~×*]"
     r"|\b(?:up to|above|below|about|over|under|at least|at most|less than|more than)\b"
 )
+
+
+def _mass_conflict(coded, total):
+    # Survey fields often came through single precision. Use the conversion
+    # tolerance in nigeria_harvest, including zero absolute tolerance at zero.
+    return (np.isfinite(coded) & np.isfinite(total)
+            & ~np.isclose(coded, total, rtol=1e-6, atol=0))
 
 
 def _read_size(label):
@@ -57,6 +65,7 @@ def _read_size(label):
     return unit, float(factor), False
 
 
+@lru_cache(maxsize=2048)
 def explicit_unit(label: object) -> tuple[str, float] | None:
     """Return the dimension and scale of a single stated size, if defined.
 
@@ -105,9 +114,10 @@ class _Reports:
             raise ValueError(f"Food IU columns already present: {sorted(collisions)}")
         self.native = df
         self.work, _ = T._with_u_in_index(df)
-        self.seeds, scale, self.volume, currency, self.blocked = _unit_info(
+        self.seeds, scale, self.volume, currency, self.ambiguous = _unit_info(
             self.work.index.get_level_values("u"), unit_kg
         )
+        self.blocked = self.ambiguous.copy()
         q = self.quantity = T._as_float(df["Quantity"])
         self.valid = np.isfinite(q) & (q >= 0) & ~currency
         with np.errstate(over="ignore", invalid="ignore"):
@@ -118,13 +128,14 @@ class _Reports:
             total = T._as_float(df["Quantity_kg"])
             # A finite per-line total already incorporates the count. A
             # positive count and a zero mass (or vice versa) cannot agree.
-            usable = (self.valid & ~self.volume & np.isfinite(total)
+            usable = (self.valid & np.isfinite(total)
                       & (total >= 0) & ((q == 0) == (total == 0)))
-            self.total[usable] = total[usable]
+            # A separate mass can coexist with a stated volume. Keep the
+            # volume and let it inform litre prices only.
+            self.total[usable & ~self.volume] = total[usable & ~self.volume]
             # Do not quietly price an invalid survey mass as if it were absent.
             self.blocked |= df["Quantity_kg"].notna().to_numpy() & ~usable
-            self.conflict = (np.isfinite(self.coded) & ~self.volume & np.isfinite(total)
-                             & ~np.isclose(self.coded, total, rtol=1e-9, atol=0))
+            self.conflict = ~self.volume & _mass_conflict(self.coded, total)
 
     def evidence(self, allow_inferred):
         """Expose only ladder inputs. Keep bills on the native frame intact."""
