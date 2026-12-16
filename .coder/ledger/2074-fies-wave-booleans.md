@@ -18,6 +18,7 @@ existing score, native source access and Country and Feature results.
 | `to_parquet` | `lsms_library/local_tools.py:4355,4421–4444` | Can stringify untyped object columns. | Test the actual cache round trip. |
 | `_input_hash`, `_table_cache_hash` | `lsms_library/country.py:2190,6137` | Hashes include the wave mapping module. | Check upgrade of old wave and country caches. |
 | `_coerce_to_boolean` | `lsms_library/country.py:12153` | Restores booleans at the country layer. | Keep unchanged. |
+| Senegal source checks | `tests/test_gh1500_senegal_missing_food_unit.py:311,343` | Pin the entire 2021–22 mapping and the 2018–19 source outside `food_acquired`, including imports (#1975). | Keep both boundaries and verify the two FIES edits against development before updating the digests. |
 
 ## §3 Definitions & conventions in force
 
@@ -70,3 +71,11 @@ None for this correction. Visibility of the number of answered questions is sepa
   the six untouched rounds stayed identical. The two-phase feature audit
   retained the same three warnings about Mali sample strata and pooled
   population coverage.
+- Senegal source checks — OK (§2). Starting with development `80741e5f9`,
+  replacing one sentence in `food_security` and inserting
+  `df[items.columns] = items.astype('boolean')` before the score assignment
+  reproduced both mapping files byte for byte. Both `food_acquired` hooks,
+  wave YAML files, the country scheme and crosswalks were unchanged.
+  The two updated digests rejected 12 single changes, including changes to
+  the 2018–19 near-zero bound and the 2021–22 salt quantity. All 63 focused
+  tests for #1500, #2074 and #2077 passed.
