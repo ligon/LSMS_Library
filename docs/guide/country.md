@@ -254,6 +254,19 @@ quantity paired with a blank or zero payment. The two amounts have
 separate counts. A money-only row can still contribute to spending.
 Use the sample table to check for households missing from the acquisitions.
 
+**What can a gap mean?** In the 2018–19 and 2021–22 EHCVM surveys
+in Burkina Faso, Mali and Niger, the library values purchased food
+consumed over seven days using the unit price of the last purchase.
+A respondent may report that transaction in full but use a different
+package size for consumption. Of 31,532 partial bills across these six
+rounds, 21,770 include at least one such unit or size difference.
+
+The counts refer to `food_acquired`. A survey reader can already have
+combined two food codes into one acquisition. When only one of the
+two quantities has a value, the combined record can appear complete.
+Trace the source lines before using the ratio of the combined amount
+and quantity to validate a price.
+
 **Which amounts are independent observations?** The counts describe the
 amounts supplied by `food_acquired`. Some were estimated earlier. In
 Niger 2018–19, 9,355 of the 63,911 positive purchase amounts already use

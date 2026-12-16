@@ -85,3 +85,28 @@ On the same inputs, the default and explicit purchase calls both
 returned 3,433,519 rows. The reported total returned 3,645,764 and the
 median-price total 4,480,002. The household evidence precedes those
 three different reductions.
+
+### What the six EHCVM rounds measure
+
+The source check uses the seven Section 7B inputs for Burkina Faso,
+Mali and Niger in 2018–19 and 2021–22. It compares the units and sizes
+on the latest purchase and on consumption before applying the existing
+#876 valuation. The residual subtracts own production and gifts. Mali
+excludes the #1707 block. The Niger #1708 check includes the cover file.
+Blank amounts and zeros remain distinct.
+
+At the acquisition level 31,532 of 41,755 household-rounds with positive
+payments have gaps. For 21,770 of those partial bills at least one gap
+includes a purchase and consumption unit or size difference with both
+keys observed and a positive latest bill and quantity. For 11,115,
+all the visible gaps meet this criterion. A missing code or a spelling
+difference between otherwise identical codes is outside this comparison.
+The price coverage diagnostic does not assign a cause to any household.
+
+The seven inputs give 117,289 unpriced source lines. Combining all-gap
+groups accounts for a reduction of 106. A further 148 are grouped
+with priced lines, giving 117,035 acquisition gaps. Nine of the
+31,541 original partial bills no longer show a gap. The two counts
+answer different questions. An independent reproduction reconciled the
+six acquisition summaries, blank and zero counts, payments and source
+counts. No purchase or price is changed by this measurement.
