@@ -5375,3 +5375,24 @@ prices). The sum over kilogram rows falls from 352,837.25 to
 =Quantity_iu= entries. Unit, source, rung and standard error stay
 the same. No 2014 acquisition, expenditure or native price changes.
 Both the native and kilogram views are unchanged in 2018-19.
+
+* 2026-12-16 -- Asset values and years of possession (GH #1983)
+
+The 2014 EMC source has 186 purchase amounts (=pm4=) and 306 current
+values (=pm5=) of 9,999,999. Both occur together on 155 lines, 22 of
+which also have =pm3= age 99. These maxima span 24 and 25 original
+item codes respectively. No matching value label specifies a reason
+for nonresponse (GH #2059).
+
+In EHCVM 2021-22, =s12q07= asks years of possession. The cross-section
+has 12 impossible 9,999-year answers and the panel 14. Eleven and 14
+respectively also have 9,999 in both =s12q08= and =s12q09=. One age
+therefore cannot be detected by testing the amounts. The three ages
+of -1 are unlabelled and have neither amount code. The meaning of -1
+is unresolved (GH #2058).
+
+Count the components separately. On the cross-section, 22 lines have
+9,999 only at acquisition, 52 only at resale and 96 in both fields.
+Panel counts are 8, 48 and 122. Each component also has numerous
+10,000-franc entries. The 2018-19 household forms specify the latest
+item when several are owned. They give no matching code instruction.
