@@ -107,3 +107,15 @@ Sachet factors change. All other 557,854 factors and sources agree.
 The controls keep direct weights for either unit and quantities and
 unit values for both. See CONTENTS.org for the reported-value versus
 unit-price distinction and the visit-preserving fit advice (GH #2032).
+
+### Review of missing codes in nullable columns
+
+An absent unit supplies no evidence for the conditional 999 exclusion.
+Only a recorded 99 does. A positive report requires an explicit Yes to
+the consumption question. The existing Niger quantity checks use
+`.eq(...).fillna(False)` to make these predicates independent of the
+missing-value representation. The grouped tests cover all three blocks,
+units 99 and 9, a blank unit and the unconditional 99,999 exclusion.
+Before the change, eight nullable integer or float cases failed while
+all four ordinary double-precision cases passed. The held Stata files
+take the ordinary path.

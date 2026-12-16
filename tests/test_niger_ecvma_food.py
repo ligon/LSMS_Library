@@ -147,6 +147,28 @@ def test_quantity_is_exact_and_keeps_the_bill(reshape, block):
     assert out.Expenditure.sum() == 201
 
 
+@pytest.mark.parametrize("dtype", ["Int64", "Float64", "float64"])
+@pytest.mark.parametrize("block", ["03", "04", "05"])
+def test_masking_999_requires_explicit_code_99(reshape, dtype, block):
+    df = _wide("2011-12", 2, block,
+               [(999, None, 90), (999, 99, 91), (999, 9, 92), (99999, None, 93)])
+    df["U" + block] = pd.array(df["U" + block], dtype=dtype)
+    out = reshape(df).sort_index(level="i")
+    assert out.Expenditure.tolist() == [90, 91, 92, 93]
+    assert out.Quantity.isna().tolist() == [False, True, False, True]
+    assert out.Quantity.dropna().tolist() == [999, 999]
+    assert out.index.get_level_values("u")[0] == "Unknown"
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "Float64", "float64"])
+def test_positive_amount_needs_an_explicit_consumption_yes(reshape, dtype):
+    df = _wide("2011-12", 2, "03", [(1, 9, 10), (1, 9, 20)])
+    df["Consumed"] = pd.array([1, None], dtype=dtype)
+    with pytest.raises(Exception, match="positive food report without consumption Yes") as error:
+        reshape(df)
+    assert error.type.__name__ == "EcvmaFoodError"
+
+
 def test_no_cross_wave_or_cross_field_nines_heuristic(reshape):
     for visit, block in [(1, "03"), (2, "05")]:
         row = reshape(_wide("2014-15", visit, block, [(9999, 2, 9999999)]))

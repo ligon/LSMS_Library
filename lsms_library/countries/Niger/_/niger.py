@@ -550,8 +550,10 @@ def _ecvma_source(raw, wave, block):
     p2 = raw['visit'].eq(2)
     if wave == '2011-12':
         quantity = _na_exact(quantity, [9999])
+        # Only an explicit code 99 corroborates the ambiguous count 999.
+        unit_99 = unit.eq(99).fillna(False)
         quantity = quantity.mask(p2 & (quantity.eq(99999)
-                                       | (quantity.eq(999) & unit.eq(99))))
+                                       | (quantity.eq(999) & unit_99)))
         value = value.mask((p1 & value.eq(999999)) | (p2 & value.eq(9999999)))
     elif block == '05':
         quantity = quantity.mask(p1 & quantity.eq(9999))
@@ -599,7 +601,7 @@ def food_acquired(df):
     # discard an amount if the consumption screen ever disagrees.
     measures = [field + block for block in _FOOD_SOURCES for field in ('Q', 'V')]
     raw = df.loc[df[measures].gt(0).any(axis=1)].reset_index()
-    if not raw['Consumed'].eq(1).all():
+    if not raw['Consumed'].eq(1).fillna(False).all():
         raise EcvmaFoodError(f'Niger/{wave}: positive food report without consumption Yes')
     dirs = [str(Path(__file__).resolve().parent)]
     products = tools.code_label_map('ecvma_food', dirs, value='Preferred Label')
