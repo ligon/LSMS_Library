@@ -2957,7 +2957,7 @@ answers. In the 2013–14 IHPS extract, 1 means YES and 2 means NO. In the
 on all eight items. Both later rounds use 3 for DON'T KNOW and 4 for
 refused. The spelling changes case between rounds. The wave mappings read
 labels. Passing the later raw digits to the scalar helper's string fallback
-would reverse yes and no.
+would reverse yes and no (GH #2078).
 
 The later rounds contain 66 and 64 unknown items and eight and fourteen
 refusals respectively. One 2016–17 form and two 2019–20 forms are entirely
