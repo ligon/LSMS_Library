@@ -718,6 +718,16 @@ rule.  =sample.strata= is wired from the cover-page region code
   recorded" -- the questionnaire says it was collected; whether it reaches
   the distributed extract is a separate, undetermined question.
 
+* EHCVM section 8A — two encodings of nonresponse (GH #1983, #2074, #2075)
+
+In 2018-19 the eight food-security questions carry 279 tagged Stata
+=.b= unknowns and 348 =.c= refusals. In 2021-22 they carry 195 unknowns
+at 98 and 83 refusals at 99. Neither response counts as =Non= (2).
+Beyond the 728 empty 2021-22 forms with no household key, four keyed
+forms have no yes/no answer. In 2018-19 there are 32 such keyed forms.
+They have missing scores and drop out of the country table, leaving 12,960
+and 12,961 rows in chronological order.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
