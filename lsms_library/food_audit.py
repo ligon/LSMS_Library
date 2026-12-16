@@ -138,6 +138,15 @@ class _Support:
             default="missing_payment",
         )
 
+    @staticmethod
+    def check_geography(source, target, joined):
+        # Joining an incomplete map can introduce missing values and
+        # silently coerce exact integer area codes to float64.
+        positions = source.index.get_indexer(target)
+        for name in source.columns:
+            exact = np.append(_axis(source, name), None)[positions]
+            _check_price_labels(exact, joined[name].to_numpy(), name, geography=True)
+
     def observe(self, level, keys, usable, count, chosen):
         take = self.eligible & chosen.to_numpy(dtype=bool)
         if not take.any():
@@ -260,8 +269,6 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
             raise ValueError("The labels 'v' and 'national' are reserved for the ladder.")
         if not levels.is_unique:
             raise ValueError("Provide distinct geography labels after conversion to strings.")
-        for name in geo.columns:
-            _check_price_labels(_axis(geo, name), geo[name].to_numpy(), name, geography=True)
     scope = _scope(frame)
     observer = _Support(frame)
     rows = tr.food_acquired_valued(

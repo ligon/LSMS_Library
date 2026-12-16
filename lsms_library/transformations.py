@@ -3865,6 +3865,8 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
             [pd.Series(t).to_numpy(),
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
         joined = g.reindex(target)
+        if support is not None:
+            support.check_geography(g, target, joined)
         # A rung that RESOLVES TO NOTHING was not available, whatever
         # ``cluster_features`` had a column for.  Without this count the
         # ladder can silently degrade to ``v`` -> national while

@@ -228,3 +228,18 @@ def test_uncertain_market_cannot_claim_local_support(labels, cluster):
         geo = pd.DataFrame({"Area": labels}, index=idx)
     with pytest.raises(ValueError, match="geography|same string"):
         valuation_support(a, geo=geo, threshold=2)
+
+@pytest.mark.parametrize("dtype", ["int64", "Int64"])
+def test_incomplete_geography_cannot_merge_area_codes_on_join(dtype):
+    a = _food(buy("a", 40), buy("b", 200, q=2, v="B"), own(3, v="C"),
+              buy("d", 2000, q=4, v="D"))
+    idx = pd.MultiIndex.from_product([["1"], list("ABC")], names=["t", "v"])
+    ids = pd.array([2**53, 2**53 + 1, 2**53], dtype=dtype)
+    geo = pd.DataFrame({"Area": ids}, index=idx)
+    with pytest.raises(ValueError, match="same string"):
+        valuation_support(a, threshold=2, geo=geo)
+    with pytest.warns(UserWarning, match="resolved to nothing"):
+        result = valuation_support(a, threshold=2, geo=geo.astype(str))
+    assert result.rows.valuation_level.iloc[2] == "national"
+    assert result.rows.Expenditure.iloc[2] == 300
+    assert result.sensitivity.withheld.tolist() == [0, 1, 1]
