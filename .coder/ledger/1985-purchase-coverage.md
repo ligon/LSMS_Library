@@ -55,4 +55,16 @@ corresponding country producer.
 
 ### Phase 3 — verification
 
-Pending source-free controls, native checks and timing.
+The source-free and documentation selection passed 187 tests. An independent
+set calculation on the eight v0.20.0 ISA acquisitions reproduced 35,222
+partial bills among 236,874 household-rounds with a payment across 41 rounds.
+Counting took 0.09–0.33 seconds per country on that run.
+
+A separate cold build with the initial payment fixes found 35,215 partial
+bills and the same denominator. Niger 2018–19 retained 25,908 blank payments,
+5,336 partial bills and 48 households with gaps and no payment. Checks used
+the acquisition rows and household sets before aggregation. The default and
+explicit purchase frames matched exactly. Country and Feature matched by
+key and amount. Both total calls (reported and median-valued) retained the
+same purchase disclosure on warm reads. These counts predate the restoration
+of additional rounds.
