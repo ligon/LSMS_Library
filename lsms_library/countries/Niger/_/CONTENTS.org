@@ -5245,6 +5245,12 @@ coping write-ins count as follow-ups. Blank text cannot establish
 membership. The ECVMA code 99 (=99.0= in 2011-12 and =Manquant= in
 2014-15) still counts as a recorded answer before #1562 clears the slot.
 
+In 2014-15, =MS10Q05A/B/C= carry 2, 64 and 141 such answers at Wave
+(GH #1983). Match households through the ID crosswalk. Country and
+Feature retain all 141 shocks with =Experienced=True=. Of those, 139
+keep one or two earlier coping answers in place. Both shocks with
+an empty =HowCopedSet= still have answers about the effects.
+
 * 2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)
 
 “No older wave to move” in #1452 and “Niger serves =food_acquired= in
@@ -5325,6 +5331,17 @@ dividing each household's reports by its observed passage count.
 
 ** Exact exclusions and unresolved reports (GH #1983)
 
+- The 2011-12 unit fields =ms13q03b/04b/05b= label 99 =manquant=
+  in both passages. Code 14 is =Autre=. The 249 missing-unit codes
+  (26/8/1 in P1 and 127/43/44 in P2) need separate checks of the
+  companion quantity and amount. The rules below leave 135 with
+  neither measure positive. All 114 remaining reports carry =Unknown=
+  in =food_acquired= at Wave, Country and Feature. They include 104
+  positive purchase amounts worth 52,030 XOF in =food_expenditures=.
+  Of the 114, 14 have positive quantities and five of those also have
+  positive amounts. They account for all the =unknown= exclusions in
+  =food_quantities(units='units')= (14) and
+  =food_prices(units='unitvalue')= (5) for this wave (GH #1068).
 - 2011 quantities 9,999 occur 41 times. 31 carry unit 99 (=manquant=).
   The other ten, plus the single 2014 P1 05A case, have non-gram units
   with peer medians of 1–7 in the same wave, item, unit and source.
