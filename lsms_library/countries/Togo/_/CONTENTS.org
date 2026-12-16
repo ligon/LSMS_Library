@@ -1739,3 +1739,15 @@ acquisition columns move (=Purchased= 7,774 cells, =Quantity_purchased= 7,833, =
 =Quantity_received_as_gift= 804, =Unit_purchased= 7,122, =Unit_received_as_gift= 803) and the new gift
 columns equal the old purchase columns row for row; 0 cells of 2021-22 move; =seed_kg= and =nitrogen_kg=
 frame-equal; =Feature('plot_inputs')= equals =Country('Togo').plot_inputs()= on every value column.
+
+* 2026-12-16 -- Section 12 asset resale and possession durations (GH #1983)
+
+In the 2021-22 native =s12q09= column, 1,240 of 33,354 positive
+answers are off the five-franc grid. Of those, 1,239 are fractional
+and one is 9,999. No matching label establishes nonresponse. Neither
+amount field in the 2018 =Data1= source contains 9,999.
+
+Separately, one positive-quantity 2021-22 line has =s12q07= between
+1900 and 2024 despite asking years of possession. It is unrelated
+to the 9,999 amount. Neither a calendar-year interpretation nor a
+specific missing reason is established.
