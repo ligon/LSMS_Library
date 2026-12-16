@@ -360,3 +360,39 @@ These remain in F00A.DTA and are legitimate *household* attributes.  They are no
 surfaced anywhere today.  If wanted, they belong in a household-level =(t, i)=
 table, where all 4,957 rows survive intact — never in ~cluster_features~, where a
 modal reducer would invent a cluster attribute the survey never measured.
+
+
+* PIHS income archive and community tractor rental rates (GH #1983, 2026-12-16)
+
+The 1991 distribution includes a nested archive of 24 SAS =.SD2= files.
+Its Word description identifies one as tractor rental rates from the
+community questionnaire. Among the 23 distinct supplied SAS programs,
+one names it in a =MERGE= and none names it as an output. The other
+23 table names occur as outputs. The final income program refers
+to all 22 intermediate tables.
+
+These roles come from the supplied instructions, read without running the
+programs. The input audit could not read the 24 SAS tables. An archived
+Stata table with the final income table's name contains 4,787 rows and
+the six fields listed in the program's =KEEP= statement in a different
+order. Equivalence to the SAS result remains unverified. Count the
+tractor rate table separately as an unresolved source. Two household
+fields describe monetary amounts per tractor hour. Neither label
+identifies a community rate and neither field name appears in the
+program that merges the community table.
+
+The same bundle has a comma-delimited =.DAT= file without a =.DCT=.
+A program specifies its delimiter and 12 input positions. The same-name
+Stata and =.VAR= files agree on all 12 field names. One name differs
+between SAS and Stata by an abbreviation. After excluding the standalone
+DOS end marker, all 1,210 records agree in order with the Stata release.
+The 14,518 integers match exactly and the two dots occupy the same
+positions as Stata missing values. Count that table once when assessing
+distinct input coverage.
+
+Check the =.VAR= lists against the actual Stata headers before using
+them to assign fields by position. Of 185 same-name pairs in the flat
+release, 161 match in order after case folding. Another 21 contain the
+same names in a different order. The remaining three Stata tables have
+five additional fields in all. The 12-column comparison above is one
+of the 161 ordered matches.
