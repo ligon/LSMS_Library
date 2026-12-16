@@ -1,0 +1,58 @@
+# Prior-art ledger for #1998 — food median support
+
+2026-12-16. Ripgrep and Git floor at 11c6544da, including a3699a079,
+292003ece and 24b96e0ad. No usable GitNexus index here.
+
+## §1 Task, restated
+
+Count distinct donors and observations behind each optional median-price
+imputation in a single country's food acquisitions. Measure the effect of
+alternative national support thresholds at round grain. Preserve all
+reported payments, the existing ladder and the purchase-only default.
+
+## §2 Existing machinery
+
+| Symbol | Location | Reuse and check |
+|---|---|---|
+| food_acquired_valued | transformations.py L3527 | Use the same row-level amounts, sources and eligibility masks. Check against the ordinary transform. |
+| _median_price_rung, _geo_key_tokens | transformations.py L3818, L3507 | Observe the actual positional cells, including unique keys for missing geography. Test duplicate labels. |
+| median_price_valuation | transformations.py L9431 | Observe usable prices and recipient masks inside the existing ladder. Retain unconditional fallback. Run the crop and other generic controls. |
+| Country._valuation_geo | country.py L4597 | Match Country's finer-to-coarser order, warning behavior and wave subset. Check the Nigeria example. |
+| audit_quantities | quantity_audit.py | Follow its diagnostic convention and keep pricing decisions separate. |
+
+Product paths are relative to lsms_library/. The original eight-country
+analysis independently reconstructed cells in valuation.py. Use that for
+validation without shipping a second median implementation.
+
+## §3 Definitions in force
+
+- STANDING.md §§3–4 and lsms_library/data_info.yml on item, household,
+  cluster, quantity and wave keys. #585 values only nonpurchase candidates.
+- #1984 requires measurable lots on both sides. #1254 keeps nominal prices
+  in their own year. #1035 limits the Nigeria card weight to fractions.
+
+## §4 Invariants and assumptions
+
+- Keep acquisition order and duplicate keys. Count only eligible purchase
+  observations. Repeated prices from one household count as one household.
+  Count only known IDs and disclose absent axes.
+- Do not pool countries, currencies or rounds. A support threshold applies
+  to the national fallback only in the diagnostic comparison. A recipient
+  whose imputation is withheld remains unvalued.
+- No changes to declared weights, reported money, warnings, cache policy
+  or default valuation. No publication of price-donor identifiers.
+
+## §5 Reuse decision
+
+An opt-in diagnostic observes the existing food ladder through a private
+callback. Summaries use the exact assignment and counts. A separate
+counterfactual table lets users compare national minimum counts.
+
+## §6 Open questions
+
+No default threshold is justified by concentration alone. A change in
+the serving rule would require a separate decision.
+
+### Phase 3 — verification
+
+Pending fixture and native checks.
