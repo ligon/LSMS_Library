@@ -1609,3 +1609,14 @@ This verifies the annual calculation. It cannot establish the respondent's
 intent. Country and Feature expose two purchases, one own-production
 quantity and one gift. Their four IU annotations are price equivalents,
 so they supply no independent check on either 9.999.
+
+* 2026-12-16 -- Section 12 asset amounts (GH #1983)
+
+Clarification to the #1566 check above. In the 2021-22 source, one
+distinct amount, 9,999, occurs on *23* of the 25 positive =s12q09=
+answers off the 25-franc grid (40,220 positive answers). Acquisition
+=s12q08= has 65 occurrences. Eighteen native item lines carry both.
+These are the only positive amounts off the five-franc grid in either
+field. Neither has a matching value label. The amount 10,000 is common
+in both. Count pairs before the item relabelling, which produces 1,871
+repeated index entries in this wave. Neither 2018-19 field has 9,999.
