@@ -83,3 +83,12 @@ Country/Feature equality passed on default, total and week. All 122
 initial source-free checks and the source regression passed. Promoted
 two questionnaire-grade recall rows and updated the live count in
 the guide per test_recall_period.TestCoverage.
+
+Documented large stated quantities (GH #2028). The separate commit
+67dc44301 withholds the inferred weight of Cube maggi / Unité alone
+under the existing no_kg_factor.yml mechanism (GH #2029). All 11,173
+matching lines have no direct weight, 5,275 and 5,898 by wave. The
+counterfactual check kept all 547,212 other factors and sources intact.
+The 6,858 prices per cube remain available in native units. A price
+per kg cannot be computed for them. The final source-free selection
+including the existing hold tests passed all 130 cases.

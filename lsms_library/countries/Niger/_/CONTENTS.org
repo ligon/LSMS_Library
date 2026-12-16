@@ -5260,7 +5260,7 @@ to 0.50 kg per unit and one 2021-22 =Unité= of =Fruit de Kapokier=
 from 0.057297 to 0.06. The latter changes one derived price per kg.
 No EHCVM survey weight or metric conversion changes.
 
-** Cube maggi (735) by the unit has no established weight
+** Cube maggi (735) by the unit has no established weight (GH #2029)
 
 In both 2011 passages the median unit value is 25 XOF per =Unité=.
 The median for =Gramme= is 3.125 XOF/g in each passage (485 and 810
@@ -5276,8 +5276,10 @@ in 2014-15. Neither EHCVM wave has this item/unit pair. The narrow
 =food_prices(units='unitvalue')= keeps prices per cube. No price per
 kg is available from these counts. Direct weights, sacks, sachets,
 native quantities and the money reported in each source are unchanged.
+Review the 531 =Sachet= reports separately. Their inferred 9.09 kg
+per sachet also lacks a direct weighing.
 
-** Large quantities and optional valuations
+** Large quantities and optional valuations (GH #2028)
 
 The quantity screen flags implausible values in both waves. Among
 seven-day reports over 100 Kg or 100 Litre, 91 of the 108 with positive
