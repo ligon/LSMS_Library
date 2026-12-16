@@ -1,0 +1,59 @@
+# Prior-art ledger for #1983 — inventory of source variables
+
+2026-12-16. Search tier used was ripgrep and git at ade1c0a45 (bfb6e16ee,
+f0d9cf2ea). No usable GitNexus index here.
+
+## §1 Task, restated
+
+Review every available native input column before any Wave transform. Report
+files, waves and variables the audit missed, including sources read only by
+scripts. Keep suspected codes and codebook evidence distinct from instructions
+to change data. The confirmed treatment of Mali's three quantity fields is
+tracked separately under the same issue.
+
+## §2 Existing machinery
+
+| Symbol | Location | Use | Verification |
+|---|---|---|---|
+| _git_manifest and WaveSources._record | lsms_library/source_access.py L143–220, L289 | Reuse Git sidecar and DVC output verification for all formats, including files outside Data/ | tests/test_source_access.py |
+| WaveSources.uses and .read | same L327–396 | Declared mappings are a subset. Do not restrict the inventory to them or invoke transport for missing blobs. | same |
+| _logical_folder_visits, Country.waves | lsms_library/country.py L605, L4022 | Map physical source folders to possible logical rounds. A file can serve several visits. | multi-round tests |
+| get_dataframe, _read_dat_with_dct, _stata_release | lsms_library/local_tools.py L1690, L1849, L2501 | Reuse the DAT dictionary reader on private local snapshots. Native missing tags and storage metadata require inspecting before the regular decoding. | #704, #1561 |
+| audit_quantities | lsms_library/quantity_audit.py L1036 | Existing output-level warning. See L243–268 and L296 for repeated-nines failures that motivate input checks. | #1259 |
+| FINDINGS_1.7498e100.org | slurm_logs/sentinel_audit | Check for the old Stata system missing representation under raw ReadStat. | #709, #976 |
+
+## §3 Definitions and conventions in force
+
+- STANDING.md §§3–4 and AGENTS.md, Repository Layout and Cache Behavior.
+- WaveSources.files at source_access.py L319 supplies the tabular suffix
+  vocabulary. Country and wave are determined by the sidecar's location,
+  with logical round aliases from the library.
+- #1983 acceptance checks and the #976 unavailability report require an
+  explicit denominator including files and waves with no evidence.
+
+## §4 Invariants and assumptions
+
+- Offline. Verify a tracked sidecar and the local payload before reading.
+  Leave raw inputs, native access, remote storage and both L2 tiers untouched.
+- Output only field metadata, category counts and predefined missing-code
+  patterns. Never publish free-text responses, row examples or sample keys.
+- A candidate is a review prompt. A repeated nine can be a valid identifier,
+  category, amount, year or measurement. Context and storage precision matter.
+- A missing dictionary, metadata-only result or unsupported format does not
+  count as a pass. Disclose partial coverage explicitly.
+
+## §5 Reuse decision
+
+Use the repository's identifiers, formats and DAT parsing. A new audit is
+needed because the output diagnostics cannot recover uncited columns, masked
+special codes or a different visit once a reducer has merged it. Run on the
+sidecar inventory each time so new inputs are included without a fixed list.
+
+## §6 Open questions for the human
+
+None for an offline counts-only audit. Any field-level interpretation that
+lacks evidence remains open, and acquiring unavailable files is separate.
+
+### Phase 3 — verification
+
+Pending the synthetic storage, missingness and file coverage checks.
