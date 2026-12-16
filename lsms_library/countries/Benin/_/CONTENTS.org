@@ -527,6 +527,15 @@ Same defect and same fix in Niger 2018-19, Senegal 2018-19 and Togo 2018 (all fo
 roster files).  See GH #801 and the #797 vocabulary sweep
 (=slurm_logs/gh797/vocab_sweep/REPORT.org= section 2.4).
 
+* EHCVM section 8A — partial food-security scores (GH #1983, #2074, #2075)
+
+In 2018-19 and 2021-22 the eight questions distinguish =Non= (2), =Ne sait pas=
+(98) and =Refus= (99). The latter two are missing in the public Boolean items.
+There are 68 and 64 refusals respectively. Of the 16,044 keyed forms, 16 have
+no yes/no response and drop out at country level. The other 16,028 match
+the documented row count after re-keying and keep all 57,742 negative answers.
+Of the 2,616 zero =FIES_score= values, 142 come from incomplete forms.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
