@@ -96,6 +96,21 @@ Refresh (2862) and Extended (3455).
   short-season sales records whose 12 households are absent from both
   covers (#2113). Keep the rows when attaching household covariates.
 
+** Season wording varies within a release (GH #2097)
+Section B fields in the English Stata dictionaries can reuse the long-season
+wording even beyond the pesticide and short-year examples above. R1 =s5bq1=
+mentions LongRainy08. R2 =ag3b_38= and =ag4b_08= mention the long rains of
+2010. R3 and both R4 samples use long-season text at =ag3b_40=, =ag3b_73=
+and =ag4b_19=. In both R4 samples the label on =ag5b_01= even says
+"long rainy season 2012". R3 =ag3a_60= and =ag3b_60= both mention
+"long rainy season 2010". Read the section, questionnaire and season
+selectors together. Do not infer the season or year from label text alone.
+
+In R3, six of 4,845 households in =FILTERS= appear in neither the
+same-release household cover nor the same-round UPD cover. Two further
+unmatched UPD keys occur in the original household cover (#449).
+Keep these discrepancies separate when attaching a short-rain year.
+
 ** Perennial dates (GH #2119, #1983)
 
 In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B ask for planting year at Q3 and two year/month pairs at Q7. The year columns =ag6a_03=, =ag6a_07_1=, =ag6a_07_3= and their =ag6b_= counterparts contain 10,579 entries coded =9999=. These are unusable as years. The exact reason is undocumented in the year dictionaries. Year and month availability differ. Six unusable years have a calendar month and 188 months coded =99= have a year in the plausible range. Preserve the native responses and check each component separately before deriving any age, duration or date. Other modules require their own evidence for =9999=.
@@ -2086,9 +2101,10 @@ design note above), so they share no household IDs.
 
 ** Deferred
 
-- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: NO
-  agriculture source file on disk (only =upd4_hh_*= consumption files
-  are DVC-tracked).  Deferred until the UPD ag file is DVC-added.
+- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: The original
+  survey agriculture files are now held alongside the UPD ([[#nps-agriculture-2097][#2097]]).
+  The =plot_features= mapping remains deferred. The native questionnaires
+  differ in sample, season, manager slots and skip patterns.
 
 ** Harmonization
 

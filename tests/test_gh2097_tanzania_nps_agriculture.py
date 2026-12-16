@@ -31,6 +31,8 @@ def test_partial_acquisition_keeps_primary_study_and_release_notes():
     assert record.covers == ["76", "1050", "2252", "2862"]
     assert record.idno == "TZA_2008-2014_NPS-UPD_v01_M"
     text = render_source_org(record)
+    path = countries_root() / "Tanzania/2008-15/Documentation/SOURCE.org"
+    assert text == path.read_text(encoding="utf-8")
     assert "TZA_2008_NPS1_v02_M_STATA_English_labels.zip" in text
     assert "TZA_2014_NPS-R4_v03_M_STATA11.zip" in text
     assert "c392941c91ffddf786455107ae4fb343" in text

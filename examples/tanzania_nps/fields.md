@@ -26,6 +26,10 @@ forms give 2013 and 2014. Of 16 additional Refresh plots, 15 report Q76,
 14 agreeing with the filter. Across 3A and 3B, 33 Refresh and 11 Extended
 answers disagree with the household code. Keep the raw fields and flag
 uncertain dates ([#2107](https://github.com/ligon/LSMS_Library/issues/2107)).
+Some English labels also reuse the wrong season. Examples include the
+R1 5B sale gate, R2 4B harvested area, and R3–4 3B hiring. In **both**
+R4 releases even the 5B sale gate names the long rains of 2012. Use the
+section and the corresponding form to interpret these fields.
 
 ## Plot characteristics and crop output
 

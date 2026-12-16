@@ -17,7 +17,6 @@ https://microdata.worldbank.org/index.php/catalog/3814
 #+PROVENANCE_NOTE: The 42 Stata files at the top level of Data/ belong to WB3814. The UPD carries interviews from rounds 1 through 4. The four CATALOG_COVERS entries describe round coverage. Their original releases are held in part under Data/NPS-R1/ through Data/NPS-R4/ (GH #449, #2097). See the archive and member records below. WB3455 Extended is held separately in 2014-15-EXT/. WB2863 is a different survey.
 
 * Notes (preserved from the original SOURCE.org)
-
 ** Original NPS releases, 2026-12-16 (GH #2097)
 
 The primary study remains [[https://microdata.worldbank.org/index.php/catalog/3814][the Uniform Panel Dataset]].
