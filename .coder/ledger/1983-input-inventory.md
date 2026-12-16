@@ -138,6 +138,13 @@ Retain counts of hints in the dictionary even if the key was never
 observed. Test both dictionary orders, both signs, promoted and
 native singles, an object column and a synthetic Stata export.
 
+**OK for #2082 (§§2, 4–5).** The same numeric frequencies and screen
+supply the counts and links. A mixed column uses the original scalar
+answers for label hits. On the parent, 13 of 16 focused checks failed.
+All 132 native audit tests now pass. The Stata example retains the
+signal in both fields and attaches a missing label only to the field
+whose dictionary names exactly 100,000,000. No reader changed.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
