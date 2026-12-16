@@ -865,3 +865,23 @@ def test_tanzania_cells_match_the_wave_scripts():
     assert cells["2020-21"]["produced"]["file"] == [
         "2020-21/Data/hh_sec_j1.dta", "2020-21/Data/hh_sec_ja1.dta"]
     assert cells["2020-21"]["inkind"]["quantity_field"] == ["hh_j06_2", "hh_ja06_2"]
+
+
+def test_purchase_disclosure_does_not_merge_large_or_blank_ids():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+
+    def count(ids):
+        rows = pd.DataFrame(dict(i=ids, t='1', j='grain', s='purchased', u='Kg',
+                                 Quantity=1., Expenditure=[1., None, None]))
+        return _purchase_counts(rows.set_index(['i', 't', 'j', 's', 'u']))['1']
+
+    # get_level_values on a plain integer level with a missing code can
+    # lose the low bit. The two input IDs refer to different households.
+    ids = pd.Series([2**53, 2**53 + 1, None], dtype=object)
+    for case in [ids, ids.astype('Int64'), ['a', 'b', '   ']]:
+        p = count(case)
+        assert p['households_with_purchases'] == 2
+        assert p['households_with_payment_and_gap'] == 0
+        assert p['households_with_gap_and_no_payment'] == 1
+        assert p['unidentified_household_rows'] == 1
+        assert p['positive_quantity_blank'] == 2

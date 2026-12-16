@@ -271,7 +271,15 @@ def _purchase_counts(original):
         return {}
     roles = original.index.get_level_values("s")
     waves = original.index.get_level_values("t")
-    ids = original.index.get_level_values("i")
+    # Work with level codes. get_level_values can convert exact integer
+    # identities to float when the MultiIndex also contains a missing ID.
+    axis = original.index.names.index("i")
+    ids = original.index.codes[axis]
+    names = original.index.levels[axis]
+    blank_ids = np.fromiter((isinstance(i, str) and not i.strip() for i in names),
+                            dtype=bool, count=len(names))
+    if blank_ids.any():
+        ids = np.where(np.append(blank_ids, False)[ids], -1, ids)
     purchase = roles.isin(["purchased"])
     currency = np.zeros(len(roles), dtype=bool)
     if "u" in original.index.names:
@@ -297,7 +305,10 @@ def _purchase_counts(original):
 
         # Factorize locally. Integer codes make this independent of the
         # spelling and dtype of the household key. Never export any IDs.
-        household, observed = pd.factorize(ids.take(pos), sort=False)
+        scoped = ids.take(pos)
+        identified = scoped >= 0
+        household = np.full(len(pos), -1, dtype=np.intp)
+        household[identified], observed = pd.factorize(scoped[identified], sort=False)
         purchased = household[purchase[pos]]
         known = purchased >= 0
 
