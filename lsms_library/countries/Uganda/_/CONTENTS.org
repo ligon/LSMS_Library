@@ -2680,6 +2680,32 @@ By the 2026-11-27 ruling, the roster preserves =other= and leaves
 =Generation=, =Distance=, and =Affinity= missing at read time, for this
 wave only. The named responses and the GH #698 kinship rule are unchanged.
 
+* UNPS birth year and reported age in GSEC2 (GH #177, #1983, 2026-12-16)
+
+In these three rounds the roster hook uses the first calendar year of
+the round for year-only arithmetic. =h2q9c= records birth year and
+=h2q8= records completed years of age. The hook can keep the reported
+age when the birth year is unknown.
+
+| Round   | Birth year 9999 | With stated age | Age missing |
+|---------+-----------------+-----------------+-------------|
+| 2009-10 |             148 |             148 |           0 |
+| 2010-11 |              17 |              17 |           0 |
+| 2011-12 |             112 |              82 |          30 |
+
+Blanking just those 277 year cells leaves every Wave =Age= unchanged.
+The cleaners in =_/_age_helpers.py= reject 99 in the day and month
+fields (=h2q9a/b=) and allow 99 as an age.
+
+*Unresolved.* In 2011-12, 67 of the 82 stated ages above are themselves
+99, with both day and month coded 99. GSEC2 records 116 ages of
+99 that round. Of the other 49, 41 have blank years, six have years
+implying ages below 51 and two have years implying ages of at least 90.
+Each earlier round has three ages of 99, all with years implying ages
+of at least 90. These comparisons use the round's first year minus the
+birth year. None of the three files labels 99 in =h2q8=. The API keeps
+the reported ages pending evidence on the meaning of that code.
+
 * Known Issues
 ** DONE =earnings= shipped a dense phantom panel, and the column was named =earnings= (GH #772)
 
