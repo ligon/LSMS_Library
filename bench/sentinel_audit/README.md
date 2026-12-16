@@ -71,7 +71,14 @@ input under `TMPDIR` and memory for its decoded fields.
   Every nonempty record, even a potential header, contributes
   to counts there. Check the instrument for header text that might mimic
   a code. Fixed-width and delimited DAT files use the verified dictionary
-  for column names and positions. Variable names
+  for column names and positions. An unquoted DAT with a matching header
+  and a dictionary of character and real fields can contain stray commas.
+  The audit tries assigning up to two surplus commas per row to character
+  fields only, checking all real fields against a decimal grammar. Every
+  row must have exactly one alignment that reproduces the original text
+  within 256 attempts. `dat_realigned_rows` counts the affected rows.
+  Ambiguous matches, missing fields and exhausted limits remain gaps.
+  Variable names
   and file metadata may themselves be sensitive. Keep the detailed results
   private and share only reviewed aggregates.
 - For XML workbooks the audit counts formulas and records unavailable
@@ -161,6 +168,16 @@ It does not guess a logical survey wave from a member name.
   or exceptional members are listed as gaps. An unreadable container has
   an unknown number of fields. Check `error`, `unsupported_format` and
   layout gaps before inferring that a survey is covered.
+
+An undocumented DAT can also supply tentative text evidence. Check the
+`no_dictionary` records in `files.jsonl` and `members.jsonl`. For files up to
+16 MiB and 1,024 columns that pass the delimiter and width checks, `dat_probe.columns` holds
+positional screens including the first nonempty line. A single DOS end
+marker on its own final line is omitted from this probe and reported as
+`terminal_dos_marker`. See `dat_probe_gap` for declined layouts and
+`dat_probe_of` for copies of a previously checked file. These possible
+columns are excluded from the field files and all coverage and signal
+totals. A valid delimited interpretation cannot rule out fixed widths.
 
 ## Review before treatment
 

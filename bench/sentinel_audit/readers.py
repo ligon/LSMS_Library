@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import ExitStack
-from itertools import islice
+from itertools import combinations_with_replacement, islice
 from pathlib import Path
 from types import SimpleNamespace
 import csv
 import io
+import re
 import struct
 
 import numpy as np
@@ -227,7 +228,7 @@ def _stata_long_strings(path):
             raise Unsupported('incomplete_read')
 
 
-def _records(stream, sep, *, columns=None, skip_header=False):
+def _records(stream, sep, *, columns=None, skip_header=False, max_width=None):
     """Validate *every* width and byte, including the start of new chunks."""
     rows = []
     width = None if columns is None else len(columns)
@@ -238,6 +239,8 @@ def _records(stream, sep, *, columns=None, skip_header=False):
             raise Unsupported('binary_delimited')
         if width is None:
             width = len(row)
+        if max_width is not None and width > max_width:
+            raise Unsupported('dat_probe_budget')
         if len(row) != width:
             raise Unsupported('inconsistent_width')
         if width <= 1 and columns is None:
@@ -253,21 +256,21 @@ def _records(stream, sep, *, columns=None, skip_header=False):
         yield 0, pd.DataFrame(rows, columns=columns, dtype=object), None, None
 
 
-def _separator(path, encoding, ext):
+def _separator(stream, ext):
     """A consistent sample can fit two layouts. Don't guess which is right."""
     if ext in {'.tsv', '.tab'}:
         return '\t'
     options = []
-    with path.open('r', encoding=encoding, newline='') as stream:
-        for sep in ',;\t|':
-            stream.seek(0)
-            reader = csv.reader(stream, delimiter=sep, strict=True)
-            try:
-                widths = {len(row) for row in islice(reader, 100) if row}
-            except csv.Error:
-                continue
-            if len(widths) == 1 and next(iter(widths)) > 1:
-                options.append(sep)
+    for sep in ',;\t|':
+        stream.seek(0)
+        reader = csv.reader(stream, delimiter=sep, strict=True)
+        try:
+            widths = {len(row) for row in islice(reader, 100) if row}
+        except csv.Error:
+            continue
+        if len(widths) == 1 and next(iter(widths)) > 1:
+            options.append(sep)
+    stream.seek(0)
     if len(options) > 1:
         raise Unsupported('ambiguous_delimiter')
     if not options:
@@ -278,12 +281,61 @@ def _separator(path, encoding, ext):
 def _delimited(path, ext, *, legacy_encoding):
     """No verified dictionary. Treat even a header-like first line as data."""
     encoding = 'latin-1' if legacy_encoding else 'utf-8-sig'
-    sep = _separator(path, encoding, ext)
     with path.open('r', encoding=encoding, newline='') as stream:
-        yield from _records(stream, sep)
+        yield from _records(stream, _separator(stream, ext))
 
 
-def _dictionary_chunks(path, names, colspecs):
+def provisional_dat(path):
+    """Screen small undocumented DATs as possible text, never as proven columns."""
+    if path.stat().st_size > 16 * 1024**2:
+        raise Unsupported('dat_probe_budget')
+    raw = path.read_bytes()
+    marker = b'\x1a' in raw
+    if marker:
+        # Only a single SUB on a line of its own at physical EOF.
+        if raw.count(b'\x1a') != 1 or not raw.endswith((b'\r\x1a', b'\n\x1a')):
+            raise Unsupported('ambiguous_dos_marker')
+        raw = raw[:-1]
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        text = raw.decode('latin-1')
+    with io.StringIO(text, newline='') as stream:
+        sep = _separator(stream, '.txt')
+        fields = _inspect_chunks(_records(stream, sep, max_width=1024))
+    return dict(terminal_dos_marker=marker, columns=fields)
+
+
+def _align_dat_row(line, kinds):
+    """Assign up to two surplus commas only when one text allocation fits."""
+    tokens = line.split(',')
+    extra = len(tokens) - len(kinds)
+    if not 0 <= extra <= 2:
+        raise Unsupported('inconsistent_width')
+    text = [i for i, kind in enumerate(kinds) if kind == 'c']
+    match = None
+    for attempt, locations in enumerate(combinations_with_replacement(text, extra)):
+        if attempt >= 256:
+            raise Unsupported('alignment_budget')
+        pos, values = 0, []
+        for i, kind in enumerate(kinds):
+            end = pos + 1 + locations.count(i)
+            value = ','.join(tokens[pos:end])
+            if kind == 'r' and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)',
+                                                value.strip()):
+                break
+            values.append(value)
+            pos = end
+        else:
+            if match is not None:
+                raise Unsupported('ambiguous_layout')
+            match = values
+    if match is None or ','.join(match) != line:
+        raise Unsupported('inconsistent_width')
+    return match
+
+
+def _dictionary_chunks(path, names, colspecs, dictionary):
     """Use the library's layout detector. Preserve literal '.', NA, and codes."""
     data = path.read_bytes()
     try:
@@ -305,6 +357,22 @@ def _dictionary_chunks(path, names, colspecs):
             values = ([row[a:b].strip() for a, b in colspecs]
                       for row in clean[start:start + step])
             yield 0, pd.DataFrame(values, columns=names, dtype=object), None, None
+    elif (layout == 'csv-header' and '"' not in text and
+          any(row.count(',') >= len(names) for row in clean[1:])):
+        # The common layout detector proved a dictionary header. Narrow
+        # recovery further to an unquoted, typed export (ledger §§2,4).
+        variables = [m for line in dictionary.splitlines() if (m := lt._DCT_VAR_RE.match(line))]
+        kinds = [m.group(3) for m in variables]
+        if ([m.group(4) for m in variables] != names or set(kinds) != {'c', 'r'}
+                or [n.casefold() for n in clean[0].split(',')] != [n.casefold() for n in names]):
+            raise Unsupported('inconsistent_width')
+        step = max(1, 2_000_000 // len(names))
+        for start in range(1, len(clean), step):
+            rows = clean[start:start + step]
+            frame = pd.DataFrame((_align_dat_row(row, kinds) for row in rows),
+                                 columns=names, dtype=object)
+            frame.attrs['dat_realigned_rows'] = sum(row.count(',') >= len(names) for row in rows)
+            yield 0, frame, None, None
     elif layout in {'csv-header', 'csv-noheader'}:
         yield from _records(lines, ',', columns=names, skip_header=layout == 'csv-header')
     else:
@@ -405,10 +473,11 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
     elif ext == '.dat':
         if dictionary is None:
             raise Unsupported('no_dictionary')
-        layout = lt._parse_dct(dictionary.read_bytes().decode('latin-1'))
+        text = dictionary.read_bytes().decode('latin-1')
+        layout = lt._parse_dct(text)
         if layout is None:
             raise Unsupported('unsupported_dictionary')
-        yield from _dictionary_chunks(path, *layout)
+        yield from _dictionary_chunks(path, *layout, text)
     elif ext == '.ssp':
         yield 0, lt._read_sas_xport(str(path), path, None), None, None
     elif ext == '.wk1':
@@ -484,6 +553,8 @@ def _inspect_chunks(chunks):
                     entry['label_set_unavailable'] = True
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
+            if 'dat_realigned_rows' in frame.attrs:
+                entry['dat_realigned_rows'] = frame.attrs['dat_realigned_rows']
             if frame.attrs.get('formulas', {}).get(pos):
                 entry['formula_cells'] = frame.attrs['formulas'][pos]
                 entry['uncached_formulas'] = frame.attrs['uncached'][pos]
@@ -495,6 +566,8 @@ def _inspect_chunks(chunks):
                 raise Unsupported('unstable_schema')
             for metric in ('rows', 'numeric', 'zeros', 'negative', 'nulls'):
                 previous[metric] += entry[metric]
+            if 'dat_realigned_rows' in entry:
+                previous['dat_realigned_rows'] += entry['dat_realigned_rows']
             previous['signals'] = dict(Counter(previous['signals']) + Counter(entry['signals']))
     if not totals:
         raise Unsupported('no_columns')

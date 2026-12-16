@@ -469,7 +469,66 @@ def test_dat_identity_includes_verified_dictionary_and_binary_detection(tmp_path
     assert a['dictionary_md5'] == same['dictionary_md5'] != other['dictionary_md5']
     assert other['status'] == 'examined'
     assert missing['status'] == c['status'] == 'no_dictionary'
+    assert missing['dat_probe_of'] == c['file']
+    assert c['dat_probe']['columns'][1]['signals'] == {'code:9999': 1}
     assert binary['status'] == 'examined' and binary['reader_format'] == '.dta'
+
+
+def test_undocumented_dat_evidence_never_enters_survey_counts(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    plain = b'private,9999,0\r\nrefused,NA,1\r\n'
+    archive = _zip([('legacy.dat', plain + b'\x1a'), ('again.dat', plain + b'\x1a'),
+                    ('middle.dat', plain + b'\x1a\nother,1,2'),
+                    ('embedded.dat', plain + b'value,9999,\x1a'),
+                    ('repeated.dat', plain + b'\x1a\r\n\x1a'),
+                    ('short.dat', plain + b'no,header\n\x1a'),
+                    ('wide.dat', b'a,' * 1024 + b'0\n')])
+    manifest = dict([_tracked(root, cache, 'A/old/Data/legacy.zip', archive)])
+    report = _audit_containers(monkeypatch, root, cache, dest, manifest)
+    assert report['counts']['no_dictionary'] == 7
+    assert report['counts']['fields'] == report['counts']['signals'] == 0
+    assert not report['evidence'] and not _load(dest / 'member_fields.jsonl')
+    records = _load(dest / 'members.jsonl')
+    assert 'private' not in json.dumps(records)
+    first, again, middle, embedded, repeated, short, wide, _ = records
+    assert first['dat_probe']['terminal_dos_marker']
+    cols = first['dat_probe']['columns']
+    assert len(cols) == 3 and all(c['variable'] is None and c['rows'] == 2 for c in cols)
+    assert cols[1]['signals'] == {'code:9999': 1, 'text:placeholder': 1}
+    assert again['dat_probe_of'] == first['file']
+    for entry in (middle, embedded, repeated):
+        assert entry['dat_probe_gap'] == 'ambiguous_dos_marker'
+    assert 'dat_probe_gap' in short and 'dat_probe' not in short
+    assert wide['dat_probe_gap'] == 'dat_probe_budget'
+
+
+def test_dictionary_recovers_only_uniquely_aligned_extra_commas(tmp_path):
+    path, dct = tmp_path / 'survey.dat', tmp_path / 'survey.dct'
+    dct.write_text('variables\n1 30 c A\n32 4 r B\n37 30 c C\n68 4 r D\nendvars\n')
+    header = b'A,B,C,D\n'
+    row = b'private,text,here,9999,description,2\n'
+    raw = header + row + b'ok,1,other,8888\n'
+    path.write_bytes(raw)
+    fields = examine(path, '.dat', dct)
+    assert all(f['rows'] == 2 and f['dat_realigned_rows'] == 1 for f in fields)
+    record = {'file': 'survey.dat', 'reader_format': '.dat'}
+    scan._field_counts(record, fields)
+    assert record['status'] == 'examined' and record['dat_realigned_rows'] == 1
+    assert fields[1]['signals'] == {'code:9999': 1}
+    assert fields[3]['signals'] == {'code:8888': 1}
+    assert path.read_bytes() == raw and 'private' not in json.dumps(fields)
+    path.write_bytes(header + b'a,1,2,b,9999\n')
+    with pytest.raises(scan.Unsupported, match='ambiguous_layout'):
+        examine(path, '.dat', dct)
+    for tail in (b'a,b,c,d,e\n', b'a,1,2\n', b'a,1,c,missing\n', b'a,b,c,d,1,q,2\n'):
+        path.write_bytes(header + row + tail)
+        with pytest.raises(scan.Unsupported, match='inconsistent_width'):
+            examine(path, '.dat', dct)
+    # Valid CSV quoting still belongs to the normal parser.
+    path.write_bytes(header + b'"a,b,c",9999,z,1\n')
+    fields = examine(path, '.dat', dct)
+    assert 'dat_realigned_rows' not in fields[0]
+    assert fields[1]['signals'] == {'code:9999': 1}
 
 
 def test_zips_retain_ordinal_and_companion_without_extracting_by_name(tmp_path, monkeypatch):

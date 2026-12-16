@@ -30,7 +30,7 @@ from lsms_library.source_access import (
     WaveSources, _git_manifest, _refuse_source_links, _TABULAR_SUFFIXES,
 )
 
-from .readers import detected_format, examine, Unsupported
+from .readers import detected_format, examine, provisional_dat, Unsupported
 
 
 def _declared_rounds(names):
@@ -82,6 +82,18 @@ def _verified(blob_root, checksum, convention, *, record=None):
         yield snapshot
 
 
+def _dat_gap(snapshot, record):
+    """Keep tentative text evidence outside all verified field counts."""
+    record['status'] = 'no_dictionary'
+    try:
+        record['dat_probe'] = provisional_dat(snapshot)
+    except Unsupported as reason:
+        record['dat_probe_gap'] = str(reason)
+    except Exception as error:
+        record['dat_probe_gap'] = type(error).__name__
+    return []
+
+
 def _inspect(name, manifest, record, root, cache, *, inventory_only):
     checksum, convention = WaveSources._record(root, manifest, name)
     record.update(checksum=checksum, convention=convention)
@@ -109,6 +121,8 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
                 record['dictionary'] = dct[:-4]
                 record['dictionary_md5'] = verified['raw_md5']
                 break
+            if dictionary is None:
+                return _dat_gap(snapshot, record)
         fields = examine(snapshot, record['format'], dictionary)
     _field_counts(record, fields)
     return fields
@@ -135,6 +149,8 @@ def _field_counts(record, fields):
     gaps = sum(bool(f.get('label_set_unavailable')) for f in fields)
     if gaps:
         record['label_sets_unavailable'] = gaps
+    if 'dat_realigned_rows' in fields[0]:
+        record['dat_realigned_rows'] = fields[0]['dat_realigned_rows']
     record.update(status=status, fields=len(fields),
                   signals=sum(bool(f['signals']) for f in fields))
 

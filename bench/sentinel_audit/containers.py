@@ -19,7 +19,7 @@ from lsms_library.source_access import (
 )
 
 from .readers import detected_format, examine, Unsupported
-from .scan import _evidence, _field_counts, _line, _raw_md5, _verified
+from .scan import _dat_gap, _evidence, _field_counts, _line, _raw_md5, _verified
 
 
 def _path(name):
@@ -119,6 +119,7 @@ class _Report:
         self.files, self.fields = files, fields
         self.counts, self.evidence = Counter(), Counter()
         self.examined = {}
+        self.dat_probes = {}
         self.archives = {}
 
     def record(self, record, fields=()):
@@ -201,7 +202,11 @@ class _Report:
             dictionary = None
             if kind == '.dat':
                 if not companions:
-                    raise Unsupported('no_dictionary')
+                    if h in self.dat_probes:
+                        record.update(status='no_dictionary', dat_probe_of=self.dat_probes[h])
+                        return []
+                    self.dat_probes[h] = record['file']
+                    return _dat_gap(src, record)
                 if len(companions) != 1:
                     raise Unsupported('ambiguous_dictionary')
                 dictionary = stack.enter_context(opener(companions[0]))
@@ -228,6 +233,8 @@ def scan_members(root, cache, out_dir, manifest):
             info = json.loads(line)
             if info['status'] == 'examined':
                 report.examined[_identity(info)] = info['file']
+            if info['status'] == 'no_dictionary':
+                report.dat_probes[info['raw_md5']] = info['file']
             if info['format'] in {'.zip', ''}:
                 sources.append(info)
         for item in sources:
