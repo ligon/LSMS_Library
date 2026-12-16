@@ -4352,6 +4352,55 @@ own private root).*  Niger serves =food_acquired= in 2018-19 and 2021-22 only.
 - *The first scope, superseded.*  Region floor 1, all 15,014 flagged rows: cluster 1,361, region
   11,661, NA 1,992; wave total 52,486,790.70, flagged rows 13,025,201.60 (24.82%), 13,022 valued.
 
+** 2026-12-16 -- High last-purchase unit values in 2018-19 (GH #1995)
+
+Run =python tests/test_gh1995_niger_price_diagnostic.py= in an authorized
+checkout for aggregate results. The diagnostic compares positive served
+purchases with both S05 quote slots after the #823 duplicate checks.
+It uses the exact item and unit with size, including the native bridge
+=s05q01= to =s07bq01= and =s05q02= to 10 times =s07bq03b= plus =s07bq03c=.
+Every positive purchase agrees on consumption and last-purchase unit
+and size. No mass or volume conversion enters this comparison.
+
+With at least five distinct quoting clusters, 46,912 of 63,911 positive
+purchases have a comparison. Requiring compatible item descriptions
+also gives 44,647 purchases covering 78.56% of spending. This check
+allows spelling variants for codes 23 and 39. Both comparisons put the
+same 44 purchases above ten times the highest national quote for the
+cell. They span 44 households, 41 clusters and six regions, contributing
+XOF 4,876,750 of 46,636,756 (10.46%, unweighted). At twenty times the
+maximum, 41 purchases still contribute XOF 4,839,250.
+
+| Native item               | Direct lines | Direct XOF | Assigned XOF |
+|---------------------------+--------------+------------+--------------|
+| 36 Fresh carp             |            2 |    500,000 |      100,000 |
+| 44 Fresh milk             |            2 |    100,000 |            0 |
+| 45 Curdled milk or yogurt |           39 |  4,176,750 |            0 |
+
+Direct means the seven-day purchased quantity valued at the household's
+own last bill divided by its last quantity (#876). Item 45 includes small
+and medium calabashes, medium bottles and medium sachets. For example,
+the 25 high small-calabash reports have median bill XOF 22,500, median
+last quantity 1 and median unit value XOF 22,500. The highest of 120
+S05 quotes in that cell is XOF 200. Powdered milk is a separate item (48).
+
+The #1708 term “genuine” denotes eligibility under the quarter-grid rule.
+The statement above that “3 is also the smallest median one stray report
+cannot move” needs qualification. One extreme can change the middle
+value, and two can determine it. For medium carp (1472), two eligible
+reports at XOF 100,000 per unit supply two of three regional donors.
+That median values one flagged purchase at XOF 100,000, versus XOF 323.75
+under #876. The 38 S05 quotes have median XOF 745 and maximum XOF 1,500.
+
+Screening all eligible donors on their last-purchase cell finds 43 above
+the tenfold threshold. Withdrawing those bills only on a copy for the
+median calculation affects one valued assignment. Medium carp then has
+one regional donor and the assigned amount becomes missing under the
+three-report floor. The direct amounts stay fixed in that exercise.
+This is an analyst diagnostic. The available evidence does not establish
+a replacement amount or justify an automatic exclusion. All served values,
+eligibility rules, flags and registered inputs remain unchanged.
+
 * 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
 
 *RULED (@ligon, 2026-11-12, "GH1559 price-implied kg per unit for crops", "Also build a rung").*
