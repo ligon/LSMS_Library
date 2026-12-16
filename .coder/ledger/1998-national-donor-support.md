@@ -55,4 +55,19 @@ the serving rule would require a separate decision.
 
 ### Phase 3 — verification
 
-Pending fixture and native checks.
+293 source-free checks passed. On a separate build of all 41 ISA rounds
+after the initial payment fixes, the diagnostic reproduced reported
+purchases, reported totals and the default optional median totals for
+every round. Six countries also matched the unchanged row provenance
+exactly. The revised Malawi and Mali series used independent grouped
+controls. Estimated acquisitions at national price minima of 1, 5 and
+10 numbered 802,451, 780,143 and 761,242 respectively. The latter two
+left 22,308 and 41,209 additional acquisitions unvalued. The purchased
+and reported totals stayed fixed in every scenario.
+
+In Nigeria 2011Q1 two medium-sack purchases in one cluster support
+NGN 5,950,000 in estimates. The five-price sensitivity changes the optional
+total from NGN 40,284,160.91 to 32,904,394.36 and raises unvalued rows
+from 111 to 413. All scenarios retain NGN 21,087,674.17 of purchases.
+The 374 estimated kilogram rice rows had a median of 65 donor prices in
+13 clusters. These figures precede the addition of new rounds.
