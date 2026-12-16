@@ -1397,6 +1397,9 @@ kilogram conversion counts these as 62.89 kg.  The nutrition table uses
 8,840 kcal per kilogram of these oils, adding 555,947.6 kcal across 442
 household-wave rows in 2019-20 (0.3150% of the wave's unweighted Energy).
 All 23,777 household-wave keys and the other 14 nutrients are unchanged.
+Across all waves both kernels give 2,065,566,996.07 kcal. The separate
+Energy check in =test_gh1509_data_pins.py= adds the oil contribution
+to the historical #1509 total of 2,065,011,048.47 kcal.
 
 =food_acquired(units="iu")= reports 62.89 litres for the sachets.  That
 view keeps the distinction between oil volume and mass.  The nondefault

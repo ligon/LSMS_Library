@@ -24,6 +24,7 @@ Paths below are relative to `lsms_library/` and `countries/Uganda/` where clear.
 | `transformations.py:3527,3926` | Optional valuation and recorded expenditures | `test_own_production_valuation.py`, GH #1984 for unresolved units |
 | `country.py:3968,11351`, `transformations.py:3147` | Declared `(item, unit)` cells keep direct weights and decline price-based kg | `test_gh1042_missing_unit_spellings.py` |
 | `_/nutrition.py:60` | Read kg quantities and multiply by item nutrient densities | `test_uganda_invariance.py`, private comparison |
+| `tests/test_gh1509_data_pins.py:46` | Check the unweighted sum of Energy across all eight rounds against a fixed total | `test_nutrition_energy_total` |
 | `tests/test_uganda_invariance.py:82,297`, `scripts/check_uganda_invariance.py:18` | Exact per-field comparison, with a finite list of measured nutrition hashes | `test_uganda_invariance_hash_variants.py`, `test_gh1480_uganda_invariance_coverage.py` |
 
 ## §3 Definitions
@@ -74,7 +75,9 @@ measured references. Follow the #967 and #1509 precedent in
 `_/CONTENTS.org` and `b29c67e29`. Replace only the shapes and exact hashes
 of the two recent wave and country acquisition files and the two exact
 nutrition hashes. The independent test constants move with the latter.
-Retain the structural assertions and all other references.
+For the separate Energy sum check, retain the #1509 constant and add
+the measured oil increment of 62.89 kg × 8,840 kcal/kg. Keep its existing
+relative tolerance, the structural assertions and all other references.
 
 ## §6 Open questions
 
@@ -94,6 +97,9 @@ appropriate references. Running each of the four cold builds against
 the other catalog correctly rejected all four changed files. The restored
 744 whole-bird rows record 858 birds. The oil conversion explains all
 442 energy differences. The other 14 nutrient columns are unchanged.
+On both kernels the Energy sum moves from 2,065,011,048.4727514 to
+2,065,566,996.0727513 kcal. This check covers the same nutrition table
+among the four changed baseline entries.
 
 Comparing the two unit catalogs with the #2014 quote fix in place
 recovers 681 purchases for UGX 4,083,300. Across all sources it adds

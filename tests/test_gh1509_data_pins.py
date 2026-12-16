@@ -42,7 +42,11 @@ GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 281_085,
                     'item_unit_tight': 2_855}
 #: ``nutrition()`` column totals.
 GHANALSS_ENERGY = 15_503_685_126.745514
+# Keep the #1509 total and the #1990 oil contribution separately checkable.
 UGANDA_ENERGY = 2_065_011_048.4727514
+# GH #1990 restored 62.89 litres of oil in 2019-20. At the existing 1 kg
+# per litre, both cold builds gain 555,947.6 kcal across 442 households.
+UGANDA_OIL_KCAL_1990 = 62.89 * 8_840
 
 
 def _country(name):
@@ -75,7 +79,7 @@ def test_kilograms_and_rungs(name, kg, sources):
 
 @pytest.mark.parametrize('name, energy', [
     ('GhanaLSS', GHANALSS_ENERGY),
-    ('Uganda', UGANDA_ENERGY),
+    ('Uganda', UGANDA_ENERGY + UGANDA_OIL_KCAL_1990),
 ])
 def test_nutrition_energy_total(name, energy):
     n = _country(name).nutrition()
