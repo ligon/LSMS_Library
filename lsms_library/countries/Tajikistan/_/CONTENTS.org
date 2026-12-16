@@ -568,3 +568,36 @@ validation checksum, not a nationally weighted land estimate.
 Module 12 A1 Q9 records documentary evidence, including certificates, sealed acts and sales receipts.
 These responses appear in =LandTitleDocument=.
 An explicit no-document response is distinct from the missing values on plots for which the question was unasked or unanswered.
+
+* Which 2007 sources include the 216 re-collected Sughd households (GH #1983)
+
+The 2026-12-16 input audit checked household keys using =format_id=.
+The fieldwork account above distinguishes the full Sughd re-collection
+from the shorter second-round visit.  The released files agree with that
+distinction.  Within each row of this table the household sets match.
+
+| Files in =2007/Data/=        | Households | Coverage                                  |
+|------------------------------+------------+-------------------------------------------|
+| =weights= and =Pov_final=    |      4,860 | All weights positive                      |
+| =r1m0=, =r1m1=, =r1m9=      |      4,644 | Regular first-round sources               |
+| =sm0=, =sm1=, =sm9=         |        216 | All in Sughd, disjoint from =r1m1=        |
+| =r2m9=                      |      4,490 | All in =r1m9=, none in =sm9=              |
+
+The union of the regular first-round and re-collected households equals
+the sample in both =weights= and =Pov_final=.  The roster in
+=2007/_/data_info.yml= uses =r1m1= alone (28,957 person rows).
+=sm1= contains another 1,366 person rows.  Both =life_satisfaction.py=
+and =food_security_hfias.py= use =r1m9= alone.
+
+The comment in =2007/_/life_satisfaction.py= says “folding sm9 in under
+the same t would duplicate (t, i, Domain) for panel households
+re-interviewed in the supplement.”  The observed overlap is zero.  Both
+satisfaction items and all 18 HFIAS inputs have matching variable and
+response labels in =sm9= and =r1m9= after normalizing case and whitespace.
+The existing filters retain 216 additional responses in each satisfaction
+domain.  In =r2m9= the same two field names have different meanings.
+
+Check correspondence module by module.  For example, =sm12c2.dta=
+contains 3,180 crop records for 159 of the =sm1= households.  The audit
+reads all eight numeric columns with its legacy Stata reader (format 113).
+Only two column names match those of =r1m12c2.dta= even after folding case.
