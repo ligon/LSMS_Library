@@ -44,3 +44,13 @@ without setup, credentials, cache clearing or release actions.
 ## §6 Open questions for the human
 
 None for local verification. The coordinator owns the full suite.
+
+### Phase 3 — verification
+
+- `PYTEST_ENV` and the six recipes — OK (§§2–5). Only the Make controls
+  are unset at the command boundary. The original options and release
+  ordering are unchanged.
+- `test_pytest_starts_outside_make` — OK (§§2, 4, 5). All six cases
+  exposed inherited controls before the change. The same probes now
+  preserve arguments, project and cache settings, propagate failure,
+  and observe an ordinary child assignment without directory banners.
