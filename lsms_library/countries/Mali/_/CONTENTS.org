@@ -2844,6 +2844,18 @@ silent, as do tables that do not span it (=plot_inputs=, =plot_labor=, =people_l
 head-of-household age comparison on that column alone scores a real panel at 0.003; the table above
 falls back on =s01q03c=.
 
+* Birth dates and stated ages in the EHCVM rosters (GH #1983, 2026-12-16)
+
+In Section 1, =s01q03c= is the birth year. Every row coded 9999 here
+has a reported age in =s01q04a=, and every reported age occurs on
+one of those rows. This accounts for all 3,248 stated ages in 2018-19
+and 1,569 in 2021-22.
+
+An unknown birth day (=s01q03a= coded 9999) still leaves a known month
+in =s01q03b= on 1,312 and 1,208 rows respectively. The age calculation
+can use mid-month when the day is missing. Blanking only the 9999 birth
+components leaves every Wave =Age= unchanged.
+
 * 2026-11-04 -- 2018-19 community units take the household's sized spelling (GH #1453)
 
 Ruling @ligon 2026-11-04, option (b): respell the community side, do not fold it, and move no
