@@ -56,4 +56,16 @@ purchases, actual prices cannot be determined from influence alone.
 
 ### Phase 3 — verification
 
-Pending synthetic controls, examples and sensitivity results.
+186 targeted checks passed. On a cold 41-round build after the initial
+payment fixes, an independent grouping matched all three medians and
+the matched-pair counts. The sums of finite positive payments matched
+reported purchases in each round. The three high-share examples in
+Ethiopia, Nigeria and Mali reproduced. No flags change any payment.
+
+With at least 20 matched pairs per group, 2,883,960 of 3,429,532 positive
+payments were assessable. At 10×, 100× and 1,000×, the union of the three
+screens flagged 33,393, 4,026 and 311 payments respectively. At 100×,
+moving the minimum from 10 pairs to 50 lowered the count from 4,201 to
+3,734. These are acquisition-level screens before aggregation and before
+the addition of further rounds. An unassessed payment remains in the
+denominator of each share of expenditure.
