@@ -91,3 +91,20 @@ row. The spending scenarios preserve recorded purchases and other
 reported amounts. The Nigeria 2011Q1 medium-sack example still uses two
 prices from one cluster for three estimates worth NGN 5,950,000. The
 default continues to admit a single national observation.
+
+### Check both sides of the map lookup (#2038)
+
+A review of f04b8d2fa found an ambiguity that cannot be detected from
+groups on the acquisition side alone. A single large cluster number can
+round to a different number present only in the map. For a quantity of
+three, two local prices of 40 and 100 give 210. The national price with
+a third donor at 500 gives 300. The mistaken local match also evades a
+national minimum.
+
+At `_median_price_rung` in transformations.py, wave labels become text
+and the map is reduced to one match per wave and cluster before the
+diagnostic sees it. Check the original map for conflicting entries and
+unknown keys. Allow repeated identical entries and missing area labels.
+Check the actual join against exact source identities in the observer.
+Keep the ordinary price estimator, reported amounts and geography
+warnings intact. #2038 separately tracks the underlying estimator.

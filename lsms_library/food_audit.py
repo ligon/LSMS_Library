@@ -118,10 +118,33 @@ def _validate_ladder_keys(frame, scope):
                 raise ValueError(f"Separate {name} variants before comparing unit prices.")
 
 
+def _check_geo_map(geo):
+    """Check the original map before the ladder keeps one row per (t, v)."""
+    if geo is None or not len(geo.columns):
+        return
+    levels = pd.Index([str(name) for name in geo.columns])
+    if levels.isin(["v", "national"]).any():
+        raise ValueError("The labels 'v' and 'national' are reserved for the ladder.")
+    if not levels.is_unique:
+        raise ValueError("Provide distinct geography labels after conversion to strings.")
+    names = geo.index.names
+    if any(names.count(k) != 1 for k in ("t", "v")):
+        raise ValueError("Index the geography map by (t, v).")
+    if any(pd.isna(_axis(geo, k)).any() for k in ("t", "v")):
+        raise ValueError("Use only known wave and cluster keys in the geography map.")
+    if geo.index.nlevels > 2 or not geo.index.is_unique:
+        # Compare the original rows by level codes. Extracting nullable
+        # integer levels as float64 could join adjacent cluster IDs here.
+        keys = [geo.index.codes[names.index(k)] for k in ("t", "v")]
+        if geo.groupby(keys, sort=False).nunique(dropna=False).gt(1).any().any():
+            raise ValueError("Resolve conflicting geography rows for the same (t, v).")
+
+
 class _Support:
     """Observe the food ladder on its positional working index (GH #1998)."""
 
     def __init__(self, frame):
+        self.waves = _axis(frame, "t")
         self.ids = {
             "donor_households": _axis(frame, "i"),
             "donor_clusters": _axis(frame, "v"),
@@ -138,11 +161,25 @@ class _Support:
             default="missing_payment",
         )
 
-    @staticmethod
-    def check_geography(source, target, joined):
-        # Joining an incomplete map can introduce missing values and
-        # silently coerce exact integer area codes to float64.
+    def check_geography(self, source, target, joined):
+        # The only large ID in a survey can round to a different ID
+        # present only in the map. Compare the join itself, including
+        # misses, against the original keys on both sides (#2038).
+        clusters = self.ids["donor_clusters"]
+        mapped = zip(_axis(source, "t"), _axis(source, "v"))
+        lookup = {key: pos for pos, key in enumerate(mapped)}
+        keys = zip(self.waves, clusters)
+        expected = np.fromiter((lookup.get(k, -1) for k in keys),
+                               dtype=np.intp, count=len(target))
         positions = source.index.get_indexer(target)
+        observed = _axis(joined, "v")
+        present = pd.notna(clusters)
+        if (not np.array_equal(expected, positions)
+                or not np.array_equal(clusters[present], observed[present])):
+            raise ValueError("Use exact wave and cluster identifiers for the geography "
+                             "lookup. Supply matching text keys on both sides.")
+
+        # An incomplete map can also coerce integer area codes to float64.
         for name in source.columns:
             exact = np.append(_axis(source, name), None)[positions]
             _check_price_labels(exact, joined[name].to_numpy(), name, geography=True)
@@ -226,7 +263,10 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     The ladder pools visits within each wave. Supply one currency and
     recall period per wave and one size per wave/item/unit cell. Keys
     that collide when converted to strings must be resolved first.
-    Represent unknown geography with a null value, never blank text.
+    Use consistent wave and cluster identifiers on both sides of the
+    geography lookup. Map only known (t, v) keys to one set of areas.
+    Use nulls for missing clusters on acquisitions and missing areas
+    in the map. Leave unidentified keys out of the map.
 
     >>> from lsms_library import Country
     >>> a = valuation_support(Country("Nigeria"), waves=["2011Q1"])  # doctest: +SKIP
@@ -263,12 +303,7 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
             raise ValueError("For custom geography, pass a food_acquired frame.")
         frame = food.food_acquired(waves=waves)
         geo = food._valuation_geo(waves)
-    if geo is not None:
-        levels = pd.Index([str(name) for name in geo.columns])
-        if levels.isin(["v", "national"]).any():
-            raise ValueError("The labels 'v' and 'national' are reserved for the ladder.")
-        if not levels.is_unique:
-            raise ValueError("Provide distinct geography labels after conversion to strings.")
+    _check_geo_map(geo)
     scope = _scope(frame)
     observer = _Support(frame)
     rows = tr.food_acquired_valued(

@@ -1,4 +1,6 @@
 """Price evidence at the exact acquisition grain, GH #1998."""
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -243,3 +245,78 @@ def test_incomplete_geography_cannot_merge_area_codes_on_join(dtype):
     assert result.rows.valuation_level.iloc[2] == "national"
     assert result.rows.Expenditure.iloc[2] == 300
     assert result.sensitivity.withheld.tolist() == [0, 1, 1]
+
+
+@pytest.mark.parametrize("flat", [False, True])
+@pytest.mark.parametrize("offset", [0, 1])
+def test_geography_checks_exact_cluster_before_join(flat, offset):
+    # 2**53 + 1 is the only large acquisition key. No other *acquisition*
+    # can collide with it, but a different key in the map can still match.
+    x = 2**53
+    a = _food(buy("a", 40), buy("b", 200, q=2), own(3), buy("d", 2000, q=4)).reset_index()
+    a["v"] = pd.array([1, 2, x + 1, None], dtype="Int64")
+    if not flat:
+        a = a.set_index(list("tivjus"))
+    idx = pd.MultiIndex.from_product([["1"], [1, 2, x + offset]], names=["t", "v"])
+    geo = pd.DataFrame({"Area": ["A"] * 3}, index=idx)
+    with pytest.raises(ValueError, match="exact .*geography"):
+        valuation_support(a, geo=geo, threshold=2, national_minima=[10])
+
+    # String keys retain all digits. Only an actual match can grant the
+    # recipient the two donors in area A and escape a national minimum.
+    labels = a.reset_index() if not flat else a.copy()
+    labels["v"] = labels.v.astype("string")
+    geo.index = geo.index.set_levels(geo.index.levels[1].astype(str), level="v")
+    # Only an unmatched known cluster triggers a warning.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", tr.ValuationLadderWarning)
+        result = valuation_support(labels, geo=geo, threshold=2, national_minima=[10])
+    missing = [w for w in caught if issubclass(w.category, tr.ValuationLadderWarning)]
+    assert len(missing) == 1 - offset
+    assert result.rows.valuation_level.iloc[2] == ("Area" if offset else "national")
+    assert result.rows.Expenditure.iloc[2] == (210 if offset else 300)
+    assert result.sensitivity.withheld.tolist() == [0, 1 - offset]
+
+
+def test_geography_checks_wave_identity_across_the_lookup():
+    a = _food(buy("a", 40, t=1), buy("b", 200, q=2, t=1, v="B"),
+              own(3, t=1, v="C"), buy("d", 2000, q=4, t=1, v="D"))
+    idx = pd.MultiIndex.from_product([[1], list("ABCD")], names=["t", "v"])
+    geo = pd.DataFrame({"Area": list("AAAB")}, index=idx)
+    # The valuation ladder looks up the text "1", losing an integer
+    # wave that was available on both sides of the join.
+    with pytest.raises(ValueError, match="exact .*geography"):
+        valuation_support(a, geo=geo, threshold=2)
+
+
+@pytest.mark.parametrize("extra", [False, True])
+def test_geography_keeps_agreeing_copies_and_rejects_conflicts(extra):
+    a = _food(buy("a", 40), buy("b", 200, q=2, v="B"), own(3, v="C"),
+              buy("d", 2000, q=4, v="D"))
+    geo = pd.DataFrame({"v": list("ABCCD"), "t": "1", "passage": [1, 1, 1, 2, 1],
+                        "Area": list("AAAAB"), "Region": [None] * 5})
+    keys = ["v", "t", "passage"] if extra else ["v", "t"]
+    geo = geo.set_index(keys)[["Area", "Region"]]
+    with pytest.warns(UserWarning, match="resolved to nothing"):
+        kept = valuation_support(a, geo=geo, threshold=2)
+    assert kept.rows.Expenditure.iloc[2] == 210
+    for other in ("B", None):
+        geo.iloc[3, 0] = other
+        for table in (geo, geo.iloc[::-1]):
+            with pytest.raises(ValueError, match="conflicting geography"):
+                valuation_support(a, geo=table, threshold=2)
+
+
+@pytest.mark.parametrize("missing", [None, "", "  "])
+def test_unlocated_cluster_cannot_gain_a_market_from_the_map(missing):
+    a = _food(buy("a", 40), buy("b", 200, q=2, v="B"), own(3, v=None),
+              buy("d", 2000, q=4, v="D"))
+    idx = pd.MultiIndex.from_product([["1"], ["A", "B", missing, "D"]], names=["t", "v"])
+    geo = pd.DataFrame({"Area": list("AAAB")}, index=idx)
+    with pytest.raises(ValueError, match="known .*geography"):
+        valuation_support(a, geo=geo, threshold=2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", tr.ValuationLadderWarning)
+        audit = valuation_support(a, geo=geo.iloc[[0, 1, 3]], threshold=2)
+    assert audit.rows.Expenditure.iloc[2] == 300
+    assert audit.rows.valuation_level.iloc[2] == "national"
