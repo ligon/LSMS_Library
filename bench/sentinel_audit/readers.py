@@ -20,6 +20,7 @@ from .signals import _as_number, _hint, _OTHER_BLANKS, profile
 
 
 _LEGACY_CHUNK_CELLS = 2_000_000
+_READSTAT_CHUNK_CELLS = 5_000_000
 
 
 class Unsupported(ValueError):
@@ -63,15 +64,26 @@ def _readstat(path, ext, *, legacy_encoding):
     ncols = meta.number_columns
     if not ncols:
         raise Unsupported('no_columns')
+    def read_block(**limits):
+        if ext != '.dta':
+            return fn(path, **options, **limits)
+        # In pyreadstat 1.3.6 a tagged missing in an integer column can
+        # cause subsequent system missings to be counted as numbers by
+        # the pandas output. Dictionary output preserves both kinds (#2080).
+        data, info = fn(path, output_format='dict', **options, **limits)
+        if list(data) != info.column_names or len(data) != ncols:
+            raise Unsupported('unstable_schema')
+        return pd.DataFrame(data), info
+
     if n is None or n <= 0:
-        frame, meta = fn(path, **options)
+        frame, meta = read_block()
         yield 0, frame, meta, release
         return
     # Use a bounded number of cells, even on a wide file. ReadStat seeks
     # directly to the requested Stata rows and returns the native metadata.
-    step = max(1, 5_000_000 // ncols)
+    step = max(1, _READSTAT_CHUNK_CELLS // ncols)
     for start in range(0, n, step):
-        frame, chunk = fn(path, row_offset=start, row_limit=min(step, n-start), **options)
+        frame, chunk = read_block(row_offset=start, row_limit=min(step, n-start))
         if len(frame) != min(step, n-start) or frame.shape[1] != ncols:
             raise Unsupported('incomplete_read')
         yield 0, frame, chunk, release

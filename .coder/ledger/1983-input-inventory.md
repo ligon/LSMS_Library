@@ -104,6 +104,23 @@ adjacent representable values, a double and unaffected codebook evidence
 in `tests/test_native_sentinel_audit.py`. Compare the same locally held
 inputs across revisions. Keep Wave and Country responses unchanged.
 
+### Stata tags and chunked counts (#2072, #2080)
+
+At 1386d82ca the ReadStat branch of `readers._readstat` requests
+Stata missing tags and pandas output. With pyreadstat 1.3.6 the first
+missing tag in an integer field can change how later ordinary missing
+values are returned. This is reproducible using three synthetic integer
+widths. Compare to pandas' independent Stata reader with
+`convert_missing=True` and use the dictionary output of the same
+pyreadstat decoder to keep each tag, zero and system missing distinct.
+
+Keep positional columns, chunk limits, label metadata, verification and
+the legacy reader paths. The tests need a full read and a chunked read,
+including the first occurrence of a precision annotation after chunk one.
+In `_inspect_chunks` combine these annotations as well as the counts.
+Repeat the source inventory and compare its tagged integer columns to
+independent evidence. No changes to the response API or native access.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.

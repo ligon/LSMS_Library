@@ -175,6 +175,46 @@ def test_text_codes_and_negative_controls(tmp_path):
     assert 'Alice' not in json.dumps(fields)
 
 
+def _mixed_stata_missings(path):
+    """Synthetic Stata 118. Swap selected system missings for extended missings."""
+    names = ("Int8", "Int16", "Int32")
+    a = [None, 4, None, 0, -1, None, None, 99, None]
+    x = pd.DataFrame({k: pd.array(a, dtype=k) for k in names})
+    x.to_stata(path, version=118, write_index=False, byteorder="<")
+    data = bytearray(path.read_bytes())
+    start = data.index(b"<data>") + len(b"<data>")
+    assert data[start + 7 * len(x):].startswith(b"</data>")
+    for row, tag in [(0, 1), (5, 26)]:
+        off = start + row * 7
+        for w, code in [(1, 101), (2, 32741), (4, 2147483621)]:
+            assert int.from_bytes(data[off:off + w], "little") == code
+            data[off:off + w] = (code + tag).to_bytes(w, "little")
+            off += w
+    path.write_bytes(data)
+
+
+@pytest.mark.parametrize("limit", [9, 5_000_000])
+def test_stata_integer_tags_before_system_missing(tmp_path, monkeypatch, limit):
+    from bench.sentinel_audit import readers
+
+    path = tmp_path / "mixed.dta"
+    _mixed_stata_missings(path)
+    # Read an independent Stata representation, including .a and .z,
+    # before checking the profile with three rows or all rows per chunk.
+    expected = pd.read_stata(path, convert_missing=True, convert_dates=False,
+                             convert_categoricals=False)
+    for name in expected:
+        assert expected[name].astype(str).tolist() == [
+            ".a", "4", ".", "0", "-1", ".z", ".", "99", "."]
+    monkeypatch.setattr(readers, "_READSTAT_CHUNK_CELLS", limit)
+    fields = examine(path, ".dta")
+    assert [f["storage"] for f in fields] == ["int8", "int16", "int32"]
+    for f in fields:
+        assert f["rows"] == 9 and f["nulls"] == 3
+        assert f["numeric"] == 4 and f["negative"] == f["zeros"] == 1
+        assert f["signals"] == {"tag:.a": 1, "tag:.z": 1, "code:-1": 1, "code:99": 1}
+
+
 def test_real_stata_bytes_preserve_tag_and_unmapped_field(tmp_path):
     path = tmp_path / 'source.dta'
     pyreadstat.write_dta(
