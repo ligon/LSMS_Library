@@ -24,28 +24,81 @@ class ValuationSupport:
     sensitivity: pd.DataFrame
 
 
+def _axis(frame, name):
+    """Positional key vector with exact identifiers and missing blank labels."""
+    indexed = name in frame.index.names
+    if (frame.index.names.count(name) + frame.columns.tolist().count(name)) > 1:
+        raise ValueError(f"Ambiguous {name!r} key. Supply exactly one copy.")
+    if indexed and isinstance(frame.index, pd.MultiIndex):
+        # get_level_values can introduce a float64 intermediate for an
+        # integer index level with missing entries. Preserve its low bits.
+        pos = frame.index.names.index(name)
+        values = frame.index.levels[pos].to_numpy(dtype=object)
+        codes = frame.index.codes[pos]
+    else:
+        if not indexed and name not in frame.columns:
+            return None
+        values = (frame.index if indexed else frame[name]).to_numpy(dtype=object)
+        codes = None
+    blank = np.fromiter((isinstance(x, str) and not x.strip() for x in values),
+                        dtype=bool, count=len(values))
+    if blank.any():
+        values = np.where(blank, None, values)
+    return values if codes is None else np.append(values, None)[codes]
+
+
 def _scope(frame, *, separate_currencies=False):
     """Keep one country per call and avoid pooling its different currencies."""
-    def axis(name):
-        return tr._level_or_column(frame, name)
-
-    country = axis("country")
-    if country is not None and pd.Series(country).nunique(dropna=False) > 1:
-        raise ValueError("Pass one country at a time to avoid pooling markets.")
+    country = _axis(frame, "country")
+    if country is not None and (pd.isna(country).any() or pd.Series(country).nunique() > 1):
+        raise ValueError("Pass one known country at a time to avoid pooling markets.")
     for name in ("t", "j", "u", "s"):
-        if axis(name) is None:
+        if name not in frame.index.names and name not in frame.columns:
             raise ValueError(f"food_acquired needs an index level or column {name!r}")
-    wave = pd.Series(axis("t"))
-    if wave.isna().any():
+    scope = pd.DataFrame({"t": _axis(frame, "t")})
+    if scope.t.isna().any():
         raise ValueError("Provide a known wave for each acquisition.")
-    scope = pd.DataFrame({"t": wave})
-    currency = axis("currency")
+    currency = _axis(frame, "currency")
     if currency is not None:
         scope["currency"] = currency
-        if (not separate_currencies and
-                scope.groupby("t", observed=True).currency.nunique(dropna=False).gt(1).any()):
-            raise ValueError("Provide one currency per country and wave.")
+    if not separate_currencies:
+        _validate_ladder_keys(frame, scope)
     return scope
+
+
+def _validate_ladder_keys(frame, scope):
+    """Reject comparisons the existing wave/item/unit ladder cannot separate."""
+    # The ladder stringifies these keys. Distinct tokens (2020, '2020')
+    # would be pooled despite having separate rows in a sensitivity table.
+    wave = scope.t.astype(str)
+    for name in ("currency", "period", "recall_days"):
+        raw = _axis(frame, name)
+        if raw is None:
+            continue
+        values = pd.Series(raw)
+        if values.isna().any() or values.groupby(wave, sort=False).nunique().gt(1).any():
+            raise ValueError(f"Provide one known {name} per country and wave.")
+    role = _axis(frame, "s")
+    if pd.isna(role).any():
+        raise ValueError("Provide a known acquisition source for each row.")
+    groups = []
+    for name in ("t", "j", "u", "v"):
+        raw = _axis(frame, name)
+        if raw is None:
+            continue
+        values = pd.Series(raw)
+        if name == "j" and values.isna().any():
+            raise ValueError("Provide a known food item for each acquisition.")
+        if values.dropna().drop_duplicates().astype(str).duplicated().any():
+            raise ValueError(f"Distinct {name!r} keys have the same string representation.")
+        if name != "v":
+            groups.append(values)
+    for name in ("size", "UnitSize"):
+        raw = _axis(frame, name)
+        if raw is not None:
+            sizes = pd.Series(raw).groupby(groups, dropna=False, sort=False)
+            if sizes.nunique(dropna=False).gt(1).any():
+                raise ValueError(f"Separate {name} variants before comparing unit prices.")
 
 
 class _Support:
@@ -53,8 +106,8 @@ class _Support:
 
     def __init__(self, frame):
         self.ids = {
-            "donor_households": tr._level_or_column(frame, "i"),
-            "donor_clusters": tr._level_or_column(frame, "v"),
+            "donor_households": _axis(frame, "i"),
+            "donor_clusters": _axis(frame, "v"),
         }
         self.level = np.full(len(frame), None, dtype=object)
         self.counts = {k: np.full(len(frame), np.nan)
@@ -97,6 +150,8 @@ class _Support:
 def _summarize(scope, rows, purchased, minima):
     groups = list(scope.columns)
     money = rows.Expenditure.to_numpy(dtype=float)
+    if np.isinf(money).any():
+        raise ValueError("Cannot summarize infinite food expenditures.")
     imputed = rows.ValuationSource.eq("median_price").to_numpy()
     paid = rows.ValuationSource.eq("reported").to_numpy()
     levels = rows.valuation_level
@@ -142,6 +197,9 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     or a single country's native food_acquired frame and an optional
     (t, v) geography frame for a custom comparison. With only acquisition
     data, only v (if present) and the national cell can supply a price.
+    The ladder pools visits within each wave. Supply one currency and
+    recall period per wave and one size per wave/item/unit cell. Keys
+    that collide when converted to strings must be resolved first.
 
     >>> from lsms_library import Country
     >>> a = valuation_support(Country("Nigeria"), waves=["2011Q1"])  # doctest: +SKIP
@@ -178,14 +236,24 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
             raise ValueError("For custom geography, pass a food_acquired frame.")
         frame = food.food_acquired(waves=waves)
         geo = food._valuation_geo(waves)
-    if geo is not None and any(str(name) == "national" for name in geo.columns):
-        raise ValueError("The label 'national' is reserved for the fallback.")
+    if geo is not None:
+        levels = pd.Index([str(name) for name in geo.columns])
+        if levels.isin(["v", "national"]).any():
+            raise ValueError("The labels 'v' and 'national' are reserved for the ladder.")
+        if not levels.is_unique:
+            raise ValueError("Provide distinct geography labels after conversion to strings.")
     scope = _scope(frame)
     observer = _Support(frame)
     rows = tr.food_acquired_valued(
         frame, "median_price", geo=geo, threshold=threshold, _support=observer)
+    # The estimator promotes a unit column to an extra index level.
+    # Match back by position, even for repeated acquisitions at one key.
+    if "u" in frame.columns:
+        if not rows.index.droplevel(-1).equals(frame.index):
+            raise RuntimeError("Food valuation changed the acquisition order.")
+        rows.index = frame.index
     observer.attach(rows)
-    purchased = pd.Series(tr._level_or_column(frame, "s")).eq("purchased")
+    purchased = pd.Series(_axis(frame, "s")).eq("purchased")
     return _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
 
 

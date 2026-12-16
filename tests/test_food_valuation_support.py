@@ -132,3 +132,74 @@ def test_currency_period_and_country_boundaries():
     empty = valuation_support(a.loc[a.Expenditure.isna()])
     assert empty.by_support.empty and empty.sensitivity.imputed.eq(0).all()
     assert empty.sensitivity.unvalued.eq(1).all()
+
+@pytest.mark.parametrize("key", ["t", "j", "u", "v"])
+def test_distinct_raw_keys_must_not_pool_after_string_conversion(key):
+    a = _food(buy("a", 40), buy("b", 200, q=2), own(3)).reset_index()
+    a[key] = [2020, 2020, "2020"]
+    with pytest.raises(ValueError, match="same string"):
+        valuation_support(a)
+    if key == "t":
+        with pytest.raises(ValueError, match="currency"):
+            valuation_support(a.assign(currency=["A", "A", "B"]))
+
+
+@pytest.mark.parametrize("key", ["period", "recall_days", "currency", "size", "UnitSize"])
+@pytest.mark.parametrize("other", ["B", "  ", None])
+def test_incompatible_recall_or_size_prevents_a_combined_total(key, other):
+    a = _food(buy("a", 40), buy("b", 200, q=2), own(3)).assign(**{key: ["A", "A", other]})
+    with pytest.raises(ValueError, match=key):
+        valuation_support(a)
+
+
+def test_size_can_vary_by_food_unit_or_wave():
+    a = _food(buy("a", 40), buy("b", 200, u="bag"), own(3), own(t="2"))
+    audit = valuation_support(a.assign(size=["A", "B", "A", "B"]))
+    assert audit.rows.Expenditure.iloc[2] == 120
+
+
+@pytest.mark.parametrize("key", ["country", "currency", "t", "s", "j", "u", "i", "v"])
+def test_duplicate_key_on_different_axes_is_ambiguous(key):
+    a = _food(buy("a", 2), own())
+    if key not in a.index.names:
+        a = a.assign(**{key: "A"}).set_index(key, append=True)
+    with pytest.raises(ValueError, match="Ambiguous"):
+        valuation_support(a.assign(**{key: ["A", "B"]}))
+
+
+@pytest.mark.parametrize("key", ["country", "t", "j", "s"])
+def test_missing_scope_and_identity_are_not_price_keys(key):
+    a = _food(buy("a", 40), own()).reset_index()
+    a[key] = "   "
+    with pytest.raises(ValueError, match="known"):
+        valuation_support(a)
+
+
+@pytest.mark.parametrize("flat", [True, False])
+def test_nullable_large_ids_blank_ids_and_duplicate_labels(flat):
+    a = _food(buy("a", 40), buy("b", 200, q=2), own(3)).reset_index()
+    a.index = pd.Index([7, 7, 7], name="line")
+    ids = pd.array([2**53, 2**53 + 1, pd.NA], dtype="Int64")
+    for blank, n in ((False, 2), (True, 0)):
+        data = a.assign(i=" " if blank else ids, v="" if blank else ids)
+        if not flat:
+            data = data.set_index(list("tivjus"))
+        rows = valuation_support(data).rows
+        pd.testing.assert_index_equal(rows.index, data.index, exact=True)
+        assert rows.Expenditure.tolist() == [40, 200, 210]
+        assert rows.donor_households.iloc[2] == rows.donor_clusters.iloc[2] == n
+
+
+def test_geography_names_cannot_disguise_a_coarser_cell_as_a_cluster():
+    a = _food(buy("a", 1), buy("b", 2, v="B"), own(v="C"))
+    idx = pd.MultiIndex.from_product([["1"], list("ABC")], names=["t", "v"])
+    for columns in (["v"], ["national"], [12, "12"]):
+        with pytest.raises(ValueError, match="reserved|distinct"):
+            valuation_support(a, threshold=2, geo=pd.DataFrame("area", index=idx, columns=columns))
+
+
+def test_infinite_money_is_not_a_sensitivity_total():
+    a = _food(buy("a", np.inf), buy("b", -np.inf), own())
+    with pytest.raises(ValueError, match="infinite"):
+        valuation_support(a)
+    assert np.isposinf(a.Expenditure.iloc[0]) and np.isneginf(a.Expenditure.iloc[1])
