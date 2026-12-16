@@ -3651,19 +3651,15 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
 
     Notes
     -----
-    **The price basis is the row's NATIVE unit, not kilograms.**  ``u`` is an
-    item key, so a produced row is valued at the purchase price of the very
-    label it was reported in and unit alignment is exact by construction.  A
-    kg-normalised basis would pool more finely-split labels (Malawi carries
-    ``Kilogramme``, ``Kilogram``, ``Kg`` and ``kg`` as four labels in one wave)
-    but would inherit the open kg-inference defect of GH #850, and it buys
-    nothing measurable: national-rung coverage at ``threshold=10`` is 94.2%
-    (Malawi) / 76.5% (Uganda) on the native key, and lower-casing ``u`` moves
-    it 0.00pp in both.  A ``u='Value'`` row prices at 1 currency-unit per
-    currency-unit, which is the right answer for it.
+    **Prices are per native unit.** The lookup uses the exact unit label
+    once both rows have passed the eligibility check. Local measures can
+    match without a kilogram conversion. The ``Value`` marker denotes an
+    amount in local currency and cannot supply or receive a unit price.
 
-    **Read that 94.2% as COVERAGE, not as accuracy, and read the
-    value-weighted complement beside it.**  ``median_price_valuation``'s
+    **Coverage and donor support.** In the September 2026 study for GH #585,
+    94.2% of Malawi's candidates and 76.5% of Uganda's had at least ten
+    purchase observations nationally on the native key. These historical
+    counts predate the GH #1984 exclusions. ``median_price_valuation``'s
     national rung is an *unconditional* fallback, so ``threshold`` gates the
     geographic cells and gates nothing at the top of the ladder.  Measured on
     Malawi (red-team, 2026-09-09), by share of the imputed MONEY rather than of
@@ -3991,11 +3987,9 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     :func:`food_acquired_valued` directly for the item-grain frame that carries
     it.
 
-    A :class:`~lsms_library.feature.Feature` call forwards ``valuation=`` (it
-    forwards by signature) and its VALUES are exact -- Malawi sums to the same
-    426,562,493.98 either way.  Its ``attrs`` depend on how many countries were
-    asked for, and the boundary is worth stating precisely because a reader who
-    tests the general claim on one country would see it contradicted:
+    A :class:`~lsms_library.feature.Feature` call forwards ``valuation=``
+    and uses the Country calculation. Its ``attrs`` depend on the number
+    of countries in the result:
 
     - **one country** -- a ``concat`` of a single frame, nothing to disagree
       with, so the tallies COME THROUGH;
