@@ -616,6 +616,15 @@ Not an EXTENSION or crosswalk artefact: the id is the survey's own,
 before the bundle.  Whether 27010 is a mis-keyed 2701 (grappe 27,
 menage 1, which does exist) is not adjudicated here.
 
+* EHCVM section 8A — refusing a food-security question (GH #1983, #2075)
+
+The 2018-19 and 2021-22 rounds contain 46 and 56 refusals at 99.
+The two wave hooks preserve =Non= (2) as false and map =Refus= (99) and
+=Ne sait pas= (98) to missing. In each round three forms lack any yes/no
+answer and therefore have no score or country row. Of the 1,718 and 1,879
+zero scores respectively, 31 and 73 come from partial batteries. These
+counts cover the two EHCVM rounds only.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
