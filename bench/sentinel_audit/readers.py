@@ -16,7 +16,7 @@ import pandas as pd
 import pyreadstat
 
 from lsms_library import local_tools as lt
-from .signals import profile
+from .signals import _as_number, _hint, _OTHER_BLANKS, profile
 
 
 class Unsupported(ValueError):
@@ -306,6 +306,29 @@ def provisional_dat(path):
     return dict(terminal_dos_marker=marker, columns=fields)
 
 
+def _dat_real_status(value):
+    """Which tokens can occupy a real field in a proposed DAT alignment?"""
+    # Match the production DAT reader's dot plus pandas' default NA tokens
+    # (ledger §§2,4). A missing answer can occupy a real column. Keep the
+    # original token for the screen, including blanks and exponents.
+    from pandas._libs.parsers import STR_NA_VALUES
+
+    token = value.strip()
+    if token in lt._DAT_NA_VALUES or token in STR_NA_VALUES:
+        return 'valid'
+    number = _as_number(token)
+    if np.isfinite(number):
+        return 'valid'
+    # Other hints can rule out uniqueness without establishing a valid
+    # numeric field on their own.
+    if (np.isinf(number) or token.casefold() in _OTHER_BLANKS
+            or token.casefold() in {'+nan', '-nan'}
+            or re.fullmatch(r'\.[a-z]', token, re.I)
+            or _hint(token, exact=True)):
+        return 'uncertain'
+    return 'text'
+
+
 def _align_dat_row(line, kinds):
     """Assign up to two surplus commas only when one text allocation fits."""
     tokens = line.split(',')
@@ -314,23 +337,28 @@ def _align_dat_row(line, kinds):
         raise Unsupported('inconsistent_width')
     text = [i for i, kind in enumerate(kinds) if kind == 'c']
     match = None
+    unverified = False
     for attempt, locations in enumerate(combinations_with_replacement(text, extra)):
         if attempt >= 256:
             raise Unsupported('alignment_budget')
         pos, values = 0, []
+        tentative = False
         for i, kind in enumerate(kinds):
             end = pos + 1 + locations.count(i)
             value = ','.join(tokens[pos:end])
-            if kind == 'r' and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)',
-                                                value.strip()):
-                break
+            if kind == 'r':
+                status = _dat_real_status(value)
+                if status == 'text':
+                    break
+                tentative |= status == 'uncertain'
             values.append(value)
             pos = end
         else:
             if match is not None:
                 raise Unsupported('ambiguous_layout')
             match = values
-    if match is None or ','.join(match) != line:
+            unverified = tentative
+    if match is None or unverified or ','.join(match) != line:
         raise Unsupported('inconsistent_width')
     return match
 

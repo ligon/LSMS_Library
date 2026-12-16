@@ -74,8 +74,12 @@ input under `TMPDIR` and memory for its decoded fields.
   for column names and positions. An unquoted DAT with a matching header
   and a dictionary of character and real fields can contain stray commas.
   The audit tries assigning up to two surplus commas per row to character
-  fields only, checking all real fields against a decimal grammar. Every
-  row must have exactly one alignment that reproduces the original text
+  fields only. Real fields can contain a finite number (including scientific
+  notation), a dot or a missing token recognized by the DAT reader, including
+  an empty field. Other screened text placeholders, possible Stata tags and
+  nonfinite values can make a competing layout plausible. Those uncertain
+  tokens alone cannot establish a valid placement. The screen keeps the
+  original text. Every row must have one unique alignment that reproduces it
   within 256 attempts. `dat_realigned_rows` counts the affected rows.
   Ambiguous matches, missing fields and exhausted limits remain gaps.
   Variable names

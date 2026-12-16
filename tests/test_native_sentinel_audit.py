@@ -531,6 +531,51 @@ def test_dictionary_recovers_only_uniquely_aligned_extra_commas(tmp_path):
     assert fields[1]['signals'] == {'code:9999': 1}
 
 
+@pytest.mark.parametrize('candidate', [
+    '.', '', '   ', '1e2', '+.5E-2', 'NA', '#N/A', '<NA>', 'null', 'NaN', '.a',
+    '?', 'unknown', 'refused', 'inf', '-1e400',
+])
+def test_possible_dat_answers_cannot_create_false_alignment(candidate):
+    from bench.sentinel_audit.readers import _align_dat_row
+
+    # Either text field could contain the spare comma. Swapping the
+    # alternatives must never change whether the layout looks unique.
+    for first, second in ((candidate, '9999'), ('9999', candidate)):
+        with pytest.raises(scan.Unsupported, match='ambiguous_layout'):
+            _align_dat_row(f'a,{first},{second},b,1', 'crcr')
+
+
+def test_unique_dat_alignment_keeps_ordinary_missing_and_scientific_text(tmp_path):
+    path, dct = tmp_path / 'survey.dat', tmp_path / 'survey.dct'
+    dct.write_text('variables\n1 30 c A\n32 4 r B\n37 30 c C\n68 4 r D\nendvars\n')
+    path.write_bytes(b'A,B,C,D\nprivate,words,9999,x,1\na,.,ok,2\nc,,z,3\nd,9.999e3,q,NA\n')
+    fields = examine(path, '.dat', dct)
+    assert fields[1]['signals'] == {'code:9999': 2, 'text:placeholder': 1, 'text:blank': 1}
+    assert fields[3]['signals'] == {'text:placeholder': 1}
+    assert all(f['rows'] == 4 and f['dat_realigned_rows'] == 1 for f in fields)
+    assert 'private' not in json.dumps(fields)
+
+
+def test_ambiguous_dat_never_contributes_to_flat_or_member_coverage(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    dct = b'variables\n1 30 c A\n32 4 r B\n37 30 c C\n68 4 r D\nendvars\n'
+    data = b'A,B,C,D\nfirst,9999,regular,2\na,.,9999,b,1\n'
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/table.dat', data),
+        _tracked(root, cache, 'A/old/Data/table.dct', dct),
+        _tracked(root, cache, 'A/other/Data/survey.zip',
+                 _zip([('table.dat', data), ('table.dct', dct)])),
+    ])
+    members = _audit_containers(monkeypatch, root, cache, dest, manifest)
+    flat, = _load(dest / 'summary.json')
+    for result in (flat, members):
+        assert result['counts']['ambiguous_layout'] == 1
+        assert result['counts']['fields'] == result['counts']['signals'] == 0
+        assert not result['evidence']
+    assert not _load(dest / 'fields.jsonl') and not _load(dest / 'member_fields.jsonl')
+    assert all(row['no_files_examined'] for row in _load(dest / 'coverage.jsonl'))
+
+
 def test_zips_retain_ordinal_and_companion_without_extracting_by_name(tmp_path, monkeypatch):
     import zipfile
     import stat
