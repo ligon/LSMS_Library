@@ -406,6 +406,96 @@ def test_legacy_stata_truncated_label_is_a_gap_without_losing_values(tmp_path, r
         examine(path, '.tab')
 
 
+def _legacy_duplicate_columns(order):
+    """Stata 105 with an alias collision and five fields sharing one name."""
+    import struct
+
+    def pack(fmt, *values):
+        return struct.pack(order + fmt, *values)
+
+    types = b'ifid\x87i'  # int, float, int, double, str8, int
+    names = pack('9s', b'v1') + pack('9s', b'question') * 5
+    header = bytes([105, 2 if order == '<' else 1, 1, 0]) + pack('HI', 6, 2)
+    header += bytes(32 + 18) + types + names + bytes(14)
+    header += pack('12s', b'%10.0g') * 6 + pack('18x9s18x9s', b'first', b'last')
+    header += bytes(6 * 32 + 3)
+    rows = pack('hfhd8sh', 0, 9999.9, 17, 2.0**333, b'Refused', 17)
+    rows += pack('hfhd8sh', 1, 2.0**127, 0, 1, b'ordinary', 17)
+    labels = pack('H9sxh8s', 1, b'first', 17, b'Refused')
+    labels += pack('H9sxh8s', 1, b'last', 17, b'Unknown')
+    return header + rows, labels
+
+
+@pytest.mark.parametrize('order', ['<', '>'])
+def test_legacy_duplicate_columns_preserve_positional_evidence(tmp_path, monkeypatch, order):
+    from bench.sentinel_audit import readers
+
+    path = tmp_path / 'old.dta'
+    data, labels = _legacy_duplicate_columns(order)
+    path.write_bytes(data + labels)
+    fields = examine(path, '.dta')
+    assert [f['position'] for f in fields] == list(range(1, 7))
+    assert [f['variable'] for f in fields] == ['v1'] + ['question'] * 5
+    assert [f.get('duplicate_variable', False) for f in fields] == [False] + [True] * 5
+    assert [f['storage'] for f in fields] == ['int16', 'float', 'int16', 'double', 'string', 'int16']
+    assert [f['signals'] for f in fields] == [
+        {}, {'code:9999.9': 1}, {'label:refusal': 1}, {'stata:legacy-system-missing': 1},
+        {'text:refusal': 1}, {'label:unknown': 2},
+    ]
+    assert fields[0]['zeros'] == fields[1]['nulls'] == 1
+    assert all(f['rows'] == 2 and 'label_set_unavailable' not in f for f in fields)
+    assert 'ordinary' not in json.dumps(fields)
+    monkeypatch.setattr(readers, '_LEGACY_CHUNK_CELLS', 6)
+    assert examine(path, '.dta') == fields
+    assert path.read_bytes() == data + labels
+
+    # A complete first dictionary, with no definition for the last column.
+    path.write_bytes(data + labels[:22])
+    partial = examine(path, '.dta')
+    assert partial[:-1] == fields[:-1]
+    assert partial[-1]['label_set_unavailable'] and not partial[-1]['signals']
+
+
+@pytest.mark.parametrize('bad', [b'', b'   ', b'untermed9'])
+def test_legacy_duplicate_columns_reject_damaged_headers(tmp_path, bad):
+    path = tmp_path / 'bad.dta'
+    data, labels = _legacy_duplicate_columns('<')
+    path.write_bytes(data.replace(b'question\0', bad.ljust(9, b'\0'), 1) + labels)
+    with pytest.raises(scan.Unsupported, match='invalid_legacy_header'):
+        examine(path, '.dta')
+    path.write_bytes(data[:data.index(b'question') + 3])
+    with pytest.raises(scan.Unsupported, match='truncated_legacy_stata'):
+        examine(path, '.dta')
+    path.write_bytes(data[:-1])
+    with pytest.raises(scan.Unsupported, match='invalid_legacy_header'):
+        examine(path, '.dta')
+
+
+def test_legacy_duplicate_columns_keep_extended_tags_separate(tmp_path, monkeypatch):
+    from bench.sentinel_audit import readers
+
+    path = tmp_path / 'legacy.dta'
+    pyreadstat.write_dta(
+        pd.DataFrame({'left': ['b', 1., 2.], 'next': [0., 'z', 'z']}),
+        path, version=12, missing_user_values={'left': ['b'], 'next': ['z']},
+    )
+    payload = path.read_bytes()
+    assert payload[0] == 115 and payload.count(b'next\0') == 1
+    path.write_bytes(payload.replace(b'next\0', b'left\0'))
+
+    def unsupported(*a, **kw):
+        raise pyreadstat.ReadstatError('exercise the pre-117 fallback')
+
+    monkeypatch.setattr(pyreadstat, 'read_dta', unsupported)
+    monkeypatch.setattr(readers, '_LEGACY_CHUNK_CELLS', 2)
+    first, second = examine(path, '.dta')
+    assert first['duplicate_variable'] and second['duplicate_variable']
+    assert first['variable'] == second['variable'] == 'left'
+    assert first['signals'] == {'tag:.b': 1}
+    assert second['signals'] == {'tag:.z': 2}
+    assert second['zeros'] == 1
+
+
 def _zip(files):
     import io
     import zipfile

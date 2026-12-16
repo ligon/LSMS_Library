@@ -123,6 +123,14 @@ An unresolved Stata value-label reference adds `label_set_unavailable`
 on the field. On the legacy pandas path, inconsistent label block sizes
 or a truncated section make every referenced label set unavailable.
 The audit still counts numeric signals when the data records are intact.
+
+On the legacy pandas path, a name may occur more than once. Every occurrence
+gets `duplicate_variable: true` and retains its native name, storage type,
+missing tags and label assignment. Use file, part and position together to
+identify these fields. Blank or unterminated names and incomplete records
+remain gaps. This is a feature of the offline inventory only. It does not
+resolve which question a repeated name represents or change library reads.
+
 Old Lotus WK1 books are limited to checked text-only sheets with version
 bytes `04 04` or `06 04` and an apostrophe or backslash label prefix.
 One-row books retain their field evidence as `single_unverified_row`.

@@ -19,6 +19,9 @@ from lsms_library import local_tools as lt
 from .signals import _as_number, _hint, _OTHER_BLANKS, profile
 
 
+_LEGACY_CHUNK_CELLS = 2_000_000
+
+
 class Unsupported(ValueError):
     """An explicit coverage gap rather than a successful empty read."""
 
@@ -140,14 +143,28 @@ def _legacy_stata(path, release):
 
     with StataReader(path, convert_dates=False, convert_missing=True,
                      preserve_dtypes=True, convert_categoricals=False) as reader:
-        reader.variable_labels()  # open the header
+        try:
+            reader.variable_labels()  # open the header
+        except (EOFError, struct.error) as error:
+            raise Unsupported('truncated_legacy_stata') from error
         names = reader._varlist
         count = reader._nobs
         dtype = reader._setup_dtype()
+        # Each 9- or 33-byte name slot must include a terminator.
+        limit = 8 if release <= 108 else 32
         if (release != reader._format_version or not names
-                or len(names) != reader._nvar or len(set(names)) != len(names)
+                or len(names) != reader._nvar
+                or any(not name.strip() or len(name) > limit for name in names)
                 or count < 0 or path.stat().st_size < reader._data_location + count * dtype.itemsize):
             raise Unsupported('invalid_legacy_header')
+        # Some China 1995–97 names collide at eight characters. Use a
+        # temporary key for *every* position in that case, so even a real
+        # name like v1 cannot clash. Keep these keys through profile() for
+        # the type, missing tags and labels to stay with the right column.
+        native_names = names
+        repeated = {name for name, n in Counter(names).items() if n > 1}
+        if repeated:
+            reader._varlist = names = [f'v{i}' for i in range(len(names))]
         types = dict(zip('bhlfd', ('int8', 'int16', 'int32', 'float', 'double')))
         storage = {name: types.get(key, 'string')
                    for name, key in zip(names, reader._typlist, strict=True)}
@@ -163,11 +180,14 @@ def _legacy_stata(path, release):
         meta = SimpleNamespace(readstat_variable_types=storage, missing_user_values={},
                                variable_value_labels=assignments, value_labels=labels,
                                variable_to_label=dict(zip(names, reader._lbllist, strict=True)))
+        if repeated:
+            meta.native_names = native_names
+            meta.duplicate_names = repeated
         raw = None
         if count and release in (104, 105):
             raw = np.memmap(path, mode='r', dtype=dtype, offset=reader._data_location,
                             shape=(count,))
-        step = max(1, 2_000_000 // len(names))
+        step = max(1, _LEGACY_CHUNK_CELLS // len(names))
         for start in range(0, max(1, count), step):
             n = min(step, count - start)
             frame = reader.read(nrows=n)
@@ -579,6 +599,10 @@ def _inspect_chunks(chunks):
                 assigned = (getattr(meta, 'variable_to_label', None) or {}).get(name)
                 if assigned and assigned not in (getattr(meta, 'value_labels', None) or {}):
                     entry['label_set_unavailable'] = True
+                if hasattr(meta, 'native_names'):
+                    name = meta.native_names[pos]
+                    if name in meta.duplicate_names:
+                        entry['duplicate_variable'] = True
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
             if 'dat_realigned_rows' in frame.attrs:
