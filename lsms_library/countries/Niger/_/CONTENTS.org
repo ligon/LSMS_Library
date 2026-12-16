@@ -5149,6 +5149,8 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
   FCFA (XOF). 04c and 05c are reported values of noncash consumption.
   =food_expenditures()= sums 03c. Use =basis='total'= for all three.
   For separate passages, keep =visit= on =Country.food_acquired=.
+  =Feature('food_acquired')= warns, drops =visit= and adds the
+  measurements at its common grain.
 - All 125 product codes agree across the four releases up to letter
   case. Decode 01 with the full value labels, not the often truncated
   01l. Keep the distinction between generic rice and named varieties,
@@ -5190,6 +5192,10 @@ observed. For a P1-only household that halves its observed week's value.
 Of households with any positive purchase, 10 of 3,966 in 2011-12 and
 486 of 3,613 in 2014-15 show only one positive passage. This is an upper
 bound on missed asks since no purchases can also mean no positive line.
+Counting any nonzero value across all three sources instead, the
+#851 expenditure shortfall is 0 of 3,968 and 474 of 3,617. In 2014-15
+the weekly sum on that all-source basis is 5.68% below the sum from
+dividing each household's reports by its observed passage count.
 
 ** Exact exclusions and unresolved reports (GH #1983)
 
@@ -5209,14 +5215,15 @@ bound on missed asks since no purchases can also mean no positive line.
   Keep zeros paired with a positive count. The raw fields remain
   available via =local_tools.get_dataframe(..., convert_categoricals=False)=.
 - The build warns and retains a 2011 P1 wheat flour purchase of
-  999,995 XOF (absent from the annual file) and a 2014 P1 dry beans
-  own-production value of 12,000,000 XOF. The latter is 42.7% of
-  that passage's own production. Its annual counterpart is 15,642.86
+  999,995 XOF (absent from the annual file, GH #2025) and a 2014 P1
+  dry beans own-production value of 12,000,000 XOF (GH #2026).
+  The latter is 42.7% of that passage’s own-production value.
+  Its annual counterpart is 15,642.86
   XOF, equivalent to 600 XOF at the usual annualization factor 365/14.
   Those annual files contain adjustments and are no substitute for
   the raw answers. Neither discrepancy establishes a missing code.
 
-** Sacks and kilogram sensitivity
+** Sacks and kilogram sensitivity (GH #2027)
 
 The 2011 forms and unit labels agree on codes 5 and 6, =Sac de 50 kg=
 and =Sac de 100 kg=. The build warns about the 286 reports. 135 of
@@ -5242,3 +5249,13 @@ sacks = food[food.t.eq("2011-12") & food.u.isin(sizes)]
 kg = sacks.Quantity * sacks.u.map(sizes)
 print(sacks.assign(nominal_kg=kg).groupby("s").nominal_kg.sum())
 #+end_src
+
+** Changes to earlier estimates on the EHCVM panel
+
+Under #1487 the inference reads all four waves even for an EHCVM-only
+kilogram request. Native quantities and payments, including the #1708
+revaluations, are unchanged. Two fallback factors learned from the
+unit alone change. One 2018-19 =Tas= of mixed leaves moves from 0.141
+to 0.50 kg per unit and one 2021-22 =Unité= of =Fruit de Kapokier=
+from 0.057297 to 0.06. The latter changes one derived price per kg.
+No EHCVM survey weight or metric conversion changes.

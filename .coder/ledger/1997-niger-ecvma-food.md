@@ -59,4 +59,27 @@ existing #851 denominator and #1708 decisions.
 
 ### Phase 3
 
-Verification pending against §§2–5.
+Verified on 5bde407a2 against ade1c0a45. The 2014 key uses all three
+fields. Retained the grappe index for the common food schema and
+checked every household against sample, including split-offs. Used
+the full official product labels and two distinct numeric unit tables.
+All four source grids and the Wave and Country results agree on 318,507
+new rows including keys, units, values and quantities. All 12,838
+value-only purchases survive, along with 149 whose quantities carry
+missing codes. 307 quantity codes and 147 monetary codes become null
+independently. Two disputed amounts remain, with warnings (GH #2025
+and #2026). See CONTENTS.org for the code-specific evidence.
+
+The existing EHCVM sample and all 239,878 acquisition rows are
+unchanged after removing the required constant visit. The same is
+true of every EHCVM payment, native quantity and native price. Under
+#1487 two fallback kg factors move and one price per kg changes. The
+sensitivity check used real household grouping since price inference
+depends on it. Retained both nominal sack sizes (GH #2027).
+
+The isolated country scan on both commits flags Aggregate-unavailable
+when tested alone and the same two cluster_features grain warnings.
+Country/Feature equality passed on default, total and week. All 122
+initial source-free checks and the source regression passed. Promoted
+two questionnaire-grade recall rows and updated the live count in
+the guide per test_recall_period.TestCoverage.
