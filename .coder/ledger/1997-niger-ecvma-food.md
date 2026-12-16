@@ -119,3 +119,16 @@ units 99 and 9, a blank unit and the unconditional 99,999 exclusion.
 Before the change, eight nullable integer or float cases failed while
 all four ordinary double-precision cases passed. The held Stata files
 take the ordinary path.
+
+### Fractional tiya labels in the unit audit
+
+The #2055 data run found two labels matching the leading-digit rule in
+`diagnostics.food_acquired_u_code_leaks`. Both MS12 passages give codes
+22 and 23 the same fractional meanings on 03B, 04B and 05B. A half tiya
+occurs on 2,362 acquisitions, a quarter on 501. Put the fraction after
+the unit name in the 2014 household dictionary. Keep a separate key for
+each fraction, all measured quantities and the original raw dictionaries.
+The unchanged leak check now finds zero suspect labels. Comparing all
+558,385 Country acquisition rows after the two label substitutions gives
+an exact match, including the monetary fields. Tests exercise both
+passages and all three sources alongside a full tiya.

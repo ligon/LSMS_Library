@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
-from lsms_library import local_tools
+from lsms_library import diagnostics, local_tools
 from lsms_library.paths import countries_root
 from lsms_library.recall import recall_records
 from lsms_library.transformations import (
@@ -119,6 +119,19 @@ def _wide(wave, visit, block, triples):
 @pytest.fixture(scope="module")
 def reshape():
     return ll.Country("Niger").formatting_functions["food_acquired"]
+
+
+@pytest.mark.parametrize("visit", [1, 2])
+@pytest.mark.parametrize("block", ["03", "04", "05"])
+def test_fractional_tiya_labels_keep_the_size_without_leading_digits(reshape, visit, block):
+    # MS12 uses the same codes on the three sources in both passages.
+    d = _wide("2014-15", visit, block, [(3, 2, 90), (4, 22, 60), (5, 23, 45)])
+    out = reshape(d).sort_index(level="i")
+    assert out.index.get_level_values("u").tolist() == [
+        "Tiya", "Tiya (1/2, en cup)", "Tiya (1/4, en cup)"]
+    assert out.Quantity.tolist() == [3, 4, 5]
+    assert out.Expenditure.tolist() == [90, 60, 45]
+    assert diagnostics.food_acquired_u_code_leaks("Niger", df=out) == []
 
 
 @pytest.mark.parametrize("wave,visit,block,missing", [
@@ -244,6 +257,10 @@ def test_passage_and_value_reconciliation():
     assert lines.groupby("t").size().to_dict() == {
         "2011-12": 174111, "2014-15": 144396, "2018-19": 108333, "2021-22": 131545}
     assert lines[lines.t.isin(LATE)].visit.eq(1).all()
+    for label, count in (("Tiya (1/2, en cup)", 2362), ("Tiya (1/4, en cup)", 501)):
+        selected = lines.loc[lines.u.eq(label)]
+        assert len(selected) == count
+        assert selected.t.eq("2014-15").all()
     e = lines[lines.t.isin(EARLY)]
     assert e.Derivation.isna().all()
     assert e.Quantity_kg.isna().all()

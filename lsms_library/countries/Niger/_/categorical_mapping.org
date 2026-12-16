@@ -1483,6 +1483,9 @@ scheme match no key and pass through unchanged.
 # Unit codes 5 and 6 are nominal sacks in 2011, Kg and Gramme in 2014.
 # The 2014 P1 release labels units 13-33 too, as printed on the P2 form.
 # Tia is Tiya here as in the country u table. 99 (manquant) is Unknown.
+# In both 2014 passages, 22 and 23 are '1/2 tiya (en cup)' and
+# '1/4 tiya (en cup)'. Keep the fractions after the unit so a label
+# starting with a digit still identifies a possible undecoded code.
 #
 # The 125 product codes and value labels agree across all four files up
 # to case. Use the full 2014 value labels here. The 01l text truncates.
@@ -1532,8 +1535,8 @@ scheme match no key and pass through unchanged.
 | 19   | Grand panier                   |
 | 20   | Panier moyen                   |
 | 21   | Petit panier                   |
-| 22   | 1/2 tiya (en cup)              |
-| 23   | 1/4 tiya (en cup)              |
+| 22   | Tiya (1/2, en cup)             |
+| 23   | Tiya (1/4, en cup)             |
 | 24   | Waygouizé                      |
 | 25   | Moudou                         |
 | 26   | Grande boîte de lait concentré |

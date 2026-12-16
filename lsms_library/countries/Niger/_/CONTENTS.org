@@ -5189,6 +5189,11 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
   an empty string. Unit numbers 5 and 6 move from sacks to Kg and
   Gramme between waves. The 2014 P1 form lists units 1–12, but its
   released labels include 13–33 too, corroborated by the P2 form.
+  Codes 22 and 23 on all three sources in both passages mean
+  =1/2 tiya (en cup)= and =1/4 tiya (en cup)=. Serve them as
+  =Tiya (1/2, en cup)= and =Tiya (1/4, en cup)= to distinguish these
+  fractions from a leading unit code in the leak audit. Keep both
+  separate from code 2, a full =Tiya=. No quantities are rescaled.
 
 ** Passage coverage and value reconciliation
 
