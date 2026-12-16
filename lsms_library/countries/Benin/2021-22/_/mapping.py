@@ -229,6 +229,7 @@ def food_security(df):
     items = df[FIES_ITEMS].apply(lambda c: c.map({True: 1, False: 0}))
     score = items.sum(axis=1, skipna=True).where(~items.isna().all(axis=1), other=np.nan)
     df = df.copy()
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 
