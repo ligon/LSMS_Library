@@ -59,6 +59,17 @@ def test_no_round_number_alias_for_distinct_stored_values():
         assert 'round_number_aliases' not in profile(s)
 
 
+def test_round_number_aliases_survive_late_chunks():
+    from bench.sentinel_audit.readers import _inspect_chunks
+
+    frame = pd.DataFrame({'x': np.array([1, 2, 10000, -10000, 10000], dtype='float32')})
+    whole = _inspect_chunks([(0, frame, None, 118)])
+    blocks = _inspect_chunks((0, frame.iloc[i:i+2], None, 118) for i in range(0, 5, 2))
+    assert whole[0]['round_number_aliases'] == {
+        'code:9999.9999': 10000, 'code:-9999.9999': -10000}
+    assert blocks == whole
+
+
 def test_promoted_float_and_older_stata_formats():
     q = pd.Series([float(np.float32(9999.9)), 2.0**333], name='amount')
     meta = SimpleNamespace(readstat_variable_types={'amount': 'float'})

@@ -647,6 +647,8 @@ def _inspect_chunks(chunks):
             if 'dat_realigned_rows' in entry:
                 previous['dat_realigned_rows'] += entry['dat_realigned_rows']
             previous['signals'] = dict(Counter(previous['signals']) + Counter(entry['signals']))
+            if 'round_number_aliases' in entry:
+                previous.setdefault('round_number_aliases', {}).update(entry['round_number_aliases'])
     if not totals:
         raise Unsupported('no_columns')
     return list(totals.values())
