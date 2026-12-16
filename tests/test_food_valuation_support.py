@@ -181,7 +181,7 @@ def test_nullable_large_ids_blank_ids_and_duplicate_labels(flat):
     a.index = pd.Index([7, 7, 7], name="line")
     ids = pd.array([2**53, 2**53 + 1, pd.NA], dtype="Int64")
     for blank, n in ((False, 2), (True, 0)):
-        data = a.assign(i=" " if blank else ids, v="" if blank else ids)
+        data = a.assign(i=" " if blank else ids, v=None if blank else ids.fillna(12))
         if not flat:
             data = data.set_index(list("tivjus"))
         rows = valuation_support(data).rows
@@ -203,3 +203,28 @@ def test_infinite_money_is_not_a_sensitivity_total():
     with pytest.raises(ValueError, match="infinite"):
         valuation_support(a)
     assert np.isposinf(a.Expenditure.iloc[0]) and np.isneginf(a.Expenditure.iloc[1])
+
+@pytest.mark.parametrize("key", ["u", "v"])
+@pytest.mark.parametrize("flat", [True, False])
+def test_reject_low_bits_lost_in_the_price_ladder(key, flat):
+    a = _food(buy("a", 40), buy("b", 200, q=2), own(3), buy("d", 2000)).reset_index()
+    a[key] = pd.array([2**53, 2**53 + 1, 2**53, pd.NA], dtype="Int64")
+    if not flat:
+        a = a.set_index(list("tivjus"))
+    with pytest.raises(ValueError, match="same string"):
+        valuation_support(a, threshold=2)
+
+
+@pytest.mark.parametrize("labels", [["", "", ""], ["  ", "  ", "  "],
+                                    [1, "1", 1], ["__nogeo_2__", "__nogeo_2__", None]])
+@pytest.mark.parametrize("cluster", [False, True])
+def test_uncertain_market_cannot_claim_local_support(labels, cluster):
+    a = _food(buy("a", 40), buy("b", 200, v="B", q=2), own(3, v="C"))
+    geo = None
+    if cluster:
+        a = a.reset_index().assign(v=labels)
+    else:
+        idx = pd.MultiIndex.from_product([["1"], list("ABC")], names=["t", "v"])
+        geo = pd.DataFrame({"Area": labels}, index=idx)
+    with pytest.raises(ValueError, match="geography|same string"):
+        valuation_support(a, geo=geo, threshold=2)

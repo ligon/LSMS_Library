@@ -66,6 +66,22 @@ def _scope(frame, *, separate_currencies=False):
     return scope
 
 
+def _check_price_labels(exact, observed, name, *, geography=False):
+    """Check identities after the ladder's own ndarray and text casts."""
+    present = pd.notna(exact)
+    if geography and (pd.notna(observed) & ~present).any():
+        # A null falls through the price ladder. Empty text can instead form
+        # a local market of its own and evade a national support threshold.
+        raise ValueError(f"Replace blank {name!r} geography labels with missing values.")
+    labels = pd.Series(observed[present]).astype(str)
+    if geography and labels.str.fullmatch(r"__nogeo_[0-9]+__").any():
+        raise ValueError(f"The {name!r} labels include a reserved missing geography token.")
+    # A nullable integer key can pass through float64 in _level_or_column.
+    # Compare partitions, not just the original keys' string spellings.
+    if not np.array_equal(pd.factorize(exact[present])[0], pd.factorize(labels)[0]):
+        raise ValueError(f"Distinct {name!r} keys have the same string representation.")
+
+
 def _validate_ladder_keys(frame, scope):
     """Reject comparisons the existing wave/item/unit ladder cannot separate."""
     # The ladder stringifies these keys. Distinct tokens (2020, '2020')
@@ -82,6 +98,7 @@ def _validate_ladder_keys(frame, scope):
     if pd.isna(role).any():
         raise ValueError("Provide a known acquisition source for each row.")
     groups = []
+    normalized = tr._normalize_columns(frame)
     for name in ("t", "j", "u", "v"):
         raw = _axis(frame, name)
         if raw is None:
@@ -89,8 +106,8 @@ def _validate_ladder_keys(frame, scope):
         values = pd.Series(raw)
         if name == "j" and values.isna().any():
             raise ValueError("Provide a known food item for each acquisition.")
-        if values.dropna().drop_duplicates().astype(str).duplicated().any():
-            raise ValueError(f"Distinct {name!r} keys have the same string representation.")
+        _check_price_labels(raw, tr._level_or_column(normalized, name), name,
+                            geography=name == "v")
         if name != "v":
             groups.append(values)
     for name in ("size", "UnitSize"):
@@ -200,6 +217,7 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     The ladder pools visits within each wave. Supply one currency and
     recall period per wave and one size per wave/item/unit cell. Keys
     that collide when converted to strings must be resolved first.
+    Represent unknown geography with a null value, never blank text.
 
     >>> from lsms_library import Country
     >>> a = valuation_support(Country("Nigeria"), waves=["2011Q1"])  # doctest: +SKIP
@@ -209,7 +227,7 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
-    An absent axis produces NA. A present but entirely blank axis counts
+    An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
     and units from a compatible acquisition without a usable donor.
 
@@ -242,6 +260,8 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
             raise ValueError("The labels 'v' and 'national' are reserved for the ladder.")
         if not levels.is_unique:
             raise ValueError("Provide distinct geography labels after conversion to strings.")
+        for name in geo.columns:
+            _check_price_labels(_axis(geo, name), geo[name].to_numpy(), name, geography=True)
     scope = _scope(frame)
     observer = _Support(frame)
     rows = tr.food_acquired_valued(
