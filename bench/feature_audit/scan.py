@@ -1569,37 +1569,55 @@ def phase1c_comparability(feature: str, baseline: Any) -> list[Finding]:
 # Phase 2 -- kwarg cross-product
 # ---------------------------------------------------------------------------
 
-# GH #1986. Only the item axis changes under Aggregate. Keep every other
-# level, including country, wave, household, cluster, source and unit.
-# Feature normally carries currency in the index, but a column is valid too.
-def _label_groups(feature: str, frame: Any) -> pd.DataFrame | None:
+@dataclass(frozen=True)
+class _LabelGroups:
+    """One row per observed comparison key, private to the Aggregate worker."""
+    axes: list[str]
+    cells: pd.DataFrame
+
+
+def _label_groups(feature: str, frame: Any) -> _LabelGroups | None:
     """Group the additive operands and row counts, without respondent output."""
     if not isinstance(frame, pd.DataFrame):
         return None
     names = list(frame.index.names)
     if ("country" not in names or None in names or len(set(names)) != len(names)
-            or not frame.columns.is_unique):
+            or not frame.columns.is_unique or set(names).intersection(frame.columns)):
         return None
     columns = [c for c in _LABEL_MEASURES.get(feature, ()) if c in frame.columns]
-    extra = [k for k in ("currency", "u", "period", "visit", "t", "v", "i", "s")
-             if k in frame.columns and k not in names]
-    keys = [k for k in names if k != "j"] + extra
-    keys_frame = frame[extra + columns]
-    if extra:
-        keys_frame = keys_frame.set_index(extra, append=True)
-    # Numeric strings are legal. Never let a failed parse masquerade as
-    # missing data or an all-null group turn into a reported zero.
-    values = pd.DataFrame(index=keys_frame.index)
+    # Only the item changes. Keep all other levels and explicit comparison
+    # dimensions even when carried as columns (GH #1986, ledger §§2–4).
+    keys = [k for k in names if k != "j"]
+    keys.extend(k for k in ("currency", "u", "period", "recall_days", "visit",
+                            "size", "UnitSize", "t", "v", "i", "s", "m")
+                if k in frame.columns)
+    # Like metrology._food, group integer codes. Both groupby(level=...)
+    # and reset_index() can round integer IDs beyond 2**53 when a key
+    # is missing. Restore exact object labels only after reducing the rows.
+    values = pd.DataFrame(index=pd.RangeIndex(len(frame)))
+    levels = {}
+    for key in keys:
+        codes, labels = _label_codes(frame, key)
+        values[key] = codes
+        levels[key] = np.asarray(labels, dtype=object)
     values["_rows"] = 1
+    # Numeric strings are legal. Never let a failed parse masquerade as
+    # missing data or an all-null group turn into a reported zero. Cast
+    # before addition so signed integer sums cannot wrap silently.
     for column in columns:
-        raw = keys_frame[column]
-        amount = pd.to_numeric(raw, errors="coerce")
+        raw = frame[column]
+        amount = pd.to_numeric(raw, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
         values[column] = amount
-        values["_invalid_" + column] = (raw.notna() & amount.isna()).astype("int64")
-    return values.groupby(level=keys, observed=True, sort=False, dropna=False).sum(min_count=1)
+        values["_invalid_" + column] = raw.notna().to_numpy() & ~np.isfinite(amount)
+    cells = values.groupby(keys, as_index=False, sort=False).sum(min_count=1)
+    for key in keys:
+        # Code -1 refers to the appended missing label.
+        labels = np.append(levels[key], None)[cells[key].to_numpy()]
+        cells[key] = pd.Series(labels, dtype=object)
+    return _LabelGroups(keys, cells)
 
 
-def _label_comparison(feature: str, kwargs: dict[str, Any], base: pd.DataFrame | None,
+def _label_comparison(feature: str, kwargs: dict[str, Any], base: _LabelGroups | None,
                       result: pd.DataFrame, declared: set[str]) -> list[Finding]:
     """Compare one label option on observed keys. Only counts leave this check."""
     def finding(check, detail, metrics, *, status="warn", severity="B", expected=False):
@@ -1608,48 +1626,45 @@ def _label_comparison(feature: str, kwargs: dict[str, Any], base: pd.DataFrame |
                        status=status, severity=severity, expected=expected)
 
     out = []
-    have_base = isinstance(base, pd.DataFrame) and not base.empty
+    have_base = isinstance(base, _LabelGroups) and not base.cells.empty
     served = (set(result.index.get_level_values("country"))
-              if "country" in result.index.names else set())
+              if result.index.names.count("country") == 1 else set())
     if declared:
         excluded = None
         if have_base:
-            mask = base.index.get_level_values("country").isin(declared - served)
-            excluded = int(base.loc[mask, "_rows"].sum())
+            mask = base.cells["country"].isin(declared - served)
+            excluded = int(base.cells.loc[mask, "_rows"].sum())
         out.append(finding(
             "labels_unavailable", "Feature reported unavailable Aggregate labels",
             {"countries": sorted(declared), "excluded_rows": excluded},
             severity="C", expected=True))
     if not have_base:
-        return out + [finding("reaggregate_coverage", "No baseline groups to compare",
+        return out + [finding("reaggregate_coverage", "Missing or ambiguous Aggregate baseline",
                               {"common_keys": 0})]
 
     # A zero-row Feature answer may have no index at all. Count missing
     # keys against the baseline even then, unless explicitly excused by #550.
-    after = base.iloc[:0] if result.empty else _label_groups(feature, result)
-    if after is None or set(base.index.names) != set(after.index.names):
+    after = (_LabelGroups(base.axes, base.cells.iloc[:0]) if result.empty
+             else _label_groups(feature, result))
+    if after is None or set(base.axes) != set(after.axes):
         return out + [finding(
             "reaggregate_coverage", "Aggregate changed the comparison axes",
-            {"baseline_axes": list(base.index.names),
-             "result_axes": list(after.index.names) if after is not None else []})]
+            {"baseline_axes": base.axes,
+             "result_axes": after.axes if after is not None else []})]
 
-    axes = list(base.index.names)
-    countries = base.index.get_level_values("country")
+    axes = base.axes
+    countries = base.cells["country"]
     # Never discard a country still present in the variant even if the
     # declaration contradicts it.
-    before = base.loc[~countries.isin(declared - served)]
-    expected = set(before.index.get_level_values("country"))
-    left, right = set(before.columns), set(after.columns)
+    lhs = base.cells.loc[~countries.isin(declared - served)]
+    rhs = after.cells
+    expected = set(lhs["country"])
+    left, right = set(lhs.columns), set(rhs.columns)
     relevant = _LABEL_MEASURES.get(feature, ())
     columns = [c for c in relevant if c in left & right]
     missing = [c for c in relevant if c in left ^ right]
     # Match by named dimensions, not position. This also counts *extra*
     # cells and separates a missing key from a present null amount.
-    lhs, rhs = before.reset_index(), after.reset_index()
-    for key in axes:
-        # A missing or filtered cluster can change the inferred dtype.
-        if lhs[key].dtype != rhs[key].dtype:
-            lhs[key], rhs[key] = lhs[key].astype(object), rhs[key].astype(object)
     aligned = lhs.merge(
         rhs, on=axes, how="outer", sort=False, validate="1:1",
         suffixes=("_base", "_label"))
@@ -1665,6 +1680,7 @@ def _label_comparison(feature: str, kwargs: dict[str, Any], base: pd.DataFrame |
         "common_keys": len(both), "common_countries": int(both["country"].nunique(dropna=False)),
         "baseline_rows": int(both["_rows_base"].sum()),
         "result_rows": int(both["_rows_label"].sum()),
+        "changed_rowcounts": int(both["_rows_base"].ne(both["_rows_label"]).sum()),
     }
     if "t" in axes:
         rounds = ["country", "t"]
@@ -1674,7 +1690,7 @@ def _label_comparison(feature: str, kwargs: dict[str, Any], base: pd.DataFrame |
         metrics["extra_rounds"] = union - len(lhs[rounds].drop_duplicates())
     if both.empty:
         out.append(finding("reaggregate_coverage", "No common Aggregate keys to compare",
-                           metrics, expected=before.empty and after.empty))
+                           metrics, expected=lhs.empty and rhs.empty))
         return out
     if lost.any() or added.any() or missing or declared & served:
         out.append(finding("reaggregate_coverage", "Aggregate changed comparison coverage",
@@ -1687,22 +1703,24 @@ def _label_comparison(feature: str, kwargs: dict[str, Any], base: pd.DataFrame |
         b = both[column + "_label"].to_numpy(dtype=float, na_value=np.nan)
         invalid = (both["_invalid_" + column + "_base"].gt(0)
                    | both["_invalid_" + column + "_label"].gt(0)).to_numpy(dtype=bool)
+        invalid = invalid | np.isinf(a) | np.isinf(b)
         unequal = ~np.isclose(a, b, rtol=1e-12, atol=1e-7, equal_nan=True)
         bad = int((unequal | invalid).sum())
         if bad:
             out.append(finding(
                 "reaggregate_conservation",
-                f"Aggregate changed or could not parse {column} on {bad} common keys",
+                f"Changed or invalid Aggregate {column} on {bad} common keys",
                 {"column": column, "common_keys": len(both), "changed_keys": bad,
                  "invalid_keys": int(invalid.sum())}, severity="C"))
 
     # Relabeling can legitimately consolidate rows. Retain the cardinality
     # signal, but isolate it from countries or rounds outside the comparison.
     old, new = metrics["baseline_rows"], metrics["result_rows"]
-    if old != new:
+    if metrics["changed_rowcounts"]:
         out.append(finding(
             "kwarg_changes_rowcount",
-            f"Aggregate row count on common keys {old} -> {new} ({new - old:+d})",
+            f"Aggregate row count changed on {metrics['changed_rowcounts']} common keys "
+            f"({old} -> {new}, {new - old:+d})",
             {"baseline": old, "got": new, "delta": new - old},
             severity="C", expected=None))
     return out
@@ -1716,7 +1734,7 @@ def _nan_fractions(df: pd.DataFrame) -> dict[str, float]:
 
 
 def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
-                    label_base: pd.DataFrame | None, base_nan: dict[str, float],
+                    label_base: _LabelGroups | None, base_nan: dict[str, float],
                     base_len: int | None,
                     per_country_rows: dict[str, _CountryRows], *,
                     base_unique: bool | None = None,
@@ -1733,12 +1751,19 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
         aggregate = kwargs.get("labels") == "Aggregate"
         declared = set()
         if aggregate and isinstance(result, pd.DataFrame):
-            declared = set(result.attrs.get("labels_unavailable", ()))
+            unavailable = list(result.attrs.get("labels_unavailable", ()))
+            declared = set(unavailable)
             if declared:
                 # Feature reports the same #550 event in a warning and attrs.
-                # Keep other warnings, including failures and unmatched labels.
-                prefix = f"{feature}: labels='Aggregate' unavailable for "
-                captured = [w for w in captured if not str(w.message).startswith(prefix)]
+                # Consume only one matching warning. A second declaration
+                # or a different country list is independent evidence.
+                prefix = (f"{feature}: labels='Aggregate' unavailable for "
+                          f"{len(unavailable)} country(ies) {unavailable}")
+                for pos, warning in enumerate(captured):
+                    message = str(warning.message)
+                    if message == prefix or message.startswith(prefix + " -- "):
+                        del captured[pos]
+                        break
         findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
                                          candidates=countries)
         findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
@@ -1752,14 +1777,15 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
             ))
             return findings
 
-        # A failed baseline build already has its own finding. Without a
-        # baseline or a declaration there is no additional event to report.
+        # Standalone Phase 2 has no Phase 1b failure record. Disclose a
+        # missing baseline even when a valid answer declares no exclusions.
+        # If neither side has country keys, the assembly check reports it.
         if (aggregate and isinstance(result, pd.DataFrame)
-                and (base_len is not None or declared)):
+                and (base_len is not None or declared or "country" in result.index.names)):
             findings += _label_comparison(feature, kwargs, label_base, result, declared)
-            if (result.empty and declared and isinstance(label_base, pd.DataFrame)
-                    and not label_base.empty
-                    and label_base.index.get_level_values("country").isin(declared).all()):
+            if (result.empty and declared and isinstance(label_base, _LabelGroups)
+                    and not label_base.cells.empty
+                    and label_base.cells["country"].isin(declared).all()):
                 # All available countries explicitly declined this label.
                 return findings
         findings += _assembly_invariants("2-kwargs", feature, result,
@@ -2106,9 +2132,9 @@ def _feature_file(out_dir: str, feature: str) -> str:
     return os.path.join(out_dir, f"{feature}.jsonl")
 
 
-# A pre-#1986 sweep used a pooled grand total. Re-run only affected
-# feature files, leaving the scope format shared with cluster.py intact.
-_LABEL_CHECK_VERSION = 2
+# Re-run only affected sweeps. Older checks used a pooled grand total or
+# could round keys. Keep the scope format shared with cluster.py intact.
+_LABEL_CHECK_VERSION = 3
 
 
 def _checks_labels(scope: dict[str, Any]) -> bool:

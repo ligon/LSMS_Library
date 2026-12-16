@@ -128,21 +128,25 @@ Feature call locally to inspect the full diagnostic.
   warning once. Unrelated warnings still surface. A declared country still
   present in the result remains in the comparison.
 - `reaggregate_coverage` compares all named index levels except item `j`.
-  This keeps country, round, household, cluster, acquisition source, units,
-  visits and currency where present, including null keys. Currency, unit
-  and period columns also participate. Missing or extra keys and rounds
-  are counted separately. No common keys means no comparison, even when
-  all countries explicitly lack the requested labels.
+  The check also respects explicit currency, unit, period, `recall_days`,
+  `size`, `UnitSize`, visit and survey key columns. Grouping by integer
+  codes retains null keys and large identifiers. Missing and extra keys
+  and rounds are counted separately. A missing baseline, ambiguous axes
+  (including an axis in both index and columns) or no common keys yields
+  a warning. The no-overlap warning is expected if all countries explicitly
+  lack the requested labels.
 - `reaggregate_conservation` warns when a matched key's sum changes or
-  a nonmissing value cannot be parsed. The audit checks food acquisition
+  a reported value is unparseable or nonfinite. The audit checks food acquisition
   Quantity and Expenditure, their respective derived measures and asset
-  Value. Price tables get coverage and cardinality checks only. An
-  all-null sum stays null. The numeric tolerances are `rtol=1e-12` and
-  `atol=1e-7`. Reports give counts without household keys or monetary
-  totals. The `kwarg_changes_rowcount` comparison uses only matching
-  keys so ordinary item consolidation is visible separately.
+  Value. Price tables get coverage and cardinality checks only. Sums use
+  floating point to avoid integer overflow. An all-null sum stays null.
+  The numeric tolerances are `rtol=1e-12` and `atol=1e-7`. Reports give
+  counts without household keys or monetary totals.
+- `changed_rowcounts` counts matched keys where the number of rows changed.
+  This triggers `kwarg_changes_rowcount` even when the total row count
+  stays the same. Item consolidation alone raises no monetary warning.
 - Resuming a directory reruns older Phase 2 files with an Aggregate cell
-  once, since their markers predate the keyed comparison.
+  once, since their markers predate exact key matching.
 
 **Warnings and report ledgers** (GH #1906)
 

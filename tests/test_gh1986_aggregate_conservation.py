@@ -60,6 +60,26 @@ def test_declared_exclusion_once_and_duplicate_fold_with_null_cluster(monkeypatc
         "baseline": 2, "got": 1, "delta": -1}
 
 
+def test_only_one_warning_matching_the_declared_countries_is_consumed(monkeypatch):
+    feature = "food_expenditures"
+    prefix = f"{feature}: labels='Aggregate' unavailable for 1 country(ies) "
+
+    def build(*args, **kwargs):
+        warnings.warn(prefix + "['C']")
+        warnings.warn(prefix + "['B'] -- they curate no such label column")
+        warnings.warn(prefix + "['B']")
+        result = _frame({})
+        result.attrs["labels_unavailable"] = ["B"]
+        return result
+
+    monkeypatch.setitem(scan.KWARG_GRID, feature, [{"labels": "Aggregate"}])
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: build)
+    findings = scan.phase2_kwargs(feature, ["A", "B", "C"], _frame({}, {"country": "B"}), {})
+    assert _one(findings, "labels_unavailable").metrics["excluded_rows"] == 1
+    assert [f.detail for f in findings if f.check == "runtime_warning"] == [
+        prefix + "['C']", prefix + "['B']"]
+
+
 def test_exclusions_do_not_mask_unexpected_country_or_round(monkeypatch):
     base = _frame({}, {"country": "B"}, {"country": "C"}, {"t": "second"})
     findings = _audit(monkeypatch, base, _frame({}), declared=["B"])
@@ -99,7 +119,47 @@ def test_empty_baseline_has_no_comparison(monkeypatch):
     assert coverage.status == "warn" and coverage.metrics["common_keys"] == 0
 
 
-@pytest.mark.parametrize("axis", ["country", "t", "v", "i", "s", "u", "currency", "period"])
+def test_missing_baseline_and_malformed_answer_still_fail_assembly(monkeypatch):
+    findings = _audit(monkeypatch, None, _frame({}).droplevel("country"))
+    assert _one(findings, "missing_country_level").status == "fail"
+    assert not any(f.status == "pass" for f in findings)
+    _conserved(findings)
+
+
+@pytest.mark.parametrize("baseline", ["missing", "error", "available"])
+def test_standalone_phase_two_records_comparison_before_resume(monkeypatch, tmp_path, baseline):
+    feature = "food_expenditures"
+    calls = []
+
+    def build(*args, **kwargs):
+        calls.append(kwargs)
+        if not kwargs:
+            if baseline == "error":
+                raise ValueError("private-household")
+            if baseline == "missing":
+                return None
+        return _frame({})
+
+    monkeypatch.setitem(scan.KWARG_GRID, feature, [{"labels": "Aggregate"}])
+    monkeypatch.setattr(scan, "declaring_countries", lambda *args: ["A"])
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: build)
+    for _ in range(2):
+        scan.run([feature], ["A"], {"2"}, None, None, jobs=1, out_dir=str(tmp_path))
+    assert calls == [{}, {"labels": "Aggregate"}]
+    text = (tmp_path / f"{feature}.jsonl").read_text()
+    assert "private-household" not in text
+    coverage, marker = map(json.loads, text.splitlines())
+    assert coverage["check"] == "reaggregate_coverage"
+    failed = baseline != "available"
+    assert coverage["status"] == ("warn" if failed else "pass")
+    assert coverage["metrics"]["common_keys"] == (0 if failed else 1)
+    if failed:
+        assert coverage["expected"] is False and "baseline" in coverage["detail"]
+    assert marker["phase"] == scan.COMPLETE_PHASE and marker["records"] == 1
+
+
+@pytest.mark.parametrize("axis", ["country", "t", "v", "i", "s", "u", "currency", "period",
+                                  "visit", "recall_days", "size", "UnitSize"])
 def test_equal_and_opposite_changes_in_distinct_cells_cannot_cancel(monkeypatch, axis):
     base = _frame({}, {axis: "B"})
     if axis == "currency":
@@ -112,6 +172,71 @@ def test_equal_and_opposite_changes_in_distinct_cells_cannot_cancel(monkeypatch,
     assert drift.status == "warn" and drift.expected is False
     assert drift.metrics == {"column": "Expenditure", "common_keys": 2,
                              "changed_keys": 2, "invalid_keys": 0}
+
+
+@pytest.mark.parametrize("where", ["baseline", "result"])
+@pytest.mark.parametrize("axis", ["currency", "i", "visit", "size"])
+def test_conflicting_columns_cannot_inherit_an_index_key(monkeypatch, where, axis):
+    base = _frame({}, {})
+    if axis not in base.index.names:
+        base = base.assign(**{axis: 1}).set_index(axis, append=True)
+    conflict = base.assign(**{axis: ["A", "B"]}, Expenditure=[19, 1])
+    pair = (conflict, base) if where == "baseline" else (base, conflict)
+    findings = _audit(monkeypatch, *pair)
+    assert _one(findings, "reaggregate_coverage").status == "warn"
+    _conserved(findings)
+
+
+@pytest.mark.parametrize("dtype", ["object", "Int64"])
+@pytest.mark.parametrize("axis", ["i", "t", "visit"])
+def test_nullable_identifiers_remain_exact_through_grouping_and_merge(monkeypatch, dtype, axis):
+    def frame(ids):
+        data = _frame(*[{} for _ in ids]).reset_index()
+        data[axis] = pd.array(ids, dtype=dtype)
+        return data.set_index(list(_frame({}).index.names))
+
+    a, b = 2**53, 2**53 + 1
+    findings = _audit(monkeypatch, frame([a, None]), frame([b, None]))
+    coverage = _one(findings, "reaggregate_coverage")
+    assert coverage.status == "warn"
+    assert coverage.metrics["common_keys"] == 1
+    assert coverage.metrics["missing_keys"] == coverage.metrics["extra_keys"] == 1
+    if axis == "t":
+        assert coverage.metrics["missing_rounds"] == coverage.metrics["extra_rounds"] == 1
+    _conserved(findings)
+    base = frame([b, a, None])
+    findings = _audit(monkeypatch, base, base.assign(Expenditure=[1, 19, 10]))
+    assert _one(findings, "reaggregate_coverage").metrics["common_keys"] == 3
+    assert _one(findings, "reaggregate_conservation").metrics["changed_keys"] == 2
+    assert str(a) not in json.dumps([f.to_record() for f in findings])
+
+
+@pytest.mark.parametrize("value", [0, None])
+def test_redistributed_rows_change_cardinality_without_changing_amounts(monkeypatch, value):
+    base = _frame({"i": 1}, {"i": 1, "Expenditure": value}, {"i": 2})
+    answer = _frame({"i": 1}, {"i": 2, "Expenditure": value}, {"i": 2})
+    findings = _audit(monkeypatch, base, answer)
+    _conserved(findings)
+    coverage = _one(findings, "reaggregate_coverage")
+    assert coverage.status == "pass" and coverage.metrics["changed_rowcounts"] == 2
+    assert _one(findings, "kwarg_changes_rowcount").metrics["delta"] == 0
+
+
+@pytest.mark.parametrize("dtype", ["int64", "Int64", "object"])
+def test_large_positive_bills_cannot_wrap_to_a_negative_total(monkeypatch, dtype):
+    base = _frame({}, {}, {}).assign(Expenditure=pd.array([2**62] * 3, dtype=dtype))
+    answer = _frame({"Expenditure": -(2**62)})
+    findings = _audit(monkeypatch, base, answer)
+    assert _one(findings, "reaggregate_conservation").metrics["changed_keys"] == 1
+
+
+@pytest.mark.parametrize("values", [(float("inf"), float("-inf"), None),
+                                    ("inf", "-inf", None), (1e308, 1e308, -1e308)])
+def test_nonfinite_amounts_cannot_cancel_to_a_null_sum(monkeypatch, values):
+    base = _frame(*[{"Expenditure": v} for v in values])
+    answer = _frame({"Expenditure": None})
+    findings = _audit(monkeypatch, base, answer)
+    assert _one(findings, "reaggregate_conservation").metrics["invalid_keys"] == 1
 
 
 def test_lost_key_extra_key_and_drift_at_once(monkeypatch):
@@ -149,6 +274,7 @@ def test_respect_feature_additive_contract(monkeypatch, feature, measure, checke
     answer = _frame({measure: 50.0}, measure=measure)
     findings = _audit(monkeypatch, base, answer, feature=feature)
     coverage = _one(findings, "reaggregate_coverage")
+    assert coverage.status == "pass" and coverage.metrics["changed_rowcounts"] == 0
     assert coverage.metrics["columns"] == ([measure] if checked else [])
     assert any(f.check == "reaggregate_conservation" for f in findings) is checked
 
@@ -175,6 +301,9 @@ def test_resume_rechecks_legacy_pooled_marker_only_for_affected_sweeps(tmp_path)
     for phases, reusable in [({"1"}, True), ({"1", "2"}, False)]:
         scope = scan._feature_scope("food_expenditures", None, phases, None, False)
         marker = {"phase": scan.COMPLETE_PHASE, "status": "complete", "scope": scope}
+        path.write_text(json.dumps(marker))
+        assert scan._is_complete(path, scope) is reusable
+        marker["aggregate_check"] = 2
         path.write_text(json.dumps(marker))
         assert scan._is_complete(path, scope) is reusable
         marker["aggregate_check"] = scan._LABEL_CHECK_VERSION
