@@ -1778,3 +1778,15 @@ because it cannot distinguish an intentional blank from an unavailable
 result without evaluating formulas.  They provide no evidence of missing
 survey responses.
 
+* 1987-88 CILSS header without records (GH #1983, 2026-12-16)
+
+=1987-88/Data/F09D3A.DAT= contains one nonblank line. Its eight
+comma-separated names match =F09D3A.DCT= exactly in order. The library's
+=_read_dat_with_dct= returns those eight columns and zero rows. The native
+field audit now retains the eight names under =metadata_only= and counts
+no examined records from this file. The earlier =no_columns= status arose
+when skipping the header left the audit with no data chunks.
+
+The empty extract cannot establish whether the question was asked,
+whether anyone was eligible or whether records are missing from the
+release. It supplies no responses on which to infer a missing-value code.
