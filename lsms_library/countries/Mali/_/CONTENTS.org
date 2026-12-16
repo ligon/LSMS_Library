@@ -440,8 +440,9 @@ bound. The separate months-of-presence field =s01q11= has 350 =Manquant=
 responses withheld. Its 33,879 responses coded 36 (=36 mois et plus=)
 map to 12 under #502.
 
-The numeric =people_last7days= read still counts all 73 unknown ages
-as =working_age= on the 2026-12-16 check. Nine have a birth year
+Before #2076 the numeric =people_last7days= read counted all 73
+unknown ages as =working_age= True. The corrected flag is missing
+for those people. Nine have a birth year
 between 1900 and 2007. The other 64 have a year coded 9998 (=NSP=, 61) or
 9999 (=Manquant=, three). Among these 64, 44 report an activity and
 34 have positive hours. Preserve that evidence separately from the age

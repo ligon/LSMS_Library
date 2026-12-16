@@ -70,3 +70,19 @@ None. A birth-year fallback would be a separate change in the age definition.
   The test checks original value labels, numeric codes and a split-off.
 - Country notes — OK (§3). Document the different individual and labor
   rules in each construction script and the decision on reported ages.
+
+### Measured upgrade and remaining exposure
+
+In 256,540 published rows, 73 Mali and three Niger flags change from
+true to missing. All other fields match, including 38 records with
+positive hours among those 76 people. The 3,908 Niger slots with a
+blank age and no activity answers keep their previous false flag.
+The 19 existing Mali records above 168 hours are tracked in #2081.
+
+Cold, warm and ordinary Country upgrades agree, including subsequent
+Wave reads. A direct Wave call made first can reuse an older script
+parquet without an input hash (#2079). In an upgraded data directory,
+call `Country(name).people_last7days()` before direct Wave inspection
+to rebuild those outputs. Both affected 2014–15 folders and the
+corresponding country caches have new fingerprints. The other 123
+tested wave fingerprints remain unchanged.

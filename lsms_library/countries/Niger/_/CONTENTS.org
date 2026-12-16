@@ -4844,9 +4844,10 @@ EAC-I; none is published for EHCVM.  No served value changes.
 * 2026-12-16 — ECVMA2 2014-15 missing ages in the work flag (GH #1983, #2076)
 
 =MS01Q06A= has two =NSP= (98) and one =Manquant= (99). All three
-ages are missing in the roster. The separate numeric =people_last7days=
-script compares these codes to six, giving True in each case. None of
-the three has a recorded birth date. All three have activity responses,
+ages are missing in the roster. Before #2076, =people_last7days=
+compared the raw codes to six and returned True in each case. All
+three flags are now missing. None of the three has a recorded birth
+date. All three have activity responses,
 one with positive hours. Answering the activity questions cannot establish
 age six. All 944 five-year-olds also have activity answers, 127 with a Yes.
 The 3,908 rows with blank source age have no activity answers and return
