@@ -154,6 +154,21 @@ def test_kgprice_divides_reported_quote_by_kg_per_unit(unit, quote, price_per_kg
     assert out.Price.item() == pytest.approx(price_per_kg)
 
 
+def test_nonpurchase_values_and_quotes_use_their_own_columns():
+    x = pd.DataFrame({
+        "t": ["2024", "2024"], "i": ["a", "b"], "j": ["rice", "rice"],
+        "u": ["kg", "kg"], "s": ["produced", "inkind"],
+        "Expenditure": [20., 30.], "Quantity": [2., 2.], "Price": [12., None],
+    }).set_index(["t", "i", "j", "u", "s"])
+
+    for mode in ("unitvalue", "kgvalue"):
+        result = food_prices_from_acquired(x, units=mode)
+        pd.testing.assert_series_equal(result.Price, pd.Series([10., 15.], x.index, name="Price"))
+    for mode in ("unitprice", "kgprice"):
+        result = food_prices_from_acquired(x, units=mode)
+        pd.testing.assert_series_equal(result.Price, x.Price.iloc[:1])
+
+
 # ----- food_quantities: invalid units --------------------------------------
 
 def test_food_quantities_invalid_units_raises(synthetic_food_acquired):

@@ -4286,12 +4286,12 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
           serves no ``unitvalue`` rows.
         - ``'kgprice'``: reported ``Price / kg_per_unit`` (currency / kg).
           A quote of 100 per 50 kg sack gives 2 per kg.
-          NaN where ``Price`` is missing or ``u`` is unconvertible to kg.
+          Rows without a usable quote or kg conversion drop out.
         - ``'unitprice'``: reported ``Price`` (currency / native u).
-          NaN where the survey did not record a unit price.  This
-          mode reflects the canonical ``food_acquired.Price`` column —
-          market price for ``s='purchased'``, farmgate for
-          ``s='produced'``, imputed for ``s='inkind'``.
+          Rows without a usable quote drop out. The meaning of a quote
+          depends on the survey and source of acquisition. Uganda, for
+          example, supplies market quotes for purchases and farmgate
+          prices for own production.
 
         ``food_acquired.Price`` is **whatever the country's source
         recorded** under that name -- not a guarantee of an elicited
@@ -4351,13 +4351,12 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     caller wanting "best available" combines results explicitly with
     their own provenance tracking.
 
-    For canonical s-axis input, only ``s='purchased'`` rows have a
-    meaningful ``Expenditure`` (the Phase-3 helpers set produced/inkind
-    Expenditure to NaN).  Under ``'kgvalue'`` / ``'unitvalue'`` those
-    rows become NaN-after-divide and drop out.  Under ``'kgprice'`` /
-    ``'unitprice'`` produced/inkind rows survive iff the wave script
-    populated the survey-reported ``Price`` column upstream (Uganda
-    Phase 3 path).  This function does not synthesize a Price.
+    On inputs with a source level ``s``, the value modes can include own
+    production and gifts when the survey records a value in
+    ``Expenditure`` and a usable quantity. These values represent the
+    survey's valuation of the food. They do not imply a cash payment.
+    The price modes require a quote in ``Price``. They never substitute
+    the ratio of value to quantity for a missing quote.
     """
     _check_derived_food_units('food_prices', units)
 
