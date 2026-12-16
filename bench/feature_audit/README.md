@@ -134,7 +134,11 @@ Feature call locally to inspect the full diagnostic.
   and rounds are counted separately. A missing baseline, ambiguous axes
   (including an axis in both index and columns) or no common keys yields
   a warning. The no-overlap warning is expected if all countries explicitly
-  lack the requested labels.
+  lack the requested labels. Duplicate key names block comparison. A
+  duplicate amount name blocks only that measure. `ambiguous_baseline`
+  and `ambiguous_result` identify these names. `ignored_duplicate_columns`
+  counts repeated names outside the comparison. Checks using unambiguous
+  columns and other options continue.
 - `reaggregate_conservation` warns when a matched key's sum changes or
   a reported value is unparseable or nonfinite. The audit checks food acquisition
   Quantity and Expenditure, their respective derived measures and asset
@@ -142,11 +146,21 @@ Feature call locally to inspect the full diagnostic.
   floating point to avoid integer overflow. An all-null sum stays null.
   The numeric tolerances are `rtol=1e-12` and `atol=1e-7`. Reports give
   counts without household keys or monetary totals.
+- A country can sum single-precision data before Feature combines it with
+  doubles from another country. `reaggregate_coverage` counts differences
+  consistent with this rounding under `float32_rounding_keys`, by measure.
+  Only a reduction to one row qualifies. Both columns must be floating
+  point, every reported input must be exactly representable in float32,
+  and the result must be the nearest float32 to the wider sum. Inputs and
+  sum must be smaller than `2**24` in magnitude to preserve distinctions
+  between consecutive integer units. A difference outside the ordinary
+  tolerance by even one step away from this nearest value still warns.
+  This evidence cannot establish the country's original dtype.
 - `changed_rowcounts` counts matched keys where the number of rows changed.
   This triggers `kwarg_changes_rowcount` even when the total row count
   stays the same. Item consolidation alone raises no monetary warning.
 - Resuming a directory reruns older Phase 2 files with an Aggregate cell
-  once, since their markers predate exact key matching.
+  once, since their markers predate the rounding and duplicate-name checks.
 
 **Warnings and report ledgers** (GH #1906)
 

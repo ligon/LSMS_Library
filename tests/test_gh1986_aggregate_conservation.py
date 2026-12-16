@@ -2,6 +2,7 @@
 import json
 import warnings
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -239,6 +240,120 @@ def test_nonfinite_amounts_cannot_cancel_to_a_null_sum(monkeypatch, values):
     assert _one(findings, "reaggregate_conservation").metrics["invalid_keys"] == 1
 
 
+@pytest.mark.parametrize("dtype", ["float32", "Float32", "float64", "Float64"])
+@pytest.mark.parametrize("pair", [(12.3, 45.6), (5000.1, 10.2)])
+def test_single_rounding_is_distinct_from_one_step_opposite_shifts(monkeypatch, dtype, pair):
+    # Concatenating countries can promote both frames before the audit.
+    parts = np.asarray(pair, dtype=np.float32)
+    expected = np.float32(parts.astype(float).sum())
+    base = _frame(*[{"i": i, "j": j} for i in range(3) for j in ("a", "b")])
+    base["Expenditure"] = pd.array(np.tile(parts, 3), dtype=dtype)
+    answer = _frame(*[{"i": i} for i in range(3)])
+    answer["Expenditure"] = pd.array([expected] * 3, dtype=dtype)
+    findings = _audit(monkeypatch, base, answer)
+    _conserved(findings)
+    coverage = _one(findings, "reaggregate_coverage")
+    assert coverage.metrics["float32_rounding_keys"] == {"Expenditure": 3}
+
+    for step in (np.spacing(expected), np.float32(1.0)):
+        answer["Expenditure"] = pd.array([expected, expected + step, expected - step], dtype=dtype)
+        findings = _audit(monkeypatch, base, answer)
+        coverage = _one(findings, "reaggregate_coverage")
+        assert coverage.metrics["float32_rounding_keys"] == {"Expenditure": 1}
+        assert _one(findings, "reaggregate_conservation").metrics["changed_keys"] == 2
+
+
+@pytest.mark.parametrize("parts,returned,dtype", [
+    ([12.3, 45.6], [np.float32(57.9)], "float64"),  # true doubles
+    ([2**24, 1], [2**24], "int64"),
+    ([2**24, 1], [2**24], "float64"),
+    ([np.float32(12.3), np.float32(45.6)], [np.float32(57.9), 0], "Float32"),
+    ([np.float32(12.3), np.float32(45.6), "invalid"], [np.float32(57.9)], "object"),
+])
+def test_single_rounding_never_excuses_other_changes(monkeypatch, parts, returned, dtype):
+    base = _frame(*[{} for _ in parts]).assign(Expenditure=pd.array(parts, dtype=dtype))
+    answer = _frame(*[{} for _ in returned]).assign(Expenditure=pd.array(returned, dtype=dtype))
+    findings = _audit(monkeypatch, base, answer)
+    assert "float32_rounding_keys" not in _one(findings, "reaggregate_coverage").metrics
+    assert _one(findings, "reaggregate_conservation").metrics["changed_keys"] == 1
+
+
+@pytest.mark.parametrize("phases", ["2", "12"])
+@pytest.mark.parametrize("side", ["baseline", "result"])
+@pytest.mark.parametrize("duplicate", ["numeric", "mixed", "currency", "country"])
+def test_duplicate_names_warn_once_and_other_checks_finish(
+        monkeypatch, tmp_path, phases, side, duplicate):
+    feature = "food_expenditures"
+    base = _frame({}).assign(Independent=1.0)
+    if duplicate == "country":
+        bad = base.assign(extra="A").set_index("extra", append=True)
+        bad = bad.rename_axis(index={"extra": "country"})
+    elif duplicate == "currency":
+        source = base.reset_index("currency")
+        bad = pd.concat([source, source[["currency"]].assign(currency="XYZ")], axis=1)
+    else:
+        extra = base[["Expenditure"]]
+        if duplicate == "mixed":
+            extra = extra.astype("string")
+        bad = pd.concat([base, extra], axis=1)
+
+    def build(*args, **kwargs):
+        if "basis" in kwargs:
+            return base.assign(Independent=np.nan)
+        return bad if (side == "baseline") == (not kwargs) else base
+
+    monkeypatch.setattr(scan, "declaring_countries", lambda *args: ["A"])
+    monkeypatch.setattr(scan, "phase1a_country_sanity", lambda *args: ([], {}))
+    monkeypatch.setattr(scan.ll, "Feature", lambda feature: build)
+    monkeypatch.setitem(scan.KWARG_GRID, feature, [{"labels": "Aggregate"}, {"basis": "total"}])
+    scan.run([feature], ["A"], set(phases), None, None, jobs=1, out_dir=str(tmp_path))
+    text = (tmp_path / f"{feature}.jsonl").read_text()
+    assert "private-household" not in text
+    rows = [json.loads(line) for line in text.splitlines()]
+    assert rows.pop()["phase"] == scan.COMPLETE_PHASE
+    assert not any(r["status"] == "error" for r in rows)
+    coverage, = [r for r in rows if "basis" not in r["kwargs"]]
+    assert coverage["check"] == "reaggregate_coverage" and coverage["status"] == "warn"
+    label = "Expenditure" if duplicate in {"numeric", "mixed"} else duplicate
+    assert coverage["metrics"]["ambiguous_" + side] == [label]
+    assert {r["check"] for r in rows if "basis" in r["kwargs"]} == {
+        "all_nan_column", "kwarg_all_nan"}
+
+
+def test_duplicate_unrelated_column_keeps_valid_amount_check(monkeypatch):
+    base = _frame({}).assign(extra="a")
+    duplicate = pd.concat([base, base[["extra"]]], axis=1)
+    findings = _audit(monkeypatch, duplicate, _frame({"Expenditure": 9}))
+    assert _one(findings, "reaggregate_coverage").metrics["ignored_duplicate_columns"] == 1
+    assert _one(findings, "reaggregate_conservation").metrics["changed_keys"] == 1
+
+
+@pytest.mark.parametrize("side", ["baseline", "result"])
+def test_duplicate_amount_still_allows_independent_quantity_check(monkeypatch, side):
+    base = _frame({"Quantity": 2.0})
+    answer = base.assign(Quantity=3.0)
+    if side == "baseline":
+        base = pd.concat([base, base[["Expenditure"]]], axis=1)
+    else:
+        answer = pd.concat([answer, answer[["Expenditure"]]], axis=1)
+    findings = _audit(monkeypatch, base, answer, feature="food_acquired")
+    coverage = _one(findings, "reaggregate_coverage")
+    assert coverage.metrics["ambiguous_" + side] == ["Expenditure"]
+    assert coverage.status == "warn" and coverage.metrics["columns"] == ["Quantity"]
+    assert _one(findings, "reaggregate_conservation").metrics["column"] == "Quantity"
+
+
+def test_ambiguous_fields_do_not_hide_an_independent_comparability_warning(monkeypatch):
+    frame = _frame({}, {"country": "B"}).reset_index("currency")
+    frame = frame.assign(Quantity_kg=[1.0, 100.0], color="ambiguous")
+    frame = pd.concat([frame, frame[["currency", "color"]]], axis=1)
+    monkeypatch.setitem(scan.diagnostics._DECLARED_VOCABULARIES, "food_acquired",
+                        {"color": ({"red"}, {})})
+    findings = scan.phase1c_comparability("food_acquired", frame)
+    assert [f.check for f in findings] == ["comparability_scale"]
+    assert findings[0].metrics["column"] == "Quantity_kg"
+
+
 def test_lost_key_extra_key_and_drift_at_once(monkeypatch):
     base = _frame({}, {"currency": "XYZ"})
     result = _frame({"Expenditure": 7}, {"u": "crate"})
@@ -304,6 +419,9 @@ def test_resume_rechecks_legacy_pooled_marker_only_for_affected_sweeps(tmp_path)
         path.write_text(json.dumps(marker))
         assert scan._is_complete(path, scope) is reusable
         marker["aggregate_check"] = 2
+        path.write_text(json.dumps(marker))
+        assert scan._is_complete(path, scope) is reusable
+        marker["aggregate_check"] = 3
         path.write_text(json.dumps(marker))
         assert scan._is_complete(path, scope) is reusable
         marker["aggregate_check"] = scan._LABEL_CHECK_VERSION
