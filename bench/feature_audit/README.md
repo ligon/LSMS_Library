@@ -121,6 +121,29 @@ Feature call locally to inspect the full diagnostic.
   inside one. All 16 canonical tables have an option variant. The market
   cases include both `cluster_features` and `community_prices`.
 
+**Aggregate labels in Phase 2** (GH #1986)
+
+- `labels_unavailable` records the countries in Feature's #550 declaration
+  and the number of baseline rows they account for. It replaces the matching
+  warning once. Unrelated warnings still surface. A declared country still
+  present in the result remains in the comparison.
+- `reaggregate_coverage` compares all named index levels except item `j`.
+  This keeps country, round, household, cluster, acquisition source, units,
+  visits and currency where present, including null keys. Currency, unit
+  and period columns also participate. Missing or extra keys and rounds
+  are counted separately. No common keys means no comparison, even when
+  all countries explicitly lack the requested labels.
+- `reaggregate_conservation` warns when a matched key's sum changes or
+  a nonmissing value cannot be parsed. The audit checks food acquisition
+  Quantity and Expenditure, their respective derived measures and asset
+  Value. Price tables get coverage and cardinality checks only. An
+  all-null sum stays null. The numeric tolerances are `rtol=1e-12` and
+  `atol=1e-7`. Reports give counts without household keys or monetary
+  totals. The `kwarg_changes_rowcount` comparison uses only matching
+  keys so ordinary item consolidation is visible separately.
+- Resuming a directory reruns older Phase 2 files with an Aggregate cell
+  once, since their markers predate the keyed comparison.
+
 **Warnings and report ledgers** (GH #1906)
 
 - Every captured warning is a finding.  In Phase 1a it is attributed to the
@@ -132,7 +155,8 @@ Feature call locally to inspect the full diagnostic.
   (it can carry survey row identities): Site Q → `quantity_implausible` /
   `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
   grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
-  Everything else → `runtime_warning` with its text.
+  Other than the structured label exclusion above, everything else →
+  `runtime_warning` with its text.
 - The ledgers are drained into structured records with whitelisted metrics:
   Site B → `null_content`; Site I → `null_index_report`; Site C →
   `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
