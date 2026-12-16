@@ -6363,6 +6363,44 @@ records and releases. The library's getter, item mapping, quantities, units,
 labels and buckets are unchanged. No native files were read or counts
 remeasured. The public documents do not establish a swap rule.
 
+** Sugar in Section 15B (GH #1991, 2026-12-16)
+
+Both printed UNPS lists include sugar at 147.  The released =CEB01= value
+label also reads Sugar in =2018-19/Data/GSEC15B.dta= and
+=2019-20/Data/HH/gsec15b.dta=.  Each household in each file has one row
+for this item.  =CEB03= is the seven-day consumption screen.  A Yes can
+include food received in kind.  Purchases below combine =CEB07= (home)
+and =CEB09= (away) and count positive amounts only.  Values are unweighted.
+
+| Wave    | Households |  Yes |   No | Purchases |     UGX |
+|---------+------------+------+------+-----------+---------|
+| 2018-19 |       3172 | 2120 | 1052 |      2023 | 7123380 |
+| 2019-20 |       3059 |    0 | 3059 |         0 |       — |
+
+In 2019-20 every screen is 2 (No) and all detail fields are blank.
+There is no reported amount to sum.  The break precedes the reader's
+removal of rows with no acquisition details.  Preserve these No answers
+and treat the gap as a coverage concern.  It does not establish a fall
+in actual consumption.  The seven earlier waves each have 1,562–2,195
+positive sugar purchases.
+
+Of the 2018-19 sugar purchases, 1,775 used kilograms.  In 2019-20,
+=1471=, =1472=, =1741=, =1742= and =1743= have 9, 215, 115, 5 and 2
+purchases respectively, none in kilograms.  In 2018-19 =1472= had no
+rows and =1742= had 183 purchases.  These shifts do not establish a swap.
+Alongside #1525, seek the deployed Section 15B roster, routing rules and
+option-to-=CEB01= crosswalk or a producer correction specific to these
+releases.  Leave the codes, answers and amounts as supplied.
+
+Run the aggregate check in a data-enabled checkout with
+=python -m pytest -q -s tests/test_gh1991_uganda_sugar_screen.py=.
+It distinguishes =absent= (no item rows), =all-No= (one No per household
+and no details) and =present= (complete screens including a Yes).
+Incomplete screens and No answers with details are separate.  The check
+also compares positive purchase counts and UGX with =food_expenditures()=.
+A missing positive report in the API fails that comparison.  The source
+test requires data access.  The synthetic cases run without data.
+
 * 2026-11-09 -- Remaining processing-state scope and current holds (#833 / #647 / #1000)
 
 The six-family Aggregate change above is already merged in PR #1534
