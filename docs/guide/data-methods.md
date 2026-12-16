@@ -133,7 +133,8 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     dropped and counted in
     ``attrs['price_rows_dropped']`` as ``currency`` and
     ``unknown``, GH #1129 / #1068),
-    ``'kgprice'`` (reported Price × kg_factor),
+    ``'kgprice'`` (reported ``Price / kg_per_unit``, where
+    ``kg_per_unit`` is kilograms per native unit),
     ``'unitprice'`` (reported Price as-is).
     ``food_acquired.Price`` is whatever the source
     recorded; in some countries (Uganda, measured:

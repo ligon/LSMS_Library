@@ -4284,7 +4284,8 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
           :func:`_drop_unpriceable`).  A wave whose rows are all
           ``u='Value'`` (GhanaLSS 1987-88, 1988-89, 1991-92) therefore
           serves no ``unitvalue`` rows.
-        - ``'kgprice'``: reported ``Price`` × kg_factor (currency / kg).
+        - ``'kgprice'``: reported ``Price / kg_per_unit`` (currency / kg).
+          A quote of 100 per 50 kg sack gives 2 per kg.
           NaN where ``Price`` is missing or ``u`` is unconvertible to kg.
         - ``'unitprice'``: reported ``Price`` (currency / native u).
           NaN where the survey did not record a unit price.  This
