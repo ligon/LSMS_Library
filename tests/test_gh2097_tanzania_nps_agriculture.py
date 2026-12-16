@@ -93,10 +93,24 @@ def test_round4_is_not_a_single_population():
     cover = pd.DataFrame({"round": [4, 4, 4, 3], "r_hhid": ["a", "a", "b", "a"],
                           "ha_07_1": [1, 1, 2, None]})
     native = pd.DataFrame({"y4_hhid": ["a", "a", "b"]})
-    assert interview_counts(4, native, cover)["complete_matching_upd"] == 1
+    with pytest.raises(ValueError, match="sample"):
+        interview_counts(4, native, cover)
+    assert interview_counts(4, native, cover, sample="Refresh")["complete_matching_upd"] == 1
     native.attrs["nps"] = {"round": 4, "study": 3455, "section": "3a", "sample": "Extended"}
     result = interview_counts(4, native, cover)
     assert result["complete_matching_upd"] == result["excess_tracking_line_joins"] == 2
+    with pytest.raises(ValueError, match="sample"):
+        interview_counts(4, native, cover, sample="Refresh")
+    with pytest.raises(ValueError, match="study"):
+        interview_counts(4, native.assign(study=2862), cover)
+    derived = native.assign(sample="Extended", study=3455, round=4)
+    derived.attrs.clear()
+    assert interview_counts(4, derived, cover) == result
+    for name, value in (("sample", "Refresh"), ("study", 2862), ("round", 3), ("sample", None)):
+        mixed = derived.copy()
+        mixed.loc[1, name] = value
+        with pytest.raises(ValueError, match="sample"):
+            interview_counts(4, mixed, cover)
     cover.loc[1, "ha_07_1"] = 2
     with pytest.raises(ValueError, match="sample"):
         interview_counts(4, native, cover)
@@ -133,8 +147,8 @@ def test_short_rains_reuse_long_roster_keep_zeros_and_do_not_guess_shares():
 
 def test_mixed_surveys_or_sections_rejected_before_attaching_area():
     plots, crops = pd.DataFrame(), pd.DataFrame()
-    plots.attrs["nps"] = {"round": 4, "section": "2a", "study": 3455}
-    crops.attrs["nps"] = {"round": 4, "section": "4a", "study": 2862}
+    plots.attrs["nps"] = {"round": 4, "section": "2a", "study": 3455, "sample": "Extended"}
+    crops.attrs["nps"] = {"round": 4, "section": "4a", "study": 2862, "sample": "Refresh"}
     with pytest.raises(ValueError, match="samples"):
         crop_areas(4, crops, plots, section="4a")
     with pytest.raises(ValueError, match="every input"):
@@ -142,7 +156,7 @@ def test_mixed_surveys_or_sections_rejected_before_attaching_area():
     crops.attrs["nps"]["section"] = "4b"
     with pytest.raises(ValueError, match="samples"):
         extra = pd.DataFrame()
-        extra.attrs["nps"] = {"round": 4, "section": "2b", "study": 2862}
+        extra.attrs["nps"] = {"round": 4, "section": "2b", "study": 2862, "sample": "Refresh"}
         crop_areas(4, crops, plots, section="4b", plots_2b=extra)
     with pytest.raises(ValueError, match="section"):
         crop_areas(4, crops, plots, section="4a")
@@ -220,6 +234,14 @@ def test_later_rounds_use_native_task_order_and_keep_hours_separate(r, starts, h
         for j in range(25, 29):
             raw[f"ag3b_72_{j}"] = j - 20
     plots = pd.DataFrame([raw])
+    if r == 4:
+        with pytest.raises(ValueError, match="every input"):
+            family_work(r, plots, roster, section="3B")
+        plots.attrs["nps"] = {"round": 4, "section": "3b", "study": 3455, "sample": "Extended"}
+        roster.attrs["nps"] = {"round": 4, "section": "1", "study": 2862, "sample": "Refresh"}
+        with pytest.raises(ValueError, match="samples"):
+            family_work(r, plots, roster, section="3B")
+        roster.attrs["nps"].update(study=3455, sample="Extended")
     family = family_work(r, plots, roster, section="3B")
     assert len(family) == len(starts) * 6
     assert family.slot.tolist()[::6] == starts
@@ -229,6 +251,11 @@ def test_later_rounds_use_native_task_order_and_keep_hours_separate(r, starts, h
         assert family.typical_hours_per_day.iloc[-1] == 8
     paid = hired_work(r, plots, section="3B")
     assert len(paid) == len(starts)
+    if r == 4:
+        cover = pd.DataFrame({"round": [4, 4], "r_hhid": ["a", "b"], "ha_07_1": [1, 2]})
+        for frame in (family, paid):
+            assert frame.attrs["nps"] == plots.attrs["nps"]
+            assert interview_counts(4, frame, cover)["complete_matching_upd"] == len(frame)
     assert paid.loc[2, ["women_days", "men_days", "child_days", "wage_tsh"]].tolist() == expected
     with pytest.raises(ValueError):
         hired_work(r, plots, section="4B")
@@ -297,6 +324,13 @@ def test_reproduce_both_seasons_from_the_native_release(rd, study, sample, total
         areas = crop_areas(rd, crops, base, section="4" + suffix,
                            plots_2b=read("2b") if suffix == "b" else None)
         assert len(areas) == len(crops)
+        if rd == 4:
+            for frame, keys in ((areas, ["plotnum", "zaocode"]), (family, ["plotnum"]),
+                                (hired, ["plotnum"])):
+                assert frame.attrs["nps"]["study"] == study
+                assert frame.attrs["nps"]["sample"] == sample
+                linked = interview_counts(rd, frame, cover, keys=keys)
+                assert linked["complete_matching_upd"] == linked["complete"] > 0
         keyed = areas[areas.complete_crop_key]
         assert len(keyed) == expected["complete_plot_crop_rows"]
         assert keyed.planted_acres.count() == expected["computed_planted_areas"]

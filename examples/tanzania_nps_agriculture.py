@@ -29,6 +29,15 @@ def _survey(round_number):
     return _INTERVIEWS[round_number]
 
 
+def _study(round_number, sample):
+    _, _, study = _survey(round_number)
+    if round_number == 4 and sample == "Extended":
+        return 3455
+    if sample != ("Refresh" if round_number == 4 else "Original"):
+        raise ValueError("Use Original for rounds 1–3 or Refresh or Extended for round 4")
+    return study
+
+
 def source(round_number, section, *, sample=None, columns=None):
     """Read one original member at native grain, including blanks and repeats.
 
@@ -38,13 +47,10 @@ def source(round_number, section, *, sample=None, columns=None):
     of subsequent changes to a DVC pointer. Round 4 defaults to WB2862
     Refresh. Pass sample="Extended" for the separate WB3455 release.
     """
-    wave, _, study = _survey(round_number)
+    wave, _, _ = _survey(round_number)
     if sample is None:
         sample = "Refresh" if round_number == 4 else "Original"
-    if round_number == 4 and sample == "Extended":
-        study = 3455
-    elif sample != ("Refresh" if round_number == 4 else "Original"):
-        raise ValueError("Use Original for rounds 1–3 or Refresh or Extended for round 4")
+    study = _study(round_number, sample)
     with (_DIRECTORY / "members.tsv").open(encoding="utf-8", newline="") as stream:
         found = [row for row in csv.DictReader(stream, delimiter="\t")
                  if int(row["study"]) == study and row["section"] == str(section).lower()]
@@ -70,19 +76,39 @@ def source(round_number, section, *, sample=None, columns=None):
     return native
 
 
+def _frame_study(round_number, frame, sample=None):
+    """Require unambiguous membership even if a pandas operation lost attrs."""
+    tag = frame.attrs.get("nps", {})
+    if tag and tag["round"] != round_number:
+        raise ValueError("Unexpected survey round")
+    if sample is None:
+        sample = tag.get("sample")
+    if sample is None and "sample" in frame and len(frame):
+        sample = frame["sample"].iloc[0]
+    if sample is None and round_number != 4:
+        sample = "Original"
+    if not isinstance(sample, str):
+        raise ValueError("Specify sample for untagged round 4 records")
+    study = _study(round_number, sample)
+    for name, expected in (("round", round_number), ("study", study), ("sample", sample)):
+        if (tag.get(name, expected) != expected or
+                (name in frame and not frame[name].eq(expected).fillna(False).all())):
+            raise ValueError("Mixed or conflicting NPS round, study or sample")
+    return study
+
+
 def _check_sources(round_number, *sources):
     """Catch an accidental cross-season or cross-release join of example inputs."""
     studies = set()
     for section, frame in sources:
         tag = frame.attrs.get("nps")
-        if tag:
-            if tag["round"] != round_number or tag["section"] != section.lower():
-                raise ValueError("Unexpected survey round or section")
-            studies.add(tag["study"])
+        if tag and tag["section"] != section.lower():
+            raise ValueError("Unexpected survey section")
+        if not tag and (round_number == 4 or any(f.attrs.get("nps") for _, f in sources)):
+            raise ValueError("Use source() for every input so release membership can be checked")
+        studies.add(_frame_study(round_number, frame))
     if len(studies) > 1:
         raise ValueError("Cannot combine records from different NPS samples")
-    if studies and not all(frame.attrs.get("nps") for _, frame in sources):
-        raise ValueError("Use source() for every input so release membership can be checked")
 
 
 def _identify(rows, frame):
@@ -92,6 +118,15 @@ def _identify(rows, frame):
         rows["sample"] = tag["sample"]
 
 
+def _derived(result, primary):
+    # A merge can discard attrs. Preserve the release and primary section,
+    # without presenting the primary file checksum as one for the result.
+    tag = primary.attrs.get("nps")
+    if tag:
+        result.attrs["nps"] = {k: tag[k] for k in ("round", "study", "sample", "section")}
+    return result
+
+
 def _complete(frame, keys):
     valid = frame[keys[0]].map(_text_key)
     for name in keys[1:]:
@@ -99,17 +134,16 @@ def _complete(frame, keys):
     return valid
 
 
-def interview_counts(round_number, native, cover, *, keys=()):
+def interview_counts(round_number, native, cover, *, keys=(), sample=None):
     """Compare one source to the UPD cover without expanding split households.
 
     Supply the UPD's original numeric codes. The first key is always the
     interview household. Extra keys define the candidate grain, e.g.
     ("plotnum", "zaocode"). Counts use all complete rows, including repeats.
+    For round 4 without a sample column or source tag, specify sample explicitly.
     """
     _, household, _ = _survey(round_number)
-    tag = native.attrs.get("nps", {})
-    if tag and tag["round"] != round_number:
-        raise ValueError("Unexpected survey round")
+    study = _frame_study(round_number, native, sample)
     cols = [household, *keys]
     complete = native.loc[_complete(native, cols), cols]
     current = cover.loc[cover["round"].eq(round_number)]
@@ -120,7 +154,7 @@ def interview_counts(round_number, native, cover, *, keys=()):
         if (not flag.isin([1, 2]).all()
                 or current.groupby("r_hhid")["ha_07_1"].nunique().gt(1).any()):
             raise ValueError("Unknown or conflicting UPD sample membership")
-        current = current[flag.eq(1 if tag.get("study") == 3455 else 2)]
+        current = current[flag.eq(1 if study == 3455 else 2)]
         if current.empty:
             raise ValueError("Missing requested Round 4 sample")
     lines = current["r_hhid"].value_counts()
@@ -219,7 +253,7 @@ def crop_areas(round_number, crops, plots_2a, *, section, plots_2b=None):
     out["harvested_acres"] = answer(area)
     out["harvest_kg"] = answer(weight)
     out["harvest_value_tsh"] = answer(value)
-    return out
+    return _derived(out, crops)
 
 
 # Section 3 task, first family slot, hired suffixes in output order, typical hours.
@@ -314,7 +348,7 @@ def family_work(round_number, plots, roster, *, section):
     people.loc[people.roster_matches.ne(1), ["age", "sex_code"]] = pd.NA
     work = work.merge(people.drop_duplicates(key), on=key, how="left", validate="many_to_one")
     work["roster_matches"] = work.roster_matches.fillna(0).astype("Int64")
-    return work
+    return _derived(work, plots)
 
 
 def hired_work(round_number, plots, *, section):
@@ -335,7 +369,7 @@ def hired_work(round_number, plots, *, section):
         for name, suffix in zip([*days, "wage_tsh"], suffixes, strict=True):
             block[name] = plots[f"{prefix}{q + 2}_{suffix}"].array
         blocks.append(block)
-    return pd.concat(blocks, ignore_index=True)
+    return _derived(pd.concat(blocks, ignore_index=True), plots)
 
 
 def main():

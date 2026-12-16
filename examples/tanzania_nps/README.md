@@ -14,7 +14,8 @@ python -m examples.tanzania_nps_agriculture
 
 The command prints counts for the original rounds, ending with
 [Refresh](https://microdata.worldbank.org/catalog/2862).
-The functions return local DataFrames with the recorded codes.
+The functions return local DataFrames with the recorded codes. Use
+`source()` for every round 4 input to the area and labor examples.
 The [Extended](https://microdata.worldbank.org/catalog/3455) sample is a
 separate choice. None of these calls adds rows to the existing country tables.
 
@@ -71,6 +72,7 @@ short = crop_areas(
 )
 assert short.complete_crop_key.sum() == 1287
 assert short.planted_ha.count() == 1284
+assert interview_counts(4, short, upd, keys=["plotnum", "zaocode"])["complete_matching_upd"] == 1287
 output = short[[
     "y4_hhid", "plotnum", "zaocode", "occ", "source_row",
     "reported_plot_acres", "gps_plot_acres", "gps_measured_code",
@@ -86,6 +88,11 @@ one total wage per task. A blank slot, a negative gate, a reported zero and
 a conflict remain distinguishable. A plot can have multiple crops and a
 crop can have repeated lines. Summing a plot's labor after joining every crop
 would count it several times.
+
+The derived tables retain sample and study columns as well as the primary
+section tag. For a round 4 table without a tag or sample column, pass
+`sample="Refresh"` or `sample="Extended"` to `interview_counts`. Keep mixed
+samples separate even if they share all column names.
 
 The planted-area estimate uses the farmer's positive plot acres and a
 consistent planted share. One acre is 0.40468564224 hectares. Intercropped
