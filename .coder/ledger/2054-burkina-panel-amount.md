@@ -48,4 +48,15 @@ is a separate question.
 
 ### Phase 3 — verification
 
-Pending synthetic controls and private wave and country comparisons.
+- `_panel_expenditure` — OK (§§2, 4–5). Only an exact panel bill
+  triggers a replay. The shared seven-day hook still performs the
+  calculation. Synthetic controls cover nearby floats, zero, a missing
+  answer, repeated keys, a genuine derived 9,999 and the other component.
+- `food_acquired` — OK (§§2–5). Both weight checks see original answers.
+  The native reader still has two markers. On the 2021–22 Wave, the same
+  221,910 rows and all other fields compare exactly. The two formerly
+  positive estimates now have missing expenditures.
+- Derivation rule and tests — OK (§§3–6). Annual purchases distinguish
+  the two omissions at native product grain. Both public cash and
+  median-priced totals lose 4,799.52 XOF without replacing a purchase.
+  The country notes record the separate downstream conversion check.

@@ -1330,6 +1330,10 @@ Raw answers come back by their original names from
 
 ** What moved
 
+This table records the historical #876 build. Its 2021-22 figures
+cover the panel at that time. The panel total after #2054 is
+27,883,421.84 XOF.
+
 | wave | purchased rows | Expenditure sum | inkind rows (qty) | Expenditure NA, share of SERVED purchased rows: no last purchase / different unit code / same code, different size |
 |------+---+---+---+---|
 | 2018-19 | 114,700 -> 105,796 | 65,315,308 -> 52,466,280 (-19.7%) | 0 -> 9,386 (31,929) | 13,850 (13.1%): 10,009 / 1,684 / 2,157 |
@@ -1347,7 +1351,9 @@ version of this section quoted the smaller SOURCE-row counts on the
 The three candidate quantities, and why C:
 
 - 2018-19: A (gross =s07bq03a=) 54,075,976, B (net of own production) 53,497,881, *C (served)* 52,466,280 FCFA; raw =s07bq08= was 65,315,308.
-- 2021-22: A (gross =s07bq03a=) 29,381,603, B (net of own production) 29,220,369, *C (served)* 27,888,221 FCFA; raw =s07bq08= was 39,905,158.
+- In 2021-22 the historical panel comparison gave A (gross =s07bq03a=)
+  29,381,603, B (net of own production) 29,220,369 and C 27,888,221
+  FCFA before #2054. Raw =s07bq08= summed to 39,905,158.
 
 The three are within 1-9% of each other and all far below the raw total, so
 the large move is the #876 fix itself, not the choice among them.  The choice
@@ -1511,8 +1517,10 @@ quantity the survey did not ask for stays NaN, as before.  /Superseded for
 Since GH #1509 produced and inkind rows still give no PURCHASE rung evidence; they reach only
 the disclosed non-purchase fallback, for a cell no purchase reaches (17 rows, same section)./
 
-Measured on cold builds in private data roots, development =7c2b5ed01=
-against the change:
+This historical comparison used cold builds in private data roots
+against development =7c2b5ed01=. The 2021-22 expenditure of
+27,888,221.36 XOF covered only the panel. Its current total is
+27,883,421.84 XOF (#2054).
 
 |                                           | before      | after       |
 |-------------------------------------------+-------------+-------------|
@@ -5043,6 +5051,8 @@ not changed here.
 The registry's panel counts (7,065 of 52,820 purchased NA) already
 differed from the served table at base (7,067 of 52,833); that drift predates R34 and is
 stated, not overwritten.
+Both figures predate #2054, which leaves 7,069 of 52,833 panel
+purchases unpriced.
 
 *The panel moves in the derived food tables, in every wave (decision 5: measured, not
 asserted).*  The kg factors are pooled across waves and carry no =t= axis (GH #1487), and
@@ -5233,3 +5243,61 @@ Q3 confirms the write-in decision left open on 2026-12-11. The 62
 panel and 106 cross-section responses in =s14bq05_autre= count as
 follow-ups. The 228,698 blank strings in that field do not. The
 separate coping slots and grid cells contain no blank strings.
+
+* 2026-12-16 — panel last-purchase bills equal to 9,999 (GH #2054, #1983)
+For the 2021-22 *panel* only, an exact =s07bq08= of 9,999 is unavailable
+when pricing the seven-day purchase. Keep it in the source and in
+=derivation_inputs=. The file gives no value label for this number.
+There is no documented reason for either omission and no replacement
+amount. No other amount, quantity, wave or component inherits this rule.
+
+Of 50,270 positive panel bills, these two alone are off the five-franc
+grid. Price the positive net purchases with matching units and sizes
+(#876) before harmonizing product labels. Join to the panel's
+=ehcvm_conso= purchase (=modep= 1) by =grappe, menage, vague, codpr=,
+using the section 7B product code. Of 45,877 positive computations
+across 181 codes, 45,875 have an annual purchase. Only the two 9,999
+answers lack one. Both households have other annual purchases.
+
+The same two omissions remain on restricting to the 169 unique
+matching labels and codes (42,448 positive computations). On that
+restriction all 1,104 other purchases of those products and all 53
+other purchases with bills from 9,500 through 10,500 have an annual
+record. The 2021-22 cross-section (99,113) and 2018-19 (92,075)
+have complete matches on the broader numeric-code comparison.
+This checks presence. The raw calculation uses the numeric unit
+codes, so its denominator also includes code pairs whose *labels*
+fail the API unit comparison (#1965).
+
+The #1276 panel checks still run on the original rows. Replay the
+same purchase rule with just these panel bills masked at source
+grain. The two household and product keys also cover three lines
+with blank quantities and bills. Keep the checked quantities and weights.
+
+The panel has 52,833 purchased acquisitions. Missing expenditures
+rise from 7,067 to 7,069. The seven-day panel total falls from
+27,888,221.36 to 27,883,421.84 XOF. The cross-section stays at
+56,921,117.82 XOF. The combined unweighted sample sum moves from
+84,809,339.18 to 84,804,539.66 XOF. Country and Feature both retain
+221,481 acquisitions and return 144,520 cash expenditure rows, down
+from 144,522. The two quantities remain positive and unpriced.
+One additional household has both a payment and a gap (7,250).
+
+Both native and kilogram unit values fall from 144,650 to 144,648
+rows. All 221,283 =food_quantities(units='kgs')= rows are unchanged.
+With median pricing of non-purchases, the total falls from 143,530,402.89 to
+143,525,603.37 XOF. Own-price and pooled totals fall by the same
+4,799.52 XOF. No other valuation changes. All 221,311 international
+unit quantities are unchanged in 2021-22. The two affected purchases
+have exact conversions.
+
+The kilogram ladder pools evidence across rounds (#1487). In 2014
+the unit fallback changes 9,532 resolved factors across 31 goods
+and three units. This moves 9,527 of 110,101 quantity rows and 9,498
+of 109,613 kilogram prices, with no change in row counts. Each moves
+by less than 1% (median -0.162% for quantities and +0.162% for
+prices). The sum over kilogram rows falls from 352,837.25 to
+352,824.08 kg. The 2014 IU calculation also changes 9,527
+=Quantity_iu= entries. Unit, source, rung and standard error stay
+the same. No 2014 acquisition, expenditure or native price changes.
+Both the native and kilogram views are unchanged in 2018-19.
