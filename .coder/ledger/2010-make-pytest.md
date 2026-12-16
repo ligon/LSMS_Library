@@ -54,3 +54,15 @@ None for local verification. The coordinator owns the full suite.
   exposed inherited controls before the change. The same probes now
   preserve arguments, project and cache settings, propagate failure,
   and observe an ordinary child assignment without directory banners.
+
+## Follow-up to §§2, 4 and 5
+
+A pre-existing edge of the project-root check surfaced during review. An
+inherited readable `MAKEFILES` prepends its own path to `MAKEFILE_LIST`.
+At the instant GNU Make parses the immediate `REPO_ROOT :=` assignment,
+the current project's Makefile is last. Capture it there. With a harmless
+preinclude in another directory the first-word rule failed the project
+path check for all six entry points. The same six controls with the file
+absent passed. All twelve passed with the current-file lookup, including
+the child Make and failing-test checks. The caller's existing Python
+search path remains after the project root.

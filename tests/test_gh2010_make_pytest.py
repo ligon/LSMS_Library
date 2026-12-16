@@ -16,6 +16,7 @@ ARGS = "-n 2 --dist=loadfile"
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="requires GNU Make")
 
 
+@pytest.mark.parametrize("preinclude", [False, True])
 @pytest.mark.parametrize("target, expected", [
     ("test", f"run pytest {ARGS}"),
     ("test-full", f"run pytest {ARGS} --rebuild-caches"),
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="requires G
     ("docs-check", "run python -m pytest -q tests/test_api_discoverability.py "
                    "tests/test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads"),
 ])
-def test_pytest_starts_outside_make(tmp_path, target, expected):
+def test_pytest_starts_outside_make(tmp_path, target, expected, preinclude):
     # Share the production variable definitions but execute ONLY the pytest
     # recipe in a dummy target. Poetry records its arguments instead of running.
     source = MAKEFILE.read_text().replace("\\\n", " ")
@@ -44,9 +45,13 @@ def test_pytest_starts_outside_make(tmp_path, target, expected):
     )
     probe.chmod(0o700)
     (tmp_path / "child.mk").write_text("v := child\ncheck:\n\t@echo $(v)\n")
+    # An inherited, readable MAKEFILES entry comes before this checkout's
+    # Makefile in MAKEFILE_LIST. It must not supply the import root.
+    if preinclude:
+        (tmp_path / "local.mk").write_text("# site settings\n")
     env = {key: value for key, value in os.environ.items() if key not in CONTROL}
     env.update(PYTHONPATH="extra", LSMS_BUILD_WORKERS="1", LSMS_DATA_DIR="somewhere",
-               LSMS_NO_CACHE="1", MAKEFILES="absent.mk", GNUMAKEFLAGS="-r",
+               LSMS_NO_CACHE="1", MAKEFILES="local.mk", GNUMAKEFLAGS="-r",
                MAKE_TERMOUT="tty", MAKE_TERMERR="tty")
     run = subprocess.run(
         ["make", "-f", str(MAKEFILE), "-f", "-", "probe", "v=parent",

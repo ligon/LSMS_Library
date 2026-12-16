@@ -19,8 +19,9 @@ POETRY = poetry
 # $(CURDIR) is the WORKING directory, not this file's directory, so
 # `make -f <repo>/Makefile` from elsewhere would export a PYTHONPATH
 # naming a tree with no lsms_library in it -- or a different checkout
-# that has one.  Derive it from MAKEFILE_LIST instead.
-REPO_ROOT := $(abspath $(dir $(firstword $(MAKEFILE_LIST))))
+# that has one. GNU Make appends this file to MAKEFILE_LIST after
+# any inherited MAKEFILES. Capture it now, before reading other files.
+REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 export PYTHONPATH := $(REPO_ROOT)$(if $(PYTHONPATH),:$(PYTHONPATH),)
 
 # Pytest worker count.
