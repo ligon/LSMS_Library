@@ -7615,3 +7615,20 @@ without a unit or a monetary value. The #828 census above describes the
 earlier served frame. With these answers, 2013–14 serves 14,187 produced
 and 8,115 in-kind acquisitions. No physical unit can be inferred from
 the mere fact that an amount was reported.
+
+* 2026-12-16 -- Asset amounts and age in Module L and its predecessor (GH #1983)
+
+The 2004-05 =m05a= and 2010-11 =hh_l05= questions ask resale for
+one item. The maximum 999,999 occurs six and 34 times respectively.
+In 2010-11, 31 of those 34 entries are in motor-vehicle categories.
+=hh_l07= asks total spending in the last 12 months. Both of its 999,999
+entries coincide with that resale maximum. Its own maximum of 9,999,999
+occurs three times. No code label establishes nonresponse.
+Upper censoring is a possibility for valuable items.
+
+The age question =hh_l04= contains very large entries unrelated to
+the price pattern. One 2019-20 age exceeds 2024. In 2024-25, 18
+cross-section and six panel ages are at least 1900. Four of the panel
+entries are refresh copies, leaving 20 served under the #1275 ownership
+rule. Only two of the 20 are in the range 1900 through 2024. Treating
+the whole pattern as year of acquisition would be unjustified.
