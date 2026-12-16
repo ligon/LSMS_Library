@@ -1797,6 +1797,15 @@ sums, one of which contains a bare 24-hours-a-day over-report.  A
 plausibility screen on reported schedules is a separate decision from
 honouring the survey's own missing codes, and is not taken here.
 
+** 2014-15 working age and the ECVMA2 construction code (GH #2076, 2026-12-16)
+
+World Bank v2 =NER_ECVMA2.do= clears 98 and 99 for individual age
+(line 1362), then tests the original codes against six for labor
+(line 1404). Our =working_age= uses the cleaned =MS01Q06A= with the
+same threshold. Empty roster slots retain their previous False flag.
+Only a known age below six zeros the hours on age grounds. Activity
+answers do not establish age (see GH #1927).
+
 ** 2011-12 asks no 7-day participation question at all (wage_work RESOLVED by GH #882, 2026-11-03)
 
 The script docstring called =ms04q03= / =ms04q05= / =ms04q02= "last 7 days"

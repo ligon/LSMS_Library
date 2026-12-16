@@ -2423,6 +2423,14 @@ closure. Prior held packages remained unexecuted. Root accepted the qualified re
 public integration and inventory reconciliation remain pending. Exact scope and references:
 =slurm_logs/isa_recovery_2026-10-29/Mali/1287-people-runtime-receipt-v1/REPORT.md=.
 
+** 2014-15 working age and the EAC-I construction code (GH #2076, 2026-12-16)
+
+World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
+(lines 1401–1402), then tests the original codes against six for labor
+(line 1446). Our =working_age= uses the cleaned =s01q04a= with the same
+threshold. A birth year or activity answer does not fill a missing age.
+Reported activities, industry and hours remain independent of this flag.
+
 * 2026-11-03 -- EAC-I community prices: the 129 unresolved unit codes, re-measured (GH #1179)
 
 Re-measured at development =3a33f2869= by rebuilding the 2014-15 wave script's
