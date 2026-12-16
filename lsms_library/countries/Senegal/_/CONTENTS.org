@@ -693,10 +693,11 @@ whose =s01q02= is null in =s01_me_sen2021.dta= / =s01_me_sen2018.dta=.
 
 *What the 15,201 are, and why it matters.*  2021-22 is a panel wave, and Survey
 Solutions pre-populates the Section-1 roster grid from the 2018-19 enumeration.
-On all 15,201 rows =s01qpreload_relation= is populated (15,200 of 15,201) while
-every LIVE Section-1 column is null: =s01q01= (sex), =s01q03a= (DOB year),
-=s01q04a= (age), =s01q00=, =s01q12=.  They are CAPI ghost rows -- people the
-preload offered and the interviewer did not enrol.  The wave's own
+On 15,200 of these 15,201 rows =s01qpreload_relation= is populated.
+All 15,201 lack =s01q01= (sex), =s01q03a= (birth day), =s01q03b= (birth month),
+=s01q03c= (birth year), =s01q04a= (age), =s01q00= and =s01q12=.
+These are CAPI ghost rows. The preload offered people whom the
+interviewer did not enrol. The wave's own
 =household_roster= hook already says so and already drops them:
 
 : # Drop CAPI preload ghost rows: Survey Solutions pre-populates a fixed
@@ -724,6 +725,14 @@ warned about above.
 *Latent elsewhere*: =Niger/2018-19/_/mapping.py= carries the identical
 =if value:= formatter.  Niger's =s01q02= has no nulls, so it emits no ='Nan'=
 today; left alone deliberately, so the GH #813 fix stays provably targeted.
+
+* Birth dates in the 2018-19 EHCVM roster (GH #1983, 2026-12-16)
+
+Birth day, month and year (=s01q03a/b/c=) contain 27,769, 26,441
+and 7,284 answers coded 9999. These overlap on 27,905 people. Of
+the 7,284 unknown years, 7,283 have a reported age (=s01q04a=) and
+one leaves =Age= missing. A month is recorded for 1,404 unknown days.
+Blanking just the 9999 birth components changes no Wave age.
 
 * 2026-10-17 -- =food_expenditures= / =food_prices= / =food_quantities= are derived (GH #218)
 
