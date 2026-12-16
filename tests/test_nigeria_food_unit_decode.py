@@ -194,9 +194,28 @@ def test_no_round_serves_another_waves_unit(food_acquired, t):
     assert not bad, f'{t} serves other-wave unit labels: {bad}'
 
 
+def _w1_millilitre_counts(food_acquired):
+    # A comparison on a nullable Arrow string index can produce a boolean
+    # ArrowExtensionArray without .sum(). Count labels in each visit instead.
+    counts = {}
+    for t in ('2010Q3', '2011Q1'):
+        units = food_acquired.xs(t, level='t').index.get_level_values('u')
+        counts[t] = units.value_counts().get('ml', 0)
+    return counts
+
+
+@pytest.mark.parametrize('dtype', ['string[pyarrow]', 'string[python]'])
+def test_w1_millilitre_counts_by_visit(dtype):
+    units = pd.array(['ml', None, 'ml', 'g', 'ml', 'ml', 'cl'], dtype=dtype)
+    visits = ['2010Q3'] * 3 + ['2011Q1'] * 2 + ['2012Q3'] * 2
+    frame = pd.DataFrame(index=pd.MultiIndex.from_arrays(
+        [visits, units], names=['t', 'u']))
+    assert _w1_millilitre_counts(frame) == {'2010Q3': 2, '2011Q1': 1}
+
+
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings('ignore::UserWarning')
 def test_w1_millilitre_is_served_as_ml(food_acquired):
-    u = food_acquired.index.get_level_values('u')
-    t = food_acquired.index.get_level_values('t')
-    assert ((u == 'ml') & t.isin(['2010Q3', '2011Q1'])).sum() > 0
+    # GH #607 in Nigeria/_/CONTENTS.org records both W1 counts. A later
+    # round or a gain in one visit cannot make up for a loss in the other.
+    assert _w1_millilitre_counts(food_acquired) == {'2010Q3': 608, '2011Q1': 664}
