@@ -4349,17 +4349,16 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     the docstring before substituting one for "unit value" in literature
     review or reproduction work.
 
-    No silent fallback between modes.  ``'unitprice'`` returns NaN where
-    Price is missing rather than falling back to ``'unitvalue'``; a
-    caller wanting "best available" combines results explicitly with
-    their own provenance tracking.
-
     On inputs with a source level ``s``, the value modes can include own
     production and gifts when the survey records a value in
     ``Expenditure`` and a usable quantity. These values represent the
     survey's valuation of the food. They do not imply a cash payment.
-    The price modes require a quote in ``Price``. They never substitute
-    the ratio of value to quantity for a missing quote.
+
+    Both ``'unitprice'`` and ``'kgprice'`` omit rows with a missing
+    quote. If the entire ``Price`` column is absent, both raise
+    ``UnitsUnavailableError``. Neither substitutes a unit value.
+    Callers combining quotes with unit values should track the source
+    of each price.
     """
     _check_derived_food_units('food_prices', units)
 

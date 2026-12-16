@@ -53,15 +53,13 @@ Some goods have no natural physical unit — the survey records only expenditure
 These rows flow correctly through:
 
 - `food_expenditures` (sum across `u`, irrespective of physical-unit conversion).
-- `food_prices(units='unitvalue')` — gives 1 (Kwacha per Kwacha; mathematically tautological, sentinel-clear).
 - `food_quantities(units='kgs')` — carried through with `u='Value'` and the LCU quantity preserved (per the carry rule); consumers wanting purely-kg do `df.xs('kg', level='u')`.
 
-They naturally drop out of:
-
-- `food_prices(units='kgvalue' | 'kgprice')` — no kg factor for `u='Value'`, so NaN.
-- `food_prices(units='unitprice')` — no reported `Price` column for value-only goods.
-
-No special-casing required; the canonical schema accommodates `u='Value'` directly.
+For `u='Value'`, `unitvalue` drops the row. Dividing a positive amount by
+itself would always give 1. See `attrs['price_rows_dropped']['currency']`
+for the count of such inputs with positive expenditure (GH #1129).
+These rows have no kg factor for `kgvalue` or `kgprice`. The `unitprice`
+mode keeps a usable quote even on a `Value` row.
 
 ### Visit / round handling
 
@@ -376,7 +374,11 @@ Phase 4 (PR #224) added a `units=` kwarg to the derived food tables.  When imple
 | `'kgs'` *(default)* | kg where convertible; native `Quantity` carried with native `u` tag where it isn't | mixed-physical-unit; `u` tag distinguishes |
 | `'units'` | sum of native `Quantity` per `(t, v, i, j, u, s)` | preserves native units |
 
-The default for both is the pre-Phase-4 behavior (kg-denominated).  No silent fallback between modes — `unitprice` returns NaN where `Price` is missing, doesn't fall back to `unitvalue`.
+Both `unitprice` and `kgprice` omit rows with a missing quote and never
+substitute a unit value. If the entire `Price` column is absent, the
+transformation raises `UnitsUnavailableError` (GH #828). A reported
+value for a gift can support `unitvalue` or `kgvalue` when the relevant
+quantity is available, even if the survey supplies no quote.
 
 Full design rationale: `slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org`.
 
