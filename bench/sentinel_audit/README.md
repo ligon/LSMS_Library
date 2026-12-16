@@ -50,7 +50,8 @@ input under `TMPDIR` and memory for its decoded fields.
 - `files.jsonl` records file paths, rounds, status and, for tabular
   sources, the pinned checksum when available. A dictionary is a companion.
   Formats outside the library's tabular readers, such as PDFs, archives and
-  legacy companion files, remain listed. The scan does not unpack archives.
+  legacy companion files, remain listed. To examine archive members
+  use the container option below.
   Missing blobs, unsupported layouts, failed checksums and decoder errors
   do not count as examined. An unread file's field count is unknown.
   A folder with only `metadata_only`, `documentation`, `uncached_formulas`
@@ -105,6 +106,37 @@ Stata releases 104, 105 and 108 use the older-format parser in pandas.
 Some ReadStat versions lose every value-label association in readable
 release 108 files. The pandas path checks row counts and the byte layout
 and looks for the exact legacy missing double in releases 104 and 105.
+An unresolved Stata value-label reference adds `label_set_unavailable`
+on the field. Numeric signals are still counted but the label evidence
+is incomplete. Old Lotus WK1 books are limited to checked text-only
+sheets. Other record types and uncertain layouts remain coverage gaps.
+
+## Additional inputs in ZIPs and DVC directories
+
+```sh
+make sentinel-audit SENTINEL_OUT="$PRIVATE/native-and-bundled" SENTINEL_ARGS=--containers
+```
+
+This option requires the pinned local archive, or a pinned local DVC
+directory manifest plus its member blobs. The present directory sidecar
+has no extension. The option checks extensionless sidecars as directories.
+It does not guess a logical survey wave from a member name.
+
+- `members.jsonl` lists the parent and member statuses. A suffix such as
+  `!3!2` means entry 2 inside entry 3 of the original source. Positions
+  count from 1 and include folder entries. Member names are never used as
+  output paths. Follow `duplicate_of` to a prior payload or container.
+- `member_fields.jsonl` holds additional fields. The `containers` summary
+  counts them separately. A payload already examined as an ordinary
+  source contributes no extra fields. DAT files are kept separate because
+  different dictionaries can change the interpretation of identical bytes.
+  The coverage table continues to measure ordinary wave files only.
+- The scan never executes member scripts. ZIP support covers stored and
+  deflated entries, up to four layers, 5,000 entries, 256 MiB per entry
+  and 2 GiB including nested contents per outer ZIP. Unsupported, encrypted
+  or exceptional members are listed as gaps. An unreadable container has
+  an unknown number of fields. Check `error`, `unsupported_format` and
+  layout gaps before inferring that a survey is covered.
 
 ## Review before treatment
 

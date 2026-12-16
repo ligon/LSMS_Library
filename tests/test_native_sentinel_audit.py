@@ -365,3 +365,133 @@ def test_old_stata_fallback_preserves_label_evidence_and_storage(tmp_path, monke
     path.write_bytes(path.read_bytes()[:100])
     with pytest.raises(scan.Unsupported, match='truncated_legacy_stata'):
         examine(path, '.dta')
+
+
+def _zip(files):
+    import io
+    import zipfile
+
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, 'w') as book:
+        for name, data in files:
+            book.writestr(name, data)
+    return raw.getvalue()
+
+
+def _audit_containers(monkeypatch, root, cache, dest, manifest):
+    monkeypatch.setattr(scan, '_git_manifest', lambda root: manifest)
+    wave = SimpleNamespace(waves=['old', 'other'], wave_folder_map={})
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: ['A'],
+                                                   Country=lambda name: wave))
+    return scan.scan(root, cache, dest, containers=True)['containers']
+
+
+def test_zips_retain_ordinal_and_companion_without_extracting_by_name(tmp_path, monkeypatch):
+    import zipfile
+    import stat
+
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    nested = _zip([('q.DAT', b'0001 9999\n0002    .\n'),
+                   ('q.dct', b'variables\n1 4 n V1\n6 4 n V2\nendvars\n')])
+    link = zipfile.ZipInfo('link.csv')
+    link.external_attr = stat.S_IFLNK << 16
+    archive = _zip([('folder/', b''), ('../response.csv', b'q,x\n99999,2\n'),
+                    ('nested.zip', nested), ('other.csv', b'q,x\n99999,2\n'),
+                    ('matching.csv', b'a,b\n0,0\n'), (link, b'private'),
+                    ('code.sas', b'private'), ('bad.zip', b'private')])
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/first.csv', b'a,b\n0,0\n'),
+        _tracked(root, cache, 'A/old/Data/all.zip', archive),
+        _tracked(root, cache, 'A/other/Data/repeated.zip', archive),
+        _tracked(root, cache, 'A/old/Data/bad.zip', archive + b'bad', 'corrupt'),
+    ])
+    result = _audit_containers(monkeypatch, root, cache, dest, manifest)
+    counts = result['counts']
+    assert counts['container'] == counts['examined'] == 2
+    assert counts['duplicate_container'] == 1
+    assert counts['duplicate_payload'] == 2
+    assert counts['unsupported_member'] == counts['error'] == counts['checksum_mismatch'] == 1
+    assert counts['fields'] == 4 and counts['signals'] == 2
+    members = _load(dest / 'members.jsonl')
+    assert any(x['file'].endswith('all.zip!3!1') and x['status'] == 'examined' for x in members)
+    assert 'response.csv' not in json.dumps(members)
+    assert 'private' not in json.dumps(members)
+    assert not list(tmp_path.rglob('response.csv'))
+    fields = _load(dest / 'member_fields.jsonl')
+    assert next(f for f in fields if f['variable'] == 'V2')['signals'] == {
+        'code:9999': 1, 'text:placeholder': 1}
+    with pytest.raises(ValueError, match='container'):
+        scan.scan(root, cache, dest, inventory_only=True, containers=True)
+
+
+def _tracked_directory(root, cache, name, items):
+    raw = json.dumps(items).encode()
+    h = hashlib.md5(raw, usedforsecurity=False).hexdigest() + '.dir'
+    path = cache / h[:2] / h[2:]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    sidecar = root / (name + '.dvc')
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    doc = f'outs:\n- md5: {h}\n  hash: md5\n  path: {sidecar.stem}\n'.encode()
+    sidecar.write_bytes(doc)
+    return name + '.dvc', ('git', hashlib.sha1(b'blob %d\0' % len(doc) + doc,
+                                              usedforsecurity=False).hexdigest())
+
+
+def test_directory_manifest_is_verified_and_never_a_wave_file(monkeypatch, tmp_path):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    raw = b'who\tvalue\nA\t99999\n'
+    h = hashlib.md5(raw, usedforsecurity=False).hexdigest()
+    blob = cache / h[:2] / h[2:]
+    blob.parent.mkdir(parents=True)
+    blob.write_bytes(raw)
+    missing = 'f' * 32
+    manifest = dict([
+        _tracked_directory(root, cache, 'A/archive', [
+            {'relpath': 'survey.tab', 'md5': h},
+            {'relpath': 'again.tab', 'md5': h},
+            {'relpath': 'unavailable.tab', 'md5': missing}]),
+        _tracked_directory(root, cache, 'A/invalid', [{'relpath': 'x', 'md5': '../bad'}]),
+    ])
+    with pytest.raises(ValueError, match='Invalid DVC file checksum'):
+        scan.WaveSources._record(root, manifest, 'A/archive.dvc')
+    report = _audit_containers(monkeypatch, root, cache, dest, manifest)
+    counts = report['counts']
+    assert counts['directory'] == counts['invalid_directory'] == 1
+    assert counts['examined'] == counts['duplicate_payload'] == counts['unavailable'] == 1
+    assert counts['fields'] == 2 and counts['signals'] == 1
+    # A filename is not a wave declaration. No arbitrary visit assignment.
+    assert all(not r['rounds'] for r in _load(dest / 'members.jsonl'))
+    assert all(r['no_files_examined'] for r in _load(dest / 'coverage.jsonl'))
+    with pytest.raises(scan.Unsupported, match='invalid_checksum'):
+        with scan._verified(cache, '../invalid', 'md5'):
+            pytest.fail('unsafe digest')
+
+
+def test_lotus_reader_is_limited_to_verified_label_layouts(tmp_path):
+    import struct
+
+    def record(kind, data):
+        return struct.pack('<HH', kind, len(data)) + data
+
+    path = tmp_path / 'sheet.wk1'
+    prefix = record(0, b'\x04\x04') + record(6, struct.pack('<HHHH', 0, 0, 1, 0))
+    body = record(15, struct.pack('<BHHB', 0, 0, 0, 39) + b'Private\0')
+    body += record(15, struct.pack('<BHHB', 0, 1, 0, 39) + b'9999\0')
+    path.write_bytes(prefix + body + record(1, b''))
+    results = examine(path, '.wk1')
+    assert 'Private' not in json.dumps(results)
+    assert results[1]['signals'] == {'code:9999': 1}
+    path.write_bytes(prefix + body + record(16, b'') + record(1, b''))
+    with pytest.raises(scan.Unsupported, match='unsupported_lotus_record'):
+        examine(path, '.wk1')
+
+
+def test_deep_zip_is_reported_as_unexamined(monkeypatch, tmp_path):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    payload = _zip([('never-read.csv', b'v,q\n1,9999\n')])
+    for _ in range(4):
+        payload = _zip([('child.zip', payload)])
+    manifest = dict([_tracked(root, cache, 'A/old/Data/outer.zip', payload)])
+    counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
+    assert counts['nesting_limit'] == 1 and counts['fields'] == 0

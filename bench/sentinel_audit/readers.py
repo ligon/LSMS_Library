@@ -124,7 +124,8 @@ def _legacy_stata(path, release):
         assignments = {name: labels[key] for name, key in zip(names, reader._lbllist, strict=True)
                        if key and key in labels}
         meta = SimpleNamespace(readstat_variable_types=storage, missing_user_values={},
-                               variable_value_labels=assignments)
+                               variable_value_labels=assignments, value_labels=labels,
+                               variable_to_label=dict(zip(names, reader._lbllist, strict=True)))
         raw = None
         if count and release in (104, 105):
             raw = np.memmap(path, mode='r', dtype=dtype, offset=reader._data_location,
@@ -274,6 +275,51 @@ def _dictionary_chunks(path, names, colspecs):
         raise Unsupported('unsupported_layout')
 
 
+def _lotus_labels(path):
+    """The four old WK1 books in this inventory have only LABEL cells.
+
+    Restrict this reader to that record grammar. A numeric cell, a formula,
+    an unfamiliar record or a range mismatch leaves an explicit gap.
+    """
+    if path.stat().st_size > 16 * 1024**2:
+        raise Unsupported('large_lotus')
+    data = path.read_bytes()
+    offset = 0
+    cells = {}
+    bounds = None
+    done = False
+    controls = {2, 3, 4, 5, 7, 8, 11, 26, 36, 37, 38, 39, 40, 41, 45, 47, 48, 49, 100}
+    while offset + 4 <= len(data):
+        kind, size = struct.unpack_from('<HH', data, offset)
+        body = data[offset + 4:offset + 4 + size]
+        if len(body) != size or (offset == 0 and (kind, size) != (0, 2)):
+            raise Unsupported('invalid_lotus')
+        if kind == 0 and offset == 0:
+            pass
+        elif kind == 1 and size == 0:
+            done = True
+            offset += 4
+            break
+        elif kind == 6 and size == 8 and bounds is None:
+            bounds = struct.unpack('<HHHH', body)
+        elif kind == 15 and size >= 7 and body[-1:] == b'\0' and b'\0' not in body[6:-1]:
+            col, row = struct.unpack_from('<HH', body, 1)
+            if col >= 256 or row >= 8192 or (row, col) in cells:
+                raise Unsupported('invalid_lotus_cell')
+            cells[row, col] = body[6:-1].decode('latin-1')
+        elif kind not in controls:
+            raise Unsupported('unsupported_lotus_record')
+        offset += 4 + size
+    if not done or offset != len(data) or not cells:
+        raise Unsupported('incomplete_lotus')
+    rows = max(key[0] for key in cells) + 1
+    cols = max(key[1] for key in cells) + 1
+    if bounds != (0, 0, cols - 1, rows - 1) or rows * cols > 1_000_000:
+        raise Unsupported('invalid_lotus_bounds')
+    return pd.DataFrame([[cells.get((r, c)) for c in range(cols)] for r in range(rows)],
+                        dtype=object)
+
+
 def _workbook(path):
     """Include a physical column even when its only cells are formulas.
 
@@ -323,6 +369,8 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
         yield from _dictionary_chunks(path, *layout)
     elif ext == '.ssp':
         yield 0, lt._read_sas_xport(str(path), path, None), None, None
+    elif ext == '.wk1':
+        yield 0, _lotus_labels(path), None, None
     elif ext == '.xlsx':
         yield from _workbook(path)
     elif ext == '.xls':
@@ -389,6 +437,9 @@ def _inspect_chunks(chunks):
             entry = profile(frame.iloc[:, pos], meta, release=release)
             if release is not None:
                 entry['stata_release'] = release
+                assigned = (getattr(meta, 'variable_to_label', None) or {}).get(name)
+                if assigned and assigned not in (getattr(meta, 'value_labels', None) or {}):
+                    entry['label_set_unavailable'] = True
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
             if frame.attrs.get('formulas', {}).get(pos):

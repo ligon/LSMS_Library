@@ -10,6 +10,7 @@ from contextlib import contextmanager, ExitStack
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -46,6 +47,9 @@ def _declared_rounds(names):
 @contextmanager
 def _verified(blob_root, checksum, convention):
     """Read only the bytes checked against the sidecar, in a private snapshot."""
+    if not re.fullmatch(r'[0-9a-f]{32}(?:\.dir)?', checksum):
+        raise Unsupported('invalid_checksum')
+    expected = checksum.removesuffix('.dir')
     relative = Path(checksum[:2]) / checksum[2:]
     for rel in (relative, Path('files/md5') / relative):
         candidate = blob_root / rel
@@ -65,9 +69,9 @@ def _verified(blob_root, checksum, convention):
         with snapshot.open('rb') as src:
             for part in iter(lambda: src.read(1024**2), b''):
                 digest.update(part)
-            if digest.hexdigest() != checksum:
+            if digest.hexdigest() != expected:
                 src.seek(0)
-                if convention != 'md5-dos2unix' or fobj_md5(src, name=convention) != checksum:
+                if convention != 'md5-dos2unix' or fobj_md5(src, name=convention) != expected:
                     raise Unsupported('checksum_mismatch')
         yield snapshot
 
@@ -98,6 +102,11 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
                 record['dictionary'] = dct[:-4]
                 break
         fields = examine(snapshot, record['format'], dictionary)
+    _field_counts(record, fields)
+    return fields
+
+
+def _field_counts(record, fields):
     rows = max(f['rows'] for f in fields)
     uncached = sum(f.get('uncached_formulas', 0) for f in fields)
     # File counts and survey coverage answer different questions. Preserve
@@ -107,15 +116,18 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
     elif uncached:
         status = 'uncached_formulas'
         record['uncached_formulas'] = uncached
-    elif 'documentation' in (p.casefold() for p in Path(record['file']).parts):
+    elif record.get('documentation') or 'documentation' in (
+            p.casefold() for p in Path(record['file']).parts):
         status = 'documentation'
-    elif rows == 1 and record['format'] in {'.csv', '.txt', '.tab', '.tsv', '.xlsx', '.xls'}:
+    elif rows == 1 and record['reader_format'] in {'.csv', '.txt', '.tab', '.tsv', '.xlsx', '.xls'}:
         status = 'single_unverified_row'
     else:
         status = 'examined'
+    gaps = sum(bool(f.get('label_set_unavailable')) for f in fields)
+    if gaps:
+        record['label_sets_unavailable'] = gaps
     record.update(status=status, fields=len(fields),
                   signals=sum(bool(f['signals']) for f in fields))
-    return fields
 
 
 def _evidence(field):
@@ -148,12 +160,14 @@ def _index(manifest, selected):
                          format=p.suffix.lower(), fields=0, signals=0)
 
 
-def scan(root, cache, out_dir, *, countries=(), inventory_only=False):
+def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers=False):
     """Write an inventory for every selected Git sidecar and declared wave.
 
     The field file is joined to files by file path. The coverage file counts
     potential inputs by physical source folder, not households per visit.
     """
+    if inventory_only and containers:
+        raise ValueError('A container listing requires reading the container bytes')
     manifest = _git_manifest(root)
     if not manifest:
         raise ValueError('Run in a Git checkout containing tracked survey sidecars')
@@ -171,7 +185,7 @@ def scan(root, cache, out_dir, *, countries=(), inventory_only=False):
             key = record['country'], record['folder']
             record['rounds'] = rounds.get(key, [])
             ext = record['format']
-            if ext not in _TABULAR_SUFFIXES:
+            if ext not in _TABULAR_SUFFIXES and ext != '.wk1':
                 record['status'] = 'dictionary' if ext == '.dct' else 'outside_reader_formats'
             else:
                 try:
@@ -206,6 +220,9 @@ def scan(root, cache, out_dir, *, countries=(), inventory_only=False):
     missing = sum(not counts['examined'] for k, counts in coverage.items() if k in rounds)
     summary = dict(counts=dict(total), evidence=dict(evidence), registered_folders=len(rounds),
                    registered_folders_unexamined=missing, inventory_only=inventory_only)
+    if containers:
+        from .containers import scan_members
+        summary['containers'] = scan_members(root, cache, out_dir, manifest)
     with (out_dir / 'summary.json').open('x') as stream:
         _line(stream, summary)
     return summary
@@ -215,14 +232,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', required=True, type=Path, help='New private directory')
     parser.add_argument('--countries', nargs='+', default=(), help='Default is the whole checkout')
-    parser.add_argument('--inventory-only', action='store_true', help='Never open data blobs')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--inventory-only', action='store_true', help='Never open data blobs')
+    mode.add_argument('--containers', action='store_true',
+                      help='Also inspect ZIPs and the contents of DVC directories')
     args = parser.parse_args()
     os.umask(0o077)
     with warnings.catch_warnings():
         # An unattended reader can warn with the literal contents of a cell.
         warnings.simplefilter('ignore')
         result = scan(countries_root(), data_root() / 'dvc-cache', args.out_dir,
-                      countries=args.countries, inventory_only=args.inventory_only)
+                      countries=args.countries, inventory_only=args.inventory_only,
+                      containers=args.containers)
     print(json.dumps(result, sort_keys=True))
 
 
