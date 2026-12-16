@@ -24,6 +24,8 @@ consumption sources. Keep food prepared outside the household separate.
 | recall generation | scripts/promote_recall_records.py:72–83,179–238 | varying by-s records omit a single duration, corpus evidence count in comments | existing recall tests | add two rows, regenerate |
 | _NIGERIA_ROUNDS | lsms_library/_food_expenditure_coverage.py:179–207 | #828 provenance for nonpurchase roles | test_food_expenditure_coverage.py | add visits |
 | Assembly | Nigeria/_/Makefile:34–52, Nigeria/_/food_acquired.py:6, data_scheme.yml:161 | physical recipes, concatenation and script-path declaration | existing checks | extend |
+| Metric guard (#2019) | transformations.py:1621,3121,4146,4807, _food_iu.py:104 | known metric scales, unknown-unit refusal for price and conversion | #1041, #1068 tests | reuse explicit scales and the existing sentinel |
+| Compound tags | derivations.py:188, Nigeria/_/nigeria.py:4716 | union_keys preserves both event and withheld-conversion evidence | #871, #1502 | reuse |
 
 ## §3 Definitions & conventions in force
 
@@ -62,6 +64,13 @@ control with absent columns while testing the newly available quarters.
 
 None for reported purchase timing. Record any unresolved dictionary or
 size meanings as such, without guessing.
+
+2026-12-16 addendum, GH #2019. A separate source review found five
+explicit metric responses with the wrong scale. Check both blocks even
+when Q2 never becomes a food acquisition. Preserve operands and use
+the existing no-unit policy for affected acquisitions until the effective
+unit is resolved. Distinguish this from package sizes (#2021) whose
+conversion factors are retained.
 
 ---
 ### Phase 3 — verification
