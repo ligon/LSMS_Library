@@ -425,6 +425,28 @@ fix should map the numeric codes to canonical labels via Mali's
 in each wave's =data_info.yml=); pending that, downstream
 consumers should treat Mali separately.
 
+*2014-15 update (GH #1983, 2026-12-16).* The grade-code caveat above
+predates the #171 correction. In this wave =s02q23= supplies attainment.
+All 4,097 nonempty responses now reach Country and Feature as canonical
+labels. Code 99 (=Manquant=) gives 212 =Unknown= entries. Code 16
+(=3eme année supérieur ou plus=) gives 213 =Bachelor= entries. The 33,078
+blank attainment rows in the Wave drop at finalization.
+
+** EACI 2014-15 missing ages and the six-year flag (GH #1983, #2076)
+
+=s01q04a= has seven =NSP= (98), 66 =Manquant= (99) and ten =95 ans & plus=
+(95). The roster maps 98 and 99 to missing and retains 95 as a lower
+bound. The separate months-of-presence field =s01q11= has 350 =Manquant=
+responses withheld. Its 33,879 responses coded 36 (=36 mois et plus=)
+map to 12 under #502.
+
+The numeric =people_last7days= read still counts all 73 unknown ages
+as =working_age= on the 2026-12-16 check. Nine have a birth year
+between 1900 and 2007. The other 64 have a year coded 9998 (=NSP=, 61) or
+9999 (=Manquant=, three). Among these 64, 44 report an activity and
+34 have positive hours. Preserve that evidence separately from the age
+flag. The hours are annual-average weekly hours (GH #1287).
+
 ** household_roster 2018-19: Relationship labels truncated IN THE FILE (GH #801)
 
 =s01_me_mli2018.dta= (Stata format 115) stores four of the ten =s01q02=
