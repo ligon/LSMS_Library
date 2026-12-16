@@ -649,6 +649,26 @@ ships the raw French =Urbain= while =sample.Rural= maps it to =Urban=.
 Pre-existing and visible in 2014-15 too; fixing it would change returned
 values, which this PR deliberately does not do.  Adjacent to GH #602.
 
+** Where the EHCVM cluster coordinates are missing (GH #1983, 2026-12-16)
+
+In both releases the Stata label marks =-999999999= as missing on
+both axes. Latitude and longitude are missing together in every case.
+
+- In 2018-19, =grappe_gps_mli2018.dta= has 549 clusters. Three have
+  this code on both axes and two have the Stata missing tag =.a= on
+  both. The consumption file has two additional clusters with no GPS
+  row. Those three causes account for 7 of the 551 cluster pairs.
+- In 2021-22, =s00_me_mli2021.dta= repeats the code on 24 household
+  records, 12 in each of two clusters. The other 511 clusters have
+  complete pairs. The cover repeats one pair within each cluster.
+
+=Wave.sources.read= preserves the numeric code. =Wave.cluster_features=
+carries the decoded label on 1,365 consumption rows in 2018-19 and 24
+household rows in 2021-22. Both =Country= and =Feature= serve nullable
+floats, leaving these pairs missing and retaining all 544 complete pairs
+in 2018-19 and all 511 in 2021-22. Neither release has an exact zero
+pair, so the separate #1943 rule accounts for none of these gaps.
+
 * EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
 
 The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
