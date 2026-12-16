@@ -23,6 +23,10 @@ findings and distinguish no overlap from a successful comparison.
 | _grand_totals, phase2_kwargs | scan.py:1567,1702 | one number per column over unrelated rows, with serial and pool dispatch | replace totals with keyed summaries for the label variant only |
 | _feature_scope, _is_complete | scan.py:1934,1958 | skip a matching complete marker | ensure prior diagnostics do not mask the corrected check |
 | Phase 2 tests | tests/test_gh1906_feature_audit_harness.py:792–847, tests/test_feature_audit_participation.py | other options and canonical coverage | retain controls, add offline cases |
+| _label_codes | bench/feature_audit/scan.py:1384 | positional codes for levels and columns, tests/test_gh1906_feature_audit_harness.py | reuse the local helper after checking for duplicate axes |
+| _axis | lsms_library/quantity_audit.py:689 | similar codes and object labels, tests/test_quantity_screen.py | retain the local helper's narrow codes for MultiIndex levels |
+| IU food quantities | lsms_library/metrology/_food.py:96–101 | group index codes before restoring mixed integer IDs, tests/test_metrology_reader.py:265 | reuse the method on all comparison dimensions |
+| _label_groups, _label_comparison | bench/feature_audit/scan.py:1575,1602 at e57cfeff6 | tests/test_gh1986_aggregate_conservation.py | extend to explicit recall and package columns, exact labels and per-key row counts |
 
 ## §3 Definitions
 
@@ -43,6 +47,12 @@ distinct survey windows. Tanzania #114 remains a panel caution. Consulted
 the eight CONTENTS files, open notes and logbooks. Never encode a fixed
 country allowlist. Use the actual Feature results and declaration.
 
+An index and column must not conflict over an axis. Key identity includes
+the low bits of nullable identifiers even when the other frame lacks an
+ID. Keep explicit recall days and package sizes distinct. Preserve all-null
+sums and flag unparseable or nonfinite reported inputs. A changed row
+count on a matching key can be valid consolidation even when costs agree.
+
 ## §5 Reuse
 
 Reuse Finding, the existing ledger drain, the additive registry and
@@ -50,6 +60,12 @@ assembly checks. New comparison logic is needed because the discarded
 keys in _grand_totals cannot be recovered. Preserve raw survey answers,
 production behavior and all non-label checks. Avoid any table rebuild to
 construct the comparison, and do not write household keys to findings.
+Group the existing axis codes, then decode the smaller summary into object
+columns for matching. Direct grouping on levels or resetting an index
+with missing integer IDs can round the keys before matching. Apply the
+existing floating comparison tolerance and avoid integer overflow in sums.
+Report a missing baseline for a valid answer even in standalone Phase 2.
+Replace only one warning with the matching country declaration.
 
 ## §6 Open questions
 
@@ -67,13 +83,29 @@ eligibility. _checks_labels limits resume invalidation to old label sweeps.
 
 OK (anchored on §§3,4). The common grain keeps every non-item axis, and
 the coverage and cardinality checks separate missing scope from monetary
-drift. Fresh eight-country food expenditure scan at 18a217a37 yielded one
+drift. The earlier eight-country expenditure scan at 18a217a37 yielded one
 declared exclusion record for five countries and 1,451,463 baseline rows.
 All 133,417 common keys across 22 retained country-rounds matched. The
 1,659,254 retained rows became 1,608,202 without a monetary flag. No
 change to production data or country mappings.
 
-OK (anchored on §§2–5). 187 focused source-free audit tests and seven
-existing #1537, #1588 and #1710 tests passed. Additional synthetic probes
-covered the real Feature warning path for all six label tables, serialization
-and 120 randomized comparisons. Non-additive prices were never summed.
+OK (anchored on §§2,5). A follow-up search for factorization and index
+codes located the local _label_codes helper. It preserves the narrow codes
+of a MultiIndex. Together with the grouping method in metrology/_food.py,
+this retains nullable integer identifiers without rounding. In 400
+synthetic comparisons across index and column placements, including IDs
+above 2**53 and 2**63, coverage and drift matched the expected counts.
+
+OK (anchored on §§3,4). A differential check against e57cfeff6 gave
+identical findings for 29 ordinary options. Six Aggregate cases with
+no registered measure on either side retained coverage and cardinality
+checks, with one added count for per-key row changes. The standalone
+Phase 2 tests cover missing and failed baselines, successful comparisons,
+resume, and malformed answers that must still fail assembly.
+
+OK (anchored on §§2–5). All 225 focused source-free tests passed. Serial
+and pooled workers agreed for all eight challenge cases. An independent
+list-based calculation matched 100 synthetic comparisons of coverage,
+conservation, cardinality and exclusions. The six label variants also
+passed the Feature declaration and serialization checks with invented
+countries. Non-additive prices were never summed.
