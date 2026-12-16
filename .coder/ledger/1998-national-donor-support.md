@@ -80,6 +80,12 @@ tables. The minimum applies only to the national fallback. Counts are
 acquisition rows at the price selection step, before the expenditure
 table combines any visits.
 
+The additional 1,265 Uganda rows under #1990 all have reported values.
+The 355,571 previously observed acquisition keys retain their amounts,
+valuation sources and prices used for estimation. Uganda still has
+14, 13 and 13 priced rows at the respective minima. The counts for
+all 45 rounds below therefore remain unchanged.
+
 | National minimum | Estimated | Unvalued | Additional unvalued |
 |---:|---:|---:|---:|
 | 1 | 836,056 | 11,736 | 0 |

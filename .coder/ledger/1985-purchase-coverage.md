@@ -81,10 +81,18 @@ that gap and no positive payment. No purchase
 lacked a household identifier. These are counts before survey weights.
 A household contributing in several rounds counts once in each of them.
 
-On the same inputs, the default and explicit purchase calls both
+Before the Uganda unit correction the two purchase calls both
 returned 3,433,519 rows. The reported total returned 3,645,764 and the
 median-price total 4,480,002. The household evidence precedes those
 three different reductions.
+
+Restoring the Uganda records under #1990 adds 681 positive payments.
+All 651 affected household-rounds already have a positive payment.
+Across 45 rounds the inputs now include 3,833,770 positive payments
+on 3,956,151 purchase rows. Neither the household counts nor the
+quantity-gap counts change. The default purchase result contains
+3,434,200 rows, the reported total 3,647,029 and the median-price
+total 4,481,267.
 
 ### What the six EHCVM rounds measure
 

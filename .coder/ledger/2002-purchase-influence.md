@@ -72,20 +72,25 @@ denominator of each share of expenditure.
 
 ### Combined check with four additional rounds
 
-Across 45 rounds with #1997, #2000 and #2054, the screen found 3,833,089
+Across 45 rounds with #1990, #1997, #2000 and #2054, the screen found 3,833,770
 positive acquisition payments. Their sum matched default expenditures
 separately in every round, with no currency pooling. At the default
-minimum of 20 matched pairs, 3,261,469 payments were assessable and
-571,620 lacked sufficient evidence. The screen includes the payment
+minimum of 20 matched pairs, 3,261,985 payments were assessable and
+571,785 lacked sufficient evidence. The screen includes the payment
 itself in the comparison group.
 
 | Minimum pairs | Multiple of median | Assessed | Flagged at least once |
 |---:|---:|---:|---:|
-| 10 | 100 | 3,308,238 | 4,656 |
-| 20 | 10 | 3,261,469 | 41,251 |
-| 20 | 100 | 3,261,469 | 4,467 |
-| 20 | 1,000 | 3,261,469 | 363 |
-| 50 | 100 | 3,138,697 | 4,144 |
+| 10 | 100 | 3,308,797 | 4,656 |
+| 20 | 10 | 3,261,985 | 41,251 |
+| 20 | 100 | 3,261,985 | 4,467 |
+| 20 | 1,000 | 3,261,985 | 363 |
+| 50 | 100 | 3,139,117 | 4,144 |
+
+Of the 681 restored payments under #1990, the default screen assesses
+96 of 190 chicken purchases and 420 of 423 oil purchases. Another 97
+have too few peers and 68 lack a usable unit. This raises the assessed
+count by 516 from 3,261,469. No flag count changes in the five scenarios.
 
 The counts apply to payments before combining repeated purchases.
 The flags measure large amounts, quantities or unit values relative to
