@@ -5414,6 +5414,14 @@ coping write-ins count as follow-ups. Blank text cannot establish
 membership. The 2014-15 code 99 (=Manquant=) counts as a recorded
 answer before #1562 clears the slot.
 
+The 2014-15 wave retains 49, 60 and 68 such answers in the three
+=s11q05= positions (GH #1983). They fall on 71 shocks. Country and
+Feature keep all 71 with =Experienced=True=. Of these, 26 still have
+a coping response, including four with a later answer after a missing
+first position. Those answers stay in their original positions.
+The other 45 have an empty =HowCopedSet=. Three of those now carry
+only =Experienced=.
+
 * 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
 
 Three households in =s07b_me_mli2018.dta= are absent from the 6,602
