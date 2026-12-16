@@ -4061,8 +4061,8 @@ sums purchases only.  The four 2008-15 waves are one released file
 for each of the four =t=.  The counts are of SERVED rows, after the
 =r_hhid= / =UPHI= handling of #114 above.
 
-Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+The following #828 census used a cold =food_acquired= build at =9eccf3c16=.
+It counts positive quantities with no reported =Expenditure=.
 
 | wave    | produced | inkind |
 |---------+----------+--------|
@@ -4072,6 +4072,14 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2014-15 |    8,712 |  3,708 |
 | 2019-20 |    1,969 |  1,385 |
 | 2020-21 |      819 |    384 |
+
+*Unit coverage on v0.20.0 (GH #2018).* After the J1A extension described
+below, 2020-21 has 9,234 own-production and 4,388 in-kind acquisitions.
+Of those 13,622 quantities, 100 have missing, unspecified or money-only
+units. The optional median rule valued 93 of the 100 on that release.
+The same unit screen found none in the other five rounds. The #828
+disclosure counts unreported monetary values. The #1984 rule separately
+requires an identifiable unit to use a median.
 
 *Evidence tier, per role* (the record's =value_question=): own production is
 =not_asked= in every wave, on the C4 review recorded at the top of this file
