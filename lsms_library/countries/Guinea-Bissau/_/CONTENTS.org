@@ -1090,6 +1090,21 @@ it agrees with the canonical entry (both =bool=; the canonical cast runs last), 
 is a whole-country cache event for this country.  No Guinea-Bissau build input changed (0 of
 its hashes moved in the 2,879-hash census); its tables were not rebuilt for this change.
 
+** Two Portuguese labels for an unknown birth month (GH #1983, #2056, 2026-12-16)
+
+The roster field =s01q03b= uses two labels for the same numeric code 9999.
+Each label and the code pick out exactly the same rows within its file.
+
+| EHCVM   | Label      | Unknown months | Roster rows |
+|---------+------------+----------------+-------------|
+| 2018-19 | Não sei    |          9,243 |      42,839 |
+| 2021-22 | Não sabe   |          5,819 |      41,501 |
+
+The month decoders already treat both as unknown. For birth year
+=s01q03c=, all 4,412 answers coded 9999 in 2018-19 and all 1,927 in
+2021-22 have a stated age in =s01q04a=. Blanking only the
+9999 birth components leaves every Wave =Age= unchanged.
+
 ** cluster_features
 
 One file, the cover.  The GPS point =GPS__Latitude_m= / =_Longitude_m= ("Coordonnées GPS du
