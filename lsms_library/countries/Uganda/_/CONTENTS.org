@@ -1301,6 +1301,10 @@ The independent cold comparison in [[file:../../../../slurm_logs/uganda_units_20
 
 ** =food_acquired= DROPS rows whose unit label is off the =u= table
 
+The counts below predate GH #1990.  The filter still guards against unlisted
+codes.  The catalog now covers the seven codes behind the 2018-19 and 2019-20
+losses.  See the following section for the amounts by source.
+
 Recorded 2026-09-18 (GH #832); the behaviour itself is much older and was
 undocumented until now.  After renaming =u= through
 =harmonized_unit_labels()=, =uganda.food_acquired= computes the set of
@@ -1339,6 +1343,34 @@ once-per-location de-duplication suppressed it for a second wave dropping
 a DIFFERENT set.  The warning now names the row count, the frame size and
 every offending label with its own count, and is built per call.  The
 DROP itself is unchanged.
+
+** UNPS whole chickens, oil sachets and unresolved =CEB03C= 999 (GH #1990, 2026-12-16)
+
+In =2018-19/Data/GSEC15B.dta= and =2019-20/Data/HH/gsec15b.dta= a single
+=CEB03C= unit applies to a row's purchases at home and away, own production
+and gifts.  The Stata labels give whole chickens of three sizes (996 big,
+997 medium, 998 small).  Only 2019-20 has 800, 801 and 802, oil sachets of
+25, 50 and 100 ml respectively.  The =u= table records the original spellings.
+Chicken size carries no stated mass.  The sachets use the existing volume
+rule, including its default one kilogram per litre assumption.
+
+Neither file labels 999.  All 33 and 44 occurrences are on item 129
+(Margarine, Butter, etc).  The item alone cannot establish a package size.
+The catalog records 999 as =Unknown= to keep the quantities and values
+while excluding these measurements from kilogram inference and native
+unit values.  A numeric-string residual would enter price-ratio inference.
+This disposition leaves the meaning of the original code open (GH #1983).
+Read =CEB03C= to distinguish it from other unknown units.  Every affected
+amount has a positive quantity.  The per-source =Value= rule is unchanged.
+
+These positive seven-day amounts were excluded on =ade1c0a45=, before the
+catalog change.  Rows count each source separately.  Purchases combine
+=CEB07= and =CEB09=, including UGX 22,000 and 68,000 away from home.
+
+| Wave    | Purchase rows | Purchase UGX | Own rows |   Own UGX | Gift rows | Gift UGX |
+|---------+---------------+--------------+----------+-----------+-----------+----------|
+| 2018-19 |           117 |    1,712,975 |      279 | 4,421,500 |        35 |  584,900 |
+| 2019-20 |           564 |    2,370,325 |      229 | 3,849,250 |        41 |  619,180 |
 
 * =food_acquired.Price= and its relation to UBOS unit values (GH #845, #2014)
 
