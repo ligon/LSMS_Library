@@ -10,11 +10,16 @@ import numpy as np
 import pandas as pd
 
 # Label *hints*. Match whole words, not e.g. "DNA", "economic" or "different".
+# Portuguese EHCVM forms in Guinea-Bissau (#2056). Accept the common
+# precomposed, decomposed and unaccented spellings in both readers.
+_NAO = r"n(?:ã|a\u0303?)o"
 _HINTS = {
-    "refusal": r"refus(?:e[ds]?|al|é|a)?|declined|rechaz[oó]|se neg[oó]",
+    "refusal": r"refus(?:e[ds]?|al|é|a)?|declined|rechaz[oó]|se neg[oó]|recusa",
     "unknown": (r"don['’]?t know|do(?:es)? not know|unknown|dk|"
-                r"ne sait pas|ne sais pas|nsp|no sabe|inconnu[e]?"),
-    "skip": r"not applicable|inapplicable|sans objet|non applicable|no aplica|n/a|skip(?:ped)?",
+                r"ne sait pas|ne sais pas|nsp|no sabe|inconnu[e]?|"
+                rf"{_NAO} (?:sei|sabe)"),
+    "skip": (r"not applicable|inapplicable|sans objet|non applicable|no aplica|n/a|skip(?:ped)?|"
+             rf"{_NAO} aplic(?:á|a\u0301?)vel"),
     "missing": (r"missing|not stated|not reported|not specified|no answer|no response|"
                 r"manquant[e]?|non r[eé]ponse|non renseign[eé]e?|non d[eé]clar[eé]e?|sin respuesta|no responde"),
 }

@@ -67,6 +67,42 @@ def test_no_blanket_decision_from_a_label_or_repeated_digits():
     assert field.tolist() == [99999., 999995., 1000000., 0.]
 
 
+@pytest.mark.parametrize("label", ["Não sei", "Não sabe", "NÃO SEI", "Nao sabe",
+                                   "Na\u0303o sabe"])
+def test_portuguese_unknown_birth_month(label):
+    # Guinea-Bissau EHCVM uses the same number with different labels by wave.
+    q = pd.Series([9999, 5, 9999], name="month")
+    meta = SimpleNamespace(variable_value_labels={
+        "month": {5: "maio", 9999: "99. " + label}})
+    rec = profile(q, meta)
+    assert rec["signals"] == {"code:9999": 2, "label:unknown": 2}
+    assert rec["labelled_codes"] == {"9999": "unknown"}
+    assert scan._evidence(rec) == "label"
+    assert q.tolist() == [9999, 5, 9999]
+    assert label not in json.dumps(rec, ensure_ascii=False)
+
+
+def test_portuguese_text_requires_the_full_answer():
+    field = pd.Series(["Não sei", " não sabe ", "Não sabemos", "Não sei nadar",
+                       "Não se alterou", "Não abrangido", "xNão sabe"], name="q")
+    assert profile(field)["signals"] == {"text:unknown": 2}
+    meta = SimpleNamespace(variable_value_labels={
+        "q": {1: "não sabemos", 2: "xNão sabe", 3: "Não se alterou"}})
+    assert profile(pd.Series([1, 2, 3], name="q"), meta)["label_hints"] == {}
+
+
+@pytest.mark.parametrize("answer,kind", [
+    ("Recusa", "refusal"), ("Não aplicável", "skip"), ("NAO APLICAVEL", "skip"),
+    ("Na\u0303o aplica\u0301vel", "skip"),
+])
+def test_portuguese_refusal_and_inapplicable_are_distinct(answer, kind):
+    meta = SimpleNamespace(variable_value_labels={
+        "q": {1: answer, 2: "Recusado", 3: "Aplicável"}})
+    rec = profile(pd.Series([1, 2, 3], name="q"), meta)
+    assert rec["signals"] == {"label:" + kind: 1}
+    assert profile(pd.Series([answer], name="q"))["signals"] == {"text:" + kind: 1}
+
+
 def test_text_codes_and_negative_controls(tmp_path):
     path = tmp_path / 'table'
     path.write_text('q,v\nNA,Alice\n-99,not a missing answer\n--,123\n'

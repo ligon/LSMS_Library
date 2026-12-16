@@ -107,8 +107,14 @@ respondent text, row identifiers and off-list values are unnecessary
 for that link.
 
 The screen includes repeated 7, 8 and 9 patterns with signs and decimal
-forms, common small negative codes, selected English, French and Spanish
-hints, Stata extended missings and SPSS user-missing ranges. The numeric
+forms, common small negative codes, selected English, French, Spanish and
+Portuguese hints, Stata extended missings and SPSS user-missing ranges.
+For example, Guinea-Bissau uses `Não sei` and `Não sabe` for code 9999
+on birth month in successive rounds. `Recusa` (refusal) and `Não aplicável`
+(inapplicable) have their own categories. A longer value label may contain
+one of these phrases. A free-text answer must match in full.
+
+The numeric
 screen compares exact representations. `code:float32:9999.9` labels a
 single-precision value promoted to double precision. It doesn't capture
 adjacent doubles by a tolerance. Numeric text is parsed as a double.
