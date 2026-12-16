@@ -1181,6 +1181,16 @@ reported purchase price and no own-consumption valuation, even though
 18,177 =s='produced'= rows exist across the two EHCVM waves.  Do not
 read the empty return as a bug.
 
+[2026-12-16, GH #828 and #1997. No wave supplies a household =Price=
+column. The current Country API raises =UnitsUnavailableError= for
+=food_prices(units='unitprice')= and =units='kgprice'=. ECVMA
+2011-12 and 2014-15 now supply reported consumption values for
+purchases (03c), own production (04c) and gifts or other receipts
+(05c). A noncash valuation is distinct from a reported unit price.
+=food_prices(units='unitvalue')= calculates values per native unit
+from paired =Expenditure= and =Quantity= on the same source and visit.
+EHCVM own-production and gift values remain missing.]
+
 ** The market-price and consumption sources NEVER share a wave
 
 | wave    | food_acquired | community_prices | crop_production |
@@ -1200,6 +1210,11 @@ from the EHCVM s05 module (84,444 rows, 504 grappes; see "2018-19 community
 prices are wired (GH #823)"), so 2018-19 is now the one wave where a
 household unit value and a surveyed community price coexist.  The table
 above is the pre-#823 measurement and stands as such.]
+
+[2026-12-16, GH #1997. Household unit values and community price
+observations now coexist in 2011-12 and 2014-15 (CS07) as well as
+2018-19 (s05). Check the product, variety, unit, size and fieldwork
+period before comparing. A shared wave alone cannot establish a match.]
 
 ** =crop_production.u= is the HARVEST unit; the SOLD unit is =Unit_sold= (GH #824, 2026-09-24)
 
@@ -5151,6 +5166,10 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
   For separate passages, keep =visit= on =Country.food_acquired=.
   =Feature('food_acquired')= warns, drops =visit= and adds the
   measurements at its common grain.
+  For a standalone =ll.Metrology.capeau_dercon= fit use
+  =ll.Country("Niger").food_acquired()=, which retains =visit=.
+  Summing first can pair one passage's bill with another's quantity
+  when either report is incomplete (GH #2032).
 - All 125 product codes agree across the four releases up to letter
   case. Decode 01 with the full value labels, not the often truncated
   01l. Keep the distinction between generic rice and named varieties,
@@ -5238,7 +5257,7 @@ The ordinary metric conversion adds 191,800 kg, including 88,000 kg
 of sugar, if one takes every nominal capacity literally. These are
 not measured weights of food consumed. Review the lines separately
 before pooling kilograms. Use =food_quantities(units='units')= for
-native counts and =food_prices(units='unitvalue')= for native prices.
+native counts and =food_prices(units='unitvalue')= for values per native unit.
 
 #+begin_src python
 import lsms_library as ll
@@ -5260,24 +5279,36 @@ to 0.50 kg per unit and one 2021-22 =Unité= of =Fruit de Kapokier=
 from 0.057297 to 0.06. The latter changes one derived price per kg.
 No EHCVM survey weight or metric conversion changes.
 
-** Cube maggi (735) by the unit has no established weight (GH #2029)
+** Cube maggi (735) by the unit or sachet (GH #2029 and #2033)
 
-In both 2011 passages the median unit value is 25 XOF per =Unité=.
+In both 2011 passages the median purchase unit value is 25 XOF per =Unité=.
 The median for =Gramme= is 3.125 XOF/g in each passage (485 and 810
 purchases). The 12 and 5 purchases labelled =Kg= have medians of
 34.17 and 25 XOF/kg. These disagree by two orders of magnitude. The
-gram prices suggest about 8 g per cube, but are no direct weighing.
+gram reports suggest about 8 g per cube. Neither the cube weight nor
+the contents of a sachet are established.
 
-The item/unit inference would assign 0.909 kg per cube. That adds
-68,319 kg on 5,275 reports in 2011-12 and 74,915 kg on 5,898 reports
-in 2014-15. Neither EHCVM wave has this item/unit pair. The narrow
-=no_kg_factor.yml= entry (#1042) withholds this inference only.
-=food_quantities(units='kgs')= carries these quantities in =Unité=.
-=food_prices(units='unitvalue')= keeps prices per cube. No price per
-kg is available from these counts. Direct weights, sacks, sachets,
-native quantities and the money reported in each source are unchanged.
-Review the 531 =Sachet= reports separately. Their inferred 9.09 kg
-per sachet also lacks a direct weighing.
+Across the two 2011 passages, 17 purchases in =Kg= imply a median
+27.5 XOF/kg. The 1,295 in =Gramme= imply 3,125 XOF/kg. A gram converts
+directly to 0.001 kg, but the price-ratio estimator omits the spelling
+=Gramme= from its reference units (#2033). It divides 25 XOF per cube
+and 250 XOF per sachet (248 purchases) by 27.5. The resulting 0.909
+and 9.09 kg estimates would also apply in 2014-15, which has no
+positive purchase unit values for this product in kilograms or grams.
+
+| Wave    | Unit   | Reports | Native count | Implied kg withheld |
+|---------+--------+---------+--------------+---------------------|
+| 2011-12 | Unité  |   5,275 |       75,151 |              68,319 |
+| 2014-15 | Unité  |   5,898 |       82,407 |              74,915 |
+| 2011-12 | Sachet |     253 |        1,391 |              12,645 |
+| 2014-15 | Sachet |     278 |        1,301 |              11,827 |
+
+Neither EHCVM wave has these item/unit pairs. The =no_kg_factor.yml=
+entry (#1042) withholds only inferred weights for these two units.
+=food_quantities(units='kgs')= carries the original counts in =Unité=
+and =Sachet=. =food_prices(units='unitvalue')= retains calculated values
+per cube and per sachet. These counts alone supply no value per kg.
+Reported amounts, direct weights and metric units are unchanged.
 
 ** Large quantities and optional valuations (GH #2028)
 

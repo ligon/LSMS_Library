@@ -1,9 +1,9 @@
-# GH #1997. ECVMA household consumption. See CONTENTS.org for the
-# contradictory reported Gramme and Kg prices and the sensitivity check.
+# GH #1997, #2029, #2033. See CONTENTS.org for the conflicting unit values.
 no_kg_factor:
   - item: Cube maggi
-    units: [Unité]
+    units: [Unité, Sachet]
     reason: >-
-      Inference assigns 0.909 kg per bouillon cube. The 2011 Gramme
-      and Kg reports disagree by two orders of magnitude. Keep the
-      native count until a weight is substantiated.
+      The 2011 Kg reports imply 0.909 kg per cube and 9.09 kg per
+      sachet. Their median value per kilogram is over 100 times lower
+      than the median implied by Gramme reports. Neither package has
+      a measured weight.

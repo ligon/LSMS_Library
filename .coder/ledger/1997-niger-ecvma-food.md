@@ -92,3 +92,18 @@ counterfactual check kept all 547,212 other factors and sources intact.
 The 6,858 prices per cube remain available in native units. A price
 per kg cannot be computed for them. The final source-free selection
 including the existing hold tests passed all 130 cases.
+
+### 2026-12-16 review of Cube maggi in sachets (GH #2029, #2033)
+
+The 531 Sachet lines use the same conflicting 2011 reference as
+Unité. The 248 positive purchased unit values have median 250 XOF.
+The 17 Kg reports imply a median 27.5 XOF/kg against 3,125 XOF/kg
+from 1,295 Gramme reports. The latter convert directly but do not
+enter the price-ratio baseline (transformations.py:1192–1236,1625).
+No package size follows from these comparisons. Use the same
+read-time declaration for both cells and leave the shared estimator
+alone. In the full-evidence comparison to 5e059ef9c only the 531
+Sachet factors change. All other 557,854 factors and sources agree.
+The controls keep direct weights for either unit and quantities and
+unit values for both. See CONTENTS.org for the reported-value versus
+unit-price distinction and the visit-preserving fit advice (GH #2032).
