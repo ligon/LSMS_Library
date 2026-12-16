@@ -54,4 +54,19 @@ None for this correction. Visibility of the number of answered questions is sepa
 
 ### Phase 3 — verification
 
-Pending the focused tests and cold, warm and pre-change cache comparisons.
+- Ten `food_security` hooks — OK (§§2–5). The score calculation is unchanged.
+  Across both rounds in each country, all 81,651 Wave keys and scores agreed
+  with the pre-change build. The items match 261,071 yes, 387,718 no and
+  4,419 missing responses from the source. All 81,565 Country and Feature
+  rows matched the earlier results exactly, including dtypes and order.
+- `test_wave_fies_answers_and_score_survive_cache` — OK (§§2–5). The ten
+  synthetic cases failed on the original cache path and passed on the
+  first write, warm read and cache bypass after the fix. A separate private
+  migration check exercised ten pre-change Wave and five Country parquets
+  with valid old stamps. All were stale on entry and fresh after rebuilding.
+- Existing cache inputs — OK (§4). The whole mapping module participates in
+  each wave fingerprint. In the five countries 166 registered Wave and
+  113 Country fingerprints changed. The 47 checked Wave fingerprints in
+  the six untouched rounds stayed identical. The two-phase feature audit
+  retained the same three warnings about Mali sample strata and pooled
+  population coverage.
