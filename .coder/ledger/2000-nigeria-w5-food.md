@@ -75,4 +75,20 @@ conversion factors are retained.
 ---
 ### Phase 3 — verification
 
-Pending implementation.
+- OK (§§1–3) `food_acquired_for_wave` retains the canonical source reducer.
+  W5 uses separate visit columns, source paths and operands. The W5 package
+  decoder reads recorded sizes and retains survey factors, including #2021.
+- OK (§§2–4) `w5_metric_check`, `w5_metric_conflicts` and the conflict
+  derivation protect explicit metric responses using existing scales,
+  the sentinel and compound derivations. Five conflicts in the two source
+  blocks leave two affected acquisitions. The synthetic test exercises
+  both blocks, controls, source replay and refusal of price evidence.
+- OK (§§2–5) `stamp_w5_last_purchase_window`, `_w5_inputs` and the W5
+  registrations reuse #881, retaining timing and raw operands. The
+  by-source recall records have no assumed exposure or weekly scaling.
+- OK (§§1–4) Coverage and both producer entry points include the new
+  logical visits. The visualization example and its synthetic control
+  preserve most-recent-held behavior. Of 20 generated recall files only
+  Nigeria changes parsed content. Header comments reflect corpus counts.
+- Source-free selection passes 82 checks. Private verification covers
+  the complete build, sample, native amounts, prior waves and cache rereads.

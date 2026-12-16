@@ -824,15 +824,29 @@ def test_uganda_nonfood_table_is_long_and_draws_since_gh817():
     assert "nonfood_expenditures" in _all_text(ax)
 
 
+def test_nigeria_measure_without_w5_uses_its_own_latest_wave(monkeypatch):
+    """Keep the pre-#2000 case even when all ten visits now supply food."""
+    import lsms_library as ll
+
+    country = ll.Country("Nigeria", preload_panel_ids=False)
+    held = pd.concat([_long(t="2018Q3"), _long(t="2019Q1")])
+    monkeypatch.setattr(country, "food_expenditures", lambda **kw: held)
+    monkeypatch.setattr(country, "sample", lambda: held.groupby(level=["i", "t"]).sum())
+    with pytest.warns(UserWarning, match="drawing the most recent"):
+        ax = lorenz_curve(country, weights=False, per="household")
+    wave = ax.get_title(loc="left").split()[-1]
+    assert wave == "2019Q1"
+    assert wave != "2024Q1" and "2024Q1" in country.waves
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 def test_nigeria_default_wave_is_the_most_recent_the_measure_holds():
-    """Country.waves ends in 2024Q1, which has no food rows; the default must
-    come from the measure's own `t` (as the pyramid reads the roster's).
+    """The default comes from the measure's own `t`, now including 2024Q1.
 
     Runs only against a WARM Nigeria cache.  The credentialed CI data job
     pre-builds Uganda alone before the full suite, so without this gate the
-    test would cold-build eight rounds of Nigeria ``food_acquired`` on every
+    test would cold-build ten rounds of Nigeria ``food_acquired`` on every
     push to master -- a cost nobody asked this test to incur.  The Uganda
     tests above need no such gate for the same reason.
     """
@@ -855,7 +869,7 @@ def test_nigeria_default_wave_is_the_most_recent_the_measure_holds():
     wave = ax.get_title(loc="left").split()[-1]
     assert wave in held, (wave, sorted(held))
     assert wave == max(held)
-    assert wave != "2024Q1" and "2024Q1" in c.waves
+    assert wave == "2024Q1" and "2024Q1" in c.waves
 
 
 # --- coordinate_map's default wave ---------------------------------------

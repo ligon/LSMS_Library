@@ -1082,8 +1082,8 @@ Nigeria::food_acquired::w4-last-purchase-30d:
     thing at wave grain; this entry puts it on the row, where it survives
     Feature().
   contents: >-
-    Nigeria/_/CONTENTS.org, "Reference-period caveat -- W4 (2018Q3 / 2019Q1)
-    only" (GH #881)
+    Nigeria/_/CONTENTS.org, "Reference-period caveat --- W4 (2018Q3 / 2019Q1)"
+    (GH #881)
   since: '2026-11-03'
 
 # GH #1502 (ruling @ligon 2026-11-12, "Wire W2 and W3").  The World Bank's own
@@ -1705,3 +1705,69 @@ Nigeria::shocks::w1-rank-withheld:
     Nigeria/_/CONTENTS.org, "2026-12-10 -- shocks: every experienced shock, W5
     wired (GH #1917)", the "=Rank=, W1" bullet
   since: '2026-12-11'
+
+Nigeria::food_acquired::w5-last-purchase-30d:
+  waves: ['2023-24']
+  columns: [Quantity, Expenditure, Quantity_kg]
+  rows: {t: ['2023Q3', '2024Q1'], s: purchased}
+  rule: >-
+    Identity on purchases. Q7a is the quantity at the most recent purchase
+    within 30 days (Q6), in Q7b and size Q7c. Q8 is its cost. Quantity_kg
+    carries Q7a times the survey's Q7 conversion when provided and usable
+    (see w5-metric-conflict, GH #2019). This tag
+    records the purchase window separately from seven-day consumption.
+  function: lsms_library.countries.Nigeria.2023-24._.mapping:derive_w5_last_purchase_30d
+  inputs: lsms_library.countries.Nigeria.2023-24._.mapping:inputs_food_acquired_w5_last_purchase
+  raw_variables: &w5_food_raw [hhid, item_cd,
+                  s6bq6, s6bq7a, s6bq7b, s6bq7b_os, s6bq7c, s6bq7_cvn, s6bq8,
+                  s6bq3, s6bq4, s6bq5, s6bq2a, s6bq2b, s6bq2b_os, s6bq2c, s6bq2_cvn,
+                  s5bq6, s5bq7a, s5bq7b, s5bq7b_os, s5bq7c, s5bq7_cvn, s5bq8,
+                  s5bq3, s5bq4, s5bq5, s5bq2a, s5bq2b, s5bq2b_os, s5bq2c, s5bq2_cvn]
+  assumptions:
+    - text: >-
+        Q8 pays for the most recent purchase Q7. Q3 describes consumption
+        from purchases in the separate seven-day Q2 unit and size.
+      basis: questionnaire
+      evidence: >-
+        GHS-Panel v02, catalog 6410, W5 household questionnaires, post-planting
+        section 6B pp. 77–78 and post-harvest section 5B pp. 65–66, Q2–Q8.
+    - text: >-
+        Retain reported quantities and amounts. The screen establishes a
+        lookback window but does not supply the sum of purchases over it.
+      basis: modelling-choice
+      evidence: >-
+        GH #881 (W4 decision) and GH #2000. A single event cannot be prorated
+        into weekly spending.
+  validated_against: >-
+    All 63,813 PP and 54,905 PH positive Q8 amounts have Q6 Yes and positive
+    Q7a. There are no repeated paid household-item keys within either visit.
+  contents: Nigeria/_/CONTENTS.org, Wave 5 household food (GH #2000)
+  since: '2026-12-16'
+
+Nigeria::food_acquired::w5-metric-conflict:
+  waves: ['2023-24']
+  columns: [Quantity_kg]
+  rows: {t: ['2023Q3', '2024Q1'], u: Unknown}
+  rule: >-
+    Withhold the equivalent where the factor conflicts with an explicit
+    metric unit. Mark the effective unit Unknown to prevent automatic
+    conversion or pricing. Recover the unit and multiplier from Q7b and
+    Q7_cvn for purchases or Q2b and Q2_cvn for Q4 or Q5. Keep Quantity
+    and Expenditure unchanged.
+  function: lsms_library.countries.Nigeria.2023-24._.mapping:derive_w5_metric_quantity
+  inputs: lsms_library.countries.Nigeria.2023-24._.mapping:inputs_food_acquired_w5_metric_conflict
+  raw_variables: *w5_food_raw
+  assumptions:
+    - text: >-
+        With a positive amount and factor, compare direct metric codes
+        1–4 with 1 kg, 0.001 kg, 1 L and 0.01 L per native unit respectively.
+        Require agreement with rtol 1e-5 and atol 1e-8.
+      basis: modelling-choice
+      evidence: >-
+        GH #2019 and GHS-Panel W5 v02 Stata labels for Q2b and Q7b,
+        sect6b_plantingw5.dta and sect5b_harvestw5.dta.
+  validated_against: >-
+    Three Q2 conflicts supply no Q4 or Q5, leaving two Q7 purchases with
+    conflicting factors on served acquisition rows.
+  contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
+  since: '2026-12-16'

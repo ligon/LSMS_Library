@@ -26,7 +26,7 @@ These three native names are not new Aggregate buckets: an alternate-label reque
 
 A known code with missing quarter curation is reported by =FoodItemDecodeWarning= and keeps its raw code; an unreviewed or ambiguous alias keeps the native name and is reported when used.
 Unknown raw codes and NaN item keys keep the existing raw/missing contract.
-An absent quarter, including W5's =2023Q3=/=2024Q1=, raises explicitly; this change adds no W5 food feature.
+An absent quarter raises explicitly. GH #2000 added the W5 quarter columns for =2023Q3=/=2024Q1=.
 
 *Inherited specificity questions left open by #1144.*
 The W4-PH codebook says =Maize (On the cob)= for code 20 while its curated Preferred name adds =unshelled=, and =Milk tinned= for code 113 while its curated name adds =unsweetened=.
@@ -110,7 +110,9 @@ survey/community unit-value ratio 0.95 on matched =(t, j, u)= cells in 2019Q1;
 93% within 25%).  =food_expenditures= is **unchanged, byte for byte** --- the
 expenditure always rode on the purchased row and still does.
 
-*** Reference-period caveat --- W4 (2018Q3 / 2019Q1) only
+*** Reference-period caveat --- W4 (2018Q3 / 2019Q1)
+
+W5 has the same timing issue under new question numbers. See GH #2000 below.
 
 W4 has no 7-day purchase-value question.  Its only monetary variable, q10, is
 the value of the household's *most recent purchase within the last 30 days*,
@@ -309,10 +311,9 @@ levels as root-dependent to within ~0.01%, and the deltas as reproducible.
 The unwired legacy =2012-13/_/units.py= also said =4:'ml'=; it now says
 =cl=.
 
-*W5 (2023-24)* has no =food_acquired= script and no =2023-24= column in the
-=u= table.  =round_wave= already maps 2023Q3/2024Q1, so a future W5 build
-through =food_acquired_for_wave= fails loudly (=KeyError: '2023-24'= from
-=food_unit_labels=) until that column is added -- intended, not a bug.
+*W5 (2023-24)* initially had no =food_acquired= script or unit codebook.
+GH #2000 added the producer and two visit columns in =u=. As for W4,
+=food_unit_labels= reads each quarter directly.
 
 *Open, not fixed here*: (a) W4's per-wave column gave size-less W4 codes
 (20 CONGO, 30 MUDU, 40 DERICA, 80 PIECE, 90 HEAP, ...) W3's =small ...=
@@ -5311,8 +5312,9 @@ The PP cards are NOT the PH C8 cards:
 - Codes collide across quarters (GH #1144), so =j= comes from
   =harmonized_food_labels(t=<PP quarter>)=; the wave-blind Code contract
   is wrong on 7 W1 and 6 W2 codes.  W3-W5 equal the Code contract on every
-  carded code (pinned by test).  W5's item card is byte-identical to W4's
-  and the food codebook has no 2023Q3 column, so W5 reads 2018Q3.
+  carded code (pinned by test).  W5's community item card is byte-identical
+  to W4's. Its PP adapter uses 2018Q3, predating the addition of the W5
+  household columns in GH #2000.
 - W1's unit card is its own: 1-7 cups / congo-mudu / tiya with stated
   weights, 11-95 the W1-PH sized containers, 101-106 kg/g/l/ml/pieces/other.
   Household W1 code 1 is Kg; PP W1 code 1 is a tomato cup.  Never join a PP
@@ -5429,7 +5431,8 @@ first column names, and the basis of the final rulings):
 
 So W3's g/cl "quantity of one" prices are package prices (as PH W3's are),
 W3's Kg/l prices are per-kilogram / per-litre prices, and W2 g is unclear.
-W5 has no =food_acquired=, so no same-wave household comparator exists; 208
+At the time of this comparison W5 had no =food_acquired= (added in GH #2000). Of
+the community rows, 208
 of its 231 g/cl rows with no size record the package size in =c2q2a= (see
 the =c2q2b_os= note above).  Against the community's own per-gram /
 per-centilitre prices (item medians, 6 g and 5 cl items), those rows as
@@ -6232,8 +6235,7 @@ twin) now emits =FoodExpenditureCoverageWarning= and adds
 =attrs['food_expenditure_coverage']['Nigeria'][t]= for the eight rounds that
 serve =food_acquired= (2010Q3 ... 2019Q1).  Values, rows and defaults are
 unchanged; the registry entry is in =lsms_library/_food_expenditure_coverage.py=.
-2023Q3 and 2024Q1 serve no =food_acquired= rows (no W5 script, above) and are
-not in the registry.
+The later GH #2000 extension adds both W5 visits to the registry.
 
 *The idiosyncrasies this rests on*, both recorded above ("food_acquired
 acquisition sources (GH #591)"): the questionnaire was renumbered after W1,
@@ -6279,3 +6281,90 @@ is font-encoded.  Their CSVs carry no value column for either role -- W1's
 =s7bq5c= / =s7bq6c= are free-text sub-unit names (=CUP=, =BOTTLE=, =TIN=,
 ...), measured 2026-12-11, not amounts -- and the Stata labels are the GH
 #591 table above.
+
+* Wave 5 household food (GH #2000)
+
+Use =food_acquired= or =food_expenditures= with =waves=['2023Q3', '2024Q1']=.
+One physical producer reads the two Stata files in =2023-24/Data=.
+Each visit keeps its own =t= and sample cluster. These are the held
+=NGA_2023_GHSP-W5_v02_M= files. =Documentation/SOURCE.org= lists a
+newer v03, which has not been compared here.
+
+The [[https://microdata.worldbank.org/index.php/catalog/6410][household questionnaires]] (PP §6B pp. 77–78, PH §5B pp. 65–66)
+exclude meals prepared outside the household. The questions are renumbered again.
+
+- Q6 screens purchases in the past 30 days. Q8 is the amount paid for
+  the *most recent* purchase Q7a in Q7b and size Q7c. Every positive Q8
+  has Q6 Yes and positive Q7a. The Q7 unit differs from Q2 on 7,010 PP
+  and 7,376 PH payments. Following GH #881, the identity derivation
+  =Nigeria::food_acquired::w5-last-purchase-30d= preserves these operands
+  via =derivation_inputs=. Neither a weekly nor a 30-day spending total
+  can be recovered from one event. A weekly period request is unsupported.
+- Q2 describes seven-day consumption. Q4 (own production) and Q5 (gifts
+  and other sources) use Q2b and Q2c. Neither asks value. The
+  =basis='total'= disclosure covers both roles (GH #828). Q3 is consumption
+  from purchases and can include stock. Of Q1 Yes rows, 6,822 PP and
+  9,134 PH have no positive Q4, Q5 or Q7/Q8 acquisition.
+
+Counts by source in =sect6b_plantingw5.dta= and =sect5b_harvestw5.dta=.
+Payment totals are unweighted NGN for the recorded events.
+
+| Visit  | Q8 positive | Paying households |        NGN | Q4 own | Q5 gifts/other |
+|--------+-------------+-------------------+------------+--------+----------------|
+| 2023Q3 |      63,813 |             4,723 | 73,538,986 | 10,579 |          5,808 |
+| 2024Q1 |      54,905 |             4,660 | 68,922,540 | 11,133 |          6,417 |
+
+Both dictionaries give 112 food, 42 unit and 37 size codes. The files
+contain 111 and 108 distinct item codes respectively. Code 95 is absent
+in both files and 54, 115 and 133 also in PH. The Stata label for item 96
+ends at "Other meat (excl". The questionnaires complete it as "Other
+meat (excl. poultry)" (PP p. 91, PH p. 79).
+
+Size 0 means small and 99 means one size only. Preserve ordinal and
+metric package sizes separately from the unit. For seasoning packs use
+the cube count (GH #2021). On 843 acquisition lines, sachet codes 50 (25 cubes,
+100 g) and 52 (50 cubes, 200 g) have survey factors of 0.12 and 0.22 kg.
+The reported Q7 or Q2 factors are retained. Another 22,348 metric package
+lines agree with their labelled kg/L size and one has no factor.
+Of 24 code 900 (Other) acquisition lines, two PH write-ins name the
+carded sachet. The other units remain =Unknown=. All 24 lack a survey
+factor. One PH Q2b is 0, with no positive Q4 or Q5 to carry that unit.
+
+** W5 direct metric conflicts (GH #2019)
+
+The v02 cards label metric codes 1–4 as kg, g, L and cl. Compare positive
+quantities and positive survey factors to the corresponding scales
+1, 0.001, 1 and 0.01 (relative tolerance 1e-5, absolute tolerance 1e-8).
+These are direct units. The separate package-size evidence above is
+outside this check.
+
+| Visit  | Q2 checked | Q2 conflicts | Q7 checked | Q7 conflicts |
+|--------+------------+--------------+------------+--------------|
+| 2023Q3 |      4,361 |            2 |      3,948 |            2 |
+| 2024Q1 |      3,722 |            1 |      3,096 |            0 |
+
+All five factors are 1 on a gram (one PP Q2) or centilitre (four) answer.
+All three Q2 conflicts describe consumption from purchases with no Q4
+or Q5, and one of the three has no Q7 purchase. No Q2 conflict invalidates
+a separate Q7. The two Q7 conflicts are PP purchases worth NGN 1,750.
+Both keep their reported =Quantity= and =Expenditure= on =food_acquired=.
+Pending verification, the served rows use =u='Unknown'= and missing
+=Quantity_kg=, with both purchase-window and metric-conflict derivations.
+This prevents either factor or label supplying a price or conversion.
+The ordinary =food_quantities(units='units')= view drops and counts unknown
+units (GH #1068). The =kgs= view carries them in the =Unknown= unit. The
+=iu= acquisition view retains native quantities without standard equivalents.
+
+The counts below reread both native files, independent of the warm food
+cache. To recover the original units and factors on the served conflicts
+use the second call and inspect =s6bq7b= and =s6bq7_cvn=.
+
+#+begin_src python
+from importlib import import_module
+import lsms_library as ll
+
+wave = import_module("lsms_library.countries.Nigeria.2023-24._.mapping")
+print(wave.w5_metric_conflicts())
+original = ll.Country("Nigeria").derivation_inputs(
+    "Nigeria::food_acquired::w5-metric-conflict")
+#+end_src

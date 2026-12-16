@@ -3880,6 +3880,9 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 #                  | q5a from purchases | q6a own production | q7a gift
 #                  | q9a QUANTITY PURCHASED (+q9b unit, +q9_cvn kg factor)
 #                  | q10 spend on that purchase
+#   W5 (2023-24)   q2a total consumed | q3 from purchases | q4 own | q5 gift
+#                  | q7a QUANTITY PURCHASED (+q7b unit, q7c size, q7_cvn)
+#                  | q8 spend on that purchase
 #
 # So: `Produced` is q5a in W1 but q6a in W2-W4, and the survey's own
 # purchase QUANTITY (the denominator the spend actually paid for) is q3a
@@ -3892,7 +3895,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 # inheriting the consumption unit q2b, which differs from the W4 purchase
 # unit q9b in ~13% of rows.
 #
-# Reference-period caveat (W4 only): q9a/q10 describe the household's MOST
+# Reference-period caveat (W4, also W5 q7a/q8): q9a/q10 describe the household's MOST
 # RECENT purchase within the last 30 days, while q6a/q7a are 7-day
 # consumption.  Pairing q10 with q9a is what makes the unit value a real
 # price (validated against the independent community_prices survey: median
@@ -3918,8 +3921,8 @@ def food_unit_labels(t):
     """``{raw code: label}`` for the food-module unit codes of round ``t``.
 
     Read from the ``u`` table in ``categorical_mapping.org``: the column named
-    ``t`` where the rounds of a wave have their own (W4, whose value labels
-    differ on 14, 40, 120, 250, 300 and 340, GH #1033), otherwise the column named
+    ``t`` where the rounds of a wave have their own (W4 and W5). W4's labels
+    differ on 14, 40, 120, 250, 300 and 340 (GH #1033). Otherwise use the column named
     by :func:`round_wave`.  NOT from its Preferred Label column, which records
     only the W3 meaning of a colliding code (GH #607).  Keys are registered as
     int, int-string and float-string (``4``, ``'4'``, ``'4.0'``) because the
@@ -3974,6 +3977,69 @@ def sized_food_unit(unit, size, unit_codes):
     out = base.copy()
     out[take] = prefix[take].astype(str) + ' ' + base[take].astype(str)
     return out
+
+
+# GH #2000. Both W5 visits have the same Q2c and Q7c dictionary. On
+# seasoning packs keep the cube count. Codes 50 and 52 say 100 and 200 g,
+# but the survey kg factors are 0.12 and 0.22. Never replace those factors
+# with a weight parsed from a unit name.
+_W5_PACKAGES = {
+    4: '10 l', 5: '20 l', 6: '25 l', 7: '50 l',
+    10: '25 kg', 11: '50 kg', 12: '100 kg', 13: '75 kg', 14: '125 kg',
+    20: '33 cl', 21: '35 cl', 22: '50 cl', 23: '60 cl', 24: '75 cl',
+    25: '1 l', 26: '1.5 l', 27: '25 cl',
+    30: '20 g', 31: '60 g', 32: '70 g', 33: '200 g', 34: '250 g',
+    35: '400 g', 36: '500 g', 37: '800 g', 38: '1 kg',
+    50: '25 cubes', 51: '45 cubes', 52: '50 cubes', 53: '60 cubes',
+    54: '90 cubes', 55: '100 cubes', 56: '180 cubes',
+}
+
+
+W5_METRIC_CONFLICT_KEY = 'Nigeria::food_acquired::w5-metric-conflict'
+
+
+def w5_metric_check(quantity, unit, factor):
+    """Return checked and conflicting W5 metric answers (GH #2019).
+
+    Both direct metric cards use 1 kg, 2 g, 3 L and 4 cl. Test the
+    released multiplier against its own dimension, before unit decoding.
+    A container's size code is a different question (GH #2021).
+    """
+    from lsms_library.transformations import KNOWN_METRIC
+
+    scale = unit.map({k: KNOWN_METRIC[name]
+                      for k, name in enumerate(('kg', 'g', 'l', 'cl'), 1)})
+    checked = (quantity.gt(0) & factor.gt(0) & scale.notna()).fillna(False)
+    agrees = np.isclose(factor, scale, rtol=1e-5, atol=1e-8)
+    return checked, checked & ~agrees
+
+
+def w5_food_unit(unit, size, other, unit_codes):
+    """Decode W5 package sizes without changing the W4 size policy.
+
+    0 means small and 99 means one size only. A metric unit (1–4)
+    already gives the scale of the quantity. Code 900 carries no unit
+    unless the write-in itself names one on the card.
+    """
+    from lsms_library.transformations import U_UNKNOWN
+
+    code = pd.to_numeric(unit)
+    size = pd.to_numeric(size)
+    base = code.map(unit_codes).astype('string')
+    known = {v.casefold(): v for k, v in unit_codes.items()
+             if isinstance(k, int) and k != 900}
+    specify = code.eq(900)
+    written = other[specify].astype('string').str.strip().str.casefold()
+    base.loc[specify] = written.map(known).fillna(U_UNKNOWN)
+    base = base.mask(code.isna() | code.eq(0), U_UNKNOWN)
+    package = code.gt(4) & base.notna() & base.ne(U_UNKNOWN)
+    ordinal = size.map(_FOOD_UNIT_SIZES)
+    capacity = size.map(_W5_PACKAGES)
+    base = base.mask(package & ordinal.notna(), ordinal + ' ' + base)
+    base = base.mask(package & capacity.notna(), base + ' (' + capacity + ')')
+    if base.isna().any():
+        base = base.where(base.notna(), unit.map(format_id))
+    return base
 
 
 # ---------------------------------------------------------------------
@@ -4764,20 +4830,21 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     Parameters
     ----------
     fn : str
-        Path to the round's food module (``../Data/sect10b_harvestwN.csv``
-        or ``../Data/sect7b_plantingwN.csv``), read via ``get_dataframe``.
+        Path to the round's food module (CSV in W1–4 or Stata in W5),
+        read via ``get_dataframe``.
     t : str
         The round's period label (e.g. ``'2013Q1'``).
     sources : dict
         ``{s: {'quantity': var, 'unit': var, 'kg_factor': var|None}}`` for
         each acquisition source ``s`` in ``purchased`` / ``produced`` /
         ``inkind``.  ``kg_factor`` (optional) names a per-row survey-supplied
-        Kg/L conversion factor (W4's ``*_cvn``); when given, the row's exact
+        Kg/L conversion factor (W4 and W5's ``*_cvn``); when given, the row's exact
         ``Quantity_kg`` is carried (GH #378).  ``size`` (optional) names the
         column recording the unit's size (W4's ``*c``), read by
         :func:`sized_food_unit` (GH #1033).  ``other`` (optional) names the
         source's own Other-unit text (W3's ``*b_os``), read only to key a
-        code-900 row in a ``conversion`` table.
+        code-900 row in a ``conversion`` table. W5 decodes ``size`` and
+        ``other`` together via :func:`w5_food_unit`.
     expenditure : str
         The variable holding the cash outlay.  Attached to the
         ``s='purchased'`` row ONLY -- produced / in-kind rows carry no cash
@@ -4807,7 +4874,11 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     from lsms_library.transformations import (
         U_UNKNOWN, _finalize_canonical_food_acquired)
 
-    df = get_dataframe(fn)
+    # W1–4 build from numeric CSVs. W5 uses the two native Stata files.
+    # Retain codes so size 0, unit 900 and the quarter-specific item labels
+    # are interpreted by the same codebook in the build and its inputs.
+    w5 = t in ('2023Q3', '2024Q1')
+    df = get_dataframe(fn, convert_categoricals=False) if w5 else get_dataframe(fn)
     table = None
     if conversion is not None:
         if any(spec.get('kg_factor') for spec in sources.values()):
@@ -4826,6 +4897,7 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     j = df[item].replace(food_labels)
 
     pieces = []
+    held_keys = []
     for s, spec in sources.items():
         q = pd.to_numeric(df[spec['quantity']], errors='coerce')
         # `u` is DECODED HERE, per round, from the `u` table's column for
@@ -4841,9 +4913,18 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         # code is read through `format_id`: the CSV columns are float, so
         # an unlisted 65 would otherwise be served as '65.0' (GH #1047).
         size = spec.get('size')
-        u = (df[spec['unit']].map(unit_codes) if size is None
-             else sized_food_unit(df[spec['unit']], df[size], unit_codes))
-        u = u.where(u.notna(), df[spec['unit']].map(format_id))
+        if w5:
+            u = w5_food_unit(df[spec['unit']], df[size], df[spec['other']],
+                             unit_codes)
+            # A missing Quantity_kg alone would allow the label itself
+            # to price and convert a disputed measurement. Keep its count
+            # and payment. The registry supplies the original operands.
+            _, held = w5_metric_check(q, df[spec['unit']], df[spec['kg_factor']])
+            u = u.mask(held, U_UNKNOWN)
+        else:
+            u = (df[spec['unit']].map(unit_codes) if size is None
+                 else sized_food_unit(df[spec['unit']], df[size], unit_codes))
+            u = u.where(u.notna(), df[spec['unit']].map(format_id))
         piece = pd.DataFrame({
             't': t,
             'i': i.values,
@@ -4858,6 +4939,9 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         if kg_factor is not None:
             piece['Quantity_kg'] = (
                 q.values * pd.to_numeric(df[kg_factor], errors='coerce').values)
+            if w5 and held.any():
+                keys = ['t', 'i', 'j', 'u', 's']
+                held_keys.append(piece.loc[held.to_numpy(), keys])
         if table is not None:
             # GH #1502: the round's own table, on the row's native key.
             match = food_conversion_match(
@@ -4887,7 +4971,15 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     out['u'] = out['u'].fillna(U_UNKNOWN)
 
     if table is None:
-        return _finalize_canonical_food_acquired(out)
+        res = _finalize_canonical_food_acquired(out)
+        if held_keys:
+            # Refuse the whole served key even if it also had an
+            # unflagged contributor. A partial sum is not a conversion.
+            held = res.index.isin(pd.MultiIndex.from_frame(pd.concat(held_keys)))
+            res.loc[held, 'Quantity_kg'] = np.nan
+            res['Derivation'] = pd.Series(pd.NA, index=res.index, dtype='string')
+            res.loc[held, 'Derivation'] = W5_METRIC_CONFLICT_KEY
+        return res
 
     # GH #1502: a served key every active contributor of which is tabled
     # carries the summed Quantity_kg; a key some contributor is not tabled

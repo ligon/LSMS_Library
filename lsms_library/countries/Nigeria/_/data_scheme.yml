@@ -175,11 +175,11 @@ Data Scheme:
     # price rows per wave out of 120k–160k.
     #
     # Expenditure is carried on the s='purchased' row only, paired with the
-    # quantity the survey says it paid for: q3a (W1–W3) or q9a (W4).
-    # Reference-period caveat, W4 (2018Q3/2019Q1) ONLY: the purchase block
-    # (q9a/q9b/q9_cvn/q10) records the MOST RECENT purchase within 30 days,
-    # while produced/inkind are 7-day consumption.  Quantity summed across
-    # `s` is therefore not a 7-day consumption total for W4.  Imputing a
+    # quantity the survey says it paid for: q3a (W1–W3), q9a (W4), q7a (W5).
+    # W4 q9/q10 and W5 q7/q8 record the most recent purchase within 30
+    # days, while produced/inkind are 7-day consumption (W5 q4/q5 in
+    # q2b/q2c units). Quantity summed across `s` is therefore not a
+    # 7-day consumption total for W4 or W5. Imputing a
     # 7-day purchased value (q5a × price) was rejected — it fabricates a
     # number no respondent reported.  See Nigeria/_/CONTENTS.org.
     index: (t, i, j, u, s)
