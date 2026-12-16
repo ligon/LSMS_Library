@@ -1383,6 +1383,53 @@ catalog change.  Rows count each source separately.  Purchases combine
 | 2018-19 |           117 |    1,712,975 |      279 | 4,421,500 |        35 |  584,900 |
 | 2019-20 |           564 |    2,370,325 |      229 | 3,849,250 |        41 |  619,180 |
 
+*** Measured effects and maintainer decision (GH #1990, 2026-12-16)
+
+#+begin_quote
+Withhold inferred whole-bird weights, keep the existing oil convention and update the four measured references
+#+end_quote
+
+Restoring 1,259 item records adds 1,265 acquisition rows because an item
+can have several sources.  This restores 681 purchases worth UGX 4,083,300.
+The 744 whole-bird rows and 78 rows with unresolved units contribute no
+inferred kilograms.  The 443 oil rows supply 62.89 litres.  The default
+kilogram conversion counts these as 62.89 kg.  The nutrition table uses
+8,840 kcal per kilogram of these oils, adding 555,947.6 kcal across 442
+household-wave rows in 2019-20 (0.3150% of the wave's unweighted Energy).
+All 23,777 household-wave keys and the other 14 nutrients are unchanged.
+
+=food_acquired(units="iu")= reports 62.89 litres for the sachets.  That
+view keeps the distinction between oil volume and mass.  The nondefault
+=volume_as_mass=False= skips the direct kg conversion while still allowing
+price-based factors.  On this release the pooled =unit= estimates are
+0.07317, 0.12 and 0.24 kg per 25, 50 and 100 ml sachet respectively,
+or 165.73 kg in total.  They give no evidence of measured density.
+
+The #2014 purchase quote correction affected 32 prices before the unit
+lookup changed.  Applying that same correction with the restored records
+affects 33 native purchase quotes (17 in 2018-19 and 16 in 2019-20).
+The additional 2019-20 quote has no kilogram conversion, so the number
+of affected =kgprice= quotes remains 32.  All previously served acquisition
+rows retain the quantities, expenditures and quotes from the #2014 build.
+
+Two private cold builds at =19c9548f9= used one OpenBLAS thread each,
+with =OPENBLAS_CORETYPE= set to =SkylakeX= and =Haswell=.  The two runs
+checked all 53 entries in =tests/fixtures/uganda_baseline.json=.  Against
+the #2014 references at =647d52e93=, the changes are confined to these
+shapes and content hashes (SHA-256 prefixes shown).
+
+| Entry                            | Shape before | Shape after | SkylakeX or both kernels | Haswell only         |
+|----------------------------------+--------------+-------------+--------------------------+----------------------|
+| =2018-19/_/food_acquired.parquet= | 53,288 × 3   | 53,719 × 3  | 2a26d267 → 2e2de2e5      |                      |
+| =2019-20/_/food_acquired.parquet= | 48,144 × 3   | 48,978 × 3  | 4b05c1b7 → dbc65f26      |                      |
+| =var/food_acquired.parquet=       | 355,571 × 3  | 356,836 × 3 | 548a8f8e → 9dd74905      |                      |
+| =var/nutrition.parquet=           | 23,777 × 15  | 23,777 × 15 | e9fb4c67 → 3ca437e8      | 324429c1 → 76f7f704  |
+
+The three acquisition hashes agree across kernels.  The two nutrition
+outputs differ by at most two float64 ULPs in five cells on one row.
+These hashes replace the #1509 pair, following the #967 and #1509
+approvals recorded below.  Columns, index names and dtypes are unchanged.
+
 * =food_acquired.Price= and its relation to UBOS unit values (GH #845, #2014)
 
 *Provenance.*  =Price= on =food_acquired= comes from the survey's "market
