@@ -176,17 +176,17 @@ _REVIEWED_SOURCES["Mali"] = {
     **_REVIEWED_SOURCES["Mali"],
 }
 
-# Nigeria GHS-Panel W1-W4 (GH #828, R6), one cell per served round: the
-# post-planting (Q3) round reads section 7B, the post-harvest (Q1) round
-# section 10B.  Own production and "gifts and other sources" are quantity
-# questions (W1 q5a/q6a, W2-W4 q6a/q7a; Nigeria/_/CONTENTS.org GH #591);
-# the money field is q4 (W1-W3) or q10 (W4, the most recent purchase in 30
-# days), on purchases only, and ``nigeria.food_acquired_for_wave`` serves
+# Nigeria GHS-Panel (GH #828, R6), one cell per served round. W1-W4 use
+# PP section 7B and PH section 10B. W5 uses PP 6B and PH 5B (GH #2000).
+# Own production and "gifts and other sources" are quantity questions
+# (W1 q5a/q6a, W2-W4 q6a/q7a, W5 q4/q5). The money field is q4 (W1-W3),
+# q10 (W4) or q8 (W5), the last two on the most recent purchase within
+# 30 days. Only purchases have an amount. ``nigeria.food_acquired_for_wave`` serves
 # produced/inkind with NaN Expenditure.  Questionnaire read (one NAIRA
-# column): W3 and W4, both rounds.  W1 (no food-module text extracted) and
+# column): W3-W5, both rounds.  W1 (no food-module text extracted) and
 # W2 (the PDF text layer is font-encoded) rest on the release: the CSVs have
 # no value column for either role, and the Stata labels are quoted in
-# CONTENTS.org.  W5 (2023Q3, 2024Q1) serves no food_acquired rows.
+# CONTENTS.org.
 _NIGERIA_PRODUCER = "_/nigeria.py::food_acquired_for_wave"
 _NIGERIA_ROUNDS = (
     ("2010Q3", "2010-11/Data/sect7b_plantingw1.csv", "7B", "s7bq5a", "s7bq6a"),
@@ -197,10 +197,14 @@ _NIGERIA_ROUNDS = (
     ("2016Q1", "2015-16/Data/sect10b_harvestw3.csv", "10B", "s10bq6a", "s10bq7a"),
     ("2018Q3", "2018-19/Data/sect7b_plantingw4.csv", "7B", "s7bq6a", "s7bq7a"),
     ("2019Q1", "2018-19/Data/sect10b_harvestw4.csv", "10B", "s10bq6a", "s10bq7a"),
+    ("2023Q3", "2023-24/Data/Post Planting Wave 5/Household/sect6b_plantingw5.dta",
+     "6B", "s6bq4", "s6bq5"),
+    ("2024Q1", "2023-24/Data/Post Harvest Wave 5/Household/sect5b_harvestw5.dta",
+     "5B", "s5bq4", "s5bq5"),
 )
 _REVIEWED_SOURCES["Nigeria"] = {
     t: _roles(file, section, {"produced": own, "inkind": gift}, _NIGERIA_PRODUCER,
-              "not_asked" if file.startswith(("2015-16/", "2018-19/"))
+              "not_asked" if file.startswith(("2015-16/", "2018-19/", "2023-24/"))
               else "no_released_value_field")
     for t, file, section, own, gift in _NIGERIA_ROUNDS
 }

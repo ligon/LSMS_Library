@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 38 of the corpus's 63 stated windows are questionnaire-grade.  A
+# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -83,3 +83,19 @@ Recall:
     evidence: 'lsms_library/countries/Nigeria/_/data_scheme.yml:65-70'
     notes: 'Quantity summed across s is not a 7-day total for W4'
     n_items_delivered: 110
+  '2023Q3':
+    basis: questionnaire
+    ask_count_basis: unknown
+    within_wave_variation: by-s
+    recall_verbatim: '... consumed in the past 7 days? ... Did your household purchase any [ITEM] in the past 30 days? ... purchased most recently?'
+    evidence: 'Nigeria/2023-24/Documentation/ghs_panel_w5_pp_household_questionnaire.pdf pp. 77–78 section 6B Q2–Q8 (catalog 6410 v02)'
+    notes: 'Q8 pays for Q7 on one purchase event. Q4 and Q5 are seven-day consumption. No common exposure for proration.'
+    n_items_delivered: 111
+  '2024Q1':
+    basis: questionnaire
+    ask_count_basis: unknown
+    within_wave_variation: by-s
+    recall_verbatim: '... consumed in the past 7 days? ... Did your household purchase any [ITEM] in the past 30 days? ... purchased most recently?'
+    evidence: 'Nigeria/2023-24/Documentation/ghs_panel_w5_ph_household_questionnaire.pdf pp. 65–66 section 5B Q2–Q8 (catalog 6410 v02)'
+    notes: 'Q8 pays for Q7 on one purchase event. Q4 and Q5 are seven-day consumption. No common exposure for proration.'
+    n_items_delivered: 108

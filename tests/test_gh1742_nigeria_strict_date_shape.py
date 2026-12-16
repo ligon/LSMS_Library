@@ -66,3 +66,24 @@ def test_strict_shape_receipt_is_explicit_and_generation_bound(tmp_path):
         path, one, _nigeria_w5_date_columns=C._nigeria_w5_date_shape_stamp(one))
     assert L.stamp_parquet_hash(path, two)
     assert read_receipt() is None
+
+def test_stock_w5_date_owner_tracks_the_reviewed_makefile(tmp_path, monkeypatch):
+    """An unrelated recipe addition must not silently retire W5 date evidence."""
+    import shutil
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    for name in ("MAKEFLAGS", "MAKEFILES", "MFLAGS", "GNUMAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    source = Path(__file__).resolve().parents[1] / "lsms_library/countries/Nigeria"
+    for path in ("_/Makefile", "_/interview_date.py", "2023-24/_/interview_date.py"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / path, tmp_path / path)
+    country = SimpleNamespace(name="Nigeria", file_path=tmp_path)
+    ownership = {C._NIGERIA_W5_DATE_PATH: ([PP, PH], False)}
+    monkeypatch.setattr(C.shutil, "which", lambda command, path: sys.executable)
+    assert C._nigeria_w5_date_shape_owner(country, ownership)
+    with (tmp_path / "_/Makefile").open("a") as f:
+        f.write("\nextra-rule:\n\t@:\n")
+    assert not C._nigeria_w5_date_shape_owner(country, ownership)

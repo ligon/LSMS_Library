@@ -54,6 +54,31 @@ sample:
 # Niger/_/panel_ids.py (declared as !make in data_scheme.yml).
 # Do not reintroduce a wave-level block here.
 
+food_acquired:
+    # GH #1997. Both seven-day passages. Read numeric codes including
+    # passage (labelled with an empty string in 2011 P2). niger.py
+    # decodes the unit within wave and keeps each Q/U/V source separate.
+    file:
+        - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta
+        - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P2.dta
+    converted_categoricals: false
+    idxvars:
+        v: GRAPPE
+        i: [GRAPPE, MENAGE, EXTENSION]
+    myvars:
+        visit: PASSAGE
+        Product: MS12Q01
+        Consumed: MS12Q02
+        Q03: MS12Q03A
+        U03: MS12Q03B
+        V03: MS12Q03C
+        Q04: MS12Q04A
+        U04: MS12Q04B
+        V04: MS12Q04C
+        Q05: MS12Q05A
+        U05: MS12Q05B
+        V05: MS12Q05C
+
 household_roster:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS01P1.dta
     idxvars:

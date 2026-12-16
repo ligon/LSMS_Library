@@ -95,7 +95,8 @@ EXPECTED_ROWS = {
     # 15,253 new `s='inkind'` rows across the two EHCVM waves.  Net +851.
     # 239,877 before GH #1224: one 2021-22 household's two sugar rows differ in
     # unit size, so the #833 fold no longer sums them.  Quantity is unchanged.
-    "food_acquired": 239878,    # 239,882 before GH #833's sugar fold
+    # GH #1997 adds both ECVMA passages. Keep the EHCVM count separate.
+    "food_acquired": 239878 + 174111 + 144396,
     # 42,364 before the bundle; 42,426 before GH #1123, whose seed-crop split
     # stops the catch-all collapse eating 6 (2018-19) + 3 (2021-22) native
     # input lines.  None of the nine carries u == Unknown (counts below).
@@ -114,7 +115,7 @@ EXPECTED_ROWS = {
 }
 EXPECTED_SENTINEL = {
     "crop_production": 6027,    # 4,920 before GH #865 dropped 11 all-sentinel lines; 4,909 before GH #1360; 4,950 before GH #1462 (+26: 3E's no-unit lines); 4,976 before GH #1457 (+1,051: a Farm-level sale has no harvest unit)
-    "food_acquired": 8,      # 12 before GH #876; one of the 8 is an inkind row
+    "food_acquired": 8 + 11432 + 6340,  # EHCVM + ECVMA 2011 and 2014
     "plot_inputs": 74,          # 75 before GH #865 dropped the one 9999 line
     "community_prices": 0,
 }
@@ -122,7 +123,7 @@ EXPECTED_SENTINEL = {
 # country total that happens to add up.
 EXPECTED_SENTINEL_BY_WAVE = {
     "crop_production": {"2011-12": 3171, "2014-15": 871, "2018-19": 441, "2021-22": 1544},  # 2011-12 3,146 before GH #865; 3,135 / 960 before GH #1360; 3,145 before GH #1462; 373 / 991 before GH #1457
-    "food_acquired": {"2018-19": 0, "2021-22": 8},   # 12 before GH #876
+    "food_acquired": {"2011-12": 11432, "2014-15": 6340, "2018-19": 0, "2021-22": 8},
     "plot_inputs": {"2011-12": 44, "2014-15": 15, "2018-19": 2, "2021-22": 13},   # 2021-22 14 before GH #865
     "community_prices": {"2011-12": 0, "2014-15": 0, "2018-19": 0},  # 2018-19: GH #823
 }
@@ -398,6 +399,10 @@ class TestNoNullUnitIsServed:
     @pytest.mark.parametrize("table", U_TABLES)
     def test_sentinel_counts_are_the_measured_ones(self, table):
         flat = self._serve(table)
+        if table == "food_acquired":
+            ehcvm = flat[flat["t"].isin(["2018-19", "2021-22"])]
+            assert len(ehcvm) == 239878
+            assert ehcvm["u"].eq(SENTINEL).sum() == 8
         if table == "plot_inputs":
             _assert_plot_input_grains(flat)
             return

@@ -1,4 +1,5 @@
 from pathlib import Path
+import warnings
 
 import pandas as pd
 from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels
@@ -524,6 +525,107 @@ def fill_missing_u(df):
         out.attrs = dict(df.attrs)
         return out
     return df
+
+
+# ECVMA 2011-12 MS13 and 2014-15 MS12 (GH #1997). EHCVM has separate
+# wave hooks. The two programmes do not even share a purchase question.
+_FOOD_SOURCES = {'03': 'purchased', '04': 'produced', '05': 'inkind'}
+
+
+class EcvmaFoodError(Exception):
+    """A grid cannot be decoded. Do not let a derived table skip its wave."""
+
+
+def _ecvma_source(raw, wave, block):
+    """Decode one Q/U/V triple. Each source has its OWN unit and valuation.
+
+    Exact field-level exclusions only. See CONTENTS.org for the companion
+    file checks and the distinction between 999 (ambiguous on its own),
+    9999, 99999 (labelled non déclaré) and the three MONEY codes.
+    """
+    unit = raw['U' + block]
+    quantity = raw['Q' + block]
+    value = raw['V' + block]
+    p1 = raw['visit'].eq(1)
+    p2 = raw['visit'].eq(2)
+    if wave == '2011-12':
+        quantity = _na_exact(quantity, [9999])
+        # Only an explicit code 99 corroborates the ambiguous count 999.
+        unit_99 = unit.eq(99).fillna(False)
+        quantity = quantity.mask(p2 & (quantity.eq(99999)
+                                       | (quantity.eq(999) & unit_99)))
+        value = value.mask((p1 & value.eq(999999)) | (p2 & value.eq(9999999)))
+    elif block == '05':
+        quantity = quantity.mask(p1 & quantity.eq(9999))
+    else:
+        value = value.mask(p1 & value.eq(99999999))
+    return quantity.astype(float), value.astype(float)
+
+
+def _ecvma_food_warnings(out, wave):
+    """Report unresolved discrepancies without rewriting either measure."""
+    if wave == '2011-12':
+        sacks = out['u'].isin(['Sac de 50 kg', 'Sac de 100 kg'])
+        if sacks.any():
+            warnings.warn(
+                f'Niger/{wave} food_acquired: {sacks.sum()} reports in nominal '
+                '50 or 100 kg sacks. Unit values often contradict the stated '
+                'capacity. Inspect native counts before pooling kilograms '
+                '(CONTENTS.org, GH #1997).', stacklevel=3)
+        source, amount = 'purchased', 999995
+    else:
+        source, amount = 'produced', 12000000
+    suspect = out['visit'].eq(1) & out['s'].eq(source) & out['Expenditure'].eq(amount)
+    if suspect.any():
+        warnings.warn(
+            f'Niger/{wave} food_acquired: retained {suspect.sum()} passage 1 '
+            f'{source} report(s) of XOF {amount}. The annual consumption '
+            'file does not corroborate this amount (CONTENTS.org, GH #1997).',
+            stacklevel=3)
+
+
+def food_acquired(df):
+    """ECVMA reports consumption by source for each seven-day passage.
+
+    03 is the purchased share consumed, including purchases from stock.
+    04 and 05 report own and in-kind quantities AND estimated values.
+    Items 808-825 have amount fields only. Blank passage stubs have no
+    answers and do not constitute an observed visit.
+    """
+    from lsms_library.build_transforms import _finalize_canonical_food_acquired
+
+    wave, = df.index.get_level_values('t').unique()
+    if wave not in ('2011-12', '2014-15') or not df['visit'].isin([1, 2]).all():
+        raise EcvmaFoodError(f'Niger/{wave}: unexpected ECVMA wave or passage')
+    # Select measured lines before decoding the grid. Do not silently
+    # discard an amount if the consumption screen ever disagrees.
+    measures = [field + block for block in _FOOD_SOURCES for field in ('Q', 'V')]
+    raw = df.loc[df[measures].gt(0).any(axis=1)].reset_index()
+    if not raw['Consumed'].eq(1).fillna(False).all():
+        raise EcvmaFoodError(f'Niger/{wave}: positive food report without consumption Yes')
+    dirs = [str(Path(__file__).resolve().parent)]
+    products = tools.code_label_map('ecvma_food', dirs, value='Preferred Label')
+    units = tools.code_label_map(f'ecvma_units_{wave[:4]}', dirs)
+    raw['j'] = raw['Product'].map(products)
+    raw['visit'] = raw['visit'].astype(int)
+    keys = ['t', 'v', 'i', 'j', 'visit']
+    if raw[keys].isna().any().any() or raw.duplicated(keys).any():
+        raise EcvmaFoodError(f'Niger/{wave}: missing, unmapped or repeated ECVMA food key')
+
+    parts = []
+    for block, source in _FOOD_SOURCES.items():
+        quantity, amount = _ecvma_source(raw, wave, block)
+        code = raw['U' + block]
+        unit = code.map(units)
+        if (code.notna() & unit.isna()).any():
+            raise EcvmaFoodError(f'Niger/{wave}: unmapped ECVMA unit in block {block}')
+        parts.append(raw[keys].assign(s=source, u=unit, Quantity=quantity,
+                                      Expenditure=amount))
+
+    out = fill_missing_u(pd.concat(parts, ignore_index=True))
+    _ecvma_food_warnings(out, wave)
+    return _finalize_canonical_food_acquired(
+        out, index_levels=['t', 'v', 'i', 'j', 'u', 's', 'visit'], dedupe=False)
 
 
 def _crop_maps():

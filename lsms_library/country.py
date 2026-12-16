@@ -7986,7 +7986,7 @@ class Country:
         # Makefile could supply W5 without changing that declaration; a custom
         # compiler could do the same while retaining the original loop.
         if (_wave_leaf_make_digest(country_config / 'Makefile')
-                != '7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece'
+                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'
                 or compiler.is_symlink()):
             return None
         try:
@@ -11524,11 +11524,10 @@ class Country:
                             # honour period=.  Linear and per-t, so applying it
                             # BEFORE the relabel re-sum, market= and
                             # numeraire= is exact.
-                            # `fa` is the served food_acquired, with its
-                            # `visit` level where the country declares one:
-                            # to_period measures the per-household ask
-                            # shortfall from it (option A, @ligon 2026-10-20)
-                            # and discloses it on attrs['period'].
+                            # Use every source in served food_acquired for
+                            # the shortfall proxy, even for purchased-only
+                            # expenditure (GH #1999). Where visits survive,
+                            # a value from any source can evidence a visit.
                             from .recall import to_period
                             try:
                                 derived = to_period(derived, self.name, period,
@@ -11887,14 +11886,13 @@ class Country:
                     "    convert (pass them as ``waves=``); ``Feature`` drops\n"
                     "    only the unknown waves, with one warning and\n"
                     "    ``attrs['period_unavailable']``.  The conversion is\n"
-                    "    recorded on ``attrs['period']``, which also discloses,\n"
-                    "    per wave, how many households the served\n"
-                    "    ``food_acquired`` ``visit`` level shows asked FEWER\n"
-                    "    times than declared and the understatement that\n"
-                    "    implies (``shortfall``; the exposure is still one\n"
-                    "    constant per wave, option A, @ligon 2026-10-20) --\n"
-                    "    an upper bound, since a food-row count understates\n"
-                    "    the asks: a visit with no purchases has no rows.\n"
+                    "    recorded on ``attrs['period']``. Where ``food_acquired``\n"
+                    "    retains visits, ``shortfall`` counts households with\n"
+                    "    fewer visits carrying a finite, nonzero value than\n"
+                    "    declared. It uses all acquisition sources, even for\n"
+                    "    purchases alone. A visit with only a gift value counts\n"
+                    "    for expenditure. A visit with no qualifying value can\n"
+                    "    look missed. The proxy never changes the exposure.\n"
                     "    GH #851; see ``docs/guide/recall.md``.\n"
                     "    ``food_prices`` refuses it: a price is not a flow.\n"
                 )
@@ -13738,7 +13736,7 @@ def _nigeria_w5_date_shape_owner(country, ownership):
     wave_dir = country.file_path / '2023-24' / '_'
     if (any(os.path.lexists(wave_dir / name) for name in ('Makefile', 'GNUmakefile', 'makefile'))
             or _wave_leaf_make_digest(country_dir / 'Makefile')
-                != '7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece'):
+                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'):
         return False
     for script, expected in (
         (wave_dir / 'interview_date.py',

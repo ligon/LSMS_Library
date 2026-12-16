@@ -3539,17 +3539,51 @@ published here read 3/0/0/0/0 and 0/0/0/0/0.  Those came from a separate probe
 script with a looser unit filter, not from the screen the build actually runs;
 re-running =ethiopia.food_acquired='s own predicate cold gives the numbers
 above.  The other three columns were right.  *Q3 > Q2 is the biggest class in
-this table* -- a household that bought more than it ate that week -- and it is
-exactly what the old =min(Q2, Q3)= silently truncated.)
+this table* and the old =min(Q2, Q3)= silently truncated it.  In 2011-12 the
+[[https://microdata.worldbank.org/catalog/2053/download/40404#page=37][ERSS interviewer manual, pp. 36–37]] defines Q3 as the part of Q2 consumed
+from purchases, with Q4 its cost.  In the same unit this component cannot
+exceed the total.  Buying extra for stock does not explain the excess.)
 
-(These are the cold-BUILD counts.  The warning fires in the wave script's
-process, so a warm reader never sees it -- this table is the only durable
-record.  Re-derive with =LSMS_NO_CACHE=1=.)
+(The #874 warning above runs only in the wave script's process.  This table
+records its counts for warm readers.  Re-derive with =LSMS_NO_CACHE=1=.)
 
 A positive quantity with no unit code gets =u = 'Unknown'=, the sentinel,
 *not* NaN: a NaN index key is DELETED outright by the core grain collapse's
 =groupby(dropna=True)= (CLAUDE.md, "Grain Collapse" 3b).  =u == 'Unknown'=
 is not a unit; exclude it before any per-unit aggregation.
+
+** Positive payments with zero or blank purchase quantity (GH #1996)
+
+Count each original food line with positive Q4 once, before splitting it
+into sources or combining household items.  ETB amounts are unweighted.
+The last column counts exact numerical repeats of Q2 in Q4 within each
+Q3 group.  These matches are subsets of the payments already counted.
+
+| Wave    | Paid lines |    All ETB | Q3 zero |  Zero ETB | Q3 blank | Blank ETB | Matches (zero / blank / positive) |
+|---------+------------+------------+---------+-----------+----------+-----------+-----------------------------------|
+| 2011-12 |      19166 |  722729.52 |     220 |  87841.09 |        2 |   8560.00 | 98 / 1 / 213                      |
+| 2013-14 |      32484 |  985591.00 |     102 |   4651.00 |       50 |   1308.00 | 1 / 2 / 341                       |
+| 2015-16 |      52852 | 1693476.29 |       0 |      0.00 |        0 |      0.00 | 0 / 0 / 1570                      |
+| 2018-19 |      84871 | 3933437.94 |       0 |      0.00 |        0 |      0.00 | 0 / 0 / 832                       |
+| 2021-22 |      74718 | 7402430.20 |       0 |      0.00 |        0 |      0.00 | 0 / 0 / 205                       |
+
+In 2011-12 the 222 zero or blank Q3 lines total ETB 96,401.09 (13.34% of
+positive Q4).  The 98 matches with zero Q3 account for ETB 83,345.30
+*within* that total.  A match alone cannot establish an error.  There are
+also 213 matches among the 18,944 lines with positive Q3.  The figures
+compare numbers across different units (quantity and currency).
+All reported payments remain unchanged.
+
+Run the diagnostic before or after warming the food tables with
+#+begin_src sh
+python -m lsms_library.countries.Ethiopia._.food_payment_audit
+#+end_src
+
+This explicit check uses =Wave.sources.read= on sections 5A (W1–3) and
+6A (W4–5) and requires access to the tracked sources.  It works
+independently of L2 because the acquisition table omits the original Q2.
+Ordinary warm reads do not rerun it.  It also reports negative Q3
+separately (none on paid lines here).
 
 ** Why this is NOT registered as a derivation
 

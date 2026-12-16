@@ -7325,8 +7325,8 @@ G06 and G07 are quantity + unit only, and
 =basis='total'= sums purchases only, in every wave.  "Gifts and other
 sources" is the instrument's own wording: =s='inkind'= is not gifts alone.
 
-Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+The following #828 census used a cold =food_acquired= build at =9eccf3c16=.
+It counts positive quantities with no reported =Expenditure=.
 
 | wave    | produced | inkind | files read                                  |
 |---------+----------+--------+---------------------------------------------|
@@ -7336,6 +7336,24 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2016-17 |   37,529 | 28,755 | cross-section + =Panel/hh_mod_g1_16.dta=    |
 | 2019-20 |   38,901 | 32,294 | cross-section + =Panel/hh_mod_g1_19.dta=    |
 | 2024-25 |   41,055 | 42,436 | cross-section + =Panel/hh_mod_g1_24.dta=    |
+
+*Unit coverage on v0.20.0 (GH #2018).* A household can report a quantity
+without identifying its unit. Of 372,195 own-production and in-kind
+acquisitions, 721 had missing, unspecified or money-only units. The
+optional median rule valued 480 of those on that release.
+
+| Wave    | Unit unidentified | Valued by median |
+|---------+-------------------+------------------|
+| 2004-05 |               235 |              114 |
+| 2010-11 |                68 |               19 |
+| 2013-14 |                35 |               19 |
+| 2016-17 |               300 |              262 |
+| 2019-20 |                28 |               24 |
+| 2024-25 |                55 |               42 |
+
+The #828 disclosure counts unreported monetary values. The #1984 rule
+separately requires an identifiable unit to use a median. Neither census
+includes the four G06 and eight G07 answers recovered later under #1992.
 
 The registry names both files of each two-file wave; 2024-25 is reached
 through =2024-25/_/food_borrowing.py=, which binds the same =hh_g06a= /

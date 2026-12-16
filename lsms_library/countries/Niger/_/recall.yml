@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 38 of the corpus's 63 stated windows are questionnaire-grade.  A
+# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -19,6 +19,24 @@
 # and leaves the numbers null.  Filling one would be the error the axis flags.
 
 Recall:
+  '2011-12':
+    basis: questionnaire
+    ask_count_basis: measured
+    recall_days: 7
+    n_asks: 2
+    recall_verbatim: 'What was the total quantity and value of [PRODUCT] consumed by the household that was purchased during the last 7 days?'
+    evidence: '2011-12/Documentation/ECVMA_Quest_MEN_P1_V10_ENG.pdf p. 50 and ECVMA_Quest_MEN_P2_V10_ENG.pdf p. 35, 13.03. See also ECVMA_Manuel_Enqueteur_P1_V10.pdf p. 62.'
+    notes: 'GH #1997. Two seven-day passages. Purchased consumption includes food bought earlier. 13.04 and 13.05 ask own production and other receipts over the same window. One row per positive source report per passage. Period scaling uses both planned asks even where only one contributes a positive line.'
+    n_items_delivered: 125
+  '2014-15':
+    basis: questionnaire
+    ask_count_basis: measured
+    recall_days: 7
+    n_asks: 2
+    recall_verbatim: 'Quelles sont la quantité totale et la valeur du [PRODUIT] consommé par le ménage qui ont été achetées au cours des 7 derniers jours?'
+    evidence: '2014-15/Documentation/ecvma2_quest_men_p1.pdf p. 68 and ecvma2_quest_men_p2.pdf p. 9, 12.03.'
+    notes: 'GH #1997. Two seven-day passages. 12.04 and 12.05 ask own production and other receipts over the same window. Passage 2 has 3143 full product grids for 3617 passage-1 households. The 81 blank stubs and 393 absent records do not generate food rows. Period scaling still uses both planned asks.'
+    n_items_delivered: 125
   '2018-19':
     basis: questionnaire
     ask_count_basis: declared

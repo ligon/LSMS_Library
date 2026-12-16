@@ -231,19 +231,19 @@ Burkina_Faso,crop_production,2018-19,sane,declared,15587,"warn: index_levels_mat
 Burkina_Faso,crop_production,2021-22,sane,declared,9118,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Burkina_Faso,food_acquired,2014,sane,declared,672718,warn: no_constant_columns
 Burkina_Faso,food_acquired,2018-19,sane,declared,138429,all checks pass
-Burkina_Faso,food_acquired,2021-22,sane,declared,69721,all checks pass
+Burkina_Faso,food_acquired,2021-22,sane,declared,221481,all checks pass
 Burkina_Faso,food_coping,2014,sane,declared,51099,warn: index_levels_match_scheme
 Burkina_Faso,food_coping,2018-19,absent,absent,,source not declared for wave
 Burkina_Faso,food_coping,2021-22,absent,absent,,source not declared for wave
 Burkina_Faso,food_expenditures,2014,sane,declared,239916,all checks pass
 Burkina_Faso,food_expenditures,2018-19,sane,declared,91919,all checks pass
-Burkina_Faso,food_expenditures,2021-22,sane,declared,45728,all checks pass
+Burkina_Faso,food_expenditures,2021-22,sane,declared,144522,all checks pass
 Burkina_Faso,food_prices,2014,sane,declared,109613,all checks pass
 Burkina_Faso,food_prices,2018-19,sane,declared,91957,all checks pass
-Burkina_Faso,food_prices,2021-22,sane,declared,45766,all checks pass
+Burkina_Faso,food_prices,2021-22,sane,declared,144650,all checks pass
 Burkina_Faso,food_quantities,2014,sane,declared,110101,all checks pass
 Burkina_Faso,food_quantities,2018-19,sane,declared,138383,all checks pass
-Burkina_Faso,food_quantities,2021-22,sane,declared,69662,all checks pass
+Burkina_Faso,food_quantities,2021-22,sane,declared,221283,all checks pass
 Burkina_Faso,food_security,2014,absent,absent,,source not declared for wave
 Burkina_Faso,food_security,2018-19,sane,declared,7009,warn: index_levels_match_scheme
 Burkina_Faso,food_security,2021-22,sane,declared,3224,warn: index_levels_match_scheme
@@ -1384,7 +1384,7 @@ Malawi,crop_production,2019-20,sane,declared,54646,"warn: index_levels_match_sch
 Malawi,crop_production,2024-25,absent,absent,,source not declared for wave
 Malawi,food_acquired,2004-05,sane,declared,176193,warn: index_levels_match_scheme
 Malawi,food_acquired,2010-11,sane,declared,198354,warn: index_levels_match_scheme
-Malawi,food_acquired,2013-14,sane,declared,81680,warn: index_levels_match_scheme
+Malawi,food_acquired,2013-14,sane,declared,81741,warn: index_levels_match_scheme
 Malawi,food_acquired,2016-17,sane,declared,245459,warn: index_levels_match_scheme
 Malawi,food_acquired,2019-20,sane,declared,269845,warn: index_levels_match_scheme
 Malawi,food_acquired,2024-25,sane,declared,331677,warn: index_levels_match_scheme
@@ -1396,7 +1396,7 @@ Malawi,food_coping,2019-20,sane,declared,57157,warn: index_levels_match_scheme
 Malawi,food_coping,2024-25,absent,absent,,source not declared for wave
 Malawi,food_expenditures,2004-05,sane,declared,108094,all checks pass
 Malawi,food_expenditures,2010-11,sane,declared,137065,all checks pass
-Malawi,food_expenditures,2013-14,sane,declared,59264,all checks pass
+Malawi,food_expenditures,2013-14,sane,declared,59309,all checks pass
 Malawi,food_expenditures,2016-17,sane,declared,179045,all checks pass
 Malawi,food_expenditures,2019-20,sane,declared,198512,all checks pass
 Malawi,food_expenditures,2024-25,sane,declared,247940,all checks pass
@@ -1408,7 +1408,7 @@ Malawi,food_prices,2019-20,sane,declared,198434,all checks pass
 Malawi,food_prices,2024-25,sane,declared,247678,all checks pass
 Malawi,food_quantities,2004-05,sane,declared,176146,all checks pass
 Malawi,food_quantities,2010-11,sane,declared,198241,all checks pass
-Malawi,food_quantities,2013-14,sane,declared,81675,all checks pass
+Malawi,food_quantities,2013-14,sane,declared,81707,all checks pass
 Malawi,food_quantities,2016-17,sane,declared,245146,all checks pass
 Malawi,food_quantities,2019-20,sane,declared,269820,all checks pass
 Malawi,food_quantities,2024-25,sane,declared,331606,all checks pass
@@ -1524,7 +1524,7 @@ Mali,crop_production,2014-15,sane,declared,10341,"warn: index_levels_match_schem
 Mali,crop_production,2017-18,sane,declared,24921,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2018-19,sane,declared,7992,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2021-22,sane,declared,7498,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
-Mali,food_acquired,2014-15,sane,declared,122068,warn: no_constant_columns
+Mali,food_acquired,2014-15,sane,declared,122180,warn: no_constant_columns
 Mali,food_acquired,2017-18,absent,absent,,source not declared for wave
 Mali,food_acquired,2018-19,sane,declared,157856,all checks pass
 Mali,food_acquired,2021-22,sane,declared,147192,all checks pass
@@ -1536,11 +1536,11 @@ Mali,food_expenditures,2014-15,sane,declared,90885,all checks pass
 Mali,food_expenditures,2017-18,absent,absent,,source not declared for wave
 Mali,food_expenditures,2018-19,sane,declared,102968,all checks pass
 Mali,food_expenditures,2021-22,sane,declared,103411,all checks pass
-Mali,food_prices,2014-15,sane,declared,99924,all checks pass
+Mali,food_prices,2014-15,sane,declared,99163,all checks pass
 Mali,food_prices,2017-18,absent,absent,,source not declared for wave
 Mali,food_prices,2018-19,sane,declared,103513,all checks pass
 Mali,food_prices,2021-22,sane,declared,104419,all checks pass
-Mali,food_quantities,2014-15,sane,declared,108711,all checks pass
+Mali,food_quantities,2014-15,sane,declared,108067,all checks pass
 Mali,food_quantities,2017-18,absent,absent,,source not declared for wave
 Mali,food_quantities,2018-19,sane,declared,156540,all checks pass
 Mali,food_quantities,2021-22,sane,declared,145653,all checks pass
@@ -1681,21 +1681,21 @@ Niger,farm_cost_operands,2011-12,sane,declared,6192,all checks pass
 Niger,farm_cost_operands,2014-15,absent,absent,,source not declared for wave
 Niger,farm_cost_operands,2018-19,absent,absent,,source not declared for wave
 Niger,farm_cost_operands,2021-22,absent,absent,,source not declared for wave
-Niger,food_acquired,2011-12,absent,absent,,source not declared for wave
-Niger,food_acquired,2014-15,absent,absent,,source not declared for wave
+Niger,food_acquired,2011-12,sane,declared,174111,warn: no_constant_columns
+Niger,food_acquired,2014-15,sane,declared,144396,warn: no_constant_columns
 Niger,food_acquired,2018-19,sane,declared,108333,all checks pass
 Niger,food_acquired,2021-22,sane,declared,131545,all checks pass
 Niger,food_coping,,undeclared,absent,,not declared by this country for any wave
-Niger,food_expenditures,2011-12,absent,absent,,source not declared for wave
-Niger,food_expenditures,2014-15,absent,absent,,source not declared for wave
+Niger,food_expenditures,2011-12,sane,declared,109635,all checks pass
+Niger,food_expenditures,2014-15,sane,declared,94406,all checks pass
 Niger,food_expenditures,2018-19,sane,declared,63911,all checks pass
 Niger,food_expenditures,2021-22,sane,declared,98231,all checks pass
-Niger,food_prices,2011-12,absent,absent,,source not declared for wave
-Niger,food_prices,2014-15,absent,absent,,source not declared for wave
+Niger,food_prices,2011-12,sane,declared,129804,all checks pass
+Niger,food_prices,2014-15,sane,declared,107274,all checks pass
 Niger,food_prices,2018-19,sane,declared,63911,all checks pass
 Niger,food_prices,2021-22,sane,declared,98246,all checks pass
-Niger,food_quantities,2011-12,absent,absent,,source not declared for wave
-Niger,food_quantities,2014-15,absent,absent,,source not declared for wave
+Niger,food_quantities,2011-12,sane,declared,117490,all checks pass
+Niger,food_quantities,2014-15,sane,declared,101185,all checks pass
 Niger,food_quantities,2018-19,sane,declared,108333,all checks pass
 Niger,food_quantities,2021-22,sane,declared,131522,all checks pass
 Niger,food_security,2011-12,absent,absent,,source not declared for wave
@@ -1818,8 +1818,8 @@ Nigeria,food_acquired,2015Q3,sane,declared,77702,warn: index_levels_match_scheme
 Nigeria,food_acquired,2016Q1,sane,declared,70469,warn: index_levels_match_scheme
 Nigeria,food_acquired,2018Q3,sane,declared,82865,warn: index_levels_match_scheme
 Nigeria,food_acquired,2019Q1,sane,declared,86641,warn: index_levels_match_scheme
-Nigeria,food_acquired,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_acquired,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_acquired,2023Q3,sane,declared,80200,warn: index_levels_match_scheme
+Nigeria,food_acquired,2024Q1,sane,declared,72455,warn: index_levels_match_scheme
 Nigeria,food_coping,2010Q3,sane,declared,43204,warn: index_levels_match_scheme
 Nigeria,food_coping,2011Q1,sane,declared,42568,warn: index_levels_match_scheme
 Nigeria,food_coping,2012Q3,sane,declared,41353,warn: index_levels_match_scheme
@@ -1838,8 +1838,8 @@ Nigeria,food_expenditures,2015Q3,sane,declared,62476,all checks pass
 Nigeria,food_expenditures,2016Q1,sane,declared,57132,all checks pass
 Nigeria,food_expenditures,2018Q3,sane,declared,64376,all checks pass
 Nigeria,food_expenditures,2019Q1,sane,declared,66732,all checks pass
-Nigeria,food_expenditures,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_expenditures,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_expenditures,2023Q3,sane,declared,63813,all checks pass
+Nigeria,food_expenditures,2024Q1,sane,declared,54905,all checks pass
 Nigeria,food_prices,2010Q3,sane,declared,61596,all checks pass
 Nigeria,food_prices,2011Q1,sane,declared,59682,all checks pass
 Nigeria,food_prices,2012Q3,sane,declared,52671,all checks pass
@@ -1848,8 +1848,8 @@ Nigeria,food_prices,2015Q3,sane,declared,62468,all checks pass
 Nigeria,food_prices,2016Q1,sane,declared,57130,all checks pass
 Nigeria,food_prices,2018Q3,sane,declared,64376,all checks pass
 Nigeria,food_prices,2019Q1,sane,declared,66732,all checks pass
-Nigeria,food_prices,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_prices,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_prices,2023Q3,sane,declared,63794,all checks pass
+Nigeria,food_prices,2024Q1,sane,declared,54902,all checks pass
 Nigeria,food_quantities,2010Q3,sane,declared,71733,all checks pass
 Nigeria,food_quantities,2011Q1,sane,declared,69641,all checks pass
 Nigeria,food_quantities,2012Q3,sane,declared,65377,all checks pass
@@ -1858,8 +1858,8 @@ Nigeria,food_quantities,2015Q3,sane,declared,77700,all checks pass
 Nigeria,food_quantities,2016Q1,sane,declared,70469,all checks pass
 Nigeria,food_quantities,2018Q3,sane,declared,82865,all checks pass
 Nigeria,food_quantities,2019Q1,sane,declared,86641,all checks pass
-Nigeria,food_quantities,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_quantities,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_quantities,2023Q3,sane,declared,80200,all checks pass
+Nigeria,food_quantities,2024Q1,sane,declared,72455,all checks pass
 Nigeria,food_security,,undeclared,absent,,not declared by this country for any wave
 Nigeria,household_characteristics,2010Q3,sane,declared,4995,all checks pass
 Nigeria,household_characteristics,2011Q1,sane,declared,4915,all checks pass
@@ -2349,7 +2349,7 @@ Tanzania,food_acquired,2010-11,sane,declared,54775,warn: index_levels_match_sche
 Tanzania,food_acquired,2012-13,sane,declared,67918,warn: index_levels_match_scheme
 Tanzania,food_acquired,2014-15,sane,declared,61987,warn: index_levels_match_scheme
 Tanzania,food_acquired,2019-20,sane,declared,16179,warn: index_levels_match_scheme
-Tanzania,food_acquired,2020-21,sane,declared,5902,warn: index_levels_match_scheme
+Tanzania,food_acquired,2020-21,sane,declared,73649,warn: index_levels_match_scheme
 Tanzania,food_coping,2008-09,correctly-empty,declared,,"correctly-empty: Coverage-only. This does not authenticate the administered 2008 field pack, addenda, routing or the original-to-UPD lineage; the producer enquiry is parked in GH #1902, and the 2008-09 wave declaration stays. D1: Tanzania/2008-15/_/food_coping.py:62 reads upd4_hh_h.dta and maps round 1 to 2008-09 (:47), but the released UPD Food Security module covers rounds 2-4 only (:14-16): measured 2026-12-02 in a private root (held bytes, md5 51f6c104bca1614143b0a50238f1dda3 equal to the .dvc), its 23,122 rows are round 2 8,163, round 3 9,998 and round 4 4,961, with no round-1 row, so no 2008-09 row is served; 2010-11 serves 31,375 rows. D2: the table has one mode. C4: the held UPD questionnaire 2008-15/Documentation/nps_upq_questionnaire.pdf pp. 68-70 marks the R1 Food Security panel 'THIS MODULE NOT PRESENT IN R1', and the held UPD BID p17 lists R2-R4 and 'R1: Not present' (Tanzania/_/CONTENTS.org, 2026-11-09 entry). The NBS Wave 2 report (WB 1050/30535, PDF p44) and Wave 3 report (PDF p65) describe the 2008-09 food-security module as unavailable, and the Wave 4 report (PDF p67) says the first round did not cover it. The WB English Year 1 household workbook (WB 76/11558) and the NBS edited English archive have the same 2,976 populated typed cells at the same positions across 25 sheets, and no seven-day eight-action day-count battery was found in them; Year 2 Section I Q2 carries it (WB 1050/30525, PDF p28) (GH #587, 2026-11-28 checkpoint)."
 Tanzania,food_coping,2010-11,sane,declared,31375,warn: index_levels_match_scheme
 Tanzania,food_coping,2012-13,sane,declared,40080,warn: index_levels_match_scheme
@@ -2361,19 +2361,19 @@ Tanzania,food_expenditures,2010-11,sane,declared,42118,all checks pass
 Tanzania,food_expenditures,2012-13,sane,declared,52619,all checks pass
 Tanzania,food_expenditures,2014-15,sane,declared,49557,all checks pass
 Tanzania,food_expenditures,2019-20,sane,declared,12808,all checks pass
-Tanzania,food_expenditures,2020-21,sane,declared,4694,all checks pass
+Tanzania,food_expenditures,2020-21,sane,declared,60010,all checks pass
 Tanzania,food_prices,2008-09,sane,declared,34495,all checks pass
 Tanzania,food_prices,2010-11,sane,declared,42115,all checks pass
 Tanzania,food_prices,2012-13,sane,declared,52616,all checks pass
 Tanzania,food_prices,2014-15,sane,declared,49552,all checks pass
 Tanzania,food_prices,2019-20,sane,declared,12808,all checks pass
-Tanzania,food_prices,2020-21,sane,declared,4694,all checks pass
+Tanzania,food_prices,2020-21,sane,declared,59444,all checks pass
 Tanzania,food_quantities,2008-09,sane,declared,44967,all checks pass
 Tanzania,food_quantities,2010-11,sane,declared,54772,all checks pass
 Tanzania,food_quantities,2012-13,sane,declared,67915,all checks pass
 Tanzania,food_quantities,2014-15,sane,declared,61982,all checks pass
 Tanzania,food_quantities,2019-20,sane,declared,16179,all checks pass
-Tanzania,food_quantities,2020-21,sane,declared,5902,all checks pass
+Tanzania,food_quantities,2020-21,sane,declared,73649,all checks pass
 Tanzania,food_security,,undeclared,absent,,not declared by this country for any wave
 Tanzania,household_characteristics,2008-09,sane,declared,3264,all checks pass
 Tanzania,household_characteristics,2010-11,sane,declared,3921,all checks pass

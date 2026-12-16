@@ -2,6 +2,7 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+from lsms_library.build_transforms import add_visit_level as _add_visit_level
 from lsms_library.transformations import food_acquired_to_canonical as _food_acquired_canonical
 
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
@@ -275,7 +276,8 @@ def food_acquired(df):
     # Fill a missing unit with the `Unknown` sentinel, AFTER the mojibake
     # sweep so the two never fight over the same value.
     out = _fill_missing_u(out)
-    return _stamp_computed_last_purchase(out, df, flagged)
+    # One food recall. The sample split vague is not a second visit (#1997).
+    return _add_visit_level(_stamp_computed_last_purchase(out, df, flagged))
 
 
 # ---------------------------------------------------------------------------

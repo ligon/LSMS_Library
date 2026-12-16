@@ -561,9 +561,10 @@ class TestFromConfigByColumn:
                 assert type(after) is type(before) is RecallRecord
                 for column in ("Quantity", "Expenditure"):
                     assert after.exposure_days(column) == before.exposure_days(column), key
-        # 72 since the Guinea-Bissau 2021-22 record (GH #1697, food wired; promoted at
-        # the 2026-11-13 ISA integration from its food_recall.csv row).
-        assert len(seen) == 72
+        # 72 through Guinea-Bissau 2021-22 (#1697), two ECVMA waves and W5.
+        assert {("Niger", "2011-12"), ("Niger", "2014-15")} <= seen
+        assert {("Nigeria", "2023Q3"), ("Nigeria", "2024Q1")} <= seen
+        assert len(seen) == 76
 
 
 # Exact pre-correction configuration method, function name only changed.

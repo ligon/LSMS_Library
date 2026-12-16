@@ -572,7 +572,7 @@ def _country_measure(country, waves, value, basis):
 
     ``waves=None`` reads every wave (the caller then picks the most recent
     the measure actually holds -- ``Country.waves`` can list a wave with no
-    food rows, as Nigeria's ``2024Q1``); a list reads only those.
+    food rows); a list reads only those.
 
     Returns ``(series, names, sources)`` where ``series`` is ``_x`` indexed
     by ``(i, t)``; ``names`` is a dict of the words the chart uses for the
@@ -864,7 +864,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         if wave is None:
             # No wave named: read the whole measure and pick the most recent
             # wave IT holds.  `Country.waves` is the config's list and can end
-            # in a wave with no food rows (Nigeria's 2024Q1); the pyramid and
+            # in a wave with no food rows. The pyramid and
             # the map read their table's own `t` for the same reason.
             measure, names, sources = _country_measure(country, None, value, basis)
             if "t" not in measure.index.names:

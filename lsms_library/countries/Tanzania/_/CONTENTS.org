@@ -4061,8 +4061,8 @@ sums purchases only.  The four 2008-15 waves are one released file
 for each of the four =t=.  The counts are of SERVED rows, after the
 =r_hhid= / =UPHI= handling of #114 above.
 
-Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+The following #828 census used a cold =food_acquired= build at =9eccf3c16=.
+It counts positive quantities with no reported =Expenditure=.
 
 | wave    | produced | inkind |
 |---------+----------+--------|
@@ -4072,6 +4072,14 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2014-15 |    8,712 |  3,708 |
 | 2019-20 |    1,969 |  1,385 |
 | 2020-21 |      819 |    384 |
+
+*Unit coverage on v0.20.0 (GH #2018).* After the J1A extension described
+below, 2020-21 has 9,234 own-production and 4,388 in-kind acquisitions.
+Of those 13,622 quantities, 100 have missing, unspecified or money-only
+units. The optional median rule valued 93 of the 100 on that release.
+The same unit screen found none in the other five rounds. The #828
+disclosure counts unreported monetary values. The #1984 rule separately
+requires an identifiable unit to use a median.
 
 *Evidence tier, per role* (the record's =value_question=): own production is
 =not_asked= in every wave, on the C4 review recorded at the top of this file
@@ -4447,3 +4455,73 @@ all-waves slice for all six calls below, at both):
   0 of 38 =framework_imports_fingerprint=.  =Feature('food_expenditures')=
   over Tanzania and Uganda: Uganda equal to base, Tanzania's other waves
   equal, and =attrs['derivations']= names the key (9,240 rows).
+
+* 2026-12-16 -- Section J totals can disagree with their sources (GH #1993)
+
+The description in =tanzania.food_acquired_to_canonical= says that the
+total fields are redundant because "they are the sum of the per-source
+quants".  That is the intended relationship.  The released answers can
+disagree even with a single source.  Earlier #113 and #118 notes refer to
+missing quantity columns in the recent waves.  As the #112 LOGBOOK records,
+the columns are present in the current files.  Individual answers may
+still be missing.
+
+** Check the released fields
+
+From the repository root with the test environment and authorised data,
+run the following command to print both aggregate tables.  It reads the
+source questions before the totals are discarded.  It leaves the reported
+answers, #1972 unit decoding and valuation rules intact.
+
+#+begin_src sh
+python -m tests.test_gh1993_tanzania_food_totals
+#+end_src
+
+The first table counts household-item records with a positive source
+quantity.  It separates one source from several and J1 from J1A.  For
+=2008-15/Data/upd4_hh_j1.dta=, count agreeing descendant copies once per
+=(round, r_hhid, hj_00)= under #114.  Q3 is purchased quantity and Q4 is
+purchase spending.  The own-production and gift fields are Q6/Q7 in UPD
+and Q5/Q6 in =2019-20/Data/HH_SEC_J1.dta= and the two 2020-21 files
+=hh_sec_j1.dta= and =hh_sec_ja1.dta=.
+
+Compare with Q2.  Use Q2b only for a J1A Q2 code outside the metric list
+(codes 5–20).  This assigns no physical unit to code 20.  A positive total and metric units for the total and all positive sources
+are required.  A spend without a purchase quantity also prevents the
+comparison.  Sum the sources in kg for mass and litres for volume, checking
+agreement within a relative tolerance of 1e-6.  Treat mixed dimensions
+separately.  Of 1,717 multiple-source records testable this way, 1,487
+agree.  Another one mixes dimensions and 50 lack a usable comparison.
+Do not attribute a difference in a sum to any one of its terms.
+
+Among 302,491 single-source records with a metric reference, including
+mixed dimensions, 65 repeat the same positive number on the kg or litre
+source and the gram or millilitre total (=conflict=).  The library's
+scale factors differ by 1,000.  Another 140 show the opposite pattern
+(=reverse=).  Of those, 44 and 116 respectively are purchases with
+positive spend (=paid_up= and =paid_down=).  Their recorded outlays remain
+available.  The quantity discrepancy can affect their unit values.
+
+** Optional valuation exposure
+
+The second table restricts the comparison to produced or in-kind rows
+served under =Kg= and valued by =food_expenditures(basis='total',
+valuation='median_price')=.  On =ade1c0a45=, 62,418 of 64,349 such rows
+have a single positive source, no positive spend and a usable metric
+reference.  Of these, 2,358 use Q2b.  The forward pattern appears on 21
+rows (19 kg versus g, two mixing mass and volume).  The reverse pattern
+appears on 24 other rows.  No density or physical equivalence is assumed.
+
+| Wave    | Form | Forward | Also Site Q high | Share of optional wave total |
+|---------+------+---------+------------------+------------------------------|
+| 2008-09 | J1   |      10 |                6 |                       10.81% |
+| 2014-15 | J1   |       6 |                5 |                       12.93% |
+| 2020-21 | J1A  |       5 |                2 |                        8.20% |
+
+Shares use only the imputed values on the forward rows divided by all
+reported plus imputed seven-day TZS in the wave, unweighted.  Both forms
+share the 2020-21 denominator.  The default purchase series excludes
+these imputations.  Site Q's high-quantity check covers 13 of the 21.
+The other eight illustrate why a scale comparison adds information.
+These amounts measure exposure.  The release does not establish which
+answer to correct.  No source value is replaced with a total.

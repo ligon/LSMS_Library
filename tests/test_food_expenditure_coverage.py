@@ -698,7 +698,8 @@ def test_nigeria_cells_match_the_wave_scripts():
     root = Path(M.__file__).resolve().parent / "countries" / "Nigeria"
     cells = M._REVIEWED_SOURCES["Nigeria"]
     assert list(cells) == ["2010Q3", "2011Q1", "2012Q3", "2013Q1",
-                           "2015Q3", "2016Q1", "2018Q3", "2019Q1"]
+                           "2015Q3", "2016Q1", "2018Q3", "2019Q1",
+                           "2023Q3", "2024Q1"]
     for t, roles in cells.items():
         file = roles["produced"]["file"]
         folder, name = file.split("/Data/", 1)
@@ -712,7 +713,8 @@ def test_nigeria_cells_match_the_wave_scripts():
             assert re.search(rf"'{role}':\s*\{{'quantity': '{source['quantity_field']}'",
                              call.group(1)), (t, role)
             assert source["value_question"] == (
-                "not_asked" if folder in ("2015-16", "2018-19") else "no_released_value_field")
+                "not_asked" if folder in ("2015-16", "2018-19", "2023-24")
+                else "no_released_value_field")
 
 def test_tanzania_cells_match_the_wave_scripts():
     """Files and fields are the ones each Tanzania wave script reads."""

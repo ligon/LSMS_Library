@@ -3659,6 +3659,24 @@ not a household interview-status denominator.  Declared conversion cannot
 settle the unknown-household mask, and neither ask counts nor interview dates
 supply a new visit or exposure rule.  No normalization or status census ran.
 
+** 2026-12-16 -- Which sources provide expenditure visit evidence (GH #1999)
+
+For EMC 2014, Country supplies the full =food_acquired= frame to
+=ask_shortfall= for the period record, including when the returned
+expenditure contains only purchases. A finite nonzero value from any
+source counts toward the household's visit count and proxy total.
+
+| Rows supplied for expenditure        | Households | Below four visits | Proxy   |
+|-------------------------------------+------------+-------------------+---------|
+| Purchases only (historical example) |     10,789 |             1,007 | -3.94%  |
+| All sources (Country period record) |     10,789 |               985 | -3.17%  |
+
+For 26 households the counts differ. Thirty visits have values only
+from other sources. The difference concerns evidence in the food rows.
+The interview-status question in #1148 remains open. Weekly expenditure
+still uses one quarter of the recorded amount, and the retained quantity
+data still cover one seven-day ask.
+
 * 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ
 
 The official printed questionnaires for [[https://microdata.worldbank.org/index.php/catalog/2538/download/47101][passage 2 (PDF pp. 27-30)]],

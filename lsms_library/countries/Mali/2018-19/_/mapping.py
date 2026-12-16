@@ -129,9 +129,11 @@ def rice_ration_rows(raw):
     ``hhsize`` is deliberately not read.  1.4 x the welfare file's ``hhsize``
     holds for 3,348 of the 3,357; for the other 9 ``s07bq03a`` is still a whole
     multiple of 1.4, of another integer, and 3 of those households are on no
-    cover at all.  On rows WITH a ``vague`` the same 1.4 x ``hhsize`` holds by
-    coincidence for 284 rice-kg answers, so it could not select the block on
-    its own; the missing ``vague`` is what does.
+    cover at all.  Among 2,617 rice-kg rows WITH a ``vague``, 284 match
+    the double-precision target and 1,063 match the target rounded to
+    single precision, including those 284 (GH #1994). Both fields are
+    stored as doubles. Agreement alone cannot establish an edit. Only
+    the missing ``vague`` selects the block.
     """
     def col(name):
         return pd.to_numeric(raw[name], errors='coerce').to_numpy(dtype=float)
