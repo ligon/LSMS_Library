@@ -4065,10 +4065,10 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     # `v` is also omitted: with pandas's default ``dropna=True``, a
     # groupby that includes ``v`` silently drops HH whose cluster ID is
     # unrecoverable in ``sample()``, even though their food-expenditure
-    # data is valid.  ``_finalize_result`` re-joins ``v`` from sample at
-    # API time and ``_add_market_index`` resolves Region HH-level when
-    # asked, so dropping ``v`` here loses no information.  Closes #246
-    # part (C-2) NaN-``v`` regression.
+    # data is valid (#246). At API time Country first joins ``v`` from
+    # sample. For expenditures only, it fills remaining gaps where all
+    # acquisitions for that wave and household agree on a known cluster
+    # (#2001, Mali 2018-19). Unknown clusters still retain their amounts.
     group_by = [n for n in ['t', 'i', 'j', 's'] if n in idx_names]
     x = x.groupby(group_by).sum()
     x.attrs.update(valuation_attrs)

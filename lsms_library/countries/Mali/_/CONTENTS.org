@@ -5243,3 +5243,25 @@ Q3 confirms the write-in decision left open on 2026-12-11. The 71
 coping write-ins count as follow-ups. Blank text cannot establish
 membership. The 2014-15 code 99 (=Manquant=) counts as a recorded
 answer before #1562 clears the slot.
+
+* 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
+
+Three households in =s07b_me_mli2018.dta= are absent from the 6,602
+households in =s00_me_mli2018.dta=. Of their 66 food records, 3 are the
+no-=vague= rice records withheld under #1707. The other 63 have a round.
+Each household has a single recorded =grappe= throughout its food records.
+These answers establish a cluster but supply no missing sample weight.
+
+On =ade1c0a45=, =food_acquired= retained the cluster. The expenditure
+transform summed across units without =v= to retain unknown clusters
+(#246), and the subsequent =sample= join left =v= missing on 27 of
+102,968 purchased expenditure rows (12,315 FCFA, rounded). A group by
+cluster with pandas' default =dropna=True= lost those purchases.
+
+=food_expenditures= now keeps the sample cluster where present and
+recovers a missing one only when every acquisition for the same =(t,i)=
+gives the same known =v=. An unknown or conflicting cluster leaves the
+amount in the table with =v= missing. This also covers the 46 rows of
+these households under =basis='total', valuation='median_price'=. The
+cluster is restored after valuation. No household or weight is added
+to =sample=.

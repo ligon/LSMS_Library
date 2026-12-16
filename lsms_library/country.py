@@ -853,6 +853,44 @@ def _typed_food_acquired_empty(frame, scheme) -> bool:
             and set(_required_scheme_columns(scheme)) <= set(frame.index.names) | set(frame.columns))
 
 
+def _recover_food_expenditure_clusters(result: pd.DataFrame,
+                                       acquired: pd.DataFrame) -> pd.DataFrame:
+    """Fill gaps left by the sample join from unanimous food records (#2001).
+
+    Both frames use the served household ids. A missing cluster on *any*
+    acquisition makes that wave-household ineligible, even if that line
+    contributed no money. Never split a sum or add a missing index level.
+    """
+    keys = ['t', 'i']
+    levels = [*keys, 'v']
+    if not set(levels) <= set(result.index.names) & set(acquired.index.names):
+        return result
+    clusters = result.index.get_level_values('v')
+    missing = clusters.isna()
+    if not missing.any():
+        return result
+
+    # Keep NA in the distinct triples until disagreements are ruled out.
+    evidence = pd.DataFrame({k: acquired.index.get_level_values(k) for k in levels})
+    triples = evidence.drop_duplicates().dropna(subset=keys)
+    triples = triples.astype({'t': str, 'i': str})  # as in _join_v_from_sample
+    unique = triples.drop_duplicates(keys, keep=False).dropna()
+    wanted = pd.MultiIndex.from_arrays(
+        [result.index.get_level_values(k)[missing] for k in keys], names=keys)
+    fallback = unique.set_index(keys)['v'].reindex(wanted).map(format_id)
+    fallback = fallback.mask(fallback.isin(['', '.']))
+    if not fallback.notna().any():
+        return result
+
+    filled = clusters.array.copy()
+    filled[missing] = fallback.array
+    out = result.copy(deep=False)
+    out.index = pd.MultiIndex.from_arrays(
+        [filled if k == 'v' else result.index.get_level_values(k) for k in result.index.names],
+        names=result.index.names)
+    return out
+
+
 @contextmanager
 def _label_selection(method_name: str | None, labels: dict | None):
     """Scope a mapping-site label selection to one top-level table request."""
@@ -11437,6 +11475,8 @@ class Country:
                         derive_failure = exc
                         derived = None
                     if derived is not None:
+                        if name == 'food_expenditures':
+                            derived = _recover_food_expenditure_clusters(derived, fa)
                         # Relabel is outside the except so user-facing KeyErrors
                         # (bad labels=) propagate instead of silently falling
                         # through to the legacy aggregation path.
