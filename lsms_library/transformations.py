@@ -3562,16 +3562,19 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
-        The row already carries a non-zero ``value_col``.  Never re-valued --
-        including a value the survey itself imputed for ``s='inkind'``
-        (``lsms_library/data_info.yml:602``).  Zero counts as missing, exactly
+        The row already carries a non-zero ``value_col``, so this step
+        leaves it in place. The amount can include an earlier estimate,
+        such as a survey's valuation of ``s='inkind'`` or a purchased
+        amount based on other households' prices (Niger 2018–19, GH #1708).
+        Zero counts as missing, exactly
         as :func:`food_expenditures_from_acquired`'s own ``replace(0, nan)``
         does, so a zero-valued produced row IS a candidate.
     ``own_price``
         **The same household's own purchase unit value for the same
         ``(t, j, u)``**: the sum of that household's purchased ``value_col``
         over the sum of its purchased ``quantity_col``, in that wave, for that
-        item, in that unit.  No cross-household information whatever.  This is
+        item, in that unit. This step looks only at that household's rows.
+        An input amount may itself depend on other households. This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3787,8 +3790,8 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     ``sum(value) / sum(quantity)`` over that household's pooled purchase rows,
     so a household that bought an item twice contributes one quantity-weighted
     price rather than two.  Returns NaN where the household made no usable
-    purchase of that item in that unit in that wave -- no cross-household
-    information is ever consulted.
+    purchase of that item in that unit in that wave. The lookup stays
+    within the household even if a purchase value was estimated upstream.
 
     ``i`` is resolved as an index level OR a column, like every other key, and
     its absence RAISES.  It used to be looked up on ``df.index`` alone, so a

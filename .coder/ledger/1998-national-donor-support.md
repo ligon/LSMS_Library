@@ -125,3 +125,13 @@ guide and in the API which stage the payment and donor counts measure.
 #2016 separately asks which prices qualify as independent evidence in
 a Capéau–Dercon fit. Do not use the descriptive counts to answer that
 question.
+
+The Niger 2018–19 check counted 12,227 upstream local-median attempts,
+including 2,872 with no resulting amount. The remaining 9,355 purchase
+amounts contribute XOF 7,175,167 of XOF 46,636,756. A separate replay
+of the valuation step matched every selected price, donor count,
+household count and cluster count. Of 17,468 estimated acquisitions,
+5,195 draw on groups with at least one such donor and 41 on groups with
+no other donor. Removing these donors in a sensitivity check changed
+1,220 estimates on common support and left four more unvalued. All
+existing spending was held fixed. No eligibility rule was changed.

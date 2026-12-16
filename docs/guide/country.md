@@ -254,6 +254,26 @@ quantity paired with a blank or zero payment. The two amounts have
 separate counts. A money-only row can still contribute to spending.
 Use the sample table to check for households missing from the acquisitions.
 
+**Which amounts are independent observations?** The counts describe the
+amounts supplied by `food_acquired`. Some were estimated earlier. In
+Niger 2018–19, 9,355 of the 63,911 positive purchase amounts already use
+other households’ prices. They contribute XOF 7,175,167 of XOF 46,636,756.
+An earlier valuation attempt can also leave a blank. Check both the
+amount and its recorded derivation.
+
+```python
+food = ll.Country("Niger").food_acquired(waves=["2018-19"])
+attempt = food["Derivation"].astype("string").str.contains(
+    "flagged-purchase-local-median", regex=False, na=False
+)
+valued = attempt & food["Expenditure"].gt(0)
+print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
+```
+
+This distinction carries through to `valuation="own_price"`. The lookup
+uses only the household’s own rows. A price derived from those rows can
+still depend on other households through an earlier estimate.
+
 ### Which payments and inferred prices matter most?
 
 Use one country at a time and the original acquisition units. The checks
@@ -285,8 +305,13 @@ step. Look at the change in both `total` and `unvalued`. A smaller total
 can reflect fewer priced acquisitions. The `rows` results of both checks
 are for private inspection. In `support.rows`, compare `donor_prices` with
 `donor_households` and `donor_clusters` because several prices can come
-from one household or cluster. None of the counts establishes that a
-reported unit is correct.
+from one household or cluster. These counts describe the current
+valuation step. A donor price is one eligible purchase amount divided by
+its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
+acquisitions use a price group that includes an earlier estimate. For 41,
+every donor amount in the selected group came from an earlier estimate.
+Check the provenance of these amounts before using them for independent
+validation.
 
 ## Supported Countries
 

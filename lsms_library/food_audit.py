@@ -286,8 +286,12 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     what would remain at the requested national minimum counts. Local
     estimates at the given threshold are unaffected. unvalued counts
     nonpurchase acquisitions lacking a value, including those withheld.
-    reported includes all recorded sources. purchases is its purchased
-    subset. No scenario changes the rows or the serving rule.
+    reported includes amounts present on the input across all sources.
+    purchases is its purchased subset. Some input amounts already use
+    other households' prices (Niger 2018–19, GH #1708). Donor counts
+    describe rows, households and clusters at this valuation step. They
+    cannot establish how many independent prices underlie those inputs.
+    No scenario changes the rows or the serving rule.
     """
     minima = tuple(national_minima)
     if any(isinstance(n, bool) or not isinstance(n, Integral) or n < 1
@@ -365,7 +369,9 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
     With at least min_pairs, flag an amount, quantity or implied unit value
     at least multiple times its own median. A missing flag means no valid
     comparison. assessment gives the reason. Independent prices play no
-    role in this calculation. No row is corrected or trimmed.
+    role in this calculation. No row is corrected or trimmed. A purchase
+    value can include an earlier estimate. Inspect Derivation, where
+    available, before interpreting a flag as a household report.
 
     by_wave and by_food sum positive finite payments, including bills
     without measurements. flagged counts each bill once. flagged_share

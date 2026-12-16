@@ -413,6 +413,9 @@ and ``r = p['roles']['purchased']``. For example, divide
 ``r['households_with_payment_and_gap']`` by
 ``r['households_with_payment']`` when the latter is positive
 to find the share of paying households with partial bills.
+These counts describe the amounts in food_acquired. They
+can include earlier estimates. Check Derivation where
+available before using a payment as independent evidence.
 
 ``input_blank`` and ``input_zero`` count all such purchase
 amounts. A gap requires a positive finite quantity with
