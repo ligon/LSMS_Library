@@ -1569,3 +1569,43 @@ team F10; =tests/test_gh1562_coping_build.py::test_option_25_key_sits_on_its_row
 =shocks= at the integrated tree equals the coping head once that head's ids are mapped through the
 committed =_/updated_ids.json=; against the benin head it differs only in coping's 2018-19 positions
 (12,305 =HowCoped0= and 2,504 =HowCoped1= cells now NA) and the new =HowCopedSet= / =Derivation=.
+
+* 2026-12-16 — section 7B runs of nines (GH #1983, #2066)
+The 2018-19 bill field =s07bq08= has one 9,999 among 152,499
+positive entries. The Stata variable has no value label for it. The
+implied price exceeds ten times the median of fewer than ten other
+positive prices for this product, last-purchase unit and size (#2066).
+The last purchase differs from consumption in both unit and size.
+The seven-day rule (#876) retains the purchased quantity and already
+returns a missing amount. The bill remains in =derivation_inputs=.
+Country and Feature both omit this purchase from cash expenditures
+and unit values. Median pricing leaves it unpriced. An exact IU for
+the consumed quantity cannot resolve the different purchase unit.
+
+The older warning “its conso =codpr= does not share a keyspace with
+=s07bq01=” applies to a full join. Of 138 section 7B labels,
+102 match a unique normalized =ehcvm_conso= label at the same code,
+including the product with this bill. Only compare those products.
+Join on household and native product code to =modep= 1. All 93,014
+positive computations at compatible units and sizes have a purchase
+in the annual file. The unmatched-unit case has an annual entry too.
+It cannot establish a conversion or validate the reported bill.
+
+In 2021-22 the double 9.999 occurs once in =s07bq04= (20,480
+positive own-production quantities) and once in =s07bq05= (27,588
+positive gift quantities). Both have at least 20 peers of the same
+product, unit and size, and are within a factor of two of the
+respective positive medians. Neither field has a value label for
+9.999. Keep each answer.
+
+The two products have matching purchase and consumption units and
+sizes. For each household and product, multiply the reported component
+and its complementary purchased quantity by the last purchase unit
+value and 365/7. Match =ehcvm_conso= on =grappe=, =menage=, =vague=
+and =codpr=, with =modep= 1 for purchases, 2 for own production and
+3 for gifts. All four results agree with the released =depan= entries
+to relative tolerance 1e-6. Rounding 9.999 to 10 makes each fit worse.
+This verifies the annual calculation. It cannot establish the respondent's
+intent. Country and Feature expose two purchases, one own-production
+quantity and one gift. Their four IU annotations are price equivalents,
+so they supply no independent check on either 9.999.
