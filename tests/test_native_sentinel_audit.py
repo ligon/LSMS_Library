@@ -1,6 +1,9 @@
-"""Synthetic native-file checks for the offline inventory in #1983."""
+"""Checkout coverage and synthetic native-file checks for #1983."""
+from collections import Counter
 import hashlib
 import json
+from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 
 import numpy as np
@@ -362,6 +365,40 @@ def _tracked(root, cache, name, payload, status='ok'):
 
 def _load(path):
     return [json.loads(row) for row in path.read_text().splitlines()]
+
+
+def test_checkout_index_includes_each_tracked_sidecar_once():
+    # Check the real file list on every ordinary test run, without opening
+    # any sidecar, data blob or credential. No registration or YAML filter.
+    root = Path(__file__).resolve().parents[1] / 'lsms_library' / 'countries'
+    manifest = scan._git_manifest(root)
+    if manifest is None:
+        pytest.skip('requires a Git checkout')
+    assert manifest
+    listed = Counter(row['file'] for _, row in scan._index(manifest, set()))
+    assert listed == Counter(name.removesuffix('.dvc') for name in manifest)
+
+
+def test_staging_a_new_input_adds_unmapped_fields_on_next_scan(tmp_path, monkeypatch):
+    root = tmp_path / 'countries'
+    cache = tmp_path / 'cache'
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: []))
+
+    def stage(path):
+        subprocess.run(['git', '-C', str(root), '-c', 'core.autocrlf=false',
+                        'add', '--', path], check=True)
+
+    first, _ = _tracked(root, cache, 'A/visit/Data/original.csv', b'item,n\n1,2\n')
+    new, _ = _tracked(root, cache, 'B/visit/Data1/extra.csv', b'id,q,unused\n1,4,9999\n')
+    stage(first)
+    before = scan.scan(root, cache, tmp_path / 'before')
+    assert before['counts'] == dict(examined=1, fields=2, signals=0)
+
+    stage(new)
+    after = scan.scan(root, cache, tmp_path / 'after')
+    assert after['counts'] == dict(examined=2, fields=5, signals=1)
+    assert after['evidence']['long_nines'] == 1
 
 
 def test_files_folders_and_gaps_include_script_only_sources(tmp_path, monkeypatch):

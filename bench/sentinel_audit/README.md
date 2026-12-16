@@ -28,9 +28,12 @@ LSMS_SKIP_AUTH=1 PYTHONPATH="$PWD" python -m bench.sentinel_audit.scan \
 ```
 
 A new country, wave or tracked sidecar enters the inventory on the next
-run. Re-run after adding inputs and before treating a previously unexamined
-instrument as covered. Compare the number of files **and** the number of
-fields with the last report. Optional Excel engines are `openpyxl` for XML
+run. The ordinary test suite checks every tracked sidecar against the
+file list without opening any survey data. A separate synthetic test
+adds a new input in Git and checks that even its unused column enters
+the next scan. After adding inputs, use the [container run](#additional-inputs-in-zips-and-dvc-directories)
+with an authorized local cache to examine their actual fields. Compare
+the number of files **and** the number of fields with the last report. Optional Excel engines are `openpyxl` for XML
 workbooks and `xlrd` for old binary workbooks. A missing reader is an
 explicit gap. The ordinary library installation is sufficient to do an
 inventory. The CLI suppresses automatic credential unlock before importing the

@@ -145,6 +145,18 @@ All 132 native audit tests now pass. The Stata example retains the
 signal in both fields and attaches a missing label only to the field
 whose dictionary names exactly 100,000,000. No reader changed.
 
+### Routine coverage of new inputs
+
+A run of `--inventory-only` recorded all 11,673 tracked sidecars. Of these,
+9,689 reached the tabular reader list, 531 were dictionaries and 1,453
+were outside the direct readers. Use the existing `_git_manifest` and
+`_index` to compare every regular tracked sidecar against the file list
+in the ordinary suite, without inspecting a single data blob. The extra
+temporary Git repository test checks that an untracked supplement stays
+out, then contributes all three fields as soon as it enters the index.
+It does not need a country registry entry or a `Data/` path. The native
+audit and source access tests passed all 155 checks together.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
