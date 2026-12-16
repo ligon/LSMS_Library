@@ -117,8 +117,15 @@ educational attainment (#2069). The original spelling remains the key for
 Cambodia's education lookup. A longer value label may contain one of these
 phrases. A free-text answer must match in full after trimming whitespace.
 
-The numeric
-screen compares exact representations. `code:float32:9999.9` labels a
+The numeric screen compares exact representations. A single-precision
+field can store both `9999.9999` and `10000` as the same number. When a
+screened candidate rounds to a signed power of ten, the optional
+`round_number_aliases` object maps its signal name to the integer it
+shares, for example `{"code:9999.9999": 10000}`. Use the count in
+`signals` once. The original spelling is unknown. The neighboring float
+toward zero also matches a candidate, `9999.999`, and has its own count.
+
+The signal `code:float32:9999.9` labels a
 single-precision value promoted to double precision. It doesn't capture
 adjacent doubles by a tolerance. Numeric text is parsed as a double.
 Encoding retries are marked for Stata, SPSS and delimited text. The SAS reader can

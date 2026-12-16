@@ -69,6 +69,14 @@ def _screen(single):
     return {v: '|'.join(tokens) for v, tokens in groups.items()}
 
 
+@lru_cache(maxsize=1)
+def _round_number_aliases():
+    """Candidates whose single-precision representation is a signed power of ten."""
+    # Use the fixed vocabulary, never values or label text from the file.
+    return {'code:' + token: int(value) for value, token in _screen(True).items()
+            if value.is_integer() and re.fullmatch(r'10+', str(abs(int(value))))}
+
+
 def _positive_counts(values):
     return {key: int(count) for key, count in sorted(values.items()) if count}
 
@@ -175,7 +183,7 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
                 matched |= (data >= lo) & (data <= hi)
         counts['declared:user-missing'] = matched.sum()
 
-    return {
+    record = {
         'storage': storage,
         'rows': len(column),
         'nulls': int(missing.sum()),
@@ -187,3 +195,9 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
         'has_missing_ranges': bool(ranges),
         'signals': _positive_counts(counts),
     }
+    if single:
+        aliases = _round_number_aliases()
+        matches = {key: aliases[key] for key in record['signals'] if key in aliases}
+        if matches:
+            record['round_number_aliases'] = matches
+    return record

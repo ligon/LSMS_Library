@@ -26,6 +26,39 @@ def test_no_tolerance_or_blanket_recode(dtype):
     pd.testing.assert_series_equal(q, copy, check_exact=True)
 
 
+@pytest.mark.parametrize('sign', [1, -1])
+def test_round_number_aliases_are_evidence_only_at_source_precision(sign):
+    x = np.float32(sign * 9999.9999)
+    assert x == sign * 10000
+    s = pd.Series([x, sign * 10000, np.nextafter(x, np.float32(0)),
+                   np.nextafter(x, np.float32(sign * np.inf)), 9999],
+                  dtype='float32', name='amount')
+    original = s.copy()
+    meta = SimpleNamespace(variable_value_labels={'amount': {int(x): 'Unknown'}})
+    rec = profile(s, meta)
+    key = 'code:' + ('-' if sign < 0 else '') + '9999.9999'
+    # The neighbor towards zero is the exact float32 hit for 9999.999.
+    assert rec['signals'] == {key: 2, key[:-1]: 1, 'code:9999': 1, 'label:unknown': 2}
+    assert rec['labelled_codes'] == {key[5:]: 'unknown'}
+    assert rec['round_number_aliases'] == {key: sign * 10000}
+    pd.testing.assert_series_equal(s, original, check_exact=True)
+
+    # A reader can hold a single in a double column. Use the file metadata.
+    meta.readstat_variable_types = {'amount': 'float'}
+    assert profile(s.astype('float64'), meta) == dict(rec, storage='float')
+    wide = pd.Series([sign * 9999.9999, sign * 10000, 9999], name='amount')
+    meta.readstat_variable_types['amount'] = 'double'
+    rec = profile(wide, meta)
+    assert rec['signals'] == {key: 1, 'code:9999': 1, 'label:unknown': 1}
+    assert 'round_number_aliases' not in rec
+
+
+def test_no_round_number_alias_for_distinct_stored_values():
+    for dtype in ('float32', 'float64'):
+        s = pd.Series([9999, 9999.9, 1000, 0, 1, np.nan], dtype=dtype)
+        assert 'round_number_aliases' not in profile(s)
+
+
 def test_promoted_float_and_older_stata_formats():
     q = pd.Series([float(np.float32(9999.9)), 2.0**333], name='amount')
     meta = SimpleNamespace(readstat_variable_types={'amount': 'float'})
