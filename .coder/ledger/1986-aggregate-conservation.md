@@ -27,6 +27,9 @@ findings and distinguish no overlap from a successful comparison.
 | _axis | lsms_library/quantity_audit.py:689 | similar codes and object labels, tests/test_quantity_screen.py | retain the local helper's narrow codes for MultiIndex levels |
 | IU food quantities | lsms_library/metrology/_food.py:96–101 | group index codes before restoring mixed integer IDs, tests/test_metrology_reader.py:265 | reuse the method on all comparison dimensions |
 | _label_groups, _label_comparison | bench/feature_audit/scan.py:1575,1602 at e57cfeff6 | tests/test_gh1986_aggregate_conservation.py | extend to explicit recall and package columns, exact labels and per-key row counts |
+| _relabel_j | lsms_library/country.py:5525–5529 at 8abf2272f | floating groupby sums can retain float32 precision | check exact nearest single-precision results after one-row consolidation |
+| _screen | bench/sentinel_audit/signals.py:56–62 | promoted float32 labels detected by exact round trip | reuse the arithmetic for a separate count, without changing tolerances |
+| _nan_fractions, _assembly_invariants, phase1c_comparability | bench/feature_audit/scan.py:1729,1152,1548 at 8abf2272f | lookups assume unique names, tests/test_gh1906_feature_audit_harness.py | skip only ambiguous lookups and preserve independent checks |
 
 ## §3 Definitions
 
@@ -47,11 +50,17 @@ distinct survey windows. Tanzania #114 remains a panel caution. Consulted
 the eight CONTENTS files, open notes and logbooks. Never encode a fixed
 country allowlist. Use the actual Feature results and declaration.
 
-An index and column must not conflict over an axis. Key identity includes
+An index and column must not conflict over an axis. A repeated amount
+name leaves other amounts and keys comparable. Key identity includes
 the low bits of nullable identifiers even when the other frame lacks an
 ID. Keep explicit recall days and package sizes distinct. Preserve all-null
 sums and flag unparseable or nonfinite reported inputs. A changed row
 count on a matching key can be valid consolidation even when costs agree.
+Float32 operands may reach Feature as doubles when another country supplies
+float64 data. Do not infer provenance from the assembled dtype. A nearest
+single-precision sum is only a possible explanation for a difference.
+Adjacent single-precision outputs, uncollapsed rows and integer drift
+must remain visible.
 
 ## §5 Reuse
 
@@ -66,6 +75,11 @@ with missing integer IDs can round the keys before matching. Apply the
 existing floating comparison tolerance and avoid integer overflow in sums.
 Report a missing baseline for a valid answer even in standalone Phase 2.
 Replace only one warning with the matching country declaration.
+Use exact per-operand round trips and the existing keyed sum to identify
+differences compatible with rounding. Keep the count separate from actual
+drift. A global tolerance cannot distinguish the nearest float32 result
+from an adjacent value. Discover ambiguous names before filtering by dtype
+so a second text column cannot hide a duplicate numeric name.
 
 ## §6 Open questions
 
@@ -103,9 +117,28 @@ checks, with one added count for per-key row changes. The standalone
 Phase 2 tests cover missing and failed baselines, successful comparisons,
 resume, and malformed answers that must still fail assembly.
 
-OK (anchored on §§2–5). All 225 focused source-free tests passed. Serial
+OK (anchored on §§2–5). All 258 focused source-free tests passed. Serial
 and pooled workers agreed for all eight challenge cases. An independent
 list-based calculation matched 100 synthetic comparisons of coverage,
 conservation, cardinality and exclusions. The six label variants also
 passed the Feature declaration and serialization checks with invented
 countries. Non-additive prices were never summed.
+
+OK (anchored on §§2–5). The exact single-precision round trip in
+bench/sentinel_audit/signals.py covers individual tokens. The comparison
+uses the same arithmetic on floating operands and their sum. A per-measure
+count in coverage retains possible rounding differences after reduction
+to one row. Inputs and totals at or above `2**24` in magnitude retain the
+strict comparison because adjacent integer units can then coincide in
+float32. This conservative boundary can leave some genuine large-sum
+rounding warnings. Exact representability cannot prove the source dtype
+after promotion.
+
+Six invented Country cases and eight additional single- and mixed-country
+cases distinguished ordinary rounding from opposite changes of one unit
+or one representable step. A generated check covered 4,608 matched keys
+including integer controls and nullable IDs. All 24 malformed-assembly
+probes finished without worker errors. Duplicate names yielded one
+coverage warning while unrelated fields and options remained testable.
+A differential run against 8abf2272f on 17 tables and 35 options produced
+121 identical ordinary records. No production or country code changed.
