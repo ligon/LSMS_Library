@@ -1,0 +1,69 @@
+# Prior-Art Ledger — #2000 Nigeria Wave 5 household food
+
+2026-12-16. Search tier used: ripgrep + git history. Inherits STANDING.md.
+The existing v02 physical folder and visit-specific covers are already held.
+2023-24/Documentation/SOURCE.org lists a newer v03 separately. The two
+tracked household questionnaire checksums match the v02 sidecars.
+
+## §1 Task, restated
+
+Wire 2023Q3 and 2024Q1 in Nigeria's canonical food_acquired table. Keep
+the two visited quarters distinct and preserve the eight prior quarters'
+reported bills. Retain the last purchase and the two unvalued seven-day
+consumption sources. Keep food prepared outside the household separate.
+
+## §2 Existing machinery
+
+| symbol | path:line | what it does | tested? | reuse / extend / new |
+|---|---|---|---|---|
+| food_acquired_for_wave | Nigeria/_/nigeria.py:4760 | maps each quantity and its unit separately, applies factors and the canonical reducer | test_nigeria_food_item_decode.py | extend for raw Stata codes |
+| harmonized_food_labels(t) | Nigeria/_/nigeria.py:641–753 | food-only visit decoder, distinct from crop code lookup | test_nigeria_food_item_decode.py | extend the quarter codebook |
+| food_unit_labels, sized_food_unit | Nigeria/_/nigeria.py:3917–3977 | per-quarter units and separate size codes | #607, #1033 tests | extend from each visit's labels |
+| stamp_w4_last_purchase_window | Nigeria/2018-19/_/mapping.py:94–195 | #881 registered identity, reconstructible inputs after collapse | test_gh881_nigeria_w4_purchase_window.py | reuse the pattern for W5 |
+| sample, panel links | Nigeria/_/CONTENTS.org:1007,1112,1294 | visit's own cover, walk and cluster join | existing tests | reuse |
+| recall generation | scripts/promote_recall_records.py:72–83,179–238 | varying by-s records omit a single duration, corpus evidence count in comments | existing recall tests | add two rows, regenerate |
+| _NIGERIA_ROUNDS | lsms_library/_food_expenditure_coverage.py:179–207 | #828 provenance for nonpurchase roles | test_food_expenditure_coverage.py | add visits |
+| Assembly | Nigeria/_/Makefile:34–52, Nigeria/_/food_acquired.py:6, data_scheme.yml:161 | physical recipes, concatenation and script-path declaration | existing checks | extend |
+
+## §3 Definitions & conventions in force
+
+- STANDING.md §3, lsms_library/data_info.yml:2010, Nigeria/_/data_scheme.yml:161.
+- Catalog 6410, held GHS-Panel W5 household questionnaires, post-planting
+  §6B pp. 77–78 and post-harvest §5B pp. 65–66. Q2, Q4 and Q5 refer
+  to seven-day consumption. Q6 checks any purchase within 30 days,
+  Q7 asks about the most recent purchase and Q8 is the amount paid for it.
+  Q3 is consumption from purchases. Neither a weekly nor a 30-day
+  purchase flow can be inferred from a single event.
+- Nigeria/_/CONTENTS.org:6–34 (#1144) and :250–315 (#607). Use each
+  quarter's own item and unit evidence. The historical statement that
+  a W5 lookup raises describes the prior gap.
+- Nigeria/_/CONTENTS.org:154–171 (#881), :344–496 (#1033), :497 (#1041)
+  and :6228–6274 (#828). The WAITING nonfood recall entry is unrelated.
+
+## §4 Invariants & assumptions
+
+Follow STANDING.md §4. Keep the reviewable source paths as literals, preserve
+the declared intake sources and missingness, and keep Q8 paired to Q7.
+Keep earlier item, unit and payment semantics intact. Both PP and PH use the
+same physical folder, with their own logical t and cover. Never manufacture
+a single exposure or value an unasked source. Generated recall comments in
+other countries carry the corpus count only. Check that parsed data stay
+unchanged there (recall.py:21–31 and country.py:1822,2279,6231).
+
+## §5 Reuse decision
+
+Use existing source-specific construction and the #881 event contract. A
+W5 registration is needed because its operands and provenance differ.
+Reuse the shared derived APIs, sample join, canonical reducer, period gate
+and coverage carrier. The missing-quarter test should retain its negative
+control with absent columns while testing the newly available quarters.
+
+## §6 Open questions for the human
+
+None for reported purchase timing. Record any unresolved dictionary or
+size meanings as such, without guessing.
+
+---
+### Phase 3 — verification
+
+Pending implementation.
