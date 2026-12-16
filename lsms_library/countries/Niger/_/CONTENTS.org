@@ -1829,6 +1829,46 @@ Editing the wave script and =_/data_scheme.yml= moves every Niger table's
 =Country._table_cache_hash= (=data_scheme.yml= is hashed as a whole file), so
 the whole country re-warms.
 
+* 2026-12-16 -- Section 7B gaps and recency (GH #1985, #2087)
+
+For 2018-19, 17,966 of 25,908 gaps have a positive last quantity and last
+bill but fail the comparison against the consumption unit or size. This
+count includes one case with a missing key. A separate 2,872 are failed
+#1708 local valuations. Another 5,065 have a blank last bill and report a
+purchase over 30 days ago or never, three report a recent purchase with no
+bill and two lack a positive last quantity despite a positive bill.
+
+A positive =s07bq08= is not itself evidence of a purchase within 30 days.
+Two 2018-19 records with a positive last bill and =s07bq06= code 4 (over 30
+days ago) have positive net seven-day purchases but no last quantity. Eight
+2021-22 records with the same timing and a positive bill have no positive
+net seven-day purchase. The recency conflicts create no positive seven-day
+valuation.
+
+** Checking the mass of the two lots (GH #2086)
+
+One 2018–19 last purchase uses the 100 kg package at national table key
+(product 114 in the 2021–22 numbering, unit 135, size 0). That table's own
+label also gives 100 kg. The median of positive =mu= on the 13 contributing
+2018 table rows is 42.509 kg. Neither release uses this cell for
+consumption. #1452 reads the consumption side only. #876 leaves this line
+unvalued.
+
+Applying the latest-year-per-key rule to both lots can draw on a later
+weighing than the purchase. Among 12,540 unflagged 2018–19 pairs passing the
+exploratory unit checks in #1985, 5,611 would use a 2021 weighing. Of those,
+3,285 lack any positive 2018 weighing for at least one required key. The
+remaining 2,326 select a newer weight even though the earlier-year keys
+exist.
+
+A screen requiring a unique product, two usable mass scales and an unflagged
+latest quantity under #1708 covers every original gap in 745 of the 5,336
+partial bills in 2018-19. The latest-year rule would use a 2021 weight for
+511 of those 745. For 323 of those 511 at least one required key has no
+positive 2018 weighing. A requirement of two contributing table rows per
+measured factor would give 546 instead of 745, and 1,810 instead of 2,775 in
+2021-22. These counts address the availability of scales only.
+
 * 2026-09-12 -- =food_acquired=: one row, two windows (GH #876)
 
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose

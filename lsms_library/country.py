@@ -11353,17 +11353,19 @@ class Country:
                         transform_kwargs['basis'] = basis
                     coverage = {}
                     coverage_slot = None
-                    if name == 'food_expenditures' and basis == 'total':
+                    if name == 'food_expenditures':
                         from ._food_expenditure_coverage import (
+                            ATTRS_KEY, PURCHASE_ATTRS_KEY,
                             _attach_coverage, _claim_coverage_handoff,
-                            _count_coverage, _result_coverage, _reviewed_sources,
+                            _observe_expenditure, _result_coverage, _reviewed_sources,
                         )
-                        sources = _reviewed_sources(self, waves)
-                        if sources:
-                            coverage_slot = _claim_coverage_handoff(self)
-                            def _observe_valuation(original, valued):
-                                coverage.update(_count_coverage(original, valued, sources))
-                            transform_kwargs['_observe_valuation'] = _observe_valuation
+                        sources = _reviewed_sources(self, waves) if basis == 'total' else {}
+                        coverage_slot = _claim_coverage_handoff(self)
+
+                        def _observe_valuation(original, valued):
+                            coverage.update(_observe_expenditure(original, valued, sources))
+
+                        transform_kwargs['_observe_valuation'] = _observe_valuation
                     if name == 'food_expenditures' and valuation is not None:
                         transform_kwargs['valuation'] = valuation
                         transform_kwargs['geo'] = self._valuation_geo(waves)
@@ -11477,6 +11479,10 @@ class Country:
                     if derived is not None:
                         if name == 'food_expenditures':
                             derived = _recover_food_expenditure_clusters(derived, fa)
+                            # The acquisition frame may carry attrs through
+                            # aggregation. Only disclose this call's coverage.
+                            derived.attrs.pop(ATTRS_KEY, None)
+                            derived.attrs.pop(PURCHASE_ATTRS_KEY, None)
                         # Relabel is outside the except so user-facing KeyErrors
                         # (bad labels=) propagate instead of silently falling
                         # through to the legacy aggregation path.
@@ -11815,7 +11821,8 @@ class Country:
                         "    dropped and counted in\n"
                         "    ``attrs['price_rows_dropped']`` as ``currency`` and\n"
                         "    ``unknown``, GH #1129 / #1068),\n"
-                        "    ``'kgprice'`` (reported Price × kg_factor),\n"
+                        "    ``'kgprice'`` (reported ``Price / kg_per_unit``, where\n"
+                        "    ``kg_per_unit`` is kilograms per native unit),\n"
                         "    ``'unitprice'`` (reported Price as-is).\n"
                         "    ``food_acquired.Price`` is whatever the source\n"
                         "    recorded; in some countries (Uganda, measured:\n"
@@ -11932,6 +11939,37 @@ class Country:
                 )
             if name == 'food_expenditures':
                 doc_parts.append(
+                    "\nPurchase coverage (GH #1985)\n"
+                    "----------------------------\n"
+                    "For every basis, count purchase evidence on the input\n"
+                    "acquisitions before filtering or grouping. Inspect a\n"
+                    "Country or Feature result with\n"
+                    "``p = df.attrs['food_purchase_coverage'][country][wave]``\n"
+                    "and ``r = p['roles']['purchased']``. For example, divide\n"
+                    "``r['households_with_payment_and_gap']`` by\n"
+                    "``r['households_with_payment']`` when the latter is positive\n"
+                    "to find the share of paying households with partial bills.\n"
+                    "These counts describe the amounts in food_acquired. They\n"
+                    "can include earlier estimates. Check Derivation where\n"
+                    "available before using a payment as independent evidence.\n"
+                    "\n"
+                    "``input_blank`` and ``input_zero`` count all such purchase\n"
+                    "amounts. A gap requires a positive finite quantity with\n"
+                    "one of those amounts, counted by ``positive_quantity_blank``\n"
+                    "or ``positive_quantity_zero``. A missing unit can still\n"
+                    "have a quantity. Money-only ``Value`` rows count separately\n"
+                    "under ``value_only``. A positive payment counts even if\n"
+                    "the quantity is missing. ``gap_derivations`` tallies each\n"
+                    "producer rule recorded on a gap, so counts can overlap.\n"
+                    "\n"
+                    "``households_with_gap_and_no_payment`` counts households\n"
+                    "with a gap and no positive purchase payment. See also\n"
+                    "``households_with_purchases_and_no_payment`` and\n"
+                    "``households_without_purchase_rows``. Household counts use\n"
+                    "known IDs in the wave's acquisitions. They exclude anyone\n"
+                    "absent from those inputs. An accepted wave can have\n"
+                    "``p['result'] == 'no_expenditure_rows'`` even with evidence\n"
+                    "of purchases. This report changes no payments.\n"
                     "\nTotal-basis coverage (GH #828)\n"
                     "------------------------------\n"
                     "Explicit ``basis='total'`` keeps all available values. In a\n"

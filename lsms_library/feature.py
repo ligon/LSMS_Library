@@ -1453,7 +1453,7 @@ class Feature:
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
         # Keep it off concat operands so it cannot disrupt ordinary attrs.
-        disclose = self.table_name == "food_expenditures" and kwargs.get("basis") == "total"
+        disclose = self.table_name == "food_expenditures"
         food_coverage: dict[str, dict] = {}
         empty_food_coverage: dict[str, dict] = {}
         empty_iu_coverage = {}

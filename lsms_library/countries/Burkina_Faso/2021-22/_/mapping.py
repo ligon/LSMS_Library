@@ -50,7 +50,8 @@ def sample(df):
 # and refuses any other frame; inputs_last_purchase and inputs_unit_weight unpack a
 # one-file `file:`.  ehcvm.py serves eight countries and is not edited for one, so:
 #
-# * the panel rows go through the shared hook, unchanged;
+# * the panel rows go through the shared hook unchanged for validation. The
+#   amount rule below applies only after both positional checks (#2054).
 # * the cross-section rows go through _with_unit_weights_from, the same steps with
 #   the cross-section's own s07b as the positional source, the same national table
 #   (Panel/ehcvm_nsu_bfa2021.dta: the cross-section's copy is the same 20,493 rows)
@@ -139,6 +140,27 @@ def _check_mirror(panel, served):
             f'panel rows; update 2021-22/_/mapping.py to match ({e})') from None
 
 
+def _panel_expenditure(panel, checked):
+    """Rederive the panel bills without the exact s07bq08 code 9999 (#2054).
+
+    Both weight checks need the original last bill to verify row order.
+    Reuse the #876 hook with this single field masked before deriving the
+    expenditure. Work at source grain so two products that share a served
+    key can still contribute different answers. Keep the weight-checked
+    quantities and provenance.
+    """
+    bills = panel['LastPurchaseValue']
+    missing = bills.eq(9999)
+    if not missing.any():
+        return checked
+    clean = _ehcvm.food_acquired_ehcvm(
+        panel.assign(LastPurchaseValue=bills.mask(missing)), FOOD_ACQUIRED_DERIVATION)
+    if not clean.index.equals(checked.index) or not clean.Quantity.equals(checked.Quantity):
+        raise _ehcvm.UnitWeightJoinError(
+            'Burkina_Faso 2021-22: panel expenditure replay changed acquisition rows')
+    return checked.assign(Expenditure=clean.Expenditure.array)
+
+
 def food_acquired(df):
     """``food_acquired`` post-processor: canonical reshape + ``visit = 1``.
 
@@ -150,15 +172,15 @@ def food_acquired(df):
     shape and the country-level concat aligns.  That is exactly what
     ``build_transforms.add_visit_level`` is for.
 
-    The panel rows go through the shared hook and the cross-section rows through
-    its copy (see above); the two sets of households are disjoint.  No number
-    changes here: one constant level is appended, nothing is summed, reduced or
-    dropped.
+    The shared hook and its mirror see the original panel values. Only the
+    panel's seven-day expenditure excludes the two unavailable last bills
+    (#2054). The cross-section runs through its own copy of the hook.
     """
     cross = _cross_section_rows(df)
     cross_section, df = df[cross], df[~cross]
     out = _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
     _check_mirror(df, out)
+    out = _panel_expenditure(df, out)
     if len(cross_section):
         out = pd.concat([out, _with_unit_weights_from(cross_section, CROSS_SECTION_S07B)])
     return add_visit_level(out, visit=1)

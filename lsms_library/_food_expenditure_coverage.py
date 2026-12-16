@@ -1,4 +1,8 @@
-"""Counts for the reviewed total-basis expenditure routes (GH #828).
+"""Purchase coverage (#1985) and reviewed total-basis expenditure gaps (#828).
+
+The purchase report counts the input evidence for all sources with an
+explicit purchase role. The reviewed registry below applies only to
+non-purchase valuation.
 
 This is post-read disclosure, not a source reader or a valuation rule.  It
 counts the served acquisitions that a reviewed producer leaves unvalued; it
@@ -35,6 +39,7 @@ from .transformations import VALUATION_RUNGS, _is_currency_denominated
 
 
 ATTRS_KEY = "food_expenditure_coverage"
+PURCHASE_ATTRS_KEY = "food_purchase_coverage"
 
 # Primary food_acquired bindings in the shipped wave /_/data_info.yml.
 # Only these releases and their mapping.py::food_acquired hooks were
@@ -255,6 +260,97 @@ def _reviewed_sources(country, waves):
     }
 
 
+def _purchase_counts(original):
+    """Count served purchase evidence before aggregation, by acquisition wave.
+
+    Use positions throughout. A repeated purchase key can carry one payment
+    and one gap. A payment with no measurement still establishes a buyer.
+    Never interpret the absence of a purchase row as an amount of zero.
+    """
+    if not {"t", "i", "s"}.issubset(original.index.names):
+        return {}
+    roles = original.index.get_level_values("s")
+    waves = original.index.get_level_values("t")
+    # Work with level codes. get_level_values can convert exact integer
+    # identities to float when the MultiIndex also contains a missing ID.
+    axis = original.index.names.index("i")
+    ids = original.index.codes[axis]
+    names = original.index.levels[axis]
+    blank_ids = np.fromiter((isinstance(i, str) and not i.strip() for i in names),
+                            dtype=bool, count=len(names))
+    if blank_ids.any():
+        ids = np.where(np.append(blank_ids, False)[ids], -1, ids)
+    purchase = roles.isin(["purchased"])
+    currency = np.zeros(len(roles), dtype=bool)
+    if "u" in original.index.names:
+        # Decode each distinct label once. A null code (-1) is not Value.
+        unit = original.index.names.index("u")
+        flags = _is_currency_denominated(original.index.levels[unit].astype(str).str.strip())
+        currency = np.append(flags, False)[original.index.codes[unit]]
+    out = {}
+    for wave, pos in pd.Series(waves).groupby(
+            waves, observed=True, sort=False, dropna=False).indices.items():
+        buyers = pos[purchase[pos]]
+        bills = original["Expenditure"].iloc[buyers]
+        blank = bills.isna().to_numpy()
+        zeros = bills.eq(0).fillna(False).to_numpy(dtype=bool)
+        amount = pd.to_numeric(bills, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+        paid = np.isfinite(amount) & (amount > 0)
+        monetary = currency[buyers]
+        positive = np.zeros(len(bills), dtype=bool)
+        if "Quantity" in original:
+            q = pd.to_numeric(original["Quantity"].iloc[buyers], errors="coerce").to_numpy(
+                dtype=float, na_value=np.nan)
+            positive = np.isfinite(q) & (q > 0) & ~monetary
+        gap = positive & (blank | zeros)
+
+        # Factorize locally. Integer codes make this independent of the
+        # spelling and dtype of the household key. Never export any IDs.
+        scoped = ids.take(pos)
+        identified = scoped >= 0
+        household = np.full(len(pos), -1, dtype=np.intp)
+        household[identified], observed = pd.factorize(scoped[identified], sort=False)
+        purchased = household[purchase[pos]]
+        known = purchased >= 0
+
+        def seen(mask):
+            return np.bincount(purchased[mask & known], minlength=len(observed)) > 0
+
+        with_rows, with_money, with_gaps = seen(known), seen(paid), seen(gap)
+        provenance = {}
+        if gap.any() and "Derivation" in original:
+            from .derivations import _key_counts
+            provenance = _key_counts(original["Derivation"].iloc[buyers[gap]].to_frame())
+        out[wave] = {
+            "acquisition_rows": len(bills),
+            "input_blank": int(blank.sum()),
+            "input_zero": int(zeros.sum()),
+            "positive_payments": int(paid.sum()),
+            "value_only": int(monetary.sum()),
+            "positive_quantity": int(positive.sum()),
+            "positive_quantity_blank": int((positive & blank).sum()),
+            "positive_quantity_zero": int((positive & zeros).sum()),
+            "paid_without_positive_quantity": int((paid & ~positive & ~monetary).sum()),
+            "households_with_purchases": int(with_rows.sum()),
+            "households_without_purchase_rows": int((~with_rows).sum()),
+            "households_with_payment": int(with_money.sum()),
+            "households_with_purchases_and_no_payment": int((with_rows & ~with_money).sum()),
+            "households_with_payment_and_gap": int((with_money & with_gaps).sum()),
+            "households_with_gap_and_no_payment": int((with_gaps & ~with_money).sum()),
+            "unidentified_household_rows": int((~known).sum()),
+            "gap_derivations": provenance,
+        }
+    return out
+
+
+def _observe_expenditure(original, valued, sources):
+    """Collect both reports while the original unit-level amounts still exist."""
+    coverage = _count_coverage(original, valued, sources) if sources else {}
+    for wave, counts in _purchase_counts(original).items():
+        coverage.setdefault(wave, {})["purchases"] = counts
+    return coverage
+
+
 def _count_coverage(original, valued, sources):
     """Tally the actual transform inputs at acquisition grain, positionally."""
     grain = {"t", "i", "j", "u", "s"}
@@ -345,16 +441,30 @@ def _result_coverage(result, counts, *, excluded=()):
 
 
 def _attach_coverage(result, coverage, *, stacklevel=3):
-    if coverage:
+    # Same acceptance and period filtering, separate public contracts.
+    # Only gaps in reviewed roles can trigger the #828 warning and attr.
+    purchases = {}
+    reviewed = {}
+    for country, waves in coverage.items():
+        for wave, cell in waves.items():
+            if "purchases" in cell:
+                purchases.setdefault(country, {})[wave] = {
+                    "result": cell["result"], "roles": {"purchased": cell["purchases"]}}
+            if "roles" in cell:
+                reviewed.setdefault(country, {})[wave] = {
+                    "result": cell["result"], "roles": cell["roles"]}
+    if purchases:
+        result.attrs[PURCHASE_ATTRS_KEY] = purchases
+    if reviewed:
         gaps = [
             f"{country} {wave} {role}: {record['remaining_unvalued']}"
-            for country, waves in coverage.items()
+            for country, waves in reviewed.items()
             for wave, cell in waves.items()
             for role, record in cell["roles"].items()
             if record["remaining_unvalued"]
         ]
         if gaps:
-            result.attrs[ATTRS_KEY] = coverage
+            result.attrs[ATTRS_KEY] = reviewed
             warnings.warn(
                 "food_expenditures(basis='total') has observed acquisitions still "
                 "without expenditure value (" + ", ".join(gaps) + "). "

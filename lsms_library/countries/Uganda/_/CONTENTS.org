@@ -1301,6 +1301,10 @@ The independent cold comparison in [[file:../../../../slurm_logs/uganda_units_20
 
 ** =food_acquired= DROPS rows whose unit label is off the =u= table
 
+The counts below predate GH #1990.  The filter still guards against unlisted
+codes.  The catalog now covers the seven codes behind the 2018-19 and 2019-20
+losses.  See the following section for the amounts by source.
+
 Recorded 2026-09-18 (GH #832); the behaviour itself is much older and was
 undocumented until now.  After renaming =u= through
 =harmonized_unit_labels()=, =uganda.food_acquired= computes the set of
@@ -1340,29 +1344,126 @@ a DIFFERENT set.  The warning now names the row count, the frame size and
 every offending label with its own count, and is built per call.  The
 DROP itself is unchanged.
 
-* =food_acquired.Price= is UBOS's own Expenditure / Quantity (GH #845)
+** UNPS whole chickens, oil sachets and unresolved =CEB03C= 999 (GH #1990, 2026-12-16)
+
+In =2018-19/Data/GSEC15B.dta= and =2019-20/Data/HH/gsec15b.dta= a single
+=CEB03C= unit applies to a row's purchases at home and away, own production
+and gifts.  The Stata labels give whole chickens of three sizes (996 big,
+997 medium, 998 small).  Only 2019-20 has 800, 801 and 802, oil sachets of
+25, 50 and 100 ml respectively.  The =u= table records the original spellings.
+Chicken size carries no stated mass.  The sachets use the existing volume
+rule, including its default one kilogram per litre assumption.
+
+With the labels alone, the pooled purchase-price fallback (=unit=) infers
+2.50 kg for a small chicken, 5.00 kg for a medium and 3.58 kg for a big
+one.  It compares the price per bird to the household's median price per kg
+across foods.  The ordering reverses for medium and big birds.  No direct
+weight accompanies the answers.  Across the two waves this would add
+3,375.89 kg on 744 acquisition rows.  =_/no_kg_factor.yml= therefore
+excludes price-based kg for only the twelve combinations of chicken items
+1211–1214 and whole-bird units 996–998 (GH #1042).  The reported counts,
+size labels, expenditures and native prices remain available.  The rule
+permits direct survey kilograms and leaves other chicken units alone.
+
+Neither file labels 999.  All 33 and 44 occurrences are on item 129
+(Margarine, Butter, etc).  The item alone cannot establish a package size.
+The catalog records 999 as =Unknown= to keep the quantities and values
+while excluding these measurements from kilogram inference and native
+unit values.  A numeric-string residual would enter price-ratio inference.
+This disposition leaves the meaning of the original code open (GH #1983).
+Read =CEB03C= to distinguish it from other unknown units.  Every affected
+amount has a positive quantity.  The per-source =Value= rule is unchanged.
+
+These positive seven-day amounts were excluded on =ade1c0a45=, before the
+catalog change.  Rows count each source separately.  Purchases combine
+=CEB07= and =CEB09=, including UGX 22,000 and 68,000 away from home.
+
+| Wave    | Purchase rows | Purchase UGX | Own rows |   Own UGX | Gift rows | Gift UGX |
+|---------+---------------+--------------+----------+-----------+-----------+----------|
+| 2018-19 |           117 |    1,712,975 |      279 | 4,421,500 |        35 |  584,900 |
+| 2019-20 |           564 |    2,370,325 |      229 | 3,849,250 |        41 |  619,180 |
+
+*** Measured effects and maintainer decision (GH #1990, 2026-12-16)
+
+#+begin_quote
+Withhold inferred whole-bird weights, keep the existing oil convention and update the four measured references
+#+end_quote
+
+Restoring 1,259 item records adds 1,265 acquisition rows because an item
+can have several sources.  This restores 681 purchases worth UGX 4,083,300.
+The 744 whole-bird rows and 78 rows with unresolved units contribute no
+inferred kilograms.  The 443 oil rows supply 62.89 litres.  The default
+kilogram conversion counts these as 62.89 kg.  The nutrition table uses
+8,840 kcal per kilogram of these oils, adding 555,947.6 kcal across 442
+household-wave rows in 2019-20 (0.3150% of the wave's unweighted Energy).
+All 23,777 household-wave keys and the other 14 nutrients are unchanged.
+Across all waves both kernels give 2,065,566,996.07 kcal. The separate
+Energy check in =test_gh1509_data_pins.py= adds the oil contribution
+to the historical #1509 total of 2,065,011,048.47 kcal.
+
+=food_acquired(units="iu")= reports 62.89 litres for the sachets.  That
+view keeps the distinction between oil volume and mass.  The nondefault
+=volume_as_mass=False= skips the direct kg conversion while still allowing
+price-based factors.  On this release the pooled =unit= estimates are
+0.07317, 0.12 and 0.24 kg per 25, 50 and 100 ml sachet respectively,
+or 165.73 kg in total.  They give no evidence of measured density.
+
+The #2014 purchase quote correction affected 32 prices before the unit
+lookup changed.  Applying that same correction with the restored records
+affects 33 native purchase quotes (17 in 2018-19 and 16 in 2019-20).
+The additional 2019-20 quote has no kilogram conversion, so the number
+of affected =kgprice= quotes remains 32.  All previously served acquisition
+rows retain the quantities, expenditures and quotes from the #2014 build.
+
+Two private cold builds at =19c9548f9= used one OpenBLAS thread each,
+with =OPENBLAS_CORETYPE= set to =SkylakeX= and =Haswell=.  The two runs
+checked all 53 entries in =tests/fixtures/uganda_baseline.json=.  Against
+the #2014 references at =647d52e93=, the changes are confined to these
+shapes and content hashes (SHA-256 prefixes shown).
+
+| Entry                            | Shape before | Shape after | SkylakeX or both kernels | Haswell only         |
+|----------------------------------+--------------+-------------+--------------------------+----------------------|
+| =2018-19/_/food_acquired.parquet= | 53,288 × 3   | 53,719 × 3  | 2a26d267 → 2e2de2e5      |                      |
+| =2019-20/_/food_acquired.parquet= | 48,144 × 3   | 48,978 × 3  | 4b05c1b7 → dbc65f26      |                      |
+| =var/food_acquired.parquet=       | 355,571 × 3  | 356,836 × 3 | 548a8f8e → 9dd74905      |                      |
+| =var/nutrition.parquet=           | 23,777 × 15  | 23,777 × 15 | e9fb4c67 → 3ca437e8      | 324429c1 → 76f7f704  |
+
+The three acquisition hashes agree across kernels.  The two nutrition
+outputs differ by at most two float64 ULPs in five cells on one row.
+These hashes replace the #1509 pair, following the #967 and #1509
+approvals recorded below.  Columns, index names and dtypes are unchanged.
+
+* =food_acquired.Price= and its relation to UBOS unit values (GH #845, #2014)
 
 *Provenance.*  =Price= on =food_acquired= comes from the survey's "market
 price" column for =s='purchased'= (=h14aq12= in 2005-06, =h15bq12= in
-2009-10 .. 2015-16; =CEB14a=/=14b=/=14c= per leg in 2018-19 and 2019-20) and
+2009-10 .. 2015-16, =CEB14a= and =CEB14b= in 2018-19 and 2019-20) and
 its "farmgate price" column for =s='produced'= (=h14aq13=, =h15bq13=,
 =CEB15=), via =uganda.food_acquired_to_canonical=.  In 2018-19 and 2019-20
-the wave scripts declare no single =market= column, and =uganda.food_acquired=
-(=uganda.py=, ``df['market'] = df.filter(regex='^market').median(axis=1)``)
-builds it as the ROW MEDIAN of the three per-leg UBOS price fields -- home
-(=CEB14a=), away (=CEB14b=) and own-production (=CEB14c=) -- so the purchased
-=Price= of those two waves is a library fold of UBOS prices, one of which is
-asked of the own-production leg; it is not a library =value / quantity=.
-=s='inkind'= carries no =Price= in any wave.  A =u = 'Value'= row carries none either (see the unit
-section above).
+the wave scripts supply separate purchase quotes for home (=CEB14a=) and
+away (=CEB14b=).  =uganda.food_acquired= takes their row median.  It uses
+the sole available quote when one is missing.  When both are missing,
+the price stays missing.  =s='inkind'= and =u='Value'= carry no =Price=.
 
-*These columns are not independently elicited prices.*  On almost every row
-they equal the row's own value divided by its own quantity, i.e. UBOS
-back-calculated them.  So =food_prices(units='unitprice')= and
-=units='unitvalue'= (and =kgprice= / =kgvalue=) are the SAME measurement
-under two names for Uganda: a comparison of the two returns a median log gap
-of exactly 0.000 and looks like a validation when it is an identity.  The
-price-source comparison of 2026-09-08 had to drop the reported-price source
+*Correction to the #845 provenance account (GH #2014, 2026-12-16).*
+The earlier fold included =CEB14c= under the legacy wide alias
+=market_own=.  The earlier note called this an own-production price.
+In both releases its label describes a hypothetical sale at market.
+The in-kind value =CEB013= uses the same sale basis.  Among finite pairs,
+=CEB14c= agrees with =CEB013 / CEB012= on 4,173 of 4,173 in 2018-19 and
+3,944 of 3,946 in 2019-20 (relative tolerance 1e-6, zero absolute
+tolerance).  Only 86 and 57 observations respectively have both =CEB14c=
+and an own-production unit value.  The farmgate price =CEB15= agrees
+with =CEB11 / CEB10= on 12,657 of 12,658 and 11,492 of 11,496.
+The wide reader retains =market_own=.  It does not enter purchased prices.
+
+*These prices provide little independent validation of unit values.*
+They often reproduce the value divided by quantity for the same source.
+When purchases cover both locations, the median of two quotes can
+differ from the ratio of combined expenditure to combined quantity.
+The historical comparison below returned a median log gap of 0.000
+for =unitprice= versus =unitvalue=.  The price-source comparison
+of 2026-09-08 had to drop the reported-price source
 for Uganda on this evidence (=slurm_logs/price_sources/Uganda/REPORT.org= §2).
 
 Re-measured 2026-10-17 on a fresh build at =3e3bd26ee= (relative tolerance

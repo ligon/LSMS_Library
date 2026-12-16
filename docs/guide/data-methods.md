@@ -133,7 +133,8 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     dropped and counted in
     ``attrs['price_rows_dropped']`` as ``currency`` and
     ``unknown``, GH #1129 / #1068),
-    ``'kgprice'`` (reported Price × kg_factor),
+    ``'kgprice'`` (reported ``Price / kg_per_unit``, where
+    ``kg_per_unit`` is kilograms per native unit),
     ``'unitprice'`` (reported Price as-is).
     ``food_acquired.Price`` is whatever the source
     recorded; in some countries (Uganda, measured:
@@ -401,6 +402,38 @@ numeraire : str, optional
     country or date absent from the factor table, or a
     blank cell, yields ``NA`` with a warning.  See
     :func:`lsms_library.conversion.convert`.
+
+Purchase coverage (GH #1985)
+----------------------------
+For every basis, count purchase evidence on the input
+acquisitions before filtering or grouping. Inspect a
+Country or Feature result with
+``p = df.attrs['food_purchase_coverage'][country][wave]``
+and ``r = p['roles']['purchased']``. For example, divide
+``r['households_with_payment_and_gap']`` by
+``r['households_with_payment']`` when the latter is positive
+to find the share of paying households with partial bills.
+These counts describe the amounts in food_acquired. They
+can include earlier estimates. Check Derivation where
+available before using a payment as independent evidence.
+
+``input_blank`` and ``input_zero`` count all such purchase
+amounts. A gap requires a positive finite quantity with
+one of those amounts, counted by ``positive_quantity_blank``
+or ``positive_quantity_zero``. A missing unit can still
+have a quantity. Money-only ``Value`` rows count separately
+under ``value_only``. A positive payment counts even if
+the quantity is missing. ``gap_derivations`` tallies each
+producer rule recorded on a gap, so counts can overlap.
+
+``households_with_gap_and_no_payment`` counts households
+with a gap and no positive purchase payment. See also
+``households_with_purchases_and_no_payment`` and
+``households_without_purchase_rows``. Household counts use
+known IDs in the wave's acquisitions. They exclude anyone
+absent from those inputs. An accepted wave can have
+``p['result'] == 'no_expenditure_rows'`` even with evidence
+of purchases. This report changes no payments.
 
 Total-basis coverage (GH #828)
 ------------------------------

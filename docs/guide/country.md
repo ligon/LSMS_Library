@@ -216,8 +216,9 @@ You call them the same way -- the derivation is transparent.
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
-any requested valuation. With no remaining gap, neither the coverage attr nor
-its warning is added. The same rule applies to `Feature('food_expenditures')`.
+any requested valuation. With no remaining gap, the
+`food_expenditure_coverage` attribute and its warning are absent. The same
+rule applies to `Feature('food_expenditures')`.
 See [total-basis coverage](data-methods.md#food_expenditures) for the report
 and its scope.
 
@@ -229,6 +230,111 @@ construction -- see the [Derived Values guide](derivations.md). A derived table
 does not relabel the rows it inherits; it carries only the
 `df.attrs['derivations']` summary, pointing at the table where the derivation
 was made.
+
+### How complete is a food bill?
+
+A household may have paid for rice and also reported a quantity of fish
+with no payment amount. Its bill includes the rice. To count such partial
+bills, read the purchase disclosure on the result, before any further
+pandas operations.
+
+```python
+import lsms_library as ll
+
+bills = ll.Feature("food_expenditures")(["Niger"])
+wave = bills.attrs["food_purchase_coverage"]["Niger"]["2018-19"]
+purchases = wave["roles"]["purchased"]
+buyers = purchases["households_with_payment"]
+partial = purchases["households_with_payment_and_gap"]
+print(partial, buyers, partial / buyers if buyers else None)
+```
+
+Counts use households visible in the acquisitions. A gap is a positive
+quantity paired with a blank or zero payment. The two amounts have
+separate counts. A money-only row can still contribute to spending.
+Use the sample table to check for households missing from the acquisitions.
+
+**What can a gap mean?** In the 2018–19 and 2021–22 EHCVM surveys
+in Burkina Faso, Mali and Niger, the library values purchased food
+consumed over seven days using the unit price of the last purchase.
+A respondent may report that transaction in full but use a different
+package size for consumption. Of 31,532 partial bills across these six
+rounds, 21,770 include at least one such unit or size difference.
+
+The counts refer to `food_acquired`. A survey reader can already have
+combined two food codes into one acquisition. When only one of the
+two quantities has a value, the combined record can appear complete.
+Trace the source lines before using the ratio of the combined amount
+and quantity to validate a price.
+
+**Which amounts are independent observations?** The counts describe the
+amounts supplied by `food_acquired`. Some were estimated earlier. In
+Niger 2018–19, 9,355 of the 63,911 positive purchase amounts already use
+other households’ prices. They contribute XOF 7,175,167 of XOF 46,636,756.
+An earlier valuation attempt can also leave a blank. Check both the
+amount and its recorded derivation.
+
+```python
+food = ll.Country("Niger").food_acquired(waves=["2018-19"])
+attempt = food["Derivation"].astype("string").str.contains(
+    "flagged-purchase-local-median", regex=False, na=False
+)
+valued = attempt & food["Expenditure"].gt(0)
+print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
+```
+
+This distinction carries through to `valuation="own_price"`. The lookup
+uses only the household’s own rows. A price derived from those rows can
+still depend on other households through an earlier estimate.
+
+### Which payments and inferred prices matter most?
+
+Use one country at a time and the original acquisition units. The checks
+below preserve reported amounts and leave the valuation defaults in place.
+
+```python
+from lsms_library.food_audit import purchase_influence, valuation_support
+
+country = ll.Country("Nigeria")
+screen = purchase_influence(country, waves=["2018Q3"])
+print(screen.by_wave)
+print(screen.by_food.nlargest(5, "flagged_share_of_wave"))
+
+support = valuation_support(country, waves=["2011Q1"], national_minima=(1, 5, 10))
+print(support.by_support)
+print(support.sensitivity)
+```
+
+The purchase screen looks for a payment, quantity or implied unit value
+at least 100 times its corresponding median among at least 20 matched
+pairs, including the purchase itself. The comparison matches food,
+wave and native unit, and uses the currency, period, recall days, visit
+and package size when recorded separately. Adjust `multiple` and `min_pairs` to
+check sensitivity. A purchase counts once even if it exceeds several
+thresholds. Insufficient evidence leaves the flag missing. Always check
+the unassessed count and the share of money assessed.
+
+The support check follows the optional median valuation. Each national
+minimum withholds estimates backed by fewer prices at the **national**
+step. Compare `total` with `unvalued`, the number of nonpurchase
+acquisitions still lacking a value. A smaller total can reflect fewer
+priced acquisitions. The `rows` results of both checks
+are for private inspection. In `support.rows`, compare `donor_prices` with
+`donor_households` and `donor_clusters` because several prices can come
+from one household or cluster. These counts describe the current
+valuation step. A donor price is one eligible purchase amount divided by
+its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
+acquisitions use a price group that includes an earlier estimate. For 41,
+every donor amount in the selected group came from an earlier estimate.
+For four acquisitions, 54 purchases from 54 households in one district
+all repeat the same regional price. Its seven source reports come from
+four other districts (GH #2084). Check the original price sources before
+using a count as evidence of local coverage or precision.
+
+A cluster can identify the original sampling area even after households
+move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
+have no purchase donor in the recipient’s current district (GH #2085).
+For local price comparisons, check what `v` measures in that survey.
 
 ## Supported Countries
 

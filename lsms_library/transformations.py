@@ -3525,7 +3525,8 @@ def _geo_key_tokens(values):
 
 
 def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
-                         value_col='Expenditure', quantity_col='Quantity'):
+                         value_col='Expenditure', quantity_col='Quantity',
+                         _support=None):
     """Value ``food_acquired``'s unvalued non-purchased rows, with PROVENANCE.
 
     METHODOLOGY transform (GH #585).  The item-grain half of
@@ -3561,16 +3562,19 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
-        The row already carries a non-zero ``value_col``.  Never re-valued --
-        including a value the survey itself imputed for ``s='inkind'``
-        (``lsms_library/data_info.yml:602``).  Zero counts as missing, exactly
+        The row already carries a non-zero ``value_col``, so this step
+        leaves it in place. The amount can include an earlier estimate,
+        such as a survey's valuation of ``s='inkind'`` or a purchased
+        amount based on other households' prices (Niger 2018–19, GH #1708).
+        Zero counts as missing, exactly
         as :func:`food_expenditures_from_acquired`'s own ``replace(0, nan)``
         does, so a zero-valued produced row IS a candidate.
     ``own_price``
         **The same household's own purchase unit value for the same
         ``(t, j, u)``**: the sum of that household's purchased ``value_col``
         over the sum of its purchased ``quantity_col``, in that wave, for that
-        item, in that unit.  No cross-household information whatever.  This is
+        item, in that unit. This step looks only at that household's rows.
+        An input amount may itself depend on other households. This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3674,12 +3678,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     than an outlier.  It is COUNTED here, never clipped; ``valuation_price`` is
     returned per row so a caller can gate on it.
 
-    Whether the national rung should carry a gate of its own is a **follow-up,
-    deliberately not decided here**.  @ligon has ruled on the parallel
-    food-side inference (GH #850) that a thin baseline is a floor of 5 with a
-    dispersion-gated exception at 3-4; adopting the same rule at this rung is
-    the obvious candidate, and it would change returned numbers, so it belongs
-    in its own change.
+    For actual donor counts and an optional comparison of national
+    minimum counts use :func:`lsms_library.food_audit.valuation_support`
+    (GH #1998). That diagnostic keeps the matching level and counts
+    distinct donors on the very same pool. The national fallback here
+    continues to use any positive support.
 
     Nothing here is cached.  ``food_expenditures`` is derived at read time
     (``Country._FOOD_DERIVED``) and this runs inside that derivation, so no
@@ -3739,6 +3742,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     paid = purchased & np.isfinite(value) & (value > 0)
     pool = paid & measurable
     eligible = candidate & measurable
+    if _support is not None:
+        _support.prepare(candidate, has_quantity, has_unit)
 
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
@@ -3753,7 +3758,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             offered = _own_price_rung(t, df, j, u, value, qty, pool)
         else:
             offered, geo_levels_used = _median_price_rung(
-                df, t, j, u, value, qty, pool, geo=geo, threshold=threshold)
+                df, t, j, u, value, qty, pool, geo=geo, threshold=threshold,
+                support=_support)
         take = eligible & np.isnan(price) & (~np.isnan(offered))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
@@ -3784,8 +3790,8 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     ``sum(value) / sum(quantity)`` over that household's pooled purchase rows,
     so a household that bought an item twice contributes one quantity-weighted
     price rather than two.  Returns NaN where the household made no usable
-    purchase of that item in that unit in that wave -- no cross-household
-    information is ever consulted.
+    purchase of that item in that unit in that wave. The lookup stays
+    within the household even if a purchase value was estimated upstream.
 
     ``i`` is resolved as an index level OR a column, like every other key, and
     its absence RAISES.  It used to be looked up on ``df.index`` alone, so a
@@ -3815,7 +3821,8 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     return p.reindex(lookup).to_numpy(dtype='float64')
 
 
-def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
+def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
+                       support=None):
     """The geography median-price ladder, via :func:`median_price_valuation`.
 
     Builds the frame that function wants on a fresh ``RangeIndex`` (``df``'s
@@ -3861,6 +3868,8 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
             [pd.Series(t).to_numpy(),
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
         joined = g.reindex(target)
+        if support is not None:
+            support.check_geography(g, target, joined)
         # A rung that RESOLVES TO NOTHING was not available, whatever
         # ``cluster_features`` had a column for.  Without this count the
         # ladder can silently degrade to ``v`` -> national while
@@ -3894,6 +3903,14 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
             ladder.append(f'_g{k}')
             used.append(str(col))
 
+    observe = None
+    if support is not None:
+        names = dict(zip(ladder, used))
+        names[None] = 'national'
+
+        def observe(level, keys, usable, count, chosen):
+            support.observe(names[level], keys, usable, count, chosen)
+
     res = median_price_valuation(
         work, ladder,
         value_col='_pool_value',
@@ -3901,7 +3918,7 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
         quantity_col='_qty',
         item_keys=('_t', '_j', '_u'),
         threshold=threshold,
-        price_col='_vp', out_col='_vv',
+        price_col='_vp', out_col='_vv', _observe_cells=observe,
     )
     return res['_vp'].to_numpy(dtype='float64'), used
 
@@ -4270,13 +4287,14 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
           :func:`_drop_unpriceable`).  A wave whose rows are all
           ``u='Value'`` (GhanaLSS 1987-88, 1988-89, 1991-92) therefore
           serves no ``unitvalue`` rows.
-        - ``'kgprice'``: reported ``Price`` × kg_factor (currency / kg).
-          NaN where ``Price`` is missing or ``u`` is unconvertible to kg.
+        - ``'kgprice'``: reported ``Price / kg_per_unit`` (currency / kg).
+          A quote of 100 per 50 kg sack gives 2 per kg.
+          Rows without a usable quote or kg conversion drop out.
         - ``'unitprice'``: reported ``Price`` (currency / native u).
-          NaN where the survey did not record a unit price.  This
-          mode reflects the canonical ``food_acquired.Price`` column —
-          market price for ``s='purchased'``, farmgate for
-          ``s='produced'``, imputed for ``s='inkind'``.
+          Rows without a usable quote drop out. The meaning of a quote
+          depends on the survey and source of acquisition. Uganda, for
+          example, supplies market quotes for purchases and farmgate
+          prices for own production.
 
         ``food_acquired.Price`` is **whatever the country's source
         recorded** under that name -- not a guarantee of an elicited
@@ -4336,13 +4354,12 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     caller wanting "best available" combines results explicitly with
     their own provenance tracking.
 
-    For canonical s-axis input, only ``s='purchased'`` rows have a
-    meaningful ``Expenditure`` (the Phase-3 helpers set produced/inkind
-    Expenditure to NaN).  Under ``'kgvalue'`` / ``'unitvalue'`` those
-    rows become NaN-after-divide and drop out.  Under ``'kgprice'`` /
-    ``'unitprice'`` produced/inkind rows survive iff the wave script
-    populated the survey-reported ``Price`` column upstream (Uganda
-    Phase 3 path).  This function does not synthesize a Price.
+    On inputs with a source level ``s``, the value modes can include own
+    production and gifts when the survey records a value in
+    ``Expenditure`` and a usable quantity. These values represent the
+    survey's valuation of the food. They do not imply a cash payment.
+    The price modes require a quote in ``Price``. They never substitute
+    the ratio of value to quantity for a missing quote.
     """
     _check_derived_food_units('food_prices', units)
 
@@ -9441,7 +9458,7 @@ def median_price_valuation(item_df, geo_levels, *,
                            volume_as_mass=True,
                            unit_kg=None,
                            price_col='_unit_price',
-                           out_col='Value'):
+                           out_col='Value', _observe_cells=None):
     """Value item rows at a geography-ladder *median unit price* (WB valuation).
 
     METHODOLOGY transform (GAP 7).  Reproduces the World Bank LSMS-ISA
@@ -9834,6 +9851,12 @@ def median_price_valuation(item_df, geo_levels, *,
                                                    keys)
         qualifies = cell_count >= threshold
         take = imputed.isna() & qualifies & cell_median.notna()
+        if _observe_cells is not None:
+            # GH #1998. The food audit uses this unweighted single-key
+            # system only. A national cell below threshold supplies the
+            # same median in the unconditional fallback immediately below.
+            chosen = take if level is not None else imputed.isna() & cell_median.notna()
+            _observe_cells(level, keys, usable, cell_count, chosen)
         imputed = imputed.where(~take, cell_median)
     # National median is the unconditional fallback (WB ten_obs_n==0 branch):
     # any row still unassigned after the threshold cascade gets the national

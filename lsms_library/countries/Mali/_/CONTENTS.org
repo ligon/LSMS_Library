@@ -1071,6 +1071,41 @@ unchanged.
   need =on='parcel'= to bridge them.  Renaming the level changed nothing
   about that.
 
+* 2026-12-16 -- Section 7B gaps before harmonized purchase aggregation (GH #1985, #2088)
+
+The 2018-19 counts exclude all 3,357 no-=vague= rice records under #1707 and
+keep the three food households absent from the cover under #2001. For 59
+purchased keys, at least one positive amount and an unpriced quantity come
+from different original products sharing the same harmonized food and unit.
+The unpriced lines have incompatible units or sizes in 43 cases. The other
+16 have a last purchase more than 30 days earlier with no bill. Counting
+these before aggregation reveals a gap in two additional paying households.
+
+In 2021-22 this affects 37 keys, with 11 mismatches and 26 older purchases.
+Three more paying households have a gap before aggregation. A sum of
+payments and a sum of quantities can therefore have different input coverage
+even when both sums are observed.
+
+** Checking the mass of the two lots
+
+In 2018–19, 1,839 failed #876 comparisons with a common mass scale would use
+a product linked to several table codes. On 515 of these lines the largest
+contributing product median on at least one side is over twice the smallest.
+The two lots must each be checked at native product, unit and size, even
+when the display labels are the same. This is a measurement of the reach of
+the existing product mapping on latest purchases. No valuation rule changed.
+
+Combining distinct products can hide a limitation of the physical scales. In
+2018-19 every unpriced line underlying a visible gap passes the exploratory
+mass comparison in 866 partial bills. Counting also the unpriced lines
+folded into positively valued keys leaves 865. In 2021-22 the analogous
+counts are 567 and 564. This comparison retains the #1707 exclusion and the
+#1494 panel namespaces.
+
+These counts test whether the two quantities have comparable masses. They do
+not establish that the last transaction price applies to the seven-day
+quantity. The #876 valuation rule is unchanged.
+
 * 2026-09-12 -- =food_acquired=: one row, two windows (GH #876)
 
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose

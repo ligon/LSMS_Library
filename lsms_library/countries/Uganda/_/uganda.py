@@ -1152,8 +1152,11 @@ def food_acquired(fn,myvars):
     unitlabels = _augment_numeric_code_keys(harmonized_unit_labels())
     df = df.rename(index=unitlabels,level='u')
 
-    if not 'market' in df.columns:
-        df['market'] = df.filter(regex='^market').median(axis=1)
+    if 'market' not in df.columns:
+        # Only the 2018-19 and 2019-20 scripts split purchase quotes.
+        # CEB14c (legacy alias market_own) values in-kind receipts at
+        # a hypothetical sale price. Keep it in the wide frame (#2014).
+        df['market'] = df.filter(items=['market_home', 'market_away']).median(axis=1)
 
     # Compute unit values
     df['unitvalue_home'] = df['value_home']/df['quantity_home']
@@ -1244,8 +1247,8 @@ def food_acquired_to_canonical(df):
     * ``s = 'produced'``  -- ``Quantity = quantity_own``,
       ``Expenditure = value_own``, ``Price = farmgate``
     * ``s = 'inkind'``    -- ``Quantity = quantity_inkind``,
-      ``Expenditure = value_inkind``, ``Price = NaN`` (Uganda surveys
-      do not record an imputed valuation distinct from value_inkind)
+          ``Expenditure = value_inkind``, ``Price = NaN`` (the recent
+          CEB14c sale quote stays in the wide frame, GH #2014)
 
     Rows are kept where EITHER ``Quantity > 0`` OR ``Expenditure > 0``.
     For ``u='Unknown'``, a source with positive expenditure and all its

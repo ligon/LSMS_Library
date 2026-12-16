@@ -366,7 +366,7 @@ Phase 4 (PR #224) added a `units=` kwarg to the derived food tables.  When imple
 |---------------|-------------------------------------------|---------------------|--------------------------------------------------------------|
 | `'kgvalue'` *(default)* | `Expenditure / Quantity_kg`     | currency / kg       | Cross-country comparisons; demand systems; backward compat.   |
 | `'unitvalue'` | `Expenditure / Quantity` (native)         | currency / native u | Native-unit prices; preserves info `kgvalue` discards.       |
-| `'kgprice'`   | reported `Price` × kg_factor              | currency / kg       | When wave script populates `Price`; gives per-kg prices for produced/inkind rows where Expenditure is NaN. |
+| `'kgprice'`   | reported `Price / kg_per_unit`            | currency / kg       | When wave script populates `Price`; gives per-kg prices for produced/inkind rows where Expenditure is NaN. |
 | `'unitprice'` | reported `Price` (native u)               | currency / native u | Surfaces farmgate / market / imputed prices the survey recorded directly. |
 
 **`food_quantities(units=...)` — two modes:**
