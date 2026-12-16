@@ -4813,6 +4813,18 @@ relabel the threshold, not reconstruct the gate, and would re-warm Niger, Burkin
 non-ISA EHCVM countries (Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and
 EAC-I; none is published for EHCVM.  No served value changes.
 
+* 2026-12-16 — ECVMA2 2014-15 missing ages in the work flag (GH #1983, #2076)
+
+=MS01Q06A= has two =NSP= (98) and one =Manquant= (99). All three
+ages are missing in the roster. The separate numeric =people_last7days=
+script compares these codes to six, giving True in each case. None of
+the three has a recorded birth date. All three have activity responses,
+one with positive hours. Answering the activity questions cannot establish
+age six. All 944 five-year-olds also have activity answers, 127 with a Yes.
+The 3,908 rows with blank source age have no activity answers and return
+False. These observations are distinct from the 95+ age class (#2073).
+The comparison uses the full #679 household key and person line.
+
 * 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
 
 Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
