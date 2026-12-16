@@ -20,6 +20,31 @@ sample:
                 urbain: Urban
                 URBAIN: Urban
 
+food_acquired:
+    # GH #1997. Both seven-day passages. Read numeric codes including
+    # passage (labelled with an empty string in 2011 P2). niger.py
+    # decodes the unit within wave and keeps each Q/U/V source separate.
+    file:
+        - NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+        - NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    converted_categoricals: false
+    idxvars:
+        v: grappe
+        i: hid
+    myvars:
+        visit: passage
+        Product: ms13q01
+        Consumed: ms13q02
+        Q03: ms13q03a
+        U03: ms13q03b
+        V03: ms13q03c
+        Q04: ms13q04a
+        U04: ms13q04b
+        V04: ms13q04c
+        Q05: ms13q05a
+        U05: ms13q05b
+        V05: ms13q05c
+
 household_roster:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmaind_p1p2_en.dta
     idxvars:

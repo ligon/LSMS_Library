@@ -5127,3 +5127,118 @@ Q3 confirms the write-in decision left open on 2026-12-11. The 52
 coping write-ins count as follow-ups. Blank text cannot establish
 membership. The ECVMA code 99 (=99.0= in 2011-12 and =Manquant= in
 2014-15) still counts as a recorded answer before #1562 clears the slot.
+
+* 2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)
+
+“No older wave to move” in #1452 and “Niger serves =food_acquired= in
+2018-19 and 2021-22 only” in #1708 describe the coverage at those dates.
+=Country('Niger').food_acquired()= now includes 2011-12 and 2014-15.
+Every wave has the same index, even on a subset or a warm read. Read
+=visit= as recall occasion. ECVMA keeps passages 1 and 2. EHCVM has one
+recall (=visit= 1), whichever half of the sample its =vague= identifies.
+
+** What the sources measure
+
+- 2011-12 =ecvmaali_p1/p2=, =ms13q=, household forms P1 p. 50 and P2
+  p. 35. The interviewer manual p. 62 includes the part of earlier
+  purchases consumed in the last seven days. 2014-15 =ECVMA2_MS12P1/P2=,
+  =MS12Q=, household forms P1 p. 68 and P2 p. 9. The exact questions
+  and document names are in =recall.yml=.
+- Each passage asks 03 purchased, 04 from own production and 05 gifts
+  or other receipts. Each has its own a quantity, b unit, c value in
+  FCFA (XOF). 04c and 05c are reported values of noncash consumption.
+  =food_expenditures()= sums 03c. Use =basis='total'= for all three.
+  For separate passages, keep =visit= on =Country.food_acquired=.
+- All 125 product codes agree across the four releases up to letter
+  case. Decode 01 with the full value labels, not the often truncated
+  01l. Keep the distinction between generic rice and named varieties,
+  and between curdled milk and yogurt. Include 798 tobacco and 799
+  cigarettes as the questionnaires and annual files do. Neither has a
+  named counterpart in the two EHCVM food grids. Together they account
+  for 1,123 purchase lines worth 963,075 XOF in 2011-12 and 932 lines
+  worth 881,930 XOF in 2014-15.
+- Items 808–825 are prepared dishes and beverages with amount fields
+  only. They explain all 12,838 positive purchases without a positive
+  raw quantity. Keep their amounts, null quantities and =Unknown= units
+  (#842). A further 149 bills survive the quantity masks below. Missing
+  units do not identify a common physical quantity.
+- Use 2011 =hid= (100 × grappe + menage) and all three of 2014
+  =GRAPPE, MENAGE, EXTENSION= (#679). The 2014 extension separates
+  split-offs. Read the passage number itself. 2011 P2 labels 2 with
+  an empty string. Unit numbers 5 and 6 move from sacks to Kg and
+  Gramme between waves. The 2014 P1 form lists units 1–12, but its
+  released labels include 13–33 too, corroborated by the P2 form.
+
+** Passage coverage and value reconciliation
+
+Unweighted, before any period scaling. “Missing” counts 03c, 04c, 05c
+codes respectively. The three amount columns sum the retained answers.
+
+| Wave    | Visit | 125-item grids | Positive 03c raw | Kept | Missing  | Purchased | Produced |  In kind |
+|---------+-------+----------------+------------------+------+----------+-----------+----------+----------|
+| 2011-12 |     1 |           3968 |            73659 |73653 | 6/5/1    |  70426630 |  7597655 |  3051515 |
+| 2011-12 |     2 |           3968 |            80916 |80870 | 46/43/43 |  63493740 | 11705655 |  3959890 |
+| 2014-15 |     1 |           3617 |            64247 |64245 | 2/1/0    |  56411875 | 28073775 |  2916610 |
+| 2014-15 |     2 |           3143 |            66073 |66073 | 0/0/0    |  59161885 |  7252675 |  1174135 |
+
+All positive answers have 02 = Yes. The 3,143 P2 grids in 2014-15 are
+a subset of P1. Of the other 474, 81 have one empty stub and 393 have
+no P2 record. These 474 households report 6,254,430 XOF purchased in P1.
+We add no observations for them. Under #851, =period='week'= divides
+each household's summed seven-day values by two, even when only P1 is
+observed. For a P1-only household that halves its observed week's value.
+Of households with any positive purchase, 10 of 3,966 in 2011-12 and
+486 of 3,613 in 2014-15 show only one positive passage. This is an upper
+bound on missed asks since no purchases can also mean no positive line.
+
+** Exact exclusions and unresolved reports (GH #1983)
+
+- 2011 quantities 9,999 occur 41 times. 31 carry unit 99 (=manquant=).
+  The other ten, plus the single 2014 P1 05A case, have non-gram units
+  with peer medians of 1–7 in the same wave, item, unit and source.
+  None has a positive ordinary value above 750 XOF. 2011 P2 labels
+  99,999 =non déclaré= on all three quantity fields (92/54/48 cases).
+  Also mask 999 in that passage only when the same source has unit 99
+  (70/0/1 cases). Keep both 999s in known units. The #865 harvest
+  discussion of coincident unit codes cannot be assumed for food.
+- Mask 999,999 XOF in 2011 P1, 9,999,999 in P2, and 99,999,999 in
+  2014 P1 03C and 04C only. The affected fields are Stata long integers.
+  These 147 exact amounts do not appear on their matching product,
+  passage and source in the annual =P1P2_Conso= files. 136 have a
+  missing quantity code too. Preserve the 11 remaining quantities.
+  Keep zeros paired with a positive count. The raw fields remain
+  available via =local_tools.get_dataframe(..., convert_categoricals=False)=.
+- The build warns and retains a 2011 P1 wheat flour purchase of
+  999,995 XOF (absent from the annual file) and a 2014 P1 dry beans
+  own-production value of 12,000,000 XOF. The latter is 42.7% of
+  that passage's own production. Its annual counterpart is 15,642.86
+  XOF, equivalent to 600 XOF at the usual annualization factor 365/14.
+  Those annual files contain adjustments and are no substitute for
+  the raw answers. Neither discrepancy establishes a missing code.
+
+** Sacks and kilogram sensitivity
+
+The 2011 forms and unit labels agree on codes 5 and 6, =Sac de 50 kg=
+and =Sac de 100 kg=. The build warns about the 286 reports. 135 of
+183 purchased lines imply less than 1,000 XOF per sack. P1 median
+household unit values for 100 kg sacks of millet and sorghum are both
+500 XOF (30 and 12 reports). The corresponding CS07 community medians
+are 17,250 and 16,000 XOF (187 and 211 quotes). Yet millet in 50 kg
+sacks has medians of 10,000 and 8,000 XOF. This evidence does not
+support a single replacement unit.
+
+The ordinary metric conversion adds 191,800 kg, including 88,000 kg
+of sugar, if one takes every nominal capacity literally. These are
+not measured weights of food consumed. Review the lines separately
+before pooling kilograms. Use =food_quantities(units='units')= for
+native counts and =food_prices(units='unitvalue')= for native prices.
+
+#+begin_src python
+import lsms_library as ll
+food = ll.Country("Niger").food_acquired().reset_index()
+print(food.groupby(["t", "visit", "s"]).Expenditure.sum())
+sizes = {"Sac de 50 kg": 50, "Sac de 100 kg": 100}
+sacks = food[food.t.eq("2011-12") & food.u.isin(sizes)]
+kg = sacks.Quantity * sacks.u.map(sizes)
+print(sacks.assign(nominal_kg=kg).groupby("s").nominal_kg.sum())
+#+end_src

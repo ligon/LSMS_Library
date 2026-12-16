@@ -130,7 +130,8 @@ class TestKeyIsDeclared:
                 continue
             assert list(i) == KEY, f"{table}: i is {i}, expected {KEY}"
             seen += 1
-        assert seen == 7, f"expected 7 household tables keyed on {KEY}, found {seen}"
+        assert "food_acquired" in blocks  # GH #1997
+        assert seen == 8, f"expected 8 household tables keyed on {KEY}, found {seen}"
 
     @pytest.mark.parametrize("script", WAVE_SCRIPTS)
     def test_every_wave_script_passes_extension_to_niger_i(self, script):

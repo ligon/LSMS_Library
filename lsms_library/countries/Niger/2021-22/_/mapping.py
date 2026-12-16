@@ -2,6 +2,7 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+from lsms_library.build_transforms import add_visit_level as _add_visit_level
 
 # The country module holds the shared `u` sentinel (GH #842).  Wave modules
 # are imported by the framework with the country `_/` on sys.path, so this is
@@ -86,7 +87,8 @@ def food_acquired(df):
     """
     df = _food_acquired_with_unit_weights(
         df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
-    return _fill_missing_u(df)
+    # One food recall. The sample split vague is not a second visit (#1997).
+    return _add_visit_level(_fill_missing_u(df))
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

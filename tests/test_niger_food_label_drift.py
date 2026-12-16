@@ -64,6 +64,8 @@ RETIRED = ("Choux", "Sucre poudre", "Sucre morceaux", "Aubergine,")
 SERVED = {
     ("Chou", "2018-19"): 628,
     ("Chou", "2021-22"): 973,
+    ("Sucre (poudre ou morceaux)", "2011-12"): 6493,  # ECVMA 793
+    ("Sucre (poudre ou morceaux)", "2014-15"): 5118,
     ("Sucre (poudre ou morceaux)", "2018-19"): 4883,
     ("Sucre (poudre ou morceaux)", "2021-22"): 5538,
     ("Aubergine, Courge/Courgette", "2018-19"): 1156,
@@ -175,7 +177,10 @@ class TestServedLabels:
         j = food_acquired.index.get_level_values("j").astype(str)
         for lab in ("Chou", "Sucre (poudre ou morceaux)"):
             waves = set(food_acquired[j == lab].index.get_level_values("t"))
-            assert waves == {"2018-19", "2021-22"}, f"{lab!r} served in {sorted(waves)}"
+            expected = {"2018-19", "2021-22"}
+            if lab == "Sucre (poudre ou morceaux)":
+                expected.update({"2011-12", "2014-15"})  # ECVMA code 793 (#1997)
+            assert waves == expected, f"{lab!r} served in {sorted(waves)}"
 
     def test_code_166_stays_a_code(self, food_acquired):
         """468 rows, 466 in 'Sachet': the evidence CONTENTS.org records, and
