@@ -71,3 +71,23 @@ total from NGN 40,284,160.91 to 32,904,394.36 and raises unvalued rows
 from 111 to 413. All scenarios retain NGN 21,087,674.17 of purchases.
 The 374 estimated kilogram rice rows had a median of 65 donor prices in
 13 clusters. These figures precede the addition of new rounds.
+
+### Combined check with four additional rounds
+
+The eight-country run with #1997, #2000 and #2054 reconciled all 45
+rounds with the corresponding purchase, reported-total and median-price
+tables. The minimum applies only to the national fallback. Counts are
+acquisition rows at the price selection step, before the expenditure
+table combines any visits.
+
+| National minimum | Estimated | Unvalued | Additional unvalued |
+|---:|---:|---:|---:|
+| 1 | 836,056 | 11,736 | 0 |
+| 5 | 812,260 | 35,532 | 23,796 |
+| 10 | 791,939 | 55,853 | 44,117 |
+
+For each round, every estimate withheld in a scenario adds one unvalued
+row. The spending scenarios preserve recorded purchases and other
+reported amounts. The Nigeria 2011Q1 medium-sack example still uses two
+prices from one cluster for three estimates worth NGN 5,950,000. The
+default continues to admit a single national observation.

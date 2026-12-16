@@ -69,3 +69,25 @@ moving the minimum from 10 pairs to 50 lowered the count from 4,201 to
 3,734. These are acquisition-level screens before aggregation and before
 the addition of further rounds. An unassessed payment remains in the
 denominator of each share of expenditure.
+
+### Combined check with four additional rounds
+
+Across 45 rounds with #1997, #2000 and #2054, the screen found 3,833,089
+positive acquisition payments. Their sum matched default expenditures
+separately in every round, with no currency pooling. At the default
+minimum of 20 matched pairs, 3,261,469 payments were assessable and
+571,620 lacked sufficient evidence. The screen includes the payment
+itself in the comparison group.
+
+| Minimum pairs | Multiple of median | Assessed | Flagged at least once |
+|---:|---:|---:|---:|
+| 10 | 100 | 3,308,238 | 4,656 |
+| 20 | 10 | 3,261,469 | 41,251 |
+| 20 | 100 | 3,261,469 | 4,467 |
+| 20 | 1,000 | 3,261,469 | 363 |
+| 50 | 100 | 3,138,697 | 4,144 |
+
+The counts apply to payments before combining repeated purchases.
+The flags measure large amounts, quantities or unit values relative to
+the matched group. An independent price or source check is still needed
+to decide whether a report is mistaken.

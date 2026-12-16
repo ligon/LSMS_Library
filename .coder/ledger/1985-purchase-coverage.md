@@ -68,3 +68,20 @@ explicit purchase frames matched exactly. Country and Feature matched by
 key and amount. Both total calls (reported and median-valued) retained the
 same purchase disclosure on warm reads. These counts predate the restoration
 of additional rounds.
+
+### Combined check with four additional rounds
+
+The eight-country run with #1997, #2000 and #2054 covers 45 rounds with
+payments. Independent household sets on the acquisition inputs matched
+`food_purchase_coverage` for both purchase calls and both total calls.
+Of 253,836 household-rounds with a positive payment, 35,329 also have a
+purchased food with a positive quantity and a blank or zero amount.
+Value-only units are excluded from the gap check. Another 285 have
+that gap and no positive payment. No purchase
+lacked a household identifier. These are counts before survey weights.
+A household contributing in several rounds counts once in each of them.
+
+On the same inputs, the default and explicit purchase calls both
+returned 3,433,519 rows. The reported total returned 3,645,764 and the
+median-price total 4,480,002. The household evidence precedes those
+three different reductions.
