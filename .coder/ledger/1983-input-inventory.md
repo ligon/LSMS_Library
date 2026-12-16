@@ -87,6 +87,23 @@ answers when checking competing DAT layouts. Retain the ambiguity check in
 `test_possible_dat_answers_cannot_create_false_alignment`. Compare numeric
 signals and label hints on the same 33 staged inputs before and after.
 
+### Precision of long-nine candidates (#2072)
+
+At a7bf532ea, `bench/sentinel_audit/signals.py` builds the fixed
+vocabulary in `_screen` and compares the exact stored representations
+in `_numeric_signals`. The original spelling of a single-precision
+10,000 cannot distinguish that integer from 9999.9999. In the first
+inventory, such signed powers of ten accounted for every long-nine
+match in 889 direct and 152 additional field positions. The 20 source
+matches across six GhanaSPS columns in #2071 illustrate the ambiguity.
+
+Use the existing vocabulary to annotate those hits in `profile`. Retain
+each signal, its count and label evidence. Expose only the representative
+of a fixed candidate, just as with promoted doubles. Exercise both signs,
+adjacent representable values, a double and unaffected codebook evidence
+in `tests/test_native_sentinel_audit.py`. Compare the same locally held
+inputs across revisions. Keep Wave and Country responses unchanged.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
