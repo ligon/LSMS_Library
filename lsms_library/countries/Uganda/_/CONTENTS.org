@@ -1231,6 +1231,21 @@ enumerates "UNPS 2009/10, UNPS 2010/11, UNPS 2011/12, UNPS 2013/14, UNPS
 a *2017/18* (Wave 6) that this library does not carry.  Uganda's wave list
 here is not the full UNPS series.
 
+* UNPS 99 in education and birth months (GH #1983, #2068, 2026-12-16)
+
+In 2005-06, 2009-10, 2010-11, 2011-12, 2013-14 and 2015-16, the highest
+completed grade question (=h4q4=, then =h4q7=) has 408 responses labelled
+don't know or DK at 99. All reach =Unknown=. Six further =Unknown= entries
+come from unlabelled residual codes in 2010-11 and 2011-12. Code 61
+remains =Bachelor= on 731 responses.
+
+In 2010-11 through 2015-16, =h2q9b= is a birth month. Blanking its 22,655
+DK responses (99) before Wave processing changed no age. Of these records
+22,441 have an in-range reported age, including 77 reports of age 99
+whose meaning warrants separate review. A further 183 use the year
+fallback and 31 have no usable age. The same number in =h2q8= needs
+its own evidence.
+
 * Unit handling for =food_acquired=
 
 The =u= (unit) index level on =food_acquired= is decoded at parquet-write time via =harmonized_unit_labels()= in =lsms_library/countries/Uganda/_/uganda.py=.
