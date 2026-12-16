@@ -1384,7 +1384,7 @@ Malawi,crop_production,2019-20,sane,declared,54646,"warn: index_levels_match_sch
 Malawi,crop_production,2024-25,absent,absent,,source not declared for wave
 Malawi,food_acquired,2004-05,sane,declared,176193,warn: index_levels_match_scheme
 Malawi,food_acquired,2010-11,sane,declared,198354,warn: index_levels_match_scheme
-Malawi,food_acquired,2013-14,sane,declared,81680,warn: index_levels_match_scheme
+Malawi,food_acquired,2013-14,sane,declared,81741,warn: index_levels_match_scheme
 Malawi,food_acquired,2016-17,sane,declared,245459,warn: index_levels_match_scheme
 Malawi,food_acquired,2019-20,sane,declared,269845,warn: index_levels_match_scheme
 Malawi,food_acquired,2024-25,sane,declared,331677,warn: index_levels_match_scheme
@@ -1396,7 +1396,7 @@ Malawi,food_coping,2019-20,sane,declared,57157,warn: index_levels_match_scheme
 Malawi,food_coping,2024-25,absent,absent,,source not declared for wave
 Malawi,food_expenditures,2004-05,sane,declared,108094,all checks pass
 Malawi,food_expenditures,2010-11,sane,declared,137065,all checks pass
-Malawi,food_expenditures,2013-14,sane,declared,59264,all checks pass
+Malawi,food_expenditures,2013-14,sane,declared,59309,all checks pass
 Malawi,food_expenditures,2016-17,sane,declared,179045,all checks pass
 Malawi,food_expenditures,2019-20,sane,declared,198512,all checks pass
 Malawi,food_expenditures,2024-25,sane,declared,247940,all checks pass
@@ -1408,7 +1408,7 @@ Malawi,food_prices,2019-20,sane,declared,198434,all checks pass
 Malawi,food_prices,2024-25,sane,declared,247678,all checks pass
 Malawi,food_quantities,2004-05,sane,declared,176146,all checks pass
 Malawi,food_quantities,2010-11,sane,declared,198241,all checks pass
-Malawi,food_quantities,2013-14,sane,declared,81675,all checks pass
+Malawi,food_quantities,2013-14,sane,declared,81707,all checks pass
 Malawi,food_quantities,2016-17,sane,declared,245146,all checks pass
 Malawi,food_quantities,2019-20,sane,declared,269820,all checks pass
 Malawi,food_quantities,2024-25,sane,declared,331606,all checks pass
