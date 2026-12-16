@@ -1,0 +1,9 @@
+# GH #1997. ECVMA household consumption. See CONTENTS.org for the
+# contradictory reported Gramme and Kg prices and the sensitivity check.
+no_kg_factor:
+  - item: Cube maggi
+    units: [Unité]
+    reason: >-
+      Inference assigns 0.909 kg per bouillon cube. The 2011 Gramme
+      and Kg reports disagree by two orders of magnitude. Keep the
+      native count until a weight is substantiated.

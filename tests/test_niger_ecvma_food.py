@@ -165,6 +165,26 @@ def test_nominal_sack_sensitivity(reshape):
     assert (food_kg_factors(out).kg_per_unit * out.Quantity).sum() == 200
 
 
+def test_only_inferred_cube_weight_is_withheld():
+    guard = ll.Country("Niger")._no_kg_factor_cells()
+    assert guard == (("Cube maggi", "Unité"),)
+    rows = [("2011-12", str(i), j, u, 1., price)
+            for i in range(20) for j in ("Cube maggi", "Mil")
+            for u, price in (("Kg", 100.), ("Unité", 25.), ("Sachet", 50.))]
+    food = pd.DataFrame(rows, columns=["t", "i", "j", "u", "Quantity", "Expenditure"])
+    count = food.j.eq("Cube maggi") & food.u.eq("Unité")
+    measured = count & food.i.eq("0")
+    food.loc[measured, "Quantity_kg"] = .01  # synthetic direct measurement
+    food = food.set_index(["t", "i", "j", "u"])
+    base = food_kg_factors(food)
+    guarded = food_kg_factors(food, no_kg=guard)
+    target = (count & ~measured).to_numpy()
+    assert base.kg_per_unit[target].notna().all()
+    assert guarded.kg_per_unit[target].isna().all()
+    assert guarded.kg_per_unit[measured.to_numpy()].item() == .01
+    pd.testing.assert_series_equal(guarded.kg_per_unit[~target], base.kg_per_unit[~target])
+
+
 @pytest.mark.parametrize("column,bad", [("Consumed", 2), ("Product", 999),
                                         ("visit", 0), ("U03", 35)])
 def test_refuse_undecodable_positive_lines(reshape, column, bad):
@@ -185,6 +205,9 @@ def test_passage_and_value_reconciliation():
     e = lines[lines.t.isin(EARLY)]
     assert e.Derivation.isna().all()
     assert e.Quantity_kg.isna().all()
+    cubes = lines[lines.j.eq("Cube maggi") & lines.u.eq("Unité")]
+    assert cubes.groupby("t").size().to_dict() == {"2011-12": 5275, "2014-15": 5898}
+    assert cubes.groupby("t").Quantity.sum().to_dict() == {"2011-12": 75151, "2014-15": 82407}
     assert e.groupby(["t", "visit", "s"]).Expenditure.sum().to_dict() == {
         ("2011-12", 1, "purchased"): 70426630, ("2011-12", 1, "produced"): 7597655,
         ("2011-12", 1, "inkind"): 3051515, ("2011-12", 2, "purchased"): 63493740,
