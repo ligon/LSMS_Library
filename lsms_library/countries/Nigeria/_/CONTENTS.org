@@ -6387,3 +6387,13 @@ households in 2019Q1 and two in 2024Q1 whose post-harvest zone in the
 food, cover and roster files differs from the region derived from the
 reused post-planting cluster. This food route keeps the existing cluster
 identities. The distinction can matter even when household keys match.
+
+* 2026-12-16 -- Wave 1 unit resale screen (GH #1983, #1730)
+
+The two 2010-11 round declarations point to one physical planting
+roster for =s5q4=. Its single 9,999 resale amount is on a multi-unit
+key. All roster units there have a price, but their count differs
+from the ownership grid. The #1730 exact-count rule therefore withholds
+=Value= for the whole key. No served 2010Q3 total equals 9,999. The
+2011Q1 declaration contributes no asset rows. This example establishes
+no missing-value convention for the amount itself.

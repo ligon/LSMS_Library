@@ -57,7 +57,7 @@ PYTEST_ENV := env -u MAKELEVEL -u MAKEFLAGS -u MFLAGS -u GNUMAKEFLAGS \
 
 .PHONY: setup test test-full retest test-ff uganda-invariance build release clean help \
         profile profile-cold profile-cprofile matrix matrix-coverage \
-	api-audit docs-gen docs-check
+	api-audit sentinel-audit docs-gen docs-check
 
 # Use a stamp file in .make/ rather than .venv/pyvenv.cfg --- Poetry's
 # default ``virtualenvs.in-project = false`` puts the venv under
@@ -220,6 +220,11 @@ matrix-coverage: setup
 api-audit:
 	$(POETRY) run python scripts/api_surface_audit.py $(if $(STRICT),--strict)
 
+# Private field counts for the tracked input inventory. Never pull data here.
+sentinel-audit:
+	@test -n "$(SENTINEL_OUT)" || { echo "Set SENTINEL_OUT to a new private directory"; exit 2; }
+	LSMS_SKIP_AUTH=1 $(POETRY) run python -m bench.sentinel_audit.scan --out-dir "$(SENTINEL_OUT)" $(SENTINEL_ARGS)
+
 # Regenerate docs/guide/data-methods.md from the live docstrings.  The page
 # is generated so it cannot drift from country.py's doc_parts; commit the
 # result.  tests/test_api_discoverability.py fails when it is stale.
@@ -240,6 +245,7 @@ clean:
 help:
 	@echo "Top-level targets:"
 	@echo "  uganda-invariance LSMS_DATA_DIR=/private/data  # read-only COMPLETE baseline check"
+	@echo "  sentinel-audit SENTINEL_OUT=/private/new-dir  # offline raw input survey"
 	@echo "  setup    Install dependencies via Poetry"
 	@echo "  test       Run pytest suite (fast tier, uses L2 parquet cache)"
 	@echo "  test-full  Run pytest with cold cache (--rebuild-caches: purges L1+L2)"

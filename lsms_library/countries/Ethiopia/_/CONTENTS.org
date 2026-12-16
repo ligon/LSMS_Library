@@ -1734,6 +1734,15 @@ rest of the process.  Do NOT assert on this table's country-level row
 count; assert at the wave level, which is upstream of the collapse and
 deterministic.  See =.coder/ledger/323-ethiopia-config.md= §6.
 
+** 2018-19 and 2021-22 education codes 98 and 99 (GH #1983, 2026-12-16)
+
+=s2q06= asks the highest educational level completed. The two releases
+label 98 =ILLITRATE= and 99 =DON'T KNOW=. In the Wave, Country and Feature
+tables, the 76 and 68 responses coded 98 map to =No education=. The 22
+and 11 responses coded 99 map to =Unknown=. This distinction is local to
+this question. An empty attainment alone can drop a row at finalization,
+while an explicit =Unknown= keeps the row.
+
 ** The 2013-14 wave-level panel_ids: block (closed 2026-11-03, GH #1447)
 
 /Closed: the block is confirmed wrong and removed, with the 2015-16 and 2021-22

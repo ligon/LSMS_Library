@@ -2949,6 +2949,24 @@ Wave-specific notes (validated against the recon refuter pass,
   separating =not-asked= from =asked-not-distributed= needs the IHS4/IHPS4
   questionnaire (C4).  Do not write a closing verdict without it.
 
+* Food security response codes change after IHPS 2013 (GH #2077, 2026-12-16)
+
+Check the value labels on =hh_t13= through =hh_t20= before counting yes
+answers. In the 2013–14 IHPS extract, 1 means YES and 2 means NO. In the
+2016–17 and 2019–20 cross-sectional extracts, 1 means no and 2 means yes
+on all eight items. Both later rounds use 3 for DON'T KNOW and 4 for
+refused. The spelling changes case between rounds. The wave mappings read
+labels. Passing the later raw digits to the scalar helper's string fallback
+would reverse yes and no (GH #2078).
+
+The later rounds contain 66 and 64 unknown items and eight and fourteen
+refusals respectively. One 2016–17 form and two 2019–20 forms are entirely
+blank. They stay at Wave with a missing score. Country keeps 12,446 and
+11,432 rows respectively, including 68 and 75 partially answered forms.
+The Wave hooks type the mapped responses and score before the parquet
+write. The 2013–14 battery has no missing responses and follows its own
+question order.
+
 * livestock (GAP 4)
 
 Item-level livestock-roster feature.  Schema: =(t, i, animal)= index;
@@ -7202,9 +7220,14 @@ nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   27,046 rows): served NA in its position and never in =HowCopedSet=.
 - *2004-05 "Dont know"* (185 cells) is a labelled non-response, so a missing code: NA.  An UNLABELLED
   numeric code is not classed (undocumented, Ethiopia W1 and Nigeria W2); a labelled "don't know" is.
-  It leaves 26 shocks with no recorded content ("Dont know", then "No other response given" twice, every
-  Affected column NA); they are kept, not deleted.  A reading of the ruling, flagged in the GH #1562
-  report.
+  The 2004-05 wave keeps all 185 in the first position (=ab07a=).
+  Country and Feature clear that position and retain the 67 later
+  answers on 60 of those shocks in their reported slots (GH #1983).
+  Of the 125 left with an empty =HowCopedSet=, 26 also have every
+  Affected column NA and "No other response given" in both later slots
+  at Wave. These are the 26 empty responses flagged in the GH #1562
+  report. After GH #1917, all 26 have =Experienced=True= and nine
+  also have a =Rank=.
 - *"Did not do anything"* / *"DID NOT DO ANYTHING"*: alone it is the set; beside a strategy (257-530
   rows per wave) it leaves the set and keeps its position.
 - Not wired, as before: the "other, specify" text (=ab07*oth=, =hh_u04*_os=).
@@ -7615,3 +7638,20 @@ without a unit or a monetary value. The #828 census above describes the
 earlier served frame. With these answers, 2013–14 serves 14,187 produced
 and 8,115 in-kind acquisitions. No physical unit can be inferred from
 the mere fact that an amount was reported.
+
+* 2026-12-16 -- Asset amounts and age in Module L and its predecessor (GH #1983)
+
+The 2004-05 =m05a= and 2010-11 =hh_l05= questions ask resale for
+one item. The maximum 999,999 occurs six and 34 times respectively.
+In 2010-11, 31 of those 34 entries are in motor-vehicle categories.
+=hh_l07= asks total spending in the last 12 months. Both of its 999,999
+entries coincide with that resale maximum. Its own maximum of 9,999,999
+occurs three times. No code label establishes nonresponse.
+Upper censoring is a possibility for valuable items.
+
+The age question =hh_l04= contains very large entries unrelated to
+the price pattern. One 2019-20 age exceeds 2024. In 2024-25, 18
+cross-section and six panel ages are at least 1900. Four of the panel
+entries are refresh copies, leaving 20 served under the #1275 ownership
+rule. Only two of the 20 are in the range 1900 through 2024. Treating
+the whole pattern as year of acquisition would be unjustified.

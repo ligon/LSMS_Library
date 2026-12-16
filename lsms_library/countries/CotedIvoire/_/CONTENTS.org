@@ -718,6 +718,16 @@ rule.  =sample.strata= is wired from the cover-page region code
   recorded" -- the questionnaire says it was collected; whether it reaches
   the distributed extract is a separate, undetermined question.
 
+* EHCVM section 8A — two encodings of nonresponse (GH #1983, #2074, #2075)
+
+In 2018-19 the eight food-security questions carry 279 tagged Stata
+=.b= unknowns and 348 =.c= refusals. In 2021-22 they carry 195 unknowns
+at 98 and 83 refusals at 99. Neither response counts as =Non= (2).
+Beyond the 728 empty 2021-22 forms with no household key, four keyed
+forms have no yes/no answer. In 2018-19 there are 32 such keyed forms.
+They have missing scores and drop out of the country table, leaving 12,960
+and 12,961 rows in chronological order.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
@@ -1769,3 +1779,24 @@ columns row for row; every =Unit_*= label is a =u= label.  =seed_kg= and =nitrog
 =Feature('plot_inputs')= equals the Country table.  *Cost:* Cote d'Ivoire 21 of 21 =Country._table_cache_hash=
 and the 21 2018-19 =Wave._input_hash= against the previous head (already moving against =f138a3d61=).
 
+* 2018-19 NSU questionnaire workbook (GH #1983)
+
+The four sheets of =2018-19/Documentation/CIV-EHCVM1-QNR-NSU-EXCEL.xlsx=
+contain 831 formula cells.  Ten string formulas in one column have an
+empty =<v/>= element.  The audit reports those ten as =uncached_formulas=
+because it cannot distinguish an intentional blank from an unavailable
+result without evaluating formulas.  They provide no evidence of missing
+survey responses.
+
+* 1987-88 CILSS header without records (GH #1983, 2026-12-16)
+
+=1987-88/Data/F09D3A.DAT= contains one nonblank line. Its eight
+comma-separated names match =F09D3A.DCT= exactly in order. The library's
+=_read_dat_with_dct= returns those eight columns and zero rows. The native
+field audit now retains the eight names under =metadata_only= and counts
+no examined records from this file. The earlier =no_columns= status arose
+when skipping the header left the audit with no data chunks.
+
+The empty extract cannot establish whether the question was asked,
+whether anyone was eligible or whether records are missing from the
+release. It supplies no responses on which to infer a missing-value code.

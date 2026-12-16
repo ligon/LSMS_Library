@@ -616,6 +616,34 @@ Not an EXTENSION or crosswalk artefact: the id is the survey's own,
 before the bundle.  Whether 27010 is a mis-keyed 2701 (grappe 27,
 menage 1, which does exist) is not adjudicated here.
 
+* EHCVM section 8A — refusing a food-security question (GH #1983, #2075)
+
+The 2018-19 and 2021-22 rounds contain 46 and 56 refusals at 99.
+The two wave hooks preserve =Non= (2) as false and map =Refus= (99) and
+=Ne sait pas= (98) to missing. In each round three forms lack any yes/no
+answer and therefore have no score or country row. Of the 1,718 and 1,879
+zero scores respectively, 31 and 73 come from partial batteries. These
+counts cover the two EHCVM rounds only.
+
+* 2014-15 roster age is top-coded at 95 (GH #2073, 2026-12-16)
+
+In =ECVMA2_MS01P1.dta=, =MS01Q06A= records completed years at the last
+birthday. Seven people have code 95, labelled =95 ans & plus=. The
+roster reports 95 as a lower bound, following Mali EACI 2014-15. A
+custom age cut above 95 cannot separate these people by actual age.
+For instance, a cut at 96 assigns all seven to the lower group.
+
+The field mapping retains zero for infants. Codes 98 (=NSP=, two
+people) and 99 (=Manquant=, one person) and source blanks remain
+missing. The native file retains its codes and labels. These rules
+apply only to this question. The wave's =assets.Age= uses =MS07Q04=.
+
+The former numeric cast lost all seven labelled responses. With the
+lower bound, =household_characteristics= counts one more resident in
+each of seven existing households, five in =F 51+= and two in =M 51+=.
+The public roster still has 22,671 people and the derived table still
+has 3,616 households.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -1768,6 +1796,15 @@ missing code (verified row by row, values quoted above); they are two-job
 sums, one of which contains a bare 24-hours-a-day over-report.  A
 plausibility screen on reported schedules is a separate decision from
 honouring the survey's own missing codes, and is not taken here.
+
+** 2014-15 working age and the ECVMA2 construction code (GH #2076, 2026-12-16)
+
+World Bank v2 =NER_ECVMA2.do= clears 98 and 99 for individual age
+(line 1362), then tests the original codes against six for labor
+(line 1404). Our =working_age= uses the cleaned =MS01Q06A= with the
+same threshold. Empty roster slots retain their previous False flag.
+Only a known age below six zeros the hours on age grounds. Activity
+answers do not establish age (see GH #1927).
 
 ** 2011-12 asks no 7-day participation question at all (wage_work RESOLVED by GH #882, 2026-11-03)
 
@@ -3361,6 +3398,18 @@ This is a generated compatibility check, not evidence of native non-ISO
 clocks or a change in age, household ID, visit, or timezone policy.
 
 
+* Partial birth dates in the 2018-19 EHCVM roster (GH #1983, 2026-12-16)
+
+The fields =s01q03a/b/c= give birth day, month and year. Their 25,148,
+25,195 and 9,685 answers coded 9999 overlap on 25,251 people. For
+example, 47 unknown days have a recorded month and 94 unknown months
+have a recorded day.
+
+Of the 9,685 unknown years, 9,684 have a usable stated age (=s01q04a=).
+The remaining stated age exceeds the library's 120-year limit, leaving
+=Age= missing. Blanking only the 9999 birth components changes no
+Wave age. The cover's =##N/A##= marks a separate input, the visit time.
+
 * 2026-11-06 -- shocks: purchases and food stocks are separate answers
 
 Ruling @ligon: =AffectedConsumption= means food purchases;
@@ -4792,6 +4841,19 @@ relabel the threshold, not reconstruct the gate, and would re-warm Niger, Burkin
 non-ISA EHCVM countries (Senegal, Benin, Togo).  The World Bank's do-files use >= 6 for ECVMA and
 EAC-I; none is published for EHCVM.  No served value changes.
 
+* 2026-12-16 — ECVMA2 2014-15 missing ages in the work flag (GH #1983, #2076)
+
+=MS01Q06A= has two =NSP= (98) and one =Manquant= (99). All three
+ages are missing in the roster. Before #2076, =people_last7days=
+compared the raw codes to six and returned True in each case. All
+three flags are now missing. None of the three has a recorded birth
+date. All three have activity responses,
+one with positive hours. Answering the activity questions cannot establish
+age six. All 944 five-year-olds also have activity answers, 127 with a Yes.
+The 3,908 rows with blank source age have no activity answers and return
+False. These observations are distinct from the 95+ age class (#2073).
+The comparison uses the full #679 household key and person line.
+
 * 2026-12-10 -- =shocks=: every reported shock is a row (GH #1917)
 
 Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3): a row is served when the
@@ -5183,6 +5245,12 @@ coping write-ins count as follow-ups. Blank text cannot establish
 membership. The ECVMA code 99 (=99.0= in 2011-12 and =Manquant= in
 2014-15) still counts as a recorded answer before #1562 clears the slot.
 
+In 2014-15, =MS10Q05A/B/C= carry 2, 64 and 141 such answers at Wave
+(GH #1983). Match households through the ID crosswalk. Country and
+Feature retain all 141 shocks with =Experienced=True=. Of those, 139
+keep one or two earlier coping answers in place. Both shocks with
+an empty =HowCopedSet= still have answers about the effects.
+
 * 2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)
 
 “No older wave to move” in #1452 and “Niger serves =food_acquired= in
@@ -5263,6 +5331,17 @@ dividing each household's reports by its observed passage count.
 
 ** Exact exclusions and unresolved reports (GH #1983)
 
+- The 2011-12 unit fields =ms13q03b/04b/05b= label 99 =manquant=
+  in both passages. Code 14 is =Autre=. The 249 missing-unit codes
+  (26/8/1 in P1 and 127/43/44 in P2) need separate checks of the
+  companion quantity and amount. The rules below leave 135 with
+  neither measure positive. All 114 remaining reports carry =Unknown=
+  in =food_acquired= at Wave, Country and Feature. They include 104
+  positive purchase amounts worth 52,030 XOF in =food_expenditures=.
+  Of the 114, 14 have positive quantities and five of those also have
+  positive amounts. They account for all the =unknown= exclusions in
+  =food_quantities(units='units')= (14) and
+  =food_prices(units='unitvalue')= (5) for this wave (GH #1068).
 - 2011 quantities 9,999 occur 41 times. 31 carry unit 99 (=manquant=).
   The other ten, plus the single 2014 P1 05A case, have non-gram units
   with peer medians of 1–7 in the same wave, item, unit and source.
@@ -5366,3 +5445,37 @@ remain available. With =basis='total', valuation='median_price'=,
 seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
 adds 906,300 XOF in 2014-15. Those imputations do not enter default
 purchased consumption.
+
+* 2018-19 EHCVM fishing module has no observations (GH #1983, 2026-12-16)
+
+The four =Data/s18_1_me_ner2018.dta= through =s18_4_me_ner2018.dta=
+files have 56, 5, 17 and 17 labelled fields respectively. Each Stata
+release 115 header declares zero observations. Only value labels follow
+the data offset. The adjacent Sections 17 and 19 have 9,764 and 167,040
+rows respectively.
+
+Both household questionnaires (=Documentation/ner_ehcvm1_qnr_household_excel_vague1.xls=
+and =...vague2.xls=, worksheet 34) screen for own-account fishing by a
+household member over the preceding 12 months. A negative answer to
+Q18.01 skips to Section 19. Even the file containing =s18q01= has no
+rows, so these exports cannot establish how many households answered
+the screen or whether the module was administered. Do not infer zero
+fishing activity. No current wave source declaration uses these files.
+=crop_production= and =livestock= use Sections 16C and 17 respectively.
+
+* 2026-12-16 -- ECVMA and EHCVM assets use different amount patterns (GH #1983)
+
+In ECVMA 2011-12, 42 lines across 23 original items have 99,999,999
+in both =ms07q05= and =ms07q06=. All 21 quantity 99s and 21 of 25
+age 99s coincide with those pairs. The French and English releases
+agree on item, quantity, age and both amounts across 134,912 rows.
+In 2014-15, two lines have 9,999,999,999 in both =MS07Q05= and
+=MS07Q06=. Neither has age or quantity 99. For each wave these pairs
+are the only positive amounts off the five-franc grid in either field.
+No matching value label specifies a missing reason (GH #2060).
+
+EHCVM 2018-19 instead has seven acquisition amounts of 9,999 and
+five resale amounts of 9,999, all five paired. The S12_Avoirs forms
+specify the latest item if several are owned. One independent =s12q07=
+answer lies between 1900 and 2024 despite asking years of possession.
+The 2021-22 amount fields contain no 9,999.

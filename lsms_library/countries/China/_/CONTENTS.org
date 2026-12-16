@@ -427,8 +427,9 @@ Two declared columns carry it, and only one is defended:
 
 Neither is wrong today: =get_dataframe()= reads via pandas, and
 =pandas.io.stata.StataReader= recodes the pre-108 value to =NaN=.  *But that fix
-is in pandas 3.0 only* (PR #59325), while =pyproject.toml= still says
-=pandas >=2.2=.  On pandas 2.2.x, =MonthsAway= sums to *3.15e101* instead of
+is in pandas 3.0 only* (PR #59325).  The requirement was =pandas >=2.2=
+at the time of the audit.  Commit =f38bcf96c= raised it to =pandas >=3.0=
+on 2026-08-22.  On pandas 2.2.x, =MonthsAway= sums to *3.15e101* instead of
 *1,627.4*; =Area= is unaffected either way (0 sentinel survivors, max 99.0 mu),
 purely because of =PlotArea()='s filter.  =pyreadstat.read_dta= is exposed on
 both, at any pandas version.
@@ -437,3 +438,20 @@ The lesson generalises: *a plausibility filter defends against this, a bare
 column mapping does not.*  Do not add a sentinel list -- the discriminator is
 =format stamp <= 105 AND storage type =double==, which the supported reader
 already applies.
+
+** GH #1983 — repeated names in a village table (2026-12-16)
+
+One format-105 village table in the 1995-97 wave contains 31 records
+and 105 single-precision fields.  It has 96 distinct names.  Nine names
+at the eight-character limit occur twice each.  In every pair the two
+columns differ in at least one record.  The header supplies no distinct
+variable labels or value-label references to disambiguate them.
+
+The offline sentinel audit keeps all 105 fields by position and flags
+all 18 occurrences of the repeated names.  The library's current China
+tables do not use this source.  Future mappings need independent evidence
+linking each position to a question.
+
+The 31 distinct four-part geographic keys match the village roster
+exactly.  The link to household-derived village codes remains unknown
+(see GH #323 above).

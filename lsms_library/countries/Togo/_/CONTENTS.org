@@ -489,6 +489,16 @@ contribute valid food_expenditures and per-native-unit =unitvalue= prices.  (The
 clause "only the kg aggregate excludes them" was never true: an accepted residual takes
 the u-pooled =unit= rung, =tests/test_962_unit_sentinel.py=.)
 
+* EHCVM section 8A — source directory and missing scores (GH #1983, #2074, #2075)
+
+The 2018 =food_security= recipe reads =Data1=, outside the =Data/= paths
+reported by =Wave.sources.uses()=. Its eight items contain 46 refusals
+(99) and 68 unknowns (98). Four forms have no binary response, one wholly
+refused, one wholly unknown and two blank. The old hook's comment about
+the module being unadministered cannot be inferred from a missing score.
+In 2021-22 the 29 refusals all concern =WholeDay=. The two rounds retain
+6,163 and 6,455 rows respectively at country level.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018 wave) does NOT ask
@@ -790,9 +800,11 @@ Mali and Senegal are the template.  For the wiring:
   =(grappe, menage)= keys do.  Whether a recurring key is the same household is
   not checked here: =s00_me= has a =PanelHH= column, and Burkina renumbers its
   households (GH #1245).
-- *Layout.*  The wave is flat with =tgo2021= names; =2018/Data/= is =Data1/= plus
-  the =_forEthan= extracts.  The wave label =2021-22= is the catalog's, beside
-  the older =2018=.
+- *Layout.*  All 57 survey files in =2021-22/Data/= sit directly in that
+  directory.  Of those, 56 have =tgo2021= in their names.  In =2018= the two
+  directories are siblings.  =2018/Data1/= holds the 52 EHCVM files and
+  =2018/Data/= holds only the two =_forEthan= extracts with undocumented
+  coverage.  The catalog gives the later wave its =2021-22= label.
 - *Documents.*  The catalog lists =tgo_ehcvm2_qnr_men_excel_vague2.pdf= as "Wave 1"
   and =..._vague1.pdf= as "Wave 2".  Read the wave from the file name, and check
   it against the PDF before citing.
@@ -1739,3 +1751,15 @@ acquisition columns move (=Purchased= 7,774 cells, =Quantity_purchased= 7,833, =
 =Quantity_received_as_gift= 804, =Unit_purchased= 7,122, =Unit_received_as_gift= 803) and the new gift
 columns equal the old purchase columns row for row; 0 cells of 2021-22 move; =seed_kg= and =nitrogen_kg=
 frame-equal; =Feature('plot_inputs')= equals =Country('Togo').plot_inputs()= on every value column.
+
+* 2026-12-16 -- Section 12 asset resale and possession durations (GH #1983)
+
+In the 2021-22 native =s12q09= column, 1,240 of 33,354 positive
+answers are off the five-franc grid. Of those, 1,239 are fractional
+and one is 9,999. No matching label establishes nonresponse. Neither
+amount field in the 2018 =Data1= source contains 9,999.
+
+Separately, one positive-quantity 2021-22 line has =s12q07= between
+1900 and 2024 despite asking years of possession. It is unrelated
+to the 9,999 amount. Neither a calendar-year interpretation nor a
+specific missing reason is established.

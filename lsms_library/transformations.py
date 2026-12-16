@@ -4111,7 +4111,7 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
         Aggregation basis:
 
         - ``'kgs'`` (default): convert ``Quantity`` to kilograms where
-          the unit's kg factor is known (via :func:`_get_kg_factors`);
+          the row's kg factor is known (via :func:`food_kg_factors`);
           tag those rows with ``u='kg'``.  Rows whose unit lacks a
           factor (e.g. ``u='Value'`` for LCU-only goods such as
           "meals in restaurants", or ``u='tin'`` when no per-tin kg
@@ -4349,17 +4349,16 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     the docstring before substituting one for "unit value" in literature
     review or reproduction work.
 
-    No silent fallback between modes.  ``'unitprice'`` returns NaN where
-    Price is missing rather than falling back to ``'unitvalue'``; a
-    caller wanting "best available" combines results explicitly with
-    their own provenance tracking.
-
     On inputs with a source level ``s``, the value modes can include own
     production and gifts when the survey records a value in
     ``Expenditure`` and a usable quantity. These values represent the
     survey's valuation of the food. They do not imply a cash payment.
-    The price modes require a quote in ``Price``. They never substitute
-    the ratio of value to quantity for a missing quote.
+
+    Both ``'unitprice'`` and ``'kgprice'`` omit rows with a missing
+    quote. If the entire ``Price`` column is absent, both raise
+    ``UnitsUnavailableError``. Neither substitutes a unit value.
+    Callers combining quotes with unit values should track the source
+    of each price.
     """
     _check_derived_food_units('food_prices', units)
 
@@ -4676,9 +4675,9 @@ def _with_u_in_index(df):
 def _kg_factor_series(df, *, volume_as_mass=True):
     """Map each row's unit ``u`` to its kg-per-unit factor.
 
-    Thin wrapper over :func:`_get_kg_factors` (the same machinery
-    :func:`food_quantities_from_acquired` uses): build the unit→factor
-    mapping from this frame, then look each row's unit up in it.  Returns a
+    Build a unit-to-factor mapping with :func:`_get_kg_factors`, then
+    look up each row's unit. For food acquisitions, :func:`food_kg_factors`
+    resolves factors per row using the item as well. This helper returns a
     float Series aligned to ``df.index`` whose entries are NaN for units
     with no known/inferable kg factor (the caller decides whether to drop
     or carry those rows).

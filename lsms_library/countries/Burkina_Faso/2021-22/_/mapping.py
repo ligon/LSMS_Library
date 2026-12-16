@@ -429,12 +429,9 @@ def Age(value):
     None so age_handler falls back to year-only age computation.
     Returns a list [s01q04a, s01q03a(day), s01q03b(month int), s01q03c(year)].
 
-    The function name ``Age`` collides with the ``assets`` myvar
-    ``Age: s12q07`` (item age in years), which the framework binds to
-    this formatter by name (column_mapping in country.py).  That path
-    passes a *scalar*, not the roster's DOB Series; pass scalars
-    through unchanged so assets extraction does not crash on
-    ``list(<float>)`` (closes #321).
+    Pass scalar inputs through for callers that bind this formatter by
+    name (#321). The 2021-22 assets declaration now maps s12q07 explicitly
+    (#2058), so its years of possession bypass this roster formatter.
     '''
     if not isinstance(value, pd.Series):
         return value

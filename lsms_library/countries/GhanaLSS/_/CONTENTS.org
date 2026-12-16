@@ -4637,6 +4637,21 @@ about 14--15 consumer items, item-grain, not household-experience-grain, and it
 maps to none of the 8 FIES items.  GLSS7 reused the 9C slot for FIES; nothing
 else in the series did.
 
+** GLSS7 Section 9C refusals and empty forms (GH #2077, 2026-12-16)
+
+All eight =s9cq1= through =s9cq8= fields in =g7sec9c.dta= use 1 for Yes,
+2 for No, 8 for Don't Know and 9 for Refused. The 14,009 forms include
+58 unknown responses, six refusals and 986 blank items. Keep the complete
+=hid= key (GH #323). The 110 trailing forms without =clust= or =nh= and
+seven other forms have no yes or no answer. Of those 117 forms, 116 are
+entirely blank. An empty score alone cannot establish that the section was
+skipped.
+
+The direct Wave keeps those forms with a missing score. Country retains
+13,892 households, including 63 with a partial score. Of those, 22 have a
+score of zero. The Wave hook gives the already mapped items and score
+nullable types before the parquet write.
+
 ** GLSS1/GLSS2 Section 9 Part A "LAND" is household-grain by design
 
 =Y09A.DAT= is strictly one row per household (1987-88: 2,644 rows / 2,644
@@ -4694,8 +4709,9 @@ files*.
 - *=pyreadstat= does not.*  Any script that reaches for =pyreadstat.read_dta=
   directly on a GLSS3/GLSS4 file gets =1.7498e100= where the answer is
   "missing", and it will pass every =notna()= / =isna()= check you write.
-- *The pandas fix is in pandas 3.0 only* (PR #59325).  =pyproject.toml= still
-  says =pandas >=2.2=.  On pandas 2.2.x, =food_acquired.Price= for 1991-92
+- *The pandas fix is in pandas 3.0 only* (PR #59325).  At the time of
+  the audit, =pyproject.toml= allowed =pandas >=2.2=.  Since commit
+  =f38bcf96c= it requires =pandas >=3.0=.  On pandas 2.2.x, =food_acquired.Price= for 1991-92
   (=S8H.DTA:s8hq14=, 9.8 % sentinel) has a mean of *1.71e99* instead of *342.6*,
   and =household_roster.MonthsAway= (=S1.DTA:s1q22=) is sentinel for *50.6 %* of
   the 20,403 roster rows.
@@ -5894,3 +5910,34 @@ Carbohydrate -17.58%, Fiber -11.63% against base (Energy -18.67% under the
 order before "Item self-valued first").  =test_ghanalss_nutrition.py= passes
 either way; =tests/test_gh1509_data_pins.py= pins the totals.  A movement,
 not a correction: no external unit weight was scored.
+
+* GLSS3 Section 4F has a schema and no observations (GH #1983, 2026-12-16)
+
+In =1991-92/Data/S4F.DTA= the Stata release 105 header declares 21
+fields and zero observations. The data offset is at EOF (1,430 bytes).
+There are no variable labels or values to examine for missing codes.
+
+=S4D.DTA=, =S4E.DTA= and =S4F.DTA= have matching storage types and
+field layouts after allowing for the section prefix. They contain 96,
+4 and 0 observations respectively. All four persons in 4E also occur
+in 4D. This is consistent with successive follow-ups, though the
+eligibility rule and reason for an empty 4F remain unconfirmed. No
+current wave source declaration uses =S4F.DTA=.
+
+* GLSS7 Section 8B has an unlabelled 9,999-acre report (GH #1983, #2070, 2026-12-16)
+
+For 2016-17, =s8bq4a= reports farm size and =s8bq4b= supplies the
+unit. Among 11,207 reported sizes, 99, 999 and 9,999 each occur once
+with unit =Acres=. The last is the sole size at or above 9,000 and
+has zero for the hypothetical sale value in =s8bq7=. The seven longer
+repeated-nine amounts in that value field, noted above, occur on
+different records. No value label establishes that 9,999 means missing
+in the size field.
+
+The Ghana conversion of 0.404694 hectares per acre (#879) carries
+9,999 through to 4,046.54 hectares on Wave, Country and Feature. That
+is 9.80% of the unweighted 41,305.57 hectares delivered for the wave.
+The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
+times the 90th percentile of 4.04694 hectares. The 999-acre entry is
+99.9 times it, just below the 100-fold warning threshold. Neither
+the warning nor its absence settles how to interpret the response.

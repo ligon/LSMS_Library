@@ -14,11 +14,9 @@ program.  The survey includes 33 data files (=hh_sec_1.dta= through
 demographics, food consumption, agriculture, health, education,
 employment, assets, and more.
 
-Three country-level features are implemented (=other_features=,
-=household_characteristics=, =food_acquired=).  The build uses the
-legacy Makefile/script path exclusively---there is no =data_scheme.yml=
-and no =data_info.yml= at the country level, so Cambodia is not yet
-accessible via the =Country()= API.
+The country registry =_/data_scheme.yml= supports =ll.Country('Cambodia')=.
+Education and parcel features use =2019-20/_/data_info.yml=. Food
+acquisition uses a wave script. See the registry entry below.
 
 * Sampling universe, exclusions and sub-samples
 
@@ -478,8 +476,8 @@ Verify a module by its variable labels, not by that list.
   Makefile never named it in a rule.)
 - =cambodia.py= :: Uses deprecated =from ligonlibrary.dataframes import from_dta=
   and =dvc.api.open()= anti-patterns instead of =get_dataframe()=.
-- No =data_scheme.yml= :: Cambodia cannot be loaded via
-  =ll.Country('Cambodia')= because there is no data scheme definition.
+- STALE, was "No =data_scheme.yml=" :: See the registry entry above
+  and the 2019-20 education and parcel checks below (GH #1983).
 - STALE, was "No =categorical_mapping.org=" :: *This bullet was already
   false when GH #783 read it; quoted rather than deleted so the correction
   is on the record.*  =_/categorical_mapping.org= exists
@@ -496,3 +494,19 @@ Section 8 Q4 of the public questionnaire records the tenure system, with separat
 Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and does not by itself establish ownership.
 The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
 =Tenure= is populated for explicit rented-in or free-borrowing responses.
+
+** Code 9999 in education and parcel use (GH #1983, #2069, 2026-12-16)
+
+In the 2019-20 education module, =s03q04= asks for the highest grade
+completed. The 24 responses coded 9999 carry the exact Stata value label
+=DonÂ´t know=. Preserve this spelling in =harmonize_education=, where it
+maps to =Unknown=. The five =Other (Specify)= responses map there too.
+The 197 responses coded 88 mean =No class completed= and yield
+=No education=. Wave, Country and Feature agree on the keys for all
+three responses. The 29 unknowns remain among the 1,973 delivered
+education rows.
+
+In the parcel roster, =s08q06= records primary current use. Its eight
+9999 responses carry the label =DON'T KNOW=. All eight survive as that
+label in =plot_features.LandUse= among 2,951 delivered parcels. Numeric
+searches on a delivered table miss these answers in both modules.

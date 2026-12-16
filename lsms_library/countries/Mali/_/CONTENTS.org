@@ -425,6 +425,29 @@ fix should map the numeric codes to canonical labels via Mali's
 in each wave's =data_info.yml=); pending that, downstream
 consumers should treat Mali separately.
 
+*2014-15 update (GH #1983, 2026-12-16).* The grade-code caveat above
+predates the #171 correction. In this wave =s02q23= supplies attainment.
+All 4,097 nonempty responses now reach Country and Feature as canonical
+labels. Code 99 (=Manquant=) gives 212 =Unknown= entries. Code 16
+(=3eme année supérieur ou plus=) gives 213 =Bachelor= entries. The 33,078
+blank attainment rows in the Wave drop at finalization.
+
+** EACI 2014-15 missing ages and the six-year flag (GH #1983, #2076)
+
+=s01q04a= has seven =NSP= (98), 66 =Manquant= (99) and ten =95 ans & plus=
+(95). The roster maps 98 and 99 to missing and retains 95 as a lower
+bound. The separate months-of-presence field =s01q11= has 350 =Manquant=
+responses withheld. Its 33,879 responses coded 36 (=36 mois et plus=)
+map to 12 under #502.
+
+Before #2076 the numeric =people_last7days= read counted all 73
+unknown ages as =working_age= True. The corrected flag is missing
+for those people. Nine have a birth year
+between 1900 and 2007. The other 64 have a year coded 9998 (=NSP=, 61) or
+9999 (=Manquant=, three). Among these 64, 44 report an activity and
+34 have positive hours. Preserve that evidence separately from the age
+flag. The hours are annual-average weekly hours (GH #1287).
+
 ** household_roster 2018-19: Relationship labels truncated IN THE FILE (GH #801)
 
 =s01_me_mli2018.dta= (Stata format 115) stores four of the ten =s01q02=
@@ -625,6 +648,35 @@ alone so this PR alters no value anywhere.
 ships the raw French =Urbain= while =sample.Rural= maps it to =Urban=.
 Pre-existing and visible in 2014-15 too; fixing it would change returned
 values, which this PR deliberately does not do.  Adjacent to GH #602.
+
+** Where the EHCVM cluster coordinates are missing (GH #1983, 2026-12-16)
+
+In both releases the Stata label marks =-999999999= as missing on
+both axes. Latitude and longitude are missing together in every case.
+
+- In 2018-19, =grappe_gps_mli2018.dta= has 549 clusters. Three have
+  this code on both axes and two have the Stata missing tag =.a= on
+  both. The consumption file has two additional clusters with no GPS
+  row. Those three causes account for 7 of the 551 cluster pairs.
+- In 2021-22, =s00_me_mli2021.dta= repeats the code on 24 household
+  records, 12 in each of two clusters. The other 511 clusters have
+  complete pairs. The cover repeats one pair within each cluster.
+
+=Wave.sources.read= preserves the numeric code. =Wave.cluster_features=
+carries the decoded label on 1,365 consumption rows in 2018-19 and 24
+household rows in 2021-22. Both =Country= and =Feature= serve nullable
+floats, leaving these pairs missing and retaining all 544 complete pairs
+in 2018-19 and all 511 in 2021-22. Neither release has an exact zero
+pair, so the separate #1943 rule accounts for none of these gaps.
+
+* EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
+
+The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
+(99) and 473 and 539 unknowns (98). The public Boolean items treat these
+as missing and keep 2 as false. Six forms per round lack any yes/no answer
+and drop out at country level. Among the 2,892 zero =FIES_score= values
+in 2021-22, 211 have fewer than eight answers and 103 contain at least one
+refusal. A zero counts no affirmative answers among the items answered.
 
 * Household Presence / MonthsSpent
 
@@ -2392,6 +2444,14 @@ closure. Prior held packages remained unexecuted. Root accepted the qualified re
 public integration and inventory reconciliation remain pending. Exact scope and references:
 =slurm_logs/isa_recovery_2026-10-29/Mali/1287-people-runtime-receipt-v1/REPORT.md=.
 
+** 2014-15 working age and the EAC-I construction code (GH #2076, 2026-12-16)
+
+World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
+(lines 1401–1402), then tests the original codes against six for labor
+(line 1446). Our =working_age= uses the cleaned =s01q04a= with the same
+threshold. A birth year or activity answer does not fill a missing age.
+Reported activities, industry and hours remain independent of this flag.
+
 * 2026-11-03 -- EAC-I community prices: the 129 unresolved unit codes, re-measured (GH #1179)
 
 Re-measured at development =3a33f2869= by rebuilding the 2014-15 wave script's
@@ -2843,6 +2903,18 @@ silent, as do tables that do not span it (=plot_inputs=, =plot_labor=, =people_l
 *The =s01q04a= trap.*  In the EHCVM rosters =s01q04a= is blank where a birth date is recorded, so a
 head-of-household age comparison on that column alone scores a real panel at 0.003; the table above
 falls back on =s01q03c=.
+
+* Birth dates and stated ages in the EHCVM rosters (GH #1983, 2026-12-16)
+
+In Section 1, =s01q03c= is the birth year. Every row coded 9999 here
+has a reported age in =s01q04a=, and every reported age occurs on
+one of those rows. This accounts for all 3,248 stated ages in 2018-19
+and 1,569 in 2021-22.
+
+An unknown birth day (=s01q03a= coded 9999) still leaves a known month
+in =s01q03b= on 1,312 and 1,208 rows respectively. The age calculation
+can use mid-month when the day is missing. Blanking only the 9999 birth
+components leaves every Wave =Age= unchanged.
 
 * 2026-11-04 -- 2018-19 community units take the household's sized spelling (GH #1453)
 
@@ -5361,6 +5433,14 @@ Q3 confirms the write-in decision left open on 2026-12-11. The 71
 coping write-ins count as follow-ups. Blank text cannot establish
 membership. The 2014-15 code 99 (=Manquant=) counts as a recorded
 answer before #1562 clears the slot.
+
+The 2014-15 wave retains 49, 60 and 68 such answers in the three
+=s11q05= positions (GH #1983). They fall on 71 shocks. Country and
+Feature keep all 71 with =Experienced=True=. Of these, 26 still have
+a coping response, including four with a later answer after a missing
+first position. Those answers stay in their original positions.
+The other 45 have an empty =HowCopedSet=. Three of those now carry
+only =Experienced=.
 
 * 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
 

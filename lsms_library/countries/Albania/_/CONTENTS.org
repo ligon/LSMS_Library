@@ -708,3 +708,22 @@ The 2002, 2005 and 2012 plot instruments distinguish acquisition from the docume
 The acquisition responses use the locally specific =privatised= category, registered in the shared tenure vocabulary.
 The title responses are served in =LandTitleDocument=, with an explicit no-document response retained as =no_document=.
 The 2008 plot roster carries neither question.
+
+* 2005 community files use different merge keys (GH #1983, 2026-12-16)
+
+The release puts merge instructions in =2005/Data/README.txt=. This prose
+file contributes no survey fields to the missing-code inventory. The text
+reader reports =unknown_delimiter= because it cannot establish a table.
+
+The note gives =m0_q00= (PSU) as the household merge key for
+=community_all=. For =community_dups= it specifies =m0_q00= together with
+=m0_q01=. It mentions PSUs spanning multiple enumeration areas and two
+villages within one community in the same enumeration area. It calls
+=m0_q01= the questionnaire number in this context. A repeated PSU alone
+therefore does not establish a duplicate response.
+
+The household cover uses =m0_q01= for the within-PSU household number.
+Before linking either community file, verify the meaning and cardinality
+of the keys on both sides. The current 2005 =sample.py= and
+=cluster_features.py= use the household cover. This documentation check
+left their keys unchanged and did not test a community join.

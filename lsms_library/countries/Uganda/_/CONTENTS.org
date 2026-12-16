@@ -1231,6 +1231,21 @@ enumerates "UNPS 2009/10, UNPS 2010/11, UNPS 2011/12, UNPS 2013/14, UNPS
 a *2017/18* (Wave 6) that this library does not carry.  Uganda's wave list
 here is not the full UNPS series.
 
+* UNPS 99 in education and birth months (GH #1983, #2068, 2026-12-16)
+
+In 2005-06, 2009-10, 2010-11, 2011-12, 2013-14 and 2015-16, the highest
+completed grade question (=h4q4=, then =h4q7=) has 408 responses labelled
+don't know or DK at 99. All reach =Unknown=. Six further =Unknown= entries
+come from unlabelled residual codes in 2010-11 and 2011-12. Code 61
+remains =Bachelor= on 731 responses.
+
+In 2010-11 through 2015-16, =h2q9b= is a birth month. Blanking its 22,655
+DK responses (99) before Wave processing changed no age. Of these records
+22,441 have an in-range reported age, including 77 reports of age 99
+whose meaning warrants separate review. A further 183 use the year
+fallback and 31 have no usable age. The same number in =h2q8= needs
+its own evidence.
+
 * Unit handling for =food_acquired=
 
 The =u= (unit) index level on =food_acquired= is decoded at parquet-write time via =harmonized_unit_labels()= in =lsms_library/countries/Uganda/_/uganda.py=.
@@ -1247,28 +1262,26 @@ The legacy =_/unitlabels.csv= /=_/unitlabels.py= pipeline (which
 emitted a 2-column projection of the same data) was retired in
 favour of the org-table single source of truth.
 
-The =_/conversion_to_kgs.json= file is a kg-per-unit factor lookup
-built dynamically by =_/kg_per_other_units.py=, keyed on the same
-=Preferred Label= strings used above.
+The =_/conversion_to_kgs.json= file is a curated kg-per-unit lookup
+keyed on the =Preferred Label= strings above. The legacy script
+=_/kg_per_other_units.py= reads this lookup and writes a separate
+=_/kgs_per_other_units.json= (GH #2099).
 
-*It is NOT consumed by the =food_quantities= derivation*, which is
-what this paragraph said until 2026-09-09.  =uganda.food_acquired=
-joins it on =u= alone into a column named =Kgs=, and
-=uganda.food_acquired_to_canonical= then drops it -- its docstring
-lists =Kgs= among the columns that "are ignored", and the canonical
-frame carries =[Quantity, Expenditure, Price]= only.  Confirmed on a
-warm build: =Country('Uganda').food_acquired()= has neither =Kgs= nor
-=Quantity_kg=, so *100% of Uganda's API kilograms come from
-=transformations._get_kg_factors=* / =food_kg_factors=.  The json is
-live for anyone reading a wave parquet directly and dead for the API.
+=uganda.food_acquired= joins =conversion_to_kgs.json= on =u= alone
+as =Kgs= in the intermediate wide frame. All eight wave scripts call
+=uganda.food_acquired_to_canonical= before writing =food_acquired.parquet=.
+The adapter drops =Kgs=. Both the wave parquets and the country table
+carry only =Quantity=, =Expenditure= and =Price= as measures.
 
-It is still worth having, as an ANSWER KEY rather than as an input:
-it is hand-curated for exactly the container labels
-(=Sack (50 kgs)=, =Tin (Debe) (20 lts)=, =Cup/Mug(0.5lt)=) whose
-kilograms GH #850 taught =_parse_explicit_metric= to read off the
-label.  =tests/test_food_kg_inference.py= asserts the parser agrees
-with it.  The framework must NOT read it at runtime: a stored
-inferred factor is the anti-pattern GH #850 exists to remove.
+Neither JSON file supplies factors to =food_quantities=. The default
+quantity mode and both kilogram price modes use
+=transformations.food_kg_factors=, which resolves each row's factor
+and reports its source in =KgFactorSource=.
+
+=tests/test_food_kg_inference.py= uses =conversion_to_kgs.json= as a
+reference for =_parse_explicit_metric= (GH #850). It compares labels
+like =Sack (50 kgs)= and checks range labels separately. Keep the
+lookup out of the framework's kilogram estimates.
 
 For the cross-country canonical-=u= roadmap, see GH #223.
 
@@ -2679,6 +2692,32 @@ distinct from =Other relatives= (9) and the explicit =Non-relative= (11).
 By the 2026-11-27 ruling, the roster preserves =other= and leaves
 =Generation=, =Distance=, and =Affinity= missing at read time, for this
 wave only. The named responses and the GH #698 kinship rule are unchanged.
+
+* UNPS birth year and reported age in GSEC2 (GH #177, #1983, 2026-12-16)
+
+In these three rounds the roster hook uses the first calendar year of
+the round for year-only arithmetic. =h2q9c= records birth year and
+=h2q8= records completed years of age. The hook can keep the reported
+age when the birth year is unknown.
+
+| Round   | Birth year 9999 | With stated age | Age missing |
+|---------+-----------------+-----------------+-------------|
+| 2009-10 |             148 |             148 |           0 |
+| 2010-11 |              17 |              17 |           0 |
+| 2011-12 |             112 |              82 |          30 |
+
+Blanking just those 277 year cells leaves every Wave =Age= unchanged.
+The cleaners in =_/_age_helpers.py= reject 99 in the day and month
+fields (=h2q9a/b=) and allow 99 as an age.
+
+*Unresolved.* In 2011-12, 67 of the 82 stated ages above are themselves
+99, with both day and month coded 99. GSEC2 records 116 ages of
+99 that round. Of the other 49, 41 have blank years, six have years
+implying ages below 51 and two have years implying ages of at least 90.
+Each earlier round has three ages of 99, all with years implying ages
+of at least 90. These comparisons use the round's first year minus the
+birth year. None of the three files labels 99 in =h2q8=. The API keeps
+the reported ages pending evidence on the meaning of that code.
 
 * Known Issues
 ** DONE =earnings= shipped a dense phantom panel, and the column was named =earnings= (GH #772)

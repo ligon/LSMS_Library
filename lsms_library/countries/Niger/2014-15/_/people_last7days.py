@@ -23,7 +23,7 @@ Reported fields:
   farm_hrs/SB_hrs/wage_hrs : usual weekly hours, av per job =
              month*week*day*hour/52 (MS04Q25-28 job1, MS04Q51-53/51B job2),
              allocated farm/SB/wage by occupation code (MS04Q22/MS04Q48),
-             summed across jobs, zeroed for non-working-age members.
+             summed across jobs, zeroed for known ages below six.
              Each input has its declared `Manquant` value-label code NA'd
              first (GH #877); only MS04Q27 == 9 is present, on 1 row.
 """
@@ -63,8 +63,12 @@ i_val = src.apply(lambda r: niger_i(pd.Series([r['GRAPPE'], r['MENAGE'], r['EXTE
                   axis=1)
 pid = src['MS01Q00'].apply(format_id)
 
-age = _num('MS01Q06A')
-working_age = (age >= 6)
+# Preserve the existing False flag on empty roster slots. Reported NSP (98)
+# and Manquant (99) leave age unknown, while 95 means 95+ (GH #2076).
+age = _num('MS01Q06A').astype('Float64')
+blank_age = age.isna()
+age = age.replace([98, 99], pd.NA)
+working_age = (age >= 6).mask(blank_age, False)
 
 farm_work = _yn_bool(src['MS04Q01'])
 SOB_work = _yn_bool(src['MS04Q02'])
@@ -115,8 +119,9 @@ SB_hrs = (av_hours1.where(sb1, 0).fillna(0)
 wage_hrs = (av_hours1.where(wage1, 0).fillna(0)
             + av_hours2.where(wage2, 0).fillna(0))
 
+below_six = (age < 6).fillna(False)
 for s in (farm_hrs, SB_hrs, wage_hrs):
-    s[~working_age.values] = 0
+    s[below_six] = 0
 
 df = pd.DataFrame({
     'i': i_val.values,

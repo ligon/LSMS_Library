@@ -236,13 +236,14 @@ def food_security(df):
     The 8 experience items (Worried..WholeDay) arrive as booleans
     (Oui->True, Non->False, Ne sait pas / Refus -> NaN) from the YAML
     `mapping:` blocks.  FIES_score is the row-wise count of True items
-    (0-8); it is NaN only when ALL 8 items are NaN (the FIES module was
-    not administered to that household).
+    (0–8). It is missing only when all eight items are missing, including
+    households that refused or answered “Ne sait pas” throughout.
     '''
     items = df[FIES_ITEMS]
     score = items.sum(axis=1, skipna=True)
     all_na = items.isna().all(axis=1)
     score = score.where(~all_na, other=pd.NA)
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 

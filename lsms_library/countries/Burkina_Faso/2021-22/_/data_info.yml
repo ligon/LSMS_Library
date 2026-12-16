@@ -341,7 +341,11 @@ assets:
         j: s12q01
     myvars:
         Quantity: s12q03
-        Age: s12q07
+        # GH #2058. Years of possession in both components. Keep the
+        # unresolved -1 responses and handle the two amounts independently.
+        Age:
+            - s12q07
+            - mapping: {9999: null}
         Value: s12q09
         Purchase Price: s12q08
 

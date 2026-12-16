@@ -827,6 +827,15 @@ tuple [0, 1, consanguineal] unchanged; nothing else touched.
 =lsms_library/categorical_mapping/kinship.yml=.  See GH #801 / #797,
 evidence in =slurm_logs/gh797/fix_801/REPORT.org=.
 
+* EHCVM section 8A — panel and cross-section refusals (GH #1983, #2075)
+
+The four 2021-22 forms absent from =food_security= after #1276 are three
+panel and one cross-section household with all eight responses coded 99
+(=Refus=). Across the whole battery there are 41 panel and 55 cross-section
+refusals. The 17 and 47 that remain on partially answered forms are missing
+in the Boolean items. The score counts the affirmative answers available.
+The one excluded 2018-19 form has eight blank items.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -4094,6 +4103,20 @@ The 2014 EMC direct reported age, 2021-22 Panel leaver flags, age precedence
 and nominal fallback remain unchanged. Verified on invented Wave inputs only;
 this is not a new finding about the held source rows.
 
+* Roster birth dates and shock dates use different fields (GH #1983, 2026-12-16)
+
+In the 2018-19 EHCVM roster, =s01q03a/b/c= give birth day, month and
+year. Their 12,833, 11,996 and 1,117 answers coded 9999 overlap on
+12,906 people. All 1,117 unknown years have a reported age in =s01q04a=.
+In 2021-22 only birth month carries 9999, labelled =Ne sait pas=, on
+7,618 Panel and 15,435 Cross_Section rows. Of those 23,053 people,
+2,863 have a stated age and the other 20,190 have a birth year.
+
+Section 14B puts month first (=s14bq03a=) and year second (=s14bq03b=).
+Blanking just the 9999 cells in memory leaves both roster waves' =Age=
+and the 2021-22 shock dates unchanged, including the 31 shocks with
+only a month and 1,996 with only a year (GH #1957).
+
 * 2026-11-13 -- =plot_inputs=: a blank input unit is =Unknown= (GH #1118)
 
 Both builders filled a missing used-quantity unit =s16bq03b= with a minted =Manquant=.  They
@@ -4689,6 +4712,19 @@ The normal unmatched-label warning and =attrs['labels_unmatched']= disclose them
 This is not a change to any asset source, household ID, survey weight, or the library-wide collision warning.
 
 Ledger: =.coder/ledger/1710-burkina-asset-labels.md=.
+
+** 2026-12-16 -- Age in years of possession (GH #2058)
+
+The 2021-22 =assets= mapping treats only =s12q07= equal to 9,999
+as missing before caching. Native source reads retain the reported
+answers. The change affects 14 panel and 12 cross-section lines.
+One has neither of the 9,999 amounts, so no price condition applies.
+The original quantity and both amounts are retained (GH #2062).
+
+Two panel lines and one cross-section line report -1 year. All three
+have positive quantity and positive acquisition and resale amounts.
+Neither release labels -1 or explains its meaning. It remains distinct
+from the 5,475 reported zeros and from missing age.
 
 * 2026-12-07 -- The new S16A receipt is Panel-only in 2021-22 (GH #1696)
 
@@ -5348,3 +5384,24 @@ prices). The sum over kilogram rows falls from 352,837.25 to
 =Quantity_iu= entries. Unit, source, rung and standard error stay
 the same. No 2014 acquisition, expenditure or native price changes.
 Both the native and kilogram views are unchanged in 2018-19.
+
+* 2026-12-16 -- Asset values and years of possession (GH #1983)
+
+The 2014 EMC source has 186 purchase amounts (=pm4=) and 306 current
+values (=pm5=) of 9,999,999. Both occur together on 155 lines, 22 of
+which also have =pm3= age 99. These maxima span 24 and 25 original
+item codes respectively. No matching value label specifies a reason
+for nonresponse (GH #2059).
+
+In EHCVM 2021-22, =s12q07= asks years of possession. The cross-section
+has 12 impossible 9,999-year answers and the panel 14. Eleven and 14
+respectively also have 9,999 in both =s12q08= and =s12q09=. One age
+therefore cannot be detected by testing the amounts. The three ages
+of -1 are unlabelled and have neither amount code. The meaning of -1
+is unresolved (GH #2058).
+
+Count the components separately. On the cross-section, 22 lines have
+9,999 only at acquisition, 52 only at resale and 96 in both fields.
+Panel counts are 8, 48 and 122. Each component also has numerous
+10,000-franc entries. The 2018-19 household forms specify the latest
+item when several are owned. They give no matching code instruction.

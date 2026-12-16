@@ -40,6 +40,15 @@ edit moves every Senegal cache hash (two waves, seven script-path
 tables).  Not paid in the fixing branch; verified with
 =assume_cache_fresh=True=.
 
+* EHCVM section 8A — item refusals within interviewed households (GH #1983, #2074, #2075)
+
+The food-security battery has 47 item refusals in 2018-19 and 114 in
+2021-22 (code 99). These are distinct from the geographic exclusion for
+refusal in the 2021-22 sampling notes. All 7,156 earlier forms have a
+yes/no answer. Of the 7,120 later forms, five are wholly refused, five are
+wholly unknown and one is blank. Those 11 have no score or country row.
+Of the 2,686 later zero scores, 79 come from partial batteries.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -693,10 +702,11 @@ whose =s01q02= is null in =s01_me_sen2021.dta= / =s01_me_sen2018.dta=.
 
 *What the 15,201 are, and why it matters.*  2021-22 is a panel wave, and Survey
 Solutions pre-populates the Section-1 roster grid from the 2018-19 enumeration.
-On all 15,201 rows =s01qpreload_relation= is populated (15,200 of 15,201) while
-every LIVE Section-1 column is null: =s01q01= (sex), =s01q03a= (DOB year),
-=s01q04a= (age), =s01q00=, =s01q12=.  They are CAPI ghost rows -- people the
-preload offered and the interviewer did not enrol.  The wave's own
+On 15,200 of these 15,201 rows =s01qpreload_relation= is populated.
+All 15,201 lack =s01q01= (sex), =s01q03a= (birth day), =s01q03b= (birth month),
+=s01q03c= (birth year), =s01q04a= (age), =s01q00= and =s01q12=.
+These are CAPI ghost rows. The preload offered people whom the
+interviewer did not enrol. The wave's own
 =household_roster= hook already says so and already drops them:
 
 : # Drop CAPI preload ghost rows: Survey Solutions pre-populates a fixed
@@ -724,6 +734,14 @@ warned about above.
 *Latent elsewhere*: =Niger/2018-19/_/mapping.py= carries the identical
 =if value:= formatter.  Niger's =s01q02= has no nulls, so it emits no ='Nan'=
 today; left alone deliberately, so the GH #813 fix stays provably targeted.
+
+* Birth dates in the 2018-19 EHCVM roster (GH #1983, 2026-12-16)
+
+Birth day, month and year (=s01q03a/b/c=) contain 27,769, 26,441
+and 7,284 answers coded 9999. These overlap on 27,905 people. Of
+the 7,284 unknown years, 7,283 have a reported age (=s01q04a=) and
+one leaves =Age= missing. A month is recorded for 1,404 unknown days.
+Blanking just the 9999 birth components changes no Wave age.
 
 * 2026-10-17 -- =food_expenditures= / =food_prices= / =food_quantities= are derived (GH #218)
 
@@ -843,8 +861,9 @@ does not read it.  =s16a_me_sen2018.dta= asks fertilizer per parcel (=s16aq29c1=
 An input defect in the released file, not a factor problem.  =s07b_me_sen2018.dta= holds
 three rows, all product 132 (served =Autres tisanes et infusions=), where =s07bq03a= is 4.2e-19
 or 8.9e-19 and =s07bq07a= is 1.0e-20 or 2.2e-20, with =s07bq08= an ordinary 50 or 100 FCFA.  In
-all three the first is exactly 40 times the second.  No other positive =s07bq03a= or =s07bq07a= in
-the file is below 1e-3, and =s07b= of the other eleven EHCVM country-waves has none.
+all three the first is 40 times the second to the precision of the stored values (see GH #1519
+below).  No other positive =s07bq03a= or =s07bq07a= in the file is below 1e-3, and =s07b= of
+the other eleven EHCVM country-waves has none.
 
 The construction serves them faithfully.  =Expenditure= = =Quantity= x (=s07bq08= / =s07bq07a=)
 is a plausible 2,000 and 4,000 FCFA (the third is NA, its last purchase being in another unit),
@@ -873,8 +892,10 @@ above are 2026-11-04's; the 2026-11-12 build is in the next entry.
 =Senegal::food_acquired::near-zero-quantity-withheld= (=rows: 0=, like Burkina Faso's withheld
 GPS); =derivation_inputs= returns the three records.
 
-- *What the rule catches.*  Exactly the three records above: product 132, =s07bq03a= exactly 40
-  times =s07bq07a=, =s07bq04= and =s07bq05= 0, one per household.  The same rule on the
+- *What the rule catches.*  Exactly the three records above, one per household, all product
+  132 with =s07bq04= and =s07bq05= zero.  In binary64 arithmetic, =s07bq03a / s07bq07a=
+  equals 40 on one record and differs from 40 by one unit in the last place (about 7.1e-15)
+  on the other two.  The selector uses only the quantity bounds above.  The same rule on the
   =s07b= of every other EHCVM country-wave held (Senegal 2021-22, Mali, Niger and Burkina Faso
   both waves, Benin both, Togo 2018, Guinea-Bissau 2018-19, Cote d'Ivoire 2018-19) catches
   nothing, and no positive =s07bq03a= or =s07bq07a= anywhere in them is below 1e-3.
@@ -886,7 +907,7 @@ GPS); =derivation_inputs= returns the three records.
   no measurement.
 - *The Expenditure NA is ruled, not only mechanical.*  The first ruling named the quantity, and
   the red team of 2026-11-12 noted that the 6,000 FCFA it removes, =(s07bq03a / s07bq07a) x
-  s07bq08= = 40 x =s07bq08=, does not depend on the common scale that corrupted the two
+  s07bq08= ≈ 40 x =s07bq08=, does not depend on the common scale that corrupted the two
   quantities.  Ruling @ligon 2026-11-12, "GH1519 Expenditure on the NA rows": "Yes, NA
   Expenditure too".  /A value computed from a withheld quantity is withheld with it./
 - *Precedent.*  GH #1594 (Mali 2014-15 =s13q03c= = 99,999,999 masked in the wave mapper) is the
