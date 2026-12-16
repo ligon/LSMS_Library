@@ -2349,7 +2349,7 @@ Tanzania,food_acquired,2010-11,sane,declared,54775,warn: index_levels_match_sche
 Tanzania,food_acquired,2012-13,sane,declared,67918,warn: index_levels_match_scheme
 Tanzania,food_acquired,2014-15,sane,declared,61987,warn: index_levels_match_scheme
 Tanzania,food_acquired,2019-20,sane,declared,16179,warn: index_levels_match_scheme
-Tanzania,food_acquired,2020-21,sane,declared,5902,warn: index_levels_match_scheme
+Tanzania,food_acquired,2020-21,sane,declared,73649,warn: index_levels_match_scheme
 Tanzania,food_coping,2008-09,correctly-empty,declared,,"correctly-empty: Coverage-only. This does not authenticate the administered 2008 field pack, addenda, routing or the original-to-UPD lineage; the producer enquiry is parked in GH #1902, and the 2008-09 wave declaration stays. D1: Tanzania/2008-15/_/food_coping.py:62 reads upd4_hh_h.dta and maps round 1 to 2008-09 (:47), but the released UPD Food Security module covers rounds 2-4 only (:14-16): measured 2026-12-02 in a private root (held bytes, md5 51f6c104bca1614143b0a50238f1dda3 equal to the .dvc), its 23,122 rows are round 2 8,163, round 3 9,998 and round 4 4,961, with no round-1 row, so no 2008-09 row is served; 2010-11 serves 31,375 rows. D2: the table has one mode. C4: the held UPD questionnaire 2008-15/Documentation/nps_upq_questionnaire.pdf pp. 68-70 marks the R1 Food Security panel 'THIS MODULE NOT PRESENT IN R1', and the held UPD BID p17 lists R2-R4 and 'R1: Not present' (Tanzania/_/CONTENTS.org, 2026-11-09 entry). The NBS Wave 2 report (WB 1050/30535, PDF p44) and Wave 3 report (PDF p65) describe the 2008-09 food-security module as unavailable, and the Wave 4 report (PDF p67) says the first round did not cover it. The WB English Year 1 household workbook (WB 76/11558) and the NBS edited English archive have the same 2,976 populated typed cells at the same positions across 25 sheets, and no seven-day eight-action day-count battery was found in them; Year 2 Section I Q2 carries it (WB 1050/30525, PDF p28) (GH #587, 2026-11-28 checkpoint)."
 Tanzania,food_coping,2010-11,sane,declared,31375,warn: index_levels_match_scheme
 Tanzania,food_coping,2012-13,sane,declared,40080,warn: index_levels_match_scheme
@@ -2361,19 +2361,19 @@ Tanzania,food_expenditures,2010-11,sane,declared,42118,all checks pass
 Tanzania,food_expenditures,2012-13,sane,declared,52619,all checks pass
 Tanzania,food_expenditures,2014-15,sane,declared,49557,all checks pass
 Tanzania,food_expenditures,2019-20,sane,declared,12808,all checks pass
-Tanzania,food_expenditures,2020-21,sane,declared,4694,all checks pass
+Tanzania,food_expenditures,2020-21,sane,declared,60010,all checks pass
 Tanzania,food_prices,2008-09,sane,declared,34495,all checks pass
 Tanzania,food_prices,2010-11,sane,declared,42115,all checks pass
 Tanzania,food_prices,2012-13,sane,declared,52616,all checks pass
 Tanzania,food_prices,2014-15,sane,declared,49552,all checks pass
 Tanzania,food_prices,2019-20,sane,declared,12808,all checks pass
-Tanzania,food_prices,2020-21,sane,declared,4694,all checks pass
+Tanzania,food_prices,2020-21,sane,declared,59444,all checks pass
 Tanzania,food_quantities,2008-09,sane,declared,44967,all checks pass
 Tanzania,food_quantities,2010-11,sane,declared,54772,all checks pass
 Tanzania,food_quantities,2012-13,sane,declared,67915,all checks pass
 Tanzania,food_quantities,2014-15,sane,declared,61982,all checks pass
 Tanzania,food_quantities,2019-20,sane,declared,16179,all checks pass
-Tanzania,food_quantities,2020-21,sane,declared,5902,all checks pass
+Tanzania,food_quantities,2020-21,sane,declared,73649,all checks pass
 Tanzania,food_security,,undeclared,absent,,not declared by this country for any wave
 Tanzania,household_characteristics,2008-09,sane,declared,3264,all checks pass
 Tanzania,household_characteristics,2010-11,sane,declared,3921,all checks pass
