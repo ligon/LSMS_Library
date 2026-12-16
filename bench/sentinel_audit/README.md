@@ -23,7 +23,7 @@ In an already activated environment the corresponding command for two
 countries is
 
 ```sh
-PYTHONPATH="$PWD" python -m bench.sentinel_audit.scan \
+LSMS_SKIP_AUTH=1 PYTHONPATH="$PWD" python -m bench.sentinel_audit.scan \
     --countries Mali Niger --out-dir "$PRIVATE/two-countries"
 ```
 
@@ -33,7 +33,9 @@ instrument as covered. Compare the number of files **and** the number of
 fields with the last report. Optional Excel engines are `openpyxl` for XML
 workbooks and `xlrd` for old binary workbooks. A missing reader is an
 explicit gap. The ordinary library installation is sufficient to do an
-inventory. The full run needs space for a private copy of the largest
+inventory. The CLI suppresses automatic credential unlock before importing the
+library. Set `LSMS_SKIP_AUTH=1` yourself before importing it from another
+script. The full run needs space for a private copy of the largest
 input under `TMPDIR` and memory for its decoded fields.
 
 ## What to inspect
@@ -51,13 +53,25 @@ input under `TMPDIR` and memory for its decoded fields.
   legacy companion files, remain listed. The scan does not unpack archives.
   Missing blobs, unsupported layouts, failed checksums and decoder errors
   do not count as examined. An unread file's field count is unknown.
+  A folder with only `metadata_only`, `documentation`, `uncached_formulas`
+  or `single_unverified_row` files remains unexamined for survey coverage.
+  These statuses retain any field evidence available. A single text
+  line might be a header. A path component named `Documentation` marks
+  ancillary inputs. A folder with an examined file can still have gaps.
 - `fields.jsonl` has one record per physical column. Join on `file`
   for country, folder and possible rounds. Part and position start at 1.
   Excel columns use worksheet ordinal and position because forms may have
-  no header. Delimited inputs use a conservative first-row header test.
-  Use the original instrument to confirm ambiguous headers. Variable names
+  no header. The same rule applies to delimited text without a verified
+  dictionary. Every nonempty record, even a potential header, contributes
+  to counts there. Check the instrument for header text that might mimic
+  a code. Fixed-width and delimited DAT files use the verified dictionary
+  for column names and positions. Variable names
   and file metadata may themselves be sensitive. Keep the detailed results
   private and share only reviewed aggregates.
+- For XML workbooks the audit counts formulas and records unavailable
+  cached results without evaluating formulas or following links. Binary
+  XLS exposes only the stored values from xlrd. Check the workbook to
+  distinguish uncached formulas from blanks in that older format.
 
 `signals` in a field record counts occurrences. In a file or the summary
 it counts fields with at least one signal. Zeros, negatives, nulls and
@@ -75,9 +89,11 @@ forms, common small negative codes, selected English, French and Spanish
 hints, Stata extended missings and SPSS user-missing ranges. The numeric
 screen compares exact representations. `code:float32:9999.9` labels a
 single-precision value promoted to double precision. It doesn't capture
-adjacent doubles by a tolerance. Encoding retries are marked. SAS and
-fixed-width text use the existing library decoders, so codes normalized
-by those readers can already appear in null counts.
+adjacent doubles by a tolerance. Numeric text is parsed as a double.
+Encoding retries are marked for Stata and SPSS. The SAS reader can
+already have converted special values to nulls. The DAT reader uses the
+library's dictionary and layout rules with literal text fields to keep
+distinct placeholders visible.
 
 ## Review before treatment
 

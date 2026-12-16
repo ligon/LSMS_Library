@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
 import csv
+import io
 
 import pandas as pd
 import pyreadstat
@@ -109,8 +111,34 @@ def _stata_long_strings(path):
             raise Unsupported('incomplete_read')
 
 
+def _records(stream, sep, *, columns=None, skip_header=False):
+    """Validate *every* width and byte, including the start of new chunks."""
+    rows = []
+    width = None if columns is None else len(columns)
+    for row in csv.reader(stream, delimiter=sep, strict=True):
+        if not row:
+            continue
+        if any('\0' in value for value in row):
+            raise Unsupported('binary_delimited')
+        if width is None:
+            width = len(row)
+        if len(row) != width:
+            raise Unsupported('inconsistent_width')
+        if width <= 1 and columns is None:
+            raise Unsupported('unknown_delimiter')
+        if skip_header:
+            skip_header = False
+            continue
+        rows.append(row)
+        if len(rows) >= min(50_000, max(1, 2_000_000 // width)):
+            yield 0, pd.DataFrame(rows, columns=columns, dtype=object), None, None
+            rows = []
+    if rows:
+        yield 0, pd.DataFrame(rows, columns=columns, dtype=object), None, None
+
+
 def _delimited(path, ext):
-    """Treat nonempty strings as data, including the spellings NA and NULL."""
+    """No verified dictionary. Treat even a header-like first line as data."""
     with path.open('rb') as stream:
         sample = stream.read(65536)
     if b'\0' in sample:
@@ -125,25 +153,68 @@ def _delimited(path, ext):
         sep = csv.Sniffer().sniff(text, delimiters=',;\t|').delimiter
     except csv.Error:
         sep = '\t' if ext in {'.tab', '.tsv'} else ','
-    frames = pd.read_csv(path, encoding=encoding, sep=sep, na_filter=False,
-                         dtype=object, header=None, chunksize=50_000)
-    names = None
-    with frames:
-        for frame in frames:
-            if frame.shape[1] <= 1:
-                raise Unsupported('unknown_delimiter')
-            if names is None:
-                first = frame.iloc[0].astype(str)
-                if first.str.fullmatch(r'[^\W\d][\w. -]{0,79}').all() and first.is_unique:
-                    names = first.tolist()
-                    frame = frame.iloc[1:]
-                else:
-                    # No reliable header. Use positions and include the
-                    # first row. Do not report cell text as a variable name.
-                    names = [None for _ in frame.columns]
-            if names[0] is not None:
-                frame.columns = names
-            yield 0, frame, None, None
+    with path.open('r', encoding=encoding, newline='') as stream:
+        yield from _records(stream, sep)
+
+
+def _dictionary_chunks(path, names, colspecs):
+    """Use the library's layout detector. Preserve literal '.', NA, and codes."""
+    data = path.read_bytes()
+    try:
+        text = data.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        text = data.decode('latin-1')
+    if '\0' in text:
+        raise Unsupported('binary_dictionary_data')
+    lines = [line for line in io.StringIO(text, newline=None) if line.strip()]
+    layout = lt._detect_dat_layout(lines, names, colspecs)
+    if layout == 'fixed':
+        # The detector has checked widths and whitespace gaps across ALL
+        # records. Extract only the declared positions without type inference.
+        step = max(1, 2_000_000 // len(names))
+        for start in range(0, len(lines), step):
+            values = ([row[a:b].strip() for a, b in colspecs]
+                      for row in lines[start:start + step])
+            yield 0, pd.DataFrame(values, columns=names, dtype=object), None, None
+    elif layout in {'csv-header', 'csv-noheader'}:
+        yield from _records(lines, ',', columns=names, skip_header=layout == 'csv-header')
+    else:
+        raise Unsupported('unsupported_layout')
+
+
+def _workbook(path):
+    """Include a physical column even when its only cells are formulas.
+
+    Inspect cached values without evaluating formulas or following links.
+    A formula without a cached result is an explicit gap on that field.
+    """
+    from openpyxl import load_workbook
+
+    with path.open('rb') as raw, path.open('rb') as cached:
+        with ExitStack() as stack:
+            def book(file, values):
+                result = load_workbook(file, read_only=True, data_only=values, keep_links=False)
+                stack.callback(result.close)
+                return result
+
+            source = book(raw, False)
+            values = book(cached, True)
+            for sheet, (src, val) in enumerate(zip(source.worksheets, values.worksheets, strict=True)):
+                src.reset_dimensions()
+                val.reset_dimensions()
+                rows = []
+                formulas, uncached = Counter(), Counter()
+                for row, answers in zip(src.rows, val.values, strict=True):
+                    for col, (cell, answer) in enumerate(zip(row, answers, strict=True)):
+                        if cell.data_type == 'f':
+                            formulas[col] += 1
+                            if answer is None:
+                                uncached[col] += 1
+                    rows.append(answers)
+                if rows:
+                    frame = pd.DataFrame(rows, dtype=object)
+                    frame.attrs.update(formulas=formulas, uncached=uncached)
+                    yield sheet, frame, None, None
 
 
 def _chunks(path, ext, dictionary, *, legacy_encoding):
@@ -157,11 +228,12 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
         layout = lt._parse_dct(dictionary.read_bytes().decode('latin-1'))
         if layout is None:
             raise Unsupported('unsupported_dictionary')
-        frame = lt._read_dat_with_dct(path.read_bytes(), *layout, fn=path)
-        yield 0, frame, None, None
+        yield from _dictionary_chunks(path, *layout)
     elif ext == '.ssp':
         yield 0, lt._read_sas_xport(str(path), path, None), None, None
-    elif ext in {'.xlsx', '.xls'}:
+    elif ext == '.xlsx':
+        yield from _workbook(path)
+    elif ext == '.xls':
         with pd.ExcelFile(path) as book:
             for i in range(len(book.sheet_names)):
                 # Some workbooks are forms. Do not assume the first row
@@ -175,7 +247,8 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
             import pyarrow.parquet as pq
             frame = pq.read_table(path).to_pandas(ignore_metadata=True)
         else:
-            frame = pd.read_feather(path)
+            from pyarrow import feather
+            frame = feather.read_table(path).to_pandas(ignore_metadata=True)
         yield 0, frame, None, None
     else:
         raise Unsupported('unsupported_format')
@@ -212,6 +285,9 @@ def _inspect_chunks(chunks):
             entry = profile(frame.iloc[:, pos], meta, release=release)
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
+            if frame.attrs.get('formulas', {}).get(pos):
+                entry['formula_cells'] = frame.attrs['formulas'][pos]
+                entry['uncached_formulas'] = frame.attrs['uncached'][pos]
             if key not in totals:
                 totals[key] = entry
                 continue

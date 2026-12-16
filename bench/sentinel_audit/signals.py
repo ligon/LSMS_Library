@@ -81,6 +81,17 @@ def _metadata(meta, attr, name, default):
     return (getattr(meta, attr, None) or {}).get(name) or default
 
 
+def _as_number(value):
+    # Python's float parser round-trips the two neighbours of e.g. 999.99.
+    # A faster approximate object conversion can collapse them onto the code.
+    if isinstance(value, str) and '_' in value:
+        return np.nan
+    try:
+        return float(value)
+    except (ValueError, TypeError, OverflowError):
+        return np.nan
+
+
 def profile(column: pd.Series, meta: Any = None, *, release=None):
     """Inspect one physical column. Return no values outside a fixed vocabulary.
 
@@ -106,7 +117,7 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
         # Numeric text is common in delimited files and fixed-width imports.
         unique = column[~missing].value_counts(sort=False)
         text_values = {s: int(n) for s, n in unique.items() if isinstance(s, str) and n}
-        numbers = pd.to_numeric(pd.Series(data), errors='coerce').to_numpy(dtype=float)
+        numbers = np.fromiter(map(_as_number, data), dtype=float, count=len(data))
         numeric = numbers[~np.isnan(numbers)]
         for token, n in text_values.items():
             if token in tags:

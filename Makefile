@@ -223,7 +223,7 @@ api-audit:
 # Private field counts for the tracked input inventory. Never pull data here.
 sentinel-audit:
 	@test -n "$(SENTINEL_OUT)" || { echo "Set SENTINEL_OUT to a new private directory"; exit 2; }
-	$(POETRY) run python -m bench.sentinel_audit.scan --out-dir "$(SENTINEL_OUT)" $(SENTINEL_ARGS)
+	LSMS_SKIP_AUTH=1 $(POETRY) run python -m bench.sentinel_audit.scan --out-dir "$(SENTINEL_OUT)" $(SENTINEL_ARGS)
 
 # Regenerate docs/guide/data-methods.md from the live docstrings.  The page
 # is generated so it cannot drift from country.py's doc_parts; commit the

@@ -17,6 +17,11 @@ import warnings
 
 from dvc_data.hashfile.hash import fobj_md5
 
+# Importing the library normally may try to unlock credentials. This CLI
+# only reads pinned local files, including on a new, unconfigured system.
+if __name__ == '__main__':
+    os.environ['LSMS_SKIP_AUTH'] = '1'
+
 import lsms_library as ll
 from lsms_library.paths import countries_root, data_root
 from lsms_library.source_access import (
@@ -91,7 +96,22 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
                 record['dictionary'] = dct[:-4]
                 break
         fields = examine(snapshot, record['format'], dictionary)
-    record.update(status='examined', fields=len(fields),
+    rows = max(f['rows'] for f in fields)
+    uncached = sum(f.get('uncached_formulas', 0) for f in fields)
+    # File counts and survey coverage answer different questions. Preserve
+    # evidence from documentation and forms without counting them as waves.
+    if not rows:
+        status = 'metadata_only'
+    elif uncached:
+        status = 'uncached_formulas'
+        record['uncached_formulas'] = uncached
+    elif 'documentation' in (p.casefold() for p in Path(record['file']).parts):
+        status = 'documentation'
+    elif rows == 1 and record['format'] in {'.csv', '.txt', '.tab', '.tsv', '.xlsx', '.xls'}:
+        status = 'single_unverified_row'
+    else:
+        status = 'examined'
+    record.update(status=status, fields=len(fields),
                   signals=sum(bool(f['signals']) for f in fields))
     return fields
 

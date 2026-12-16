@@ -72,8 +72,8 @@ def test_text_codes_and_negative_controls(tmp_path):
     path.write_text('q,v\nNA,Alice\n-99,not a missing answer\n--,123\n'
                     'Ne sait pas,NAtional\n,0\n.ze,9999.9\n', encoding='utf-8')
     fields = examine(path, '.csv')
-    assert [f['variable'] for f in fields] == ['q', 'v']
-    assert all(f['rows'] == 6 for f in fields)
+    assert [f['variable'] for f in fields] == [None, None]
+    assert all(f['rows'] == 7 for f in fields)
     assert fields[0]['signals'] == {'text:placeholder': 2, 'code:-99': 1,
                                     'text:blank': 1, 'text:unknown': 1}
     assert fields[1]['signals'] == {'code:9999.9': 1}
@@ -202,3 +202,92 @@ def test_links_do_not_escape_the_blob_root(tmp_path):
     with pytest.raises(ValueError, match='symlink'):
         with scan._verified(cache, 'a' * 32, 'md5'):
             pytest.fail('symlink must not be read')
+
+
+def test_delimited_never_names_fields_from_headerless_responses(tmp_path):
+    path = tmp_path / 'input'
+    path.write_text('Alice Martin,Refused\nStephan Smith,unknown\n')
+    fields = examine(path, '.csv')
+    assert [f['variable'] for f in fields] == [None, None]
+    assert [f['position'] for f in fields] == [1, 2]
+    assert fields[1]['signals'] == {'text:refusal': 1, 'text:unknown': 1}
+    assert 'Alice' not in json.dumps(fields) and 'Refused' not in json.dumps(fields)
+
+
+@pytest.mark.parametrize(('tail', 'reason'), [
+    (b'3,4,9999\n', 'inconsistent_width'), (b'3,4\x009999\n', 'binary_delimited'),
+])
+def test_bad_row_at_chunk_boundary_is_a_gap(tmp_path, tail, reason):
+    path = tmp_path / 'input'
+    path.write_bytes(b'q,v\n' + b'1,2\n' * 49_999 + tail)
+    with pytest.raises(scan.Unsupported, match=reason):
+        examine(path, '.csv')
+
+
+def test_numeric_text_round_trips_neighbours():
+    x = 999.99
+    around = [np.nextafter(x, 0.), x, np.nextafter(x, np.inf)]
+    result = profile(pd.Series([format(v, '.17g') for v in around] + ['99_9.99']))
+    assert result['signals'] == {'code:999.99': 1}
+
+
+def test_dictionary_checks_all_rows_and_preserves_placeholders(tmp_path):
+    path, dct = tmp_path / 'data', tmp_path / 'dictionary'
+    dct.write_text('variables\n1 4 n V1\n6 4 n V2\nendvars\n')
+    path.write_bytes(b'1234 9999\n' * 50 + b'  NA    .\n')
+    v1, v2 = examine(path, '.dat', dct)
+    assert v1['signals'] == {'text:placeholder': 1}
+    assert v2['signals'] == {'text:placeholder': 1, 'code:9999': 50}
+    path.write_bytes(b'1234 9999\n' * 50 + b'1234 0001 9999\n')
+    with pytest.raises(scan.Unsupported, match='unsupported_layout'):
+        examine(path, '.dat', dct)
+    path.write_text('V1,V2\n1,NA\n2,9999\n')
+    v1, v2 = examine(path, '.dat', dct)
+    assert v1['variable'] == 'V1' and v1['rows'] == 2
+    assert v2['signals'] == {'text:placeholder': 1, 'code:9999': 1}
+
+
+@pytest.mark.parametrize('ext', ['.feather', '.parquet'])
+def test_physical_index_fields_are_examined(tmp_path, ext):
+    import pyarrow as pa
+    import pyarrow.feather as feather
+    import pyarrow.parquet as parquet
+
+    path = tmp_path / 'input'
+    frame = pd.DataFrame({'a': [0, 1]}, index=pd.Index([3, 9999], name='paid'))
+    writer = feather.write_feather if ext == '.feather' else parquet.write_table
+    writer(pa.Table.from_pandas(frame, preserve_index=True), path)
+    first, index = examine(path, ext)
+    assert first['variable'] == 'a'
+    assert index['variable'] == 'paid' and index['signals'] == {'code:9999': 1}
+
+
+def test_no_survey_coverage_from_documents_or_header_only_files(tmp_path, monkeypatch):
+    import io
+    openpyxl = pytest.importorskip('openpyxl')
+    book = openpyxl.Workbook()
+    book.active.append(['Name', 'Price', '=1+2'])
+    book.active.append(['Private', 9999, None])
+    payload = io.BytesIO()
+    book.save(payload)
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    empty = tmp_path / 'empty.dta'
+    pyreadstat.write_dta(pd.DataFrame({'q': pd.Series([], dtype=float)}), empty)
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/no_rows.dta', empty.read_bytes()),
+        _tracked(root, cache, 'A/old/Documentation/form.xlsx', payload.getvalue()),
+        _tracked(root, cache, 'A/old/Documentation/values.csv', b'q,f\n9999,0\n'),
+        _tracked(root, cache, 'A/old/Data/header.csv', b'q,r\n'),
+    ])
+    monkeypatch.setattr(scan, '_git_manifest', lambda root: manifest)
+    country = SimpleNamespace(waves=['old'], wave_folder_map={})
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: ['A'],
+                                                    Country=lambda name: country))
+    summary = scan.scan(root, cache, dest)
+    assert summary['registered_folders_unexamined'] == 1
+    files = _load(dest / 'files.jsonl')
+    assert {f['status'] for f in files} == {
+        'metadata_only', 'documentation', 'single_unverified_row', 'uncached_formulas'}
+    fields = _load(dest / 'fields.jsonl')
+    assert sum(f.get('uncached_formulas', 0) for f in fields) == 1
+    assert 'Private' not in json.dumps(fields) and '=1+2' not in json.dumps(fields)
