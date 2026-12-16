@@ -71,8 +71,10 @@ Data Scheme:
     #     gate, NOT a quantity), and the wave mapping.py food_acquired
     #     hook melts them onto s (GH #380 Phase 3 audit).
     #   - EAC-I 2017-18 declares no food_acquired.
-    # `visit` (vague / passage) is dropped: it is a sample split, not a
-    # repeated measure.
+    # EHCVM interviews each household in one vague. EACI 2014-15 returns
+    # to the same households for two seven-day asks. The public food
+    # series combines these passages over 14 days without a visit level
+    # (GH #851, #1999).
     index: (t, v, i, j, u, s)
     Quantity: float
     Expenditure: float

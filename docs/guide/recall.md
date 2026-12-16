@@ -63,11 +63,19 @@ population, recall, sampling and derivation records describe the served slice.
 `attrs['period'][country]` records the target, days, column and each wave's
 exposure, factor, ask-count source and evidence rung. The exposure is one
 declared constant per wave. If a served food table carries visits, the record
-can disclose a food-row shortfall proxy. A zero-acquisition visit has no food
-rows, so this is an upper bound on missing asks, not household cover status.
-It never changes the denominator or household weights. The historical Burkina
-food-row 9.3% / -3.94% result has that qualification; it is not a fresh measure
-or a household missing-interview correction.
+can disclose a food-row shortfall proxy. For each household with at least one
+finite, nonzero value of the flow column, it counts distinct visits carrying
+such a value. Country uses **all acquisition sources** for the visit count
+and the proxy total, even when the expenditure result shows purchases alone.
+A visit with only a gift or own-production value counts for expenditure.
+
+For Burkina Faso 2014 the full frame gives 985 of 10,789 households below
+four visits and a −3.17% proxy. Filtering the acquisition rows to purchases
+before calling `ask_shortfall` gives the historical 1,007 of 10,789 (9.3%)
+and −3.94%. A visit with no qualifying values can look missed, so these
+figures bound the possible shortfall among households represented. Food rows
+alone cannot establish interview status. The proxy never changes the
+denominator or household weights.
 
 For collapsed Mali the record says `shortfall_source='no-visit-level'` and
 `shortfall=None`. Where no visit frame is read, including a degraded Feature

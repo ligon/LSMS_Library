@@ -288,14 +288,13 @@ period : {'day', 'week', 'month', 'year'}, optional
     convert (pass them as ``waves=``); ``Feature`` drops
     only the unknown waves, with one warning and
     ``attrs['period_unavailable']``.  The conversion is
-    recorded on ``attrs['period']``, which also discloses,
-    per wave, how many households the served
-    ``food_acquired`` ``visit`` level shows asked FEWER
-    times than declared and the understatement that
-    implies (``shortfall``; the exposure is still one
-    constant per wave, option A, @ligon 2026-10-20) --
-    an upper bound, since a food-row count understates
-    the asks: a visit with no purchases has no rows.
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
     GH #851; see ``docs/guide/recall.md``.
     ``food_prices`` refuses it: a price is not a flow.
 ```
@@ -376,14 +375,13 @@ period : {'day', 'week', 'month', 'year'}, optional
     convert (pass them as ``waves=``); ``Feature`` drops
     only the unknown waves, with one warning and
     ``attrs['period_unavailable']``.  The conversion is
-    recorded on ``attrs['period']``, which also discloses,
-    per wave, how many households the served
-    ``food_acquired`` ``visit`` level shows asked FEWER
-    times than declared and the understatement that
-    implies (``shortfall``; the exposure is still one
-    constant per wave, option A, @ligon 2026-10-20) --
-    an upper bound, since a food-row count understates
-    the asks: a visit with no purchases has no rows.
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
     GH #851; see ``docs/guide/recall.md``.
     ``food_prices`` refuses it: a price is not a flow.
 currency : {'index', 'column'}, optional

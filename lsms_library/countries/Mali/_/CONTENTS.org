@@ -3845,6 +3845,15 @@ Unavailable windows raise from Country and degrade by wave from Feature.
 The evidence CSV retains this cell's variable-label rung and citation.
 See =docs/guide/recall.md= and =.coder/ledger/851-period-api-current-port.md=.
 
+** 2026-12-16 -- The two EACI 2014-15 passages share their keys (GH #1999)
+
+The sets of =(grappe, menage)= keys in =EACIALI_p1.dta= and
+=EACIALI_p2.dta= are identical, with 3,804 keys in each. The former
+mapper and scheme comments called these passages a “sample split”.
+That describes EHCVM's =vague=. The EACI food series combines two asks
+on the same holdings. This key check supports the declared exposure
+above. It cannot establish completion of every question in each visit.
+
 * 2026-11-09 -- EACI 2017 harvest state: printed card versus export (GH #1436)
 
 The own second-passage French questionnaire

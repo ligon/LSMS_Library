@@ -92,9 +92,10 @@ def food_acquired(df):
     an Expenditure (value); produced / in-kind are quantity-only (NaN
     Expenditure), matching the EHCVM canonical contract.
 
-    ``visit`` (passage) is dropped: as with the EHCVM ``vague`` it is a
-    sample split, not a repeated measure, so it must not enter the
-    canonical index.
+    EACI asks the same households about seven days in each of two
+    passages. The public series combines both, with 14 days of declared
+    exposure (GH #851). Dropping ``visit`` here leaves the existing
+    country reducer to sum contributions on the canonical index.
     '''
     work = df.reset_index()
     if 'visit' in work.columns:
