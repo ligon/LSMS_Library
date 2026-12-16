@@ -4637,6 +4637,21 @@ about 14--15 consumer items, item-grain, not household-experience-grain, and it
 maps to none of the 8 FIES items.  GLSS7 reused the 9C slot for FIES; nothing
 else in the series did.
 
+** GLSS7 Section 9C refusals and empty forms (GH #2077, 2026-12-16)
+
+All eight =s9cq1= through =s9cq8= fields in =g7sec9c.dta= use 1 for Yes,
+2 for No, 8 for Don't Know and 9 for Refused. The 14,009 forms include
+58 unknown responses, six refusals and 986 blank items. Keep the complete
+=hid= key (GH #323). The 110 trailing forms without =clust= or =nh= and
+seven other forms have no yes or no answer. Of those 117 forms, 116 are
+entirely blank. An empty score alone cannot establish that the section was
+skipped.
+
+The direct Wave keeps those forms with a missing score. Country retains
+13,892 households, including 63 with a partial score. Of those, 22 have a
+score of zero. The Wave hook gives the already mapped items and score
+nullable types before the parquet write.
+
 ** GLSS1/GLSS2 Section 9 Part A "LAND" is household-grain by design
 
 =Y09A.DAT= is strictly one row per household (1987-88: 2,644 rows / 2,644

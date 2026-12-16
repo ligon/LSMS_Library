@@ -79,6 +79,15 @@ def fies_score(row):
     return int(sum(1 for v in vals if v is True))
 
 
+def food_security(df):
+    """Keep the mapped answers and score nullable through the Wave cache."""
+    return df.astype({
+        'Worried': 'boolean', 'HealthyDiet': 'boolean', 'FewFoods': 'boolean',
+        'SkippedMeal': 'boolean', 'AteLess': 'boolean', 'RanOut': 'boolean',
+        'Hungry': 'boolean', 'WholeDay': 'boolean', 'FIES_score': 'Int64',
+    })
+
+
 # --- cluster_features: IHPS panel coordinates (GH #1260) -------------------
 # The rule (one implementation: malawi.ihps_panel_cluster_features, shared
 # with 2013-14 and the other long-term panel wave).  The IHPS household
