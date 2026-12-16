@@ -127,7 +127,8 @@ def _field_counts(record, fields):
     elif record.get('documentation') or 'documentation' in (
             p.casefold() for p in Path(record['file']).parts):
         status = 'documentation'
-    elif rows == 1 and record['reader_format'] in {'.csv', '.txt', '.tab', '.tsv', '.xlsx', '.xls'}:
+    elif rows == 1 and record['reader_format'] in {
+            '.csv', '.txt', '.tab', '.tsv', '.xlsx', '.xls', '.wk1'}:
         status = 'single_unverified_row'
     else:
         status = 'examined'

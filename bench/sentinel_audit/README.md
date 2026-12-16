@@ -109,9 +109,13 @@ Some ReadStat versions lose every value-label association in readable
 release 108 files. The pandas path checks row counts and the byte layout
 and looks for the exact legacy missing double in releases 104 and 105.
 An unresolved Stata value-label reference adds `label_set_unavailable`
-on the field. Numeric signals are still counted but the label evidence
-is incomplete. Old Lotus WK1 books are limited to checked text-only
-sheets. Other record types and uncertain layouts remain coverage gaps.
+on the field. On the legacy pandas path, inconsistent label block sizes
+or a truncated section make every referenced label set unavailable.
+The audit still counts numeric signals when the data records are intact.
+Old Lotus WK1 books are limited to checked text-only sheets with version
+bytes `04 04` or `06 04` and an apostrophe or backslash label prefix.
+One-row books retain their field evidence as `single_unverified_row`.
+Other record types and uncertain layouts remain coverage gaps.
 
 ## Additional inputs in ZIPs and DVC directories
 

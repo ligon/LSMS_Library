@@ -97,6 +97,38 @@ def _decode_tags(frame, meta):
             meta.missing_user_values[name] = sorted(tags)
 
 
+def _label_blocks_complete(path, start, release, byteorder):
+    """Check the pre-117 label stream before pandas decodes it (ledger §4).
+
+    The old reader accepts a short final text read as a complete label.
+    Check each block's extent without allocating from untrusted counts.
+    """
+    if release < 108:
+        header = struct.Struct(byteorder + 'H10x')  # count, 9-byte name, pad
+    else:
+        # Length, name (9 or 33 bytes), padding, count, text length.
+        header = struct.Struct(byteorder + ('I12xII' if release == 108 else 'I36xII'))
+    end = path.stat().st_size
+    with path.open('rb') as src:
+        src.seek(start)
+        while src.tell() < end:
+            block = src.read(header.size)
+            if len(block) != header.size:
+                return False
+            if release < 108:
+                count, = header.unpack(block)
+                size = 10 * count  # int16 codes, then 8-byte labels
+            else:
+                length, count, text_size = header.unpack(block)
+                size = 8 * count + text_size  # int32 offsets and codes, then text
+                if length != 8 + size:
+                    return False
+            if size > end - src.tell():
+                return False
+            src.seek(size, 1)
+        return src.tell() == end
+
+
 def _legacy_stata(path, release):
     """Recover old files for which ReadStat cannot read the dictionary.
 
@@ -118,9 +150,13 @@ def _legacy_stata(path, release):
         types = dict(zip('bhlfd', ('int8', 'int16', 'int32', 'float', 'double')))
         storage = {name: types.get(key, 'string')
                    for name, key in zip(names, reader._typlist, strict=True)}
-        # A separate handle leaves the row reader at the start of the data.
-        with StataReader(path, convert_dates=False, convert_categoricals=False) as label_reader:
-            labels = label_reader.value_labels()
+        # A damaged section cannot establish all assignments. Keep the
+        # numeric observations and expose each unresolved reference.
+        labels = {}
+        label_start = reader._data_location + count * dtype.itemsize
+        if _label_blocks_complete(path, label_start, release, reader._byteorder):
+            with StataReader(path, convert_dates=False, convert_categoricals=False) as label_reader:
+                labels = label_reader.value_labels()
         assignments = {name: labels[key] for name, key in zip(names, reader._lbllist, strict=True)
                        if key and key in labels}
         meta = SimpleNamespace(readstat_variable_types=storage, missing_user_values={},
@@ -295,7 +331,8 @@ def _lotus_labels(path):
         if len(body) != size or (offset == 0 and (kind, size) != (0, 2)):
             raise Unsupported('invalid_lotus')
         if kind == 0 and offset == 0:
-            pass
+            if body not in {b'\x04\x04', b'\x06\x04'}:
+                raise Unsupported('unsupported_lotus_version')
         elif kind == 1 and size == 0:
             done = True
             offset += 4
@@ -303,6 +340,10 @@ def _lotus_labels(path):
         elif kind == 6 and size == 8 and bounds is None:
             bounds = struct.unpack('<HHHH', body)
         elif kind == 15 and size >= 7 and body[-1:] == b'\0' and b'\0' not in body[6:-1]:
+            # Only the observed apostrophe and backslash justification
+            # markers may be stripped. A digit here could be a response.
+            if body[5:6] not in {b"'", b'\\'}:
+                raise Unsupported('invalid_lotus_prefix')
             col, row = struct.unpack_from('<HH', body, 1)
             if col >= 256 or row >= 8192 or (row, col) in cells:
                 raise Unsupported('invalid_lotus_cell')
@@ -314,7 +355,8 @@ def _lotus_labels(path):
         raise Unsupported('incomplete_lotus')
     rows = max(key[0] for key in cells) + 1
     cols = max(key[1] for key in cells) + 1
-    if bounds != (0, 0, cols - 1, rows - 1) or rows * cols > 1_000_000:
+    first = min(r for r, c in cells), min(c for r, c in cells)
+    if first != (0, 0) or bounds != (0, 0, cols - 1, rows - 1) or rows * cols > 1_000_000:
         raise Unsupported('invalid_lotus_bounds')
     return pd.DataFrame([[cells.get((r, c)) for c in range(cols)] for r in range(rows)],
                         dtype=object)

@@ -367,6 +367,45 @@ def test_old_stata_fallback_preserves_label_evidence_and_storage(tmp_path, monke
         examine(path, '.dta')
 
 
+@pytest.mark.parametrize('release', [104, 105, 108])
+@pytest.mark.parametrize('order', ['<', '>'])
+def test_legacy_stata_truncated_label_is_a_gap_without_losing_values(tmp_path, release, order):
+    """Construct two native fields with a synthetic labelled response."""
+    import struct
+
+    def pack(fmt, *values):
+        return struct.pack(order + fmt, *values)
+
+    width = 81 if release == 108 else 32
+    header = bytes([release, 2 if order == '<' else 1, 1, 0]) + pack('HI', 2, 1)
+    header += bytes(width) + (bytes(18) if release > 104 else b'')
+    header += b'fi' + pack('9s9s6x', b'amount', b'choice')
+    header += pack('12s' if release > 104 else '7s', b'%10.0g') * 2
+    header += pack('9x9s', b'option') + bytes(2 * width)
+    if release > 104:
+        header += bytes(3)
+    data = header + pack('fh', 9999.9, 17)
+    if release < 108:
+        labels = pack('H9sxh8s', 1, b'option', 17, b'Refused')
+    else:
+        labels = pack('I9s3xIIii8s', 24, b'option', 1, 8, 0, 17, b'Refused')
+    path = tmp_path / 'source.tab'
+    path.write_bytes(data + labels)
+    amount, choice = examine(path, '.tab')
+    assert amount['signals'] == {'code:9999.9': 1}
+    assert choice['signals'] == {'label:refusal': 1}
+    assert 'label_set_unavailable' not in choice
+    for fragment in (labels[:-1], labels[:-7], labels[:1], b''):
+        path.write_bytes(data + fragment)
+        other, unavailable = examine(path, '.tab')
+        assert other == amount
+        assert unavailable['label_set_unavailable'] and not unavailable['signals']
+        assert unavailable['rows'] == unavailable['numeric'] == 1
+    path.write_bytes(data[:-1])
+    with pytest.raises(scan.Unsupported, match='invalid_legacy_header'):
+        examine(path, '.tab')
+
+
 def _zip(files):
     import io
     import zipfile
@@ -531,8 +570,24 @@ def test_lotus_reader_is_limited_to_verified_label_layouts(tmp_path):
     results = examine(path, '.wk1')
     assert 'Private' not in json.dumps(results)
     assert results[1]['signals'] == {'code:9999': 1}
+    record_info = {'file': 'sheet.wk1', 'reader_format': '.wk1'}
+    scan._field_counts(record_info, results)
+    assert record_info['status'] == 'single_unverified_row'
     path.write_bytes(prefix + body + record(16, b'') + record(1, b''))
     with pytest.raises(scan.Unsupported, match='unsupported_lotus_record'):
+        examine(path, '.wk1')
+
+    def write_label(version, marker):
+        path.write_bytes(record(0, version) + record(6, bytes(8)) +
+                         record(15, bytes(5) + marker + b'9999\0') + record(1, b''))
+
+    write_label(b'\x06\x04', b'\\')
+    assert examine(path, '.wk1')[0]['signals'] == {'code:9999': 1}
+    write_label(b'\x00\x00', b"'")
+    with pytest.raises(scan.Unsupported, match='unsupported_lotus_version'):
+        examine(path, '.wk1')
+    write_label(b'\x04\x04', b'')
+    with pytest.raises(scan.Unsupported, match='invalid_lotus_prefix'):
         examine(path, '.wk1')
 
 
