@@ -90,7 +90,16 @@ household_roster:
         pid: MS01Q00
     myvars:
         Sex: MS01Q01
-        Age: MS01Q06A
+        # MS01Q06A reports 95 or older. Keep the lower bound and leave
+        # NSP (98) and Manquant (99) missing on both reader paths (#2073).
+        Age:
+            - MS01Q06A
+            - mapping:
+                "95 ans & plus": 95.0
+                NSP: null
+                Manquant: null
+                98: null
+                99: null
         Relationship: MS01Q02
         MonthsSpent: MS01Q19
 
