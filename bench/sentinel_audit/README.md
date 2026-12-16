@@ -104,7 +104,10 @@ match. The underlying signals can overlap. A string placeholder on a row
 with a missing label can count twice. `labelled_codes` links only
 predefined screened codes to a coarse label category. Exact spellings,
 respondent text, row identifiers and off-list values are unnecessary
-for that link.
+for that link. Dictionary keys keep their exact values. For example,
+a label for 99,999,999 gives no evidence about an observed 100,000,000
+even when both would round to the same single-precision number (#2082).
+A dictionary hint can exist without any observed occurrences.
 
 The screen includes repeated 7, 8 and 9 patterns with signs and decimal
 forms, common small negative codes, selected English, French, Spanish and

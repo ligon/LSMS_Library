@@ -97,6 +97,70 @@ def test_exact_dictionary_and_distinct_missing_mechanisms():
     assert 'confidential' not in json.dumps(rec)
 
 
+def test_stata_float_label_uses_original_integer_key(tmp_path):
+    # A Stata value label has its own integer key, independent of the
+    # precision used by the labelled field (#2082).
+    path = tmp_path / "labels.dta"
+    frame = pd.DataFrame({k: np.array([100_000_000, 1], dtype="float32")
+                          for k in ("near", "exact")})
+    frame.to_stata(path, version=118, write_index=False, value_labels={
+        "near": {99_999_999: "missing", 1: "known"},
+        "exact": {100_000_000: "missing", 1: "known"},
+    })
+    near, exact = examine(path, ".dta")
+    assert near["label_hints"] == exact["label_hints"] == {"missing": 1}
+    assert near["round_number_aliases"] == exact["round_number_aliases"]
+    key, = near["round_number_aliases"]
+    assert near["round_number_aliases"][key] == 100_000_000
+    assert near["signals"] == {key: 1}
+    assert near["labelled_codes"] == {}
+    assert exact["signals"] == {key: 1, "label:missing": 1}
+    assert exact["labelled_codes"] == {key[5:]: "missing"}
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+@pytest.mark.parametrize("dtype", ["float32", "float64", "object"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_exact_dictionary_keys_across_single_precision_readers(sign, dtype, reverse):
+    x = sign * 100_000_000
+    labels = [(x, "unknown"), (x - sign, "missing")]
+    if reverse:
+        labels.reverse()
+    meta = SimpleNamespace(readstat_variable_types={"q": "float"},
+                           variable_value_labels={"q": dict(labels)})
+    q = pd.Series([np.float32(x), 1, np.nan], dtype=dtype, name="q")
+    rec = profile(q, meta)
+    key, = rec["round_number_aliases"]
+    assert rec["round_number_aliases"][key] == x
+    assert rec["label_hints"] == {"missing": 1, "unknown": 1}
+    assert rec["signals"] == {key: 1, "label:unknown": 1}
+    assert rec["labelled_codes"] == {key[5:]: "unknown"}
+
+
+def test_exact_dictionary_distinguishes_numeric_text_and_decimal_neighbours():
+    x = np.float32(9999.9)
+    q = pd.Series([x, x, 9999.9, "9999.9", "a"], dtype=object, name="q")
+    meta = SimpleNamespace(
+        readstat_variable_types={"q": "float"},
+        missing_user_values={"q": ["a"]},
+        variable_value_labels={"q": {x: "Unknown", 9999.9: "Missing", "9999.9": "Refused"}},
+    )
+    rec = profile(q, meta)
+    assert rec["signals"] == {"code:9999.9": 2, "label:unknown": 2,
+                              "label:missing": 1, "label:refusal": 1, "tag:.a": 1}
+    assert rec["labelled_codes"] == {"9999.9": "unknown"}
+
+
+def test_exact_dictionary_ignores_unrepresentable_key_without_overflow():
+    q = pd.Series([1, 9999], dtype="float32", name="q")
+    meta = SimpleNamespace(variable_value_labels={"q": {1e100: "missing", 9999: "skip"}})
+    with np.errstate(over="raise"):
+        rec = profile(q, meta)
+    assert rec["label_hints"] == {"missing": 1, "skip": 1}
+    assert rec["signals"] == {"code:9999": 1, "label:skip": 1}
+    assert rec["labelled_codes"] == {"9999": "skip"}
+
+
 def test_no_blanket_decision_from_a_label_or_repeated_digits():
     field = pd.Series([99999., 999995., 1000000., 0.], name='q')
     meta = SimpleNamespace(variable_value_labels={'q': {

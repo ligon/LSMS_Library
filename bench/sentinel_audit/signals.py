@@ -1,6 +1,7 @@
 """Counts of possible nonresponse codes in native fields. Never edit responses."""
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter
 from functools import lru_cache
 import re
@@ -159,6 +160,7 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
     # labelled numbers, nor expose the free text of a label in the inventory.
     label_hints = Counter()
     labelled_codes = {}
+    object_counts = None
     for code, label in labels.items():
         hint = _hint(label, exact=False)
         if hint:
@@ -166,11 +168,26 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
             if isinstance(code, str):
                 counts['label:' + hint] += text_values.get(code, 0)
             else:
-                counts['label:' + hint] += np.count_nonzero(data == code)
-                # Only link codes from the fixed screen to a coarse hint.
-                # Do not publish arbitrary response codes or dictionary text.
-                rounded = float(np.float32(code)) if single else code
-                token = _screen(single).get(rounded)
+                # NumPy can narrow an integer dictionary key to float32
+                # during equality, including in an object array (#2082).
+                # Compare Python scalars at the precision of each operand.
+                if isinstance(code, np.generic):
+                    code = code.item()
+                if data.dtype.kind in 'iuf' and len(data):
+                    # Reuse the sorted counts without a second large copy.
+                    i = bisect_left(values, code, key=np.generic.item)
+                    if i < len(values) and values[i].item() == code:
+                        counts['label:' + hint] += freq[i]
+                else:
+                    # The numeric screen also parsed text. Count the
+                    # original typed answers here, once per column.
+                    if object_counts is None:
+                        object_counts = Counter(
+                            v.item() if isinstance(v, np.generic) else v for v in data)
+                    counts['label:' + hint] += object_counts[code]
+                # The vocabulary already reflects source precision. Keep
+                # the dictionary key exact even if no answer used it.
+                token = _screen(single).get(code)
                 if token is not None:
                     labelled_codes[token] = hint
     if ranges:
