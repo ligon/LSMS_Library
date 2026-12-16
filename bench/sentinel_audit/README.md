@@ -62,7 +62,10 @@ input under `TMPDIR` and memory for its decoded fields.
   for country, folder and possible rounds. Part and position start at 1.
   Excel columns use worksheet ordinal and position because forms may have
   no header. The same rule applies to delimited text without a verified
-  dictionary. Every nonempty record, even a potential header, contributes
+  dictionary. TAB and TSV use tabs. Other delimited files need a unique
+  candidate for the delimiter and a consistent width throughout. DAT files
+  fitting both fixed and comma layouts are flagged as ambiguous.
+  Every nonempty record, even a potential header, contributes
   to counts there. Check the instrument for header text that might mimic
   a code. Fixed-width and delimited DAT files use the verified dictionary
   for column names and positions. Variable names
@@ -90,7 +93,7 @@ hints, Stata extended missings and SPSS user-missing ranges. The numeric
 screen compares exact representations. `code:float32:9999.9` labels a
 single-precision value promoted to double precision. It doesn't capture
 adjacent doubles by a tolerance. Numeric text is parsed as a double.
-Encoding retries are marked for Stata and SPSS. The SAS reader can
+Encoding retries are marked for Stata, SPSS and delimited text. The SAS reader can
 already have converted special values to nulls. The DAT reader uses the
 library's dictionary and layout rules with literal text fields to keep
 distinct placeholders visible.

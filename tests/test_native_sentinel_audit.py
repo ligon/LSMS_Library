@@ -291,3 +291,41 @@ def test_no_survey_coverage_from_documents_or_header_only_files(tmp_path, monkey
     fields = _load(dest / 'fields.jsonl')
     assert sum(f.get('uncached_formulas', 0) for f in fields) == 1
     assert 'Private' not in json.dumps(fields) and '=1+2' not in json.dumps(fields)
+
+
+@pytest.mark.parametrize('suffix', ['.tab', '.tsv'])
+def test_declared_tab_separator_with_embedded_commas(tmp_path, suffix):
+    path = tmp_path / 'data'
+    path.write_bytes(b'A,B\t9999\t0\nC,D\t9999\t0\n')
+    cols = examine(path, suffix)
+    assert len(cols) == 3
+    assert cols[1]['signals'] == {'code:9999': 2}
+    path.write_bytes(b'A,B;9999;0\nC,D;9999;0\n')
+    with pytest.raises(scan.Unsupported, match='ambiguous_delimiter'):
+        examine(path, '.csv')
+
+
+def test_full_encoding_decision_and_single_retry(tmp_path):
+    path = tmp_path / 'data'
+    prefix = 'x,1\n' * 16_383 + 'aaa'
+    path.write_bytes((prefix + 'é,refusé\n').encode('utf-8'))
+    cols = examine(path, '.csv')
+    assert cols[1]['signals'] == {'text:refusal': 1}
+    assert 'encoding_retry' not in cols[1]
+    path.write_bytes((prefix + 'é,refusé\n').encode('latin1'))
+    cols = examine(path, '.csv')
+    assert cols[1]['signals'] == {'text:refusal': 1}
+    assert cols[1]['encoding_retry'] == 'latin1'
+
+
+def test_short_fixed_record_and_ambiguous_layout(tmp_path):
+    path, dct = tmp_path / 'data', tmp_path / 'dictionary'
+    dct.write_text('variables\n1 4 n V1\n6 4 n V2\nendvars\n')
+    path.write_bytes(b'9999 9999\r\n9999\r\n')
+    v1, v2 = examine(path, '.dat', dct)
+    assert v1['signals'] == {'code:9999': 2}
+    assert v2['signals'] == {'code:9999': 1, 'text:blank': 1}
+    dct.write_text('variables\n1 4 n V1\n5 4 n V2\nendvars\n')
+    path.write_bytes(b'1,9999\n2,9999\n')
+    with pytest.raises(scan.Unsupported, match='ambiguous_layout'):
+        examine(path, '.dat', dct)

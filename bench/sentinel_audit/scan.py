@@ -24,6 +24,7 @@ if __name__ == '__main__':
 
 import lsms_library as ll
 from lsms_library.paths import countries_root, data_root
+from lsms_library.local_tools import _dct_path_for
 from lsms_library.source_access import (
     WaveSources, _git_manifest, _refuse_source_links, _TABULAR_SUFFIXES,
 )
@@ -81,10 +82,10 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
         snapshot = stack.enter_context(_verified(cache, checksum, convention))
         dictionary = None
         if record['format'] == '.dat':
-            path = Path(name[:-4])
+            path, suffixes = _dct_path_for(name[:-4])
             # Only an actual tracked companion with verified bytes can supply
             # fixed-width boundaries. Never borrow an in-tree dictionary.
-            for suffix in ('.DCT', '.dct'):
+            for suffix in suffixes:
                 dct = str(path.with_suffix(suffix).as_posix()) + '.dvc'
                 if dct not in manifest:
                     continue

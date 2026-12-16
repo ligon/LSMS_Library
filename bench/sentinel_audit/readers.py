@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import ExitStack
+from itertools import islice
 from pathlib import Path
 import csv
 import io
@@ -137,22 +138,32 @@ def _records(stream, sep, *, columns=None, skip_header=False):
         yield 0, pd.DataFrame(rows, columns=columns, dtype=object), None, None
 
 
-def _delimited(path, ext):
+def _separator(path, encoding, ext):
+    """A consistent sample can fit two layouts. Don't guess which is right."""
+    if ext in {'.tsv', '.tab'}:
+        return '\t'
+    options = []
+    with path.open('r', encoding=encoding, newline='') as stream:
+        for sep in ',;\t|':
+            stream.seek(0)
+            reader = csv.reader(stream, delimiter=sep, strict=True)
+            try:
+                widths = {len(row) for row in islice(reader, 100) if row}
+            except csv.Error:
+                continue
+            if len(widths) == 1 and next(iter(widths)) > 1:
+                options.append(sep)
+    if len(options) > 1:
+        raise Unsupported('ambiguous_delimiter')
+    if not options:
+        raise Unsupported('unknown_delimiter')
+    return options[0]
+
+
+def _delimited(path, ext, *, legacy_encoding):
     """No verified dictionary. Treat even a header-like first line as data."""
-    with path.open('rb') as stream:
-        sample = stream.read(65536)
-    if b'\0' in sample:
-        raise Unsupported('binary_delimited')
-    try:
-        text = sample.decode('utf-8-sig')
-        encoding = 'utf-8-sig'
-    except UnicodeDecodeError:
-        text = sample.decode('latin-1')
-        encoding = 'latin-1'
-    try:
-        sep = csv.Sniffer().sniff(text, delimiters=',;\t|').delimiter
-    except csv.Error:
-        sep = '\t' if ext in {'.tab', '.tsv'} else ','
+    encoding = 'latin-1' if legacy_encoding else 'utf-8-sig'
+    sep = _separator(path, encoding, ext)
     with path.open('r', encoding=encoding, newline='') as stream:
         yield from _records(stream, sep)
 
@@ -167,14 +178,17 @@ def _dictionary_chunks(path, names, colspecs):
     if '\0' in text:
         raise Unsupported('binary_dictionary_data')
     lines = [line for line in io.StringIO(text, newline=None) if line.strip()]
-    layout = lt._detect_dat_layout(lines, names, colspecs)
+    clean = [line.rstrip('\r\n') for line in lines]
+    layout = lt._detect_dat_layout(clean, names, colspecs)
     if layout == 'fixed':
+        if len(names) > 1 and all(line.count(',') == len(names) - 1 for line in clean):
+            raise Unsupported('ambiguous_layout')
         # The detector has checked widths and whitespace gaps across ALL
         # records. Extract only the declared positions without type inference.
         step = max(1, 2_000_000 // len(names))
         for start in range(0, len(lines), step):
             values = ([row[a:b].strip() for a, b in colspecs]
-                      for row in lines[start:start + step])
+                      for row in clean[start:start + step])
             yield 0, pd.DataFrame(values, columns=names, dtype=object), None, None
     elif layout in {'csv-header', 'csv-noheader'}:
         yield from _records(lines, ',', columns=names, skip_header=layout == 'csv-header')
@@ -221,7 +235,7 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
     if ext in {'.sav', '.zsav', '.dta'}:
         yield from _readstat(path, ext, legacy_encoding=legacy_encoding)
     elif ext in {'.csv', '.tab', '.tsv', '.txt'}:
-        yield from _delimited(path, ext)
+        yield from _delimited(path, ext, legacy_encoding=legacy_encoding)
     elif ext == '.dat':
         if dictionary is None:
             raise Unsupported('no_dictionary')
@@ -259,7 +273,7 @@ def examine(path: Path, ext: str, dictionary: Path | None = None):
     try:
         return _inspect_chunks(_chunks(path, ext, dictionary, legacy_encoding=False))
     except (UnicodeDecodeError, pyreadstat.ReadstatError):
-        if ext not in {'.sav', '.zsav', '.dta'}:
+        if ext not in {'.sav', '.zsav', '.dta', '.csv', '.tab', '.tsv', '.txt'}:
             raise
         # Some Stata 118 files contain 8-bit text (e.g. Mali 2017–18).
         # Retry the entire file to avoid a mix of encodings across chunks,
