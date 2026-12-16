@@ -7550,3 +7550,24 @@ Site Q reports two upper-tail values unchanged.  In 2019-20
 =hh_e07b= contributes 86,333 farm hours (positive p90 28).  In 2024-25
 =hh_e10= contributes 7,000 wage hours (p90 48).  The diagnostic uses
 the standard 100 times p90 rule, with no 168-hour cap.
+
+* 2026-12-16 -- IHPS 2013–14 payments with blank unit answers (GH #1992)
+
+In the panel-only =HH_MOD_G1_13.dta=, G05 records 45 positive payments
+for 37 households even though G04b is blank. All 45 pass G01. G04a gives
+a positive purchase quantity on 16, zero on 23 and no answer on six.
+These are blank answers, separate from the 118 coded rows already served
+as =Unknown= under #1042.
+
+The last grouping after food-label harmonization dropped 61 acquisitions
+on a missing unit key. The wave now uses =Unknown= for a blank source
+unit, with no conversion factor. Duplicate keys still sum within source,
+and sums with no observed value stay missing. Of the 49 purchases
+recovered, four have positive quantity and zero cost. The other 45
+restore MWK 51,071, bringing reported spending to MWK 22,172,982.
+
+The remaining four G06 and eight G07 answers have a positive quantity
+without a unit or a monetary value. The #828 census above describes the
+earlier served frame. With these answers, 2013–14 serves 14,187 produced
+and 8,115 in-kind acquisitions. No physical unit can be inferred from
+the mere fact that an amount was reported.
