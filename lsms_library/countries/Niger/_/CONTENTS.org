@@ -3361,6 +3361,18 @@ This is a generated compatibility check, not evidence of native non-ISO
 clocks or a change in age, household ID, visit, or timezone policy.
 
 
+* Partial birth dates in the 2018-19 EHCVM roster (GH #1983, 2026-12-16)
+
+The fields =s01q03a/b/c= give birth day, month and year. Their 25,148,
+25,195 and 9,685 answers coded 9999 overlap on 25,251 people. For
+example, 47 unknown days have a recorded month and 94 unknown months
+have a recorded day.
+
+Of the 9,685 unknown years, 9,684 have a usable stated age (=s01q04a=).
+The remaining stated age exceeds the library's 120-year limit, leaving
+=Age= missing. Blanking only the 9999 birth components changes no
+Wave age. The cover's =##N/A##= marks a separate input, the visit time.
+
 * 2026-11-06 -- shocks: purchases and food stocks are separate answers
 
 Ruling @ligon: =AffectedConsumption= means food purchases;
