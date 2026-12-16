@@ -4690,6 +4690,19 @@ This is not a change to any asset source, household ID, survey weight, or the li
 
 Ledger: =.coder/ledger/1710-burkina-asset-labels.md=.
 
+** 2026-12-16 -- Age in years of possession (GH #2058)
+
+The 2021-22 =assets= mapping treats only =s12q07= equal to 9,999
+as missing before caching. Native source reads retain the reported
+answers. The change affects 14 panel and 12 cross-section lines.
+One has neither of the 9,999 amounts, so no price condition applies.
+The original quantity and both amounts are retained (GH #2062).
+
+Two panel lines and one cross-section line report -1 year. All three
+have positive quantity and positive acquisition and resale amounts.
+Neither release labels -1 or explains its meaning. It remains distinct
+from the 5,475 reported zeros and from missing age.
+
 * 2026-12-07 -- The new S16A receipt is Panel-only in 2021-22 (GH #1696)
 
 The private release receipt for 2021-22 is bound to the previously verified held Panel object at the registered =Data/Panel/= address.

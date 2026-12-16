@@ -54,5 +54,13 @@ amounts independently. Neither question blocks the exact age mapping.
 
 ### Phase 3 — verification
 
-Compare both releases and the public Wave, Country, Feature and
-Aggregate paths before and after, including fresh and reused caches.
+* OK (§§2–5). The explicit dictionary on `assets.Age` uses the shared
+  fallback for every other value. The new two-component test failed
+  on the original mapping and passed on the new one, including the
+  pre-finalization wave parquet. Its 2018–19 control passed on both.
+* OK (§§2–4). The `Age` formatter change is documentation only. The
+  three -1 answers have positive quantities and positive amounts.
+  None of the three is assigned a new meaning.
+* OK (§§2–4). The new tests and #1710 Burkina Faso label tests passed
+  together (15 tests). Native acceptance compares Wave, Country,
+  Feature and Aggregate paths on fresh and previously warm caches.
