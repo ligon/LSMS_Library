@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import FoodExpenditureCoverageWarning
-from .transformations import VALUATION_RUNGS
+from .transformations import VALUATION_RUNGS, _is_currency_denominated
 
 
 ATTRS_KEY = "food_expenditure_coverage"
@@ -273,9 +273,11 @@ def _count_coverage(original, valued, sources):
             missing = value.isna().to_numpy()
             quantity = pd.to_numeric(original["Quantity"].iloc[rows], errors="coerce").to_numpy(
                 dtype=float, na_value=np.nan)
-            physical = (np.isfinite(quantity) & (quantity > 0)
-                        & ~value.index.get_level_values("u").isin(["Value"]))
-            observed_missing = physical & missing
+            # A known quantity can lack a unit and still need a value.
+            # Separate the currency marker using the same rule as #1984.
+            units = value.index.get_level_values("u").astype(str).str.strip()
+            observed_missing = (np.isfinite(quantity) & (quantity > 0)
+                                & ~_is_currency_denominated(units) & missing)
             remaining = observed_missing
             imputed = np.zeros(len(value), dtype=bool)
             if valued is not None:

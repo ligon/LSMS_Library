@@ -188,6 +188,8 @@ def test_default_and_explicit_purchased_do_not_disclose(reads, kwargs):
                   _row(NEW, "produced", float("inf"), None),
                   _row(NEW, "inkind", 2, None, unit="Value")], id="nonphysical"),
     pytest.param([_row(NEW, "inkind", None, 19, unit="Value")], id="money-only"),
+    pytest.param([_row(NEW, "inkind", 2, None, unit="value"),
+                  _row(NEW, "produced", 1, None, unit=" VALUE ")], id="money-spellings"),
     pytest.param([_row(NEW, "purchased", 3, None, hh="fixture-missing-purchased")],
                  id="missing-purchase"),
 ])
