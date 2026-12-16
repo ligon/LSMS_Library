@@ -7220,9 +7220,14 @@ nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   27,046 rows): served NA in its position and never in =HowCopedSet=.
 - *2004-05 "Dont know"* (185 cells) is a labelled non-response, so a missing code: NA.  An UNLABELLED
   numeric code is not classed (undocumented, Ethiopia W1 and Nigeria W2); a labelled "don't know" is.
-  It leaves 26 shocks with no recorded content ("Dont know", then "No other response given" twice, every
-  Affected column NA); they are kept, not deleted.  A reading of the ruling, flagged in the GH #1562
-  report.
+  The 2004-05 wave keeps all 185 in the first position (=ab07a=).
+  Country and Feature clear that position and retain the 67 later
+  answers on 60 of those shocks in their reported slots (GH #1983).
+  Of the 125 left with an empty =HowCopedSet=, 26 also have every
+  Affected column NA and "No other response given" in both later slots
+  at Wave. These are the 26 empty responses flagged in the GH #1562
+  report. After GH #1917, all 26 have =Experienced=True= and nine
+  also have a =Rank=.
 - *"Did not do anything"* / *"DID NOT DO ANYTHING"*: alone it is the set; beside a strategy (257-530
   rows per wave) it leaves the set and keeps its position.
 - Not wired, as before: the "other, specify" text (=ab07*oth=, =hh_u04*_os=).
