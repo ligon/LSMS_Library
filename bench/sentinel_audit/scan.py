@@ -44,8 +44,13 @@ def _declared_rounds(names):
     return folders
 
 
+def _raw_md5(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
+
+
 @contextmanager
-def _verified(blob_root, checksum, convention):
+def _verified(blob_root, checksum, convention, *, record=None):
     """Read only the bytes checked against the sidecar, in a private snapshot."""
     if not re.fullmatch(r'[0-9a-f]{32}(?:\.dir)?', checksum):
         raise Unsupported('invalid_checksum')
@@ -65,14 +70,15 @@ def _verified(blob_root, checksum, convention):
         # The legacy DOS-to-Unix heuristic can classify a binary file as
         # text. Prefer the exact bytes (as in WaveSources._read_pinned).
         # Only the older convention permits a normalized-text digest.
-        digest = hashlib.md5(usedforsecurity=False)
-        with snapshot.open('rb') as src:
-            for part in iter(lambda: src.read(1024**2), b''):
-                digest.update(part)
-            if digest.hexdigest() != expected:
-                src.seek(0)
+        raw_md5 = _raw_md5(snapshot)
+        if raw_md5 != expected:
+            with snapshot.open('rb') as src:
                 if convention != 'md5-dos2unix' or fobj_md5(src, name=convention) != expected:
                     raise Unsupported('checksum_mismatch')
+        if record is not None:
+            # The legacy DVC pin can identify multiple line-ending variants.
+            # Deduplicate the actual bytes read (inventory ledger §4).
+            record['raw_md5'] = raw_md5
         yield snapshot
 
 
@@ -83,7 +89,7 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
         record['status'] = 'inventory_only'
         return []
     with ExitStack() as stack:
-        snapshot = stack.enter_context(_verified(cache, checksum, convention))
+        snapshot = stack.enter_context(_verified(cache, checksum, convention, record=record))
         dictionary = None
         record['reader_format'] = detected_format(snapshot, record['format'])
         if record['reader_format'] == '.dat':
@@ -96,10 +102,12 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
                     continue
                 code, algo = WaveSources._record(root, manifest, dct)
                 try:
-                    dictionary = stack.enter_context(_verified(cache, code, algo))
+                    verified = {}
+                    dictionary = stack.enter_context(_verified(cache, code, algo, record=verified))
                 except Unsupported as reason:
                     raise Unsupported('dictionary_' + str(reason)) from reason
                 record['dictionary'] = dct[:-4]
+                record['dictionary_md5'] = verified['raw_md5']
                 break
         fields = examine(snapshot, record['format'], dictionary)
     _field_counts(record, fields)

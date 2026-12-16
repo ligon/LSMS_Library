@@ -48,7 +48,9 @@ input under `TMPDIR` and memory for its decoded fields.
   yielded no fields. A shared folder does not prove the same observations
   contribute in every round.
 - `files.jsonl` records file paths, rounds, status and, for tabular
-  sources, the pinned checksum when available. A dictionary is a companion.
+  sources, the pinned checksum when available. `raw_md5` identifies the
+  snapshot bytes after verification. On older DVC sources this can differ
+  from a pin computed after newline normalization. A dictionary is a companion.
   Formats outside the library's tabular readers, such as PDFs, archives and
   legacy companion files, remain listed. To examine archive members
   use the container option below.
@@ -128,8 +130,11 @@ It does not guess a logical survey wave from a member name.
   output paths. Follow `duplicate_of` to a prior payload or container.
 - `member_fields.jsonl` holds additional fields. The `containers` summary
   counts them separately. A payload already examined as an ordinary
-  source contributes no extra fields. DAT files are kept separate because
+  source contributes no extra fields. The comparison uses the raw bytes.
+  DAT identity includes the verified dictionary's raw checksum because
   different dictionaries can change the interpretation of identical bytes.
+  A DAT without a dictionary has status `no_dictionary` in both cases.
+  A binary format identified by its header follows the relevant binary reader.
   The coverage table continues to measure ordinary wave files only.
 - The scan never executes member scripts. ZIP support covers stored and
   deflated entries, up to four layers, 5,000 entries, 256 MiB per entry

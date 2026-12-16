@@ -386,6 +386,53 @@ def _audit_containers(monkeypatch, root, cache, dest, manifest):
     return scan.scan(root, cache, dest, containers=True)['containers']
 
 
+def test_legacy_pin_is_not_payload_identity(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    raw = b'a,q\r\nvalue,9999\r\n'
+    normalized = raw.replace(b'\r\n', b'\n')
+    side, _ = _tracked(root, cache, 'A/old/Data/flat.csv', normalized)
+    content = (root / side).read_bytes().replace(b'  hash: md5\n', b'')
+    (root / side).write_bytes(content)
+    oid = hashlib.sha1(b'blob %d\0' % len(content) + content, usedforsecurity=False).hexdigest()
+    pin = hashlib.md5(normalized, usedforsecurity=False).hexdigest()
+    (cache / pin[:2] / pin[2:]).write_bytes(raw)
+    archive = _zip([('exact.csv', raw), ('other.csv', normalized)])
+    manifest = dict([(side, ('git', oid)),
+                     _tracked(root, cache, 'A/old/Data/outer.zip', archive)])
+    _audit_containers(monkeypatch, root, cache, dest, manifest)
+    flat, _ = _load(dest / 'files.jsonl')
+    exact, other, _ = _load(dest / 'members.jsonl')
+    assert flat['raw_md5'] == exact['raw_md5'] != flat['checksum']
+    assert exact['status'] == 'duplicate_payload' and exact['duplicate_of'] == flat['file']
+    assert other['status'] == 'examined' and other['raw_md5'] == flat['checksum']
+
+
+def test_dat_identity_includes_verified_dictionary_and_binary_detection(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    raw = b'0001 9999\n0002 0003\n'
+    dct = b'variables\n1 4 n A\n6 4 n B\nendvars\n'
+    no_dct = b'q,v\n0,9999\n'
+    path = tmp_path / 'binary.dta'
+    pd.DataFrame({'value': [9999, 1]}).to_stata(path, write_index=False)
+    archive = _zip([('a.dat', raw), ('a.dct', dct),
+                    ('b.dat', raw), ('b.dct', dct.replace(b'n B', b'n C')),
+                    ('c.dat', no_dct), ('d.dat', path.read_bytes())])
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/a.dat', raw),
+        _tracked(root, cache, 'A/old/Data/a.dct', dct),
+        _tracked(root, cache, 'A/old/Data/c.dat', no_dct),
+        _tracked(root, cache, 'A/old/Data/outer.zip', archive),
+    ])
+    _audit_containers(monkeypatch, root, cache, dest, manifest)
+    a, _, c, _ = _load(dest / 'files.jsonl')
+    same, _, other, _, missing, binary, _ = _load(dest / 'members.jsonl')
+    assert same['status'] == 'duplicate_payload' and same['duplicate_of'] == a['file']
+    assert a['dictionary_md5'] == same['dictionary_md5'] != other['dictionary_md5']
+    assert other['status'] == 'examined'
+    assert missing['status'] == c['status'] == 'no_dictionary'
+    assert binary['status'] == 'examined' and binary['reader_format'] == '.dta'
+
+
 def test_zips_retain_ordinal_and_companion_without_extracting_by_name(tmp_path, monkeypatch):
     import zipfile
     import stat

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import contextmanager, ExitStack
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -20,7 +19,7 @@ from lsms_library.source_access import (
 )
 
 from .readers import detected_format, examine, Unsupported
-from .scan import _evidence, _field_counts, _line, _verified
+from .scan import _evidence, _field_counts, _line, _raw_md5, _verified
 
 
 def _suffix(name):
@@ -84,6 +83,11 @@ def _companion(name):
     return name.replace('\\', '/').casefold().rsplit('.', 1)[0]
 
 
+def _identity(record):
+    # DAT interpretations can change when only the dictionary changes.
+    return record['raw_md5'], record.get('dictionary_md5')
+
+
 class _Report:
     def __init__(self, files, fields):
         self.files, self.fields = files, fields
@@ -102,7 +106,7 @@ class _Report:
             _line(self.fields, dict(file=record['file'], evidence=category, **field))
 
     def archive(self, src, record, budget, depth):
-        h = record['checksum']
+        h = record['raw_md5']
         if depth > 4:
             raise Unsupported('nesting_limit')
         if h in self.archives:
@@ -146,31 +150,33 @@ class _Report:
             self.record(record, fields)
 
     def member(self, src, record, companions, opener, budget, depth):
-        with src.open('rb') as stream:
-            h = hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
-        record['checksum'] = h
+        h = _raw_md5(src)
+        record.update(checksum=h, raw_md5=h)
         ext = record['format']
         if ext == '.zip':
             self.archive(src, record, budget, depth + 1)
             return []
-        # Even byte-identical DAT payloads can have different dictionaries.
-        if ext != '.dat' and h in self.examined:
-            record.update(status='duplicate_payload', duplicate_of=self.examined[h])
-            return []
         kind = detected_format(src, ext)
-        if kind in {'.asc', 'other'} or (kind == '.dat' and not companions):
+        if kind in {'.asc', 'other'}:
             kind = '.txt'
         record['reader_format'] = kind
         with ExitStack() as stack:
             dictionary = None
             if kind == '.dat':
+                if not companions:
+                    raise Unsupported('no_dictionary')
                 if len(companions) != 1:
                     raise Unsupported('ambiguous_dictionary')
                 dictionary = stack.enter_context(opener(companions[0]))
+                record['dictionary_md5'] = _raw_md5(dictionary)
+            key = _identity(record)
+            if key in self.examined:
+                record.update(status='duplicate_payload', duplicate_of=self.examined[key])
+                return []
             fields = examine(src, kind, dictionary)
         _field_counts(record, fields)
-        if record['status'] == 'examined' and ext != '.dat':
-            self.examined[h] = record['file']
+        if record['status'] == 'examined':
+            self.examined[key] = record['file']
         return fields
 
 
@@ -183,8 +189,8 @@ def scan_members(root, cache, out_dir, manifest):
         sources = []
         for line in flat:
             info = json.loads(line)
-            if info['status'] == 'examined' and info['format'] != '.dat':
-                report.examined[info['checksum']] = info['file']
+            if info['status'] == 'examined':
+                report.examined[_identity(info)] = info['file']
             if info['format'] in {'.zip', ''}:
                 sources.append(info)
         for item in sources:
@@ -202,7 +208,7 @@ def scan_members(root, cache, out_dir, manifest):
                     h, mode = WaveSources._record(root, manifest, name)
                 item['checksum'] = h
                 item['documentation'] = 'documentation' in PurePosixPath(name.lower()).parts
-                with _verified(cache, h, mode) as src:
+                with _verified(cache, h, mode, record=item) as src:
                     if directory:
                         members = _directory(src)
                         report.contents(item, members, lambda code: _verified(cache, code, mode),
