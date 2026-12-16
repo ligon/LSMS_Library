@@ -27,8 +27,8 @@ from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-occurrence = _leaf.load_callable(_rule, "occurrence")
-served = _leaf.load_callable(_rule, "served")
+occurrence, served, admit_month, reported_year, require_content = _leaf.load_bindings(
+    _rule, callables=("occurrence", "served", "admit_month", "reported_year", "require_content"))
 
 df = get_dataframe('../Data/GSEC16.dta')
 # GH #1917, THE RULE: a row is a shock the household reported (Q1 h16q01 Yes), or
@@ -59,13 +59,14 @@ date = date[date.set_index('hh').index.isin(df.set_index('HHID').index)]
 #calculate shock onset 
 # Keep the cooked shock-month admission and leave cover-month assembly alone.
 # Unlike the public cover-date parser, this operand must not fill any month.
-legacy_month = pd.to_datetime(df.h16q02a, format='%B').dt.month
+legacy_month, _ = admit_month(df.h16q02a, '2015-16')
 shock_month = parse_datetime(
     legacy_month, calendar='gregorian', kind='month', country='Uganda',
     wave='2015-16', table='shocks', column='h16q02a')
 if not shock_month.values.equals(legacy_month.astype('Int64')):
     raise ValueError('Uganda 2015-16 shock month disagrees with the recorded month')
 df['h16q02a'] = shock_month.values.astype(legacy_month.dtype)
+df['h16q2y'] = reported_year(df.h16q2y, '2015-16')
 
 df['start_date'] = pd.to_datetime(df.rename(columns={'h16q2y': 'year', 'h16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
@@ -113,5 +114,6 @@ shocks = shocks.astype({'Shock': 'category',
 shocks.insert(1, 't', '2015-16')
 shocks = shocks.set_index(['i','t','Shock'])
 
+require_content(shocks)
 to_parquet(shocks, 'shocks.parquet',
            datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2015-16'))

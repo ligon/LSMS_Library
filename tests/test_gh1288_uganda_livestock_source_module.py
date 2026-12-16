@@ -81,7 +81,8 @@ def values(frame):
     return dict(zip(frame.index.get_level_values('animal'), zip(frame['HeadCount'], frame['ValuePerAnimal'])))
 
 
-def test_public_uganda_livestock_executes_declared_country_module(tmp_path, monkeypatch):
+def test_public_uganda_livestock_executes_declared_country_module(
+        fresh_process_fingerprints, tmp_path, monkeypatch):
     config, managed = tmp_path / 'config', tmp_path / 'managed'
     own = configure(config, managed)
     monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(config))

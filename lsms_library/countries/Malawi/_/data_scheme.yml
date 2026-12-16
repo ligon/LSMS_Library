@@ -208,6 +208,9 @@ Data Scheme:
     # estimate is AreaSelfReported and fills Area only where GPS is blank.
     # Module D is not wired for this wave, so SoilType / Irrigated / Fallow /
     # ErosionProtection (and Tenure, as in IHS4/IHS5) are NA there.
+    # All waves (GH #1967 B/E) serve the original unit of Area. GPS is in
+    # acres. A blank ag_c04b beside an estimate is read as acres and keyed
+    # in Derivation even where only AreaSelfReported uses the assumption.
     #
     # GAP-6 audit (parity-plot-audit) added the missing WB Plot_dataset
     # item-level plot attributes at the existing (t, i, plot_id) grain:
@@ -549,8 +552,8 @@ Data Scheme:
     # `animal` is the harmonize_species Preferred Label (the wave scripts
     # reconcile 2010-11's fine 301-318 code scheme with the later coarse
     # scheme -- Ox=3304, Donkey/Horse=3305, Chicken=3310,
-    # Turkey/Guinea Fowl=3314 -- and, through 2019-20, drop code 318 "Other
-    # (Specify)").  2024-25 (IHS6 + retained IHPS; GH #1275, ruling R22 a,
+    # Turkey/Guinea Fowl=3314). Code 318 "Other (Specify)" is Other in
+    # every wave (GH #1967 C). 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R22 a,
     # 2026-12-11) keeps the shared label where a v01 code means what it did
     # in 2019-20, takes wave-local labels for its changed or new codes
     # (Steer=302, Turkey/Guinea Fowl/Quails=3314, Heifer=3410,
@@ -664,7 +667,11 @@ Data Scheme:
     #                 Replaces the six WB ind_* dummies (a per-industry dummy
     #                 is then a trivial transformation).
     #   working_age -- the WB working_age flag (hh_e02 != "X" in IHS3/
-    #                 IHPS-2013; roster age hh_b05a >= 5 in IHS4/IHS5).
+    #                 IHPS-2013; roster age hh_b05a >= 5 from IHS4 on,
+    #                 unknown age gives NA).
+    # GH #1967 F. Derivation identifies sums over the answered activities
+    # (wage in every wave, farm and business from IHS4). None answered
+    # leaves a blank total. Site Q reports extreme hours unchanged.
     # Variable names differ by questionnaire generation (legacy hh_e07 single
     # farm col vs modern hh_e07a/b/c + roster-derived working_age); see
     # _/malawi.py:_people_last7days_block.  Grain is individual (t, i, pid),

@@ -110,11 +110,52 @@ class TestCheckQuantities:
         got = quantity_reports('T', table)
         assert [r['direction'] for r in got] == ['low']
 
-    def test_a_small_plot_is_a_plot(self):
-        df = _frame([1e-6] + _typical(), column='Area')
-        with warnings.catch_warnings():
-            warnings.simplefilter('error', QuantityImplausibleWarning)
-            check_quantities(df, country='T', table='plot_features')
+    def test_a_small_plot_is_retained_and_compared_within_its_wave(self):
+        # GH #1518. In hectares, the first plot is tiny by w1 standards.
+        # The same area is ordinary in w2. Zero never sets the reference.
+        df = pd.concat([
+            _frame([1e-6, 0.0, 2.0 / QUANTITY_OUTLIER_K] + _typical(), 'Area'),
+            _frame(_typical(value=1e-6), 'Area', t='w2'),
+        ]).droplevel(['j', 'u'])
+        df['AreaUnit'] = 'acres'  # provenance only
+        before = df.copy()
+        with pytest.warns(QuantityImplausibleWarning) as caught:
+            got = check_quantities(df, country='T', table='plot_features')
+        assert got is df
+        pd.testing.assert_frame_equal(df, before)
+        assert len(caught) == 1
+        message = str(caught[0].message)
+        assert 'hectares' in message and 'gram or millilitre' not in message
+        [report] = quantity_reports('T', 'plot_features')
+        assert (report['wave'], report['direction'], report['column']) == (
+            'w1', 'low', 'Area')
+        assert report['n_implausible'] == 1
+        assert report['offenders'][0]['value'] == 1e-6
+        assert report['offenders'][0]['reference'] == 2.0
+        assert quantity_reports('Elsewhere', 'plot_features') == []
+
+    @pytest.mark.parametrize('as_column', [False, True])
+    def test_area_reference_and_counts_stay_in_the_country(self, as_column):
+        # Both countries use the same wave label. Pooling their scales can
+        # either flag all the small country's plots or hide a genuine low.
+        a = _frame(_typical(30, .001), 'Area').droplevel(['j', 'u'])
+        b = _frame([.003] + _typical(30, 10), 'Area').droplevel(['j', 'u'])
+        for other in (b, pd.concat([b] * 10)):
+            pooled = pd.concat({'A': a, 'B': other}, names=['country'])
+            if as_column:
+                pooled = pooled.reset_index('country')
+            [report] = audit_near_zero(pooled, 'Area', country='all',
+                                       table='plot_features')
+            assert report['country'] == 'B' and report['rows'] == len(other)
+            assert report['n_implausible'] == len(other) // len(b)
+            assert all(o['value'] == .003 and o['reference'] == 10
+                       for o in report['offenders'])
+
+    def test_small_plots_respect_the_existing_strict_lever(self, monkeypatch):
+        monkeypatch.setenv('LSMS_QUANTITY_STRICT', 'yes')
+        with pytest.raises(QuantityImplausibleError, match='below the 10th percentile'):
+            check_quantities(_frame([1e-6] + _typical(), column='Area'),
+                             country='T', table='plot_features')
 
     def test_an_unscreened_table_costs_a_lookup(self):
         with warnings.catch_warnings():
@@ -133,12 +174,12 @@ class TestCheckQuantities:
                              table='food_acquired')
 
     def test_the_low_tail_message_does_not_blame_one_cause(self):
-        """A float residue is 3 of 1,201 rows, so the message must not say it is
-        the answer; and it must not call a small amount an error."""
+        """The cause of Senegal's three historical flags remains unknown."""
         with pytest.warns(QuantityImplausibleWarning) as caught:
             check_quantities(_frame([1e-19] + _typical()), country='T', table='food_acquired')
         message = str(caught[0].message)
         assert "'Value' unit" in message and 'gram or millilitre' in message
+        assert 'subtraction' not in message
         assert 'may be real' in message
         assert 'have each been the answer' not in message
 

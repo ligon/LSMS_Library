@@ -13,8 +13,10 @@ from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-occurrence, served, unreached, appended_shocks = _leaf.load_bindings(
-    _rule, callables=("occurrence", "served", "unreached", "appended_shocks"))
+(occurrence, served, unreached, appended_shocks, admit_month,
+ reported_year, strict_onset, require_content) = _leaf.load_bindings(_rule, callables=(
+    "occurrence", "served", "unreached", "appended_shocks", "admit_month",
+    "reported_year", "strict_onset", "require_content"))
 FOLLOWUPS = ['s16q02y', 's16q02a', 's16q02b', 's10q03a', 's16q03b', 's16q03c', 's16q03d',
              's16q04a', 's16q04b', 's16q04c']
 
@@ -42,7 +44,7 @@ date = date[date.set_index('hhid').index.isin(df.set_index('hhid').index)]
 #calculate shock onset 
 # Keep exact cooked label admission and the stock cover and period assembly.
 # The shared parser sees a month number, not a date or the corrected year.
-legacy_month = pd.to_datetime(timed.s16q02a, format='%B').dt.month
+legacy_month, impossible = admit_month(timed.s16q02a, '2018-19')
 shock_month = parse_datetime(
     legacy_month, calendar='gregorian', kind='month', country='Uganda',
     wave='2018-19', table='shocks', column='s16q02a')
@@ -50,13 +52,14 @@ if not shock_month.values.equals(legacy_month.astype('Int64')):
     raise ValueError('Uganda 2018-19 shock month disagrees with the recorded month')
 timed['s16q02a'] = shock_month.values.astype(legacy_month.dtype)
 months = timed['s16q02a']
-df = timed[timed['s16q02y'].notna()]
-df = df.loc[df['s16q02y'] != 1]
+source['s16q02y'] = reported_year(source.s16q02y, '2018-19')
+timed['s16q02y'] = source['s16q02y']
+df = timed[timed['s16q02y'].notna() & ~impossible]
 df['start_date'] = pd.to_datetime(df.rename(columns={'s16q02y': 'year', 's16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
 date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1))#round the interview date to 1st of the month to match shock date
 date = date[["hhid", "end_date"]]
 df = pd.merge(df, date, on='hhid')
-df['Onset'] = (df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')).apply(lambda x: x.n)
+df['Onset'] = strict_onset(df)
 
 
 shocks = pd.DataFrame({"i": df.hhid.values.tolist(),
@@ -80,7 +83,7 @@ shocks = pd.DataFrame({"i": df.hhid.values.tolist(),
 # served as recorded.
 rest = source[unreached(source, shocks, ['hhid', 's16qa01'])].copy()
 if len(rest):
-    rest['Year'] = rest['s16q02y'].where(rest['s16q02y'] != 1)
+    rest['Year'] = rest['s16q02y']
     rest['Month'] = months.reindex(rest.index)
     shocks = pd.concat([shocks, appended_shocks(rest, {
         "i": "hhid", "Shock": "s16qa01", "Year": "Year", "Month": "Month", "Onset": None,
@@ -107,5 +110,6 @@ shocks = shocks.astype({'Shock': 'category',
 shocks.insert(1, 't', '2018-19')
 shocks = shocks.set_index(['i','t','Shock'])
 
+require_content(shocks)
 to_parquet(shocks, 'shocks.parquet',
            datetime_audit=wave_datetime_audit('Uganda', 'shocks', '2018-19'))

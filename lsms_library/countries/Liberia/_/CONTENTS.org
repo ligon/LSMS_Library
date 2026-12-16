@@ -394,6 +394,47 @@ the canonical =shocks= schema.  *The names are flagged for review.*  The slot fi
 product" (named by the ruling; 577 served cells) is served NA in its position, by =2018-19/_/mapping.py=
 =shocks= at build time.  Liberia's =shocks= therefore carries no =HowCoped<n>= and no =HowCopedSet=.
 
-Residual, not in scope here: the always-asked follow-ups =S17_3= / =S17_4= are not wired, so the
-table holds only the 1,358 experienced shocks whose household used forest products (2,164 of 3,522
-experienced shocks are not served).
+** Which reports of severe impact reach the table (GH #1957, 2026-12-14)
+
+The form on p. 31 lists 19 events. Both drought and floods have the
+printed code 101. The public file has 14 rows per household with
+=shock_id= values 1 to 14, even when =shock_name= is a literal dot.
+Five events on the form have no matching release name. They are
+a large fall in crop sale prices (106), a large rise in agricultural
+input prices (108), severe water shortage (109), household break-up
+(114) and Other (119). Use the release names when comparing coverage.
+
+The table keeps a household's Yes on the severe-impact question only
+when there is also a recorded product. Counting its rows as all reported
+shocks would miss 2,164 of the 3,522 Yes answers and every reported shock
+for 1,008 of the 1,886 households that answered Yes at least once.
+
+In =2018-19/Data/Household/sect17_public.dta=, the 3,522 Yes answers on
+=S17_1= have complete, unique household and shock keys. The wave hook
+keeps all of them, removes =Experienced= and supplies just the three
+=ForestProduct= columns. For 2,164 keys all three source slots are
+missing even before the filler is masked. Every one of those keys has
+an answer to the forest access question =S17_3= (711 Yes, 1,453 No),
+which the table omits. On both cold and warm reads, the all-null drop
+in =Country._finalize_result= removes exactly those keys. =Country= and
+=Feature= return the same 1,358 rows and products.
+
+The questionnaire (p. 31) sends a No on product use (=S17_4=) to the next
+event. The released responses depart from that instruction. In particular,
+11 of the 1,358 served rows report a product despite answering No.
+
+| =S17_4= among =S17_1= Yes | Product recorded, served | No product, dropped |
+|---------------------------+--------------------------+---------------------|
+| Yes                       |                    1,347 |                   2 |
+| No                        |                       11 |               2,161 |
+| Missing                   |                        0 |                   1 |
+
+The wave hook separately excludes all 37,274 No answers to =S17_1=.
+Of these, 40 have at least one coded answer in Q3–Q8, including 21
+with a product. One further No has only digits in the source write-in
+=S17_7_ASP=, whose meaning is unclear. The release uses literal dots for
+empty text. The 994 unanswered screens coincide exactly with missing
+shock names. They affect 84 households, of which only 11 have all 14
+names missing. The other 73 have at least one named event.
+These counts describe existing behavior. The treatment of contradictory
+responses remains open.

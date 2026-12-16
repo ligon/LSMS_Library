@@ -47,9 +47,10 @@ shocks:
   whatever the answer says, and whether the table serves that follow-up or
   not (ruling 2026-12-11, item 4). Read an unserved follow-up as membership
   evidence only (a `_fu_<var>` or `_followup_<var>` column the rule counts and
-  drops before serving); a blank string is not an answer. A write-in that
-  NAMES the shock is not a follow-up, an "other, specify" answer to a
-  follow-up is (a coordinator call, open to the maintainer's override). Served
+  drops before serving). Check raw values before recoding. Ignore blank
+  strings. Count zeros, False and release fillers, including Malawi
+  2004-05 `ab03=9`. A write-in naming the shock supplies no follow-up.
+  A write-in specifying a follow-up counts (confirmed in GH #1957). Served
   today, each with its rule in `<Country>/_/<country>_shocks.py`: Uganda
   (`Experienced`; no shock is ranked), Nigeria, Ethiopia, Niger, Burkina Faso,
   Mali, Tanzania and Malawi (`Experienced`, and `Rank` where it is asked: not in
@@ -66,6 +67,14 @@ shocks:
   `Years`, a comma-joined string (Albania 2012; Nigeria 2010-11 to 2018-19,
   ruling 2026-12-11, item 2), never `Year`. `Onset` is Uganda's alone. See the
   `shocks` notes in `lsms_library/data_info.yml`.
+- **Reported date components (GH #1957).** Keep the survey's label rules
+  and nonanswer codes. Use `lsms_library.shock_events.shock_component`
+  for numeric range checks. Count an impossible component and serve it
+  as NA, preserving its valid sibling. Keep early calendar years. Count
+  them only against a recall window sourced to the questionnaire. For
+  repeated event rows, check agreement and count after collapsing copies.
+  Stamp the date reports on script outputs and check the requested waves
+  on cold and cached calls.
 
 **Maintainer ruling, 2026-11-06:** follow Ethiopia's two-column model.
 `AffectedConsumption` means the qualitative effect on **food purchases**;
@@ -240,9 +249,10 @@ Key lessons from this implementation:
    (experienced or not). Rows where the shock was not experienced, AND
    experienced rows that were not ranked, have NaN effect values; only the
    occurrence answer tells them apart (GH #1834)
-6. Recall differs by wave (Malawi U01: 5 years in 2004-05, 12 months in
-   2010-11 to 2016-17, 3 years by the export labels in 2019-20 and 2024-25),
-   so row counts are not comparable across waves
+6. Malawi's occurrence windows differ. The forms specify five years in
+   2004-05, twelve months in 2010-11 to 2016-17, three years in 2019-20
+   and five years in 2024-25. The last export label says three years.
+   See IHS6 Module U, page 85.
 
 ## EHCVM Cope1-26 binary → HowCoped0-2 text conversion
 

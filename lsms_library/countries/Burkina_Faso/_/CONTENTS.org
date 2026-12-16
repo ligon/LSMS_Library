@@ -5130,3 +5130,88 @@ not: the 25 Burkina country hashes move once more, and no wave hash.  =SOURCE.or
 =tests/test_gh1276_burkina_cs_food_acquired.py=, =tests/test_ehcvm_7day.py=,
 =tests/test_burkina_faso_2014_passages.py=, =tests/test_burkina_sample_namespaces.py=,
 =tests/test_gh1742_burkina_leaf_pins.py=.
+
+* 2026-12-13 -- Crop unit 3 in kilograms (GH #1963)
+
+@ligon's decision (b) extends the 2026-12-02 unit spelling decision (#1723)
+and the 2026-12-01 recorded totals (#1722). In 2018-19 and the 2021-22 Panel,
+crop code 3 for the unit (=Plat yorouba=) now gives an estimated total when
+the corresponding role has a positive quantity and no recorded kg. The key
+is =Burkina_Faso::crop_production::emc-plate-kg=. The harvest uses =u=, the
+sale uses =Unit_sold=, and either or both totals can be estimated on one row.
+The harvest enters =survey_kg=. The sale total remains opt-in for valuation.
+There is no change to 2014, to food or input units, or to sacks and tine (#1976).
+
+*Calibration.* The 2014 EMC file gives 4,476 =Plat Yoruba= records with
+positive =Y09A= and =Y09C=. Taking the median =Y09C= within trimmed =Y04B=
+where at least 30 reports gives 2 kg for =Arachide= and =Gombo=, 1.5 for
+=Oseille= and 3 for =Niébé=, =Sorgho=, =Mil=, =Maïs=, =Riz Paddy=, =Sésame=
+and =Voandzou=. Otherwise use the pooled median, 3 kg. The frozen rates
+in =_/burkina_faso.py= leave each EHCVM crop script dependent only on its
+own survey. There is no match on harvest state. EMC sometimes records
+totals in =Y09C= (see R20 b above). In the 2021-22 check against 359
+positive sales excluding 9999, the crop rate lay within a factor of two
+of =s16dq05c / s16dq05a= on 91.6%, with median absolute log error 0.
+This check was not preregistered. Both rounds give stated weights.
+=s16dq05c= is a sale total and never supplies the rate.
+
+*Cold builds against =41b106c9f=, measured 2026-12-13.* All 56,580 rows
+and their native quantities remain. Added totals by role are
+
+| Wave | Role | Lines | Estimated kg | Lines using pooled rate | kg at pooled rate |
+|------+-------+-------+--------------+-------------------------+-------------------|
+| 2018-19 | harvest | 1,968 | 223,933.75 | 21 | 1,893 |
+| 2018-19 | sale | 783 | 121,225 | 14 | 43,542 |
+| 2021-22 | finished harvest | 1,231 | 156,994.75 | 36 | 2,631 |
+| 2021-22 | sale | 4 | 270 | 0 | 0 |
+
+The 2021-22 harvests come from existing single-unit disposition totals,
+including 215 on =Farm-level= rows (39,421.5 kg). All 23 directly recorded
+plate harvests already have kg. The four plate sales with missing kg have a
+positive sold quantity and either 0 or 9999 for =s16dq05c= (two each).
+An unknown disposition still prevents a sum. All 108 recorded harvest and
+1,533 recorded sale totals keep their own keys and values. The new key
+appears on 2,178 rows in 2018-19 and 1,232 in 2021-22. The 3,986 rows in
+=derivation_inputs= distinguish harvest and sale by =role= and show the raw
+answers, =plates= and =kg_per_plate=. See =tests/test_burkina_faso_2021_crop_kg.py=.
+
+*Price caveat.* In 2018-19, 17 sales in plates have a harvest reported in
+=Kg=. On 10 the estimated sale exceeds that harvest (47,650 kg sold against
+17,535 kg harvested). These 10 account for 39.3% of the 121,225 estimated
+kg sold, and include the three largest estimates. Eight use the pooled rate,
+giving 42,930 kg sold against 15,035 kg harvested. On five of those eight the
+native plate count exactly equals the kg harvested. The other six sales
+using the pooled rate are on harvests in plates (four, 543 estimated kg
+sold) and =Sac gros= (two, 69 kg). As under #824, a disagreement flags a
+denominator to check before pooling prices. It cannot tell us which answer
+to replace. Both units and amounts stay as reported.
+
+* 2026-12-13 -- =shocks= date coverage in both 2021-22 components (GH #1957)
+
+The held =bfa_ehcvm2_vague1.pdf= and =bfa_ehcvm2_vague2.pdf= (PDF p. 69)
+ask about occurrence "Au cours des 3 dernières années" at 14B.02. The
+twelve-month skip at 14B.03 governs effects and coping. A 2021 interview
+can reach into 2018, so the date audit counts years before 2018 and keeps
+them. The 430 answers in 2018 stay outside that count.
+
+The #1917 date counts above describe only the panel. R34 added the 6277
+cross-section. Measured separately on =s14b_me_bfa2021.dta= in each
+component, =s14bq03b= gives the year and =s14bq03a= the month.
+
+| component           | Yes    | Year   | Month  | Year 9999 | Month 9999 | Both 9999 |
+|---------------------+--------+--------+--------+-----------+------------+-----------|
+| Panel 6224          |  7,701 |  7,681 |  7,084 |        20 |        617 |         7 |
+| Cross_Section 6277  | 16,310 | 16,256 | 14,888 |        54 |      1,422 |        36 |
+
+The 74 unknown years and 2,039 unknown months ("Ne sait pas") count
+as recorded answers and are served NA. This leaves 31 reported shocks
+with a month alone. No year precedes 2018 and neither component holds
+an impossible value. Q1 supersedes the numeric range refusal in the
+2026-12-10 entry. Each impossible number would be counted and served NA
+independently of the other answer. An unknown label still raises
+=ShockMembershipError=.
+
+Q3 confirms the write-in decision left open on 2026-12-11. The 62
+panel and 106 cross-section responses in =s14bq05_autre= count as
+follow-ups. The 228,698 blank strings in that field do not. The
+separate coping slots and grid cells contain no blank strings.

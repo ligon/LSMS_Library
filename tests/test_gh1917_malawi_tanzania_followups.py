@@ -65,17 +65,22 @@ def _mw_2004_unanswered(**answers):
     return raw
 
 
-def test_malawi_2004_not_ranked_alone_is_not_a_follow_up(malawi_wave):
-    built = malawi_wave('2004-05', _mw_2004_unanswered())
+@pytest.mark.parametrize('filler', ['Not ranked', 9])
+def test_malawi_2004_not_ranked_is_evidence_before_the_all_null_drop(malawi_wave, filler):
+    # GH #1957: the rank answer establishes membership even when its
+    # decoded value and every other served field are missing.
+    built = malawi_wave('2004-05', _mw_2004_unanswered(ab03=filler))
     _no_raw_reads(built)
-    assert ('b', 'Theft') not in _keys(built)
+    assert ('b', 'Theft') in _keys(built)
+    assert built.loc[('2004-05', 'b', 'Theft')].isna().all()
+    assert ('b', 'Theft') not in _keys(_public('Malawi', built))
 
 
 def test_malawi_2004_who_was_affected_is_a_follow_up(malawi_wave):
     # "Who was affected" (ab05) is asked only of a ranked shock.  (The wave's
     # L2 cache is keyed on its config, not on the invented rows, hence a test
     # of its own.)
-    built = malawi_wave('2004-05', _mw_2004_unanswered(ab05='Household only'))
+    built = malawi_wave('2004-05', _mw_2004_unanswered(ab03=None, ab05='Household only'))
     _no_raw_reads(built)
     assert ('b', 'Theft') in _keys(built)
     assert built['Experienced'].isna().sum() == 1

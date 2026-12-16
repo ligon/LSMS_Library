@@ -45,6 +45,13 @@ food_acquired_parquet := $(food_acquired:.py=.parquet)
 
 shocks = $(shell find $(rounds) -name shocks.py)
 shocks_parquet := $(shocks:.py=.parquet)
+# The private Country build has prepared the UPD script and both modern
+# YAML waves. Running the relative recipes here overwrites those inputs.
+ifeq ($(origin LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE):$(LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE),command line:1)
+ifeq ($(sort $(shocks)),../2008-15/_/shocks.py ../2019-20/_/shocks.py ../2020-21/_/shocks.py)
+shocks_parquet := $(patsubst ../%/_/shocks.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/shocks.parquet,$(shocks))
+endif
+endif
 
 $(VAR_DIR)/shocks.parquet: shocks.py $(shocks_parquet)
 	python shocks.py

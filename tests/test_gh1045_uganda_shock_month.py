@@ -16,6 +16,7 @@ import pytest
 
 from lsms_library import country as C, datetime_parse as DP, local_tools
 from lsms_library.paths import countries_root
+from lsms_library.shock_events import ShockDateWarning
 
 
 SCRIPT = countries_root() / "Uganda" / "2013-14" / "_" / "shocks.py"
@@ -149,11 +150,14 @@ def test_actual_wave_report_is_internal_and_replays_only_for_its_wave(monkeypatc
     for original, snapshot in zip((shocks, cover), before):
         pd.testing.assert_frame_equal(original, snapshot, check_exact=True)
     pd.testing.assert_series_equal(result["Onset"].reset_index(drop=True),
-        pd.Series(pd.array([-1, pd.NA, 0, pd.NA], dtype="Int64"), name="Onset"))
-    assert result["Year"].tolist() == [2014, 2014, 2104, 2014]
+        pd.Series(pd.array([-1, pd.NA, pd.NA, pd.NA], dtype="Int64"), name="Onset"))
+    # GH #1957 supersedes the invented 2104 pass-through. The month survives.
+    assert result["Year"].tolist() == [2014, 2014, pd.NA, 2014]
+    assert result["Month"].tolist() == [2, pd.NA, 1, 3]
     assert not {"Derivation", "start_date", "end_date", "h16q02a"} & set(result.columns)
     reports = receipt["datetime_audit"]
-    report, = reports
+    report, year = reports
+    assert (year["column"], year["n"], year["parsed"], year["out_of_range"]) == ("Year", 4, 3, 1)
     assert (report["country"], report["wave"], report["table"], report["column"],
             report["kind"]) == ("Uganda", "2013-14", "shocks", "h16q02a", "month")
     assert (report["n"], report["parsed"], report["missing"],
@@ -165,8 +169,9 @@ def test_actual_wave_report_is_internal_and_replays_only_for_its_wave(monkeypatc
     DP._clear_datetime_reports()
     C._replay_wave_stamp(path, "Uganda", "shocks", "2015-16")
     assert DP.datetime_reports() == []
-    C._replay_wave_stamp(path, "Uganda", "shocks", "2013-14")
-    assert DP.datetime_reports() == [{**report, "from_cache": True}]
+    with pytest.warns(ShockDateWarning, match="1 recorded year"):
+        C._replay_wave_stamp(path, "Uganda", "shocks", "2013-14")
+    assert DP.datetime_reports() == [{**r, "from_cache": True} for r in reports]
     assert DP.wave_datetime_audit("Uganda", "shocks", "2013-14") is None
     assert DP.partial_date_inputs().empty
 
@@ -267,7 +272,8 @@ Data Scheme:
         cold = c.shocks()
         path = data / "Uganda/var/shocks.parquet"
         assert path.is_file()
-        dates, = local_tools.read_parquet_datetime_audit(path)
+        dates, year = local_tools.read_parquet_datetime_audit(path)
+        assert (year["column"], year["parsed"], year["out_of_range"]) == ("Year", 2, 0)
         assert (dates["country"], dates["table"], dates["wave"], dates["column"],
                 dates["kind"], dates["parsed"], dates["missing"]) == (
                     "Uganda", "shocks", "2013-14", "h16q02a", "month", 1, 1)
@@ -283,7 +289,8 @@ Data Scheme:
         frozen_output = file_state()
         DP._clear_datetime_reports()
         pd.testing.assert_frame_equal(c.shocks(), cold, check_exact=True)
-        warm, = DP.datetime_reports("Uganda", "shocks")
+        warm, warm_year = DP.datetime_reports("Uganda", "shocks")
+        assert warm_year == {**year, "from_cache": True}
         assert warm["from_cache"] is True and warm["wave"] == "2013-14"
         DP._clear_datetime_reports()
         assert len(c.shocks(waves=["2015-16"])) == 1

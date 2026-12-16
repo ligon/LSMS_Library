@@ -44,8 +44,13 @@ def test_uganda_2005_coping_keeps_recorded_answers_in_their_ranks(monkeypatch):
         assert path == "../Data/GSEC16.dta", "the Year-only driver must not read a cover"
         return grid.copy()
 
+    def write(frame, path, *, datetime_audit):
+        assert any(r["wave"] == "2005-06" and r["column"] == "Year"
+                   and r["parsed"] == 4 for r in datetime_audit)
+        written[path] = frame
+
     monkeypatch.setattr(local_tools, "get_dataframe", read)
-    monkeypatch.setattr(local_tools, "to_parquet", lambda frame, path: written.update({path: frame}))
+    monkeypatch.setattr(local_tools, "to_parquet", write)
     monkeypatch.setattr(sys, "path", sys.path.copy())
     runpy.run_path(str(driver))
 

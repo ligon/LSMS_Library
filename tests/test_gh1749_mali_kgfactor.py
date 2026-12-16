@@ -210,6 +210,40 @@ def test_the_ladder_reads_it_through_the_unchanged_screen(built):
     assert (src[rej] == 'survey_median').all()
 
 
+@pytest.mark.requires_s3
+def test_7f_unknown_condition_uses_all_reports_for_the_unit(built):
+    """GH #1968. Reconstruct both medians from the screened 7F reports."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        f = T.harvest_kg_factors(built).reset_index(drop=True)
+    flat = _flat(built)
+    seasonal = flat.t.eq(WAVE) & flat.perennial.eq(False).fillna(False)
+    units = flat.u.where(seasonal)
+    for unit, n_cell, n_unit, old, new, rows, delta in [
+        ('Autre', 67, 183, 3, 15, 392, 810_123.12),
+        ('Charretée', 241, 2_148, 200, 250, 136, 271_900),
+    ]:
+        pool = units.eq(unit).fillna(False)
+        cell = pool & flat.condition.eq('unknown_condition')
+        fine = f.loc[cell, 'kg_reported'].dropna()
+        coarse = f.loc[pool, 'kg_reported'].dropna()
+        assert (len(fine), fine.median()) == (n_cell, old)
+        assert (len(coarse), coarse.median()) == (n_unit, new)
+        assert f.loc[cell, 'kg_survey_median'].eq(new).all()
+        served = cell & f.KgFactorSource.eq('survey_median')
+        assert served.sum() == rows
+        assert f.loc[served, 'kg_reported_rejected'].all()
+        assert f.loc[served, 'kg_per_unit'].eq(new).all()
+        assert flat.loc[served, 'Quantity'].sum() * (new - old) == pytest.approx(delta, rel=1e-9)
+
+    # A recorded state still has its own 92 donors, even for the same unit.
+    shelled = units.eq('Charretée').fillna(False) & flat.condition.eq('shelled')
+    reports = f.loc[shelled, 'kg_reported'].dropna()
+    assert (len(reports), reports.median()) == (92, 200)
+    filled = f.loc[shelled & f.KgFactorSource.eq('survey_median'), 'kg_per_unit']
+    assert len(filled) == 131 and filled.eq(200).all()
+
+
 #: harvest_kg for 2017-18, measured cold (burst job 41289107; red team job 41290049): it was
 #: 1,656,240.75 kg on 1,736 plot-crops at base cd199d4a3.  The other waves are unchanged by
 #: the wiring (frame-equal, measured) and are deliberately not pinned here.
@@ -219,7 +253,9 @@ def test_the_ladder_reads_it_through_the_unchanged_screen(built):
 # blank-state 15 -> 3 kg, 392 rows, 382 of them cotton; Charretee blank-state and shelled
 # 250 -> 200 kg, 267 rows): 32,417,919.26 -> 31,280,246.14 kg.  No rung, reported or metric
 # row, or other wave moved (cold base 1977a4a91 vs head, pool runs ml-build-{base,head}-1).
-HARVEST_KG_2017_18 = 31_280_246.14
+# GH #1968, cold against 41b106c9f. The two missing-state cells above regain
+# 810,123.12 and 271,900 kg. The 131 shelled carts retain the 200 kg factor.
+HARVEST_KG_2017_18 = 32_362_269.26
 
 
 @pytest.mark.requires_s3

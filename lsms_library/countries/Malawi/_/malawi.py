@@ -884,6 +884,32 @@ def _map_codes(series, code_map):
     return out.astype('string').where(out.notna(), pd.NA)
 
 
+BLANK_AREA_UNIT_KEY = 'Malawi::plot_features::blank-area-unit-acres'
+
+
+def derive_blank_area_unit_acres(estimate, unit):
+    """Return hectares only for estimates with a genuinely blank unit (GH #1967)."""
+    acres = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    hectares = acres * ACRES_TO_HECTARES
+    return hectares.where(_blank(unit) & hectares.le(1000))
+
+
+def _plot_area_estimate(estimate, raw_unit):
+    """Use the same estimate, source label and assumption in a build and its trace."""
+    est = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    unit = pd.to_numeric(raw_unit, errors='coerce').astype('Float64')
+    # A nullable comparison can redirect an NA to every replacement in
+    # a chain of where() calls. Keep the blank-unit branch explicit.
+    hectares = derive_blank_area_unit_acres(est, raw_unit)
+    assumed = hectares.notna().astype('boolean')
+    hectares = hectares.mask(unit.eq(1).fillna(False), est * ACRES_TO_HECTARES)
+    hectares = hectares.mask(unit.eq(2).fillna(False), est)
+    hectares = hectares.mask(unit.eq(3).fillna(False), est / 10000.0)
+    hectares = hectares.where(hectares.le(1000))
+    label = unit.mask(assumed, 1).map({1: 'acres', 2: 'hectares', 3: 'square meters'})
+    return hectares, label.where(hectares.notna()), assumed
+
+
 def plot_features_for_wave(t, df_c, df_d, colmap):
     """Build canonical ``plot_features`` for one Malawi IHS/IHPS wave.
 
@@ -920,7 +946,7 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     -------
     pd.DataFrame indexed by ``(t, i, plot_id)`` with columns
         ``Area`` (hectares, float — GPS-preferred), ``AreaUnit`` (str,
-        always 'acres'), ``AreaSelfReported`` (hectares, float — the
+        source unit for Area), ``AreaSelfReported`` (hectares, float — the
         farmer-estimate area, NOT GPS-overridden, the WB
         ``area_self_reported``), ``Tenure`` (str), ``TenureSystem`` (str),
         ``PlotOwned`` (nullable bool — the WB ``plot_owned``, acquire codes
@@ -950,7 +976,6 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         df = df.merge(df_d[d_cols].drop_duplicates(['hhid', 'plotkey']),
                       on=['hhid', 'plotkey'], how='left')
 
-    n = len(df)
     idx_i = df['hhid'].astype('string')
     plot_id = df['plotkey'].astype('string')
 
@@ -974,24 +999,14 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     est_ha = pd.Series(pd.NA, index=df.index, dtype='Float64')
     est_col = c.get('area_est')
     unit_col = c.get('area_unit')
-    if est_col and est_col in df.columns:
-        est = pd.to_numeric(df[est_col], errors='coerce').astype('Float64')
-        unit = (pd.to_numeric(df[unit_col], errors='coerce').astype('Int64')
-                if unit_col and unit_col in df.columns
-                else pd.Series(pd.NA, index=df.index, dtype='Int64'))
-        # acre -> ha, hectare -> ha, sq metre -> ha; OTHER (4) / 0 -> NaN
-        est_ha = est_ha.where(unit != 1, est * ACRES_TO_HECTARES)
-        est_ha = est_ha.where(unit != 2, est)
-        est_ha = est_ha.where(unit != 3, est / 10000.0)
-        # Clamp implausible estimates too (>1000 ha)
-        est_ha = est_ha.where((est_ha <= 1000) | est_ha.isna(), pd.NA)
-        # GPS-preferred Area falls back to the self-reported estimate.
-        area_ha = area_ha.where(area_ha.notna(), est_ha)
-
-    area_self_reported = est_ha
-
-    area_unit = pd.Series(['acres'] * n, index=df.index, dtype='string')
-    area_unit = area_unit.where(area_ha.notna(), pd.NA)
+    area_unit = pd.Series('acres', index=df.index, dtype='string').where(area_ha.notna())
+    assumed = pd.Series(False, index=df.index, dtype='boolean')
+    if est_col and unit_col and est_col in df.columns and unit_col in df.columns:
+        est_ha, label, assumed = _plot_area_estimate(df[est_col], df[unit_col])
+        # GPS is always in acres, including a recorded zero. Only the
+        # estimate fallback takes its label from ag_c04b (GH #1967 E).
+        area_unit = area_unit.fillna(label)
+        area_ha = area_ha.fillna(est_ha)
 
     # SoilType
     soil_type = pd.Series(pd.NA, index=df.index, dtype='string')
@@ -1062,7 +1077,7 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         'plot_id':          plot_id.values,
         'Area':             area_ha.values,
         'AreaUnit':         area_unit.values,
-        'AreaSelfReported': area_self_reported.values,
+        'AreaSelfReported': est_ha.values,
         'Tenure':           tenure.values,
         'TenureSystem':     tenure_system.values,
         'PlotOwned':        plot_owned.values,
@@ -1071,6 +1086,8 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         'Fallow':           fallow.values,
         'ErosionProtection': erosion_protection.values,
     })
+    # Follow the first nonmissing estimate even if GPS supplies Area.
+    out['_assumed'] = assumed.where(est_ha.notna()).values
     # GH #637 -- what this groupby actually does, measured rather than assumed.
     #
     # Audited cold across all six (wave x half) builds by patching
@@ -1109,6 +1126,10 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     out = out.dropna(subset=['plot_id'])
     out = out.groupby(['t', 'i', 'plot_id'], as_index=False).first()
     out = out.set_index(['t', 'i', 'plot_id'])
+    assumed = out.pop('_assumed')
+    if assumed.any():
+        out['Derivation'] = pd.Series(BLANK_AREA_UNIT_KEY, index=out.index,
+                                      dtype='string').where(assumed)
     return out
 
 
@@ -5004,9 +5025,9 @@ def assemble_plot_inputs(t, input_pieces, seed_purchase_pieces=None,
 # `collapse (max) livestock, by(<hhid>)`).  We keep the PRE-collapse roster
 # at its natural grain, which is strictly richer than their binary.  That
 # binary is only APPROXIMATELY `livestock().groupby(['t','i']).size() > 0`:
-# 38 / 2 / 33 / 31 households by wave answer ag_r00 Yes with no served row, and
-# 2 / 0 / 1 / 0 served households do not answer Yes.  Read ag_r00 for the exact
-# binary; see CONTENTS.org.
+# With code 318 included (GH #1967), 0 / 0 / 6 / 5 households in the first
+# four waves answer ag_r00 Yes with no served row. Another 2 / 0 / 1 / 0
+# served households do not answer Yes. Read ag_r00 for the exact binary.
 #
 # One row per (household, species).  Reported item columns (only those the
 # survey records; missing-in-wave -> NaN):
@@ -5040,9 +5061,8 @@ def assemble_plot_inputs(t, input_pieces, seed_purchase_pieces=None,
 # household's livestock holding.  Rows for species the HH was simply asked
 # about and does not own (ag_r01 == No, all counts 0/NaN) are dropped, so
 # the roster is the household's actual herd, not the full species checklist.
-# `animal` is the harmonize_species Preferred Label (code 318 "Other
-# (Specify)" -> NaN -> dropped from the index, like crop_production's
-# "Other" crop).
+# `animal` is the harmonize_species Preferred Label, including Other
+# for code 318 (GH #1967 C).
 
 # Module R columns are stable across all four waves EXCEPT the gifts-received
 # count, which is ag_r09 in 2010-11 and ag_r09_1 from 2013-14 on.  The
@@ -5145,9 +5165,7 @@ def assemble_livestock(t, pieces):
     """
     cat = pd.concat(pieces, ignore_index=True)
 
-    # Drop rows whose code did not resolve to a canonical species (code 318
-    # "Other (Specify)" and any unmapped) -- they have no place on the
-    # `animal` index axis, exactly like crop_production's "Other" crop.
+    # A missing or unmapped code cannot be an animal index label.
     cat = cat[cat['animal'].notna()]
 
     # Collapse any duplicate (i, animal) rows.  A canonical species is
@@ -5628,12 +5646,12 @@ def assemble_plot_labor(t, pieces):
 #     SOB   = hh_e08                                  -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)          -> wage_work/wage_hrs
 #     working_age = (hh_e02 != "X")
-#   IHS4 / IHS5 (2016-17, 2019-20):
+#   IHS4 onward (2016-17, 2019-20, 2024-25):
 #     farm  = hh_e07a (+ hh_e07b livestock, hh_e07c fishing) -> farm_work/hrs
 #     SOB   = hh_e08 (+ hh_e09)                        -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)           -> wage_work/wage_hrs
-#     working_age = (roster age hh_b05a >= 5), joined from the roster.
-# Industry hh_e20b (2-digit ISIC) is present in every wave.
+#     working_age = (roster age hh_b05a >= 5), NA for an unknown age.
+# Industry hh_e20b is omitted by the 2024-25 driver (no release dictionary).
 
 # WB hh_e20b industry-range bins (MWI_IHPS{1-4}.do): code -> label.
 def _industry_label(code_series):
@@ -5677,6 +5695,35 @@ def _dummy_from_hours(series):
     return out
 
 
+PARTIAL_SUM_HOURS_KEY = 'Malawi::people_last7days::partial-sum-hours'
+
+
+def _hours_fields(layout):
+    if layout == 'legacy':
+        farm, business = ('hh_e07',), ('hh_e08',)
+    else:
+        farm, business = ('hh_e07a', 'hh_e07b', 'hh_e07c'), ('hh_e08', 'hh_e09')
+    return {'farm_hrs': farm, 'SB_hrs': business, 'wage_hrs': ('hh_e11', 'hh_e10')}
+
+
+def derive_partial_sum_hours(labor, layout):
+    """Sum the answered activities, including zero. All blank stays blank."""
+    groups = _hours_fields(layout)
+    # Each native half must carry the questions needed to replay its sums.
+    # _sum_cols permits absent columns for other tables.
+    missing = [field for fields in groups.values() for field in fields if field not in labor]
+    if missing:
+        raise KeyError(f"Malawi Module E ({layout}) lacks hours fields {missing}")
+    return pd.DataFrame({name: _sum_cols(labor, fields).astype('Float64')
+                         for name, fields in groups.items()})
+
+
+def _summed_hours_rows(hours, layout):
+    """Both partial and complete sums qualify. A direct answer alone does not."""
+    totals = [name for name, fields in _hours_fields(layout).items() if len(fields) > 1]
+    return hours[totals].notna().any(axis=1)
+
+
 def _people_last7days_block(labor, *, t, hhid, pid, layout,
                             i_prefix=None, roster=None,
                             roster_hhid=None, roster_pid=None):
@@ -5691,7 +5738,7 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         to the SAME (i, pid) household_roster emits, after ``i_prefix``).
     layout : 'legacy' | 'modern'
         'legacy' = IHS3/IHPS-2013 (hh_e07 single farm col, hh_e02 working
-        age); 'modern' = IHS4/IHS5 (hh_e07a/b/c, working age from roster
+        age); 'modern' = IHS4 onward (hh_e07a/b/c, working age from roster
         age).
     i_prefix : str | None -- prepended to the formatted HH id (e.g. 'cs-17-'
         for the IHS4 Cross_Sectional half) to match household_roster.
@@ -5708,16 +5755,9 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     out['i'] = d[hhid].apply(format_id).map(pre)
     out['pid'] = d[pid].apply(format_id)
 
-    if layout == 'legacy':
-        farm_hrs = _sum_cols(d, ['hh_e07'])
-        sb_hrs = _sum_cols(d, ['hh_e08'])
-    else:
-        farm_hrs = _sum_cols(d, ['hh_e07a', 'hh_e07b', 'hh_e07c'])
-        sb_hrs = _sum_cols(d, ['hh_e08', 'hh_e09'])
-    wage_hrs = _sum_cols(d, ['hh_e11', 'hh_e10'])  # wage + ganyu, both waves
-
-    out['farm_work'] = _dummy_from_hours(farm_hrs).values
-    out['SOB_work'] = _dummy_from_hours(sb_hrs).values
+    hours = derive_partial_sum_hours(d, layout)
+    out['farm_work'] = _dummy_from_hours(hours['farm_hrs']).values
+    out['SOB_work'] = _dummy_from_hours(hours['SB_hrs']).values
     # wage_work = worked for wage OR ganyu (either hours > 0).
     wage_dummy = _dummy_from_hours(pd.to_numeric(d.get('hh_e11'),
                                                  errors='coerce'))
@@ -5728,9 +5768,7 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     ww[(wage_dummy == True) | (ganyu_dummy == True)] = True
     out['wage_work'] = ww.values
 
-    out['farm_hrs'] = farm_hrs.astype('Float64').values
-    out['SB_hrs'] = sb_hrs.astype('Float64').values
-    out['wage_hrs'] = wage_hrs.astype('Float64').values
+    out[hours.columns] = hours
 
     if 'hh_e20b' in d.columns:
         out['wage_industry'] = _industry_label(d['hh_e20b']).values
@@ -5745,8 +5783,10 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         r = roster.copy()
         r['_i'] = r[roster_hhid].apply(format_id).map(pre)
         r['_pid'] = r[roster_pid].apply(format_id)
-        age = pd.to_numeric(r.get('hh_b05a'), errors='coerce')
-        r['_wa'] = (age >= 5).astype('boolean')
+        # The roster must supply the age field. Within it, a missing age
+        # leaves eligibility unknown instead of recording a known child.
+        age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
+        r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])
         merged = out.merge(key, left_on=['i', 'pid'],
                            right_on=['_i', '_pid'], how='left')
@@ -5777,8 +5817,105 @@ def assemble_people_last7days(t, pieces):
         'working_age':   'first',
     })
     out = cat.set_index(['t', 'i', 'pid'])
+    layout = 'legacy' if t in ('2010-11', '2013-14') else 'modern'
+    summed = _summed_hours_rows(out, layout)
+    if summed.any():
+        out['Derivation'] = pd.Series(PARTIAL_SUM_HOURS_KEY, index=out.index,
+                                      dtype='string').where(summed)
     assert out.index.is_unique, f"Non-unique (t,i,pid) in people_last7days {t}"
     return out
+
+
+# The two modules use the same sample splits, but the person identifier
+# differs across releases. In particular PID is case-sensitive.
+# (household, person, XS prefix, Module C, Module E)
+_PLOT_HOURS_SOURCES = {
+    '2010-11': (
+        ('case_id', 'id_code', '', 'Full_Sample/Agriculture/ag_mod_c.dta',
+         'Full_Sample/Household/hh_mod_e.dta'),
+    ),
+    '2013-14': (
+        ('y2_hhid', 'hh_e01', '', 'AG_MOD_C_13.dta', 'HH_MOD_E_13.dta'),
+    ),
+    '2016-17': (
+        ('case_id', 'pid', 'cs-17-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/hh_mod_e.dta'),
+        ('y3_hhid', 'id_code', '', 'Panel/ag_mod_c_16.dta', 'Panel/hh_mod_e_16.dta'),
+    ),
+    '2019-20': (
+        ('case_id', 'PID', 'cs-19-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/HH_MOD_E.dta'),
+        ('y4_hhid', 'id_code', '', 'Panel/ag_mod_c_19.dta', 'Panel/hh_mod_e_19.dta'),
+    ),
+    '2024-25': (
+        ('case_id', 'PID', 'cs-24-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/hh_mod_e.dta'),
+        ('y5_hhid', 'id_code', '', 'Panel/ag_mod_c_24.dta', 'Panel/hh_mod_e_24.dta'),
+    ),
+}
+
+
+def _plot_hours_sources(wave, table):
+    """Re-read C or E at native keys. Country applies updated_ids afterwards."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    if wave not in _PLOT_HOURS_SOURCES:
+        raise ValueError(f'{table} is built for {sorted(_PLOT_HOURS_SOURCES)}, not {wave!r}')
+    base = countries_root() / 'Malawi' / wave / 'Data'
+
+    def read(relative):
+        return get_dataframe(str(base / relative), convert_categoricals=False)
+
+    if wave == '2024-25':
+        xs, pn, refresh = _crop_2024_covers(
+            read('Cross_Sectional/hh_mod_a_filt.dta'), read('Panel/hh_mod_a_filt_24.dta'),
+            table=table)
+        owners = {'case_id': (xs, ()), 'y5_hhid': (pn, refresh)}
+    for hhid, person, prefix, c, e in _PLOT_HOURS_SOURCES[wave]:
+        source = c if table == 'plot_features' else e
+        raw = read(source)
+        if wave == '2024-25':
+            cover, omit = owners[hhid]
+            raw = _crop_2024_select(raw, hhid, cover, omit=omit, prefix=prefix, table=table)
+            ids = raw['hhid']
+        else:
+            ids = prefix + raw[hhid].map(format_id)
+        if table == 'plot_features':
+            if wave in ('2010-11', '2013-14'):
+                plot = raw['ag_c00'].map(format_id)
+            else:
+                plot = raw['gardenid'].map(format_id) + '_' + raw['plotid'].map(format_id)
+            raw = raw.assign(t=wave, i=ids, plot_id=plot).dropna(subset=['plot_id'])
+            yield raw.set_index(['t', 'i', 'plot_id']), source
+        else:
+            raw = raw.assign(t=wave, i=ids, pid=raw[person].map(format_id))
+            yield raw.set_index(['t', 'i', 'pid']), source
+
+
+def inputs_blank_area_unit_acres(wave):
+    """Return the raw estimate, unit and GPS on each keyed plot, including GPS wins."""
+    pieces = []
+    fields = ['ag_c04a', 'ag_c04b', 'ag_c04c']
+    for raw, source in _plot_hours_sources(wave, 'plot_features'):
+        hectares, _, assumed = _plot_area_estimate(raw['ag_c04a'], raw['ag_c04b'])
+        # Match the first usable estimate in plot_features_for_wave before
+        # filtering on its assumption. Keep that row's raw fields together.
+        usable = raw[fields].assign(_assumed=assumed).loc[hectares.notna()]
+        first = usable.groupby(level=['t', 'i', 'plot_id'], sort=False).head(1)
+        pieces.append(first.loc[first['_assumed'], fields].assign(source=source))
+    return pd.concat(pieces, verify_integrity=True)
+
+
+def inputs_partial_sum_hours(wave):
+    """Return the native Module E hours fields on each keyed person."""
+    layout = 'legacy' if wave in ('2010-11', '2013-14') else 'modern'
+    fields = [f for group in _hours_fields(layout).values() for f in group]
+    pieces = []
+    for raw, source in _plot_hours_sources(wave, 'people_last7days'):
+        hours = derive_partial_sum_hours(raw, layout)
+        pieces.append(raw.loc[_summed_hours_rows(hours, layout), fields].assign(source=source))
+    return pd.concat(pieces, verify_integrity=True)
 
 
 # ---- community_prices (GAP C): Community/Market Module CK reference prices --

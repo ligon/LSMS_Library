@@ -1,0 +1,243 @@
+# Prices and international units
+
+Use `units="iu"` for quantities in kilograms and litres. Start with the
+reports to see exactly which conversions went into a total.
+
+```python
+import lsms_library as ll
+
+uga = ll.Country("Uganda")
+reports = uga.food_acquired(units="iu")
+amounts = uga.food_quantities(units="iu")
+print(reports[["Quantity", "Quantity_iu", "iu", "Quantity_iu_se", "iu_source"]].head())
+print(amounts.attrs["iu_coverage"]["by_source"])
+```
+
+`food_acquired` keeps the original index including `u`, all reported fields
+and individual visits. `food_quantities` adds up converted amounts in the
+usual `Quantity` column, with separate `u="kg"` and `u="L"` rows. It keeps
+acquisition sources `s` separate and combines visits within a round. Each
+total covers only the reports that could be converted. An observed zero
+can contribute zero. A group without any conversion has no total.
+
+Check `amounts.attrs["iu_coverage"]` for `rows`, `converted`, `unresolved`,
+`by_source` and `by_wave`. A [Feature](feature.md) puts this record under
+each country name. For a line with no conversion, `Quantity_iu`, `iu` and
+`Quantity_iu_se` are missing. To see the foods most affected, group those
+lines by food and original unit.
+
+```python
+missing = reports[reports.Quantity_iu.isna()]
+print(missing.groupby(level=["j", "u"], dropna=False).size().nlargest(10))
+```
+
+## Where the numbers come from
+
+The default uses the live food ladder. You can also request it explicitly
+with `metrology=ll.Metrology.ladder()`. A wave selection uses the same
+country evidence as the full read. The service adds columns after reading
+the survey, leaving the stored data and the existing `"kgs"` and `"units"`
+options unchanged.
+
+| `iu_source` | Meaning |
+| --- | --- |
+| `exact` | Conversion as coded, including an explicit size such as a 500 g packet. The code itself could be wrong. |
+| `survey_kg` | The acquisition table already has a kg total on this line. It can include a country-specific conversion. |
+| `declared` | A country declaration supplies the mass of one unit. |
+| `weighed` | The selected fit supplies a physical conversion based on weighings. |
+| `price_equivalent` | An amount with the same estimated value at the reference price. A premium for quality or a discount can change it. |
+| `unsupported` | No usable conversion on this line under the selected policy. |
+
+`iu_rung` gives the specific source in the ladder or the status from the
+fit. A stated metric mass takes priority over a conflicting `Quantity_kg`.
+Both values remain visible and `iu_rung` records `metric_vs_survey_kg`.
+The comparison tolerates relative rounding differences up to one part per
+million. A stated volume stays in litres even when a kg total is available.
+The IU view cannot reconstruct a volume if a country loader already
+converted it to mass.
+
+A label such as “1 kg or more” describes a bound. The reader excludes
+recognized bounds, ranges and partial packages from exact conversions
+and from the regression. A separate survey weight can still supply the
+line's mass.
+
+Set `allow_inferred=False` to omit **price equivalents**. Country declarations
+and survey kg totals can still depend on earlier estimates. To restrict a
+calculation to a particular kind of evidence, filter `iu_source` on the
+individual reports first.
+
+The live totals also accept `period=` to change their recall window.
+The visit shortfall diagnostic uses converted amounts. It reports
+`not-measured` if missing conversions can hide a visit or a wave mixes
+kilograms and litres. The totals themselves stay separate by unit.
+
+```python
+physical = uga.food_quantities(units="iu", allow_inferred=False)
+by_country = ll.Feature("food_quantities")(["Uganda"], units="iu")
+print(by_country.attrs["iu_coverage"]["Uganda"]["unresolved"])
+```
+
+## Fit prices and unit equivalents
+
+A `Metrology` result fixes the evidence, the estimates and any attached
+reports. Supply native acquisition reports **before** converting or
+aggregating. Keep the complete, unique report index, including a visit or
+line identifier if needed. Use the original survey currency. You can
+choose the input sample before fitting.
+
+```python
+native = uga.food_acquired()
+beans = native[native.index.get_level_values("j") == "Beans (dry)"]
+cd = ll.Metrology.capeau_dercon(beans, market="country")
+prices = cd.prices()
+conversions = cd.conversions()
+print(prices[["t", "unit", "price", "price_se_log", "price_n"]].head())
+
+lines = uga.food_acquired(units="iu", metrology=cd)
+totals = uga.food_quantities(units="iu", metrology=cd)
+same_totals = ll.Feature("food_quantities", provider=cd)(["Uganda"], units="iu")
+same_lines = cd.feature("food_acquired")(["Uganda"], units="iu")
+```
+
+These calls return only the reports attached to `cd`, here the beans
+sample. They do not read other foods, join to a newer survey or refit
+after filtering by country or wave. Both views select wave labels from
+the saved reports, so an absent wave returns an empty slice. The country
+view uses the country's index order. A bound Feature keeps the fit's
+country and report keys.
+Use `currency="column"` for a currency column on the report view.
+
+The initial estimator follows equation (8) of
+[Capéau and Dercon (2006)](https://doi.org/10.1093/jae/eji028).
+It regresses the log bill less the log count on a local log price and a
+log conversion for the native unit. Stated units enter with fixed
+conversions. Exponentiating gives geometric prices and equivalents. The
+model assumes a common price per standard unit within each cell, without
+quantity or quality adjustments. It uses positive matched `Expenditure`
+and `Quantity` on `s="purchased"` lines. Check the source conventions before
+admitting purchases. For example, a survey's `Price` field may already be
+computed from the same bill and quantity.
+
+- The native index needs `t, i, j, u, s` and the chosen market level.
+  Supply `country=` when absent from the index and frame metadata.
+  Currency comes from the report or the country's wave, or pass
+  `currency=` explicitly. All labels for units and targets are strings.
+- `market=` names an index level. The default uses `m` if present, then
+  `v`. The example deliberately uses a single national market per round.
+  The default period is the wave `t`. Give periods unique names across
+  rounds. `period=` here identifies a price cell, distinct from the recall
+  window option on country tables.
+- `form=` defaults to `"as_reported"` and `stage=` to `"retail"`. Supply
+  separate stage labels for observed wholesale and retail transactions.
+  The two stages have distinct price and conversion parameters for
+  each good. The estimator does not classify a large purchase as wholesale.
+- Exact package sizes retain their own dimension. With `unit=None`, a
+  local package takes the dimension of the eligible stated-size purchases
+  of that good, form and stage in its country only when they agree. With
+  mixed or absent evidence its target stays missing. Specify `unit="kg"`,
+  `unit="L"` or a per-report target Series if you have further information.
+  A kilogram target on a stated litre is an error.
+- A package effect is local by default. For example,
+  `scopes={"basket": "market"}` shares that package over time within a
+  market. `"wave"` shares across places within a period. `"country"` shares
+  across both. Use stable market and unit identifiers when pooling.
+  Prices remain local. Countries, goods, forms, stages, standard units and
+  currencies are fitted separately. Check the support before widening a
+  scope. Automatic selection of pooling and international mappings are
+  outside this estimator.
+- For large models the solver groups identical regressors before fitting.
+  A connected component is limited to four million entries in its grouped
+  design matrix. The catalogue also lists the supporting places and periods
+  for each estimate. Fitting one good at a time can save memory. To keep
+  the same evidence, expand holdout flags to whole households or dependency
+  groups **before** splitting by good. For example, if a bean purchase
+  flags a household for holdout, its rice purchases must also be held out.
+  If a single component is too large, narrowing the scope or using fewer
+  periods and markets changes the evidence used in the fit.
+- `unit`, `currency`, `period`, `stage` and `form` also accept a Series
+  with the exact input index and order. Use aligned boolean Series for
+  `eligible` and `holdout`. A held-out row excludes its whole household
+  across rounds and goods in that country. Supply globally unique
+  dependency labels in an aligned `groups` Series for a different grouping.
+
+Inspect `price_status` and `factor_status`. A component without any
+connection to a standard unit is `unanchored`. It may still identify a
+native price. The conversion table separates a physical `factor` from a
+`price_equivalent`. A local example can have very little evidence even
+when a shared factor is precisely estimated. Fields ending in `_n` count
+immediate support, and `_places` and `_periods` describe its reach.
+
+### Uncertainty and validation
+
+`price_se_log`, `native_price_se_log`, `factor_se_log` and
+`equivalent_se_log` are standard errors in log units. For the regression
+they assume independent errors with constant variance within a connected
+component. They are missing without residual degrees of freedom. They
+condition on the reported codes and model assumptions. They do not
+measure the probability of a coding error.
+
+`Quantity_iu_se` is in kg or L. With a fixed reported count, the delta
+method multiplies the converted amount by the relevant log standard
+error. A definition has zero uncertainty conditional on the code. A
+missing standard error means uncertainty was unavailable. Reports can
+share an estimated conversion, so the totals have no automatic standard
+error.
+
+```python
+checks = cd.measurements("food_acquired", role="acquisition")
+print(checks[["quantity_as_coded", "physical_quantity", "equivalent_quantity",
+              "evaluation", "check_status", "check_ratio"]].head())
+```
+
+`check_ratio` is the observed bill divided by the prediction for its
+native count. A value near 0.001 can flag a tonne recorded where the
+respondent used kilograms. Only a supported positive held-out or external
+bill receives a ratio. The example above fits all eligible purchases, so
+its in-sample bills have no ratio. No check silently changes a report.
+
+## Compare methods and save a fit
+
+Run `PYTHONPATH=. python examples/metrology.py` from the checkout for a
+complete example using fictional purchases. It fits local and time-stable
+baskets, holds out a suspect tonne, and uses `Metrology.from_tables`
+to supply independent quotes and weighings. The methods agree on a
+price of 500 per basket. The weighing gives 4 kg. Dividing by the
+estimated price of 100 per kg gives a 5 kg economic equivalent.
+The [supplier reference](../api/metrology.md) lists the catalogue,
+manifest and report fields for a new method.
+
+`cd.feature("prices")()`, `cd.feature("conversions")()` and
+`cd.feature("measurements")(table="food_acquired", role="acquisition")`
+provide indexed views. For lookups pass a DataFrame with the columns
+in `lsms_library.metrology.PRICE_KEY` or `UNIT_KEY` and a unique request
+index. Each row specifies country, round, period, market, good, form,
+stage, standard unit and currency. Prices also require a positive
+standard-unit lot. Conversions require the native unit `u`. Missing
+keys and unsupported requests stay visible. `Metrology.compare` stacks
+the same request rows by `fit_id` and rejects incompatible target domains.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from lsms_library.metrology import PRICE_KEY
+
+households = beans.index.to_frame()["i"]
+held = households.isin(households.unique()[::5])
+checked = ll.Metrology.capeau_dercon(beans, market="country", holdout=held)
+validated = checked.measurements("food_acquired", role="acquisition")
+print(validated.check_ratio.dropna().describe())
+targets = cd.prices()[PRICE_KEY]
+comparison = ll.Metrology.compare([cd, checked], "prices", targets)
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "beans.json"
+    cd.save(path)
+    available = ll.Metrology.catalog(directory)
+    reopened = ll.Metrology.open(path, expected_id=cd.fit_id)
+    assert reopened.fit_id == cd.fit_id
+```
+
+Use a dedicated private directory for saved results. **Saved files include
+the attached survey records and identifiers.** Saving creates a new
+private file and refuses to overwrite one. The fit ID covers the complete
+content. Record it with the analysis to identify the exact result used.

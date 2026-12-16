@@ -706,6 +706,15 @@ Guinea-Bissau wave at read time (GH #1487).
 
 *2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump: 80 priced codes, 80 =j= (the 94 -> 95 bridge lumps nothing, as s05 holds no 95), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 80,202 rows frame-equal.  Cost: one Guinea-Bissau re-warm.
 
+If a priced product code has no served =j=, =_s05_base= raises
+=ValueError("Guinea-Bissau s05: a priced product code has no served j")= before
+calling the shared helper.  The old inline rule raised =KeyError: nan=.
+On a cold, serial =community_prices()= call, =try_script= raises
+=CalledProcessError= after the =Makefile not found= warning (GH #1975).
+
+Changing the logic of =ehcvm.s05_preferred_variety= requires a cache
+rebuild in all four callers (Benin, Senegal, Guinea-Bissau and Mali).
+
 * 2026-11-05 -- Interview dates as a conversion key (GH #1585)
 
 =numeraire== now dates each household by its first dated =Interview start= row,

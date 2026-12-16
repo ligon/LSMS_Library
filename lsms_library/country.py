@@ -884,7 +884,7 @@ _READ_AUDIT_WAVES: ContextVar = ContextVar("lsms_read_audit_waves", default=None
 #: estimated from all waves (GH #1487); every other mode stays on the waves
 #: requested, because nothing in it reads another wave.
 _KG_FACTOR_MODES = {
-    'food_quantities': frozenset({None, 'kgs'}),
+    'food_quantities': frozenset({None, 'kgs', 'iu'}),
     'food_prices': frozenset({None, 'kgvalue', 'kgprice'}),
 }
 
@@ -1013,7 +1013,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
-                        volume_as_mass=True) -> dict:
+                        volume_as_mass=True, metrology=None, allow_inferred=True) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1061,14 +1061,21 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             )
         from .transformations import _age_breakpoints
         _age_breakpoints(age_cuts)
-    if units is not None:
+    if units == 'iu' and name in {'food_acquired', 'food_quantities'}:
+        from .metrology._food import check_food_request
+        check_food_request(metrology, allow_inferred, labels, period)
+    elif units is not None:
         if name not in {'food_prices', 'food_quantities'}:
             raise TypeError(
                 f"{name}() got an unexpected keyword argument 'units'; "
-                "only 'food_prices' and 'food_quantities' accept units."
+                "only 'food_prices' and 'food_quantities' accept units. "
+                "For international units use food_acquired or food_quantities "
+                "with units='iu'."
             )
         from .transformations import _check_derived_food_units
         _check_derived_food_units(name, units)
+    if units != 'iu' and (metrology is not None or allow_inferred is not True):
+        raise TypeError("metrology and allow_inferred require units='iu'")
     if basis is not None:
         if name != 'food_expenditures':
             raise TypeError(
@@ -1113,7 +1120,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             "only 'food_prices' and 'food_quantities' accept it."
         )
     return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
-                valuation=valuation, period=period,
+                valuation=valuation, period=period, metrology=metrology,
+                allow_inferred=allow_inferred,
                 volume_as_mass=volume_as_mass)
 
 
@@ -5716,11 +5724,19 @@ class Country:
             # a column or index name (issue #49).  For derived food tables,
             # protect the reserved 'kg'/'Value' u-sentinels from a country's
             # #+name: u remap (GH #361).
+            # IU has already replaced every native u with a standard unit.
+            # Keep both kg and L out of the native-label dictionary without
+            # reserving L on the native or legacy kilogram paths.
+            iu = method_name == 'food_quantities' and 'iu_coverage' in df.attrs
+            if iu:
+                df = df.rename_axis(index={'u': '_iu'})
             df = self._apply_categorical_mappings(
                 df,
                 protect_u_sentinels=method_name in _U_SENTINEL_PROTECTED_METHODS,
                 labels=labels,
             )
+            if iu:
+                df = df.rename_axis(index={'_iu': 'u'})
 
             # Expand Relationship -> Generation, Distance, Affinity
             if "Relationship" in df.columns:
@@ -7710,10 +7726,22 @@ class Country:
         make = shutil.which('make', path=path)
         if not make or not python or Path(python).resolve() != Path(sys.executable).resolve():
             return None
-        try:
-            version = subprocess.run([make, '--version'], env=env,
-                                     capture_output=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
+        # A slow first exec on a shared filesystem need not disqualify a
+        # reviewed producer (GH #1957). Still require a verified GNU Make.
+        for timeout in (5, 15):
+            try:
+                version = subprocess.run([make, '--version'], env=env,
+                                         capture_output=True, timeout=timeout)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+            except (OSError, subprocess.SubprocessError):
+                return None
+        else:
+            warnings.warn(
+                f"{self.name}/{method_name} make --version timed out twice. "
+                "Using the regular build path because GNU Make could not be verified.",
+                RuntimeWarning, stacklevel=2)
             return None
         if (version.returncode or not isinstance(version.stdout, bytes)
                 or not version.stdout.startswith(b'GNU Make ')):
@@ -8040,9 +8068,16 @@ class Country:
                            and (self.file_path / "2008-15/_/interview_date.py").is_file()
                            and not any(self[w].resources.get(method_name) for w in shared)
                            and not self._has_country_builder(method_name))
-        with (_strict_date_consumer(self.name, method_name,
-                                    self.waves if selected is None else selected,
-                                    self.wave_folder_map) if scoped_date else nullcontext()):
+        if method_name == 'shocks':
+            from .shock_events import _shock_date_consumer
+            consumer = _shock_date_consumer(self.name, self.waves if selected is None else selected)
+        elif scoped_date:
+            consumer = _strict_date_consumer(self.name, method_name,
+                                             self.waves if selected is None else selected,
+                                             self.wave_folder_map)
+        else:
+            consumer = nullcontext()
+        with consumer:
             candidates = self._proven_visit_candidates(method_name, selected)
             if not candidates:
                 return self._aggregate_wave_data(selected, method_name, currency=currency)
@@ -8494,7 +8529,7 @@ class Country:
                             build_root: Path | None = None,
                             wave_only: bool = False,
                             _path_only: bool = False,
-                            _prepared_livestock: bool = False):
+                            _prepared_tanzania: bool = False):
             """
             Execute legacy Makefile targets either at the country level or for a specific wave.
 
@@ -8675,8 +8710,8 @@ class Country:
                                          f'VAR_DIR={managed_country / "var"}'])
                     if private_date_make:
                         make_cmd.append(private_date_make)
-                    if _prepared_livestock:
-                        make_cmd.append('LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE=1')
+                    if _prepared_tanzania:
+                        make_cmd.append(f'LSMS_TANZANIA_{method_name.upper()}_PRIVATE_MAKE=1')
                     make_cmd.append(str(target))
                     make_env = build_env()
                     # GH #381: classify a proven missing requested target
@@ -10644,13 +10679,16 @@ class Country:
                 # Only the selected PRIVATE output is removed before the actual
                 # country build. Live prerequisites remain byte-for-byte intact.
                 target.unlink(missing_ok=True)
-                prepared_livestock = (
-                    self.name == 'Tanzania' and method_name == 'livestock'
-                    and _tanzania_private_livestock_make(
-                        self.file_path, root, prepared, self._make_wave_inputs(method_name)))
+                prepared_tanzania = False
+                if (self.name, method_name) == ('Tanzania', 'livestock'):
+                    prepared_tanzania = _tanzania_private_livestock_make(
+                        self.file_path, root, prepared, self._make_wave_inputs(method_name))
+                elif (self.name, method_name) == ('Tanzania', 'shocks'):
+                    prepared_tanzania = _tanzania_private_shocks_make(
+                        self.file_path, root, prepared, self._make_wave_inputs(method_name))
                 output = run_make_target(method_name, strict_country_make=True,
                                          build_root=root, _path_only=True,
-                                         _prepared_livestock=prepared_livestock)
+                                         _prepared_tanzania=prepared_tanzania)
                 if (output is None or not output.is_file() or output.is_symlink()
                         or not output.resolve().is_relative_to(root.resolve())
                         or ((mali_crop_month_make_inputs is not None
@@ -11166,7 +11204,8 @@ class Country:
         if name in self.data_scheme or name in self._FOOD_DERIVED or name in self._ROSTER_DERIVED:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
-                       basis=None, valuation=None, period=None):
+                       basis=None, valuation=None, period=None, *,
+                       metrology=None, allow_inferred=True):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11175,7 +11214,8 @@ class Country:
                 checked = _check_table_kwargs(
                     name, labels=labels, age_cuts=age_cuts, units=units,
                     basis=basis, valuation=valuation, period=period,
-                    volume_as_mass=volume_as_mass)
+                    volume_as_mass=volume_as_mass, metrology=metrology,
+                    allow_inferred=allow_inferred)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
@@ -11219,10 +11259,24 @@ class Country:
                     # Attach the LCU label as an index level so the post-step
                     # convert() can relabel it to the target basis.
                     currency = 'index'
-                # Validate before valuation's geographic lookup or a legacy
-                # derived fallback can touch data (ledger 1210, sections 2/4).
+                if units == 'iu':
+                    from .metrology import Metrology
+                    if isinstance(metrology, Metrology):
+                        # The fit owns its wave labels, reports and target mapping.
+                        # Never join a snapshot to today's cache by household.
+                        if market is not None or numeraire is not None:
+                            raise TypeError("A fitted result fixes its market and currency basis")
+                        return metrology.bind(name).read_country(
+                            self.name, waves=waves, currency=currency,
+                            units=units, allow_inferred=allow_inferred,
+                        )
+                # Validate live requests before valuation's geographic lookup
+                # or any derived fallback can touch data (ledger 1210, §§2/4).
                 if waves is not None:
                     waves = self._validate_waves(waves)
+                if units == 'iu' and 'food_acquired' not in self.data_scheme:
+                    raise UnitsUnavailableError(units=units, missing=['food_acquired'],
+                                                country=self.name, table=name)
                 # Set when a derivation failed and the legacy path is being tried.
                 derive_failure = None
                 # For derived food tables, try deriving from food_acquired first
@@ -11238,10 +11292,17 @@ class Country:
                         'food_quantities': food_quantities_from_acquired,
                     }[name]
                     transform_kwargs = {}
-                    if units is not None and name in {'food_prices', 'food_quantities'}:
-                        transform_kwargs['units'] = units
                     if name in {'food_prices', 'food_quantities'}:
-                        transform_kwargs['volume_as_mass'] = volume_as_mass
+                        if units == 'iu':
+                            # A separate read-time view keeps this option out of
+                            # the build dependencies of nutrition scripts (#1509).
+                            from ._food_iu import annotate_food
+                            transform_fn = annotate_food
+                            transform_kwargs['allow_inferred'] = allow_inferred
+                        else:
+                            if units is not None:
+                                transform_kwargs['units'] = units
+                            transform_kwargs['volume_as_mass'] = volume_as_mass
                         # GH #919: the country's own declared unit masses, keyed
                         # on both the raw label and the Preferred Label so the
                         # transform needs no knowledge of label harmonisation or
@@ -11300,8 +11361,16 @@ class Country:
                             proved_empty = evidence.frame is fa and fa is not None
                         else:
                             fa = self._aggregate_wave_data(waves, 'food_acquired')
-                        if isinstance(fa, pd.DataFrame) and (no_source or proved_empty or not fa.empty):
+                        if isinstance(fa, pd.DataFrame) and (no_source or proved_empty or not fa.empty
+                                                            or units == 'iu'):
                             derived = transform_fn(fa, **transform_kwargs)
+                            if units == 'iu':
+                                from .metrology._food import period_visits, quantities
+                                if period is not None:
+                                    # Use commensurable visit amounts for the
+                                    # recall shortfall, never raw unit counts.
+                                    fa = period_visits(derived)
+                                derived = quantities(derived)
                             scheme_entry = self._materialization_entry(name)
                             derived = self._finalize_result(derived, scheme_entry, name,
                                                             currency=currency,
@@ -11436,6 +11505,9 @@ class Country:
                             if covered:
                                 _attach_coverage(result, {self.name: covered}, stacklevel=4)
                         return result
+                    if units == 'iu':
+                        raise UnitsUnavailableError(units=units, missing=['food_acquired'],
+                                                    country=self.name, table=name)
 
                 # Derive household_characteristics from household_roster
                 if (name in self._ROSTER_DERIVED
@@ -11520,8 +11592,34 @@ class Country:
                 # reaches the builder; everything else is _aggregate_wave_data.
                 try:
                     with _label_selection(name, map_labels):
-                        result = self._serve_with_proven_empty_visits(
-                            waves, name, currency=currency)
+                        if units == 'iu' and name == 'food_acquired':
+                            # Match the derived food table's #1487 evidence scope.
+                            from ._food_iu import annotate_food
+                            pool = (waves is not None and set(waves) < set(self.waves)
+                                    and not self._proven_absent(name, waves))
+                            with (_read_audit_waves(name, waves) if pool else nullcontext()):
+                                reports = self._serve_with_proven_empty_visits(
+                                    None if pool else waves, name, currency=currency)
+                            result = annotate_food(
+                                reports, serve_waves=waves if pool else None,
+                                unit_kg=self._unit_kg_factors(),
+                                no_kg=self._no_kg_factor_cells(),
+                                allow_inferred=allow_inferred)
+                            if pool:
+                                # The ladder used all waves. Recompute metadata
+                                # from the served slice, even when the slice has
+                                # no derivations or curated recall records.
+                                for attr in ('population', 'population_resolution',
+                                             'sampling', 'sampling_resolution',
+                                             'recall', 'derivations'):
+                                    result.attrs.pop(attr, None)
+                                attach_population(result, self.name)
+                                attach_sampling(result, self.name, known_waves=self.waves)
+                                attach_recall(result, self.name)
+                                attach_derivations(result, self.name, name)
+                        else:
+                            result = self._serve_with_proven_empty_visits(
+                                waves, name, currency=currency)
                 except Exception as legacy_failure:
                     # A legacy build that fails too does not get to replace the
                     # reason it was tried with "Could not materialize" (GH #1532).
@@ -11650,6 +11748,22 @@ class Country:
                     "    aggregate labels or an unavailable Value make the\n"
                     "    request unavailable. A missing required Value is a\n"
                     "    structural error.\n")
+            if name == 'food_acquired':
+                doc_parts.append(
+                    "units : {'iu'}, optional\n"
+                    "    Keep the reports and append Quantity_iu, iu (kg or L),\n"
+                    "    Quantity_iu_se, iu_source and iu_rung. Unconverted rows\n"
+                    "    stay present with missing quantities in international units.\n"
+                )
+            if name in {'food_acquired', 'food_quantities'}:
+                doc_parts.append(
+                    "metrology : Metrology, optional\n"
+                    "    With units='iu', use the attached food reports of this fit.\n"
+                    "    By default use the country's food ladder over all waves.\n"
+                    "allow_inferred : bool, optional\n"
+                    "    Set False with units='iu' to exclude economic equivalents.\n"
+                    "    International units always keep litres separate from kg.\n"
+                )
             if name in {'food_prices', 'food_quantities'}:
                 if name == 'food_prices':
                     doc_parts.append(
@@ -11683,21 +11797,23 @@ class Country:
                     )
                 else:  # food_quantities
                     doc_parts.append(
-                        "units : {'kgs', 'units'}, optional\n"
+                        "units : {'kgs', 'units', 'iu'}, optional\n"
                         "    Quantity basis.  Default ``'kgs'`` (kilograms\n"
                         "    where the unit is convertible; native quantity\n"
                         "    carried with native u-tag where it isn't).\n"
                         "    ``'units'`` returns native Quantity per (t,v,i,j,u,s);\n"
                         "    rows with u='Unknown' are dropped, not summed, and\n"
                         "    counted in ``attrs['quantity_rows_dropped']``\n"
-                        "    (GH #1068).\n"
+                        "    (GH #1068). 'iu' sums converted quantities only,\n"
+                        "    with u='kg' and u='L' kept separate. Check\n"
+                        "    attrs['iu_coverage'] for unresolved reports.\n"
                         "    See\n"
                         "    :func:`lsms_library.transformations.food_quantities_from_acquired`\n"
                         "    and ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.\n"
                     )
                 doc_parts.append(
                     "volume_as_mass : bool, optional\n"
-                    "    When ``True`` (default), treat ``1 litre = 1 kg`` for\n"
+                    "    Outside IU mode, when ``True`` (default), treat ``1 litre = 1 kg`` for\n"
                     "    fluid units (litre, ml, cl) -- a specific-gravity-1\n"
                     "    approximation, roughly right for water-based foods\n"
                     "    and moderately wrong for cooking oil and alcohol.\n"
@@ -13336,14 +13452,32 @@ def _tanzania_private_crop_make(country_path: Path) -> bool:
     return _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE')
 
 
+def _tanzania_prepared_inputs(country_path, root, prepared, ownership, known, flag) -> bool:
+    """Allow a private recipe only for the exact reviewed Wave inputs."""
+    return (ownership == known and len(prepared) == len(known)
+            and set(prepared) == {root / path for path in known}
+            and not any(os.getenv(key) for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
+            and _tanzania_private_make_flag(country_path, flag))
+
+
 def _tanzania_private_livestock_make(country_path, root, prepared, ownership) -> bool:
     """The #1288 Country recipe may consume these two prepared script leaves."""
     known = {Path('Tanzania') / folder / '_' / 'livestock.parquet': ([folder], False)
              for folder in ('2019-20', '2020-21')}
-    return (ownership == known and len(prepared) == len(known)
-            and set(prepared) == {root / path for path in known}
-            and not any(os.getenv(key) for key in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))
-            and _tanzania_private_make_flag(country_path, 'LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE'))
+    return _tanzania_prepared_inputs(country_path, root, prepared, ownership, known,
+                                     'LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE')
+
+
+def _tanzania_private_shocks_make(country_path, root, prepared, ownership) -> bool:
+    """Keep the shared UPD script and both modern YAML owners intact (GH #1957)."""
+    known = {
+        Path('Tanzania/2008-15/_/shocks.parquet'): (
+            ['2008-09', '2010-11', '2012-13', '2014-15'], False),
+        Path('Tanzania/2019-20/_/shocks.parquet'): (['2019-20'], True),
+        Path('Tanzania/2020-21/_/shocks.parquet'): (['2020-21'], True),
+    }
+    return _tanzania_prepared_inputs(country_path, root, prepared, ownership, known,
+                                     'LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE')
 
 
 def _tanzania_prepared_crop_month_reports(root, prepared, ownership):
