@@ -111,6 +111,15 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** R4 measurement status and acreage (GH #2117)
+Among 4,275 complete Refresh 2A keys, all have reported acres, including
+six zeros. Q7 has 2,920 affirmative, 1,352 negative and three missing
+responses. GPS acreage at Q9 is present for 2,919 affirmative responses.
+Two negative responses lack a Q8 reason. All 16 additional 2B plots have
+reported acres. Four have GPS measurements and 12 have negative gates
+with a reason. Extended 2A likewise has one affirmative gate without GPS
+acreage (894 affirmative, 893 with acreage). Preserve each response.
+
 ** Perennial dates (GH #2119, #1983)
 
 In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B ask for planting year at Q3 and two year/month pairs at Q7. The year columns =ag6a_03=, =ag6a_07_1=, =ag6a_07_3= and their =ag6b_= counterparts contain 10,579 entries coded =9999=. These are unusable as years. The exact reason is undocumented in the year dictionaries. Year and month availability differ. Six unusable years have a calendar month and 188 months coded =99= have a year in the plausible range. Preserve the native responses and check each component separately before deriving any age, duration or date. Other modules require their own evidence for =9999=.

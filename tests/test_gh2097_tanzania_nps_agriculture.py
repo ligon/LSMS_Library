@@ -293,6 +293,15 @@ def test_reproduce_both_seasons_from_the_native_release(rd, study, sample, total
 
     assert len(report) == total
     roster, base = read("1"), read("2a")
+    if rd == 4:
+        # An affirmative GPS gate does not guarantee a recorded measurement.
+        plots = base.loc[base.plotnum.ne("") & base.plotnum.notna()]
+        yes = plots.ag2a_07.eq(1)
+        measured = plots.ag2a_09.notna()
+        assert (len(plots), yes.sum(), measured.sum()) == {
+            "Refresh": (4275, 2920, 2919), "Extended": (1359, 894, 893),
+        }[sample]
+        assert (yes & ~measured).sum() == 1 and not (~yes & measured).any()
     seasons = _rows("seasons", study)
     assert [r["season"] for r in seasons] == ["long", "short"]
     for suffix, counts in zip("ab", seasons, strict=True):

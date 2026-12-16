@@ -58,7 +58,11 @@ Monetary amounts are in Tanzanian shillings.
   never and positive duration. Preserve the three fields independently
   ([#2120](https://github.com/ligon/LSMS_Library/issues/2120)).
 * **Area.** R2–4 report GPS measurement status and reasons in 2A Q7–8 and
-  2B Q18–19. The harvested-area item moves from Q8 to Q21 and remains
+  2B Q18–19. In Refresh, 2,920 of 4,275 complete 2A plots have an
+  affirmative measurement gate and 2,919 report GPS area. In Extended
+  the corresponding counts are 894 and 893 among 1,359 plots. Keep
+  measured status, missing acreage and reported zero separate.
+  The harvested-area item moves from Q8 to Q21 and remains
   in acres on the forms. In each of the eight original round-season cells,
   the median harvested-to-reported acreage ratio is 1 among whole-plot
   harvests with the fraction skipped and both areas positive. Still, 171
