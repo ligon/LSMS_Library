@@ -23,7 +23,7 @@ daily = ll.Country('Mali').food_expenditures(period='day')
 ```
 
 Inspect the recall record before choosing a period. The packaged records
-currently establish a single declared exposure for **62 of 74** food cells.
+currently establish a single declared exposure for **62 of 76** food cells.
 The remaining cells have no established window or vary within the wave.
 Questionnaire, variable-label and config-comment rungs remain distinct; a
 config-comment assertion converts but stays visibly weaker than a quoted
@@ -36,6 +36,13 @@ for four seven-day passages (28 days), but quantities only for the first
 covers two seven-day asks (14 days). Its existing public series remains
 collapsed: this metadata correction adds no visit axis and changes no default
 quantity, expenditure, identifier or missing-value treatment.
+
+Niger 2011-12 and 2014-15 each cover two seven-day asks. Both retain
+`visit`, so a weekly request divides each observed amount by two even if
+the household answered only once. In Nigeria's 2023Q3 and 2024Q1 interviews,
+purchases describe the most recent transaction in the previous 30 days.
+Own production and in-kind food refer to seven days. There is no common
+duration for conversion, and the last purchase does not measure a 30-day sum.
 
 ## Unavailable waves
 
