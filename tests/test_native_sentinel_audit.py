@@ -67,6 +67,32 @@ def test_no_blanket_decision_from_a_label_or_repeated_digits():
     assert field.tolist() == [99999., 999995., 1000000., 0.]
 
 
+@pytest.mark.parametrize("label", ["DonÂ´t know", "DON´T KNOW", "Don't know",
+                                   "DON’T KNOW", "Dont know"])
+def test_cambodian_unknown_education_label(label):
+    # The education labels are also verbatim country lookup keys (#2069).
+    q = pd.Series([9999, 88, 9999, 0], name="grade")
+    field_labels = {9999: f"9999. ({label})", 88: "No class completed", 0: "None"}
+    meta = SimpleNamespace(variable_value_labels={"grade": field_labels.copy()})
+    rec = profile(q, meta)
+    assert rec["signals"] == {"code:9999": 2, "code:88": 1, "label:unknown": 2}
+    assert rec["labelled_codes"] == {"9999": "unknown"}
+    assert scan._evidence(rec) == "label"
+    assert q.tolist() == [9999, 88, 9999, 0]
+    assert meta.variable_value_labels["grade"] == field_labels
+    assert label not in json.dumps(rec, ensure_ascii=False)
+
+
+def test_unknown_apostrophes_keep_word_and_text_boundaries():
+    answers = ["xDonÂ´t know", "Don´T knowledge", "DonÂt know", "Don.t know",
+               "DonÂ’t know", "Don´t know_1", "Don t know"]
+    meta = SimpleNamespace(variable_value_labels={"q": dict(enumerate(answers))})
+    assert profile(pd.Series(range(len(answers)), name="q"), meta)["label_hints"] == {}
+    text = pd.Series(answers + [" DonÂ´t know ", "\tDON´T KNOW\n", "Don´t know.",
+                                "I DonÂ´t know", "DonÂ´t know how"], name="q")
+    assert profile(text)["signals"] == {"text:unknown": 2}
+
+
 @pytest.mark.parametrize("label", ["Não sei", "Não sabe", "NÃO SEI", "Nao sabe",
                                    "Na\u0303o sabe"])
 def test_portuguese_unknown_birth_month(label):
@@ -718,7 +744,7 @@ def test_dictionary_recovers_only_uniquely_aligned_extra_commas(tmp_path):
 
 @pytest.mark.parametrize('candidate', [
     '.', '', '   ', '1e2', '+.5E-2', 'NA', '#N/A', '<NA>', 'null', 'NaN', '.a',
-    '?', 'unknown', 'refused', 'inf', '-1e400',
+    '?', 'unknown', 'refused', 'inf', '-1e400', 'DonÂ´t know', 'Don´t know',
 ])
 def test_possible_dat_answers_cannot_create_false_alignment(candidate):
     from bench.sentinel_audit.readers import _align_dat_row

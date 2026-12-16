@@ -15,7 +15,8 @@ import pandas as pd
 _NAO = r"n(?:ã|a\u0303?)o"
 _HINTS = {
     "refusal": r"refus(?:e[ds]?|al|é|a)?|declined|rechaz[oó]|se neg[oó]|recusa",
-    "unknown": (r"don['’]?t know|do(?:es)? not know|unknown|dk|"
+    # Cambodia's s03q04 spells the apostrophe as a misdecoded acute accent (#2069).
+    "unknown": (r"don(?:['’]|Â?´)?t know|do(?:es)? not know|unknown|dk|"
                 r"ne sait pas|ne sais pas|nsp|no sabe|inconnu[e]?|"
                 rf"{_NAO} (?:sei|sabe)"),
     "skip": (r"not applicable|inapplicable|sans objet|non applicable|no aplica|n/a|skip(?:ped)?|"

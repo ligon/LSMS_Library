@@ -111,8 +111,11 @@ forms, common small negative codes, selected English, French, Spanish and
 Portuguese hints, Stata extended missings and SPSS user-missing ranges.
 For example, Guinea-Bissau uses `Não sei` and `Não sabe` for code 9999
 on birth month in successive rounds. `Recusa` (refusal) and `Não aplicável`
-(inapplicable) have their own categories. A longer value label may contain
-one of these phrases. A free-text answer must match in full.
+(inapplicable) have their own categories. The unknown hint also recognizes
+`Don´t know` and the damaged spelling `DonÂ´t know` used for Cambodian
+educational attainment (#2069). The original spelling remains the key for
+Cambodia's education lookup. A longer value label may contain one of these
+phrases. A free-text answer must match in full after trimming whitespace.
 
 The numeric
 screen compares exact representations. `code:float32:9999.9` labels a
