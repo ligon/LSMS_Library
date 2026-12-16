@@ -3552,6 +3552,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     Choose it deliberately; do not reach for it because ``basis='total'``
     looked incomplete.
 
+    Both price rungs require a finite positive quantity and an identified
+    unit on each side. A missing label, ``Unknown``, legacy ``Manquant``,
+    a blank, ``---`` or the currency marker ``Value`` cannot supply or receive
+    a unit price. Purchases must also carry a finite positive payment to
+    supply a price. Measurability never changes an existing payment.
+
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
@@ -3632,31 +3638,28 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``valuation_sources``
             ``{source: n_rows}`` over the INPUT rows.  The four
             :data:`VALUATION_SOURCES` partition the frame and sum to
-            ``len(df)``.  The extra ``candidates`` key counts the rows that
-            were ELIGIBLE for valuation (non-purchased, no reported value) and
-            is deliberately outside that partition, since such a row is still
-            served by one of the four.  POOLED on a cross-country
-            :class:`~lsms_library.feature.Feature` frame -- read it as a total,
-            never as coverage.
+            ``len(df)``. Outside that partition, ``candidates`` counts all
+            non-purchases with no reported value. Of these,
+            ``candidates_without_quantity`` lack a positive finite quantity.
+            Among rows with such a quantity, ``candidates_without_unit`` and
+            ``purchases_without_unit`` count candidates and paid purchases
+            excluded from unit pricing because their unit is unidentified
+            or value-only. These counts describe the input acquisitions.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
 
     Notes
     -----
-    **The price basis is the row's NATIVE unit, not kilograms.**  ``u`` is an
-    item key, so a produced row is valued at the purchase price of the very
-    label it was reported in and unit alignment is exact by construction.  A
-    kg-normalised basis would pool more finely-split labels (Malawi carries
-    ``Kilogramme``, ``Kilogram``, ``Kg`` and ``kg`` as four labels in one wave)
-    but would inherit the open kg-inference defect of GH #850, and it buys
-    nothing measurable: national-rung coverage at ``threshold=10`` is 94.2%
-    (Malawi) / 76.5% (Uganda) on the native key, and lower-casing ``u`` moves
-    it 0.00pp in both.  A ``u='Value'`` row prices at 1 currency-unit per
-    currency-unit, which is the right answer for it.
+    **Prices are per native unit.** The lookup uses the exact unit label
+    once both rows have passed the eligibility check. Local measures can
+    match without a kilogram conversion. The ``Value`` marker denotes an
+    amount in local currency and cannot supply or receive a unit price.
 
-    **Read that 94.2% as COVERAGE, not as accuracy, and read the
-    value-weighted complement beside it.**  ``median_price_valuation``'s
+    **Coverage and donor support.** In the September 2026 study for GH #585,
+    94.2% of Malawi's candidates and 76.5% of Uganda's had at least ten
+    purchase observations nationally on the native key. These historical
+    counts predate the GH #1984 exclusions. ``median_price_valuation``'s
     national rung is an *unconditional* fallback, so ``threshold`` gates the
     geographic cells and gates nothing at the top of the ladder.  Measured on
     Malawi (red-team, 2026-09-09), by share of the imputed MONEY rather than of
@@ -3715,17 +3718,27 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # acquisition, and is deliberately excluded (see the ``none`` rung).
     candidate = (~purchased) & (~reported)
 
-    # The purchase-side price pool: rows that are a purchase AND carry both a
-    # positive value and a positive quantity.
-    pool = purchased & (~np.isnan(value)) & (qty > 0)
-
     t = pd.Series(_level_or_column(df, 't')).astype(str).to_numpy()
     j = pd.Series(_level_or_column(df, 'j')).astype(str).to_numpy()
     u_raw = _level_or_column(df, 'u')
     if u_raw is None:
         raise ValueError("food_acquired has no 'u' level; the purchase price "
                          "the valuation uses is per unit, so 'u' is required.")
-    u = pd.Series(u_raw).astype(str).to_numpy()
+    labels = pd.Series(u_raw).astype(str)
+    u = labels.to_numpy()
+    # GH #1984. Equal placeholders do not identify equal lots. Check nulls on
+    # the original axis before using string keys. Only the check strips spaces,
+    # so this cannot merge two distinct units. Do not guess from unfamiliar
+    # local names or require a conversion to kg (GH #962).
+    stripped = labels.str.strip()
+    has_unit = ~(_unit_sentinel_mask(df)
+                 | _is_currency_denominated(stripped)
+                 | stripped.isin(['', '---']).to_numpy())
+    has_quantity = np.isfinite(qty) & (qty > 0)
+    measurable = has_unit & has_quantity
+    paid = purchased & np.isfinite(value) & (value > 0)
+    pool = paid & measurable
+    eligible = candidate & measurable
 
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
@@ -3741,7 +3754,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         else:
             offered, geo_levels_used = _median_price_rung(
                 df, t, j, u, value, qty, pool, geo=geo, threshold=threshold)
-        take = candidate & np.isnan(price) & (~np.isnan(offered)) & (qty > 0)
+        take = eligible & np.isnan(price) & (~np.isnan(offered))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
 
@@ -3756,6 +3769,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # NOT a fifth source and deliberately not part of the partition: a
     # candidate row is still SERVED by one of the four.
     counts['candidates'] = int(candidate.sum())
+    counts['candidates_without_quantity'] = int((candidate & ~has_quantity).sum())
+    counts['candidates_without_unit'] = int((candidate & has_quantity & ~has_unit).sum())
+    counts['purchases_without_unit'] = int((paid & has_quantity & ~has_unit).sum())
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
@@ -3971,11 +3987,9 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     :func:`food_acquired_valued` directly for the item-grain frame that carries
     it.
 
-    A :class:`~lsms_library.feature.Feature` call forwards ``valuation=`` (it
-    forwards by signature) and its VALUES are exact -- Malawi sums to the same
-    426,562,493.98 either way.  Its ``attrs`` depend on how many countries were
-    asked for, and the boundary is worth stating precisely because a reader who
-    tests the general claim on one country would see it contradicted:
+    A :class:`~lsms_library.feature.Feature` call forwards ``valuation=``
+    and uses the Country calculation. Its ``attrs`` depend on the number
+    of countries in the result:
 
     - **one country** -- a ``concat`` of a single frame, nothing to disagree
       with, so the tallies COME THROUGH;
@@ -4045,10 +4059,10 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     # `v` is also omitted: with pandas's default ``dropna=True``, a
     # groupby that includes ``v`` silently drops HH whose cluster ID is
     # unrecoverable in ``sample()``, even though their food-expenditure
-    # data is valid.  ``_finalize_result`` re-joins ``v`` from sample at
-    # API time and ``_add_market_index`` resolves Region HH-level when
-    # asked, so dropping ``v`` here loses no information.  Closes #246
-    # part (C-2) NaN-``v`` regression.
+    # data is valid (#246). At API time Country first joins ``v`` from
+    # sample. For expenditures only, it fills remaining gaps where all
+    # acquisitions for that wave and household agree on a known cluster
+    # (#2001, Mali 2018-19). Unknown clusters still retain their amounts.
     group_by = [n for n in ['t', 'i', 'j', 's'] if n in idx_names]
     x = x.groupby(group_by).sum()
     x.attrs.update(valuation_attrs)

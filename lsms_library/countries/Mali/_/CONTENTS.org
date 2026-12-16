@@ -3645,6 +3645,39 @@ observation unit/weights, or changing the aggregate-amount/aggregate-quantity
 Price rule. The already recorded own-production-value/manual conflict also
 remains; this purchased-field correction imputes no own-production value.
 
+* 2014-15 food quantity codes in both passages (GH #1983, 2026-12-16)
+
+The maintainer confirmed =9999= and =9999.9= as missing quantities in
+=EACIALI_p1.dta= and =EACIALI_p2.dta=. The labelled and numeric reads
+agree. These fields have no quantity label dictionary. The fractional
+code reads back as =9999.900390625= when promoted from single precision.
+Match those exact representations before summing passages. This ruling
+applies only to these three fields.
+
+| Field    | Source             | 9999 | 9999.9 |
+|----------+--------------------+------+--------|
+| s13q03a  | Purchased          |  457 |    600 |
+| s13q04a  | Own production     |   46 |     49 |
+| s13q05a  | Gifts and receipts |   21 |     10 |
+
+All 1,183 entries across 219 households have a recorded reporting unit
+in the corresponding =b= field. Of 1,057 coded purchases, 1,022 carry
+positive payments totalling XOF 1,045,575, 21 have observed zero amounts
+and 14 have the separate missing amount code in #1594.
+
+A recorded payment without a quantity on a stated unit is carried as
+=u=Value= with missing =Quantity=. The original unit remains in =s13q03b=.
+This keeps the bill in expenditure while preventing it from entering a
+price based on another visit's quantity. The 1,895 positive payments with
+both quantity and unit blank still follow the =Unknown= rule (#1234).
+The original eligibility and the amount mask above still apply. The
+ordinary finalizer drops cells with no usable quantity or amount.
+
+Across both passages recorded purchases remain XOF 152,532,260 on
+90,885 rows. The optional median-price total falls from XOF 1,157,784,679
+to XOF 253,255,290, rounded to the nearest franc. These are unweighted
+sample sums. The seven-day reference period of each visit is unchanged.
+
 * 2017-18 public BID documentation holding (recorded 2026-11-08T18:19:35.897403+00:00)
 
 The English Basic Information Document already quoted above (World Bank
@@ -5243,3 +5276,25 @@ Q3 confirms the write-in decision left open on 2026-12-11. The 71
 coping write-ins count as follow-ups. Blank text cannot establish
 membership. The 2014-15 code 99 (=Manquant=) counts as a recorded
 answer before #1562 clears the slot.
+
+* 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
+
+Three households in =s07b_me_mli2018.dta= are absent from the 6,602
+households in =s00_me_mli2018.dta=. Of their 66 food records, 3 are the
+no-=vague= rice records withheld under #1707. The other 63 have a round.
+Each household has a single recorded =grappe= throughout its food records.
+These answers establish a cluster but supply no missing sample weight.
+
+On =ade1c0a45=, =food_acquired= retained the cluster. The expenditure
+transform summed across units without =v= to retain unknown clusters
+(#246), and the subsequent =sample= join left =v= missing on 27 of
+102,968 purchased expenditure rows (12,315 FCFA, rounded). A group by
+cluster with pandas' default =dropna=True= lost those purchases.
+
+=food_expenditures= now keeps the sample cluster where present and
+recovers a missing one only when every acquisition for the same =(t,i)=
+gives the same known =v=. An unknown or conflicting cluster leaves the
+amount in the table with =v= missing. This also covers the 46 rows of
+these households under =basis='total', valuation='median_price'=. The
+cluster is restored after valuation. No household or weight is added
+to =sample=.

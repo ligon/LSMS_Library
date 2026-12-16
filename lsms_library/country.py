@@ -853,6 +853,44 @@ def _typed_food_acquired_empty(frame, scheme) -> bool:
             and set(_required_scheme_columns(scheme)) <= set(frame.index.names) | set(frame.columns))
 
 
+def _recover_food_expenditure_clusters(result: pd.DataFrame,
+                                       acquired: pd.DataFrame) -> pd.DataFrame:
+    """Fill gaps left by the sample join from unanimous food records (#2001).
+
+    Both frames use the served household ids. A missing cluster on *any*
+    acquisition makes that wave-household ineligible, even if that line
+    contributed no money. Never split a sum or add a missing index level.
+    """
+    keys = ['t', 'i']
+    levels = [*keys, 'v']
+    if not set(levels) <= set(result.index.names) & set(acquired.index.names):
+        return result
+    clusters = result.index.get_level_values('v')
+    missing = clusters.isna()
+    if not missing.any():
+        return result
+
+    # Keep NA in the distinct triples until disagreements are ruled out.
+    evidence = pd.DataFrame({k: acquired.index.get_level_values(k) for k in levels})
+    triples = evidence.drop_duplicates().dropna(subset=keys)
+    triples = triples.astype({'t': str, 'i': str})  # as in _join_v_from_sample
+    unique = triples.drop_duplicates(keys, keep=False).dropna()
+    wanted = pd.MultiIndex.from_arrays(
+        [result.index.get_level_values(k)[missing] for k in keys], names=keys)
+    fallback = unique.set_index(keys)['v'].reindex(wanted).map(format_id)
+    fallback = fallback.mask(fallback.isin(['', '.']))
+    if not fallback.notna().any():
+        return result
+
+    filled = clusters.array.copy()
+    filled[missing] = fallback.array
+    out = result.copy(deep=False)
+    out.index = pd.MultiIndex.from_arrays(
+        [filled if k == 'v' else result.index.get_level_values(k) for k in result.index.names],
+        names=result.index.names)
+    return out
+
+
 @contextmanager
 def _label_selection(method_name: str | None, labels: dict | None):
     """Scope a mapping-site label selection to one top-level table request."""
@@ -11437,6 +11475,8 @@ class Country:
                         derive_failure = exc
                         derived = None
                     if derived is not None:
+                        if name == 'food_expenditures':
+                            derived = _recover_food_expenditure_clusters(derived, fa)
                         # Relabel is outside the except so user-facing KeyErrors
                         # (bad labels=) propagate instead of silently falling
                         # through to the legacy aggregation path.
@@ -11899,17 +11939,28 @@ class Country:
                     "Explicit ``basis='total'`` keeps all available values. In a\n"
                     "reviewed wave (the registry in\n"
                     "``lsms_library/_food_expenditure_coverage.py``), a gap is a\n"
-                    "positive physical quantity of own\n"
-                    "production or gifts whose input value was missing and is\n"
-                    "still missing after any requested valuation. If any such\n"
+                    "positive finite quantity of own production or gifts,\n"
+                    "excluding value-only rows, whose input value was missing\n"
+                    "and remains so after any requested valuation. A quantity\n"
+                    "can be positive even when its unit is unknown. If any such\n"
                     "gap remains in the accepted scopes of a ``Country`` or\n"
                     "``Feature`` call, it emits one\n"
                     "``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds\n"
                     "``attrs['food_expenditure_coverage'][country][wave]``. The\n"
                     "report includes the accepted, reviewed observations from\n"
                     "that call, even those with no gap. Without a remaining gap\n"
-                    "the call adds neither the attr nor the warning. Totals and\n"
-                    "pricing are unchanged.\n"
+                    "the call adds neither the attr nor the warning.\n"
+                    "\n"
+                    "Both price rules require a positive finite quantity and\n"
+                    "an identified unit for the purchase and the recipient.\n"
+                    "A blank or missing unit, ``Unknown``, ``Manquant``, ``---``\n"
+                    "and ``Value`` cannot establish a match. Reported payments\n"
+                    "remain available. In a valued Country result,\n"
+                    "``attrs['valuation_sources']`` counts unvalued inputs\n"
+                    "without a usable quantity (``candidates_without_quantity``).\n"
+                    "Among rows with a usable quantity, it counts exclusions\n"
+                    "for unit alone in ``candidates_without_unit`` and\n"
+                    "``purchases_without_unit``.\n"
                     "\n"
                     "``roles`` entries for ``produced`` and ``inkind`` give the\n"
                     "reviewed source and counts of acquisition rows,\n"

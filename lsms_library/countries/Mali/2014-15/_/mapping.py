@@ -122,9 +122,15 @@ def food_acquired(df):
             sub['u'] = sub['u'].replace(unit_map)
         # Drop empty rows: keep a stream row only if it carries a positive
         # quantity OR (purchased only) a positive expenditure.
-        qpos = pd.to_numeric(sub['Quantity'], errors='coerce').fillna(0) > 0
+        quantity = pd.to_numeric(sub['Quantity'], errors='coerce')
+        qpos = quantity.fillna(0) > 0
         epos = pd.to_numeric(sub['Expenditure'], errors='coerce').fillna(0) > 0
         eligible = qpos | epos
+        # GH #1983. Both passages use these missing codes in s13q03a,
+        # s13q04a and s13q05a. Include the exact promoted Stata float.
+        # Match before summing visits and only after selecting contributions.
+        missing = quantity.isin([9999., 9999.9, float(np.float32(9999.9))])
+        sub['Quantity'] = quantity.mask(missing)
         if exp_col == 'ExpenditurePurchased':
             # GH #1594 / ledger §3-4: the user ruled that exact raw
             # s13q03c=99,999,999 is missing in BOTH 2014 passages. Keep
@@ -132,6 +138,12 @@ def food_acquired(df):
             # mask before the existing canonical additive collapse.
             amount = pd.to_numeric(sub['Expenditure'], errors='coerce')
             sub['Expenditure'] = amount.mask(amount.eq(99_999_999))
+            # A bill without a quantity must not inflate another passage's
+            # price under the same reported unit. Carry the money separately
+            # on the currency unit. Leave absent units for the Unknown path.
+            bill_only = (sub['Quantity'].isna() & sub['Expenditure'].notna()
+                         & sub['u'].notna())
+            sub.loc[bill_only, 'u'] = 'Value'
         return sub[eligible]
 
     purchased = _stream('purchased', 'QuantityPurchased', 'UnitPurchased',
