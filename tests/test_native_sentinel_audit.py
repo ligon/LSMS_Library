@@ -1,0 +1,204 @@
+"""Synthetic native-file checks for the offline inventory in #1983."""
+import hashlib
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pyreadstat
+import pytest
+
+from bench.sentinel_audit import scan
+from bench.sentinel_audit.readers import examine
+from bench.sentinel_audit.signals import profile
+
+
+@pytest.mark.parametrize('dtype', ['float32', 'float64'])
+def test_no_tolerance_or_blanket_recode(dtype):
+    x = np.array(9999.9, dtype=dtype)
+    q = pd.Series([np.nextafter(x, np.array(0, dtype=dtype)), x,
+                   np.nextafter(x, np.array(np.inf, dtype=dtype)), 9999, 0, -1, np.nan],
+                  name='amount', dtype=dtype)
+    copy = q.copy()
+    rec = profile(q)
+    assert rec['signals'] == {'code:9999.9': 1, 'code:9999': 1, 'code:-1': 1}
+    assert rec['zeros'] == rec['negative'] == rec['nulls'] == 1
+    pd.testing.assert_series_equal(q, copy, check_exact=True)
+
+
+def test_promoted_float_and_older_stata_formats():
+    q = pd.Series([float(np.float32(9999.9)), 2.0**333], name='amount')
+    meta = SimpleNamespace(readstat_variable_types={'amount': 'float'})
+    assert profile(q, meta)['signals'] == {'code:9999.9': 1}
+    meta.readstat_variable_types['amount'] = 'double'
+    assert profile(q, meta, release=105)['signals'] == {
+        'stata:legacy-system-missing': 1, 'code:float32:9999.9': 1}
+    assert profile(q, meta, release=108)['signals'] == {'code:float32:9999.9': 1}
+    promoted = q.iloc[0]
+    controls = pd.Series([np.nextafter(promoted, 0.), np.nextafter(promoted, np.inf)])
+    assert not profile(controls)['signals']
+
+
+def test_exact_dictionary_and_distinct_missing_mechanisms():
+    meta = SimpleNamespace(
+        missing_user_values={'q': ['a', 'z']},
+        variable_value_labels={'q': {1: 'unknown', 2: 'Manquant', 3: 'Not applicable',
+                                      4: 'Refused', 0: 'No', 6: 'confidential-raw-label'}},
+    )
+    q = pd.Series([1., 2., 2., 3., 4., 'a', 'z', 0., np.nan, 6.], name='q')
+    rec = profile(q, meta)
+    assert rec['signals'] == {'tag:.a': 1, 'tag:.z': 1, 'label:unknown': 1,
+                              'label:missing': 2, 'label:refusal': 1, 'label:skip': 1}
+    assert rec['zeros'] == rec['nulls'] == 1
+    assert 'confidential' not in json.dumps(rec)
+
+
+def test_no_blanket_decision_from_a_label_or_repeated_digits():
+    field = pd.Series([99999., 999995., 1000000., 0.], name='q')
+    meta = SimpleNamespace(variable_value_labels={'q': {
+        99999.: 'Non déclaré', 1000000.: 'private dictionary value'}})
+    rec = profile(field, meta)
+    assert rec['labelled_codes'] == {'99999': 'missing'}
+    assert rec['signals'] == {'code:99999': 1, 'label:missing': 1}
+    assert 'private' not in json.dumps(rec)
+    assert scan._evidence(rec) == 'label'
+    assert scan._evidence(profile(field)) == 'long_nines'
+    assert scan._evidence(profile(field.iloc[1:])) == 'no_signal'
+    assert field.tolist() == [99999., 999995., 1000000., 0.]
+
+
+def test_text_codes_and_negative_controls(tmp_path):
+    path = tmp_path / 'table'
+    path.write_text('q,v\nNA,Alice\n-99,not a missing answer\n--,123\n'
+                    'Ne sait pas,NAtional\n,0\n.ze,9999.9\n', encoding='utf-8')
+    fields = examine(path, '.csv')
+    assert [f['variable'] for f in fields] == ['q', 'v']
+    assert all(f['rows'] == 6 for f in fields)
+    assert fields[0]['signals'] == {'text:placeholder': 2, 'code:-99': 1,
+                                    'text:blank': 1, 'text:unknown': 1}
+    assert fields[1]['signals'] == {'code:9999.9': 1}
+    assert 'Alice' not in json.dumps(fields)
+
+
+def test_real_stata_bytes_preserve_tag_and_unmapped_field(tmp_path):
+    path = tmp_path / 'source.dta'
+    pyreadstat.write_dta(
+        pd.DataFrame({'mapped': [1., 0., 1.], 'other': [9999., 'b', np.nan]}),
+        path, missing_user_values={'other': ['b']},
+        variable_value_labels={'mapped': {0: 'No', 1: 'Yes'}},
+    )
+    first, second = examine(path, '.dta')
+    assert first['signals'] == {}
+    assert second['signals'] == {'code:9999': 1, 'tag:.b': 1}
+    assert second['nulls'] == 1
+
+
+def test_non_utf8_long_string_in_stata118(tmp_path):
+    path = tmp_path / 'legacy.dta'
+    pd.DataFrame({'q': [9999., float('nan')], 'text': ['ambiguous answer', 'NA']}).to_stata(
+        path, write_index=False, convert_strl=['text'], version=118)
+    payload = path.read_bytes()
+    assert payload.count(b'ambiguous answer') == 1
+    raw = payload.replace(b'ambiguous answer', b'ambiguous answ\xebr')
+    path.write_bytes(raw)
+    first, second = examine(path, '.dta')
+    assert first['rows'] == second['rows'] == 2
+    assert first['nulls'] == 1 and first['signals'] == {'code:9999': 1}
+    assert second['signals'] == {'text:placeholder': 1}
+    assert 'ambiguous' not in json.dumps(second)
+    assert path.read_bytes() == raw
+
+
+def test_legacy_checksum_tries_bytes_before_normalizing(tmp_path):
+    # A DVC 2 sidecar with no hash key may specify the exact binary
+    # digest even when a content heuristic would normalize line endings.
+    data = b'first\r\nsecond\r\n'
+    raw, normalized = (hashlib.md5(b, usedforsecurity=False).hexdigest()
+                       for b in [data, data.replace(b'\r\n', b'\n')])
+    for code in [raw, normalized]:
+        blob = tmp_path / code[:2] / code[2:]
+        blob.parent.mkdir(exist_ok=True)
+        blob.write_bytes(data)
+        with scan._verified(tmp_path, code, 'md5-dos2unix') as verified:
+            assert verified.read_bytes() == data
+    with pytest.raises(scan.Unsupported, match='checksum_mismatch'):
+        with scan._verified(tmp_path, normalized, 'md5'):
+            pytest.fail('Modern md5 requires the exact bytes')
+
+
+def test_spss_missing_range(tmp_path):
+    path = tmp_path / 'input.sav'
+    pyreadstat.write_sav(pd.DataFrame({'amount': [1., 2., 12., 13., 14., np.nan]}),
+                         path, missing_ranges={'amount': [{'lo': 12., 'hi': 13.}]})
+    rec, = examine(path, '.sav')
+    assert rec['has_missing_ranges'] and rec['signals']['declared:user-missing'] == 2
+    assert rec['nulls'] == 1
+
+
+def _tracked(root, cache, name, payload, status='ok'):
+    rel = name + '.dvc'
+    sidecar = root / rel
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    h = hashlib.md5(payload, usedforsecurity=False).hexdigest()
+    content = f'outs:\n- md5: {h}\n  hash: md5\n  path: {sidecar.stem}\n'.encode()
+    sidecar.write_bytes(content)
+    oid = hashlib.sha1(b'blob %d\0' % len(content) + content, usedforsecurity=False).hexdigest()
+    if status != 'absent':
+        blob = cache / h[:2] / h[2:]
+        blob.parent.mkdir(parents=True, exist_ok=True)
+        blob.write_bytes(payload if status == 'ok' else b'wrong')
+    return rel, ('git', oid)
+
+
+def _load(path):
+    return [json.loads(row) for row in path.read_text().splitlines()]
+
+
+def test_files_folders_and_gaps_include_script_only_sources(tmp_path, monkeypatch):
+    root, cache, dest = (tmp_path / s for s in ('root', 'cache', 'out'))
+    manifest = dict([
+        _tracked(root, cache, 'A/multi/Data/one.csv', b'id,q\n9999,6\n2,0\n'),
+        _tracked(root, cache, 'A/multi/Data/bad.tab', b'a\tb\n0\t1', 'corrupt'),
+        _tracked(root, cache, 'A/empty/Data/missing.sav', b'not local', 'absent'),
+        _tracked(root, cache, 'A/multi/Documentation/form.pdf', b'ignore'),
+        _tracked(root, cache, 'A/multi/Data/odd.dat', b'no dct'),
+    ])
+    monkeypatch.setattr(scan, '_git_manifest', lambda root: manifest)
+    survey = SimpleNamespace(waves=['PP', 'PH', 'empty', 'lost'],
+                             wave_folder_map={'PP': 'multi', 'PH': 'multi'})
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: ['A'],
+                                                    Country=lambda name: survey))
+    summary = scan.scan(root, cache, dest)
+    assert summary['registered_folders_unexamined'] == 2
+    assert summary['counts'] == dict(examined=1, fields=2, signals=1, checksum_mismatch=1,
+                                     unavailable=1, outside_reader_formats=1, no_dictionary=1)
+    assert summary['evidence'] == {'long_nines': 1, 'no_signal': 1}
+    records = _load(dest / 'files.jsonl')
+    assert next(r for r in records if r['status'] == 'examined')['rounds'] == ['PP', 'PH']
+    assert len(_load(dest / 'fields.jsonl')) == 2
+    assert len(_load(dest / 'coverage.jsonl')) == 3
+    assert _load(dest / 'summary.json') == [summary]
+    with pytest.raises(FileExistsError):
+        scan.scan(root, cache, dest)
+
+    # Re-run with a new sidecar. No static list of countries, files or
+    # harmonized features determines what the inventory covers.
+    new = _tracked(root, cache, 'A/lost/Data/supplement.csv', b'q,extra\n3,9\n')
+    manifest.update([new])
+    summary = scan.scan(root, cache, tmp_path / 'new')
+    assert summary['registered_folders_unexamined'] == 1
+    assert summary['counts']['fields'] == 4
+    summary = scan.scan(root, cache, tmp_path / 'list', inventory_only=True)
+    assert summary['counts']['inventory_only'] == 5
+    assert summary['counts']['fields'] == 0
+
+
+def test_links_do_not_escape_the_blob_root(tmp_path):
+    path = tmp_path / 'private'
+    path.write_bytes(b'outside')
+    cache = tmp_path / 'cache'
+    (cache / 'aa').mkdir(parents=True)
+    (cache / 'aa' / ('a' * 30)).symlink_to(path)
+    with pytest.raises(ValueError, match='symlink'):
+        with scan._verified(cache, 'a' * 32, 'md5'):
+            pytest.fail('symlink must not be read')

@@ -1,0 +1,172 @@
+"""Counts of possible nonresponse codes in native fields. Never edit responses."""
+from __future__ import annotations
+
+from collections import Counter
+from functools import lru_cache
+import re
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+# Label *hints*. Match whole words, not e.g. "DNA", "economic" or "different".
+_HINTS = {
+    "refusal": r"refus(?:e[ds]?|al|é|a)?|declined|rechaz[oó]|se neg[oó]",
+    "unknown": (r"don['’]?t know|do(?:es)? not know|unknown|dk|"
+                r"ne sait pas|ne sais pas|nsp|no sabe|inconnu[e]?"),
+    "skip": r"not applicable|inapplicable|sans objet|non applicable|no aplica|n/a|skip(?:ped)?",
+    "missing": (r"missing|not stated|not reported|not specified|no answer|no response|"
+                r"manquant[e]?|non r[eé]ponse|non renseign[eé]e?|non d[eé]clar[eé]e?|sin respuesta|no responde"),
+}
+_TERMS = {kind: re.compile(r"(?<!\w)(?:" + text + r")(?!\w)", re.I)
+          for kind, text in _HINTS.items()}
+_OTHER_BLANKS = {"na", "null", "none", "nan", "nil", ".", "-", "--", "---", "?"}
+
+
+def _hint(label, *, exact):
+    if not isinstance(label, str):
+        return None
+    for kind, term in _TERMS.items():
+        if (term.fullmatch if exact else term.search)(label.strip()):
+            return kind
+    return None
+
+
+@lru_cache(maxsize=2)
+def _screen(single):
+    """Short, explicit code vocabulary rounded once to the source precision."""
+    # 7 and 8 are included because household surveys also use refusal and
+    # don't-know codes. Short integers are common actual measurements.
+    tokens = {str(n) for n in range(-9, 0)}
+    for digit in '789':
+        for width in range(2, 13):
+            for dp in range(min(width, 5)):
+                text = digit * width
+                if dp:
+                    text = text[:-dp] + '.' + text[-dp:]
+                tokens.update([text, '-' + text])
+    dtype = np.float32 if single else np.float64
+    # Some long digit strings coincide when stored in single precision.
+    groups = {}
+    for token in sorted(tokens):
+        groups.setdefault(float(dtype(token)), []).append(token)
+    # Some producers store a *promoted* float in a double. Both Mali EACI
+    # passages do this for 9999.9. Flag that distinct representation on its
+    # own, and never use a tolerance that would catch adjacent values.
+    if not single:
+        for token in sorted(tokens):
+            if '.' not in token or len(token.lstrip('-')) > 8:
+                continue
+            promoted = float(np.float32(token))
+            if promoted != float(token) and not promoted.is_integer():
+                groups.setdefault(promoted, []).append('float32:' + token)
+    return {v: '|'.join(tokens) for v, tokens in groups.items()}
+
+
+def _positive_counts(values):
+    return {key: int(count) for key, count in sorted(values.items()) if count}
+
+
+def _numeric_signals(values, freq, single):
+    """Exact equality only, even for a float32 code read into float64."""
+    codes = _screen(single)
+    if len(values) < len(codes):
+        return {codes[v]: int(n) for v, n in zip(values, freq) if v in codes}
+    indices = np.searchsorted(values, list(codes))
+    return {name: int(freq[i]) for i, (v, name) in zip(indices, codes.items())
+            if i < len(values) and values[i] == v}
+
+
+def _metadata(meta, attr, name, default):
+    return (getattr(meta, attr, None) or {}).get(name) or default
+
+
+def profile(column: pd.Series, meta: Any = None, *, release=None):
+    """Inspect one physical column. Return no values outside a fixed vocabulary.
+
+    Responses, labels and codes outside that vocabulary are never serialized.
+    Several evidence types can count the same observation. Only null counts
+    are disjoint from every other count.
+    """
+    name = column.name
+    storage = _metadata(meta, 'readstat_variable_types', name, str(column.dtype))
+    tags = set(_metadata(meta, 'missing_user_values', name, []))
+    ranges = _metadata(meta, 'missing_ranges', name, [])
+    labels = _metadata(meta, 'variable_value_labels', name, {})
+    single = storage in ('float', 'float32')
+    counts = Counter()
+    missing = column.isna().to_numpy(dtype=bool)
+    data = column.to_numpy()[~missing]
+    text_values = {}
+    if data.dtype.kind in 'iuf':
+        numeric = data
+    else:
+        # Object columns can contain both tagged missings and numbers. Keep
+        # string labels distinct from numbers until matching the dictionary.
+        # Numeric text is common in delimited files and fixed-width imports.
+        unique = column[~missing].value_counts(sort=False)
+        text_values = {s: int(n) for s, n in unique.items() if isinstance(s, str) and n}
+        numbers = pd.to_numeric(pd.Series(data), errors='coerce').to_numpy(dtype=float)
+        numeric = numbers[~np.isnan(numbers)]
+        for token, n in text_values.items():
+            if token in tags:
+                counts['tag:.' + token if re.fullmatch('[a-z]', token) else 'tag:other'] += n
+                continue
+            token = token.strip()
+            if not token:
+                counts['text:blank'] += n
+            elif token.casefold() in _OTHER_BLANKS:
+                counts['text:placeholder'] += n
+            elif re.fullmatch(r'\.[a-z]', token, re.I):
+                counts['text:possible-tag'] += n
+            elif (hint := _hint(token, exact=True)):
+                counts['text:' + hint] += n
+
+    if len(numeric):
+        values, freq = np.unique(numeric, return_counts=True)
+        counts.update({'code:' + key: n for key, n in
+                       _numeric_signals(values, freq, single).items()})
+        if release in (104, 105) and storage == 'double':
+            counts['stata:legacy-system-missing'] = np.count_nonzero(numeric == 2.0**333)
+        counts['numeric:nonfinite'] = np.count_nonzero(~np.isfinite(numeric))
+
+    # Match against the original typed values. Never count strings as
+    # labelled numbers, nor expose the free text of a label in the inventory.
+    label_hints = Counter()
+    labelled_codes = {}
+    for code, label in labels.items():
+        hint = _hint(label, exact=False)
+        if hint:
+            label_hints[hint] += 1
+            if isinstance(code, str):
+                counts['label:' + hint] += text_values.get(code, 0)
+            else:
+                counts['label:' + hint] += np.count_nonzero(data == code)
+                # Only link codes from the fixed screen to a coarse hint.
+                # Do not publish arbitrary response codes or dictionary text.
+                rounded = float(np.float32(code)) if single else code
+                token = _screen(single).get(rounded)
+                if token is not None:
+                    labelled_codes[token] = hint
+    if ranges:
+        matched = np.zeros(len(data), dtype=bool)
+        for interval in ranges:
+            lo, hi = interval['lo'], interval['hi']
+            if isinstance(lo, str) or isinstance(hi, str):
+                matched |= np.asarray([isinstance(v, str) and lo <= v <= hi for v in data])
+            else:
+                matched |= (data >= lo) & (data <= hi)
+        counts['declared:user-missing'] = matched.sum()
+
+    return {
+        'storage': storage,
+        'rows': len(column),
+        'nulls': int(missing.sum()),
+        'numeric': len(numeric),
+        'zeros': int(np.count_nonzero(numeric == 0)),
+        'negative': int(np.count_nonzero(numeric < 0)),
+        'label_hints': _positive_counts(label_hints),
+        'labelled_codes': labelled_codes,
+        'has_missing_ranges': bool(ranges),
+        'signals': _positive_counts(counts),
+    }

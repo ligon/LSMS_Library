@@ -1,0 +1,208 @@
+"""Run an offline audit of native survey fields, including unmapped columns.
+
+Run from the checkout with python -m bench.sentinel_audit.scan --out-dir NEW.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from contextlib import contextmanager, ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+import warnings
+
+from dvc_data.hashfile.hash import fobj_md5
+
+import lsms_library as ll
+from lsms_library.paths import countries_root, data_root
+from lsms_library.source_access import (
+    WaveSources, _git_manifest, _refuse_source_links, _TABULAR_SUFFIXES,
+)
+
+from .readers import examine, Unsupported
+
+
+def _declared_rounds(names):
+    """List potential visits per physical folder, including empty ones."""
+    folders = defaultdict(list)
+    for name in names:
+        country = ll.Country(name)
+        mapping = country.wave_folder_map
+        for wave in country.waves:
+            folders[(name, str(mapping.get(wave, wave)))].append(str(wave))
+    return folders
+
+
+@contextmanager
+def _verified(blob_root, checksum, convention):
+    """Read only the bytes checked against the sidecar, in a private snapshot."""
+    relative = Path(checksum[:2]) / checksum[2:]
+    for rel in (relative, Path('files/md5') / relative):
+        candidate = blob_root / rel
+        _refuse_source_links(blob_root, candidate)
+        if candidate.is_file():
+            break
+    else:
+        raise Unsupported('unavailable')
+    with TemporaryDirectory(prefix='lsms-field-audit-') as work:
+        snapshot = Path(work) / 'input'
+        with candidate.open('rb') as src, snapshot.open('xb') as out:
+            shutil.copyfileobj(src, out, length=1024**2)
+        # The legacy DOS-to-Unix heuristic can classify a binary file as
+        # text. Prefer the exact bytes (as in WaveSources._read_pinned).
+        # Only the older convention permits a normalized-text digest.
+        digest = hashlib.md5(usedforsecurity=False)
+        with snapshot.open('rb') as src:
+            for part in iter(lambda: src.read(1024**2), b''):
+                digest.update(part)
+            if digest.hexdigest() != checksum:
+                src.seek(0)
+                if convention != 'md5-dos2unix' or fobj_md5(src, name=convention) != checksum:
+                    raise Unsupported('checksum_mismatch')
+        yield snapshot
+
+
+def _inspect(name, manifest, record, root, cache, *, inventory_only):
+    checksum, convention = WaveSources._record(root, manifest, name)
+    record.update(checksum=checksum, convention=convention)
+    if inventory_only:
+        record['status'] = 'inventory_only'
+        return []
+    with ExitStack() as stack:
+        snapshot = stack.enter_context(_verified(cache, checksum, convention))
+        dictionary = None
+        if record['format'] == '.dat':
+            path = Path(name[:-4])
+            # Only an actual tracked companion with verified bytes can supply
+            # fixed-width boundaries. Never borrow an in-tree dictionary.
+            for suffix in ('.DCT', '.dct'):
+                dct = str(path.with_suffix(suffix).as_posix()) + '.dvc'
+                if dct not in manifest:
+                    continue
+                code, algo = WaveSources._record(root, manifest, dct)
+                try:
+                    dictionary = stack.enter_context(_verified(cache, code, algo))
+                except Unsupported as reason:
+                    raise Unsupported('dictionary_' + str(reason)) from reason
+                record['dictionary'] = dct[:-4]
+                break
+        fields = examine(snapshot, record['format'], dictionary)
+    record.update(status='examined', fields=len(fields),
+                  signals=sum(bool(f['signals']) for f in fields))
+    return fields
+
+
+def _evidence(field):
+    """Assign one review category per field. None of these is a recode."""
+    signals = tuple(field['signals'])
+    if any(s.startswith(('tag:', 'declared:', 'stata:')) for s in signals):
+        return 'format_missing'
+    if any(s.startswith('label:') for s in signals):
+        return 'label'
+    if any(s.startswith('text:') and s != 'text:blank' for s in signals):
+        return 'text'
+    if any(s.startswith('code:') and '9999' in s.replace('.', '') for s in signals):
+        return 'long_nines'
+    if signals:
+        return 'other_screen'
+    return 'no_signal'
+
+
+def _line(file, record):
+    file.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + '\n')
+
+
+def _index(manifest, selected):
+    for name in sorted(manifest):
+        p = Path(name[:-4])
+        if len(p.parts) < 2 or (selected and p.parts[0] not in selected):
+            continue
+        country, folder = p.parts[:2]
+        yield name, dict(country=country, folder=folder, file=p.as_posix(),
+                         format=p.suffix.lower(), fields=0, signals=0)
+
+
+def scan(root, cache, out_dir, *, countries=(), inventory_only=False):
+    """Write an inventory for every selected Git sidecar and declared wave.
+
+    The field file is joined to files by file path. The coverage file counts
+    potential inputs by physical source folder, not households per visit.
+    """
+    manifest = _git_manifest(root)
+    if not manifest:
+        raise ValueError('Run in a Git checkout containing tracked survey sidecars')
+    registered = set(ll.countries())
+    selected = set(countries)
+    if selected - registered:
+        raise ValueError('Unknown countries: ' + ', '.join(sorted(selected - registered)))
+    rounds = _declared_rounds(sorted(selected or registered))
+    coverage = {k: Counter() for k in rounds}
+    out_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+    total = Counter()
+    evidence = Counter()
+    with (out_dir / 'files.jsonl').open('x') as files, (out_dir / 'fields.jsonl').open('x') as cols:
+        for name, record in _index(manifest, selected):
+            key = record['country'], record['folder']
+            record['rounds'] = rounds.get(key, [])
+            ext = record['format']
+            if ext not in _TABULAR_SUFFIXES:
+                record['status'] = 'dictionary' if ext == '.dct' else 'outside_reader_formats'
+            else:
+                try:
+                    fields = _inspect(name, manifest, record, root, cache,
+                                      inventory_only=inventory_only)
+                except Unsupported as gap:
+                    record['status'] = str(gap)
+                except Exception as error:
+                    # A single bad source must not abort the census. Exception
+                    # messages can contain free text, paths or respondent IDs.
+                    record['status'] = 'error'
+                    record['error'] = type(error).__name__
+                else:
+                    for field in fields:
+                        category = _evidence(field)
+                        evidence[category] += 1
+                        _line(cols, {'file': record['file'], 'evidence': category, **field})
+                line = coverage.setdefault(key, Counter())
+                line[record['status']] += 1
+                line['fields'] += record['fields']
+                line['signals'] += record['signals']
+                line['tabular'] += 1
+            total[record['status']] += 1
+            total['fields'] += record['fields']
+            total['signals'] += record['signals']
+            _line(files, record)
+    with (out_dir / 'coverage.jsonl').open('x') as stream:
+        for key, counts in sorted(coverage.items()):
+            _line(stream, dict(country=key[0], folder=key[1], rounds=rounds.get(key, []),
+                               no_files_examined=not counts['examined'], counts=dict(counts)))
+    # Write this last. Its absence means the inventory did not finish.
+    missing = sum(not counts['examined'] for k, counts in coverage.items() if k in rounds)
+    summary = dict(counts=dict(total), evidence=dict(evidence), registered_folders=len(rounds),
+                   registered_folders_unexamined=missing, inventory_only=inventory_only)
+    with (out_dir / 'summary.json').open('x') as stream:
+        _line(stream, summary)
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out-dir', required=True, type=Path, help='New private directory')
+    parser.add_argument('--countries', nargs='+', default=(), help='Default is the whole checkout')
+    parser.add_argument('--inventory-only', action='store_true', help='Never open data blobs')
+    args = parser.parse_args()
+    os.umask(0o077)
+    with warnings.catch_warnings():
+        # An unattended reader can warn with the literal contents of a cell.
+        warnings.simplefilter('ignore')
+        result = scan(countries_root(), data_root() / 'dvc-cache', args.out_dir,
+                      countries=args.countries, inventory_only=args.inventory_only)
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
