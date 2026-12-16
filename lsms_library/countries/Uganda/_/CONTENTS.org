@@ -1340,29 +1340,37 @@ a DIFFERENT set.  The warning now names the row count, the frame size and
 every offending label with its own count, and is built per call.  The
 DROP itself is unchanged.
 
-* =food_acquired.Price= is UBOS's own Expenditure / Quantity (GH #845)
+* =food_acquired.Price= and its relation to UBOS unit values (GH #845, #2014)
 
 *Provenance.*  =Price= on =food_acquired= comes from the survey's "market
 price" column for =s='purchased'= (=h14aq12= in 2005-06, =h15bq12= in
-2009-10 .. 2015-16; =CEB14a=/=14b=/=14c= per leg in 2018-19 and 2019-20) and
+2009-10 .. 2015-16, =CEB14a= and =CEB14b= in 2018-19 and 2019-20) and
 its "farmgate price" column for =s='produced'= (=h14aq13=, =h15bq13=,
 =CEB15=), via =uganda.food_acquired_to_canonical=.  In 2018-19 and 2019-20
-the wave scripts declare no single =market= column, and =uganda.food_acquired=
-(=uganda.py=, ``df['market'] = df.filter(regex='^market').median(axis=1)``)
-builds it as the ROW MEDIAN of the three per-leg UBOS price fields -- home
-(=CEB14a=), away (=CEB14b=) and own-production (=CEB14c=) -- so the purchased
-=Price= of those two waves is a library fold of UBOS prices, one of which is
-asked of the own-production leg; it is not a library =value / quantity=.
-=s='inkind'= carries no =Price= in any wave.  A =u = 'Value'= row carries none either (see the unit
-section above).
+the wave scripts supply separate purchase quotes for home (=CEB14a=) and
+away (=CEB14b=).  =uganda.food_acquired= takes their row median.  It uses
+the sole available quote when one is missing.  When both are missing,
+the price stays missing.  =s='inkind'= and =u='Value'= carry no =Price=.
 
-*These columns are not independently elicited prices.*  On almost every row
-they equal the row's own value divided by its own quantity, i.e. UBOS
-back-calculated them.  So =food_prices(units='unitprice')= and
-=units='unitvalue'= (and =kgprice= / =kgvalue=) are the SAME measurement
-under two names for Uganda: a comparison of the two returns a median log gap
-of exactly 0.000 and looks like a validation when it is an identity.  The
-price-source comparison of 2026-09-08 had to drop the reported-price source
+*Correction to the #845 provenance account (GH #2014, 2026-12-16).*
+The earlier fold included =CEB14c= under the legacy wide alias
+=market_own=.  The earlier note called this an own-production price.
+In both releases its label describes a hypothetical sale at market.
+The in-kind value =CEB013= uses the same sale basis.  Among finite pairs,
+=CEB14c= agrees with =CEB013 / CEB012= on 4,173 of 4,173 in 2018-19 and
+3,944 of 3,946 in 2019-20 (relative tolerance 1e-6, zero absolute
+tolerance).  Only 86 and 57 observations respectively have both =CEB14c=
+and an own-production unit value.  The farmgate price =CEB15= agrees
+with =CEB11 / CEB10= on 12,657 of 12,658 and 11,492 of 11,496.
+The wide reader retains =market_own=.  It does not enter purchased prices.
+
+*These prices provide little independent validation of unit values.*
+They often reproduce the value divided by quantity for the same source.
+When purchases cover both locations, the median of two quotes can
+differ from the ratio of combined expenditure to combined quantity.
+The historical comparison below returned a median log gap of 0.000
+for =unitprice= versus =unitvalue=.  The price-source comparison
+of 2026-09-08 had to drop the reported-price source
 for Uganda on this evidence (=slurm_logs/price_sources/Uganda/REPORT.org= §2).
 
 Re-measured 2026-10-17 on a fresh build at =3e3bd26ee= (relative tolerance
