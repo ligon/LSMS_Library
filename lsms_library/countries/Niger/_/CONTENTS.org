@@ -5366,3 +5366,20 @@ remain available. With =basis='total', valuation='median_price'=,
 seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
 adds 906,300 XOF in 2014-15. Those imputations do not enter default
 purchased consumption.
+
+* 2018-19 EHCVM fishing module has no observations (GH #1983, 2026-12-16)
+
+The four =Data/s18_1_me_ner2018.dta= through =s18_4_me_ner2018.dta=
+files have 56, 5, 17 and 17 labelled fields respectively. Each Stata
+release 115 header declares zero observations. Only value labels follow
+the data offset. The adjacent Sections 17 and 19 have 9,764 and 167,040
+rows respectively.
+
+Both household questionnaires (=Documentation/ner_ehcvm1_qnr_household_excel_vague1.xls=
+and =...vague2.xls=, worksheet 34) screen for own-account fishing by a
+household member over the preceding 12 months. A negative answer to
+Q18.01 skips to Section 19. Even the file containing =s18q01= has no
+rows, so these exports cannot establish how many households answered
+the screen or whether the module was administered. Do not infer zero
+fishing activity. No current wave source declaration uses these files.
+=crop_production= and =livestock= use Sections 16C and 17 respectively.
