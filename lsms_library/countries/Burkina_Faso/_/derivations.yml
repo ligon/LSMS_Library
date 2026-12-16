@@ -15,7 +15,11 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     own served purchased quantity, (s07bq03a - s07bq04 - s07bq05).clip(lower=0)
     -- the 7-day consumption net of own production AND of gifts received, which
     is the survey's own accounting identity -- and s07bq08 / s07bq07a is the
-    unit value of the household's LAST PURCHASE of the item.  NaN where
+    unit value of the household's LAST PURCHASE of the item. For the
+    2021-22 panel only, treat s07bq08 equal to 9999 as missing before
+    applying this formula (#2054). The two corresponding annual purchases
+    are absent. The reason is unknown. The input reader retains both
+    original answers. NaN where
     s07bq07a is missing or not positive, and NaN where the last purchase was
     made in a different unit from the consumption unit (s07bq07b/s07bq07c vs
     s07bq03b/s07bq03c): this construction converts nothing between units, and
