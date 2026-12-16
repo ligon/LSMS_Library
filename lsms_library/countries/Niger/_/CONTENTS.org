@@ -625,6 +625,25 @@ answer and therefore have no score or country row. Of the 1,718 and 1,879
 zero scores respectively, 31 and 73 come from partial batteries. These
 counts cover the two EHCVM rounds only.
 
+* 2014-15 roster age is top-coded at 95 (GH #2073, 2026-12-16)
+
+In =ECVMA2_MS01P1.dta=, =MS01Q06A= records completed years at the last
+birthday. Seven people have code 95, labelled =95 ans & plus=. The
+roster reports 95 as a lower bound, following Mali EACI 2014-15. A
+custom age cut above 95 cannot separate these people by actual age.
+For instance, a cut at 96 assigns all seven to the lower group.
+
+The field mapping retains zero for infants. Codes 98 (=NSP=, two
+people) and 99 (=Manquant=, one person) and source blanks remain
+missing. The native file retains its codes and labels. These rules
+apply only to this question. The wave's =assets.Age= uses =MS07Q04=.
+
+The former numeric cast lost all seven labelled responses. With the
+lower bound, =household_characteristics= counts one more resident in
+each of seven existing households, five in =F 51+= and two in =M 51+=.
+The public roster still has 22,671 people and the derived table still
+has 3,616 households.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
