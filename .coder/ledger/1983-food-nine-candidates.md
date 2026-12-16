@@ -47,4 +47,16 @@ and document the evidence needed to classify them.
 
 ### Phase 3 — verification
 
-Pending source and served-data checks.
+- Benin notes — OK (§§2–4, 6). The restricted product comparison
+  qualifies the existing keyspace caveat. Matched annual purchases,
+  own production and gifts support retaining 9.999. The earlier bill
+  remains unpriced (#2066).
+- Burkina Faso finding — OK (§§2–6). The paired annual omissions led
+  to the separate, scoped change in `2054-burkina-panel-amount.md`.
+- EthiopiaRHS notes — OK (§§2–4, 6). The 1997 own-production quantity
+  survives the double-entry check. A price equivalent cannot validate
+  that quantity (#2067). A separate audit of the association/household
+  key in the two aggregate rounds found a functioning key component
+  across seven inputs. See `EthiopiaRHS/_/ethiopiarhs.py` L82–110.
+- The three country checks used the native and labeled reads, Wave
+  acquisition rows, Country and Feature. No common numeric rule follows.
