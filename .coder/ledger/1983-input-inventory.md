@@ -73,6 +73,20 @@ field evidence, and count only one copy of an already examined payload
 in a separate summary of archive additions. Record unresolved coverage,
 including unrecognized formats, without guessing a round from the name.
 
+### Cambodian education labels (#2069, 2026-12-16)
+
+At c70ac6f03, git and ripgrep locate the literal `DonÂ´t know` join key in
+`Cambodia/_/categorical_mapping.org` L35, used for `s03q04` in
+`Cambodia/2019-20/_/data_info.yml` L121–134. Preserve that key (§4).
+Extend only the unknown vocabulary in `bench/sentinel_audit/signals.py` L16–36
+for the damaged apostrophe and the acute accent. Reuse `_hint` for whole
+words in value labels and entire stripped text answers, as exercised by
+`test_portuguese_text_requires_the_full_answer`. Its other caller,
+`readers._dat_real_status` L347, treats such tokens as possible missing
+answers when checking competing DAT layouts. Retain the ambiguity check in
+`test_possible_dat_answers_cannot_create_false_alignment`. Compare numeric
+signals and label hints on the same 33 staged inputs before and after.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
