@@ -885,3 +885,24 @@ def test_purchase_disclosure_does_not_merge_large_or_blank_ids():
         assert p['households_with_gap_and_no_payment'] == 1
         assert p['unidentified_household_rows'] == 1
         assert p['positive_quantity_blank'] == 2
+
+def test_inherited_coverage_cannot_replace_unavailable_evidence(reads):
+    frames, _, _ = reads
+    src = _acquired(_row(NEW, "purchased", 1, 10)).droplevel("s")
+    src.attrs.update({KEY: {"stale": True}, PURCHASE_KEY: {"stale": True}})
+    frames["Niger"] = src
+    country, _ = _invoke(C("Niger").food_expenditures)
+    feature, _ = _invoke(F("food_expenditures"), ["Niger"])
+    for result in (country, feature):
+        assert KEY not in result.attrs and PURCHASE_KEY not in result.attrs
+        assert result.Expenditure.sum() == 10
+    assert src.attrs[PURCHASE_KEY] == {"stale": True}
+
+
+def test_nonfinite_payment_does_not_cover_a_purchase():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+    data = _acquired(_row(NEW, "purchased", 1, float("inf")))
+    counts = _purchase_counts(data)[NEW]
+    assert counts["positive_payments"] == counts["households_with_payment"] == 0
+    assert counts["households_with_purchases_and_no_payment"] == 1
+    assert data.Expenditure.item() == float("inf")

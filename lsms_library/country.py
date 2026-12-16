@@ -11355,6 +11355,7 @@ class Country:
                     coverage_slot = None
                     if name == 'food_expenditures':
                         from ._food_expenditure_coverage import (
+                            ATTRS_KEY, PURCHASE_ATTRS_KEY,
                             _attach_coverage, _claim_coverage_handoff,
                             _observe_expenditure, _result_coverage, _reviewed_sources,
                         )
@@ -11478,6 +11479,10 @@ class Country:
                     if derived is not None:
                         if name == 'food_expenditures':
                             derived = _recover_food_expenditure_clusters(derived, fa)
+                            # The acquisition frame may carry attrs through
+                            # aggregation. Only disclose this call's coverage.
+                            derived.attrs.pop(ATTRS_KEY, None)
+                            derived.attrs.pop(PURCHASE_ATTRS_KEY, None)
                         # Relabel is outside the except so user-facing KeyErrors
                         # (bad labels=) propagate instead of silently falling
                         # through to the legacy aggregation path.

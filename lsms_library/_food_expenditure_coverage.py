@@ -294,7 +294,8 @@ def _purchase_counts(original):
         bills = original["Expenditure"].iloc[buyers]
         blank = bills.isna().to_numpy()
         zeros = bills.eq(0).fillna(False).to_numpy(dtype=bool)
-        paid = pd.to_numeric(bills, errors="coerce").gt(0).fillna(False).to_numpy(dtype=bool)
+        amount = pd.to_numeric(bills, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+        paid = np.isfinite(amount) & (amount > 0)
         monetary = currency[buyers]
         positive = np.zeros(len(bills), dtype=bool)
         if "Quantity" in original:
