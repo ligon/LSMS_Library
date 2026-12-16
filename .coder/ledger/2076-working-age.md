@@ -60,4 +60,13 @@ None. A birth-year fallback would be a separate change in the age definition.
 
 ### Phase 3 — verification
 
-Pending the scoped implementation and comparisons above.
+- Mali's `working_age` — OK (§§2–4). The numeric field uses the two
+  declared missing codes and the existing nullable boolean finalizer.
+- Niger's `working_age`, `blank_age` and `below_six` — OK (§§3–4).
+  The blank-slot and hours policies are explicit. Neither response code
+  can satisfy the threshold or erase a reported schedule.
+- `test_working_age_and_hours` — OK (§§2–5). Both wave scripts failed
+  on the synthetic missing-age masks before the change and pass after it.
+  The test checks original value labels, numeric codes and a split-off.
+- Country notes — OK (§3). Document the different individual and labor
+  rules in each construction script and the decision on reported ages.
