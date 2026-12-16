@@ -445,6 +445,8 @@ substantially. For example, Tanzania’s second food instrument increased
 Run this comparison from the root of a checkout containing the published
 snapshot. Use the library from that checkout, unset `LSMS_COVERAGE_SNAPSHOT`
 and make sure you have access to the survey data for the readiness build.
+The CSV can mix counts stored as text with blank cells. Compare counts
+as nullable integers to keep a missing count distinct from zero.
 
 ```python
 import lsms_library as ll
@@ -456,7 +458,9 @@ cols = ["n_rows", "tier", "detail"]
 
 def cells(frame):
     scope = frame.country.isin(countries) & frame.feature.isin(foods)
-    return frame.loc[scope].set_index(keys, verify_integrity=True)[cols].sort_index()
+    out = frame.loc[scope].set_index(keys, verify_integrity=True)[cols].sort_index()
+    out["n_rows"] = out["n_rows"].replace("", None).astype("Int64")
+    return out
 
 published = cells(ll.coverage())
 built = cells(ll.coverage(refresh="readiness", countries=countries, features=foods))
