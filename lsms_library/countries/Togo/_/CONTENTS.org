@@ -800,9 +800,11 @@ Mali and Senegal are the template.  For the wiring:
   =(grappe, menage)= keys do.  Whether a recurring key is the same household is
   not checked here: =s00_me= has a =PanelHH= column, and Burkina renumbers its
   households (GH #1245).
-- *Layout.*  The wave is flat with =tgo2021= names; =2018/Data/= is =Data1/= plus
-  the =_forEthan= extracts.  The wave label =2021-22= is the catalog's, beside
-  the older =2018=.
+- *Layout.*  All 57 survey files in =2021-22/Data/= sit directly in that
+  directory.  Of those, 56 have =tgo2021= in their names.  In =2018= the two
+  directories are siblings.  =2018/Data1/= holds the 52 EHCVM files and
+  =2018/Data/= holds only the two =_forEthan= extracts with undocumented
+  coverage.  The catalog gives the later wave its =2021-22= label.
 - *Documents.*  The catalog lists =tgo_ehcvm2_qnr_men_excel_vague2.pdf= as "Wave 1"
   and =..._vague1.pdf= as "Wave 2".  Read the wave from the file name, and check
   it against the PDF before citing.
