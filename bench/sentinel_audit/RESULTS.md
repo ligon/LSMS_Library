@@ -7,6 +7,9 @@ can become a measured value, a price or a classification. **The same
 number can be a valid answer elsewhere.** The inventory preserves the
 source and separates the evidence from any decoding rule.
 
+The [Tanzania additions](#tanzania-nps-additions-after-the-snapshot) are
+reported separately so the original counts remain reproducible.
+
 ## Coverage
 
 The run enumerated **11,673 tracked sidecars**. Of the inputs with records
@@ -200,3 +203,25 @@ that collection. The source review remains open.
 | Timor-Leste | 117 | 1,803 | 15,401,647 | 12 | 0 |
 | Togo | 111 | 4,697 | 87,223,962 | 44 | 1 |
 | Uganda | 914 | 15,440 | 178,983,810 | 277 | 3 |
+
+## Tanzania NPS additions after the snapshot
+
+The [original Tanzania agriculture acquisition](../../examples/tanzania_nps/README.md)
+added 104 Stata files after the snapshot above. We reran the scan for
+Tanzania on both revisions. All 275 previously examined Tanzania files produced identical field reports. These counts include every physical column and every cell position, including reader nulls.
+
+| Added sources | Files | Columns | Cells | Columns with a signal | With an observed label hint | With repeated nines |
+|---|---:|---:|---:|---:|---:|---:|
+| 2008–09, study 76 | 29 | 964 | 8,453,098 | 297 | 90 | 6 |
+| 2010–11, study 1050 | 27 | 802 | 6,969,589 | 114 | 11 | 2 |
+| 2012–13, study 2252 | 26 | 929 | 8,986,763 | 171 | 8 | 6 |
+| 2014–15 Refresh, study 2862 | 22 | 859 | 5,437,389 | 163 | 7 | 6 |
+| **Added** | **104** | **3,554** | **29,846,839** | **745** | **116** | **20** |
+
+The four rounds share a folder. Each path counts once. The 42 Uniform Panel Dataset files, eight earlier geovariable files and separate Extended sample (3455) contribute no additions. Across Tanzania’s three registered folders serving six rounds, examined inputs rose from 191 to 295 and columns from 5,827 to 9,381. Including the two other Tanzania folders gives **379 inputs, 11,585 columns and 214,445,324 cells**. The sole reader error remains an earlier questionnaire workbook. No new path appears in the direct YAML references checked for #1983.
+
+Among the additions, 85 columns contained only nulls and 37 contained only blanks or blanks and nulls. Three R1 staff-code fields referenced unavailable dictionaries. An observed label hint means an answer matches a value label suggesting nonresponse. **None of the 20 columns with repeated nines has such a link for those codes.** In two, single precision makes the candidate indistinguishable from a power of ten (#2072). The other 18 contain 10,589 literal `9999` cells.
+
+Of these, 10,579 are impossible years in sections 6A and 6B of [R3](https://microdata.worldbank.org/catalog/2252/download/34039#page=27) and [R4 Refresh](https://microdata.worldbank.org/catalog/2862/download/46536#page=27). Check year and month separately before deriving dates. Six invalid years have a usable month. The remaining ten literals occur in livestock counts, a trade classification and harvest or sale quantities. Their interpretation requires separate evidence. The scan preserves all responses. See [#2119](https://github.com/ligon/LSMS_Library/issues/2119).
+
+For a local comparison, run the scan with `--countries Tanzania --containers` in separate private directories before and after the acquisition. Group added paths by `NPS-R1` through `NPS-R4` and use the column definitions above.
