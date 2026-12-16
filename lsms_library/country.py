@@ -7986,7 +7986,7 @@ class Country:
         # Makefile could supply W5 without changing that declaration; a custom
         # compiler could do the same while retaining the original loop.
         if (_wave_leaf_make_digest(country_config / 'Makefile')
-                != '7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece'
+                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'
                 or compiler.is_symlink()):
             return None
         try:
@@ -13736,7 +13736,7 @@ def _nigeria_w5_date_shape_owner(country, ownership):
     wave_dir = country.file_path / '2023-24' / '_'
     if (any(os.path.lexists(wave_dir / name) for name in ('Makefile', 'GNUmakefile', 'makefile'))
             or _wave_leaf_make_digest(country_dir / 'Makefile')
-                != '7f49769159a15fa19cc18b54ca6e22c4653f9c579bac9793de4661ed2cf93ece'):
+                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'):
         return False
     for script, expected in (
         (wave_dir / 'interview_date.py',

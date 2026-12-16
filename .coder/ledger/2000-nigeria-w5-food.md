@@ -92,3 +92,33 @@ conversion factors are retained.
   Nigeria changes parsed content. Header comments reflect corpus counts.
 - Source-free selection passes 82 checks. Private verification covers
   the complete build, sample, native amounts, prior waves and cache rereads.
+
+## Follow-up to §2 and §4, W5 Make identity
+
+The new physical food target is a prerequisite of the stock food compiler.
+The shared Makefile also identifies the reviewed housing and plot producers
+(#1831), absent W5 nonfood route (#1288) and W5 date column receipt (#1742).
+The extra food recipe invalidated all four admissions. The changes below
+require a comparison with the preceding Make graph and verification that
+changing the reviewed producers still declines ownership. See the Nigeria
+ledgers for #1831, #1288 and #1742, and the existing WAITING item on pooled
+nonfood recall. Neither the meaning of nonfood expenditure nor the review
+status of other survey cells changes.
+
+The graph has one new food prerequisite and recipe. All four other sets
+of producer and compiler bytes are unchanged. Forced dry runs of each
+physical output and country target, including the private interview-date
+graph, give identical commands in all 24 comparisons against 11c6544da.
+Keep exact operational Make matching and renew the four digest references.
+Check the real W5 date owner explicitly. Its code participates in the
+all-table build fingerprint, so changed identity also requires a cache
+refresh outside Nigeria.
+
+Verification against §§2–5 gave 52 passing controls before the W5 addition
+and 12 failures among the same 52 tests with the unreviewed graph. A new
+stock date test failed independently. All 173 focused tests, including
+the modified-recipe refusals, pass with the four renewed references.
+The released and updated data paths are exercised separately. The
+updated date check really does change the shared build signature in
+all eleven metadata probes. The nonfood digest alone does not. See
+#2037 for narrowing that cost without weakening admission.
