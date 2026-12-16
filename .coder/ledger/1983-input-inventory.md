@@ -54,6 +54,25 @@ sidecar inventory each time so new inputs are included without a fixed list.
 None for an offline counts-only audit. Any field-level interpretation that
 lacks evidence remains open, and acquiring unavailable files is separate.
 
+### Follow-up from the first coverage review
+
+A suffix alone misses binary Dataverse exports. Inspect the verified
+header with `local_tools._is_stata_dta`, `_is_spss` and `_is_sas_xport`
+before deciding how to read them. Reuse the Stata reader path, including
+the earlier legacy-format check under #709. Keep the original suffix and
+note the selected reader on the file record.
+
+The tracked inventory at 54d010636 includes 34 ZIPs and a DVC directory
+with 251 members. The Git and local hash checks from
+`source_access._sidecar_record` (491650dff) apply to the parent as well.
+Ordinary Wave file access must still reject a directory. The provider
+helpers in `data_access.py` at 1637 and 1707 download and materialize
+files. This audit is offline. Use local member streams or verified local
+DVC blobs with generated temporary names. Bound decompression, retain
+field evidence, and count only one copy of an already examined payload
+in a separate summary of archive additions. Record unresolved coverage,
+including unrecognized formats, without guessing a round from the name.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
