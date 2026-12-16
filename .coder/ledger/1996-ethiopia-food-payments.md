@@ -50,4 +50,9 @@ None for the audit. Survey evidence would be needed to revise individual bills.
 ---
 ### Phase 3 — verification
 
-Pending implementation.
+- audit_food_payments — OK (§2–5). Reads the three native operands,
+  partitions payments by Q3 status and reports matches within each group.
+- CONTENTS.org — OK (§3–4). Records the direct source counts and corrects
+  the W1 stock interpretation. The existing #874 checks remain intact.
+- Focused tests — OK (§2–5). Pin selectors, repeated calls, unchanged
+  answers, exact coincidences and unavailable source behavior.
