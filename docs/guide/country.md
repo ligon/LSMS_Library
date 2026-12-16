@@ -294,15 +294,18 @@ print(support.sensitivity)
 
 The purchase screen looks for a payment, quantity or implied unit value
 at least 100 times its corresponding median among at least 20 matched
-pairs, including the purchase itself. Adjust `multiple` and `min_pairs` to
+pairs, including the purchase itself. The comparison matches food,
+wave and native unit, and uses the currency, period, recall days, visit
+and package size when recorded separately. Adjust `multiple` and `min_pairs` to
 check sensitivity. A purchase counts once even if it exceeds several
 thresholds. Insufficient evidence leaves the flag missing. Always check
 the unassessed count and the share of money assessed.
 
 The support check follows the optional median valuation. Each national
 minimum withholds estimates backed by fewer prices at the **national**
-step. Look at the change in both `total` and `unvalued`. A smaller total
-can reflect fewer priced acquisitions. The `rows` results of both checks
+step. Compare `total` with `unvalued`, the number of nonpurchase
+acquisitions still lacking a value. A smaller total can reflect fewer
+priced acquisitions. The `rows` results of both checks
 are for private inspection. In `support.rows`, compare `donor_prices` with
 `donor_households` and `donor_clusters` because several prices can come
 from one household or cluster. These counts describe the current
@@ -310,8 +313,15 @@ valuation step. A donor price is one eligible purchase amount divided by
 its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
 acquisitions use a price group that includes an earlier estimate. For 41,
 every donor amount in the selected group came from an earlier estimate.
-Check the provenance of these amounts before using them for independent
-validation.
+For four acquisitions, 54 purchases from 54 households in one district
+all repeat the same regional price. Its seven source reports come from
+four other districts (GH #2084). Check the original price sources before
+using a count as evidence of local coverage or precision.
+
+A cluster can identify the original sampling area even after households
+move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
+have no purchase donor in the recipient’s current district (GH #2085).
+For local price comparisons, check what `v` measures in that survey.
 
 ## Supported Countries
 

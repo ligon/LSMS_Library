@@ -135,3 +135,19 @@ household count and cluster count. Of 17,468 estimated acquisitions,
 no other donor. Removing these donors in a sensitivity check changed
 1,220 estimates on common support and left four more unvalued. All
 existing spending was held fixed. No eligibility rule was changed.
+
+An independent reconstruction for #2084 links four district valuations
+to 54 purchases in 11 clusters. The registered #1708 function selects the
+same seven-report regional median for each purchase. All seven source
+households are in four other districts. We verified the keys and selected
+level and price against the source reports. Equal prices alone would not
+identify the original contributors.
+
+Malawi 2024–25 has 51 retained panel EAs with no cluster map entry
+under #1275 R23 a. A match on the original sampling EA can still qualify
+at the first level. Cold builds of v0.20.0 and this proposal reproduce
+the same 1,694 estimates, their 10,471 contributing purchase records
+and both comparisons with household cover responses in #2085. Of these
+estimates, 201 have no donor in the same current district. For 46
+the same holds at region level. This is a limit on interpretation,
+independent of the map diagnostics in #2038.
