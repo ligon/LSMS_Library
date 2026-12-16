@@ -108,3 +108,20 @@ unknown keys. Allow repeated identical entries and missing area labels.
 Check the actual join against exact source identities in the observer.
 Keep the ordinary price estimator, reported amounts and geography
 warnings intact. #2038 separately tracks the underlying estimator.
+
+### Distinguish a supplied amount from an independent price
+
+At aef85160f, the first branch in `food_acquired_valued` calls existing
+amounts `reported`. The own-price branch combines a household's own
+purchase rows. These describe what the calculation does to its inputs.
+An input can already depend on other households' prices. For example,
+Niger's 2018–19 `flagged-purchase-local-median` rule in
+`countries/Niger/_/derivations.yml` records a prior valuation attempt
+(#1708). A key can be present even when that attempt yielded no price.
+
+Keep the served figures and the estimator unchanged. Check both the
+number with that key and the number with a usable amount. Explain in the
+guide and in the API which stage the payment and donor counts measure.
+#2016 separately asks which prices qualify as independent evidence in
+a Capéau–Dercon fit. Do not use the descriptive counts to answer that
+question.
