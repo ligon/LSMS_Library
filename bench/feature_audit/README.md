@@ -121,6 +121,47 @@ Feature call locally to inspect the full diagnostic.
   inside one. All 16 canonical tables have an option variant. The market
   cases include both `cluster_features` and `community_prices`.
 
+**Aggregate labels in Phase 2** (GH #1986)
+
+- `labels_unavailable` records the countries in Feature's #550 declaration
+  and the number of baseline rows they account for. It replaces the matching
+  warning once. Unrelated warnings still surface. A declared country still
+  present in the result remains in the comparison.
+- `reaggregate_coverage` compares all named index levels except item `j`.
+  The check also respects explicit currency, unit, period, `recall_days`,
+  `size`, `UnitSize`, visit and survey key columns. Grouping by integer
+  codes retains null keys and large identifiers. Missing and extra keys
+  and rounds are counted separately. A missing baseline, ambiguous axes
+  (including an axis in both index and columns) or no common keys yields
+  a warning. The no-overlap warning is expected if all countries explicitly
+  lack the requested labels. Duplicate key names block comparison. A
+  duplicate amount name blocks only that measure. `ambiguous_baseline`
+  and `ambiguous_result` identify these names. `ignored_duplicate_columns`
+  counts repeated names outside the comparison. Checks using unambiguous
+  columns and other options continue.
+- `reaggregate_conservation` warns when a matched key's sum changes or
+  a reported value is unparseable or nonfinite. The audit checks food acquisition
+  Quantity and Expenditure, their respective derived measures and asset
+  Value. Price tables get coverage and cardinality checks only. Sums use
+  floating point to avoid integer overflow. An all-null sum stays null.
+  The numeric tolerances are `rtol=1e-12` and `atol=1e-7`. Reports give
+  counts without household keys or monetary totals.
+- A country can sum single-precision data before Feature combines it with
+  doubles from another country. `reaggregate_coverage` counts differences
+  consistent with this rounding under `float32_rounding_keys`, by measure.
+  Only a reduction to one row qualifies. Both columns must be floating
+  point, every reported input must be exactly representable in float32,
+  and the result must be the nearest float32 to the wider sum. Inputs and
+  sum must be smaller than `2**24` in magnitude to preserve distinctions
+  between consecutive integer units. A difference outside the ordinary
+  tolerance by even one step away from this nearest value still warns.
+  This evidence cannot establish the country's original dtype.
+- `changed_rowcounts` counts matched keys where the number of rows changed.
+  This triggers `kwarg_changes_rowcount` even when the total row count
+  stays the same. Item consolidation alone raises no monetary warning.
+- Resuming a directory reruns older Phase 2 files with an Aggregate cell
+  once, since their markers predate the rounding and duplicate-name checks.
+
 **Warnings and report ledgers** (GH #1906)
 
 - Every captured warning is a finding.  In Phase 1a it is attributed to the
@@ -132,7 +173,8 @@ Feature call locally to inspect the full diagnostic.
   (it can carry survey row identities): Site Q → `quantity_implausible` /
   `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
   grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
-  Everything else → `runtime_warning` with its text.
+  Other than the structured label exclusion above, everything else →
+  `runtime_warning` with its text.
 - The ledgers are drained into structured records with whitelisted metrics:
   Site B → `null_content`; Site I → `null_index_report`; Site C →
   `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's

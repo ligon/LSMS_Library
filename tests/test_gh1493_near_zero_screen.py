@@ -213,7 +213,6 @@ class TestFoodPrices:
             check_quantities(df, country='T', table='food_prices')
 
 
-@pytest.mark.requires_s3
 def _food_frame(y, *, tiny=False, dear=False):
     """A wave of ordinary rice, with one quantity near zero or one huge outlay."""
     rows = [(y, f'{y}h{k}', 'Rice', 'Kg', 'purchased', 2.0, 100.0) for k in range(40)]
@@ -302,6 +301,7 @@ class TestTheFoodDispatch:
         assert 'food_prices' in seen
 
 
+@pytest.mark.requires_s3
 def test_senegal_serves_its_residues_na_since_gh1519():
     """Re-pinned for GH #1519 (ruling @ligon 2026-11-12, "Exact-value NA rule").
 

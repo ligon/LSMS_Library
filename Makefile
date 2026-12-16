@@ -19,8 +19,9 @@ POETRY = poetry
 # $(CURDIR) is the WORKING directory, not this file's directory, so
 # `make -f <repo>/Makefile` from elsewhere would export a PYTHONPATH
 # naming a tree with no lsms_library in it -- or a different checkout
-# that has one.  Derive it from MAKEFILE_LIST instead.
-REPO_ROOT := $(abspath $(dir $(firstword $(MAKEFILE_LIST))))
+# that has one. GNU Make appends this file to MAKEFILE_LIST after
+# any inherited MAKEFILES. Capture it now, before reading other files.
+REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 export PYTHONPATH := $(REPO_ROOT)$(if $(PYTHONPATH),:$(PYTHONPATH),)
 
 # Pytest worker count.
@@ -47,6 +48,13 @@ PYTEST_WORKERS ?= $(or $(SLURM_CPUS_ON_NODE),$(shell nproc 2>/dev/null || echo 1
 #   make test PYTEST_WORKERS=4
 PYTEST_ARGS ?= -n $(PYTEST_WORKERS) --dist=loadfile
 
+# A make launched by pytest is a new build (#2010). Inherited flags and
+# overrides change which sources the library can verify, and MAKELEVEL adds
+# directory banners. Drop only Make's controls at the pytest boundary so
+# project, worker, data and cache settings still reach the test process.
+PYTEST_ENV := env -u MAKELEVEL -u MAKEFLAGS -u MFLAGS -u GNUMAKEFLAGS \
+                  -u MAKEOVERRIDES -u MAKEFILES -u MAKE_TERMOUT -u MAKE_TERMERR
+
 .PHONY: setup test test-full retest test-ff uganda-invariance build release clean help \
         profile profile-cold profile-cprofile matrix matrix-coverage \
 	api-audit docs-gen docs-check
@@ -72,10 +80,10 @@ setup: .make/setup.stamp
 	@touch $@
 
 test: setup
-	$(POETRY) run pytest $(PYTEST_ARGS)
+	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS)
 
 test-full: setup
-	$(POETRY) run pytest $(PYTEST_ARGS) --rebuild-caches
+	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS) --rebuild-caches
 
 # Read-only, strict baseline verification. The operator must supply an owned
 # private L2 root; this target deliberately has NO setup/materialization step.
@@ -95,10 +103,10 @@ uganda-invariance:
 #
 # Both inherit PYTEST_ARGS for worker count + distribution.
 retest: setup
-	$(POETRY) run pytest $(PYTEST_ARGS) --lf -x
+	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS) --lf -x
 
 test-ff: setup
-	$(POETRY) run pytest $(PYTEST_ARGS) --ff -x
+	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS) --ff -x
 
 build: setup
 	$(POETRY) build
@@ -127,7 +135,7 @@ endif
 	@if git rev-parse "v$(v)" >/dev/null 2>&1; then \
 		echo "Error: tag v$(v) already exists"; exit 1; \
 	fi
-	$(POETRY) run pytest $(PYTEST_ARGS)
+	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS)
 	git tag -a "v$(v)" -m "Release $(v)"
 	@echo ""
 	@echo "Tagged v$(v).  No local build: CI builds the sdist+wheel FROM THE TAG"
@@ -221,7 +229,7 @@ docs-gen:
 # Install the optional docs group with `poetry install --no-root --with docs`.
 docs-check: export LSMS_SKIP_AUTH := 1
 docs-check:
-	$(POETRY) run python -m pytest -q tests/test_api_discoverability.py \
+	$(PYTEST_ENV) $(POETRY) run python -m pytest -q tests/test_api_discoverability.py \
 	    tests/test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads
 	$(POETRY) run python -m mkdocs build --strict
 
