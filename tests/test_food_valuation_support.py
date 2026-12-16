@@ -1,0 +1,134 @@
+"""Price evidence at the exact acquisition grain, GH #1998."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import transformations as tr
+from lsms_library.food_audit import valuation_support
+
+
+def _food(*rows):
+    return pd.DataFrame(rows, columns=[
+        't', 'i', 'v', 'j', 'u', 's', 'Quantity', 'Expenditure'
+    ]).set_index(['t', 'i', 'v', 'j', 'u', 's'])
+
+
+def buy(hh, price, *, v='A', t='1', u='kg', q=1):
+    return (t, hh, v, 'rice', u, 'purchased', q, price)
+
+
+def own(q=1, *, v='B', t='1', u='kg', bill=None):
+    return (t, 'owner', v, 'rice', u, 'produced', q, bill)
+
+
+def test_repeated_donors_and_duplicate_indices_preserve_amounts_and_rows():
+    a = _food(buy('a', 2), buy('a', 4), buy('b', 6),
+              own(2), own(3), own(bill=15), own(1, u='unknown'),
+              buy('c', 19, q=0), buy('a', 55, u='unknown'),
+              buy('d', None), own(0), own(3, u='bag'))
+    before = a.copy()
+    expected = tr.food_acquired_valued(a, 'median_price')
+    audit = valuation_support(a, national_minima=(1, 3, 4))
+    pd.testing.assert_frame_equal(before, a, check_exact=True)
+    rows = audit.rows
+    pd.testing.assert_frame_equal(expected, rows[expected.columns], check_exact=True)
+    chosen = rows.loc[rows.ValuationSource.eq('median_price')]
+    assert chosen.valuation_price.tolist() == [4, 4]
+    assert chosen.donor_prices.tolist() == [3, 3]
+    assert chosen.donor_households.tolist() == [2, 2]
+    assert chosen.donor_clusters.tolist() == [1, 1]
+    assert chosen.valuation_level.tolist() == ['national', 'national']
+    assert rows.loc[~rows.ValuationSource.eq('median_price'), 'donor_prices'].isna().all()
+    assert rows.valuation_status.tolist()[-6:] == [
+        'missing_unit', 'reported', 'reported', 'missing_payment', 'missing_quantity', 'no_donor']
+    assert len(audit.by_support) == 1
+    cell = audit.by_support.iloc[0]
+    assert cell.share == 1 and cell.imputed == 20 and cell.acquisitions == 2
+    scenarios = audit.sensitivity
+    assert scenarios.national_min_prices.tolist() == [1, 3, 4]
+    assert scenarios.imputed.tolist() == [20, 20, 0]
+    assert scenarios.unvalued.tolist() == [3, 3, 5]
+    assert scenarios.withheld.tolist() == [0, 0, 2]
+    assert scenarios.total.tolist() == [121, 121, 101]
+    assert scenarios.reported.eq(101).all()
+    assert scenarios.purchases.eq(86).all()
+
+
+def test_exact_local_boundary_and_geography_selection():
+    a = _food(buy('a', 3), buy('b', 5, v='B'), buy('c', 101, v='C'),
+              own(v='A'), own(v='C'), own(v='D'))
+    geo = pd.DataFrame({'t': ['1'] * 4, 'v': list('ABCD'),
+                        'Region': ['X', 'X', 'Y', 'Z']}).set_index(['t', 'v'])
+    audit = valuation_support(a, geo=geo, threshold=2, national_minima=(4,))
+    chosen = audit.rows.iloc[3:]
+    assert chosen.valuation_level.tolist() == ['Region', 'national', 'national']
+    assert chosen.donor_prices.tolist() == [2, 3, 3]
+    assert chosen.donor_clusters.tolist() == [2, 3, 3]
+    assert chosen.valuation_price.tolist() == [4, 5, 5]
+    assert audit.sensitivity.national_min_prices.tolist() == [1, 4]
+    assert audit.sensitivity.imputed.tolist() == [14, 4]
+    assert audit.sensitivity.withheld.tolist() == [0, 2]
+    assert audit.by_support.share.sum() == pytest.approx(1)
+    assert audit.by_support.loc[audit.by_support.valuation_level.eq('Region'),
+                                'share'].item() == pytest.approx(4 / 14)
+    local = valuation_support(a, threshold=1).rows.iloc[3:]
+    assert local.valuation_level.tolist() == ['v', 'v', 'national']
+    assert local.donor_prices.tolist() == [1, 1, 3]
+
+
+def test_single_donor_missing_ids_and_unpriced_wave():
+    a = _food(buy(None, 100, v=None), own(v=None), own(2, t='2'))
+    audit = valuation_support(a, threshold=1)
+    row = audit.rows.iloc[1]
+    assert (row.valuation_level, row.donor_prices, row.donor_households,
+            row.donor_clusters) == ('national', 1, 0, 0)
+    assert audit.sensitivity.unvalued.tolist() == [0, 1, 1, 1, 1, 1]
+    assert audit.sensitivity.imputed.tolist() == [100, 0, 0, 0, 0, 0]
+    assert audit.by_support.t.tolist() == ['1']
+    anonymous = valuation_support(a.droplevel(['i', 'v'])).rows.iloc[1]
+    assert pd.isna(anonymous.donor_households) and pd.isna(anonymous.donor_clusters)
+
+
+@pytest.mark.parametrize('bad', [0, -1, 1.5, True, '2'])
+def test_invalid_minimum(bad):
+    with pytest.raises(ValueError, match='positive integer'):
+        valuation_support(_food(own()), national_minima=(bad,))
+
+
+def test_country_request_uses_identical_scope_and_ladder():
+    acquired = _food(buy(2**55, 1), buy(2**55 + 1, 3), own())
+    geo = pd.DataFrame({'t': ['1', '1'], 'v': ['A', 'B'], 'Region': ['R', 'R']})
+    geo = geo.set_index(['t', 'v'])
+
+    class Survey:
+        def food_acquired(self, waves):
+            assert waves == ['1']
+            return acquired
+
+        def _valuation_geo(self, waves):
+            assert waves == ['1']
+            return geo
+
+    selected = valuation_support(Survey(), waves=['1'], threshold=2).rows.iloc[-1]
+    assert selected.donor_households == 2
+    assert selected.valuation_level == 'Region'
+    with pytest.raises(ValueError, match='custom geography'):
+        valuation_support(Survey(), geo=geo)
+    with pytest.raises(ValueError, match='reserved'):
+        valuation_support(acquired, geo=geo.rename(columns={'Region': 'national'}))
+    with pytest.raises(ValueError, match='waves'):
+        valuation_support(acquired, waves=['2'])
+
+
+def test_currency_period_and_country_boundaries():
+    a = _food(buy('a', 2), own(), own(t='2'))
+    with pytest.raises(ValueError, match='currency'):
+        valuation_support(a.assign(currency=['A', 'B', 'B']))
+    with pytest.raises(ValueError, match='country'):
+        valuation_support(pd.concat([a, a], keys=['x', 'y'], names=['country']))
+    audit = valuation_support(a.assign(currency=['X', 'X', 'Y']))
+    assert audit.sensitivity.currency.tolist() == ['X'] * 3 + ['Y'] * 3
+    assert audit.by_support.currency.tolist() == ['X']
+    empty = valuation_support(a.loc[a.Expenditure.isna()])
+    assert empty.by_support.empty and empty.sensitivity.imputed.eq(0).all()
+    assert empty.sensitivity.unvalued.eq(1).all()

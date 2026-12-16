@@ -3525,7 +3525,8 @@ def _geo_key_tokens(values):
 
 
 def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
-                         value_col='Expenditure', quantity_col='Quantity'):
+                         value_col='Expenditure', quantity_col='Quantity',
+                         _support=None):
     """Value ``food_acquired``'s unvalued non-purchased rows, with PROVENANCE.
 
     METHODOLOGY transform (GH #585).  The item-grain half of
@@ -3674,12 +3675,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     than an outlier.  It is COUNTED here, never clipped; ``valuation_price`` is
     returned per row so a caller can gate on it.
 
-    Whether the national rung should carry a gate of its own is a **follow-up,
-    deliberately not decided here**.  @ligon has ruled on the parallel
-    food-side inference (GH #850) that a thin baseline is a floor of 5 with a
-    dispersion-gated exception at 3-4; adopting the same rule at this rung is
-    the obvious candidate, and it would change returned numbers, so it belongs
-    in its own change.
+    For actual donor counts and an optional comparison of national
+    minimum counts use :func:`lsms_library.food_audit.valuation_support`
+    (GH #1998). That diagnostic keeps the matching level and counts
+    distinct donors on the very same pool. The national fallback here
+    continues to use any positive support.
 
     Nothing here is cached.  ``food_expenditures`` is derived at read time
     (``Country._FOOD_DERIVED``) and this runs inside that derivation, so no
@@ -3739,6 +3739,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     paid = purchased & np.isfinite(value) & (value > 0)
     pool = paid & measurable
     eligible = candidate & measurable
+    if _support is not None:
+        _support.prepare(candidate, has_quantity, has_unit)
 
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
@@ -3753,7 +3755,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             offered = _own_price_rung(t, df, j, u, value, qty, pool)
         else:
             offered, geo_levels_used = _median_price_rung(
-                df, t, j, u, value, qty, pool, geo=geo, threshold=threshold)
+                df, t, j, u, value, qty, pool, geo=geo, threshold=threshold,
+                support=_support)
         take = eligible & np.isnan(price) & (~np.isnan(offered))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
@@ -3815,7 +3818,8 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     return p.reindex(lookup).to_numpy(dtype='float64')
 
 
-def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
+def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
+                       support=None):
     """The geography median-price ladder, via :func:`median_price_valuation`.
 
     Builds the frame that function wants on a fresh ``RangeIndex`` (``df``'s
@@ -3894,6 +3898,14 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
             ladder.append(f'_g{k}')
             used.append(str(col))
 
+    observe = None
+    if support is not None:
+        names = dict(zip(ladder, used))
+        names[None] = 'national'
+
+        def observe(level, keys, usable, count, chosen):
+            support.observe(names[level], keys, usable, count, chosen)
+
     res = median_price_valuation(
         work, ladder,
         value_col='_pool_value',
@@ -3901,7 +3913,7 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold):
         quantity_col='_qty',
         item_keys=('_t', '_j', '_u'),
         threshold=threshold,
-        price_col='_vp', out_col='_vv',
+        price_col='_vp', out_col='_vv', _observe_cells=observe,
     )
     return res['_vp'].to_numpy(dtype='float64'), used
 
@@ -9441,7 +9453,7 @@ def median_price_valuation(item_df, geo_levels, *,
                            volume_as_mass=True,
                            unit_kg=None,
                            price_col='_unit_price',
-                           out_col='Value'):
+                           out_col='Value', _observe_cells=None):
     """Value item rows at a geography-ladder *median unit price* (WB valuation).
 
     METHODOLOGY transform (GAP 7).  Reproduces the World Bank LSMS-ISA
@@ -9834,6 +9846,12 @@ def median_price_valuation(item_df, geo_levels, *,
                                                    keys)
         qualifies = cell_count >= threshold
         take = imputed.isna() & qualifies & cell_median.notna()
+        if _observe_cells is not None:
+            # GH #1998. The food audit uses this unweighted single-key
+            # system only. A national cell below threshold supplies the
+            # same median in the unconditional fallback immediately below.
+            chosen = take if level is not None else imputed.isna() & cell_median.notna()
+            _observe_cells(level, keys, usable, cell_count, chosen)
         imputed = imputed.where(~take, cell_median)
     # National median is the unconditional fallback (WB ten_obs_n==0 branch):
     # any row still unassigned after the threshold cascade gets the national
