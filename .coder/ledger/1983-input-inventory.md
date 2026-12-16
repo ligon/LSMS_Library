@@ -121,6 +121,23 @@ In `_inspect_chunks` combine these annotations as well as the counts.
 Repeat the source inventory and compare its tagged integer columns to
 independent evidence. No changes to the response API or native access.
 
+### Value labels at their exact keys (#2082)
+
+At 2ec745f90, a git and ripgrep search finds one scanner caller of
+`signals.profile` in `readers._inspect_chunks` L620. In `signals.py`
+L42–90, `_screen` already rounds candidate spellings to the file's
+precision. Reuse those keys and preserve the #2072 aliases tested by
+`test_round_number_aliases_are_evidence_only_at_source_precision`.
+The label dictionary carries independent keys. Rounding 99,999,999 to
+a single before lookup can attach its hint to 100,000,000.
+
+Extend only the label check in `profile` L158–175. Match dictionary
+keys to exact numeric values and keep text separate, as required by
+§4 and `test_exact_dictionary_and_distinct_missing_mechanisms`.
+Retain counts of hints in the dictionary even if the key was never
+observed. Test both dictionary orders, both signs, promoted and
+native singles, an object column and a synthetic Stata export.
+
 ### Phase 3 — verification
 
 Pending the synthetic storage, missingness and file coverage checks.
