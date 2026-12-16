@@ -69,6 +69,11 @@ print(pd.read_parquet('../var/food_expenditures.parquet').describe())
 #+end_src
 
 ** TODO Food Conversion Table
+The 2013-14 file =Documentation/Food Consumption Unit Codes.xlsx= is
+empty (GH #1983).  The pinned workbook declares a single worksheet and
+its XML contains zero rows and zero cells.  It supplies neither unit
+labels nor conversion factors.
+
 West Africa Food Conversion Table (Inputs into Ghana Food Expenditure Data):
 See  https://docs.google.com/spreadsheets/d/1Ar88nD6jQl4u8iCIsAIkLxOjHpfvi6ZBVJlwf91HOOQ/
 

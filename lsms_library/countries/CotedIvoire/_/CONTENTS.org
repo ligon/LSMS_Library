@@ -1769,3 +1769,12 @@ columns row for row; every =Unit_*= label is a =u= label.  =seed_kg= and =nitrog
 =Feature('plot_inputs')= equals the Country table.  *Cost:* Cote d'Ivoire 21 of 21 =Country._table_cache_hash=
 and the 21 2018-19 =Wave._input_hash= against the previous head (already moving against =f138a3d61=).
 
+* 2018-19 NSU questionnaire workbook (GH #1983)
+
+The four sheets of =2018-19/Documentation/CIV-EHCVM1-QNR-NSU-EXCEL.xlsx=
+contain 831 formula cells.  Ten string formulas in one column have an
+empty =<v/>= element.  The audit reports those ten as =uncached_formulas=
+because it cannot distinguish an intentional blank from an unavailable
+result without evaluating formulas.  They provide no evidence of missing
+survey responses.
+
