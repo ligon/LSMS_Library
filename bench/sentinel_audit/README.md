@@ -6,6 +6,10 @@ doesn't build a Feature, fetch files, call a provider or modify responses.
 This covers columns used only in scripts, join keys, unmapped variables
 and files absent from the current YAML bindings.
 
+The [16 December 2026 results](RESULTS.md) show the coverage, reader
+gaps and decisions for the available inputs. They include a short
+script to recompute column counts from a completed scan.
+
 Choose a fresh directory on private storage for each run. For a traversal
 that never opens a data blob, run
 

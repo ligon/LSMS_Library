@@ -159,4 +159,21 @@ audit and source access tests passed all 155 checks together.
 
 ### Phase 3 — verification
 
-Pending the synthetic storage, missingness and file coverage checks.
+The focused suite passed 195 tests. Two fresh scans agreed on all six
+physical reports, including the individual field records. The
+[coverage snapshot](../../bench/sentinel_audit/RESULTS.md) distinguishes
+9,902 examined inputs from the tracked files and reports the 67
+unresolved reader gaps and seven inputs with no rows. Together the
+examined inputs covered 361,624 columns and 7,687,632,254 cell positions.
+All 107 mapped long-nine declarations were reviewed in 38 groups.
+An unresolved interpretation stays visible.
+
+One check of the #2082 correction found a single metadata change across
+both the direct and container fields. A Stata integer dictionary key of
+−999,999,999 would round to −1,000,000,000 in a float column. Neither
+number occurs in the column. Removing the inexact link preserves its
+dictionary hint and all signals, including 37 matches where 9,999.9999
+is indistinguishable from an observed 10,000. The 374 fields with an
+observed long-nine candidate linked to a label are unchanged. Two
+separate readers agreed on the dictionary and all 6,602 cell positions.
+See also the independently checked integer-field counts above.
