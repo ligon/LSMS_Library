@@ -2607,8 +2607,8 @@ Uganda,food_acquired,2010-11,sane,declared,35489,warn: index_levels_match_scheme
 Uganda,food_acquired,2011-12,sane,declared,38983,warn: index_levels_match_scheme
 Uganda,food_acquired,2013-14,sane,declared,50703,warn: index_levels_match_scheme
 Uganda,food_acquired,2015-16,sane,declared,50108,warn: index_levels_match_scheme
-Uganda,food_acquired,2018-19,sane,declared,53288,warn: index_levels_match_scheme
-Uganda,food_acquired,2019-20,sane,declared,48144,warn: index_levels_match_scheme
+Uganda,food_acquired,2018-19,sane,declared,53719,warn: index_levels_match_scheme
+Uganda,food_acquired,2019-20,sane,declared,48978,warn: index_levels_match_scheme
 Uganda,food_coping,,undeclared,absent,,not declared by this country for any wave
 Uganda,food_expenditures,2005-06,sane,declared,29666,all checks pass
 Uganda,food_expenditures,2009-10,sane,declared,26772,all checks pass
@@ -2616,8 +2616,8 @@ Uganda,food_expenditures,2010-11,sane,declared,25296,all checks pass
 Uganda,food_expenditures,2011-12,sane,declared,26717,all checks pass
 Uganda,food_expenditures,2013-14,sane,declared,34785,all checks pass
 Uganda,food_expenditures,2015-16,sane,declared,34535,all checks pass
-Uganda,food_expenditures,2018-19,sane,declared,36540,all checks pass
-Uganda,food_expenditures,2019-20,sane,declared,32738,all checks pass
+Uganda,food_expenditures,2018-19,sane,declared,36657,all checks pass
+Uganda,food_expenditures,2019-20,sane,declared,33302,all checks pass
 Uganda,food_prices,2005-06,sane,declared,39493,all checks pass
 Uganda,food_prices,2009-10,sane,declared,37484,all checks pass
 Uganda,food_prices,2010-11,sane,declared,34284,all checks pass
@@ -2625,15 +2625,15 @@ Uganda,food_prices,2011-12,sane,declared,37767,all checks pass
 Uganda,food_prices,2013-14,sane,declared,49904,all checks pass
 Uganda,food_prices,2015-16,sane,declared,49386,all checks pass
 Uganda,food_prices,2018-19,sane,declared,52444,all checks pass
-Uganda,food_prices,2019-20,sane,declared,47416,all checks pass
+Uganda,food_prices,2019-20,sane,declared,47859,all checks pass
 Uganda,food_quantities,2005-06,sane,declared,40743,all checks pass
 Uganda,food_quantities,2009-10,sane,declared,38107,all checks pass
 Uganda,food_quantities,2010-11,sane,declared,35489,all checks pass
 Uganda,food_quantities,2011-12,sane,declared,38977,all checks pass
 Uganda,food_quantities,2013-14,sane,declared,50671,all checks pass
 Uganda,food_quantities,2015-16,sane,declared,50068,all checks pass
-Uganda,food_quantities,2018-19,sane,declared,53288,all checks pass
-Uganda,food_quantities,2019-20,sane,declared,48144,all checks pass
+Uganda,food_quantities,2018-19,sane,declared,53719,all checks pass
+Uganda,food_quantities,2019-20,sane,declared,48978,all checks pass
 Uganda,food_security,,undeclared,absent,,not declared by this country for any wave
 Uganda,household_characteristics,2005-06,sane,declared,3122,all checks pass
 Uganda,household_characteristics,2009-10,sane,declared,2975,all checks pass

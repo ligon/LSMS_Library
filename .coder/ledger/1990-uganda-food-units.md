@@ -82,4 +82,28 @@ The meaning of CEB03C 999 remains open under #1983. No additional interpretation
 is needed to retain money. The common #1984 change governs optional imputation
 from unresolved units. A stated oil volume supplies no density. With
 `volume_as_mass=False`, the ordinary kilogram ladder can still infer
-price-based factors. The IU view instead reports the sachets in litres.
+price-based factors. The IU view reports the sachets in litres. #2090
+records the 165.73 kg inferred under the volume opt-out. #2089 covers a
+separate cache risk if a later revision changes only the exclusions.
+
+## §7 Combined measurements and coverage
+
+An independent rebuild on each processor setting matched every one of
+the 53 registered outputs and all 265 required fields against the
+appropriate references. Running each of the four cold builds against
+the other catalog correctly rejected all four changed files. The restored
+744 whole-bird rows record 858 birds. The oil conversion explains all
+442 energy differences. The other 14 nutrient columns are unchanged.
+
+Comparing the two unit catalogs with the #2014 quote fix in place
+recovers 681 purchases for UGX 4,083,300. Across all sources it adds
+1,265 reported values totalling UGX 13,558,130. Previously served
+amounts and their valuation sources agree exactly.
+
+A fresh readiness check of all 32 Uganda food cells changed only seven
+row counts. Acquisitions and the default quantity view each gained 431
+rows in 2018–19 and 834 in 2019–20. Expenditures gained 117 and 564.
+Default prices gained 443 rows in 2019–20. All tiers are unchanged.
+The 78 acquisitions with an unresolved unit remain in `food_acquired`.
+The explicit native-unit quantity view counts those omissions under
+#1068.
