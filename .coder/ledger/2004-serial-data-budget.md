@@ -47,3 +47,11 @@ The existing parity test enforces only an upper bound on this job.
 
 No local decision pending. A later hosted advisory run must confirm
 elapsed time and the private wrapper's final status and numeric counts.
+
+### Phase 3 — verification
+
+- Advisory `timeout-minutes` — OK (§§2–5). The parsed workflow matches the
+  original after substituting only 360 for 120. The PR workflow is unchanged.
+- `test_advisory_job_allows_the_full_serial_suite` — OK (§§2, 4, 5).
+  Reproduced the 120-minute limit before the change. The budget, #932
+  gate, private CI and workflow checks passed together (223 tests).
