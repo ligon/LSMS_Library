@@ -121,3 +121,40 @@ def test_absent_purchases_and_no_positive_amounts():
 def test_invalid_screen_parameters(kw):
     with pytest.raises(ValueError):
         purchase_influence(_frame((1, 2)), **kw)
+
+@pytest.mark.parametrize("key", ["j", "size", "UnitSize", "visit", "period", "recall_days", "currency"])
+def test_whitespace_does_not_make_a_comparison_key(key):
+    a = _frame((1, 1), (1, 500))
+    a[key] = "   "
+    result = purchase_influence(a, min_pairs=2)
+    assert result.rows.assessment.tolist() == ["key", "key"]
+    assert result.rows.flagged.isna().all()
+    assert result.by_wave.amount.sum() == result.by_food.amount.sum() == 501
+    assert result.rows[key].tolist() == ["   ", "   "]
+
+
+@pytest.mark.parametrize("key", ["u", "j", "country", "currency", "visit", "s"])
+def test_conflicting_sources_for_same_key(key):
+    a = _frame((1, 1), (1, 500))
+    a[key] = "A"
+    with pytest.raises(ValueError, match="Ambiguous"):
+        purchase_influence(a.set_index(key, drop=False).assign(**{key: "B"}))
+
+
+def test_input_attrs_and_names_do_not_mix_with_purchase_diagnostic():
+    a = _frame((1, 1), (1, 500))
+    a.attrs.update(food_purchase_coverage={"stale": True},
+                   food_expenditure_coverage={"stale": True}, example=3)
+    out = purchase_influence(a)
+    assert out.rows.attrs == {"example": 3}
+    assert len(a.attrs) == 3
+    with pytest.raises(ValueError, match="flagged"):
+        purchase_influence(a.rename_axis("flagged"))
+
+
+def test_exact_nullable_visit_index_keeps_pairs_separate():
+    a = _frame((1, 1), (1, 500), (1, 1))
+    a["visit"] = pd.array([2**53, 2**53+1, pd.NA], dtype="Int64")
+    result = purchase_influence(a.set_index(["t", "visit"]), min_pairs=2)
+    assert result.rows.assessment.tolist() == ["support", "support", "key"]
+    assert result.by_wave.amount.item() == 502

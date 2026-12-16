@@ -324,21 +324,22 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
     else:
         frame = food.food_acquired(waves=waves)
     scope = _scope(frame, separate_currencies=True)
-    purchase = pd.Series(tr._level_or_column(frame, "s")).isin(["purchased"]).to_numpy()
+    purchase = pd.Series(_axis(frame, "s")).isin(["purchased"]).to_numpy()
     rows = frame.iloc[purchase].copy()
+    # Coverage on the parent is not evidence about the selected purchases.
+    from ._food_expenditure_coverage import ATTRS_KEY, PURCHASE_ATTRS_KEY
+    rows.attrs.pop(ATTRS_KEY, None)
+    rows.attrs.pop(PURCHASE_ATTRS_KEY, None)
     scope = scope.loc[purchase].reset_index(drop=True)
 
-    def axis(name):
-        return tr._level_or_column(rows, name)
-
     for key in ("period", "recall_days"):
-        if axis(key) is not None:
-            scope[key] = axis(key)
-    food_keys = scope.assign(j=axis("j"))
-    groups = food_keys.assign(u=axis("u"))
+        if (values := _axis(rows, key)) is not None:
+            scope[key] = values
+    food_keys = scope.assign(j=_axis(rows, "j"))
+    groups = food_keys.assign(u=_axis(rows, "u"))
     for key in ("visit", "size", "UnitSize"):
-        if axis(key) is not None:
-            groups[key] = axis(key)
+        if (values := _axis(rows, key)) is not None:
+            groups[key] = values
     codes = groups.groupby(list(groups), observed=True, sort=False, dropna=False).ngroup()
     codes = codes.to_numpy(dtype=np.int64)
     bill, q = _numeric(rows["Expenditure"]), _numeric(rows["Quantity"])
@@ -348,7 +349,6 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
     # Match the food valuation rule, including the dash placeholder.
     usable = _usable_units(unit) & ~unit.isin(["---"]).to_numpy()
     known = groups.notna().all(axis=1).to_numpy()
-    known = known & groups.j.astype("string").str.strip().ne("").fillna(False).to_numpy(bool)
     pair = paid & quantity & usable & known
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         price = np.divide(bill, q, out=np.full(len(q), np.nan), where=pair)
@@ -382,5 +382,7 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
     by_food["flagged_share_of_wave"] = by_food.flagged_amount / total.where(total.gt(0))
     for key, values in fields.items():
         # Reject name collisions instead of overwriting source evidence.
+        if key in rows.index.names:
+            raise ValueError(f"Cannot add {key!r} because it is already an index level.")
         rows.insert(len(rows.columns), key, values)
     return PurchaseInfluence(rows, by_wave, by_food)
