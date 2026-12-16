@@ -4323,9 +4323,10 @@ poverty profile mentions it (documentation search of 2026-11-12).  2021-22 has n
 
 *What is served now.*  None of it.  The missing =vague= selects the block; the fingerprint above is
 checked on every such record and =RiceRationBlockError= is raised if one lacks it, so a release
-that changes the block stops the build.  =hhsize= is deliberately not read: on records WITH a
-=vague=, 1.4 x =hhsize= holds by coincidence for 284 rice-kg answers, so it could not select the
-block.  The rows cannot leave before the shared EHCVM hook (its unit-weight join reads the source by
+that changes the block stops the build.  The mapper deliberately avoids a welfare-file read.
+Among records WITH a =vague=, 284 rice-kg answers match the double-precision target. The
+precision qualification under #1994 below explains why agreement cannot select the block.
+The rows cannot leave before the shared EHCVM hook (its unit-weight join reads the source by
 position), so =2018-19/_/mapping.py= marks their =j= in the wide frame and drops the rows they become
 after it.  Disclosed as =Mali::food_acquired::rice-ration-block-withheld= (=rows: 0=);
 =Country('Mali').derivation_inputs(key, wave='2018-19')= returns the 3,357 records at the served
@@ -4350,6 +4351,46 @@ frame-equal (the block carried no =Expenditure= and no kilogram rung reads it);
 =food_quantities= loses the same 3,356 rows and changes the same one.  Cost: one Mali re-warm
 (=2018-19/_/mapping.py=): 23 of 23 Mali table hashes and the 23 2018-19 wave hashes move, no other
 country's, no build fingerprint.
+
+** 2026-12-16 -- Rice with a survey round and two quantity fields (GH #1994)
+
+The held 2018-19 Stata file stores both =s07bq03a= and =s07Bq03a= as
+doubles. The lower-case b field supplies Quantity in =data_info.yml= and
+is present on all 159,968 records. The upper-case B field is present on
+the 69,701 round-one records alone. Their Stata labels both say 7B.03a.
+The held =Documentation.pdf= entries headed =S07BQ03A= (p.491) and
+=V12= (p.496) match their respective wording and counts. Neither entry
+states which came first or describes an editing rule.
+
+Both held household questionnaires ask one total for seven days
+(=S7b_Conso_Al=, D5-D6). Product 1 at A19-B19 is “Riz local type 1” in
+round one and “Riz local Gambiaka” in round two. The combined file and
+the dictionary (p.488) use the latter label. Here “Gambiaka” denotes
+product code 1 in that file, with unit 100 (kg) and size 0.
+
+All 2,617 such records with =vague= match one-to-one on =(grappe, menage)=
+to =hhsize= in =ehcvm_welfare_mli2018.dta=. The old phrase “by coincidence
+for 284 rice-kg answers” assumed an explanation the data cannot establish.
+The earlier absolute tolerance of 1e-9 and exact double equality to
+1.4 times household size both find 284 integer values. Rounding only the
+target to single precision then promoting it back to double gives 1,063
+exact matches, including those 284. Of the 1,063, 609 have a derived
+purchase amount, totalling XOF 2,569,530 of XOF 5,183,535 for the cell.
+This pattern does not identify individual edits.
+
+On 1,104 round-one rows the configured field gives 392 matches and the
+other gives 33. Among 359 differing matches, 351 configured quantities
+are larger. The 222 valued lines in this group contribute XOF 1,037,553
+with the configured field and XOF 350,233 in the sensitivity calculation.
+
+Across foods the two quantities differ on 1,730 overlapping records.
+Keeping the no-round guard and #876 formula, substituting the upper-case
+B input only where present changes 879 line values and raises the
+unweighted wave total from XOF 89,614,679 to XOF 92,395,246. These are
+rounded sensitivity results. Both inputs remain available in the raw
+file. The configured source, guard and served values are unchanged.
+Run =python tests/test_gh1994_mali_food_rice.py= with authorized sources
+to reproduce the aggregate comparison.
 
 * 2026-11-13 -- what =strata= holds, per wave, is recorded in =_/sampling.yml= (GH #1577)
 
