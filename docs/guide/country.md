@@ -216,8 +216,9 @@ You call them the same way -- the derivation is transparent.
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
-any requested valuation. With no remaining gap, neither the coverage attr nor
-its warning is added. The same rule applies to `Feature('food_expenditures')`.
+any requested valuation. With no remaining gap, the
+`food_expenditure_coverage` attribute and its warning are absent. The same
+rule applies to `Feature('food_expenditures')`.
 See [total-basis coverage](data-methods.md#food_expenditures) for the report
 and its scope.
 
@@ -229,6 +230,63 @@ construction -- see the [Derived Values guide](derivations.md). A derived table
 does not relabel the rows it inherits; it carries only the
 `df.attrs['derivations']` summary, pointing at the table where the derivation
 was made.
+
+### How complete is a food bill?
+
+A household may have paid for rice and also reported a quantity of fish
+with no payment amount. Its bill includes the rice. To count such partial
+bills, read the purchase disclosure on the result, before any further
+pandas operations.
+
+```python
+import lsms_library as ll
+
+bills = ll.Feature("food_expenditures")(["Niger"])
+wave = bills.attrs["food_purchase_coverage"]["Niger"]["2018-19"]
+purchases = wave["roles"]["purchased"]
+buyers = purchases["households_with_payment"]
+partial = purchases["households_with_payment_and_gap"]
+print(partial, buyers, partial / buyers if buyers else None)
+```
+
+Counts use households visible in the acquisitions. A gap is a positive
+quantity paired with a blank or zero payment. The two amounts have
+separate counts. A money-only row can still contribute to spending.
+Use the sample table to check for households missing from the acquisitions.
+
+### Which payments and inferred prices matter most?
+
+Use one country at a time and the original acquisition units. The checks
+below preserve reported amounts and leave the valuation defaults in place.
+
+```python
+from lsms_library.food_audit import purchase_influence, valuation_support
+
+country = ll.Country("Nigeria")
+screen = purchase_influence(country, waves=["2018Q3"])
+print(screen.by_wave)
+print(screen.by_food.nlargest(5, "flagged_share_of_wave"))
+
+support = valuation_support(country, waves=["2011Q1"], national_minima=(1, 5, 10))
+print(support.by_support)
+print(support.sensitivity)
+```
+
+The purchase screen looks for a payment, quantity or implied unit value
+at least 100 times its corresponding median among at least 20 matched
+pairs, including the purchase itself. Adjust `multiple` and `min_pairs` to
+check sensitivity. A purchase counts once even if it exceeds several
+thresholds. Insufficient evidence leaves the flag missing. Always check
+the unassessed count and the share of money assessed.
+
+The support check follows the optional median valuation. Each national
+minimum withholds estimates backed by fewer prices at the **national**
+step. Look at the change in both `total` and `unvalued`. A smaller total
+can reflect fewer priced acquisitions. The `rows` results of both checks
+are for private inspection. In `support.rows`, compare `donor_prices` with
+`donor_households` and `donor_clusters` because several prices can come
+from one household or cluster. None of the counts establishes that a
+reported unit is correct.
 
 ## Supported Countries
 
