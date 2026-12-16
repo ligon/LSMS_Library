@@ -946,6 +946,20 @@ sample households and 331,677 food rows, 169,995 of them with borrowed kilograms
 /Superseded 2026-11-12: 174,026 once unit code 26 borrows (entry above)./
 No shared rewarm is claimed here.
 
+* 2026-12-16 -- IHS6 and IHPS 2024 generic Module G food responses (GH #2008)
+
+Both =hh_g02= dictionaries use the same text, =Other (specify)=, on ten
+food codes. The 2024–25 column of =harmonize_food= now maps that text to
+=Other= on both the Preferred and Aggregate axes, following =eff9c9a75=.
+Named categories such as =Other Cereals= and =Other Beverages= remain
+distinct. This food name is independent of the missing-unit rules for =u=.
+
+After excluding the 815 duplicate refreshment interviews, the generic
+responses carry 633 positive G05 payments in IHS6 and 63 in the retained
+panel. In 33 households two distinct codes have this text. The resulting
+663 household bills sum to MWK 609,500 under either label. The change
+removes an extra Aggregate item without changing spending or source codes.
+
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
 
 * 2026-11-27 -- IHS2 roster bare Other leaves kinship missing (GH #1102)
