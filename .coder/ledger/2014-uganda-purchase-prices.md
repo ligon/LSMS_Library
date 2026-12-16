@@ -38,8 +38,10 @@ column. Keep that column authoritative. Keep all split quote columns
 available in the wide data, including the historical `market_own` alias
 referenced by `_/kg_per_other_units.py:9`. Preserve `Value`, `Unknown`,
 unit decoding, the #1990 decision boundary and household keys.
-The #967/#1509 precedents in `_/CONTENTS.org` call for separate
-review of measured changes to protected outputs.
+The #967/#1509 decisions in `_/CONTENTS.org` concern the nutrition
+baseline. The three food acquisition references for the price correction
+are measured separately under `tests/test_uganda_invariance.py` using
+`tests/generate_baseline.py`, following the approach of `e15aff9cf`.
 
 ## §5 Reuse and verification
 
@@ -58,5 +60,22 @@ Only the content hashes of those two wave files and the country
 
 ## §6 Open questions
 
-Adopting new invariance hashes needs maintainer review. Any new
-in-kind price exposure would require a separate decision.
+The linked price change is independent of #1990. Any new in-kind
+price exposure would require a separate decision.
+
+## Verification of the three changed content hashes
+
+Cold builds from the same source files reproduced all 53 registered
+outputs on the parent. On the corrected code, the 2018–19 and 2019–20
+wave files and the country food acquisition file each differ only in
+the content hash. All three new hashes agree exactly between SkylakeX
+and Haswell, with BLAS pinned to one thread. The second comparison
+covers the eight wave food files and four country files (food, sample,
+food composition and nutrition). Each processor retains its existing
+nutrition hash. No shape, dtype, column, index or nutrition pin moves.
+
+The comparison across all eight waves includes 355,571 acquisitions.
+Exactly 32 purchase prices change, 17 in 2018–19 and 15 in 2019–20.
+Home and away purchase reports determine these prices. Nine change by
+more than a quarter. The tests for the source fields and the invariance
+reference update are separate commits for independent review.
