@@ -270,6 +270,71 @@ class TestMedianPriceRung:
         assert out['valuation_price'].iloc[-1] == pytest.approx(52.5)
 
 
+@pytest.mark.parametrize('rule', [
+    'own_price', 'median_price', ('own_price', 'median_price'),
+    ('median_price', 'own_price'),
+])
+@pytest.mark.parametrize('unit', [
+    'Unknown', ' MANQUANT ', ' Value ', 'value', '---', '', '  ', None, np.nan, pd.NA,
+])
+def test_no_price_per_missing_unit(rule, unit):
+    """GH #1984. An identical missing label cannot identify the lot size."""
+    rows = [
+        ('w', 'v', 'a', 'grain', unit, 'purchased', 1, 2),
+        ('w', 'v', 'b', 'grain', unit, 'purchased', 1, 4),
+        ('w', 'v', 'a', 'grain', unit, 'produced', 10, None),
+        ('w', 'v', 'a', 'grain', unit, 'produced', 7, 25),  # same index
+        ('w', 'v', 'a', 'grain', unit, 'inkind', None, 3),
+        ('w', 'v', 'a', 'grain', unit, 'inkind', None, None),
+        ('w', 'v', 'a', 'grain', 'basket', 'purchased', 2, 14),
+        ('w', 'v', 'a', 'grain', 'basket', 'produced', 3, None),
+    ]
+    df = _fa(rows)
+    before = df.copy(deep=True)
+    out = food_acquired_valued(df, rule)
+    pd.testing.assert_frame_equal(df, before, check_exact=True)
+    assert out.index.equals(df.index) and not df.index.is_unique
+    first = rule if isinstance(rule, str) else rule[0]
+    assert out.ValuationSource.tolist() == [
+        'reported', 'reported', 'none', 'reported',
+        'reported', 'none', 'reported', first,
+    ]
+    np.testing.assert_allclose(out.Expenditure, [2, 4, np.nan, 25, 3, np.nan, 14, 21])
+    np.testing.assert_allclose(out.valuation_price, [np.nan] * 7 + [7])
+    counts = out.attrs['valuation_sources']
+    assert counts['candidates'] == 3
+    assert counts['candidates_without_unit'] == counts['candidates_without_quantity'] == 1
+    assert counts['purchases_without_unit'] == 2
+    assert sum(counts[s] for s in VALUATION_SOURCES) == len(rows)
+
+
+def test_only_finite_positive_pairs_supply_a_price():
+    df = _fa([
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 2, 8),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 1, -2),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', np.inf, 3),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', None, 5),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', np.inf, None),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', 10, None),
+    ])
+    for rule in ('own_price', 'median_price'):
+        out = food_acquired_valued(df, rule)
+        np.testing.assert_allclose(out.Expenditure, [8, -2, 3, 5, np.nan, 40])
+        assert out.attrs['valuation_sources']['candidates_without_quantity'] == 1
+
+
+def test_unit_eligibility_with_a_column_and_duplicate_labels():
+    df = _fa([
+        ('w', 'v', 'a', 'grain', 'Unknown', 'purchased', 1, 2),
+        ('w', 'v', 'a', 'grain', 'Unknown', 'inkind', 10, None),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 2, 20),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', 10, None),
+    ]).reset_index('u')
+    df['u'] = df['u'].astype('category')
+    out = food_acquired_valued(df, ('own_price', 'median_price'))
+    np.testing.assert_allclose(out.Expenditure, [2, np.nan, 20, 100])
+
+
 class TestProvenance:
     def test_sources_partition_the_input(self):
         out = food_acquired_valued(_corpus(), ('own_price', 'median_price'),

@@ -51,4 +51,16 @@ need country evidence before changing any general unit classification.
 
 ### Phase 3 — verification
 
-Pending targeted tests and the round-by-source comparison on the ISA inputs.
+- food_acquired_valued — OK (§§2–5). Both rungs share one filter, and
+  input rows without units remain in the existing count and source partition.
+  Price donors need a finite positive payment and quantity. Rendering
+  diagnostics and adding subcounts leaves the four source counts intact.
+- Country method text and coverage — OK (§§3–4). The documentation now
+  distinguishes a reported positive quantity from an identified unit.
+  The v0.20.0 food inputs include 103 Ethiopian and 138 Nigerian
+  non-purchases on Unknown. The records remain in scope for #828.
+- Verification — 44 focused failures on the old behavior. 292 offline
+  tests passed including duplicate indices, column units, unknown and
+  monetary units, both rung orders, coverage, and finite-positive controls.
+  The generated data-method reference passed its freshness check. The PR
+  evidence carries the larger private round-by-source comparison.

@@ -409,17 +409,28 @@ Total-basis coverage (GH #828)
 Explicit ``basis='total'`` keeps all available values. In a
 reviewed wave (the registry in
 ``lsms_library/_food_expenditure_coverage.py``), a gap is a
-positive physical quantity of own
-production or gifts whose input value was missing and is
-still missing after any requested valuation. If any such
+positive finite quantity of own production or gifts,
+excluding value-only rows, whose input value was missing
+and remains so after any requested valuation. A quantity
+can be positive even when its unit is unknown. If any such
 gap remains in the accepted scopes of a ``Country`` or
 ``Feature`` call, it emits one
 ``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds
 ``attrs['food_expenditure_coverage'][country][wave]``. The
 report includes the accepted, reviewed observations from
 that call, even those with no gap. Without a remaining gap
-the call adds neither the attr nor the warning. Totals and
-pricing are unchanged.
+the call adds neither the attr nor the warning.
+
+Both price rules require a positive finite quantity and
+an identified unit for the purchase and the recipient.
+A blank or missing unit, ``Unknown``, ``Manquant``, ``---``
+and ``Value`` cannot establish a match. Reported payments
+remain available. In a valued Country result,
+``attrs['valuation_sources']`` counts unvalued inputs
+without a usable quantity (``candidates_without_quantity``).
+Among rows with a usable quantity, it counts exclusions
+for unit alone in ``candidates_without_unit`` and
+``purchases_without_unit``.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
 reviewed source and counts of acquisition rows,

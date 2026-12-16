@@ -6247,7 +6247,7 @@ round =t=, not the wave folder: each round names its own file (PP section 7B,
 PH section 10B).
 
 Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+these rows has a positive quantity and no =Expenditure=).
 
 | t      | produced | inkind |
 |--------+----------+--------|
@@ -6259,6 +6259,13 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2016Q1 |    8,968 |  4,321 |
 | 2018Q3 |   11,912 |  6,577 |
 | 2019Q1 |   12,703 |  7,206 |
+
+The counts include 138 rows with =u='Unknown'= on the v0.20.0 inputs
+(GH #1984, 2026-12-16). For produced and inkind respectively, the
+counts by round are 3 and 0 in 2010Q3, 2 and 1 in 2011Q1, 45 and 17
+in 2012Q3, 53 and 13 in 2013Q1, 2 and 1 in 2015Q3, and 0 and 1 in
+2016Q1, with none in either W4 round. Both price rules leave these
+rows unpriced and coverage still counts them.
 
 *Evidence tier* (the record's =value_question=): W3 and W4, both rounds,
 =not_asked= -- the questionnaire's food-module header row has one NAIRA

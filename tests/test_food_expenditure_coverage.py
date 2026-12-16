@@ -111,6 +111,28 @@ def _cell(df, country="Niger", wave=NEW):
     return df.attrs[KEY][country][wave]
 
 
+@pytest.mark.parametrize("rule", ["own_price", "median_price", ("own_price", "median_price")])
+def test_unknown_units_stay_in_remaining_coverage(reads, rule):
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(
+        _row(NEW, "purchased", 1, 20, unit="Unknown"),
+        _row(NEW, "produced", 50, None, unit="Unknown"),
+        _row(NEW, "purchased", 1, 7),
+        _row(NEW, "produced", 2, None),
+    )
+    for method, args in [(C("Niger").food_expenditures, ()),
+                         (F("food_expenditures"), (["Niger"],))]:
+        purchases, _ = _invoke(method, *args)
+        assert purchases.Expenditure.sum() == 27
+        got, caught = _invoke(method, *args, basis="total", valuation=rule)
+        assert got.Expenditure.sum() == 41
+        assert len(_coverage_warnings(caught)) == 1
+        counts = _cell(got)["roles"]["produced"]
+        assert counts["observed_missing_input"] == 2
+        assert counts["imputed"] == counts["remaining_unvalued"] == 1
+        assert got.attrs["valuation_sources"]["candidates_without_unit"] == 1
+
+
 def test_country_counts_acquisitions_not_aggregate_keys(reads):
     frames, _, _ = reads
     frames["Niger"] = _acquired(

@@ -5778,7 +5778,7 @@ with a quantity and no =Expenditure=.  =basis='total'= therefore sums
 purchases only, in every wave; the warning says so and counts the rows.
 
 Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+these rows has a positive quantity and no =Expenditure=).
 
 | wave    | produced | inkind |
 |---------+----------+--------|
@@ -5787,6 +5787,14 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2015-16 |   11,457 |  2,755 |
 | 2018-19 |   10,750 |  3,869 |
 | 2021-22 |    7,682 |  2,150 |
+
+The counts include 103 rows with =u='Unknown'= on the v0.20.0 inputs
+(GH #1984, 2026-12-16). For produced and inkind respectively, 2011-12
+contributes 18 and 4, 2013-14 contributes 39 and 33, and 2015-16
+contributes 6 and 3. Neither later wave contributes any. In 2011-12
+the own-produced Chat/Kat quantity of 500,000 has no identified unit.
+The consumption response alone cannot tell us how to reinterpret it.
+Both price rules leave these rows unpriced and coverage still counts them.
 
 *Evidence tier per wave* (the record's =value_question=): ESS1 and ESS2 --
 questionnaire read (section 5A header has one BIRR column, on Q4); ESS3 --

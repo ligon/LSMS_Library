@@ -3552,6 +3552,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     Choose it deliberately; do not reach for it because ``basis='total'``
     looked incomplete.
 
+    Both price rungs require a finite positive quantity and an identified
+    unit on each side. A missing label, ``Unknown``, legacy ``Manquant``,
+    a blank, ``---`` or the currency marker ``Value`` cannot supply or receive
+    a unit price. Purchases must also carry a finite positive payment to
+    supply a price. Measurability never changes an existing payment.
+
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
@@ -3632,12 +3638,13 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``valuation_sources``
             ``{source: n_rows}`` over the INPUT rows.  The four
             :data:`VALUATION_SOURCES` partition the frame and sum to
-            ``len(df)``.  The extra ``candidates`` key counts the rows that
-            were ELIGIBLE for valuation (non-purchased, no reported value) and
-            is deliberately outside that partition, since such a row is still
-            served by one of the four.  POOLED on a cross-country
-            :class:`~lsms_library.feature.Feature` frame -- read it as a total,
-            never as coverage.
+            ``len(df)``. Outside that partition, ``candidates`` counts all
+            non-purchases with no reported value. Of these,
+            ``candidates_without_quantity`` lack a positive finite quantity.
+            Among rows with such a quantity, ``candidates_without_unit`` and
+            ``purchases_without_unit`` count candidates and paid purchases
+            excluded from unit pricing because their unit is unidentified
+            or value-only. These counts describe the input acquisitions.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
@@ -3715,17 +3722,27 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # acquisition, and is deliberately excluded (see the ``none`` rung).
     candidate = (~purchased) & (~reported)
 
-    # The purchase-side price pool: rows that are a purchase AND carry both a
-    # positive value and a positive quantity.
-    pool = purchased & (~np.isnan(value)) & (qty > 0)
-
     t = pd.Series(_level_or_column(df, 't')).astype(str).to_numpy()
     j = pd.Series(_level_or_column(df, 'j')).astype(str).to_numpy()
     u_raw = _level_or_column(df, 'u')
     if u_raw is None:
         raise ValueError("food_acquired has no 'u' level; the purchase price "
                          "the valuation uses is per unit, so 'u' is required.")
-    u = pd.Series(u_raw).astype(str).to_numpy()
+    labels = pd.Series(u_raw).astype(str)
+    u = labels.to_numpy()
+    # GH #1984. Equal placeholders do not identify equal lots. Check nulls on
+    # the original axis before using string keys. Only the check strips spaces,
+    # so this cannot merge two distinct units. Do not guess from unfamiliar
+    # local names or require a conversion to kg (GH #962).
+    stripped = labels.str.strip()
+    has_unit = ~(_unit_sentinel_mask(df)
+                 | _is_currency_denominated(stripped)
+                 | stripped.isin(['', '---']).to_numpy())
+    has_quantity = np.isfinite(qty) & (qty > 0)
+    measurable = has_unit & has_quantity
+    paid = purchased & np.isfinite(value) & (value > 0)
+    pool = paid & measurable
+    eligible = candidate & measurable
 
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
@@ -3741,7 +3758,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         else:
             offered, geo_levels_used = _median_price_rung(
                 df, t, j, u, value, qty, pool, geo=geo, threshold=threshold)
-        take = candidate & np.isnan(price) & (~np.isnan(offered)) & (qty > 0)
+        take = eligible & np.isnan(price) & (~np.isnan(offered))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
 
@@ -3756,6 +3773,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # NOT a fifth source and deliberately not part of the partition: a
     # candidate row is still SERVED by one of the four.
     counts['candidates'] = int(candidate.sum())
+    counts['candidates_without_quantity'] = int((candidate & ~has_quantity).sum())
+    counts['candidates_without_unit'] = int((candidate & has_quantity & ~has_unit).sum())
+    counts['purchases_without_unit'] = int((paid & has_quantity & ~has_unit).sum())
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
