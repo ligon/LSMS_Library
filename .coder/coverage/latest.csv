@@ -1524,7 +1524,7 @@ Mali,crop_production,2014-15,sane,declared,10341,"warn: index_levels_match_schem
 Mali,crop_production,2017-18,sane,declared,24921,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2018-19,sane,declared,7992,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2021-22,sane,declared,7498,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
-Mali,food_acquired,2014-15,sane,declared,122068,warn: no_constant_columns
+Mali,food_acquired,2014-15,sane,declared,122180,warn: no_constant_columns
 Mali,food_acquired,2017-18,absent,absent,,source not declared for wave
 Mali,food_acquired,2018-19,sane,declared,157856,all checks pass
 Mali,food_acquired,2021-22,sane,declared,147192,all checks pass
@@ -1536,11 +1536,11 @@ Mali,food_expenditures,2014-15,sane,declared,90885,all checks pass
 Mali,food_expenditures,2017-18,absent,absent,,source not declared for wave
 Mali,food_expenditures,2018-19,sane,declared,102968,all checks pass
 Mali,food_expenditures,2021-22,sane,declared,103411,all checks pass
-Mali,food_prices,2014-15,sane,declared,99924,all checks pass
+Mali,food_prices,2014-15,sane,declared,99163,all checks pass
 Mali,food_prices,2017-18,absent,absent,,source not declared for wave
 Mali,food_prices,2018-19,sane,declared,103513,all checks pass
 Mali,food_prices,2021-22,sane,declared,104419,all checks pass
-Mali,food_quantities,2014-15,sane,declared,108711,all checks pass
+Mali,food_quantities,2014-15,sane,declared,108067,all checks pass
 Mali,food_quantities,2017-18,absent,absent,,source not declared for wave
 Mali,food_quantities,2018-19,sane,declared,156540,all checks pass
 Mali,food_quantities,2021-22,sane,declared,145653,all checks pass
