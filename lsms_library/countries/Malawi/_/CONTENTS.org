@@ -960,6 +960,16 @@ panel. In 33 households two distinct codes have this text. The resulting
 663 household bills sum to MWK 609,500 under either label. The change
 removes an extra Aggregate item without changing spending or source codes.
 
+The shared kilogram estimator pools by Preferred item. In a six-wave
+comparison holding acquisitions fixed, renaming the 2024–25 generic
+responses changed the fallback for 476 of their 927 source rows from
+=unit= to =item_unit=. These 366 purchased, 45 produced and 65 in-kind
+rows represent 322.86 kg under the former estimate and 107.14 kg under
+the new one. No reported survey kilograms changed. No other item or
+earlier wave changed factor. The generic label combines different foods,
+so an inferred kilogram for this group needs care. GH #2017 tracks this
+sensitivity to the choice of label.
+
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
 
 * 2026-11-27 -- IHS2 roster bare Other leaves kinship missing (GH #1102)
