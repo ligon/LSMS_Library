@@ -422,7 +422,19 @@ def _dictionary_chunks(path, names, colspecs, dictionary):
             frame.attrs['dat_realigned_rows'] = sum(row.count(',') >= len(names) for row in rows)
             yield 0, frame, None, None
     elif layout in {'csv-header', 'csv-noheader'}:
-        yield from _records(lines, ',', columns=names, skip_header=layout == 'csv-header')
+        header = layout == 'csv-header'
+        for sheet, frame, meta, release in _records(lines, ',', columns=names, skip_header=header):
+            if not header and len(clean) == 1:
+                # A lone reordered or partial header also fits csv-noheader.
+                # Retain its evidence without claiming survey coverage.
+                declared = {name.upper() for name in names}
+                if any(value.strip().upper() in declared for value in frame.iloc[0]):
+                    frame.attrs['possible_dat_header'] = True
+            yield sheet, frame, meta, release
+        if header and len(clean) == 1:
+            # The complete name list matched the dictionary and passed CSV
+            # validation. No record follows it (CILSS 1987-88, GH #1983).
+            yield 0, pd.DataFrame(columns=names, dtype=object), None, None
     else:
         raise Unsupported('unsupported_layout')
 
@@ -605,6 +617,8 @@ def _inspect_chunks(chunks):
                         entry['duplicate_variable'] = True
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
+            if frame.attrs.get('possible_dat_header'):
+                entry['possible_dat_header'] = True
             if 'dat_realigned_rows' in frame.attrs:
                 entry['dat_realigned_rows'] = frame.attrs['dat_realigned_rows']
             if frame.attrs.get('formulas', {}).get(pos):

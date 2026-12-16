@@ -564,6 +564,65 @@ def test_dat_identity_includes_verified_dictionary_and_binary_detection(tmp_path
     assert binary['status'] == 'examined' and binary['reader_format'] == '.dta'
 
 
+def test_header_only_dat_retains_verified_names_without_survey_coverage(tmp_path, monkeypatch):
+    from lsms_library import local_tools as lt
+
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    dct = b'variables\n1 4 r V1\n6 4 r V2\nendvars\n'
+    data = b'V1,V2\r\n'
+    frame = lt._read_dat_with_dct(data, *lt._parse_dct(dct.decode()), 'survey.dat')
+    assert frame.shape == (0, 2)
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/empty.dat', data),
+        _tracked(root, cache, 'A/old/Data/empty.dct', dct),
+        _tracked(root, cache, 'A/other/Data/outer.zip',
+                 _zip([('survey.dat', b'\n' + data + b'  \r\n'), ('survey.dct', dct)])),
+    ])
+    members = _audit_containers(monkeypatch, root, cache, dest, manifest)
+    flat, = _load(dest / 'summary.json')
+    for report, path in [(flat, 'fields.jsonl'), (members, 'member_fields.jsonl')]:
+        assert report['counts']['metadata_only'] == 1
+        assert report['counts'].get('examined', 0) == report['counts']['signals'] == 0
+        fields = _load(dest / path)
+        assert [f['variable'] for f in fields] == list(frame.columns)
+        assert all(f['rows'] == 0 and not f['signals'] for f in fields)
+    assert members['counts'].get('examined_fields', 0) == 0
+    assert flat['registered_folders_unexamined'] == 2
+    assert all(r['no_files_examined'] for r in _load(dest / 'coverage.jsonl'))
+
+
+@pytest.mark.parametrize('data, status, signals', [
+    (b'V2,V1\n', 'single_unverified_row', {}),
+    (b'v1,other\n', 'single_unverified_row', {}),
+    (b'"V1",9999\n', 'single_unverified_row', {'code:9999': 1}),
+    (b'0001 9999\n', 'examined', {'code:9999': 1}),
+    (b'V1   9999\n', 'examined', {'code:9999': 1}),
+    (b'V1,V2\nV1,9999\n', 'examined', {'code:9999': 1}),
+    (b'1,9999\n', 'examined', {'code:9999': 1}),
+    (b'V1,V2\n\n1,9999\n', 'examined', {'code:9999': 1}),
+    (b'V1,V2\n,\n', 'examined', {'text:blank': 1}),
+])
+def test_single_dat_record_needs_header_evidence_to_be_metadata(tmp_path, data, status, signals):
+    path, dct = tmp_path / 'input', tmp_path / 'dictionary'
+    dct.write_text('variables\n1 4 r V1\n6 4 r V2\nendvars\n')
+    path.write_bytes(data)
+    fields = examine(path, '.dat', dct)
+    record = {'file': 'survey.dat', 'reader_format': '.dat'}
+    scan._field_counts(record, fields)
+    assert record['status'] == status and record['fields'] == 2
+    assert all(f['rows'] == 1 for f in fields)
+    assert fields[1]['signals'] == signals
+
+
+@pytest.mark.parametrize('payload', [b'', b' \r\n\t\n'])
+def test_blank_dat_has_no_verified_header(tmp_path, payload):
+    path, dct = tmp_path / 'input', tmp_path / 'dictionary'
+    dct.write_text('variables\n1 4 r V1\n6 4 r V2\nendvars\n')
+    path.write_bytes(payload)
+    with pytest.raises(scan.Unsupported, match='unsupported_layout'):
+        examine(path, '.dat', dct)
+
+
 def test_undocumented_dat_evidence_never_enters_survey_counts(tmp_path, monkeypatch):
     root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
     plain = b'private,9999,0\r\nrefused,NA,1\r\n'

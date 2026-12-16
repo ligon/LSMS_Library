@@ -71,7 +71,12 @@ input under `TMPDIR` and memory for its decoded fields.
   Every nonempty record, even a potential header, contributes
   to counts there. Check the instrument for header text that might mimic
   a code. Fixed-width and delimited DAT files use the verified dictionary
-  for column names and positions. An unquoted DAT with a matching header
+  for column names and positions. A DAT containing only a matching
+  comma-separated header retains its dictionary fields with zero rows
+  and status `metadata_only`. A lone comma-delimited record that
+  fails the header match but contains a declared name can be a partial
+  or reordered header. It keeps its signals under `single_unverified_row`.
+  An unquoted DAT with a matching header
   and a dictionary of character and real fields can contain stray commas.
   The audit tries assigning up to two surplus commas per row to character
   fields only. Real fields can contain a finite number (including scientific
