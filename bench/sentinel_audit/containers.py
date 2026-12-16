@@ -22,8 +22,17 @@ from .readers import detected_format, examine, Unsupported
 from .scan import _evidence, _field_counts, _line, _raw_md5, _verified
 
 
+def _path(name):
+    """Normalize separators lexically, without creating a filesystem path."""
+    return PurePosixPath(name.replace('\\', '/'))
+
+
+def _documentation(name):
+    return 'documentation' in (part.casefold() for part in _path(name).parts)
+
+
 def _suffix(name):
-    ext = PurePosixPath(name).suffix.lower()
+    ext = _path(name).suffix.lower()
     return ext if re.fullmatch(r'\.[a-z0-9]{1,8}', ext) else 'other'
 
 
@@ -68,7 +77,24 @@ def _directory(path):
                    or not isinstance(x.get('md5'), str)
                    or not re.fullmatch(r'[0-9a-f]{32}', x['md5']) for x in entries)):
         raise Unsupported('invalid_directory')
-    return [(i, x['relpath'], x['md5']) for i, x in enumerate(entries, 1)]
+    # A DVC directory describes one tree. Reject ambiguous manifests before
+    # opening any of their payloads. ZIP members keep distinct ordinals.
+    paths = set()
+    result = []
+    for i, item in enumerate(entries, 1):
+        name = item['relpath']
+        rel = _path(name)
+        if (not name.strip() or '\x00' in name or name.endswith(('/', '\\', '/.', '\\.'))
+                or not rel.parts or rel.is_absolute() or re.match('^[A-Za-z]:', name)
+                or '..' in rel.parts or rel in paths):
+            raise Unsupported('invalid_directory')
+        paths.add(rel)
+        result.append((i, rel.as_posix(), item['md5']))
+    ordered = sorted(rel.parts for rel in paths)
+    for first, second in zip(ordered, ordered[1:]):
+        if first == second[:len(first)]:
+            raise Unsupported('invalid_directory')
+    return result
 
 
 def _error(record, error):
@@ -80,7 +106,7 @@ def _error(record, error):
 
 
 def _companion(name):
-    return name.replace('\\', '/').casefold().rsplit('.', 1)[0]
+    return _path(name).as_posix().casefold().rsplit('.', 1)[0]
 
 
 def _identity(record):
@@ -99,6 +125,9 @@ class _Report:
         self.counts[record['status']] += 1
         self.counts['fields'] += len(fields)
         self.counts['signals'] += record.get('signals', 0)
+        if record['status'] == 'examined':
+            self.counts['examined_fields'] += len(fields)
+            self.counts['examined_signals'] += record['signals']
         _line(self.files, record)
         for field in fields:
             category = _evidence(field)
@@ -106,11 +135,11 @@ class _Report:
             _line(self.fields, dict(file=record['file'], evidence=category, **field))
 
     def archive(self, src, record, budget, depth):
-        h = record['raw_md5']
+        key = record['raw_md5'], bool(record.get('documentation'))
         if depth > 4:
             raise Unsupported('nesting_limit')
-        if h in self.archives:
-            record.update(status='duplicate_container', duplicate_of=self.archives[h])
+        if key in self.archives:
+            record.update(status='duplicate_container', duplicate_of=self.archives[key])
             return
         if src.stat().st_size > 256 * 1024**2:
             raise Unsupported('archive_budget')
@@ -120,11 +149,13 @@ class _Report:
             if budget.entries < 0:
                 raise Unsupported('archive_budget')
             entries = [(i, x.filename, x) for i, x in enumerate(infos, 1) if not x.is_dir()]
-            self.contents(record, entries, lambda x: budget.copy(book, x), budget, depth)
-        record.update(status='container', members=len(entries))
-        self.archives[h] = record['file']
+            complete = self.contents(record, entries, lambda x: budget.copy(book, x), budget, depth)
+        record.update(status='container', members=len(entries), traversal_complete=complete)
+        if complete:
+            self.archives[key] = record['file']
 
     def contents(self, parent, entries, opener, budget, depth):
+        complete = True
         dictionaries = {}
         for _, name, handle in entries:
             if _suffix(name) == '.dct':
@@ -133,7 +164,7 @@ class _Report:
             ext = _suffix(name)
             record = dict(file=f"{parent['file']}!{ordinal}", country=parent['country'],
                           folder=parent['folder'], rounds=parent['rounds'], format=ext)
-            if parent.get('documentation') or 'documentation' in PurePosixPath(name.lower()).parts:
+            if parent.get('documentation') or _documentation(name):
                 record['documentation'] = True
             fields = []
             if ext == '.dct':
@@ -147,7 +178,13 @@ class _Report:
                         fields = self.member(src, record, companion, opener, budget, depth)
                 except Exception as error:
                     _error(record, error)
+                    complete = False
+                # A limit or failure at any depth can leave unread children.
+                # A different source has a fresh allowance and may succeed.
+                if not record.get('traversal_complete', True):
+                    complete = False
             self.record(record, fields)
+        return complete
 
     def member(self, src, record, companions, opener, budget, depth):
         h = _raw_md5(src)
@@ -207,13 +244,14 @@ def scan_members(root, cache, out_dir, manifest):
                 else:
                     h, mode = WaveSources._record(root, manifest, name)
                 item['checksum'] = h
-                item['documentation'] = 'documentation' in PurePosixPath(name.lower()).parts
+                item['documentation'] = _documentation(name)
                 with _verified(cache, h, mode, record=item) as src:
                     if directory:
                         members = _directory(src)
-                        report.contents(item, members, lambda code: _verified(cache, code, mode),
-                                        budget, 0)
-                        item.update(status='directory', members=len(members))
+                        complete = report.contents(
+                            item, members, lambda code: _verified(cache, code, mode), budget, 0)
+                        item.update(status='directory', members=len(members),
+                                    traversal_complete=complete)
                     else:
                         report.archive(src, item, budget, 1)
             except Exception as error:

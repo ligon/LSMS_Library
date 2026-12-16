@@ -128,6 +128,17 @@ It does not guess a logical survey wave from a member name.
   `!3!2` means entry 2 inside entry 3 of the original source. Positions
   count from 1 and include folder entries. Member names are never used as
   output paths. Follow `duplicate_of` to a prior payload or container.
+  A DVC manifest describes one tree. Empty paths, duplicate normalized
+  paths, a path that is both file and directory, and nonrelative paths
+  invalidate the manifest. ZIP entries with the same name keep their
+  separate ordinals. Both slash styles identify a Documentation component.
+- A traversal that hits a limit or a member error records
+  `traversal_complete: false`. A later copy is visited again, as a fresh
+  source can have a larger remaining allowance or a shallower entry
+  point. Successful payloads still count once. A completed traversal
+  can include entries outside the supported formats. It says nothing
+  about whether every field in the survey is available. Documentation
+  and survey copies have separate traversal histories.
 - `member_fields.jsonl` holds additional fields. The `containers` summary
   counts them separately. A payload already examined as an ordinary
   source contributes no extra fields. The comparison uses the raw bytes.
@@ -135,6 +146,10 @@ It does not guess a logical survey wave from a member name.
   different dictionaries can change the interpretation of identical bytes.
   A DAT without a dictionary has status `no_dictionary` in both cases.
   A binary format identified by its header follows the relevant binary reader.
+  Use `examined_fields` and `examined_signals` in the container counts for
+  the subset contributed by examined inputs. The broader `fields` and
+  `signals` counts include retained evidence from documentation and
+  incomplete inputs. A documentation copy can precede a survey copy.
   The coverage table continues to measure ordinary wave files only.
 - The scan never executes member scripts. ZIP support covers stored and
   deflated entries, up to four layers, 5,000 entries, 256 MiB per entry

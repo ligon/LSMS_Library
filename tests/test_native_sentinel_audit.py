@@ -454,10 +454,12 @@ def test_zips_retain_ordinal_and_companion_without_extracting_by_name(tmp_path, 
     ])
     result = _audit_containers(monkeypatch, root, cache, dest, manifest)
     counts = result['counts']
-    assert counts['container'] == counts['examined'] == 2
-    assert counts['duplicate_container'] == 1
-    assert counts['duplicate_payload'] == 2
-    assert counts['unsupported_member'] == counts['error'] == counts['checksum_mismatch'] == 1
+    # The broken outer copy is revisited. Its completed inner ZIP and
+    # successfully examined fields are still credited just once.
+    assert counts['container'] == 3 and counts['examined'] == 2
+    assert counts['duplicate_container'] == counts['checksum_mismatch'] == 1
+    assert counts['duplicate_payload'] == 5
+    assert counts['unsupported_member'] == counts['error'] == 2
     assert counts['fields'] == 4 and counts['signals'] == 2
     members = _load(dest / 'members.jsonl')
     assert any(x['file'].endswith('all.zip!3!1') and x['status'] == 'examined' for x in members)
@@ -542,3 +544,86 @@ def test_deep_zip_is_reported_as_unexamined(monkeypatch, tmp_path):
     manifest = dict([_tracked(root, cache, 'A/old/Data/outer.zip', payload)])
     counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
     assert counts['nesting_limit'] == 1 and counts['fields'] == 0
+
+
+@pytest.mark.parametrize('limit', ['nesting_limit', 'archive_budget'])
+def test_partial_zip_cannot_hide_a_complete_copy(tmp_path, monkeypatch, limit):
+    from bench.sentinel_audit import containers
+
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    target = _zip([('survey.csv', b'q,a\nprivate,9999\n')])
+    inner = _zip([('child.zip', target)])
+    nested = inner
+    if limit == 'nesting_limit':
+        for _ in range(3):
+            nested = _zip([('embedded.zip', nested)])
+    else:
+        # Enough to open the child, but no allowance left for its CSV.
+        class SmallBudget(containers._Budget):
+            def __init__(self):
+                super().__init__()
+                self.remaining = len(target)
+
+        monkeypatch.setattr(containers, '_Budget', SmallBudget)
+        inner = target
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Data/outer.zip', nested),
+        _tracked(root, cache, 'A/other/Data/fresh.zip', inner),
+        _tracked(root, cache, 'A/other/Data/later.zip', inner),
+    ])
+    counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
+    assert counts[limit] == counts['examined'] == counts['duplicate_container'] == 1
+    assert counts['examined_fields'] == counts['fields'] == 2
+    members = _load(dest / 'members.jsonl')
+    assert not next(x for x in members if x['file'].endswith('outer.zip'))['traversal_complete']
+    assert next(x for x in members if x['file'].endswith('fresh.zip'))['traversal_complete']
+    assert members[-1]['duplicate_of'].endswith('fresh.zip')
+    fields = _load(dest / 'member_fields.jsonl')
+    assert fields[1]['signals'] == {'code:9999': 1}
+    assert 'private' not in json.dumps(fields)
+
+
+def test_documentation_never_hides_a_survey_copy(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    text = b'q,v\n1,9999\n'
+    archive = _zip([('responses.csv', text)])
+    manifest = dict([
+        _tracked(root, cache, 'A/old/Documentation/first.zip', archive),
+        _tracked(root, cache, 'A/old/Documentation/second.zip', archive),
+        _tracked(root, cache, 'A/other/Data/survey.zip', archive),
+        _tracked(root, cache, 'A/other/Data/windows.zip',
+                 _zip([(r'DoCuMentAtion\form.csv', b'q,v\n1,8888\n')])),
+    ])
+    counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
+    assert counts['documentation'] == 2
+    assert counts['examined'] == counts['duplicate_container'] == counts['examined_signals'] == 1
+    assert counts['examined_fields'] == 2
+    members = _load(dest / 'members.jsonl')
+    assert next(x for x in members if x['status'] == 'examined')['file'].endswith('survey.zip!1')
+    assert members[-2]['documentation']
+
+
+@pytest.mark.parametrize('bad', [
+    '', '.', ' ', 'folder/item.csv', r'folder\item.csv', './folder//item.csv',
+    'folder', '/absolute', '../up', 'a/../b', r'C:\input', 'bad\x00name',
+])
+def test_invalid_manifest_paths_rejected_before_any_member(tmp_path, monkeypatch, bad):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    items = [{'relpath': 'folder/item.csv', 'md5': 'a' * 32},
+             {'relpath': bad, 'md5': 'b' * 32}]
+    manifest = dict([_tracked_directory(root, cache, 'A/old/Data/bundle', items)])
+    counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
+    assert counts == {'invalid_directory': 1, 'fields': 0, 'signals': 0}
+    records = _load(dest / 'members.jsonl')
+    assert len(records) == 1 and 'item.csv' not in json.dumps(records)
+
+
+def test_zip_allows_different_payloads_under_one_name(tmp_path, monkeypatch):
+    root, cache, dest = tmp_path / 'repo', tmp_path / 'cache', tmp_path / 'audit'
+    with pytest.warns(UserWarning, match='Duplicate name'):
+        archive = _zip([('same.csv', b'a,b\n1,8888\n'), ('same.csv', b'a,b\n2,9999\n')])
+    manifest = dict([_tracked(root, cache, 'A/old/Data/archive.zip', archive)])
+    counts = _audit_containers(monkeypatch, root, cache, dest, manifest)['counts']
+    assert counts['examined'] == counts['examined_signals'] == 2
+    first, second, _ = _load(dest / 'members.jsonl')
+    assert first['file'].endswith('!1') and second['file'].endswith('!2')
