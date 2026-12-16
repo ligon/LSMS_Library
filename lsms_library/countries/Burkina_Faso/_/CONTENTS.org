@@ -827,6 +827,15 @@ tuple [0, 1, consanguineal] unchanged; nothing else touched.
 =lsms_library/categorical_mapping/kinship.yml=.  See GH #801 / #797,
 evidence in =slurm_logs/gh797/fix_801/REPORT.org=.
 
+* EHCVM section 8A — panel and cross-section refusals (GH #1983, #2075)
+
+The four 2021-22 forms absent from =food_security= after #1276 are three
+panel and one cross-section household with all eight responses coded 99
+(=Refus=). Across the whole battery there are 41 panel and 55 cross-section
+refusals. The 17 and 47 that remain on partially answered forms are missing
+in the Boolean items. The score counts the affirmative answers available.
+The one excluded 2018-19 form has eight blank items.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
