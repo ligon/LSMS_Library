@@ -63,7 +63,7 @@ Only the content hashes of those two wave files and the country
 The linked price change is independent of #1990. Any new in-kind
 price exposure would require a separate decision.
 
-## Verification of the three changed content hashes
+## Verification of the three changed content hashes before #1990
 
 Cold builds from the same source files reproduced all 53 registered
 outputs on the parent. On the corrected code, the 2018–19 and 2019–20
@@ -76,6 +76,18 @@ nutrition hash. No shape, dtype, column, index or nutrition pin moves.
 
 The comparison across all eight waves includes 355,571 acquisitions.
 Exactly 32 purchase prices change, 17 in 2018–19 and 15 in 2019–20.
-Home and away purchase reports determine these prices. Nine change by
-more than a quarter. The tests for the source fields and the invariance
+Home and away purchase reports determine these prices. Nine changes
+exceed 25% of the corrected purchase quote. The tests for the source fields and the invariance
 reference update are separate commits for independent review.
+
+## Purchase quotes after restoring the #1990 units
+
+A second comparison used all 69,962 purchase records in the last
+two rounds, including three without a payment. Home and away
+quantities, amounts and purchase quotes agree with the source fields,
+including missing values. Excluding the in-kind sale quote changes 17
+purchase prices in 2018–19 and 16 in 2019–20. The extra case has
+`CEB03C` 999. It contributes a reported price in its original unit,
+with no kilogram price. The count of corrected kilogram quotes stays
+at 32. Of the 33 native price changes, nine exceed 25% of the corrected
+quote and 14 exceed 25% of the former quote.
