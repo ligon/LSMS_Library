@@ -57,4 +57,23 @@ None. Scope is the harness, its README, this ledger and focused tests.
 
 ## Phase 3 verification
 
-Pending.
+OK (anchored on §§2,5). A second search by null-preserving sum, outer
+alignment and label-exclusion marker found the production per-item sums
+and a single-country assertion in tests/test_ghanalss_aggregate.py. Neither
+compares the participation of a pair of Feature answers. _label_groups
+and _label_comparison consume those answers without another build. The
+existing registry controls additivity and the existing marker controls
+eligibility. _checks_labels limits resume invalidation to old label sweeps.
+
+OK (anchored on §§3,4). The common grain keeps every non-item axis, and
+the coverage and cardinality checks separate missing scope from monetary
+drift. Fresh eight-country food expenditure scan at 18a217a37 yielded one
+declared exclusion record for five countries and 1,451,463 baseline rows.
+All 133,417 common keys across 22 retained country-rounds matched. The
+1,659,254 retained rows became 1,608,202 without a monetary flag. No
+change to production data or country mappings.
+
+OK (anchored on §§2–5). 187 focused source-free audit tests and seven
+existing #1537, #1588 and #1710 tests passed. Additional synthetic probes
+covered the real Feature warning path for all six label tables, serialization
+and 120 randomized comparisons. Non-additive prices were never summed.
