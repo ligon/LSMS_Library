@@ -6368,3 +6368,22 @@ print(wave.w5_metric_conflicts())
 original = ll.Country("Nigeria").derivation_inputs(
     "Nigeria::food_acquired::w5-metric-conflict")
 #+end_src
+
+** W5 and earlier inferred food equivalents (GH #2000)
+
+Pooling waves changes the evidence for optional =food_quantities(units='kgs')=
+and prices. With the v02 release, adding W5 to W1–4 changes 1,550 previously
+inferred equivalents on earlier waves. Of these, 1,530 remain =unit=
+estimates and 20 move from =unit= to =item_unit=. The net change is −29.14
+kg-equivalent over 1,659,561 before. The count with a usable factor stays
+594,456. All 595,725 earlier =food_acquired= rows, including reported
+=Quantity_kg=, and all 482,285 earlier payments remain unchanged. Omitting
+the two W5 purchases with the GH #2019 conflict tag changes no inferred
+factor or factor source on any other acquisition.
+
+The 843 seasoning sachets tracked in GH #2021 retain the released factors.
+Check geography before comparing prices by region. GH #2022 records two
+households in 2019Q1 and two in 2024Q1 whose post-harvest zone in the
+food, cover and roster files differs from the region derived from the
+reused post-planting cluster. This food route keeps the existing cluster
+identities. The distinction can matter even when household keys match.
