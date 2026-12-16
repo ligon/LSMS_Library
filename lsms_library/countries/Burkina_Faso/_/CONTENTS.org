@@ -4094,6 +4094,20 @@ The 2014 EMC direct reported age, 2021-22 Panel leaver flags, age precedence
 and nominal fallback remain unchanged. Verified on invented Wave inputs only;
 this is not a new finding about the held source rows.
 
+* Roster birth dates and shock dates use different fields (GH #1983, 2026-12-16)
+
+In the 2018-19 EHCVM roster, =s01q03a/b/c= give birth day, month and
+year. Their 12,833, 11,996 and 1,117 answers coded 9999 overlap on
+12,906 people. All 1,117 unknown years have a reported age in =s01q04a=.
+In 2021-22 only birth month carries 9999, labelled =Ne sait pas=, on
+7,618 Panel and 15,435 Cross_Section rows. Of those 23,053 people,
+2,863 have a stated age and the other 20,190 have a birth year.
+
+Section 14B puts month first (=s14bq03a=) and year second (=s14bq03b=).
+Blanking just the 9999 cells in memory leaves both roster waves' =Age=
+and the 2021-22 shock dates unchanged, including the 31 shocks with
+only a month and 1,996 with only a year (GH #1957).
+
 * 2026-11-13 -- =plot_inputs=: a blank input unit is =Unknown= (GH #1118)
 
 Both builders filled a missing used-quantity unit =s16bq03b= with a minted =Manquant=.  They
