@@ -1262,28 +1262,26 @@ The legacy =_/unitlabels.csv= /=_/unitlabels.py= pipeline (which
 emitted a 2-column projection of the same data) was retired in
 favour of the org-table single source of truth.
 
-The =_/conversion_to_kgs.json= file is a kg-per-unit factor lookup
-built dynamically by =_/kg_per_other_units.py=, keyed on the same
-=Preferred Label= strings used above.
+The =_/conversion_to_kgs.json= file is a curated kg-per-unit lookup
+keyed on the =Preferred Label= strings above. The legacy script
+=_/kg_per_other_units.py= reads this lookup and writes a separate
+=_/kgs_per_other_units.json= (GH #2099).
 
-*It is NOT consumed by the =food_quantities= derivation*, which is
-what this paragraph said until 2026-09-09.  =uganda.food_acquired=
-joins it on =u= alone into a column named =Kgs=, and
-=uganda.food_acquired_to_canonical= then drops it -- its docstring
-lists =Kgs= among the columns that "are ignored", and the canonical
-frame carries =[Quantity, Expenditure, Price]= only.  Confirmed on a
-warm build: =Country('Uganda').food_acquired()= has neither =Kgs= nor
-=Quantity_kg=, so *100% of Uganda's API kilograms come from
-=transformations._get_kg_factors=* / =food_kg_factors=.  The json is
-live for anyone reading a wave parquet directly and dead for the API.
+=uganda.food_acquired= joins =conversion_to_kgs.json= on =u= alone
+as =Kgs= in the intermediate wide frame. All eight wave scripts call
+=uganda.food_acquired_to_canonical= before writing =food_acquired.parquet=.
+The adapter drops =Kgs=. Both the wave parquets and the country table
+carry only =Quantity=, =Expenditure= and =Price= as measures.
 
-It is still worth having, as an ANSWER KEY rather than as an input:
-it is hand-curated for exactly the container labels
-(=Sack (50 kgs)=, =Tin (Debe) (20 lts)=, =Cup/Mug(0.5lt)=) whose
-kilograms GH #850 taught =_parse_explicit_metric= to read off the
-label.  =tests/test_food_kg_inference.py= asserts the parser agrees
-with it.  The framework must NOT read it at runtime: a stored
-inferred factor is the anti-pattern GH #850 exists to remove.
+Neither JSON file supplies factors to =food_quantities=. The default
+quantity mode and both kilogram price modes use
+=transformations.food_kg_factors=, which resolves each row's factor
+and reports its source in =KgFactorSource=.
+
+=tests/test_food_kg_inference.py= uses =conversion_to_kgs.json= as a
+reference for =_parse_explicit_metric= (GH #850). It compares labels
+like =Sack (50 kgs)= and checks range labels separately. Keep the
+lookup out of the framework's kilogram estimates.
 
 For the cross-country canonical-=u= roadmap, see GH #223.
 

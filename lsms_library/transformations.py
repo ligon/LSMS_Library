@@ -4111,7 +4111,7 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
         Aggregation basis:
 
         - ``'kgs'`` (default): convert ``Quantity`` to kilograms where
-          the unit's kg factor is known (via :func:`_get_kg_factors`);
+          the row's kg factor is known (via :func:`food_kg_factors`);
           tag those rows with ``u='kg'``.  Rows whose unit lacks a
           factor (e.g. ``u='Value'`` for LCU-only goods such as
           "meals in restaurants", or ``u='tin'`` when no per-tin kg
@@ -4675,9 +4675,9 @@ def _with_u_in_index(df):
 def _kg_factor_series(df, *, volume_as_mass=True):
     """Map each row's unit ``u`` to its kg-per-unit factor.
 
-    Thin wrapper over :func:`_get_kg_factors` (the same machinery
-    :func:`food_quantities_from_acquired` uses): build the unit→factor
-    mapping from this frame, then look each row's unit up in it.  Returns a
+    Build a unit-to-factor mapping with :func:`_get_kg_factors`, then
+    look up each row's unit. For food acquisitions, :func:`food_kg_factors`
+    resolves factors per row using the item as well. This helper returns a
     float Series aligned to ``df.index`` whose entries are NaN for units
     with no known/inferable kg factor (the caller decides whether to drop
     or carry those rows).
