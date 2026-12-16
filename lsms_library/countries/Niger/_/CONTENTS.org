@@ -5395,3 +5395,20 @@ rows, so these exports cannot establish how many households answered
 the screen or whether the module was administered. Do not infer zero
 fishing activity. No current wave source declaration uses these files.
 =crop_production= and =livestock= use Sections 16C and 17 respectively.
+
+* 2026-12-16 -- ECVMA and EHCVM assets use different amount patterns (GH #1983)
+
+In ECVMA 2011-12, 42 lines across 23 original items have 99,999,999
+in both =ms07q05= and =ms07q06=. All 21 quantity 99s and 21 of 25
+age 99s coincide with those pairs. The French and English releases
+agree on item, quantity, age and both amounts across 134,912 rows.
+In 2014-15, two lines have 9,999,999,999 in both =MS07Q05= and
+=MS07Q06=. Neither has age or quantity 99. For each wave these pairs
+are the only positive amounts off the five-franc grid in either field.
+No matching value label specifies a missing reason (GH #2060).
+
+EHCVM 2018-19 instead has seven acquisition amounts of 9,999 and
+five resale amounts of 9,999, all five paired. The S12_Avoirs forms
+specify the latest item if several are owned. One independent =s12q07=
+answer lies between 1900 and 2024 despite asking years of possession.
+The 2021-22 amount fields contain no 9,999.
