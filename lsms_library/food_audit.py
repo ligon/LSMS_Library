@@ -7,7 +7,7 @@ input currency and recall period. Keep the row output private.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from numbers import Integral
+from numbers import Integral, Real
 
 import numpy as np
 import pandas as pd
@@ -24,8 +24,8 @@ class ValuationSupport:
     sensitivity: pd.DataFrame
 
 
-def _scope(frame):
-    """A single country, with a single currency per wave."""
+def _scope(frame, *, separate_currencies=False):
+    """Keep one country per call and avoid pooling its different currencies."""
     def axis(name):
         return tr._level_or_column(frame, name)
 
@@ -42,7 +42,8 @@ def _scope(frame):
     currency = axis("currency")
     if currency is not None:
         scope["currency"] = currency
-        if scope.groupby("t", observed=True).currency.nunique(dropna=False).gt(1).any():
+        if (not separate_currencies and
+                scope.groupby("t", observed=True).currency.nunique(dropna=False).gt(1).any()):
             raise ValueError("Provide one currency per country and wave.")
     return scope
 
@@ -186,3 +187,132 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     observer.attach(rows)
     purchased = pd.Series(tr._level_or_column(frame, "s")).eq("purchased")
     return _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
+
+
+@dataclass(frozen=True)
+class PurchaseInfluence:
+    """Original purchase rows with checks, and unweighted spending shares."""
+
+    rows: pd.DataFrame
+    by_wave: pd.DataFrame
+    by_food: pd.DataFrame
+
+
+def _influence_totals(keys, bill, assessed, flags):
+    """Summarize at one grain. Unassessable payments still contribute money."""
+    paid = np.isfinite(bill) & (bill > 0)
+    totals = keys.assign(
+        payments=paid.astype(int),
+        amount=np.where(paid, bill, 0.),
+        assessed=assessed.astype(int),
+        unassessed=(paid & ~assessed).astype(int),
+        assessed_amount=np.where(assessed, bill, 0.),
+        flagged=flags.astype(int),
+        flagged_amount=np.where(flags, bill, 0.),
+    ).groupby(list(keys.columns), observed=True, dropna=False, sort=False).sum()
+    denominator = totals.amount.where(totals.amount.gt(0))
+    totals["assessed_share"] = totals.assessed_amount / denominator
+    totals["flagged_share"] = totals.flagged_amount / denominator
+    return totals.reset_index()
+
+
+def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
+    """Screen positive food purchases against their comparable acquisitions.
+
+    Pass a Country or one country's native food_acquired frame. Only the
+    purchased role contributes here. Every original purchase, including
+    its Price and Derivation when present, remains available on rows.
+    A producer price may itself be derived from the purchase. This check
+    assumes neither independence nor that large reports are mistakes.
+
+    Compare within wave, item and native unit. When present, currency,
+    period, recall_days, visit, size and UnitSize split the comparison. Package
+    sizes embedded in u remain distinct. Supply separate rows for different
+    bills. A payment already summed across visits cannot be separated here.
+
+    A pair needs a finite positive quantity and payment in an identified
+    unit. peer_pairs counts eligible pairs including the tested purchase.
+    With at least min_pairs, flag an amount, quantity or implied unit value
+    at least multiple times its own median. A missing flag means no valid
+    comparison. assessment gives the reason. Independent prices play no
+    role in this calculation. No row is corrected or trimmed.
+
+    by_wave and by_food sum positive finite payments, including bills
+    without measurements. flagged counts each bill once. flagged_share
+    uses the corresponding wave or food total. flagged_share_of_wave
+    on by_food uses all spending in the same wave, currency and period.
+    The separate unit comparisons keep the reported visit grain.
+    """
+    from .quantity_audit import _group_stats, _numeric, _usable_units
+
+    if isinstance(min_pairs, bool) or not isinstance(min_pairs, Integral) or min_pairs < 1:
+        raise ValueError("min_pairs must be a positive integer.")
+    if not isinstance(multiple, Real) or not np.isfinite(multiple) or multiple <= 1:
+        raise ValueError("multiple must be finite and greater than one.")
+    if isinstance(food, pd.DataFrame):
+        if waves is not None:
+            raise ValueError("Select waves on the frame before calling purchase_influence.")
+        frame = food
+    else:
+        frame = food.food_acquired(waves=waves)
+    scope = _scope(frame, separate_currencies=True)
+    purchase = pd.Series(tr._level_or_column(frame, "s")).isin(["purchased"]).to_numpy()
+    rows = frame.iloc[purchase].copy()
+    scope = scope.loc[purchase].reset_index(drop=True)
+
+    def axis(name):
+        return tr._level_or_column(rows, name)
+
+    for key in ("period", "recall_days"):
+        if axis(key) is not None:
+            scope[key] = axis(key)
+    food_keys = scope.assign(j=axis("j"))
+    groups = food_keys.assign(u=axis("u"))
+    for key in ("visit", "size", "UnitSize"):
+        if axis(key) is not None:
+            groups[key] = axis(key)
+    codes = groups.groupby(list(groups), observed=True, sort=False, dropna=False).ngroup()
+    codes = codes.to_numpy(dtype=np.int64)
+    bill, q = _numeric(rows["Expenditure"]), _numeric(rows["Quantity"])
+    paid = np.isfinite(bill) & (bill > 0)
+    quantity = np.isfinite(q) & (q > 0)
+    unit = groups.u.astype("string").str.strip()
+    # Match the food valuation rule, including the dash placeholder.
+    usable = _usable_units(unit) & ~unit.isin(["---"]).to_numpy()
+    known = groups.notna().all(axis=1).to_numpy()
+    known = known & groups.j.astype("string").str.strip().ne("").fillna(False).to_numpy(bool)
+    pair = paid & quantity & usable & known
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        price = np.divide(bill, q, out=np.full(len(q), np.nan), where=pair)
+    pair &= np.isfinite(price) & (price > 0)
+    fields = {"unit_value": np.where(pair, price, np.nan)}
+    flagged = np.zeros(len(rows), dtype=bool)
+    for label, values in [("amount", bill), ("quantity", q), ("unit_value", price)]:
+        median, count = _group_stats(np.where(pair, values, np.nan), codes, .5)
+        assessed = pair & (count >= min_pairs)
+        ratio = np.divide(values, median, out=np.full(len(q), np.nan), where=assessed)
+        hit = ratio >= multiple
+        fields["median_" + label] = median
+        fields[label + "_multiple"] = ratio
+        fields["high_" + label] = pd.arrays.BooleanArray(hit, ~assessed)
+        flagged |= hit
+    fields["peer_pairs"] = count
+    fields["flagged"] = pd.arrays.BooleanArray(flagged, ~assessed)
+    fields["assessment"] = np.select(
+        [~paid, ~quantity, ~usable, ~known, ~pair, ~assessed],
+        ["payment", "quantity", "unit", "key", "unit_value", "support"],
+        default="compared")
+    kwargs = dict(observed=True, dropna=False, sort=False)
+    spending = scope.assign(x=np.where(paid, bill, 0.)).groupby(list(scope), **kwargs)
+    wave_total = spending.x.transform("sum").to_numpy()
+    fields["wave_share"] = np.divide(
+        bill, wave_total, out=np.full(len(q), np.nan), where=paid)
+
+    by_wave = _influence_totals(scope, bill, assessed, flagged)
+    by_food = _influence_totals(food_keys, bill, assessed, flagged)
+    total = by_food.groupby(list(scope), **kwargs).amount.transform("sum")
+    by_food["flagged_share_of_wave"] = by_food.flagged_amount / total.where(total.gt(0))
+    for key, values in fields.items():
+        # Reject name collisions instead of overwriting source evidence.
+        rows.insert(len(rows.columns), key, values)
+    return PurchaseInfluence(rows, by_wave, by_food)
