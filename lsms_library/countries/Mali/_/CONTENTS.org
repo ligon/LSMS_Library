@@ -626,6 +626,15 @@ ships the raw French =Urbain= while =sample.Rural= maps it to =Urban=.
 Pre-existing and visible in 2014-15 too; fixing it would change returned
 values, which this PR deliberately does not do.  Adjacent to GH #602.
 
+* EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
+
+The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
+(99) and 473 and 539 unknowns (98). The public Boolean items treat these
+as missing and keep 2 as false. Six forms per round lack any yes/no answer
+and drop out at country level. Among the 2,892 zero =FIES_score= values
+in 2021-22, 211 have fewer than eight answers and 103 contain at least one
+refusal. A zero counts no affirmative answers among the items answered.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
