@@ -442,6 +442,10 @@ A wave can keep its `sane` grade even when the number of households changes
 substantially. For example, Tanzania’s second food instrument increased
 2020–21 expenditure rows from 4,694 to 60,010.
 
+Run this comparison from the root of a checkout containing the published
+snapshot. Use the library from that checkout, unset `LSMS_COVERAGE_SNAPSHOT`
+and make sure you have access to the survey data for the readiness build.
+
 ```python
 import lsms_library as ll
 
@@ -524,6 +528,24 @@ that escalates as the date nears. Stop it anytime with
 `COV_EXPIRES`. Check the schedule with `squeue -u $USER` (a pending future job).
 
 ## Reading it from Python
+
+**If you installed a wheel**, the package does not include the snapshot.
+Download the raw `.coder/coverage/latest.csv` from the repository at the
+release tag or commit you are using. Save it as `latest.csv` and call
+`ll.coverage(snapshot="latest.csv")` from that directory. To use the
+no-argument call below, set `LSMS_COVERAGE_SNAPSHOT` to the file's
+absolute path.
+
+An explicit `snapshot=` path takes precedence over that setting.
+With neither set, `ll.coverage()` looks for `.coder/coverage/latest.csv`
+in the working directory, then in the parent of the imported package
+directory. A different checkout in the working directory can supply counts
+from another revision. A missing snapshot raises `FileNotFoundError`.
+
+Both refresh modes bypass the CSV. Use `refresh="coverage"` to see what
+the configuration declares without accessing survey data. Use
+`refresh="readiness"` to build the tables and check their row counts and
+readiness grades.
 
 ```python
 import lsms_library as ll
