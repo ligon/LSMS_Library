@@ -110,3 +110,39 @@ with priced lines, giving 117,035 acquisition gaps. Nine of the
 answer different questions. An independent reproduction reconciled the
 six acquisition summaries, blank and zero counts, payments and source
 counts. No purchase or price is changed by this measurement.
+
+### Unit and timing checks after the coverage audit
+
+The two lots in #876 answer different questions. Neither the presence of
+an amount nor a weight proves that a unit value for the week is available.
+Keep these checks separate from the disclosure and the price estimator.
+
+- Section 7B has 29 positive latest bills alongside a report of no purchase
+  within 30 days. One contributes a unit value in Burkina Faso (#2087).
+- Across six rounds, 148 purchase keys combine paid and unpriced inputs
+  from distinct original products (#2088). Comparing the resulting unit
+  values to those using only the paired quantity gives a median ratio of
+  two (paired over served). Changing the denominator in a sensitivity
+  calculation moves 91 nonpurchase median-price values in 89 household
+  rounds. All purchase amounts remain unchanged.
+- There are 61,488 source lines with a positive net purchase, positive
+  last quantity and bill and an unsuccessful unit or size comparison.
+  Match each lot at national product, unit and size under #1452, keeping
+  the two Burkina Faso components separate. Use the native product code in
+  2021–22 or a unique direct label link in 2018–19. Require different,
+  complete keys and a mass for each lot from exact kg or survey weights.
+  Exclude unresolved numeric labels, sized bare units, ambiguous meat
+  cuts, salt, sugar and shea cells flagged in the country notes, size
+  reversals above 5%, package mass discrepancies above twofold (#2086)
+  and the #1708 quantity flag. This leaves 45,986 source lines.
+- Every original gap passes this exploratory screen on 6,521 of the
+  31,532 visible partial bills. Ignoring gaps hidden in combined entries
+  would give 6,526. Requiring two contributing table entries per measured
+  factor leaves 5,198. Multiple entries may share a stratum. There are
+  3,001 bills with undated weights and 511 using a 2021 weight for a
+  2018–19 purchase. A later measurement is no test of price stability.
+
+The direct reconstruction and a second check of native codes, dictionaries,
+medians and household memberships gave the same counts. Both checks retain
+all source quantities and amounts. The coverage diagnostic does not attempt
+to price these gaps.

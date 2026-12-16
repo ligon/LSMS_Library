@@ -1286,6 +1286,53 @@ pre-fix config).
   production and of gifts is on the floor in every passage.  Sizing this is
   open work.
 
+* 2026-12-16 -- Section 7B purchase amounts and quantity denominators (GH #1985, #2087, #2088)
+
+The 2018-19 questionnaire and both 2021-22 components ask for a last bill,
+quantity, unit and size, but the seven-day quantity is net of own production
+and gifts. In 2018-19, 10,009 of the 13,852 acquisition-level gaps have a
+blank last bill and report the last purchase more than 30 days ago or never.
+Another 3,839 report a positive last bill and last quantity with a different
+unit or size. Four have a positive bill and quantity but lack a unit or size
+key.
+
+The 2021-22 section title describes the intended purchase window. A positive
+=s07bq08= does not establish recency on its own. On the panel, one positive
+last bill occurs with =s07bq06= code 4 (over 30 days) and one with code 5
+(never). On the cross-section the corresponding counts are five and twelve.
+Of these 19, only one has both positive seven-day purchased quantity and
+positive last quantity. Its units and sizes match and it is valued under
+#876 despite a response of over 30 days ago. None of the “never” records
+yields a positive purchase. No recency exclusion has been introduced.
+
+Summing distinct products under one harmonized food and unit can hide an
+input gap. In 2018-19, 11 purchased keys combine a positive amount with an
+unpriced residual. In 2021-22 there are 41 such keys. Counting the original
+lines reveals a gap in two additional paying households in each survey
+round. The original cash total stays the same.
+
+** Checking the mass of the two lots (GH #2086)
+
+A check of the last-purchase unit field found five 2021–22 purchase lines
+using the 5 kg package at national table key (product 139, unit 137, size
+0). The table's own label also gives 5 kg. Its product-specific median of
+positive =poids_moyen= is 25 kg across three table rows. The median across
+that unit's product cells is 5 kg. Neither release uses this cell for
+consumption, including both 2021–22 components. #1452 looks only at the
+consumption side. #876 leaves the five unmatched lines unvalued. A check on
+a future purchase-side use of the weights should compare each product cell
+with the stated package size.
+
+The shared =ehcvm_units= codebook matters even for a comparison that uses
+measured mass. Among the 2,418 unflagged 2018-19 lines that pass the
+exploratory comparison on both lots, 97 rely on consumption codes 106, 111,
+112 or 120 without active field text. Requiring both that text and a table
+unit description reduces the count of partial bills with every original gap
+covered from 536 to 524. In 2021-22 two such lines lack the table
+description. The household count goes from 1,036 to 1,035. The two
+components were checked separately before applying the panel crosswalk once.
+The #876 valuation rule stands.
+
 * 2026-09-12 -- =food_acquired=: one row, two windows (GH #876)
 
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose
