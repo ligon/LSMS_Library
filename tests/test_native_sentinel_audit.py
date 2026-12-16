@@ -329,3 +329,39 @@ def test_short_fixed_record_and_ambiguous_layout(tmp_path):
     path.write_bytes(b'1,9999\n2,9999\n')
     with pytest.raises(scan.Unsupported, match='ambiguous_layout'):
         examine(path, '.dat', dct)
+
+
+@pytest.mark.parametrize('kind', ['sav', 'dta'])
+def test_binary_dataverse_files_labelled_as_tab(tmp_path, kind):
+    from bench.sentinel_audit.readers import detected_format
+
+    path = tmp_path / 'tabular'
+    getattr(pyreadstat, 'write_' + kind)(pd.DataFrame({'unused': [9999., 4.]}), path)
+    assert detected_format(path, '.tab') == '.' + kind
+    field, = examine(path, '.tab')
+    assert field['variable'] == 'unused' and field['signals'] == {'code:9999': 1}
+
+
+def test_old_stata_fallback_preserves_label_evidence_and_storage(tmp_path, monkeypatch):
+    path = tmp_path / 'legacy'
+    frame = pd.DataFrame({'response': np.array([9999.9, 1, np.nan], dtype='float32'),
+                          'category': np.array([42, 0, 1], dtype='int16'),
+                          'other': ['Refused', 'No', 'Private']})
+    frame.to_stata(path, version=114, write_index=False,
+                   value_labels={'category': {42: 'Refused', 0: 'No', 1: 'Yes'}})
+    reference = examine(path, '.dta')
+
+    def unsupported(*a, **kw):
+        raise pyreadstat.ReadstatError('reader cannot decode metadata')
+
+    monkeypatch.setattr(pyreadstat, 'read_dta', unsupported)
+    old = examine(path, '.tab')
+    assert [f.pop('reader_retry') for f in old] == ['pandas_legacy_stata'] * 3
+    assert old == reference
+    assert old[0]['signals'] == {'code:9999.9': 1}
+    assert old[1]['signals'] == {'label:refusal': 1}
+    assert old[2]['signals'] == {'text:refusal': 1}
+    assert 'Private' not in json.dumps(old)
+    path.write_bytes(path.read_bytes()[:100])
+    with pytest.raises(scan.Unsupported, match='truncated_legacy_stata'):
+        examine(path, '.dta')

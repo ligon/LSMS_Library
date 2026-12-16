@@ -98,6 +98,14 @@ already have converted special values to nulls. The DAT reader uses the
 library's dictionary and layout rules with literal text fields to keep
 distinct placeholders visible.
 
+The audit checks binary headers before using the filename. This matters
+for Dataverse exports called `.tab` that contain Stata or SPSS bytes.
+See `reader_format` on the file record and `stata_release` where available.
+Stata releases 104, 105 and 108 use the older-format parser in pandas.
+Some ReadStat versions lose every value-label association in readable
+release 108 files. The pandas path checks row counts and the byte layout
+and looks for the exact legacy missing double in releases 104 and 105.
+
 ## Review before treatment
 
 An exact digit pattern, a round sum or agreement with a label fragment

@@ -29,7 +29,7 @@ from lsms_library.source_access import (
     WaveSources, _git_manifest, _refuse_source_links, _TABULAR_SUFFIXES,
 )
 
-from .readers import examine, Unsupported
+from .readers import detected_format, examine, Unsupported
 
 
 def _declared_rounds(names):
@@ -81,7 +81,8 @@ def _inspect(name, manifest, record, root, cache, *, inventory_only):
     with ExitStack() as stack:
         snapshot = stack.enter_context(_verified(cache, checksum, convention))
         dictionary = None
-        if record['format'] == '.dat':
+        record['reader_format'] = detected_format(snapshot, record['format'])
+        if record['reader_format'] == '.dat':
             path, suffixes = _dct_path_for(name[:-4])
             # Only an actual tracked companion with verified bytes can supply
             # fixed-width boundaries. Never borrow an in-tree dictionary.

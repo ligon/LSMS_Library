@@ -5,9 +5,12 @@ from collections import Counter
 from contextlib import ExitStack
 from itertools import islice
 from pathlib import Path
+from types import SimpleNamespace
 import csv
 import io
+import struct
 
+import numpy as np
 import pandas as pd
 import pyreadstat
 
@@ -19,6 +22,19 @@ class Unsupported(ValueError):
     """An explicit coverage gap rather than a successful empty read."""
 
 
+def detected_format(path, ext):
+    """Dataverse .tab labels can describe binary Stata and SPSS exports."""
+    with path.open('rb') as src:
+        head = src.read(128)
+    if lt._is_stata_dta(head):
+        return '.dta'
+    if lt._is_spss(head, path):
+        return '.sav'
+    if lt._is_sas_xport(head):
+        return '.ssp'
+    return ext
+
+
 def _readstat(path, ext, *, legacy_encoding):
     """Preserve SPSS user missings and Stata extended missing tags."""
     fn = pyreadstat.read_dta if ext == '.dta' else pyreadstat.read_sav
@@ -27,8 +43,13 @@ def _readstat(path, ext, *, legacy_encoding):
     with path.open('rb') as src:
         head = src.read(128)
     release = lt._stata_release(head) if ext == '.dta' else None
-    if ext == '.dta' and release is None:
+    if ext == '.dta' and (release is None or not lt._is_stata_dta(head)):
         raise Unsupported('not_stata')
+    if release in (104, 105, 108):
+        # ReadStat can succeed on Stata 108 yet leave every value-label
+        # assignment unresolved. Use the reader checked on the old records.
+        yield from _legacy_stata(path, release)
+        return
     # Old Stata dictionaries predate Unicode. Try their native 8-bit
     # encoding when conversion fails, without applying any value labels.
     if legacy_encoding or (release and release < 118):
@@ -52,6 +73,80 @@ def _readstat(path, ext, *, legacy_encoding):
         yield 0, frame, chunk, release
 
 
+def _decode_tags(frame, meta):
+    """Give the two pandas fallbacks the same missing tags as ReadStat."""
+    from pandas.io.stata import StataMissingValue
+
+    for name, dtype in frame.dtypes.items():
+        if dtype != object:
+            continue
+        if meta.readstat_variable_types[name] in ('string', 'string_ref'):
+            continue
+        tags = set()
+
+        def decode(value):
+            if not isinstance(value, StataMissingValue):
+                return value
+            if value.string == '.':
+                return float('nan')
+            tags.add(value.string[1:])
+            return value.string[1:]
+
+        frame[name] = frame[name].map(decode)
+        if tags:
+            meta.missing_user_values[name] = sorted(tags)
+
+
+def _legacy_stata(path, release):
+    """Recover old files for which ReadStat cannot read the dictionary.
+
+    pandas has a separate old-format parser. Check the physical layout
+    before trusting its labels, tags or missing-value conversion.
+    """
+    from pandas.io.stata import StataReader
+
+    with StataReader(path, convert_dates=False, convert_missing=True,
+                     preserve_dtypes=True, convert_categoricals=False) as reader:
+        reader.variable_labels()  # open the header
+        names = reader._varlist
+        count = reader._nobs
+        dtype = reader._setup_dtype()
+        if (release != reader._format_version or not names
+                or len(names) != reader._nvar or len(set(names)) != len(names)
+                or count < 0 or path.stat().st_size < reader._data_location + count * dtype.itemsize):
+            raise Unsupported('invalid_legacy_header')
+        types = dict(zip('bhlfd', ('int8', 'int16', 'int32', 'float', 'double')))
+        storage = {name: types.get(key, 'string')
+                   for name, key in zip(names, reader._typlist, strict=True)}
+        # A separate handle leaves the row reader at the start of the data.
+        with StataReader(path, convert_dates=False, convert_categoricals=False) as label_reader:
+            labels = label_reader.value_labels()
+        assignments = {name: labels[key] for name, key in zip(names, reader._lbllist, strict=True)
+                       if key and key in labels}
+        meta = SimpleNamespace(readstat_variable_types=storage, missing_user_values={},
+                               variable_value_labels=assignments)
+        raw = None
+        if count and release in (104, 105):
+            raw = np.memmap(path, mode='r', dtype=dtype, offset=reader._data_location,
+                            shape=(count,))
+        step = max(1, 2_000_000 // len(names))
+        for start in range(0, max(1, count), step):
+            n = min(step, count - start)
+            frame = reader.read(nrows=n)
+            if frame.columns.tolist() != names or len(frame) != n:
+                raise Unsupported('incomplete_read')
+            _decode_tags(frame, meta)
+            if raw is not None:
+                # These releases used this exact double as a system missing.
+                # pandas can expose only NaN, hiding the original signal.
+                for pos, name in enumerate(names):
+                    if storage[name] == 'double':
+                        old = raw[dtype.names[pos]][start:start + n] == 2.0**333
+                        if old.any():
+                            frame.loc[old, name] = 2.0**333
+            yield 0, frame, meta, release
+
+
 def _stata_long_strings(path):
     """Recover legacy strL bytes in old questionnaire text inside Stata 118.
 
@@ -60,7 +155,7 @@ def _stata_long_strings(path):
     Keep system missings and tags distinct. This reader never rewrites
     the snapshot, and errors still leave an explicit gap in the census.
     """
-    from pandas.io.stata import StataMissingValue, StataReader
+    from pandas.io.stata import StataReader
 
     class LegacyLongStrings(StataReader):
         def _read_strls(self):
@@ -88,24 +183,7 @@ def _stata_long_strings(path):
             frame = reader.read(nrows=min(step, meta.number_rows - count))
             if frame.columns.tolist() != meta.column_names or not len(frame):
                 raise Unsupported('incomplete_read')
-            for name, dtype in frame.dtypes.items():
-                if dtype != object:
-                    continue
-                if meta.readstat_variable_types[name] in ('string', 'string_ref'):
-                    continue
-                tags = set()
-
-                def decode(value):
-                    if not isinstance(value, StataMissingValue):
-                        return value
-                    if value.string == '.':
-                        return float('nan')
-                    tags.add(value.string[1:])
-                    return value.string[1:]
-
-                frame[name] = frame[name].map(decode)
-                if tags:
-                    meta.missing_user_values[name] = sorted(tags)
+            _decode_tags(frame, meta)
             count += len(frame)
             yield 0, frame, meta, release
         if count != meta.number_rows:
@@ -270,11 +348,23 @@ def _chunks(path, ext, dictionary, *, legacy_encoding):
 
 def examine(path: Path, ext: str, dictionary: Path | None = None):
     """Return all fields or fail the entire file. A partial read is a gap."""
+    ext = detected_format(path, ext)
     try:
         return _inspect_chunks(_chunks(path, ext, dictionary, legacy_encoding=False))
     except (UnicodeDecodeError, pyreadstat.ReadstatError):
         if ext not in {'.sav', '.zsav', '.dta', '.csv', '.tab', '.tsv', '.txt'}:
             raise
+        if ext == '.dta':
+            with path.open('rb') as src:
+                release = lt._stata_release(src.read(128))
+            if release is not None and release < 117:
+                try:
+                    result = _inspect_chunks(_legacy_stata(path, release))
+                except (struct.error, EOFError) as error:
+                    raise Unsupported('truncated_legacy_stata') from error
+                for entry in result:
+                    entry['reader_retry'] = 'pandas_legacy_stata'
+                return result
         # Some Stata 118 files contain 8-bit text (e.g. Mali 2017–18).
         # Retry the entire file to avoid a mix of encodings across chunks,
         # mark every column, and leave any further failure visible.
@@ -297,6 +387,8 @@ def _inspect_chunks(chunks):
         for pos, name in enumerate(frame.columns):
             key = (sheet, pos)
             entry = profile(frame.iloc[:, pos], meta, release=release)
+            if release is not None:
+                entry['stata_release'] = release
             entry.update(part=sheet + 1, position=pos + 1,
                          variable=str(name) if isinstance(name, str) else None)
             if frame.attrs.get('formulas', {}).get(pos):
