@@ -85,6 +85,14 @@ aggregating. Keep the complete, unique report index, including a visit or
 line identifier if needed. Use the original survey currency. You can
 choose the input sample before fitting.
 
+For repeated visits, start with `ll.Country("Niger").food_acquired()`
+so the `visit` key stays with each report. The default cross-country
+`Feature("food_acquired")` can sum quantities and payments independently
+when it drops that key. A quantity from one visit and a payment from
+another can then appear to be a single purchase. Even a unique index
+on those sums cannot recover the original pairs. Use the native records
+for a new fit and the bound Feature below to retrieve fitted results.
+
 ```python
 native = uga.food_acquired()
 beans = native[native.index.get_level_values("j") == "Beans (dry)"]
