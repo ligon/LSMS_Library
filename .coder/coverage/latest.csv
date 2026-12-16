@@ -1818,8 +1818,8 @@ Nigeria,food_acquired,2015Q3,sane,declared,77702,warn: index_levels_match_scheme
 Nigeria,food_acquired,2016Q1,sane,declared,70469,warn: index_levels_match_scheme
 Nigeria,food_acquired,2018Q3,sane,declared,82865,warn: index_levels_match_scheme
 Nigeria,food_acquired,2019Q1,sane,declared,86641,warn: index_levels_match_scheme
-Nigeria,food_acquired,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_acquired,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_acquired,2023Q3,sane,declared,80200,warn: index_levels_match_scheme
+Nigeria,food_acquired,2024Q1,sane,declared,72455,warn: index_levels_match_scheme
 Nigeria,food_coping,2010Q3,sane,declared,43204,warn: index_levels_match_scheme
 Nigeria,food_coping,2011Q1,sane,declared,42568,warn: index_levels_match_scheme
 Nigeria,food_coping,2012Q3,sane,declared,41353,warn: index_levels_match_scheme
@@ -1838,8 +1838,8 @@ Nigeria,food_expenditures,2015Q3,sane,declared,62476,all checks pass
 Nigeria,food_expenditures,2016Q1,sane,declared,57132,all checks pass
 Nigeria,food_expenditures,2018Q3,sane,declared,64376,all checks pass
 Nigeria,food_expenditures,2019Q1,sane,declared,66732,all checks pass
-Nigeria,food_expenditures,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_expenditures,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_expenditures,2023Q3,sane,declared,63813,all checks pass
+Nigeria,food_expenditures,2024Q1,sane,declared,54905,all checks pass
 Nigeria,food_prices,2010Q3,sane,declared,61596,all checks pass
 Nigeria,food_prices,2011Q1,sane,declared,59682,all checks pass
 Nigeria,food_prices,2012Q3,sane,declared,52671,all checks pass
@@ -1848,8 +1848,8 @@ Nigeria,food_prices,2015Q3,sane,declared,62468,all checks pass
 Nigeria,food_prices,2016Q1,sane,declared,57130,all checks pass
 Nigeria,food_prices,2018Q3,sane,declared,64376,all checks pass
 Nigeria,food_prices,2019Q1,sane,declared,66732,all checks pass
-Nigeria,food_prices,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_prices,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_prices,2023Q3,sane,declared,63794,all checks pass
+Nigeria,food_prices,2024Q1,sane,declared,54902,all checks pass
 Nigeria,food_quantities,2010Q3,sane,declared,71733,all checks pass
 Nigeria,food_quantities,2011Q1,sane,declared,69641,all checks pass
 Nigeria,food_quantities,2012Q3,sane,declared,65377,all checks pass
@@ -1858,8 +1858,8 @@ Nigeria,food_quantities,2015Q3,sane,declared,77700,all checks pass
 Nigeria,food_quantities,2016Q1,sane,declared,70469,all checks pass
 Nigeria,food_quantities,2018Q3,sane,declared,82865,all checks pass
 Nigeria,food_quantities,2019Q1,sane,declared,86641,all checks pass
-Nigeria,food_quantities,2023Q3,absent,absent,,source not declared for wave
-Nigeria,food_quantities,2024Q1,absent,absent,,source not declared for wave
+Nigeria,food_quantities,2023Q3,sane,declared,80200,all checks pass
+Nigeria,food_quantities,2024Q1,sane,declared,72455,all checks pass
 Nigeria,food_security,,undeclared,absent,,not declared by this country for any wave
 Nigeria,household_characteristics,2010Q3,sane,declared,4995,all checks pass
 Nigeria,household_characteristics,2011Q1,sane,declared,4915,all checks pass
