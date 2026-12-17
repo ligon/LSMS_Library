@@ -28,7 +28,7 @@ The ruling is in the issue 2147 body and the handoff (`aeb405f7a`, 2026-12-17). 
 - donors exclude amounts already estimated from other households (#2084, #2016);
 - measure the cache cost cold before landing.
 
-The existing `valuation=` rungs (`own_price`, `median_price`) value non-purchased rows only and stay as they are. Niger's "Only previously valued" ruling (`Niger/2018-19/_/mapping.py:416-420`) governs the **default** build and stays as it is. The motivating corpus is the six EHCVM rounds of Burkina Faso, Mali and Niger (2018-19, 2021-22). There, 31,532 household-rounds with a payment have a gap [ledger:1985-purchase-coverage]. This phase delivers the design and the questions that need a ruling.
+The existing `valuation=` rungs (`own_price`, `median_price`) value non-purchased rows only and stay as they are. Niger's "Only previously valued" ruling (`Niger/2018-19/_/mapping.py:416-420`) governs the **default** build and stays as it is. The opt-in rung may value the rows it leaves NA (ruled 2026-12-17, §6 R6(ii)). The motivating corpus is the six EHCVM rounds of Burkina Faso, Mali and Niger (2018-19, 2021-22). There, 31,532 household-rounds with a payment have a gap [ledger:1985-purchase-coverage]. This phase delivers the design and the questions that need a ruling.
 
 ## §2 Existing machinery (this task's area)
 
@@ -283,10 +283,15 @@ Each item gives the options, a recommendation, and what it blocks.
   - **Recommend generic**, with V4 coverage reported per country. **Blocks**: gate and docs.
 - **R6. Which gaps.**
   - (i) Zero amounts: the library already treats 0 as unreported (`:3713`), but the research excluded `reported_zero`.
-  - (ii) Niger 2018-19's 2,787 never-revalued and 2,872 failed local-median rows. "Only previously valued" governs the default. The opt-in rung is precisely the "add new values" step, and the research filled them (Niger 2018-19 `ladder` 2,813 against `stricter` 1,263 bills [research]).
+  - (ii) **RULED 2026-12-17 (maintainer): "Okay to revisit Niger ruling."** These are Niger 2018-19's 2,787 never-revalued and 2,872 failed local-median rows.
+    - The opt-in rung **may** value them.
+    - The default is unchanged: without the opt-in they stay NA, exactly as "Only previously valued" leaves them.
+    - Report and test the rows the rung fills as a **separate category** from the other gaps. Add `niger_flagged_never_revalued` and `niger_local_median_failed` to `valuation_sources`, and to `after_valuation` in `food_purchase_coverage`. Add a cache-gated test that counts each category and checks the default leaves them NA.
+    - The donor exclusion still applies: `flagged-purchase-local-median` amounts never donate.
+    - The research filled these rows: Niger 2018-19 `ladder` 2,813 bills against `stricter` 1,263 [research]. V0 measures them in §5.6.
   - (iii) The two BF #2054 rows.
   - (iv) The 2,449 "never" lines, invisible under D1.
-  - **Recommend**: fill (i)–(iii) with separate counts, and disclose (iv) as a D1 limit. **Blocks**: the gap mask.
+  - **Recommend**: fill (i) and (iii) with separate counts; (ii) is ruled above. Disclose (iv) as a D1 limit. **Blocks**: the gap mask, for (i), (iii) and (iv).
 - **R7. Donor classification.** Keep a module-level map from `food_acquired` Derivation key (touching `Expenditure`) to {`own-evidence`, `estimated-from-others`}, with a drift test that fails on any unclassified key.
   - Classified now:
     - every `*::food_acquired::7day-purchase-at-last-purchase-unit-value` → own-evidence (§4.10);
