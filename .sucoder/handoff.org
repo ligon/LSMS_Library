@@ -94,6 +94,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - R6(ii) reopens Niger's "Only previously valued" ruling for the opt-in rung, so ask explicitly.
   - Lane B: PR #2148 (head =a5012cb91=); 7 commits (#1965 local fix, plus flags for #2130/#2131/#2132/#2135).
     - Independent reviewer submitted via =sucoder dispatch= (co_carleton). The first attempt failed at results.git prep (30 s), so it was resubmitted with =--timeout 900=.
+      It is dispatch =565f40a6430a444a9692a13e6eca8211=, Slurm job 43408033 on n0035.savio4. Fetch the review from its =results.git=, branch =dispatch/565f40a6430a444a9692a13e6eca8211=.
     - Merge only after APPROVE of =a5012cb91= and green CI, with =--match-head-commit=.
     - #1965 stays open for the shared =_unit_key= fix, to be bundled with the next EHCVM-wide re-warm.
     - Content questions for the maintainer from Lane B:
