@@ -1482,3 +1482,18 @@ columns row for row; every =Unit_*= label is a =u= label.  =seed_kg=, =nitrogen_
 *Cost:* Senegal 23 of 23 =Country._table_cache_hash= and the 23 2018-19 =Wave._input_hash= against the previous
 head (already moving against =f138a3d61=); no other country.
 
+* 2026-12-17 -- 2018-19's two purchase-unit label sets disagree on one code (found under issue 1965)
+
+*Recorded, not changed.*  A scan of every EHCVM section 7B file for rows whose consumption
+(=s07bq03b=, =s07bq03c=) and last-purchase (=s07bq07b=, =s07bq07c=) unit and size CODES agree
+while =ehcvm.unit_match= reads their LABELS as different finds 6,374 such source rows in
+Senegal 2018-19 (6,348 with a positive bill and count) and none in 2021-22.  The two variables
+label one code differently, in content rather than spelling: =paquet= against =paquet (250 g)=
+(5,812 rows, sizes Petit / Moyen / Grand / Taille unique), =Bouteilles= against =bouteille de
+moins de 50 cl= (546), 12 rows of =paquet (1 kg)= against an unlabelled code, and 4 rows in other pairs.  2018-19's
+=mapping.py= has no =LastPurchaseUnitCode= formatter, so by the build's own rule these purchases
+are served with =Expenditure= NA (measured on source rows; the served table was not rebuilt).
+The =paquet (250 g)= label is itself the one this file already calls a defect (the unit-weight
+section above).  Togo and Guinea-Bissau 2021-22 resolve the same kind of disagreement with a
+formatter; Burkina Faso 2021-22 does since issue 1965.  Whether Senegal's code-equal pairs
+are one unit is a maintainer decision, because the labels differ in what they say.

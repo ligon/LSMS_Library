@@ -21,6 +21,26 @@ from lsms_library.ehcvm import (
 # and Burkina_Faso/_/derivations.yml.
 FOOD_ACQUIRED_DERIVATION = _derivation_key('Burkina_Faso')
 
+#: Issue 1965.  s07bq03b and s07bq07b label one code book twice, in both component
+#: files (panel and cross-section), and the labels carry no code prefix.  Two codes
+#: differ in spelling only: 136 is `Sac (25 Kg)` and `Sac (25kg)`, 138 `Sac (50 Kg)`
+#: and `Sac (50kg)`.  `ehcvm._unit_key` folds case and punctuation but keeps the
+#: space, so unit_match read those purchases as another unit and served Expenditure
+#: NA (1 panel row, 6 cross-section rows; every one has equal codes).  Every other
+#: code has the same label in both variables, except 135 `Sac (100 Kg)`, which
+#: s07bq03b leaves unlabelled and no consumption row uses.  2018-19's two label
+#: sets are identical.  Put on s07bq03b's spelling, as Togo and Guinea-Bissau
+#: 2021-22 do; the registry inputs keep the file's own spelling.
+_PURCHASE_UNIT_AS_CONSUMPTION_UNIT = {'Sac (25kg)': 'Sac (25 Kg)',
+                                      'Sac (50kg)': 'Sac (50 Kg)'}
+
+
+def LastPurchaseUnitCode(value):
+    '''s07bq07b, on s07bq03b's spelling of the same code (issue 1965).'''
+    if isinstance(value, str):
+        return _PURCHASE_UNIT_AS_CONSUMPTION_UNIT.get(value, value)
+    return value
+
 # GH #812.  `strata` is the documented stratum, region x milieu, as a label.  It
 # is a construction, so `sample` carries its registry key: see
 # lsms_library/ehcvm.py and Burkina_Faso/_/derivations.yml.

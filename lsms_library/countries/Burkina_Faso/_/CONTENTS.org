@@ -5129,7 +5129,8 @@ the 7-day rule reads them as different units and serves them NA.  The panel has 
 (8,625 FCFA), at base =1f773b412= too (pool runs =rvbf4-labelgap-1=, =rvbf4-recount3-1=).
 It is the two variables' different value-label sets (the 7-day entry's rule,
 =derivations.yml=) meeting =_unit_key='s folding; =ehcvm.py= serves eight countries, so it is
-not changed here.
+not changed here.  [2026-12-17: valued since issue 1965, by a wave formatter; see the section
+of that date.]
 
 The registry's panel counts (7,065 of 52,820 purchased NA) already
 differed from the served table at base (7,067 of 52,833); that drift predates R34 and is
@@ -5405,3 +5406,42 @@ Count the components separately. On the cross-section, 22 lines have
 Panel counts are 8, 48 and 122. Each component also has numerous
 10,000-franc entries. The 2018-19 household forms specify the latest
 item when several are owned. They give no matching code instruction.
+
+* 2026-12-17 -- Two spellings of one sack in 2021-22's purchase unit (issue 1965)
+
+*Classification: bug fix.*  =s07bq03b= (consumption unit) and =s07bq07b= (last-purchase unit)
+carry the same code book under two value-label sets, without code prefixes.  In 2021-22, in
+BOTH component files (panel 6224 and cross-section 6277), two codes are spelled differently:
+136 is =Sac (25 Kg)= in =s07bq03b= and =Sac (25kg)= in =s07bq07b=, 138 =Sac (50 Kg)= and
+=Sac (50kg)=.  Every other code has one label in both variables, except 135 =Sac (100 Kg)=,
+which =s07bq03b= leaves unlabelled and no consumption row uses (104 panel and 195
+cross-section last purchases do).  The two size label sets are identical, and 2018-19's two
+unit label sets are identical.  =ehcvm.unit_match= compares folded labels and keeps the
+internal space, so a purchase in the consumption's own sack read as another unit and was served
+=Expenditure= NA.  All 7 such rows have equal unit and size CODES; the meaning is established
+by the codes, so this is a verified bug.
+
+*Fix.*  =2021-22/_/mapping.py= defines =LastPurchaseUnitCode=, a per-cell formatter that puts
+=s07bq07b= on =s07bq03b='s spelling (the Togo and Guinea-Bissau 2021-22 pattern;
+=Wave.column_mapping= applies it to both files of the =file:= list).  The registry inputs keep
+the file's own spelling.  =tests/test_issue1965_burkina_unit_spelling.py= checks, on both files,
+that the formatted label match equals the code match row for row.
+
+*What moved (cold builds in a private root, base =c7ea2da23= against head).*  =food_acquired=:
+1,032,628 rows both sides; =Expenditure= changes on 7 rows and nothing else changes.  Panel
+purchased NA 7,069 -> 7,068 of 52,833, sum 27,883,421.84 -> 27,892,046.84 (+8,625); cross-section
+16,326 -> 16,320 of 115,211, sum 56,921,117.82 -> 56,987,702.82 (+66,585); 2021-22
+84,804,539.66 -> 84,879,749.66.  The seven are rice (=Riz importé long grain=, =Autre riz
+importé=) and sugar bought by the 25 or 50 kg sack, count 1, at 11,000-12,085 FCFA per 25 kg
+sack and 32,000 per 50 kg sack: ordinary prices, not the issue 2130 pattern.
+=food_expenditures= 144,520 -> 144,526 2021-22 rows (6 new; one existing row +12,085);
+=food_prices= (=kgvalue= and =unitvalue=) 144,648 -> 144,655 rows, no existing row moves;
+=food_quantities(units='kgs')= frame-equal.  2014 and 2018-19 do not move in any table.
+
+*Not a shared fix, by choice.*  A label scan of all 17 EHCVM section 7B files shows that
+dropping internal whitespace in =_unit_key= would gain exactly these 7 rows and lose none.  It
+would move 180 of 231 =Country._table_cache_hash= values and 360 of 1,018 =Wave._input_hash=
+values (all eight EHCVM countries, through =framework_imports_fingerprint=), against 24 and 24
+(Burkina 2021-22 only) for the formatter; 0 of 34 =build_transforms_fingerprint= either way.
+Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
+where both variables share a code book, is a maintainer decision.

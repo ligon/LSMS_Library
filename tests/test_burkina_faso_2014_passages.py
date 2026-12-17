@@ -281,9 +281,10 @@ def test_the_ehcvm_waves_ask_once_and_carry_visit_one(delivered):
     assert delivered.xs('2018-19', level='t')['Expenditure'].sum() == \
         pytest.approx(52_466_280.38, rel=1e-6)
     # GH #2054 withholds two panel bills worth 4,799.52 in seven-day terms.
-    # The panel contributes 27,883,421.84 and the #1276 cross-section 56,921,117.82.
+    # Issue 1965 values 7 purchases whose unit labels differ by a space (+75,210):
+    # the panel contributes 27,892,046.84 and the #1276 cross-section 56,987,702.82.
     assert delivered.xs('2021-22', level='t')['Expenditure'].sum() == \
-        pytest.approx(84_804_539.66, rel=1e-6)
+        pytest.approx(84_879_749.66, rel=1e-6)
 
 
 @_data
