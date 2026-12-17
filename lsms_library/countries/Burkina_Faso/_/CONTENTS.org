@@ -5459,7 +5459,9 @@ line with its flags and the evidence beside it, and change no value, unit or row
 Nigeria, probed against the issue 1965 commit).  Every count below is pinned by
 =tests/test_food_audit_last_purchase.py= (cache-gated) and is unweighted.  The two #2054 panel
 bills carry no flag, and Mali's #1707 block has no paid last purchase, so neither exclusion
-changes a count.  =valued_876= applies #876's own rule to the codes; the later rules of other
+changes a count; one #2054 bill is a recent kg purchase of imported rice, but it shares no
+=vague= and =grappe= with a flagged line, so no peer price moves either (2,939 eligible rice kg
+peers without it, as the issue counts, 2,940 with it).  =valued_876= applies #876's own rule to the codes; the later rules of other
 countries (Niger #1708, the 2021-22 rules of Togo, Côte d'Ivoire and Guinea-Bissau) are not
 replayed.
 
