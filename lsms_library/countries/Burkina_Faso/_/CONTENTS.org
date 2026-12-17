@@ -5437,6 +5437,8 @@ sack and 32,000 per 50 kg sack: ordinary prices, not the issue 2130 pattern.
 =food_expenditures= 144,520 -> 144,526 2021-22 rows (6 new; one existing row +12,085);
 =food_prices= (=kgvalue= and =unitvalue=) 144,648 -> 144,655 rows, no existing row moves;
 =food_quantities(units='kgs')= frame-equal.  2014 and 2018-19 do not move in any table.
+=attrs['food_purchase_coverage']= for 2021-22: =input_blank= and =positive_quantity_blank=
+23,395 -> 23,388, =positive_payments= 144,648 -> 144,655; its household counts do not move.
 
 *Not a shared fix, by choice.*  A label scan of all 17 EHCVM section 7B files shows that
 dropping internal whitespace in =_unit_key= would gain exactly these 7 rows and lose none.  It
