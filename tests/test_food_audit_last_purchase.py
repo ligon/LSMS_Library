@@ -1,6 +1,7 @@
-"""Source-grain screens of EHCVM section 7B.
+"""Source-grain screens of EHCVM section 7B and the unit-weight table.
 
-Issues 2130 (a sack count equal to the sack's printed kilograms) and 2135 (last purchases at XOF 1 or less per unit).  Each screen flags
+Issues 2130 (a sack count equal to the sack's printed kilograms), 2131 (a
+unit-weight cell holding several scales) and 2135 (last purchases at XOF 1 or less per unit).  Each screen flags
 and never changes a value; the synthetic tests pin the rules, the cache-gated
 ones the counts the issues report.
 """
@@ -9,7 +10,7 @@ import pandas as pd
 import pytest
 
 from lsms_library.food_audit import (
-    LastPurchaseScreen, SECTION_7B_COLUMNS, screen_last_purchases)
+    LastPurchaseScreen, SECTION_7B_COLUMNS, screen_last_purchases, unit_weight_spread)
 
 LABELS = {100: 'Kg', 104: 'Avec os au tas', 129: 'Paquet', 136: 'Sac (25 Kg)',
           138: 'Sac (50 Kg)', 139: 'Sachet', 141: 'Sans os au tas', 150: 'Sachet (1 kg)'}
@@ -100,11 +101,24 @@ def test_a_low_unit_value_is_flagged_and_compared_with_its_cell(screened):
     assert screen_last_purchases(_frame(), LABELS, max_unit_value=0.2).rows.low_unit_value[8] == False  # noqa: E712
 
 
+def test_a_high_unit_value_needs_a_supported_cell(screened):
+    _, out = screened
+    r = out.rows
+    packet = r.s07bq01 == 16
+    assert r.cell_unit_value[packet].eq(200).all() and r.cell_reports[packet].eq(12).all()
+    assert r.high_unit_value[packet].tolist() == [False] * 11 + [True]
+    assert pd.isna(r.high_unit_value[0])            # a cell of two reports
+    sparse = screen_last_purchases(_frame(), LABELS, min_reports=13).rows
+    assert sparse.high_unit_value[packet].isna().all()
+    assert not screen_last_purchases(_frame(), LABELS, multiple=60).rows.high_unit_value[packet].any()
+
+
 def test_the_summary_counts_each_flag(screened):
     _, out = screened
     s = out.summary.set_index('flag')
     assert s.loc['count_equals_marking', 'rows'] == 1
     assert s.loc['low_unit_value', 'rows'] == 1
+    assert s.loc['high_unit_value', 'rows'] == 1
     assert s.loc['low_unit_value', 'households'] == 1
 
 
@@ -112,10 +126,48 @@ def test_bad_arguments_are_refused():
     frame = _frame()
     with pytest.raises(KeyError):
         screen_last_purchases(frame.drop(columns='s07bq06'))
-    for kwargs in ({'max_unit_value': 0}, {'max_unit_value': np.inf}):
+    for kwargs in ({'max_unit_value': 0}, {'max_unit_value': np.inf}, {'multiple': 1},
+                   {'min_reports': 0}, {'min_reports': 2.5}, {'min_reports': True}):
         with pytest.raises(ValueError):
             screen_last_purchases(frame, **kwargs)
     assert set(SECTION_7B_COLUMNS) <= set(frame.columns)
+
+
+def _table():
+    rows = []
+    for stratum in (1, 2, 3):
+        rows += [(stratum, 20, 129, 1, 200.0), (stratum, 20, 129, 3, 4_500.0)]
+    # The medium cell: 200 g in two strata, 7 kg in the third.
+    rows += [(1, 20, 129, 2, 200.0), (2, 20, 129, 2, 250.0), (3, 20, 129, 2, 7_000.0)]
+    rows += [(1, 21, 129, 1, 300.0), (1, 21, 129, 2, 250.0), (1, 21, 129, 3, 0.0)]
+    return pd.DataFrame(rows, columns=['strate', 'codpr', 'uniteID', 'tailleID', 'poids_moyen'])
+
+
+def test_a_unit_weight_cell_with_several_scales():
+    from lsms_library.ehcvm import nsu_unit_weights
+
+    table = _table()
+    before = table.copy(deep=True)
+    out = unit_weight_spread(table, product='codpr', unit='uniteID', size='tailleID',
+                             weight='poids_moyen', stratum='strate')
+    pd.testing.assert_frame_equal(table, before, check_exact=True)
+    medium = out.loc[(20, 129, 2)]
+    assert medium.rows == 3 and medium.min_g == 200 and medium.max_g == 7_000
+    assert medium.median_g == 250 and medium.over_1kg == 1
+    assert medium.scale_ratio == pytest.approx(35) and bool(medium.several_scales)
+    assert medium.served_kg == pytest.approx(0.25)
+    assert medium.strata_medium_over_large == 1
+    assert not out.loc[(20, 129, 1), 'several_scales']
+    assert out.loc[(20, 129, 1), 'size_order'] == 'ordered'
+    # A zero weight is not a weighing, so product 21 has two sizes, inverted.
+    assert (21, 129, 3) not in out.index
+    assert out.loc[(21, 129, 1), 'size_order'] == 'inverted'
+    served = nsu_unit_weights(table, product='codpr', unit='uniteID', size='tailleID',
+                              weight='poids_moyen')
+    pd.testing.assert_series_equal(out.served_kg, served.reindex(out.index), check_names=False)
+    with pytest.raises(ValueError):
+        unit_weight_spread(table, product='codpr', unit='uniteID', size='tailleID',
+                           weight='poids_moyen', min_ratio=1)
 
 
 # ---------------------------------------------------------------------------
@@ -169,3 +221,26 @@ def test_issue_2135_counts(burkina_2021):
     assert int((rem.unit_value < 1).sum()) == 218
     assert rem.s07bq07a.median() == 25 and rem.s07bq08.median() == 10
     assert rem.unit_value.median() == 0.5
+
+
+@pytest.mark.requires_s3
+def test_issue_2131_counts():
+    import warnings
+    from lsms_library.food_audit import ehcvm_unit_weight_spread
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        spread = ehcvm_unit_weight_spread('Burkina_Faso')
+    medium = spread.loc[(20, 129, 2)]
+    assert medium.rows == 26 and medium.min_g == 200 and medium.max_g == 10_000
+    assert medium.median_g == 225.25 and medium.q25_g == 200 and medium.q75_g == 7_281.25
+    assert medium.over_1kg == 9 and bool(medium.several_scales)
+    assert medium.served_kg == pytest.approx(0.22525)
+    assert medium.strata_medium_over_large == 5
+    assert spread.loc[(20, 129, 1), 'median_g'] == 200
+
+    r = _screen('Burkina_Faso', '2018-19').rows
+    medium_buy = (r.s07bq01 == 16) & (r.s07bq07b == 129) & (r.s07bq07c == 2) & r.recent & r.paid
+    target = medium_buy & (r.s07bq03b == 129) & (r.s07bq03c == 1) & (r.purchased_remainder > 0)
+    assert int(medium_buy.sum()) == 412 and int(target.sum()) == 7
+    assert r.loc[medium_buy & ~target, 'unit_value'].median() == 200
+    assert r.loc[target, 'high_unit_value'].all() and not r.loc[target, 'valued_876'].any()

@@ -3453,7 +3453,7 @@ selects any other column: =Quantity_kg= is not in =feature._ADDITIVE_MEASURE_COL
 
 *What has no weight.*  7,052 of 68,677 consumed rows, a tenth, the most of the four: 23 consumed products are absent (=Choux= 1,337 rows, =Fruit de Kapokier=, =Arachides pilées=, =Sucre en morceaux= ...) and so is the unit =Carreau=.  They stay on the inferred ladder.  The table has 34 (stratum, key) cells with two disagreeing rows; each contributes both rows.  Its region spellings differ from the cover's (=Mouhoun= / =Mouhoum=, =PLATEAU CENTRAL= / =Plateau-Central=); reading nationally avoids the join.  =food_acquired= reads the panel file =s07b_me_bfa2021.dta= (550 grappes); the cross-section of catalog 6277 is not wired for this table, so none of its rows is here.  /Since 2026-12-11 it is: the cross-section's rows read the same national table through a checked copy of the hook, see "2026-12-11 -- R34" at the end of this file./
 
-*Cells to distrust, disclosed and not patched.*  One cell is off by 4x or more in both waves against households' implied weight (last-purchase unit value over the item's =Kg= price, at least 100 rows across the waves): =Sel= / =Tas= / =Petit=, 30 g from one table row against 250 g in 2018-19 and 125 g in 2021-22 (203 + 99 rows).  A price ratio favours the inference, so this says suspect, not wrong.  Sizes out of order by more than 5% (Petit, Moyen, Grand): 42 of 399 (product, unit) pairs, on 3.7% of consumed non-metric rows in 2021-22 and 3.7% in 2018-19.  =Pastèque, Melon= reads code 78, the watermelon, alone (481 rows).  Units 254 and 255 are served as bare codes, yet 116 of those 129 rows read the table (review of #1452).
+*Cells to distrust, disclosed and not patched.*  One cell is off by 4x or more in both waves against households' implied weight (last-purchase unit value over the item's =Kg= price, at least 100 rows across the waves): =Sel= / =Tas= / =Petit=, 30 g from one table row against 250 g in 2018-19 and 125 g in 2021-22 (203 + 99 rows).  A price ratio favours the inference, so this says suspect, not wrong.  Sizes out of order by more than 5% (Petit, Moyen, Grand): 42 of 399 (product, unit) pairs, on 3.7% of consumed non-metric rows in 2021-22 and 3.7% in 2018-19.  =Pastèque, Melon= reads code 78, the watermelon, alone (481 rows).  Units 254 and 255 are served as bare codes, yet 116 of those 129 rows read the table (review of #1452).  [2026-12-17, issue 2131: =Pâtes alimentaires= / =Paquet= / =Moyen= (table product 20, unit 129, size 2) holds 26 weighings from 200 g to 10 kg, nine over 1 kg, and the hook serves their median, 225.25 g, to 492 rows in 2018-19 and 901 in 2021-22.  130 of the table's 1,266 cells hold weighings that differ tenfold or more; =food_audit.ehcvm_unit_weight_spread= lists them.  See the section of that date.]
 
 *Measured, cold, development =4646a0fd2= against that plus this branch.*  =food_acquired= rows and every other column are unchanged, =food_expenditures= is frame-equal, and so is every other table of the country.
 | wave | =food_quantities= kg, all waves | lone-wave request |
@@ -5446,13 +5446,13 @@ values (all eight EHCVM countries, through =framework_imports_fingerprint=), aga
 Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
 where both variables share a code book, is a maintainer decision.
 
-* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2135)
+* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2131, 2135)
 
-*Classification: flags and documentation; no served value changes.*  A read-time check in
-=lsms_library/food_audit.py= reads the raw files in their codes:
-=last_purchase_screen(country, waves)= (one row per section 7B line, per component file).  It
-returns each line with its flags and the evidence beside it, and changes no value, unit or
-row.  No build path imports =food_audit=: 0 of 231 =Country._table_cache_hash=, 0 of 1,018 =Wave._input_hash= and
+*Classification: flags and documentation; no served value changes.*  Two read-time checks in
+=lsms_library/food_audit.py= read the raw files in their codes:
+=last_purchase_screen(country, waves)= (one row per section 7B line, per component file) and
+=ehcvm_unit_weight_spread(country)= (one row per unit-weight table cell).  They return each
+line with its flags and the evidence beside it, and change no value, unit or row.  No build path imports =food_audit=: 0 of 231 =Country._table_cache_hash=, 0 of 1,018 =Wave._input_hash= and
 0 of 34 =build_transforms_fingerprint= values move (eight EHCVM countries plus Uganda and
 Nigeria, probed against the issue 1965 commit).  Every count below is pinned by
 =tests/test_food_audit_last_purchase.py= (cache-gated) and is unweighted.  The two #2054 panel
@@ -5484,3 +5484,18 @@ gives each line the median of its product and package's other recent reports abo
 Not changed: the files do not say whether the bill, the count or neither is wrong (the issue's
 own words), and the cross-section's interview prompts and validation rules have not been
 checked; that check is a maintainer item.
+
+*Issue 2131: one table cell, several scales.*  Table product 20 (=Pâtes alimentaires=), unit 129
+(=Paquet=), size 2 (=Moyen=): 26 weighings, 200 g to 10,000 g, quartiles 200 and 7,281.25, median
+225.25, nine over 1 kg; small packets weigh 200 g at the median; the medium cell weighs more than
+the large one in 5 of 26 strata.  The #1452 hook serves 0.22525 kg per medium packet to 492 rows
+in 2018-19 (478 purchased; 449.1 kg) and 901 in 2021-22 (844 purchased; 873.3 kg).  In the whole
+table, 130 of 1,266 cells hold weighings that differ tenfold or more (=several_scales=), and 56
+of 655 (product, unit) keys have national size medians out of order at all (no tolerance; the
+#1452 section's 42 of 399 is consumed pairs off by more than 5%).  The seven 2018-19 lines of the
+issue (pasta consumed in small packets, last bought in medium packets at 3,250-11,000 FCFA a
+packet, against a median of 200 for the other 405 recent medium-packet purchases) are all
+marked =high_unit_value= (a unit value at least ten times its product and package's median,
+on at least ten reports); #876 values none of them, because the sizes differ.  Not changed: which
+package a weighing describes is not recorded, and the national median is the #1452 rule.
+Whether to withhold or stratify such cells is a maintainer decision.

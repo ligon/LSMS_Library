@@ -340,21 +340,29 @@ For local price comparisons, check what `v` measures in that survey.
 
 The EHCVM purchase value multiplies the seven-day purchased quantity by
 the last bill over the last count, and only where the last purchase is in
-the consumption's own unit and size. A check reads the raw section 7B
-answers in their codes. It changes no value; each flag is missing where
-its comparison cannot be made.
+the consumption's own unit and size. Two checks read the raw section 7B
+answers and the survey's unit-weight table, in their codes. Neither
+changes a value; each flag is missing where its comparison cannot be made.
 
 ```python
-from lsms_library.food_audit import last_purchase_screen
+from lsms_library.food_audit import ehcvm_unit_weight_spread, last_purchase_screen
 
 screen = last_purchase_screen("Burkina_Faso", waves=["2021-22"])
 print(screen.summary)        # one row per flag, file (panel, cross-section) and wave
+
+cells = ehcvm_unit_weight_spread("Burkina_Faso")
+print(cells[cells.several_scales])
 ```
 
 `count_equals_marking` marks a count equal to the number printed on the
 last unit, such as 25 `Sac (25 Kg)`, beside the bill per kg read both
 ways and the median kg price of other households in the cluster.
-`low_unit_value` marks a bill of at most XOF 1 per unit. Each count is a lead to check against the questionnaire, not a
+`low_unit_value` marks a bill of at most XOF 1 per unit, and
+`high_unit_value` one at least ten times the median of its product and
+package.
+In the unit-weight table, `several_scales` marks a cell whose weighings
+differ at least tenfold, and `served_kg` gives the weight the library
+serves. Each count is a lead to check against the questionnaire, not a
 finding of error.
 
 ## Supported Countries

@@ -457,7 +457,7 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
 
 
 # ---------------------------------------------------------------------------
-# EHCVM section 7B: the last purchase, at source grain
+# EHCVM section 7B: the last purchase and the unit-weight table, at source grain
 # ---------------------------------------------------------------------------
 #
 # The EHCVM 7-day purchase value (GH #876, lsms_library.ehcvm) multiplies the
@@ -523,7 +523,7 @@ def _counts(values, present):
 
 def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "menage"),
                           peers=("vague", "grappe"), max_unit_value=1.0,
-                          kg_unit=KG_UNIT_CODE):
+                          multiple=10.0, min_reports=10, kg_unit=KG_UNIT_CODE):
     """Flag section 7B last purchases whose own answers look inconsistent.
 
     ``frame`` is one ``s07b_me_*.dta`` file read in its CODES
@@ -533,7 +533,7 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     to its value label, so that a package's printed mass can be read
     (``Sac (25 Kg)``).  Pass one file (one component of a round) at a time.
 
-    Two flags, each NA where its comparison cannot be made:
+    Three flags, each NA where its comparison cannot be made:
 
     ``count_equals_marking`` (issue 2130)
         The last count ``s07bq07a`` equals the number printed on the last unit
@@ -548,6 +548,10 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     ``low_unit_value`` (issue 2135)
         A positive bill at most ``max_unit_value`` per reported unit, the bill
         at most the count.  An exploratory screen, not a threshold of error.
+    ``high_unit_value`` (issue 2131)
+        A unit value at least ``multiple`` times ``cell_unit_value``, where that
+        reference rests on at least ``min_reports`` reports.  A large package
+        or a bundle reported as one unit looks like this; so does a costly one.
 
     ``cell_unit_value`` is the median unit value of the file's recent paid
     reports (the row's own included) in the same product, last unit and last
@@ -572,6 +576,10 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         raise KeyError(f"screen_last_purchases needs section 7B columns {missing}")
     if not isinstance(max_unit_value, Real) or not np.isfinite(max_unit_value) or max_unit_value <= 0:
         raise ValueError("max_unit_value must be finite and positive.")
+    if not isinstance(multiple, Real) or not np.isfinite(multiple) or multiple <= 1:
+        raise ValueError("multiple must be finite and greater than one.")
+    if not isinstance(min_reports, Integral) or isinstance(min_reports, bool) or min_reports < 1:
+        raise ValueError("min_reports must be a positive integer.")
     rows = frame.copy()
     q = {c: _codes(frame, c) for c in SECTION_7B_COLUMNS}
     zero = lambda x: np.nan_to_num(x, nan=0.0)  # noqa: E731
@@ -623,7 +631,7 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     rows["peer_kg_price"] = peer
     rows["peer_households"] = _counts(peer_n, equal)
 
-    # Issue 2135: a unit value against its own product and package.
+    # Issues 2135 and 2131: a unit value against its own product and package.
     # The reference is the median unit value of the file's recent paid reports
     # in the same product, last unit and last size above `max_unit_value`.
     low = paid & (unit_value <= max_unit_value)
@@ -636,9 +644,13 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     cell_count = stats.transform("count").to_numpy()
     rows["cell_unit_value"] = np.where(paid, cell_median, np.nan)
     rows["cell_reports"] = _counts(cell_count, paid)
+    supported = paid & (cell_count >= min_reports)
+    with np.errstate(invalid="ignore"):
+        high = supported & (unit_value >= multiple * cell_median)
+    rows["high_unit_value"] = pd.arrays.BooleanArray(high, ~supported)
 
     summary = []
-    for flag in ("count_equals_marking", "low_unit_value"):
+    for flag in ("count_equals_marking", "low_unit_value", "high_unit_value"):
         hit = rows[flag].fillna(False).to_numpy(dtype=bool)
         entry = {"flag": flag, "rows": int(hit.sum()),
                  "with_remainder": int((hit & (remainder > 0)).sum()),
@@ -709,3 +721,98 @@ def last_purchase_screen(country, waves=None, **kwargs):
     summary = pd.concat(summary, ignore_index=True)
     return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
                               summary[lead + [c for c in summary if c not in lead]])
+
+
+#: ``tailleID`` codes of the three graded sizes in the EHCVM unit-weight tables.
+GRADED_SIZE_CODES = (1, 2, 3)
+
+
+def unit_weight_spread(table, *, product, unit, size, weight, stratum=None, year=None,
+                       min_ratio=10.0):
+    """Cells of an EHCVM unit-weight table whose rows disagree in scale (issue 2131).
+
+    ``table`` is an ``ehcvm_nsu_*.dta`` read in its codes; the column names are
+    those of :data:`lsms_library.ehcvm.NSU_TABLES`.  One row per (product, unit,
+    size) cell: ``rows`` (positive weighings), ``min_g``, ``q25_g``,
+    ``median_g``, ``q75_g``, ``max_g``, ``over_1kg`` and ``scale_ratio`` (largest
+    over smallest).  ``served_kg`` is the national weight the #1452 hook serves
+    (:func:`lsms_library.ehcvm.nsu_unit_weights`), the median of the same rows.
+    With ``year``, only a key's latest year is read, as the hook reads it.
+
+    ``several_scales`` is true where ``scale_ratio`` is at least ``min_ratio``:
+    the cell's rows describe packages of very different size, so its median
+    can land on either kind.  ``size_order`` compares the national medians of
+    the graded sizes Petit (1), Moyen (2) and Grand (3) of one product and unit
+    ('inverted' where a smaller size weighs more).  With ``stratum``,
+    ``strata_medium_over_large`` counts the strata in which the medium cell
+    weighs more than the large one.  Nothing is changed; the table is a
+    measurement, and which kind of package a row weighed is not recorded.
+    """
+    from .ehcvm import nsu_unit_weights
+
+    if not isinstance(min_ratio, Real) or not np.isfinite(min_ratio) or min_ratio <= 1:
+        raise ValueError("min_ratio must be finite and greater than one.")
+    keys = [product, unit, size]
+    cols = keys + [weight] + ([year] if year else []) + ([stratum] if stratum else [])
+    tab = table[cols].copy()
+    w = pd.to_numeric(tab[weight], errors="coerce")
+    keep = (w > 0) & tab[keys].notna().all(axis=1)
+    tab = tab[keep].assign(**{weight: w[keep].astype(float)})
+    for col in keys:
+        tab[col] = tab[col].astype(float).astype("int64")
+    if year:
+        tab = tab[tab[year] == tab.groupby(keys)[year].transform("max")]
+    g = tab.groupby(keys)[weight]
+    out = pd.DataFrame({
+        "rows": g.size(), "min_g": g.min(), "q25_g": g.quantile(.25),
+        "median_g": g.median(), "q75_g": g.quantile(.75), "max_g": g.max(),
+        "over_1kg": g.apply(lambda x: int((x > 1000).sum())),
+    })
+    out.index.names = ["product", "unit", "size"]
+    out["scale_ratio"] = out.max_g / out.min_g
+    out["several_scales"] = out.scale_ratio >= min_ratio
+    served = nsu_unit_weights(table, product=product, unit=unit, size=size,
+                              weight=weight, year=year)
+    out["served_kg"] = served.reindex(out.index)
+
+    graded = out.median_g.unstack("size").reindex(columns=list(GRADED_SIZE_CODES))
+    inverted = ((graded[1] > graded[2]) | (graded[2] > graded[3])
+                | (graded[1] > graded[3])).fillna(False)
+    order = pd.Series(np.where(inverted, "inverted", "ordered"), index=graded.index)
+    order[graded.notna().sum(axis=1) < 2] = pd.NA
+    out["size_order"] = order.reindex(out.index.droplevel("size")).to_numpy()
+    if stratum:
+        cells = tab.groupby([product, unit, stratum, size])[weight].median().unstack(size)
+        cells = cells.reindex(columns=list(GRADED_SIZE_CODES))
+        over = (cells[2] > cells[3]).groupby(level=[0, 1]).sum()
+        over.index.names = ["product", "unit"]
+        out["strata_medium_over_large"] = over.reindex(
+            out.index.droplevel("size")).fillna(0).astype(int).to_numpy()
+    return out
+
+
+def ehcvm_unit_weight_spread(country, **kwargs):
+    """:func:`unit_weight_spread` for an EHCVM country's own unit-weight table.
+
+    Reads the table that :data:`lsms_library.ehcvm.NSU_TABLES` names, through
+    ``get_dataframe`` in its codes, and passes its column names.  Burkina Faso's
+    table carries a ``strate`` column and is screened by stratum too.
+
+    >>> from lsms_library.food_audit import ehcvm_unit_weight_spread
+    >>> s = ehcvm_unit_weight_spread("Burkina_Faso")  # doctest: +SKIP
+    >>> s.loc[s.several_scales]  # doctest: +SKIP
+    """
+    from .ehcvm import NSU_TABLE_WAVE, NSU_TABLES
+    from .local_tools import get_dataframe
+    from .paths import countries_root
+
+    if country not in NSU_TABLES:
+        raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {sorted(NSU_TABLES)}")
+    spec = NSU_TABLES[country]
+    path = countries_root() / country / NSU_TABLE_WAVE / "Data" / spec["table"]
+    table = get_dataframe(path, convert_categoricals=False)
+    if "strate" in table.columns:
+        kwargs.setdefault("stratum", "strate")
+    return unit_weight_spread(table, product=spec["product"], unit=spec["unit"],
+                              size=spec["size"], weight=spec["weight"],
+                              year=spec["year"], **kwargs)
