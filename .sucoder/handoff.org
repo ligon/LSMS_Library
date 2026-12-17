@@ -70,6 +70,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - plus the diagnostics: #1965, value-preserving flags for #2130/#2131/#2132/#2135, and Metrology's support count (#2136).
   - RULING 2026-12-17 (user): the 12-16 merge rule applies to these PRs.
     Merge after independent approval of the exact head and green required CI, with =--match-head-commit=. Releases still need the user's go.
+- Lanes dispatched 2026-12-17 ~14:45Z (worktrees on =/local=; they are lost at job end unless pushed) ::
+  - A, #2147 opt-in purchase-gap valuation: design phase only, ledger =.coder/ledger/2147-purchase-gap-valuation.md=.
+    Worktree =/local/job43405246/wt/valuation=, branch =feature/2147-purchase-gap-valuation=; data root =/local/job43405246/tmp/laneA=.
+    Implementation waits for my review of the design and any maintainer rulings it raises.
+  - B, #1965 plus value-preserving diagnostics for #2130, #2131, #2132 and #2135.
+    Worktree =/local/job43405246/wt/ehcvm-diag=, branch =fix/ehcvm-bill-diagnostics-20261217=; data root =/local/job43405246/tmp/laneB=.
+  - Queued: #2136 (Metrology support count).
+  - Anchor issue #2147 records the ruling and the research evidence.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
