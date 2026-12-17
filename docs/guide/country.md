@@ -336,6 +336,26 @@ move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
 For local price comparisons, check what `v` measures in that survey.
 
+### EHCVM last purchases before harmonization
+
+The EHCVM purchase value multiplies the seven-day purchased quantity by
+the last bill over the last count, and only where the last purchase is in
+the consumption's own unit and size. A check reads the raw section 7B
+answers in their codes. It changes no value; each flag is missing where
+its comparison cannot be made.
+
+```python
+from lsms_library.food_audit import last_purchase_screen
+
+screen = last_purchase_screen("Burkina_Faso", waves=["2021-22"])
+print(screen.summary)        # one row per flag, file (panel, cross-section) and wave
+```
+
+`count_equals_marking` marks a count equal to the number printed on the
+last unit, such as 25 `Sac (25 Kg)`, beside the bill per kg read both
+ways and the median kg price of other households in the cluster. Each count is a lead to check against the questionnaire, not a
+finding of error.
+
 ## Supported Countries
 
 Countries are organized under `lsms_library/countries/` (or the tree named by

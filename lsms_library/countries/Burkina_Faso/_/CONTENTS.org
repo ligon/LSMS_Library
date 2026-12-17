@@ -5445,3 +5445,32 @@ values (all eight EHCVM countries, through =framework_imports_fingerprint=), aga
 (Burkina 2021-22 only) for the formatter; 0 of 34 =build_transforms_fingerprint= either way.
 Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
 where both variables share a code book, is a maintainer decision.
+
+* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issue 2130)
+
+*Classification: flags and documentation; no served value changes.*  A read-time check in
+=lsms_library/food_audit.py= reads the raw files in their codes:
+=last_purchase_screen(country, waves)= (one row per section 7B line, per component file).  It
+returns each line with its flags and the evidence beside it, and changes no value, unit or
+row.  No build path imports =food_audit=: 0 of 231 =Country._table_cache_hash=, 0 of 1,018 =Wave._input_hash= and
+0 of 34 =build_transforms_fingerprint= values move (eight EHCVM countries plus Uganda and
+Nigeria, probed against the issue 1965 commit).  Every count below is pinned by
+=tests/test_food_audit_last_purchase.py= (cache-gated) and is unweighted.  The two #2054 panel
+bills carry no flag, so the exclusion changes no count.  =valued_876= applies #876's own rule to the codes; the later rules of other
+countries (Niger #1708, the 2021-22 rules of Togo, Côte d'Ivoire and Guinea-Bissau) are not
+replayed.
+
+*Issue 2130: a sack count equal to the sack's printed kilograms.*  =count_equals_marking= marks a
+paid last purchase whose count =s07bq07a= equals the number printed on its unit (25 for =Sac (25
+Kg)=; a printed 1 is not screened), with the bill per kg read as sacks
+(=kg_price_as_recorded=) and as kilograms (=kg_price_if_mass=), and the median kg price of OTHER
+households' recent kg purchases of the product in the same =vague= and =grappe= of the same file
+(=peer_kg_price=, =peer_households=).  Under the issue's selection (imported rice, consumed by the
+kg, sack 136 or 138, recent, positive remainder): 14 lines, 8 panel and 6 cross-section, in 14
+clusters, none valued by #876 because the units differ.  Every one is below a tenth of its
+peers' price read as sacks and within 0.8-1.25 of it read as kilograms; at least three peers
+for 5 of the 6 25 kg sacks and 2 of the 8 50 kg sacks.  Over every product and consumption unit
+the flag fires on 19 panel and 8 cross-section lines of 2021-22 and none of 2018-19.  Not changed:
+a count can equal its marking, seven of the 14 rest on one or two peers, and none is valued
+today.  It matters to any cross-unit extension of #876 (#1985), which would price each of
+these lines as 25 or 50 sacks.

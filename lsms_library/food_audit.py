@@ -454,3 +454,233 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
             raise ValueError(f"Cannot add {key!r} because it is already an index level.")
         rows.insert(len(rows.columns), key, values)
     return PurchaseInfluence(rows, by_wave, by_food)
+
+
+# ---------------------------------------------------------------------------
+# EHCVM section 7B: the last purchase, at source grain
+# ---------------------------------------------------------------------------
+#
+# The EHCVM 7-day purchase value (GH #876, lsms_library.ehcvm) multiplies the
+# 7-day purchased quantity by the household's last bill over its last count,
+# s07bq08 / s07bq07a, and only where the last purchase is in the consumption's
+# own unit and size.  The checks below look at those raw answers before any
+# label is folded or any product is summed.  Each one flags a pattern that the
+# files alone cannot settle; none changes a value, a unit or a row.  Read
+# from user code only: no build path imports this module, so it reaches no
+# cache fingerprint.
+
+#: The section 7B answers a last-purchase screen reads, by original name.
+SECTION_7B_COLUMNS = ("s07bq01", "s07bq03a", "s07bq03b", "s07bq03c", "s07bq04",
+                      "s07bq05", "s07bq06", "s07bq07a", "s07bq07b", "s07bq07c",
+                      "s07bq08")
+#: ``s07bq06`` codes for a last purchase yesterday, within 7 days or within 30.
+RECENT_PURCHASE_CODES = (1, 2, 3)
+#: ``s07bq03b`` / ``s07bq07b`` code of the kilogram, and the size-free size code.
+KG_UNIT_CODE = 100
+SIZE_FREE_CODE = 0
+
+
+@dataclass(frozen=True)
+class LastPurchaseScreen:
+    """Section 7B rows with the checks, and counts of each flag."""
+
+    rows: pd.DataFrame
+    summary: pd.DataFrame
+
+
+def _codes(frame, name):
+    return pd.to_numeric(frame[name], errors="coerce").to_numpy(dtype=float)
+
+
+def _stated_marking(label):
+    """(number printed, kg per printed unit) in a unit label, else (nan, nan)."""
+    from .ehcvm import _STATED_QUANTITY, _STATED_SCALE
+
+    if not isinstance(label, str):
+        return np.nan, np.nan
+    m = _STATED_QUANTITY.search(label)
+    if m is None:
+        return np.nan, np.nan
+    unit = m.group(2).lower()
+    scale = next(v for k, v in _STATED_SCALE if unit.startswith(k))
+    return float(m.group(1).replace(",", ".")), scale
+
+
+def _group_ids(frame, keys, extra=None):
+    """One integer per row naming its group of ``keys`` (and ``extra``), NA as a value."""
+    cols = {k: frame[k].to_numpy() for k in keys}
+    if extra is not None:
+        cols["_extra"] = extra
+    if not cols:
+        return np.zeros(len(frame), dtype=int)
+    return pd.DataFrame(cols).groupby(list(cols), dropna=False, sort=False).ngroup().to_numpy()
+
+
+def _counts(values, present):
+    """Nullable integer counts, NA where ``present`` is false."""
+    return pd.arrays.IntegerArray(np.asarray(values, dtype="int64"), ~np.asarray(present))
+
+
+def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "menage"),
+                          peers=("vague", "grappe"), kg_unit=KG_UNIT_CODE):
+    """Flag section 7B last purchases whose own answers look inconsistent.
+
+    ``frame`` is one ``s07b_me_*.dta`` file read in its CODES
+    (``convert_categoricals=False``): one row per household and product, with
+    the columns of :data:`SECTION_7B_COLUMNS` and, where present, the
+    ``household`` and ``peers`` keys.  ``unit_labels`` maps a ``s07bq07b`` code
+    to its value label, so that a package's printed mass can be read
+    (``Sac (25 Kg)``).  Pass one file (one component of a round) at a time.
+
+    One flag, NA where its comparison cannot be made:
+
+    ``count_equals_marking`` (issue 2130)
+        The last count ``s07bq07a`` equals the number printed on the last unit
+        (25 for ``Sac (25 Kg)``); a printed 1 is not screened, since one 1 kg
+        packet is the ordinary report.  The count may be a count of packages,
+        or the package's kilograms.  Evidence: ``kg_price_as_recorded`` (the
+        bill over count x package mass), ``kg_price_if_mass`` (the bill read as
+        paying for ``s07bq07a`` of the printed unit) and ``peer_kg_price``, the
+        median bill per kg of OTHER households' recent purchases of the same
+        product in kg (size-free) within the same ``peers`` cell, with
+        ``peer_households``.
+
+    Every row also carries the #876 inputs it rests on: ``purchased_remainder``
+    (s07bq03a - s07bq04 - s07bq05, missing as 0, clipped at 0), ``recent``
+    (s07bq06 in 1-3), ``paid`` (positive count and bill), ``same_unit`` (unit
+    and size CODES agree), ``unit_value`` and ``valued_876``, true where #876
+    serves a positive amount (a positive remainder, a paid last purchase, the
+    same unit and size).  No input value is changed and no row is dropped.
+
+    ``summary`` counts each flag's rows, the subset with a positive remainder,
+    and the subset #876 values, with distinct households where ``household``
+    is present.
+    """
+    from .ehcvm import _unit_key
+
+    missing = [c for c in SECTION_7B_COLUMNS if c not in frame.columns]
+    if missing:
+        raise KeyError(f"screen_last_purchases needs section 7B columns {missing}")
+    rows = frame.copy()
+    q = {c: _codes(frame, c) for c in SECTION_7B_COLUMNS}
+    zero = lambda x: np.nan_to_num(x, nan=0.0)  # noqa: E731
+    remainder = np.clip(zero(q["s07bq03a"]) - zero(q["s07bq04"]) - zero(q["s07bq05"]), 0, None)
+    with np.errstate(invalid="ignore"):
+        paid = (q["s07bq07a"] > 0) & (q["s07bq08"] > 0)
+        same = (np.isfinite(q["s07bq03b"]) & np.isfinite(q["s07bq03c"])
+                & (q["s07bq03b"] == q["s07bq07b"]) & (q["s07bq03c"] == q["s07bq07c"]))
+        recent = np.isin(q["s07bq06"], RECENT_PURCHASE_CODES)
+        unit_value = np.where(paid, q["s07bq08"] / np.where(paid, q["s07bq07a"], 1.0), np.nan)
+    rows["purchased_remainder"] = remainder
+    rows["recent"] = recent
+    rows["paid"] = paid
+    rows["same_unit"] = same
+    rows["unit_value"] = unit_value
+    rows["valued_876"] = (remainder > 0) & paid & same
+
+    # Issue 2130: the count equals the package's printed number.
+    labels = dict(unit_labels or {})
+    last_unit = pd.Series(q["s07bq07b"])
+    marking = last_unit.map(lambda c: _stated_marking(labels.get(int(c)))[0]
+                            if np.isfinite(c) else np.nan).to_numpy(dtype=float)
+    scale = last_unit.map(lambda c: _stated_marking(labels.get(int(c)))[1]
+                          if np.isfinite(c) else np.nan).to_numpy(dtype=float)
+    marked = paid & np.isfinite(marking) & (marking > 1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        equal = marked & np.isclose(q["s07bq07a"], marking)
+        rows["package_kg"] = marking * scale
+        rows["kg_price_as_recorded"] = np.where(
+            marked, q["s07bq08"] / (q["s07bq07a"] * marking * scale), np.nan)
+        rows["kg_price_if_mass"] = np.where(marked, q["s07bq08"] / (q["s07bq07a"] * scale), np.nan)
+    rows["count_equals_marking"] = pd.arrays.BooleanArray(equal, ~marked)
+
+    kg_label = {c for c, lab in labels.items() if _unit_key(lab) == "kg"} or {kg_unit}
+    kg_buy = (paid & recent & np.isin(q["s07bq07b"], list(kg_label))
+              & (q["s07bq07c"] == SIZE_FREE_CODE))
+    peer = np.full(len(rows), np.nan)
+    peer_n = np.zeros(len(rows), dtype=int)
+    keys = [k for k in peers if k in frame.columns]
+    hh = [k for k in household if k in frame.columns]
+    if equal.any():
+        cell = _group_ids(frame, keys, extra=q["s07bq01"])
+        ids = _group_ids(frame, hh) if hh else np.arange(len(frame))
+        for pos in np.flatnonzero(equal):
+            donors = kg_buy & (cell == cell[pos]) & (ids != ids[pos])
+            if donors.any():
+                peer[pos] = np.median(unit_value[donors])
+                peer_n[pos] = len(np.unique(ids[donors]))
+    rows["peer_kg_price"] = peer
+    rows["peer_households"] = _counts(peer_n, equal)
+
+    summary = []
+    for flag in ("count_equals_marking",):
+        hit = rows[flag].fillna(False).to_numpy(dtype=bool)
+        entry = {"flag": flag, "rows": int(hit.sum()),
+                 "with_remainder": int((hit & (remainder > 0)).sum()),
+                 "valued_876": int((hit & rows["valued_876"].to_numpy()).sum())}
+        if hh:
+            entry["households"] = int(frame.loc[hit, hh].drop_duplicates().shape[0])
+        summary.append(entry)
+    return LastPurchaseScreen(rows, pd.DataFrame(summary))
+
+
+def _section_7b_files(country, wave):
+    """``[(component, path)]``: the wave's ``food_acquired`` section 7B source files,
+    none for a wave whose food module is not EHCVM's section 7B."""
+    from .country import Country
+
+    wave_obj = Country(country)[wave]
+    spec = (wave_obj.resources or {}).get("food_acquired") or {}
+    files = spec.get("file")
+    files = [files] if isinstance(files, (str, dict)) else list(files or [])
+    out = []
+    for entry in files:
+        name = next(iter(entry)) if isinstance(entry, dict) else entry
+        if not str(name).rsplit("/", 1)[-1].startswith("s07b_"):
+            continue    # not an EHCVM section 7B file (Burkina 2014, Mali 2014-15)
+        parent = str(name).rsplit("/", 1)[0] if "/" in str(name) else ""
+        component = parent.strip("./") if parent and not parent.startswith("..") else ""
+        out.append((component, wave_obj.file_path / "Data" / name))
+    return out
+
+
+def last_purchase_screen(country, waves=None, **kwargs):
+    """:func:`screen_last_purchases` over an EHCVM country's section 7B files.
+
+    One screen per source file (a round's panel and cross-section are kept
+    apart), stacked with ``t`` and ``component`` columns in front.  Reads the
+    raw files through ``get_dataframe``, in codes, and the last-purchase unit's
+    value labels from the same file.  Keyword arguments go to
+    :func:`screen_last_purchases`.  Row output names households; keep it private.
+
+    >>> from lsms_library.food_audit import last_purchase_screen
+    >>> s = last_purchase_screen("Burkina_Faso", waves=["2021-22"])  # doctest: +SKIP
+    >>> s.summary  # doctest: +SKIP
+    """
+    from .country import Country
+    from .ehcvm import EHCVM_COUNTRIES
+    from .local_tools import get_dataframe
+
+    if country not in EHCVM_COUNTRIES:
+        raise ValueError(f"{country!r} is not an EHCVM country: {EHCVM_COUNTRIES}")
+    co = Country(country)
+    waves = list(co.waves) if waves is None else list(waves)
+    rows, summary = [], []
+    for wave in waves:
+        if "food_acquired" not in ((co[wave].resources or {})):
+            continue
+        for component, path in _section_7b_files(country, wave):
+            raw = get_dataframe(path, convert_categoricals=False)
+            labels = get_dataframe(path, categories_only=True).get("s07bq07b", {})
+            labels = {int(k): v for k, v in labels.items()}
+            got = screen_last_purchases(raw, labels, **kwargs)
+            front = {"t": wave, "component": component}
+            rows.append(got.rows.assign(**front))
+            summary.append(got.summary.assign(**front))
+    if not rows:
+        raise ValueError(f"{country}: no section 7B food_acquired source in {waves}")
+    lead = ["t", "component"]
+    rows = pd.concat(rows, ignore_index=True)
+    summary = pd.concat(summary, ignore_index=True)
+    return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
+                              summary[lead + [c for c in summary if c not in lead]])
