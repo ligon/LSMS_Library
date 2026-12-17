@@ -359,7 +359,7 @@ last unit, such as 25 `Sac (25 Kg)`, beside the bill per kg read both
 ways and the median kg price of other households in the cluster.
 `low_unit_value` marks a bill of at most XOF 1 per unit, and
 `high_unit_value` one at least ten times the median of its product and
-package.
+package. `cut_switch` marks bone-in meat units against boneless ones.
 In the unit-weight table, `several_scales` marks a cell whose weighings
 differ at least tenfold, and `served_kg` gives the weight the library
 serves. Each count is a lead to check against the questionnaire, not a

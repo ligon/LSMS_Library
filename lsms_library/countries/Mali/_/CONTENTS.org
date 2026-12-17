@@ -5463,3 +5463,15 @@ amount in the table with =v= missing. This also covers the 46 rows of
 these households under =basis='total', valuation='median_price'=. The
 cluster is restored after valuation. No household or weight is added
 to =sample=.
+
+* 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
+
+*Classification: flag, no value changed.*  =food_audit.last_purchase_screen= marks a paid last
+purchase and a consumption on opposite sides of the shared codes 103/104 (bone-in) and 140/141
+(boneless) (=cut_switch=, with =both_heaps= for 104 against 141).  With a positive purchased
+remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the issue counts.  #876 values none of them, because
+=ehcvm.unit_match= reads the two cuts as different units; a cross-unit valuation (#1985) would
+price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
+=tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
+=CONTENTS.org= (2026-12-17).
+

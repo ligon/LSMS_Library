@@ -5446,7 +5446,7 @@ values (all eight EHCVM countries, through =framework_imports_fingerprint=), aga
 Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
 where both variables share a code book, is a maintainer decision.
 
-* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2131, 2135)
+* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2131, 2132, 2135)
 
 *Classification: flags and documentation; no served value changes.*  Two read-time checks in
 =lsms_library/food_audit.py= read the raw files in their codes:
@@ -5456,7 +5456,8 @@ line with its flags and the evidence beside it, and change no value, unit or row
 0 of 34 =build_transforms_fingerprint= values move (eight EHCVM countries plus Uganda and
 Nigeria, probed against the issue 1965 commit).  Every count below is pinned by
 =tests/test_food_audit_last_purchase.py= (cache-gated) and is unweighted.  The two #2054 panel
-bills carry no flag, so the exclusion changes no count.  =valued_876= applies #876's own rule to the codes; the later rules of other
+bills carry no flag, and Mali's #1707 block has no paid last purchase, so neither exclusion
+changes a count.  =valued_876= applies #876's own rule to the codes; the later rules of other
 countries (Niger #1708, the 2021-22 rules of Togo, Côte d'Ivoire and Guinea-Bissau) are not
 replayed.
 
@@ -5499,3 +5500,37 @@ marked =high_unit_value= (a unit value at least ten times its product and packag
 on at least ten reports); #876 values none of them, because the sizes differ.  Not changed: which
 package a weighing describes is not recorded, and the national median is the #1452 rule.
 Whether to withhold or stratify such cells is a maintainer decision.
+
+*Issue 2132: bone-in against boneless meat.*  =cut_switch= marks a paid last purchase and a
+consumption on opposite sides of codes 103/104 (bone-in, by the kg / by the heap) and 140/141
+(boneless); =both_heaps= marks 104 against 141.  With a positive remainder: Burkina 2021-22 2
+(cross-section, 0 heaps), Mali 2018-19 33 (11) and 2021-22 21 (1), Niger 2021-22 2 (1); #876
+values none, because =ehcvm.unit_match= reads 104 and 141 as different units (pinned).  This
+country's =u= table, like Mali's, serves both heaps as =Tas= (and both "au Kg" as =Kg=), so
+in =food_acquired= a bone-in heap (753 consumption lines in 2018-19, 1,249 in 2021-22) and a
+boneless one (77, 43) share =(j, u)=: where the #1452 table serves no weight, the kg
+ladder's =(j, u)= cells pool the two cuts; the table itself weights them by code.  Keeping cut apart from unit in =u= is a maintainer decision.
+
+| country | file | =count_equals_marking= | =low_unit_value= | =high_unit_value= | =cut_switch= | =both_heaps= |
+|---+---+---+---+---+---+---|
+| Benin | 2018-19 | 16 / 0 | 2 / 2 | 234 / 182 | 4 / 0 | 1 / 0 |
+| Benin | 2021-22 | 8 / 0 | 0 / 0 | 11 / 11 | 3 / 0 | 1 / 0 |
+| Burkina Faso | 2018-19 | 0 / 0 | 0 / 0 | 504 / 460 | 0 / 0 | 0 / 0 |
+| Burkina Faso | 2021-22 panel | 19 / 0 | 0 / 0 | 34 / 24 | 0 / 0 | 0 / 0 |
+| Burkina Faso | 2021-22 cross-section | 8 / 0 | 260 / 253 | 49 / 30 | 2 / 0 | 0 / 0 |
+| Côte d'Ivoire | 2018-19 | 2 / 1 | 0 / 0 | 274 / 201 | 37 / 0 | 7 / 0 |
+| Côte d'Ivoire | 2021-22 | 112 / 10 | 0 / 0 | 488 / 368 | 21 / 0 | 3 / 0 |
+| Guinea-Bissau | 2018-19 | 0 / 0 | 1 / 0 | 90 / 6 | 0 / 0 | 0 / 0 |
+| Guinea-Bissau | 2021-22 | 0 / 0 | 2 / 1 | 67 / 42 | 0 / 0 | 0 / 0 |
+| Mali | 2018-19 | 1 / 0 | 3 / 2 | 412 / 232 | 38 / 0 | 13 / 0 |
+| Mali | 2021-22 | 1 / 1 | 0 / 0 | 14 / 9 | 23 / 0 | 2 / 0 |
+| Niger | 2018-19 | 7 / 0 | 0 / 0 | 182 / 95 | 0 / 0 | 0 / 0 |
+| Niger | 2021-22 | 0 / 0 | 0 / 0 | 1 / 1 | 2 / 0 | 1 / 0 |
+| Senegal | 2018-19 | 25 / 3 | 2 / 2 | 412 / 160 | 0 / 0 | 0 / 0 |
+| Senegal | 2021-22 | 11 / 9 | 0 / 0 | 234 / 119 | 0 / 0 | 0 / 0 |
+| Togo | 2018 | 2 / 1 | 15 / 14 | 219 / 171 | 1 / 0 | 1 / 0 |
+| Togo | 2021-22 | 3 / 0 | 0 / 0 | 310 / 280 | 0 / 0 | 0 / 0 |
+
+Each cell is lines flagged / lines #876 values, over every line with a paid last purchase (the
+issue counts above add their own selections).  Côte d'Ivoire 2021-22's 112 sack counts (57 at
+25 kg, 33 at 50 kg, 16 at 5 kg) have not been examined beside their peers.

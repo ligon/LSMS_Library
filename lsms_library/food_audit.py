@@ -475,6 +475,11 @@ SECTION_7B_COLUMNS = ("s07bq01", "s07bq03a", "s07bq03b", "s07bq03c", "s07bq04",
                       "s07bq08")
 #: ``s07bq06`` codes for a last purchase yesterday, within 7 days or within 30.
 RECENT_PURCHASE_CODES = (1, 2, 3)
+#: Shared EHCVM unit codes (``categorical_mapping/ehcvm_units.org``): meat with the
+#: bone (103 by the kg, 104 by the heap) and without it (140, 141).  Issue 2132.
+BONE_IN_UNIT_CODES = (103, 104)
+BONELESS_UNIT_CODES = (140, 141)
+MEAT_HEAP_UNIT_CODES = (104, 141)
 #: ``s07bq03b`` / ``s07bq07b`` code of the kilogram, and the size-free size code.
 KG_UNIT_CODE = 100
 SIZE_FREE_CODE = 0
@@ -533,7 +538,7 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     to its value label, so that a package's printed mass can be read
     (``Sac (25 Kg)``).  Pass one file (one component of a round) at a time.
 
-    Three flags, each NA where its comparison cannot be made:
+    Four flags, each NA where its comparison cannot be made:
 
     ``count_equals_marking`` (issue 2130)
         The last count ``s07bq07a`` equals the number printed on the last unit
@@ -552,6 +557,13 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         A unit value at least ``multiple`` times ``cell_unit_value``, where that
         reference rests on at least ``min_reports`` reports.  A large package
         or a bundle reported as one unit looks like this; so does a costly one.
+    ``cut_switch`` (issue 2132)
+        A paid last purchase and the consumption are on opposite sides of the
+        bone-in (103, 104) and boneless (140, 141) meat units, in either
+        direction.  ``both_heaps`` marks the pairs 104 and 141, which Burkina
+        Faso's and Mali's ``u`` tables both serve as ``Tas``.  #876 values
+        none of these (the codes differ); a cross-unit valuation would price
+        one cut at the other's price.
 
     ``cell_unit_value`` is the median unit value of the file's recent paid
     reports (the row's own included) in the same product, last unit and last
@@ -649,8 +661,18 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         high = supported & (unit_value >= multiple * cell_median)
     rows["high_unit_value"] = pd.arrays.BooleanArray(high, ~supported)
 
+    # Issue 2132: bone-in against boneless meat units.
+    a, b = q["s07bq03b"], q["s07bq07b"]
+    known = np.isfinite(a) & np.isfinite(b)
+    switch = ((np.isin(a, BONE_IN_UNIT_CODES) & np.isin(b, BONELESS_UNIT_CODES))
+              | (np.isin(a, BONELESS_UNIT_CODES) & np.isin(b, BONE_IN_UNIT_CODES)))
+    rows["cut_switch"] = pd.arrays.BooleanArray(switch & paid, ~(known & paid))
+    heaps = switch & paid & np.isin(a, MEAT_HEAP_UNIT_CODES) & np.isin(b, MEAT_HEAP_UNIT_CODES)
+    rows["both_heaps"] = pd.arrays.BooleanArray(heaps, ~(known & paid))
+
     summary = []
-    for flag in ("count_equals_marking", "low_unit_value", "high_unit_value"):
+    for flag in ("count_equals_marking", "low_unit_value", "high_unit_value", "cut_switch",
+                 "both_heaps"):
         hit = rows[flag].fillna(False).to_numpy(dtype=bool)
         entry = {"flag": flag, "rows": int(hit.sum()),
                  "with_remainder": int((hit & (remainder > 0)).sum()),

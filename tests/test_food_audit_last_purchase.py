@@ -1,7 +1,8 @@
 """Source-grain screens of EHCVM section 7B and the unit-weight table.
 
 Issues 2130 (a sack count equal to the sack's printed kilograms), 2131 (a
-unit-weight cell holding several scales) and 2135 (last purchases at XOF 1 or less per unit).  Each screen flags
+unit-weight cell holding several scales), 2132 (bone-in against boneless meat
+units) and 2135 (last purchases at XOF 1 or less per unit).  Each screen flags
 and never changes a value; the synthetic tests pin the rules, the cache-gated
 ones the counts the issues report.
 """
@@ -113,12 +114,24 @@ def test_a_high_unit_value_needs_a_supported_cell(screened):
     assert not screen_last_purchases(_frame(), LABELS, multiple=60).rows.high_unit_value[packet].any()
 
 
+def test_bone_in_against_boneless_in_either_direction(screened):
+    _, out = screened
+    r = out.rows
+    assert bool(r.cut_switch[9]) and bool(r.both_heaps[9])
+    assert bool(r.cut_switch[11]) and not bool(r.both_heaps[11])
+    assert pd.isna(r.cut_switch[10])
+    assert not r.cut_switch[[0, 1, 2, 8]].any()
+    assert not r.valued_876[[9, 11]].any()
+
+
 def test_the_summary_counts_each_flag(screened):
     _, out = screened
     s = out.summary.set_index('flag')
     assert s.loc['count_equals_marking', 'rows'] == 1
     assert s.loc['low_unit_value', 'rows'] == 1
     assert s.loc['high_unit_value', 'rows'] == 1
+    assert s.loc['cut_switch', ['rows', 'with_remainder', 'valued_876']].tolist() == [2, 2, 0]
+    assert s.loc['both_heaps', 'rows'] == 1
     assert s.loc['low_unit_value', 'households'] == 1
 
 
@@ -244,3 +257,29 @@ def test_issue_2131_counts():
     assert int(medium_buy.sum()) == 412 and int(target.sum()) == 7
     assert r.loc[medium_buy & ~target, 'unit_value'].median() == 200
     assert r.loc[target, 'high_unit_value'].all() and not r.loc[target, 'valued_876'].any()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country, wave, switches, heaps', [
+    ('Burkina_Faso', '2018-19', 0, 0), ('Burkina_Faso', '2021-22', 2, 0),
+    ('Mali', '2018-19', 33, 11), ('Mali', '2021-22', 21, 1),
+    ('Niger', '2018-19', 0, 0), ('Niger', '2021-22', 2, 1)])
+def test_issue_2132_counts(country, wave, switches, heaps):
+    r = _screen(country, wave).rows
+    hit = r.cut_switch.fillna(False) & (r.purchased_remainder > 0)
+    assert int(hit.sum()) == switches
+    assert int((hit & r.both_heaps.fillna(False)).sum()) == heaps
+    assert not r.loc[hit, 'valued_876'].any()
+
+
+def test_the_eligibility_rule_keeps_the_two_heaps_apart():
+    """#876 compares unit labels (or codes, where a label carries one); the bone-in
+    and boneless heaps never match, whatever a country's `u` table serves them as."""
+    from lsms_library.ehcvm import unit_match
+
+    size = ['Taille unique'] * 4
+    bone_in = ['Avec os au tas', '104. Avec os au tas', 'Avec os en tas', 'Avec os au Kg']
+    boneless = ['Sans os au tas', '141. Sans os au tas', 'Sans os au tas', 'Sans os au Kg']
+    assert not unit_match(bone_in, size, boneless, size).any()
+    assert not unit_match(boneless, size, bone_in, size).any()
+    assert unit_match(bone_in[:2], size[:2], bone_in[:2], size[:2]).all()
