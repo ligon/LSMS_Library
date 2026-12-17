@@ -17,7 +17,12 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
   - =isa-fixes-20261216/= and its zip: the 12-16 queue ledger (=ISSUES.md=), receipts, reviews of #2020/#2055/#2096/#2100/#2109, and =METRIC.md= / =REACH.md=;
   - =bills-with-gaps.html= and =bills-with-gaps-replay.zip=, the answer to the user's 00:08Z "bills with gaps" question;
   - =tza-nps-2097/= and the four Tanzania NPS ZIPs the user supplied.
-  Lost: the unit-dictionary agent's =standardized.csv= / =standardized-rounds.csv=, the #2127 review reports, and any unfolded work of the three bill agents still running at the cutoff.
+  Lost: the #2127 review reports, and the =aunits/standardized*.csv= files.
+  The CSVs held held-out accuracy reweighted to the gap mix, not a unit table. Their headline numbers survive in child rollout =01a28155-3a07= at 00:34:15Z:
+  - adjusted for country, round and rung, the ladder scores 65.66% within x1.25 and Capeau-Dercon 53.39%;
+  - matched on package, good, component and pass, 69.01% against 57.55%;
+  - 2,120 of 68,011 gap lines have no comparable test.
+  Thread timestamps show every child idle by 00:46Z, so nothing was in flight at the cutoff.
 - GitHub state (verified 12-17) ::
   - Hosted development is =c7ea2da23= (the #2109 merge). v0.20.0 is released (#1982, master =3dd4fb476=).
   - Merged 12-16: #2020, #2055, #2096, #2100 and #2109.
@@ -38,7 +43,26 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - it passed in #2109's data run;
     - the earlier failed data run 49773406288 failed on other tests, so this is its first failure.
   - Remote availability verified 12-17: =tests/test_gh2097_tanzania_nps_agriculture.py= at the PR head, run against a fresh private data root, gave 22 passed and 0 skipped (the =requires_s3= native replays included), fetching 49 MB from the store.
-  - Not done: rerun the failed job, file a flake issue, confirm merge authority with the maintainer.
+  - 12-17 ruling (user): "Rerun, merge if green". The failed job was rerun as attempt 2 of run 49933482360, and the flake is filed as #2145.
+    Merge checklist:
+    - read the run's status line, not the watcher's exit code;
+    - check that the PR head is still =7f4a7d6be= and GitHub development still =c7ea2da23=;
+    - check that every required check is green;
+    - merge with =gh pr merge 2127 --merge --match-head-commit 7f4a7d6be04609e8ab2cca9ab5b2019c2594cb14=;
+    - comment on #2145 and #2097, and leave #2097 OPEN (the PR only "Addresses" it).
+    If the same test fails again, it is not a flake: the PR's new test file changes =--dist=loadfile= worker grouping.
+    Do not rerun a third time. Reproduce by ordering and fix the fixture in its own PR.
+  - The user ruled on #2127 only. Whether the 12-16 scope and merge rule carry over to other work is unconfirmed.
+- Next priority (user, 12-17) :: the bills/units follow-up. Sums from =bills-with-gaps/comparison.csv= over the six EHCVM rounds:
+  - 31,532 partial bills, of which 8,621 are only older blank amounts (no unit work reaches them).
+  - The spelling fix (#1965) restores 7 lines and completes 0 bills.
+  - Weights cover every gap on 6,520 bills, adding 1,433 beyond the price methods.
+  - The ladder covers 23,514 bills. Capeau-Dercon alone covers 9,660 and adds 12.
+  - Paired x1.25 hit rates: national median 64.5%, ladder 69.0%, Capeau-Dercon 57.2%. On all ladder tests the rate is 67.0%.
+  - Existing =valuation== (=own_price=, =median_price=) values non-purchase rows only.
+    =median_price_valuation= uses threshold 10 and an unconditional national fallback.
+    The Niger precedent ("Only previously valued") leaves NA purchases NA.
+  - Open question to the user: serve (opt-in purchase-gap valuation) or diagnose only.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
