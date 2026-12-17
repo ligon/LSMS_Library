@@ -129,7 +129,7 @@ Footnotes:
 - A column is read at variable level if a YAML declaration names it, or if a script that references the file contains the variable name as a literal. The second test (`script-variable`) is an upper bound.
 - Columns read at variable level, by class:
 
-| class | YAML | script variable | script file only | YAML file only | unread | container member | carries a nonresponse label |
+| class | YAML | script variable | script file only | YAML file only | unread | container member | carries a nonresponse label (scanner substring hint) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 9 repdigits | 754 | 611 | 2,165 | 1,769 | 17,539 | 924 | 2,637 |
 | 9…8 | 652 | 517 | 1,269 | 839 | 10,909 | 484 | 595 |
@@ -166,11 +166,12 @@ The rule admits:
 - 2,158 substring rows (6,258 cells: "Refuse to answer", "Ne sait pas (Ne pas lire)", "N/A, no response"…);
 - 17 rows the scanner missed ("Non concerné", "Unsure", "Not known": 15,987 cells).
 
-In total: **12,848 rows, 2,117 with cells, 1,004,417 cells, 26 countries**.
+In total: **12,848 rows, 2,117 with cells, 1,004,417 cells**, in at least 26 countries (the largest single bucket; the union was not computed).
+The scope is the 37 countries. Across all 48 collections, Nicaragua's "Inap" adds about 3.2M cells.
 
-**False positives refused.** 96 substring rows (36,079 cells) are refused:
-- substantive or qualified labels: "Parcage directe/Ne sait pas", "Refused to accept storybooks", "DK-see district", "missing year", "Not applicable (never borrowed money)", "Don't Know / weight not measured at birth";
-- the echo check: Tajikistan 2007 `m7aq18` labels −8 as `0 "don't know"`, a malformed label-set entry (3,375 cells).
+**False positives refused.**
+- 96 substring rows (36,079 cells) are refused. They are substantive or qualified labels. The largest is "no aplica/no habla con esas personas" (Guatemala, 16,143 cells). Others: "Parcage directe/Ne sait pas", "Refused to accept storybooks", "DK-see district", "missing year", "Not applicable (never borrowed money)", "Don't Know / weight not measured at birth".
+- The echo check refuses the 2 normalized-exact rows: Tajikistan 2007 `m7aq18` labels −8 as `0 "don't know"`, a malformed label-set entry (3,375 cells).
 
 **False negatives** (tier B candidates; counts are rows/cells):
 
@@ -182,6 +183,7 @@ In total: **12,848 rows, 2,117 with cells, 1,004,417 cells, 26 countries**.
 | `missing year`/`missing date` | Uganda | 5 | 17,136 |
 | "si NC écrivez 9999" (questionnaire text stored as a label) | Niger 2021-22 | 13 | 39,053 |
 | the label "99" (a number, excluded by R3) | Uganda | 8 | 29,644 |
+| "no aplica/no habla con esas personas" | Guatemala | 13 | 16,143 |
 
 The large no-hint residue is not nonresponse:
 - food and asset items coded 97–99 (`Gombo frais`, `Avocats`);
@@ -211,7 +213,7 @@ Measured synthetically with pandas 3.0.6 and pyreadstat 1.3.6
 |---|---|---|---|
 | `.dta`, default | its **label string**, so an object column mixes numbers and strings | number | `.`, `.a`–`.z` → NaN, tag lost (unless `stata_missing_map`) |
 | `.dta`, `convert_categoricals=False` | number | number | NaN |
-| `.dta` 104/105/108 (pyreadstat) | as above | number | 2**333 survives as a number, replaced on the YAML path only (CO:2993-3000) |
+| `.dta` 104/105/108 | as above | number | 2**333 → NaN. Measured through `get_dataframe` on the node: 0 of 26 script-read legacy columns keep it (GhanaLSS 1991-92 `S8H`, 1998-99 `SEC8H`, Panama 1997 `GAST-A`; null counts equal the scanner's 2**333 counts). CO:2993-3000 and C/GhanaLSS/1991-92/_/food_acquired.py:152-156 are a second guard |
 | `.sav` | category/label | number | user-missing → NaN even when labelled; there is no option to keep it |
 | `.csv`/`.tab` | — | number or string | `NA`/`N/A`/empty → NaN; `.` stays a string |
 | `.dat`+`.dct`, XPORT, `.xlsx` | — | number | `.` → NaN (DAT) |
@@ -220,6 +222,7 @@ Measured synthetically with pandas 3.0.6 and pyreadstat 1.3.6
 - Under the default read, a (file, variable, *code*) key cannot match after the read, because the code has already become a string.
 - Of the proposed rows read at variable level, 387 are on YAML reads: 370 label-converting (175,240 cells) and 17 code-preserving (443 cells). 74 are on script reads (81,451 cells; 16 code-preserving, 3,411 cells).
 - So most tier-A cells that reach a table arrive today as **label strings**. Those strings are handled by `mapping:` (§2), turned into NaN by a numeric formatter, or served as a category.
+- **A default-on decode therefore changes every consumer of those strings, not only the 89 mappings.** 52 country/wave `.py` files in 19 countries compare against a nonresponse label string 111 times (`'Manquant'`, `"Don't know"`, `'Ne sait pas'`, `'NSP'`, `'N/A'`…; the library's own `'Unknown'` sentinel excluded). A categorical column that serves "Don't know" as a category today would serve NA.
 
 ### 4.5 Landmines (each is a design constraint)
 
@@ -309,7 +312,7 @@ Additional rules:
 - **The two bypass readers** (§4.5) move onto `get_dataframe`.
 - **Tier C** is not decoded; it is counted and flagged.
 - **Index roles** are open (Q4): a decoded key would be deleted by `groupby`.
-- **Per-cell mask.** The read also returns a mask of the cells it decoded, held in `df.attrs['missing_code_mask']` as `{variable: positions}`. `attrs` survive the single-input operations of a hook. A script that must tell a blank from a code (#2076) or pair an amount (§5.3) reads the mask straight after the read. The alternative is an explicit `missing_codes.decode(frame, file)` helper for opted-out reads (Q5).
+- **Per-cell mask: not through `attrs`.** A mask in `df.attrs` does not survive. Measured: `df_data_grabber` builds a new frame (LT:2903) and returns `attrs == {}`; a two-file `pd.concat` with differing masks returns `{}` (CO:3002). Positions would also go stale after any filter, and `attrs` are serialised into parquets. Sites that need the mask therefore read with `missing_codes=False` and call an explicit helper, `missing_codes.decode(frame, country, file) -> (frame, mask)`, which returns an **index-aligned boolean frame**. The two such sites are a script that must tell a blank from a code (#2076) and the pairing step (§5.3). On the YAML path, `df_data_grabber` would call the helper on its raw frame and translate the mask to output columns through the variable→output map it already holds.
 
 Rejected placements:
 - **inside `df_data_grabber` only** — misses scripts;
@@ -329,7 +332,7 @@ library already uses is Mali's: move the bill onto the currency unit
 - **`separate-amount`** — Mali's relabel to `u='Value'`.
 
 Units are a table concept, so this step is applied at table grain:
-- `grab_data` applies it for YAML tables, using the read's mask and the decision's `pair`;
+- `grab_data` applies it for YAML tables, using the mask from the helper (§5.2) and the decision's `pair`;
 - scripts apply it through `missing_codes.pair(frame, ...)`.
 
 The Burkina #2054 case, withholding an amount and keeping the quantity, is a
@@ -359,7 +362,7 @@ decision on the **amount** variable and needs no pairing.
 | #2058 Burkina `s12q07` 9999 | `mapping: {9999: null}` (data_info.yml:344-348) | tier B | yes |
 | #2073 Niger `MS01Q06A` | `mapping:` NSP/Manquant/98/99 → null (data_info.yml:93-102) | 98 and 99 become tier A (exact labels). "95 ans & plus"→95 stays a `mapping:`; it is a top code, not missing | yes |
 | #2076 Mali `s01q04a`, Niger `MS01Q06A` | `.replace([98, 99], pd.NA)` in scripts | same tier-A rows; Niger reads the mask to keep blank → False | yes, with the mask |
-| #2074/#2077 FIES | label-keyed boolean recode | **unchanged** (not a code decode) | — |
+| #2074/#2077 FIES | label-keyed boolean recode | not a code decode, but its labels are tier A, so a default-on decode would hand it NA instead of the label | **to measure** |
 | others | niger.py:538-561 (conditional), :2229-2236, :2373-2380; Niger 2011-12 `crop_production.py:52-57`; Mali hours `people_last7days.py:107`; CIV `stata_missing_map` | tier B entries; `when:` for Niger 999 | to measure |
 
 Verification is the same in each case:
@@ -382,7 +385,7 @@ and top mass points. It records none today.
 ### 5.7 Cache cost
 
 - **Landing the decode** moves every `build_transforms_fingerprint`, so all L2-country and L2-wave hashes move. That is a **corpus-wide cold re-warm**: any edit to `get_dataframe` does this (CLAUDE.md Site R, 37/37). Bundle it with the first batch of decisions.
-- **Landing the by-name hash** moves 0 hashes (measured above).
+- **Landing the by-name hash** moves 0 hashes. The probe wrapped `Wave._input_hash` at runtime, so it measures the *content* effect. The *source* edit moves no fingerprint because `Wave._input_hash` is in `_build_registry._EXCLUDED_CALLABLES` (`_build_registry.py:125`). Either way it lands inside the `get_dataframe` re-warm.
 - **Each later edit** to a country's decision files re-warms **that country's** tables and nothing else (measured: Albania 10/10, 60/60). It is no finer than per country, for the same reason a `mapping.py` edit is not (CLAUDE.md PR #900 note).
 - **Report, replay and accessor** move nothing if excluded as in §5.4.
 
@@ -402,7 +405,8 @@ fields that carry one:
 
 Several of these are already masked downstream (Mali `s13q03c`; Niger 2011-12
 food values in niger.py). The queue has to subtract the fields covered by the
-migration census in §5.5.
+migration census in §5.5. Legacy system missing on script reads (26 columns)
+does **not** enter the queue: `get_dataframe` already returns it as NaN (§4.4).
 
 ## §6 Open questions for the human
 
@@ -410,7 +414,8 @@ migration census in §5.5.
 2. **Vocabulary.**
    - Do the proposed closed list and echo rule (§4.3) stand?
    - Should bare `na`, `nr`/`NR`, `NV`, `missing year/date` and "si NC écrivez 9999" go to tier B?
-   - *Recommend:* yes to both.
+   - A compound label ("Don't know/Refused", 342 cells) yields two meanings, but an entry has one `meaning`. Allow a list, or a `mixed` meaning?
+   - *Recommend:* yes to both questions above; allow a list of meanings.
 3. **Nonresponse labels served as values.**
    - 89 mappings serve `Non-concerné`→False (75), `Manquant`→False (10) or →Other (4). R2 says the value becomes missing.
    - *Options:* (a) NA everywhere; (b) allow `served:` as a tier-B decision with questionnaire evidence.
@@ -420,7 +425,7 @@ migration census in §5.5.
 6. **Tier A at read time.** *Options:* consult the committed generated table, or recompute from labels. *Recommend:* the table, which is reviewable and stable across reader changes; regenerate it on acquisition.
 7. **Mali eligibility.** Accept the served change that comes from decoding before eligibility (§4.5)? It will be measured in phase 2 before landing.
 8. **Format-defined values** are already NaN but uncounted (Stata tags 154 YAML columns; legacy 2**333 replaced only by CO:2993-3000). Count them through the same report and retire CO:2993-3000 into tier A? *Recommend:* yes.
-9. **Privacy.** The label-text CSV stays private under `$SUE_OUT`; the committed generated table carries meanings and counts, not label text. Agreed?
+9. **Privacy.** The label-text CSV stays private under `$SUE_OUT`; the committed generated table carries meanings and counts, not label text. This ledger already quotes about 20 short label strings as examples, and `yaml_mappings.json` repeats keys already in committed YAML. Agreed?
 10. **Lever name** `LSMS_CODES_STRICT` (tier C only)?
 
 ---
