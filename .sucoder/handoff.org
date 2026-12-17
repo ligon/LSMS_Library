@@ -37,6 +37,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - all 41 tests in its file pass here at both the PR head and =c7ea2da23=;
     - it passed in #2109's data run;
     - the earlier failed data run 49773406288 failed on other tests, so this is its first failure.
+  - Remote availability verified 12-17: =tests/test_gh2097_tanzania_nps_agriculture.py= at the PR head, run against a fresh private data root, gave 22 passed and 0 skipped (the =requires_s3= native replays included), fetching 49 MB from the store.
   - Not done: rerun the failed job, file a flake issue, confirm merge authority with the maintainer.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
