@@ -5446,7 +5446,7 @@ values (all eight EHCVM countries, through =framework_imports_fingerprint=), aga
 Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
 where both variables share a code book, is a maintainer decision.
 
-* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issue 2130)
+* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2135)
 
 *Classification: flags and documentation; no served value changes.*  A read-time check in
 =lsms_library/food_audit.py= reads the raw files in their codes:
@@ -5474,3 +5474,13 @@ the flag fires on 19 panel and 8 cross-section lines of 2021-22 and none of 2018
 a count can equal its marking, seven of the 14 rest on one or two peers, and none is valued
 today.  It matters to any cross-unit extension of #876 (#1985), which would price each of
 these lines as 25 or 50 sacks.
+
+*Issue 2135: a bill of at most XOF 1 per unit.*  =low_unit_value=.  260 cross-section lines (244
+households, 146 clusters, 17 products; 162 in the first pass, 98 in the second) of 108,453 paid
+lines; none of the panel's 50,270 or 2018-19's 97,966.  258 have a positive remainder and #876
+values 253 of them, so these ARE served, at about 2,595 FCFA in all at source grain: median
+count 25, median bill 10, median unit value 0.50 FCFA, 218 strictly below 1.  =cell_unit_value=
+gives each line the median of its product and package's other recent reports above the line.
+Not changed: the files do not say whether the bill, the count or neither is wrong (the issue's
+own words), and the cross-section's interview prompts and validation rules have not been
+checked; that check is a maintainer item.

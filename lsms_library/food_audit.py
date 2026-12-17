@@ -522,7 +522,8 @@ def _counts(values, present):
 
 
 def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "menage"),
-                          peers=("vague", "grappe"), kg_unit=KG_UNIT_CODE):
+                          peers=("vague", "grappe"), max_unit_value=1.0,
+                          kg_unit=KG_UNIT_CODE):
     """Flag section 7B last purchases whose own answers look inconsistent.
 
     ``frame`` is one ``s07b_me_*.dta`` file read in its CODES
@@ -532,7 +533,7 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     to its value label, so that a package's printed mass can be read
     (``Sac (25 Kg)``).  Pass one file (one component of a round) at a time.
 
-    One flag, NA where its comparison cannot be made:
+    Two flags, each NA where its comparison cannot be made:
 
     ``count_equals_marking`` (issue 2130)
         The last count ``s07bq07a`` equals the number printed on the last unit
@@ -544,6 +545,14 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         median bill per kg of OTHER households' recent purchases of the same
         product in kg (size-free) within the same ``peers`` cell, with
         ``peer_households``.
+    ``low_unit_value`` (issue 2135)
+        A positive bill at most ``max_unit_value`` per reported unit, the bill
+        at most the count.  An exploratory screen, not a threshold of error.
+
+    ``cell_unit_value`` is the median unit value of the file's recent paid
+    reports (the row's own included) in the same product, last unit and last
+    size, leaving out those at most ``max_unit_value``; ``cell_reports`` counts
+    them.  Both are given for every paid row.
 
     Every row also carries the #876 inputs it rests on: ``purchased_remainder``
     (s07bq03a - s07bq04 - s07bq05, missing as 0, clipped at 0), ``recent``
@@ -561,6 +570,8 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     missing = [c for c in SECTION_7B_COLUMNS if c not in frame.columns]
     if missing:
         raise KeyError(f"screen_last_purchases needs section 7B columns {missing}")
+    if not isinstance(max_unit_value, Real) or not np.isfinite(max_unit_value) or max_unit_value <= 0:
+        raise ValueError("max_unit_value must be finite and positive.")
     rows = frame.copy()
     q = {c: _codes(frame, c) for c in SECTION_7B_COLUMNS}
     zero = lambda x: np.nan_to_num(x, nan=0.0)  # noqa: E731
@@ -612,8 +623,22 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     rows["peer_kg_price"] = peer
     rows["peer_households"] = _counts(peer_n, equal)
 
+    # Issue 2135: a unit value against its own product and package.
+    # The reference is the median unit value of the file's recent paid reports
+    # in the same product, last unit and last size above `max_unit_value`.
+    low = paid & (unit_value <= max_unit_value)
+    rows["low_unit_value"] = pd.arrays.BooleanArray(low, ~paid)
+    reference = paid & recent & (unit_value > max_unit_value)
+    cell_key = pd.DataFrame({"p": q["s07bq01"], "u": q["s07bq07b"], "s": q["s07bq07c"]})
+    stats = (pd.DataFrame({"v": np.where(reference, unit_value, np.nan)})
+             .groupby([cell_key.p, cell_key.u, cell_key.s], dropna=False, sort=False)["v"])
+    cell_median = stats.transform("median").to_numpy(dtype=float)
+    cell_count = stats.transform("count").to_numpy()
+    rows["cell_unit_value"] = np.where(paid, cell_median, np.nan)
+    rows["cell_reports"] = _counts(cell_count, paid)
+
     summary = []
-    for flag in ("count_equals_marking",):
+    for flag in ("count_equals_marking", "low_unit_value"):
         hit = rows[flag].fillna(False).to_numpy(dtype=bool)
         entry = {"flag": flag, "rows": int(hit.sum()),
                  "with_remainder": int((hit & (remainder > 0)).sum()),

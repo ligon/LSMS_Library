@@ -1,6 +1,6 @@
 """Source-grain screens of EHCVM section 7B.
 
-Issue 2130 (a sack count equal to the sack's printed kilograms).  Each screen flags
+Issues 2130 (a sack count equal to the sack's printed kilograms) and 2135 (last purchases at XOF 1 or less per unit).  Each screen flags
 and never changes a value; the synthetic tests pin the rules, the cache-gated
 ones the counts the issues report.
 """
@@ -89,17 +89,32 @@ def test_a_count_equal_to_the_marking_is_set_beside_its_peers(screened):
     assert pd.isna(r.peer_households[0]) and np.isnan(r.peer_kg_price[0])
 
 
+def test_a_low_unit_value_is_flagged_and_compared_with_its_cell(screened):
+    _, out = screened
+    r = out.rows
+    assert r.low_unit_value.fillna(False).tolist().count(True) == 1
+    assert bool(r.low_unit_value[8]) and r.unit_value[8] == 0.25
+    assert pd.isna(r.low_unit_value[7]) and pd.isna(r.low_unit_value[10])
+    # Its own cell has no report above XOF 1, so there is no reference.
+    assert r.cell_reports[8] == 0 and np.isnan(r.cell_unit_value[8])
+    assert screen_last_purchases(_frame(), LABELS, max_unit_value=0.2).rows.low_unit_value[8] == False  # noqa: E712
+
+
 def test_the_summary_counts_each_flag(screened):
     _, out = screened
     s = out.summary.set_index('flag')
     assert s.loc['count_equals_marking', 'rows'] == 1
-    assert s.loc['count_equals_marking', 'households'] == 1
+    assert s.loc['low_unit_value', 'rows'] == 1
+    assert s.loc['low_unit_value', 'households'] == 1
 
 
 def test_bad_arguments_are_refused():
     frame = _frame()
     with pytest.raises(KeyError):
         screen_last_purchases(frame.drop(columns='s07bq06'))
+    for kwargs in ({'max_unit_value': 0}, {'max_unit_value': np.inf}):
+        with pytest.raises(ValueError):
+            screen_last_purchases(frame, **kwargs)
     assert set(SECTION_7B_COLUMNS) <= set(frame.columns)
 
 
@@ -135,3 +150,22 @@ def test_issue_2130_counts(burkina_2021):
     assert (as_sack < 0.1).all() and as_kg.between(0.8, 1.25).all()
     three = x.peer_households >= 3
     assert {136: 5, 138: 2} == {u: int(three[x.s07bq07b == u].sum()) for u in (136, 138)}
+
+
+@pytest.mark.requires_s3
+def test_issue_2135_counts(burkina_2021):
+    r = burkina_2021.rows
+    by = burkina_2021.summary.set_index(['component', 'flag'])['rows']
+    assert by[('Panel', 'low_unit_value')] == 0
+    low = r[r.low_unit_value.fillna(False)]
+    assert len(low) == 260 and set(low.component) == {'Cross_Section'}
+    assert low[['grappe', 'menage']].drop_duplicates().shape[0] == 244
+    assert low.grappe.nunique() == 146 and low.s07bq01.nunique() == 17
+    assert low.vague.value_counts().to_dict() == {1: 162, 2: 98}
+    assert int(r.loc[r.component == 'Cross_Section', 'paid'].sum()) == 108_453
+    assert int(r.loc[r.component == 'Panel', 'paid'].sum()) == 50_270
+    rem = low[low.purchased_remainder > 0]
+    assert len(rem) == 258 and int(rem.valued_876.sum()) == 253
+    assert int((rem.unit_value < 1).sum()) == 218
+    assert rem.s07bq07a.median() == 25 and rem.s07bq08.median() == 10
+    assert rem.unit_value.median() == 0.5

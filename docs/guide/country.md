@@ -353,7 +353,8 @@ print(screen.summary)        # one row per flag, file (panel, cross-section) and
 
 `count_equals_marking` marks a count equal to the number printed on the
 last unit, such as 25 `Sac (25 Kg)`, beside the bill per kg read both
-ways and the median kg price of other households in the cluster. Each count is a lead to check against the questionnaire, not a
+ways and the median kg price of other households in the cluster.
+`low_unit_value` marks a bill of at most XOF 1 per unit. Each count is a lead to check against the questionnaire, not a
 finding of error.
 
 ## Supported Countries
