@@ -1,5 +1,48 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* Resume after the Codex job timed out -- 2026-12-17 14:00 UTC -- Sue (Claude Opus 5.5, job 43405246, n4255.savio4)
+
+Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, and Codex wrote no handoff after it.
+
+- What ended :: The Codex coordinator ran from 12-13 to 12-17 as thread =01a27246= in job 42516394 on n0036.savio4.
+  The job hit its 12-day TIMEOUT at 2026-12-16 18:39 PST, and =/local/job42516394= was reaped.
+  The coordinator went idle at 01:04Z, about 1.5 h before the cutoff.
+- Durable record of that session :: Codex rollouts (every prompt, tool call and output) live under =/global/scratch/fsa/fc_jevons/ligon/codex-home/sessions/2026/12/{13,16}/=.
+  The main thread is =rollout-2026-12-13T17-58-47-01a27246-*.jsonl=.
+  The child threads are named by id in =state_5.sqlite= (=threads=, =thread_spawn_edges=).
+  Lost files can be rebuilt from those outputs on request.
+- WIP ref :: =refs/sucoder/wip-job/LSMS_Library/42516394= on the mirror was last written 12-09 07:13 (a handoff.org edit).
+  It covers only the main clone. Codex's 12-16 work lived in =/local/job42516394/isa-fixes-1216/=, outside it.
+- What survived in =~/tmp= (= /global/scratch/users/ligon/tmp=) ::
+  - =isa-fixes-20261216/= and its zip: the 12-16 queue ledger (=ISSUES.md=), receipts, reviews of #2020/#2055/#2096/#2100/#2109, and =METRIC.md= / =REACH.md=;
+  - =bills-with-gaps.html= and =bills-with-gaps-replay.zip=, the answer to the user's 00:08Z "bills with gaps" question;
+  - =tza-nps-2097/= and the four Tanzania NPS ZIPs the user supplied.
+  Lost: the unit-dictionary agent's =standardized.csv= / =standardized-rounds.csv=, the #2127 review reports, and any unfolded work of the three bill agents still running at the cutoff.
+- GitHub state (verified 12-17) ::
+  - Hosted development is =c7ea2da23= (the #2109 merge). v0.20.0 is released (#1982, master =3dd4fb476=).
+  - Merged 12-16: #2020, #2055, #2096, #2100 and #2109.
+  - The only branch from 12-16 not merged is #2127's. A fetch of all GitHub heads confirmed this.
+  - This clone's =development= (=b61244b29=) carries mirror-only handoff commits and is behind GitHub.
+    Do not pull or merge to reconcile. Work from detached worktrees of =refs/remotes/github/*= (fetched read-only into this clone).
+- Open PR #2127 (Tanzania #2097, branch =fix/tzinputs-nps-members=, head =7f4a7d6be04609e8ab2cca9ab5b2019c2594cb14=) ::
+  - Independent APPROVE of that exact head (base =c7ea2da23=) is recorded in child rollout =01a280f2= at 2026-12-16T23:37:48Z.
+    The report is lost; its SHA-256 was =8974e279...cef=.
+  - unit-tests, windows-smoke and docs-check are green.
+  - pr-data-validation (run 49933482360) FAILED with one failure in 25,903 tests:
+    =tests/test_gh1032_readonly_dvc_runtime.py::test_live_uncommitted_sidecar_and_config_local_are_used=.
+    The CI wrapper withholds tracebacks.
+  - The evidence points to a flake, not the PR:
+    - the test is fully synthetic (=tmp_path=, its own =git init=);
+    - it passed in the PR's own unit-tests at the same SHA;
+    - all 41 tests in its file pass here at both the PR head and =c7ea2da23=;
+    - it passed in #2109's data run;
+    - the earlier failed data run 49773406288 failed on other tests, so this is its first failure.
+  - Not done: rerun the failed job, file a flake issue, confirm merge authority with the maintainer.
+- Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
+  #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
+
+-- Sue (Claude Opus 5.5, job 43405246)
+
 * LSMS-ISA after v0.19.0 -- 2026-12-13 23:31 UTC -- Claude (Opus 5.5, job 42516394)
 
 Read this first. The "Active LSMS-ISA country backlog" section below is from 2026-12-06. Its development pin (=1123ff2=) and its 2026-12-09 pause entry are stale on these points:
