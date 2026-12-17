@@ -91,7 +91,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - The 12-16 per-field scan output died with =/local/job42516394=.
   - Lane A (#2147): ledger at =b8160b864= with 10 open rulings (sec. 6). The agent was resumed to run the V0 ablation on the node.
     - Do not relay R1-R3 to the maintainer until the numbers are in.
-    - R6(ii) reopens Niger's "Only previously valued" ruling for the opt-in rung, so ask explicitly.
+    - R6(ii) RULED 2026-12-17 ("Okay to revisit Niger ruling"): the opt-in rung may value Niger 2018-19's 2,787 never-revalued and 2,872 failed-local-median rows. The default is unchanged. Count them separately; local-median amounts still may not donate. Recorded on #2147 and relayed to the Lane A agent.
   - Lane B: PR #2148 (head =a5012cb91=); 7 commits (#1965 local fix, plus flags for #2130/#2131/#2132/#2135).
     - Independent reviewer submitted via =sucoder dispatch= (co_carleton). The first attempt failed at results.git prep (30 s), so it was resubmitted with =--timeout 900=.
       It is dispatch =565f40a6430a444a9692a13e6eca8211=, Slurm job 43408033 on n0035.savio4. Fetch the review from its =results.git=, branch =dispatch/565f40a6430a444a9692a13e6eca8211=.
