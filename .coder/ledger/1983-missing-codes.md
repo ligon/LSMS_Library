@@ -1,0 +1,434 @@
+# Prior-Art Ledger — 1983 missing-value codes: census and decode design (phase 1)
+
+> Per-task ledger. Inherits `STANDING.md` §0; cites `CLAUDE.md` and
+> `lsms_library/data_info.yml` rather than copying them. Governing ruling:
+> the maintainer's comment on #1983, "Policy for missing-value codes
+> (maintainer ruling, 2026-12-17)", cited below as **R1–R6** in its own order.
+> Phase 1 measures and designs. It decodes nothing.
+
+**Search tier used:** ripgrep + git (floor). The gitnexus MCP server failed to
+connect. Line anchors are as of `7b6161401` and were re-read with `sed` before
+citing. Prefixes: `CO` = `lsms_library/country.py`, `LT` = `local_tools.py`,
+`SA` = `source_access.py`, `DA` = `data_access.py`, `C/` =
+`lsms_library/countries/`.
+
+**Evidence.** Aggregates without label text are committed in
+`.coder/ledger/1983-missing-codes-census/`. The inventory and the label-text CSV
+(`tierA_candidates.csv`, 7.7 MB, 39,195 label rows) are private under
+`$SUE_OUT=/global/scratch/users/ligon/tmp/sue-compute/out/sue1983-ecb7a0e/`
+(`native-fields-v2/`, `census/`, `meta-v2.jsonl`). Tools:
+`bench/sentinel_audit/{fetch,scan,census,hash_probe}.py` and the node drivers
+`run_rescan.sh` / `run_scan_only.sh`.
+
+## §1 Task, restated
+
+A survey field can store a number such as 99, 9998 or -999999999 that means
+refusal, don't know, not applicable or missing. The library serves it as a
+measured value, a price input or a category unless a local edit removes it.
+Six such edits exist (#2020, #2054, #2058, #2073, #2076, #2074/#2077). R1–R6
+replace them with one mechanism:
+
+- **Decisions** are keyed per (file, variable, code). Each has a meaning, evidence and a tier.
+- **Tiers:**
+  - A is decoded without review: an exact nonresponse label, or a format-defined missing value.
+  - B is adjudicated.
+  - C is suspect: kept and flagged.
+- **Where and how:** decoding happens at the source read, before visits are combined, units converted or prices estimated, with amount and quantity paired.
+- **Report:** counts by reason; raw values stay reachable through native access.
+- **One per-country decision file** is a build input read by both YAML and script readers.
+- **Acquisition** scans new inputs.
+- **Order of work:** by share of the served total.
+
+This phase widens the screen to `9+[789]`, rescans the corpus, measures the
+label rule and settles the design.
+
+## §2 Existing machinery (this task's area)
+
+| symbol | path:line | what it does | tested? | reuse / extend / new |
+|---|---|---|---|---|
+| `get_dataframe` | LT:2401 | the one sanctioned reader. `.dta` via `from_dta` (LT:2591), with old releases through pyreadstat `apply_value_formats=convert_categoricals` (LT:2609-2611) | yes | **extend**: the decode point (§5) |
+| `stata_missing_map` | LT:2247-2292, 2603; CO:2983; C/CotedIvoire/2018-19/_/data_info.yml:224-229 | maps chosen Stata extended tags to label strings (#1561) | yes | **precedent**: a per-column read option, validated |
+| `df_data_grabber` | LT:2823, read at LT:2894-2895 | the YAML reader. Formatters and `mapping:` run after the read | yes | unchanged; inherits the decode |
+| `Wave.grab_data` / `get_data` | CO:2955-3003 | `convert_cat = data_info_dic.get('converted_categoricals') is None` (CO:2956). **A generic decode already exists**: it replaces a frame maximum above 1e99 (Stata's 2**333 legacy missing) with NaN, YAML path only (CO:2993-3000) | partly | **fold into tier A** (format-defined) |
+| `apply_datetime_specs` + `sentinels:` | CO:3007; `datetime_parse.py:701`, `:830`, `:1154-1159` | the only declarative sentinel key; scope is calendar columns | yes | **pattern** for the report (§3) |
+| datetime report carrier | `datetime_parse.py:492` (ledger), `:566` (accessor), `:591` (replay), `:215` (lever); LT:3827, LT:4355 `to_parquet(datetime_audit=)` | file, stamp, replay filtered by wave, own strict lever | yes | **copy the shape** |
+| native access | CO:2107 `Wave.sources`; SA:261 `WaveSources`, SA:330 `uses`, SA:369 `read` → `get_dataframe(..., convert_categoricals=False)` (SA:243, 258, 392) | raw values at native grain | yes | must **opt out** of the decode |
+| hash machinery | CO:1860 `_BUILD_INPUT_SUFFIXES`; CO:2190 `Wave._input_hash` (`binp:` CO:2318); CO:6157 `_own_table_cache_hash` (`cscheme` CO:6224, `cbinp` CO:6270) | content hashes | yes | **extend by name** (§5) |
+| `ATTRS_CARRIERS` | `lsms_library/feature.py:142` | re-attaches `attrs` records after the Feature concat | yes | add one entry |
+| acquisition | DA:2414 `populate_and_push` (files at DA:2508-2518); DA:2987 `add_wave` (files at DA:3217-3219) | lands files, then `dvc add`/push | yes | **hook** after the files land |
+| local fixes beyond the six | C/Niger/_/niger.py:538-561 (2011-12 food: 9999; 99999 in passage 2; 999 only with unit 99), :2229-2236 and :2373-2380 (#1088); C/Niger/2011-12/_/crop_production.py:52-57; C/Mali/2014-15/_/people_last7days.py:107 (hours 99/999/9999) | exact masks in scripts | yes | **migrate** (§5) |
+
+**Scale of the scattered fixes.** Literal nine runs in `C/` occur in **85 `.py`
+and 46 `.yml` files**, matched as whole words (`rg -lP '\b9{2,}\b'`). That
+reproduces the ruling's 85/46. Files containing `9999` number 37/12; that was
+subagent A's figure. 768 `mapping:` blocks exist in wave `data_info.yml`.
+`census.py mappings` finds:
+- 143 nonresponse-label keys mapped to null;
+- 21 candidate-code keys mapped to null;
+- **89 nonresponse-label keys mapped to a non-null value**: `Non-concerné`→False 75, `Manquant`→False 10, `Manquant`/`manquant`→Other 4, in seven EHCVM countries (`yaml_mappings.json`).
+
+## §3 Definitions & conventions in force
+
+- **Policy:** R1–R6, verbatim in the #1983 ruling comment. Candidate codes (R1) match `9+[789]`, signed, with decimal and single-precision variants, plus 77/88… and −1…−9.
+- **A cache stores data before `_finalize_result`:** CLAUDE.md "Cache vs. API". A decode at the read is baked into L2 parquets, so it is a build change and pays the cache cost in §5.
+- **`countries_root()` is read-only at runtime:** CLAUDE.md, that section. A generated table cannot be written at read time; acquisition is the one sanctioned writer.
+- **Sibling `.yml` placement:** CLAUDE.md, Population §"Config placement is load-bearing". `population.yml`, `sampling.yml` and `derivations.yml` must *not* be build inputs.
+- **Report-carrier pattern:** CLAUDE.md "Dates" (ledger, stamp, replay, lever), "Site Q/I" (own lever, no allowlist), and "Derived Values" (`_ATTRS_CARRIERS`).
+- **`Unknown` u sentinel, and NaN index keys deleted by `groupby`:** CLAUDE.md Site I (GH #842/#847).
+- **Failure ≠ absence:** CLAUDE.md GH #1546. New errors subclass `Exception`.
+
+## §4 Invariants, assumptions and measurements
+
+### 4.1 Rescan coverage reproduces RESULTS.md exactly
+
+- **Run:** node `n0041`, private L1 `/local/job43407955/data/sue1983-ecb7a0e`.
+- **Fetch:** all opened sidecars through `_ensure_dvc_pulled` only (`bench/sentinel_audit/fetch.py`). Result: 42.5 GB, 0 unavailable, 251 DVC-directory members.
+- **Scan:** 22 shards, ≤ 0.76 GB RSS each, about 4.5 min.
+
+| | RESULTS.md | v2 rescan |
+|---|---:|---:|
+| tracked sidecars | 11,673 | 11,673 |
+| inputs (direct + members) | 9,405 + 497 = 9,902 | 9,405 + 497 = **9,902** |
+| columns | 361,624 | **361,624** |
+| cells | 7,687,632,254 | **7,687,632,254** |
+| reader-null-only / dictionary unavailable | 10,891 / 1,250 | 10,891 / 1,250 |
+| ≥ four nines / alias-only / mixed / label-linked | 6,785 / 1,041 / 97 / 374 | **6,785 / 1,041 / 97 / 374** |
+| reader gaps; errors | 67 + 7 schema-only; 2 | same; 2 |
+| YAML references at one position; distinct fields | 5,595 of 5,694; 4,574 | 5,595; 4,574 (exact case) |
+
+Reproduction notes:
+- The four-nines counts were recomputed on the 16 December vocabulary. `census._old_name` drops the new `9+[78]` tokens from joined names.
+- The first pass (v1) found 9,862 inputs and 360,708 columns. The node image lacks `xlrd`, so 110 `.xls` reads failed: 40 direct, all under `Documentation/`, and 70 members (CotedIvoire 45, Peru 25).
+- v2 installed `xlrd==2.0.1` with `pip --target /local/job43407955/sue1983-site` (`run_scan_only.sh`). With it, the shortfall closes and the two remaining errors match RESULTS.md.
+- Matching variable names with case folding gives 5,592. The three-reference gap is Mali `s07bq03a`/`s07Bq03a` and Uganda 2005-06 `PID`/`pid`, twice.
+
+### 4.2 Candidate classes, widened screen (`classes.json`)
+
+The screen has 499 tokens. Per column, a column with several classes counts in each.
+
+| class | columns | candidate cells | countries + other collections |
+|---|---:|---:|---:|
+| 9 repdigits (99…) | 23,762 | 6,003,800 | 37 + 11 |
+| 9…8 (98, 998, …) | 14,670 | 2,412,482 | 37 + 11 |
+| 9…7 (97, 997, …) | 10,187 | 1,248,287 | 37 + 11 |
+| 8 repdigits | 14,510 | 6,099,531 | 37 + 11 |
+| 7 repdigits | 12,983 | 5,185,803 | 37 + 11 |
+| −1…−9 | 1,538 | 1,059,244 | 24 + 9 |
+| any decimal token | 2,720 | 267,553 | 36 + 10 |
+| any negative long token | 1,639 | 1,971,106 | 21 + 3 |
+| shared single-precision value (joined, or a round-number alias) | 1,155 | 118,249 | 25 + 6 |
+
+Footnotes:
+- "Countries" are the 37 of `ll.countries()` with microdata; Nepal has none.
+- By width, two digits dominate: 27,967 columns and 16.9M cells. Widths 4, 5 and 6+ hold 3,761, 1,084 and 2,929 columns (`series_by_width`).
+- **New in this screen:** `9+8` and `9+7` above two digits add 3,616 and 2,190 width-3+ integer columns. 97 and 98 themselves were also new.
+
+**Read sites** (`sites.jsonl`, configuration only):
+- YAML: 5,694 variable references, of which 5,274 are label-converting and 393 code-preserving.
+- Scripts: 2,153 literal references. The conversion mode is unknown for 1,438, code-preserving for 402, label-converting for 257 and mixed for 56.
+- A column is read at variable level if a YAML declaration names it, or if a script that references the file contains the variable name as a literal. The second test (`script-variable`) is an upper bound.
+- Columns read at variable level, by class:
+
+| class | YAML | script variable | script file only | YAML file only | unread | container member | carries a nonresponse label |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 9 repdigits | 754 | 611 | 2,165 | 1,769 | 17,539 | 924 | 2,637 |
+| 9…8 | 652 | 517 | 1,269 | 839 | 10,909 | 484 | 595 |
+| 9…7 | 459 | 305 | 732 | 613 | 7,723 | 355 | 108 |
+| 8 repdigits | 495 | 432 | 1,037 | 781 | 11,219 | 546 | 442 |
+| 7 repdigits | 527 | 432 | 885 | 679 | 9,940 | 520 | 19 |
+
+**What cannot be established for scripts.** Static analysis gives literal
+paths and literal names only. A dynamically built path is invisible, and a
+literal name does not prove the column is served. Counts are per path, so
+duplicate payloads count twice.
+
+### 4.3 Tier A census (`tierA_tally.json`, `tierA_summary.json`)
+
+A label row is a (file, variable, stored code) carrying a value label. Matching
+uses the exact stored number (RESULTS.md, #2082). The counts below cover
+screened codes in the 37 countries.
+
+| match | rows | with cells | cells |
+|---|---:|---:|---:|
+| raw label = a scanner phrase (`_hint(exact=True)`) | 10,421 | 1,798 | 906,959 |
+| exact after removing a code echo ("98. Ne sait pas") | 252 | 218 | 75,213 |
+| substring only | 2,254 | 125 | 42,337 |
+| no hint | 5,609 | 2,500 | 3,272,192 |
+
+**Proposed rule** (`census.proposed_kinds`):
+- **Normalisation:** remove the code echo, a "(do not read)" instruction and enclosing punctuation.
+- **Match:** the whole label must equal a phrase from a closed list per meaning (unknown, refusal, skip, missing). A compound of listed phrases is accepted ("Don't know/Refused"). Anything else in the label refuses it.
+- **Echo check:** a label that repeats a *different* number than the stored code is refused.
+
+The rule admits:
+- all 10,421 raw-exact rows;
+- the 252 echo rows;
+- 2,158 substring rows (6,258 cells: "Refuse to answer", "Ne sait pas (Ne pas lire)", "N/A, no response"…);
+- 17 rows the scanner missed ("Non concerné", "Unsure", "Not known": 15,987 cells).
+
+In total: **12,848 rows, 2,117 with cells, 1,004,417 cells, 26 countries**.
+
+**False positives refused.** 96 substring rows (36,079 cells) are refused:
+- substantive or qualified labels: "Parcage directe/Ne sait pas", "Refused to accept storybooks", "DK-see district", "missing year", "Not applicable (never borrowed money)", "Don't Know / weight not measured at birth";
+- the echo check: Tajikistan 2007 `m7aq18` labels −8 as `0 "don't know"`, a malformed label-set entry (3,375 cells).
+
+**False negatives** (tier B candidates; counts are rows/cells):
+
+| label | country | rows | cells |
+|---|---|---:|---:|
+| bare `na` (unit columns with 40-label sets) | GhanaLSS 2005-06 | 5 | 25,397 |
+| `nr`/`NR` | Nigeria, Panama | 421 | 20,099 |
+| `NV` | GhanaSPS | 28 | 19,729 |
+| `missing year`/`missing date` | Uganda | 5 | 17,136 |
+| "si NC écrivez 9999" (questionnaire text stored as a label) | Niger 2021-22 | 13 | 39,053 |
+| the label "99" (a number, excluded by R3) | Uganda | 8 | 29,644 |
+
+The large no-hint residue is not nonresponse:
+- food and asset items coded 97–99 (`Gombo frais`, `Avocats`);
+- list terminators (`End of List`, "No other response given");
+- status labels (`DEAD`, `LIVING OUTSIDE OF HH`);
+- `None` (excluded by R3).
+
+The metadata pass (`meta-v2.jsonl`, 2,702 Stata/SPSS files, 0 errors) shows 121
+proposed rows on label sets with more than 25 entries. All are nonresponse on
+education, occupation and unit lists, for example Nigeria NLSS
+`s01q15 −9 "DON'T KNOW"`.
+
+**Format-defined half of tier A** (`format_missing.json`):
+
+| kind | columns | cells | columns read by YAML / script variable |
+|---|---:|---:|---:|
+| Stata extended tags | 8,589 | 5,022,573 (`.a` 4,519,201, `.d` 343,078, `.n` 131,079, `.r` 17,157, `.b` 11,705, `.c` 353) | 154 / 144 |
+| Stata 104/105 legacy system missing (2**333) | 14,381 | 44,492,676 | 47 / 13 |
+| SPSS user-missing | **0** declared | — | — |
+
+### 4.4 What `get_dataframe` returns, per reader
+
+Measured synthetically with pandas 3.0.6 and pyreadstat 1.3.6
+(`/local/job43405246/tmp/sentinel/agentB/exp_a.out`, spot-checked).
+
+| reader | labelled code | unlabelled code | format-defined missing |
+|---|---|---|---|
+| `.dta`, default | its **label string**, so an object column mixes numbers and strings | number | `.`, `.a`–`.z` → NaN, tag lost (unless `stata_missing_map`) |
+| `.dta`, `convert_categoricals=False` | number | number | NaN |
+| `.dta` 104/105/108 (pyreadstat) | as above | number | 2**333 survives as a number, replaced on the YAML path only (CO:2993-3000) |
+| `.sav` | category/label | number | user-missing → NaN even when labelled; there is no option to keep it |
+| `.csv`/`.tab` | — | number or string | `NA`/`N/A`/empty → NaN; `.` stays a string |
+| `.dat`+`.dct`, XPORT, `.xlsx` | — | number | `.` → NaN (DAT) |
+
+**Consequences:**
+- Under the default read, a (file, variable, *code*) key cannot match after the read, because the code has already become a string.
+- Of the proposed rows read at variable level, 387 are on YAML reads: 370 label-converting (175,240 cells) and 17 code-preserving (443 cells). 74 are on script reads (81,451 cells; 16 code-preserving, 3,411 cells).
+- So most tier-A cells that reach a table arrive today as **label strings**. Those strings are handled by `mapping:` (§2), turned into NaN by a numeric formatter, or served as a category.
+
+### 4.5 Landmines (each is a design constraint)
+
+- **Mali #2020 eligibility runs on raw values.** `eligible = qpos | epos` is computed before the mask (C/Mali/2014-15/_/mapping.py:126-134). A decode at the source therefore removes rows that have a coded quantity and no payment. Migration is **not byte-identical**.
+- **Niger #2076 separates a blank from a code.** `blank_age = age.isna()` comes before `.replace([98, 99], pd.NA)` (C/Niger/2014-15/_/people_last7days.py:66-71). Once a source decode turns both into NaN, the script cannot tell them apart.
+- **Burkina #2054 re-reads raw values.** It checks row order against a raw re-read (`_panel_expenditure`, C/Burkina_Faso/2021-22/_/mapping.py:143-161). Its checking re-read must opt out of the decode.
+- **Some decisions are conditional.** Niger 2011-12 masks 999 only where the unit is 99 (niger.py:554-555). The key (file, variable, code) is not always enough.
+- **A decoded index key is deleted by `groupby`** (Site I). Examples: a unit `u` coded 99 "manquant" (Niger 2011-12 `ms13q03b`, YAML code-preserving) and a crop `j`.
+- **89 existing mappings serve a nonresponse label as a value** (§2). `Non-concerné`→False in EHCVM `s14q04*` treats "not affected" as a substantive answer.
+- **Two readers bypass `get_dataframe`:** `pd.read_stata` (C/GhanaLSS/_/ghanalss.py:132) and `pyreadstat.read_dta` (C/Malawi/_/malawi.py:1533-1535).
+
+## §5 Reuse decision — the design
+
+| quantity | decision | reason |
+|---|---|---|
+| decision file | **new** `C/{C}/_/missing_codes.yml` (curated tiers B/C) plus a **generated** `C/{C}/_/missing_codes_tier_a.yml`, both hashed **by name** | R4 asks for one per-country file. Placement is a sibling of `population.yml` (§3) |
+| loader | **new** `lsms_library/missing_codes.py` | modelled on the `derivations.yml` loader and the `PopulationRecord` vocabularies |
+| decode | **extend** `get_dataframe` (LT:2401) | the only point both YAML and script reads pass through |
+| report | **copy** the datetime carrier | measured pattern, already replayed warm |
+| generic >1e99 replacement | **absorb** into tier A (format-defined) | CO:2993-3000 is a YAML-only tier-A decode today |
+
+### 5.1 Decision file
+
+**Curated file** (`missing_codes.yml`). Entries for tiers B and C, one per (file,
+variable) with exact codes. `file` is relative to the country directory and
+spelled as the scanner spells it.
+
+```yaml
+decisions:
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q03a
+    codes: [9999, 9999.9, 9999.900390625]   # exact stored values, never ranges
+    meaning: unknown            # refusal | unknown | skip | missing | other: <text>
+    tier: B                     # B | C
+    evidence:                   # >= 1 required
+      - kind: questionnaire     # questionnaire | field-maximum | storage-width
+        locator: "EMOP 2014, section 13, s13q03a"  # | mass-point | impossible | issue
+        issue: 2020
+    when: {variable: ms13q03b, equals: 99}   # optional companion condition (Niger 999)
+    pair: {variable: s13q03c, policy: separate-amount}   # quantity <-> amount, §5.3
+    served: null                # null (default) = NA; anything else needs Q3
+```
+
+**Generated file** (`missing_codes_tier_a.yml`). Rows of (file, variable, code,
+meaning, kind, count), written by a generator script
+(`scripts/generate_missing_codes.py`, reusing `bench/sentinel_audit/signals`).
+A maintainer runs it and commits the output, as `panel_ids.json` is handled
+(CLAUDE.md #914): it never gets a Make rule and is never written at read time.
+It also records format-defined missing values per file, with counts.
+
+**Loader** (`missing_codes.load(country)`, `lru_cache`d). It raises
+`MissingCodeConfigError(Exception)` for:
+- an entry without `evidence`;
+- an evidence `kind` outside the list, or a `label` evidence in the curated file (label evidence is tier A, and tier A lives only in the generated file);
+- a `tier` or `meaning` outside the vocabulary (frozen, like `sampling.yml`);
+- a code range;
+- a duplicate (file, variable, code) across the two files;
+- a `when:` naming a variable absent from the file;
+- `tier: C` with `served:` set.
+
+**Hashing.** Fold `_/missing_codes.yml` and `_/missing_codes_tier_a.yml` into
+`Wave._input_hash`, **by name and only when present**. Do not add `.yml` to
+`_BUILD_INPUT_SUFFIXES` (CO:1860).
+
+| arm (`bench/sentinel_audit/hash_probe.py`, fresh process each) | `_table_cache_hash` moved | `Wave._input_hash` moved |
+|---|---:|---:|
+| `.yml` added to `_BUILD_INPUT_SUFFIXES` | **456 / 456** (38 countries) | **1,909 / 1,909** |
+| by name, no file present | **0 / 456** | **0 / 1,909** |
+| by name, one file in a scratch copy (Albania) | 10 / 456, all Albania | 60 / 1,909, all Albania |
+
+The suffix arm would also make `population.yml`, `sampling.yml`,
+`derivations.yml` and `recall.yml` build inputs, which CLAUDE.md forbids. Do
+**not** use a `.csv`/`.tsv`/`.json` suffix for the generated table either: any
+such file in `_/` silently joins `binp:` (subagent B's Albania `.json` probe
+moved 14/14).
+
+### 5.2 Application points
+
+**`get_dataframe(fn, ..., missing_codes=True)`.**
+- **Locating the decisions:** it resolves (country, path) from `fn` against `countries_root()`, loads that country's decisions for the file, and decodes **on stored codes before label conversion**.
+- **`.dta` order:** read with `convert_categoricals=False`, decode, then apply the label map (`categories_only`). This is what `from_dta` does internally, with the decode inserted between the two steps.
+- **Output:** a decoded cell becomes NA, or the declared `served:`. The read files a report keyed (country, file, variable, code, meaning, tier, count).
+- **Reach:** this covers every YAML read (LT:2895) and every script read through `get_dataframe` with no per-script edit (1,171 calls). It runs before any visit sum, unit conversion or price, satisfying R4.
+
+Additional rules:
+- **Native access stays raw.** `WaveSources.read` and the three `SA` calls pass `missing_codes=False`; so do raw re-reads used as checks (Burkina #2054).
+- **The two bypass readers** (§4.5) move onto `get_dataframe`.
+- **Tier C** is not decoded; it is counted and flagged.
+- **Index roles** are open (Q4): a decoded key would be deleted by `groupby`.
+- **Per-cell mask.** The read also returns a mask of the cells it decoded, held in `df.attrs['missing_code_mask']` as `{variable: positions}`. `attrs` survive the single-input operations of a hook. A script that must tell a blank from a code (#2076) or pair an amount (§5.3) reads the mask straight after the read. The alternative is an explicit `missing_codes.decode(frame, file)` helper for opted-out reads (Q5).
+
+Rejected placements:
+- **inside `df_data_grabber` only** — misses scripts;
+- **post-read in `grab_data`** — misses scripts and runs after the label conversion;
+- **per-script calls** — 1,171 edits and silent omissions.
+
+### 5.3 Pairing amount and quantity
+
+A decoded quantity leaves its amount served. The difficulty is the visit sum:
+an amount whose quantity was decoded must not enter the price of another visit
+that shares the same (j, u). That is #2020's 238 distorted prices. The fix the
+library already uses is Mali's: move the bill onto the currency unit
+`u='Value'` before the collapse (C/Mali/2014-15/_/mapping.py:142-147).
+
+`pair.policy` takes one of two values:
+- **`keep`** — the amount stays on its row. A NaN quantity already removes the row from unit prices and from kg-factor evidence.
+- **`separate-amount`** — Mali's relabel to `u='Value'`.
+
+Units are a table concept, so this step is applied at table grain:
+- `grab_data` applies it for YAML tables, using the read's mask and the decision's `pair`;
+- scripts apply it through `missing_codes.pair(frame, ...)`.
+
+The Burkina #2054 case, withholding an amount and keeping the quantity, is a
+decision on the **amount** variable and needs no pairing.
+
+### 5.4 Reporting carrier (copy of `datetime_parse`)
+
+| element | specification |
+|---|---|
+| ledger and accessor | `_MISSING_CODE_LEDGER[(country, table)]` and the public accessor `missing_code_reports(country=, table=)`. Report fields: wave, file, variable, code, meaning, tier and rows, plus the paired amounts kept |
+| stamp | parquet metadata key `lsms_missing_code_audit`, at the L2-wave and L2-country writes |
+| `to_parquet` | collects this process's read reports automatically. Only 36 of 666 `to_parquet` scripts pass `datetime_audit=`; an opt-in kwarg would be missed in the same way |
+| replay | at both read gates and the `assume_cache_fresh` serve, **filtered to the served waves** |
+| parallel waves | `_parallel_waves` relays the ledger |
+| exclusions | replay and accessor go in `_EXCLUDED_CALLABLES`, the ledger in `_EXCLUDED_CONSTANTS` |
+| summary | `df.attrs['missing_codes']` (counts by meaning and tier), plus one `feature._ATTRS_CARRIERS` entry |
+| warnings | tiers A and B are counted silently. Tier C warns `SuspectCodeWarning` |
+| strict lever | its own, `LSMS_CODES_STRICT=1` → `SuspectCodeError(Exception)` |
+
+### 5.5 Migration of the existing fixes
+
+| fix | today | after | identical? |
+|---|---|---|---|
+| #2020 Mali `s13q03a/04a/05a` | `isin([9999., 9999.9, f32])` in the hook (mapping.py:126-134) | tier B, `pair: separate-amount` | **no**: eligibility (§4.5) |
+| #1594 Mali `s13q03c` 99,999,999 | mask in the hook (mapping.py:135-141) | tier B | yes |
+| #2054 Burkina panel `s07bq08` 9999 | re-derive with the field masked (mapping.py:143-161) | tier B on the amount; the check re-read opts out | to measure |
+| #2058 Burkina `s12q07` 9999 | `mapping: {9999: null}` (data_info.yml:344-348) | tier B | yes |
+| #2073 Niger `MS01Q06A` | `mapping:` NSP/Manquant/98/99 → null (data_info.yml:93-102) | 98 and 99 become tier A (exact labels). "95 ans & plus"→95 stays a `mapping:`; it is a top code, not missing | yes |
+| #2076 Mali `s01q04a`, Niger `MS01Q06A` | `.replace([98, 99], pd.NA)` in scripts | same tier-A rows; Niger reads the mask to keep blank → False | yes, with the mask |
+| #2074/#2077 FIES | label-keyed boolean recode | **unchanged** (not a code decode) | — |
+| others | niger.py:538-561 (conditional), :2229-2236, :2373-2380; Niger 2011-12 `crop_production.py:52-57`; Mali hours `people_last7days.py:107`; CIV `stata_missing_map` | tier B entries; `when:` for Niger 999 | to measure |
+
+Verification is the same in each case:
+- `assert_frame_equal` against the current build, cold;
+- the existing GH tests unchanged;
+- Mali and Niger diffs named row by row.
+
+### 5.6 Acquisition hook (R5)
+
+In `add_wave` after DA:3217-3219, and in `populate_and_push` after
+DA:2514-2518, before any push:
+1. Run the scanner's `readers`/`signals` over the newly landed files.
+2. Write a review artifact under the user cache dir (like `provenance_review/`). Tier-A rows go in a proposed generated table; B and C candidates go on a suspect list with field maximum, storage width and mass-point evidence.
+3. Print a summary.
+
+The hook does not edit config: a maintainer regenerates and commits the table.
+Before it can supply tier-B evidence, the scanner needs a per-field `max`, `sum`
+and top mass points. It records none today.
+
+### 5.7 Cache cost
+
+- **Landing the decode** moves every `build_transforms_fingerprint`, so all L2-country and L2-wave hashes move. That is a **corpus-wide cold re-warm**: any edit to `get_dataframe` does this (CLAUDE.md Site R, 37/37). Bundle it with the first batch of decisions.
+- **Landing the by-name hash** moves 0 hashes (measured above).
+- **Each later edit** to a country's decision files re-warms **that country's** tables and nothing else (measured: Albania 10/10, 60/60). It is no finer than per country, for the same reason a `mapping.py` edit is not (CLAUDE.md PR #900 note).
+- **Report, replay and accessor** move nothing if excluded as in §5.4.
+
+### 5.8 Prioritisation (R6)
+
+Rank served columns by the candidate mass's share of the column's served
+total. Computing that needs the scanner extension in §5.6 (field sums), joined
+to `WaveSources.uses`; it needs no build. An interim queue by candidate mass
+(Σ|code|×n, codes ≥ 900, precision aliases excluded) over the 216 YAML-read
+fields that carry one:
+- Mali 2018-19/2021-22 GPS −999999999 (labelled, so tier A);
+- Niger 2014-15 assets `MS07Q05/06` 9,999,999,999;
+- Niger 2011-12 assets `ms07q05/06`;
+- Burkina 2014 assets `pm4/pm5`;
+- EHCVM roster birth-year 9999 (`s01q03a/b`, six countries);
+- Guatemala `p14a05` 999,999 (#2061).
+
+Several of these are already masked downstream (Mali `s13q03c`; Niger 2011-12
+food values in niger.py). The queue has to subtract the fields covered by the
+migration census in §5.5.
+
+## §6 Open questions for the human
+
+1. **Tier A beyond the screen.** 8,150 raw-exact label rows (2.68M cells, 30 countries) sit on codes outside `9+[789]`, for example code 5 = "Don't know". *Options:* screen only, or any labelled code. *Recommend:* any code, reported separately. R3's tier A names the label, not the screen.
+2. **Vocabulary.**
+   - Do the proposed closed list and echo rule (§4.3) stand?
+   - Should bare `na`, `nr`/`NR`, `NV`, `missing year/date` and "si NC écrivez 9999" go to tier B?
+   - *Recommend:* yes to both.
+3. **Nonresponse labels served as values.**
+   - 89 mappings serve `Non-concerné`→False (75), `Manquant`→False (10) or →Other (4). R2 says the value becomes missing.
+   - *Options:* (a) NA everywhere; (b) allow `served:` as a tier-B decision with questionnaire evidence.
+   - *Recommend:* (b) for `s14q04*` `Non-concerné`, which means "not affected", a substantive answer; (a) for `Manquant`.
+4. **Decoded index keys** (`u`, `j`, `plot_id`). *Options:* NA, deleted at the first `groupby`; or the table's existing sentinel (`Unknown`, GH #842), counted. *Recommend:* the sentinel.
+5. **Blank versus code, and pairing.** *Options:* a per-cell mask in `attrs` (§5.2), or an explicit helper on opted-out reads. *Recommend:* the mask, with the helper for edge cases.
+6. **Tier A at read time.** *Options:* consult the committed generated table, or recompute from labels. *Recommend:* the table, which is reviewable and stable across reader changes; regenerate it on acquisition.
+7. **Mali eligibility.** Accept the served change that comes from decoding before eligibility (§4.5)? It will be measured in phase 2 before landing.
+8. **Format-defined values** are already NaN but uncounted (Stata tags 154 YAML columns; legacy 2**333 replaced only by CO:2993-3000). Count them through the same report and retire CO:2993-3000 into tier A? *Recommend:* yes.
+9. **Privacy.** The label-text CSV stays private under `$SUE_OUT`; the committed generated table carries meanings and counts, not label text. Agreed?
+10. **Lever name** `LSMS_CODES_STRICT` (tier C only)?
+
+---
+### Phase 3 — verification (phase 1 artefacts only)
+
+- `signals._code_digits`/`_screen` — OK (§3, R1): keeps every 16 December token and the 7/8/9 distinction; joins shared single-precision values; tests in `tests/test_native_sentinel_audit.py`.
+- `scan.merge`/`--shard`, `readers` label merge — OK (§4.1): sharded merge is byte-identical to unsharded (test); the rescan reproduces RESULTS.md.
+- `fetch.py` — OK (§2, REUSE): `_ensure_dvc_pulled` only, no `dvc` CLI, private data root.
+- `census.py` — REUSE of `source_access._providers`/`_provider_columns` and `signals._hint`; `proposed_kinds` is a proposal, not library code.
+- `hash_probe.py` — OK (§5.7): monkeypatch in-process, config only.
+- No library code changed in this phase.
