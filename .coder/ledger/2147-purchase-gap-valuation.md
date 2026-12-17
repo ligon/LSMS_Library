@@ -120,7 +120,7 @@ Repo-wide: `STANDING.md` §4. Task-specific:
 **Method (`_purchase_gap_prices`, new, read-time).**
 - **Recipients**: the gap class above. Zero amounts are included (R6).
 - **Donors**: `pool` rows whose `Derivation` carries no key classed *estimated-from-others* (R7). Each donor's price is `Expenditure / Quantity` in its native `u`, unweighted, as in both the research and `median_price`.
-- **Ladder**: `v` → `Region × Rural` → `Region` → national (R3). Every cell is keyed on `(t, j, u)` plus the geography.
+- **Ladder**: `v` → `Region × Rural` → `Region` → national (R3). Every cell is keyed on `(t, j, u)` plus the geography. **If R3 is ruled (a), as V0 now recommends (§5.6):** the ladder is `v` → `District` → `Region` → national, read from `_valuation_geo` unchanged. The `(Region, Rural)` selection, the separate geo frame of §4.15 and the `Rural` warning below all drop out.
 - **Support**: a rung serves a recipient when its cell holds **≥ 3 distinct donor households (`i`) other than the recipient's own**. Otherwise the row falls through. After the national rung the row stays **NA**; there is no unconditional fallback (R2). The recipient is left out only where its household donates to the same cell, which needs a visit-like extra index level (§4.11). That set is small, so recompute the median for those rows alone and count them (`self_excluded`). The floor is a module constant, `PURCHASE_GAP_MIN_HOUSEHOLDS = 3`. The transform's existing `threshold=` (default 10) keeps its meaning for `median_price` only, and the generated `Country` method exposes neither. A derivation function takes no options (`CLAUDE.md` § "Derived Values", "No options on a derivation function"); another floor is a re-derivation from `inputs`.
 - **Geography**: the gap rung's own `(Region, Rural)` selection (§4.15), never added to the `geo` frame `median_price` reads. The key is a composite from `_geo_key_tokens` on each part. A null in any part gives a unique token, so the row falls through. `''` is a known #2038 residual. A country without `Rural` gets a shorter ladder and a `ValuationLadderWarning`, as `_valuation_geo` does for `District` today.
 - **Output**: `Expenditure = price × Quantity`, `ValuationSource = 'purchase_gap_median'`, and `valuation_price`. Reported amounts are never touched.
@@ -191,7 +191,7 @@ Repo-wide: `STANDING.md` §4. Task-specific:
   - (viii) zero amounts and the BF #2054 rows as recipients.
   Report per round: bills completed, lines filled, ×1.25 on donor tests, and ×1.25 reweighted to the gaps' package and location mix. This prices each departure before any code exists, and decides R1, R3 and R4.
 - **V1**: the ruled cold build and the stash-probe confirmation (§5.2).
-- **V2**: API coverage per round, before and after. Report partial bills, lines filled per ladder level, amount added, and donors excluded per key. Arm (i)+(ii)+(iii)+(iv) of V0 should match this to the row. That match is the parity check between harness and library.
+- **V2**: API coverage per round, before and after. Report partial bills, lines filled per ladder level, amount added, and donors excluded per key. Compare it with V0's S_a after restricting both to the research's package universe. Report the remaining differences listed in §5.6's limits; they are not expected to vanish, so this is not a row-for-row parity check.
 - **V3**: API accuracy. Run a 5-fold household holdout (seed 20261217, folds within `v` as the research did). Mask a fold's purchased amounts, run the rung with that fold excluded from donors, and score ×1.25 against `Expenditure/Quantity`, plain and reweighted. **Limit: this scores donor lots, not gaps.** Gap rows are selected (a different package or recency), so the score transfers only under the reweighting assumption.
 - **V4**: coverage only, all other countries with purchased gaps (`Feature('food_expenditures')(…, valuation='purchase_gap_median')`). Many need cold builds.
 - **V5**: parity. For every country, `valuation=None` and each existing-rung call must be frame-equal to base, with equal attrs.
@@ -236,13 +236,14 @@ Repo-wide: `STANDING.md` §4. Task-specific:
    - BF 2018-19: 3,987 − 2,490 = **1,497**;
    - BF 2021-22: **1,096**;
    - ML 2021-22: **871**.
-   So at least 3,464 of the 8,621 are reached by the ladder. "Unreachable" holds for physical conversion and spelling, which need the household's own last purchase. It does not hold for a price ladder.
+   So at least 3,464 of the 8,621 are reached by the ladder. **V0 counts them directly: 7,598 (§5.6, finding 7).** "Unreachable" holds for physical conversion and spelling, which need the household's own last purchase. It does not hold for a price ladder.
 2. **The 23,514 coverage and 67–69% accuracy do not transfer to the API as built.** The served frame differs in donors, keys and recipients (§4.12).
    - The served donor pool is ≤ 723,729 − 117,035 = 606,694 non-gap purchased rows, before the #1984 unit rule and the 9,355 Niger exclusions [ledger:1985, issue:2084, arith]. The research scored 634,395 held-out donor lots [research].
    - The difference is the unmatched last-purchase lots: up to 61,488 lines with a positive bill and a failed unit comparison [ledger:1985].
    - Those lots sit in the *purchase* package's cells. The gaps ask for the *consumption* package's cells, so where the loss bites is unmeasured. V0 (i) measures it.
    - The research also holds out a fifth of donors, which makes its coverage conservative. The net direction is unknown.
-3. **Accuracy is scored on donor lots, not on gaps** (V3 limit). The issue's reweighted 65.7% is the better headline.
+   - **V0 measured it (§5.6, finding 1):** 58,049 of 643,242 research lots are unmatched, and D1 costs 841 bills.
+3. **Accuracy is scored on donor lots, not on gaps** (V3 limit). The issue's reweighted 65.7% is the research's ladder-step-only row. V0's step-weighted figure, 63.5% for B0 and 61.6% for S_a, is the conservative headline (§5.6, finding 6).
 4. **BF #2054**: the two 9,999 panel bills are served NA, so they are gaps the rung would fill. The research excluded them as `burkina_excluded`.
 5. **#2147 "each rung needs ≥3 other buyers of the same food, component, pass …"**: there "food" is the raw product code. The API's `j` is harmonized, and pass and component are not served (R4).
 6. **Docs that must change with the implementation**:
@@ -252,6 +253,121 @@ Repo-wide: `STANDING.md` §4. Task-specific:
    Not a contradiction: `data-methods.md:445` concerns non-purchase roles.
 7. **Hazard, not a contradiction**: `_level_or_column` is defined twice (`transformations.py:3498`, `:4903`), and the second shadows the first. Editing `:3498` is a no-op. Editing `:4903` moves three countries' hashes.
 
+### §5.6 V0 ablation of the research ladder (run 2026-12-17)
+
+**Setup.**
+- Compute node `n0041.savio4`, job 43407955.
+- Clone of REF `feature/2147-purchase-gap-valuation` at `b8160b864`, whose library code is `c7ea2da23`.
+- A private data root. Its 18 EHCVM blobs (`s00_me_*`, `s07b_me_*`, `ehcvm_nsu_*`) were prefetched through `local_tools._ensure_dvc_pulled` and md5-verified.
+
+**Baseline reproduced.** The unmodified `python -B weekly_prices.py` printed `medians.csv` byte for byte in all six rounds (`diff` empty, `harness_rc=0`).
+
+**The driver.** `v0_ablation.py` imports the harness unchanged and varies one thing at a time. Each `S_*` arm combines several changes. The driver's own B0 equals the harness ladder in bills, lines, tests and hits in every round.
+
+**Measures.**
+- **Bills**: partial households with every gap filled.
+- **Lines**: candidate gap lines filled.
+- **×1.25**: the share of held-out last-purchase lots priced within ×1.25, using the research's five household folds.
+- **Common**: the tests both the arm and B0 price, so the arm's effect on shared fills is separate from the quality of the fills it adds.
+- **Added**: tests only the arm prices, and their hit rate.
+- **Gap-mix scores**, the research's mix adjustment: weight each group of tests by the number of estimated candidate gaps in the same group.
+  - *step* groups by the rung that serves the estimate.
+  - *step×pkg* groups by rung, product and package.
+
+| arm | change against B0 | bills | lines | ×1.25 | step | step×pkg | common: arm / B0 | added: tests at ×1.25 |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| B0 | research ladder | 23,514 | 105,592 | 67.0 | 63.5 | 67.0 | — | — |
+| i | D1: donors are the matched lots, any recency | 22,673 | 103,819 | 66.3 | 62.4 | 66.8 | 66.3 / 66.8 | none |
+| ii | ≥ 10 rows + national fallback | 26,040 | 109,573 | 66.1 | 62.8 | 66.3 | 66.4 / 67.0 | 5,859 at 40.8 |
+| ii | ≥ 3 + national fallback | 26,040 | 109,573 | 66.8 | 62.7 | 66.4 | 67.0 / 67.0 | 5,859 at 40.8 |
+| ii | ≥ 10, no fallback | 19,584 | 97,637 | 66.9 | 64.7 | 68.3 | 66.9 / 67.6 | none |
+| ii | ≥ 3 local, ≥ 10 national | 20,150 | 98,881 | 67.5 | 64.8 | 68.3 | 67.5 / 67.5 | none |
+| iii | ladder (a) `v`→District→Region→nation | 23,514 | 105,592 | 67.2 | 63.7 | 67.3 | 67.2 / 67.0 | none |
+| iii | ladder (c) | 23,514 | 105,592 | 67.2 | 63.6 | 67.1 | 67.2 / 67.0 | none |
+| iv | no pass (`period` = wave) | 25,674 | 109,156 | 65.9 | 62.5 | 65.5 | 66.1 / 67.0 | 4,109 at 42.6 |
+| iv | no component | 23,898 | 106,204 | 67.2 | 63.5 | 67.1 | 67.2 / 67.0 | 1,730 at 42.5 |
+| iv | neither | 25,995 | 109,633 | 66.0 | 62.5 | 65.5 | 66.2 / 67.0 | 5,003 at 43.2 |
+| **S_a** | **D1 + (a) + ≥ 3, no fallback + no pass + no component** | **25,234** | **108,325** | **65.5** | **61.6** | **65.5** | 65.7 / 66.8 | 4,357 at 42.3 |
+| S_b | S_a with ladder (b) | 25,234 | 108,325 | 65.3 | 61.6 | 65.3 | 65.5 / 66.8 | 4,357 at 42.2 |
+| S_a10 | S_a with ≥ 10 at the national rung | 22,321 | 103,243 | 65.8 | 62.5 | 66.2 | 65.9 / 66.9 | 1,930 at 46.6 |
+| S_existing | D1 + (a) + ≥ 10 + fallback + no pass + no component (today's `median_price` on a served-like frame) | 27,136 | 111,024 | 64.4 | 61.7 | 65.0 | 64.7 / 66.8 | 6,687 at 41.1 |
+
+Arm (i) restricted to recent purchases (`s07bq06` ∈ {1,2,3}) gives identical results: 585,193 of the 585,194 matched lots are already recent.
+
+S_a per round, bills (B0) and ×1.25 (B0):
+
+| | BF 2018-19 | BF 2021-22 | ML 2018-19 | ML 2021-22 | NE 2018-19 | NE 2021-22 |
+|---|---|---|---|---|---|---|
+| bills | 4,088 (3,987) | 5,765 (5,053) | 3,943 (3,722) | 3,501 (3,297) | 3,096 (2,813) | 4,841 (4,642) |
+| ×1.25 | 65.5 (65.4) | 61.8 (62.2) | 61.4 (63.6) | 68.2 (69.3) | 67.2 (69.9) | 71.3 (74.7) |
+
+With the full donor pool (no fold held out, i.e. what the rung would serve), S_a fills 109,040 candidate lines on 25,684 bills. Over every served gap that has a research package, including zero amounts, `never` and the BF #2054 rows, it fills 111,352 lines worth 108,696,633 FCFA. These are unweighted 7-day amounts across the six rounds; all three countries use the West African CFA franc.
+
+**Findings.**
+1. **R1, donors.** D1 costs 841 bills (−3.6%), 1,773 lines, and 0.5 pt on the shared tests.
+   - The loss is concentrated in Niger 2018-19: −326 bills (−11.6%). There, 15,088 of the 69,112 research donor lots have no matched consumption package.
+   - Across the six rounds, 58,049 of 643,242 research lots are unmatched. That is the measured form of §5.5 item 2's "up to 61,488".
+   - Recency is invisible under D1 and costs nothing. A last-purchase bill is only asked for a purchase in the last 30 days, so every matched lot but one is already recent.
+   - D3 could buy back at most these 841 bills and 0.5 pt.
+2. **R2, support.**
+   - The national fallback adds 2,526 bills. The 5,859 tests that only it prices score **40.8%**.
+   - A ≥ 10 floor loses either way, because estimates move to coarser rungs.
+     - With no fallback, it costs 3,930 bills and scores 66.9 against B0's 67.6 on the same tests.
+     - With the fallback, it degrades the shared fills from 67.0 to 66.4.
+   - ≥ 3 locally with ≥ 10 nationally costs 3,364 bills and scores 67.5 against B0's 67.5 on the same tests. Its higher plain rate is selection, not accuracy.
+   - (b), ≥ 3 at every rung with no fallback, keeps the best trade.
+3. **R3, geography. Coverage cannot differ, by construction.** With no fallback and one floor at every rung, any finer cell holding ≥ 3 donors lies inside a national cell holding ≥ 3. So the national rung alone decides coverage, and only accuracy moves.
+   - (a) scores +0.2 pt over (b): 67.2 against 67.0, and 65.5 against 65.3 under S.
+   - Mali has no `District`, so (a) degrades there to `v` → Region → nation. It still edges (b): 71,953 against 71,888 hits in 2018-19, and 71,992 against 71,924 in 2021-22.
+   - (a) is today's `_valuation_geo`, so the gap rung needs no `Rural`, no separate geo frame, and none of the §4.15 hazard.
+4. **R4, keys.**
+   - Dropping the pass adds 2,160 bills. It costs **0.9 pt on the shared tests** (67.0 → 66.1), and the 4,109 tests it adds score 42.6%. Niger 2021-22 bears most of the cost: 74.7 → 72.4.
+   - Dropping the component (BF 2021-22 only) adds 384 bills and gains 0.2 pt.
+5. **Every arm's added fills score 41–47%,** far below the 67% average. A rung extended to thinner or coarser cells adds coverage at about two-in-five accuracy.
+6. **The gap mix is the honest headline.**
+   - Weighting tests by the rung that serves the gaps lowers B0 from 67.0 to **63.5**. Gaps resolve far more often at coarse rungs: in Niger 2018-19, 32% of B0's gap fills are national against 6% of its tests.
+   - Adding product and package to the weights restores 67.0.
+   - The issue's "reweighted to the gaps' package and location mix: 65.7%" is in fact the research's **ladder-step-only** row, over the 68,011 gaps both the ladder and Capéau–Dercon price. The research's own `+ Package` row is 69.0% (65,891 gaps), and `+ Area` is 68.3% (57,940 gaps), as summed from `index.html`.
+   - The figures here are over all estimated candidate gaps (105,592), not that subset.
+   - **For the recommended S_a: 65.5% plain, 61.6% step-weighted, 65.5% step×pkg.**
+7. **The "unreachable 8,621" check.** Columns `ladder`, `partial` and `only_older` of `comparison.csv`; the bound is `ladder − (partial − only_older)`, floored at 0. The last column is the direct count from the driver.
+
+   | round | ladder | partial | only_older | bound | completed |
+   |---|---:|---:|---:|---:|---:|
+   | BF 2018-19 | 3,987 | 4,618 | 2,128 | 1,497 | 1,946 |
+   | BF 2021-22 | 5,053 | 7,250 | 3,293 | 1,096 | 2,719 |
+   | ML 2018-19 | 3,722 | 4,973 | 874 | 0 (−377) | 826 |
+   | ML 2021-22 | 3,297 | 4,133 | 1,707 | 871 | 1,530 |
+   | NE 2018-19 | 2,813 | 5,336 | 159 | 0 (−2,364) | 144 |
+   | NE 2021-22 | 4,642 | 5,222 | 460 | 0 (−120) | 433 |
+   | **total** | 23,514 | 31,532 | **8,621** | **3,464** | **7,598** |
+
+   The research ladder completes **7,598 of the 8,621 (88%)** in held-out mode. The research's own `index.html` agrees: the ladder prices 47,345 of 50,443 over-30-day lines (`old_blank` and `old`, summed). "Unreachable" holds only for physical conversion and spelling. (Mali 2021-22's `old_blank` is also 8,621. That is a coincidence.)
+8. **Niger 2018-19, R6(ii) (ruled).** Under S_a with the full donor pool, in unweighted 7-day FCFA:
+   - **never revalued**: 2,330 of 2,787 rows, **2,802,746 FCFA**. Across arms: 1,890–2,458 rows and 1.79M–3.02M.
+   - **failed local median**: 2,107 of 2,872 rows, **3,391,328 FCFA**. Across arms: 1,274–2,287 rows and 0.83M–3.60M.
+   - Together that is 4,437 rows and 6,194,074 FCFA.
+   - Every flagged lot is excluded from the donors: D1 drops flagged lots, and B0 drops `suspect` ones.
+   - The served frame already separates the two categories. A never-revalued row carries `computed-last-purchase-quantity` alone with NA `Expenditure` (`mapping.py:595-601`). A failed row also carries `flagged-purchase-local-median` (`:636-679`). So the separate category needs no new marker.
+   - V0 can request only rows inside the research's package universe: 2,664 of the 2,787 and 2,814 of the 2,872.
+
+**Limits: S_a is served-like, not served-equivalent.**
+- `j` is the product code, not the harmonized label.
+- `package()`'s exclusions (sized kg and litre packages, codes 103/104/122/140/141, sizes outside 0–6) are never requested, so bills holding them cannot complete.
+- Each `(period, j, u)` cell holds at most one lot per household. That is asserted in every pool and keying, so V0 cannot separate "≥ N rows" from "≥ N households".
+- District is `(s00q01, s00q02)` from the cover, while the served `District` comes from `cluster_features`.
+- The #1984 unit rule is not applied.
+- Recipients are the research candidates, which excludes zero amounts, `never` and the BF #2054 rows.
+
+So §5.3's "V2 should match V0 to the row" is withdrawn. V2 is compared with S_a after restricting both to that universe, and the differences above are reported, not expected to vanish.
+
+**Provenance.**
+- Harness copy: `/global/scratch/users/ligon/tmp/laneA-v0/harness/` (`SHA256SUMS` verified).
+- Driver: `/global/scratch/users/ligon/tmp/laneA-v0/v0_ablation.py`, sha256 `137f8a08eb8e02f622c026dc129f31cac13ff32e941199491f0739375c0ffa0b`. Also `prefetch.py` and `summarize.py` in the same folder.
+- Aggregate JSON (no household rows): `/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/v0c/`.
+- Reproduction: `/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/medians.repro.csv`.
+- An earlier run (`v0/`) without the S_a, S_a10 and mix arms gave identical numbers on every shared arm.
+
 ## §6 Open questions for the human (rulings)
 
 Each item gives the options, a recommendation, and what it blocks.
@@ -260,23 +376,23 @@ Each item gives the options, a recommendation, and what it blocks.
   - **D1**: the served frame only, read-time, generic, 0 hashes. Donors are the matched lots; recency is invisible.
   - **D2**: EHCVM read-time supplement. Re-read the last-purchase lots through `ehcvm.inputs_last_purchase` on each call, in their own package, mapped to the served `u` spelling. That is slow (a raw re-read per call), adds EHCVM-specific code, and still costs 0 hashes.
   - **D3**: serve the last-purchase lot and the recency code as optional columns of EHCVM `food_acquired`. This edits `ehcvm.py`, which re-warms all 8 EHCVM countries cold. It needs a canonical-schema decision, and it makes recency and "never" exclusions possible.
-  - **Recommend D1 now**, with V0 (i) deciding whether D3 is a follow-up. **Blocks**: everything.
+  - **Recommend D1.** V0 (§5.6, finding 1): D1 costs 841 of 23,514 bills and 0.5 pt on the shared tests, and the invisible recency costs nothing. V0 does not justify D3. **Blocks**: everything.
 - **R2. Support and fallback.**
   - (a) reuse `median_price_valuation` as is: ≥ 10 rows, unconditional national fallback;
   - (b) ≥ 3 distinct households at every rung, national included, else NA;
   - (c) ≥ 3 locally and ≥ 10 nationally.
-  - **Recommend (b).** It is the research ladder, and it matches the ruled Niger #1708 precedent (≥ 3 at cluster and region, else NA, held-out evidence at `Niger/2018-19/_/mapping.py:422-437`).
+  - **Recommend (b).** V0 (§5.6, finding 2): the fallback adds 2,526 bills whose new fills score 40.8%, and ≥ 10 costs coverage or shared accuracy. (b) is also the research ladder, and it matches the ruled Niger #1708 precedent (≥ 3 at cluster and region, else NA, held-out evidence at `Niger/2018-19/_/mapping.py:422-437`).
   - Implementation **Option A**: a new ~30-line ladder (§5). **Option B**: call `median_price_valuation(threshold=3)` and use `_observe_cells` to mask its unconditional-fallback rows. Option B adds no ladder code, but it counts rows and leans on a hook whose comment scopes it to the food audit (`transformations.py:9853-9856`). **Recommend A.** **Blocks**: method.
 - **R3. Geography.**
   - (a) `v` → `District` → `Region` → nation (today's rungs);
   - (b) `v` → `Region × Rural` → `Region` → nation (research);
   - (c) `v` → `District` → `Region × Rural` → `Region` → nation.
-  - **Recommend (b)**: it is what was validated, and Mali has no `District`. V0 (vi) can test (c). **Blocks**: `_valuation_geo` change.
+  - **Recommend (a)** (it was (b) before V0). V0 (§5.6, finding 3): coverage is identical by construction, and (a) scores +0.2 pt over (b), Mali included, where (a) degrades to `v` → Region → nation. (a) is today's `_valuation_geo`: no `Rural`, no separate geo frame, no §4.15 hazard. **Blocks**: whether `_valuation_geo` changes at all.
 - **R4. Pass and component keys.**
   - (a) omit them. The `v` rung separates both by construction; coarser rungs pool.
   - (b) add a `(t, v)` pass column to `cluster_features` and derive the BF 2021-22 component from the `CS_` prefix. The wave `data_info.yml` edit re-warms those six waves.
   - (c) serve `vague` in `food_acquired`, an `ehcvm.py` edit that re-warms 8 countries.
-  - **Recommend (a)**, unless V0 (iii)/(iv) shows a material loss. **Blocks**: keys.
+  - **Recommend (a).** V0 (§5.6, finding 4): dropping the pass adds 2,160 bills but costs 0.9 pt on the shared tests (Niger 2021-22: 2.3 pt), and its added fills score 42.6%. Dropping the component adds 384 bills and 0.2 pt. (b) is the follow-up if the maintainer prices that 0.9 pt above a six-wave re-warm. **Blocks**: keys.
 - **R5. Scope.**
   - Generic: any country with purchased gaps, with the accuracy claim stated as EHCVM-only.
   - An EHCVM-only gate.
