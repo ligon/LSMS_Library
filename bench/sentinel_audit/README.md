@@ -199,12 +199,27 @@ sidecar naming its md5. A shard keeps every N-th sidecar in sorted order.
 `--merge` requires every shard of one run and reproduces the files of an
 unsharded run byte for byte; the containers run once, after the merge.
 
+Check that `xlrd` imports before scanning. Without it every old binary
+workbook is a reader error: on 17 December 2026 a node image without it
+examined 9,862 inputs instead of 9,902 (40 `.xls` under `Documentation/`
+plus 70 container members). `run_scan_only.sh` adds a private
+`pip --target` install to `PYTHONPATH`; with it the rescan reproduced every
+coverage count above.
+
 `--label-text` also writes `labels.jsonl` (and `member_labels.jsonl`): one
 row per field and value-label key that is a screened code or carries a
 hint, with the label text, the substring and full-match hint categories
 and the number of exactly matching stored values. This is the evidence for
 the tier A decoding rule of #1983. It contains codebook text, so keep it
 private with the other detailed results. `fields.jsonl` never contains it.
+
+`census.py` turns a merged scan into the counts behind the #1983 design
+ledger (`.coder/ledger/1983-missing-codes.md`): `sites` maps YAML and
+literal script reads from configuration, `metadata` adds variable labels
+and label-set sizes from the local L1, `report` writes aggregate JSON plus
+a private label CSV, and `mappings` lists existing YAML `mapping:` keys that
+already decide a nonresponse code. `hash_probe.py` measures which cache
+hashes a decision-file placement would move.
 
 ## Additional inputs in ZIPs and DVC directories
 

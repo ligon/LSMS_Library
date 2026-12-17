@@ -4,6 +4,7 @@
     python -m bench.sentinel_audit.census metadata --scan DIR --out META.jsonl
     python -m bench.sentinel_audit.census report   --scan DIR --sites SITES.jsonl \
         --meta META.jsonl --out OUT_DIR
+    python -m bench.sentinel_audit.census mappings --out MAPPINGS.json
 
 ``sites`` reads only configuration: every YAML declaration (file, variable,
 whether labels are converted) and every literal source reference in a
@@ -293,12 +294,12 @@ def tier_a_kinds(label):
 _A_PHRASES = {
     'unknown': [r"(?:i )?don'?t know", r"(?:i )?do(?:es)? not know", r"dk", r"unknown",
                 r"not known", r"not sure", r"unsure", r"ne sai[st] pas", r"ne conna[iî]t pas",
-                r"nsp", r"no s[ae]", r"no sabe", r"n[aã]o (?:sei|sabe)", r"inconnue?"],
+                r"nsp", r"no s[eé]", r"no sabe", r"n[aã]o (?:sei|sabe)", r"inconnue?"],
     'refusal': [r"refus(?:ed|es|al|e|é|a)?(?: to (?:answer|respond|say))?",
                 r"refuse de r[eé]pondre", r"declined(?: to answer)?", r"rechaz[oó]",
                 r"se neg[oó]", r"recusa"],
-    'skip': [r"not applicable", r"inapplicable", r"inap", r"n/?a", r"n\.a\.?", r"sans objet",
-             r"non applicable", r"non concern[eé]e?", r"no aplica", r"n[aã]o aplic[aá]vel",
+    'skip': [r"not applicable", r"inapplicable", r"inap", r"n/a", r"n\.a\.?", r"sans objet",
+             r"non applicable", r"non[- ]concern[eé]e?", r"no aplica", r"n[aã]o aplic[aá]vel",
              r"skip(?:ped)?"],
     'missing': [r"missing(?: (?:data|value))?", r"valeur manquante", r"manquante?",
                 r"not stated", r"not reported", r"not specified", r"no answer", r"no response",
@@ -407,6 +408,7 @@ def report(scan_dir, sites_path, meta_path, out_dir):
     for rec in examined.values():
         validate[rec['country']]['inputs'] += 1
     located = defaultdict(set)  # (file, variable) -> positions, for the YAML map check
+    exact_located = defaultdict(set)
     for name in ('fields.jsonl', 'member_fields.jsonl'):
         path = scan_dir / name
         if not path.exists():
@@ -422,6 +424,7 @@ def report(scan_dir, sites_path, meta_path, out_dir):
                 if not member and f.get('variable'):
                     located[(f['file'].casefold(), f['variable'].casefold())].add(
                         (f['part'], f['position']))
+                    exact_located[(f['file'], f['variable'])].add((f['part'], f['position']))
                 aliases = set(f.get('round_number_aliases', {}))
                 labelled = {'code:' + k for k in f['labelled_codes']}
                 site = 'member' if member else read_site(f['file'], f.get('variable'))
@@ -487,6 +490,10 @@ def report(scan_dir, sites_path, meta_path, out_dir):
             yaml_check['one_position' if n == 1 else
                        'no_exact_variable' if n == 0 else 'several_positions'] += 1
     yaml_check['references'] = len(refs)
+    yaml_check['one_position_exact_case'] = sum(
+        1 for f, v in refs if v and len(exact_located.get((f, v), ())) == 1)
+    yaml_check['distinct_fields_located_exact_case'] = len({
+        (f, v) for f, v in refs if v and len(exact_located.get((f, v), ())) == 1})
     yaml_check['distinct_references'] = len(set(refs))
     yaml_check['distinct_fields_located'] = len({
         (f.casefold(), v.casefold()) for f, v in refs
@@ -603,10 +610,59 @@ def _validate_row(totals, country, f, old):
         c['linked'] += bool(hits & labelled)
 
 
+# --------------------------------------------------------------------------
+# Existing YAML ``mapping:`` entries that already decide a nonresponse code
+
+
+def _mapping_blocks(node, path):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == 'mapping' and isinstance(value, dict):
+                yield path, value
+            else:
+                yield from _mapping_blocks(value, path + [str(key)])
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from _mapping_blocks(value, path + [str(i)])
+
+
+def mappings(out):
+    """Every wave ``mapping:`` key that is a nonresponse label or a candidate code."""
+    from lsms_library.paths import countries_root
+    from lsms_library.yaml_utils import load_yaml
+    from .signals import _screen
+
+    root = Path(countries_root())
+    codes = _screen(False)
+    tally, rows = Counter(), []
+    for path in sorted(root.glob('*/*/_/data_info.yml')):
+        doc = load_yaml(path.open(encoding='utf-8'))
+        for where, block in _mapping_blocks(doc, []):
+            for key, value in block.items():
+                if isinstance(key, str):
+                    kinds = proposed_kinds(key)
+                    kind = 'proposed-label' if kinds else (
+                        'substring-label' if _hint(key, exact=False) else None)
+                elif isinstance(key, (int, float)) and not isinstance(key, bool) \
+                        and float(key) in codes:
+                    kind = 'candidate-code'
+                else:
+                    kind = None
+                if kind is None:
+                    continue
+                target = 'null' if value is None else 'non-null'
+                tally[f'{kind}|{target}'] += 1
+                rows.append(dict(file=path.relative_to(root).as_posix(),
+                                 column=where[-2] if len(where) > 1 else '',
+                                 key=key, value=value, kind=kind, target=target))
+    out.write_text(json.dumps(dict(tally=tally, entries=rows), indent=1,
+                              ensure_ascii=False, default=str) + '\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=['sites', 'metadata', 'report'])
+    parser.add_argument('step', choices=['sites', 'metadata', 'report', 'mappings'])
     parser.add_argument('--scan', type=Path)
     parser.add_argument('--sites', type=Path)
     parser.add_argument('--meta', type=Path)
@@ -617,6 +673,8 @@ def main():
         sites(args.out)
     elif args.step == 'metadata':
         metadata(args.scan, args.out)
+    elif args.step == 'mappings':
+        mappings(args.out)
     else:
         report(args.scan, args.sites, args.meta, args.out)
 
