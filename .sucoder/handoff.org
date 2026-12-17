@@ -102,6 +102,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - bone-in vs boneless =Tas=;
       - withhold or stratify mixed-scale unit-weight cells;
       - #2135 cross-section prompts.
+- PR #2127 MERGED 2026-12-17 as 4cc9d1a8c (head 7f4a7d6be; rerun green on attempt 2). Commented on #2097 (left OPEN) and #2145. GitHub development is now 4cc9d1a8c, so new worktrees should start there.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
