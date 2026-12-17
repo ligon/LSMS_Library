@@ -649,6 +649,11 @@ def _inspect_chunks(chunks):
             previous['signals'] = dict(Counter(previous['signals']) + Counter(entry['signals']))
             if 'round_number_aliases' in entry:
                 previous.setdefault('round_number_aliases', {}).update(entry['round_number_aliases'])
+            # Optional private label text (--label-text). The dictionary is
+            # per file; only the occurrence count accumulates over chunks.
+            for key, item in entry.get('label_text', {}).items():
+                kept = previous.setdefault('label_text', {}).setdefault(key, dict(item, n=0))
+                kept['n'] += item['n']
     if not totals:
         raise Unsupported('no_columns')
     return list(totals.values())

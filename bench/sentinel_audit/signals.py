@@ -4,6 +4,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections import Counter
 from functools import lru_cache
+import math
 import re
 from typing import Any
 
@@ -39,21 +40,58 @@ def _hint(label, *, exact):
     return None
 
 
+# Off by default: the inventory never serializes label text. The scan's
+# --label-text option turns this on to measure a decoding rule for tier A
+# (#1983). The text then goes to a separate private file, never into
+# fields.jsonl, and only for screened codes or labels with a hint.
+LABEL_TEXT = False
+
+
+def _key(code):
+    """A stable JSON key that keeps a string key distinct from a number."""
+    return ('s:' if isinstance(code, str) else 'n:') + repr(code)
+
+
+def _label_record(code, token, label, hint, n):
+    finite = isinstance(code, str) or math.isfinite(code)
+    return {'code': code if finite else repr(code), 'token': token,
+            'label': label if isinstance(label, str) else repr(label),
+            'hint': hint, 'exact': _hint(label, exact=True), 'n': int(n)}
+
+
+def _code_digits():
+    """Digit strings of the screened codes, before any sign or decimal point.
+
+    Runs of one digit (77, 888, 9999 ...) and, since the maintainer's ruling
+    of 2026-12-17 on #1983, the pattern ``9+[789]``: 97, 98, 997, 998, 9997,
+    9998 and longer. The token keeps its final digit, because a different
+    final digit often marks a different kind of nonresponse.
+    """
+    for width in range(2, 13):
+        for digit in '789':
+            yield digit * width
+        for last in '78':
+            yield '9' * (width - 1) + last
+
+
 @lru_cache(maxsize=2)
 def _screen(single):
     """Short, explicit code vocabulary rounded once to the source precision."""
     # 7 and 8 are included because household surveys also use refusal and
     # don't-know codes. Short integers are common actual measurements.
     tokens = {str(n) for n in range(-9, 0)}
-    for digit in '789':
-        for width in range(2, 13):
-            for dp in range(min(width, 5)):
-                text = digit * width
-                if dp:
-                    text = text[:-dp] + '.' + text[-dp:]
-                tokens.update([text, '-' + text])
+    for digits in _code_digits():
+        width = len(digits)
+        for dp in range(min(width, 5)):
+            text = digits
+            if dp:
+                text = text[:-dp] + '.' + text[-dp:]
+            tokens.update([text, '-' + text])
     dtype = np.float32 if single else np.float64
     # Some long digit strings coincide when stored in single precision.
+    # The signal name joins them, e.g. 99999997, 99999998 and 99999999 are
+    # all 1e8 there, so such a hit cannot tell which final digit was meant.
+    # Integers below 2**24 stay exact: 9998 never shares a value with 9999.
     groups = {}
     for token in sorted(tokens):
         groups.setdefault(float(dtype(token)), []).append(token)
@@ -161,35 +199,42 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
     label_hints = Counter()
     labelled_codes = {}
     object_counts = None
+
+    def observed(code):
+        """Occurrences of exactly this stored dictionary key in the field."""
+        nonlocal object_counts
+        if isinstance(code, str):
+            return text_values.get(code, 0)
+        if data.dtype.kind in 'iuf' and len(data):
+            # NumPy can narrow an integer dictionary key to float32 during
+            # equality, including in an object array (#2082). Compare
+            # Python scalars at the precision of each operand, and reuse
+            # the sorted counts without a second large copy.
+            i = bisect_left(values, code, key=np.generic.item)
+            return int(freq[i]) if i < len(values) and values[i].item() == code else 0
+        # The numeric screen also parsed text. Count the original typed
+        # answers here, once per column.
+        if object_counts is None:
+            object_counts = Counter(
+                v.item() if isinstance(v, np.generic) else v for v in data)
+        return object_counts[code]
+
+    private = {} if LABEL_TEXT else None
     for code, label in labels.items():
         hint = _hint(label, exact=False)
+        if isinstance(code, np.generic):
+            code = code.item()
+        # The vocabulary already reflects source precision. Keep the
+        # dictionary key exact even if no answer used it.
+        token = None if isinstance(code, str) else _screen(single).get(code)
+        n = observed(code) if hint or private is not None else 0
         if hint:
             label_hints[hint] += 1
-            if isinstance(code, str):
-                counts['label:' + hint] += text_values.get(code, 0)
-            else:
-                # NumPy can narrow an integer dictionary key to float32
-                # during equality, including in an object array (#2082).
-                # Compare Python scalars at the precision of each operand.
-                if isinstance(code, np.generic):
-                    code = code.item()
-                if data.dtype.kind in 'iuf' and len(data):
-                    # Reuse the sorted counts without a second large copy.
-                    i = bisect_left(values, code, key=np.generic.item)
-                    if i < len(values) and values[i].item() == code:
-                        counts['label:' + hint] += freq[i]
-                else:
-                    # The numeric screen also parsed text. Count the
-                    # original typed answers here, once per column.
-                    if object_counts is None:
-                        object_counts = Counter(
-                            v.item() if isinstance(v, np.generic) else v for v in data)
-                    counts['label:' + hint] += object_counts[code]
-                # The vocabulary already reflects source precision. Keep
-                # the dictionary key exact even if no answer used it.
-                token = _screen(single).get(code)
-                if token is not None:
-                    labelled_codes[token] = hint
+            counts['label:' + hint] += n
+            if token is not None:
+                labelled_codes[token] = hint
+        if private is not None and (hint or token is not None):
+            private[_key(code)] = _label_record(code, token, label, hint, n)
     if ranges:
         matched = np.zeros(len(data), dtype=bool)
         for interval in ranges:
@@ -217,4 +262,6 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
         matches = {key: aliases[key] for key in record['signals'] if key in aliases}
         if matches:
             record['round_number_aliases'] = matches
+    if private:
+        record['label_text'] = private
     return record

@@ -175,6 +175,18 @@ def _line(file, record):
     file.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + '\n')
 
 
+def _write_field(cols, labels, file, field):
+    """One field record. Optional label text goes to its own private file."""
+    private = field.pop('label_text', None)
+    category = _evidence(field)
+    _line(cols, {'file': file, 'evidence': category, **field})
+    if private and labels is not None:
+        where = {k: field[k] for k in ('part', 'position', 'variable', 'storage')}
+        for item in private.values():
+            _line(labels, dict(file=file, **where, **item))
+    return category
+
+
 def _index(manifest, selected):
     for name in sorted(manifest):
         p = Path(name[:-4])
@@ -185,14 +197,23 @@ def _index(manifest, selected):
                          format=p.suffix.lower(), fields=0, signals=0)
 
 
-def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers=False):
+def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers=False,
+         shard=None, label_text=False):
     """Write an inventory for every selected Git sidecar and declared wave.
 
     The field file is joined to files by file path. The coverage file counts
     potential inputs by physical source folder, not households per visit.
+    ``shard=(k, n)`` keeps every n-th selected sidecar from the k-th; merge()
+    combines the n parts into the output of one unsharded run.
+    ``label_text`` also writes ``labels.jsonl``: the value-label text of
+    screened codes and of labels with a hint (private, #1983 tier A).
     """
     if inventory_only and containers:
         raise ValueError('A container listing requires reading the container bytes')
+    if shard is not None and containers:
+        raise ValueError('Run the containers once, in merge(), after all shards')
+    if shard is not None and not 0 <= shard[0] < shard[1]:
+        raise ValueError('A shard is (k, n) with 0 <= k < n')
     manifest = _git_manifest(root)
     if not manifest:
         raise ValueError('Run in a Git checkout containing tracked survey sidecars')
@@ -205,8 +226,14 @@ def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers
     out_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
     total = Counter()
     evidence = Counter()
-    with (out_dir / 'files.jsonl').open('x') as files, (out_dir / 'fields.jsonl').open('x') as cols:
-        for name, record in _index(manifest, selected):
+    with ExitStack() as stack:
+        files = stack.enter_context((out_dir / 'files.jsonl').open('x'))
+        cols = stack.enter_context((out_dir / 'fields.jsonl').open('x'))
+        labels = (stack.enter_context((out_dir / 'labels.jsonl').open('x'))
+                  if label_text else None)
+        for i, (name, record) in enumerate(_index(manifest, selected)):
+            if shard is not None and i % shard[1] != shard[0]:
+                continue
             key = record['country'], record['folder']
             record['rounds'] = rounds.get(key, [])
             ext = record['format']
@@ -225,9 +252,7 @@ def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers
                     record['error'] = type(error).__name__
                 else:
                     for field in fields:
-                        category = _evidence(field)
-                        evidence[category] += 1
-                        _line(cols, {'file': record['file'], 'evidence': category, **field})
+                        evidence[_write_field(cols, labels, record['file'], field)] += 1
                 line = coverage.setdefault(key, Counter())
                 line[record['status']] += 1
                 line['fields'] += record['fields']
@@ -245,9 +270,81 @@ def scan(root, cache, out_dir, *, countries=(), inventory_only=False, containers
     missing = sum(not counts['examined'] for k, counts in coverage.items() if k in rounds)
     summary = dict(counts=dict(total), evidence=dict(evidence), registered_folders=len(rounds),
                    registered_folders_unexamined=missing, inventory_only=inventory_only)
+    if shard is not None:
+        summary.update(shard=list(shard), countries=sorted(selected), label_text=label_text)
     if containers:
         from .containers import scan_members
-        summary['containers'] = scan_members(root, cache, out_dir, manifest)
+        summary['containers'] = scan_members(root, cache, out_dir, manifest,
+                                             label_text=label_text)
+    with (out_dir / 'summary.json').open('x') as stream:
+        _line(stream, summary)
+    return summary
+
+
+def merge(root, cache, parts, out_dir, *, containers=False):
+    """Combine the complete shards of one run, in unsharded file order.
+
+    Every shard must have finished (its summary.json is written last) and
+    the shards must be 0..n-1 of the same n, countries and options. The
+    containers, which deduplicate against every ordinary file, run here.
+    """
+    summaries = []
+    for part in parts:
+        with (part / 'summary.json').open() as stream:
+            summaries.append(json.loads(stream.read()))
+    shape = {(tuple(x['countries']), x['shard'][1], x['inventory_only'], x['label_text'])
+             for x in summaries if 'shard' in x}
+    if (len(shape) != 1 or len(summaries) != len(parts)
+            or sorted(x['shard'][0] for x in summaries) != list(range(len(parts)))
+            or next(iter(shape))[1] != len(parts)):
+        raise ValueError('Merge needs every shard 0..n-1 of one run, each complete')
+    countries, _, inventory_only, label_text = next(iter(shape))
+    if inventory_only and containers:
+        raise ValueError('A container listing requires reading the container bytes')
+    manifest = _git_manifest(root)
+    rounds = _declared_rounds(sorted(countries or ll.countries()))
+    out_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+    order = {}
+    grouped = {name: defaultdict(list) for name in ('fields', 'labels')}
+    coverage = {}
+    for part in parts:
+        with (part / 'files.jsonl').open() as stream:
+            for line in stream:
+                order[json.loads(line)['file']] = line
+        for name, rows in grouped.items():
+            if name == 'labels' and not label_text:
+                continue
+            with (part / f'{name}.jsonl').open() as stream:
+                for line in stream:
+                    rows[json.loads(line)['file']].append(line)
+        with (part / 'coverage.jsonl').open() as stream:
+            for line in stream:
+                item = json.loads(line)
+                key = item['country'], item['folder']
+                coverage.setdefault(key, Counter()).update(item['counts'])
+    # The unsharded run visits sidecars in sorted order (file + '.dvc').
+    ordered = sorted(order, key=lambda f: f + '.dvc')
+    for name, rows in [('files', None), *grouped.items()]:
+        if name == 'labels' and not label_text:
+            continue
+        with (out_dir / f'{name}.jsonl').open('x') as stream:
+            for file in ordered:
+                stream.writelines([order[file]] if rows is None else rows.get(file, ()))
+    with (out_dir / 'coverage.jsonl').open('x') as stream:
+        for key, counts in sorted(coverage.items()):
+            _line(stream, dict(country=key[0], folder=key[1], rounds=rounds.get(key, []),
+                               no_files_examined=not counts['examined'], counts=dict(counts)))
+    total, evidence = Counter(), Counter()
+    for x in summaries:
+        total.update(x['counts'])
+        evidence.update(x['evidence'])
+    missing = sum(not counts['examined'] for k, counts in coverage.items() if k in rounds)
+    summary = dict(counts=dict(total), evidence=dict(evidence), registered_folders=len(rounds),
+                   registered_folders_unexamined=missing, inventory_only=inventory_only)
+    if containers:
+        from .containers import scan_members
+        summary['containers'] = scan_members(root, cache, out_dir, manifest,
+                                             label_text=label_text)
     with (out_dir / 'summary.json').open('x') as stream:
         _line(stream, summary)
     return summary
@@ -261,14 +358,37 @@ def main():
     mode.add_argument('--inventory-only', action='store_true', help='Never open data blobs')
     mode.add_argument('--containers', action='store_true',
                       help='Also inspect ZIPs and the contents of DVC directories')
+    parser.add_argument('--label-text', action='store_true',
+                        help='Also write private labels.jsonl (value-label text, #1983)')
+    parser.add_argument('--shard', metavar='K/N',
+                        help='Every N-th sidecar from the K-th (0-based); see --merge')
+    parser.add_argument('--merge', nargs='+', type=Path, metavar='SHARD_DIR',
+                        help='Combine complete shards into --out-dir (with --containers)')
     args = parser.parse_args()
     os.umask(0o077)
+    if args.label_text:
+        from . import signals
+        signals.LABEL_TEXT = True
     with warnings.catch_warnings():
         # An unattended reader can warn with the literal contents of a cell.
         warnings.simplefilter('ignore')
-        result = scan(countries_root(), data_root() / 'dvc-cache', args.out_dir,
-                      countries=args.countries, inventory_only=args.inventory_only,
-                      containers=args.containers)
+        if args.merge:
+            if args.shard or args.countries or args.inventory_only:
+                parser.error('--merge takes its countries and options from the shards')
+            with (args.merge[0] / 'summary.json').open() as stream:
+                if json.loads(stream.read()).get('label_text'):
+                    from . import signals
+                    signals.LABEL_TEXT = True
+            result = merge(countries_root(), data_root() / 'dvc-cache', args.merge,
+                           args.out_dir, containers=args.containers)
+        else:
+            shard = None
+            if args.shard:
+                k, n = (int(x) for x in args.shard.split('/'))
+                shard = (k, n)
+            result = scan(countries_root(), data_root() / 'dvc-cache', args.out_dir,
+                          countries=args.countries, inventory_only=args.inventory_only,
+                          containers=args.containers, shard=shard, label_text=args.label_text)
     print(json.dumps(result, sort_keys=True))
 
 
