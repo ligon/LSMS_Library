@@ -316,6 +316,6 @@ Each item gives the options, a recommendation, and what it blocks.
 ---
 ### Phase 3 — verification (fill at task end)
 
-Not yet run: this lane is design only. At implementation, check each new or changed symbol against §4.1–§4.14 and §5. Report `CONTRADICTION`, `REINVENTION` or `OK (anchored on §N)`.
+Not yet run: this lane is design only. At implementation, check each new or changed symbol against §4.1–§4.16 and §5. Report `CONTRADICTION`, `REINVENTION` or `OK (anchored on §N)`.
 
 Sue
