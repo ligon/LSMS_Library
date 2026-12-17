@@ -273,24 +273,27 @@ Repo-wide: `STANDING.md` §4. Task-specific:
 - **Gap-mix scores**, the research's mix adjustment: weight each group of tests by the number of estimated candidate gaps in the same group.
   - *step* groups by the rung that serves the estimate.
   - *step×pkg* groups by rung, product and package.
+  - *pkg* groups by product and package only. This is the held-out set matched to the gaps' item/unit mix that the coordinator asked for.
 
-| arm | change against B0 | bills | lines | ×1.25 | step | step×pkg | common: arm / B0 | added: tests at ×1.25 |
-|---|---|---:|---:|---:|---:|---:|---|---|
-| B0 | research ladder | 23,514 | 105,592 | 67.0 | 63.5 | 67.0 | — | — |
-| i | D1: donors are the matched lots, any recency | 22,673 | 103,819 | 66.3 | 62.4 | 66.8 | 66.3 / 66.8 | none |
-| ii | ≥ 10 rows + national fallback | 26,040 | 109,573 | 66.1 | 62.8 | 66.3 | 66.4 / 67.0 | 5,859 at 40.8 |
-| ii | ≥ 3 + national fallback | 26,040 | 109,573 | 66.8 | 62.7 | 66.4 | 67.0 / 67.0 | 5,859 at 40.8 |
-| ii | ≥ 10, no fallback | 19,584 | 97,637 | 66.9 | 64.7 | 68.3 | 66.9 / 67.6 | none |
-| ii | ≥ 3 local, ≥ 10 national | 20,150 | 98,881 | 67.5 | 64.8 | 68.3 | 67.5 / 67.5 | none |
-| iii | ladder (a) `v`→District→Region→nation | 23,514 | 105,592 | 67.2 | 63.7 | 67.3 | 67.2 / 67.0 | none |
-| iii | ladder (c) | 23,514 | 105,592 | 67.2 | 63.6 | 67.1 | 67.2 / 67.0 | none |
-| iv | no pass (`period` = wave) | 25,674 | 109,156 | 65.9 | 62.5 | 65.5 | 66.1 / 67.0 | 4,109 at 42.6 |
-| iv | no component | 23,898 | 106,204 | 67.2 | 63.5 | 67.1 | 67.2 / 67.0 | 1,730 at 42.5 |
-| iv | neither | 25,995 | 109,633 | 66.0 | 62.5 | 65.5 | 66.2 / 67.0 | 5,003 at 43.2 |
-| **S_a** | **D1 + (a) + ≥ 3, no fallback + no pass + no component** | **25,234** | **108,325** | **65.5** | **61.6** | **65.5** | 65.7 / 66.8 | 4,357 at 42.3 |
-| S_b | S_a with ladder (b) | 25,234 | 108,325 | 65.3 | 61.6 | 65.3 | 65.5 / 66.8 | 4,357 at 42.2 |
-| S_a10 | S_a with ≥ 10 at the national rung | 22,321 | 103,243 | 65.8 | 62.5 | 66.2 | 65.9 / 66.9 | 1,930 at 46.6 |
-| S_existing | D1 + (a) + ≥ 10 + fallback + no pass + no component (today's `median_price` on a served-like frame) | 27,136 | 111,024 | 64.4 | 61.7 | 65.0 | 64.7 / 66.8 | 6,687 at 41.1 |
+| arm | change against B0 | bills | lines | ×1.25 | step | step×pkg | pkg | common: arm / B0 | added: tests at ×1.25 |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| B0 | research ladder | 23,514 | 105,592 | 67.0 | 63.5 | 67.0 | 69.5 | — | — |
+| i | D1: donors are the matched lots, any recency | 22,673 | 103,819 | 66.3 | 62.4 | 66.8 | 69.1 | 66.3 / 66.8 | none |
+| ii | ≥ 10 rows + national fallback | 26,040 | 109,573 | 66.1 | 62.8 | 66.3 | 68.0 | 66.4 / 67.0 | 5,859 at 40.8 |
+| ii | ≥ 3 + national fallback | 26,040 | 109,573 | 66.8 | 62.7 | 66.4 | 68.6 | 67.0 / 67.0 | 5,859 at 40.8 |
+| ii | ≥ 10, no fallback | 19,584 | 97,637 | 66.9 | 64.7 | 68.3 | 70.2 | 66.9 / 67.6 | none |
+| ii | ≥ 3 local, ≥ 10 national | 20,150 | 98,881 | 67.5 | 64.8 | 68.3 | 70.8 | 67.5 / 67.5 | none |
+| ii | no national rung | 14,644 | 84,443 | 68.6 | 67.4 | 71.4 | 72.1 | 68.6 / 68.6 | none |
+| iii | ladder (a) `v`→District→Region→nation | 23,514 | 105,592 | 67.2 | 63.7 | 67.3 | 69.7 | 67.2 / 67.0 | none |
+| iii | ladder (c) | 23,514 | 105,592 | 67.2 | 63.6 | 67.1 | 69.6 | 67.2 / 67.0 | none |
+| iv | no pass (`period` = wave) | 25,674 | 109,156 | 65.9 | 62.5 | 65.5 | 67.6 | 66.1 / 67.0 | 4,109 at 42.6 |
+| iv | no component | 23,898 | 106,204 | 67.2 | 63.5 | 67.1 | 69.5 | 67.2 / 67.0 | 1,730 at 42.5 |
+| iv | neither | 25,995 | 109,633 | 66.0 | 62.5 | 65.5 | 67.6 | 66.2 / 67.0 | 5,003 at 43.2 |
+| **S_a** | **D1 + (a) + ≥ 3, no fallback + no pass + no component** | **25,234** | **108,325** | **65.5** | **61.6** | **65.5** | **67.4** | 65.7 / 66.8 | 4,357 at 42.3 |
+| S_b | S_a with ladder (b) | 25,234 | 108,325 | 65.3 | 61.6 | 65.3 | 67.3 | 65.5 / 66.8 | 4,357 at 42.2 |
+| S_a10 | S_a with ≥ 10 at the national rung | 22,321 | 103,243 | 65.8 | 62.5 | 66.2 | 68.2 | 65.9 / 66.9 | 1,930 at 46.6 |
+| S_a0 | S_a with no national rung | 17,554 | 92,870 | 66.6 | 64.5 | 68.5 | 69.5 | 66.6 / 67.6 | 1,175 at 50.3 |
+| S_existing | D1 + (a) + ≥ 10 + fallback + no pass + no component (today's `median_price` on a served-like frame) | 27,136 | 111,024 | 64.4 | 61.7 | 65.0 | 66.0 | 64.7 / 66.8 | 6,687 at 41.1 |
 
 Arm (i) restricted to recent purchases (`s07bq06` ∈ {1,2,3}) gives identical results: 585,193 of the 585,194 matched lots are already recent.
 
@@ -301,13 +304,25 @@ S_a per round, bills (B0) and ×1.25 (B0):
 | bills | 4,088 (3,987) | 5,765 (5,053) | 3,943 (3,722) | 3,501 (3,297) | 3,096 (2,813) | 4,841 (4,642) |
 | ×1.25 | 65.5 (65.4) | 61.8 (62.2) | 61.4 (63.6) | 68.2 (69.3) | 67.2 (69.9) | 71.3 (74.7) |
 
+Held-out ×1.25 by the rung that serves the estimate, with each rung's share of the tests and of the candidate gap fills:
+
+| rung | B0 ×1.25 | B0 tests / fills | S_a ×1.25 | S_a tests / fills |
+|---|---:|---:|---:|---:|
+| `v` | 74.8 | 39% / 22% | 75.1 | 37% / 20% |
+| Region × Rural (B0), District (S_a) | 64.9 | 48% / 51% | 64.1 | 34% / 35% |
+| Region | 56.3 | 5% / 7% | 57.2 | 24% / 30% |
+| nation | 48.2 | 8% / 20% | **45.2** | 5% / 14% |
+
+In S_a the national rung serves 15,455 lines and decides 7,680 bills. Its tests score 44.2% where the national cell holds 3–9 donors (8,250 tests) and 45.6% where it holds ≥ 10 (23,359 tests).
+
 With the full donor pool (no fold held out, i.e. what the rung would serve), S_a fills 109,040 candidate lines on 25,684 bills. Over every served gap that has a research package, including zero amounts, `never` and the BF #2054 rows, it fills 111,352 lines worth 108,696,633 FCFA. These are unweighted 7-day amounts across the six rounds; all three countries use the West African CFA franc.
 
 **Findings.**
 1. **R1, donors.** D1 costs 841 bills (−3.6%), 1,773 lines, and 0.5 pt on the shared tests.
    - The loss is concentrated in Niger 2018-19: −326 bills (−11.6%). There, 15,088 of the 69,112 research donor lots have no matched consumption package.
    - Across the six rounds, 58,049 of 643,242 research lots are unmatched. That is the measured form of §5.5 item 2's "up to 61,488".
-   - Recency is invisible under D1 and costs nothing. A last-purchase bill is only asked for a purchase in the last 30 days, so every matched lot but one is already recent.
+   - On the **donor** side, recency is invisible under D1 and costs nothing. A last-purchase bill is only asked for a purchase in the last 30 days, so every matched lot but one is already recent.
+   - On the **recipient** side, D1 cannot tell the `never` lines from other gaps, so it fills them (R6(iv)).
    - D3 could buy back at most these 841 bills and 0.5 pt.
 2. **R2, support.**
    - The national fallback adds 2,526 bills. The 5,859 tests that only it prices score **40.8%**.
@@ -315,21 +330,28 @@ With the full donor pool (no fold held out, i.e. what the rung would serve), S_a
      - With no fallback, it costs 3,930 bills and scores 66.9 against B0's 67.6 on the same tests.
      - With the fallback, it degrades the shared fills from 67.0 to 66.4.
    - ≥ 3 locally with ≥ 10 nationally costs 3,364 bills and scores 67.5 against B0's 67.5 on the same tests. Its higher plain rate is selection, not accuracy.
-   - (b), ≥ 3 at every rung with no fallback, keeps the best trade.
+   - **The real lever is the national rung, not the floor.** The national fills score about 45% whatever the floor: 44.2% for 3–9 donors and 45.6% for ≥ 10. That is the band of the fallback fills (40.8%), and of the 1–2-report region medians the Niger "Region floor of 3" ruling rejected (48.5% and 43.1%, `Niger/2018-19/_/mapping.py:430-437`).
+   - So the menu, under S_a:
+     - (b) keeps the national rung at ≥ 3: 25,234 bills, 61.6% step-weighted.
+     - (c) raises its floor to 10: 22,321 bills (−2,913). The national fills it keeps score no better. (c) is dominated.
+     - (d) drops the national rung: 17,554 bills (−7,680), 64.5% step-weighted.
+   - It matters for R6(ii): every failed-local-median fill in Niger is national, so (d) fills none of them.
 3. **R3, geography. Coverage cannot differ, by construction.** With no fallback and one floor at every rung, any finer cell holding ≥ 3 donors lies inside a national cell holding ≥ 3. So the national rung alone decides coverage, and only accuracy moves.
-   - (a) scores +0.2 pt over (b): 67.2 against 67.0, and 65.5 against 65.3 under S.
-   - Mali has no `District`, so (a) degrades there to `v` → Region → nation. It still edges (b): 71,953 against 71,888 hits in 2018-19, and 71,992 against 71,924 in 2021-22.
-   - (a) is today's `_valuation_geo`, so the gap rung needs no `Rural`, no separate geo frame, and none of the §4.15 hazard.
+   - Accuracy is indistinguishable: (a) scores 67.2 against (b)'s 67.0 plain, 65.5 against 65.3 under S, and 61.6 for both step-weighted.
+   - Mali has no `District`, so (a) degrades there to `v` → Region → nation. It does no worse: 71,953 against 71,888 hits in 2018-19, and 71,992 against 71,924 in 2021-22.
+   - So choose on simplicity. (a) is today's `_valuation_geo`, so the gap rung needs no `Rural`, no separate geo frame, and none of the §4.15 hazard.
 4. **R4, keys.**
    - Dropping the pass adds 2,160 bills. It costs **0.9 pt on the shared tests** (67.0 → 66.1), and the 4,109 tests it adds score 42.6%. Niger 2021-22 bears most of the cost: 74.7 → 72.4.
    - Dropping the component (BF 2021-22 only) adds 384 bills and gains 0.2 pt.
-5. **Every arm's added fills score 41–47%,** far below the 67% average. A rung extended to thinner or coarser cells adds coverage at about two-in-five accuracy.
+5. **Every arm's added fills score 41–50%,** far below the 67% average. A rung extended to thinner or coarser cells adds coverage at about two-in-five accuracy.
 6. **The gap mix is the honest headline.**
    - Weighting tests by the rung that serves the gaps lowers B0 from 67.0 to **63.5**. Gaps resolve far more often at coarse rungs: in Niger 2018-19, 32% of B0's gap fills are national against 6% of its tests.
    - Adding product and package to the weights restores 67.0.
    - The issue's "reweighted to the gaps' package and location mix: 65.7%" is in fact the research's **ladder-step-only** row, over the 68,011 gaps both the ladder and Capéau–Dercon price. The research's own `+ Package` row is 69.0% (65,891 gaps), and `+ Area` is 68.3% (57,940 gaps), as summed from `index.html`.
    - The figures here are over all estimated candidate gaps (105,592), not that subset.
-   - **For the recommended S_a: 65.5% plain, 61.6% step-weighted, 65.5% step×pkg.**
+   - Weighting by item and unit alone (*pkg*) gives 69.5% for B0 and 67.4% for S_a. That flatters the rung: it gives the gaps' items, but leaves the tests at the fine rungs where tests sit and gaps mostly do not.
+   - The research's 65.7% was not re-run on its 68,011-gap subset. That subset needs the Capéau–Dercon estimates, i.e. `--metrology`.
+   - **For the recommended S_a: 65.5% plain, 67.4% pkg, 65.5% step×pkg, 61.6% step-weighted.** Quote the step-weighted figure as the conservative one.
 7. **The "unreachable 8,621" check.** Columns `ladder`, `partial` and `only_older` of `comparison.csv`; the bound is `ladder − (partial − only_older)`, floored at 0. The last column is the direct count from the driver.
 
    | round | ladder | partial | only_older | bound | completed |
@@ -348,7 +370,11 @@ With the full donor pool (no fold held out, i.e. what the rung would serve), S_a
    - **failed local median**: 2,107 of 2,872 rows, **3,391,328 FCFA**. Across arms: 1,274–2,287 rows and 0.83M–3.60M.
    - Together that is 4,437 rows and 6,194,074 FCFA.
    - Every flagged lot is excluded from the donors: D1 drops flagged lots, and B0 drops `suspect` ones.
-   - The served frame already separates the two categories. A never-revalued row carries `computed-last-purchase-quantity` alone with NA `Expenditure` (`mapping.py:595-601`). A failed row also carries `flagged-purchase-local-median` (`:636-679`). So the separate category needs no new marker.
+   - **Every failed-local-median fill comes from the national rung**: 2,107 rows and 3,391,328 FCFA. The national rung's held-out tests in Niger 2018-19 score 43.8% (1,789 of 4,083).
+   - The never-revalued fills spread over the rungs: `v` 219 rows, District 797, Region 647, nation 667.
+   - With ≥ 10 at the national rung (S_a10), the rung fills 2,147 never-revalued rows (2,546,519 FCFA) and 1,746 failed ones (1,970,358 FCFA).
+   - With no national rung (S_a0), it fills 1,663 never-revalued rows (2,118,629 FCFA) and **no** failed ones.
+   - The served frame already separates the two categories, both with NA `Expenditure`. A never-revalued row carries `computed-last-purchase-quantity` beside its #876 key (`mapping.py:595-601`). A failed row also carries `flagged-purchase-local-median` (`:636-679`). The local-median key is the discriminator, so the separate category needs no new marker.
    - V0 can request only rows inside the research's package universe: 2,664 of the 2,787 and 2,814 of the 2,872.
 
 **Limits: S_a is served-like, not served-equivalent.**
@@ -363,10 +389,10 @@ So §5.3's "V2 should match V0 to the row" is withdrawn. V2 is compared with S_a
 
 **Provenance.**
 - Harness copy: `/global/scratch/users/ligon/tmp/laneA-v0/harness/` (`SHA256SUMS` verified).
-- Driver: `/global/scratch/users/ligon/tmp/laneA-v0/v0_ablation.py`, sha256 `137f8a08eb8e02f622c026dc129f31cac13ff32e941199491f0739375c0ffa0b`. Also `prefetch.py` and `summarize.py` in the same folder.
-- Aggregate JSON (no household rows): `/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/v0c/`.
+- Driver: `/global/scratch/users/ligon/tmp/laneA-v0/v0_ablation.py`, sha256 `43c5b6a0d99a5b6e937a073e09fb41d4dc499fb17e33ea301a86e60ec2b7b9c0`. Also `prefetch.py` and `summarize.py` in the same folder.
+- Aggregate JSON (no household rows): `/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/v0e/`.
 - Reproduction: `/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/medians.repro.csv`.
-- An earlier run (`v0/`) without the S_a, S_a10 and mix arms gave identical numbers on every shared arm.
+- Earlier runs (`v0/`, and `v0c/` without the no-national arms or the Niger rung detail) gave identical numbers on every shared arm. `v0c` and `v0e` were compared field by field.
 
 ## §6 Open questions for the human (rulings)
 
@@ -380,14 +406,20 @@ Each item gives the options, a recommendation, and what it blocks.
 - **R2. Support and fallback.**
   - (a) reuse `median_price_valuation` as is: ≥ 10 rows, unconditional national fallback;
   - (b) ≥ 3 distinct households at every rung, national included, else NA;
-  - (c) ≥ 3 locally and ≥ 10 nationally.
-  - **Recommend (b).** V0 (§5.6, finding 2): the fallback adds 2,526 bills whose new fills score 40.8%, and ≥ 10 costs coverage or shared accuracy. (b) is also the research ladder, and it matches the ruled Niger #1708 precedent (≥ 3 at cluster and region, else NA, held-out evidence at `Niger/2018-19/_/mapping.py:422-437`).
+  - (c) ≥ 3 locally and ≥ 10 nationally;
+  - (d) ≥ 3 at every rung **without a national rung**, else NA (added after V0).
+  - **Recommend (b), with the national rung disclosed per row** so a user can drop it. V0 (§5.6, finding 2):
+    - The fallback adds 2,526 bills whose new fills score 40.8%.
+    - The national rung scores about 45% whatever its floor, so (c) costs 2,913 bills and buys no accuracy. (c) is dominated.
+    - (d) is the consistent choice **if** the maintainer applies the band the Niger floor ruling rejected (43–48%). It costs 7,680 of S_a's 25,234 bills, and fills none of R6(ii)'s 2,872 failed-local-median rows.
+    - This is a close call and the maintainer's to make. Recommending (b) with per-row disclosure also leans R9 towards a per-row rung.
+  - (b) is the research ladder. The ruled Niger #1708 precedent shares its floor of 3 but stops at the region, as (d) does (≥ 3 at cluster and region, else NA; held-out evidence at `Niger/2018-19/_/mapping.py:422-437`).
   - Implementation **Option A**: a new ~30-line ladder (§5). **Option B**: call `median_price_valuation(threshold=3)` and use `_observe_cells` to mask its unconditional-fallback rows. Option B adds no ladder code, but it counts rows and leans on a hook whose comment scopes it to the food audit (`transformations.py:9853-9856`). **Recommend A.** **Blocks**: method.
 - **R3. Geography.**
   - (a) `v` → `District` → `Region` → nation (today's rungs);
   - (b) `v` → `Region × Rural` → `Region` → nation (research);
   - (c) `v` → `District` → `Region × Rural` → `Region` → nation.
-  - **Recommend (a)** (it was (b) before V0). V0 (§5.6, finding 3): coverage is identical by construction, and (a) scores +0.2 pt over (b), Mali included, where (a) degrades to `v` → Region → nation. (a) is today's `_valuation_geo`: no `Rural`, no separate geo frame, no §4.15 hazard. **Blocks**: whether `_valuation_geo` changes at all.
+  - **Recommend (a)** (it was (b) before V0). V0 (§5.6, finding 3): coverage is identical by construction, and accuracy is indistinguishable (61.6 step-weighted for both), Mali included, where (a) degrades to `v` → Region → nation. So choose on simplicity: (a) is today's `_valuation_geo`, with no `Rural`, no separate geo frame and no §4.15 hazard. **Blocks**: whether `_valuation_geo` changes at all.
 - **R4. Pass and component keys.**
   - (a) omit them. The `v` rung separates both by construction; coarser rungs pool.
   - (b) add a `(t, v)` pass column to `cluster_features` and derive the BF 2021-22 component from the `CS_` prefix. The wave `data_info.yml` edit re-warms those six waves.
@@ -402,7 +434,10 @@ Each item gives the options, a recommendation, and what it blocks.
   - (ii) **RULED 2026-12-17 (maintainer): "Okay to revisit Niger ruling."** These are Niger 2018-19's 2,787 never-revalued and 2,872 failed local-median rows.
     - The opt-in rung **may** value them.
     - The default is unchanged: without the opt-in they stay NA, exactly as "Only previously valued" leaves them.
-    - Report and test the rows the rung fills as a **separate category** from the other gaps. Add `niger_flagged_never_revalued` and `niger_local_median_failed` to `valuation_sources`, and to `after_valuation` in `food_purchase_coverage`. Add a cache-gated test that counts each category and checks the default leaves them NA.
+    - Report and test the rows the rung fills as a **separate category** from the other gaps. The rung is generic (R5), so do not name Niger's keys in it. Instead, report recipients and fills by the `Derivation` keys the recipient rows carry (`purchase_gaps_by_key`, `filled_by_key`), in `valuation_sources` and in `after_valuation`. Niger's split then falls out:
+      - `flagged-purchase-local-median` marks the failed rows;
+      - `computed-last-purchase-quantity` without it marks the never-revalued rows.
+    - Add a cache-gated test that counts each category, checks the default leaves them NA, and checks that no row carrying the local-median key donates.
     - The donor exclusion still applies: `flagged-purchase-local-median` amounts never donate.
     - The research filled these rows: Niger 2018-19 `ladder` 2,813 bills against `stricter` 1,263 [research]. V0 measures them in §5.6.
   - (iii) The two BF #2054 rows.
