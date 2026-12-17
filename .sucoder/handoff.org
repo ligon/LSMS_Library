@@ -78,6 +78,29 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     Worktree =/local/job43405246/wt/ehcvm-diag=, branch =fix/ehcvm-bill-diagnostics-20261217=; data root =/local/job43405246/tmp/laneB=.
   - Queued: #2136 (Metrology support count).
   - Anchor issue #2147 records the ruling and the research evidence.
+- Update 2026-12-17 ~15:50Z ::
+  - Compute node: job 43407955 on n0041.savio4, fc_jevons, 32 CPUs, 160G, ends about 2026-12-20 07:21 PST.
+    - Agent recipe: =/global/scratch/users/ligon/tmp/sue-compute/README-for-agents.md=, via the =nsrun= and =step.sh= wrappers.
+    - Steps MUST use =--export=NONE=: tasks that inherited this session's environment hung.
+    - savio3 was abandoned. Python and the holder script hung on n0022 and n0055. Bulletin entries 14:58Z and 15:35Z.
+    - Release the job when the lanes are idle: =scancel 43407955=.
+  - #1983: maintainer rulings posted as the policy comment (issuecomment-7810810109).
+    - Tier A is decoded with no review; codes match =9+[789]=; acquisition scans new inputs.
+    - Sentinel lane: worktree =/local/job43405246/wt/sentinel=, branch =feature/1983-missing-codes=.
+    - Phase 1: widen the scanner, rescan on the node, take a tier-A label census and write a design ledger, then STOP for review.
+    - The 12-16 per-field scan output died with =/local/job42516394=.
+  - Lane A (#2147): ledger at =b8160b864= with 10 open rulings (sec. 6). The agent was resumed to run the V0 ablation on the node.
+    - Do not relay R1-R3 to the maintainer until the numbers are in.
+    - R6(ii) reopens Niger's "Only previously valued" ruling for the opt-in rung, so ask explicitly.
+  - Lane B: PR #2148 (head =a5012cb91=); 7 commits (#1965 local fix, plus flags for #2130/#2131/#2132/#2135).
+    - Independent reviewer submitted via =sucoder dispatch= (co_carleton). The first attempt failed at results.git prep (30 s), so it was resubmitted with =--timeout 900=.
+    - Merge only after APPROVE of =a5012cb91= and green CI, with =--match-head-commit=.
+    - #1965 stays open for the shared =_unit_key= fix, to be bundled with the next EHCVM-wide re-warm.
+    - Content questions for the maintainer from Lane B:
+      - Senegal 2018-19 code-equal / label-unequal pairs;
+      - bone-in vs boneless =Tas=;
+      - withhold or stratify mixed-scale unit-weight cells;
+      - #2135 cross-section prompts.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
