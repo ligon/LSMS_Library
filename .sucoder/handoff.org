@@ -62,7 +62,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
   - Existing =valuation== (=own_price=, =median_price=) values non-purchase rows only.
     =median_price_valuation= uses threshold 10 and an unconditional national fallback.
     The Niger precedent ("Only previously valued") leaves NA purchases NA.
-  - Open question to the user: serve (opt-in purchase-gap valuation) or diagnose only.
+  - RULING 2026-12-17 (user): "Build opt-in valuation now". Never the default.
+    Scope:
+    - an opt-in rung filling purchase gaps from the median ladder, as a registered derivation;
+    - donors exclude amounts already estimated from other households (#2084);
+    - a cold cache measurement before landing;
+    - plus the diagnostics: #1965, value-preserving flags for #2130/#2131/#2132/#2135, and Metrology's support count (#2136).
+  - RULING 2026-12-17 (user): the 12-16 merge rule applies to these PRs.
+    Merge after independent approval of the exact head and green required CI, with =--match-head-commit=. Releases still need the user's go.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
