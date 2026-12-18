@@ -977,13 +977,31 @@ BLAS pinned), each on a private root:
 | head `0601d8f5c` | 28 | 25,655 | 274 | 8 | 1 |
 | head `4f8da0fda` | 1 | 25,682 | 274 | 8 | 1 |
 | `df0963704`, six-country root | 0 | 23,778 | 2,179 | 8 | 1 |
-| `df0963704`, full root | SUITE_FULL |
+| `df0963704`, full root, `-n 12` | 0 (8 errors) | 25,675 | 274 | 8 | 1 |
+| `df0963704`, full root, `-n 8` | 0 | 25,683 | 274 | 8 | 1 |
 
 The first `df0963704` run used the six-country root of 10.2 by mistake,
 so tests gated on a warm cache of the other 32 countries skipped (2,179
 against 274).  It is not comparable with the rows above it.  The second
 run uses the full root that the earlier head runs used, and `-rs` records
 skip reasons.
+
+The `-n 12` run's 8 errors share one cause: the module fixture of
+`test_uganda_crop_condition` failed setup with `_UnprovedUgandaCropWave`.
+The Uganda 2009-10 `crop_production` Wave parquet it opened after Make did
+not carry the current `Wave._input_hash`.  Run alone on the same root
+afterwards, the file passes (13 passed) and the parquet is served
+unchanged.  The parquet on disk was last written during the suite run,
+and eleven other test files build Uganda `crop_production` on that root.
+So the evidence is consistent with two workers building the same wave at
+once (CLAUDE.md, scrum-master addendum 3b).  Nothing has shown whether
+this branch is involved: it adds `config_hash_parts` to `_input_hash` and
+the `wave_scope` wrapper to `grab_data`, but `CONTENTS.org`, the only
+country file changed since `4f8da0fda`, is outside the hash
+(`_ORG_HASH_SKIP`), and at `4f8da0fda` under `-n 8` the same fixture
+passed.  The row below repeats the run at `-n 8`, the worker count base
+and the earlier heads used; it is clean.  Collected: 25,966 against base's 25,881, so the branch
+adds 85 tests net.
 
 Base's one failure is `test_gh1288...[Alpha-mtime-target]`; it was not
 reproduced at any head run.  The 28 at `0601d8f5c` were all
