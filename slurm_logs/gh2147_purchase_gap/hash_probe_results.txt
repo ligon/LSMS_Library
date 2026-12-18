@@ -19,3 +19,37 @@ sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthr
 {'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
 countries moved: {}
 sample: []
+
+# R11 (issue 2147): head4 = cf13ccfb5, head5 = 92adc6612; controls built from each head: pos = no-op in _unit_sentinel_mask, neg = no-op in food_acquired_valued, pred = no-op in quantity_audit._tail_verdict (Site Q's predicate)
+== base c7ea2da23 vs head4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head4 vs pos4
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head4 vs neg4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head4 vs pred4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head5 vs pos5
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head5 vs neg5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head5 vs pred5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []

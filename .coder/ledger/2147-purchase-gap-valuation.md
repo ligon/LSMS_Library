@@ -415,6 +415,11 @@ Each item gives the options, a recommendation, and what it blocks.
 - **R9 amendment. Sue (scrum master), 2026-12-17: implementing the disclosure condition of the maintainer's 'Keep national, disclosed' ruling.** Disclosure at the acquisition grain alone (d1) does not let a user drop national fills from `food_expenditures`, where a summed row hides its fills. So, on calls with `valuation='purchase_gap_median'` only, `food_expenditures` carries the filled amount by rung, and "Expenditure excluding national fills" needs no item-level work. The unfilled part stays implicit (`Expenditure` minus the fills). Default and existing-rung calls gain no column. `attrs` summarise rows and amount per rung. (d1) stays.
   - As built: `Filled_v`, `Filled_District`, `Filled_Region`, `Filled_national` (those of the country's ladder), declared `optional: true, monetary: true` under `Columns: food_expenditures` in `lsms_library/data_info.yml`.
   - The message of commit `ddf739c23` calls this amendment the maintainer's. That is wrong; `9fac0c811` corrects the attribution in the code, and the published message cannot be rewritten.
+- **R11, maintainer, 2026-12-17: option (b), "Leave it blank, counted".** A gap whose quantity Site Q flags is not priced. It stays NA, as it is without the rung, and is counted beside `purchase_gaps_without_unit`. Site Q itself still never changes a served value. As built (`cf13ccfb5`):
+  - The verdict is Site Q's own. `audit_quantities`' cell ladder and reference moved into `_screen_cells`, its tail test into `_tail_verdict`; the audit and the new public `quantity_audit.implausible_quantities(df, column, *, table, tail='high')` both call them, so a row's verdict has one definition. The rung evaluates it on the whole frame `food_acquired_valued` receives (every `s`, every wave given), which is the frame the read-time audit sees.
+  - Upper tail only: the rule the Phase 3 table measured, and the one that turns a misrecorded quantity into a large amount. The low tail would name 11 of the fills R11 keeps, all of them tiny: Nigeria 8 (NGN 5.40 in all), Burkina Faso 2 (FCFA 7), Senegal 1 (FCFA 1.50). Not applied (`slurm_logs/gh2147_purchase_gap/r11_lowtail.json`).
+  - Recipients only. A flagged purchase that carries an amount still donates; the ruling is silent on donors, and the EHCVM rounds stay as validated only because of it.
+  - Disclosure: `valuation_sources['purchase_gaps_quantity_implausibly_high']` (rows; the unit rule applies first, so the two counts are disjoint); `valuation_purchase_gaps['quantity_implausibly_high']` with `rows`, `priceable` (the rows a rung would have priced), `amount` (what it would have filled), `levels` and `by_key`; per wave, `after_valuation['withheld_quantity_implausibly_high']`, which survives `Feature()`; per row, `food_acquired_valued`'s `valuation_withheld`. The registry entry's rule and a new assumption cite this ruling.
 
 - **R1. Donor pool (the master fork).** It decides coverage, whether recency is visible, the pass key, the cache cost and the accuracy claim.
   - **D1**: the served frame only, read-time, generic, 0 hashes. Donors are the matched lots; recency is invisible.
@@ -575,13 +580,49 @@ Cambodia, Guatemala and Serbia have no purchased gaps. Peru raises "no configure
 | Ethiopia | 2 of 796 | 1,003 of 51,283 (2.0%) |
 | Burkina Faso | 2 of 36,379 | 227,500 of 30.0M FCFA (0.8%) |
 
-No fill in the six EHCVM rounds of V2 is flagged (Burkina's two are in 2014, Mali's eight in 2014-15). Niger, Senegal, Tanzania, Togo, Benin, CotedIvoire, Guinea-Bissau and EthiopiaRHS have none; Panama and GhanaLSS were not checked. No filter was added. Whether a gap whose quantity Site Q flags should be left NA needs a ruling (R11, proposed below); the docs show how to inspect the largest fills.
+No fill in the six EHCVM rounds of V2 is flagged (Burkina's two are in 2014, Mali's eight in 2014-15). Niger, Senegal, Tanzania, Togo, Benin, CotedIvoire, Guinea-Bissau and EthiopiaRHS have none; Panama and GhanaLSS were not checked. ~~No filter was added.~~ The maintainer ruled R11 (b) on 2026-12-17; see §6 and "R11 as built" below.
 
-**Not run.** V3, the API holdout accuracy, was not run. The accuracy the docs state is V0's, from the research harness on the EHCVM rounds.
+**This table is keyed on `(t, i, j, u)` and over-counts Nigeria by two fills.** A purchased row shares that key with a produced row of the same household, food and unit; where the produced row is the offender, the key match counts the purchase too. Nigeria 2011Q1: a 1.5 kg bread purchase (filled NGN 360) beside 360 kg of bread produced, and a 1.9 kg snail purchase (NGN 1,425) beside 500 kg of snails produced (`slurm_logs/gh2147_purchase_gap/r11_nigeria.txt`). The row-level figure is 4 fills and NGN 840,500, not 6 and 842,285. On Nigeria's full frame the row mask names the same 94 offenders as the read-time audit.
 
-**Tests.** Synthetic: `tests/test_purchase_gap_valuation.py`, 57 passed, 2 skipped, 1 strict xfail (#2038 `''`). The neighbouring suites are `test_own_production_valuation`, `test_median_price_valuation`, `test_food_expenditure_coverage`, `test_gh1911`, `test_gh1906`, `test_derivations`, `test_currency`, `test_feature_attrs_carriers` and `test_feature`. Cache-gated on the node at `d2b16b14b`: 9 passed, covering the six rounds, Niger's donor exclusion and categories, and BF #2054.
+**R11 as built (`cf13ccfb5`; docs `92adc6612`).** Validation at `cf13ccfb5` (`validate.py --tag head3`, step `sue2147-h5`; the `head3` directory of the earlier `d2b16b14b` run was overwritten, and its results stand as recorded above), compared per country with `head2` (`9fac0c811`, before R11) by `r11_summary.py`:
 
-**Proposed R11 (for the maintainer).** A gap whose quantity Site Q flags:
+| country | gaps withheld | of which a rung would price | fills before → after | amount withheld | share of the amount before |
+|---|---:|---:|---:|---:|---:|
+| Uganda | 2 | 2 (Region) | 13 → 11 | 107,000,000 UGX | 99.9% |
+| Malawi | 7 | 7 (v 4, District, Region, national) | 930 → 923 | 26,067,083 MWK | 96.8% |
+| Nigeria | 4 | 4 | 1,277 → 1,273 | 840,500 NGN | 54.6% |
+| Panama | 2 | 2 (v, national) | 3,105 → 3,103 | 6,600 | 44.3% |
+| Mali | 8 | 8 (Region 7, national), all 2014-15 | 36,399 → 36,391 | 6,253,052 FCFA | 12.4% |
+| GhanaSPS | 1 | 1 | 1,686 → 1,685 | 6,993 | 5.9% |
+| Ethiopia | 7 | 2 | 796 → 794 | 1,003 ETB | 2.0% |
+| Burkina Faso | 2 | 2, both 2014 | 36,379 → 36,377 | 227,500 FCFA | 0.8% |
+
+Benin, CotedIvoire, EthiopiaRHS, GhanaLSS, Guinea-Bissau, Niger, Senegal, Tanzania and Togo withhold nothing; Cambodia, Guatemala and Serbia have no purchased gaps; Peru fails at base too. The Phase 3 table reconciles except for Nigeria (6 → 4, the key-match over-count above); Panama and GhanaLSS, unchecked there, give 2 and 0. V5 at `cf13ccfb5`: 189 default and existing-rung call pairs over 21 countries, 0 differ from base in frame or attrs. Every gap call still reconciles (`Filled_*` plus the unfilled part equal `Expenditure` within 4.5e-13), and dropping `Filled_national` still equals a Region-stopped run.
+
+In every country the fills R11 removes are exactly the withheld gaps a rung would have priced, and their amounts reconcile with `quantity_implausibly_high['amount']` (the `check` column). Withheld rows can outnumber the lost fills: Ethiopia withholds 7 gaps, of which a rung would have priced 2. The six EHCVM rounds are unchanged: their fills by rung are V2's, 26,433 / 38,275 / 32,645 / 14,895 (also seen in V3's full-donor runs). The other EHCVM rounds lose Burkina Faso 2014's 2 fills and Mali 2014-15's 8, as the table above predicted.
+
+**V3: holdout accuracy through the API** (`v3_holdout.py`, step `sue2147-v3` at `cf13ccfb5`; results in `slurm_logs/gh2147_purchase_gap/v3/` and `v3_results.txt`). "Through the API" means each round's served `Country(c).food_acquired(waves=[w])`, `Country._valuation_geo`, and the library's own `food_acquired_valued(..., 'purchase_gap_median')`. The tests are the rows the rung uses as donors (`_purchase_gap_donors` on the paid, measurable purchases), so Niger's estimated amounts are never tested. Households are shuffled (seed 20261217) and split into five folds within `v`. For each fold, its donor amounts are blanked, which also removes its households from every donor cell, and the rung runs; each blanked row the rung prices is scored against its own `Expenditure / Quantity` at x1.25, by the rung that served it.
+
+| rung | V3 (API) | V0 S_a | V3 tests |
+|---|---:|---:|---:|
+| `v` | 75.7% | 75.1% | 232,204 |
+| `District` | 64.4% | 64.1% | 199,628 (Burkina Faso and Niger) |
+| `Region` | 58.3% | 57.2% | 139,119 |
+| national | 45.0% | 45.2% | 23,324 |
+| all, unweighted | 66.6% | 65.5% | 594,275 of 597,339 |
+| weighted by the rungs of the real fills | 63.5% | 61.6% | |
+| weighted by rung and package of the real fills | 66.9% | 65.5% | |
+| weighted by package of the real fills | 68.4% | 67.4% | |
+
+The weights are the 112,248 fills of the six rounds, by rung (23.5% / 34.1% / 29.1% / 13.3%), with each round's rates. Per round the overall rate runs from 62.0% (Burkina Faso 2021-22) to 71.9% (Niger 2018-19). 3,064 tests got no price (no rung reached three other households once a fifth was held out), and 1 was withheld by R11. Two limits: the folds are not V0's (V0 folded lots within component, vague and grappe and tested only recent, unsuspect lots with a research package), and holding out a fifth of the households thins every cell more than production's leave-one-household-out, so a test can be served at a coarser rung than production would serve it (not measured). The docs now state V3's rates (76 / 64 / 58 / 45%) instead of V0's.
+
+**Tests.** Synthetic: `tests/test_purchase_gap_valuation.py`, 57 passed, 2 skipped, 1 strict xfail (#2038 `''`); with R11, 67 passed (`TestQuantityRule`: the mask equals the audit's offenders; an offender in a judged cell is left NA and counted with its would-be amount; a non-offender in the same cell is filled; a flagged row with an amount still donates; a cell under 30 positive rows is not judged; the unit rule comes first; `food_expenditures` leaves the offender out; a wave subset is still a slice; existing rungs carry no new column; `after_valuation` counts it). Site Q's own suites (`test_quantity_screen`, `test_gh1493_near_zero_screen`, `test_gh1482_1485_quantity_diagnostics`, `test_gh1739_purchase_quantity_audit`, `test_gh1744_feature_audit_site_q`, `test_gh1825_site_q_strict_audit`) and `test_build_transform_hash`: 198 passed after the refactor. Cache-gated on the node at `92adc6612` (step `sue2147-h6t`): 22 passed, adding `TestQuantityRuleDelivered` (the six EHCVM rounds keep V2's rows and amounts and withhold nothing; in Burkina Faso, Mali, Niger, Uganda and Malawi the fills lost are exactly the withheld gaps, every other fill unchanged; Uganda 2 / 107,000,000 and Malawi 7 / 26,067,083).
+
+**Cache cost of R11, measured** (`hash_probe_results.txt`, probe at `cf13ccfb5` and at `92adc6612`): base `c7ea2da23` → head moves 0 of 547 `_table_cache_hash`, 0 of 2,280 `Wave._input_hash`, 0 of 44 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint` (44 `None` on both sides). Controls built from each head: a no-op in `_unit_sentinel_mask` moves 3 / 72 / 483 (Ethiopia, GhanaLSS, Uganda), a no-op in `food_acquired_valued` moves 0, and a no-op in `quantity_audit._tail_verdict`, the new coupling, moves 0. `_screen_cells`, `_tail_verdict` and `implausible_quantities` are reached only from read-path code: `audit_quantities` (already in `_EXCLUDED_CALLABLES`) and `food_acquired_valued` (in no fingerprint), so `_build_registry.py` is unchanged.
+
+Before R11, the neighbouring suites run were `test_own_production_valuation`, `test_median_price_valuation`, `test_food_expenditure_coverage`, `test_gh1911`, `test_gh1906`, `test_derivations`, `test_currency`, `test_feature_attrs_carriers` and `test_feature`. Cache-gated on the node at `d2b16b14b`: 9 passed, covering the six rounds, Niger's donor exclusion and categories, and BF #2054.
+
+**Proposed R11 (for the maintainer); ruled (b), see §6.** A gap whose quantity Site Q flags:
 - (a) is filled as now, and disclosed only through the docs;
 - (b) is left NA and counted, beside the unit rule's `purchase_gaps_without_unit`. Site Q still never changes a served value; the rung declines to price an impossible quantity;
 - (c) is filled, but its amount goes to a separate column.

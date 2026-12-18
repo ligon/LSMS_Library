@@ -1,0 +1,22 @@
+country        fills pre fills post withheld priceable     amount pre    amount post   withheld amt  check
+Benin              29930      29930        0         0     18,623,341     18,623,341              0     ok  {}
+Burkina_Faso       36379      36377        2         2     30,010,481     29,782,981        227,500     ok  {'District': 1, 'v': 1}
+Cambodia               0          0        0         0              0              0              0     ok  {}
+CotedIvoire        71520      71520        0         0     49,418,983     49,418,983              0     ok  {}
+Ethiopia             796        794        7         2         51,283         50,280          1,003     ok  {'District': 1, 'v': 1}
+EthiopiaRHS           30         30        0         0            198            198              0     ok  {}
+GhanaLSS               3          3        0         0             32             32              0     ok  {}
+GhanaSPS            1686       1685        1         1        118,011        111,018          6,993     ok  {'v': 1}
+Guatemala              0          0        0         0              0              0              0     ok  {}
+Guinea-Bissau      26707      26707        0         0     31,253,905     31,253,905              0     ok  {}
+Malawi               930        923        7         7     26,928,932        861,849     26,067,083     ok  {'District': 1, 'Region': 1, 'national': 1, 'v': 4}
+Mali               36399      36391        8         8     50,514,645     44,261,593      6,253,052     ok  {'Region': 7, 'national': 1}
+Niger              41360      41360        0         0     45,752,139     45,752,139              0     ok  {}
+Nigeria             1277       1273        4         4      1,538,615        698,115        840,500     ok  {'District': 1, 'Region': 1, 'v': 2}
+Panama              3105       3103        2         2         14,890          8,290          6,600     ok  {'national': 1, 'v': 1}
+Peru           (no fe_gap)
+Senegal            65927      65927        0         0     83,352,316     83,352,316              0     ok  {}
+Serbia                 0          0        0         0              0              0              0     ok  {}
+Tanzania             131        131        0         0        395,796        395,796              0     ok  {}
+Togo               28421      28421        0         0     14,769,977     14,769,977              0     ok  {}
+Uganda                13         11        2         2    107,087,325         87,325    107,000,000     ok  {'Region': 2}
