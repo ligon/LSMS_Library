@@ -225,16 +225,33 @@ def _code_key(code: Any) -> Any:
 # Reading a file's value labels (generator and acquisition hook)
 # ---------------------------------------------------------------------------
 
-def read_value_labels(path: str | os.PathLike) -> dict[str, dict[Any, str]]:
+def read_value_labels(path: str | os.PathLike,
+                      fmt: str | None = None) -> dict[str, dict[Any, str]]:
     """``{variable: {code: label}}`` from a Stata or SPSS file's dictionary.
 
-    Metadata only; no data are read.  Stata missing tags come back as
-    ``'.a'`` ... ``'.z'``.  Other formats carry no dictionary and return {}.
+    Metadata only; no data are read.  ``fmt`` (``'.dta'``, ``'.sav'`` ...)
+    overrides the suffix, for a content-addressed blob.  Stata missing tags
+    come back as ``'.a'`` ... ``'.z'``.  Stata releases 104/105/108 go through
+    pandas' reader, because ReadStat can leave their label assignments
+    unresolved (the scanner's legacy route, ``bench/sentinel_audit``).  Other
+    formats carry no dictionary and return {}.
     """
     import pyreadstat
     path = Path(path)
-    ext = path.suffix.lower()
+    ext = (fmt or path.suffix).lower()
     if ext == '.dta':
+        from .local_tools import _stata_release
+        with path.open('rb') as src:
+            release = _stata_release(src.read(128))
+        if release in (104, 105, 108):
+            from pandas.io.stata import StataReader
+            with StataReader(path, convert_categoricals=False) as reader:
+                reader.variable_labels()  # opens the header
+                names = reader._varlist
+                sets = reader.value_labels()
+                assigned = dict(zip(names, reader._lbllist))
+            return {n: dict(sets[assigned[n]]) for n in names
+                    if assigned.get(n) and assigned[n] in sets}
         reader = pyreadstat.read_dta
     elif ext in ('.sav', '.zsav'):
         reader = pyreadstat.read_sav
@@ -245,7 +262,7 @@ def read_value_labels(path: str | os.PathLike) -> dict[str, dict[Any, str]]:
     options = dict(metadataonly=True, user_missing=True)
     try:
         _, meta = reader(str(path), **options)
-    except (UnicodeDecodeError, pyreadstat.ReadstatError):
+    except Exception:  # pyreadstat raises its own errors on an old encoding
         _, meta = reader(str(path), encoding='latin1', **options)
     out: dict[str, dict[Any, str]] = {}
     for variable, labels in (meta.variable_value_labels or {}).items():
@@ -421,7 +438,9 @@ def config_hash_parts(country_dir: str | os.PathLike) -> list[str]:
     """Hash parts for ``Wave._input_hash``: one per missing-code file PRESENT.
 
     Absent files contribute nothing, so a country without them keeps every
-    hash it had (measured, phase 1: 0 of 456 tables and 0 of 1,909 waves).
+    hash it had (measured: 0 of 456 table and 0 of 1,909 non-None wave hashes;
+    one file in Nigeria moves all 21 Nigeria tables and 210 waves, nothing
+    else -- .coder/ledger/1983-missing-codes-census/hash_probe_byname.json).
     """
     parts = []
     base = Path(country_dir) / '_'

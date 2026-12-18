@@ -254,3 +254,29 @@ def test_stamp_round_trip_and_replay_filters_waves():
 
 def test_decode_audit_tolerates_garbage():
     assert mc.decode_audit(None) == [] and mc.decode_audit(b'not json') == []
+
+
+# -- reading a dictionary and generating a table ------------------------------
+
+def test_read_value_labels_and_generate(tmp_path):
+    import pandas as pd
+    import pyreadstat
+    df = pd.DataFrame({'qty': [1.0, 99999.0, 3.0], 'month': [1.0, 2.0, 98.0],
+                       'plain': [1.0, 2.0, 3.0]})
+    blob = tmp_path / 'blob_without_suffix'
+    path = tmp_path / 'x.dta'
+    pyreadstat.write_dta(df, str(path), variable_value_labels={
+        'qty': {99999: 'non déclaré'},
+        'month': {1: 'Janvier', 2: 'Février', 98: 'Ne sait pas'}})
+    blob.write_bytes(path.read_bytes())
+    labels = mc.read_value_labels(blob, '.dta')
+    assert labels['qty'] == {99999: 'non déclaré'} and 'plain' not in labels
+    got = {v: mc.classify_dictionary(lab) for v, lab in labels.items()}
+    assert got['qty']['role'] == 'decode' and got['month']['role'] == 'keep'
+    entries = [mc.TierAEntry('2011-12/Data/x.dta', v, g['role'], g['labels'], g['codes'])
+               for v, g in got.items()]
+    out = tmp_path / mc.GENERATED_FILE
+    out.write_text(mc.dump_tier_a(entries))
+    table = mc.load_tier_a(out)
+    assert table[('2011-12/Data/x.dta', 'qty')].codes == {99999: ('missing',)}
+    assert table[('2011-12/Data/x.dta', 'month')].codes == {98: ('unknown',)}
