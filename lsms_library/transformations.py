@@ -4284,11 +4284,14 @@ def _purchase_gap_donors(df, pool):
 #: (GH #2147 review, finding 1; scrum master, 2026-12-18).  A ``District``
 #: label is keyed together with its ``Region`` wherever ``geo`` carries both,
 #: because a bare label need not name one place: Ethiopia's ``District`` is a
-#: 1-2 digit code, 95 of 119 ``(t, District)`` labels span more than one
-#: Region (``Ethiopia/_/CONTENTS.org``, "cluster_features District is not a
-#: district"), and Tanzania 2020-21's ``Mbozi`` spans two.  Where the label
-#: is unique within its Region the key is unchanged.  ``median_price`` keeps
-#: its bare-label key (its own issue).
+#: bare 1-2 digit code, 30 of whose 37 values occur in more than one Region
+#: (``Ethiopia/_/CONTENTS.org``, "cluster_features District is not a
+#: district"); the PR #2154 review counted 95 of its 119 ``(t, District)``
+#: labels spanning more than one Region, and Tanzania 2020-21's ``Mbozi``
+#: spanning two.  Where a label names one place the cells are unchanged.  A
+#: null qualifier leaves the step missing for that cluster (the lane's
+#: reading, not the ruling's text).  ``median_price`` keeps its bare-label
+#: key (its own issue).
 PURCHASE_GAP_QUALIFIED_GEO = {'District': 'Region'}
 
 

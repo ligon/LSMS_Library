@@ -145,7 +145,8 @@
       evidence: "rulings R3 and R4, 2026-12-17; pooled shares measured by the PR #2154 review, 2026-12-18"
     - text: >-
         a District label names a place only together with its Region:
-        Ethiopia's is a 1-2 digit code that 95 of 119 (t, District) labels
-        share across Regions, and Tanzania 2020-21's Mbozi spans two
+        Ethiopia's is a bare 1-2 digit code, and 95 of its 119 (t, District)
+        labels span more than one Region; Tanzania 2020-21's Mbozi spans two.
+        A cluster whose Region is missing has no District step
       basis: modelling-choice
-      evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district'"
+      evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1, which counted the labels); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district' (30 of 37 codes in more than one Region)"
