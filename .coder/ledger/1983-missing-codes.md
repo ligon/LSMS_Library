@@ -443,58 +443,90 @@ does **not** enter the queue: `get_dataframe` already returns it as NaN (§4.4).
 
 The rulings (issue 1983, comment 7826866034) say: decode a tier-A code only where it reaches a table as a number. The coordinator's operational reading decides by the SERVED column's role. A column declared numeric (`data_scheme.yml`, else the canonical `data_info.yml`), or one read code-preserving, is decoded. A categorical or string column keeps the label. The coordinator asked: "If this reading breaks on real cases, stop and tell me rather than improvising." It breaks on the script path, so no decode was written. The measurement can be re-run with `bench/sentinel_audit/role_probe.py`; it reads the private candidates CSV and `census.py sites` output.
 
-### 7.1 YAML path: the reading fits
+### 7.1 YAML path: the reading decides only the numeric rows
 
-Observed tier-A rows, split by the declared type of each YAML output the variable feeds. A variable that feeds two outputs is counted twice.
+Observed tier-A rows, split by the declared type of each YAML output the variable feeds. There are 422 output rows in all. A variable that feeds two outputs is counted twice.
 
-| served type | rows | cells | under the reading |
+| served type | rows | cells | what the reading does |
 |---|---:|---:|---|
-| int | 75 | 169,433 | decode. Includes `household_roster.Age` (166,463; EHCVM / Uganda birth month or year `9999`/`98` "Ne sait pas", read as labels into a mixed column), `shocks.Month` (2,039), `subjective_well_being.Own Step` (715) and `FIES_score` (216) |
-| float | 10 | 444 | decode (assets `Value`/`Age`/`Purchase Price`, GPS) |
-| bool | 302 | 6,596 | keep (the FIES items) |
-| str | 25 | 1,387 | keep (`Educational Attainment`, `HowCoped*`, housing) |
-| undeclared | 10 | 793 | no rule. These are intermediates consumed by a hook, e.g. Niger 2011-12 `food_acquired` `U03`–`U05` and `Q03`–`Q05` |
+| int | 75 | 169,433 | Decode. Of the int cells, 166,463 are `household_roster.Age`: birth month or year operands (EHCVM `s01q03b` 9999 "Ne sait pas", Uganda `h2q9b` 98/99 DK), read as labels into a mixed column. **Whether the decode moves served `Age` is unmeasured.** The rest are `shocks.Month` (2,039), `subjective_well_being.Own Step` (715) and `FIES_score` (216) |
+| float | 10 | 444 | Decode: assets `Value`/`Age`/`Purchase Price` and GPS |
+| str | 25 | 1,387 | Keep: `Educational Attainment`, `HowCoped*` and housing |
+| bool | 302 | 6,596 | **No arm.** A bool cannot keep a label, so the existing mapping decides. Today a "Refus"/"NSP"/"Don't know" is served three ways: as NA by an explicit `None` mapping (Benin, Burkina, CotedIvoire, Senegal, Togo); as NA by a formatting function (GhanaLSS, Guinea-Bissau); or passed through unmapped by `f.get(x, x)` (LT:2881), leaving the dtype enforcement to decide, which was read and not measured (Malawi, Mali, Niger, Benin, CotedIvoire). Separately, Mali and Niger `shocks` map `Manquant` to `False` (797 cells), which ruling 3 covers |
+| undeclared | 10 | 793 | **No arm.** One row is Mali 2014-15 `household_roster.MonthsSpent` (`s01q11` 99 "Manquant", 350 cells). It is a served numeric column with no type in `Mali/_/data_scheme.yml` or the canonical file; its formatter, `mali.py:94`, already returns NA. The other nine are Niger 2011-12 `food_acquired` hook intermediates, covered in §7.2 |
+
+So the reading decides 85 rows (169,877 cells, decode) and 25 rows (1,387 cells, keep). It says nothing about the remaining 312 rows (7,389 cells).
 
 - No tier-A row sits on a YAML index variable.
-- None sits inside any of the 41 YAML `datetime:` specs, and none is a date operand in the 27 scripts that call `parse_datetime`. Mali `s1cq11b` 99 is already admitted as missing by `Mali/_/eaci_crop_month.py:13`.
-- 23 variables feed both a bool item and the int `FIES_score`: GhanaLSS `s9cq1`–`8` and Malawi `hh_t13`–`20`. The formatting functions already serve "Don't know"/"Refused" as NA in both (`GhanaLSS/2016-17/_/mapping.py:50-60`), so served values do not depend on the choice. A frame-level decode still cannot say "decode for one output, keep for the other".
+- No tier-A row sits inside any of the 41 YAML `datetime:` specs, and none is a date operand in the 27 scripts that call `parse_datetime`. Mali `s1cq11b` 99 is already admitted as missing by `Mali/_/eaci_crop_month.py:13`.
+- 23 (file, variable) pairs feed both a bool item and the int `FIES_score`. They are GhanaLSS 2016-17 `s9cq1`–`4` and `6`–`8` (seven variables; `s9cq5` has no observed row) and Malawi `hh_t13`–`20` across waves. GhanaLSS's formatter serves "Don't know"/"Refused" as NA in both outputs (`GhanaLSS/2016-17/_/mapping.py:50-60`); Malawi's was not read. A frame-level decode cannot say "decode for one output, keep for the other".
 
-### 7.2 Script path: "read code-preserving ⇒ decode" deletes categories
+### 7.2 Code-preserving reads: "decode" deletes categories
+
+Everything in this subsection was **read in the code, not built or probed**.
 
 | case | read | served | effect of decoding |
 |---|---|---|---|
-| Malawi `crop_production` **index level** `condition`, from `ag_g13c` / `ag_i02c` / `ag_q02c` code 3 "NOT APPLICABLE" | `convert_categoricals=False` (e.g. `Malawi/2019-20/_/crop_production.py:89-105`) | `_crop_conditions` (`malawi.py:1211-1232`, table `harmonize_crop_condition`, `categorical_mapping.org:725-749`) serves `shell_not_applicable`, a substantive answer meaning the crop has no shell | Q4 turns it into `unknown_condition`: 25,354 harvest source cells and 8,577 sale source cells. This is a category deletion on an index level, and the label is not even nonresponse here |
-| Nigeria `interview_date.InterviewResult`, declared `str` (`Nigeria/_/data_scheme.yml:66`) | W3 `saq22a` codes (`Nigeria/2015-16/_/interview_date.py:40-42,51-53`) | `response_status_label` maps 4 → `Refused` (`nigeria.py:4082-4107`) | 40 households (29 PP, 11 PH) are served NA instead of `Refused` |
+| Malawi `crop_production` **index level** `condition`, from `ag_g13c` / `ag_i02c` / `ag_q02c` code 3 "NOT APPLICABLE" | script, `convert_categoricals=False` (e.g. `Malawi/2019-20/_/crop_production.py:89-105`) | `_crop_conditions` (`malawi.py:1211-1232`, table `harmonize_crop_condition`, `categorical_mapping.org:725-749`) serves `shell_not_applicable`, a substantive answer meaning the crop has no shell | Q4 turns it into `unknown_condition`. That is 25,354 harvest source cells and 8,577 sale source cells, a category deletion on an index level. The label is not nonresponse here: see §7.5 |
+| Nigeria `interview_date.InterviewResult`, declared `str` (`Nigeria/_/data_scheme.yml:66`) | script, W3 `saq22a` codes (`Nigeria/2015-16/_/interview_date.py:40-42,51-53`) | `response_status_label` maps 4 to `Refused` (`nigeria.py:4082-4107`) | NA instead of `Refused` for the source's 29 PP and 11 PH rows |
+| Niger 2011-12 `food_acquired` `U03`–`U05` 99 "manquant" (249 cells), undeclared hook intermediates | **YAML**, `converted_categoricals: false` | `_ecvma_source` reads `unit.eq(99)` as the corroboration that a `Q` value of 999 is missing (`niger.py:553-556`) | If U is decoded first, those 999 quantities are served. Every decode rule must therefore read the RAW frame, as a single pass |
 
-The converse also holds: some script reads must be decoded, and none of them can be identified from a type declaration. They are all numeric, code-preserving and already masked by hand, so decoding them is migration with identical served values:
-- Mali 2014-15 `food_coping` `s17q02a`–`e` (9 "Manquant", 759 cells; `food_coping.py:56-58`);
-- Mali 2014-15 `people_last7days` hours (`_HRS_SENTINELS`, `people_last7days.py:107`);
+The converse also holds. Some script reads must be decoded, and no type declaration identifies them. All of the following are numeric, code-preserving and already masked by hand, so decoding them is a migration. Identical served values are expected but not yet measured.
+- Mali 2014-15 `food_coping` `s17q02a`–`e` (9 "Manquant", 759 cells; `food_coping.py:56-58`).
+- Mali 2014-15 `people_last7days` hours (`_HRS_SENTINELS`, `people_last7days.py:107`). Its yes/no `_dummy` already serves 9 as NA (`people_last7days.py:58-65`).
 - Niger 2011-12 `people_last7days` `ms04q29`–`31`/`55`–`57` (`people_last7days.py:70-75,136`).
-
-**Sequencing constraint.** Niger 2011-12 `food_acquired` is a YAML read with `converted_categoricals: false`. There, `U03` code 99 "manquant" is what corroborates a `Q03` value of 999 as missing (`niger.py:553-556`). If U were decoded first, those 999 quantities would be served. Every decode rule must therefore read the RAW frame, as a single pass.
 
 ### 7.3 Options, sized on the script side
 
-Observed tier-A rows read by scripts, by the variable's own dictionary. The kind is the number of its value labels that are not nonresponse.
+The table counts observed tier-A rows read by scripts, by the number of the variable's value labels that are NOT nonresponse. Variable level means the script names the variable. File level means the script reads the file but does not name the variable; this is an upper bound, and a decode inside `get_dataframe` reaches it frame-wide.
 
-| site | kind | code-preserving | rows | cells |
-|---|---|---|---:|---:|
-| variable-level | only-nonresponse | no / yes | 9 / 19 | 18,517 / 3,315 |
-| variable-level | 1 substantive | no | 5 | 1,639 |
-| variable-level | 2+ substantive | no / yes | 64 / 49 | 60,944 / 36,350 |
-| file-level (upper bound) | only-nonresponse | no / yes | 98 / 128 | 61,456 / 145,536 |
-| file-level (upper bound) | 2+ substantive | no / yes | 687 / 676 | 792,498 / 226,843 |
+| site | non-nonresponse labels | code-preserving: no | code-preserving: yes |
+|---|---|---:|---:|
+| variable level | 0 | 9 rows / 18,517 cells | 19 / 3,315 |
+| variable level | 1 | 5 / 1,639 | 0 / 0 |
+| variable level | 2 | 8 / 2,217 | 32 / 34,325 |
+| variable level | 3+ | 56 / 58,727 | 17 / 2,025 |
+| file level | 0 | 98 / 61,456 | 128 / 145,536 |
+| file level | 1 | 4 / 66,299 | 9 / 964 |
+| file level | 2 | 324 / 561,936 | 342 / 82,322 |
+| file level | 3+ | 363 / 230,562 | 334 / 144,521 |
 
-- **(a) The reading as written.** It decodes every code-preserving script read and deletes the categories in §7.2.
-- **(b) Dictionary-intrinsic rule for scripts.** Decode only a variable whose whole value-label set is nonresponse. Such a variable is numeric by its own dictionary. At variable level that covers 28 rows and 21,832 cells: hours, days, months, years, date-of-birth parts and quantities. None of them is served as a category.
-  - It can delete a category only where a script serves a nonresponse label of such a variable as a category. No case was found.
-  - It under-decodes: Nigeria date-of-birth parts with one non-nonresponse label (5 rows, 1,639 cells); birth months labelled 1–12 on script reads; Uganda planting month 99. All of these are already NA downstream (`age_handler`, `parse_datetime` out-of-range), so the loss is in the count, not in served values.
-- **(c) Per-read opt-in.** Scripts decode nothing unless they name it. This has zero default change.
+**(a) The reading as written.** It decodes every code-preserving read, and so deletes the categories in §7.2.
+
+**(b) A dictionary-intrinsic rule for scripts.** Decode only a variable whose whole value-label set is nonresponse (the rows with 0 non-nonresponse labels), whatever the read mode. On a label read such a variable arrives as the "code in disguise" mixed column.
+- **Rows covered:** 28 rows (21,832 cells) at variable level and 226 rows (207k cells) at file level. Every one of the 254 was inspected by variable label. Each is a year, day, month, count, hours, minutes, amount, distance, or person line or ID number. There is one exception: CotedIvoire 2021-22 `s01q32` (mother's education) is a category whose only labels are the Stata tags `.n`/`.a`. Those tags are NaN in every read already, so they are counted, not decoded, and nothing changes. Albania `M17_Q05`, "year became owner", uses code 0 for "Don't know".
+- **Label comparisons:** these variables cross the scripts' label-string comparisons only where the label is already served as NA: `mali.py:69-114,389`, `eaci_crop_month.py:13` (`text.isna()` is in the test) and `food_coping.py:56-58`. For the per-variable comparison sites of the #2076 kind, (b) keeps a raw read available via `missing_codes=False`.
+- **Risk:** a category can be deleted only if a script serves the nonresponse label of such a variable as a category. No case was found.
+- **Under-decoding (counted, not served):**
+  - yes/no/nonresponse questions (2 non-nonresponse labels: 40 rows / 36,542 cells at variable level, e.g. Mali `s04q01`–`03`, whose `_dummy` already serves NA);
+  - Nigeria date-of-birth parts with one non-nonresponse label (5 rows / 1,639 cells);
+  - birth months labelled 1–12 on script reads;
+  - Uganda planting month 99.
+
+  As far as was read, all of these are already NA downstream (`_dummy`, `age_handler`, `parse_datetime` out-of-range). That was read, not measured.
+
+**(c) Per-read opt-in.** A script decodes nothing unless it names the variables. This changes nothing by default.
 
 ### 7.4 Consequences for §5 whichever option is chosen
 
 - **§5.2's blanket default-on decode in `get_dataframe` does not fit.** The served role is known only in `df_data_grabber`/`grab_data` (YAML outputs), so the decode has to run per output column there. The script path needs (b) or (c).
-- **A role taken from declared types makes the L2-wave parquet depend on two files that `Wave._input_hash` does not hash.** Those files are `data_scheme.yml` (the country tier hashes it as `cscheme=`, CO:6224) and the canonical `lsms_library/data_info.yml` (in no hash). There are two fixes:
+- **A role taken from declared types makes the L2-wave parquet depend on two files that `Wave._input_hash` does not hash.** This was read in the code, not probed. Those files are `data_scheme.yml` (the country tier hashes it as `cscheme=`, CO:6224, and nothing in CO:2190-2330 names it) and the canonical `lsms_library/data_info.yml` (named by no hash site). There are two fixes:
   - Hash both. An edit then re-warms every wave of that country, or of the corpus for the canonical file.
   - **Recommended:** freeze each (file, variable, output) role in the generated `_/missing_codes_tier_a.yml`, which is already hashed by name, with a drift test against the declarations.
 - **Independent of this fork:** the loader with its evidence refusal, by-name hashing, the reporting carrier, the tier-A generator (apart from the role column), and the 2c scanner extension.
+
+### 7.5 A fourth question: is `skip` decoded automatically?
+
+Proposed tier-A rows by meaning (all rows / observed rows / cells):
+
+| meaning | all | observed | cells |
+|---|---:|---:|---:|
+| unknown | 7,109 | 3,519 | 2,497,634 |
+| skip | 1,492 | 1,195 | 840,899 |
+| missing | 3,574 | 1,796 | 373,713 |
+| unknown+missing | 11 | 11 | 47,991 |
+| refusal | 9,422 | 559 | 16,502 |
+| other compounds | 13 | 7 | 331 |
+
+`skip` ("not applicable", "n/a", "no aplica", "non concerné", "sans objet") is substantive in at least two places: Malawi S/U code 3 (the crop has no shell) and EHCVM shocks `Non-concerné` (ruling 3). In a numeric column a skip still means "no number", so the numbers-only rule makes this matter only under (a). The question is still worth answering before the generated table is written: should `skip` go into tier A, or only into tier B?
+
