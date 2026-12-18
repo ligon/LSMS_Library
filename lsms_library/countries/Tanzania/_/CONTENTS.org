@@ -4652,18 +4652,23 @@ The other eight illustrate why a scale comparison adds information.
 These amounts measure exposure.  The release does not establish which
 answer to correct.  No source value is replaced with a total.
 
-* 2026-12-18 -- cluster_features District: 2020-21 =Mbozi= spans two Regions (GH #2147)
+* 2026-12-18 -- cluster_features District: 2020-21 =Mbozi= under two Region labels (GH #2147)
 
 The PR #2154 review counted Tanzania's =(t, District)= labels in
-=cluster_features=: 796, of which one, 2020-21 =Mbozi=, occurs in two
-Regions (Ethiopia has 95 of 119; Malawi and Nigeria none).  A bare
-=District= label is therefore not a place key here either, in that one
-case.  =food_expenditures(valuation='purchase_gap_median')= keys its
-District step on =(Region, District)= for this reason
-(=transformations.PURCHASE_GAP_QUALIFIED_GEO=); =median_price= still keys
-on the bare label.
+=cluster_features=: 796, of which one, 2020-21 =Mbozi=, occurs under two
+Regions (Ethiopia has 95 of 119; Malawi and Nigeria none).
+=food_expenditures(valuation='purchase_gap_median')= keys its District
+step on =(Region, District)= because of Ethiopia, whose =District= is a
+bare code (=transformations.PURCHASE_GAP_QUALIFIED_GEO=); =median_price=
+still keys on the bare label.
+
+Here the pair is most likely ONE district under two Region labels, not two
+places: Songwe Region was split from Mbeya in 2016 (=tanzania.py=, the
+note on region codes), and =Mbozi= is under Mbeya alone until 2014-15.
+So the qualified key splits it into two 2020-21 cells.
 
 Measured at =69648c7b0= (counts only): =Mbozi= clusters number 3, 3, 3
 and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
-2020-21.  No purchase gap is filled in any of them, so the qualified key
-moves no Tanzania fill today (131 fills either way).
+2020-21.  No purchase gap is filled in any of them, so the split moves no
+Tanzania fill today (131 fills either way).  The Region labels' own source
+(cluster code prefix or a reported region) was not checked.

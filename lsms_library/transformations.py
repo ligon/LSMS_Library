@@ -4287,8 +4287,11 @@ def _purchase_gap_donors(df, pool):
 #: bare 1-2 digit code, 30 of whose 37 values occur in more than one Region
 #: (``Ethiopia/_/CONTENTS.org``, "cluster_features District is not a
 #: district"); the PR #2154 review counted 95 of its 119 ``(t, District)``
-#: labels spanning more than one Region, and Tanzania 2020-21's ``Mbozi``
-#: spanning two.  Where a label names one place the cells are unchanged.  A
+#: labels spanning more than one Region.  Tanzania has one such label,
+#: 2020-21 ``Mbozi``, under Mbeya and Songwe (split from Mbeya in 2016):
+#: most likely one district under two Region labels, which this key splits
+#: (no fill moves today).  Where a label names one place under one Region
+#: the cells are unchanged.  A
 #: null qualifier leaves the step missing for that cluster (the lane's
 #: reading, not the ruling's text).  ``median_price`` keeps its bare-label
 #: key (its own issue).
