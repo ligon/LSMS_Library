@@ -138,6 +138,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - If a file overlaps, a reviewer re-checks only the merge result for the overlapping files.
     - Everything else is unchanged: =--match-head-commit=, merge commits, no =--admin=.
   - #2147 R11 RULED: a gap whose quantity Site Q flags is left NA and counted (issuecomment-7846226577). Lane A is implementing it, then V3 holdout accuracy through the API.
+  - #2147 R11 implemented at =62426e187= using Site Q's own predicate.
+    - V3 holdout through the API (share within x1.25): v 75.7, District 64.4, Region 58.3, national 45.0; 63.5 weighted by actual fills. Cache 0.
+    - My decisions on top, applying R11 as written: both tails of Site Q, counted separately; Site-Q-flagged rows do not donate.
+    - Then: merge development, write the PR body draft in ledger §7. Next step for me: open the PR and dispatch a reviewer.
   - #1983 Mali #2020 RULED: KEEP the 21 rows (issuecomment-7846290664).
   - Shared cache: the 24 branch-built parquets (Mali, Niger) in =/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library= were deleted with the maintainer's approval; noted in the bulletin.
   - Sentinel lane decisions (mine): scope =attrs['missing_codes']= to the call; move the Make replay into an excluded helper; check the Uganda 12-worker errors at base; merge development; draft the PR body in ledger §11.
