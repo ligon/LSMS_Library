@@ -560,7 +560,9 @@ def purchase_gap_inputs() -> pd.DataFrame:
     """``inputs`` callable of ``::food_expenditures::purchase-gap-median``.
 
     One row per purchased acquisition the rung filled, in the latest call
-    of this process that ran it for that country and wave: the served keys
+    of this process that ran it for each country and wave -- every country,
+    since the entry is a framework one and the callable takes no country,
+    so filter on the ``country`` column: the served keys
     ``(t, v, i, j, u, s)``, the quantity, the filled amount, the unit price,
     the serving rung (``valuation_level``), the number of OTHER households in
     the serving cell, and the ``Derivation`` keys the row carried.  The

@@ -3780,7 +3780,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``filled_amount``; ``self_excluded`` (fills whose own household
             donated to the cell and was left out); ``donors`` (rows);
             ``donors_excluded`` and ``donors_unclassified`` (``{key: rows}``,
-            see :data:`PURCHASE_GAP_DONOR_CLASSES`); ``gaps_by_key`` and
+            see :data:`PURCHASE_GAP_DONOR_CLASSES`; a row carrying two keys
+            counts under each, and an unclassified key donates -- a drift
+            test keeps every key whose registered columns include
+            ``Expenditure`` classified, so these are keys on ``Quantity``
+            or ``u``, such as Nigeria's food conversions); ``gaps_by_key`` and
             ``filled_by_key`` (``{Derivation key: rows}`` over the recipients
             and the fills -- e.g. Niger 2018-19's rows that "Only previously
             valued" leaves unvalued carry

@@ -752,3 +752,30 @@ class TestFeaturePeriodDegrade:
             df, 'Someland', 'food_expenditures', 'week', ['19', '20'])
         assert list(out.columns) == ['Expenditure']
         assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+def test_bf_2054_bills_are_gaps_the_rung_fills():
+    """R6(iii): Burkina 2021-22's two panel last bills coded 9999 (GH #2054)
+    are served NA, carry only the #876 key, and the rung fills both (V2:
+    both at the District rung)."""
+    import lsms_library as ll
+    key = 'Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value'
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            bf = ll.Country('Burkina_Faso')
+            fa = bf.food_acquired(waves=['2021-22'])
+            raw = bf.derivation_inputs(key, wave='2021-22').reset_index()
+            valued = food_acquired_valued(fa, GAP, geo=bf._valuation_geo(waves=['2021-22']))
+    except Exception as exc:                             # pragma: no cover
+        pytest.skip(f'Burkina_Faso 2021-22 unavailable: {exc!r}')
+    hit = raw[pd.to_numeric(raw['s07bq08'], errors='coerce').eq(9999)]
+    assert len(hit) == 2
+    for _, h in hit.iterrows():
+        at = (str(h['t']), str(h['i']), str(h['j']), 'purchased')
+        served = fa.xs(at, level=('t', 'i', 'j', 's'))
+        assert served['Expenditure'].isna().all()
+        assert (served['Derivation'].astype(str) == key).all()
+        assert (valued.xs(at, level=('t', 'i', 'j', 's'))['ValuationSource'] == GAP).all()
