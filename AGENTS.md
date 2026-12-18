@@ -625,6 +625,19 @@ Every guard above judges one frame's content. None asks whether `v` names the sa
 | cache | 0 hashes. `.yml` is not a build input; `_finalize_result`, `check_cluster_identity` and `audit_cluster_identity` are in `_EXCLUDED_CALLABLES`; `_CLUSTER_LEDGER` and `_CALL_STATE` are in `_EXCLUDED_CONSTANTS`. Stash-probe: **0 of 263** (166 `_table_cache_hash`, 34 `build_transforms_fingerprint`, 63 `Wave._input_hash`); red team r1 measured 0 of 291 |
 | cost | attach plus audit come to about 0.15 s on the corpus's largest frame (GhanaLSS `food_acquired`, 5.34M rows, a ~30 s warm read). An uncurated country pays one `lru_cache` lookup |
 
+## Missing-value codes in source files (`missing_codes.py`, GH #1983)
+
+`get_dataframe` decodes a nonresponse code (98, 9999, 99999999 ...) to NA before any consumer sees the frame. Guide: `docs/guide/missing-codes.md`.
+
+- **Tier A** -- the code's own value label is nonresponse. Generated into `countries/{C}/_/missing_codes_tier_a.yml` by `scripts/generate_missing_codes.py`; never edit it by hand. A variable is decoded (`role: decode`) only when EVERY label it carries is nonresponse, so a "Don't know" category of a categorical stays a label. **Tier B** -- adjudicated by hand, with evidence, in `_/missing_codes.yml` (Burkina Faso, Mali, Niger). **Tier C** -- counted and warned (`SuspectCodeWarning`), never decoded.
+- A code matches as a number **in the column's own precision**: a float32 column cannot hold 99889988 and stores 99889984, which matches (Serbia and Montenegro 2002). A float64 or integer column holding 99889984 does not, and neither does a value two codes share (99999998 and 99999999 are both 1e8 in float32).
+- **Native access**: `get_dataframe(fn, missing_codes=False)`, or `with missing_codes.native():`. `derivation_inputs` and the `food_audit` screens read natively.
+- **Reports**: `missing_code_reports(country=, table=)`, the twin of `null_read_reports()`; stamped into every parquet as `lsms_missing_code_audit` and replayed on warm reads. `df.attrs['missing_codes']` summarises the cells of the SOURCE FILES the call read (not only served columns), each `(file, variable, code)` once, by tier and meaning; `feature._ATTRS_CARRIERS` carries it through `Feature()`.
+- **Lever**: `LSMS_CODES_STRICT=1` turns a tier-C code into `MissingCodeError`. Its own lever, not `LSMS_READ_STRICT`.
+- **Refusals** raise `MissingCodeConfigError` (an `Exception`, never read as a failed build): a decision without evidence, a labelled code in the curated file, a non-numeric code, a decision variable absent from its file, and a decision on a variable read as value labels, holding non-tier-A label text, whose code is nowhere a number, unless the decision states the code's label (`value_labels: {97: NR}`, or `null`).
+- **Cache**: both files are hashed by name into `Wave._input_hash`. `decode`, `load_tier_a` and `load_decisions` are in every build fingerprint, so editing them re-warms the corpus cold; the report and replay code is in `_EXCLUDED_CALLABLES`.
+- **Not built**: a decoded index key becomes NaN, not `Unknown` (ruling 7826866034); the next `groupby` deletes that row.
+
 ## Dates: one build-time parser for every calendar quantity (`datetime_parse.py`, GH #1045)
 
 A declared `datetime` column used to be built ad hoc per wave (87 `to_datetime` calls in 52 country files) and then **guessed** into a datetime by the read-time cast in `_finalize_result`, after the waves were concatenated — which is how #798 nulled 12,745 of Mali's dates and 5,893 of Tanzania's on a warm read. The cure is to parse in the wave, at build time, where the format is known, and store `timestamp[us]`.
