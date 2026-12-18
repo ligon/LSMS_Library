@@ -698,3 +698,55 @@ class TestDelivered:
         blank = default.isna().to_numpy() & mask
         assert blank.sum() > 0
         assert (valued['ValuationSource'].to_numpy()[blank] != 'reported').all()
+
+
+class TestFeaturePeriodDegrade:
+    """``Feature``'s ``period=`` degrade (GH #851) converts a SLICE with
+    ``recall.to_period``, which scales ``Expenditure`` only: the ``Filled_*``
+    parts take the same factor, and the record describes the slice."""
+
+    FACTORS = {'19': 2.0, '20': 3.0}
+
+    @pytest.fixture(autouse=True)
+    def _to_period(self, monkeypatch):
+        F = sys.modules['lsms_library.feature']
+
+        def fake(df, country, period, *, table):
+            out = df.copy()
+            t = df.index.get_level_values('t').astype(str)
+            out['Expenditure'] = df['Expenditure'].to_numpy() * t.map(self.FACTORS).to_numpy()
+            out.attrs = dict(df.attrs)
+            out.attrs['period'] = {country: {'waves': {
+                w: {'factor': f} for w, f in self.FACTORS.items() if w in set(t)}}}
+            return out
+
+        monkeypatch.setattr(F, '_to_period', fake)
+        return F
+
+    def _frame(self, ran):
+        idx = pd.MultiIndex.from_tuples(
+            [('19', 'a', 'maize', 'purchased'), ('20', 'a', 'maize', 'purchased')],
+            names=['t', 'i', 'j', 's'])
+        df = pd.DataFrame({'Expenditure': [10.0, 20.0], 'Filled_v': [4.0, 0.0],
+                           'Filled_national': [0.0, 5.0]}, index=idx)
+        if ran:
+            df.attrs['derivations'] = {'Someland': {KEY: {'rows': 3}}}
+        return df
+
+    def test_fills_take_expenditures_factor(self, _to_period, monkeypatch):
+        monkeypatch.setattr(FC, '_PURCHASE_GAP_FILLS', {
+            ('Someland', '19'): pd.DataFrame({'t': ['19']}),
+            ('Someland', '20'): pd.DataFrame({'t': ['20', '20']})})
+        out = _to_period._convert_convertible_waves(
+            self._frame(True), 'Someland', 'food_expenditures', 'week', ['20'])
+        assert out['Expenditure'].tolist() == [60.0]
+        assert out['Filled_national'].tolist() == [15.0]
+        assert out['Filled_v'].tolist() == [0.0]
+        assert out.attrs['derivations']['Someland'][KEY]['rows'] == 2
+
+    def test_a_call_without_the_rung_carries_no_record(self, _to_period):
+        df = self._frame(False).drop(columns=['Filled_v', 'Filled_national'])
+        out = _to_period._convert_convertible_waves(
+            df, 'Someland', 'food_expenditures', 'week', ['19', '20'])
+        assert list(out.columns) == ['Expenditure']
+        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})

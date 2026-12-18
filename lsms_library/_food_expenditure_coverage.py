@@ -637,3 +637,22 @@ def _scale_purchase_gap_fills(result, country):
         result[col] = result[col].to_numpy(dtype=float) * factor
     result.attrs = attrs
     return result
+
+
+def _settle_purchase_gap_slice(sliced, original_attrs, country, waves):
+    """``Feature``'s ``period=`` wave-grain degrade (GH #851) on a slice.
+
+    The degrade converts a slice of the unconverted result with
+    ``recall.to_period``, which scales ``Expenditure`` only, and re-attaches
+    the derivations summary, which lists the purchase-gap entry at
+    ``rows: 0``.  Scale the ``Filled_*`` columns by the same factors, then
+    state the record as the ``Country`` path does: removed when the call did
+    not run the rung, else the fills in the slice's waves.
+    """
+    from .derivations import ATTRS_KEY as DERIVATIONS_KEY
+    record = (original_attrs.get(DERIVATIONS_KEY) or {}) if isinstance(original_attrs, dict) else {}
+    ran = PURCHASE_GAP_KEY in ((record.get(country) or {}) if isinstance(record, dict) else {})
+    filled = (sum(len(_PURCHASE_GAP_FILLS.get((country, str(w)), ())) for w in waves)
+              if ran else None)
+    return _settle_purchase_gap_derivation(
+        _scale_purchase_gap_fills(sliced, country), country, filled)
