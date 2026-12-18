@@ -100,6 +100,24 @@ def main(candidates, sites):
           int(types.str.contains(r'\+').sum()))
     print(types[types.str.contains(r'\+')].value_counts().to_string())
 
+    # Item 1 (coordinator, 2026-12-17): does rule (b) alone -- decode a
+    # variable only when every one of its value labels is nonresponse --
+    # reproduce the YAML rows whose served type is declared numeric?
+    y = y.merge(d[['file', 'variable', 'code', 'substantive', 'vl', 'variable_label']]
+                .drop_duplicates(['file', 'variable', 'code']),
+                on=['file', 'variable', 'code'], how='left')
+    num = y[y.type.isin(['int', 'float'])]
+    num = num.assign(b=num.substantive <= 0)
+    print('\n== declared-numeric YAML rows: does (b) decode them?')
+    print(num.groupby('b').n.agg(['count', 'sum']).to_string())
+    print(num[~num.b].groupby(['country', 'feature', 'output', 'variable', 'vl', 'substantive'])
+          .agg(rows=('n', 'size'), cells=('n', 'sum'),
+               labels=('label', lambda s: sorted(set(s))[:3]))
+          .sort_values('cells', ascending=False).to_string())
+    print('\n== (b)-decoded variables feeding a NON-numeric YAML output')
+    other = y[~y.type.isin(['int', 'float']) & (y.substantive <= 0)]
+    print(other.groupby(['country', 'feature', 'output', 'type', 'variable']).n.agg(['count', 'sum']).to_string())
+
     sc = d[d.site.str.startswith('script')]
     print('\n== scripts: observed tier-A rows by dictionary kind x code-preserving read')
     print(sc.groupby(['site', 'kind', 'codes'], observed=True).n.agg(['count', 'sum']).to_string())
