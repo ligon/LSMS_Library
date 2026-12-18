@@ -1246,6 +1246,15 @@ whose meaning warrants separate review. A further 183 use the year
 fallback and 31 have no usable age. The same number in =h2q8= needs
 its own evidence.
 
+That evidence for 2011-12 (GH #1983, 2026-12-17; recorded, not decided):
+=GSEC2.dta= =h2q8= carries no value labels, so the decode does not touch
+it, and 99 is served as an age on 116 rows against 1-3 at each of 94-98,
+3 at 100 and one at 101. Of the 116, 67 have birth year =h2q9c= 9999
+(the year code =_age_helpers.py= already drops), 41 have no year, and 4
+a real one (1905, 1912, 1994, 2007). This pattern looks like a code,
+but no document checked so far says so. It sits in the tier-B age queue
+(=.coder/ledger/1983-missing-codes-census/tierb_age_candidates.json=).
+
 * Unit handling for =food_acquired=
 
 The =u= (unit) index level on =food_acquired= is decoded at parquet-write time via =harmonized_unit_labels()= in =lsms_library/countries/Uganda/_/uganda.py=.

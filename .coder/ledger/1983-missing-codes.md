@@ -688,6 +688,8 @@ report.
   cells decoded in the files the build read, not cells of the served frame.
   A decoded cell in a column the table does not keep is counted.  It rides
   `Feature()` through `_ATTRS_CARRIERS`.
+* A derived table carries its source's summary: the three food tables
+  `food_acquired`'s, `household_characteristics` the roster's.
 * `derivation_inputs` read natively: they return the survey's stored value,
   which is what they are for.
 
@@ -739,3 +741,440 @@ for the coordinator; a hook rule "a zero amount on a stated unit with no
 quantity is a line" restores them exactly (no other Mali 2014-15 line has
 a blank quantity, a zero amount and a unit: 381 zero-amount lines with a
 blank quantity all lack a unit).  Not implemented.
+
+
+## §10 Phase 2d: corpus verification (coordinator go, 2026-12-17)
+
+### 10.1 Arms
+
+Base `c7ea2da23` (development) and head `0601d8f5c` (the decode, the 31
+tier-A tables, the migrations and the stamp fixes; `4f8da0fda`, after it,
+changes attrs, one warning's stacklevel, file encodings and tests, and is
+checked on six countries in 10.2), each built cold in its
+own private data root on one Savio node, serial builds
+(`LSMS_BUILD_WORKERS=1`), sharing one L1 blob cache.  Every table every
+country declares, including the derived ones: 38 countries, 547
+`(country, table)` cells.  A frame per cell, its attrs and its missing-code
+reports are kept under `sue-compute/out/sue1983-{base-c7ea2da,head-0601d8f}`.
+
+### 10.2 Served changes
+
+| cells | result |
+|---|---:|
+| identical (index, columns, dtypes, values) | 527 |
+| no frame on either side, same error both sides (Armenia 2, Nepal 11, Peru 6) | 19 |
+| changed | 1 |
+
+The one change is Mali `food_acquired`: 427,228 -> 427,207 rows, 21
+removed, none added, no value changed on a common row, no dtype changed.
+Column totals are unchanged (`Expenditure` 339,325,630.16; `Quantity`
+2,725,929.21; `Quantity_kg` 218,084.41); `Expenditure` non-null falls by
+21 (the zeros).  Every other Mali table is identical, the derived food
+tables included (`food_expenditures` 90,885 rows both sides).  The
+earlier head `0eccfde04` gave the same single change, row for row.
+
+At `4f8da0fda` six countries were rebuilt cold (Mali, Niger, Burkina
+Faso, Nigeria, Tanzania, Malawi; 146 cells): every frame and every report
+is identical to `0601d8f5c`.  Only attrs move: `food_quantities` (Mali,
+Niger, Burkina) and `household_characteristics` (Mali, Niger, Nigeria,
+Malawi) now carry the summary their source carries, which those two
+derived paths had dropped.
+
+### 10.3 Migrations: identity
+
+* **Niger** (2011-12, 2014-15) and **Burkina Faso** (2021-22 `s07bq08`,
+  `s12q07`): every table identical to base.
+* **Mali #1594** (code-only amounts): served-identical.  The lines it
+  stops selecting carried no value after the old mask; base dropped them
+  in the finalizer too.
+* **Mali #2020**: the 21 rows above.  All are 2014-15, `s='purchased'`,
+  `u='Value'`, `Expenditure` 0, a coded quantity, decoded at the read:
+
+| household `i` | item `j` | unit recorded | raw quantity | visit |
+|---|---|---|---:|---:|
+| EACI14_15006 | Arachide | Kg | 9999.9 | 1 |
+| EACI14_173003 | Mil | Kg | 9999.9 | 1 |
+| EACI14_173006 | Mil | Kg | 9999.9 | 1 |
+| EACI14_357009 | Gombo | Tas | 9999.9 | 1 |
+| EACI14_357009 | Oignon | Tas | 9999.9 | 1 |
+| EACI14_44006 | Feuilles de baobab | Tas | 9999.9 | 2 |
+| EACI14_492009 | Autres produits alimentaires | Autre | 9999.9 | 1 |
+| EACI14_492009 | Bonbon | Paquet | 9999.9 | 1 |
+| EACI14_492009 | Noix de cola | Autre | 9999.9 | 1 |
+| EACI14_541006 | Citron | Unité | 9999 | 1 |
+| EACI14_624009 | Beurre de karité | Kg | 9999.9 | 1 |
+| EACI14_636009 | Pâte d'arachide | Kg | 9999.9 | 1 |
+| EACI14_703006 | Piment | Autre | 9999.9 | 1 |
+| EACI14_703006 | Sel | Autre | 9999.9 | 1 |
+| EACI14_728006 | Mil | Kg | 9999.9 | 1 |
+| EACI14_728006 | Riz | Kg | 9999.9 | 1 |
+| EACI14_729009 | Lait caillé | Litre | 9999 | 2 |
+| EACI14_729009 | Lait frais | Litre | 9999 | 2 |
+| EACI14_745009 | Feuilles de baobab | Autre | 9999 | 1 |
+| EACI14_849009 | Farine de blé | Kg | 9999 | 1 |
+| EACI14_988001 | Concentré de tomate | Boîte | 9999.9 | 1 |
+
+Why, line by line (178 stream lines no longer selected, base 156,676 ->
+head 156,498): visit 1 inkind 12 and produced 58, visit 2 inkind 19 and
+produced 37 (a coded quantity with no amount); purchased: #1594 code-only
+amount 1 + 16, both fields coded 14, #2020 zero bill 18 + 3.  Only the
+last 21 were ever served.  The option that keeps them is in §9.4.
+
+### 10.4 Reports against the census
+
+Tier-A cells decoded per country, keyed by `(file, variable, code)`, in
+files the build read (a file with at least one report), against the
+generated census:
+
+| country | census cells (decode entries) | in files the build read | reported |
+|---|---:|---:|---:|
+| Albania | 7,852 | 3,440 | 3,440 |
+| Cambodia | 1,424 | 334 | 334 |
+| GhanaAHIES | 16,326 | 16,326 | 16,326 |
+| GhanaLSS | 73,652 | 18,457 | 18,457 |
+| GhanaSPS | 2,329 | 130 | 130 |
+| Iraq | 527 | 527 | 527 |
+| Liberia | 6,772 | 1,085 | 1,085 |
+| Malawi | 15,515 | 14,610 | 14,610 |
+| Mali | 196,928 | 171,173 | 171,173 |
+| Niger | 53,831 | 35,997 | 35,997 |
+| Nigeria | 40,439 | 31,370 | 31,370 |
+| Serbia | 1,625 | 1,596 | 1,596 |
+| Tajikistan | 8,027 | 4,340 | 4,340 |
+| Tanzania | 4,683 | 2,509 | 2,509 |
+| Burkina, Ethiopia, Guatemala, Panama, Serbia and Montenegro | 6,968 | 0 | 0 |
+| **total** | **435,898** | **301,894** | **301,894** |
+
+Equal in every country.  Tier B reported: Mali 1,238, Niger 260, Burkina
+Faso 28.  The five countries with decode entries and no report hold them
+only in files no table reads.
+
+Two findings from this check:
+
+* **Fixed (`0601d8f5c`).**  A Country fallback script writes into a private
+  directory under `var/` and the parent publishes the frame; a prepared
+  Make transaction writes into a private build root.  Neither output was
+  stamped, so Nigeria `crop_production`, `plot_inputs` and `anthropometry`
+  reported nothing.  At `0eccfde04` the country-level reconciliation was
+  short by 574 cells (31,370 decoded against 30,796 reported: the two
+  `sect11f` planting files that `crop_production` and `plot_inputs`
+  read).  `anthropometry`'s 665 cells did not show there at all, because
+  other Nigeria tables report the same `sect1_harvest` keys; only the
+  per-table check found them, which is the limit of a country-level
+  reconciliation.  `_missing_code_audit_for` now reads the country, wave
+  and table from the path's tail.
+* **Open, reporting only.**  GhanaSPS 2009-10 `S1D.dta` `s1d_3ii` and
+  `sid_3i` are read with labels, and both of their codes (-9, 99) mean
+  `unknown`, so a decoded label cannot name its code: 62 and 68 cells
+  are reported with `code: None`.  The counts are right.
+
+### 10.5 Agreement: Wave, Country and Feature, warm and cold
+
+Four legs per table with reports, each against the cold Country build:
+
+* **full**: `Country.<t>()` attrs and ledger;
+* **wave**: `Country[w].<t>()` ledger against the cold reports labelled
+  `w` or `w`'s folder;
+* **subset**: `Country.<t>(waves=[w])` attrs against the summary of those
+  reports;
+* **feature**: `Feature(t)([country]).attrs['missing_codes'][country]`.
+
+Warm (the head root, every country with reports, 74 tables):
+
+| leg | equal |
+|---|---:|
+| full | 74/74 |
+| wave | 395/407 |
+| subset | 407/407 |
+| feature | 74/74 |
+
+The 12 wave misses are Nigeria `crop_production`, `plot_inputs` and
+`anthropometry` at the four W4/W5 rounds: country-only script tables for
+which a Wave has no route.  `Country[w].<t>()` serves 0 rows and reads
+nothing, so it reports nothing (probed directly: 0 rows, 0 reports,
+every round).  The harness now expects no report from a Wave that serves
+no rows and reads nothing; re-scored, the leg is 407/407.  A Wave that
+serves no rows but builds its folder (Nigeria's second round of a
+two-round folder) reports the folder's reads, cold and warm alike.
+
+Cold (a fresh private root per leg and country; Niger, Mali, Burkina Faso,
+Nigeria, Tanzania, Malawi):
+
+| leg | equal |
+|---|---:|
+| wave | 232/232 |
+| subset | 232/232 |
+| feature | 41/41 |
+
+Two harness corrections, both stated.  Four wave cells are Nigeria rounds
+that serve no rows but build their folder (2019Q1 and 2023Q3 `housing`,
+2023Q3 `individual_education`, 2024Q1 `plot_features`); they were run
+under an interim rule that expected nothing from a zero-row Wave, and
+re-scored they report exactly the folder's cold reports.  Four subset
+cells, Tanzania `crop_production` 2008-09 to 2014-15, raised
+`unsafe linked Make input`: the harness gave each fresh root its L1 as a
+symlink to a shared cache, and the prepared-Make guard refuses an input
+that resolves outside the live data root.  Rerun in a fresh root whose L1
+is a hard-linked copy, all 12 Tanzania subset cells are equal.  That
+refusal is the library's guard, not a regression (the same code is on
+base: `unsafe linked Make input` occurs once in `c7ea2da23`'s
+`country.py`, and `git diff c7ea2da23..HEAD -- lsms_library/country.py`
+does not touch it).
+
+Derived tables (`4f8da0fda`, warm, the six-country root of 10.2).  The
+legs above skip a table under which no report is filed, so the three
+derived food tables and `household_characteristics` were never compared
+there.  Checked separately on Mali and Niger: each derived table's
+summary against its source's (`food_acquired`, `household_roster`), all
+waves, each wave alone and through `Feature`: **48 of 48 equal**.  The
+kilogram modes read every wave for a one-wave request (GH #1487); their
+summary still equals `food_acquired(waves=[w])`'s, so it describes the
+waves served.  Offline, from the cold meta of all six countries, every
+derived table's summary equals its source's (or both are absent).
+
+### 10.6 Cache cost
+
+Measured with `bench/sentinel_audit/hash_probe.py`, base `c7ea2da23`
+against `b649ddb4e`, config-only:
+
+| hash | moved |
+|---|---:|
+| `Country._table_cache_hash` | 456 of 456 |
+| `Wave._input_hash` (non-None) | 1,909 of 1,909 |
+| `build_transforms_fingerprint` | 40 of 40 |
+
+One number: **a full-corpus cold re-warm**, every L2-country and every
+L2-wave parquet.  The decode alone forces it (`get_dataframe` is in every
+fingerprint, §8.2); the 31 tier-A tables add nothing beyond it at merge,
+and afterwards each regeneration of a table moves its own country (§8.6).
+Summed serial cold build time: base 7,870 s, head `0eccfde04` 9,420 s,
+`0601d8f5c` 14,896 s.  The arms ran at different times on a node other
+steps shared (the last beside the test suite), so these are not a
+measurement of the decode's cost and are not offered as one.
+
+Not every later edit to the reporting code is free.  Measured
+`bc50d7fd2` -> `b649ddb4e`: 456/456, 1,909/1,909 and 40/40 again.  The only
+fingerprinted line in that range is the replay call in the prepared-Make
+branch, inline in `Country._aggregate_wave_data` (`@build_transform()`, all
+tables) beside the grain and date replays, whose `all_waves=` argument
+`0eccfde04` changed.  Every other reporting callable is in
+`_EXCLUDED_CALLABLES`; moving that call into an excluded helper would make
+the next such edit free.  `4f8da0fda` also edits the tier-A and decision
+loaders (an explicit UTF-8 encoding), which are reached from
+`get_dataframe` and so are fingerprinted: against base it moves nothing
+that had not already moved; against `b649ddb4e` it was not measured and
+should be assumed to move every hash again.
+
+### 10.7 Tests
+
+The suite the Makefile way (`-n 8 --dist=loadfile`, `LSMS_BUILD_WORKERS=1`,
+BLAS pinned), each on a private root:
+
+| run | failed | passed | skipped | xfailed | xpassed |
+|---|---:|---:|---:|---:|---:|
+| base `c7ea2da23` | 1 | 25,597 | 274 | 8 | 1 |
+| head `0601d8f5c` | 28 | 25,655 | 274 | 8 | 1 |
+| head `4f8da0fda` | 1 | 25,682 | 274 | 8 | 1 |
+| head `NEXTSHA` | SUITE_NEXT |
+
+Base's one failure is `test_gh1288...[Alpha-mtime-target]`, a timing
+test; it did not recur at either head.  The 28 at `0601d8f5c` were all
+caused by this branch, and `4f8da0fda` fixes them:
+
+* 17 `_finalize_result` tests drive it with a stub Country (a
+  `SimpleNamespace`, `_Stub`, `FakeCountry`) that has no `waves`; the
+  missing-codes block now reads nothing from the Country unless a report
+  was filed for the table.
+* The carrier registry pins (`test_feature_attrs_carriers`): the
+  `missing_codes` carrier now sits at the end and is named there.
+* `test_gh1040`'s warning stacklevel: `wave_scope` adds a frame between
+  `grab_data` and its caller, so the degraded-serve warning passes 5.
+* `test_gh1831` compares a frame's code with `grab_data.__code__`; it now
+  unwraps the decorator.
+* `test_gh1136`: `household_characteristics` must carry what the roster
+  carries; the roster-derived path now copies the summary (and the test
+  files a report of its own, since its roster is invented).
+* `test_senegal_1483_s16b` runs `to_parquet`'s source in a namespace that
+  lacked the stamp helper.
+* `test_windows_portability`: the two YAML loaders now name UTF-8.
+* `test_gh323_mali_cartesian`: Mali 2021-22 `s00` grappes 834 and 843
+  (24 households) carry the labelled code -999999999 "missing" for both
+  coordinates, which the decode reads as missing; 511 of 513 grappes have
+  one fix and those two have none (was: all 513 have one distinct value).
+  Served-identical: base and head both serve those two grappes in
+  `cluster_features` with no coordinates (checked in both arms' frames),
+  so the table does not move (10.2).
+
+Locally, the 15 affected files at `4f8da0fda`: 453 passed.
+
+The one failure at `4f8da0fda`,
+`test_gh1288_nigeria_nested_roster_source`, was caused by this branch and
+depended on test order.  The missing-code ledger is process-wide, keyed by
+`(country, table)`, and `attrs['missing_codes']` summarises it.  A report
+filed by another test's real Nigeria roster read on the same xdist worker
+therefore reached the test's in-process fixture frame but not its
+fresh child processes, and the test compares their attrs.  This was
+reproduced by filing one report in a test run just before it.  About 25
+`gh1288`-family files make the same in-process against child comparison,
+so the fix is in `tests/conftest.py`: the autouse fixture that already
+clears root-keyed caches between tests (#1432, #1503) now clears the
+ledger too.  No test reads the ledger across a module- or class-scoped
+fixture.
+
+The same property holds outside tests and is stated, not fixed: the
+summary describes every read of `(country, table)` this process has
+filed for the waves served, not only this call's.  In one process with
+one config tree the two coincide.  A process that repoints
+`LSMS_COUNTRIES_ROOT` and rebuilds the same table would carry the first
+tree's reports.
+
+### 10.7a Incident: writes into the shared cache (not undone)
+
+Two local test runs in this lane (before the `lenv` wrapper that pins a
+private `LSMS_DATA_DIR`) wrote 24 parquets built by branch code into the
+shared data root `/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library`:
+Mali `var/{cluster_features,sample,food_acquired}` and the matching
+`2014-15`, `2017-18`, `2018-19`, `2021-22` wave parquets, and Niger
+`var/{sample,food_acquired}` with `2011-12`, `2014-15`, `2018-19` and
+`2021-22`.  They were not removed (the lane's rules forbid touching that
+tree).  Each carries the branch's content hash, so development code
+grades them stale and rebuilds them on its next read, and nothing is
+served from them by mistake on an ordinary read.  The hazard is
+`assume_cache_fresh=True`, which skips the hash: a development reader
+using it on Mali or Niger `food_acquired`, `sample` or
+`cluster_features` would be served the branch's frames (Mali
+`food_acquired` without the 21 rows of 10.3).  The list is in this
+lane's tmp directory (`shared_touched.txt`); whoever owns that tree
+should decide whether to clear those two countries.
+
+### 10.8 Tier-B queue, head of it (served frames, head build)
+
+What is still served after the decode, in a non-identifier column of a
+non-derived table: a value with the shape of a code (a 9s repdigit, 9..8,
+9..7, 8s or 7s, at least 97) that is the column's maximum or at least
+999, or a negative in an otherwise non-negative column (17 of the 230).  Ranked by the code's share of the column's served total in its
+wave (mass share, not cell share; both are listed).  Nothing here is
+decided.  2,568 candidates before the filter, 230
+after (`1983-missing-codes-census/tierb_queue.json`).
+
+| # | country | table | column | wave | code | cells | non-null | cell share | mass share | column max | next below |
+|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | Niger | assets | Value | 2014-15 | 9,999,999,999 | 2 | 17,267 | 0.0001 | 0.9594 | 9,999,999,999 | 8,800,000 |
+| 2 | Niger | assets | Purchase Price | 2014-15 | 9,999,999,999 | 2 | 17,267 | 0.0001 | 0.9340 | 9,999,999,999 | 42,000,000 |
+| 3 | Niger | assets | Value | 2011-12 | 99,999,999 | 42 | 19,506 | 0.0022 | 0.8302 | 99,999,999 | 8,500,000 |
+| 4 | Burkina_Faso | plot_inputs | Quantity_received_as_gift | 2021-22 | 9,999 | 1 | 277 | 0.0036 | 0.7931 | 9,999 | 120 |
+| 5 | Niger | assets | Purchase Price | 2011-12 | 99,999,999 | 42 | 19,506 | 0.0022 | 0.7576 | 99,999,999 | 10,000,000 |
+| 6 | Guatemala | assets | Value | 2000 | 999,999 | 138 | 37,995 | 0.0036 | 0.7161 | 999,999 | 260,000 |
+| 7 | Malawi | crop_production | Quantity | 2016-17 | 999,999 | 1 | 36,977 | 0.0000 | 0.5345 | 999,999 | 23,000 |
+| 8 | Burkina_Faso | assets | Value | 2014 | 9,999,999 | 306 | 50,382 | 0.0061 | 0.5181 | 9,999,999 | 8,000,000 |
+| 9 | Niger | plot_inputs | Quantity_purchased | 2011-12 | 999 | 19 | 3,381 | 0.0056 | 0.4413 | 999 | 900 |
+| 10 | Malawi | livestock | HeadCount | 2024-25 | 99,999 | 1 | 13,560 | 0.0001 | 0.3712 | 99,999 | 95,000 |
+| 11 | Malawi | assets | Purchase Price | 2010-11 | 9,999,999 | 3 | 2,324 | 0.0013 | 0.3315 | 9,999,999 | 6,000,000 |
+| 12 | Burkina_Faso | assets | Quantity | 2014 | 999 | 40 | 50,419 | 0.0008 | 0.3024 | 999 | 500 |
+| 13 | Malawi | livestock | HeadCount12MonthsAgo | 2024-25 | 99,999 | 1 | 13,561 | 0.0001 | 0.2995 | 99,999 | 45,000 |
+| 14 | Niger | plot_inputs | Quantity | 2011-12 | 999 | 35 | 9,605 | 0.0036 | 0.2819 | 999 | 998 |
+| 15 | Burkina_Faso | assets | Purchase Price | 2014 | 9,999,999 | 186 | 50,418 | 0.0037 | 0.2657 | 9,999,999 | 9,999,000 |
+| 16 | Niger | cultivation_records | as03bq05 | 2011-12 | 99 | 4 | 603 | 0.0066 | 0.2454 | 99 | 98 |
+| 17 | Senegal | plot_inputs | Quantity_received_as_gift | 2021-22 | 9,999 | 4 | 352 | 0.0114 | 0.1657 | 150,000 | 1,200 |
+| 18 | Mali | crop_production | Value_sold | 2014-15 | 999,999 | 12 | 10,185 | 0.0012 | 0.1551 | 999,999 | 999,998 |
+| 19 | Burkina_Faso | plot_inputs | s16bq03a | 2021-22 | 9,999 | 5 | 12,223 | 0.0004 | 0.1372 | 9,999 | 7,500 |
+| 20 | Malawi | assets | Value | 2010-11 | 999,999 | 34 | 43,429 | 0.0008 | 0.0888 | 999,999 | 999,000 |
+| 21 | Burkina_Faso | plot_inputs | Quantity | 2021-22 | 9,999 | 5 | 39,789 | 0.0001 | 0.0865 | 13,500 | 7,500 |
+| 22 | GhanaLSS | plot_features | Area | 1998-99 | 999 | 1 | 10,569 | 0.0001 | 0.0680 | 999 | 369 |
+| 23 | Malawi | crop_production | Value_sold | 2010-11 | 9,999,999 | 1 | 8,280 | 0.0001 | 0.0646 | 9,999,999 | 2,700,000 |
+| 24 | Niger | assets | Quantity | 2011-12 | 99 | 21 | 19,506 | 0.0011 | 0.0559 | 99 | 90 |
+| 25 | Niger | plot_inputs | Quantity | 2014-15 | 999 | 8 | 8,179 | 0.0010 | 0.0543 | 999 | 700 |
+| 26 | Malawi | assets | Value | 2004-05 | 999,999 | 6 | 32,433 | 0.0002 | 0.0509 | 999,999 | 950,000 |
+| 27 | GhanaLSS | labor | Occupation | 1988-89 | 99 | 547 | 18,346 | 0.0298 | 0.0483 | 99 | 98 |
+| 28 | Niger | farm_cost_operands | as03dq04 | 2011-12 | 99 | 1 | 409 | 0.0024 | 0.0438 | 99 | 84 |
+| 29 | GhanaLSS | labor | Occupation | 1987-88 | 99 | 467 | 18,370 | 0.0254 | 0.0415 | 99 | 98 |
+| 30 | Burkina_Faso | assets | Age | 2014 | 99 | 85 | 50,413 | 0.0017 | 0.0400 | 99 | 85 |
+| 31 | Niger | plot_inputs | Quantity_purchased | 2014-15 | 999 | 2 | 2,873 | 0.0007 | 0.0332 | 999 | 910 |
+| 32 | Malawi | livestock | HeadCount12MonthsAgo | 2019-20 | 9,999 | 1 | 12,359 | 0.0001 | 0.0331 | 100,000 | 7,000 |
+| 33 | Niger | assets | Age | 2011-12 | 99 | 25 | 19,506 | 0.0013 | 0.0274 | 99 | 98 |
+| 34 | Nigeria | plot_inputs | Quantity_purchased | 2010Q3 | 999 | 9 | 4,461 | 0.0020 | 0.0260 | 999 | 950 |
+| 35 | EthiopiaRHS | income | LivestockIncome | 1999 | 999 | 1 | 252 | 0.0040 | 0.0246 | 3,475 | 940 |
+| 36 | Malawi | assets | Purchase Price | 2010-11 | 999,999 | 2 | 2,324 | 0.0009 | 0.0221 | 9,999,999 | 990,000 |
+| 37 | Benin | plot_inputs | Quantity | 2021-22 | 9,999 | 3 | 11,368 | 0.0003 | 0.0147 | 100,000 | 9,998 |
+| 38 | Ethiopia | assets | Quantity | 2015-16 | 99 | 11 | 173,390 | 0.0001 | 0.0145 | 99 | 98 |
+| 39 | GhanaLSS | nonfood_expenditures | Expenditure | 2016-17 | 99,999 | 4 | 289,917 | 0.0000 | 0.0134 | 725,700 | 85,000 |
+| 40 | Mali | crop_production | Value_sold | 2014-15 | 999,998 | 1 | 10,185 | 0.0001 | 0.0129 | 999,999 | 950,000 |
+| 41 | Tajikistan | housing | Rooms | 2007 | 99 | 2 | 4,644 | 0.0004 | 0.0128 | 99 | 40 |
+| 42 | Niger | crop_production | cycle_area_native | 2011-12 | 999 | 41 | 575 | 0.0713 | 0.0123 | 300,000 | 906 |
+| 43 | Uganda | plot_labor | Wage | 2013-14 | 999,999 | 2 | 3,248 | 0.0006 | 0.0114 | 3,000,000 | 980,000 |
+| 44 | Senegal | plot_inputs | Quantity | 2018-19 | 9,999 | 1 | 9,906 | 0.0001 | 0.0110 | 17,500 | 8,000 |
+| 45 | Benin | crop_production | Quantity_sold | 2021-22 | 9,999 | 2 | 5,064 | 0.0004 | 0.0105 | 85,000 | 9,900 |
+| 46 | Uganda | shocks | Onset | 2015-16 | 77 | 1 | 1,023 | 0.0010 | 0.0101 | 77 | 47 |
+| 47 | Ethiopia | anthropometry | Weight | 2011-12 | 97 | 3 | 2,482 | 0.0012 | 0.0097 | 97 | 95 |
+| 48 | CotedIvoire | crop_production | Quantity | 2021-22 | 9,999 | 8 | 12,527 | 0.0006 | 0.0090 | 800,000 | 9,700 |
+| 49 | Ethiopia | people_last7days | wage_hrs | 2015-16 | 98 | 4 | 19,206 | 0.0002 | 0.0088 | 98 | 96 |
+| 50 | Ethiopia | people_last7days | wage_hrs | 2011-12 | 98 | 1 | 14,277 | 0.0001 | 0.0083 | 98 | 96 |
+
+#### Ages 97-99 (candidates, not decided)
+
+Served `household_roster` `Age` takes the value 97, 98 or 99 in 30
+countries and 100 country-waves (`tierb_age_candidates.json`: per wave,
+counts at 94-100 and above, the ratio of 99 to the mean of 94-96, whether
+99 is the wave's maximum, and the source variable with its labels).  None
+of the source variables is decoded by (b): those with nonresponse labels
+(Mali 2014-15 `s01q04a`, Niger `ms01q06a`/`MS01Q06A`: 98 NSP, 99
+Manquant; Uganda `h2q9b` 98/99 don't know, a birth month feeding the age)
+also carry answer labels, so they are `keep`.
+
+| country | waves | 94-96 | 97 | 98 | 99 | max | waves with max 99 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GhanaLSS | 7 | 144 | 23 | 44 | 149 | 99 | 7 |
+| Uganda | 8 | 49 | 9 | 14 | 134 | 110 | 0 |
+| GhanaAHIES | 12 | 287 | 118 | 87 | 54 | 122 | 0 |
+| Nigeria | 10 | 108 | 25 | 55 | 39 | 120 | 0 |
+| Burkina_Faso | 3 | 80 | 10 | 8 | 36 | 115 | 1 |
+| Malawi | 6 | 121 | 16 | 28 | 17 | 119 | 0 |
+| Togo | 2 | 18 | 4 | 3 | 14 | 110 | 0 |
+| Pakistan | 1 | 10 | 1 | 0 | 13 | 120 | 0 |
+| Iraq | 2 | 109 | 22 | 8 | 12 | 120 | 0 |
+| Senegal | 2 | 43 | 6 | 6 | 9 | 108 | 0 |
+| Mali | 2 | 22 | 11 | 8 | 8 | 120 | 0 |
+| Tanzania | 5 | 30 | 10 | 9 | 8 | 108 | 0 |
+| Ethiopia | 5 | 25 | 33 | 11 | 8 | 100 | 3 |
+| GhanaSPS | 3 | 55 | 6 | 12 | 7 | 120 | 0 |
+| CotedIvoire | 3 | 23 | 8 | 4 | 5 | 119 | 0 |
+| Niger | 1 | 2 | 1 | 2 | 4 | 110 | 0 |
+| EthiopiaRHS | 6 | 20 | 7 | 5 | 3 | 105 | 1 |
+| Timor-Leste | 1 | 0 | 0 | 0 | 3 | 99 | 1 |
+| Guinea-Bissau | 2 | 20 | 7 | 4 | 3 | 100 | 0 |
+| Albania | 6 | 42 | 10 | 6 | 3 | 108 | 0 |
+| South Africa | 1 | 4 | 0 | 0 | 2 | 110 | 0 |
+| Guatemala | 1 | 7 | 0 | 3 | 2 | 99 | 1 |
+| Tajikistan | 3 | 6 | 4 | 2 | 1 | 109 | 1 |
+| Guyana | 1 | 0 | 0 | 0 | 1 | 99 | 1 |
+| Benin | 2 | 26 | 8 | 3 | 1 | 106 | 0 |
+| Kazakhstan | 1 | 2 | 0 | 1 | 1 | 99 | 1 |
+| Azerbaijan | 1 | 13 | 1 | 1 | 0 | 110 | 0 |
+| Kosovo | 1 | 3 | 0 | 1 | 0 | 105 | 0 |
+| Peru | 1 | 2 | 1 | 2 | 0 | 98 | 0 |
+| Serbia | 1 | 10 | 3 | 1 | 0 | 100 | 0 |
+
+What the evidence is consistent with, for whoever decides (nothing is
+decided):
+* **A top code, in GhanaLSS**: 99 is the maximum in all seven
+  waves, nothing is served above it, and 99 holds more than its
+  neighbours (4-49 cells; 1.3-5.6 times the mean at 94-96), the mass a
+  "99 or older" code collects.  99 is also the maximum in single waves
+  elsewhere, with 1-19 cells: Burkina 2014, Ethiopia 2013-14, 2015-16,
+  2018-19, EthiopiaRHS 1989, Guatemala 2000, Guyana 1992, Kazakhstan
+  1996, Tajikistan 2007, Timor-Leste 2001.
+* **A sentinel, in Uganda 2011-12**: 116 ages of 99 against 0-3 at each
+  of 94-98, 3 at 100 and 1 above (maximum 101).  Counted natively
+  (`GSEC2.dta` `h2q8`, read with the decode off): the same 116, and 67 of
+  them carry birth year `h2q9c` = 9999 (112 cells of 9999 in that
+  variable, a code the age reduction already treats as unknown), 41 carry
+  no year and 4 a real one (1905, 1912, 1994, 2007; the last two cannot
+  be 99 years old).  `h2q8` has no value labels, so (b) has nothing to
+  decode.  `Uganda/_/CONTENTS.org` ("UNPS 99 in education and birth
+  months") already says 99 in `h2q8` "needs its own evidence"; this is
+  that evidence, not a ruling.  `age_ev.txt`'s native rows begin at
+  2015-16, so this is the only native count for 2011-12.  Weak elsewhere:
+  Niger 2021-22 has 4 at 99 against a mean of 0.7 at 94-96, with ages
+  served up to 110.
+* In the other countries 97-99 sit in a tail that continues past 100,
+  which reads as reported ages.
