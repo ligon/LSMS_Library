@@ -3464,8 +3464,79 @@ def _apply_kg_conversion(df, factors):
 #: consumption repo runs them (own price first, then the spatial ladder).
 VALUATION_RUNGS = ('own_price', 'median_price')
 
-#: Values ``ValuationSource`` can take.  The four partition the input rows.
+#: Values ``ValuationSource`` can take when no purchase-gap rung runs.  The
+#: four partition the input rows.
 VALUATION_SOURCES = ('reported', 'own_price', 'median_price', 'none')
+
+#: Rungs that value a PURCHASED row carrying no amount (GH #2147).  Kept apart
+#: from :data:`VALUATION_RUNGS`, whose rungs value non-purchased rows and need
+#: ``basis='total'``; a purchase-gap rung is valid under either basis.
+PURCHASE_GAP_RUNGS = ('purchase_gap_median',)
+
+#: Values ``ValuationSource`` can take when a purchase-gap rung runs.  The five
+#: partition the input rows.  :data:`VALUATION_SOURCES` keeps its four, so a
+#: call that names no purchase-gap rung returns exactly what it did before.
+ALL_VALUATION_SOURCES = ('reported', 'own_price', 'median_price',
+                         'purchase_gap_median', 'none')
+
+#: Minimum number of distinct OTHER households whose purchases a
+#: ``purchase_gap_median`` cell must hold, at every rung, the national one
+#: included (maintainer ruling R2, 2026-12-17, "Keep national, disclosed").
+#: Not a parameter: a derivation function takes no options (CLAUDE.md,
+#: "Derived Values"); another floor is a re-derivation from the inputs.
+PURCHASE_GAP_MIN_HOUSEHOLDS = 3
+
+#: How a ``food_acquired`` ``Derivation`` key bears on whether a PURCHASED
+#: row's amount may price another household's gap (GH #2147, ruling R7).  The
+#: test is whether another household's data enters the amount, or whether the
+#: amount is unusable as a price:
+#:
+#: ``own-evidence``
+#:     the amount is the household's own transaction; the row donates.
+#: ``estimated-from-others``
+#:     the amount was estimated from other households' prices; never donates.
+#: ``suspect-lot``
+#:     the household's own amount, through a quantity the key flags as
+#:     computed; never donates (conservative, ruling R7).
+#: ``withheld``
+#:     the key blanks the quantity or the amount, so a row carrying it holds
+#:     no price; never donates.
+#:
+#: A key whose country slot is empty (``::food_acquired::name``) classifies
+#: that name in every country.  A key not listed here donates and is counted
+#: in ``attrs['valuation_purchase_gaps']['donors_unclassified']``;
+#: ``tests/test_purchase_gap_valuation.py`` fails on any registered
+#: ``food_acquired`` key whose ``columns`` include ``Expenditure`` and that is
+#: not listed.
+PURCHASE_GAP_DONOR_CLASSES = {
+    # GH #876: the household's own last purchase, quantity x s07bq08/s07bq07a.
+    # Stamped on gap rows too, so its presence alone never excludes a donor.
+    '::food_acquired::7day-purchase-at-last-purchase-unit-value': 'own-evidence',
+    'CotedIvoire::food_acquired::s07bq03a-outlier-replaced-withheld': 'withheld',
+    # A flag on the consumed quantity; the unit value is the household's own.
+    'CotedIvoire::food_acquired::s07bq03a-partial-triplet-conversion': 'own-evidence',
+    # Produced rows only, valued at the household's own reported price.
+    'GhanaLSS::food_acquired::12b-fortnight': 'own-evidence',
+    'GhanaLSS::food_acquired::8h-farmgate': 'own-evidence',
+    # Released quantities rounded; the unit value is the household's own.
+    'Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even': 'own-evidence',
+    'Guinea-Bissau::food_acquired::s07bq03a-rounded-to-zero-withheld': 'withheld',
+    # The last-purchase quantity s07bq07a, the price's denominator, is flagged.
+    'Niger::food_acquired::computed-last-purchase-quantity': 'suspect-lot',
+    # Revalued at other households' median (GH #1708, #2084).
+    'Niger::food_acquired::flagged-purchase-local-median': 'estimated-from-others',
+    # The household's own most recent purchase, its quantity and cost.
+    'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
+    'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',
+    'Senegal::food_acquired::salt-per-capita-withheld': 'withheld',
+    'Senegal::food_acquired::near-zero-quantity-withheld': 'withheld',
+    'Togo::food_acquired::s07bq03a-floored-count-withheld': 'withheld',
+    'Togo::food_acquired::s07bq03a-purchase-removed-by-division': 'withheld',
+}
+
+#: The classes of :data:`PURCHASE_GAP_DONOR_CLASSES` whose rows never donate.
+PURCHASE_GAP_NON_DONOR_CLASSES = frozenset(
+    {'estimated-from-others', 'suspect-lot', 'withheld'})
 
 #: The geographic ladder the ``Country`` path asks for, finest -> coarsest.
 #: ``v`` rides on ``food_acquired``'s own index; the rest come from
@@ -3484,15 +3555,28 @@ def _normalize_valuation_arg(valuation):
             "valuation= must be a rung name, a non-empty sequence of them, "
             "or None; got an empty sequence.  Pass None for no valuation."
         )
-    unknown = [r for r in rungs if r not in VALUATION_RUNGS]
+    known = VALUATION_RUNGS + PURCHASE_GAP_RUNGS
+    unknown = [r for r in rungs if r not in known]
     if unknown:
         raise ValueError(
             f"valuation= rung(s) {unknown} unknown; must be drawn from "
-            f"{list(VALUATION_RUNGS)}."
+            f"{list(known)}."
         )
     if len(set(rungs)) != len(rungs):
         raise ValueError(f"valuation= names a rung twice: {list(rungs)}.")
     return rungs
+
+
+def _valuation_basis_refusal(rungs, basis):
+    """The rungs of *rungs* that *basis* cannot serve, or ``[]``.
+
+    A non-purchase rung values rows that ``basis='purchased'`` drops, so it
+    needs ``basis='total'``.  A purchase-gap rung values purchased rows, which
+    both bases keep (GH #2147).  ``basis=None`` is the default, ``'purchased'``.
+    """
+    if basis == 'total':
+        return []
+    return [r for r in rungs if r in VALUATION_RUNGS]
 
 
 def _level_or_column(df, name):
@@ -3710,15 +3794,16 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     n = len(df)
     value = pd.to_numeric(df[value_col], errors='coerce').to_numpy(
         dtype='float64', na_value=np.nan)
-    value = np.where(value == 0, np.nan, value)
+    zero_in = (value == 0)
+    value = np.where(zero_in, np.nan, value)
     qty = pd.to_numeric(df[quantity_col], errors='coerce').to_numpy(
         dtype='float64', na_value=np.nan)
 
     purchased = (s == 'purchased')
     reported = ~np.isnan(value)
     # A candidate is a NON-purchased acquisition carrying no value.  A
-    # purchased row with no recorded outlay is a defect, not an unvalued
-    # acquisition, and is deliberately excluded (see the ``none`` rung).
+    # purchased row with no recorded outlay is not one: only a purchase-gap
+    # rung (GH #2147) values it, when the caller names one.
     candidate = (~purchased) & (~reported)
 
     t = pd.Series(_level_or_column(df, 't')).astype(str).to_numpy()
@@ -3745,6 +3830,19 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     if _support is not None:
         _support.prepare(candidate, has_quantity, has_unit)
 
+    # GH #2147.  Everything about purchase gaps is computed only when a
+    # purchase-gap rung is named, so a call that names none takes the code
+    # path, and returns the frame and attrs, it always did.
+    run_gap = any(r in PURCHASE_GAP_RUNGS for r in rungs)
+    if run_gap:
+        gap = purchased & (~reported)
+        gap_eligible = gap & measurable
+        donor, donor_detail = _purchase_gap_donors(df, pool)
+        gap_level = np.full(n, None, dtype=object)
+        gap_households = np.zeros(n, dtype='int64')
+        gap_self = np.zeros(n, dtype=bool)
+        gap_levels = []
+
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
 
@@ -3752,35 +3850,80 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # IN THE ORDER GIVEN -- each rung fills only rows still unvalued, so the
     # order is the precedence.  `('own_price', 'median_price')` is EPAR's
     # consumption-repo ordering; the reverse is a different construct, not a
-    # spelling of the same one.
+    # spelling of the same one.  A purchase-gap rung fills only purchased
+    # rows and the others only non-purchased ones, and every rung reads the
+    # donor pools fixed above, so the order BETWEEN the two classes changes
+    # nothing.
     for rung in rungs:
-        if rung == 'own_price':
-            offered = _own_price_rung(t, df, j, u, value, qty, pool)
+        if rung in PURCHASE_GAP_RUNGS:
+            (offered, lvl, households, own,
+             gap_levels) = _purchase_gap_rung(
+                df, t, u, value, qty, donor, gap_eligible, geo=geo,
+                warn='median_price' not in rungs)
+            take = gap_eligible & np.isnan(price) & (~np.isnan(offered))
+            gap_level = np.where(take, lvl, gap_level)
+            gap_households = np.where(take, households, gap_households)
+            gap_self = np.where(take, own, gap_self)
+            if not geo_levels_used:
+                geo_levels_used = tuple(x for x in gap_levels if x != 'national')
         else:
-            offered, geo_levels_used = _median_price_rung(
-                df, t, j, u, value, qty, pool, geo=geo, threshold=threshold,
-                support=_support)
-        take = eligible & np.isnan(price) & (~np.isnan(offered))
+            if rung == 'own_price':
+                offered = _own_price_rung(t, df, j, u, value, qty, pool)
+            else:
+                offered, geo_levels_used = _median_price_rung(
+                    df, t, j, u, value, qty, pool, geo=geo,
+                    threshold=threshold, support=_support)
+            take = eligible & np.isnan(price) & (~np.isnan(offered))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
 
     valued = np.where(np.isnan(price), value, price * qty)
 
-    out = pd.DataFrame({value_col: valued,
-                        'ValuationSource': source.astype(str),
-                        'valuation_price': price},
-                       index=df.index)
+    columns = {value_col: valued,
+               'ValuationSource': source.astype(str),
+               'valuation_price': price}
+    if run_gap:
+        filled = (source == 'purchase_gap_median')
+        # The serving rung of each filled row (ruling R9 (d1)), and how many
+        # other households' purchases its cell held.  NA on every other row.
+        columns['valuation_level'] = pd.array(
+            np.where(filled, gap_level, None), dtype='string')
+        columns['valuation_households'] = pd.arrays.IntegerArray(
+            np.where(filled, gap_households, 0).astype('int64'), ~filled)
+    out = pd.DataFrame(columns, index=df.index)
+    sources = ALL_VALUATION_SOURCES if run_gap else VALUATION_SOURCES
     counts = {src: int((out['ValuationSource'].to_numpy() == src).sum())
-              for src in VALUATION_SOURCES}
+              for src in sources}
     # NOT a fifth source and deliberately not part of the partition: a
     # candidate row is still SERVED by one of the four.
     counts['candidates'] = int(candidate.sum())
     counts['candidates_without_quantity'] = int((candidate & ~has_quantity).sum())
     counts['candidates_without_unit'] = int((candidate & has_quantity & ~has_unit).sum())
     counts['purchases_without_unit'] = int((paid & has_quantity & ~has_unit).sum())
+    if run_gap:
+        # Recipients: purchased rows with a positive quantity and no amount
+        # (blank, or zero, which this function reads as unreported).  Not
+        # part of the partition either: each is still SERVED by one source.
+        gaps = gap & has_quantity
+        counts['purchase_gaps'] = int(gaps.sum())
+        counts['purchase_gaps_without_unit'] = int((gaps & ~has_unit).sum())
+        counts['purchase_gaps_from_zero'] = int((gaps & zero_in).sum())
+        gap_detail = {
+            'min_households': PURCHASE_GAP_MIN_HOUSEHOLDS,
+            'levels': {lvl: int((filled & (gap_level == lvl)).sum())
+                       for lvl in gap_levels},
+            'filled_from_zero': int((filled & zero_in).sum()),
+            'filled_amount': float(np.nansum(np.where(filled, valued, np.nan))),
+            'self_excluded': int((filled & gap_self).sum()),
+            **donor_detail,
+            'gaps_by_key': _derivation_key_counts(df, gaps),
+            'filled_by_key': _derivation_key_counts(df, filled),
+        }
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
+    if run_gap:
+        out.attrs['valuation_purchase_gaps'] = gap_detail
     return out
 
 
@@ -3923,6 +4066,231 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
     return res['_vp'].to_numpy(dtype='float64'), used
 
 
+def _derivation_key_counts(df, mask):
+    """``{key: rows}`` over the rows of *df* where *mask* holds.
+
+    A ``'a+b'`` value counts under each key, as ``derivations._key_counts``
+    counts it.  ``{}`` when *df* carries no ``Derivation`` column.
+    """
+    if 'Derivation' not in df.columns or not mask.any():
+        return {}
+    from .derivations import _key_counts
+    return _key_counts(df[['Derivation']].iloc[np.flatnonzero(mask)])
+
+
+def _purchase_gap_donor_class(key):
+    """The :data:`PURCHASE_GAP_DONOR_CLASSES` class of one key, or ``None``."""
+    cls = PURCHASE_GAP_DONOR_CLASSES.get(key)
+    if cls is None:
+        parts = key.split('::')
+        if len(parts) == 3:
+            cls = PURCHASE_GAP_DONOR_CLASSES.get(f'::{parts[1]}::{parts[2]}')
+    return cls
+
+
+def _purchase_gap_donors(df, pool):
+    """The rows whose amount may price another household's purchase gap.
+
+    *pool* -- purchased, a positive amount, a positive quantity and an
+    identified unit, fixed from the INPUT values before any rung runs --
+    narrowed to the rows whose ``Derivation`` carries no key of a class in
+    :data:`PURCHASE_GAP_NON_DONOR_CLASSES`.  Returns the mask and its
+    disclosure: ``donors`` (rows), ``donors_excluded`` (``{key: rows}`` of
+    pool rows removed, by the non-donor key they carry) and
+    ``donors_unclassified`` (``{key: rows}`` of donor rows carrying a key the
+    map does not list; they donate).
+    """
+    donor = pool.copy()
+    excluded, unclassified = {}, {}
+    if 'Derivation' in df.columns and pool.any():
+        from .derivations import MULTI_SEP
+        col = df['Derivation']
+        pos = np.flatnonzero(pool & col.notna().to_numpy())
+        if len(pos):
+            codes, uniques = pd.factorize(col.iloc[pos].astype(str).to_numpy())
+            rows = np.bincount(codes, minlength=len(uniques))
+            drop = np.zeros(len(uniques), dtype=bool)
+            for k, value in enumerate(uniques):
+                keys = [p.strip() for p in str(value).split(MULTI_SEP) if p.strip()]
+                classes = [_purchase_gap_donor_class(x) for x in keys]
+                bad = [x for x, c in zip(keys, classes)
+                       if c in PURCHASE_GAP_NON_DONOR_CLASSES]
+                if bad:
+                    drop[k] = True
+                    for x in bad:
+                        excluded[x] = excluded.get(x, 0) + int(rows[k])
+                else:
+                    for x, c in zip(keys, classes):
+                        if c is None:
+                            unclassified[x] = unclassified.get(x, 0) + int(rows[k])
+            donor[pos[drop[codes]]] = False
+    return donor, {'donors': int(donor.sum()),
+                   'donors_excluded': excluded,
+                   'donors_unclassified': unclassified}
+
+
+def _purchase_gap_ladder(df, t, geo, *, warn):
+    """``[(level, tokens)]``, finest -> coarsest, ending ``('national', None)``.
+
+    Ladder (a) of ruling R3: ``v`` from *df*, then the columns of *geo* in
+    their order (``Country._valuation_geo``: ``District``, ``Region``), then
+    national.  The join is the one :func:`_median_price_rung` makes, so the
+    two rungs read the same geography; a null at any rung is a unique token
+    (:func:`_geo_key_tokens`) and falls through.
+    """
+    ladder = []
+    v = _level_or_column(df, 'v')
+    if v is not None:
+        ladder.append(('v', _geo_key_tokens(v)))
+    if geo is not None and len(geo.columns):
+        gnames = list(geo.index.names or [])
+        if not {'t', 'v'} <= set(gnames):
+            raise ValueError(
+                "geo= must be indexed by (t, v) -- cluster_features' own "
+                f"grain; got index names {gnames}."
+            )
+        if v is None:
+            raise ValueError(
+                "geo= was supplied but food_acquired carries no 'v' level, so "
+                "the coarser rungs cannot be joined to it."
+            )
+        g = geo.reorder_levels(['t', 'v'] + [x for x in gnames
+                                             if x not in ('t', 'v')])
+        if g.index.nlevels > 2:
+            g = g.groupby(level=['t', 'v']).first()
+        g = g[~g.index.duplicated()]
+        target = pd.MultiIndex.from_arrays(
+            [pd.Series(t).to_numpy(),
+             pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
+        joined = g.reindex(target)
+        has_v = pd.Series(v).notna().to_numpy()
+        for col in geo.columns:
+            vals = joined[col].to_numpy()
+            missed = int((has_v & pd.isna(vals)).sum())
+            if warn and missed:
+                # In a call that also runs median_price its own join has
+                # already said this, about the same rows.
+                warnings.warn(
+                    f"food_acquired purchase-gap valuation: the {str(col)!r} "
+                    f"rung resolved to nothing for {missed:,} of "
+                    f"{int(has_v.sum()):,} rows that DO carry a cluster id -- "
+                    f"either those clusters are absent from the geo frame "
+                    f"(check that the 'v' labels on both sides are the same "
+                    f"dtype and spelling) or cluster_features carries a null "
+                    f"{str(col)!r} for them.  Those rows fall through to the "
+                    f"next rung.",
+                    ValuationLadderWarning, stacklevel=4)
+            ladder.append((str(col), _geo_key_tokens(vals)))
+    ladder.append(('national', None))
+    return ladder
+
+
+def _household_codes(df):
+    """Integer household codes; ``-1`` where ``i`` is null or blank.
+
+    ``i`` is resolved as an index level OR a column, and its absence RAISES,
+    as in :func:`_own_price_rung`: the rung counts distinct households, and a
+    frame with no household axis cannot say whether three prices came from
+    three households or from one.
+    """
+    i = _level_or_column(df, 'i')
+    if i is None:
+        raise ValueError(
+            "food_acquired has no 'i' (household) level or column, so the "
+            "purchase_gap_median rung -- which needs purchases by at least "
+            f"{PURCHASE_GAP_MIN_HOUSEHOLDS} OTHER households -- cannot count "
+            "households."
+        )
+    ids = pd.Series(i).astype('object')
+    blank = ids.map(lambda x: isinstance(x, str) and not x.strip()).to_numpy(dtype=bool)
+    codes, _ = pd.factorize(ids.where(~blank).astype('object'), use_na_sentinel=True)
+    return codes
+
+
+def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True):
+    """Median unit price paid by OTHER households, for purchased gap rows.
+
+    GH #2147, rulings R1-R3 (2026-12-17).  For each *recipient* row (a
+    purchased row with a positive quantity, an identified unit and no amount),
+    walk the ladder of :func:`_purchase_gap_ladder` finest -> coarsest.  A cell
+    is ``(t, j, u)`` plus the rung's geography -- ``t`` is in every key, the
+    national one included, so no cell pools waves.  Each *donor* household
+    contributes ONE price per cell, the sum of its donor amounts over the sum
+    of its donor quantities there (a single row on an EHCVM frame).  The cell
+    serves a recipient when it holds prices from at least
+    :data:`PURCHASE_GAP_MIN_HOUSEHOLDS` households OTHER than the recipient's
+    own, and the price is their median; a recipient whose own household
+    donates to the cell is priced from the others alone.  There is no fallback:
+    a recipient no rung serves gets NaN.
+
+    Donors whose household id is null or blank count toward no cell.  A null
+    ``j`` never pools (:func:`_geo_key_tokens`).
+
+    Returns ``(price, level, households, own, levels)``: arrays aligned to
+    *df* (NaN / ``None`` / 0 / False off the served rows), where ``households``
+    is the number of other households in the serving cell and ``own`` whether
+    the recipient's own household donated to it, plus the ladder's level
+    names.
+    """
+    n = len(df)
+    ladder = _purchase_gap_ladder(df, t, geo, warn=warn)
+    levels = [name for name, _ in ladder]
+    price = np.full(n, np.nan)
+    level = np.full(n, None, dtype=object)
+    households = np.zeros(n, dtype='int64')
+    own_out = np.zeros(n, dtype=bool)
+    pending = recipient.copy()
+    if not pending.any():
+        return price, level, households, own_out, levels
+
+    hh = _household_codes(df)
+    jt = _geo_key_tokens(_level_or_column(df, 'j'))
+    donating = donor & (hh >= 0)
+    floor = PURCHASE_GAP_MIN_HOUSEHOLDS
+
+    for name, geo_tokens in ladder:
+        if not pending.any():
+            break
+        sel = np.flatnonzero(donating | pending)
+        keys = {'_t': t[sel], '_j': jt[sel], '_u': u[sel]}
+        if geo_tokens is not None:
+            keys['_g'] = geo_tokens[sel]
+        cell = (pd.DataFrame(keys)
+                .groupby(list(keys), sort=False, dropna=False).ngroup()
+                .to_numpy())
+        is_donor = donating[sel]
+        d = pd.DataFrame({'c': cell[is_donor], 'h': hh[sel][is_donor],
+                          'v': value[sel][is_donor], 'q': qty[sel][is_donor]})
+        per_hh = d.groupby(['c', 'h'], sort=False)[['v', 'q']].sum()
+        hp = (per_hh['v'] / per_hh['q'])
+        stats = hp.groupby(level='c', sort=False).agg(['median', 'size'])
+
+        rec = np.flatnonzero(pending[sel])
+        rc, rh = cell[rec], hh[sel][rec]
+        size = stats['size'].reindex(rc).fillna(0).to_numpy(dtype='int64')
+        median = stats['median'].reindex(rc).to_numpy(dtype='float64')
+        own = pd.MultiIndex.from_arrays([rc, rh]).isin(hp.index)
+        others = np.where(own, size - 1, size)
+        offered = np.where(own, np.nan, median)
+        if own.any():
+            # The recipient's household donates to its own cell, which needs
+            # an index level beyond (t, v, i, j, u, s) -- a visit -- so it is
+            # rare.  Recompute those cells' medians without that household.
+            for c, h in set(zip(rc[own].tolist(), rh[own].tolist())):
+                rest = hp.loc[c]
+                rest = rest[rest.index != h]
+                hit = own & (rc == c) & (rh == h)
+                offered[hit] = rest.median() if len(rest) else np.nan
+        served = (others >= floor) & np.isfinite(offered)
+        at = sel[rec[served]]
+        price[at] = offered[served]
+        level[at] = name
+        households[at] = others[served]
+        own_out[at] = own[served]
+        pending[at] = False
+    return price, level, households, own_out, levels
+
+
 def food_expenditures_from_acquired(df, basis='purchased', *,
                                     valuation=None, geo=None,
                                     threshold=10, _observe_valuation=None):
@@ -4028,11 +4396,21 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         )
 
     rungs = _normalize_valuation_arg(valuation)
-    if rungs and basis != 'total':
+    refused = _valuation_basis_refusal(rungs, basis)
+    if refused and len(refused) == len(rungs):
         raise ValueError(
             f"food_expenditures valuation={valuation!r} requires "
             f"basis='total'; got basis={basis!r}.  Valuing own-production "
             "rows is pointless under basis='purchased', which drops them."
+        )
+    if refused:
+        raise ValueError(
+            f"food_expenditures valuation={valuation!r}: the rung(s) "
+            f"{refused} value non-purchased rows and require basis='total'; "
+            f"got basis={basis!r}, which drops those rows.  "
+            f"{[r for r in rungs if r not in refused]} value purchased rows "
+            "and run under either basis: name them alone, or pass "
+            "basis='total'."
         )
 
     df = _normalize_columns(df)
@@ -4048,7 +4426,8 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         valued = food_acquired_valued(df, rungs, geo=geo, threshold=threshold)
         valuation_attrs = {k: valued.attrs[k] for k in
                            ('valuation_sources', 'valuation',
-                            'valuation_geo_levels')}
+                            'valuation_geo_levels', 'valuation_purchase_gaps')
+                           if k in valued.attrs}
     if _observe_valuation is not None:
         # Country-only read-time disclosure. Observe the original zeros and
         # the exact rung result before replacing, dropping or aggregating rows.

@@ -1135,14 +1135,29 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 "'valuation'; only 'food_expenditures' accepts it."
             )
         # Validated EARLY for the same reason basis= is (#575).
-        from .transformations import _normalize_valuation_arg
-        _normalize_valuation_arg(valuation)
-        if basis != 'total':
+        from .transformations import (_normalize_valuation_arg,
+                                      _valuation_basis_refusal)
+        rungs = _normalize_valuation_arg(valuation)
+        # GH #2147: the rule is per rung.  A non-purchase rung values rows
+        # basis='purchased' drops; a purchase-gap rung values purchased rows,
+        # which both bases keep.
+        refused = _valuation_basis_refusal(rungs, basis)
+        if refused and len(refused) == len(rungs):
             raise ValueError(
                 f"food_expenditures() valuation={valuation!r} "
                 "requires an explicit basis='total'; the default "
                 "basis='purchased' drops the very rows valuation= "
                 "exists to value, so it would silently do nothing."
+            )
+        if refused:
+            raise ValueError(
+                f"food_expenditures() valuation={valuation!r}: the "
+                f"rung(s) {refused} value non-purchased rows and require "
+                "an explicit basis='total'; under the default "
+                "basis='purchased' they would silently do nothing.  "
+                f"{[r for r in rungs if r not in refused]} value purchased "
+                "rows and run under either basis: name them alone, or "
+                "pass basis='total'."
             )
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
