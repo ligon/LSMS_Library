@@ -3700,11 +3700,13 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         households, a flagged quantity, a withheld value).  It never touches
         a non-purchased row, and the other rungs never touch a purchased one,
         so its position in *valuation* changes nothing.  ``threshold`` does
-        not apply to it.  Measured accuracy is EHCVM-only: on held-out
-        purchase lots of the six EHCVM rounds, about 75% of cluster-rung,
-        64% of district, 57% of region and 45% of national prices fall
-        within x1.25 (``.coder/ledger/2147-purchase-gap-valuation.md``
-        section 5.6).
+        not apply to it.  A gap whose quantity Site Q's upper rule names is
+        left without a price (``valuation_withheld``; ruling R11).  Measured
+        accuracy is EHCVM-only: run through this rung on the six EHCVM
+        rounds with a fifth of the households held out, about 76% of
+        cluster-rung, 64% of district, 58% of region and 45% of national
+        prices fall within x1.25 of the held-out purchase's own price
+        (``.coder/ledger/2147-purchase-gap-valuation.md``, Phase 3, V3).
     ``none``
         No rung produced a price.  Counted, never hidden.  Without a
         purchase-gap rung this also covers every ``purchased`` row with no

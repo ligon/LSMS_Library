@@ -347,8 +347,10 @@ unknown accuracy.
 
 The rung prices the quantity as reported, so a misrecorded quantity
 would become a large filled amount. A gap whose quantity Site Q names as
-implausibly high (more than 100 times the 90th percentile of its food,
-unit and wave) is therefore left blank and counted. Uganda 2019–20
+implausibly high (more than 100 times the 90th percentile of the
+positive quantities in its food, unit and wave, or in a coarser cell of
+the same wave where that one is too small) is therefore left blank and
+counted. Uganda 2019–20
 records a gap of 10,000 kg of pork, which would otherwise be filled at
 UGX 100 million:
 
