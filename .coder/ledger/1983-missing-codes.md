@@ -648,3 +648,85 @@ reads `.b` as NaN, as it reads every extended missing, so every read already
 serves these cells missing.  It is format-defined missing (ruling: counted),
 not lost data.  The other two NA cells are system missing `.` (pandas with
 `convert_missing=True`: `.b` 78, `.` 2).
+
+## §9 Phase 2: the decode and the migrations (2a, 2b)
+
+### 9.1 Where the decode runs, and what differs from §5.2
+
+`local_tools.get_dataframe` calls `missing_codes.apply_on_read` after the
+read, on the frame it returns (`missing_codes=False` opts out; so does a
+read inside `missing_codes.native()`).  §5.2 placed it *before* label
+conversion.  It runs after, and matches a tier-A code either as the number
+(code-preserving reads) or as its label text (label-converting reads).
+Under (b) the result is the same: a decode variable has only tier-A labels,
+so its label text is exactly the set of codes being decoded.  A `when:`
+condition is evaluated on the raw frame; in label mode it resolves the
+condition's code through the variable's tier-A `keep` entry, and raises
+`MissingCodeConfigError` if it cannot.
+
+Two readers bypass `get_dataframe`: Malawi `read_module_d_columns`
+(pyreadstat on a temporary copy; it now calls `apply_on_read` itself) and
+GhanaLSS `load_large_dta` (no caller in the tree).
+
+**Format-defined missing is not counted at the read.**  pandas serves
+Stata `.a`-`.z` and SPSS user-missing as NaN before the decode sees them
+(§8.9).  They are counted in the generated census, not in the per-read
+report.
+
+### 9.2 Reports and their scope
+
+* A read inside a Wave build files under `(country, table, wave)`; a read
+  in a generated table method under `(country, table)`; any other read
+  under table `None`.
+* A read in a country or wave **script** (a `make` subprocess) is held
+  in-process and stamped into every parquet that script writes (claims do
+  not consume: a script writing two tables stamps both).  The stamp is
+  replayed at every wave-tier and country-tier read, filtered to the
+  requested waves; a report whose wave is not a `Country.waves` entry (a
+  multi-round folder) is never filtered out.
+* `df.attrs['missing_codes']` is a summary, `scope: 'source files read'`:
+  cells decoded in the files the build read, not cells of the served frame.
+  A decoded cell in a column the table does not keep is counted.  It rides
+  `Feature()` through `_ATTRS_CARRIERS`.
+* `derivation_inputs` read natively: they return the survey's stored value,
+  which is what they are for.
+
+### 9.3 Migrations (2b)
+
+Moved into `_/missing_codes.yml` (tier B, decisions with `meaning`,
+`evidence`), the hook or YAML mask removed:
+
+| country | fields | issue | was |
+|---|---|---|---|
+| Mali 2014-15 | `s13q03a/04a/05a` 9999, 9999.9 (and its float32 alias); `s13q03c` 99,999,999 | #2020, #1594 | masks in `2014-15/_/mapping.py` |
+| Burkina 2021-22 | panel `s07bq08` 9,999 | #2054 | `_panel_expenditure` replay in `mapping.py` |
+| Burkina 2021-22 | `s12q07` 9,999, both components | #2058 | `mapping: {9999: null}` on `Age` |
+| Niger 2011-12 | `ms13q03a/04a/05a` 999 when unit 99 (P2), 9,999 (P1, P2); amounts 999,999 (P1), 9,999,999 (P2) | #1997 | masks in `niger.py` `_ecvma_source` |
+| Niger 2014-15 | `MS12Q03C/04C` 99,999,999; `MS12Q05A` 9,999 | #1997 | same |
+
+Mali's bill-only relabel to `u='Value'` is `missing_codes.separate_amount`,
+the `pair: separate-amount` policy.
+
+**Not migrated, by rule:** #2073 (Niger `MS01Q06A`), #2076 and FIES.  Their
+variables carry answer labels besides the code, so under (b) they are
+`keep`; their YAML mappings stay.
+
+**Not migrated, queued with reasons:**
+* `niger.py` community prices (#1088): the code is mixed with a `qty > 0`
+  rule in one mask.
+* Niger 2011-12 `crop_production.py` (#865): codes inside a unit
+  reconciliation.
+* Mali `people_last7days.py` hours: a range rule, not a code.
+* CotedIvoire `stata_missing_map`: format tags, already NaN at the read.
+
+### 9.4 A changed rule: Mali #1594 stream eligibility
+
+The Mali hook keeps a contribution row if its quantity or its amount is
+positive.  #1594's ruling (Mali `CONTENTS.org`, "keep original contribution
+eligibility ... a sentinel-only value does not silently remove its raw
+contribution row") relied on the hook seeing the raw code.  With the decode
+at the read the hook sees NA, so a row whose only positive field was a
+code is no longer selected.  Niger's line selection (a positive Q or V)
+changes the same way.  This is a served change; the rows are named in
+§10 (2d).  It needs the coordinator's confirmation, since it reverses a
+recorded ruling.
