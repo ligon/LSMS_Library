@@ -525,6 +525,28 @@ def test_a_stamp_written_in_a_call_holds_that_calls_reports(tree, tmp_path, monk
     assert [r['cells'] for r in stamp] == [3]
 
 
+def test_the_country_replays_are_out_of_every_build_fingerprint():
+    """GH #1983, decision 2026-12-18 (the #908/#1040 read-gate pattern): the
+    prepared-Make replay sits in its own excluded helper, not inline in the
+    all-tables ``Country._aggregate_wave_data``, so a later edit to it moves
+    no hash.  Measured with a no-op stash-probe: 0 of 456 table, 0 of 1,927
+    wave and 0 of 40 btf hashes, against 456, 1,909 and 40 for the same edit
+    inside ``_aggregate_wave_data``."""
+    import inspect
+    from lsms_library import _build_registry as br, country as C
+    helpers = ('_replay_missing_code_stamp', '_replay_prepared_missing_codes')
+    agg = inspect.unwrap(C.Country._aggregate_wave_data)
+    names = {p.split('=', 1)[0] for p in br._closure_parts(agg, set())}
+    # Non-vacuity: the walk reaches the fingerprinted grain replay beside it.
+    assert 'lsms_library.country._replay_grain_audit' in names
+    for fn in helpers:
+        assert f'lsms_library.country.{fn}' in br._EXCLUDED_CALLABLES
+        assert f'lsms_library.country.{fn}' not in names
+    src = inspect.getsource(agg)
+    assert '_replay_prepared_missing_codes(' in src
+    assert 'replay_missing_code_audit(' not in src
+
+
 def test_summary_and_feature_carrier():
     mc.file_report(_report(cells=5))
     mc.file_report(_report(tier='B', code=999, cells=2, meanings=('unknown', 'refusal')))
