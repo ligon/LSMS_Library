@@ -530,3 +530,67 @@ Proposed tier-A rows by meaning (all rows / observed rows / cells):
 
 `skip` ("not applicable", "n/a", "no aplica", "non concerné", "sans objet") is substantive in at least two places: Malawi S/U code 3 (the crop has no shell) and EHCVM shocks `Non-concerné` (ruling 3). In a numeric column a skip still means "no number", so the numbers-only rule makes this matter only under (a). The question is still worth answering before the generated table is written: should `skip` go into tier A, or only into tier B?
 
+
+## §8 Phase 2 resumed under option (b) (coordinator decision, 2026-12-17)
+
+Rule (b): a variable is decoded only when every one of its value labels is a
+nonresponse label.  The verdict is frozen per (file, variable) as `role:` in
+the generated `countries/{C}/_/missing_codes_tier_a.yml`.
+
+### 8.1 Does (b) alone reproduce the declared-numeric YAML rows?  No; served values are unaffected
+
+`role_probe.py`: (b) decodes 11 of the 85 declared-numeric YAML rows (918
+cells) and misses 74 rows (168,959 cells, 67 (file, variable) pairs).
+
+| miss | cells | served today (base frames, cold) |
+|---|---:|---|
+| `household_roster.Age` birth month: EHCVM `s01q03b` (8 files), Uganda `h2q9b` (6 waves) | ~166k | the Age formatter maps the DK month to None and uses the reported age |
+| `shocks.Month` `s14bq03a`, Burkina Faso 2021-22 (both subsamples) | 2,039 | NA, already in the L2 parquet: served 2,039 NA of 24,011 |
+| `subjective_well_being.Own Step` `s20(a)q05`, EHCVM | ~665 | the label string `Ne sait pas` is IN the L2 parquet (Benin 2018-19 58, Mali 54, Niger 83); the read-time Int64 cast makes it NA and the one-column row is dropped |
+| `food_security.FIES_score` (GhanaLSS `s9cq*`, Malawi `hh_t13`-`20`) | ~200 | the formatter counts Yes only, so DK and NA score alike |
+| Mali 2014-15 `s01q04a` (Age) | 73 | NA at build (73 NA in the L2 wave parquet) |
+| Niger 2014-15 `MS01Q06A` (Age) | 3 | YAML mapping to null |
+
+Measured with `bench/sentinel_audit/decode_sim.py`: three cold arms, base /
+(b) / (b) plus all 67 missed variables, 60 tables in the 35 countries that
+build (`run_decode_sim.sh`, commit 92d97fc1e).  **Both decode arms serve 0
+changed cells in all 60 tables.**  Every masked count equals the census count
+per variable, with two explained exceptions: CotedIvoire 2018-19 `s20q05`
+(78) is already NA as read, and Mali 2014-15 `s01q04a` is read twice.
+Positive control, end to end: masking an ordinary value moves exactly the
+served cells that hold it (Mali 2014-15 Age 30: 815 cells; Benin 2018-19
+Own Step 2: 5,069 rows).  Consequence: under (b) the 168,959 missed cells
+stay outside the missing-code report, served missing by per-wave code.
+Script-path tables reading (b) variables are not in these 60 and wait for 2d.
+
+### 8.2 Hashes (measured)
+
+`hash_probe_schema.json`, `hash_probe_byname.json`: a `data_scheme.yml`
+retype moves `Country._table_cache_hash` only (10/456, all Albania) and no
+`Wave._input_hash` (0/1,909 non-None of 1,927); a canonical `data_info.yml`
+retype moves nothing.  The by-name fold moves nothing without a file and,
+with one file in Nigeria, all 21 Nigeria tables and 210 waves and nothing
+else.
+
+### 8.3 Age
+
+Served `household_roster.Age` moves 0 rows in all 35 countries, under (b)
+and under (b) plus the 67 missed variables.  Ages 97-99 are served in 30
+countries (GhanaLSS 149 at 99, Uganda 134); neither arm touches them.
+
+### 8.4 `skip` inside (b)
+
+34 skip rows, 32 observed, 6,877 cells, none a served substantive category.
+Borderline: Niger `s01q20a1` 9997 `Non concerné` (arrival date; read by a
+script, not named by a table).  The generator, which reads every dictionary
+whole, finds the same 6,869 decode variables as the census (0 extra), so the
+count holds on full dictionaries.
+
+### 8.5 Niger 2011-12
+
+Under (b) the units `ms13q0Xb` (15 labels) are `keep` and never decoded, so
+no unit key becomes `Unknown`.  The quantities `ms13q0Xa` 99999 `non déclaré`
+(sole label) are `decode`: arm (b) masked 92/54/48 cells and served
+`food_acquired` unchanged.  999-with-unit-99 is unlabelled tier B: a
+`when: {variable: ms13q0Xb, equals: 99}` decision on raw codes, landing with
+the decode, with the 999+99 masked / 999+other kept test.
