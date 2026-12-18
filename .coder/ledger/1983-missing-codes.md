@@ -1285,7 +1285,9 @@ Merged with GitHub
   `household_roster`, `food_expenditures` at `2e3d378f7`, private roots):
   attrs and the `var/` stamp are identical across a cold call, a warm call
   in the same process, a fresh process, two `LSMS_NO_CACHE=1` calls in one
-  process, and a cold build with `LSMS_BUILD_WORKERS=4`; and equal to the
+  process, and a cold build with `LSMS_BUILD_WORKERS=4` (`food_acquired`
+  went through the worker pool: 4 relays, the 2014-15 one carrying the 12
+  reports); and equal to the
   `LSMS_BUILD_WORKERS=1` corpus arm (food_acquired 1,238 tier-B cells,
   roster 158,797 tier-A cells).  At `a742d3df8` all 23 Mali summaries
   equal the process-wide ledger's of `4f8da0fda` on a cold build.
@@ -1343,9 +1345,10 @@ BLAS pinned, `-rs`), private roots:
 | head `2e3d378f7`, `-n 8` | 0 | 0 | 25,747 | 274 | 8 | 1 |
 | head `2e3d378f7`, `-n 12` | 0 | 0 | 25,747 | 274 | 8 | 1 |
 
-Base fails a different single test in each run, both load-related:
-`test_gh1288...[Alpha-mtime-target]` at `-n 8`, and a subprocess timeout
-in `test_gh1288_uganda_income_inputs` at `-n 12`.  The head runs include
+Base fails a different single test in each run:
+`test_gh1288...[Alpha-mtime-target]` at `-n 8` (not reproduced at any
+head run), and a subprocess timeout in `test_gh1288_uganda_income_inputs`
+at `-n 12`.  The head runs include
 `development`'s tests.  `f2fd10a3a` adds one test to
 `tests/test_missing_codes.py` (81 passed at that head).  Locally: the
 Mali live tests (`test_gh1983_mali_food_live.py`) 2 passed, and
@@ -1364,8 +1367,9 @@ Mali live tests (`test_gh1983_mali_food_live.py`) 2 passed, and
   against 275, adding 22 files and 178 variables (123 `decode`, 55
   `keep`).  Not regenerated here, because it can change served Tanzania
   tables; a decision.
-* **Ruling 3 is not implemented**: the 14 mappings that serve `Manquant`
-  as `False` or `Other`, and the `Non-concerné` tier-B record.
+* **Ruling 3 is not implemented**: the 14 YAML mapping keys that serve
+  `Manquant` as `False` (10) or `Other` (4), as the ruling and §2 count them
+  (`yaml_mappings.json`), and the `Non-concerné` tier-B record.
 * **Ruling 5 (acquisition scan) is not built** (§5.6).
 * **Queued migrations** (§9.3): Niger community prices (#1088), Niger
   2011-12 `crop_production` (#865), Mali `people_last7days` hours,
@@ -1375,10 +1379,13 @@ Mali live tests (`test_gh1983_mali_food_live.py`) 2 passed, and
   root warm for base, and head `2e3d378f7` `-n 12` on a root warm for
   head, both had 0 errors; the 16 Uganda `crop_production` test files at
   `-n 12` on empty private roots passed 3 of 3 times at base and 3 of 3 at
-  head (492 passed each).  The error is raised by the post-Make proof read
+  head, and on roots holding the other commit's (stale) Uganda parquets 2
+  of 2 at base and 2 of 2 at head (492 passed each).  The error is raised by the post-Make proof read
   of the shared Wave parquet, which the file passes alone; the evidence is
   consistent with a transient concurrent rewrite, and no branch mechanism
-  was found (the branch's hash part and stamp are deterministic and written
-  in the same atomic write).  Cause not established.
+  was found: the branch's hash part (`config_hash_parts`) hashes file
+  content, and its stamp joins the cache hash in the one schema-metadata
+  dict that `to_parquet` writes with one `_atomic_write_table` call (read,
+  not measured).  Cause not established.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
