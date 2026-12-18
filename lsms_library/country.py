@@ -11370,7 +11370,7 @@ class Country:
                     coverage_slot = None
                     # GH #2147: acquisition rows the purchase-gap rung filled,
                     # or None when the call did not run it.
-                    gap_record = {'filled': None}
+                    gap_record = {'filled': None, 'prior': None}
                     if name == 'food_expenditures':
                         from ._food_expenditure_coverage import (
                             ATTRS_KEY, PURCHASE_ATTRS_KEY,
@@ -11434,6 +11434,13 @@ class Country:
                                     fa = period_visits(derived)
                                 derived = quantities(derived)
                             scheme_entry = self._materialization_entry(name)
+                            if name == 'food_expenditures':
+                                # GH #2147: the derivations summary this frame
+                                # carries from food_acquired, which the
+                                # finalize attach replaces (see the settle).
+                                from ._food_expenditure_coverage import (
+                                    _derivation_summary)
+                                gap_record['prior'] = _derivation_summary(derived, self.name)
                             derived = self._finalize_result(derived, scheme_entry, name,
                                                             currency=currency,
                                                             labels=map_labels)
@@ -11545,7 +11552,8 @@ class Country:
                                 from ._food_expenditure_coverage import (
                                     _settle_purchase_gap_derivation)
                                 value = _settle_purchase_gap_derivation(
-                                    value, self.name, gap_record['filled'])
+                                    value, self.name, gap_record['filled'],
+                                    prior=gap_record['prior'])
                             if coverage_slot is not None:
                                 # Feature finishes and filters this same call
                                 # (including a period continuation). Passing

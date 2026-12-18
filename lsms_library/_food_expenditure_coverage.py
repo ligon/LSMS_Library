@@ -583,23 +583,35 @@ def purchase_gap_inputs() -> pd.DataFrame:
     return out
 
 
-def _settle_purchase_gap_derivation(result, country, filled):
+def _derivation_summary(frame, country):
+    """A copy of *frame*'s ``attrs['derivations'][country]``, or ``None``."""
+    from .derivations import ATTRS_KEY as DERIVATIONS_KEY
+    record = frame.attrs.get(DERIVATIONS_KEY) if hasattr(frame, "attrs") else None
+    summary = record.get(country) if isinstance(record, dict) else None
+    return dict(summary) if isinstance(summary, dict) else None
+
+
+def _settle_purchase_gap_derivation(result, country, filled, prior=None):
     """State the purchase-gap record on a served ``food_expenditures`` frame.
 
     ``_finalize_result`` lists every registered entry for the table, so it
-    lists this framework entry at ``rows: 0`` on every call.  On a call that
-    did not run the rung that zero is noise and the key is removed, leaving
-    the frame's ``attrs`` as they were before the entry existed.  On a call
-    that ran it, ``rows`` is the number of acquisition rows filled.
+    lists this framework entry at ``rows: 0`` on every call.  Its attach also
+    REPLACES the country's summary whenever it has anything to say, and the
+    frame arrives carrying ``food_acquired``'s summary (*prior*, captured
+    before the finalize).  Without the framework entry the attach had nothing
+    to say about ``food_expenditures`` and left *prior* in place; so remove
+    the entry's listing, restore *prior* where nothing else remains, and add
+    the entry back only on a call that ran the rung, with ``rows`` the
+    acquisition rows filled.  A call that did not run it gets the ``attrs``
+    it got before the entry existed.
     """
     from .derivations import ATTRS_KEY as DERIVATIONS_KEY
     record = result.attrs.get(DERIVATIONS_KEY)
-    summary = dict(record.get(country) or {}) if isinstance(record, dict) else {}
-    if filled is None:
-        if PURCHASE_GAP_KEY not in summary:
-            return result
-        summary.pop(PURCHASE_GAP_KEY)
-    else:
+    current = dict(record.get(country) or {}) if isinstance(record, dict) else {}
+    current.pop(PURCHASE_GAP_KEY, None)
+    summary = current if current else dict(prior or {})
+    summary.pop(PURCHASE_GAP_KEY, None)
+    if filled is not None:
         from .derivations import framework_records
         summary[PURCHASE_GAP_KEY] = {
             "rows": int(filled),
@@ -653,8 +665,9 @@ def _settle_purchase_gap_slice(sliced, original_attrs, country, waves):
     """
     from .derivations import ATTRS_KEY as DERIVATIONS_KEY
     record = (original_attrs.get(DERIVATIONS_KEY) or {}) if isinstance(original_attrs, dict) else {}
-    ran = PURCHASE_GAP_KEY in ((record.get(country) or {}) if isinstance(record, dict) else {})
+    prior = (record.get(country) or {}) if isinstance(record, dict) else {}
+    ran = PURCHASE_GAP_KEY in prior
     filled = (sum(len(_PURCHASE_GAP_FILLS.get((country, str(w)), ())) for w in waves)
               if ran else None)
     return _settle_purchase_gap_derivation(
-        _scale_purchase_gap_fills(sliced, country), country, filled)
+        _scale_purchase_gap_fills(sliced, country), country, filled, prior=prior)

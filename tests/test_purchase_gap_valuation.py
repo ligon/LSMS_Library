@@ -539,10 +539,16 @@ class TestAfterValuation:
 # The Country path: gate, columns, attrs, registry
 # ---------------------------------------------------------------------------
 
+#: The derivations summary a served food_acquired carries into the derived
+#: tables; the purchase-gap entry must never displace it.
+PRIOR = {'Someland::food_acquired::x': {'rows': 3, 'columns': ['Quantity'], 'in': 'food_acquired'}}
+
+
 @pytest.fixture
 def someland(monkeypatch):
     """A real Country subclass serving a synthetic food_acquired frame."""
     df, geo = _mixed_corpus()
+    df.attrs['derivations'] = {'Someland': dict(PRIOR)}
 
     class Someland(C.Country):
         @property
@@ -588,19 +594,21 @@ class TestCountryPath:
     def test_a_default_call_carries_no_record(self, someland):
         out = someland.food_expenditures()
         assert list(out.columns) == ['Expenditure']
-        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+        assert out.attrs['derivations'] == {'Someland': PRIOR}
         assert not any(k.startswith('valuation') for k in out.attrs)
 
     def test_an_existing_rung_call_carries_no_record(self, someland):
         out = someland.food_expenditures(basis='total', valuation='median_price')
         assert list(out.columns) == ['Expenditure']
-        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+        assert out.attrs['derivations'] == {'Someland': PRIOR}
 
     def test_a_gap_call_carries_columns_record_and_coverage(self, someland):
         out = someland.food_expenditures(valuation=GAP)
         assert [c for c in out.columns if c.startswith('Filled_')] == [
             'Filled_v', 'Filled_District', 'Filled_Region', 'Filled_national']
-        record = out.attrs['derivations']['Someland'][KEY]
+        summary = out.attrs['derivations']['Someland']
+        assert {k: v for k, v in summary.items() if k != KEY} == PRIOR
+        record = summary[KEY]
         filled = out.attrs['valuation_sources'][GAP]
         assert record['rows'] == filled > 0
         block = out.attrs['food_purchase_coverage']['Someland']['20']['roles'][
@@ -731,8 +739,7 @@ class TestFeaturePeriodDegrade:
             names=['t', 'i', 'j', 's'])
         df = pd.DataFrame({'Expenditure': [10.0, 20.0], 'Filled_v': [4.0, 0.0],
                            'Filled_national': [0.0, 5.0]}, index=idx)
-        if ran:
-            df.attrs['derivations'] = {'Someland': {KEY: {'rows': 3}}}
+        df.attrs['derivations'] = {'Someland': dict(PRIOR, **({KEY: {'rows': 3}} if ran else {}))}
         return df
 
     def test_fills_take_expenditures_factor(self, _to_period, monkeypatch):
@@ -745,13 +752,14 @@ class TestFeaturePeriodDegrade:
         assert out['Filled_national'].tolist() == [15.0]
         assert out['Filled_v'].tolist() == [0.0]
         assert out.attrs['derivations']['Someland'][KEY]['rows'] == 2
+        assert {k: v for k, v in out.attrs['derivations']['Someland'].items() if k != KEY} == PRIOR
 
     def test_a_call_without_the_rung_carries_no_record(self, _to_period):
         df = self._frame(False).drop(columns=['Filled_v', 'Filled_national'])
         out = _to_period._convert_convertible_waves(
             df, 'Someland', 'food_expenditures', 'week', ['19', '20'])
         assert list(out.columns) == ['Expenditure']
-        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+        assert out.attrs['derivations'] == {'Someland': PRIOR}
 
 
 @pytest.mark.requires_s3
