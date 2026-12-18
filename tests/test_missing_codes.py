@@ -516,7 +516,8 @@ def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():
     assert 'lsms_library.missing_codes.decode' in names
     assert 'lsms_library.missing_codes.tier_a_meanings' in names
     for fn in ('record', 'file_report', 'audit_for_write', 'replay_missing_code_audit',
-               'summary', 'merge_attrs', '_pick_up_stamp', '_in_country_script'):
+               'summary', 'merge_attrs', '_pick_up_stamp', '_in_country_script',
+               'wave_folders', '_outside'):
         assert f'lsms_library.missing_codes.{fn}' in br._EXCLUDED_CALLABLES
         assert f'lsms_library.missing_codes.{fn}' not in names
     assert {'_MISSING_CODE_LEDGER', '_PENDING', '_SCOPE'} <= br._EXCLUDED_CONSTANTS
@@ -570,6 +571,28 @@ def test_a_label_that_is_not_a_wave_is_never_filtered_out():
     assert sorted(r['wave'] for r in mc.missing_code_reports()) == ['2008-15', '2012-13']
     assert mc.summary('Mali', 'food_acquired', waves=['2012-13'],
                       all_waves=['2008-09', '2010-11', '2012-13'])['Mali']['cells'] == 6
+
+
+def test_a_folder_label_is_kept_only_for_a_wave_that_reads_it():
+    # Nigeria: rounds 2010Q3/2011Q1 read folder 2010-11; a report labelled
+    # with the folder belongs to a request for either round, and to no other.
+    folders = {'2010Q3': '2010-11', '2011Q1': '2010-11', '2012Q3': '2012-13',
+               '2013Q1': '2012-13'}
+    rows = [_report(wave='2010-11'), _report(wave='2012-13', code=98),
+            _report(wave='1999', code=97)]
+    mc.replay_missing_code_audit(rows, 'Mali', 'food_acquired', waves=['2011Q1'],
+                                 all_waves=folders)
+    assert sorted(r['wave'] for r in mc.missing_code_reports()) == ['1999', '2010-11']
+    assert mc.summary('Mali', 'food_acquired', waves=['2010Q3'],
+                      all_waves=folders)['Mali']['cells'] == 6
+    assert mc.summary('Mali', 'food_acquired', waves=['2013Q1'],
+                      all_waves=folders)['Mali']['cells'] == 3    # '1999' only
+
+    class _C:
+        waves = ['2008-09', '2010-11', '2019-20']
+        wave_folder_map = {'2008-09': '2008-15', '2010-11': '2008-15'}
+    assert mc.wave_folders(_C()) == {'2008-09': '2008-15', '2010-11': '2008-15',
+                                     '2019-20': '2019-20'}
 
 
 def test_served_applies_only_to_its_decision(tree):

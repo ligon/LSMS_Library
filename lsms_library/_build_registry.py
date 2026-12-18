@@ -415,6 +415,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.missing_codes.wave_scope",
     "lsms_library.missing_codes.native",
     "lsms_library.missing_codes._outside",
+    "lsms_library.missing_codes.wave_folders",
     "lsms_library.missing_codes._same_read",
     "lsms_library.missing_codes._wave_of",
     # (c) STRICT REQUEST transport and validation (#1045). These checks

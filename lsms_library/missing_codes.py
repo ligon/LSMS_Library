@@ -41,6 +41,7 @@ import math
 import os
 import re
 import warnings
+from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -547,16 +548,36 @@ def decode_audit(value: bytes | str | None) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def wave_folders(country) -> dict[str, str]:
+    """``{wave: source folder}`` for a ``Country``: the ``all_waves`` argument
+    of the replay and summary functions, so a report labelled with a folder
+    (Nigeria's ``2010-11`` holds rounds ``2010Q3``/``2011Q1``; Tanzania's
+    ``2008-15`` four waves) is kept exactly when a requested wave reads it."""
+    folders = country.wave_folder_map or {}
+    return {str(w): str(folders.get(w, w)) for w in country.waves}
+
+
 def _outside(r: dict, keep, all_waves) -> bool:
     """A report about a wave the request did not ask for.
 
-    A label that is not one of the country's waves (a shared source folder
-    such as Tanzania ``2008-15``, a round directory) is never filtered out.
+    ``all_waves`` is the country's waves, or ``wave_folders(country)``.  With
+    the mapping, a report labelled with a source folder is outside when no
+    requested wave maps to that folder.  A label that is neither a wave nor a
+    known folder is never filtered out.
     """
     w = r.get('wave')
     if keep is None or not w or str(w) in keep:
         return False
-    return all_waves is None or str(w) in {str(x) for x in all_waves}
+    if all_waves is None:
+        return True
+    w = str(w)
+    if isinstance(all_waves, Mapping):
+        if w in all_waves:
+            return True
+        if w in set(all_waves.values()):
+            return w not in {all_waves.get(k, k) for k in keep}
+        return False
+    return w in {str(x) for x in all_waves}
 
 
 def replay_missing_code_audit(reports: Iterable[dict], country: str, table: str,

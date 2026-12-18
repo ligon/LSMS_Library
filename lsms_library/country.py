@@ -6010,7 +6010,7 @@ class Country:
                           else None)
                     _served = _t if _t is not None and _t <= set(map(str, self.waves)) else None
                 _codes = _missing_codes.summary(self.name, method_name, waves=_served,
-                                                all_waves=self.waves)
+                                                all_waves=_missing_codes.wave_folders(self))
                 if _codes:
                     df.attrs[_missing_codes.ATTRS_KEY] = _codes
             audited = (self._restrict_to_waves(df, audit_scope[1])
@@ -6781,7 +6781,7 @@ class Country:
                 else footer._country_datetime_stamp(), self.name, method_name, waves=waves,
             )
             _replay_missing_code_stamp(cache_path, self.name, method_name, waves=waves,
-                                       all_waves=self.waves)
+                                       all_waves=_missing_codes.wave_folders(self))
             # GH #675: still degraded and not healable now -- serve, loudly.
             _warn_degraded_serve(self.name, method_name, build_drops, cache_path)
             # GH #809: there is deliberately NO trust-once-and-stamp
@@ -6951,7 +6951,7 @@ class Country:
             replay_datetime_audit(footer._country_datetime_stamp(),
                                   self.name, method_name, waves=waves)
             _replay_missing_code_stamp(parquet_path, self.name, method_name, waves=waves,
-                                       all_waves=self.waves)
+                                       all_waves=_missing_codes.wave_folders(self))
             return frame
 
     def _evict_hashless_wave_caches(self, method_name: str) -> None:
@@ -10813,7 +10813,7 @@ class Country:
                     replay_datetime_audit(dates, self.name, method_name, waves=waves)
                     _missing_codes.replay_missing_code_audit(
                         reports(read_parquet_missing_code_audit), self.name, method_name,
-                        waves=waves, all_waves=self.waves)
+                        waves=waves, all_waves=_missing_codes.wave_folders(self))
                     _replay_build_drops(drops, self.name, method_name)
                     _warn_degraded_serve(self.name, method_name, drops, candidate)
                     frame = map_index(frame)
