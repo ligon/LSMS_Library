@@ -615,6 +615,16 @@ class TestCountryPath:
             'purchased']['after_valuation']
         assert block['filled'] == filled
 
+    def test_a_failure_inside_the_rung_propagates(self, someland, monkeypatch):
+        """Failure is not absence (GH #1546): an explicit valuation= call
+        never falls through to the legacy path, which would serve the
+        table unvalued."""
+        def boom(*a, **k):
+            raise RuntimeError('rung failed')
+        monkeypatch.setattr(T, '_purchase_gap_rung', boom)
+        with pytest.raises(RuntimeError, match='rung failed'):
+            someland.food_expenditures(valuation=GAP)
+
     def test_inputs_list_the_fills(self, someland):
         out = someland.food_expenditures(valuation=GAP)
         frame = FC.purchase_gap_inputs()
