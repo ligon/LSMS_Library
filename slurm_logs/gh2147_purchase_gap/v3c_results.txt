@@ -1,0 +1,14 @@
+round                    tests  scored   hit%              v       District         Region       national
+Burkina_Faso 2018-19     91957   91430  65.8%  74.9% ( 35051)  63.3% ( 45002)  51.5% (  6442)  43.7% (  4935)
+Burkina_Faso 2021-22    144655  143905  62.0%  73.2% ( 38406)  60.1% ( 90219)  48.3% (  8620)  40.8% (  6660)
+Mali 2018-19            103513  103179  63.9%  75.9% ( 44376)                 56.0% ( 55459)  36.3% (  3344)
+Mali 2021-22            104419  104092  68.8%  78.6% ( 48882)                 60.8% ( 52396)  46.1% (  2814)
+Niger 2018-19            54556   54064  71.9%  79.2% ( 20895)  69.8% ( 24365)  63.1% (  6526)  52.2% (  2278)
+Niger 2021-22            98246   97611  71.8%  73.4% ( 44594)  72.2% ( 40042)  67.8% (  9676)  58.4% (  3299)
+all                     597346  594281  66.6%  75.7% (232204)  64.4% (199628)  58.3% (139119)  45.0% ( 23330)
+withheld tests (R11): 1  unscored: 3065
+scored share by rung: {'v': 39.1, 'District': 33.6, 'Region': 23.4, 'national': 3.9}
+gap fills by rung: {'v': 26433, 'District': 38273, 'Region': 32645, 'national': 14910} {'v': 23.5, 'District': 34.1, 'Region': 29.1, 'national': 13.3}
+step-weighted (by real fills of each rung, round-by-round rates): 63.5 of 112261 fills matched of 112261
+package-weighted: 68.4 matched 111359
+step x package: 66.9 matched 110096

@@ -1,11 +1,15 @@
-"""Summarize the Phase 3 validation JSONs for issue 2147 (V2, V4, V5)."""
+"""Summarize the Phase 3 validation JSONs for issue 2147 (V2, V4, V5).
+
+  summarize_p3.py ROOT [HEADTAG [BASETAG]]
+"""
 import json, sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
 HEADTAG = sys.argv[2] if len(sys.argv) > 2 else 'head'
 head = {p.stem: json.loads(p.read_text()) for p in sorted((root / HEADTAG).glob('*.json'))}
-base = {p.stem: json.loads(p.read_text()) for p in sorted((root / 'base').glob('*.json'))}
+BASETAG = sys.argv[3] if len(sys.argv) > 3 else 'base'
+base = {p.stem: json.loads(p.read_text()) for p in sorted((root / BASETAG).glob('*.json'))}
 v0dir = Path('/global/scratch/users/ligon/tmp/sue-compute/out/laneA-v0/v0e')
 V0 = {}
 for p in sorted(v0dir.glob('*.json')):

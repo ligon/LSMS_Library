@@ -578,7 +578,8 @@ def purchase_gap_inputs() -> pd.DataFrame:
     in the serving rung's geography (``v``, or the cluster's ``District`` /
     ``Region`` in ``cluster_features``, or the whole wave), with a positive
     amount, a positive quantity and an identified unit, minus the rows of
-    the recipient's own household and the rows a non-donor key marks
+    the recipient's own household, the rows whose quantity Site Q flags in
+    either tail, and the rows a non-donor key marks
     (``transformations.PURCHASE_GAP_DONOR_CLASSES``).  Call this after
     ``food_expenditures(valuation='purchase_gap_median')``; it is empty
     before.  Household ids are the SERVED ids, already walked, so the frame

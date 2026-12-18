@@ -57,3 +57,25 @@ sample: []
 {'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
 countries moved: {}
 sample: []
+
+# After the merge of GitHub development: dev7 = 256224438, head7 = c6de07252 (merge); controls built from head7: pos7 no-op in _unit_sentinel_mask, neg7 no-op in food_acquired_valued, pred7 no-op in quantity_audit._tail_verdict
+== dev7 vs head7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head7 vs pos7
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head7 vs neg7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head7 vs pred7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== dev7 (256224438) vs head8 (5a62a0f9d, after the docs and tests commits)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
