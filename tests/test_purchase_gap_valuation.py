@@ -1,0 +1,700 @@
+"""Purchase-gap valuation -- GH #2147.
+
+``food_expenditures(valuation='purchase_gap_median')`` values PURCHASED
+``food_acquired`` rows that record a positive quantity and an identified unit
+but no amount (blank or zero), at the median unit price at least three OTHER
+households paid for the same ``(t, j, u)``, walking ``v`` -> ``District`` ->
+``Region`` -> national with no fallback.  Opt-in, read-time, never stored.
+
+Rulings (maintainer and coordinator, 2026-12-17), each pinned below:
+
+- R1 D1: donors are the served frame only.
+- R2 "Keep national, disclosed": >= 3 distinct other households at every
+  rung, national included; no fallback; the serving rung per row.
+- R3 (a): the ladder is ``Country._valuation_geo``'s, unchanged.
+- R6: zero amounts are gaps; recipients and fills are counted by the
+  ``Derivation`` keys they carry (Niger's two categories fall out of that).
+- R7: a classification map of donor keys, with a drift test.
+- R9 (a) + (d1) + amendment: a framework registry entry; the per-row rung at
+  acquisition grain; ``food_expenditures`` carries ``Filled_<rung>``.
+- R10: the rung is ``valuation='purchase_gap_median'``, under either basis.
+
+Synthetic throughout; the real-data checks live in the cache-gated class at
+the bottom.
+"""
+
+import sys
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+import lsms_library.country  # noqa: F401  (bind the submodule)
+from lsms_library.paths import countries_root
+from lsms_library.transformations import (
+    ALL_VALUATION_SOURCES,
+    PURCHASE_GAP_DONOR_CLASSES,
+    PURCHASE_GAP_MIN_HOUSEHOLDS,
+    VALUATION_SOURCES,
+    ValuationLadderWarning,
+    _purchase_gap_donor_class,
+    food_acquired_valued,
+    food_expenditures_from_acquired,
+)
+
+C = sys.modules["lsms_library.country"]
+T = sys.modules["lsms_library.transformations"]
+FC = sys.modules["lsms_library._food_expenditure_coverage"]
+
+GAP = 'purchase_gap_median'
+KEY = '::food_expenditures::purchase-gap-median'
+LOCAL_MEDIAN = 'Niger::food_acquired::flagged-purchase-local-median'
+COMPUTED = 'Niger::food_acquired::computed-last-purchase-quantity'
+SEVEN_DAY = 'Niger::food_acquired::7day-purchase-at-last-purchase-unit-value'
+
+
+def _fa(rows, names=('t', 'v', 'i', 'j', 'u', 's'), derivation=None):
+    """A food_acquired frame from (index..., Quantity, Expenditure) tuples."""
+    n = len(names)
+    idx = pd.MultiIndex.from_tuples([r[:n] for r in rows], names=list(names))
+    df = pd.DataFrame({'Quantity': [r[n] for r in rows],
+                       'Expenditure': [r[n + 1] for r in rows]}, index=idx)
+    if derivation is not None:
+        df['Derivation'] = pd.array(derivation, dtype='string')
+    return df
+
+
+def _buyers(v, prices, j='maize', u='kg', t='20', prefix=None):
+    """One paid purchase per household, quantity 1, at each price."""
+    prefix = prefix or f'{v}b'
+    return [(t, v, f'{prefix}{k}', j, u, 'purchased', 1.0, float(p))
+            for k, p in enumerate(prices)]
+
+
+def _geo(rows):
+    """(t, v) -> District, Region."""
+    idx = pd.MultiIndex.from_tuples([(t, v) for t, v, _, _ in rows], names=['t', 'v'])
+    return pd.DataFrame({'District': [d for _, _, d, _ in rows],
+                         'Region': [r for _, _, _, r in rows]}, index=idx)
+
+
+def _row(out, i, s='purchased', j='maize'):
+    hit = out.xs((i, j, s), level=('i', 'j', 's'), drop_level=False)
+    assert len(hit) == 1, hit
+    return hit.iloc[0]
+
+
+# ---------------------------------------------------------------------------
+# The gap set
+# ---------------------------------------------------------------------------
+
+class TestGapSet:
+    def _frame(self):
+        rows = _buyers('v1', [10, 11, 12, 13])
+        rows += [
+            ('20', 'v1', 'blank', 'maize', 'kg', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'zero', 'maize', 'kg', 'purchased', 2.0, 0.0),
+            ('20', 'v1', 'value', 'maize', 'Value', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'unknown', 'maize', 'Unknown', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'empty', 'maize', '', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'dashes', 'maize', '---', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'noqty', 'maize', 'kg', 'purchased', np.nan, np.nan),
+            ('20', 'v1', 'negqty', 'maize', 'kg', 'purchased', -1.0, np.nan),
+            ('20', 'v1', 'zeroqty', 'maize', 'kg', 'purchased', 0.0, np.nan),
+            ('20', 'v1', 'grown', 'maize', 'kg', 'produced', 2.0, np.nan),
+        ]
+        return _fa(rows)
+
+    def test_blank_and_zero_amounts_are_filled(self):
+        out = food_acquired_valued(self._frame(), GAP)
+        for i in ('blank', 'zero'):
+            r = _row(out, i)
+            assert r['ValuationSource'] == GAP
+            assert r['Expenditure'] == pytest.approx(2 * 11.5)
+            assert r['valuation_level'] == 'v'
+            assert r['valuation_households'] == 4
+
+    def test_unidentified_units_are_not_filled_and_are_counted(self):
+        out = food_acquired_valued(self._frame(), GAP)
+        for i, u in (('value', 'Value'), ('unknown', 'Unknown'),
+                     ('empty', ''), ('dashes', '---')):
+            r = out.xs((i, u), level=('i', 'u')).iloc[0]
+            assert r['ValuationSource'] == 'none' and np.isnan(r['Expenditure'])
+        counts = out.attrs['valuation_sources']
+        assert counts['purchase_gaps'] == 6
+        assert counts['purchase_gaps_without_unit'] == 4
+        assert counts['purchase_gaps_from_zero'] == 1
+        assert counts[GAP] == 2
+
+    def test_no_positive_quantity_is_not_a_gap(self):
+        out = food_acquired_valued(self._frame(), GAP)
+        for i in ('noqty', 'negqty', 'zeroqty'):
+            assert _row(out, i)['ValuationSource'] == 'none'
+
+    def test_a_non_purchase_row_is_never_touched_by_this_rung(self):
+        out = food_acquired_valued(self._frame(), GAP)
+        r = _row(out, 'grown', s='produced')
+        assert r['ValuationSource'] == 'none' and np.isnan(r['Expenditure'])
+        assert out.attrs['valuation_sources']['candidates'] == 1
+
+
+# ---------------------------------------------------------------------------
+# Support: >= 3 distinct OTHER households, at every rung, no fallback (R2)
+# ---------------------------------------------------------------------------
+
+class TestSupport:
+    def test_two_households_fall_through_and_three_serve(self):
+        rows = (_buyers('v1', [10, 10]) + _buyers('v2', [30])
+                + [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = _row(out, 'g')
+        # v1 holds 2 other households: falls through to national (3).
+        assert r['valuation_level'] == 'national'
+        assert r['valuation_households'] == 3
+        assert r['valuation_price'] == pytest.approx(10.0)
+
+    def test_a_national_cell_with_two_households_stays_unvalued(self):
+        rows = (_buyers('v1', [10]) + _buyers('v2', [30])
+                + [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = _row(out, 'g')
+        assert r['ValuationSource'] == 'none' and np.isnan(r['Expenditure'])
+        assert pd.isna(r['valuation_level'])
+        assert out.attrs['valuation_sources']['none'] == 1
+
+    def test_one_household_with_two_rows_counts_once(self):
+        names = ('t', 'v', 'i', 'j', 'u', 's', 'visit')
+        rows = [('20', 'v1', 'b1', 'maize', 'kg', 'purchased', 1, 1.0, 10.0),
+                ('20', 'v1', 'b1', 'maize', 'kg', 'purchased', 2, 1.0, 30.0),
+                ('20', 'v1', 'b2', 'maize', 'kg', 'purchased', 1, 1.0, 12.0),
+                ('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1, 1.0, np.nan)]
+        out = food_acquired_valued(_fa(rows, names=names), GAP)
+        assert out.attrs['valuation_sources'][GAP] == 0
+        rows.append(('20', 'v1', 'b3', 'maize', 'kg', 'purchased', 1, 1.0, 14.0))
+        out = food_acquired_valued(_fa(rows, names=names), GAP)
+        r = out.xs('g', level='i').iloc[0]
+        # b1's price is (10 + 30) / 2 = 20; the median of 20, 12, 14 is 14.
+        assert r['valuation_households'] == 3
+        assert r['valuation_price'] == pytest.approx(14.0)
+
+    def test_the_recipients_own_household_is_left_out(self):
+        """On a frame with a visit level a household can donate to the cell
+        of its own gap; it then needs three OTHER households (section 4.11)."""
+        names = ('t', 'v', 'i', 'j', 'u', 's', 'visit')
+        rows = [('20', 'v1', 'h', 'maize', 'kg', 'purchased', 1, 1.0, 100.0),
+                ('20', 'v1', 'h', 'maize', 'kg', 'purchased', 2, 1.0, np.nan),
+                ('20', 'v1', 'b1', 'maize', 'kg', 'purchased', 1, 1.0, 10.0),
+                ('20', 'v1', 'b2', 'maize', 'kg', 'purchased', 1, 1.0, 12.0)]
+        out = food_acquired_valued(_fa(rows, names=names), GAP)
+        assert out.attrs['valuation_sources'][GAP] == 0
+        rows.append(('20', 'v1', 'b3', 'maize', 'kg', 'purchased', 1, 1.0, 14.0))
+        out = food_acquired_valued(_fa(rows, names=names), GAP)
+        r = out.xs(('h', 2), level=('i', 'visit')).iloc[0]
+        assert r['valuation_price'] == pytest.approx(12.0)   # not 13 (with h's 100)
+        assert r['valuation_households'] == 3
+        assert out.attrs['valuation_purchase_gaps']['self_excluded'] == 1
+
+    def test_unidentified_households_never_count(self):
+        rows = [('20', 'v1', 'b1', 'maize', 'kg', 'purchased', 1.0, 10.0),
+                ('20', 'v1', 'b2', 'maize', 'kg', 'purchased', 1.0, 12.0),
+                ('20', 'v1', '', 'maize', 'kg', 'purchased', 1.0, 14.0),
+                ('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)]
+        out = food_acquired_valued(_fa(rows), GAP)
+        assert out.attrs['valuation_sources'][GAP] == 0
+
+    def test_the_floor_is_three(self):
+        assert PURCHASE_GAP_MIN_HOUSEHOLDS == 3
+
+
+class TestWaves:
+    def test_donors_in_another_wave_are_never_used(self):
+        rows = (_buyers('v1', [10, 11, 12], t='19')
+                + [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        assert _row(out, 'g')['ValuationSource'] == 'none'
+
+    def test_a_wave_subset_is_a_slice_of_the_all_waves_call(self):
+        rows = (_buyers('v1', [10, 11, 12], t='19') + _buyers('v1', [20, 21, 22], t='20')
+                + [('19', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                   ('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, 0.0)])
+        df = _fa(rows)
+        full = food_acquired_valued(df, GAP)
+        for w in ('19', '20'):
+            mask = df.index.get_level_values('t') == w
+            part = food_acquired_valued(df[mask], GAP)
+            pd.testing.assert_frame_equal(part, full[mask])
+
+
+# ---------------------------------------------------------------------------
+# The ladder (R3 (a))
+# ---------------------------------------------------------------------------
+
+class TestLadder:
+    def _frame(self):
+        rows = (_buyers('v1', [10, 10, 10]) + _buyers('v2', [20, 20]) + _buyers('v3', [20])
+                + _buyers('v4', [40, 40]) + _buyers('v5', [40]))
+        rows += [('20', 'v1', 'gv', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                 ('20', 'v2', 'gd', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                 ('20', 'v4', 'gr', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                 ('20', 'v6', 'gn', 'maize', 'kg', 'purchased', 1.0, np.nan)]
+        geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D2', 'R1'),
+                    ('20', 'v3', 'D2', 'R1'), ('20', 'v4', 'D4', 'R2'),
+                    ('20', 'v5', 'D5', 'R2'), ('20', 'v6', 'D6', 'R3')])
+        return _fa(rows), geo
+
+    def test_finest_cell_with_three_other_households_serves(self):
+        df, geo = self._frame()
+        out = food_acquired_valued(df, GAP, geo=geo)
+        got = {i: _row(out, i)['valuation_level'] for i in ('gv', 'gd', 'gr', 'gn')}
+        assert got == {'gv': 'v', 'gd': 'District', 'gr': 'Region', 'gn': 'national'}
+        assert _row(out, 'gd')['valuation_price'] == pytest.approx(20.0)
+        assert _row(out, 'gr')['valuation_price'] == pytest.approx(40.0)
+        assert _row(out, 'gn')['valuation_price'] == pytest.approx(20.0)
+        levels = out.attrs['valuation_purchase_gaps']['levels']
+        assert list(levels) == ['v', 'District', 'Region', 'national']
+        assert out.attrs['valuation_geo_levels'] == ['v', 'District', 'Region']
+
+    def test_a_null_geography_falls_through(self):
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'District'] = None
+        geo.loc[('20', 'v3'), 'District'] = None
+        with pytest.warns(ValuationLadderWarning, match='purchase-gap'):
+            out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] == 'Region'
+
+    def test_without_geo_the_ladder_is_v_then_national(self):
+        df, _ = self._frame()
+        out = food_acquired_valued(df, GAP)
+        assert list(out.attrs['valuation_purchase_gaps']['levels']) == ['v', 'national']
+
+    @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
+                       "geo key, so two clusters with a blank District pool")
+    def test_a_blank_geography_does_not_pool(self):
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'District'] = ''
+        geo.loc[('20', 'v3'), 'District'] = ''
+        out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] != 'District'
+
+
+# ---------------------------------------------------------------------------
+# Donors (R7)
+# ---------------------------------------------------------------------------
+
+class TestDonors:
+    def _frame(self, keys):
+        rows = _buyers('v1', [10, 10, 10, 1000])
+        rows.append(('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan))
+        return _fa(rows, derivation=keys + [SEVEN_DAY])
+
+    def test_an_amount_estimated_from_others_never_donates(self):
+        for key in (LOCAL_MEDIAN, f'{SEVEN_DAY}+{LOCAL_MEDIAN}', COMPUTED):
+            out = food_acquired_valued(
+                self._frame([SEVEN_DAY] * 3 + [key]), GAP)
+            assert _row(out, 'g')['valuation_price'] == pytest.approx(10.0), key
+            excluded = out.attrs['valuation_purchase_gaps']['donors_excluded']
+            assert sum(excluded.values()) >= 1 and SEVEN_DAY not in excluded
+
+    def test_the_own_last_purchase_key_donates(self):
+        out = food_acquired_valued(self._frame([SEVEN_DAY] * 4), GAP)
+        assert _row(out, 'g')['valuation_price'] == pytest.approx(10.0)
+        assert _row(out, 'g')['valuation_households'] == 4
+        assert out.attrs['valuation_purchase_gaps']['donors_excluded'] == {}
+
+    def test_an_unclassified_key_donates_and_is_counted(self):
+        other = 'Someland::food_acquired::something-new'
+        out = food_acquired_valued(self._frame([SEVEN_DAY] * 3 + [other]), GAP)
+        assert _row(out, 'g')['valuation_households'] == 4
+        assert out.attrs['valuation_purchase_gaps']['donors_unclassified'] == {other: 1}
+
+    def test_recipients_and_fills_are_counted_by_key(self):
+        """R6(ii): Niger's two categories fall out of the generic count."""
+        rows = _buyers('v1', [10, 10, 10])
+        rows += [('20', 'v1', 'never', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                 ('20', 'v1', 'failed', 'maize', 'kg', 'purchased', 1.0, np.nan)]
+        keys = [SEVEN_DAY] * 3 + [f'{SEVEN_DAY}+{COMPUTED}',
+                                  f'{SEVEN_DAY}+{COMPUTED}+{LOCAL_MEDIAN}']
+        out = food_acquired_valued(_fa(rows, derivation=keys), GAP)
+        detail = out.attrs['valuation_purchase_gaps']
+        assert detail['gaps_by_key'] == {SEVEN_DAY: 2, COMPUTED: 2, LOCAL_MEDIAN: 1}
+        assert detail['filled_by_key'] == detail['gaps_by_key']
+
+    def test_every_registered_expenditure_key_is_classified(self):
+        """The drift test: a food_acquired key that touches Expenditure and
+        is not in PURCHASE_GAP_DONOR_CLASSES fails here."""
+        missing = []
+        for path in sorted(countries_root().glob('*/_/derivations.yml')):
+            entries = yaml.safe_load(path.read_text()) or {}
+            for key, entry in entries.items():
+                if ('::food_acquired::' in str(key)
+                        and 'Expenditure' in (entry.get('columns') or [])
+                        and _purchase_gap_donor_class(str(key)) is None):
+                    missing.append(str(key))
+        assert not missing, missing
+
+    def test_the_classes_are_the_four_named(self):
+        assert set(PURCHASE_GAP_DONOR_CLASSES.values()) <= {
+            'own-evidence', 'estimated-from-others', 'suspect-lot', 'withheld'}
+
+
+# ---------------------------------------------------------------------------
+# No recursion; order invariance; mixed equals solo (sections 4.1, 4.3-4.5)
+# ---------------------------------------------------------------------------
+
+def _mixed_corpus():
+    rows = (_buyers('v1', [10, 11, 12, 13]) + _buyers('v2', [20, 30, 40])
+            + _buyers('v1', [5, 6, 7], j='beans', prefix='bb'))
+    rows += [('20', 'v1', 'v1b0', 'maize', 'kg', 'produced', 4.0, np.nan),
+             ('20', 'v2', 'p2', 'maize', 'kg', 'produced', 4.0, np.nan),
+             ('20', 'v1', 'g1', 'maize', 'kg', 'purchased', 2.0, np.nan),
+             ('20', 'v2', 'g2', 'beans', 'kg', 'purchased', 2.0, 0.0),
+             ('20', 'v1', 'g3', 'beans', 'kg', 'inkind', 2.0, np.nan)]
+    geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R1')])
+    return _fa(rows), geo
+
+
+class TestComposition:
+    def test_the_gap_rungs_position_changes_nothing(self):
+        """The order WITHIN the non-purchase class is precedence (own_price
+        first is EPAR's); the order BETWEEN classes changes nothing."""
+        df, geo = _mixed_corpus()
+        base = ['own_price', 'median_price']
+        orders = [tuple(base[:k] + [GAP] + base[k:]) for k in range(3)]
+        frames = [food_acquired_valued(df, order, geo=geo, threshold=1)
+                  for order in orders]
+        for other in frames[1:]:
+            pd.testing.assert_frame_equal(frames[0], other, check_flags=False)
+            for k in ('valuation_sources', 'valuation_purchase_gaps',
+                      'valuation_geo_levels'):
+                assert frames[0].attrs[k] == other.attrs[k]
+
+    def test_a_filled_amount_never_donates(self):
+        """Pools are fixed from the input: running the rung twice over its
+        own output values nothing new, and changes no filled amount."""
+        df, geo = _mixed_corpus()
+        once = food_acquired_valued(df, GAP, geo=geo)
+        twice = food_acquired_valued(
+            df.assign(Expenditure=once['Expenditure'].to_numpy()), GAP, geo=geo)
+        filled = (once['ValuationSource'] == GAP).to_numpy()
+        np.testing.assert_allclose(twice['Expenditure'].to_numpy()[filled],
+                                   once['Expenditure'].to_numpy()[filled])
+        assert twice.attrs['valuation_sources'][GAP] == 0
+
+    def test_mixed_equals_solo_for_each_class(self):
+        df, geo = _mixed_corpus()
+        mixed = food_acquired_valued(df, ('median_price', GAP), geo=geo, threshold=1)
+        solo_m = food_acquired_valued(df, 'median_price', geo=geo, threshold=1)
+        solo_g = food_acquired_valued(df, GAP, geo=geo)
+        purchased = (df.index.get_level_values('s') == 'purchased')
+        cols = ['Expenditure', 'ValuationSource', 'valuation_price']
+        pd.testing.assert_frame_equal(mixed.loc[~purchased, cols], solo_m.loc[~purchased, cols])
+        pd.testing.assert_frame_equal(mixed[purchased], solo_g[purchased])
+        assert mixed.attrs['valuation_geo_levels'] == solo_m.attrs['valuation_geo_levels']
+        assert mixed.attrs['valuation_purchase_gaps'] == solo_g.attrs['valuation_purchase_gaps']
+
+
+class TestExistingRungsUnchanged:
+    """Section 4.1: a call that names no purchase-gap rung returns what it
+    returned before -- no new column, no new attrs key, no new count."""
+
+    @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
+                                       ('own_price', 'median_price')])
+    def test_no_new_columns_or_counts(self, rungs):
+        df, geo = _mixed_corpus()
+        out = food_acquired_valued(df, rungs, geo=geo, threshold=1)
+        assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price']
+        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels'}
+        assert set(VALUATION_SOURCES) <= set(out.attrs['valuation_sources'])
+        assert GAP not in out.attrs['valuation_sources']
+        assert not any(k.startswith('purchase_gap') for k in out.attrs['valuation_sources'])
+        # A purchased row with no amount stays as it was.
+        assert _row(out, 'g1')['ValuationSource'] == 'none'
+
+    def test_the_partition_holds_with_the_gap_rung(self):
+        df, geo = _mixed_corpus()
+        out = food_acquired_valued(df, ('own_price', 'median_price', GAP), geo=geo)
+        counts = out.attrs['valuation_sources']
+        assert sum(counts[s] for s in ALL_VALUATION_SOURCES) == len(df)
+        assert set(out['ValuationSource']) <= set(ALL_VALUATION_SOURCES)
+
+    def test_reported_rows_are_untouched(self):
+        df, geo = _mixed_corpus()
+        out = food_acquired_valued(df, ('own_price', 'median_price', GAP), geo=geo)
+        reported = (pd.to_numeric(df['Expenditure']).fillna(0) != 0).to_numpy()
+        np.testing.assert_array_equal(out['Expenditure'].to_numpy()[reported],
+                                      df['Expenditure'].to_numpy()[reported])
+        assert (out['ValuationSource'].to_numpy()[reported] == 'reported').all()
+
+
+# ---------------------------------------------------------------------------
+# food_expenditures: the basis rule and the Filled_* columns (R9 amendment)
+# ---------------------------------------------------------------------------
+
+class TestFoodExpenditures:
+    def _frame(self):
+        rows = (_buyers('v1', [10, 10, 10]) + _buyers('v2', [30])
+                + _buyers('v3', [50], j='beans') + _buyers('v4', [60, 70], j='beans'))
+        rows += [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 2.0, np.nan),   # v
+                 ('20', 'v1', 'g', 'maize', 'sack', 'purchased', 1.0, 7.0),    # reported
+                 ('20', 'v1', 'g', 'beans', 'kg', 'purchased', 1.0, np.nan),   # national
+                 ('20', 'v2', 'h', 'maize', 'kg', 'purchased', 1.0, 0.0),      # national
+                 ('20', 'v1', 'p', 'maize', 'kg', 'produced', 1.0, np.nan)]
+        return _fa(rows)
+
+    @pytest.mark.parametrize('basis', ['purchased', 'total'])
+    def test_runs_under_either_basis(self, basis):
+        out = food_expenditures_from_acquired(self._frame(), basis=basis, valuation=GAP)
+        assert out.loc[('20', 'g', 'maize', 'purchased'), 'Expenditure'] == pytest.approx(27.0)
+        assert list(out.columns) == ['Expenditure', 'Filled_v', 'Filled_national']
+
+    def test_a_mixed_tuple_under_purchased_names_the_non_purchase_rung(self):
+        with pytest.raises(ValueError, match=r"\['median_price'\].*basis='total'"):
+            food_expenditures_from_acquired(self._frame(), valuation=(GAP, 'median_price'))
+
+    def test_a_non_purchase_rung_alone_keeps_its_message(self):
+        with pytest.raises(ValueError, match="Valuing own-production rows is pointless"):
+            food_expenditures_from_acquired(self._frame(), valuation='own_price')
+
+    def test_fills_plus_the_unfilled_part_reconcile_to_expenditure(self):
+        df = self._frame()
+        out = food_expenditures_from_acquired(df, valuation=GAP)
+        default = food_expenditures_from_acquired(df).reindex(out.index)
+        fills = out.filter(like='Filled_').sum(axis=1)
+        np.testing.assert_allclose(
+            default['Expenditure'].fillna(0).to_numpy() + fills.to_numpy(),
+            out['Expenditure'].to_numpy(), rtol=1e-12)
+        assert out.loc[('20', 'g', 'maize', 'purchased'), 'Filled_v'] == pytest.approx(20.0)
+        assert out.loc[('20', 'g', 'beans', 'purchased'), 'Filled_national'] == pytest.approx(60.0)
+        amounts = out.attrs['valuation_purchase_gaps']['level_amounts']
+        assert amounts == {'v': pytest.approx(20.0), 'national': pytest.approx(60.0 + 10.0)}
+        for col, lvl in (('Filled_v', 'v'), ('Filled_national', 'national')):
+            assert out[col].sum() == pytest.approx(amounts[lvl])
+
+    def test_dropping_national_equals_a_region_stopped_ladder(self, monkeypatch):
+        df = self._frame()
+        out = food_expenditures_from_acquired(df, valuation=GAP)
+        ladder = T._purchase_gap_ladder
+        monkeypatch.setattr(T, '_purchase_gap_ladder', lambda *a, **k: [
+            step for step in ladder(*a, **k) if step[0] != 'national'])
+        stopped = food_expenditures_from_acquired(df, valuation=GAP)
+        assert 'Filled_national' not in stopped.columns
+        dropped = (out['Expenditure'] - out['Filled_national'])
+        dropped = dropped[dropped != 0]
+        pd.testing.assert_series_equal(
+            dropped, stopped['Expenditure'].reindex(dropped.index), check_names=False)
+        assert out['Expenditure'].sum() - out['Filled_national'].sum() == \
+            pytest.approx(stopped['Expenditure'].sum())
+
+    @pytest.mark.parametrize('basis', ['purchased', 'total'])
+    @pytest.mark.parametrize('rungs', [None, 'own_price', 'median_price'])
+    def test_other_calls_carry_no_new_columns(self, basis, rungs):
+        if rungs is not None and basis != 'total':
+            pytest.skip('a non-purchase rung needs basis=total')
+        out = food_expenditures_from_acquired(self._frame(), basis=basis, valuation=rungs)
+        assert list(out.columns) == ['Expenditure']
+        assert 'valuation_purchase_gaps' not in out.attrs
+
+
+# ---------------------------------------------------------------------------
+# Coverage disclosure (after_valuation)
+# ---------------------------------------------------------------------------
+
+class TestAfterValuation:
+    def test_counts_reconcile_with_valuation_sources(self):
+        df, geo = _mixed_corpus()
+        df = pd.concat([df, _fa([
+            ('20', 'v1', 'gx', 'maize', 'Value', 'purchased', 2.0, np.nan),
+            ('20', 'v1', 'gy', 'maize', 'Unknown', 'purchased', 2.0, np.nan),
+            ('20', 'v9', 'gz', 'yam', 'kg', 'purchased', 2.0, np.nan)])])
+        valued = food_acquired_valued(df, GAP, geo=geo)
+        before = FC._purchase_counts(df)['20']
+        after = FC._purchase_counts(df, valued)['20']
+        assert {k: v for k, v in after.items() if k != 'after_valuation'} == before
+        block = after['after_valuation']
+        counts = valued.attrs['valuation_sources']
+        detail = valued.attrs['valuation_purchase_gaps']
+        assert block['filled'] == counts[GAP]
+        assert block['filled_by_level'] == detail['levels']
+        assert block['filled_amount'] == pytest.approx(detail['filled_amount'])
+        assert block['filled_from_zero'] == detail['filled_from_zero'] == 1
+        # The coverage gap excludes the currency marker; the rung's count
+        # keeps it under purchase_gaps_without_unit.
+        gaps = before['positive_quantity_blank'] + before['positive_quantity_zero']
+        assert gaps == counts['purchase_gaps'] - 1
+        assert block['remaining_gaps'] == gaps - block['filled']
+        assert block['households_completed'] + block['households_with_payment_and_gap'] \
+            == before['households_with_payment_and_gap']
+
+    def test_no_block_without_the_rung(self):
+        df, geo = _mixed_corpus()
+        valued = food_acquired_valued(df, 'median_price', geo=geo)
+        assert 'after_valuation' not in FC._purchase_counts(df, valued)['20']
+
+
+# ---------------------------------------------------------------------------
+# The Country path: gate, columns, attrs, registry
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def someland(monkeypatch):
+    """A real Country subclass serving a synthetic food_acquired frame."""
+    df, geo = _mixed_corpus()
+
+    class Someland(C.Country):
+        @property
+        def data_scheme(self):
+            return {'food_acquired': {}}
+
+    def finalize(self, frame, scheme_entry, method_name, **kwargs):
+        C.attach_derivations(frame, self.name, method_name)
+        return frame
+
+    monkeypatch.setattr(C.Country, '_aggregate_wave_data',
+                        lambda self, waves, table, *a, **k: df.copy())
+    monkeypatch.setattr(C.Country, '_valuation_geo', lambda self, waves=None: geo)
+    monkeypatch.setattr(C.Country, '_finalize_result', finalize)
+    monkeypatch.setattr(C.Country, '_relabel_j',
+                        lambda self, frame, labels, reaggregate: frame)
+    monkeypatch.setattr(C, '_recover_food_expenditure_clusters', lambda d, fa: d)
+    monkeypatch.setattr(FC, '_reviewed_sources', lambda *a, **k: {})
+    c = object.__new__(Someland)
+    c.name = 'Someland'
+    return c
+
+
+class TestCountryPath:
+    @pytest.mark.parametrize('basis', [None, 'purchased', 'total'])
+    def test_the_gate_admits_the_rung_under_either_basis(self, basis):
+        C._check_table_kwargs('food_expenditures', basis=basis, valuation=GAP)
+
+    @pytest.mark.parametrize('basis', [None, 'purchased'])
+    def test_the_gate_refuses_a_mixed_tuple_without_total(self, basis):
+        with pytest.raises(ValueError, match=r"\['own_price'\]"):
+            C._check_table_kwargs('food_expenditures', basis=basis,
+                                  valuation=('own_price', GAP))
+
+    def test_the_gate_refuses_another_table(self):
+        with pytest.raises(TypeError):
+            C._check_table_kwargs('food_prices', valuation=GAP)
+
+    def test_the_gate_refuses_an_unknown_rung(self):
+        with pytest.raises(ValueError, match='unknown'):
+            C._check_table_kwargs('food_expenditures', valuation='gap_median')
+
+    def test_a_default_call_carries_no_record(self, someland):
+        out = someland.food_expenditures()
+        assert list(out.columns) == ['Expenditure']
+        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+        assert not any(k.startswith('valuation') for k in out.attrs)
+
+    def test_an_existing_rung_call_carries_no_record(self, someland):
+        out = someland.food_expenditures(basis='total', valuation='median_price')
+        assert list(out.columns) == ['Expenditure']
+        assert KEY not in (out.attrs.get('derivations') or {}).get('Someland', {})
+
+    def test_a_gap_call_carries_columns_record_and_coverage(self, someland):
+        out = someland.food_expenditures(valuation=GAP)
+        assert [c for c in out.columns if c.startswith('Filled_')] == [
+            'Filled_v', 'Filled_District', 'Filled_Region', 'Filled_national']
+        record = out.attrs['derivations']['Someland'][KEY]
+        filled = out.attrs['valuation_sources'][GAP]
+        assert record['rows'] == filled > 0
+        block = out.attrs['food_purchase_coverage']['Someland']['20']['roles'][
+            'purchased']['after_valuation']
+        assert block['filled'] == filled
+
+    def test_inputs_list_the_fills(self, someland):
+        out = someland.food_expenditures(valuation=GAP)
+        frame = FC.purchase_gap_inputs()
+        mine = frame[frame['country'] == 'Someland']
+        assert len(mine) == out.attrs['valuation_sources'][GAP]
+        assert set(mine['valuation_level']) <= {'v', 'District', 'Region', 'national'}
+        assert frame.attrs['id_converted'] is True
+        assert not isinstance(frame.index, pd.MultiIndex)
+
+
+class TestRegistry:
+    def test_the_framework_entry_loads_and_resolves(self):
+        from lsms_library.derivations import framework_records
+        rec = framework_records()[KEY]
+        assert rec.country is None and rec.table == 'food_expenditures'
+        assert callable(rec.resolve('function')) and callable(rec.resolve('inputs'))
+        assert 'modelling-choice' in rec.bases
+
+    def test_inputs_do_not_walk_a_chained_id(self, monkeypatch):
+        """Section 4.16: Burkina 2021-22 maps 4065 -> 4026 and 4021 -> 4065.
+        A served (already walked) 4065 must come back as 4065."""
+        bf = C.Country('Burkina_Faso')
+        chain = bf.updated_ids['2021-22']
+        assert chain.get('4065') == '4026' and chain.get('4021') == '4065'
+        frame = pd.DataFrame({'country': ['Burkina_Faso'], 't': ['2021-22'], 'v': ['1'],
+                              'i': ['4065'], 'j': ['maize'], 'u': ['kg'],
+                              's': ['purchased'], 'Quantity': [1.0], 'Expenditure': [5.0],
+                              'valuation_price': [5.0], 'valuation_level': ['v'],
+                              'valuation_households': [3], 'Derivation': [pd.NA]})
+        monkeypatch.setattr(FC, '_PURCHASE_GAP_FILLS', {('Burkina_Faso', '2021-22'): frame})
+        got = bf.derivation_inputs(KEY)
+        assert got['i'].tolist() == ['4065']
+
+
+# ---------------------------------------------------------------------------
+# Real data (cache-gated)
+# ---------------------------------------------------------------------------
+
+EHCVM = [('Burkina_Faso', '2018-19'), ('Burkina_Faso', '2021-22'),
+         ('Mali', '2018-19'), ('Mali', '2021-22'),
+         ('Niger', '2018-19'), ('Niger', '2021-22')]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+class TestDelivered:
+    @pytest.fixture(scope='class')
+    def frames(self):
+        import lsms_library as ll
+        out = {}
+        for country in ('Burkina_Faso', 'Mali', 'Niger'):
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    c = ll.Country(country)
+                    fa = c.food_acquired()
+                    geo = c._valuation_geo()
+            except Exception as exc:                     # pragma: no cover
+                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
+            out[country] = (fa, food_acquired_valued(fa, GAP, geo=geo))
+        return out
+
+    @pytest.mark.parametrize('country,wave', EHCVM)
+    def test_each_round_fills_and_changes_no_reported_amount(self, frames, country, wave):
+        fa, valued = frames[country]
+        w = (fa.index.get_level_values('t') == wave)
+        assert ((valued['ValuationSource'] == GAP).to_numpy() & w).sum() > 0
+        e = pd.to_numeric(fa['Expenditure']).to_numpy()
+        reported = np.isfinite(e) & (e != 0)
+        np.testing.assert_array_equal(valued['Expenditure'].to_numpy()[reported], e[reported])
+
+    def test_niger_local_median_amounts_never_donate(self, frames):
+        fa, valued = frames['Niger']
+        donor, detail = T._purchase_gap_donors(
+            fa, np.ones(len(fa), dtype=bool))
+        flagged = fa['Derivation'].astype('string').str.contains(
+            LOCAL_MEDIAN, regex=False).fillna(False).to_numpy()
+        assert flagged.sum() > 0 and not (donor & flagged).any()
+        assert detail['donors_excluded'].get(LOCAL_MEDIAN, 0) == int(flagged.sum())
+
+    def test_niger_categories_are_counted_and_left_na_by_default(self, frames):
+        fa, valued = frames['Niger']
+        gaps = valued.attrs['valuation_purchase_gaps']['gaps_by_key']
+        filled = valued.attrs['valuation_purchase_gaps']['filled_by_key']
+        assert gaps.get(LOCAL_MEDIAN, 0) > 0 and gaps.get(COMPUTED, 0) > gaps[LOCAL_MEDIAN]
+        assert 0 < filled.get(COMPUTED, 0) <= gaps[COMPUTED]
+        default = fa['Expenditure']
+        keys = fa['Derivation'].astype('string').fillna('')
+        mask = (keys.str.contains(COMPUTED, regex=False)
+                & (fa.index.get_level_values('s') == 'purchased')).to_numpy()
+        blank = default.isna().to_numpy() & mask
+        assert blank.sum() > 0
+        assert (valued['ValuationSource'].to_numpy()[blank] != 'reported').all()

@@ -728,7 +728,7 @@ def _gate_refusal(table: str, kw: dict) -> str | None:
     from lsms_library.conversion import conversion_targets
     from lsms_library.currency import is_monetary_table
     from lsms_library.recall import PERIOD_DAYS, PERIOD_TABLES
-    from lsms_library.transformations import VALUATION_RUNGS
+    from lsms_library.transformations import PURCHASE_GAP_RUNGS, VALUATION_RUNGS
     food_units = {"food_prices", "food_quantities"}
     for key, val in kw.items():
         if key == "market":
@@ -742,8 +742,14 @@ def _gate_refusal(table: str, kw: dict) -> str | None:
             return key
         if key in ("basis", "valuation") and table != "food_expenditures":
             return key
-        if key == "valuation" and (kw.get("basis") != "total" or val not in VALUATION_RUNGS):
-            return key
+        if key == "valuation":
+            # GH #2147: per rung.  A non-purchase rung needs basis='total'; a
+            # purchase-gap rung runs under either basis.
+            rungs = (val,) if isinstance(val, str) else tuple(val)
+            if any(r not in VALUATION_RUNGS + PURCHASE_GAP_RUNGS for r in rungs):
+                return key
+            if kw.get("basis") != "total" and any(r in VALUATION_RUNGS for r in rungs):
+                return key
         if key == "period" and (table not in PERIOD_TABLES or val not in PERIOD_DAYS):
             return key
         if key == "numeraire" and (not is_monetary_table(table)
