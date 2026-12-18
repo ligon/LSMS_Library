@@ -595,8 +595,11 @@ no unit key becomes `Unknown`.  The quantities `ms13q0Xa` 99999 `non déclaré`
 already served `Unknown` by the country `u` table (GH #842; 11,432 `Unknown`
 rows in 2011-12, NaN units included).  So ruling 4 (an index key becomes
 `Unknown`) cannot fire through tier A for any index variable that also
-carries answer labels: under (b) every such variable is `keep`.  A decision
-for the coordinator.  999-with-unit-99 is unlabelled tier B: a
+carries answer labels: under (b) every such variable is `keep`.  Coordinator (2026-12-17): not a gap.  Under (b) an index variable with
+answer labels is categorical, so ruling 2 keeps its label.  The Q4 decision
+(a decoded index key becomes `Unknown`, counted) now applies only to tier-B
+decisions on index keys.
+999-with-unit-99 is unlabelled tier B: a
 `when: {variable: ms13q0Xb, equals: 99}` decision on raw codes, landing with
 the decode, with the 999+99 masked / 999+other kept test.
 
@@ -619,3 +622,30 @@ reads those files through the scanner's duplicate-name and strL routes.
   the `_EXCLUDED_*` entries land with the decode, a corpus-wide re-warm.
 * The 12 unreadable files: "no hinted or in-screen label" (scanner), not
   "no tier-A label".
+
+### 8.8 Already NA downstream, not counted by the missing-code report
+
+Item 1 accepted (coordinator, 2026-12-17): one application point,
+`get_dataframe`.  The 74 declared-numeric YAML rows that (b) does not decode
+are served missing today by other means, and the missing-code report does not
+count them:
+
+| rows | cells | mechanism |
+|---|---:|---|
+| Age birth month: EHCVM `s01q03b` (9 files with cells), Uganda `h2q9b` (6 waves) | 165,913 | the country Age formatter: a DK month misses the month map, the DOB is not used, and Age comes from the reported age |
+| `shocks.Month` `s14bq03a`, Burkina Faso 2021-22 Cross_Section and Panel | 2,039 | NA at build: the L2-wave parquet holds Int64 with the DK months NA |
+| `subjective_well_being.Own Step` `s20q05`/`s20aq05`, EHCVM | 715 | a `Ne sait pas: null` YAML mapping where the wave has one; elsewhere (Benin 2018-19, Mali, Niger) the label string reaches the L2 parquet, the read-time Int64 cast makes it NA, and the one-column row is dropped; CotedIvoire 2018-19 (78) is Stata extended missing `.b` (§8.9) |
+| `food_security.FIES_score` (GhanaLSS 2016-17 `s9cq1`-`8`; Malawi 2016-17, 2019-20 `hh_t13`-`20`) | 216 | the score counts Yes answers only, so DK, Refused and NA score alike (GhanaLSS `mapping.py` read; Malawi's `fies_score` not read) |
+| Mali 2014-15 `s01q04a` (Age) | 73 | NA at build (73 NA in the L2-wave parquet) |
+| Niger 2014-15 `MS01Q06A` (Age) | 3 | YAML `mapping:` to null (#2073) |
+
+### 8.9 CotedIvoire 2018-19 `s20q05`: not a reader defect
+
+The 78 cells are not code 5.  pyreadstat with `user_missing=True` shows the
+answer stored as Stata extended missing `.b` (78 cells), labelled `Ne Sait
+Pas`; code 5 (`Ne sait pas`) is in the dictionary and holds no cell.  pandas
+reads `.b` as NaN, as it reads every extended missing, so every read already
+serves these cells missing.  It is format-defined missing (ruling: counted),
+not lost data.  The other two NA cells hold an unlabelled 0, also NaN as read
+(pandas keeps 0 for the int8 column only when it is not the column's missing
+sentinel; not investigated further).
