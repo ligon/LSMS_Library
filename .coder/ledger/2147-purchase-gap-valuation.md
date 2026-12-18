@@ -655,7 +655,7 @@ Benin, CotedIvoire, EthiopiaRHS, Guinea-Bissau and Serbia withhold nothing and e
 
 Parity at the merge (V5; `validate.py --tag base2` at development `256224438`, step `sue2147-b5`, against `head4`; `summary_c6de07252_vs_base2.txt`): 189 call pairs (nine call forms: `food_acquired`, `food_expenditures` by default, with `basis='total'`, with `median_price`, with `own_price` and `median_price`, with `period='week'`, with `labels='Aggregate'`, `food_prices` and `food_quantities`; 21 countries, Peru's raising the same error on both sides), 0 differ in frame or attrs.
 
-Cache at the merge (stash-probe, `hash_probe_results.txt`): development `256224438` → `c6de07252` and → `5a62a0f9d` move 0 of 547 / 2,280 / 44 / 38 (44 `None` on both sides); controls from `c6de07252`: `_unit_sentinel_mask` no-op 3 / 72 / 483, `food_acquired_valued` no-op 0, `_tail_verdict` no-op 0.
+Cache at the merge (stash-probe, `hash_probe_results.txt`): development `256224438` → `c6de07252`, → `5a62a0f9d` and → `b1224ee18` move 0 of 547 / 2,280 / 44 / 38 (44 `None` on both sides); controls from `c6de07252`: `_unit_sentinel_mask` no-op 3 / 72 / 483, `food_acquired_valued` no-op 0, `_tail_verdict` no-op 0.
 
 Tests at `5a62a0f9d`: 1,055 passed, 2 skipped, 1 xfailed over 21 files (the purchase-gap file, the valuation and coverage suites, Site Q's six suites, `test_build_transform_hash`, and development's `test_food_audit_last_purchase`, `test_ehcvm_7day` and `test_issue1965_burkina_unit_spelling`). Cache-gated, on the node at `5a62a0f9d` (step `sue2147-h8t`, warm shared root): 27 passed, none skipped. `TestQuantityRuleDelivered` now runs three passes per country (as built, recipients only, no rule) and adds `test_no_flagged_row_donates`; `EHCVM_FILLS` pins the merged figures.
 
@@ -769,7 +769,7 @@ The default call leaves all of them NA, as before. No row carrying `flagged-purc
 
 ### Cache cost
 
-0. Against development `256224438`: 0 of 547 `Country._table_cache_hash`, 0 of 2,280 `Wave._input_hash`, 0 of 44 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint` (44 `None` on both sides). Controls built from the head: a no-op in `_unit_sentinel_mask` moves 3 / 72 / 483 (Ethiopia, GhanaLSS, Uganda), a no-op in `food_acquired_valued` moves 0, a no-op in Site Q's predicate (`quantity_audit._tail_verdict`) moves 0. `food_expenditures` is derived at read time and never cached.
+0. Against development `256224438`, at the merge (`c6de07252`) and at the final code head (`b1224ee18`): 0 of 547 `Country._table_cache_hash`, 0 of 2,280 `Wave._input_hash`, 0 of 44 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint` (44 `None` on both sides). Controls built from the head: a no-op in `_unit_sentinel_mask` moves 3 / 72 / 483 (Ethiopia, GhanaLSS, Uganda), a no-op in `food_acquired_valued` moves 0, a no-op in Site Q's predicate (`quantity_audit._tail_verdict`) moves 0. `food_expenditures` is derived at read time and never cached.
 
 ### What it does not do
 

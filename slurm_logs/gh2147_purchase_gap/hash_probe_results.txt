@@ -79,3 +79,7 @@ sample: []
 {'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
 countries moved: {}
 sample: []
+== dev7 (256224438) vs head9 (b1224ee18, the final head)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
