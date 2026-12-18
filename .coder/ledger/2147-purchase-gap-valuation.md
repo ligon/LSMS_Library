@@ -421,6 +421,17 @@ Each item gives the options, a recommendation, and what it blocks.
   - **Both tails, and a flagged row does not donate. Sue (scrum master), 2026-12-18, applying R11 as written** ("a gap whose quantity Site Q flags": the lower tail, `audit_near_zero`, GH #1493, is a Site Q flag too). A gap flagged in either tail is left blank, counted per tail. A purchase whose quantity Site Q flags in either tail is removed from the donor pool, because its `Expenditure / Quantity` is wrong by the same factor and one such price can move a three-household median; the rows removed are counted as `donors_excluded_implausible_quantity`. Built in `e97b6a537`.
   - The per-wave count in `after_valuation`: kept (scrum master, 2026-12-18).
   - Disclosure: `valuation_sources['purchase_gaps_quantity_implausibly_high']` and `['purchase_gaps_quantity_implausibly_low']` (rows; the unit rule applies first, so these are disjoint from `purchase_gaps_without_unit`, and from each other); `valuation_purchase_gaps['quantity_implausibly_high']` and `['quantity_implausibly_low']`, each with `rows`, `priceable` (the rows a rung would have priced), `amount` (what it would have filled), `levels` and `by_key`, plus `donors_excluded_implausible_quantity`; per wave, `after_valuation['withheld_quantity_implausibly_high']` and `['withheld_quantity_implausibly_low']`, which survive `Feature()`; per row, `food_acquired_valued`'s `valuation_withheld`. `transformations.PURCHASE_GAP_WITHHELD` maps each tail to its reason. The registry entry's rule and assumption cite this ruling and the reading.
+- **Coordinator rulings on the PR #2154 review (Sue, scrum master, 2026-12-18).** These are the coordinator's decisions, not the maintainer's.
+  - *Finding 1, Ethiopia's `District`.* In the new rung only, key the District step on `(Region, District)` wherever both columns exist. R3 was a coordinator ruling, so this is not escalated. `median_price` stays byte-identical; its same defect goes to a separate issue.
+    - As built: `transformations.PURCHASE_GAP_QUALIFIED_GEO = {'District': 'Region'}`, applied in `_purchase_gap_ladder` only.
+    - **My reading, not the ruling's text, for the coordinator to confirm:** a cluster with a `District` and no `Region` has no District step (the pair is missing, so its token is unique and falls through). The alternative is to key such a cluster on the bare label. The measured cost of the choice is in "Review round 1" below.
+  - *Finding 3, 0-row frames.* Settle the record on the proven-empty route too, or have the attach skip the key unless the rung ran; prefer `country.py`'s food-serving functions. As built: `_finalize_result`'s derivations step is now `country._attach_table_derivations`, which runs the attach and then `_food_expenditure_coverage._unlist_purchase_gap_entry`. Every route meets there.
+  - *Finding 4.* Fix the false "national rung is an unconditional fallback" warning for calls that run `purchase_gap_median`; keep the text of `own_price` / `median_price` calls. Do NOT narrow the broad `except` in `_valuation_geo` in this PR (it would change `median_price`'s failure behaviour); the coordinator files that. Say in the PR body and the guide that if `cluster_features` fails, the rung degrades to the steps that remain, with a warning.
+  - *Finding 2.* Replace "does not pool waves, survey passes or components" with what R4 decided and its measured cost.
+  - *Finding 5.* Update the guide's totals to the new head.
+  - *Finding 6.* Tests for "only purchases donate", `Country(period=...)` rescaling `Filled_*`, the `u` key, a fill never donating at a later step, a null `v` or `j` never pooling; replace `test_a_filled_amount_never_donates`; run each against a mutation of its rule.
+  - *Finding 7.* `derivation_inputs(KEY, wave=...)` filters or refuses (I chose **filter**); narrow the three skip-on-any-exception handlers; fix the floor docstring.
+  - Row-level listings already committed under `slurm_logs/gh2147_purchase_gap/` (2 in `r11_nigeria.txt`, 2 BF #2054 lines in the `summary_*.txt` files) stay; no further row-level dumps.
 
 - **R1. Donor pool (the master fork).** It decides coverage, whether recency is visible, the pass key, the cache cost and the accuracy claim.
   - **D1**: the served frame only, read-time, generic, 0 hashes. Donors are the matched lots; recency is invisible.
@@ -670,7 +681,7 @@ Sue
 
 ## §7 PR body draft
 
-Sue, 2026-12-18. For the coordinator to post. The figures are those of the merge with GitHub development (`256224438`) unless a row says otherwise; the measurement trail is Phase 3 above and `slurm_logs/gh2147_purchase_gap/`.
+Sue, 2026-12-18. For the coordinator to post. The figures were measured against GitHub development (`256224438`), at the merge and again after the first review (`69648c7b0`); the measurement trail is Phases 3 and 4 above and `slurm_logs/gh2147_purchase_gap/`.
 
 ---
 
@@ -678,7 +689,11 @@ Sue, 2026-12-18. For the coordinator to post. The figures are those of the merge
 
 ### What it does
 
-`food_expenditures(valuation='purchase_gap_median')` fills a *purchase gap*. A purchase gap is a `food_acquired` row with `s == 'purchased'`, a positive finite `Quantity` and a blank or zero `Expenditure`. The rung values a gap with an identified unit as `Quantity` times the median unit price (`Expenditure / Quantity`, in the row's own unit `u`) that at least three OTHER households paid for the same food `j`, in the same unit, in the same wave `t`. It tries the cluster `v` first, then `District` and `Region` where `cluster_features` carries them, then the whole country. Every step needs the three households, the national one included. A gap that no step serves stays NA; there is no further fallback. Each donor household gives one price per cell.
+`food_expenditures(valuation='purchase_gap_median')` fills a *purchase gap*. A purchase gap is a `food_acquired` row with `s == 'purchased'`, a positive finite `Quantity` and a blank or zero `Expenditure`. The rung values a gap with an identified unit as `Quantity` times the median unit price (`Expenditure / Quantity`, in the row's own unit `u`) that at least three OTHER households paid for the same food `j`, in the same unit, in the same wave `t`. It tries the cluster `v` first, then `District` and `Region` where `cluster_features` carries them, then the whole country. The `District` step is keyed on `(Region, District)` wherever both exist, because a District label need not name one place (Ethiopia's is a bare code that 95 of its 119 `(t, District)` labels repeat across Regions; Tanzania 2020-21's `Mbozi` spans two); a cluster with a District and no Region has no District step. `median_price` keeps its bare-label key. Every step needs the three households, the national one included. A gap that no step serves stays NA; there is no further fallback. Each donor household gives one price per cell.
+
+There is no pass or component key (ruling R4): above the cluster, a cell pools the survey's passes and components. In the five EHCVM rounds with two passes (Burkina Faso 2018-19, Mali and Niger 2018-19 and 2021-22), 55,294 of 89,706 fills (61.6%) use a cell holding donors from both passes; in Burkina Faso 2021-22, 17,005 of 22,555 (75.4%) use one mixing the panel and the cross-section; in Niger 2011-12 and 2014-15, where the pass is a served `visit` level, the cluster step pools it too: 54 of 63 and 33 of 37 fills use a cell holding both passes. Before the build, pooling the passes was measured to cost 0.9 points of accuracy on the shared holdout tests (67.0% to 66.1%) and to complete 2,160 more bills (§5.6).
+
+If `cluster_features` fails, `_valuation_geo` warns (as it always has) and the rung runs on the steps that remain, the cluster and the country; the gaps the District and Region steps would have priced then go to the national step, the least accurate one (the review simulated a refusal: Niger's national fills went from 6,626 to 32,768, Burkina Faso's from 5,103 to 27,759). The broad `except` there predates this PR and is left for a follow-up, because narrowing it changes `median_price`'s failure behaviour.
 
 Donors are the served purchased rows with a positive amount, a positive quantity and an identified unit, read before anything is filled, minus:
 - rows whose `Derivation` key marks an amount estimated from other households, a flagged quantity or a withheld value (`transformations.PURCHASE_GAP_DONOR_CLASSES`; a drift test keeps every registered `Expenditure` key classified);
@@ -695,11 +710,11 @@ It is never the default. Default calls and the existing rungs (`own_price`, `med
 - `attrs['valuation_sources']`: `purchase_gaps`, `purchase_gaps_without_unit`, `purchase_gaps_quantity_implausibly_high`, `purchase_gaps_quantity_implausibly_low`, `purchase_gaps_from_zero`, and the rows filled.
 - `attrs['valuation_purchase_gaps']`: rows and amount per rung, the donors and the donors excluded (by key, and `donors_excluded_implausible_quantity`), the withheld gaps per tail with the amount a rung would have filled, and the gaps and fills by `Derivation` key.
 - `attrs['food_purchase_coverage'][country][wave]['roles']['purchased']['after_valuation']`: per wave, fills, fills and amount by rung, the gaps withheld per tail, the remaining gaps and the households whose gaps are all filled. It survives `Feature()`.
-- The framework derivation `::food_expenditures::purchase-gap-median` is listed in `attrs['derivations']` on calls that ran the rung, and only there. `derivation_inputs` of it returns the rows the calls made earlier in the same process filled, for every country, with the serving rung, the unit price and the number of other households in the serving cell.
+- The framework derivation `::food_expenditures::purchase-gap-median` is listed in `attrs['derivations']` on calls that ran the rung, and only there, on every route (including a wave with no food rows). `derivation_inputs` of it returns the rows the calls made earlier in the same process filled, for every country, with the serving rung, the unit price and the number of other households in the serving cell; `wave=` keeps one wave's rows.
 
 ### The per-rung columns
 
-On calls that run the rung, and only there, `food_expenditures` carries `Filled_v`, `Filled_District`, `Filled_Region` and `Filled_national` (those of the country's ladder): the part of each summed row filled at that rung, 0 elsewhere. `Expenditure - Filled_national` drops the national fills; `Expenditure` minus every `Filled_` column is the amount the call returns without the rung. They follow `period=`, `labels=` and `numeraire=`, and are declared `optional`, `monetary` in `data_info.yml`. In a `Feature()` result a country whose ladder lacks a step carries NA there.
+On calls that run the rung, and only there, `food_expenditures` carries `Filled_v`, `Filled_District`, `Filled_Region` and `Filled_national` (those of the country's ladder): the part of each summed row filled at that rung, 0 elsewhere. `Expenditure - Filled_national` drops the national fills; `Expenditure` minus every `Filled_` column is the amount the call returns without the rung, to float rounding: the review measured a residue of about 1e-10 under `period='year'` on rows that exist only through a fill. They follow `period=`, `labels=` and `numeraire=`, and are declared `optional`, `monetary` in `data_info.yml`. In a `Feature()` result a country whose ladder lacks a step carries NA there.
 
 ### Rulings
 
@@ -707,9 +722,10 @@ On calls that run the rung, and only there, `food_expenditures` carries `Filled_
 - **R6(ii), maintainer, 2026-12-17: "Okay to revisit Niger ruling".** The opt-in rung may value the Niger 2018-19 rows that "Only previously valued" leaves NA; the default is unchanged; the rows are reported as separate categories; amounts estimated from other households still never donate.
 - **R11, maintainer, 2026-12-17: "Leave it blank, counted".** A gap whose quantity Site Q flags is not priced, and is counted. Applied to both Site Q tails, and with flagged rows removed from the donor pool, by the scrum master on 2026-12-18.
 - **The per-rung columns: Sue (scrum master), 2026-12-17, implementing the disclosure condition of the maintainer's "Keep national, disclosed" ruling.**
+- **After the first review, Sue (scrum master), 2026-12-18:** the District step keyed on `(Region, District)` in this rung only; the warning reworded for gap calls, the broad `except` in `_valuation_geo` left for a follow-up; `derivation_inputs(..., wave=)` filters (ledger §6). That a cluster with no Region has no District step is the lane's reading, for the coordinator to confirm.
 - R1, R3-R10: the scrum master, taking the ledger's recommendations (§6): donors from the served frame; ladder `v` → `District` → `Region` → national; no pass or component key; a generic rung with accuracy stated as EHCVM-only; zero amounts, Niger's rows and BF #2054's rows filled, counted separately; a classification map with a drift test; existing rungs unchanged; disclosure through the framework entry and the acquisition-grain `ValuationSource`; the name `purchase_gap_median` under both bases.
 
-The message of `ddf739c23` attributes the per-rung columns to the maintainer; they were Sue's decision.
+The message of `ddf739c23` attributes the per-rung columns to the maintainer; they were Sue's decision. The message of `003f941ae` says default calls keep their attrs; on a wave with no food rows they did not, until the review fixes (below). Published messages are not rewritten.
 
 ### Accuracy (EHCVM only)
 
@@ -729,7 +745,7 @@ Measured through the API: each round's served `food_acquired`, `Country._valuati
 
 ### Coverage by country
 
-Every wave of each country, `basis='purchased'`, at the merge (`slurm_logs/gh2147_purchase_gap/r11_both_tails_c6de07252.txt`, `coverage_table.py`). Amounts are in each survey's own currency and recall period, summed over waves. A dash means the country has no such rung. "Unserved" are gaps with a unit and no Site Q flag that no rung serves.
+Every wave of each country, `basis='purchased'`, at `69648c7b0`, after the first review (`slurm_logs/gh2147_purchase_gap/review1/coverage_69648c7b0.txt`, `coverage_table.py`). Only Ethiopia's row differs from the merge (`r11_both_tails_c6de07252.txt`): its District step now keys on the Region too. Amounts are in each survey's own currency and recall period, summed over waves. A dash means the country has no such rung. "Unserved" are gaps with a unit and no Site Q flag that no rung serves.
 
 | country | gaps | filled | % | v | District | Region | national | no unit | Site Q high / low | unserved | amount filled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -737,7 +753,7 @@ Every wave of each country, `basis='purchased'`, at the merge (`slurm_logs/gh214
 | Burkina_Faso | 37,522 | 36,390 | 97.0 | 8,631 | 19,258 | 3,398 | 5,103 | 36 | 2 / 2 | 1,092 | 29,894,599 |
 | Cambodia | 0 | 0 | – | 0 | – | 0 | 0 | 0 | 0 / 0 | 0 | 0 |
 | CotedIvoire | 73,478 | 71,520 | 97.3 | 12,330 | – | 41,379 | 17,811 | 0 | 0 / 0 | 1,958 | 49,418,983 |
-| Ethiopia | 879 | 794 | 90.3 | 416 | 308 | 48 | 22 | 51 | 7 / 1 | 26 | 50,447 |
+| Ethiopia | 879 | 794 | 90.3 | 416 | 211 | 122 | 45 | 51 | 7 / 1 | 26 | 45,322 |
 | EthiopiaRHS | 53 | 30 | 56.6 | 19 | – | 3 | 8 | 12 | 0 / 0 | 11 | 198 |
 | GhanaLSS | 4 | 3 | 75.0 | 2 | – | 1 | 0 | 1 | 0 / 0 | 0 | 32 |
 | GhanaSPS | 1,836 | 1,685 | 91.8 | 842 | – | – | 843 | 123 | 1 / 0 | 27 | 111,021 |
@@ -758,7 +774,7 @@ Peru has no `food_acquired`. In all, 344,590 of 364,021 gaps are filled. In the 
 
 ### Niger 2018-19 categories (R6(ii))
 
-Niger 2018-19 has 25,908 gaps; the rung fills 23,039 and leaves 2,869. Two categories that the default build leaves NA under "Only previously valued" are counted separately (by the `Derivation` keys on the recipient rows, `purchase_gaps_by_key` and `filled_by_key`):
+Niger 2018-19 has 25,908 gaps; the rung fills 23,039 and leaves 2,869. Two categories that the default build leaves NA under "Only previously valued" are counted separately (by the `Derivation` keys on the recipient rows, `valuation_purchase_gaps['gaps_by_key']` and `['filled_by_key']`):
 
 | category | key on the row | gaps | filled | by rung | amount (FCFA) |
 |---|---|---:|---:|---|---:|
@@ -775,7 +791,7 @@ The default call leaves all of them NA, as before. No row carrying `flagged-purc
 
 - It is not the default, and changes no default or existing-rung call.
 - It does not convert units or price across units: a cell pools only identical unit labels, and the price is per native unit.
-- It does not pool waves, survey passes or components, and has no recency weighting.
+- It does not pool waves, and has no recency weighting. It does pool survey passes and components above the cluster (ruling R4; see "What it does").
 - It does not fill a gap with no identified unit, a gap Site Q flags, or a gap no rung serves with three other households; those stay NA, counted.
 - It does not use amounts it filled, amounts estimated from other households, withheld values, or purchases Site Q flags as prices.
 - It does not change Site Q: Site Q still changes no served value.

@@ -300,9 +300,18 @@ quantity and an identified unit but a blank or zero amount. The price is
 the median unit price that at least three other households paid for the
 same food, in the same unit and wave. The rung tries the household’s
 cluster first, then its district and region where `cluster_features`
-records them, then the whole country. Each step needs three other
-households. A gap that no step can price stays blank. The rung works with
-either `basis`.
+records them, then the whole country. A district is matched together with
+its region, because a district code can repeat across regions (Ethiopia’s
+do). Each step needs three other households. A gap that no step can price
+stays blank. The rung works with either `basis`.
+
+Above the cluster, a step pools the survey’s passes and, in Burkina Faso
+2021–22, its panel and cross-section. In the five EHCVM rounds with two
+passes, 62% of the fills use prices from both; in Burkina Faso 2021–22,
+75% mix panel and cross-section. Before the rung was built, pooling the
+passes was measured to cost 0.9 points of accuracy and to complete 2,160
+more bills. If `cluster_features` cannot be read, the rung warns and uses
+the cluster and national steps only.
 
 ```python
 niger = ll.Country("Niger")
@@ -313,7 +322,8 @@ print(fills.sum())
 # Drop the national fills, the least accurate step:
 local = bills["Expenditure"] - bills["Filled_national"]
 
-# The amounts as reported, without any fill:
+# The amounts as reported, without any fill (to float rounding, about
+# 1e-10 under period="year" on a row that exists only through a fill):
 reported = bills["Expenditure"] - fills.sum(axis=1)
 ```
 
@@ -346,8 +356,8 @@ the households held out at a time. About 76% of the cluster prices it
 gave a held-out purchase fall within ×1.25 of that purchase’s own price,
 as do 64% of district, 58% of region and 45% of national ones. In the
 2018–19 and 2021–22 rounds of
-these three countries, the rung fills 112,248 of 117,035 gaps and
-completes 27,823 of the 31,532 partial bills; 14,895 of the fills come
+these three countries, the rung fills 112,261 of 117,028 gaps and
+completes 27,842 of the 31,532 partial bills; 14,910 of the fills come
 from the national step. The rung runs on other countries too, with
 unknown accuracy.
 
