@@ -84,6 +84,12 @@ wave.sources.files()
 native = wave.sources.read('Data/HH/gsec1.dta', columns=['REGION'])
 ```
 
+For a worked example with a shared wave folder, see the
+[Tanzania agriculture guide](https://github.com/ligon/LSMS_Library/tree/development/examples/tanzania_nps).
+It selects the original 2008–15 NPS questionnaires by path and checksum,
+compares household keys with the Uniform Panel Dataset and keeps the 2014–15
+Refresh and Extended samples separate.
+
 The Uganda 2019-20 lookup above finds both `sample` and `cluster_features`.
 Lookup preserves the recorded names and reports the requested Wave as
 `source_wave`, the logical consumer as `feature_wave`, and the feature,
