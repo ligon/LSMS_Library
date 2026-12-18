@@ -342,6 +342,43 @@ move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
 For local price comparisons, check what `v` measures in that survey.
 
+### EHCVM last purchases before harmonization
+
+The EHCVM purchase value multiplies the seven-day purchased quantity by
+the last bill over the last count, and only where the last purchase is in
+the consumption's own unit and size labels. Two checks read the raw
+section 7B answers and the survey's unit-weight table. The section 7B
+check reads each file twice, in its codes and with its labels after the
+wave's own spelling fixes, so `valued_876` marks the lines that rule
+values. Neither check changes a value; each flag is missing where its
+comparison cannot be made.
+
+```python
+from lsms_library.food_audit import ehcvm_unit_weight_spread, last_purchase_screen
+
+screen = last_purchase_screen("Burkina_Faso", waves=["2021-22"])
+print(screen.summary)        # one row per flag, file (panel, cross-section) and wave:
+                             # lines judged, lines flagged, and how many the rule values
+
+cells = ehcvm_unit_weight_spread("Burkina_Faso")
+print(cells[cells.several_scales])
+```
+
+`count_equals_marking` marks a count equal to the number printed on the
+last unit, such as 25 `Sac (25 Kg)`. Beside it are the bill per unit of
+measure read both ways and the median price of other households in the
+cluster. `package_dimension` says whether the label states a mass or a
+volume, and the measures are in kilograms or litres to match
+(`Bouteille de 5L` is 5 litres).
+`low_unit_value` marks a bill of at most XOF 1 per unit, and
+`high_unit_value` one at least ten times the median of its product and
+package. `cut_switch` marks bone-in meat units against boneless ones.
+In the unit-weight table, `several_scales` marks a cell whose weighings
+differ at least tenfold, and `served_kg` gives the weight the library
+serves. A summary count of 0 means nothing was found only where
+`judged` is positive. Each count is a lead to check against the
+questionnaire, not a finding of error.
+
 ## Supported Countries
 
 Countries are organized under `lsms_library/countries/` (or the tree named by
