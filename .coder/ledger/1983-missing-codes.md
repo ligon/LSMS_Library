@@ -727,6 +727,15 @@ eligibility ... a sentinel-only value does not silently remove its raw
 contribution row") relied on the hook seeing the raw code.  With the decode
 at the read the hook sees NA, so a row whose only positive field was a
 code is no longer selected.  Niger's line selection (a positive Q or V)
-changes the same way.  This is a served change; the rows are named in
-§10 (2d).  It needs the coordinator's confirmation, since it reverses a
-recorded ruling.
+changes the same way.
+
+Measured (§10): 178 Mali stream lines lose eligibility.  157 carried no
+value after the old masks and were dropped by the finalizer before and
+after, so the #1594 code-only amounts change no served row.  21 are #2020
+coded purchase quantities with an observed zero amount, served before as
+`u='Value'`, `Expenditure` 0; they are the corpus's only served change.
+Niger's selection changes no served row.  Keeping the 21 is a decision
+for the coordinator; a hook rule "a zero amount on a stated unit with no
+quantity is a line" restores them exactly (no other Mali 2014-15 line has
+a blank quantity, a zero amount and a unit: 381 zero-amount lines with a
+blank quantity all lack a unit).  Not implemented.

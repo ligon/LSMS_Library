@@ -5472,10 +5472,19 @@ above are now decisions in =_/missing_codes.yml=, decoded by
 longer masks them.  The bill-only relabel to =u=Value= is unchanged and
 is now =missing_codes.separate_amount= (=pair: separate-amount=).
 
-*This changes the stream-eligibility rule recorded under #1594.*  The hook
-selects a contribution row if its quantity or its amount is positive.
-That test used to see the raw code, so a row whose only positive field
-was a code was kept (empty after the mask).  It now sees a missing value,
-and such a row is not selected.  The rows that differ are named in
-=.coder/ledger/1983-missing-codes.md= (§9).  Native reads:
+*This changes the original eligibility kept by #1594 and #2020 above.*
+The hook selects a contribution row if its quantity or its amount is
+positive.  That test used to see the raw code; it now sees a missing
+value.  Measured cold (base c7ea2da23 against the decode): 178 stream
+lines are no longer selected.  157 of them carried nothing after the
+old masks (a coded quantity with no amount, a coded amount alone, or
+both coded) and the finalizer already dropped them, so they change no
+served row.  The other 21 are coded purchase quantities with an observed
+zero amount, served before as =u=Value=, =Expenditure= 0: =food_acquired=
+2014-15 loses those 21 rows (427,228 -> 427,207), and nothing else in
+the corpus moves.  The rows are listed in
+=.coder/ledger/1983-missing-codes.md= (§10).  Keeping them is a
+maintainer decision; a hook rule that selects a zero amount on a stated
+unit with no quantity restores them exactly (no other line in either
+passage has a blank quantity, a zero amount and a unit).  Native reads:
 =get_dataframe(..., missing_codes=False)=.
