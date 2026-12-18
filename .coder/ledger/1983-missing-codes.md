@@ -1002,7 +1002,8 @@ the `wave_scope` wrapper to `grab_data`, but `CONTENTS.org`, the only
 country file changed since `4f8da0fda`, is outside the hash
 (`_ORG_HASH_SKIP`), and at `4f8da0fda` under `-n 8` the same fixture
 passed.  The row below repeats the run at `-n 8`, the worker count base
-and the earlier heads used; it is clean.  Collected: 25,966 against base's 25,881, so the branch
+and the earlier heads used; it is clean.  (Followed up in §11: not
+reproduced at base or head at `-n 12`, cause not established.)  Collected: 25,966 against base's 25,881, so the branch
 adds 85 tests net.
 
 Base's one failure is `test_gh1288...[Alpha-mtime-target]`; it was not
@@ -1226,7 +1227,9 @@ decided):
 
 **issue 1983: decode missing-value codes at the source read**
 
-Branch `feature/1983-missing-codes`, head `@HEAD@`, merged with GitHub
+Branch `feature/1983-missing-codes`.  Code head `2e3d378f7`; after it,
+`f2fd10a3a` adds one test and the ledger commits only touch this file.
+Merged with GitHub
 `development` at `25622443850` (PR #2148).
 
 ### What changes
@@ -1272,11 +1275,20 @@ Branch `feature/1983-missing-codes`, head `@HEAD@`, merged with GitHub
   527 identical, 19 failing identically on both sides (Armenia, Nepal,
   Peru, no microdata), 1 changed: the 21 Mali rows the ruling restored.
   At `a742d3df8` Mali is **23 of 23 tables frame-equal** to `c7ea2da23`
-  (§10.2, §10.3).
+  (§10.2, §10.3).  The other 35 countries were compared against
+  `c7ea2da23` only, not rebuilt against `25622443850`.
 * Only attrs change: tables gain `attrs['missing_codes']` (35 of the 71
   above).
 * Cells reported as decoded match the census: 301,894 (§10.4).
 * Wave, Country and Feature agree, warm and cold (§10.5).
+* The call-scoped summary, on real data (Mali `food_acquired`,
+  `household_roster`, `food_expenditures` at `2e3d378f7`, private roots):
+  attrs and the `var/` stamp are identical across a cold call, a warm call
+  in the same process, a fresh process, two `LSMS_NO_CACHE=1` calls in one
+  process, and a cold build with `LSMS_BUILD_WORKERS=4`; and equal to the
+  `LSMS_BUILD_WORKERS=1` corpus arm (food_acquired 1,238 tier-B cells,
+  roster 158,797 tier-A cells).  At `a742d3df8` all 23 Mali summaries
+  equal the process-wide ledger's of `4f8da0fda` on a cold build.
 
 ### Cache cost
 
@@ -1321,7 +1333,23 @@ overlap.
 
 ### Tests
 
-@TESTS@
+The suite the Makefile way (`--dist=loadfile`, `LSMS_BUILD_WORKERS=1`,
+BLAS pinned, `-rs`), private roots:
+
+| run | failed | errors | passed | skipped | xfailed | xpassed |
+|---|---:|---:|---:|---:|---:|---:|
+| base `c7ea2da23`, `-n 8` | 1 | 0 | 25,597 | 274 | 8 | 1 |
+| base `c7ea2da23`, `-n 12` | 1 | 0 | 25,597 | 274 | 8 | 1 |
+| head `2e3d378f7`, `-n 8` | 0 | 0 | 25,747 | 274 | 8 | 1 |
+| head `2e3d378f7`, `-n 12` | 0 | 0 | 25,747 | 274 | 8 | 1 |
+
+Base fails a different single test in each run, both load-related:
+`test_gh1288...[Alpha-mtime-target]` at `-n 8`, and a subprocess timeout
+in `test_gh1288_uganda_income_inputs` at `-n 12`.  The head runs include
+`development`'s tests.  `f2fd10a3a` adds one test to
+`tests/test_missing_codes.py` (81 passed at that head).  Locally: the
+Mali live tests (`test_gh1983_mali_food_live.py`) 2 passed, and
+`food_audit`'s tests 33 passed after the native-read fix.
 
 ### What remains
 
@@ -1342,6 +1370,15 @@ overlap.
 * **Queued migrations** (§9.3): Niger community prices (#1088), Niger
   2011-12 `crop_production` (#865), Mali `people_last7days` hours,
   CotedIvoire `stata_missing_map`.
-* @UGANDA@
+* **The one-off Uganda setup errors** (8 errors, one module fixture,
+  `df0963704` at `-n 12`; §10.7) were not reproduced: base `-n 12` on a
+  root warm for base, and head `2e3d378f7` `-n 12` on a root warm for
+  head, both had 0 errors; the 16 Uganda `crop_production` test files at
+  `-n 12` on empty private roots passed 3 of 3 times at base and 3 of 3 at
+  head (492 passed each).  The error is raised by the post-Make proof read
+  of the shared Wave parquet, which the file passes alone; the evidence is
+  consistent with a transient concurrent rewrite, and no branch mechanism
+  was found (the branch's hash part and stamp are deterministic and written
+  in the same atomic write).  Cause not established.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
