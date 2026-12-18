@@ -4140,17 +4140,28 @@ _MISSING_CODE_AUDIT_KEY = b"lsms_missing_code_audit"
 
 def _missing_code_audit_for(fn: Path) -> list[dict] | None:
     """The missing-code stamp for a parquet written at ``fn`` (GH #1983):
-    ``data_root()/{C}/{wave}/_/{t}.parquet`` or ``{C}/var/{t}.parquet``."""
-    try:
-        rel = Path(os.path.abspath(fn)).relative_to(Path(os.path.abspath(data_root())))
-    except (ValueError, OSError):
-        return None
-    parts = rel.parts
-    if len(parts) == 3 and parts[1] == 'var':
-        country, wave, table = parts[0], None, Path(parts[2]).stem
-    elif len(parts) == 4 and parts[2] == '_':
-        country, wave, table = parts[0], parts[1], Path(parts[3]).stem
+    ``{C}/{wave}/_/{t}.parquet``, ``{C}/var/{t}.parquet``, or a country
+    script's private output ``{C}/var/.lsms-country-script-*/{t}.parquet``.
+
+    Read from the path's tail, not relative to ``data_root()``: a private
+    build root (a prepared make transaction) holds the same layout.  ``{C}``
+    must be a country of the config tree.
+    """
+    path = Path(os.path.abspath(fn))
+    parts, table = path.parts, path.stem
+    if len(parts) >= 3 and parts[-2] == 'var':
+        country, wave = parts[-3], None
+    elif (len(parts) >= 4 and parts[-3] == 'var'
+          and parts[-2].startswith(_COUNTRY_SCRIPT_PREFIX)):
+        country, wave = parts[-4], None
+    elif len(parts) >= 4 and parts[-2] == '_':
+        country, wave = parts[-4], parts[-3]
     else:
+        return None
+    try:
+        if not (countries_root() / country / '_').is_dir():
+            return None
+    except OSError:
         return None
     from .missing_codes import audit_for_write
     return audit_for_write(country, table, wave) or None

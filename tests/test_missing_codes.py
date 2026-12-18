@@ -482,6 +482,29 @@ def test_script_reads_are_stamped_into_every_write(tree, tmp_path, monkeypatch):
     assert len(mc.missing_code_reports()) == 4
 
 
+def test_a_staged_or_private_root_output_is_stamped(tree, tmp_path, monkeypatch):
+    # A Country fallback script writes to var/.lsms-country-script-*/ (the
+    # parent publishes it), and a prepared make transaction to a private
+    # build root: both carry the stamp (GH #1983; Nigeria crop_production
+    # and plot_inputs lost theirs before this).
+    from lsms_library import local_tools as lt
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.setattr(mc, '_in_country_script', lambda: True)
+    mc.record(mc.decode(_raw(), 'Testland', _FILE)[2])
+    staged = (tmp_path / 'data' / 'Testland' / 'var' /
+              (lt._COUNTRY_SCRIPT_PREFIX + 'x1') / 'crop_production.parquet')
+    private = tmp_path / 'build' / 'Testland' / '2011-12' / '_' / 'crop_production.parquet'
+    for out in (staged, private):
+        out.parent.mkdir(parents=True)
+        lt.to_parquet(pd.DataFrame({'x': [1]}), out, absolute_path=True)
+        stamp = lt.read_parquet_missing_code_audit(out)
+        assert len(stamp) == 4 and {r['table'] for r in stamp} == {'crop_production'}
+    elsewhere = tmp_path / 'build' / 'Nowhere' / '2011-12' / '_' / 'x.parquet'
+    elsewhere.parent.mkdir(parents=True)
+    lt.to_parquet(pd.DataFrame({'x': [1]}), elsewhere, absolute_path=True)
+    assert lt.read_parquet_missing_code_audit(elsewhere) is None
+
+
 def test_summary_and_feature_carrier():
     mc.file_report(_report(cells=5))
     mc.file_report(_report(tier='B', code=999, cells=2, meanings=('unknown', 'refusal')))
