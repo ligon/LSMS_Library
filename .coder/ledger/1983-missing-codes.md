@@ -847,12 +847,45 @@ generated census:
 | Serbia | 1,625 | 1,596 | 1,596 |
 | Tajikistan | 8,027 | 4,340 | 4,340 |
 | Tanzania | 4,683 | 2,509 | 2,509 |
-| Burkina, Ethiopia, Guatemala, Panama, Serbia and Montenegro | 6,968 | 0 | 0 |
+| Burkina, Ethiopia, Guatemala, Panama, Serbia and Montenegro | 5,968 | 0 | 0 |
 | **total** | **435,898** | **301,894** | **301,894** |
 
 Equal in every country.  Tier B reported: Mali 1,238, Niger 260, Burkina
-Faso 28.  The five countries with decode entries and no report hold them
-only in files no table reads.
+Faso 28.
+
+**Corrected after the first review (2026-12-18).**  This paragraph used to
+end: "The five countries with decode entries and no report hold them only
+in files no table reads."  That was false, and the table above was wrong
+for the same reason.  The census and the decode both compared codes
+exactly, so neither saw a code stored in a float32 column, which cannot
+hold 99889988 and stores 99889984.  Serbia and Montenegro 2002
+`2002 1 demography.dta` holds 7,666 such cells (`mesecpri` 99, `roddan`
+3,898, `rodmes` 3,669), and `household_roster` and `cluster_features`
+read that file (`2002/_/data_info.yml`).  The 5,968 census cells of the
+row above were also mis-summed as 6,968; the total was right.
+
+Re-derived at `23afd2fc9`, which decodes in the column's own precision.
+The check is independent of the build: for every file with a `decode`
+entry, it greps the file name in the country's `*.yml`, `*.py` and
+`Makefile` and counts the cells the decode finds in both reads
+(`zero_check.py`, output `out/sue1983-zc-23afd2f/zero_check.json`):
+
+| country | files with decode entries | named by a config | cells | cells in named files |
+|---|---:|---:|---:|---:|
+| Burkina Faso | 8 | 3 | 1,762 | 0 |
+| Ethiopia | 1 | 0 | 2,613 | 0 |
+| Guatemala | 1 | 0 | 36 | 0 |
+| Panama | 2 | 0 | 1,465 | 0 |
+| Serbia and Montenegro | 42 | 5 | 8,004 | 7,666 |
+
+So four of the five hold their codes only in files no config names.
+Serbia and Montenegro's other 338 cells are in files no config names
+(`2002 6 education.dta` 246, all float32; `mop_1_demography.dta` 79;
+`mop_6_education.dta` 9; `2003 4 health.dta` 4).  The head build now
+reports the 7,666 (`recon_country.py` on the head arm, `sue1983-head17-23afd2f`):
+census 435,898 (exact compare), reported 309,560 = 301,894 + 7,666, and
+every other country's count unchanged.  The config grep cannot see a path
+built at run time; no such path names one of these files today.
 
 Two findings from this check:
 

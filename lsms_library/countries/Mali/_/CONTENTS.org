@@ -663,8 +663,9 @@ both axes. Latitude and longitude are missing together in every case.
   complete pairs. The cover repeats one pair within each cluster.
 
 =Wave.sources.read= preserves the numeric code. =Wave.cluster_features=
-carries the decoded label on 1,365 consumption rows in 2018-19 and 24
-household rows in 2021-22. Both =Country= and =Feature= serve nullable
+carried the decoded label ='missing'= on 1,365 consumption rows in 2018-19
+and 24 household rows in 2021-22; since the GH #1983 decode it serves NA
+there (measured cold, 2026-12-18). Both =Country= and =Feature= serve nullable
 floats, leaving these pairs missing and retaining all 544 complete pairs
 in 2018-19 and all 511 in 2021-22. Neither release has an exact zero
 pair, so the separate #1943 rule accounts for none of these gaps.
@@ -5492,8 +5493,12 @@ rows are listed, without household identifiers, in
 
 The decode also changes =cluster_features= at the Wave API in 2018-19
 and 2021-22: the coordinates' labelled code is served as the label text
-='missing'= at base and as NA now (1,365 and 24 rows).  The Country
-table was already NA there.
+='missing'= at base and as NA now (1,365 and 24 rows; =Latitude= NA
+3,091 -> 4,456 in 2018-19, 0 -> 24 in 2021-22).  The Country table was
+already NA there, and is frame-equal to base.  Both Wave-API changes
+were measured cold, base =25622443850= against =23afd2fc9=; for
+=food_acquired= 2014-15 the 157 rows are the only difference (no row is
+new), and none has a quantity or an amount.
 
 /Ruling @ligon, 2026-12-18: keep the 21./  A row whose quantity is a
 missing code, with payment 0 and a recorded unit, still says the item
