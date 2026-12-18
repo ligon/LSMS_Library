@@ -54,7 +54,7 @@ from .local_tools import (
     read_parquet_grain_audit,
     read_parquet_cache_waves,
     read_parquet_make_inputs,
-    read_parquet_datetime_audit,
+    read_parquet_datetime_audit, read_parquet_missing_code_audit,
     read_parquet_build_drops,
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
@@ -117,6 +117,7 @@ from .population import attach as attach_population, population_records
 from .sampling import (attach as attach_sampling, check_cluster_identity,
                        outermost_call, sampling_records)
 from .recall import attach as attach_recall, recall_records
+from . import missing_codes as _missing_codes
 from .derivations import (attach as attach_derivations, records_for as _derivation_records_for,
                           call_inputs as _call_derivation_inputs,
                           COLUMN as _DERIVATION_COLUMN,
@@ -5992,6 +5993,14 @@ class Country:
             # column or a value.  The row label itself is written by the wave
             # script that made the derivation, never here.
             attach_derivations(df, self.name, method_name)
+            # GH #1983: the cells decoded as missing-value codes, by tier and
+            # meaning, for the waves served.  Metadata only, as above.
+            _codes = _missing_codes.summary(
+                self.name, method_name,
+                waves=(sorted(map(str, df.index.unique('t')))
+                       if isinstance(df, pd.DataFrame) and 't' in (df.index.names or ()) else None))
+            if _codes:
+                df.attrs[_missing_codes.ATTRS_KEY] = _codes
 
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
@@ -6762,6 +6771,7 @@ class Country:
                 read_parquet_datetime_audit(cache_path) if footer is None
                 else footer._country_datetime_stamp(), self.name, method_name, waves=waves,
             )
+            _replay_missing_code_stamp(cache_path, self.name, method_name, waves=waves)
             # GH #675: still degraded and not healable now -- serve, loudly.
             _warn_degraded_serve(self.name, method_name, build_drops, cache_path)
             # GH #809: there is deliberately NO trust-once-and-stamp
@@ -6930,6 +6940,7 @@ class Country:
             )
             replay_datetime_audit(footer._country_datetime_stamp(),
                                   self.name, method_name, waves=waves)
+            _replay_missing_code_stamp(parquet_path, self.name, method_name, waves=waves)
             return frame
 
     def _evict_hashless_wave_caches(self, method_name: str) -> None:
@@ -10789,6 +10800,9 @@ class Country:
                     _replay_grain_audit(self._grain_reports_for_waves(grain, waves),
                                         self.name, method_name)
                     replay_datetime_audit(dates, self.name, method_name, waves=waves)
+                    _missing_codes.replay_missing_code_audit(
+                        reports(read_parquet_missing_code_audit), self.name, method_name,
+                        waves=waves)
                     _replay_build_drops(drops, self.name, method_name)
                     _warn_degraded_serve(self.name, method_name, drops, candidate)
                     frame = map_index(frame)
@@ -12043,6 +12057,9 @@ class Country:
             # valuation lookups -- do not report on waves the caller did not
             # ask for.  `functools.wraps` carries the name and doc set above.
             method = outermost_call(method)
+            # GH #1983: source reads made while this table is served file their
+            # missing-code reports under it.
+            method = _missing_codes.table_scope(self.name, name)(method)
             # Cache on the instance so repeated lookups return the same object
             # and IPython's pinfo can find it reliably.
             try:
@@ -13921,6 +13938,15 @@ def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | N
         dates = read_parquet_datetime_audit(path) if footer is None else footer._country_datetime_stamp()
     replay_datetime_audit(dates, country, table, wave=wave,
                           waves=None if wave is None else [wave])
+    _replay_missing_code_stamp(path, country, table, wave=wave,
+                               waves=None if wave is None else [wave])
+
+
+def _replay_missing_code_stamp(path, country: str, table: str, *, wave=None, waves=None) -> None:
+    """Replay a parquet's ``lsms_missing_code_audit`` stamp (GH #1983)."""
+    reports = read_parquet_missing_code_audit(path)
+    if reports:
+        _missing_codes.replay_missing_code_audit(reports, country, table, wave=wave, waves=waves)
 
 
 # Sites whose report is filed INSIDE a wave's build stage -- i.e. from within

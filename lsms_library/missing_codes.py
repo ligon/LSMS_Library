@@ -41,7 +41,10 @@ import math
 import os
 import re
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -459,7 +462,7 @@ def config_hash_parts(country_dir: str | os.PathLike) -> list[str]:
 _MISSING_CODE_LEDGER: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
 _REPORT_KEYS = ('country', 'table', 'wave', 'file', 'variable', 'code', 'meanings',
-                'tier', 'cells', 'site')
+                'tier', 'cells', 'site', 'served')
 
 
 def codes_strict() -> bool:
@@ -488,7 +491,7 @@ def _emit(report: dict) -> None:
     warnings.warn(SuspectCodeWarning(msg), stacklevel=3)
 
 
-def file_report(report: dict[str, Any]) -> None:
+def file_report(report: dict[str, Any], *, emit: bool = True) -> None:
     """File one decode (or count) and warn/raise for tier C."""
     report = {k: report.get(k) for k in _REPORT_KEYS} | (
         {'from_cache': True} if report.get('from_cache') else {})
@@ -496,9 +499,11 @@ def file_report(report: dict[str, Any]) -> None:
         report['meanings'] = (report['meanings'],)
     report['meanings'] = list(report.get('meanings') or ())
     existing = _MISSING_CODE_LEDGER.setdefault(_ledger_key(report), [])
-    if report not in existing:
+    bare = {k: v for k, v in report.items() if k != 'from_cache'}
+    if not any({k: v for k, v in r.items() if k != 'from_cache'} == bare for r in existing):
         existing.append(report)
-    _emit(report)
+    if emit:
+        _emit(report)
 
 
 def missing_code_reports(country: str | None = None,
@@ -522,6 +527,7 @@ def missing_code_reports(country: str | None = None,
 def _clear_missing_code_reports() -> None:
     """Drop every filed report.  For tests only."""
     _MISSING_CODE_LEDGER.clear()
+    _PENDING.clear()
 
 
 def encode_audit(reports: Iterable[dict]) -> bytes:
@@ -559,3 +565,365 @@ def replay_missing_code_audit(reports: Iterable[dict], country: str, table: str,
             continue
         r['from_cache'] = True
         file_report(r)
+
+
+
+# ---------------------------------------------------------------------------
+# The decode (get_dataframe)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class _FileSpec:
+    """Everything decided about one source file."""
+    tier_a: tuple            # TierAEntry with role decode
+    decisions: tuple         # curated Decision (tier B and C)
+    keep: tuple = ()         # TierAEntry with role keep (read for when: in label mode)
+
+
+def _stat_key(path: Path):
+    try:
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+@lru_cache(maxsize=256)
+def _load_country(country_dir: str, generated_key, curated_key) -> dict[str, _FileSpec]:
+    base = Path(country_dir) / '_'
+    tier_a: dict[str, list] = {}
+    keep: dict[str, list] = {}
+    decisions: dict[str, list] = {}
+    if generated_key is not None:
+        for (file, _), entry in load_tier_a(base / GENERATED_FILE).items():
+            (tier_a if entry.role == 'decode' else keep).setdefault(file, []).append(entry)
+    if curated_key is not None:
+        seen = set()
+        for d in load_decisions(base / CURATED_FILE):
+            for code in d.codes:
+                key = (d.file, d.variable, code, json.dumps(d.when, sort_keys=True, default=str))
+                if key in seen:
+                    raise MissingCodeConfigError(
+                        f'{base / CURATED_FILE}: {d.file} {d.variable} code {code} decided twice')
+                seen.add(key)
+            for entry in tier_a.get(d.file, ()) + keep.get(d.file, ()):
+                if entry.variable == d.variable and set(map(_code_key, entry.codes)) & set(map(_code_key, d.codes)):
+                    raise MissingCodeConfigError(
+                        f'{base / CURATED_FILE}: {d.file} {d.variable}: a labelled code is '
+                        'tier A and lives in the generated table, never in the curated one')
+            decisions.setdefault(d.file, []).append(d)
+    return {f: _FileSpec(tuple(tier_a.get(f, ())), tuple(decisions.get(f, ())),
+                         tuple(keep.get(f, ())))
+            for f in set(tier_a) | set(decisions)}
+
+
+def country_specs(country: str) -> dict[str, _FileSpec]:
+    """``{file relative to the country dir: _FileSpec}`` for ``country``."""
+    from .paths import countries_root
+    cdir = Path(countries_root()) / country
+    return _load_country(str(cdir), _stat_key(cdir / '_' / GENERATED_FILE),
+                         _stat_key(cdir / '_' / CURATED_FILE))
+
+
+def locate(fn: Any) -> tuple[str, str] | None:
+    """``(country, file relative to the country dir)`` for a source path."""
+    if not isinstance(fn, (str, os.PathLike)):
+        return None
+    from .paths import countries_root
+    root = os.path.normpath(os.path.abspath(str(countries_root())))
+    full = os.path.normpath(os.path.abspath(os.fspath(fn)))
+    if not full.startswith(root + os.sep):
+        return None
+    parts = full[len(root) + 1:].split(os.sep)
+    if len(parts) < 2:
+        return None
+    return parts[0], '/'.join(parts[1:])
+
+
+def _column(df, variable: str):
+    if variable in df.columns:
+        return variable
+    folded = variable.casefold()
+    hits = [c for c in df.columns if isinstance(c, str) and c.casefold() == folded]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _numeric_hits(series, codes):
+    """Cells holding one of ``codes`` as a number (any stored precision)."""
+    import numpy as np
+    import pandas as pd
+    if not codes:
+        return pd.Series(False, index=series.index)
+    values = [float(c) for c in codes if not isinstance(c, str)]
+    if not values:
+        return pd.Series(False, index=series.index)
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        cats = pd.Series(series.cat.categories)
+        num = pd.to_numeric(cats.where(cats.map(lambda v: not isinstance(v, str))), errors='coerce')
+        hit_cats = set(cats[num.isin(values).to_numpy()])
+        return series.isin(hit_cats).fillna(False).astype(bool)
+    if series.dtype.kind in 'iuf':
+        arr = series.to_numpy(dtype=float, na_value=np.nan)
+        return pd.Series(np.isin(arr, values), index=series.index)
+    obj = series.astype(object)
+    num = pd.to_numeric(obj.where(obj.map(lambda v: not isinstance(v, str))), errors='coerce')
+    return num.isin(values).fillna(False).astype(bool)
+
+
+def _label_hits(series):
+    """Cells holding a tier-A label text, with the label's meanings.
+
+    Only used on a variable whose every label is tier A (role ``decode``),
+    so a substituted label can only be nonresponse.
+    """
+    import pandas as pd
+    if series.dtype.kind in 'iufb':
+        return pd.Series(False, index=series.index), {}
+    values = series.cat.categories if isinstance(series.dtype, pd.CategoricalDtype) \
+        else pd.unique(series.dropna().astype(object))
+    meanings = {v: tier_a_meanings(v) for v in values if isinstance(v, str)}
+    meanings = {v: m for v, m in meanings.items() if m}
+    if not meanings:
+        return pd.Series(False, index=series.index), {}
+    return series.isin(list(meanings)).fillna(False).astype(bool), meanings
+
+
+def _when_hits(raw, spec, d, country, file):
+    """Cells where a decision's ``when:`` companion holds its code.
+
+    Read on the frame as given.  A companion read as value labels is matched
+    through the generated table: its code must be tier A there, and the only
+    code of the variable with that meaning, so the label text identifies it.
+    """
+    import pandas as pd
+    wcol = _column(raw, d.when['variable'])
+    if wcol is None:
+        raise MissingCodeConfigError(
+            f'{country}/{file}: when: variable {d.when["variable"]!r} is not in the file')
+    s = raw[wcol]
+    hits = _numeric_hits(s, [d.when['equals']])
+    labelled = (isinstance(s.dtype, pd.CategoricalDtype)
+                or (s.dtype == object and s.map(lambda v: isinstance(v, str)).any()))
+    if not labelled:
+        return hits
+    entry = next((e for e in spec.keep + spec.tier_a if e.variable == d.when['variable']), None)
+    meanings = None if entry is None else entry.codes.get(_code_key(d.when['equals']),
+                                                          entry.codes.get(d.when['equals']))
+    same = [] if meanings is None else [c for c, m in entry.codes.items() if set(m) == set(meanings)]
+    if len(same) != 1:
+        raise MissingCodeConfigError(
+            f'{country}/{file}: when: {wcol} was read as value labels and code '
+            f'{d.when["equals"]} cannot be identified by its label; read the file '
+            'with convert_categoricals=False')
+    text = s.astype(object).map(lambda v: isinstance(v, str) and tier_a_meanings(v) is not None
+                                and set(tier_a_meanings(v)) == set(meanings))
+    return hits | text.fillna(False).astype(bool)
+
+
+def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
+    """Decode one source frame.  Returns ``(frame, mask, reports)``.
+
+    ``mask`` is an index-aligned boolean frame over the decoded columns
+    (``None`` when nothing was decoded).  ``reports`` are unfiled.  Tier A
+    (role decode) and tier B cells become NA; tier C cells are counted only.
+    A ``when:`` condition is evaluated on the frame as given, before any
+    decode, so it reads the companion variable's code.
+    """
+    import pandas as pd
+    spec = (country_specs(country) if specs is None else specs).get(file)
+    if spec is None:
+        return frame, None, []
+    raw = frame
+    masks: dict[str, Any] = {}
+    reports = []
+
+    def add(col, hit, report):
+        n = int(hit.sum())
+        if not n:
+            return
+        if report['tier'] != 'C':
+            masks[col] = hit if col not in masks else (masks[col] | hit)
+        reports.append(dict(report, cells=n))
+
+    for entry in spec.tier_a:
+        col = _column(raw, entry.variable)
+        if col is None:
+            continue
+        s = raw[col]
+        numeric = {c: m for c, m in entry.codes.items() if not isinstance(c, str)}
+        for code, meanings in numeric.items():
+            add(col, _numeric_hits(s, [code]),
+                dict(country=country, file=file, variable=entry.variable, code=code,
+                     meanings=list(meanings), tier='A', site='decode'))
+        hit, labels = _label_hits(s)
+        for text, meanings in labels.items():
+            same = [c for c, m in numeric.items() if set(m) == set(meanings)]
+            add(col, s.eq(text).fillna(False).astype(bool) & hit,
+                dict(country=country, file=file, variable=entry.variable,
+                     code=same[0] if len(same) == 1 else None,
+                     meanings=list(meanings), tier='A', site='decode-label'))
+    for d in spec.decisions:
+        col = _column(raw, d.variable)
+        if col is None:
+            continue
+        cond = None if d.when is None else _when_hits(raw, spec, d, country, file)
+        for code in d.codes:
+            hit = _numeric_hits(raw[col], [code])
+            if cond is not None:
+                hit = hit & cond
+            add(col, hit, dict(country=country, file=file, variable=d.variable, code=code,
+                               meanings=list(d.meanings), tier=d.tier, site='decode',
+                               served=d.served))
+    if not masks:
+        return frame, None, reports
+    out = frame.copy() if copy else frame
+    for col, hit in masks.items():
+        served = next((d.served for d in spec.decisions
+                       if _column(raw, d.variable) == col and d.served is not None), None)
+        s = out[col]
+        if isinstance(s.dtype, pd.CategoricalDtype):
+            out[col] = s.where(~hit)
+        elif served is not None:
+            out[col] = s.astype(object).where(~hit, served)
+        elif s.dtype == object:
+            # NaN, as the reader serves a format-defined missing cell here.
+            out[col] = s.where(~hit, float('nan'))
+        else:
+            out[col] = s.mask(hit)
+    return out, pd.DataFrame(masks, index=frame.index), reports
+
+
+# -- where a read's reports go ----------------------------------------------
+
+#: (country, table) of the Country table call being served, if any.
+_SCOPE: ContextVar = ContextVar('lsms_missing_code_scope', default=None)
+#: Reads made outside any table call (a wave script in a make child, a Wave
+#: accessor).  Claimed by the next parquet write for that country.
+_PENDING: list[dict] = []
+
+
+def table_scope(country: str, table: str):
+    """Decorate a generated ``Country`` table method: reads made while it is
+    served are filed under ``(country, table)``."""
+    def wrap(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            token = _SCOPE.set((country, table))
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                _SCOPE.reset(token)
+        return wrapper
+    return wrap
+
+
+def _wave_of(country: str, file: str):
+    return file.split('/', 1)[0] if '/' in file else None
+
+
+def record(reports: Iterable[dict]) -> None:
+    """File a read's reports: into the ledger when a table call is being
+    served, else into the pending list for the next write."""
+    scope = _SCOPE.get()
+    for r in reports:
+        r = dict(r)
+        r.setdefault('wave', _wave_of(r['country'], r['file']))
+        if scope is not None and scope[0] == r['country']:
+            r['table'] = scope[1]
+            file_report(r)
+        else:
+            _PENDING.append(r)
+            if r.get('tier') == 'C':
+                _emit(r)
+
+
+def apply_on_read(df, fn):
+    """``get_dataframe``'s hook: decode ``df`` read from ``fn``, file reports.
+
+    Outside a table call (a wave or country script in a ``make`` child), a
+    harmonized parquet's stamp is also picked up, so a script that builds
+    from earlier parquets carries their reports into its own write.
+    """
+    if not hasattr(df, 'columns'):
+        return df
+    where = locate(fn)
+    if where is None:
+        if _SCOPE.get() is None and str(fn).endswith('.parquet') and _in_country_script():
+            _pick_up_stamp(fn)
+        return df
+    specs = country_specs(where[0])
+    if where[1] not in specs:
+        return df
+    out, _, reports = decode(df, where[0], where[1], specs=specs, copy=False)
+    record(reports)
+    return out
+
+
+def _in_country_script() -> bool:
+    """True in a process running a country or wave script (a ``make`` child)."""
+    import sys
+    main = getattr(sys.modules.get('__main__'), '__file__', None)
+    if not main:
+        return False
+    from .paths import countries_root
+    root = os.path.normpath(os.path.abspath(str(countries_root())))
+    return os.path.normpath(os.path.abspath(main)).startswith(root + os.sep)
+
+
+def _pick_up_stamp(fn) -> None:
+    try:
+        import pyarrow.parquet as pq
+        md = pq.read_schema(str(fn)).metadata or {}
+    except Exception:  # noqa: BLE001 -- metadata only; the read itself succeeded
+        return
+    for r in decode_audit(md.get(AUDIT_KEY)):
+        if r.get('country') and r.get('file'):
+            _PENDING.append(dict(r))
+
+
+def audit_for_write(country: str, table: str, wave: str | None) -> list[dict]:
+    """The stamp for a parquet being written for ``(country, table[, wave])``:
+    the ledger's reports for the table (this wave's only, for a wave parquet)
+    plus every pending read of the country, which this write claims."""
+    claimed = [r for r in _PENDING if r.get('country') == country]
+    if claimed:
+        _PENDING[:] = [r for r in _PENDING if r.get('country') != country]
+        for r in claimed:
+            file_report(dict(r, table=table, wave=r.get('wave') if wave is None else wave),
+                        emit=False)
+    out = []
+    for r in _MISSING_CODE_LEDGER.get((country, table), ()):
+        if wave is None or r.get('wave') in (None, wave):
+            out.append({k: r.get(k) for k in _REPORT_KEYS})
+    return out
+
+
+def summary(country: str, table: str, waves=None) -> dict | None:
+    """``df.attrs['missing_codes']``: cells decoded, by tier and meaning."""
+    keep = None if waves is None else {str(w) for w in waves}
+    by_tier: dict[str, int] = {}
+    by_meaning: dict[str, int] = {}
+    variables = set()
+    for r in _MISSING_CODE_LEDGER.get((country, table), ()):
+        if keep is not None and r.get('wave') and str(r['wave']) not in keep:
+            continue
+        n = int(r.get('cells') or 0)
+        by_tier[r['tier']] = by_tier.get(r['tier'], 0) + n
+        key = '+'.join(r.get('meanings') or ())
+        by_meaning[key] = by_meaning.get(key, 0) + n
+        variables.add((r.get('file'), r.get('variable')))
+    if not variables:
+        return None
+    return {country: {'cells': sum(by_tier.values()), 'by_tier': by_tier,
+                      'by_meaning': by_meaning, 'variables': len(variables)}}
+
+
+ATTRS_KEY = 'missing_codes'
+
+
+def merge_attrs(sources) -> dict:
+    """Union of per-country summaries, for ``feature._ATTRS_CARRIERS``."""
+    merged: dict = {}
+    for attrs in sources:
+        merged.update((attrs or {}).get(ATTRS_KEY) or {})
+    return merged

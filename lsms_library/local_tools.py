@@ -2398,11 +2398,17 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
-def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
+def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
     Hope is that caller can be agnostic about file type,
     or if file is local or on a dvc remote.
+
+    missing_codes (GH #1983): decode the country's missing-value codes for
+    this file -- tier A where every value label of the variable is
+    nonresponse (``_/missing_codes_tier_a.yml``, role decode) and the curated
+    tier-B decisions (``_/missing_codes.yml``) -- to NA, and file a report.
+    ``False`` is native access: the frame exactly as stored.
 
     stata_missing_map explicitly maps selected Stata source-column extended
     tags (e.g. {"answer": {".d": "Not applicable"}}) to labels before
@@ -2810,6 +2816,13 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     # measurement rationale live in `null_read_audit`; see also its CACHE note
     # (this module's `get_dataframe` IS build-path, so its own source is
     # fingerprinted -- the audit module's is deliberately not).
+    if missing_codes and not categories_only:
+        # GH #1983: decode before any consumer sees the frame.  A file with no
+        # decision costs one dict lookup (``missing_codes.apply_on_read``).
+        # Imported by name so the decode is in the build fingerprint
+        # (``_build_registry._import_map``); a module attribute would not be.
+        from .missing_codes import apply_on_read
+        df = apply_on_read(df, fn)
     df = check_read(df, fn)
     if admitted is not None and not categories_only:
         admitted.decoded = True
@@ -4122,6 +4135,41 @@ def read_parquet_grain_audit(path: str | Path) -> list[dict] | None:
     return reports if isinstance(reports, list) else None
 
 
+_MISSING_CODE_AUDIT_KEY = b"lsms_missing_code_audit"
+
+
+def _missing_code_audit_for(fn: Path) -> list[dict] | None:
+    """The missing-code stamp for a parquet written at ``fn`` (GH #1983):
+    ``data_root()/{C}/{wave}/_/{t}.parquet`` or ``{C}/var/{t}.parquet``."""
+    try:
+        rel = Path(os.path.abspath(fn)).relative_to(Path(os.path.abspath(data_root())))
+    except (ValueError, OSError):
+        return None
+    parts = rel.parts
+    if len(parts) == 3 and parts[1] == 'var':
+        country, wave, table = parts[0], None, Path(parts[2]).stem
+    elif len(parts) == 4 and parts[2] == '_':
+        country, wave, table = parts[0], parts[1], Path(parts[3]).stem
+    else:
+        return None
+    from .missing_codes import audit_for_write
+    return audit_for_write(country, table, wave) or None
+
+
+def read_parquet_missing_code_audit(path: str | Path) -> list[dict] | None:
+    """The ``lsms_missing_code_audit`` stamp of a parquet, or None (GH #1983)."""
+    try:
+        import pyarrow.parquet as pq
+        md = pq.read_schema(str(path)).metadata or {}
+    except (OSError, ValueError, ArrowInvalid):
+        return None
+    raw = md.get(_MISSING_CODE_AUDIT_KEY)
+    if not raw:
+        return None
+    from .missing_codes import decode_audit
+    return decode_audit(raw)
+
+
 def read_parquet_datetime_audit(path: str | Path) -> list[dict] | None:
     """Return the date-parse report embedded in an L2 parquet (GH #1045), or
     ``None`` when it carries none.  Footer-only read (~1 ms), like
@@ -4352,7 +4400,7 @@ def country_script_output(canonical: str, argv: list[str]) -> str:
     return argv[2]
 
 
-def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
+def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None, missing_code_audit: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None,
                _publish_prepared_country=None,
                _country_wave_columns: dict[str, list[str]] | None = None,
@@ -4453,8 +4501,13 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         df = all
 
     fn = Path(fn)
+    if missing_code_audit is None:
+        # GH #1983: a write collects the reports of the reads behind it.  A
+        # wave script in a make child has no other way to hand them over.
+        missing_code_audit = _missing_code_audit_for(fn)
     if (cache_hash is not None or grain_audit or cache_waves is not None
-            or datetime_audit or build_drops or _food_acquired_direct_empty_waves):
+            or datetime_audit or build_drops or _food_acquired_direct_empty_waves
+            or missing_code_audit):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
@@ -4475,6 +4528,9 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if missing_code_audit:
+            # GH #1983: the decoded missing-value codes ride with the data.
+            md[_MISSING_CODE_AUDIT_KEY] = json.dumps(missing_code_audit, default=str).encode()
         if (_yaml_wave_columns and cache_hash is not None and cache_waves is None
                 and not build_drops
                 and _yaml_wave_columns.get('columns') == df.columns.tolist()):

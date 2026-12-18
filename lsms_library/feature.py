@@ -116,6 +116,9 @@ class _AttrsCarrier(NamedTuple):
     per_country: bool = False
 
 
+from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+
+
 def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
     """Adapt a ``merge_attrs(frames) -> dict`` to the ``attach`` protocol.
 
@@ -172,6 +175,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "unit_kg",
         (_UNIT_KG_ATTRS_KEY,),
         _merge_into(_UNIT_KG_ATTRS_KEY, _unit_kg_merge_attrs),
+    ),
+    # GH #1983: cells decoded as missing-value codes, keyed {country: summary}.
+    _AttrsCarrier(
+        "missing_codes",
+        ("missing_codes",),
+        _merge_into("missing_codes", _missing_codes_merge_attrs),
     ),
     # GH #793: how each wave's sample was DRAWN -- the sibling of population,
     # keyed `{country: {wave: record}}` like it, and re-attached through the

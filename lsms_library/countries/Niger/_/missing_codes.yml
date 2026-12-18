@@ -1,0 +1,38 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+decisions:
+  # ECVMA 2011-12 passage 2 food grid: a count of 999 is a missing code only
+  # where the same source's unit is 99 (`manquant`).  999 in a known unit is
+  # kept.  Passage 1 has no such decision.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q03a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q03b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997): mask 999 in P2 only when the same source has unit 99 (70/0/1 cases); keep 999 in known units"
+      - kind: issue
+        locator: "GH #1997; niger.py _ecvma_source (2011-12 P2)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q04a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q04b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q05a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q05b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
