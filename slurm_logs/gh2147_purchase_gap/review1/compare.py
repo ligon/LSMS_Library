@@ -3,7 +3,7 @@ import numpy as np,pandas as pd,re
 _N=lambda m: re.sub(r'/(xdg|tmp|mpl)/(sue2147-r1p[bh][AB]|r1x-\d+)','/\\1/STEPTMP',re.sub(r'sue2147r1-(par-(base|head)-\d+|x-(base|head))','ROOT',re.sub(r'/work/sue2147-r1(p[bh][AB]|xbase|x)\b','/CLONE',str(m))))
 O=sys.argv[1]; sys.argv=[sys.argv[0]]+sys.argv[2:]
 def eq(a,b,p=''):
-    if type(a)!=type(b) and not (isinstance(a,dict) and isinstance(b,dict)): 
+    if type(a)!=type(b) and not (isinstance(a,dict) and isinstance(b,dict)):
         return [f'{p}: type {type(a).__name__} vs {type(b).__name__}']
     if isinstance(a,dict):
         r=[]
