@@ -646,6 +646,5 @@ answer stored as Stata extended missing `.b` (78 cells), labelled `Ne Sait
 Pas`; code 5 (`Ne sait pas`) is in the dictionary and holds no cell.  pandas
 reads `.b` as NaN, as it reads every extended missing, so every read already
 serves these cells missing.  It is format-defined missing (ruling: counted),
-not lost data.  The other two NA cells hold an unlabelled 0, also NaN as read
-(pandas keeps 0 for the int8 column only when it is not the column's missing
-sentinel; not investigated further).
+not lost data.  The other two NA cells are system missing `.` (pandas with
+`convert_missing=True`: `.b` 78, `.` 2).
