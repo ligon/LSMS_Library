@@ -445,13 +445,17 @@ other households paid for the same food, unit and wave. It
 tries the cluster ``v``, then ``District`` and ``Region``
 where ``cluster_features`` carries them, then the country.
 Every step needs the three households, the national one
-included; a gap that no step serves stays unvalued. Amounts
-estimated from other households, flagged quantities,
-withheld values and filled amounts never serve as prices.
+included; a gap that no step serves stays unvalued. A gap
+whose quantity Site Q names as implausibly high is also left
+unvalued and counted (``purchase_gaps_quantity_implausibly_high``
+in ``attrs['valuation_sources']``). Amounts estimated from
+other households, flagged quantities, withheld values and
+filled amounts never serve as prices.
 Accuracy is measured on EHCVM rounds only (Burkina Faso,
-Mali, Niger): about 75% of cluster prices, 64% of district,
-57% of region and 45% of national ones fall within x1.25 of
-a held-out purchase's own price.
+Mali, Niger), through this rung with a fifth of households
+held out: about 76% of cluster prices, 64% of district, 58%
+of region and 45% of national ones fall within x1.25 of the
+held-out purchase's own price.
 
 Such a result carries ``Filled_v``, ``Filled_District``,
 ``Filled_Region`` and ``Filled_national``: the part of each
@@ -463,8 +467,9 @@ because of a fill). The columns follow ``period=``,
 ``labels=`` and ``numeraire=``. Without the rung no such
 column appears. ``attrs['valuation_purchase_gaps']`` gives
 rows and amounts per step, and each wave's purchase
-coverage gains an ``after_valuation`` block counting fills
-and the households whose gaps are all filled.
+coverage gains an ``after_valuation`` block counting fills,
+the gaps left blank for their quantity, and the households
+whose gaps are all filled.
 ``attrs['derivations']`` lists
 ``::food_expenditures::purchase-gap-median`` on these calls
 only; ``derivation_inputs`` of that key returns the rows

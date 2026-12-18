@@ -335,19 +335,35 @@ In a `Feature()` result, a country whose ladder lacks a step (Mali has no
 district) carries NA in that step’s column.
 
 Accuracy is measured only on the EHCVM rounds of Burkina Faso, Mali and
-Niger. Against held-out purchases there, about 75% of cluster prices fall
-within ×1.25 of the household’s own price, as do 64% of district, 57% of
-region and 45% of national ones. In the 2018–19 and 2021–22 rounds of
+Niger. There, the rung was run on the served purchases with a fifth of
+the households held out at a time. About 76% of the cluster prices it
+gave a held-out purchase fall within ×1.25 of that purchase’s own price,
+as do 64% of district, 58% of region and 45% of national ones. In the
+2018–19 and 2021–22 rounds of
 these three countries, the rung fills 112,248 of 117,035 gaps and
 completes 27,823 of the 31,532 partial bills; 14,895 of the fills come
 from the national step. The rung runs on other countries too, with
 unknown accuracy.
 
 The rung prices the quantity as reported, so a misrecorded quantity
-becomes a large filled amount. Uganda 2019–20 records a gap of
-10,000 kg of pork, which the rung fills at UGX 100 million; outside the
-EHCVM rounds, a handful of such rows can carry most of a country’s filled
-amount. Check the largest fills before relying on a total:
+would become a large filled amount. A gap whose quantity Site Q names as
+implausibly high (more than 100 times the 90th percentile of its food,
+unit and wave) is therefore left blank and counted. Uganda 2019–20
+records a gap of 10,000 kg of pork, which would otherwise be filled at
+UGX 100 million:
+
+```python
+uganda = ll.Country("Uganda")
+bills = uganda.food_expenditures(valuation="purchase_gap_median")
+print(bills.attrs["valuation_sources"]["purchase_gaps_quantity_implausibly_high"])
+held = bills.attrs["valuation_purchase_gaps"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"])  # the amount the rung would have filled
+```
+
+In a `Feature()` result, each wave’s `after_valuation` block carries the
+same count as `withheld_quantity_implausibly_high`. A quantity just below
+Site Q’s threshold is still priced as reported, so check the largest
+fills before relying on a total:
 
 ```python
 from lsms_library._food_expenditure_coverage import PURCHASE_GAP_KEY

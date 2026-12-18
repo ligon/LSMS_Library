@@ -3761,6 +3761,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``valuation_households``
             how many OTHER households' purchases the serving cell held
             (nullable integer; NA off the filled rows).
+        ``valuation_withheld``
+            ``'quantity_implausibly_high'`` on a gap left blank because
+            Site Q's upper rule names its quantity
+            (:func:`lsms_library.quantity_audit.implausible_quantities`,
+            ruling R11); NA on every other row.
 
         Two records ride on ``.attrs`` (three with a purchase-gap rung):
 
@@ -3777,8 +3782,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             With a purchase-gap rung the five :data:`ALL_VALUATION_SOURCES`
             partition the frame, and ``purchase_gaps`` counts the purchased
             rows with a positive quantity and no amount, of which
-            ``purchase_gaps_without_unit`` have no identified unit and
-            ``purchase_gaps_from_zero`` recorded a zero.
+            ``purchase_gaps_without_unit`` have no identified unit,
+            ``purchase_gaps_quantity_implausibly_high`` have one but a
+            quantity Site Q names (ruling R11; never filled, disjoint from
+            the unit count), and ``purchase_gaps_from_zero`` recorded a zero.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
@@ -3799,7 +3806,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             valued" leaves unvalued carry
             ``Niger::food_acquired::computed-last-purchase-quantity``, and
             those whose local median failed carry
-            ``...::flagged-purchase-local-median`` too).
+            ``...::flagged-purchase-local-median`` too); and
+            ``quantity_implausibly_high``, the gaps ruling R11 leaves blank:
+            ``rows``, ``priceable`` (those a rung would have priced),
+            ``amount`` (what it would have filled), ``levels`` (priceable
+            rows by rung) and ``by_key``.
 
     Notes
     -----

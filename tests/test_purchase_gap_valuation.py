@@ -878,6 +878,89 @@ class TestFeaturePeriodDegrade:
         assert out.attrs['derivations'] == {'Someland': PRIOR}
 
 
+# Rows filled and amount, per round, as validated before ruling R11 (V2,
+# ledger Phase 3): no fill there has a quantity Site Q names, so R11 must
+# leave every one of them as it was.
+EHCVM_FILLS = {
+    ('Burkina_Faso', '2018-19'): (13_595, 8_936_723),
+    ('Burkina_Faso', '2021-22'): (22_542, 20_592_388),
+    ('Mali', '2018-19'): (21_862, 22_467_251),
+    ('Mali', '2021-22'): (13_019, 14_361_141),
+    ('Niger', '2018-19'): (23_039, 24_678_122),
+    ('Niger', '2021-22'): (18_191, 20_330_972),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+class TestQuantityRuleDelivered:
+    """Ruling R11 on served data: the gaps it withholds are exactly the fills
+    whose quantity Site Q names, and nothing else moves."""
+
+    @pytest.fixture(scope='class')
+    def runs(self):
+        import lsms_library as ll
+        import lsms_library.quantity_audit as QA
+        out = {}
+        for country in ('Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'):
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    c = ll.Country(country)
+                    fa = c.food_acquired()
+                    geo = c._valuation_geo()
+            except Exception as exc:                     # pragma: no cover
+                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
+            ruled = food_acquired_valued(fa, GAP, geo=geo)
+            real = QA.implausible_quantities
+            QA.implausible_quantities = lambda df, *a, **k: np.zeros(len(df), dtype=bool)
+            try:
+                unruled = food_acquired_valued(fa, GAP, geo=geo)
+            finally:
+                QA.implausible_quantities = real
+            out[country] = (fa, ruled, unruled)
+        return out
+
+    @pytest.mark.parametrize('country,wave', EHCVM)
+    def test_the_ehcvm_rounds_are_unchanged(self, runs, country, wave):
+        fa, ruled, _ = runs[country]
+        w = (fa.index.get_level_values('t') == wave)
+        filled = (ruled['ValuationSource'] == GAP).to_numpy() & w
+        rows, amount = EHCVM_FILLS[(country, wave)]
+        assert int(filled.sum()) == rows
+        assert float(ruled['Expenditure'].to_numpy()[filled].sum()) == pytest.approx(amount, abs=1)
+        assert not (ruled['valuation_withheld'].notna().to_numpy() & w).any()
+
+    @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'])
+    def test_only_the_flagged_fills_are_lost(self, runs, country):
+        fa, ruled, unruled = runs[country]
+        withheld = ruled['valuation_withheld'].notna().to_numpy()
+        was = (unruled['ValuationSource'] == GAP).to_numpy()
+        now = (ruled['ValuationSource'] == GAP).to_numpy()
+        assert not (now & ~was).any()
+        lost = was & ~now
+        held = withheld & was
+        np.testing.assert_array_equal(lost, held)
+        np.testing.assert_array_equal(ruled['Expenditure'].to_numpy()[now],
+                                      unruled['Expenditure'].to_numpy()[now])
+        detail = ruled.attrs['valuation_purchase_gaps']['quantity_implausibly_high']
+        assert detail['priceable'] == int(held.sum())
+        assert detail['amount'] == pytest.approx(
+            float(unruled['Expenditure'].to_numpy()[held].sum()))
+        assert ruled.attrs['valuation_sources'][
+            PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == int(withheld.sum())
+
+    @pytest.mark.parametrize('country,rows,amount', [
+        ('Uganda', 2, 107_000_000), ('Malawi', 7, 26_067_083)])
+    def test_uganda_and_malawi_lose_the_flagged_fills(self, runs, country, rows, amount):
+        _, ruled, unruled = runs[country]
+        detail = ruled.attrs['valuation_purchase_gaps']['quantity_implausibly_high']
+        assert detail['priceable'] == rows
+        assert detail['amount'] == pytest.approx(amount, abs=1)
+        before = (unruled['ValuationSource'] == GAP).sum()
+        assert (ruled['ValuationSource'] == GAP).sum() == before - rows
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 def test_bf_2054_bills_are_gaps_the_rung_fills():
