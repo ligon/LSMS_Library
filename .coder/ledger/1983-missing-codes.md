@@ -551,7 +551,7 @@ cells) and misses 74 rows (168,959 cells, 67 (file, variable) pairs).
 | Mali 2014-15 `s01q04a` (Age) | 73 | NA at build (73 NA in the L2 wave parquet) |
 | Niger 2014-15 `MS01Q06A` (Age) | 3 | YAML mapping to null |
 
-Measured with `bench/sentinel_audit/decode_sim.py`: three cold arms, base /
+The served-today column is MEASURED for the effect (the decode arm below changes 0 cells) and READ for the mechanism (one Mali Age comment, the L2 parquets; Malawi's `fies_score` was not read).  Measured with `bench/sentinel_audit/decode_sim.py`: three cold arms, base /
 (b) / (b) plus all 67 missed variables, 60 tables in the 35 countries that
 build (`run_decode_sim.sh`, commit 92d97fc1e).  **Both decode arms serve 0
 changed cells in all 60 tables.**  Every masked count equals the census count
@@ -576,7 +576,7 @@ else.
 
 Served `household_roster.Age` moves 0 rows in all 35 countries, under (b)
 and under (b) plus the 67 missed variables.  Ages 97-99 are served in 30
-countries (GhanaLSS 149 at 99, Uganda 134); neither arm touches them.
+countries (GhanaLSS 149 at 99, Uganda 134); neither arm touches them.  They are unadjudicated tier-B/C candidates for the 2c mass-point output.
 
 ### 8.4 `skip` inside (b)
 
@@ -591,6 +591,31 @@ count holds on full dictionaries.
 Under (b) the units `ms13q0Xb` (15 labels) are `keep` and never decoded, so
 no unit key becomes `Unknown`.  The quantities `ms13q0Xa` 99999 `non déclaré`
 (sole label) are `decode`: arm (b) masked 92/54/48 cells and served
-`food_acquired` unchanged.  999-with-unit-99 is unlabelled tier B: a
+`food_acquired` unchanged.  Unit 99 `manquant` (249 cells as read) is
+already served `Unknown` by the country `u` table (GH #842; 11,432 `Unknown`
+rows in 2011-12, NaN units included).  So ruling 4 (an index key becomes
+`Unknown`) cannot fire through tier A for any index variable that also
+carries answer labels: under (b) every such variable is `keep`.  A decision
+for the coordinator.  999-with-unit-99 is unlabelled tier B: a
 `when: {variable: ms13q0Xb, equals: 99}` decision on raw codes, landing with
 the decode, with the 999+99 masked / 999+other kept test.
+
+### 8.6 Cache cost of the generated tables
+
+Committing the 31 tables (97700ba4f) moves every table hash (409/456) and
+every non-None wave hash (1,848/1,909) of those 31 countries and nothing
+else: a cold re-warm of 31 countries at merge, and again whenever the phrase
+list or the generator changes their output.  China's table (11 unreadable
+files, no entries) moves China's hashes for nothing until the generator
+reads those files through the scanner's duplicate-name and strL routes.
+
+### 8.7 Open before the decode
+
+* CotedIvoire 2018-19 `s20q05`: 78 labelled code-5 cells are NA as read.
+  Something in the read path nulls a labelled value; find it, since the
+  decode sits at the same point and must count those cells.
+* The report carrier is module-only (ledger, accessor, encode/decode,
+  replay).  The parquet stamp, the read-gate replay, `_ATTRS_CARRIERS` and
+  the `_EXCLUDED_*` entries land with the decode, a corpus-wide re-warm.
+* The 12 unreadable files: "no hinted or in-screen label" (scanner), not
+  "no tier-A label".

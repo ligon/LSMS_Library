@@ -36,7 +36,6 @@ and its own strict lever ``LSMS_CODES_STRICT``.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
@@ -447,7 +446,8 @@ def config_hash_parts(country_dir: str | os.PathLike) -> list[str]:
     for name in (CURATED_FILE, GENERATED_FILE):
         p = base / name
         if p.is_file():
-            parts.append(f'mcodes:{name}=' + hashlib.sha256(p.read_bytes()).hexdigest())
+            from .local_tools import cached_file_hash  # as the neighbouring binp: parts
+            parts.append(f'mcodes:{name}=' + (cached_file_hash(p) or 'none'))
     return parts
 
 
