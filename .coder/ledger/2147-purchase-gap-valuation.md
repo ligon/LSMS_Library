@@ -747,6 +747,7 @@ The independent review of PR #2154 (head `2dd043490`) asked for changes; the coo
 - Local, the 1,055 command (its globs match 23 files; "21 files" above was a miscount), at `3ce399dd5`: 1,078 passed, 2 skipped, 1 xfailed. At `69648c7b0` it found `test_gh1911_feature_gated_kwargs` stubbing `_valuation_geo` without `rungs=`; `3ce399dd5` fixes that stub and one in `test_gh1210_invalid_food_waves`.
 - Node, synthetic, every test file that names the changed surface (232 files, `review1/suite.sh`, step `sue2147-r1sui`, at `3ce399dd5`): 7,846 passed, 9 skipped, 5 xfailed.
 - Node, cache-gated, the whole purchase-gap file on a private copy of the warm root (`review1/tests.sh`, step `sue2147-r1tst`, at `3ce399dd5`): 29 passed, none skipped. With the unlisting removed (`_unlist_purchase_gap_entry` not called), the two 0-row tests fail (Mali 2017-18, EthiopiaRHS 2009).
+- The purchase-gap file's synthetic run (`-m "not slow and not requires_s3"`, at `cbed0921e`): 87 passed, 2 skipped, 1 xfailed. The two skips are `test_other_calls_carry_no_new_columns` with `own_price` and `median_price` under `basis='purchased'`, skipped by design ("a non-purchase rung needs basis=total"); neither runs the rung. The 29 deselected are the cache-gated tests the node ran.
 
 Sue
 
