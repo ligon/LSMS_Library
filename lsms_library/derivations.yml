@@ -82,14 +82,15 @@
     purchases come from at least three households other than the row's own,
     one price per household (its summed amount over its summed quantity in the
     cell).  A row no cell serves stays without an amount; there is no further
-    fallback.  A row whose quantity Site Q's upper rule names
+    fallback.  A row whose quantity Site Q flags in either tail
     (quantity_audit.implausible_quantities, on the whole served frame) is not
     valued either: it stays without an amount and is counted as
-    purchase_gaps_quantity_implausibly_high (ruling R11).  Donors are the purchased rows with a positive amount, a positive
-    quantity and an identified unit, read before any value is filled, minus
-    the rows whose Derivation key marks an amount estimated from other
-    households, a flagged quantity, or a withheld value
-    (transformations.PURCHASE_GAP_DONOR_CLASSES).  The served Filled_<rung>
+    purchase_gaps_quantity_implausibly_high or _low (ruling R11).  Donors are
+    the purchased rows with a positive amount, a positive quantity and an
+    identified unit, read before any value is filled, minus the rows whose
+    quantity Site Q flags in either tail and the rows whose Derivation key
+    marks an amount estimated from other households, a flagged quantity, or a
+    withheld value (transformations.PURCHASE_GAP_DONOR_CLASSES).  The served Filled_<rung>
     columns carry the amount each rung added to the row; Expenditure minus all
     of them is the amount nothing filled.
   function: lsms_library.transformations:food_acquired_valued
@@ -117,13 +118,15 @@
       basis: modelling-choice
       evidence: "maintainer ruling R2, 2026-12-17, 'Keep national, disclosed'; accuracy V3, .coder/ledger/2147-purchase-gap-valuation.md, Phase 3"
     - text: >-
-        a recorded quantity that Site Q names as implausibly high (more than
-        100 times the 90th percentile of its cell) is more likely a recording
-        error than a purchase, so pricing it would turn the error into a large
-        amount; such a gap is left blank and counted.  A flagged row that
-        carries an amount still donates
+        a recorded quantity that Site Q flags (more than 100 times the 90th
+        percentile of the positive quantities in its cell, or less than a
+        hundredth of their 10th percentile) is more likely a recording error
+        than a purchase, so pricing it would turn the error into a wrong
+        amount; such a gap is left blank and counted.  A flagged purchase that
+        carries an amount does not donate either, since its unit price is
+        wrong by the same factor
       basis: modelling-choice
-      evidence: "maintainer ruling R11, 2026-12-17, 'Leave it blank, counted'"
+      evidence: "maintainer ruling R11, 2026-12-17, 'Leave it blank, counted'; both tails and the donor exclusion, scrum master, 2026-12-18"
     - text: >-
         the prices are per native unit u, unconverted; a cell pools only rows
         whose unit labels are identical, and the item j is the served

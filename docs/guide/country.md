@@ -352,26 +352,31 @@ from the national step. The rung runs on other countries too, with
 unknown accuracy.
 
 The rung prices the quantity as reported, so a misrecorded quantity
-would become a large filled amount. A gap whose quantity Site Q names as
-implausibly high (more than 100 times the 90th percentile of the
-positive quantities in its food, unit and wave, or in a coarser cell of
-the same wave where that one is too small) is therefore left blank and
-counted. Uganda 2019–20
-records a gap of 10,000 kg of pork, which would otherwise be filled at
-UGX 100 million:
+would become a wrong filled amount. A gap whose quantity Site Q flags is
+therefore left blank and counted. Site Q flags a quantity more than 100
+times the 90th percentile of the positive quantities in its food, unit
+and wave (or in a coarser cell of the same wave where that one is too
+small), and one below a hundredth of their 10th percentile. A purchase
+whose quantity Site Q flags does not serve as a price either, since its
+price per unit is wrong by the same factor. Uganda 2019–20 records a gap
+of 10,000 kg of pork, which would otherwise be filled at UGX 100 million:
 
 ```python
 uganda = ll.Country("Uganda")
 bills = uganda.food_expenditures(valuation="purchase_gap_median")
-print(bills.attrs["valuation_sources"]["purchase_gaps_quantity_implausibly_high"])
+counts = bills.attrs["valuation_sources"]
+print(counts["purchase_gaps_quantity_implausibly_high"],
+      counts["purchase_gaps_quantity_implausibly_low"])
 held = bills.attrs["valuation_purchase_gaps"]["quantity_implausibly_high"]
 print(held["rows"], held["amount"])  # the amount the rung would have filled
+print(bills.attrs["valuation_purchase_gaps"]["donors_excluded_implausible_quantity"])
 ```
 
 In a `Feature()` result, each wave’s `after_valuation` block carries the
-same count as `withheld_quantity_implausibly_high`. A quantity just below
-Site Q’s threshold is still priced as reported, so check the largest
-fills before relying on a total:
+same counts as `withheld_quantity_implausibly_high` and
+`withheld_quantity_implausibly_low`. A quantity just inside Site Q’s
+thresholds is still priced as reported, so check the largest fills before
+relying on a total:
 
 ```python
 from lsms_library._food_expenditure_coverage import PURCHASE_GAP_KEY

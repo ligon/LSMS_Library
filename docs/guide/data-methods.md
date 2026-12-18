@@ -446,11 +446,13 @@ tries the cluster ``v``, then ``District`` and ``Region``
 where ``cluster_features`` carries them, then the country.
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
-whose quantity Site Q names as implausibly high is also left
-unvalued and counted (``purchase_gaps_quantity_implausibly_high``
-in ``attrs['valuation_sources']``). Amounts estimated from
-other households, flagged quantities, withheld values and
-filled amounts never serve as prices.
+whose quantity Site Q flags as implausibly high or low is
+also left unvalued, and counted per tail in
+``attrs['valuation_sources']``
+(``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+A purchase whose quantity Site Q flags, amounts estimated
+from other households, flagged quantities, withheld values
+and filled amounts never serve as prices.
 Accuracy is measured on EHCVM rounds only (Burkina Faso,
 Mali, Niger), through this rung with a fifth of households
 held out: about 76% of cluster prices, 64% of district, 58%
