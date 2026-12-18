@@ -5469,9 +5469,10 @@ with its flags and the evidence beside it, and change no value, unit or row.  No
 imports =food_audit=: 0 of 231 =Country._table_cache_hash=, 0 of 1,018 =Wave._input_hash= and 0
 of 34 =build_transforms_fingerprint= values move (eight EHCVM countries plus Uganda and Nigeria,
 probed against the issue 1965 commit).  Counts are unweighted.  =tests/test_food_audit_last_purchase.py=
-(cache-gated) pins the cross-country table below, the issue counts of each paragraph, and the
-table-wide unit-weight counts (130 of 1,266; 56 of 323); the served-row counts (492 and 901
-rows) and the heap line counts (753, 1,249, 77, 43) are not pinned.  The summary of each check
+(cache-gated) pins the cross-country table below, the source-line counts of each paragraph,
+and the table-wide unit-weight counts (130 of 1,266; 56 of 323).  Counts of served rows are not
+pinned there: the 492 and 901 rows with their purchased rows and kilograms, and the heap line
+counts (753, 1,249, 77, 43).  The summary of each check
 gives =judged= (lines the flag could be computed for) beside =rows= (lines flagged): a 0 with
 =judged= 0 means nothing was screened, not nothing found.
 

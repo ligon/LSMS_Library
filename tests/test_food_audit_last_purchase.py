@@ -325,6 +325,9 @@ def test_issue_2130_counts(burkina_2021):
     assert (as_sack < 0.1).all() and as_kg.between(0.8, 1.25).all()
     three = x.peer_households >= 3
     assert {136: 5, 138: 2} == {u: int(three[x.s07bq07b == u].sum()) for u in (136, 138)}
+    # The rice kg peers: 2,940, of which one is a #2054 panel bill of 9,999.
+    rice_kg = r.paid & r.recent & (r.s07bq01 == 3) & (r.s07bq07b == 100) & (r.s07bq07c == 0)
+    assert int(rice_kg.sum()) == 2_940 and int((rice_kg & (r.s07bq08 == 9_999)).sum()) == 1
 
 
 @pytest.mark.requires_s3
@@ -344,6 +347,8 @@ def test_issue_2135_counts(burkina_2021):
     assert int((rem.unit_value < 1).sum()) == 218
     assert rem.s07bq07a.median() == 25 and rem.s07bq08.median() == 10
     assert rem.unit_value.median() == 0.5
+    valued = rem[rem.valued_876]
+    assert (valued.purchased_remainder * valued.s07bq08 / valued.s07bq07a).sum() == pytest.approx(2_594.80)
 
 
 @pytest.mark.requires_s3
@@ -368,7 +373,9 @@ def test_issue_2131_counts():
     r = _screen('Burkina_Faso', '2018-19').rows
     medium_buy = (r.s07bq01 == 16) & (r.s07bq07b == 129) & (r.s07bq07c == 2) & r.recent & r.paid
     target = medium_buy & (r.s07bq03b == 129) & (r.s07bq03c == 1) & (r.purchased_remainder > 0)
+    assert int(r.paid.sum()) == 97_966                  # no 2018-19 line is flagged low
     assert int(medium_buy.sum()) == 412 and int(target.sum()) == 7
+    assert r.loc[target, 'unit_value'].min() == 3_250 and r.loc[target, 'unit_value'].max() == 11_000
     assert r.loc[medium_buy & ~target, 'unit_value'].median() == 200
     assert r.loc[target, 'high_unit_value'].all() and not r.loc[target, 'valued_876'].any()
 
