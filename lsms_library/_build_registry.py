@@ -413,6 +413,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.missing_codes._in_country_script",
     "lsms_library.missing_codes.table_scope",
     "lsms_library.missing_codes.wave_scope",
+    "lsms_library.missing_codes.native",
     "lsms_library.missing_codes._outside",
     "lsms_library.missing_codes._same_read",
     "lsms_library.missing_codes._wave_of",
@@ -476,7 +477,7 @@ _EXCLUDED_CONSTANTS = frozenset(
      # the guard and its actual build inputs.
      "_STOCK_EXPLICIT_YAML_WRAPPERS",
      # GH #1983: the missing-code log, pending reads and call scope.
-     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE"})
+     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE"})
 
 
 def _is_build_callable(obj) -> bool:

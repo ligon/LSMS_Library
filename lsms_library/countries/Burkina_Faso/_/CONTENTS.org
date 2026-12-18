@@ -5405,3 +5405,14 @@ Count the components separately. On the cross-section, 22 lines have
 Panel counts are 8, 48 and 122. Each component also has numerous
 10,000-franc entries. The 2018-19 household forms specify the latest
 item when several are owned. They give no matching code instruction.
+
+* 2026-12-17 -- 9,999 bills and ages are decoded at the read (GH #1983)
+
+The panel =s07bq08= 9,999 bills (GH #2054) and the =s12q07= 9,999 ages
+(GH #2058, both components) are decisions in =_/missing_codes.yml=,
+decoded by =local_tools.get_dataframe=.  The =mapping: {9999: null}= on
+=Age= and the panel expenditure replay in =2021-22/_/mapping.py= are
+removed: the shared hook and its mirror now see the decoded bill, and
+price it as missing.  =derivation_inputs= still serve the stored 9,999
+(they read with =missing_codes.native()=), as the #2054 entry requires.
+Native reads: =get_dataframe(..., missing_codes=False)=.

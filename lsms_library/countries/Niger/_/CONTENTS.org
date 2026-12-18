@@ -5356,7 +5356,7 @@ dividing each household's reports by its observed passage count.
   passage and source in the annual =P1P2_Conso= files. 136 have a
   missing quantity code too. Preserve the 11 remaining quantities.
   Keep zeros paired with a positive count. The raw fields remain
-  available via =local_tools.get_dataframe(..., convert_categoricals=False)=.
+  available via =local_tools.get_dataframe(..., convert_categoricals=False, missing_codes=False)=.
 - The build warns and retains a 2011 P1 wheat flour purchase of
   999,995 XOF (absent from the annual file, GH #2025) and a 2014 P1
   dry beans own-production value of 12,000,000 XOF (GH #2026).
@@ -5479,3 +5479,16 @@ five resale amounts of 9,999, all five paired. The S12_Avoirs forms
 specify the latest item if several are owned. One independent =s12q07=
 answer lies between 1900 and 2024 despite asking years of possession.
 The 2021-22 amount fields contain no 9,999.
+
+* 2026-12-17 -- ECVMA food codes are decoded at the read (GH #1983)
+
+The exact food codes above are no longer masked in =niger.py=
+(=_ecvma_source=).  They are decisions in =_/missing_codes.yml= (tier B)
+and, for P2 =99,999= =non déclaré=, the generated tier-A table, and
+=local_tools.get_dataframe= decodes them on every read.  The P2 999 rule
+keeps its unit-99 condition (=when:= on the raw unit).  The hook's line
+selection (a positive Q or V) now runs on decoded values, so a line whose
+only positive fields were codes is no longer selected; it was dropped
+later as an empty line before.  A cold build of 2011-12 files 194 tier-A
+and 71 tier-B cells, matching the counts above (92/54/48 and 70/0/1).
+Native reads: =get_dataframe(..., missing_codes=False)=.

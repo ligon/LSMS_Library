@@ -527,9 +527,10 @@ def test_niger_2011_12_unit_99_decision():
     file = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta'
     mc._load_country.cache_clear()
     specs = mc.country_specs('Niger')
-    assert {d.variable for d in specs[file].decisions} == {'ms13q03a', 'ms13q04a', 'ms13q05a'}
-    p1 = specs.get('2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta')
-    assert p1 is None or not p1.decisions
+    assert {d.variable for d in specs[file].decisions if d.when} == {'ms13q03a', 'ms13q04a',
+                                                                     'ms13q05a'}
+    p1 = specs['2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta']
+    assert not [d for d in p1.decisions if d.when]          # 999+99 is P2 only
     raw = pd.DataFrame({'ms13q03a': [999.0, 999.0, 99999.0, 12.0],
                         'ms13q03b': [99, 2, 1, 99],
                         'ms13q04a': [999.0] * 4, 'ms13q04b': [1] * 4,
@@ -588,3 +589,13 @@ def test_locate_through_a_symlinked_root(tmp_path, monkeypatch):
     assert mc.locate(real / 'Data' / 'x.dta') == ('Testland', '2011-12/Data/x.dta')
     assert mc.locate(tmp_path / 'link' / 'Testland' / 'y.dta') == ('Testland', 'y.dta')
     assert mc.locate(tmp_path / 'elsewhere.dta') is None
+
+
+def test_a_file_with_keep_entries_and_a_decision_loads(tree):
+    cur = tree / 'Testland' / '_' / mc.CURATED_FILE
+    cur.write_text(cur.read_text().replace(f'file: {_FILE}\n    variable: hours',
+                                           'file: keep_only.dta\n    variable: hours'))
+    gen = tree / 'Testland' / '_' / mc.GENERATED_FILE
+    gen.write_text(gen.read_text() + '  "keep_only.dta":\n    "hours": {role: keep, labels: 2, codes: {98: unknown}}\n')
+    mc._load_country.cache_clear()
+    assert mc.country_specs('Testland')['keep_only.dta'].decisions

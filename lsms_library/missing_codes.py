@@ -619,7 +619,7 @@ def _load_country(country_dir: str, generated_key, curated_key) -> dict[str, _Fi
                     raise MissingCodeConfigError(
                         f'{base / CURATED_FILE}: {d.file} {d.variable} code {code} decided twice')
                 seen.add(key)
-            for entry in tier_a.get(d.file, ()) + keep.get(d.file, ()):
+            for entry in [*tier_a.get(d.file, ()), *keep.get(d.file, ())]:
                 if entry.variable == d.variable and set(map(_code_key, entry.codes)) & set(map(_code_key, d.codes)):
                     raise MissingCodeConfigError(
                         f'{base / CURATED_FILE}: {d.file} {d.variable}: a labelled code is '
@@ -814,12 +814,38 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
     return out, pd.DataFrame(masks, index=frame.index), reports
 
 
+def separate_amount(frame, *, quantity: str = 'Quantity', amount: str = 'Expenditure',
+                    unit: str = 'u', value_unit: str = 'Value'):
+    """``pair: separate-amount``: carry a bill whose quantity is missing on the
+    currency unit, so it never enters a price built from another visit's
+    quantity under the same reported unit.  A row with no stated unit is left
+    for the ``Unknown`` path.  Applied at table grain, by the wave hook.
+    """
+    out = frame.copy()
+    bill_only = out[quantity].isna() & out[amount].notna() & out[unit].notna()
+    out.loc[bill_only, unit] = value_unit
+    return out
+
+
 # -- where a read's reports go ----------------------------------------------
 
 #: (country, table) of the Country table call, or Wave build, being served.
 _SCOPE: ContextVar = ContextVar('lsms_missing_code_scope', default=None)
 #: The wave (``Wave.year``) being built, if any.
 _WAVE: ContextVar = ContextVar('lsms_missing_code_wave', default=None)
+#: Set inside :func:`native`: reads return the stored values.
+_NATIVE: ContextVar = ContextVar('lsms_missing_code_native', default=False)
+
+
+@contextmanager
+def native():
+    """Reads inside this block are native: no decode, no report.  For code
+    that must see what the file stores (``derivation_inputs``)."""
+    token = _NATIVE.set(True)
+    try:
+        yield
+    finally:
+        _NATIVE.reset(token)
 #: Reads made by a country or wave script (a ``make`` child): every parquet
 #: the script then writes for that country carries them.
 _PENDING: list[dict] = []
@@ -903,7 +929,7 @@ def apply_on_read(df, fn):
     harmonized parquet's stamp is also picked up, so a script that builds
     from earlier parquets carries their reports into its own write.
     """
-    if not hasattr(df, 'columns'):
+    if not hasattr(df, 'columns') or _NATIVE.get():
         return df
     where = locate(fn)
     if where is None:

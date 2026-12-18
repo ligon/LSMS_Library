@@ -15,8 +15,10 @@ def test_eaci_quantity_codes_and_expenditures():
     for passage, counts in [(1, [855, 58, 12]), (2, [202, 37, 19])]:
         path = countries_root() / "Mali" / wave / "Data" / f"EACIALI_p{passage}.dta"
         fields = ["s13q03a", "s13q04a", "s13q05a"]
-        raw = get_dataframe(path, convert_categoricals=False)[fields]
-        labelled = get_dataframe(path)[fields]
+        raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)[fields]
+        labelled = get_dataframe(path, missing_codes=False)[fields]
+        # GH #1983: the default read decodes them (Mali/_/missing_codes.yml).
+        assert not get_dataframe(path)[fields].isin(codes).any().any()
         pd.testing.assert_frame_equal(labelled, raw, check_dtype=False)
         assert raw.isin(codes).sum().tolist() == counts
 
@@ -26,7 +28,9 @@ def test_eaci_quantity_codes_and_expenditures():
     money = lines.xs("Value", level="u")
     assert money.Quantity.isna().all()
     assert money.Expenditure.gt(0).sum() == 1022
-    assert money.Expenditure.eq(0).sum() == 21
+    # GH #1983: a coded quantity is missing at the read, so a zero bill no
+    # longer makes its row eligible; the 21 zero-amount coded purchases go.
+    assert money.Expenditure.eq(0).sum() == 0
     assert money.Expenditure.sum() == 1_045_575
     acquired = mali.food_acquired(waves=[wave])
     assert acquired.xs("Value", level="u").Quantity.isna().all()

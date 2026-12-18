@@ -43,8 +43,25 @@ def _wide():
     }, index=idx)
 
 
-def test_only_exact_panel_bills_are_unavailable(mapping, monkeypatch):
+def test_only_exact_panel_bills_are_decoded():
+    """GH #1983: the panel's exact 9,999 bills are decoded at the read, by
+    Burkina_Faso/_/missing_codes.yml.  No neighbour, no cross-section bill."""
+    from lsms_library import missing_codes as mc
+    mc._load_country.cache_clear()
+    bills = _wide().reset_index()['LastPurchaseValue'].rename('s07bq08').to_frame()
+    out, _, reports = mc.decode(bills, 'Burkina_Faso', '2021-22/Data/Panel/s07b_me_bfa2021.dta')
+    assert out.s07bq08.isna().tolist() == [True, False, False, False, False, False, True,
+                                           True, False, True]
+    assert [(r['code'], r['cells'], r['tier']) for r in reports] == [(9999, 3, 'B')]
+    cross, _, none = mc.decode(bills, 'Burkina_Faso',
+                               '2021-22/Data/Cross_Section/s07b_me_bfa2021.dta')
+    assert cross is bills and none == []
+
+
+def test_the_hook_prices_a_decoded_bill_as_missing(mapping, monkeypatch):
     wide = _wide()
+    wide['LastPurchaseValue'] = wide.LastPurchaseValue.mask(
+        wide.LastPurchaseValue.eq(9999) & ~wide.index.get_level_values('i').isin(['CS_a']))
     before = wide.copy(deep=True)
     panel = wide.iloc[:-1]
     cross = wide.iloc[[-1]]
@@ -66,17 +83,12 @@ def test_only_exact_panel_bills_are_unavailable(mapping, monkeypatch):
     result = mapping.food_acquired(wide)
     pd.testing.assert_frame_equal(wide, before, check_exact=True)
     assert checks == ['shared', 'mirror', 'cross']
-
-    # Reference is the same rule fed a true missing value at the source.
-    cleaned = panel.copy()
-    cleaned['LastPurchaseValue'] = panel.LastPurchaseValue.mask(
-        panel.LastPurchaseValue.eq(9999))
     monkeypatch.setattr(ehcvm, '_nsu_factor',
                         lambda frame, *a, **kw: np.ones(len(frame)))
     reference = pd.concat([
         ehcvm.food_acquired_with_unit_weights(
             chunk, mapping.FOOD_ACQUIRED_DERIVATION, wave='2021-22')
-        for chunk in (cleaned, cross)])
+        for chunk in (panel, cross)])
     pd.testing.assert_frame_equal(
         result, mapping.add_visit_level(reference, visit=1), check_exact=True)
     purchases = result.xs('purchased', level='s')
@@ -85,19 +97,10 @@ def test_only_exact_panel_bills_are_unavailable(mapping, monkeypatch):
     assert twins.Expenditure.isna().tolist() == [True, False]
     assert twins.Expenditure.sum() == 2 * 9998
     assert purchases.xs('CS_a', level='i').Expenditure.item() == 9999
-    assert purchases.xs('legit', level='i').Expenditure.item() == 9999
     assert purchases.xs('ten', level='i').Quantity.item() == 9999
     assert purchases.xs('zero', level='i').Expenditure.item() == 0
     assert purchases.xs('blank', level='i').Expenditure.isna().all()
-    assert 'none' not in purchases.index.get_level_values('i')
     assert result.xs('inkind', level='s').Quantity.item() == 2
-
-
-def test_expenditure_replay_refuses_a_changed_grain(mapping):
-    panel = _wide().iloc[:-1]
-    observed = ehcvm.food_acquired_ehcvm(panel, mapping.FOOD_ACQUIRED_DERIVATION)
-    with pytest.raises(ehcvm.UnitWeightJoinError):
-        mapping._panel_expenditure(panel, observed.iloc[::-1])
 
 
 @pytest.mark.requires_s3
@@ -108,7 +111,8 @@ def test_two_bills_are_the_only_unmatched_annual_purchases():
     annual purchase. The stricter label comparison is in the country notes.
     """
     def read(component, name):
-        return get_dataframe(ROOT / 'Data' / component / name, convert_categoricals=False)
+        return get_dataframe(ROOT / 'Data' / component / name, convert_categoricals=False,
+                             missing_codes=False)
 
     panel = read('Panel', 's07b_me_bfa2021.dta')
     bills = panel.loc[panel.s07bq08.gt(0)].copy()

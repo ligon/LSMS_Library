@@ -5463,3 +5463,19 @@ amount in the table with =v= missing. This also covers the 46 rows of
 these households under =basis='total', valuation='median_price'=. The
 cluster is restored after valuation. No household or weight is added
 to =sample=.
+
+* 2026-12-17 -- 2014-15 food codes are decoded at the read (GH #1983)
+
+The quantity codes (GH #2020) and the purchased amount code (GH #1594)
+above are now decisions in =_/missing_codes.yml=, decoded by
+=local_tools.get_dataframe= before the wave hook runs; the hook no
+longer masks them.  The bill-only relabel to =u=Value= is unchanged and
+is now =missing_codes.separate_amount= (=pair: separate-amount=).
+
+*This changes the stream-eligibility rule recorded under #1594.*  The hook
+selects a contribution row if its quantity or its amount is positive.
+That test used to see the raw code, so a row whose only positive field
+was a code was kept (empty after the mask).  It now sees a missing value,
+and such a row is not selected.  The rows that differ are named in
+=.coder/ledger/1983-missing-codes.md= (§9).  Native reads:
+=get_dataframe(..., missing_codes=False)=.
