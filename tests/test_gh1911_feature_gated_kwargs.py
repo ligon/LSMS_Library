@@ -242,7 +242,7 @@ def test_country_passes_the_materialized_valuation_downstream(country, monkeypat
     monkeypatch.setattr(C.Country, "_aggregate_wave_data",
                         lambda self, waves, table, *a, **k:
                         pd.DataFrame({"Expenditure": [1.0]}))
-    monkeypatch.setattr(C.Country, "_valuation_geo", lambda self, waves=None: None)
+    monkeypatch.setattr(C.Country, "_valuation_geo", lambda self, waves=None, rungs=None: None)
     with pytest.raises(Stop):
         country.food_expenditures(basis="total",
                                   valuation=(r for r in ["own_price"]))
