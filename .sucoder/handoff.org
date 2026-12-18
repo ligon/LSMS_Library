@@ -145,6 +145,27 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
   - PR #2154 OPENED (#2147 opt-in rung), head =2dd043490=, base =256224438=. The body comes from ledger §7 and discloses the =ddf739c23= and =5a62a0f9d= message errors.
     - Reviewer dispatched: ID =a2a28623379648c6a0a06ed9fb805a8d=, Slurm 43479499 (co_carleton, 8 CPUs / 64G / 8h), waiter writing =review-2154.wait.json=.
     - Merge on APPROVE of =2dd043490= plus green CI, or by the amended rule if only development moved.
+  - PR #2154 review 1 (=a2a28623…=): REQUEST_CHANGES on =2dd043490=.
+    - The arithmetic was confirmed: an independent reimplementation matches all 114,946 fills.
+    - Findings:
+      - F1: Ethiopia's =District= is not geographic; the new rung only gets keyed on (Region, District).
+      - F2: the PR body wrongly said passes and components are not pooled.
+      - F3: 0-row default calls gain =attrs['derivations']=.
+      - F4: the =_valuation_geo= broad except (follow-up #2157); the false fallback warning is fixed here.
+      - F5: stale totals in the guide.
+      - F6: missing tests.
+      - F7: minor.
+    - Fix round sent to Lane A (agent =a3de5b2c5f0cb66cb=, resumed). Then: post the new body, and dispatch a scoped re-review of the new head.
+    - Follow-ups opened: #2156 (=median_price= District keying), #2157 (=_valuation_geo=).
+    - Privacy: =slurm_logs/gh2147_purchase_gap/= holds 4 household ids paired with an item and an amount (r11_nigeria.txt, BF #2054 lines in summary_*.txt), in line with CONTENTS.org practice. History left alone; the maintainer has been told.
+  - PR #2155 OPENED (#1983 decode at the source read), head =53cb61d90=, base =256224438=.
+    - Body from ledger §11. Claims nothing served changes (71/71 tables in Mali, Niger and Burkina; 547-table corpus). Costs a full cold re-warm.
+    - Reviewer dispatched: =e615ee836e9f43bc842992861b55dbf8=, Slurm 43485020 (12 CPUs / 96G / 12h). Waiter writes =review-2155.wait.json=.
+    - Deferred by Sue:
+      - the Tanzania tier-A regeneration (#2158);
+      - ruling 3 (=Manquant= -> missing in 14 YAML mappings, plus the =Non-concerné= tier-B record) not implemented;
+      - ruling 5 (acquisition scan) not built.
+    - Merge order: #2154 first (0 hashes), then merge development into #2155. Both touch =country.py= and =feature.py=, so per the amended rule a reviewer re-checks the overlap and the hash probe is rerun.
   - Senegal paquet question (maintainer asked what Metrology says):
     - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
     - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
