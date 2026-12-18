@@ -166,6 +166,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - ruling 3 (=Manquant= -> missing in 14 YAML mappings, plus the =Non-concerné= tier-B record) not implemented;
       - ruling 5 (acquisition scan) not built.
     - Merge order: #2154 first (0 hashes), then merge development into #2155. Both touch =country.py= and =feature.py=, so per the amended rule a reviewer re-checks the overlap and the hash probe is rerun.
+    - Reviewer 1 was KILLED after about 475 s (exit 143) by sucoder's placement check. The only path it flagged, =.../zumis_R/KEGG.db=, is a directory. This is a false positive, reported as ligon/sucoder#198 and in the bulletin.
+      Resubmitted unchanged: =ec89356845384f839165addd5ae293f4=, Slurm 43486356 (n0046). The waiter (background =byhdc74jk=) writes =review-2155b.wait.json=.
+    - Follow-ups filed 12-18, linked from the PR body's "What remains": #2159 (ruling 3, =Manquant=), #2160 (ruling 5, acquisition scan), #2161 (230 tier-B candidates and ages 97-99).
   - Senegal paquet question (maintainer asked what Metrology says):
     - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
     - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
