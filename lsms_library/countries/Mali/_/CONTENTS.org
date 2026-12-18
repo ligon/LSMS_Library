@@ -5480,11 +5480,17 @@ lines are no longer selected.  157 of them carried nothing after the
 old masks (a coded quantity with no amount, a coded amount alone, or
 both coded) and the finalizer already dropped them, so they change no
 served row.  The other 21 are coded purchase quantities with an observed
-zero amount, served before as =u=Value=, =Expenditure= 0: =food_acquired=
-2014-15 loses those 21 rows (427,228 -> 427,207), and nothing else in
-the corpus moves.  The rows are listed in
-=.coder/ledger/1983-missing-codes.md= (§10).  Keeping them is a
-maintainer decision; a hook rule that selects a zero amount on a stated
-unit with no quantity restores them exactly (no other line in either
-passage has a blank quantity, a zero amount and a unit).  Native reads:
-=get_dataframe(..., missing_codes=False)=.
+zero amount, served as =u=Value=, =Expenditure= 0; without a rule for
+them =food_acquired= 2014-15 lost those 21 rows (427,228 -> 427,207).
+The rows are listed in =.coder/ledger/1983-missing-codes.md= (§10.3).
+
+/Ruling @ligon, 2026-12-18: keep the 21./  A row whose quantity is a
+missing code, with payment 0 and a recorded unit, still says the item
+was consumed.  The hook therefore also selects a purchase line with no
+quantity, a zero amount and a unit.  In either passage no other line has
+all three (the 381 other zero-amount lines with a blank quantity have no
+unit), so this restores exactly the 21, and =food_acquired= is
+frame-equal to base again.  The #1594 code-only lines stay unselected:
+they served nothing.  Pinned by
+=tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
+Native reads: =get_dataframe(..., missing_codes=False)=.

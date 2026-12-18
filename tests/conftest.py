@@ -178,25 +178,10 @@ def _root_caches_do_not_cross_tests():
     this clears after a test's own ``monkeypatch`` has been undone.  The record
     loaders in ``_ROOT_KEYED_RECORD_CACHES`` go with them, because each reads a
     yml under ``countries_root()`` and is keyed by country alone.
-
-    The missing-code ledger goes too (GH #1983).  It is process-wide and keyed
-    by ``(country, table)``, and ``attrs['missing_codes']`` summarises it, so a
-    report filed by another test's real-data read reached a later test's
-    fixture frame and no fresh child process: ``test_gh1288`` compared the two
-    and failed or passed with worker scheduling.
     """
     _clear_root_caches()
-    _clear_missing_code_ledger()
     yield
     _clear_root_caches()
-    _clear_missing_code_ledger()
-
-
-def _clear_missing_code_ledger():
-    clear = getattr(sys.modules.get("lsms_library.missing_codes"),
-                    "_clear_missing_code_reports", None)
-    if clear is not None:
-        clear()
 
 
 @pytest.fixture

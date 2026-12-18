@@ -130,9 +130,18 @@ def food_acquired(df):
         # Mali/_/missing_codes.yml), so a coded field arrives missing here.
         quantity = pd.to_numeric(sub['Quantity'], errors='coerce')
         sub['Quantity'] = quantity
+        amount = pd.to_numeric(sub['Expenditure'], errors='coerce')
         qpos = quantity.fillna(0) > 0
-        epos = pd.to_numeric(sub['Expenditure'], errors='coerce').fillna(0) > 0
-        eligible = qpos | epos
+        epos = amount.fillna(0) > 0
+        # GH #2020 ruling (@ligon, 2026-12-18): a purchase whose quantity is a
+        # missing code, paid 0, on a recorded unit still says the item was
+        # consumed.  Its code made it eligible before the read-time decode;
+        # keep it (served as before: u='Value', Expenditure 0).  Only the
+        # purchased stream has an amount.  In 2014-15 these are exactly the
+        # 21 coded lines: the 381 other zero-amount lines with a blank
+        # quantity have no unit (ledger 1983, sections 9.4 and 10.3).
+        zero_bill = quantity.isna() & amount.eq(0) & sub['u'].notna()
+        eligible = qpos | epos | zero_bill
         if exp_col == 'ExpenditurePurchased':
             # pair: separate-amount.  A bill without a quantity must not
             # inflate another passage's price under the same reported unit.

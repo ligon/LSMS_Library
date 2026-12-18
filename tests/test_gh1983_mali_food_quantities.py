@@ -81,10 +81,16 @@ def test_no_tolerance_around_decimal_or_storage_codes(melt, dtype):
 
 
 def test_zeros_missing_amounts_and_absent_units(melt):
-    # GH #1983: a coded quantity with a zero or coded bill is no longer an
-    # eligible line (before the read-time decode, both were kept, as Value
-    # with 0 and as Kg with nothing).
-    assert melt(visits([9999., 9999.900390625], [0., 99_999_999.])).empty
+    # GH #2020 ruling (2026-12-18): a coded quantity paid 0 on a recorded unit
+    # is kept, as Value with 0, though the code is decoded at the read (GH
+    # #1983).  A coded quantity with a coded bill carries nothing and is no
+    # longer a line (it was kept, empty, as Kg before the decode).
+    lines = melt(visits([9999., 9999.900390625], [0., 99_999_999.]))
+    assert len(lines) == 1 and lines.Quantity.isna().all()
+    assert lines.Expenditure.tolist() == [0.]
+    assert lines.index.get_level_values("u").tolist() == ["Value"]
+    # The rule needs the unit: a blank quantity paid 0 with no unit is no line.
+    assert melt(visits([np.nan], [0.], unit=np.nan)).empty
     unknown = melt(visits([np.nan], [750.], unit=np.nan))
     assert unknown.index.get_level_values("u").isna().all()
     assert unknown.Expenditure.tolist() == [750.]

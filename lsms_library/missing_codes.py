@@ -499,10 +499,13 @@ def file_report(report: dict[str, Any], *, emit: bool = True) -> None:
     if isinstance(report.get('meanings'), str):
         report['meanings'] = (report['meanings'],)
     report['meanings'] = list(report.get('meanings') or ())
-    existing = _MISSING_CODE_LEDGER.setdefault(_ledger_key(report), [])
     bare = {k: v for k, v in report.items() if k != 'from_cache'}
-    if not any({k: v for k, v in r.items() if k != 'from_cache'} == bare for r in existing):
-        existing.append(report)
+    call = _CALL.get()
+    for log in (_MISSING_CODE_LEDGER,) if call is None else (_MISSING_CODE_LEDGER, call):
+        existing = log.setdefault(_ledger_key(report), [])
+        if not any({k: v for k, v in r.items() if k != 'from_cache'} == bare
+                   for r in existing):
+            existing.append(report)
     if emit:
         _emit(report)
 
@@ -526,8 +529,12 @@ def missing_code_reports(country: str | None = None,
 
 
 def has_reports(country: str, table: str) -> bool:
-    """Whether any report is filed for ``(country, table)`` in this process."""
-    return bool(_MISSING_CODE_LEDGER.get((country, table)))
+    """Whether the Country table call now running has filed any report for
+    ``(country, table)``.  False outside a call: a frame's summary describes
+    the reads of the call that served it, never what the process read
+    earlier (GH #1983, coordinator decision 2026-12-18)."""
+    call = _CALL.get()
+    return call is not None and bool(call.get((country, table)))
 
 
 def _clear_missing_code_reports() -> None:
@@ -861,6 +868,12 @@ _SCOPE: ContextVar = ContextVar('lsms_missing_code_scope', default=None)
 _WAVE: ContextVar = ContextVar('lsms_missing_code_wave', default=None)
 #: Set inside :func:`native`: reads return the stored values.
 _NATIVE: ContextVar = ContextVar('lsms_missing_code_native', default=False)
+#: The reports filed during the OUTERMOST Country table call now running,
+#: keyed like the ledger, ``{(country, table): [report, ...]}``.  Nested
+#: table calls (a derived table's ``food_acquired``, the v-join's ``sample``)
+#: share it.  ``attrs['missing_codes']`` summarises it, so a frame describes
+#: the call that served it, not what the process read earlier (GH #1983).
+_CALL: ContextVar = ContextVar('lsms_missing_code_call', default=None)
 
 
 @contextmanager
@@ -879,14 +892,18 @@ _PENDING: list[dict] = []
 
 def table_scope(country: str, table: str):
     """Decorate a generated ``Country`` table method: reads made while it is
-    served are filed under ``(country, table)``."""
+    served are filed under ``(country, table)``, and the outermost such call
+    collects the reports its frame's summary describes."""
     def wrap(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
             token = _SCOPE.set((country, table))
+            call = _CALL.set({}) if _CALL.get() is None else None
             try:
                 return fn(*args, **kwargs)
             finally:
+                if call is not None:
+                    _CALL.reset(call)
                 _SCOPE.reset(token)
         return wrapper
     return wrap
@@ -994,8 +1011,9 @@ def _pick_up_stamp(fn) -> None:
 
 def audit_for_write(country: str, table: str, wave: str | None) -> list[dict]:
     """The stamp for a parquet being written for ``(country, table[, wave])``:
-    the ledger's reports for the table (this wave's only, for a wave parquet)
-    plus every pending read of the country, which this write claims."""
+    the reports for the table (this wave's only, for a wave parquet) of the
+    table call writing it, or of the process outside one, plus every pending
+    read of the country, which this write claims."""
     claimed = [r for r in _PENDING if r.get('country') == country]
     if claimed:
         for r in claimed:
@@ -1003,7 +1021,12 @@ def audit_for_write(country: str, table: str, wave: str | None) -> list[dict]:
                         emit=False)
     out = []
     seen = set()
-    for r in _MISSING_CODE_LEDGER.get((country, table), ()):
+    # Inside a table call, the reports of THAT call: a stamp describes the
+    # build that wrote it, never an earlier call's reads in this process.
+    # Outside one (a ``make`` child), the process log, which is this build's.
+    call = _CALL.get()
+    log = _MISSING_CODE_LEDGER if call is None else call
+    for r in log.get((country, table), ()):
         if wave is None or r.get('wave') in (None, wave) or (
                 claimed and any(_same_read(r, c) for c in claimed)):
             row = {k: r.get(k) for k in _REPORT_KEYS}
@@ -1024,12 +1047,18 @@ def summary(country: str, table: str, waves=None, all_waves=None) -> dict | None
     The cells counted are those of the SOURCE FILES READ for the table, in
     every decoded variable of each file -- not only the columns the table
     serves -- so a summary can be large where no served value changed.
+    Within a Country table call, only the reports that call filed count.
     """
     keep = None if waves is None else {str(w) for w in waves}
     by_tier: dict[str, int] = {}
     by_meaning: dict[str, int] = {}
     variables = set()
-    for r in _MISSING_CODE_LEDGER.get((country, table), ()):
+    # Inside a Country table call: that call's reports only (its source reads
+    # and the stamps its reads replayed).  Outside one (a direct call): the
+    # process log.
+    call = _CALL.get()
+    log = _MISSING_CODE_LEDGER if call is None else call
+    for r in log.get((country, table), ()):
         if _outside(r, keep, all_waves):
             continue
         n = int(r.get('cells') or 0)

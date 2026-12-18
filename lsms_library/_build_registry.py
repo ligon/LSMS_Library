@@ -409,6 +409,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.local_tools.read_parquet_missing_code_audit",
     "lsms_library.local_tools._missing_code_audit_for",
     "lsms_library.country._replay_missing_code_stamp",
+    "lsms_library.country._replay_prepared_missing_codes",
     "lsms_library.missing_codes._pick_up_stamp",
     "lsms_library.missing_codes._in_country_script",
     "lsms_library.missing_codes.table_scope",

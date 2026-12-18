@@ -740,7 +740,8 @@ Niger's selection changes no served row.  Keeping the 21 is a decision
 for the coordinator; a hook rule "a zero amount on a stated unit with no
 quantity is a line" restores them exactly (no other Mali 2014-15 line has
 a blank quantity, a zero amount and a unit: 381 zero-amount lines with a
-blank quantity all lack a unit).  Not implemented.
+blank quantity all lack a unit).  **Implemented after the ruling of
+2026-12-18 (§11): the 21 are kept.**
 
 
 ## §10 Phase 2d: corpus verification (coordinator go, 2026-12-17)
@@ -819,7 +820,8 @@ Why, line by line (178 stream lines no longer selected, base 156,676 ->
 head 156,498): visit 1 inkind 12 and produced 58, visit 2 inkind 19 and
 produced 37 (a coded quantity with no amount); purchased: #1594 code-only
 amount 1 + 16, both fields coded 14, #2020 zero bill 18 + 3.  Only the
-last 21 were ever served.  The option that keeps them is in §9.4.
+last 21 were ever served.  The option that keeps them is in §9.4; the
+maintainer chose it on 2026-12-18, so the branch serves them again (§11).
 
 ### 10.4 Reports against the census
 
@@ -1072,8 +1074,11 @@ served from them by mistake on an ordinary read.  The hazard is
 using it on Mali or Niger `food_acquired`, `sample` or
 `cluster_features` would be served the branch's frames (Mali
 `food_acquired` without the 21 rows of 10.3).  The list is in this
-lane's tmp directory (`shared_touched.txt`); whoever owns that tree
-should decide whether to clear those two countries.
+lane's tmp directory (`shared_touched.txt`).
+
+**Resolved 2026-12-18.**  With the maintainer's approval the coordinator
+deleted exactly the 24 files in `shared_touched.txt` and logged it in the
+bulletin.  Nothing built by this branch remains in the shared root.
 
 ### 10.8 Tier-B queue, head of it (served frames, head build)
 

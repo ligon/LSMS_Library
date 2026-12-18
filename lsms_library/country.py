@@ -10817,9 +10817,8 @@ class Country:
                     _replay_grain_audit(self._grain_reports_for_waves(grain, waves),
                                         self.name, method_name)
                     replay_datetime_audit(dates, self.name, method_name, waves=waves)
-                    _missing_codes.replay_missing_code_audit(
-                        reports(read_parquet_missing_code_audit), self.name, method_name,
-                        waves=waves, all_waves=_missing_codes.wave_folders(self))
+                    _replay_prepared_missing_codes(self, method_name, [*prepared, candidate],
+                                                   waves)
                     _replay_build_drops(drops, self.name, method_name)
                     _warn_degraded_serve(self.name, method_name, drops, candidate)
                     frame = map_index(frame)
@@ -13972,6 +13971,24 @@ def _replay_missing_code_stamp(path, country: str, table: str, *, wave=None, wav
     if reports:
         _missing_codes.replay_missing_code_audit(reports, country, table, wave=wave,
                                                  waves=waves, all_waves=all_waves)
+
+
+def _replay_prepared_missing_codes(country, table: str, paths, waves) -> None:
+    """Replay the missing-code stamps of a prepared Make transaction's outputs
+    and its published candidate, for the waves served (GH #1983).
+
+    Its own function, not inline in ``Country._aggregate_wave_data``, so that
+    it can sit in ``_build_registry._EXCLUDED_CALLABLES`` with the other
+    read gates (GH #908, #1040): an edit here moves no build fingerprint.
+    """
+    merged: list = []
+    for path in paths:
+        for report in read_parquet_missing_code_audit(path) or []:
+            if report not in merged:
+                merged.append(report)
+    _missing_codes.replay_missing_code_audit(
+        merged, country.name, table, waves=waves,
+        all_waves=_missing_codes.wave_folders(country))
 
 
 # Sites whose report is filed INSIDE a wave's build stage -- i.e. from within

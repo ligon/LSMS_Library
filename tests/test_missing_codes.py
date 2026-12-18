@@ -505,6 +505,26 @@ def test_a_staged_or_private_root_output_is_stamped(tree, tmp_path, monkeypatch)
     assert lt.read_parquet_missing_code_audit(elsewhere) is None
 
 
+def test_a_stamp_written_in_a_call_holds_that_calls_reports(tree, tmp_path, monkeypatch):
+    """GH #1983, decision 2026-12-18: a parquet written inside a table call is
+    stamped with that call's reports, not with every report the process filed
+    for the table -- which a later read would replay into its own frame."""
+    from lsms_library import local_tools as lt
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'data'))
+    mc.file_report(_report(country='Testland', table='food_acquired', wave=None,
+                           cells=1000))                  # an earlier call's read
+    out = tmp_path / 'data' / 'Testland' / 'var' / 'food_acquired.parquet'
+    out.parent.mkdir(parents=True)
+
+    @mc.table_scope('Testland', 'food_acquired')
+    def call():
+        mc.file_report(_report(country='Testland', table='food_acquired', wave=None))
+        lt.to_parquet(pd.DataFrame({'x': [1]}), out, absolute_path=True)
+    call()
+    stamp = lt.read_parquet_missing_code_audit(out)
+    assert [r['cells'] for r in stamp] == [3]
+
+
 def test_summary_and_feature_carrier():
     mc.file_report(_report(cells=5))
     mc.file_report(_report(tier='B', code=999, cells=2, meanings=('unknown', 'refusal')))
@@ -531,6 +551,54 @@ def test_parallel_waves_relay_the_reports():
     pw.relay(payload, country='Mali', table='food_acquired')
     assert len(mc.missing_code_reports('Mali', 'food_acquired')) == 1
     assert len(mc.missing_code_reports('Mali')) == 2     # the direct read: table None
+
+
+def test_a_table_call_summarises_its_own_reports():
+    """GH #1983, decision 2026-12-18: a frame's summary describes the call
+    that served it.  A nested table call shares the outer call's reports; a
+    report filed earlier in the process, by another call, is not counted."""
+    mc.file_report(_report(cells=1000))          # an earlier call's read
+    seen = {}
+
+    @mc.table_scope('Mali', 'food_acquired')
+    def inner():
+        mc.file_report(_report(cells=5))
+
+    @mc.table_scope('Mali', 'food_expenditures')
+    def outer():
+        inner()
+        seen['in call'] = (mc.has_reports('Mali', 'food_acquired'),
+                           mc.summary('Mali', 'food_acquired'))
+
+    outer()
+    has, s = seen['in call']
+    assert has and s['Mali']['cells'] == 5
+    assert not mc.has_reports('Mali', 'food_acquired')       # outside any call
+    assert mc.summary('Mali', 'food_acquired')['Mali']['cells'] == 1005  # the process log
+    outer()
+    assert seen['in call'][1] == s                            # a repeat call agrees
+
+
+def test_a_relayed_wave_reaches_the_call_though_filed_before():
+    """A wave built in a worker relays every report it filed, not a delta of
+    the process log, so the parent's call counts a read the process had
+    already filed in an earlier call."""
+    from lsms_library import _parallel_waves as pw
+    mc.file_report(_report())                    # the same read, earlier
+
+    def build(wave):
+        mc.file_report(_report(wave=wave))
+        return True, None
+    payload = pw._build_captured(build, '2014-15')
+    assert len(payload['codes']) == 1
+    seen = {}
+
+    @mc.table_scope('Mali', 'food_acquired')
+    def call():
+        pw.relay(payload, country='Mali', table='food_acquired')
+        seen['s'] = mc.summary('Mali', 'food_acquired')
+    call()
+    assert seen['s']['Mali']['cells'] == 3
 
 
 def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():

@@ -415,12 +415,6 @@ def _datetime_ledger() -> dict:
     return _DATETIME_LEDGER
 
 
-def _missing_code_ledger() -> dict:
-    # GH #1983: the missing-code reports a wave's reads file in the worker.
-    from .missing_codes import _MISSING_CODE_LEDGER
-    return _MISSING_CODE_LEDGER
-
-
 def _drop_ledger() -> dict:
     # GH #675: the dropped-sub-df record a wave's build files must reach the
     # parent's L2-country stamp exactly as the grain reports do; lost at the
@@ -494,27 +488,34 @@ def _build_captured(build_one: Callable[[str], tuple[bool, Any]], wave: str) -> 
     dates = _datetime_ledger()
     drops = _drop_ledger()
     g0, n0, t0 = _snapshot(grain), _snapshot(null), _snapshot(dates)
-    codes = _missing_code_ledger()
-    c0 = _snapshot(codes)
+    # GH #1983: this wave's missing-code reports, collected whole (not as a
+    # delta of the process log, which de-duplicates against earlier calls),
+    # so the parent's table call receives every report its frame describes.
+    from .missing_codes import _CALL as code_call
     from .missing_codes import _PENDING as pending
+    code_token = code_call.set({})
     p0 = len(pending)
     payload: dict[str, Any] = {"wave": wave, "has_table": False, "result": None,
                                "warnings": [], "grain": [], "null": [], "datetime": [],
                                "drops": [], "error": None}
     d0 = {k: list(v) for k, v in drops.items()}
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        try:
-            has_table, result = build_one(wave)
-            payload["has_table"] = bool(has_table)
-            payload["result"] = result
-        except Exception as exc:  # noqa: BLE001 -- relayed to the parent whole
-            payload["error"] = _pack_exception(exc)
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            try:
+                has_table, result = build_one(wave)
+                payload["has_table"] = bool(has_table)
+                payload["result"] = result
+            except Exception as exc:  # noqa: BLE001 -- relayed to the parent whole
+                payload["error"] = _pack_exception(exc)
+    finally:
+        collected = code_call.get() or {}
+        code_call.reset(code_token)
     payload["warnings"] = [_pack_warning(m) for m in caught]
     payload["grain"] = _delta(grain, g0)
     payload["null"] = _delta(null, n0)
     payload["datetime"] = _delta(dates, t0)
-    payload["codes"] = _delta(codes, c0)
+    payload["codes"] = [(k, r) for k, v in collected.items() for r in v]
     payload["code_reads"] = list(pending[p0:])
     # Not ``_delta``: ``_forget_wave_build_drops`` may REWRITE a key's list
     # inside the build, so diff by content, not by length.
@@ -585,7 +586,11 @@ def relay(payload: dict, *, country: str, table: str) -> tuple[bool, Any]:
     _file_reports(null, payload["null"])
     _file_reports(_datetime_ledger(), payload.get("datetime", []))
     _file_reports(_drop_ledger(), payload.get("drops", []))
-    _file_reports(_missing_code_ledger(), payload.get("codes", []))
+    # Through ``file_report`` (emit off: the warning was relayed above), so
+    # the report also reaches the table call being served (GH #1983).
+    from .missing_codes import file_report
+    for _key, report in payload.get("codes", []):
+        file_report(report, emit=False)
     if payload.get("code_reads"):
         from .missing_codes import record
         record(payload["code_reads"])
