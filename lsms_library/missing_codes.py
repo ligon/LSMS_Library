@@ -371,10 +371,24 @@ class Decision:
     when: dict | None = None
     pair: dict | None = None
     served: Any = None
+    #: ``{code: label text, or None}``: what a code reads as on a read that
+    #: converts value labels.  Needed only when the decision's variable
+    #: carries a label that is not tier A (see :func:`decode`).
+    value_labels: dict | None = None
 
 
 _DECISION_KEYS = {'file', 'variable', 'codes', 'meaning', 'tier', 'evidence', 'when',
-                  'pair', 'served', 'note'}
+                  'pair', 'served', 'note', 'value_labels'}
+
+
+def _decision_code(code: Any, where: str) -> Any:
+    """A curated code: a finite number.  ``true`` is not 1, a string is not
+    a code the decode can find (it matches numbers), and NaN matches nothing."""
+    if isinstance(code, bool) or not isinstance(code, (int, float)) \
+            or not math.isfinite(float(code)):
+        raise MissingCodeConfigError(
+            f'{where}: code {code!r} is not a finite number; a decision decodes numbers')
+    return _code_key(code)
 
 
 def load_decisions(path: str | os.PathLike) -> tuple[Decision, ...]:
@@ -388,10 +402,16 @@ def load_decisions(path: str | os.PathLike) -> tuple[Decision, ...]:
     import yaml
     path = Path(path)
     raw = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
+    if not isinstance(raw, dict):
+        raise MissingCodeConfigError(
+            f'{path}: the top level must be a mapping with one key, decisions')
     if set(raw) - {'decisions'}:
         raise MissingCodeConfigError(f'{path}: unknown top-level keys {sorted(set(raw) - {"decisions"})}')
+    entries = raw.get('decisions') or ()
+    if not isinstance(entries, list):
+        raise MissingCodeConfigError(f'{path}: decisions must be a list')
     out = []
-    for i, entry in enumerate(raw.get('decisions') or ()):
+    for i, entry in enumerate(entries):
         where = f'{path}: decision {i}'
         if not isinstance(entry, dict):
             raise MissingCodeConfigError(f'{where}: not a mapping')
@@ -417,19 +437,34 @@ def load_decisions(path: str | os.PathLike) -> tuple[Decision, ...]:
                 raise MissingCodeConfigError(
                     f'{where}: evidence {ev!r} needs kind in {EVIDENCE_KINDS} and a locator')
         codes = entry['codes'] if isinstance(entry['codes'], list) else [entry['codes']]
+        codes = tuple(_decision_code(c, where) for c in codes)
         when = entry.get('when')
         if when is not None and (not isinstance(when, dict) or set(when) != {'variable', 'equals'}):
             raise MissingCodeConfigError(f'{where}: when needs exactly variable and equals')
+        if when is not None:
+            _decision_code(when['equals'], f'{where}: when')
+        labels = entry.get('value_labels')
+        if labels is not None:
+            if not isinstance(labels, dict):
+                raise MissingCodeConfigError(f'{where}: value_labels must map a code to its label')
+            labels = {_decision_code(k, f'{where}: value_labels'): v for k, v in labels.items()}
+            stray = set(labels) - set(codes)
+            if stray:
+                raise MissingCodeConfigError(
+                    f'{where}: value_labels names {sorted(stray)}, not codes of this decision')
+            bad = [v for v in labels.values() if v is not None and (not isinstance(v, str) or not v)]
+            if bad:
+                raise MissingCodeConfigError(
+                    f'{where}: value_labels values are label texts, or null for no label')
         pair = entry.get('pair')
         if pair is not None and (not isinstance(pair, dict) or set(pair) != {'variable', 'policy'}
                                  or pair['policy'] not in PAIR_POLICIES):
             raise MissingCodeConfigError(
                 f'{where}: pair needs variable and policy in {PAIR_POLICIES}')
-        out.append(Decision(str(entry['file']), str(entry['variable']),
-                            tuple(_code_key(c) for c in codes),
+        out.append(Decision(str(entry['file']), str(entry['variable']), codes,
                             _meanings(entry['meaning'], where), entry['tier'],
                             tuple(dict(ev) for ev in evidence), when, pair,
-                            entry.get('served')))
+                            entry.get('served'), labels))
     return tuple(out)
 
 
@@ -697,8 +732,54 @@ def _column(df, variable: str):
     return hits[0] if len(hits) == 1 else None
 
 
-def _numeric_hits(series, codes):
-    """Cells holding one of ``codes`` as a number (any stored precision)."""
+def _stored_as(codes, ftype, listed=()):
+    """``{alternate: code}``: the value each code is stored as in a float type
+    narrower than float64 (``ftype``), where that differs from the code.
+
+    A float32 column cannot hold 99889988; it stores 99889984 (ruling 1 on
+    #1983 counts a code's single-precision representation as the code).  An
+    alternate is dropped when it is itself a listed code (Mali lists
+    9999.900390625 beside 9999.9, so that code decodes those cells), and when
+    two listed codes share it (99999998 and 99999999 are both 1e8 in float32,
+    which is also an ordinary number): such a cell is left as stored.
+    """
+    import numpy as np
+    listed = {float(c) for c in (*listed, *codes) if not isinstance(c, str)}
+    shared: dict[float, set] = {}
+    with np.errstate(over='ignore', invalid='ignore'):
+        for c in listed:
+            a = float(ftype(c))
+            if math.isfinite(a) and a != c:
+                shared.setdefault(a, set()).add(c)
+    out = {}
+    for c in codes:
+        if isinstance(c, str):
+            continue
+        with np.errstate(over='ignore', invalid='ignore'):
+            a = float(ftype(float(c)))
+        if len(shared.get(a, ())) == 1 and a not in listed:
+            out[a] = c
+    return out
+
+
+def _narrow_float(dtype):
+    """The numpy scalar type of a float dtype narrower than float64, else None."""
+    import numpy as np
+    try:
+        dt = np.dtype(getattr(dtype, 'numpy_dtype', dtype))
+    except TypeError:
+        return None
+    return dt.type if dt.kind == 'f' and dt.itemsize < 8 else None
+
+
+def _numeric_hits(series, codes, listed=()):
+    """Cells holding one of ``codes`` as a number, in the precision stored.
+
+    A cell of a float32 (or float16) column, or a float32 scalar in an object
+    column (a label read replaces labelled codes and leaves the rest), also
+    matches the code's value in that precision (:func:`_stored_as`).
+    ``listed`` is every code of the entry, for the alternates' exclusions.
+    """
     import numpy as np
     import pandas as pd
     if not codes:
@@ -708,15 +789,39 @@ def _numeric_hits(series, codes):
         return pd.Series(False, index=series.index)
     if isinstance(series.dtype, pd.CategoricalDtype):
         cats = pd.Series(series.cat.categories)
-        num = pd.to_numeric(cats.where(cats.map(lambda v: not isinstance(v, str))), errors='coerce')
-        hit_cats = set(cats[num.isin(values).to_numpy()])
+        hit_cats = set(cats[_numeric_hits(cats, codes, listed).to_numpy()])
         return series.isin(hit_cats).fillna(False).astype(bool)
     if series.dtype.kind in 'iuf':
         arr = series.to_numpy(dtype=float, na_value=np.nan)
-        return pd.Series(np.isin(arr, values), index=series.index)
+        hit = np.isin(arr, values)
+        narrow = _narrow_float(series.dtype)
+        if narrow is not None:
+            alts = list(_stored_as(codes, narrow, listed))
+            if alts:
+                hit = hit | np.isin(arr, alts)
+        return pd.Series(hit, index=series.index)
     obj = series.astype(object)
     num = pd.to_numeric(obj.where(obj.map(lambda v: not isinstance(v, str))), errors='coerce')
-    return num.isin(values).fillna(False).astype(bool)
+    hit = num.isin(values).fillna(False).astype(bool)
+    for narrow in (np.float32, np.float16):
+        alts = list(_stored_as(codes, narrow, listed))
+        if not alts:
+            continue
+        is_narrow = obj.map(lambda v, t=narrow: isinstance(v, t)).astype(bool)
+        if is_narrow.any():
+            hit = hit | (is_narrow & num.isin(alts).fillna(False).astype(bool))
+    return hit
+
+
+def _label_texts(series) -> list:
+    """The label texts a column holds: its string values (a read that
+    converts value labels writes them in place of the labelled codes)."""
+    import pandas as pd
+    if series.dtype.kind in 'iufb':
+        return []
+    values = series.cat.categories if isinstance(series.dtype, pd.CategoricalDtype) \
+        else pd.unique(series.dropna().astype(object))
+    return [v for v in values if isinstance(v, str)]
 
 
 def _label_hits(series):
@@ -804,7 +909,7 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
         s = raw[col]
         numeric = {c: m for c, m in entry.codes.items() if not isinstance(c, str)}
         for code, meanings in numeric.items():
-            add(col, _numeric_hits(s, [code]),
+            add(col, _numeric_hits(s, [code], numeric),
                 dict(country=country, file=file, variable=entry.variable, code=code,
                      meanings=list(meanings), tier='A', site='decode'))
         hit, labels = _label_hits(s)
@@ -813,19 +918,45 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
             add(col, s.eq(text).fillna(False).astype(bool) & hit,
                 dict(country=country, file=file, variable=entry.variable,
                      code=same[0] if len(same) == 1 else None,
-                     meanings=list(meanings), tier='A', site='decode-label'))
+                     meanings=list(meanings), tier='A', site='decode-label', label=text))
     for d in spec.decisions:
         col = _column(raw, d.variable)
         if col is None:
-            continue
+            # A decision that can find nothing is a configuration error, as a
+            # wrong when: variable is (PR #2155 review, finding 2a).
+            raise MissingCodeConfigError(
+                f'{country}/{file}: decision variable {d.variable!r} is not in the file '
+                f'(codes {list(d.codes)}); correct _/missing_codes.yml.  A caller that '
+                "reads a column subset must read the decision's variable too")
+        s = raw[col]
         cond = None if d.when is None else _when_hits(raw, spec, d, country, file)
+        texts = _label_texts(s)
+        labels = d.value_labels or {}
         for code in d.codes:
-            hit = _numeric_hits(raw[col], [code])
+            hit = _numeric_hits(s, [code], d.codes)
+            if texts and code not in labels and not hit.any() \
+                    and any(tier_a_meanings(t) is None for t in texts):
+                # Read as value labels: a labelled code is now its label text,
+                # which the numeric match cannot see, so this read would serve
+                # what the code-preserving read decodes (finding 2b).  The
+                # decision must say what the code reads as; else refuse.
+                raise MissingCodeConfigError(
+                    f'{country}/{file}: {col} was read as value labels, holds label text '
+                    f'that is not tier A, and holds code {code} nowhere as a number.  If '
+                    f'{code} is labelled its cells are text now: state its label in the '
+                    f'decision (value_labels: {{{code}: <label>}}, or null when it has '
+                    'none), or read the file with convert_categoricals=False')
+            report = dict(country=country, file=file, variable=d.variable, code=code,
+                          meanings=list(d.meanings), tier=d.tier, served=d.served)
             if cond is not None:
                 hit = hit & cond
-            add(col, hit, dict(country=country, file=file, variable=d.variable, code=code,
-                               meanings=list(d.meanings), tier=d.tier, site='decode',
-                               served=d.served))
+            add(col, hit, dict(report, site='decode'))
+            label = labels.get(code)
+            if label is not None and texts:
+                lhit = s.eq(label).fillna(False).astype(bool)
+                if cond is not None:
+                    lhit = lhit & cond
+                add(col, lhit, dict(report, site='decode-label', label=label))
     if not masks:
         return frame, None, reports
     out = frame.copy() if copy else frame

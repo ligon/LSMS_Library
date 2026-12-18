@@ -54,14 +54,16 @@ EXPECTED_GRAPPES = {'2014-15': 989, '2017-18': 953, '2018-19': 551, '2021-22': 5
 def mali():
     try:
         return Country('Mali')
-    except Exception as exc:                                     # pragma: no cover
+    except OSError as exc:                                       # pragma: no cover
+        # Only an unavailable source is a skip; a refusal (a missing-code
+        # configuration error, GH #1983) or a bug must fail the test.
         pytest.skip(f'Mali unavailable: {exc}')
 
 
 def _wave_cluster_features(c, wave):
     try:
         return c[wave].cluster_features()
-    except Exception as exc:                                     # pragma: no cover
+    except OSError as exc:                                       # pragma: no cover
         pytest.skip(f'Mali/{wave} cluster_features could not be built: '
                     f'{type(exc).__name__}: {exc}')
 

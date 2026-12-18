@@ -657,7 +657,8 @@ class TestDelivered:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 return ll.Feature("food_acquired")(self.PAIR)
-        except Exception as e:                # pragma: no cover - no microdata
+        except OSError as e:                  # pragma: no cover - no microdata
+            # An unavailable source only: a refusal or a bug must fail.
             pytest.skip(f"{self.PAIR} food_acquired not buildable here: {e}")
 
     def test_recall_arrives_for_both_countries(self, assembled):

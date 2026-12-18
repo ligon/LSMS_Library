@@ -672,7 +672,10 @@ def test_niger_2011_12_unit_99_decision():
     raw = pd.DataFrame({'ms13q03a': [999.0, 999.0, 99999.0, 12.0],
                         'ms13q03b': [99, 2, 1, 99],
                         'ms13q04a': [999.0] * 4, 'ms13q04b': [1] * 4,
-                        'ms13q05a': [999.0] * 4, 'ms13q05b': [99, 99, 1, 1]})
+                        'ms13q05a': [999.0] * 4, 'ms13q05b': [99, 99, 1, 1],
+                        # every decision's variable must be in the frame (finding 2a)
+                        'ms13q03c': [100.0] * 4, 'ms13q04c': [100.0] * 4,
+                        'ms13q05c': [100.0] * 4})
     out, _, _ = mc.decode(raw, 'Niger', file)
     assert out['ms13q03a'].isna().tolist() == [True, False, True, False]
     assert out['ms13q04a'].isna().tolist() == [False] * 4
