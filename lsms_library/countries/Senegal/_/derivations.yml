@@ -65,7 +65,10 @@ Senegal::food_acquired::7day-purchase-at-last-purchase-unit-value:
         unit.  Since 2026-11-12 (measured as a change against the build before
         it, not re-counted from scratch): 2021-22 serves 95 fewer purchased
         rows, 93 of them NA here (salt-per-capita-withheld), and 2018-19 2 more
-        NA (near-zero-quantity-withheld, whose quantity is now NA).
+        NA (near-zero-quantity-withheld, whose quantity is now NA).  [2026-12-18, issue
+        2163: 5,790 of the 2018-19 NA rows, purchases in code 129 labelled `paquet (250 g)`
+        against the consumption's `paquet`, are valued since the two labels are read as one
+        unit; see CONTENTS.org.]
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
@@ -257,7 +260,8 @@ Senegal::food_acquired::nsu-national-unit-weight:
         13.3% on 5,691 last-purchase rows.  On the 1,650 rows with a stratum Kg price, 75.2% /
         38.8%.  Disclosed, not patched: Pates / Paquet / Grand reads 5 kg (Petit 250 g, Moyen
         500 g), which households' prices put near 0.5 kg; its 99 rows carry 978 of the unit's
-        3,181 kg.
+        3,181 kg.  [2026-12-18, issue 2163: code 129 is now served `Paquet (<size>)`, as in
+        2018-19, and its derivation inputs carry stated_kg NaN; the table reads it as before.]
       basis: modelling-choice
       evidence: >-
         s07b_me_sen2021.dta, ehcvm_nsu_sen2021_nat.dta, ehcvm_prix_sen2021.dta.  The other
