@@ -5495,3 +5495,14 @@ quantities of 9,999 (26/7/1 in P1, 7 in P2), the 999s with unit 99
 (70/0/1) and the amounts (6/5/1 in P1, 46/43/43 in P2); for 2014-15, 4
 (03C 2, 04C 1, 05A 1).  All match the counts above.
 Native reads: =get_dataframe(..., missing_codes=False)=.
+
+* 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
+
+*Classification: flag, no value changed.*  =food_audit.last_purchase_screen= marks a paid last
+purchase and a consumption on opposite sides of the shared codes 103/104 (bone-in) and 140/141
+(boneless) (=cut_switch=, with =both_heaps= for 104 against 141).  With a positive purchased
+remainder: Niger 2021-22 2 (1 heap against heap), 2018-19 none, as the issue counts.  #876 values none of them, because
+=ehcvm.unit_match= reads the two cuts as different units; a cross-unit valuation (#1985) would
+price one cut at the other's price.  This country's =u= table keeps the four meat units apart.  Counts pinned by
+=tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
+=CONTENTS.org= (2026-12-17).
