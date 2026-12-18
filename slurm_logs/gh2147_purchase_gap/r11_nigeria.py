@@ -31,8 +31,9 @@ print('read-time offenders', len(flagged), 'row-mask offenders', int(mask.sum())
 for pos in np.flatnonzero(filled0 & (bykey ^ mask)):
     k = key[pos]
     same = np.flatnonzero(np.array([kk == k for kk in key]))
-    print('fill', dict(idx.iloc[pos]), 'Q', float(fa['Quantity'].iloc[pos]), 'mask', bool(mask[pos]),
+    _hh = lambda d: None if d is None else {k: ('<hh>' if k == 'i' else x) for k, x in dict(d).items()}  # no household ids
+    print('fill', _hh(idx.iloc[pos]), 'Q', float(fa['Quantity'].iloc[pos]), 'mask', bool(mask[pos]),
           'bykey', bool(bykey[pos]), 'amount', float(unruled['Expenditure'].iloc[pos]),
-          'offender', flagged.get(k))
+          'offender', _hh(flagged.get(k)))
     for p in same:
         print('   same key:', idx.iloc[p]['s'], float(fa['Quantity'].iloc[p]), bool(mask[p]))

@@ -556,7 +556,7 @@ Branch `feature/2147-purchase-gap-valuation`, base `c7ea2da23`. The validation s
   - **Prices.** The API's `j` is the harmonized label, whose folds pool more donors. Its donors are every served purchase priced in the served `u`, not only lots with a research package. Mali 2021-22 shows prices move too: the API fills more lines there (13,019 against 12,944) for a smaller amount (14.36M against 14.44M FCFA).
 - Fills by rung, API against V0's candidate lines: `v` 26,433 / 25,350; District 38,275 / 37,634; Region 32,645 / 31,582; national 14,895 / 14,474.
 - Niger 2018-19, R6(ii): 2,451 of the 2,787 never-revalued rows are filled (V0: 2,330). 2,165 of the 2,872 failed-local-median rows are filled, all at the national rung (V0: 2,107). 9,355 rows carrying the local-median key are kept out of the donors.
-- BF #2054, R6(iii): both 9,999 bills are filled at District: 519008 Riz local at 4,050 and 5200198 Riz importé at 2,640.
+- BF #2054, R6(iii): both 9,999 bills are filled at District: one household's Riz local at 4,050 and another's Riz importé at 2,640 (household ids withheld).
 - The older rounds are filled too, with no V0 to compare: BF 2014 242 of 281 gaps; ML 2014-15 1,518 of 1,548; NE 2011-12 80 of 88; NE 2014-15 50 of 51.
 
 **V4, the other countries** (`basis='purchased'`; gaps / filled / national; amount in local currency):

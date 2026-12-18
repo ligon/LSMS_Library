@@ -53,7 +53,7 @@ Burkina_Faso 2021-22 | partial before 7250 | completed 6482 V0 bills 5870 V0 bil
    extras Burkina_Faso 2014 {"gaps": 281, "filled": 240, "filled_by_level": {"v": 108, "District": 100, "Region": 18, "national": 14}, "filled_amount": 253870.38690476192}
    extras Burkina_Faso 2018-19 {"gaps": 13852, "filled": 13595, "filled_by_level": {"District": 6368, "v": 4326, "national": 1681, "Region": 1220}, "filled_amount": 8936722.849582221}
    extras Burkina_Faso 2021-22 {"gaps": 23389, "filled": 22555, "filled_by_level": {"District": 12790, "v": 4197, "national": 3408, "Region": 2160}, "filled_amount": 20704006.04130237}
-   BF 2054: [{"t": "2021-22", "i": "519008", "j": "Riz local", "served_expenditure": [null], "served_u": ["Kg"], "filled": 1, "level": ["District"], "amount": [4050.0]}, {"t": "2021-22", "i": "5200198", "j": "Riz import\u00e9", "served_expenditure": [null], "served_u": ["Kg"], "filled": 1, "level": ["District"], "amount": [2640.0]}]
+   BF 2054: [{"t": "2021-22", "i": "<hh>", "j": "Riz local", "served_expenditure": [null], "served_u": ["Kg"], "filled": 1, "level": ["District"], "amount": [4050.0]}, {"t": "2021-22", "i": "<hh>", "j": "Riz import\u00e9", "served_expenditure": [null], "served_u": ["Kg"], "filled": 1, "level": ["District"], "amount": [2640.0]}]
 Mali 2014-15 | partial before 688 | completed 656 V0 bills None V0 bills_served None | filled 1510 V0 lines None V0 served None | gaps 1548 remaining 38
     levels API {'Region': 1302, 'national': 115, 'v': 93} V0 {}
     amount API 7433433 V0 0 | by key {}

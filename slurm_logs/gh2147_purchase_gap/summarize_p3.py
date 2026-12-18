@@ -64,7 +64,10 @@ for c in ('Burkina_Faso', 'Mali', 'Niger'):
         for w, e in r['ehcvm'].items():
             print('   extras', c, w, json.dumps(e))
     if r.get('bf_2054') is not None:
-        print('   BF 2054:', json.dumps(r['bf_2054']))
+        bf = r['bf_2054']  # household ids are not printed (issue 2147 review: no row-level ids)
+        if isinstance(bf, list):
+            bf = [{k: ('<hh>' if k == 'i' else x) for k, x in row.items()} for row in bf]
+        print('   BF 2054:', json.dumps(bf))
 
 if base:
     print('\n== V5 base vs head (common calls)')
