@@ -547,21 +547,34 @@ def decode_audit(value: bytes | str | None) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def _outside(r: dict, keep, all_waves) -> bool:
+    """A report about a wave the request did not ask for.
+
+    A label that is not one of the country's waves (a shared source folder
+    such as Tanzania ``2008-15``, a round directory) is never filtered out.
+    """
+    w = r.get('wave')
+    if keep is None or not w or str(w) in keep:
+        return False
+    return all_waves is None or str(w) in {str(x) for x in all_waves}
+
+
 def replay_missing_code_audit(reports: Iterable[dict], country: str, table: str,
-                              wave: str | None = None, waves=None) -> None:
+                              wave: str | None = None, waves=None, all_waves=None) -> None:
     """Re-file and re-emit reports stamped into a parquet by its cold build.
 
     ``wave`` fills a report naming none; ``waves`` keeps only reports about
-    those waves (or naming none), as the date and grain replays do (GH #1512).
+    those waves (or naming none, or naming a label outside ``all_waves``), as
+    the date and grain replays do (GH #1512).
     """
     keep = None if waves is None else {str(w) for w in waves}
-    for r in reports:
+    for r in reports or ():
         r = dict(r)
-        r.setdefault('country', country)
-        r.setdefault('table', table)
+        r['country'] = country
+        r['table'] = table
         if wave is not None and not r.get('wave'):
             r['wave'] = wave
-        if keep is not None and r.get('wave') and str(r['wave']) not in keep:
+        if _outside(r, keep, all_waves):
             continue
         r['from_cache'] = True
         file_report(r)
@@ -630,10 +643,13 @@ def locate(fn: Any) -> tuple[str, str] | None:
     if not isinstance(fn, (str, os.PathLike)):
         return None
     from .paths import countries_root
-    root = os.path.normpath(os.path.abspath(str(countries_root())))
-    full = os.path.normpath(os.path.abspath(os.fspath(fn)))
+    root = os.path.realpath(str(countries_root()))
+    full = os.path.realpath(os.fspath(fn))
     if not full.startswith(root + os.sep):
-        return None
+        root = os.path.normpath(os.path.abspath(str(countries_root())))
+        full = os.path.normpath(os.path.abspath(os.fspath(fn)))
+        if not full.startswith(root + os.sep):
+            return None
     parts = full[len(root) + 1:].split(os.sep)
     if len(parts) < 2:
         return None
@@ -735,6 +751,7 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
         return frame, None, []
     raw = frame
     masks: dict[str, Any] = {}
+    served_hits: list = []        # (column, hit, served) for a decision serving a value
     reports = []
 
     def add(col, hit, report):
@@ -743,6 +760,8 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
             return
         if report['tier'] != 'C':
             masks[col] = hit if col not in masks else (masks[col] | hit)
+            if report.get('served') is not None:
+                served_hits.append((col, hit, report['served']))
         reports.append(dict(report, cells=n))
 
     for entry in spec.tier_a:
@@ -778,13 +797,15 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
         return frame, None, reports
     out = frame.copy() if copy else frame
     for col, hit in masks.items():
-        served = next((d.served for d in spec.decisions
-                       if _column(raw, d.variable) == col and d.served is not None), None)
         s = out[col]
-        if isinstance(s.dtype, pd.CategoricalDtype):
+        if any(c == col for c, _, _ in served_hits):
+            s = s.astype(object).where(~hit, float('nan'))
+            for c, h, value in served_hits:
+                if c == col:
+                    s = s.where(~h, value)
+            out[col] = s
+        elif isinstance(s.dtype, pd.CategoricalDtype):
             out[col] = s.where(~hit)
-        elif served is not None:
-            out[col] = s.astype(object).where(~hit, served)
         elif s.dtype == object:
             # NaN, as the reader serves a format-defined missing cell here.
             out[col] = s.where(~hit, float('nan'))
@@ -795,10 +816,12 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
 
 # -- where a read's reports go ----------------------------------------------
 
-#: (country, table) of the Country table call being served, if any.
+#: (country, table) of the Country table call, or Wave build, being served.
 _SCOPE: ContextVar = ContextVar('lsms_missing_code_scope', default=None)
-#: Reads made outside any table call (a wave script in a make child, a Wave
-#: accessor).  Claimed by the next parquet write for that country.
+#: The wave (``Wave.year``) being built, if any.
+_WAVE: ContextVar = ContextVar('lsms_missing_code_wave', default=None)
+#: Reads made by a country or wave script (a ``make`` child): every parquet
+#: the script then writes for that country carries them.
 _PENDING: list[dict] = []
 
 
@@ -817,24 +840,60 @@ def table_scope(country: str, table: str):
     return wrap
 
 
+def wave_scope(fn):
+    """Decorate ``Wave.grab_data``: its reads are filed under
+    ``(country, request)`` and labelled with the wave being built."""
+    @wraps(fn)
+    def wrapper(self, request, *args, **kwargs):
+        country = getattr(getattr(self, 'country', None), 'name', None)
+        if country is None:
+            return fn(self, request, *args, **kwargs)
+        t1 = _SCOPE.set((country, request))
+        t2 = _WAVE.set(getattr(self, 'year', None))
+        try:
+            return fn(self, request, *args, **kwargs)
+        finally:
+            _WAVE.reset(t2)
+            _SCOPE.reset(t1)
+    return wrapper
+
+
 def _wave_of(country: str, file: str):
+    """The wave being built, else the source file's top folder."""
+    wave = _WAVE.get()
+    if wave is not None:
+        return str(wave)
     return file.split('/', 1)[0] if '/' in file else None
 
 
 def record(reports: Iterable[dict]) -> None:
-    """File a read's reports: into the ledger when a table call is being
-    served, else into the pending list for the next write."""
+    """File a read's reports.
+
+    Inside a table call or a Wave build: under that table.  In a country or
+    wave script: held, and stamped into every parquet the script writes for
+    the country.  Otherwise (a direct ``get_dataframe`` call): under table
+    ``None``.
+    """
     scope = _SCOPE.get()
+    script = None
     for r in reports:
         r = dict(r)
-        r.setdefault('wave', _wave_of(r['country'], r['file']))
+        if not r.get('wave'):
+            r['wave'] = _wave_of(r['country'], r['file'])
         if scope is not None and scope[0] == r['country']:
             r['table'] = scope[1]
             file_report(r)
-        else:
-            _PENDING.append(r)
+            continue
+        if script is None:
+            script = _in_country_script()
+        if script:
+            if r not in _PENDING:
+                _PENDING.append(r)
             if r.get('tier') == 'C':
                 _emit(r)
+        else:
+            r['table'] = None
+            file_report(r)
 
 
 def apply_on_read(df, fn):
@@ -887,25 +946,39 @@ def audit_for_write(country: str, table: str, wave: str | None) -> list[dict]:
     plus every pending read of the country, which this write claims."""
     claimed = [r for r in _PENDING if r.get('country') == country]
     if claimed:
-        _PENDING[:] = [r for r in _PENDING if r.get('country') != country]
         for r in claimed:
             file_report(dict(r, table=table, wave=r.get('wave') if wave is None else wave),
                         emit=False)
     out = []
+    seen = set()
     for r in _MISSING_CODE_LEDGER.get((country, table), ()):
-        if wave is None or r.get('wave') in (None, wave):
-            out.append({k: r.get(k) for k in _REPORT_KEYS})
+        if wave is None or r.get('wave') in (None, wave) or (
+                claimed and any(_same_read(r, c) for c in claimed)):
+            row = {k: r.get(k) for k in _REPORT_KEYS}
+            key = json.dumps(row, sort_keys=True, default=str)
+            if key not in seen:
+                seen.add(key)
+                out.append(row)
     return out
 
 
-def summary(country: str, table: str, waves=None) -> dict | None:
-    """``df.attrs['missing_codes']``: cells decoded, by tier and meaning."""
+def _same_read(report: dict, read: dict) -> bool:
+    return all(report.get(k) == read.get(k) for k in ('file', 'variable', 'code', 'tier', 'cells'))
+
+
+def summary(country: str, table: str, waves=None, all_waves=None) -> dict | None:
+    """``df.attrs['missing_codes']``: cells decoded, by tier and meaning.
+
+    The cells counted are those of the SOURCE FILES READ for the table, in
+    every decoded variable of each file -- not only the columns the table
+    serves -- so a summary can be large where no served value changed.
+    """
     keep = None if waves is None else {str(w) for w in waves}
     by_tier: dict[str, int] = {}
     by_meaning: dict[str, int] = {}
     variables = set()
     for r in _MISSING_CODE_LEDGER.get((country, table), ()):
-        if keep is not None and r.get('wave') and str(r['wave']) not in keep:
+        if _outside(r, keep, all_waves):
             continue
         n = int(r.get('cells') or 0)
         by_tier[r['tier']] = by_tier.get(r['tier'], 0) + n
@@ -914,8 +987,9 @@ def summary(country: str, table: str, waves=None) -> dict | None:
         variables.add((r.get('file'), r.get('variable')))
     if not variables:
         return None
-    return {country: {'cells': sum(by_tier.values()), 'by_tier': by_tier,
-                      'by_meaning': by_meaning, 'variables': len(variables)}}
+    return {country: {'scope': 'source files read', 'cells': sum(by_tier.values()),
+                      'by_tier': by_tier, 'by_meaning': by_meaning,
+                      'variables': len(variables)}}
 
 
 ATTRS_KEY = 'missing_codes'

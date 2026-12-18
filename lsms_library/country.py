@@ -2831,6 +2831,7 @@ class Wave:
         return None, None, force
 
     @build_transform()  # body is build-path: check_adding_t, >1e99 sentinel, dfs merge, map_index (#522)
+    @_missing_codes.wave_scope  # GH #1983: label this wave's source reads
     def grab_data(self, request: str, *, _with_origin: bool = False
                   ) -> pd.DataFrame | tuple[pd.DataFrame, str | _OwnedWaveArtifact]:
         '''
@@ -5993,17 +5994,25 @@ class Country:
             # column or a value.  The row label itself is written by the wave
             # script that made the derivation, never here.
             attach_derivations(df, self.name, method_name)
-            # GH #1983: the cells decoded as missing-value codes, by tier and
-            # meaning, for the waves served.  Metadata only, as above.
-            _codes = _missing_codes.summary(
-                self.name, method_name,
-                waves=(sorted(map(str, df.index.unique('t')))
-                       if isinstance(df, pd.DataFrame) and 't' in (df.index.names or ()) else None))
-            if _codes:
-                df.attrs[_missing_codes.ATTRS_KEY] = _codes
 
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
+            # GH #1983: the cells decoded as missing-value codes in the source
+            # files read for this table, by tier and meaning, for the waves
+            # requested.  Metadata only, like the records above.
+            if isinstance(df, pd.DataFrame):
+                if audit_scope is not None and audit_scope[0] == method_name:
+                    _served = audit_scope[1]
+                else:
+                    # Filter by the frame's `t` only where `t` labels are wave
+                    # labels (not Nigeria's rounds); an empty frame filters all.
+                    _t = (set(map(str, df.index.unique('t'))) if 't' in (df.index.names or ())
+                          else None)
+                    _served = _t if _t is not None and _t <= set(map(str, self.waves)) else None
+                _codes = _missing_codes.summary(self.name, method_name, waves=_served,
+                                                all_waves=self.waves)
+                if _codes:
+                    df.attrs[_missing_codes.ATTRS_KEY] = _codes
             audited = (self._restrict_to_waves(df, audit_scope[1])
                        if audit_scope is not None and audit_scope[0] == method_name
                        else df)
@@ -6771,7 +6780,8 @@ class Country:
                 read_parquet_datetime_audit(cache_path) if footer is None
                 else footer._country_datetime_stamp(), self.name, method_name, waves=waves,
             )
-            _replay_missing_code_stamp(cache_path, self.name, method_name, waves=waves)
+            _replay_missing_code_stamp(cache_path, self.name, method_name, waves=waves,
+                                       all_waves=self.waves)
             # GH #675: still degraded and not healable now -- serve, loudly.
             _warn_degraded_serve(self.name, method_name, build_drops, cache_path)
             # GH #809: there is deliberately NO trust-once-and-stamp
@@ -6940,7 +6950,8 @@ class Country:
             )
             replay_datetime_audit(footer._country_datetime_stamp(),
                                   self.name, method_name, waves=waves)
-            _replay_missing_code_stamp(parquet_path, self.name, method_name, waves=waves)
+            _replay_missing_code_stamp(parquet_path, self.name, method_name, waves=waves,
+                                       all_waves=self.waves)
             return frame
 
     def _evict_hashless_wave_caches(self, method_name: str) -> None:
@@ -10802,7 +10813,7 @@ class Country:
                     replay_datetime_audit(dates, self.name, method_name, waves=waves)
                     _missing_codes.replay_missing_code_audit(
                         reports(read_parquet_missing_code_audit), self.name, method_name,
-                        waves=waves)
+                        waves=waves, all_waves=self.waves)
                     _replay_build_drops(drops, self.name, method_name)
                     _warn_degraded_serve(self.name, method_name, drops, candidate)
                     frame = map_index(frame)
@@ -13938,15 +13949,18 @@ def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | N
         dates = read_parquet_datetime_audit(path) if footer is None else footer._country_datetime_stamp()
     replay_datetime_audit(dates, country, table, wave=wave,
                           waves=None if wave is None else [wave])
-    _replay_missing_code_stamp(path, country, table, wave=wave,
-                               waves=None if wave is None else [wave])
+    # A wave parquet's stamp is about that parquet: no wave filter (its
+    # labels may be a round or source folder rather than ``wave``).
+    _replay_missing_code_stamp(path, country, table, wave=wave)
 
 
-def _replay_missing_code_stamp(path, country: str, table: str, *, wave=None, waves=None) -> None:
+def _replay_missing_code_stamp(path, country: str, table: str, *, wave=None, waves=None,
+                               all_waves=None) -> None:
     """Replay a parquet's ``lsms_missing_code_audit`` stamp (GH #1983)."""
     reports = read_parquet_missing_code_audit(path)
     if reports:
-        _missing_codes.replay_missing_code_audit(reports, country, table, wave=wave, waves=waves)
+        _missing_codes.replay_missing_code_audit(reports, country, table, wave=wave,
+                                                 waves=waves, all_waves=all_waves)
 
 
 # Sites whose report is filed INSIDE a wave's build stage -- i.e. from within

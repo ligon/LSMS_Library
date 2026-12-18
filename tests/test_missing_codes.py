@@ -461,15 +461,18 @@ def test_reports_in_a_table_call_are_filed_under_it(tree):
     assert mc._PENDING == []
 
 
-def test_pending_reads_are_claimed_and_stamped(tree, tmp_path, monkeypatch):
+def test_script_reads_are_stamped_into_every_write(tree, tmp_path, monkeypatch):
     from lsms_library import local_tools as lt
     monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.setattr(mc, '_in_country_script', lambda: True)
     mc.record(mc.decode(_raw(), 'Testland', _FILE)[2])
     assert len(mc._PENDING) == 4 and mc.missing_code_reports() == []
     out = tmp_path / 'data' / 'Testland' / '2011-12' / '_' / 'food_acquired.parquet'
     out.parent.mkdir(parents=True)
     lt.to_parquet(pd.DataFrame({'x': [1]}), out, absolute_path=True)
-    assert mc._PENDING == []
+    second = out.with_name('other.parquet')
+    lt.to_parquet(pd.DataFrame({'x': [1]}), second, absolute_path=True)
+    assert len(lt.read_parquet_missing_code_audit(second)) == 4   # a second output too
     stamp = lt.read_parquet_missing_code_audit(out)
     assert len(stamp) == 4 and {r['table'] for r in stamp} == {'food_acquired'}
     mc._clear_missing_code_reports()
@@ -483,7 +486,7 @@ def test_summary_and_feature_carrier():
     mc.file_report(_report(cells=5))
     mc.file_report(_report(tier='B', code=999, cells=2, meanings=('unknown', 'refusal')))
     s = mc.summary('Mali', 'food_acquired')
-    assert s == {'Mali': {'cells': 7, 'by_tier': {'A': 5, 'B': 2},
+    assert s == {'Mali': {'scope': 'source files read', 'cells': 7, 'by_tier': {'A': 5, 'B': 2},
                           'by_meaning': {'missing': 5, 'unknown+refusal': 2},
                           'variables': 1}}
     assert mc.summary('Mali', 'food_acquired', waves=['2018-19']) is None
@@ -504,7 +507,7 @@ def test_parallel_waves_relay_the_reports():
     mc._clear_missing_code_reports()
     pw.relay(payload, country='Mali', table='food_acquired')
     assert len(mc.missing_code_reports('Mali', 'food_acquired')) == 1
-    assert len(mc._PENDING) == 1
+    assert len(mc.missing_code_reports('Mali')) == 2     # the direct read: table None
 
 
 def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():
@@ -535,3 +538,53 @@ def test_niger_2011_12_unit_99_decision():
     assert out['ms13q03a'].isna().tolist() == [True, False, True, False]
     assert out['ms13q04a'].isna().tolist() == [False] * 4
     assert out['ms13q05a'].isna().tolist() == [True, True, False, False]
+
+
+def test_a_direct_read_is_filed_under_no_table(tree):
+    mc.record(mc.decode(_raw(), 'Testland', _FILE)[2])
+    got = mc.missing_code_reports('Testland')
+    assert len(got) == 4 and {r['table'] for r in got} == {None} and mc._PENDING == []
+
+
+def test_a_wave_build_labels_its_reads():
+    class _C:
+        name = 'Testland'
+
+    class _W:
+        country = _C()
+        year = '2008-09'
+
+        @mc.wave_scope
+        def grab_data(self, request):
+            mc.record([dict(_report(country='Testland', file='2008-15/Data/x.dta', wave=None))])
+    _W().grab_data('household_roster')
+    (r,) = mc.missing_code_reports('Testland', 'household_roster')
+    assert r['wave'] == '2008-09'
+
+
+def test_a_label_that_is_not_a_wave_is_never_filtered_out():
+    rows = [_report(wave='2008-15'), _report(wave='2010-11', code=98), _report(wave='2012-13', code=97)]
+    mc.replay_missing_code_audit(rows, 'Mali', 'food_acquired', waves=['2012-13'],
+                                 all_waves=['2008-09', '2010-11', '2012-13'])
+    assert sorted(r['wave'] for r in mc.missing_code_reports()) == ['2008-15', '2012-13']
+    assert mc.summary('Mali', 'food_acquired', waves=['2012-13'],
+                      all_waves=['2008-09', '2010-11', '2012-13'])['Mali']['cells'] == 6
+
+
+def test_served_applies_only_to_its_decision(tree):
+    cur = tree / 'Testland' / '_' / mc.CURATED_FILE
+    cur.write_text(cur.read_text().replace('    when: {variable: u03, equals: 99}\n',
+                                           '    when: {variable: u03, equals: 99}\n    served: -1\n'))
+    mc._load_country.cache_clear()
+    out, _, _ = mc.decode(_raw(), 'Testland', _FILE)
+    assert out['q03a'].iloc[0] == -1 and pd.isna(out['q03a'].iloc[2])   # 99999 is tier A: NA
+
+
+def test_locate_through_a_symlinked_root(tmp_path, monkeypatch):
+    real = tmp_path / 'real' / 'Testland' / '2011-12'
+    real.mkdir(parents=True)
+    (tmp_path / 'link').symlink_to(tmp_path / 'real')
+    monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(tmp_path / 'link'))
+    assert mc.locate(real / 'Data' / 'x.dta') == ('Testland', '2011-12/Data/x.dta')
+    assert mc.locate(tmp_path / 'link' / 'Testland' / 'y.dta') == ('Testland', 'y.dta')
+    assert mc.locate(tmp_path / 'elsewhere.dta') is None
