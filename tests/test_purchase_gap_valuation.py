@@ -1268,7 +1268,8 @@ def test_a_wave_with_no_rows_does_not_list_the_entry(country, wave):
         except FileNotFoundError as exc:                 # pragma: no cover
             pytest.skip(f'{country} {wave} unavailable: {exc!r}')
         frames.append(c.food_expenditures(waves=[wave], basis='total'))
-        frames.append(c.food_expenditures(waves=[wave], assume_cache_fresh=True))
+        fresh = ll.Country(country, assume_cache_fresh=True)
+        frames.append(fresh.food_expenditures(waves=[wave]))
     for frame in frames:
         assert len(frame) == 0
         assert _listed(frame) == []
