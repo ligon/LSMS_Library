@@ -504,13 +504,16 @@ class TestLadder:
     def test_median_price_keeps_its_own_district_key(self):
         """Only the purchase-gap ladder qualifies District; median_price is
         unchanged by this PR (its own issue)."""
-        rows = (_buyers('v2', [50, 50]) + _buyers('v3', [50])
+        # The bare label D1 pools v1 (Region R1) with v2 and v3 (R2): three
+        # rows at 50.  Keyed with the Region, v1's District cell would be
+        # empty and v4's three rows in R1 would price it at 10.
+        rows = (_buyers('v2', [50, 50]) + _buyers('v3', [50]) + _buyers('v4', [10, 10, 10])
                 + [('20', 'v1', 'g', 'maize', 'kg', 'produced', 1.0, np.nan)])
         geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R2'),
-                    ('20', 'v3', 'D1', 'R2')])
+                    ('20', 'v3', 'D1', 'R2'), ('20', 'v4', 'D2', 'R1')])
         out = food_acquired_valued(_fa(rows), 'median_price', geo=geo, threshold=3)
         r = out.xs('g', level='i').iloc[0]
-        assert r['valuation_price'] == pytest.approx(50.0)
+        assert r['valuation_price'] == pytest.approx(50.0)  # not 10
 
     @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
                        "geo key, so two clusters with a blank District pool")

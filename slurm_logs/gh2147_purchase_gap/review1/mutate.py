@@ -52,6 +52,9 @@ M = [
  ('wording_always_gap', CO, "        gap_rung = any(r in PURCHASE_GAP_RUNGS for r in named)\n",
   "        gap_rung = True\n",
   [f'{OP}::TestDegradedLadder::test_the_wording_is_unchanged_without_the_gap_rung']),
+ ('median_price_qualified_district', TF, "            work[f'_g{k}'] = _geo_key_tokens(vals)\n",
+  "            work[f'_g{k}'] = (_qualified_geo_tokens(vals, joined['Region'].to_numpy()) if str(col) == 'District' and 'Region' in joined else _geo_key_tokens(vals))\n",
+  [f'{PG}::TestLadder::test_median_price_keeps_its_own_district_key']),
 ]
 env = dict(os.environ, PYTHONPATH=str(R), LSMS_COUNTRIES_ROOT=str(R / 'lsms_library/countries'),
            OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', LSMS_BUILD_WORKERS='1')
