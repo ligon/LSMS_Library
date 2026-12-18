@@ -916,12 +916,14 @@ class TestFeaturePeriodDegrade:
         assert out.attrs['derivations'] == {'Someland': PRIOR}
 
 
-# Rows filled and amount, per round, as validated before ruling R11 (V2,
-# ledger Phase 3): no fill there has a quantity Site Q names, so R11 must
-# leave every one of them as it was.
+# Rows filled and amount, per round, at the merge of development 256224438
+# (ledger Phase 3, "R11 in both tails"): V2's figures except Burkina Faso
+# 2021-22.  There R11's lower tail leaves 2 gaps blank (FCFA 7), and issue
+# 1965 values 7 more purchases, which as donors let 15 more gaps be served at
+# the national rung.  The flagged-donor exclusion moves none of the six.
 EHCVM_FILLS = {
     ('Burkina_Faso', '2018-19'): (13_595, 8_936_723),
-    ('Burkina_Faso', '2021-22'): (22_542, 20_592_388),
+    ('Burkina_Faso', '2021-22'): (22_555, 20_704_006),
     ('Mali', '2018-19'): (21_862, 22_467_251),
     ('Mali', '2021-22'): (13_019, 14_361_141),
     ('Niger', '2018-19'): (23_039, 24_678_122),
@@ -929,11 +931,23 @@ EHCVM_FILLS = {
 }
 
 
+def _recipients_only(real):
+    """Site Q's verdict on the rows with no positive amount only: R11 as it
+    stood at cf13ccfb5, before flagged rows stopped donating."""
+    def mask(df, *a, **k):
+        e = pd.to_numeric(df['Expenditure'], errors='coerce').to_numpy(
+            dtype=float, na_value=np.nan)
+        return real(df, *a, **k) & ~(np.isfinite(e) & (e > 0))
+    return mask
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestQuantityRuleDelivered:
-    """Ruling R11 on served data: the gaps it withholds are exactly the fills
-    whose quantity Site Q names, and nothing else moves."""
+    """Ruling R11 on served data.  Three runs per country: the rule as built,
+    the rule on recipients only, and no rule.  Recipients-only against no
+    rule isolates the gaps withheld; as built against recipients-only
+    isolates the flagged donors."""
 
     @pytest.fixture(scope='class')
     def runs(self):
@@ -949,54 +963,65 @@ class TestQuantityRuleDelivered:
                     geo = c._valuation_geo()
             except Exception as exc:                     # pragma: no cover
                 pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
-            ruled = food_acquired_valued(fa, GAP, geo=geo)
             real = QA.implausible_quantities
-            QA.implausible_quantities = lambda df, *a, **k: np.zeros(len(df), dtype=bool)
-            try:
-                unruled = food_acquired_valued(fa, GAP, geo=geo)
-            finally:
-                QA.implausible_quantities = real
-            out[country] = (fa, ruled, unruled)
+            frames = {'ruled': food_acquired_valued(fa, GAP, geo=geo)}
+            for name, mask in (('recipients', _recipients_only(real)),
+                               ('unruled', lambda df, *a, **k: np.zeros(len(df), dtype=bool))):
+                QA.implausible_quantities = mask
+                try:
+                    frames[name] = food_acquired_valued(fa, GAP, geo=geo)
+                finally:
+                    QA.implausible_quantities = real
+            out[country] = (fa, frames)
         return out
 
     @pytest.mark.parametrize('country,wave', EHCVM)
-    def test_the_ehcvm_rounds_are_unchanged(self, runs, country, wave):
-        fa, ruled, _ = runs[country]
+    def test_the_ehcvm_rounds(self, runs, country, wave):
+        fa, frames = runs[country]
+        ruled = frames['ruled']
         w = (fa.index.get_level_values('t') == wave)
         filled = (ruled['ValuationSource'] == GAP).to_numpy() & w
         rows, amount = EHCVM_FILLS[(country, wave)]
         assert int(filled.sum()) == rows
         assert float(ruled['Expenditure'].to_numpy()[filled].sum()) == pytest.approx(amount, abs=1)
-        assert not (ruled['valuation_withheld'].notna().to_numpy() & w).any()
 
     @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'])
-    def test_only_the_flagged_fills_are_lost(self, runs, country):
-        fa, ruled, unruled = runs[country]
-        withheld = ruled['valuation_withheld'].notna().to_numpy()
+    def test_the_gaps_withheld_are_the_fills_lost(self, runs, country):
+        _, frames = runs[country]
+        ruled, recipients, unruled = frames['ruled'], frames['recipients'], frames['unruled']
+        withheld = recipients['valuation_withheld'].notna().to_numpy()
+        np.testing.assert_array_equal(withheld, ruled['valuation_withheld'].notna().to_numpy())
         was = (unruled['ValuationSource'] == GAP).to_numpy()
-        now = (ruled['ValuationSource'] == GAP).to_numpy()
+        now = (recipients['ValuationSource'] == GAP).to_numpy()
         assert not (now & ~was).any()
-        lost = was & ~now
-        held = withheld & was
-        np.testing.assert_array_equal(lost, held)
-        np.testing.assert_array_equal(ruled['Expenditure'].to_numpy()[now],
+        np.testing.assert_array_equal(was & ~now, withheld & was)
+        np.testing.assert_array_equal(recipients['Expenditure'].to_numpy()[now],
                                       unruled['Expenditure'].to_numpy()[now])
-        detail = ruled.attrs['valuation_purchase_gaps']['quantity_implausibly_high']
-        assert detail['priceable'] == int(held.sum())
-        assert detail['amount'] == pytest.approx(
-            float(unruled['Expenditure'].to_numpy()[held].sum()))
-        assert ruled.attrs['valuation_sources'][
-            HIGH_COUNT] == int(withheld.sum())
+        for tail, reason in PURCHASE_GAP_WITHHELD.items():
+            rows = (recipients['valuation_withheld'] == reason).fillna(False).to_numpy()
+            detail = recipients.attrs['valuation_purchase_gaps'][reason]
+            assert detail['priceable'] == int((rows & was).sum())
+            assert detail['amount'] == pytest.approx(
+                float(unruled['Expenditure'].to_numpy()[rows & was].sum()))
+
+    @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'])
+    def test_no_flagged_row_donates(self, runs, country):
+        _, frames = runs[country]
+        ruled = frames['ruled'].attrs['valuation_purchase_gaps']
+        before = frames['recipients'].attrs['valuation_purchase_gaps']
+        assert ruled['donors'] == before['donors'] - ruled['donors_excluded_implausible_quantity']
+        assert 'donors_excluded_implausible_quantity' in before
+        assert before['donors_excluded_implausible_quantity'] == 0
 
     @pytest.mark.parametrize('country,rows,amount', [
         ('Uganda', 2, 107_000_000), ('Malawi', 7, 26_067_083)])
     def test_uganda_and_malawi_lose_the_flagged_fills(self, runs, country, rows, amount):
-        _, ruled, unruled = runs[country]
-        detail = ruled.attrs['valuation_purchase_gaps']['quantity_implausibly_high']
+        _, frames = runs[country]
+        detail = frames['recipients'].attrs['valuation_purchase_gaps']['quantity_implausibly_high']
         assert detail['priceable'] == rows
         assert detail['amount'] == pytest.approx(amount, abs=1)
-        before = (unruled['ValuationSource'] == GAP).sum()
-        assert (ruled['ValuationSource'] == GAP).sum() == before - rows
+        before = (frames['unruled']['ValuationSource'] == GAP).sum()
+        assert (frames['recipients']['ValuationSource'] == GAP).sum() == before - rows
 
 
 @pytest.mark.requires_s3
