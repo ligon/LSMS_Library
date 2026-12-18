@@ -3674,11 +3674,32 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
         because ``median_price_valuation`` has no wave axis of its own, and
         without it the national rung would pool currency across a decade.
+    ``purchase_gap_median``
+        GH #2147, opt-in.  The one rung that values PURCHASED rows: a
+        purchased row with a finite positive quantity, an identified unit
+        and no amount (blank, or zero, read as unreported as above) is
+        valued at the median unit price that at least
+        :data:`PURCHASE_GAP_MIN_HOUSEHOLDS` (3) OTHER households paid for the
+        same ``(t, j, u)``, walking ``v`` -> the columns of *geo* (on the
+        ``Country`` path ``District`` -> ``Region``) -> national.  Every rung
+        needs the three households, the national one included, and there is
+        NO fallback: a row no cell serves is ``none`` (maintainer ruling R2,
+        2026-12-17, "Keep national, disclosed").  Each donor household gives
+        one price per cell; donors are the purchased rows of the input pool
+        whose ``Derivation`` carries no key of a non-donor class of
+        :data:`PURCHASE_GAP_DONOR_CLASSES` (an amount estimated from other
+        households, a flagged quantity, a withheld value).  It never touches
+        a non-purchased row, and the other rungs never touch a purchased one,
+        so its position in *valuation* changes nothing.  ``threshold`` does
+        not apply to it.  Measured accuracy is EHCVM-only: on held-out
+        purchase lots of the six EHCVM rounds, about 75% of cluster-rung,
+        64% of district, 57% of region and 45% of national prices fall
+        within x1.25 (``.coder/ledger/2147-purchase-gap-valuation.md``
+        section 5.6).
     ``none``
-        No rung produced a price.  Counted, never hidden.  Also covers a
-        ``purchased`` row with no recorded outlay, which is a data defect
-        rather than an unvalued acquisition and is deliberately not a
-        candidate.
+        No rung produced a price.  Counted, never hidden.  Without a
+        purchase-gap rung this also covers every ``purchased`` row with no
+        recorded outlay: only ``purchase_gap_median`` values one.
 
     Parameters
     ----------
@@ -3714,14 +3735,25 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             the reported value where there was one, the imputed value
             otherwise, NaN where no rung could serve.
         ``ValuationSource``
-            one of :data:`VALUATION_SOURCES`.
+            one of :data:`VALUATION_SOURCES`, or of
+            :data:`ALL_VALUATION_SOURCES` when a purchase-gap rung ran.
         ``valuation_price``
             the unit price the winning rung used, per the row's own ``u``
             (NaN for ``reported`` and ``none``).  Deliberately NOT called
             ``Price``: that name is the survey's own reported unit price, and
             this one is CONSTRUCTED.
 
-        Two records ride on ``.attrs``:
+        and, only when a purchase-gap rung ran (GH #2147):
+
+        ``valuation_level``
+            the ladder rung that served a ``purchase_gap_median`` row
+            (``'v'``, a *geo* column such as ``'District'``, or
+            ``'national'``); NA on every other row.  Ruling R9 (d1).
+        ``valuation_households``
+            how many OTHER households' purchases the serving cell held
+            (nullable integer; NA off the filled rows).
+
+        Two records ride on ``.attrs`` (three with a purchase-gap rung):
 
         ``valuation_sources``
             ``{source: n_rows}`` over the INPUT rows.  The four
@@ -3733,9 +3765,28 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``purchases_without_unit`` count candidates and paid purchases
             excluded from unit pricing because their unit is unidentified
             or value-only. These counts describe the input acquisitions.
+            With a purchase-gap rung the five :data:`ALL_VALUATION_SOURCES`
+            partition the frame, and ``purchase_gaps`` counts the purchased
+            rows with a positive quantity and no amount, of which
+            ``purchase_gaps_without_unit`` have no identified unit and
+            ``purchase_gaps_from_zero`` recorded a zero.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
+        ``valuation_purchase_gaps``
+            only with a purchase-gap rung: ``min_households``; ``levels`` and
+            ``level_amounts`` (rows and amount filled per rung, in ladder
+            order, every rung listed); ``filled_from_zero``;
+            ``filled_amount``; ``self_excluded`` (fills whose own household
+            donated to the cell and was left out); ``donors`` (rows);
+            ``donors_excluded`` and ``donors_unclassified`` (``{key: rows}``,
+            see :data:`PURCHASE_GAP_DONOR_CLASSES`); ``gaps_by_key`` and
+            ``filled_by_key`` (``{Derivation key: rows}`` over the recipients
+            and the fills -- e.g. Niger 2018-19's rows that "Only previously
+            valued" leaves unvalued carry
+            ``Niger::food_acquired::computed-last-purchase-quantity``, and
+            those whose local median failed carry
+            ``...::flagged-purchase-local-median`` too).
 
     Notes
     -----
@@ -3914,6 +3965,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                        for lvl in gap_levels},
             'filled_from_zero': int((filled & zero_in).sum()),
             'filled_amount': float(np.nansum(np.where(filled, valued, np.nan))),
+            'level_amounts': {
+                lvl: float(np.nansum(np.where(filled & (gap_level == lvl),
+                                              valued, np.nan)))
+                for lvl in gap_levels},
             'self_excluded': int((filled & gap_self).sum()),
             **donor_detail,
             'gaps_by_key': _derivation_key_counts(df, gaps),
@@ -4291,6 +4346,33 @@ def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True
     return price, level, households, own_out, levels
 
 
+#: Prefix of the per-rung filled-amount columns ``food_expenditures`` carries
+#: on a call that runs a purchase-gap rung (GH #2147, R9 amendment).  One
+#: column per rung of the ladder the call ran: ``Filled_v``,
+#: ``Filled_District``, ``Filled_Region``, ``Filled_national`` on the
+#: ``Country`` path, each declared ``monetary`` and ``optional`` under
+#: ``Columns: food_expenditures`` in ``data_info.yml``.
+PURCHASE_GAP_FILL_PREFIX = 'Filled_'
+
+
+def purchase_gap_fill_columns(valued):
+    """``{column: amounts}`` of each ladder rung's filled amounts, per row.
+
+    *valued* is :func:`food_acquired_valued`'s output on a call that ran a
+    purchase-gap rung.  Each array is aligned to *valued*'s rows: the row's
+    ``Expenditure`` where that rung filled it, ``0.0`` elsewhere -- so a
+    column sums to the amount that rung added, and ``Expenditure`` minus every
+    column is the amount nothing filled.  One column per rung of the ladder,
+    in ladder order, whether or not it filled a row, so the columns of a call
+    do not depend on what it happened to fill.
+    """
+    levels = valued.attrs['valuation_purchase_gaps']['levels']
+    level = valued['valuation_level'].to_numpy(dtype=object, na_value=None)
+    amount = valued['Expenditure'].to_numpy(dtype='float64', na_value=np.nan)
+    return {f'{PURCHASE_GAP_FILL_PREFIX}{lvl}': np.where(level == lvl, amount, 0.0)
+            for lvl in levels}
+
+
 def food_expenditures_from_acquired(df, basis='purchased', *,
                                     valuation=None, geo=None,
                                     threshold=10, _observe_valuation=None):
@@ -4339,6 +4421,18 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         price (``:732-736``).  Requires ``basis='total'``; under
         ``basis='purchased'`` there is no non-purchased row left in the output
         to value, so it raises rather than silently doing nothing.
+
+        ``'purchase_gap_median'`` (GH #2147) is the exception: it values
+        PURCHASED rows that recorded a quantity but no amount, which both
+        bases keep, so it runs under either.  A tuple mixing it with a
+        non-purchase rung still needs ``basis='total'``, and the error names
+        the rung that does.  With it, the output carries one ``Filled_<rung>``
+        column per rung of its ladder (``Filled_v``, ``Filled_District``,
+        ``Filled_Region``, ``Filled_national`` on the ``Country`` path): the
+        part of the row's ``Expenditure`` that rung filled, 0 elsewhere.
+        ``Expenditure - Filled_national`` drops the national fills, and
+        equals a run of the ladder that stops at the region.  Without it the
+        output has no such column.
 
         A scalar names EXACTLY that rung: ``'median_price'`` runs the spatial
         ladder alone and does not quietly run ``'own_price'`` first.  Pass
@@ -4432,8 +4526,11 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         # Country-only read-time disclosure. Observe the original zeros and
         # the exact rung result before replacing, dropping or aggregating rows.
         _observe_valuation(df, valued)
+    fills = {}
     if valued is not None:
         df = df.assign(Expenditure=valued['Expenditure'].to_numpy())
+        if 'valuation_purchase_gaps' in valued.attrs:
+            fills = purchase_gap_fill_columns(valued)
 
     idx_names = list(df.index.names)
 
@@ -4444,7 +4541,17 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     # not the destruction of a number the user needed.  (The price drop is
     # different in kind: there the row carried a POSITIVE expenditure and
     # the price was uncomputable, so the row's information dies with it.)
-    x = df[['Expenditure']].replace(0, np.nan).dropna()
+    if fills:
+        # GH #2147 (R9 amendment): the same drop, with the per-rung filled
+        # amounts riding along so the sum below carries them.  A filled
+        # amount is positive, so no filled row is dropped here.
+        x = df[['Expenditure']].replace(0, np.nan)
+        keep = x['Expenditure'].notna().to_numpy()
+        x = x[keep]
+        for col, amount in fills.items():
+            x[col] = amount[keep]
+    else:
+        x = df[['Expenditure']].replace(0, np.nan).dropna()
     if basis == 'purchased' and 's' in idx_names:
         # Cash outlay only — drop non-purchased sources so the figure means
         # the same thing across countries (#575).
