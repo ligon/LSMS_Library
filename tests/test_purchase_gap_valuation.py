@@ -6,7 +6,8 @@ but no amount (blank or zero), at the median unit price at least three OTHER
 households paid for the same ``(t, j, u)``, walking ``v`` -> ``District`` ->
 ``Region`` -> national with no fallback.  Opt-in, read-time, never stored.
 
-Rulings (maintainer and coordinator, 2026-12-17), each pinned below:
+Rulings of 2026-12-17 (R2 and R6(ii) the maintainer's; the rest, and the
+R9 amendment, the scrum master's), each pinned below:
 
 - R1 D1: donors are the served frame only.
 - R2 "Keep national, disclosed": >= 3 distinct other households at every
@@ -15,8 +16,9 @@ Rulings (maintainer and coordinator, 2026-12-17), each pinned below:
 - R6: zero amounts are gaps; recipients and fills are counted by the
   ``Derivation`` keys they carry (Niger's two categories fall out of that).
 - R7: a classification map of donor keys, with a drift test.
-- R9 (a) + (d1) + amendment: a framework registry entry; the per-row rung at
-  acquisition grain; ``food_expenditures`` carries ``Filled_<rung>``.
+- R9 (a) + (d1): a framework registry entry; the per-row rung at acquisition
+  grain.  Amendment (scrum master, implementing the disclosure condition of
+  R2): ``food_expenditures`` carries ``Filled_<rung>``.
 - R10: the rung is ``valuation='purchase_gap_median'``, under either basis.
 
 Synthetic throughout; the real-data checks live in the cache-gated class at

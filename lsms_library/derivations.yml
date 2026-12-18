@@ -65,8 +65,9 @@
 # a call that ran the rung (Country removes the rows-0 listing on every other
 # derived call), and the per-row rung lives at acquisition grain in
 # `food_acquired_valued`'s `ValuationSource` / `valuation_level` and on the
-# served frame as the `Filled_*` columns (ruling R9 and its amendment,
-# maintainer 2026-12-17).
+# served frame as the `Filled_*` columns (ruling R9; the columns are the
+# scrum master's amendment, 2026-12-17, implementing the disclosure condition
+# of the maintainer's "Keep national, disclosed" ruling).
 ::food_expenditures::purchase-gap-median:
   columns: [Expenditure, Filled_v, Filled_District, Filled_Region, Filled_national]
   rows: {s: purchased}
@@ -101,7 +102,7 @@
         country paid per unit of the same item in the same unit in the same
         wave; a missing amount is a missing answer, not a zero outlay
       basis: modelling-choice
-      evidence: "GH #2147; maintainer rulings R1-R10, 2026-12-17"
+      evidence: "GH #2147; maintainer ruling R2 and scrum-master decisions R1, R3-R10, 2026-12-17"
     - text: >-
         three other households suffice for a cell at every rung, the national
         one included.  On held-out EHCVM purchase lots (Burkina Faso, Mali and
