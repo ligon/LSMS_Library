@@ -1161,9 +1161,11 @@ def implausible_quantities(df: Any, column: str, *, table: str,
                            tail: str = "high") -> np.ndarray:
     """Site Q's verdict on each row, as a positional boolean array.
 
-    ``True`` exactly where :func:`audit_quantities` (and so the read-time
-    Site Q) names the row for *tail*: the same cell ladder, reference and
-    ``QUANTITY_OUTLIER_K``, from the same code.  ``False`` wherever the audit
+    ``True`` exactly where :func:`audit_quantities` (``tail='high'``) or
+    :func:`audit_near_zero` (``tail='low'``), and so the read-time Site Q,
+    names the row: the same cell ladder, reference and ``QUANTITY_OUTLIER_K``,
+    from the same code.  A column Site Q does not screen in that tail is
+    refused.  ``False`` wherever the audit
     is silent.  Like the audit it changes nothing; a caller that declines
     to construct a value from a flagged row does so on its own authority
     (``transformations.food_acquired_valued``'s purchase-gap rung, GH #2147
@@ -1177,6 +1179,10 @@ def implausible_quantities(df: Any, column: str, *, table: str,
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
         raise ValueError(f"implausible_quantities: crop_production.{column} "
                          "uses its own screen; call audit_quantities")
+    screened_by = {"high": _SCREENED_COLUMNS, "low": _NEAR_ZERO_COLUMNS}[tail]
+    if column not in screened_by.get(table, ()):
+        raise ValueError(f"implausible_quantities: Site Q does not screen "
+                         f"{table}.{column} in the {tail} tail")
     n = len(df) if isinstance(df, pd.DataFrame) else 0
     screened = _screen_cells(df, column, table=table, tails=(tail,))
     if screened is None:

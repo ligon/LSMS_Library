@@ -35,13 +35,13 @@ import yaml
 
 import lsms_library.country  # noqa: F401  (bind the submodule)
 from lsms_library.paths import countries_root
-from lsms_library.quantity_audit import audit_quantities, implausible_quantities
+from lsms_library.quantity_audit import (audit_near_zero, audit_quantities,
+                                         implausible_quantities)
 from lsms_library.transformations import (
     ALL_VALUATION_SOURCES,
     PURCHASE_GAP_DONOR_CLASSES,
     PURCHASE_GAP_MIN_HOUSEHOLDS,
-    PURCHASE_GAP_WITHHELD_QUANTITY,
-    PURCHASE_GAP_WITHHELD_QUANTITY_COUNT,
+    PURCHASE_GAP_WITHHELD,
     VALUATION_SOURCES,
     ValuationLadderWarning,
     _purchase_gap_donor_class,
@@ -244,7 +244,10 @@ def _site_q_cell(t='20', n=40):
              float(1 + k % 3), float(10 * (1 + k % 3))) for k in range(n)]
 
 
+HIGH_COUNT = 'purchase_gaps_quantity_implausibly_high'
+LOW_COUNT = 'purchase_gaps_quantity_implausibly_low'
 BIG = ('20', 'v0', 'big', 'rice', 'kg', 'purchased', 10_000.0, np.nan)
+TINY = ('20', 'v0', 'tiny', 'rice', 'kg', 'purchased', 0.001, np.nan)
 SMALL = ('20', 'v0', 'small', 'rice', 'kg', 'purchased', 2.0, np.nan)
 
 
@@ -253,23 +256,43 @@ class TestQuantityRule:
         df = _fa(rows)
         return df, food_acquired_valued(df, GAP)
 
-    def test_the_verdict_is_site_qs_own(self):
-        df = _fa(_site_q_cell() + [BIG, SMALL])
-        named = [o['i'] for r in audit_quantities(df, 'Quantity', country='X',
-                                                  table='food_acquired')
+    @pytest.mark.parametrize('tail,audit,name', [('high', audit_quantities, 'big'),
+                                                 ('low', audit_near_zero, 'tiny')])
+    def test_the_verdict_is_site_qs_own(self, tail, audit, name):
+        df = _fa(_site_q_cell() + [BIG, TINY, SMALL])
+        named = [o['i'] for r in audit(df, 'Quantity', country='X', table='food_acquired')
                  for o in r['offenders']]
-        mask = implausible_quantities(df, 'Quantity', table='food_acquired')
-        assert named == ['big']
+        mask = implausible_quantities(df, 'Quantity', table='food_acquired', tail=tail)
+        assert named == [name]
         assert list(df.index.get_level_values('i')[mask]) == named
+
+    def test_a_column_site_q_does_not_screen_is_refused(self):
+        df = _fa(_site_q_cell())
+        with pytest.raises(ValueError, match='does not screen'):
+            implausible_quantities(df, 'Expenditure', table='food_acquired')
+        with pytest.raises(ValueError, match='does not screen'):
+            implausible_quantities(df, 'Quantity', table='livestock', tail='low')
+
+    def test_a_low_offender_is_left_blank_and_counted_apart(self):
+        df, out = self._out(_site_q_cell() + [BIG, TINY, SMALL])
+        tiny = _row(out, 'tiny', j='rice')
+        assert tiny['ValuationSource'] == 'none' and pd.isna(tiny['Expenditure'])
+        assert tiny['valuation_withheld'] == PURCHASE_GAP_WITHHELD['low']
+        counts = out.attrs['valuation_sources']
+        assert counts[HIGH_COUNT] == 1 and counts[LOW_COUNT] == 1
+        detail = out.attrs['valuation_purchase_gaps'][PURCHASE_GAP_WITHHELD['low']]
+        assert detail['rows'] == detail['priceable'] == 1
+        assert detail['amount'] == pytest.approx(0.01)
+        assert _row(out, 'small', j='rice')['ValuationSource'] == GAP
 
     def test_an_offender_is_left_blank_and_counted(self):
         df, out = self._out(_site_q_cell() + [BIG, SMALL])
         big = _row(out, 'big', j='rice')
         assert big['ValuationSource'] == 'none' and pd.isna(big['Expenditure'])
-        assert big['valuation_withheld'] == PURCHASE_GAP_WITHHELD_QUANTITY
+        assert big['valuation_withheld'] == PURCHASE_GAP_WITHHELD['high']
         assert pd.isna(big['valuation_level'])
-        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 1
-        detail = out.attrs['valuation_purchase_gaps'][PURCHASE_GAP_WITHHELD_QUANTITY]
+        assert out.attrs['valuation_sources'][HIGH_COUNT] == 1
+        detail = out.attrs['valuation_purchase_gaps'][PURCHASE_GAP_WITHHELD['high']]
         # The ladder would have priced it at the cluster's 10 a kg.
         assert detail['rows'] == detail['priceable'] == 1
         assert detail['amount'] == pytest.approx(100_000.0)
@@ -282,26 +305,39 @@ class TestQuantityRule:
         assert pd.isna(small['valuation_withheld'])
         assert out.attrs['valuation_sources'][GAP] == 1
 
-    def test_an_offender_still_donates_when_it_carries_an_amount(self):
-        paid_big = ('20', 'v0', 'paidbig', 'rice', 'kg', 'purchased', 10_000.0, 1_000.0)
-        df = _fa(_site_q_cell() + [paid_big, SMALL])
-        assert implausible_quantities(df, 'Quantity', table='food_acquired').sum() == 1
+    @pytest.mark.parametrize('q,amount', [(10_000.0, 1_000.0), (0.001, 5.0)])
+    def test_a_flagged_purchase_never_donates(self, q, amount):
+        """Its price is wrong by the factor its quantity is (scrum master, 2026-12-18)."""
+        flagged = ('20', 'v9', 'paidodd', 'rice', 'kg', 'purchased', q, amount)
+        v9 = [('20', 'v9', f'v9b{k}', 'rice', 'kg', 'purchased', 1.0, 10.0 + k)
+              for k in range(2)]
+        recipient = ('20', 'v9', 'want', 'rice', 'kg', 'purchased', 1.0, np.nan)
+        df = _fa(_site_q_cell() + v9 + [flagged, recipient])
+        assert sum(implausible_quantities(df, 'Quantity', table='food_acquired', tail=t).sum()
+                   for t in ('high', 'low')) == 1
         out = food_acquired_valued(df, GAP)
-        assert out.attrs['valuation_purchase_gaps']['donors'] == 41
-        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+        detail = out.attrs['valuation_purchase_gaps']
+        assert detail['donors'] == 42 and detail['donors_excluded_implausible_quantity'] == 1
+        # v9 has two other households once the flagged one is out, so the
+        # cluster cannot serve; the whole country does, at 10 a kg.
+        want = _row(out, 'want', j='rice')
+        assert want['valuation_level'] == 'national'
+        assert want['Expenditure'] == pytest.approx(10.0)
+        # The flagged row is not a gap and keeps its own amount.
+        assert _row(out, 'paidodd', j='rice')['ValuationSource'] == 'reported'
 
     def test_a_cell_site_q_cannot_judge_is_filled(self):
         """No threshold of the rung's own: fewer than 30 positive rows, no verdict."""
         df, out = self._out(_site_q_cell(n=20) + [BIG])
         assert _row(out, 'big', j='rice')['ValuationSource'] == GAP
-        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+        assert out.attrs['valuation_sources'][HIGH_COUNT] == 0
 
     def test_the_unit_rule_comes_first(self):
         no_unit = ('20', 'v0', 'nounit', 'rice', '', 'purchased', 10_000.0, np.nan)
         df, out = self._out(_site_q_cell() + [no_unit])
         counts = out.attrs['valuation_sources']
         assert counts['purchase_gaps_without_unit'] == 1
-        assert counts[PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+        assert counts[HIGH_COUNT] == 0
 
     def test_food_expenditures_leaves_it_out(self):
         df = _fa(_site_q_cell() + [BIG, SMALL])
@@ -316,7 +352,7 @@ class TestQuantityRule:
                 + [('19', 'v1', 'big19', 'rice', 'kg', 'purchased', 5_000.0, 0.0)])
         df = _fa(rows)
         full = food_acquired_valued(df, GAP)
-        assert full.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 2
+        assert full.attrs['valuation_sources'][HIGH_COUNT] == 2
         for w in ('19', '20'):
             mask = df.index.get_level_values('t') == w
             pd.testing.assert_frame_equal(food_acquired_valued(df[mask], GAP), full[mask])
@@ -326,13 +362,15 @@ class TestQuantityRule:
         out = food_acquired_valued(df, GAP)
         block = FC._purchase_counts(df, out)['20']['after_valuation']
         assert block['withheld_quantity_implausibly_high'] == 1
+        assert block['withheld_quantity_implausibly_low'] == 0
         assert block['filled'] == 1 and block['remaining_gaps'] == 1
 
     def test_existing_rungs_carry_no_withheld_column(self):
         df = _fa(_site_q_cell() + [BIG])
         out = food_acquired_valued(df, ('own_price', 'median_price'))
         assert 'valuation_withheld' not in out.columns
-        assert PURCHASE_GAP_WITHHELD_QUANTITY_COUNT not in out.attrs['valuation_sources']
+        assert HIGH_COUNT not in out.attrs['valuation_sources']
+        assert LOW_COUNT not in out.attrs['valuation_sources']
 
 
 # ---------------------------------------------------------------------------
@@ -948,7 +986,7 @@ class TestQuantityRuleDelivered:
         assert detail['amount'] == pytest.approx(
             float(unruled['Expenditure'].to_numpy()[held].sum()))
         assert ruled.attrs['valuation_sources'][
-            PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == int(withheld.sum())
+            HIGH_COUNT] == int(withheld.sum())
 
     @pytest.mark.parametrize('country,rows,amount', [
         ('Uganda', 2, 107_000_000), ('Malawi', 7, 26_067_083)])

@@ -3486,14 +3486,17 @@ ALL_VALUATION_SOURCES = ('reported', 'own_price', 'median_price',
 #: "Derived Values"); another floor is a re-derivation from the inputs.
 PURCHASE_GAP_MIN_HOUSEHOLDS = 3
 
-#: Ruling R11 (GH #2147, maintainer 2026-12-17): the reason a purchase gap
-#: whose quantity Site Q's upper rule names is left blank, as it appears in
-#: ``food_acquired_valued``'s ``valuation_withheld`` column and as the key of
-#: its detail in ``attrs['valuation_purchase_gaps']``.
-PURCHASE_GAP_WITHHELD_QUANTITY = 'quantity_implausibly_high'
-#: ... and the row count's name in ``attrs['valuation_sources']``, beside
-#: ``purchase_gaps_without_unit``.
-PURCHASE_GAP_WITHHELD_QUANTITY_COUNT = 'purchase_gaps_quantity_implausibly_high'
+#: Ruling R11 (GH #2147, maintainer 2026-12-17, "Leave it blank, counted"):
+#: ``{Site Q tail: reason}`` for a purchase gap whose quantity Site Q flags.
+#: The reason is the value of ``food_acquired_valued``'s ``valuation_withheld``
+#: column and the key of its detail in ``attrs['valuation_purchase_gaps']``;
+#: ``'purchase_gaps_' + reason`` is its row count in
+#: ``attrs['valuation_sources']``, and ``'withheld_' + reason`` its per-wave
+#: count in ``after_valuation``.  Both tails, the scrum master's reading of
+#: R11 (2026-12-18): the lower tail (``audit_near_zero``, GH #1493) is a Site Q
+#: flag too.
+PURCHASE_GAP_WITHHELD = {'high': 'quantity_implausibly_high',
+                         'low': 'quantity_implausibly_low'}
 
 #: How a ``food_acquired`` ``Derivation`` key bears on whether a PURCHASED
 #: row's amount may price another household's gap (GH #2147, ruling R7).  The
@@ -3700,8 +3703,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         households, a flagged quantity, a withheld value).  It never touches
         a non-purchased row, and the other rungs never touch a purchased one,
         so its position in *valuation* changes nothing.  ``threshold`` does
-        not apply to it.  A gap whose quantity Site Q's upper rule names is
-        left without a price (``valuation_withheld``; ruling R11).  Measured
+        not apply to it.  A row whose quantity Site Q flags, in either tail,
+        is neither priced nor a donor (``valuation_withheld``; ruling R11).
+        Measured
         accuracy is EHCVM-only: run through this rung on the six EHCVM
         rounds with a fifth of the households held out, about 76% of
         cluster-rung, 64% of district, 58% of region and 45% of national
@@ -3764,10 +3768,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             how many OTHER households' purchases the serving cell held
             (nullable integer; NA off the filled rows).
         ``valuation_withheld``
-            ``'quantity_implausibly_high'`` on a gap left blank because
-            Site Q's upper rule names its quantity
-            (:func:`lsms_library.quantity_audit.implausible_quantities`,
-            ruling R11); NA on every other row.
+            ``'quantity_implausibly_high'`` or ``'quantity_implausibly_low'``
+            on a gap left blank because Site Q's upper or lower rule names its
+            quantity (:func:`lsms_library.quantity_audit.implausible_quantities`,
+            ruling R11, :data:`PURCHASE_GAP_WITHHELD`); NA on every other row.
 
         Two records ride on ``.attrs`` (three with a purchase-gap rung):
 
@@ -3785,9 +3789,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             partition the frame, and ``purchase_gaps`` counts the purchased
             rows with a positive quantity and no amount, of which
             ``purchase_gaps_without_unit`` have no identified unit,
-            ``purchase_gaps_quantity_implausibly_high`` have one but a
-            quantity Site Q names (ruling R11; never filled, disjoint from
-            the unit count), and ``purchase_gaps_from_zero`` recorded a zero.
+            ``purchase_gaps_quantity_implausibly_high`` and
+            ``purchase_gaps_quantity_implausibly_low`` have one but a
+            quantity Site Q names in that tail (ruling R11; never filled,
+            disjoint from the unit count), and ``purchase_gaps_from_zero``
+            recorded a zero.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
@@ -3797,6 +3803,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             order, every rung listed); ``filled_from_zero``;
             ``filled_amount``; ``self_excluded`` (fills whose own household
             donated to the cell and was left out); ``donors`` (rows);
+            ``donors_excluded_implausible_quantity`` (rows of the pool whose
+            quantity Site Q flags in either tail, which do not donate);
             ``donors_excluded`` and ``donors_unclassified`` (``{key: rows}``,
             see :data:`PURCHASE_GAP_DONOR_CLASSES`; a row carrying two keys
             counts under each, and an unclassified key donates -- a drift
@@ -3809,10 +3817,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``Niger::food_acquired::computed-last-purchase-quantity``, and
             those whose local median failed carry
             ``...::flagged-purchase-local-median`` too); and
-            ``quantity_implausibly_high``, the gaps ruling R11 leaves blank:
-            ``rows``, ``priceable`` (those a rung would have priced),
-            ``amount`` (what it would have filled), ``levels`` (priceable
-            rows by rung) and ``by_key``.
+            ``quantity_implausibly_high`` and ``quantity_implausibly_low``,
+            the gaps ruling R11 leaves blank in each tail: ``rows``,
+            ``priceable`` (those a rung would have priced), ``amount`` (what
+            it would have filled), ``levels`` (priceable rows by rung) and
+            ``by_key``.
 
     Notes
     -----
@@ -3914,18 +3923,31 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     if run_gap:
         gap = purchased & (~reported)
         # Ruling R11 (maintainer, 2026-12-17, "Leave it blank, counted"): a
-        # gap whose quantity Site Q's upper rule names is not priced.  The
-        # rung would turn a misrecorded quantity into a large amount (Uganda
-        # 2019-20: 10,000 kg of pork, UGX 100M).  The verdict is Site Q's own
-        # (quantity_audit.implausible_quantities), on the whole frame, every
-        # source included, as the read-time audit sees it.  Recipients only:
-        # a flagged purchase that carries an amount still donates.
+        # gap whose quantity Site Q flags is not priced.  The rung would turn
+        # a misrecorded quantity into a large amount (Uganda 2019-20: 10,000
+        # kg of pork, UGX 100M).  The verdict is Site Q's own
+        # (quantity_audit.implausible_quantities), in both tails, on the whole
+        # frame, every source included, as the read-time audit sees it.  A
+        # flagged row does not donate either (scrum master, 2026-12-18): its
+        # Expenditure / Quantity is wrong by the same factor as its quantity,
+        # and with three households one such price can move a median.
         from .quantity_audit import implausible_quantities
-        high = implausible_quantities(df, quantity_col, table='food_acquired')
+        flags = {tail: implausible_quantities(df, quantity_col, table='food_acquired',
+                                              tail=tail)
+                 for tail in PURCHASE_GAP_WITHHELD}
+        implausible = np.logical_or.reduce(list(flags.values()))
         gap_measurable = gap & measurable
-        gap_withheld = gap_measurable & high
-        gap_eligible = gap_measurable & ~high
+        withheld_by = {}
+        claimed = np.zeros(n, dtype=bool)
+        for tail, flagged in flags.items():   # the tails are disjoint anyway
+            withheld_by[tail] = gap_measurable & flagged & ~claimed
+            claimed |= withheld_by[tail]
+        gap_withheld = gap_measurable & implausible
+        gap_eligible = gap_measurable & ~implausible
         donor, donor_detail = _purchase_gap_donors(df, pool)
+        donor_detail['donors_excluded_implausible_quantity'] = int((donor & implausible).sum())
+        donor = donor & ~implausible
+        donor_detail['donors'] = int(donor.sum())
         withheld_offer = np.full(n, np.nan)
         withheld_level = np.full(n, None, dtype=object)
         gap_level = np.full(n, None, dtype=object)
@@ -3987,7 +4009,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             np.where(filled, gap_households, 0).astype('int64'), ~filled)
         # Why a gap was left blank where a rule, not the ladder, refused it.
         columns['valuation_withheld'] = pd.array(
-            np.where(gap_withheld, PURCHASE_GAP_WITHHELD_QUANTITY, None),
+            np.select([withheld_by[t] for t in PURCHASE_GAP_WITHHELD],
+                      list(PURCHASE_GAP_WITHHELD.values()), None),
             dtype='string')
     out = pd.DataFrame(columns, index=df.index)
     sources = ALL_VALUATION_SOURCES if run_gap else VALUATION_SOURCES
@@ -4009,9 +4032,21 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         counts['purchase_gaps_from_zero'] = int((gaps & zero_in).sum())
         # R11: disjoint from purchase_gaps_without_unit (the unit rule is
         # applied first), and never filled.
-        counts[PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] = int(gap_withheld.sum())
+        for tail, reason in PURCHASE_GAP_WITHHELD.items():
+            counts['purchase_gaps_' + reason] = int(withheld_by[tail].sum())
         withheld_amount = withheld_offer * qty
         offer_held_all = gap_withheld & np.isfinite(withheld_offer)
+
+        def _withheld_detail(tail):
+            rows = withheld_by[tail]
+            held = rows & offer_held_all
+            return {'rule': f'quantity_audit.implausible_quantities, tail {tail}',
+                    'rows': int(rows.sum()),
+                    'priceable': int(held.sum()),
+                    'amount': float(np.nansum(np.where(held, withheld_amount, np.nan))),
+                    'levels': {lvl: int((held & (withheld_level == lvl)).sum())
+                               for lvl in gap_levels},
+                    'by_key': _derivation_key_counts(df, rows)}
         gap_detail = {
             'min_households': PURCHASE_GAP_MIN_HOUSEHOLDS,
             'levels': {lvl: int((filled & (gap_level == lvl)).sum())
@@ -4023,16 +4058,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                                               valued, np.nan)))
                 for lvl in gap_levels},
             'self_excluded': int((filled & gap_self).sum()),
-            PURCHASE_GAP_WITHHELD_QUANTITY: {
-                'rule': 'quantity_audit.implausible_quantities, tail high',
-                'rows': int(gap_withheld.sum()),
-                'priceable': int(offer_held_all.sum()),
-                'amount': float(np.nansum(np.where(offer_held_all, withheld_amount,
-                                                   np.nan))),
-                'levels': {lvl: int((offer_held_all & (withheld_level == lvl)).sum())
-                           for lvl in gap_levels},
-                'by_key': _derivation_key_counts(df, gap_withheld),
-            },
+            **{reason: _withheld_detail(tail)
+               for tail, reason in PURCHASE_GAP_WITHHELD.items()},
             **donor_detail,
             'gaps_by_key': _derivation_key_counts(df, gaps),
             'filled_by_key': _derivation_key_counts(df, filled),

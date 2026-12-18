@@ -303,9 +303,10 @@ def _purchase_counts(original, valued=None):
         gap_levels = list(valued.attrs["valuation_purchase_gaps"]["levels"])
         # Ruling R11: gaps left blank because Site Q's upper rule names
         # their quantity.  Counted here as well, so Feature keeps them.
-        gap_withheld = (valued["valuation_withheld"].notna().to_numpy(dtype=bool)
-                        if "valuation_withheld" in valued.columns
-                        else np.zeros(len(valued), dtype=bool))
+        from .transformations import PURCHASE_GAP_WITHHELD
+        reasons = (valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
+                   if "valuation_withheld" in valued.columns
+                   else np.full(len(valued), None, dtype=object))
     out = {}
     for wave, pos in pd.Series(waves).groupby(
             waves, observed=True, sort=False, dropna=False).indices.items():
@@ -376,7 +377,8 @@ def _purchase_counts(original, valued=None):
                 "filled_by_key": (_key_counts(original["Derivation"].iloc[buyers[filled]].to_frame())
                                   if filled.any() and "Derivation" in original else {}),
                 "remaining_gaps": int(remaining.sum()),
-                "withheld_quantity_implausibly_high": int((gap & gap_withheld[buyers]).sum()),
+                **{"withheld_" + r: int((gap & (reasons[buyers] == r)).sum())
+                   for r in PURCHASE_GAP_WITHHELD.values()},
                 "households_with_payment_and_gap": int((with_money & with_remaining).sum()),
                 "households_completed": int((with_money & with_gaps & ~with_remaining).sum()),
                 "households_with_gap_and_no_payment": int((with_remaining & ~with_money).sum()),
