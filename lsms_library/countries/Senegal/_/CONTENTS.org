@@ -1487,12 +1487,16 @@ head (already moving against =f138a3d61=); no other country.
 *Recorded, not changed.*  A scan of every EHCVM section 7B file for rows whose consumption
 (=s07bq03b=, =s07bq03c=) and last-purchase (=s07bq07b=, =s07bq07c=) unit and size CODES agree
 while =ehcvm.unit_match= reads their LABELS as different finds 6,374 such source rows in
-Senegal 2018-19 (6,348 with a positive bill and count) and none in 2021-22.  The two variables
-label one code differently, in content rather than spelling: =paquet= against =paquet (250 g)=
-(5,812 rows, sizes Petit / Moyen / Grand / Taille unique), =Bouteilles= against =bouteille de
-moins de 50 cl= (546), 12 rows of =paquet (1 kg)= against an unlabelled code, and 4 rows in other pairs.  2018-19's
-=mapping.py= has no =LastPurchaseUnitCode= formatter, so by the build's own rule these purchases
-are served with =Expenditure= NA (measured on source rows; the served table was not rebuilt).
+Senegal 2018-19 and none in 2021-22.  6,373 have a positive bill and count, and 6,348 of those
+also a positive purchased remainder: the lines #876 would value if it compared codes.  The two
+variables label one code differently, in content rather than spelling: =paquet= against =paquet
+(250 g)= (5,812 rows, sizes Petit / Moyen / Grand / Taille unique), =Bouteilles= against
+=bouteille de moins de 50 cl= (550 rows, 4 of them in its =Grand= size), and 12 rows of =paquet
+(1 kg)= against an unlabelled code.  2018-19's =mapping.py= has no =LastPurchaseUnitCode=
+formatter, so by the build's own rule these purchases are served with =Expenditure= NA.  The
+count was measured on source rows.  A cold build of the wave, measured in the review of PR
+#2148, serves 149,432 purchased rows with an amount, against 149,434 source lines the label rule values
+(=food_audit.last_purchase_screen=, =valued_876=; 155,782 by codes).
 The =paquet (250 g)= label is itself the one this file already calls a defect (the unit-weight
 section above).  Togo and Guinea-Bissau 2021-22 resolve the same kind of disagreement with a
 formatter; Burkina Faso 2021-22 does since issue 1965.  Whether Senegal's code-equal pairs

@@ -1575,8 +1575,8 @@ the disclosed non-purchase fallback, for a cell no purchase reaches (17 rows, sa
 
 This historical comparison used cold builds in private data roots
 against development =7c2b5ed01=. The 2021-22 expenditure of
-27,888,221.36 XOF covered only the panel. Its current total is
-27,883,421.84 XOF (#2054).
+27,888,221.36 XOF covered only the panel. It was 27,883,421.84 XOF
+after #2054 and is 27,892,046.84 XOF since issue 1965 (2026-12-17).
 
 |                                           | before      | after       |
 |-------------------------------------------+-------------+-------------|
@@ -5371,7 +5371,8 @@ Both native and kilogram unit values fall from 144,650 to 144,648
 rows. All 221,283 =food_quantities(units='kgs')= rows are unchanged.
 With median pricing of non-purchases, the total falls from 143,530,402.89 to
 143,525,603.37 XOF. Own-price and pooled totals fall by the same
-4,799.52 XOF. No other valuation changes. All 221,311 international
+4,799.52 XOF. [2026-12-17: since issue 1965 the median-priced total is
+143,624,313.37 XOF; see that section.] No other valuation changes. All 221,311 international
 unit quantities are unchanged in 2021-22. The two affected purchases
 have exact conversions.
 
@@ -5424,7 +5425,10 @@ by the codes, so this is a verified bug.
 *Fix.*  =2021-22/_/mapping.py= defines =LastPurchaseUnitCode=, a per-cell formatter that puts
 =s07bq07b= on =s07bq03b='s spelling (the Togo and Guinea-Bissau 2021-22 pattern;
 =Wave.column_mapping= applies it to both files of the =file:= list).  The registry inputs keep
-the file's own spelling.  =tests/test_issue1965_burkina_unit_spelling.py= checks, on both files,
+the file's own spelling, so =derive_ehcvm_purchase_value= on =derivation_inputs= gives NA for
+the seven served values (the Togo, Guinea-Bissau and Benin 2021-22 formatters work the same
+way; the =rule:= in =_/derivations.yml= says so).
+=tests/test_issue1965_burkina_unit_spelling.py= checks, on both files,
 that the formatted label match equals the code match row for row.
 
 *What moved (cold builds in a private root, base =c7ea2da23= against head).*  =food_acquired=:
@@ -5437,6 +5441,11 @@ sack and 32,000 per 50 kg sack: ordinary prices, not the issue 2130 pattern.
 =food_expenditures= 144,520 -> 144,526 2021-22 rows (6 new; one existing row +12,085);
 =food_prices= (=kgvalue= and =unitvalue=) 144,648 -> 144,655 rows, no existing row moves;
 =food_quantities(units='kgs')= frame-equal.  2014 and 2018-19 do not move in any table.
+With the opt-in =food_expenditures(basis='total', valuation='median_price')=, 2021-22 goes from
+197,826 rows and 143,525,603.37 XOF to 197,834 and 143,624,313.37 (+98,710; warm reads, base and
+head each on its own cache): the same 6 new purchased rows and +12,085, plus two =inkind=
+rows of =Riz importé= (cross-section) valued at 11,750 each, because their cell now has a
+purchase to take a median price from.  No other row moves.
 =attrs['food_purchase_coverage']= for 2021-22: =input_blank= and =positive_quantity_blank=
 23,395 -> 23,388, =positive_payments= 144,648 -> 144,655; its household counts do not move.
 

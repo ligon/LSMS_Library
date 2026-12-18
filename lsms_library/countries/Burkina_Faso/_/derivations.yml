@@ -28,7 +28,12 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     Units are compared on
     the EHCVM numeric code where the label carries one, else on the label with
     case, accents, padding and punctuation folded -- the two variables carry
-    DIFFERENT value-label sets inside the same .dta.  Before GH #876 the served
+    DIFFERENT value-label sets inside the same .dta.  In 2021-22 s07bq07b is
+    first passed through the wave's LastPurchaseUnitCode formatter
+    (2021-22/_/mapping.py; issue 1965), which spells 'Sac (25kg)' and
+    'Sac (50kg)' as s07bq03b spells the same codes; the inputs keep the file's
+    spelling, so this function on them gives NA for those 7 served rows.
+    Before GH #876 the served
     Expenditure was s07bq08 itself: the value of one purchase of unrecorded
     size made up to 30 days earlier, beside a 7-day quantity.
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
