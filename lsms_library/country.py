@@ -3679,6 +3679,23 @@ def _recover_local_tanzania_shocks(wave, getter):
     return None
 
 
+def _attach_table_derivations(df, country, method_name):
+    """``_finalize_result``'s derivations step: the attach, then GH #2147's unlisting.
+
+    The attach lists the purchase-gap framework entry at ``rows: 0`` on every
+    ``food_expenditures`` frame, and the entry is stated only where the rung
+    ran (``_settle_purchase_gap_derivation``).  Unlisting it here, the one
+    place every route meets -- the derived path, the legacy and proven-empty
+    routes, ``assume_cache_fresh`` -- gives a call that did not run the rung
+    the attrs it had before the entry existed (PR #2154 review, finding 3).
+    """
+    prior = df.attrs.get('derivations')
+    attach_derivations(df, country, method_name)
+    if method_name == 'food_expenditures':
+        from ._food_expenditure_coverage import _unlist_purchase_gap_entry
+        _unlist_purchase_gap_entry(df, country, prior)
+
+
 class Country:
     """Primary interface to a single country's LSMS survey data.
 
@@ -4609,7 +4626,7 @@ class Country:
         result.attrs = dict(df.attrs)
         return result
 
-    def _valuation_geo(self, waves=None):
+    def _valuation_geo(self, waves=None, rungs=None):
         """Coarser geographic rungs for ``food_expenditures(valuation=...)``.
 
         The finest rung, ``v``, rides on ``food_acquired``'s own index and
@@ -4627,20 +4644,35 @@ class Country:
         and the rungs missing are BOTH named in a
         :class:`~lsms_library.transformations.ValuationLadderWarning`, rather
         than left to be inferred from silence.
+
+        *rungs* is the call's ``valuation=`` (a name or a tuple), used only
+        to word the warnings: ``purchase_gap_median`` has NO unconditional
+        fallback (ruling R2), so a call that runs it is told that a gap no
+        remaining step serves stays blank, and that when ``cluster_features``
+        fails the gaps those steps would have priced go to the national step.
+        A call that names only ``own_price`` / ``median_price`` (or passes no
+        *rungs*) gets the wording it always got.
         """
-        from .transformations import (VALUATION_GEO_LEVELS,
+        from .transformations import (PURCHASE_GAP_RUNGS, VALUATION_GEO_LEVELS,
                                       ValuationLadderWarning)
+        named = ((rungs,) if isinstance(rungs, str) else tuple(rungs or ()))
+        gap_rung = any(r in PURCHASE_GAP_RUNGS for r in named)
         coarse = [c for c in VALUATION_GEO_LEVELS if c != 'v']
         geo = None
         have, missing = [], list(coarse)
         try:
             cf = self.cluster_features(waves=waves)
         except Exception as exc:                      # noqa: BLE001
+            gap_note = (
+                "  purchase_gap_median therefore prices the gaps those steps "
+                "would have served at the national step, the least accurate "
+                "one, where three other households bought the food; any "
+                "other gap stays blank." if gap_rung else "")
             warnings.warn(
                 f"{self.name}/food_expenditures(valuation=...): "
                 f"cluster_features is unavailable ({exc!r}), so the price "
                 f"ladder runs on 'v' and the national rung only; "
-                f"{coarse} are not available.",
+                f"{coarse} are not available.{gap_note}",
                 ValuationLadderWarning, stacklevel=2)
             return None
         if isinstance(cf, pd.DataFrame) and not cf.empty:
@@ -4649,15 +4681,30 @@ class Country:
             if have:
                 geo = cf[have]
         if missing:
+            full = list(VALUATION_GEO_LEVELS) + ['national']
+            if not gap_rung:
+                consequence = (
+                    f"Every row is still priced (the national rung is an "
+                    f"unconditional fallback), but the imputed price is drawn "
+                    f"from a coarser market than the full {full} ladder would "
+                    f"give.")
+            else:
+                consequence = (
+                    f"purchase_gap_median has no unconditional fallback: a gap "
+                    f"that no remaining step, national included, serves with "
+                    f"three other households stays blank, and a gap it does "
+                    f"serve may be priced from a coarser market than the full "
+                    f"{full} ladder would give.")
+                if 'median_price' in named:
+                    consequence = (
+                        "The rows median_price values are still all priced "
+                        "(its national rung is an unconditional fallback); "
+                        + consequence)
             warnings.warn(
                 f"{self.name}/food_expenditures(valuation=...): geographic "
                 f"price ladder degraded.  Rungs available: "
                 f"{['v'] + have + ['national']}; not available in "
-                f"cluster_features: {missing}.  Every row is still priced "
-                f"(the national rung is an unconditional fallback), but the "
-                f"imputed price is drawn from a coarser market than the full "
-                f"{list(VALUATION_GEO_LEVELS) + ['national']} ladder would "
-                f"give.",
+                f"cluster_features: {missing}.  {consequence}",
                 ValuationLadderWarning, stacklevel=2)
         return geo
 
@@ -5999,7 +6046,7 @@ class Country:
             # invalidation.  Metadata only -- it adds `attrs`, never a row, a
             # column or a value.  The row label itself is written by the wave
             # script that made the derivation, never here.
-            attach_derivations(df, self.name, method_name)
+            _attach_table_derivations(df, self.name, method_name)
 
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
@@ -11390,7 +11437,7 @@ class Country:
                         transform_kwargs['_observe_valuation'] = _observe_valuation
                     if name == 'food_expenditures' and valuation is not None:
                         transform_kwargs['valuation'] = valuation
-                        transform_kwargs['geo'] = self._valuation_geo(waves)
+                        transform_kwargs['geo'] = self._valuation_geo(waves, rungs=valuation)
                     # GH #1487: kilograms estimated from a wave subset depend
                     # on the subset.  A kg-using subset request reads every wave
                     # and the transform serves the subset, so it is a slice of
@@ -12021,8 +12068,12 @@ class Country:
                     "positive finite quantity, an identified unit and a blank or\n"
                     "zero amount at the median unit price that at least three\n"
                     "other households paid for the same food, unit and wave. It\n"
-                    "tries the cluster ``v``, then ``District`` and ``Region``\n"
-                    "where ``cluster_features`` carries them, then the country.\n"
+                    "tries the cluster ``v``, then ``District`` (keyed with its\n"
+                    "``Region``) and ``Region`` where ``cluster_features``\n"
+                    "carries them, then the country. Above the cluster a cell\n"
+                    "pools the survey's passes and components. If\n"
+                    "``cluster_features`` fails, the rung runs on the steps\n"
+                    "that remain, with a warning.\n"
                     "Every step needs the three households, the national one\n"
                     "included; a gap that no step serves stays unvalued. A gap\n"
                     "whose quantity Site Q flags as implausibly high or low is\n"
@@ -12043,8 +12094,9 @@ class Country:
                     "row's ``Expenditure`` filled at that step, 0 elsewhere.\n"
                     "``Expenditure - Filled_national`` drops the national fills.\n"
                     "Subtracting every ``Filled_`` column gives the amount the\n"
-                    "call returns without this rung (0 for a row that exists only\n"
-                    "because of a fill). The columns follow ``period=``,\n"
+                    "call returns without this rung (0, up to float rounding of\n"
+                    "about 1e-10 under ``period='year'``, for a row that exists\n"
+                    "only because of a fill). The columns follow ``period=``,\n"
                     "``labels=`` and ``numeraire=``. Without the rung no such\n"
                     "column appears. ``attrs['valuation_purchase_gaps']`` gives\n"
                     "rows and amounts per step, and each wave's purchase\n"
@@ -12054,7 +12106,7 @@ class Country:
                     "``attrs['derivations']`` lists\n"
                     "``::food_expenditures::purchase-gap-median`` on these calls\n"
                     "only; ``derivation_inputs`` of that key returns the rows\n"
-                    "filled in this process.\n"
+                    "filled in this process, or in one wave with ``wave=``.\n"
                     "\nTotal-basis coverage (GH #828)\n"
                     "------------------------------\n"
                     "Explicit ``basis='total'`` keeps all available values. In a\n"

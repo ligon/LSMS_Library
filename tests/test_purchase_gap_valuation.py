@@ -233,6 +233,62 @@ class TestWaves:
 
 
 # ---------------------------------------------------------------------------
+# The cell: (t, j, u) plus the step's geography, purchases only
+# ---------------------------------------------------------------------------
+
+class TestCellKeys:
+    """Each rule here changes no served number on the six EHCVM rounds
+    (PR #2154 review, finding 6), so only a synthetic frame pins it."""
+
+    def test_only_purchases_donate(self):
+        """A value recorded for a harvest or a gift is not a price paid:
+        v1 holds two paying households and three that valued their own
+        maize, so it cannot serve, and the whole country (4 payers) does."""
+        rows = _buyers('v1', [10, 10]) + _buyers('v2', [50, 50])
+        rows += [('20', 'v1', f'own{k}', 'maize', 'kg', s, 1.0, 1000.0)
+                 for k, s in enumerate(('produced', 'inkind', 'produced'))]
+        rows.append(('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan))
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = _row(out, 'g')
+        assert r['valuation_level'] == 'national'
+        assert r['valuation_households'] == 4
+        assert r['valuation_price'] == pytest.approx(30.0)
+        assert out.attrs['valuation_purchase_gaps']['donors'] == 4
+
+    def test_the_cell_is_keyed_on_the_unit(self):
+        """A kilogram price never values a sack: v1's three kilogram buyers
+        do not serve a sack bought in v1; v2's three sack buyers do."""
+        rows = (_buyers('v1', [10, 10, 10]) + _buyers('v2', [500, 500, 500], u='sack')
+                + [('20', 'v1', 'g', 'maize', 'sack', 'purchased', 2.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = out.xs('g', level='i').iloc[0]
+        assert r['valuation_level'] == 'national'
+        assert r['valuation_price'] == pytest.approx(500.0)
+        assert r['Expenditure'] == pytest.approx(1000.0)
+
+    def test_a_null_cluster_never_pools(self):
+        """Rows with no cluster id share no cluster: the gap and three
+        donors with a null v meet only at the national step."""
+        rows = (_buyers(None, [10, 10, 10], prefix='nv') + _buyers('v2', [50, 50, 50])
+                + [('20', None, 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = _row(out, 'g')
+        assert r['valuation_level'] == 'national'
+        assert r['valuation_households'] == 6
+        assert r['valuation_price'] == pytest.approx(30.0)
+
+    def test_a_null_item_never_pools(self):
+        """Rows with no item share no item, at any step: a gap with a null
+        j is left blank although three households paid for null-j food."""
+        rows = (_buyers('v1', [10, 10, 10], j=None)
+                + [('20', 'v1', 'g', None, 'kg', 'purchased', 1.0, np.nan)])
+        out = food_acquired_valued(_fa(rows), GAP)
+        r = out.xs('g', level='i').iloc[0]
+        assert r['ValuationSource'] == 'none' and np.isnan(r['Expenditure'])
+        assert out.attrs['valuation_sources'][GAP] == 0
+
+
+# ---------------------------------------------------------------------------
 # Ruling R11: a gap whose quantity Site Q names is left blank, counted
 # ---------------------------------------------------------------------------
 
@@ -415,6 +471,47 @@ class TestLadder:
         out = food_acquired_valued(df, GAP)
         assert list(out.attrs['valuation_purchase_gaps']['levels']) == ['v', 'national']
 
+    def test_a_district_label_shared_across_regions_does_not_pool(self):
+        """The District step is keyed on (Region, District) (scrum master,
+        2026-12-18; PR #2154 review, finding 1): Ethiopia's District is a
+        1-2 digit code reused across Regions.  The gap's District 'D1' in R1
+        holds no donor; 'D1' in R2 holds three, which a bare label would pool
+        at 50.  R1 itself holds three at 10."""
+        rows = (_buyers('v2', [50, 50]) + _buyers('v3', [50]) + _buyers('v4', [10, 10, 10])
+                + [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R2'),
+                    ('20', 'v3', 'D1', 'R2'), ('20', 'v4', 'D9', 'R1')])
+        out = food_acquired_valued(_fa(rows), GAP, geo=geo)
+        r = _row(out, 'g')
+        assert r['valuation_level'] == 'Region'
+        assert r['valuation_price'] == pytest.approx(10.0)
+
+    def test_a_null_region_leaves_the_district_step_to_fall_through(self):
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'Region'] = None
+        with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
+            out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] == 'national'
+
+    def test_without_a_region_column_the_district_label_is_the_key(self):
+        rows = (_buyers('v2', [50, 50]) + _buyers('v3', [50])
+                + [('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R2'),
+                    ('20', 'v3', 'D1', 'R2')])[['District']]
+        out = food_acquired_valued(_fa(rows), GAP, geo=geo)
+        assert _row(out, 'g')['valuation_level'] == 'District'
+
+    def test_median_price_keeps_its_own_district_key(self):
+        """Only the purchase-gap ladder qualifies District; median_price is
+        unchanged by this PR (its own issue)."""
+        rows = (_buyers('v2', [50, 50]) + _buyers('v3', [50])
+                + [('20', 'v1', 'g', 'maize', 'kg', 'produced', 1.0, np.nan)])
+        geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R2'),
+                    ('20', 'v3', 'D1', 'R2')])
+        out = food_acquired_valued(_fa(rows), 'median_price', geo=geo, threshold=3)
+        r = out.xs('g', level='i').iloc[0]
+        assert r['valuation_price'] == pytest.approx(50.0)
+
     @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
                        "geo key, so two clusters with a blank District pool")
     def test_a_blank_geography_does_not_pool(self):
@@ -517,16 +614,22 @@ class TestComposition:
                 assert frames[0].attrs[k] == other.attrs[k]
 
     def test_a_filled_amount_never_donates(self):
-        """Pools are fixed from the input: running the rung twice over its
-        own output values nothing new, and changes no filled amount."""
-        df, geo = _mixed_corpus()
-        once = food_acquired_valued(df, GAP, geo=geo)
-        twice = food_acquired_valued(
-            df.assign(Expenditure=once['Expenditure'].to_numpy()), GAP, geo=geo)
-        filled = (once['ValuationSource'] == GAP).to_numpy()
-        np.testing.assert_allclose(twice['Expenditure'].to_numpy()[filled],
-                                   once['Expenditure'].to_numpy()[filled])
-        assert twice.attrs['valuation_sources'][GAP] == 0
+        """The donor pool is fixed from the input, so a gap filled at one
+        step is not a price at the next.  Gap A is filled in v1 at 12, the
+        median of v1's 10, 12 and 14.  Gap B in v2 has two other households
+        (100, 100) and goes to District D1, which holds five donor
+        households, median 14.  Were A's fill a donor, D1 would hold six
+        prices and give 13."""
+        rows = (_buyers('v1', [10, 12, 14]) + _buyers('v2', [100, 100])
+                + [('20', 'v1', 'A', 'maize', 'kg', 'purchased', 1.0, np.nan),
+                   ('20', 'v2', 'B', 'maize', 'kg', 'purchased', 1.0, np.nan)])
+        geo = _geo([('20', 'v1', 'D1', 'R1'), ('20', 'v2', 'D1', 'R1')])
+        out = food_acquired_valued(_fa(rows), GAP, geo=geo)
+        a, b = _row(out, 'A'), _row(out, 'B')
+        assert (a['valuation_level'], a['valuation_price']) == ('v', pytest.approx(12.0))
+        assert b['valuation_level'] == 'District'
+        assert b['valuation_households'] == 5
+        assert b['valuation_price'] == pytest.approx(14.0)
 
     def test_mixed_equals_solo_for_each_class(self):
         df, geo = _mixed_corpus()
@@ -700,12 +803,12 @@ def someland(monkeypatch):
             return {'food_acquired': {}}
 
     def finalize(self, frame, scheme_entry, method_name, **kwargs):
-        C.attach_derivations(frame, self.name, method_name)
+        C._attach_table_derivations(frame, self.name, method_name)
         return frame
 
     monkeypatch.setattr(C.Country, '_aggregate_wave_data',
                         lambda self, waves, table, *a, **k: df.copy())
-    monkeypatch.setattr(C.Country, '_valuation_geo', lambda self, waves=None: geo)
+    monkeypatch.setattr(C.Country, '_valuation_geo', lambda self, waves=None, rungs=None: geo)
     monkeypatch.setattr(C.Country, '_finalize_result', finalize)
     monkeypatch.setattr(C.Country, '_relabel_j',
                         lambda self, frame, labels, reaggregate: frame)
@@ -778,6 +881,74 @@ class TestCountryPath:
         assert frame.attrs['id_converted'] is True
         assert not isinstance(frame.index, pd.MultiIndex)
 
+    def test_period_rescales_the_fills_with_expenditure(self, someland, monkeypatch):
+        """``recall.to_period`` scales ``Expenditure`` only; the ``Filled_*``
+        parts take its factor (PR #2154 review, finding 6)."""
+        R = sys.modules['lsms_library.recall']
+
+        def fake(df, country, period, *, table, visits=None):
+            out = df.copy()
+            out['Expenditure'] = df['Expenditure'].to_numpy() * 2.5
+            out.attrs = dict(df.attrs)
+            out.attrs['period'] = {country: {'waves': {'20': {'factor': 2.5}}}}
+            return out
+
+        monkeypatch.setattr(R, 'to_period', fake)
+        base = someland.food_expenditures(valuation=GAP)
+        out = someland.food_expenditures(valuation=GAP, period='week')
+        fills = [c for c in out.columns if c.startswith('Filled_')]
+        assert base[fills].to_numpy().sum() > 0
+        np.testing.assert_allclose(out[fills].to_numpy(), 2.5 * base[fills].to_numpy())
+        np.testing.assert_allclose(out['Expenditure'].to_numpy(),
+                                   2.5 * base['Expenditure'].to_numpy())
+
+    def test_a_call_without_the_rung_does_not_list_the_entry(self, someland):
+        """The unlisting runs in ``_finalize_result``'s derivations step, so a
+        route that never reaches the settle (the proven-empty and legacy
+        routes, PR #2154 review, finding 3) still carries no listing."""
+        frame = pd.DataFrame({'Expenditure': pd.Series([], dtype=float)},
+                             index=pd.MultiIndex.from_tuples([], names=['t', 'i', 'j', 's']))
+        C._attach_table_derivations(frame, 'Someland', 'food_expenditures')
+        assert 'derivations' not in frame.attrs
+        frame.attrs['derivations'] = {'Someland': dict(PRIOR)}
+        C._attach_table_derivations(frame, 'Someland', 'food_expenditures')
+        assert frame.attrs['derivations'] == {'Someland': PRIOR}
+
+    def test_finalize_result_uses_the_derivations_step(self):
+        import inspect
+        src = inspect.getsource(C.Country._finalize_result)
+        assert '_attach_table_derivations(df, self.name, method_name)' in src
+        assert 'attach_derivations(' not in src.replace('_attach_table_derivations(', '')
+
+
+class TestUnlisting:
+    """``_unlist_purchase_gap_entry`` gives back the attach's result as it was
+    before the framework entry existed."""
+
+    def _frame(self, summary, prior):
+        df = pd.DataFrame({'Expenditure': [1.0]})
+        if summary is not None:
+            df.attrs['derivations'] = summary
+        return FC._unlist_purchase_gap_entry(df, 'Someland', prior)
+
+    def test_an_entry_alone_restores_the_prior_record(self):
+        out = self._frame({'Someland': {KEY: {'rows': 0}}}, {'Someland': PRIOR})
+        assert out.attrs['derivations'] == {'Someland': PRIOR}
+
+    def test_an_entry_alone_with_no_prior_leaves_no_record(self):
+        out = self._frame({'Someland': {KEY: {'rows': 0}}}, None)
+        assert 'derivations' not in out.attrs
+
+    def test_other_entries_stay(self):
+        other = {'Someland::food_expenditures::y': {'rows': 2}}
+        out = self._frame({'Someland': dict(other, **{KEY: {'rows': 0}}),
+                           'Elsewhere': {'k': 1}}, None)
+        assert out.attrs['derivations'] == {'Someland': other, 'Elsewhere': {'k': 1}}
+
+    def test_a_record_without_the_entry_is_untouched(self):
+        out = self._frame({'Someland': PRIOR}, None)
+        assert out.attrs['derivations'] == {'Someland': PRIOR}
+
 
 class TestRegistry:
     def test_the_framework_entry_loads_and_resolves(self):
@@ -801,6 +972,26 @@ class TestRegistry:
         monkeypatch.setattr(FC, '_PURCHASE_GAP_FILLS', {('Burkina_Faso', '2021-22'): frame})
         got = bf.derivation_inputs(KEY)
         assert got['i'].tolist() == ['4065']
+
+    def test_inputs_filter_by_wave(self, monkeypatch):
+        """``derivation_inputs(KEY, wave=...)`` keeps that wave's fills only
+        (PR #2154 review, finding 7); without ``wave=``, every wave."""
+        def fills(w, i):
+            return pd.DataFrame({'country': ['Niger'], 't': [w], 'v': ['1'], 'i': [i],
+                                 'j': ['maize'], 'u': ['kg'], 's': ['purchased'],
+                                 'Quantity': [1.0], 'Expenditure': [5.0],
+                                 'valuation_price': [5.0], 'valuation_level': ['v'],
+                                 'valuation_households': [3], 'Derivation': [pd.NA]})
+        monkeypatch.setattr(FC, '_PURCHASE_GAP_FILLS', {
+            ('Niger', '2018-19'): fills('2018-19', 'a'),
+            ('Niger', '2021-22'): fills('2021-22', 'b')})
+        assert FC.purchase_gap_inputs(wave='2021-22')['i'].tolist() == ['b']
+        assert FC.purchase_gap_inputs()['i'].tolist() == ['a', 'b']
+        assert len(FC.purchase_gap_inputs(wave='2014-15')) == 0
+        from lsms_library.derivations import call_inputs, framework_records
+        rec = framework_records()[KEY]
+        assert call_inputs(rec, wave='2018-19')['i'].tolist() == ['a']
+        assert call_inputs(rec)['i'].tolist() == ['a', 'b']
 
 
 # ---------------------------------------------------------------------------
@@ -826,7 +1017,7 @@ class TestDelivered:
                     c = ll.Country(country)
                     fa = c.food_acquired()
                     geo = c._valuation_geo()
-            except Exception as exc:                     # pragma: no cover
+            except FileNotFoundError as exc:             # pragma: no cover
                 pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
             out[country] = (fa, food_acquired_valued(fa, GAP, geo=geo))
         return out
@@ -962,7 +1153,7 @@ class TestQuantityRuleDelivered:
                     c = ll.Country(country)
                     fa = c.food_acquired()
                     geo = c._valuation_geo()
-            except Exception as exc:                     # pragma: no cover
+            except FileNotFoundError as exc:             # pragma: no cover
                 pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
             real = QA.implausible_quantities
             frames = {'ruled': food_acquired_valued(fa, GAP, geo=geo)}
@@ -1033,15 +1224,15 @@ def test_bf_2054_bills_are_gaps_the_rung_fills():
     both at the District rung)."""
     import lsms_library as ll
     key = 'Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value'
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            bf = ll.Country('Burkina_Faso')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        bf = ll.Country('Burkina_Faso')
+        try:
             fa = bf.food_acquired(waves=['2021-22'])
             raw = bf.derivation_inputs(key, wave='2021-22').reset_index()
-            valued = food_acquired_valued(fa, GAP, geo=bf._valuation_geo(waves=['2021-22']))
-    except Exception as exc:                             # pragma: no cover
-        pytest.skip(f'Burkina_Faso 2021-22 unavailable: {exc!r}')
+        except FileNotFoundError as exc:                 # pragma: no cover
+            pytest.skip(f'Burkina_Faso 2021-22 unavailable: {exc!r}')
+        valued = food_acquired_valued(fa, GAP, geo=bf._valuation_geo(waves=['2021-22']))
     hit = raw[pd.to_numeric(raw['s07bq08'], errors='coerce').eq(9999)]
     assert len(hit) == 2
     for _, h in hit.iterrows():
@@ -1050,3 +1241,34 @@ def test_bf_2054_bills_are_gaps_the_rung_fills():
         assert served['Expenditure'].isna().all()
         assert (served['Derivation'].astype(str) == key).all()
         assert (valued.xs(at, level=('t', 'i', 'j', 's'))['ValuationSource'] == GAP).all()
+
+
+def _listed(frame):
+    """Every country summary in *frame*'s derivations record that lists the
+    purchase-gap entry."""
+    record = frame.attrs.get('derivations') or {}
+    return [c for c, summary in record.items() if KEY in (summary or {})]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+@pytest.mark.parametrize('country,wave', [('Mali', '2017-18'), ('EthiopiaRHS', '2009')])
+def test_a_wave_with_no_rows_does_not_list_the_entry(country, wave):
+    """Mali 2017-18 and EthiopiaRHS 2009 build no food rows; their 0-row
+    frames are served by the proven-empty route, which never reached the
+    settle, so the entry used to be listed at rows 0 on a call that did not
+    run the rung (PR #2154 review, finding 3).  Default, total-basis and
+    assume_cache_fresh calls."""
+    import lsms_library as ll
+    c = ll.Country(country)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        try:
+            frames = [c.food_expenditures(waves=[wave])]
+        except FileNotFoundError as exc:                 # pragma: no cover
+            pytest.skip(f'{country} {wave} unavailable: {exc!r}')
+        frames.append(c.food_expenditures(waves=[wave], basis='total'))
+        frames.append(c.food_expenditures(waves=[wave], assume_cache_fresh=True))
+    for frame in frames:
+        assert len(frame) == 0
+        assert _listed(frame) == []

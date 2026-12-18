@@ -565,13 +565,15 @@ def _file_purchase_gap_fills(country, original, valued):
     return int(filled.sum())
 
 
-def purchase_gap_inputs() -> pd.DataFrame:
+def purchase_gap_inputs(wave=None) -> pd.DataFrame:
     """``inputs`` callable of ``::food_expenditures::purchase-gap-median``.
 
     One row per purchased acquisition the rung filled, in the latest call
     of this process that ran it for each country and wave -- every country,
     since the entry is a framework one and the callable takes no country,
-    so filter on the ``country`` column: the served keys
+    so filter on the ``country`` column.  *wave* (``derivation_inputs(...,
+    wave=...)``) keeps the rows of that wave only; without it, every wave.
+    The frame holds the served keys
     ``(t, v, i, j, u, s)``, the quantity, the filled amount, the unit price,
     the serving rung (``valuation_level``), the number of OTHER households in
     the serving cell, and the ``Derivation`` keys the row carried.  The
@@ -586,7 +588,8 @@ def purchase_gap_inputs() -> pd.DataFrame:
     before.  Household ids are the SERVED ids, already walked, so the frame
     is flagged ``id_converted`` and keeps ``i`` out of its index.
     """
-    frames = [f for _, f in sorted(_PURCHASE_GAP_FILLS.items())]
+    frames = [f for (_, w), f in sorted(_PURCHASE_GAP_FILLS.items())
+              if wave is None or str(w) == str(wave)]
     out = (pd.concat(frames, ignore_index=True) if frames
            else pd.DataFrame(columns=list(_FILL_COLUMNS)))
     out.attrs["id_converted"] = True
@@ -601,19 +604,52 @@ def _derivation_summary(frame, country):
     return dict(summary) if isinstance(summary, dict) else None
 
 
+def _unlist_purchase_gap_entry(df, country, prior):
+    """Undo the derivations attach's ``rows: 0`` listing of the purchase-gap entry.
+
+    Called by ``Country._finalize_result`` right after the attach, on every
+    ``food_expenditures`` frame, with *prior* the frame's
+    ``attrs['derivations']`` before the attach.  The attach lists every
+    registered entry for the table, so it lists this framework entry at
+    ``rows: 0`` everywhere; and it REPLACES the country's summary whenever it
+    has anything to say.  Without the entry it would have had nothing to say
+    on a frame that carries no ``Derivation`` keys and left *prior* in place.
+    So: drop the entry; keep what remains if anything does; otherwise put
+    *prior* back.  The result is the attach's result as it was before the
+    entry existed, on every route (GH #2147 review, finding 3: Mali 2017-18
+    and EthiopiaRHS's last wave, whose 0-row frames are served by the
+    proven-empty route and never reached the settle below).  The record is
+    stated, on a call that ran the rung, by
+    :func:`_settle_purchase_gap_derivation`.
+    """
+    from .derivations import ATTRS_KEY as DERIVATIONS_KEY
+    record = df.attrs.get(DERIVATIONS_KEY)
+    summary = record.get(country) if isinstance(record, dict) else None
+    if not isinstance(summary, dict) or PURCHASE_GAP_KEY not in summary:
+        return df
+    rest = {k: v for k, v in summary.items() if k != PURCHASE_GAP_KEY}
+    if rest:
+        merged = dict(record)
+        merged[country] = rest
+        df.attrs[DERIVATIONS_KEY] = merged
+    elif prior is None:
+        df.attrs.pop(DERIVATIONS_KEY, None)
+    else:
+        df.attrs[DERIVATIONS_KEY] = prior
+    return df
+
+
 def _settle_purchase_gap_derivation(result, country, filled, prior=None):
     """State the purchase-gap record on a served ``food_expenditures`` frame.
 
-    ``_finalize_result`` lists every registered entry for the table, so it
-    lists this framework entry at ``rows: 0`` on every call.  Its attach also
-    REPLACES the country's summary whenever it has anything to say, and the
-    frame arrives carrying ``food_acquired``'s summary (*prior*, captured
-    before the finalize).  Without the framework entry the attach had nothing
-    to say about ``food_expenditures`` and left *prior* in place; so remove
-    the entry's listing, restore *prior* where nothing else remains, and add
-    the entry back only on a call that ran the rung, with ``rows`` the
-    acquisition rows filled.  A call that did not run it gets the ``attrs``
-    it got before the entry existed.
+    ``_finalize_result`` no longer leaves this framework entry listed
+    (:func:`_unlist_purchase_gap_entry`), so a frame arrives here with the
+    summary it would have had without the entry; any listing of it that
+    remains is removed all the same.  Where nothing remains, *prior* (the
+    summary the frame carried in from ``food_acquired``, captured before the
+    finalize) is restored.  The entry is added back only on a call that ran
+    the rung, with ``rows`` the acquisition rows filled.  A call that did not
+    run it gets the ``attrs`` it got before the entry existed.
     """
     from .derivations import ATTRS_KEY as DERIVATIONS_KEY
     record = result.attrs.get(DERIVATIONS_KEY)

@@ -3483,7 +3483,9 @@ ALL_VALUATION_SOURCES = ('reported', 'own_price', 'median_price',
 #: ``purchase_gap_median`` cell must hold, at every rung, the national one
 #: included (maintainer ruling R2, 2026-12-17, "Keep national, disclosed").
 #: Not a parameter: a derivation function takes no options (CLAUDE.md,
-#: "Derived Values"); another floor is a re-derivation from the inputs.
+#: "Derived Values").  Another floor is a re-derivation from the served
+#: ``food_acquired``, which holds the donors; the entry's ``inputs`` callable
+#: returns only the rows the rung filled, so it cannot redo the floor.
 PURCHASE_GAP_MIN_HOUSEHOLDS = 3
 
 #: Ruling R11 (GH #2147, maintainer 2026-12-17, "Leave it blank, counted"):
@@ -3693,7 +3695,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         valued at the median unit price that at least
         :data:`PURCHASE_GAP_MIN_HOUSEHOLDS` (3) OTHER households paid for the
         same ``(t, j, u)``, walking ``v`` -> the columns of *geo* (on the
-        ``Country`` path ``District`` -> ``Region``) -> national.  Every rung
+        ``Country`` path ``District`` -> ``Region``, the ``District`` step
+        keyed together with its ``Region``,
+        :data:`PURCHASE_GAP_QUALIFIED_GEO`) -> national.  No pass or
+        component key: above ``v``, a cell pools the survey's passes and
+        components (ruling R4).  Every rung
         needs the three households, the national one included, and there is
         NO fallback: a row no cell serves is ``none`` (maintainer ruling R2,
         2026-12-17, "Keep national, disclosed").  Each donor household gives
@@ -4274,6 +4280,35 @@ def _purchase_gap_donors(df, pool):
                    'donors_unclassified': unclassified}
 
 
+#: ``{step: the coarser step that qualifies it}`` in the purchase-gap ladder
+#: (GH #2147 review, finding 1; scrum master, 2026-12-18).  A ``District``
+#: label is keyed together with its ``Region`` wherever ``geo`` carries both,
+#: because a bare label need not name one place: Ethiopia's ``District`` is a
+#: 1-2 digit code, 95 of 119 ``(t, District)`` labels span more than one
+#: Region (``Ethiopia/_/CONTENTS.org``, "cluster_features District is not a
+#: district"), and Tanzania 2020-21's ``Mbozi`` spans two.  Where the label
+#: is unique within its Region the key is unchanged.  ``median_price`` keeps
+#: its bare-label key (its own issue).
+PURCHASE_GAP_QUALIFIED_GEO = {'District': 'Region'}
+
+
+def _qualified_geo_tokens(values, qualifier):
+    """:func:`_geo_key_tokens` of ``(qualifier, value)`` pairs.
+
+    A pair is missing, so a unique token that falls through, when either
+    half is missing: a label without the step that disambiguates it is not
+    a place.
+    """
+    vals = pd.Series(values).astype('object')
+    quals = pd.Series(qualifier).astype('object')
+    both = (vals.notna() & quals.notna()).to_numpy()
+    pairs = np.full(len(vals), None, dtype=object)
+    if both.any():
+        pairs[both] = (quals[both].astype(str) + '\x1f'
+                       + vals[both].astype(str)).to_numpy(dtype=object)
+    return _geo_key_tokens(pairs)
+
+
 def _purchase_gap_ladder(df, t, geo, *, warn):
     """``[(level, tokens)]``, finest -> coarsest, ending ``('national', None)``.
 
@@ -4281,7 +4316,9 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
     their order (``Country._valuation_geo``: ``District``, ``Region``), then
     national.  The join is the one :func:`_median_price_rung` makes, so the
     two rungs read the same geography; a null at any rung is a unique token
-    (:func:`_geo_key_tokens`) and falls through.
+    (:func:`_geo_key_tokens`) and falls through.  A step named in
+    :data:`PURCHASE_GAP_QUALIFIED_GEO` is keyed together with its qualifier
+    where *geo* carries both, and is then missing where either is.
     """
     ladder = []
     v = _level_or_column(df, 'v')
@@ -4309,9 +4346,20 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
         joined = g.reindex(target)
         has_v = pd.Series(v).notna().to_numpy()
+        columns = [str(c) for c in geo.columns]
         for col in geo.columns:
             vals = joined[col].to_numpy()
-            missed = int((has_v & pd.isna(vals)).sum())
+            absent = pd.isna(vals)
+            qualifier = PURCHASE_GAP_QUALIFIED_GEO.get(str(col))
+            note = ''
+            if qualifier in columns and qualifier != str(col):
+                qvals = joined[geo.columns[columns.index(qualifier)]].to_numpy()
+                tokens = _qualified_geo_tokens(vals, qvals)
+                absent = absent | pd.isna(qvals)
+                note = f" (or a null {qualifier!r}, which qualifies it)"
+            else:
+                tokens = _geo_key_tokens(vals)
+            missed = int((has_v & absent).sum())
             if warn and missed:
                 # In a call that also runs median_price its own join has
                 # already said this, about the same rows.
@@ -4322,10 +4370,10 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
                     f"either those clusters are absent from the geo frame "
                     f"(check that the 'v' labels on both sides are the same "
                     f"dtype and spelling) or cluster_features carries a null "
-                    f"{str(col)!r} for them.  Those rows fall through to the "
-                    f"next rung.",
+                    f"{str(col)!r} for them{note}.  Those rows fall through "
+                    f"to the next rung.",
                     ValuationLadderWarning, stacklevel=4)
-            ladder.append((str(col), _geo_key_tokens(vals)))
+            ladder.append((str(col), tokens))
     ladder.append(('national', None))
     return ladder
 

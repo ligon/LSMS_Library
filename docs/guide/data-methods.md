@@ -442,8 +442,12 @@ either basis. It values a purchased acquisition with a
 positive finite quantity, an identified unit and a blank or
 zero amount at the median unit price that at least three
 other households paid for the same food, unit and wave. It
-tries the cluster ``v``, then ``District`` and ``Region``
-where ``cluster_features`` carries them, then the country.
+tries the cluster ``v``, then ``District`` (keyed with its
+``Region``) and ``Region`` where ``cluster_features``
+carries them, then the country. Above the cluster a cell
+pools the survey's passes and components. If
+``cluster_features`` fails, the rung runs on the steps
+that remain, with a warning.
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
 whose quantity Site Q flags as implausibly high or low is
@@ -464,8 +468,9 @@ Such a result carries ``Filled_v``, ``Filled_District``,
 row's ``Expenditure`` filled at that step, 0 elsewhere.
 ``Expenditure - Filled_national`` drops the national fills.
 Subtracting every ``Filled_`` column gives the amount the
-call returns without this rung (0 for a row that exists only
-because of a fill). The columns follow ``period=``,
+call returns without this rung (0, up to float rounding of
+about 1e-10 under ``period='year'``, for a row that exists
+only because of a fill). The columns follow ``period=``,
 ``labels=`` and ``numeraire=``. Without the rung no such
 column appears. ``attrs['valuation_purchase_gaps']`` gives
 rows and amounts per step, and each wave's purchase
@@ -475,7 +480,7 @@ whose gaps are all filled.
 ``attrs['derivations']`` lists
 ``::food_expenditures::purchase-gap-median`` on these calls
 only; ``derivation_inputs`` of that key returns the rows
-filled in this process.
+filled in this process, or in one wave with ``wave=``.
 
 Total-basis coverage (GH #828)
 ------------------------------
