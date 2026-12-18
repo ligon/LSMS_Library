@@ -792,29 +792,31 @@ derived paths had dropped.
 * **Mali #2020**: the 21 rows above.  All are 2014-15, `s='purchased'`,
   `u='Value'`, `Expenditure` 0, a coded quantity, decoded at the read:
 
-| household `i` | item `j` | unit recorded | raw quantity | visit |
-|---|---|---|---:|---:|
-| EACI14_15006 | Arachide | Kg | 9999.9 | 1 |
-| EACI14_173003 | Mil | Kg | 9999.9 | 1 |
-| EACI14_173006 | Mil | Kg | 9999.9 | 1 |
-| EACI14_357009 | Gombo | Tas | 9999.9 | 1 |
-| EACI14_357009 | Oignon | Tas | 9999.9 | 1 |
-| EACI14_44006 | Feuilles de baobab | Tas | 9999.9 | 2 |
-| EACI14_492009 | Autres produits alimentaires | Autre | 9999.9 | 1 |
-| EACI14_492009 | Bonbon | Paquet | 9999.9 | 1 |
-| EACI14_492009 | Noix de cola | Autre | 9999.9 | 1 |
-| EACI14_541006 | Citron | Unité | 9999 | 1 |
-| EACI14_624009 | Beurre de karité | Kg | 9999.9 | 1 |
-| EACI14_636009 | Pâte d'arachide | Kg | 9999.9 | 1 |
-| EACI14_703006 | Piment | Autre | 9999.9 | 1 |
-| EACI14_703006 | Sel | Autre | 9999.9 | 1 |
-| EACI14_728006 | Mil | Kg | 9999.9 | 1 |
-| EACI14_728006 | Riz | Kg | 9999.9 | 1 |
-| EACI14_729009 | Lait caillé | Litre | 9999 | 2 |
-| EACI14_729009 | Lait frais | Litre | 9999 | 2 |
-| EACI14_745009 | Feuilles de baobab | Autre | 9999 | 1 |
-| EACI14_849009 | Farine de blé | Kg | 9999 | 1 |
-| EACI14_988001 | Concentré de tomate | Boîte | 9999.9 | 1 |
+The 21 rows, by item, without household identifiers (issue #1983; the
+test pins them by count, item and one SHA-256 of the sorted keys).  They
+come from 15 households.
+
+| item `j` | unit recorded | raw quantity | visit | rows |
+|---|---|---:|---:|---:|
+| Arachide | Kg | 9999.9 | 1 | 1 |
+| Autres produits alimentaires | Autre | 9999.9 | 1 | 1 |
+| Beurre de karité | Kg | 9999.9 | 1 | 1 |
+| Bonbon | Paquet | 9999.9 | 1 | 1 |
+| Citron | Unité | 9999 | 1 | 1 |
+| Concentré de tomate | Boîte | 9999.9 | 1 | 1 |
+| Farine de blé | Kg | 9999 | 1 | 1 |
+| Feuilles de baobab | Autre | 9999 | 1 | 1 |
+| Feuilles de baobab | Tas | 9999.9 | 2 | 1 |
+| Gombo | Tas | 9999.9 | 1 | 1 |
+| Lait caillé | Litre | 9999 | 2 | 1 |
+| Lait frais | Litre | 9999 | 2 | 1 |
+| Mil | Kg | 9999.9 | 1 | 3 |
+| Noix de cola | Autre | 9999.9 | 1 | 1 |
+| Oignon | Tas | 9999.9 | 1 | 1 |
+| Piment | Autre | 9999.9 | 1 | 1 |
+| Pâte d'arachide | Kg | 9999.9 | 1 | 1 |
+| Riz | Kg | 9999.9 | 1 | 1 |
+| Sel | Autre | 9999.9 | 1 | 1 |
 
 Why, line by line (178 stream lines no longer selected, base 156,676 ->
 head 156,498): visit 1 inkind 12 and produced 58, visit 2 inkind 19 and

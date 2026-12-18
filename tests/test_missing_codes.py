@@ -561,6 +561,30 @@ def test_summary_and_feature_carrier():
     assert 'missing_codes' in [c.name for c in _ATTRS_CARRIERS]
 
 
+def test_a_cell_counts_once_in_the_summary():
+    """PR #2155 review, finding 5: one file read for two waves, or once with
+    value labels and once as codes, files the same cells twice.  The summary
+    counts each ``(file, variable, code)`` once."""
+    mc.file_report(_report(wave='2012Q3', cells=7))
+    mc.file_report(_report(wave='2013Q1', cells=7))                  # same file, two rounds
+    mc.file_report(_report(site='decode-label', cells=7))           # same cells, as labels
+    mc.file_report(_report(code=98, meanings=('unknown',), cells=2))  # another code: counts
+    mc.file_report(_report(variable='r', cells=4))                   # another variable: counts
+    mc.file_report(_report(file='g.dta', cells=1))                   # another file: counts
+    s = mc.summary('Mali', 'food_acquired')['Mali']
+    assert s['cells'] == 7 + 2 + 4 + 1
+    assert s['by_tier'] == {'A': 14}
+    assert s['by_meaning'] == {'missing': 12, 'unknown': 2}
+    assert s['variables'] == 3
+    # An ambiguous label (two codes share its meaning) keys on its text, so
+    # two different label texts with equal counts are two sets of cells.
+    mc._clear_missing_code_reports()
+    mc.file_report(_report(site='decode-label', code=None, label='DK', cells=3))
+    mc.file_report(_report(site='decode-label', code=None, label="Don't know", cells=3))
+    assert mc.summary('Mali', 'food_acquired')['Mali']['cells'] == 6
+    assert len(mc.missing_code_reports('Mali', 'food_acquired')) == 2
+
+
 def test_parallel_waves_relay_the_reports():
     from lsms_library import _parallel_waves as pw
 
@@ -579,7 +603,7 @@ def test_a_table_call_summarises_its_own_reports():
     """GH #1983, decision 2026-12-18: a frame's summary describes the call
     that served it.  A nested table call shares the outer call's reports; a
     report filed earlier in the process, by another call, is not counted."""
-    mc.file_report(_report(cells=1000))          # an earlier call's read
+    mc.file_report(_report(cells=1000, file='g.dta'))   # an earlier call's read
     seen = {}
 
     @mc.table_scope('Mali', 'food_acquired')

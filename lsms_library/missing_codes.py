@@ -463,7 +463,7 @@ def config_hash_parts(country_dir: str | os.PathLike) -> list[str]:
 _MISSING_CODE_LEDGER: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
 _REPORT_KEYS = ('country', 'table', 'wave', 'file', 'variable', 'code', 'meanings',
-                'tier', 'cells', 'site', 'served')
+                'tier', 'cells', 'site', 'served', 'label')
 
 
 def codes_strict() -> bool:
@@ -1048,19 +1048,36 @@ def summary(country: str, table: str, waves=None, all_waves=None) -> dict | None
     every decoded variable of each file -- not only the columns the table
     serves -- so a summary can be large where no served value changed.
     Within a Country table call, only the reports that call filed count.
+
+    Each cell counts ONCE, keyed by ``(file, variable, code)``: a file read
+    for two waves (one folder serving two rounds), or read once with value
+    labels (site ``decode-label``) and once as codes (site ``decode``), files
+    the same cells twice, and the larger report of a key stands for both.  A
+    label report whose code is ambiguous (two codes of the variable share its
+    meaning) keys on its label text instead, so if the same table also reads
+    that file as codes, those cells are still counted twice.
     """
     keep = None if waves is None else {str(w) for w in waves}
-    by_tier: dict[str, int] = {}
-    by_meaning: dict[str, int] = {}
-    variables = set()
     # Inside a Country table call: that call's reports only (its source reads
     # and the stamps its reads replayed).  Outside one (a direct call): the
     # process log.
     call = _CALL.get()
     log = _MISSING_CODE_LEDGER if call is None else call
+    distinct: dict[tuple, dict] = {}
     for r in log.get((country, table), ()):
         if _outside(r, keep, all_waves):
             continue
+        code = r.get('code')
+        key = (r.get('file'), r.get('variable'), r.get('tier'),
+               ('code', _code_key(code)) if code is not None
+               else ('label', r.get('label'), tuple(sorted(r.get('meanings') or ()))))
+        if int(r.get('cells') or 0) > int((distinct.get(key) or {}).get('cells') or 0) \
+                or key not in distinct:
+            distinct[key] = r
+    by_tier: dict[str, int] = {}
+    by_meaning: dict[str, int] = {}
+    variables = set()
+    for r in distinct.values():
         n = int(r.get('cells') or 0)
         by_tier[r['tier']] = by_tier.get(r['tier'], 0) + n
         key = '+'.join(r.get('meanings') or ())

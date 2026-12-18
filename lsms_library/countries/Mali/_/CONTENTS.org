@@ -5478,11 +5478,22 @@ positive.  That test used to see the raw code; it now sees a missing
 value.  Measured cold (base c7ea2da23 against the decode): 178 stream
 lines are no longer selected.  157 of them carried nothing after the
 old masks (a coded quantity with no amount, a coded amount alone, or
-both coded) and the finalizer already dropped them, so they change no
-served row.  The other 21 are coded purchase quantities with an observed
-zero amount, served as =u=Value=, =Expenditure= 0; without a rule for
-them =food_acquired= 2014-15 lost those 21 rows (427,228 -> 427,207).
-The rows are listed in =.coder/ledger/1983-missing-codes.md= (§10.3).
+both coded) and the Country finalizer already dropped them, so they
+change no row of =Country('Mali').food_acquired()=.  *They do change the
+Wave API*, which serves the hook's frame before that finalizer:
+=Country('Mali')['2014-15'].food_acquired()= goes from 156,676 rows to
+156,519, and the 157 rows it loses have no quantity and no amount (95
+produced, 31 in kind, 31 purchased; PR #2155 review, 2026-12-18).  The
+other 21 are coded purchase quantities with an observed zero amount,
+served as =u=Value=, =Expenditure= 0; without a rule for them
+=food_acquired= 2014-15 lost those 21 rows (427,228 -> 427,207).  The
+rows are listed, without household identifiers, in
+=.coder/ledger/1983-missing-codes.md= (§10.3).
+
+The decode also changes =cluster_features= at the Wave API in 2018-19
+and 2021-22: the coordinates' labelled code is served as the label text
+='missing'= at base and as NA now (1,365 and 24 rows).  The Country
+table was already NA there.
 
 /Ruling @ligon, 2026-12-18: keep the 21./  A row whose quantity is a
 missing code, with payment 0 and a recorded unit, still says the item

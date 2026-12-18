@@ -47,29 +47,33 @@ def test_eaci_quantity_codes_and_expenditures():
 
 
 #: GH #2020 ruling (@ligon, 2026-12-18): a purchase whose quantity is a missing
-#: code, paid 0, on a recorded unit still says the item was consumed.  These
-#: are the 21 such 2014-15 lines, as served before the GH #1983 decode.
-ZERO_BILL_CODED_QUANTITY = sorted([
-    ("EACI14_15006", "Arachide"), ("EACI14_173003", "Mil"), ("EACI14_173006", "Mil"),
-    ("EACI14_357009", "Gombo"), ("EACI14_357009", "Oignon"),
-    ("EACI14_44006", "Feuilles de baobab"),
-    ("EACI14_492009", "Autres produits alimentaires"), ("EACI14_492009", "Bonbon"),
-    ("EACI14_492009", "Noix de cola"), ("EACI14_541006", "Citron"),
-    ("EACI14_624009", "Beurre de karité"), ("EACI14_636009", "Pâte d'arachide"),
-    ("EACI14_703006", "Piment"), ("EACI14_703006", "Sel"),
-    ("EACI14_728006", "Mil"), ("EACI14_728006", "Riz"),
-    ("EACI14_729009", "Lait caillé"), ("EACI14_729009", "Lait frais"),
-    ("EACI14_745009", "Feuilles de baobab"), ("EACI14_849009", "Farine de blé"),
-    ("EACI14_988001", "Concentré de tomate"),
-])
+#: code, paid 0, on a recorded unit still says the item was consumed.  The 21
+#: such 2014-15 lines, as served before the GH #1983 decode, pinned without
+#: their household identifiers (issue #1983): the items, the number of
+#: households, and one SHA-256 of the sorted ``i<TAB>j`` lines.
+ZERO_BILL_ITEMS = {
+    "Arachide": 1, "Autres produits alimentaires": 1, "Beurre de karité": 1,
+    "Bonbon": 1, "Citron": 1, "Concentré de tomate": 1, "Farine de blé": 1,
+    "Feuilles de baobab": 2, "Gombo": 1, "Lait caillé": 1, "Lait frais": 1,
+    "Mil": 3, "Noix de cola": 1, "Oignon": 1, "Piment": 1, "Pâte d'arachide": 1,
+    "Riz": 1, "Sel": 1,
+}
+ZERO_BILL_HOUSEHOLDS = 15
+ZERO_BILL_KEYS_SHA256 = "74d3a7759717ed242a97f68b47db4ef460cc85976f666744b71fc87e6495ad3e"
 
 
 @pytest.mark.requires_s3
 def test_the_21_zero_bill_coded_purchases_are_kept():
+    import collections
+    import hashlib
     acquired = ll.Country("Mali").food_acquired(waves=["2014-15"])
     zero = acquired.xs("Value", level="u")
     zero = zero[zero.Expenditure.eq(0)]
     assert set(zero.index.get_level_values("s")) == {"purchased"}
     assert zero.Quantity.isna().all()
     pairs = sorted(zip(zero.index.get_level_values("i"), zero.index.get_level_values("j")))
-    assert pairs == ZERO_BILL_CODED_QUANTITY
+    assert len(pairs) == 21
+    assert dict(collections.Counter(j for _, j in pairs)) == ZERO_BILL_ITEMS
+    assert len({i for i, _ in pairs}) == ZERO_BILL_HOUSEHOLDS
+    digest = hashlib.sha256("\n".join(f"{i}\t{j}" for i, j in pairs).encode("utf-8"))
+    assert digest.hexdigest() == ZERO_BILL_KEYS_SHA256

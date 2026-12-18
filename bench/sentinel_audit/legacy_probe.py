@@ -12,7 +12,10 @@ cases = {
 out = {}
 for rel, cols in cases.items():
     for convert in (True, False):
-        df = lt.get_dataframe(str(root / rel), convert_categoricals=convert)
+        # Native read (GH #1983): the question is what the READER returns, so
+        # the missing-code decode must not run first.
+        df = lt.get_dataframe(str(root / rel), convert_categoricals=convert,
+                              missing_codes=False)
         res = {}
         for c in cols:
             s = df[c]
