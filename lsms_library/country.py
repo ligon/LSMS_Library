@@ -11368,17 +11368,24 @@ class Country:
                         transform_kwargs['basis'] = basis
                     coverage = {}
                     coverage_slot = None
+                    # GH #2147: acquisition rows the purchase-gap rung filled,
+                    # or None when the call did not run it.
+                    gap_record = {'filled': None}
                     if name == 'food_expenditures':
                         from ._food_expenditure_coverage import (
                             ATTRS_KEY, PURCHASE_ATTRS_KEY,
                             _attach_coverage, _claim_coverage_handoff,
-                            _observe_expenditure, _result_coverage, _reviewed_sources,
+                            _file_purchase_gap_fills, _observe_expenditure,
+                            _result_coverage, _reviewed_sources,
                         )
                         sources = _reviewed_sources(self, waves) if basis == 'total' else {}
                         coverage_slot = _claim_coverage_handoff(self)
 
                         def _observe_valuation(original, valued):
                             coverage.update(_observe_expenditure(original, valued, sources))
+                            if valued is not None and 'valuation_purchase_gaps' in valued.attrs:
+                                gap_record['filled'] = _file_purchase_gap_fills(
+                                    self.name, original, valued)
 
                         transform_kwargs['_observe_valuation'] = _observe_valuation
                     if name == 'food_expenditures' and valuation is not None:
@@ -11531,6 +11538,14 @@ class Country:
                                 value = _convert(value, to=numeraire, country=self.name)
                             if _val_attrs:
                                 value.attrs.update(_val_attrs)
+                            if name == 'food_expenditures':
+                                # GH #2147, R9: the framework entry is listed
+                                # by _finalize_result on every call; state it
+                                # only where the rung ran.
+                                from ._food_expenditure_coverage import (
+                                    _settle_purchase_gap_derivation)
+                                value = _settle_purchase_gap_derivation(
+                                    value, self.name, gap_record['filled'])
                             if coverage_slot is not None:
                                 # Feature finishes and filters this same call
                                 # (including a period continuation). Passing
@@ -11553,6 +11568,12 @@ class Country:
                             try:
                                 derived = to_period(derived, self.name, period,
                                                     table=name, visits=fa)
+                                if name == 'food_expenditures':
+                                    # GH #2147: the Filled_* columns are parts
+                                    # of Expenditure and take its factor.
+                                    from ._food_expenditure_coverage import (
+                                        _scale_purchase_gap_fills)
+                                    derived = _scale_purchase_gap_fills(derived, self.name)
                             except PeriodUnavailableError as exc:
                                 _offer_period_continuation(
                                     period_ticket, exc,

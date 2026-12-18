@@ -56,3 +56,64 @@
         estimate
       basis: modelling-choice
       evidence: "GH #1045 decision 3 (@ligon, 2026-10-18)"
+
+# GH #2147: the opt-in purchase-gap valuation of food_expenditures.  Keyed per
+# TABLE for the reason given above for the date paddings.  A framework entry
+# because the rung is generic (ruling R5); its accuracy is measured on EHCVM
+# only.  `food_expenditures` is derived at read time and carries no
+# `Derivation` column: the record is stated in `attrs['derivations']` only on
+# a call that ran the rung (Country removes the rows-0 listing on every other
+# derived call), and the per-row rung lives at acquisition grain in
+# `food_acquired_valued`'s `ValuationSource` / `valuation_level` and on the
+# served frame as the `Filled_*` columns (ruling R9 and its amendment,
+# maintainer 2026-12-17).
+::food_expenditures::purchase-gap-median:
+  columns: [Expenditure, Filled_v, Filled_District, Filled_Region, Filled_national]
+  rows: {s: purchased}
+  rule: >-
+    Only under food_expenditures(valuation='purchase_gap_median').  A
+    purchased food_acquired row with a positive quantity, an identified unit
+    (not a sentinel, blank, '---' or the currency marker) and no amount (blank,
+    or zero) is valued at Quantity times the median unit price, Expenditure /
+    Quantity in the row's own unit u, that OTHER households paid for the same
+    item j in the same unit u in the same wave t.  The median is taken in the
+    finest cell of the ladder v (cluster), District, Region, national whose
+    purchases come from at least three households other than the row's own,
+    one price per household (its summed amount over its summed quantity in the
+    cell).  A row no cell serves stays without an amount; there is no further
+    fallback.  Donors are the purchased rows with a positive amount, a positive
+    quantity and an identified unit, read before any value is filled, minus
+    the rows whose Derivation key marks an amount estimated from other
+    households, a flagged quantity, or a withheld value
+    (transformations.PURCHASE_GAP_DONOR_CLASSES).  The served Filled_<rung>
+    columns carry the amount each rung added to the row; Expenditure minus all
+    of them is the amount nothing filled.
+  function: lsms_library.transformations:food_acquired_valued
+  inputs: lsms_library._food_expenditure_coverage:purchase_gap_inputs
+  raw_variables:
+    - the served food_acquired Expenditure, Quantity, Derivation and index
+      (t, v, i, j, u, s) of the recipient and donor rows
+    - District and Region of the cluster, from the served cluster_features
+  assumptions:
+    - text: >-
+        a household that recorded a purchased quantity but no amount paid
+        about what other households in its cluster, district, region or the
+        country paid per unit of the same item in the same unit in the same
+        wave; a missing amount is a missing answer, not a zero outlay
+      basis: modelling-choice
+      evidence: "GH #2147; maintainer rulings R1-R10, 2026-12-17"
+    - text: >-
+        three other households suffice for a cell at every rung, the national
+        one included.  On held-out EHCVM purchase lots (Burkina Faso, Mali and
+        Niger, 2018-19 and 2021-22) about 75% of cluster-rung prices, 64% of
+        district, 57% of region and 45% of national fall within x1.25 of the
+        lot's own price; the national fills are disclosed per row so a user can
+        drop them (Expenditure - Filled_national)
+      basis: modelling-choice
+      evidence: "maintainer ruling R2, 2026-12-17, 'Keep national, disclosed'; .coder/ledger/2147-purchase-gap-valuation.md section 5.6"
+    - text: >-
+        the prices are per native unit u, unconverted; a cell pools only rows
+        whose unit labels are identical, and the item j is the served
+        (harmonized) label, with no survey pass or component key
+      basis: modelling-choice
+      evidence: "rulings R3 and R4, 2026-12-17"
