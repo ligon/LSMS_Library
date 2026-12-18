@@ -3,6 +3,10 @@ import pickle, sys
 O, COUNTRIES = sys.argv[1], list(sys.argv[2:])   # read before compare.py's header rewrites sys.argv
 src = open('/global/scratch/users/ligon/tmp/sue-compute/scripts2147r1/compare.py').read().split('tot=same')[0]
 ns = {}; exec(src, ns); eq = ns['eq']; _N = ns['_N']
+import os, re
+if os.environ.get('MASK_BLOB'):  # the make backend names one linked L1 blob; mask which one
+    _N0 = _N
+    _N = lambda m: re.sub(r'dvc-cache/(files/md5/)?[0-9a-f]{2}/[0-9a-f]{30}', 'dvc-cache/BLOB', _N0(m))
 def clean(d):
     return {x: (tuple(map(_N, y)) if x == 'err' else y) for x, y in d.items()}
 for c in COUNTRIES:
