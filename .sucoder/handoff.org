@@ -169,6 +169,20 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Reviewer 1 was KILLED after about 475 s (exit 143) by sucoder's placement check. The only path it flagged, =.../zumis_R/KEGG.db=, is a directory. This is a false positive, reported as ligon/sucoder#198 and in the bulletin.
       Resubmitted unchanged: =ec89356845384f839165addd5ae293f4=, Slurm 43486356 (n0046). The waiter (background =byhdc74jk=) writes =review-2155b.wait.json=.
     - Follow-ups filed 12-18, linked from the PR body's "What remains": #2159 (ruling 3, =Manquant=), #2160 (ruling 5, acquisition scan), #2161 (230 tier-B candidates and ages 97-99).
+    - Review 2 (=ec893568…=): REQUEST_CHANGES on =53cb61d90=. Its evidence survived, but it was killed again at 1 h 45 min: DVC's site cache under =/var/tmp/dvc= was outside the job root. Added to sucoder#198.
+      - Findings:
+        - F1: float32 codes missed (Serbia and Montenegro =mesecpri=, 99 =MonthsSpent= served; the fix drops 11 households from =household_characteristics=).
+        - F2: a curated decision that silently does nothing.
+        - F3: household ids.
+        - F4: the Mali Wave-API changes are unstated.
+        - F5: cells double-counted in the summary.
+        - F7: a decoded index key gives NaN, not =Unknown=.
+        - F8: nits.
+      - Fix round sent to the sentinel agent =a46534c35ad77da57=. F3 was withdrawn: the maintainer ruled the ids are not PII and already public (12-18). History is not rewritten.
+  - PR #2154 fix round done. Head =57d56d6be= is pushed and the body reposted (ledger §7 plus the follow-up numbers).
+    - I confirmed: a cluster with no Region gets no District step.
+    - Scoped re-review dispatched: =f08cd32c60c949f89dd4904ecf306060=, Slurm 43493613. Its task sets =DVC_SITE_CACHE_DIR=. The waiter writes =review-2154-r2.wait.json=.
+    - Merge on APPROVE of =57d56d6be= plus green CI.
   - Senegal paquet question (maintainer asked what Metrology says):
     - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
     - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
