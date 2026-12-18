@@ -53,3 +53,7 @@ sample: []
 {'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
 countries moved: {}
 sample: []
+== base c7ea2da23 vs head6 (3c40abcb1, final head; docstring-only change after 92adc6612)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
