@@ -544,10 +544,10 @@ cells) and misses 74 rows (168,959 cells, 67 (file, variable) pairs).
 
 | miss | cells | served today (base frames, cold) |
 |---|---:|---|
-| `household_roster.Age` birth month: EHCVM `s01q03b` (8 files), Uganda `h2q9b` (6 waves) | ~166k | the Age formatter maps the DK month to None and uses the reported age |
+| `household_roster.Age` birth month: EHCVM `s01q03b` (9 files with cells), Uganda `h2q9b` (6 waves) | 165,913 | the Age formatter maps the DK month to None and uses the reported age |
 | `shocks.Month` `s14bq03a`, Burkina Faso 2021-22 (both subsamples) | 2,039 | NA, already in the L2 parquet: served 2,039 NA of 24,011 |
-| `subjective_well_being.Own Step` `s20(a)q05`, EHCVM | ~665 | the label string `Ne sait pas` is IN the L2 parquet (Benin 2018-19 58, Mali 54, Niger 83); the read-time Int64 cast makes it NA and the one-column row is dropped |
-| `food_security.FIES_score` (GhanaLSS `s9cq*`, Malawi `hh_t13`-`20`) | ~200 | the formatter counts Yes only, so DK and NA score alike |
+| `subjective_well_being.Own Step` `s20(a)q05`, EHCVM | 715 | the label string `Ne sait pas` is IN the L2 parquet (Benin 2018-19 58, Mali 54, Niger 83); the read-time Int64 cast makes it NA and the one-column row is dropped |
+| `food_security.FIES_score` (GhanaLSS `s9cq*`, Malawi `hh_t13`-`20`) | 216 | the formatter counts Yes only, so DK and NA score alike |
 | Mali 2014-15 `s01q04a` (Age) | 73 | NA at build (73 NA in the L2 wave parquet) |
 | Niger 2014-15 `MS01Q06A` (Age) | 3 | YAML mapping to null |
 
