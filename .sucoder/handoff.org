@@ -113,6 +113,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Rulings: tier A covers ANY labelled code; NUMBERS ONLY (categorical labels kept); "Manquant" becomes missing, "Non-concerne" keeps serving False.
     - Recorded on #1983 (issuecomment-7826866034). The agent is doing phase 2a-2d (mechanism, migration, acquisition hook, corpus measurement).
     - It stops before a PR. The Mali #2020 eligibility change goes to the maintainer with numbers.
+    - Phase 2 stopped at 2a: the brief's "read code-preserving" clause would have decoded real categories (Malawi =condition=, Nigeria =InterviewResult=). That clause was my error, not the ruling.
+    - DECISION (Sue, under rulings 1-2): option (b), decode only variables whose value labels are ALL nonresponse. Posted on #1983 with a cell-count correction (about 0.4M decoded, not 3.7M; issuecomment-7827307171).
+    - The agent resumed on the loader, hashing, carrier, generator and scanner. Before any decode code it must report: (b) against the 85 YAML-numeric rows, a stash-probe of =data_scheme.yml= hashing, Age movement, the skip count, and the Niger 2011-12 =when:= migration.
+    - Node budget now 16 CPUs / 64G. The 2d corpus run needs my go, staggered against lanes A and B (8 CPUs / 48G each).
   - PR #2148: the review APPROVEd =a5012cb91= with low findings F1-F6 (factual errors in CONTENTS.org and docstrings).
     - The Lane B agent is fixing them; the new head needs re-review before merge. PR body corrected (F2).
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
