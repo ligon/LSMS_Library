@@ -116,7 +116,12 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Phase 2 stopped at 2a: the brief's "read code-preserving" clause would have decoded real categories (Malawi =condition=, Nigeria =InterviewResult=). That clause was my error, not the ruling.
     - DECISION (Sue, under rulings 1-2): option (b), decode only variables whose value labels are ALL nonresponse. Posted on #1983 with a cell-count correction (about 0.4M decoded, not 3.7M; issuecomment-7827307171).
     - The agent resumed on the loader, hashing, carrier, generator and scanner. Before any decode code it must report: (b) against the 85 YAML-numeric rows, a stash-probe of =data_scheme.yml= hashing, Age movement, the skip count, and the Niger 2011-12 =when:= migration.
-    - Node budget now 16 CPUs / 64G. The 2d corpus run needs my go, staggered against lanes A and B (8 CPUs / 48G each).
+    - Items 1-5 settled (head =d76c0b6b1=, ledger §8). Rule (b) alone covers 11 of the 85 YAML-numeric rows; the other 74 are already NA downstream, with 0 served cells changed in either arm.
+      - Age moves 0 rows. Skip inside (b): 0 substantive. The Niger 2011-12 units are =keep=.
+      - Hash cost: the 31 tier-A tables re-warm 31 countries, inside the corpus-wide decode re-warm.
+      - Index key -> =Unknown= now applies only to tier B.
+    - Go given for 2a decode, 2b migrations and the 2d corpus run, at 20 CPUs / 96G, with lane A at 8 / 48G. The open question CotedIvoire =s20q05= (78 cells NA as read) gets answered first.
+    - Ages 97-99, served in 30 countries, join the tier-B queue.
   - PR #2148: the review APPROVEd =a5012cb91= with low findings F1-F6 (factual errors in CONTENTS.org and docstrings).
     - Lane B fixed F1-F6 (=07c21dfd6=). I merged GitHub development (=4cc9d1a8c=) in as =c09c5ea38=, because the ruleset requires an up-to-date branch.
       - That merge message wrongly says "No file overlaps": =docs/guide/country.md= auto-merged. The reviewer was told to check it.
