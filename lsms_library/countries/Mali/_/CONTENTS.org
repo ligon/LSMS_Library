@@ -5474,4 +5474,3 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
-

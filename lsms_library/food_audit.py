@@ -473,6 +473,10 @@ def purchase_influence(food, *, waves=None, min_pairs=20, multiple=100.):
 SECTION_7B_COLUMNS = ("s07bq01", "s07bq03a", "s07bq03b", "s07bq03c", "s07bq04",
                       "s07bq05", "s07bq06", "s07bq07a", "s07bq07b", "s07bq07c",
                       "s07bq08")
+#: The unit and size answers whose LABELS the #876 rule compares
+#: (:func:`lsms_library.ehcvm.unit_match`), and the ``myvars`` the build binds them to.
+UNIT_LABEL_COLUMNS = {"s07bq03b": "ConsumptionUnitCode", "s07bq03c": "ConsumptionUnitSize",
+                      "s07bq07b": "LastPurchaseUnitCode", "s07bq07c": "LastPurchaseUnitSize"}
 #: ``s07bq06`` codes for a last purchase yesterday, within 7 days or within 30.
 RECENT_PURCHASE_CODES = (1, 2, 3)
 #: Shared EHCVM unit codes (``categorical_mapping/ehcvm_units.org``): meat with the
@@ -480,8 +484,10 @@ RECENT_PURCHASE_CODES = (1, 2, 3)
 BONE_IN_UNIT_CODES = (103, 104)
 BONELESS_UNIT_CODES = (140, 141)
 MEAT_HEAP_UNIT_CODES = (104, 141)
-#: ``s07bq03b`` / ``s07bq07b`` code of the kilogram, and the size-free size code.
+#: ``s07bq03b`` / ``s07bq07b`` codes of the kilogram and the litre, and the size-free
+#: size code.
 KG_UNIT_CODE = 100
+LITRE_UNIT_CODE = 101
 SIZE_FREE_CODE = 0
 
 
@@ -494,21 +500,30 @@ class LastPurchaseScreen:
 
 
 def _codes(frame, name):
-    return pd.to_numeric(frame[name], errors="coerce").to_numpy(dtype=float)
+    """``frame[name]`` as float codes; a value that is not a number is refused."""
+    values = pd.Series(frame[name]).astype(object)
+    codes = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    if (values.notna().to_numpy() & np.isnan(codes)).any():
+        raise ValueError(
+            f"{name} holds labels, not codes: read the file with convert_categoricals=False "
+            "and pass its labels separately")
+    return codes
 
 
-def _stated_marking(label):
-    """(number printed, kg per printed unit) in a unit label, else (nan, nan)."""
+def _stated_measure(label):
+    """(number printed, kg or litres per printed unit, 'mass' or 'volume') in a
+    unit label, else (nan, nan, None)."""
     from .ehcvm import _STATED_QUANTITY, _STATED_SCALE
 
     if not isinstance(label, str):
-        return np.nan, np.nan
+        return np.nan, np.nan, None
     m = _STATED_QUANTITY.search(label)
     if m is None:
-        return np.nan, np.nan
+        return np.nan, np.nan, None
     unit = m.group(2).lower()
     scale = next(v for k, v in _STATED_SCALE if unit.startswith(k))
-    return float(m.group(1).replace(",", ".")), scale
+    dimension = "mass" if unit[0] in "kg" else "volume"
+    return float(m.group(1).replace(",", ".")), scale, dimension
 
 
 def _group_ids(frame, keys, extra=None):
@@ -526,17 +541,50 @@ def _counts(values, present):
     return pd.arrays.IntegerArray(np.asarray(values, dtype="int64"), ~np.asarray(present))
 
 
-def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "menage"),
+def _unit_text(frame, labels):
+    """The four unit answers as text, checked against ``frame``."""
+    if labels is None:
+        raise ValueError("screen_last_purchases needs the unit labels the build compares")
+    missing = [c for c in UNIT_LABEL_COLUMNS if c not in labels.columns]
+    if missing:
+        raise KeyError(f"labels needs the unit answers {missing}")
+    if not labels.index.equals(frame.index):
+        raise ValueError("labels must be the same file as frame, row for row (same index)")
+    text = labels[list(UNIT_LABEL_COLUMNS)].astype(object)
+    for col in UNIT_LABEL_COLUMNS:
+        values = text[col].dropna()
+        if len(values) and not values.map(lambda v: isinstance(v, str)).any():
+            raise ValueError(f"labels[{col!r}] holds no text: pass the file read with its "
+                             "value labels (and the wave's formatters)")
+    return text
+
+
+def screen_last_purchases(frame, labels, *, household=("grappe", "menage"),
                           peers=("vague", "grappe"), max_unit_value=1.0,
-                          multiple=10.0, min_reports=10, kg_unit=KG_UNIT_CODE):
+                          multiple=10.0, min_reports=10, kg_unit=KG_UNIT_CODE,
+                          litre_unit=LITRE_UNIT_CODE):
     """Flag section 7B last purchases whose own answers look inconsistent.
 
     ``frame`` is one ``s07b_me_*.dta`` file read in its CODES
     (``convert_categoricals=False``): one row per household and product, with
     the columns of :data:`SECTION_7B_COLUMNS` and, where present, the
-    ``household`` and ``peers`` keys.  ``unit_labels`` maps a ``s07bq07b`` code
-    to its value label, so that a package's printed mass can be read
-    (``Sac (25 Kg)``).  Pass one file (one component of a round) at a time.
+    ``household`` and ``peers`` keys.  ``labels`` is the same file read with
+    its value labels, row for row, holding at least the four unit and size
+    answers of :data:`UNIT_LABEL_COLUMNS` as the build sees them, that is
+    after the wave's formatters (:func:`last_purchase_screen` does both reads).
+    A frame of labels, or labels without text, is refused.  Pass one file (one
+    component of a round) at a time.
+
+    Every row carries the #876 inputs it rests on: ``purchased_remainder``
+    (s07bq03a - s07bq04 - s07bq05, missing as 0, clipped at 0), ``recent``
+    (s07bq06 in 1-3), ``paid`` (positive count and bill), ``same_code`` (unit
+    and size codes agree), ``same_unit`` (:func:`lsms_library.ehcvm.unit_match`
+    on the labels, the rule the build applies), ``unit_value`` (bill over
+    count) and ``valued_876``: a positive remainder, a paid last purchase and
+    ``same_unit``, the lines #876's rule values.  Later rules of a country that
+    withhold or revalue a line (Burkina Faso's #2054, Niger's #1708, Senegal's
+    #1519, ...) are not replayed.  No input value is changed and no row is
+    dropped.
 
     Four flags, each NA where its comparison cannot be made:
 
@@ -544,12 +592,16 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         The last count ``s07bq07a`` equals the number printed on the last unit
         (25 for ``Sac (25 Kg)``); a printed 1 is not screened, since one 1 kg
         packet is the ordinary report.  The count may be a count of packages,
-        or the package's kilograms.  Evidence: ``kg_price_as_recorded`` (the
-        bill over count x package mass), ``kg_price_if_mass`` (the bill read as
-        paying for ``s07bq07a`` of the printed unit) and ``peer_kg_price``, the
-        median bill per kg of OTHER households' recent purchases of the same
-        product in kg (size-free) within the same ``peers`` cell, with
-        ``peer_households``.
+        or the package's measure.  ``package_dimension`` says what the label
+        states, ``'mass'`` or ``'volume'``, and the measures are in kilograms
+        or litres accordingly: ``package_measure``, ``measure_price_as_recorded``
+        (the bill over count x package measure), ``measure_price_if_count_is_measure``
+        (the bill read as paying for ``s07bq07a`` kilograms or litres) and
+        ``peer_measure_price``, the median bill per kilogram (litre) of OTHER
+        households' recent purchases of the same product by the kilogram
+        (litre), size-free, within the same ``peers`` cell, with
+        ``peer_households``; the kilogram and litre are the unit codes
+        ``kg_unit`` and ``litre_unit`` (100 and 101 in every EHCVM file).
     ``low_unit_value`` (issue 2135)
         A positive bill at most ``max_unit_value`` per reported unit, the bill
         at most the count.  An exploratory screen, not a threshold of error.
@@ -562,26 +614,21 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         bone-in (103, 104) and boneless (140, 141) meat units, in either
         direction.  ``both_heaps`` marks the pairs 104 and 141, which Burkina
         Faso's and Mali's ``u`` tables both serve as ``Tas``.  #876 values
-        none of these (the codes differ); a cross-unit valuation would price
-        one cut at the other's price.
+        none of these; a cross-unit valuation would price one cut at the
+        other's price.
 
     ``cell_unit_value`` is the median unit value of the file's recent paid
-    reports (the row's own included) in the same product, last unit and last
-    size, leaving out those at most ``max_unit_value``; ``cell_reports`` counts
-    them.  Both are given for every paid row.
+    reports (the row's own included) in the same product, last unit code and
+    last size code, leaving out those at most ``max_unit_value``;
+    ``cell_reports`` counts them.  Both are given for every paid row.
 
-    Every row also carries the #876 inputs it rests on: ``purchased_remainder``
-    (s07bq03a - s07bq04 - s07bq05, missing as 0, clipped at 0), ``recent``
-    (s07bq06 in 1-3), ``paid`` (positive count and bill), ``same_unit`` (unit
-    and size CODES agree), ``unit_value`` and ``valued_876``, true where #876
-    serves a positive amount (a positive remainder, a paid last purchase, the
-    same unit and size).  No input value is changed and no row is dropped.
-
-    ``summary`` counts each flag's rows, the subset with a positive remainder,
-    and the subset #876 values, with distinct households where ``household``
-    is present.
+    ``summary`` gives, for each flag, ``judged`` (rows where the flag is not
+    NA), ``rows`` (rows flagged), the subset with a positive remainder, the
+    subset #876's rule values, and distinct households where ``household`` is
+    present.  ``rows`` is 0 both where nothing was found and where nothing
+    could be judged; ``judged`` tells the two apart.
     """
-    from .ehcvm import _unit_key
+    from .ehcvm import unit_match
 
     missing = [c for c in SECTION_7B_COLUMNS if c not in frame.columns]
     if missing:
@@ -592,42 +639,45 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
         raise ValueError("multiple must be finite and greater than one.")
     if not isinstance(min_reports, Integral) or isinstance(min_reports, bool) or min_reports < 1:
         raise ValueError("min_reports must be a positive integer.")
-    rows = frame.copy()
     q = {c: _codes(frame, c) for c in SECTION_7B_COLUMNS}
+    text = _unit_text(frame, labels)
+    rows = frame.copy()
     zero = lambda x: np.nan_to_num(x, nan=0.0)  # noqa: E731
     remainder = np.clip(zero(q["s07bq03a"]) - zero(q["s07bq04"]) - zero(q["s07bq05"]), 0, None)
+    same = np.asarray(unit_match(text["s07bq03b"], text["s07bq03c"],
+                                 text["s07bq07b"], text["s07bq07c"]), dtype=bool)
     with np.errstate(invalid="ignore"):
         paid = (q["s07bq07a"] > 0) & (q["s07bq08"] > 0)
-        same = (np.isfinite(q["s07bq03b"]) & np.isfinite(q["s07bq03c"])
-                & (q["s07bq03b"] == q["s07bq07b"]) & (q["s07bq03c"] == q["s07bq07c"]))
+        same_code = (np.isfinite(q["s07bq03b"]) & np.isfinite(q["s07bq03c"])
+                     & (q["s07bq03b"] == q["s07bq07b"]) & (q["s07bq03c"] == q["s07bq07c"]))
         recent = np.isin(q["s07bq06"], RECENT_PURCHASE_CODES)
         unit_value = np.where(paid, q["s07bq08"] / np.where(paid, q["s07bq07a"], 1.0), np.nan)
     rows["purchased_remainder"] = remainder
     rows["recent"] = recent
     rows["paid"] = paid
+    rows["same_code"] = same_code
     rows["same_unit"] = same
     rows["unit_value"] = unit_value
     rows["valued_876"] = (remainder > 0) & paid & same
 
     # Issue 2130: the count equals the package's printed number.
-    labels = dict(unit_labels or {})
-    last_unit = pd.Series(q["s07bq07b"])
-    marking = last_unit.map(lambda c: _stated_marking(labels.get(int(c)))[0]
-                            if np.isfinite(c) else np.nan).to_numpy(dtype=float)
-    scale = last_unit.map(lambda c: _stated_marking(labels.get(int(c)))[1]
-                          if np.isfinite(c) else np.nan).to_numpy(dtype=float)
+    stated = [_stated_measure(v) for v in text["s07bq07b"]]
+    marking = np.array([s[0] for s in stated], dtype=float)
+    scale = np.array([s[1] for s in stated], dtype=float)
+    dimension = np.array([s[2] for s in stated], dtype=object)
     marked = paid & np.isfinite(marking) & (marking > 1)
     with np.errstate(invalid="ignore", divide="ignore"):
         equal = marked & np.isclose(q["s07bq07a"], marking)
-        rows["package_kg"] = marking * scale
-        rows["kg_price_as_recorded"] = np.where(
+        rows["package_dimension"] = pd.array(np.where(np.isfinite(marking), dimension, None),
+                                             dtype="string")
+        rows["package_measure"] = marking * scale
+        rows["measure_price_as_recorded"] = np.where(
             marked, q["s07bq08"] / (q["s07bq07a"] * marking * scale), np.nan)
-        rows["kg_price_if_mass"] = np.where(marked, q["s07bq08"] / (q["s07bq07a"] * scale), np.nan)
+        rows["measure_price_if_count_is_measure"] = np.where(
+            marked, q["s07bq08"] / (q["s07bq07a"] * scale), np.nan)
     rows["count_equals_marking"] = pd.arrays.BooleanArray(equal, ~marked)
 
-    kg_label = {c for c, lab in labels.items() if _unit_key(lab) == "kg"} or {kg_unit}
-    kg_buy = (paid & recent & np.isin(q["s07bq07b"], list(kg_label))
-              & (q["s07bq07c"] == SIZE_FREE_CODE))
+    by_measure = {"mass": kg_unit, "volume": litre_unit}
     peer = np.full(len(rows), np.nan)
     peer_n = np.zeros(len(rows), dtype=int)
     keys = [k for k in peers if k in frame.columns]
@@ -635,12 +685,14 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     if equal.any():
         cell = _group_ids(frame, keys, extra=q["s07bq01"])
         ids = _group_ids(frame, hh) if hh else np.arange(len(frame))
+        eligible = paid & recent & (q["s07bq07c"] == SIZE_FREE_CODE)
         for pos in np.flatnonzero(equal):
-            donors = kg_buy & (cell == cell[pos]) & (ids != ids[pos])
+            donors = (eligible & (q["s07bq07b"] == by_measure[dimension[pos]])
+                      & (cell == cell[pos]) & (ids != ids[pos]))
             if donors.any():
                 peer[pos] = np.median(unit_value[donors])
                 peer_n[pos] = len(np.unique(ids[donors]))
-    rows["peer_kg_price"] = peer
+    rows["peer_measure_price"] = peer
     rows["peer_households"] = _counts(peer_n, equal)
 
     # Issues 2135 and 2131: a unit value against its own product and package.
@@ -673,8 +725,9 @@ def screen_last_purchases(frame, unit_labels=None, *, household=("grappe", "mena
     summary = []
     for flag in ("count_equals_marking", "low_unit_value", "high_unit_value", "cut_switch",
                  "both_heaps"):
+        judged = rows[flag].notna().to_numpy(dtype=bool)
         hit = rows[flag].fillna(False).to_numpy(dtype=bool)
-        entry = {"flag": flag, "rows": int(hit.sum()),
+        entry = {"flag": flag, "judged": int(judged.sum()), "rows": int(hit.sum()),
                  "with_remainder": int((hit & (remainder > 0)).sum()),
                  "valued_876": int((hit & rows["valued_876"].to_numpy()).sum())}
         if hh:
@@ -703,13 +756,34 @@ def _section_7b_files(country, wave):
     return out
 
 
+def section_7b_unit_labels(country, wave, path):
+    """The four unit answers of one section 7B file as the build compares them.
+
+    The file read with its value labels through ``get_dataframe``, and each
+    answer passed through the wave's formatter for its ``myvars`` name where
+    the wave's ``mapping.py`` defines one (Burkina Faso, Togo, Guinea-Bissau and
+    Benin 2021-22 do), as ``Wave.column_mapping`` applies it.
+    """
+    from .country import Country
+    from .local_tools import get_dataframe
+
+    formatters = Country(country)[wave].formatting_functions
+    labels = get_dataframe(path)
+    out = labels[list(UNIT_LABEL_COLUMNS)].copy()
+    for col, myvar in UNIT_LABEL_COLUMNS.items():
+        fn = formatters.get(myvar)
+        if callable(fn):
+            out[col] = labels[col].apply(fn)
+    return out
+
+
 def last_purchase_screen(country, waves=None, **kwargs):
     """:func:`screen_last_purchases` over an EHCVM country's section 7B files.
 
     One screen per source file (a round's panel and cross-section are kept
-    apart), stacked with ``t`` and ``component`` columns in front.  Reads the
-    raw files through ``get_dataframe``, in codes, and the last-purchase unit's
-    value labels from the same file.  Keyword arguments go to
+    apart), stacked with ``t`` and ``component`` columns in front.  Reads each
+    raw file twice through ``get_dataframe``, in codes and with its labels
+    (:func:`section_7b_unit_labels`).  Keyword arguments go to
     :func:`screen_last_purchases`.  Row output names households; keep it private.
 
     >>> from lsms_library.food_audit import last_purchase_screen
@@ -730,8 +804,7 @@ def last_purchase_screen(country, waves=None, **kwargs):
             continue
         for component, path in _section_7b_files(country, wave):
             raw = get_dataframe(path, convert_categoricals=False)
-            labels = get_dataframe(path, categories_only=True).get("s07bq07b", {})
-            labels = {int(k): v for k, v in labels.items()}
+            labels = section_7b_unit_labels(country, wave, path)
             got = screen_last_purchases(raw, labels, **kwargs)
             front = {"t": wave, "component": component}
             rows.append(got.rows.assign(**front))
@@ -743,7 +816,6 @@ def last_purchase_screen(country, waves=None, **kwargs):
     summary = pd.concat(summary, ignore_index=True)
     return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
                               summary[lead + [c for c in summary if c not in lead]])
-
 
 #: ``tailleID`` codes of the three graded sizes in the EHCVM unit-weight tables.
 GRADED_SIZE_CODES = (1, 2, 3)

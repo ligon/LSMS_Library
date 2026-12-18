@@ -5490,4 +5490,3 @@ remainder: Niger 2021-22 2 (1 heap against heap), 2018-19 none, as the issue cou
 price one cut at the other's price.  This country's =u= table keeps the four meat units apart.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
-

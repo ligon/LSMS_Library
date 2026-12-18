@@ -13,8 +13,10 @@ import pytest
 from lsms_library.food_audit import (
     LastPurchaseScreen, SECTION_7B_COLUMNS, screen_last_purchases, unit_weight_spread)
 
-LABELS = {100: 'Kg', 104: 'Avec os au tas', 129: 'Paquet', 136: 'Sac (25 Kg)',
-          138: 'Sac (50 Kg)', 139: 'Sachet', 141: 'Sans os au tas', 150: 'Sachet (1 kg)'}
+LABELS = {100: 'Kg', 101: 'Litre', 104: 'Avec os au tas', 129: 'Paquet', 136: 'Sac (25 Kg)',
+          138: 'Sac (50 Kg)', 139: 'Sachet', 141: 'Sans os au tas', 150: 'Sachet (1 kg)',
+          160: 'Bouteille de 5L'}
+SIZES = {0: 'Taille unique', 1: 'Petit', 2: 'Moyen', 3: 'Grand'}
 
 
 def _row(menage, product, *, cons=(100, 0), last=(100, 0), count=1.0, bill=440.0,
@@ -50,19 +52,49 @@ def _frame():
         # 11: bone-in by the kg against boneless by the heap.
         _row(11, 11, cons=(140, 0), last=(104, 0), count=1, bill=1_500),
     ]
-    # 12-23: a packet cell of twelve recent reports at 200 and one at 10,000.
+    # 12-23: a medium-packet cell of twelve recent reports, eleven at 200, one at 10,000.
     rows += [_row(20 + k, 16, cons=(129, 2), last=(129, 2), bill=200, grappe=3)
              for k in range(11)]
     rows += [_row(40, 16, cons=(129, 1), last=(129, 2), bill=10_000, grappe=3)]
+    rows += [
+        # 24: exactly XOF 1 per sachet is at most XOF 1.
+        _row(41, 9, cons=(139, 1), last=(139, 1), count=10, bill=10),
+        # 25: the same unit code in another size is another unit.
+        _row(42, 9, cons=(139, 1), last=(139, 2), count=1, bill=50),
+        # 26: the same unit, paid, but nothing left to buy after own production.
+        _row(43, 3, qty=2, produced=2, count=1, bill=450, grappe=4),
+        # 27: "5" bottles of 5 litres; 28 a litre bought by another household of
+        # the cluster, 29 a kilogram, which is no peer of a volume.
+        _row(50, 12, last=(160, 0), count=5, bill=5_000, grappe=5),
+        _row(51, 12, last=(101, 0), count=1, bill=1_000, grappe=5),
+        _row(52, 12, last=(100, 0), count=1, bill=9_999, grappe=5),
+    ]
+    # 30-40: the large-packet cell of the same product: eleven reports at 5,000.
+    rows += [_row(60 + k, 16, cons=(129, 3), last=(129, 3), bill=5_000, grappe=6)
+             for k in range(11)]
     return pd.DataFrame(rows)
+
+
+def _labels(frame):
+    """The frame's unit answers as the build reads them: text."""
+    units = {c: frame[c].map(LABELS) for c in ('s07bq03b', 's07bq07b')}
+    sizes = {c: frame[c].map(SIZES) for c in ('s07bq03c', 's07bq07c')}
+    return pd.DataFrame({**units, **sizes}, index=frame.index)
+
+
+def _synthetic(frame=None, **kwargs):
+    frame = _frame() if frame is None else frame
+    return screen_last_purchases(frame, _labels(frame), **kwargs)
 
 
 @pytest.fixture
 def screened():
     frame = _frame()
-    before = frame.copy(deep=True)
-    out = screen_last_purchases(frame, LABELS)
+    labels = _labels(frame)
+    before, before_labels = frame.copy(deep=True), labels.copy(deep=True)
+    out = screen_last_purchases(frame, labels)
     pd.testing.assert_frame_equal(frame, before, check_exact=True)
+    pd.testing.assert_frame_equal(labels, before_labels, check_exact=True)
     return frame, out
 
 
@@ -75,6 +107,28 @@ def test_the_input_is_returned_row_for_row(screened):
     assert out.rows.valued_876.tolist()[:4] == [False, False, True, True]
 
 
+def test_valued_876_needs_a_remainder_and_the_same_unit_and_size(screened):
+    _, out = screened
+    r = out.rows
+    # 25: same code, other size.  26: same unit, paid, no remainder.
+    assert not r.same_code[25] and not r.same_unit[25] and not r.valued_876[25]
+    assert r.same_unit[26] and r.paid[26] and r.purchased_remainder[26] == 0
+    assert not r.valued_876[26]
+
+
+def test_valued_876_follows_the_labels_the_build_compares():
+    """Equal codes under labels that fold differently are two units to #876."""
+    frame = _frame()
+    labels = _labels(frame)
+    labels.loc[2, 's07bq07b'] = 'Kilogramme'
+    r = screen_last_purchases(frame, labels).rows
+    assert r.same_code[2] and not r.same_unit[2] and not r.valued_876[2]
+    assert r.valued_876[3]
+    # A spelling the fold absorbs is still the same unit.
+    labels.loc[2, 's07bq07b'] = ' KG. '
+    assert screen_last_purchases(frame, labels).rows.valued_876[2]
+
+
 def test_a_count_equal_to_the_marking_is_set_beside_its_peers(screened):
     _, out = screened
     r = out.rows
@@ -82,36 +136,51 @@ def test_a_count_equal_to_the_marking_is_set_beside_its_peers(screened):
     assert flag.tolist()[:2] == [False, True]
     assert pd.isna(flag[6]) and pd.isna(flag[7]) and pd.isna(flag[2])
     hit = r.loc[1]
-    assert hit.package_kg == 25
-    assert hit.kg_price_as_recorded == pytest.approx(11_000 / 625)
-    assert hit.kg_price_if_mass == pytest.approx(440)
+    assert hit.package_dimension == 'mass' and hit.package_measure == 25
+    assert hit.measure_price_as_recorded == pytest.approx(11_000 / 625)
+    assert hit.measure_price_if_count_is_measure == pytest.approx(440)
     # Peers: households 3 and 4 of the same vague, grappe and product, by the kg.
-    assert hit.peer_kg_price == pytest.approx(450)
+    assert hit.peer_measure_price == pytest.approx(450)
     assert hit.peer_households == 2
-    assert pd.isna(r.peer_households[0]) and np.isnan(r.peer_kg_price[0])
+    assert pd.isna(r.peer_households[0]) and np.isnan(r.peer_measure_price[0])
+
+
+def test_a_volume_marking_is_compared_with_litres(screened):
+    _, out = screened
+    hit = out.rows.loc[27]
+    assert bool(hit.count_equals_marking)
+    assert hit.package_dimension == 'volume' and hit.package_measure == 5
+    assert hit.measure_price_as_recorded == pytest.approx(200)
+    assert hit.measure_price_if_count_is_measure == pytest.approx(1_000)
+    assert hit.peer_measure_price == pytest.approx(1_000) and hit.peer_households == 1
 
 
 def test_a_low_unit_value_is_flagged_and_compared_with_its_cell(screened):
     _, out = screened
     r = out.rows
-    assert r.low_unit_value.fillna(False).tolist().count(True) == 1
-    assert bool(r.low_unit_value[8]) and r.unit_value[8] == 0.25
+    assert r[r.low_unit_value.fillna(False)].index.tolist() == [8, 24]
+    assert r.unit_value[8] == 0.25 and r.unit_value[24] == 1.0
     assert pd.isna(r.low_unit_value[7]) and pd.isna(r.low_unit_value[10])
     # Its own cell has no report above XOF 1, so there is no reference.
     assert r.cell_reports[8] == 0 and np.isnan(r.cell_unit_value[8])
-    assert screen_last_purchases(_frame(), LABELS, max_unit_value=0.2).rows.low_unit_value[8] == False  # noqa: E712
+    stricter = _synthetic(max_unit_value=0.2).rows.low_unit_value
+    assert not stricter[8] and not stricter[24]
 
 
-def test_a_high_unit_value_needs_a_supported_cell(screened):
+def test_a_high_unit_value_needs_a_supported_cell_of_its_own_size(screened):
     _, out = screened
     r = out.rows
-    packet = r.s07bq01 == 16
-    assert r.cell_unit_value[packet].eq(200).all() and r.cell_reports[packet].eq(12).all()
-    assert r.high_unit_value[packet].tolist() == [False] * 11 + [True]
+    medium = (r.s07bq01 == 16) & (r.s07bq07c == 2)
+    large = (r.s07bq01 == 16) & (r.s07bq07c == 3)
+    assert r.cell_unit_value[medium].eq(200).all() and r.cell_reports[medium].eq(12).all()
+    assert r.cell_unit_value[large].eq(5_000).all() and r.cell_reports[large].eq(11).all()
+    # Pooled with the large packets, the 10,000 bill would look ordinary.
+    assert r.high_unit_value[medium].tolist() == [False] * 11 + [True]
+    assert not r.high_unit_value[large].any()
     assert pd.isna(r.high_unit_value[0])            # a cell of two reports
-    sparse = screen_last_purchases(_frame(), LABELS, min_reports=13).rows
-    assert sparse.high_unit_value[packet].isna().all()
-    assert not screen_last_purchases(_frame(), LABELS, multiple=60).rows.high_unit_value[packet].any()
+    sparse = _synthetic(min_reports=13).rows
+    assert sparse.high_unit_value[medium].isna().all()
+    assert not _synthetic(multiple=60).rows.high_unit_value[medium].any()
 
 
 def test_bone_in_against_boneless_in_either_direction(screened):
@@ -124,25 +193,45 @@ def test_bone_in_against_boneless_in_either_direction(screened):
     assert not r.valued_876[[9, 11]].any()
 
 
-def test_the_summary_counts_each_flag(screened):
+def test_the_summary_counts_each_flag_and_what_it_judged(screened):
     _, out = screened
     s = out.summary.set_index('flag')
-    assert s.loc['count_equals_marking', 'rows'] == 1
-    assert s.loc['low_unit_value', 'rows'] == 1
-    assert s.loc['high_unit_value', 'rows'] == 1
+    paid = int(out.rows.paid.sum())
+    assert s.loc['count_equals_marking', ['judged', 'rows', 'households']].tolist() == [3, 2, 2]
+    assert s.loc['low_unit_value', ['judged', 'rows']].tolist() == [paid, 2]
+    assert s.loc['high_unit_value', ['judged', 'rows']].tolist() == [23, 1]
     assert s.loc['cut_switch', ['rows', 'with_remainder', 'valued_876']].tolist() == [2, 2, 0]
     assert s.loc['both_heaps', 'rows'] == 1
-    assert s.loc['low_unit_value', 'households'] == 1
+    # Nothing marked in a printed measure: nothing judged, which is not "none found".
+    frame = _frame()
+    frame['s07bq07b'] = frame['s07bq07b'].replace({136: 129, 160: 129})
+    none = _synthetic(frame).summary.set_index('flag').loc['count_equals_marking']
+    assert none.judged == 0 and none.rows == 0
 
 
 def test_bad_arguments_are_refused():
     frame = _frame()
     with pytest.raises(KeyError):
-        screen_last_purchases(frame.drop(columns='s07bq06'))
+        screen_last_purchases(frame.drop(columns='s07bq06'), _labels(frame))
+    with pytest.raises(ValueError, match='unit labels'):
+        screen_last_purchases(frame, None)
+    with pytest.raises(TypeError):
+        screen_last_purchases(frame)                                    # noqa
+    with pytest.raises(KeyError):
+        screen_last_purchases(frame, _labels(frame).drop(columns='s07bq07c'))
+    with pytest.raises(ValueError, match='row for row'):
+        screen_last_purchases(frame, _labels(frame).iloc[1:])
+    # A file read with its labels in place of its codes.
+    read_with_labels = frame.assign(s07bq07b=_labels(frame)['s07bq07b'])
+    with pytest.raises(ValueError, match='convert_categoricals=False'):
+        screen_last_purchases(read_with_labels, _labels(frame))
+    # Codes passed where the labels belong.
+    with pytest.raises(ValueError, match='holds no text'):
+        screen_last_purchases(frame, frame[['s07bq03b', 's07bq03c', 's07bq07b', 's07bq07c']])
     for kwargs in ({'max_unit_value': 0}, {'max_unit_value': np.inf}, {'multiple': 1},
                    {'min_reports': 0}, {'min_reports': 2.5}, {'min_reports': True}):
         with pytest.raises(ValueError):
-            screen_last_purchases(frame, **kwargs)
+            _synthetic(**kwargs)
     assert set(SECTION_7B_COLUMNS) <= set(frame.columns)
 
 
@@ -183,6 +272,27 @@ def test_a_unit_weight_cell_with_several_scales():
                            weight='poids_moyen', min_ratio=1)
 
 
+
+def test_a_unit_weight_table_with_years_is_read_at_its_latest_year():
+    """Niger's table weighs some cells in two years; the hook reads the latest."""
+    rows = [(2018, 20, 129, 1, 100.0), (2018, 20, 129, 1, 120.0), (2018, 20, 129, 1, 9_000.0),
+            (2021, 20, 129, 1, 400.0), (2021, 20, 129, 1, 500.0),
+            # A cell weighed in 2018 only keeps its 2018 rows.
+            (2018, 20, 129, 2, 700.0), (2018, 20, 129, 2, 800.0), (2018, 20, 129, 2, 900.0)]
+    table = pd.DataFrame(rows, columns=['annee', 'codpr', 'uniteID', 'tailleID', 'poids'])
+    out = unit_weight_spread(table, product='codpr', unit='uniteID', size='tailleID',
+                             weight='poids', year='annee')
+    small, medium = out.loc[(20, 129, 1)], out.loc[(20, 129, 2)]
+    assert small.rows == 2 and small.min_g == 400 and small.max_g == 500
+    assert small.median_g == 450 and small.served_kg == pytest.approx(0.45)
+    assert not small.several_scales and small.over_1kg == 0
+    assert medium.rows == 3 and medium.median_g == 800
+    assert medium.served_kg == pytest.approx(0.8)
+    every_year = unit_weight_spread(table, product='codpr', unit='uniteID', size='tailleID',
+                                    weight='poids')
+    assert every_year.loc[(20, 129, 1), 'rows'] == 5
+    assert bool(every_year.loc[(20, 129, 1), 'several_scales'])
+
 # ---------------------------------------------------------------------------
 # The issues' counts, from the raw files (cache-gated)
 # ---------------------------------------------------------------------------
@@ -210,8 +320,8 @@ def test_issue_2130_counts(burkina_2021):
     assert x.groupby('component').size().to_dict() == {'Panel': 8, 'Cross_Section': 6}
     assert x.groupby(['component', 'vague', 'grappe']).ngroups == 14
     assert not x.valued_876.any() and x.peer_households.min() >= 1
-    as_sack = x.kg_price_as_recorded / x.peer_kg_price
-    as_kg = x.kg_price_if_mass / x.peer_kg_price
+    as_sack = x.measure_price_as_recorded / x.peer_measure_price
+    as_kg = x.measure_price_if_count_is_measure / x.peer_measure_price
     assert (as_sack < 0.1).all() and as_kg.between(0.8, 1.25).all()
     three = x.peer_households >= 3
     assert {136: 5, 138: 2} == {u: int(three[x.s07bq07b == u].sum()) for u in (136, 138)}
@@ -250,6 +360,10 @@ def test_issue_2131_counts():
     assert medium.served_kg == pytest.approx(0.22525)
     assert medium.strata_medium_over_large == 5
     assert spread.loc[(20, 129, 1), 'median_g'] == 200
+    assert len(spread) == 1_266 and int(spread.several_scales.sum()) == 130
+    keys = spread.reset_index().drop_duplicates(['product', 'unit'])
+    assert len(keys) == 655 and int(keys.size_order.notna().sum()) == 323
+    assert int((keys.size_order == 'inverted').sum()) == 56
 
     r = _screen('Burkina_Faso', '2018-19').rows
     medium_buy = (r.s07bq01 == 16) & (r.s07bq07b == 129) & (r.s07bq07c == 2) & r.recent & r.paid
@@ -271,6 +385,84 @@ def test_issue_2132_counts(country, wave, switches, heaps):
     assert int((hit & r.both_heaps.fillna(False)).sum()) == heaps
     assert not r.loc[hit, 'valued_876'].any()
 
+
+# Every EHCVM section 7B file: (lines count_equals_marking could judge,
+# [(flagged, of which #876 values) for each flag in FLAGS]).  The table in
+# Burkina_Faso/_/CONTENTS.org (2026-12-17, "Section 7B screens").
+FLAGS = ('count_equals_marking', 'low_unit_value', 'high_unit_value', 'cut_switch', 'both_heaps')
+TABLE = {
+    ('Benin', '2018-19', ''): (255, [(16, 0), (2, 2), (234, 182), (4, 0), (1, 0)]),
+    ('Benin', '2021-22', ''): (655, [(8, 0), (0, 0), (11, 11), (3, 0), (1, 0)]),
+    ('Burkina_Faso', '2018-19', ''): (142, [(0, 0), (0, 0), (504, 460), (0, 0), (0, 0)]),
+    ('Burkina_Faso', '2021-22', 'Panel'): (336, [(19, 0), (0, 0), (34, 24), (0, 0), (0, 0)]),
+    ('Burkina_Faso', '2021-22', 'Cross_Section'): (721, [(8, 0), (260, 253), (49, 30), (2, 0), (0, 0)]),
+    ('CotedIvoire', '2018-19', 'Menage'): (1586, [(2, 1), (0, 0), (274, 201), (37, 0), (7, 0)]),
+    ('CotedIvoire', '2021-22', ''): (2520, [(112, 10), (0, 0), (488, 368), (21, 0), (3, 0)]),
+    ('Guinea-Bissau', '2018-19', ''): (0, [(0, 0), (1, 0), (90, 6), (0, 0), (0, 0)]),
+    ('Guinea-Bissau', '2021-22', ''): (2, [(0, 0), (2, 1), (67, 42), (0, 0), (0, 0)]),
+    ('Mali', '2018-19', ''): (2208, [(1, 0), (3, 2), (412, 232), (38, 0), (13, 0)]),
+    ('Mali', '2021-22', ''): (551, [(1, 1), (0, 0), (14, 9), (23, 0), (2, 0)]),
+    ('Niger', '2018-19', ''): (1809, [(7, 0), (0, 0), (182, 95), (0, 0), (0, 0)]),
+    ('Niger', '2021-22', ''): (1832, [(0, 0), (0, 0), (1, 1), (2, 0), (1, 0)]),
+    ('Senegal', '2018-19', ''): (14425, [(25, 3), (2, 2), (412, 113), (0, 0), (0, 0)]),
+    ('Senegal', '2021-22', ''): (5807, [(11, 9), (0, 0), (234, 119), (0, 0), (0, 0)]),
+    ('Togo', '2018', ''): (148, [(2, 1), (15, 14), (219, 171), (1, 0), (1, 0)]),
+    ('Togo', '2021-22', ''): (30, [(3, 0), (0, 0), (310, 280), (0, 0), (0, 0)]),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', sorted({k[0] for k in TABLE}))
+def test_the_cross_country_table(country):
+    import warnings
+    from lsms_library.food_audit import last_purchase_screen
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        summary = last_purchase_screen(country).summary
+    got = {}
+    for (t, comp), g in summary.groupby(['t', 'component'], sort=False):
+        g = g.set_index('flag').loc[list(FLAGS)]
+        got[(country, t, comp)] = (int(g.loc['count_equals_marking', 'judged']),
+                                   [(int(r.rows), int(r.valued_876)) for r in g.itertuples()])
+    assert got == {k: v for k, v in TABLE.items() if k[0] == country}
+
+
+@pytest.mark.requires_s3
+def test_valued_876_is_the_label_rule_not_the_code_rule():
+    """Senegal 2018-19 labels one code two ways; the build compares the labels."""
+    r = _screen('Senegal', '2018-19').rows
+    by_code = (r.purchased_remainder > 0) & r.paid & r.same_code
+    assert int(r.valued_876.sum()) == 149_434 and int(by_code.sum()) == 155_782
+    assert int((by_code & ~r.valued_876).sum()) == 6_348
+    assert not (r.valued_876 & ~by_code).any()
+    assert int((r.same_code & ~r.same_unit & r.paid).sum()) == 6_373
+
+
+@pytest.mark.requires_s3
+def test_valued_876_in_burkina_2021_needs_the_formatter_and_a_remainder(burkina_2021):
+    r = burkina_2021.rows
+    valued = r.groupby('component').valued_876.sum().to_dict()
+    assert valued == {'Panel': 45_877, 'Cross_Section': 99_113}
+    # The wave's formatter puts the two sack spellings together: labels agree with codes.
+    by_code = (r.purchased_remainder > 0) & r.paid & r.same_code
+    assert (by_code == r.valued_876).all()
+    # Without the remainder there would be 4,169 more cross-section lines.
+    cs = r.component == 'Cross_Section'
+    assert int((cs & r.paid & r.same_unit).sum()) == 103_282
+
+
+@pytest.mark.requires_s3
+def test_niger_unit_weights_are_read_at_the_latest_year():
+    import warnings
+    from lsms_library.food_audit import ehcvm_unit_weight_spread
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        spread = ehcvm_unit_weight_spread('Niger')
+    assert len(spread) == 1_578 and int(spread.rows.sum()) == 9_194     # 9,518 in all years
+    cell = spread.loc[(2, 512, 5)]
+    assert cell.rows == 1 and cell.median_g == 1_125 and cell.served_kg == pytest.approx(1.125)
+    assert spread.loc[(1, 100, 0), 'rows'] == 2
+    assert spread.loc[(1, 100, 0), 'median_g'] == 995
 
 def test_the_eligibility_rule_keeps_the_two_heaps_apart():
     """#876 compares unit labels (or codes, where a label carries one); the bone-in
