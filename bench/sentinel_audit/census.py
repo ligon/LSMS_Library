@@ -288,68 +288,10 @@ def tier_a_kinds(label):
     return tuple(dict.fromkeys(kinds))
 
 
-# The proposed tier-A vocabulary: whole phrases, per meaning. Wider than the
-# scanner's search terms where the census found plain nonresponse phrases
-# they missed, and narrower in that every phrase must be the whole label.
-_A_PHRASES = {
-    'unknown': [r"(?:i )?don'?t know", r"(?:i )?do(?:es)? not know", r"dk", r"unknown",
-                r"not known", r"not sure", r"unsure", r"ne sai[st] pas", r"ne conna[iî]t pas",
-                r"nsp", r"no s[eé]", r"no sabe", r"n[aã]o (?:sei|sabe)", r"inconnue?"],
-    'refusal': [r"refus(?:ed|es|al|e|é|a)?(?: to (?:answer|respond|say))?",
-                r"refuse de r[eé]pondre", r"declined(?: to answer)?", r"rechaz[oó]",
-                r"se neg[oó]", r"recusa"],
-    'skip': [r"not applicable", r"inapplicable", r"inap", r"n/a", r"n\.a\.?", r"sans objet",
-             r"non applicable", r"non[- ]concern[eé]e?", r"no aplica", r"n[aã]o aplic[aá]vel",
-             r"skip(?:ped)?"],
-    'missing': [r"missing(?: (?:data|value))?", r"valeur manquante", r"manquante?",
-                r"not stated", r"not reported", r"not specified", r"no answer", r"no response",
-                r"non r[eé]ponse", r"non renseign[eé]e?", r"non d[eé]clar[eé]e?",
-                r"sin respuesta", r"no responde"],
-}
-_A_TERMS = {kind: re.compile('(?:' + '|'.join(v) + ')', re.I) for kind, v in _A_PHRASES.items()}
-_INSTRUCTION = re.compile(
-    r"\(?\s*(?:do not read(?: aloud)?|ne pas lire|n[aã]o ler|no leer)\s*\)?\s*:?", re.I)
-_APOSTROPHES = re.compile(r"Â?´|[’`]")
-_ECHO = re.compile(rf'^\s*({_CODE})(?!\w)|[(\[\s]({_CODE})\s*[)\]]?\s*$')
-
-
-def _echo_mismatch(label, code):
-    """A label that repeats a number other than its own stored code."""
-    m = _ECHO.search(label)
-    if not m:
-        return False
-    try:
-        echoed = float((m.group(1) or m.group(2)).replace(',', '.'))
-        return not math.isclose(echoed, float(code), rel_tol=0, abs_tol=1e-6)
-    except (TypeError, ValueError):
-        return True
-
-
-def proposed_kinds(label, code=None):
-    """The proposed tier-A rule, or None. See the #1983 design ledger."""
-    if not isinstance(label, str):
-        return None
-    if code is not None and _echo_mismatch(label, code):
-        return None
-    text = _APOSTROPHES.sub("'", label)
-    text = _INSTRUCTION.sub(' ', text)
-    text = re.sub(r'(?<!\w)n\s*/\s*a(?!\w)', 'n.a.', text, flags=re.I)  # not a separator
-    text = re.sub(r'\s+', ' ', normalized(text)).strip(' /,;-–—')
-    if not text:
-        return None
-    for kind, term in _A_TERMS.items():
-        if term.fullmatch(text):
-            return (kind,)
-    kinds = []
-    for part in _SEPARATORS.split(text):
-        part = _WRAP.sub('', part).strip()
-        if not part:
-            continue
-        kind = next((k for k, t in _A_TERMS.items() if t.fullmatch(part)), None)
-        if kind is None:
-            return None
-        kinds.append(kind)
-    return tuple(dict.fromkeys(kinds)) or None
+# The tier-A rule now lives in the library (#1983 phase 2):
+# lsms_library.missing_codes.tier_a_meanings.  Checked identical on all 39,182
+# label rows of the phase-1 census before the move.
+from lsms_library.missing_codes import tier_a_meanings as proposed_kinds  # noqa: E402
 
 
 def report(scan_dir, sites_path, meta_path, out_dir):

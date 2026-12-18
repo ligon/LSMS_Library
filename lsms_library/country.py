@@ -2340,6 +2340,13 @@ class Wave:
         except Exception:
             parts.append("btf=none")
 
+        # GH #1983: the country's missing-code files (curated decisions and
+        # the generated tier-A table), BY NAME and only where present -- a
+        # country without them keeps every hash it had.  ``.yml`` is not in
+        # _BUILD_INPUT_SUFFIXES, and adding it would move every hash.
+        from .missing_codes import config_hash_parts
+        parts.extend(config_hash_parts(self.country.file_path))
+
         return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
     @property
