@@ -5417,6 +5417,9 @@ decoded by =local_tools.get_dataframe=.  The =mapping: {9999: null}= on
 removed: the shared hook and its mirror now see the decoded bill, and
 price it as missing.  =derivation_inputs= still serve the stored 9,999
 (they read with =missing_codes.native()=), as the #2054 entry requires.
+=food_audit= (issues 2130-2132, 2135) also reads the section 7B files as
+stored, so its counts still see the two panel bills, as it sees the
+file before any later country rule.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
 * 2026-12-17 -- Two spellings of one sack in 2021-22's purchase unit (issue 1965)
