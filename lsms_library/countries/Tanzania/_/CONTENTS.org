@@ -1,6 +1,131 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* Original agriculture alongside the UPD (GH #2097, 2026-12-16)
+:PROPERTIES:
+:CUSTOM_ID: nps-agriculture-2097
+:END:
+
+The four original releases contribute 104 additional files in
+=2008-15/Data/NPS-R1/= through =NPS-R4/= (29 / 27 / 26 / 22).
+The eight earlier geography members and 42 UPD files are unchanged.
+These partial holdings supersede the earlier inventory in the #449
+notes. Catalog 3814 remains the primary release of the shared folder.
+The survey round, directory, release and checksum jointly identify the
+member. The original household cover is available in each round.
+See the [[file:../../../../examples/tanzania_nps/README.md][worked examples]] and [[file:../../../../examples/tanzania_nps/fields.md][question map]].
+
+** Interview keys and GPS area (GH #449)
+
+Use exact =(round, r_hhid)= membership in the UPD household cover.
+A join to the uncollapsed tracking lines would add 4,956 / 7,161 /
+7,959 rows to the matched, complete W1–W3 Section 3A plots. Preserve
+the original keys, each occurrence and the original row position.
+In W3, =y3_hhid= and =occ= together repeat twice above unique count
+in each of 6B and 7B. Both repeated pairs in each file involve distinct
+crop codes. Keep the annual recall separate from rain seasons.
+
+In W1 the 5,128 long-rain 2A and 86 additional short-rain 2B plot
+keys are disjoint. All 5,214 have reported acreage, including two
+zeros. Of 868 with GPS area, 853 appear in =Plot.Geovariables_Y1_revised2=,
+including the one GPS zero. Fifteen positive GPS plots are absent.
+The 862 revised2 keys include four with blank GPS area and five outside
+both rosters. This distinguishes measured area entries from the export.
+The assigned and visited plot universe remains unresolved.
+
+W3 original =HH_SEC_A= and the UPD cover each contain 5,010 distinct
+interview households. They share 5,008 exact keys. The two original-only
+keys are precisely the two unmatched household geovariables keys and the
+old sides of both corrections in the
+[[https://microdata.worldbank.org/catalog/3814/download/48979#page=14][UPD guide, PDF p. 14]].
+Both new sides are precisely the UPD-only pair, absent from the native
+cover and the 4,988 geovariable keys. They have four UPHI lines in all.
+The comparison changes no keys, leaves the 47 unkeyed plot records
+separate and does not identify the complete UPD input manifest.
+
+In W4 all 22 checked files from WB2862 have the same 3,352 household
+keys as UPD Refresh before requiring extra plot or crop keys. Their
+22 WB3455 counterparts each cover the 989 Extended households. The
+sets are disjoint. Refresh has 4,275 complete 2A plots and the same
+complete 3A keys. The additional 16 in 2B bring the 3B union to 4,291.
+Extended has 1,359 and 1,365 complete 3A and 3B keys respectively.
+Its 3A plots would gain 1,023 spurious rows in an uncollapsed UPD join.
+Rosters may contain a household line with no plot key. Count those
+blanks separately from observed plot records and zero answers.
+
+The W4 archive and the [[https://microdata.worldbank.org/catalog/2862/data-dictionary/F75?file_name=npsy4.ea.offset][catalog]] show an offset file with 419 enumeration
+areas and no interview or plot key. Contrary to Table 5 in the guide,
+that file cannot supply the household or plot geovariables (#2121).
+It is outside the selection. GPS acreage is a separate measurement.
+
+** Field interpretation in sections 1–5
+Use original household identities within each release. Split-offs in the
+UPD can replicate one historical household (#114). W4 has separate samples,
+Refresh (2862) and Extended (3455).
+
+- R1 Q61 prints six worker slots per task. The files have twelve. The second
+  six carry 153 long and 40 short positive answers across tasks. Only the ID
+  slots explicitly code 99 as missing. A day report of exactly 99 is frequent
+  and unresolved. Preserve the raw value. R1 Q63 wages are suffixes 3, 6, 9.
+  Retain hired day suffixes while English and Kiswahili sex labels disagree
+  (#2106). R2 Q72 ridging reverses the usual order, 61 men and 62 women.
+- R3/R4 Q23 is consecutive fallow years, Q24 hypothetical plot value.
+  Q22 codes 0 and 98 skip Q23. Keep answers independently, including R3
+  and R4 durations with missing year. Section 4 whole-plot and partial
+  questions are Q3/4 then Q1/2. Preserve missing, off-list and contradictory
+  fractions. Harvest area is in acres in all four questionnaires.
+- R4 3B Q60/62/63 retain older pesticide/herbicide labels while both
+  questionnaires p.12 ask about herbicide there and pesticide at Q65a/b/c.
+  The two gates can both be yes. R4 Q10c seed purchase quantity has a
+  separate unit, differing from total seed on 20 long and 5 short reports.
+  One positive long-rain purchase has no unit. As in #1188, retain its own
+  unit and leave the missing one unresolved.
+
+- Short rains use the preceding 2A roster plus 2B additions. The two R4
+  releases both give obsolete 2011 and 2012 labels at 3B Q76 where the
+  instrument asks about 2013 and 2014. Comparing 3A and 3B answers with
+  the household year filter leaves 33 Refresh and 11 Extended conflicts
+  (#2107). Preserve the short season and each source of year information.
+- Keep the hire gate, days and wages separate (#2115). R1 3A has
+  1,302 hire-yes plots. 1,301 have a day answer, 1,292 positive.
+  The selected replication sample has its own denominator.
+- Keep original R2 Q42 organic fertilizer purchases in the reported
+  field. The dictionary and form disagree about its unit (#2111).
+  Inspect input use and purchase quantities separately in every round.
+- Original files can already have off-roster households, e.g. 25 W1
+  short-season sales records whose 12 households are absent from both
+  covers (#2113). Keep the rows when attaching household covariates.
+
+** Season wording varies within a release (GH #2097)
+Section B fields in the English Stata dictionaries can reuse the long-season
+wording even beyond the pesticide and short-year examples above. R1 =s5bq1=
+mentions LongRainy08. R2 =ag3b_38= and =ag4b_08= mention the long rains of
+2010. R3 and both R4 samples use long-season text at =ag3b_40=, =ag3b_73=
+and =ag4b_19=. In both R4 samples the label on =ag5b_01= even says
+"long rainy season 2012". R3 =ag3a_60= and =ag3b_60= both mention
+"long rainy season 2010". Read the section, questionnaire and season
+selectors together. Do not infer the season or year from label text alone.
+
+In R3, six of 4,845 households in =FILTERS= appear in neither the
+same-release household cover nor the same-round UPD cover. Two further
+unmatched UPD keys occur in the original household cover (#449).
+Keep these discrepancies separate when attaching a short-rain year.
+
+** R4 measurement status and acreage (GH #2117)
+Among 4,275 complete Refresh 2A keys, all have reported acres, including
+six zeros. Q7 has 2,920 affirmative, 1,352 negative and three missing
+responses. GPS acreage at Q9 is present for 2,919 affirmative responses.
+Two negative responses lack a Q8 reason. All 16 additional 2B plots have
+reported acres. Four have GPS measurements and 12 have negative gates
+with a reason. Extended 2A likewise has one affirmative gate without GPS
+acreage (894 affirmative, 893 with acreage). Preserve each response.
+
+** Perennial dates (GH #2119, #1983)
+
+In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B ask for planting year at Q3 and two year/month pairs at Q7. The year columns =ag6a_03=, =ag6a_07_1=, =ag6a_07_3= and their =ag6b_= counterparts contain 10,579 entries coded =9999=. These are unusable as years. The exact reason is undocumented in the year dictionaries. Year and month availability differ. Six unusable years have a calendar month and 188 months coded =99= have a year in the plausible range. Preserve the native responses and check each component separately before deriving any age, duration or date. Other modules require their own evidence for =9999=.
+
+The source metadata for 6B in several releases repeats 6A's fruit wording. The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=27][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=27][R4]] English forms both distinguish 6A fruit and 6B permanent crops. Use the section for context.
+
 * Section J reported food-price / own-consumption-value capability (GH #846)
 :PROPERTIES:
 :CUSTOM_ID: food-price-capability-846
@@ -1215,8 +1340,8 @@ Climate, crop windows, other soil and land-cover measures, EA and coordinates ar
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
 - W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
-  The original same-release WB2252 =HH_SEC_A= cover is not held in the registered W3 files.
-  An exact original cover comparison or producer evidence is still needed.
+  The [[#nps-agriculture-2097][same-release WB2252 cover check]] now identifies both documented corrections (#2097).
+  The original UPD input manifest is still unverified.
   This is separate from the 47 blank-key W3 plot records without measurements.
   Every valid W3 plot household matched.
 - W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
@@ -1985,9 +2110,10 @@ design note above), so they share no household IDs.
 
 ** Deferred
 
-- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: NO
-  agriculture source file on disk (only =upd4_hh_*= consumption files
-  are DVC-tracked).  Deferred until the UPD ag file is DVC-added.
+- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: The original
+  survey agriculture files are now held alongside the UPD ([[#nps-agriculture-2097][#2097]]).
+  The =plot_features= mapping remains deferred. The native questionnaires
+  differ in sample, season, manager slots and skip patterns.
 
 ** Harmonization
 
@@ -3257,7 +3383,7 @@ and its table stands as the measurement.
 1050 and 2252, taken from each entry's own Stata zip and published with
 =push_to_cache_batch=, as GH #1260 did for Malawi.  =add_wave(subdir=)= is refused here
 because 42 UPD sidecars sit loose in =Data/=.  =#+CATALOG_COVERS:= is unchanged: these
-three rounds stay covered, not held, apart from these 8 files.  There are no
+three rounds were then held only through these 8 files. See [[#nps-agriculture-2097][#2097]] for the later additions.  There are no
 =#+CATALOG_SUBDIR:= lines, so re-acquiring 3814 is not refused.
 
 The zips ship more than the #449 table lists, as the section above measures.  =Plot.Geovariables_Y1_revised2=,

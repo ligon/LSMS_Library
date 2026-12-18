@@ -407,6 +407,8 @@ food_acquired:
         ConsumptionUnitCode: s07bq03b
         ConsumptionUnitSize: s07bq03c
         LastPurchaseQuantity: s07bq07a
+        # Read through mapping.LastPurchaseUnitCode (issue 1965): the two unit
+        # variables spell codes 136 and 138 differently, and unit_match reads labels.
         LastPurchaseUnitCode: s07bq07b
         LastPurchaseUnitSize: s07bq07c
         LastPurchaseValue: s07bq08

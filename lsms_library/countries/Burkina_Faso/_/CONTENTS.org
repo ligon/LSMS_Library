@@ -1575,8 +1575,8 @@ the disclosed non-purchase fallback, for a cell no purchase reaches (17 rows, sa
 
 This historical comparison used cold builds in private data roots
 against development =7c2b5ed01=. The 2021-22 expenditure of
-27,888,221.36 XOF covered only the panel. Its current total is
-27,883,421.84 XOF (#2054).
+27,888,221.36 XOF covered only the panel. It was 27,883,421.84 XOF
+after #2054 and is 27,892,046.84 XOF since issue 1965 (2026-12-17).
 
 |                                           | before      | after       |
 |-------------------------------------------+-------------+-------------|
@@ -3453,7 +3453,7 @@ selects any other column: =Quantity_kg= is not in =feature._ADDITIVE_MEASURE_COL
 
 *What has no weight.*  7,052 of 68,677 consumed rows, a tenth, the most of the four: 23 consumed products are absent (=Choux= 1,337 rows, =Fruit de Kapokier=, =Arachides pilées=, =Sucre en morceaux= ...) and so is the unit =Carreau=.  They stay on the inferred ladder.  The table has 34 (stratum, key) cells with two disagreeing rows; each contributes both rows.  Its region spellings differ from the cover's (=Mouhoun= / =Mouhoum=, =PLATEAU CENTRAL= / =Plateau-Central=); reading nationally avoids the join.  =food_acquired= reads the panel file =s07b_me_bfa2021.dta= (550 grappes); the cross-section of catalog 6277 is not wired for this table, so none of its rows is here.  /Since 2026-12-11 it is: the cross-section's rows read the same national table through a checked copy of the hook, see "2026-12-11 -- R34" at the end of this file./
 
-*Cells to distrust, disclosed and not patched.*  One cell is off by 4x or more in both waves against households' implied weight (last-purchase unit value over the item's =Kg= price, at least 100 rows across the waves): =Sel= / =Tas= / =Petit=, 30 g from one table row against 250 g in 2018-19 and 125 g in 2021-22 (203 + 99 rows).  A price ratio favours the inference, so this says suspect, not wrong.  Sizes out of order by more than 5% (Petit, Moyen, Grand): 42 of 399 (product, unit) pairs, on 3.7% of consumed non-metric rows in 2021-22 and 3.7% in 2018-19.  =Pastèque, Melon= reads code 78, the watermelon, alone (481 rows).  Units 254 and 255 are served as bare codes, yet 116 of those 129 rows read the table (review of #1452).
+*Cells to distrust, disclosed and not patched.*  One cell is off by 4x or more in both waves against households' implied weight (last-purchase unit value over the item's =Kg= price, at least 100 rows across the waves): =Sel= / =Tas= / =Petit=, 30 g from one table row against 250 g in 2018-19 and 125 g in 2021-22 (203 + 99 rows).  A price ratio favours the inference, so this says suspect, not wrong.  Sizes out of order by more than 5% (Petit, Moyen, Grand): 42 of 399 (product, unit) pairs, on 3.7% of consumed non-metric rows in 2021-22 and 3.7% in 2018-19.  =Pastèque, Melon= reads code 78, the watermelon, alone (481 rows).  Units 254 and 255 are served as bare codes, yet 116 of those 129 rows read the table (review of #1452).  [2026-12-17, issue 2131: =Pâtes alimentaires= / =Paquet= / =Moyen= (table product 20, unit 129, size 2) holds 26 weighings from 200 g to 10 kg, nine over 1 kg, and the hook serves their median, 225.25 g, to 492 rows in 2018-19 and 901 in 2021-22.  130 of the table's 1,266 cells hold weighings that differ tenfold or more; =food_audit.ehcvm_unit_weight_spread= lists them.  See the section of that date.]
 
 *Measured, cold, development =4646a0fd2= against that plus this branch.*  =food_acquired= rows and every other column are unchanged, =food_expenditures= is frame-equal, and so is every other table of the country.
 | wave | =food_quantities= kg, all waves | lone-wave request |
@@ -5129,7 +5129,8 @@ the 7-day rule reads them as different units and serves them NA.  The panel has 
 (8,625 FCFA), at base =1f773b412= too (pool runs =rvbf4-labelgap-1=, =rvbf4-recount3-1=).
 It is the two variables' different value-label sets (the 7-day entry's rule,
 =derivations.yml=) meeting =_unit_key='s folding; =ehcvm.py= serves eight countries, so it is
-not changed here.
+not changed here.  [2026-12-17: valued since issue 1965, by a wave formatter; see the section
+of that date.]
 
 The registry's panel counts (7,065 of 52,820 purchased NA) already
 differed from the served table at base (7,067 of 52,833); that drift predates R34 and is
@@ -5370,7 +5371,8 @@ Both native and kilogram unit values fall from 144,650 to 144,648
 rows. All 221,283 =food_quantities(units='kgs')= rows are unchanged.
 With median pricing of non-purchases, the total falls from 143,530,402.89 to
 143,525,603.37 XOF. Own-price and pooled totals fall by the same
-4,799.52 XOF. No other valuation changes. All 221,311 international
+4,799.52 XOF. [2026-12-17: since issue 1965 the median-priced total is
+143,624,313.37 XOF; see that section.] No other valuation changes. All 221,311 international
 unit quantities are unchanged in 2021-22. The two affected purchases
 have exact conversions.
 
@@ -5405,3 +5407,166 @@ Count the components separately. On the cross-section, 22 lines have
 Panel counts are 8, 48 and 122. Each component also has numerous
 10,000-franc entries. The 2018-19 household forms specify the latest
 item when several are owned. They give no matching code instruction.
+
+* 2026-12-17 -- Two spellings of one sack in 2021-22's purchase unit (issue 1965)
+
+*Classification: bug fix.*  =s07bq03b= (consumption unit) and =s07bq07b= (last-purchase unit)
+carry the same code book under two value-label sets, without code prefixes.  In 2021-22, in
+BOTH component files (panel 6224 and cross-section 6277), two codes are spelled differently:
+136 is =Sac (25 Kg)= in =s07bq03b= and =Sac (25kg)= in =s07bq07b=, 138 =Sac (50 Kg)= and
+=Sac (50kg)=.  Every other code has one label in both variables, except 135 =Sac (100 Kg)=,
+which =s07bq03b= leaves unlabelled and no consumption row uses (104 panel and 195
+cross-section last purchases do).  The two size label sets are identical, and 2018-19's two
+unit label sets are identical.  =ehcvm.unit_match= compares folded labels and keeps the
+internal space, so a purchase in the consumption's own sack read as another unit and was served
+=Expenditure= NA.  All 7 such rows have equal unit and size CODES; the meaning is established
+by the codes, so this is a verified bug.
+
+*Fix.*  =2021-22/_/mapping.py= defines =LastPurchaseUnitCode=, a per-cell formatter that puts
+=s07bq07b= on =s07bq03b='s spelling (the Togo and Guinea-Bissau 2021-22 pattern;
+=Wave.column_mapping= applies it to both files of the =file:= list).  The registry inputs keep
+the file's own spelling, so =derive_ehcvm_purchase_value= on =derivation_inputs= gives NA for
+the seven served values (the Togo, Guinea-Bissau and Benin 2021-22 formatters work the same
+way; the =rule:= in =_/derivations.yml= says so).
+=tests/test_issue1965_burkina_unit_spelling.py= checks, on both files,
+that the formatted label match equals the code match row for row.
+
+*What moved (cold builds in a private root, base =c7ea2da23= against head).*  =food_acquired=:
+1,032,628 rows both sides; =Expenditure= changes on 7 rows and nothing else changes.  Panel
+purchased NA 7,069 -> 7,068 of 52,833, sum 27,883,421.84 -> 27,892,046.84 (+8,625); cross-section
+16,326 -> 16,320 of 115,211, sum 56,921,117.82 -> 56,987,702.82 (+66,585); 2021-22
+84,804,539.66 -> 84,879,749.66.  The seven are rice (=Riz importé long grain=, =Autre riz
+importé=) and sugar bought by the 25 or 50 kg sack, count 1, at 11,000-12,085 FCFA per 25 kg
+sack and 32,000 per 50 kg sack: ordinary prices, not the issue 2130 pattern.
+=food_expenditures= 144,520 -> 144,526 2021-22 rows (6 new; one existing row +12,085);
+=food_prices= (=kgvalue= and =unitvalue=) 144,648 -> 144,655 rows, no existing row moves;
+=food_quantities(units='kgs')= frame-equal.  2014 and 2018-19 do not move in any table.
+With the opt-in =food_expenditures(basis='total', valuation='median_price')=, 2021-22 goes from
+197,826 rows and 143,525,603.37 XOF to 197,834 and 143,624,313.37 (+98,710; warm reads, base and
+head each on its own cache): the same 6 new purchased rows and +12,085, plus two =inkind=
+rows of =Riz importé= (cross-section) valued at 11,750 each, because their cell now has a
+purchase to take a median price from.  No other row moves.
+=attrs['food_purchase_coverage']= for 2021-22: =input_blank= and =positive_quantity_blank=
+23,395 -> 23,388, =positive_payments= 144,648 -> 144,655; its household counts do not move.
+
+*Not a shared fix, by choice.*  A label scan of all 17 EHCVM section 7B files shows that
+dropping internal whitespace in =_unit_key= would gain exactly these 7 rows and lose none.  It
+would move 180 of 231 =Country._table_cache_hash= values and 360 of 1,018 =Wave._input_hash=
+values (all eight EHCVM countries, through =framework_imports_fingerprint=), against 24 and 24
+(Burkina 2021-22 only) for the formatter; 0 of 34 =build_transforms_fingerprint= either way.
+Whether =_unit_key= should drop whitespace anyway, or whether =unit_match= should compare codes
+where both variables share a code book, is a maintainer decision.
+
+* 2026-12-17 -- Section 7B screens: counts the files cannot settle (issues 2130, 2131, 2132, 2135)
+
+*Classification: flags and documentation; no served value changes.*  Two read-time checks in
+=lsms_library/food_audit.py=: =last_purchase_screen(country, waves)= (one row per section 7B
+line, per component file) and =ehcvm_unit_weight_spread(country)= (one row per unit-weight
+table cell).  The first reads each file twice through =get_dataframe=, in its codes and with
+its value labels, and passes the four unit and size labels through the wave's own formatters
+(this wave's =LastPurchaseUnitCode=, issue 1965), as the build does.  They return each line
+with its flags and the evidence beside it, and change no value, unit or row.  No build path
+imports =food_audit=: 0 of 231 =Country._table_cache_hash=, 0 of 1,018 =Wave._input_hash= and 0
+of 34 =build_transforms_fingerprint= values move (eight EHCVM countries plus Uganda and Nigeria,
+probed against the issue 1965 commit).  Counts are unweighted.  =tests/test_food_audit_last_purchase.py=
+(cache-gated) pins the cross-country table below, the source-line counts of each paragraph,
+and the table-wide unit-weight counts (130 of 1,266; 56 of 323).  Counts of served rows are not
+pinned there: the 492 and 901 rows with their purchased rows and kilograms, and the heap line
+counts (753, 1,249, 77, 43).  The summary of each check
+gives =judged= (lines the flag could be computed for) beside =rows= (lines flagged): a 0 with
+=judged= 0 means nothing was screened, not nothing found.
+
+=valued_876= marks the lines #876's rule values: a positive purchased remainder, a paid last
+purchase, and =ehcvm.unit_match= on the labels; =same_code= gives the code comparison beside
+it.  The two agree in 16 of the 17 files.  In Senegal 2018-19 the two variables label one code
+two ways (=paquet= against =paquet (250 g)=, =Bouteilles= against =bouteille de moins de 50
+cl=; Senegal's =CONTENTS.org=), so the label rule values 149,434 lines and the code rule
+155,782.  Later rules that withhold or revalue a line are not replayed: this wave's #2054 bills
+(two lines marked valued that the build withholds), Senegal's withheld quantities (#1519 in
+2018-19, salt per capita in 2021-22), Niger's #1708, Mali's #1707, and the 2021-22 rules of
+Togo, Côte d'Ivoire and Guinea-Bissau.  The two #2054 panel bills carry no flag, and Mali's
+#1707 block has no paid last purchase, so neither exclusion changes a flag count; one #2054
+bill is a recent kg purchase of imported rice, but it shares no =vague= and =grappe= with a
+flagged line, so no peer price moves either (2,939 eligible rice kg peers without it, as the
+issue counts, 2,940 with it).
+
+*Issue 2130: a sack count equal to the sack's printed kilograms.*  =count_equals_marking= marks a
+paid last purchase whose count =s07bq07a= equals the number printed on its unit (25 for =Sac (25
+Kg)=; a printed 1 is not screened), with the bill per kg read as sacks
+(=measure_price_as_recorded=) and as kilograms (=measure_price_if_count_is_measure=), and the
+median kg price of OTHER households' recent kg purchases of the product in the same =vague= and
+=grappe= of the same file (=peer_measure_price=, =peer_households=).  A label stating a volume
+(=Bouteille de 5L=) is read in litres and compared with litre purchases;
+=package_dimension= says which.  Under the issue's selection (imported rice, consumed by the
+kg, sack 136 or 138, recent, positive remainder): 14 lines, 8 panel and 6 cross-section, in 14
+clusters, none valued by #876 because the units differ.  Every one is below a tenth of its
+peers' price read as sacks and within 0.8-1.25 of it read as kilograms; at least three peers
+for 5 of the 6 25 kg sacks and 2 of the 8 50 kg sacks.  Over every product and consumption unit
+the flag fires on 19 panel and 8 cross-section lines of 2021-22 and none of 2018-19.  Not changed:
+a count can equal its marking, seven of the 14 rest on one or two peers, and none is valued
+today.  It matters to any cross-unit extension of #876 (#1985), which would price each of
+these lines as 25 or 50 sacks.
+
+*Issue 2135: a bill of at most XOF 1 per unit.*  =low_unit_value=.  260 cross-section lines (244
+households, 146 clusters, 17 products; 162 in the first pass, 98 in the second) of 108,453 paid
+lines; none of the panel's 50,270 or 2018-19's 97,966.  258 have a positive remainder and #876
+values 253 of them, so these ARE served, at about 2,595 FCFA in all at source grain: median
+count 25, median bill 10, median unit value 0.50 FCFA, 218 strictly below 1.  =cell_unit_value=
+gives each line the median of its product and package's other recent reports above the line.
+Not changed: the files do not say whether the bill, the count or neither is wrong (the issue's
+own words), and the cross-section's interview prompts and validation rules have not been
+checked; that check is a maintainer item.
+
+*Issue 2131: one table cell, several scales.*  Table product 20 (=Pâtes alimentaires=), unit 129
+(=Paquet=), size 2 (=Moyen=): 26 weighings, 200 g to 10,000 g, quartiles 200 and 7,281.25, median
+225.25, nine over 1 kg; small packets weigh 200 g at the median; the medium cell weighs more than
+the large one in 5 of 26 strata.  The #1452 hook serves 0.22525 kg per medium packet to 492 rows
+in 2018-19 (478 purchased; 449.1 kg) and 901 in 2021-22 (844 purchased; 873.3 kg).  In the whole
+table, 130 of 1,266 cells hold weighings that differ tenfold or more (=several_scales=), and 56
+of the 323 (product, unit) keys with two or more graded sizes (655 keys in all) have national
+size medians out of order at all (no tolerance; the #1452 section's 42 of 399 is consumed pairs
+off by more than 5%).  The seven 2018-19 lines of the
+issue (pasta consumed in small packets, last bought in medium packets at 3,250-11,000 FCFA a
+packet, against a median of 200 for the other 405 recent medium-packet purchases) are all
+marked =high_unit_value= (a unit value at least ten times its product and package's median,
+on at least ten reports); #876 values none of them, because the sizes differ.  Not changed: which
+package a weighing describes is not recorded, and the national median is the #1452 rule.
+Whether to withhold or stratify such cells is a maintainer decision.
+
+*Issue 2132: bone-in against boneless meat.*  =cut_switch= marks a paid last purchase and a
+consumption on opposite sides of codes 103/104 (bone-in, by the kg / by the heap) and 140/141
+(boneless); =both_heaps= marks 104 against 141.  With a positive remainder: Burkina 2021-22 2
+(cross-section, 0 heaps), Mali 2018-19 33 (11) and 2021-22 21 (1), Niger 2021-22 2 (1); #876
+values none, because =ehcvm.unit_match= reads 104 and 141 as different units (pinned).  This
+country's =u= table, like Mali's, serves both heaps as =Tas= (and both "au Kg" as =Kg=), so
+in =food_acquired= a bone-in heap (753 consumption lines in 2018-19, 1,249 in 2021-22) and a
+boneless one (77, 43) share =(j, u)=: where the #1452 table serves no weight, the kg
+ladder's =(j, u)= cells pool the two cuts; the table itself weights them by code.  Keeping cut apart from unit in =u= is a maintainer decision.
+
+| country | file | =count_equals_marking= | =low_unit_value= | =high_unit_value= | =cut_switch= | =both_heaps= |
+|---+---+---+---+---+---+---|
+| Benin | 2018-19 | 16 / 0 | 2 / 2 | 234 / 182 | 4 / 0 | 1 / 0 |
+| Benin | 2021-22 | 8 / 0 | 0 / 0 | 11 / 11 | 3 / 0 | 1 / 0 |
+| Burkina Faso | 2018-19 | 0 / 0 | 0 / 0 | 504 / 460 | 0 / 0 | 0 / 0 |
+| Burkina Faso | 2021-22 panel | 19 / 0 | 0 / 0 | 34 / 24 | 0 / 0 | 0 / 0 |
+| Burkina Faso | 2021-22 cross-section | 8 / 0 | 260 / 253 | 49 / 30 | 2 / 0 | 0 / 0 |
+| Côte d'Ivoire | 2018-19 | 2 / 1 | 0 / 0 | 274 / 201 | 37 / 0 | 7 / 0 |
+| Côte d'Ivoire | 2021-22 | 112 / 10 | 0 / 0 | 488 / 368 | 21 / 0 | 3 / 0 |
+| Guinea-Bissau | 2018-19 | 0 / 0 | 1 / 0 | 90 / 6 | 0 / 0 | 0 / 0 |
+| Guinea-Bissau | 2021-22 | 0 / 0 | 2 / 1 | 67 / 42 | 0 / 0 | 0 / 0 |
+| Mali | 2018-19 | 1 / 0 | 3 / 2 | 412 / 232 | 38 / 0 | 13 / 0 |
+| Mali | 2021-22 | 1 / 1 | 0 / 0 | 14 / 9 | 23 / 0 | 2 / 0 |
+| Niger | 2018-19 | 7 / 0 | 0 / 0 | 182 / 95 | 0 / 0 | 0 / 0 |
+| Niger | 2021-22 | 0 / 0 | 0 / 0 | 1 / 1 | 2 / 0 | 1 / 0 |
+| Senegal | 2018-19 | 25 / 3 | 2 / 2 | 412 / 113 | 0 / 0 | 0 / 0 |
+| Senegal | 2021-22 | 11 / 9 | 0 / 0 | 234 / 119 | 0 / 0 | 0 / 0 |
+| Togo | 2018 | 2 / 1 | 15 / 14 | 219 / 171 | 1 / 0 | 1 / 0 |
+| Togo | 2021-22 | 3 / 0 | 0 / 0 | 310 / 280 | 0 / 0 | 0 / 0 |
+
+Each cell is lines flagged / lines #876's rule values (=valued_876=), over every line with a
+paid last purchase (the issue counts above add their own selections).  =count_equals_marking=
+could judge no line of Guinea-Bissau 2018-19 (no purchase-unit label there states a measure)
+and two of 2021-22.  Senegal's flagged lines include volumes: 12 of 25 in 2018-19 and all 11 in
+2021-22 are bottles marked in litres.  Côte d'Ivoire 2021-22's 112 sack counts (59 at 25 kg, 37
+at 50 kg, 16 at 5 kg; six of them stored as 24.9999995 or 49.999999, which the comparison
+=np.isclose= matches) have not been examined beside their peers.

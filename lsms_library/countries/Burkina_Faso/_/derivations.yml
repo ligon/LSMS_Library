@@ -28,7 +28,12 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     Units are compared on
     the EHCVM numeric code where the label carries one, else on the label with
     case, accents, padding and punctuation folded -- the two variables carry
-    DIFFERENT value-label sets inside the same .dta.  Before GH #876 the served
+    DIFFERENT value-label sets inside the same .dta.  In 2021-22 s07bq07b is
+    first passed through the wave's LastPurchaseUnitCode formatter
+    (2021-22/_/mapping.py; issue 1965), which spells 'Sac (25kg)' and
+    'Sac (50kg)' as s07bq03b spells the same codes; the inputs keep the file's
+    spelling, so this function on them gives NA for those 7 served rows.
+    Before GH #876 the served
     Expenditure was s07bq08 itself: the value of one purchase of unrecorded
     size made up to 30 days earlier, beside a 7-day quantity.
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
@@ -84,15 +89,15 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         the same code in a different SIZE.  At that build the panel's own rows,
         frame-equal to the build before the cross-section was read, count
         7,067 of 52,833 (4,862 / 1,708 / 497): the drift from the panel figures
-        above predates the cross-section.  Residual: 6 of the cross-section's
-        purchased rows record the same unit and size CODES in s07bq03b and
-        s07bq07b under labels that differ by a space (5 'Sac (25 Kg)' consumed
-        against 'Sac (25kg)' purchased, 1 'Sac (50 Kg)' against 'Sac (50kg)';
-        66,585 FCFA under C).  ehcvm._unit_key folds punctuation to a space and
-        keeps the space, so they read as different units and are served NA.
-        The panel has 1 such row (8,625 FCFA), at the build before the
-        cross-section was read too, so the gap predates R34 (pool runs
-        rvbf4-labelgap-1, rvbf4-recount3-1).
+        above predates the cross-section.  Since issue 1965 (2026-12-17) 7 of
+        those rows are valued: their s07bq03b and s07bq07b record the same unit
+        and size CODES under labels that differ by a space (5 'Sac (25 Kg)'
+        consumed against 'Sac (25kg)' purchased and 1 'Sac (50 Kg)' against
+        'Sac (50kg)' in the cross-section, 66,585 FCFA under C; 1 in the panel,
+        8,625 FCFA), and the wave's LastPurchaseUnitCode formatter puts s07bq07b
+        on s07bq03b's spelling.  Re-measured cold: the panel serves 7,068 NA of
+        52,833, the cross-section 16,320 of 115,211.  The reason breakdowns
+        above were not re-measured.
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
@@ -108,8 +113,8 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         and gifted food into Expenditure) and B = net of own production only.
         2018-19: A 54,075,976, B 53,497,881, C (served) 52,466,280 FCFA, against a raw s07bq08 total of 65,315,308.
         2021-22: A 29,381,603, B 29,220,369, C (historical panel) 27,888,221 FCFA, against a raw s07bq08 total of 39,905,158.
-        The panel total under GH #2054 is 27,883,421.84 FCFA.
-        2021-22 cross-section (6277, since 2026-12-11): A 60,147,994, B 59,733,504, C (served) 56,921,118 FCFA, against a raw s07bq08 total of 83,572,255.
+        The panel total under GH #2054 is 27,883,421.84 FCFA, and 27,892,046.84 since issue 1965.
+        2021-22 cross-section (6277, since 2026-12-11): A 60,147,994, B 59,733,504, C (served) 56,921,118 FCFA, against a raw s07bq08 total of 83,572,255; C is 56,987,702.82 since issue 1965.
       basis: modelling-choice
       evidence: SkunkWorks/derived_values.org; GH #876; measured 2026-09-12
     - text: >-
