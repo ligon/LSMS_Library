@@ -131,6 +131,16 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Re-review APPROVED =c09c5ea38= (review: =~/.sucoder/dispatch/0da29e46d809489c869b5026b4d7799e/evidence/review.md=). F1, F2, F4, F5 and F6 are fixed; F3 is partly fixed.
     - New findings: N1 (three rules still untested; one changes evidence columns on 27 lines), N2 (the screen repeats only the formatter step of column_mapping), N3-N6 nits. These are follow-ups after merge; the PR body is updated.
     - Waiting on =unit-tests= and =pr-data-validation=.
+- 2026-12-18 ::
+  - PR #2148 MERGED as =25622443850= (pinned to =c09c5ea38=, re-review APPROVE, CI green). #1965, #2130, #2131, #2132 and #2135 stay OPEN. Review follow-ups are in #2150.
+  - MERGE RULE AMENDED (maintainer): when merging =development= into an APPROVED head, check =git range-diff= first.
+    - If the PR's own diff is unchanged and no file overlaps the base changes, green CI on the new head is enough; no new review.
+    - If a file overlaps, a reviewer re-checks only the merge result for the overlapping files.
+    - Everything else is unchanged: =--match-head-commit=, merge commits, no =--admin=.
+  - #2147 R11 RULED: a gap whose quantity Site Q flags is left NA and counted (issuecomment-7846226577). Lane A is implementing it, then V3 holdout accuracy through the API.
+  - #1983 Mali #2020 RULED: KEEP the 21 rows (issuecomment-7846290664).
+  - Shared cache: the 24 branch-built parquets (Mali, Niger) in =/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library= were deleted with the maintainer's approval; noted in the bulletin.
+  - Sentinel lane decisions (mine): scope =attrs['missing_codes']= to the call; move the Make replay into an excluded helper; check the Uganda 12-worker errors at base; merge development; draft the PR body in ledger §11.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
