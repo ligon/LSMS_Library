@@ -510,6 +510,18 @@ Branch `feature/2147-purchase-gap-valuation`, base `c7ea2da23`. The validation s
 
 **V5, parity.** Base `c7ea2da23` against `d2b16b14b`, on one warm root, over 21 countries. The calls are `food_acquired`, `food_prices`, `food_quantities`, and `food_expenditures` by default, with `basis='total'`, `median_price`, `('own_price', 'median_price')`, `period='week'` and `labels='Aggregate'`. **189 call pairs ran on both sides, and 0 differ, in frame or in canonicalised `attrs`.** The calls that raise do so on both sides: `labels='Aggregate'` where no Aggregate column exists, and `period='week'` in Nigeria, Cambodia, GhanaLSS, GhanaSPS and EthiopiaRHS. Coverage at `d2b16b14b` equals coverage at `9fac0c811` in every country.
 
+**`Feature`, the period degrade and `numeraire=`** (head `a641ec2a6`, whose library code is `d2b16b14b`, against base, on one warm root; `feature_numeraire_results.txt`).
+- Five default calls are frame- and `attrs`-equal to base:
+  - `Feature` on Burkina Faso, Mali and Niger;
+  - the same with `numeraire='FX'`;
+  - `Feature` on Mali and Niger with `period='week'`;
+  - `Feature` on Nigeria, GhanaSPS, EthiopiaRHS and Malawi with `period='week'`, which takes the wave-grain degrade. Nigeria keeps 6 of 10 waves, and GhanaSPS and EthiopiaRHS drop out;
+  - `Country('Mali')` with `numeraire='FX'`.
+- With the rung, each call reconciles: fills plus the unfilled part equal the default `Expenditure` within 2.3e-13, with no base row missing.
+- Under `numeraire='FX'`, each Mali fill carries its row's `Expenditure` factor to 3.1e-16.
+- In the degrade, each fill carries its row's period factor exactly. The entry's `rows` count only the waves served: Nigeria 1,277, all of them in convertible waves.
+- `feature_check_9fac0c811.json` is the first run, before the attrs fix.
+
 **V2, the six EHCVM rounds against V0's S_a with the full donor pool.**
 
 | | API gaps | API filled | V0 served | API amount | V0 amount | API bills completed | V0 bills |
@@ -522,8 +534,9 @@ Branch `feature/2147-purchase-gap-valuation`, base `c7ea2da23`. The validation s
 | NE 2021-22 | 18,383 | 18,191 | 18,054 | 20,330,972 | 19,678,372 | 5,045 | 4,913 |
 | total | 117,035 | 112,248 | 111,352 | 111,366,597 | 108,696,633 | 27,823 | 26,937 |
 
-- The API fills 896 more lines (+0.8%) and 2.67M FCFA more (+2.5%), and completes 886 more bills (+3.3%).
-- V0's served count covers only gaps with a research package, and `package()` drops units 103/104/122/140/141 and sized kg/L. Across the six rounds, 2,527 served gaps have no research package (V0 `gap_lines − candidates`), and the API both fills and prices from that excluded set. The difference was not attributed row by row.
+- The API fills 896 more lines (+0.8%) and 2.67M FCFA more (+2.5%), and completes 886 more bills (+3.3%). **The difference was not attributed row by row.** Expected sources (§4.12):
+  - **Recipients.** V0 can estimate only a gap with a research package (`requests()` keeps `absent.u.notna()`), and `package()` drops units 103/104/122/140/141 and sized kg/L. The API fills such gaps. V0 did not record how many there are. (V0's `gap_lines − candidates`, 2,527 lines, is something else: zero amounts, `never` lines, cut changes and the BF #2054 rows.) The two gap sets also differ slightly: API 117,035 against V0's 117,289 `gap_lines`.
+  - **Prices.** The API's `j` is the harmonized label, whose folds pool more donors. Its donors are every served purchase priced in the served `u`, not only lots with a research package. Mali 2021-22 shows prices move too: the API fills more lines there (13,019 against 12,944) for a smaller amount (14.36M against 14.44M FCFA).
 - Fills by rung, API against V0's candidate lines: `v` 26,433 / 25,350; District 38,275 / 37,634; Region 32,645 / 31,582; national 14,895 / 14,474.
 - Niger 2018-19, R6(ii): 2,451 of the 2,787 never-revalued rows are filled (V0: 2,330). 2,165 of the 2,872 failed-local-median rows are filled, all at the national rung (V0: 2,107). 9,355 rows carrying the local-median key are kept out of the donors.
 - BF #2054, R6(iii): both 9,999 bills are filled at District: 519008 Riz local at 4,050 and 5200198 Riz importé at 2,640.
