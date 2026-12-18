@@ -488,8 +488,91 @@ Each item gives the options, a recommendation, and what it blocks.
   - **Blocks**: API.
 
 ---
-### Phase 3 — verification (fill at task end)
+### Phase 3 — verification (2026-12-17)
 
-Not yet run: this lane is design only. At implementation, check each new or changed symbol against §4.1–§4.16 and §5. Report `CONTRADICTION`, `REINVENTION` or `OK (anchored on §N)`.
+Branch `feature/2147-purchase-gap-valuation`, base `c7ea2da23`. The validation scripts, the probe results and the summary are in `slurm_logs/gh2147_purchase_gap/`; the raw outputs are in `/global/scratch/users/ligon/tmp/sue-compute/out/sue2147-val/`.
+
+**Symbols against §4.**
+
+| symbol | verdict |
+|---|---|
+| `food_acquired_valued` (gap branch), `_purchase_gap_rung` | OK (§4.1–4.6, §4.8, §4.11). The pool is fixed from the input, so a filled amount never donates (`test_a_filled_amount_never_donates`). Support counts distinct `i` and leaves out the recipient's own household (`self_excluded`: Niger 46 rows). |
+| `_purchase_gap_ladder` | REINVENTION, partial and deliberate (§5.1a). It repeats `_median_price_rung`'s `(t, v)` join and its null checks, so the tested median path cannot move. `median_price_valuation` is not reused because its threshold counts rows and its national median is an unconditional fallback, which R2 rules out. |
+| `_purchase_gap_donor_class`, `PURCHASE_GAP_DONOR_CLASSES` | OK (§4.10, R7). The #876 key donates; the drift test fails on an unclassified `Expenditure` key. |
+| ladder geography | OK (§4.15). R3 chose ladder (a), so the gap rung reads the frame `_valuation_geo` already returns. No `Rural`, and the §4.15 hazard does not arise. |
+| `purchase_gap_inputs` | OK (§4.16). `id_converted` is set and `i` stays out of the index; `test_inputs_do_not_walk_a_chained_id` uses Burkina's chained id 4065. |
+| `_check_table_kwargs`, `_gate_refusal`, `KWARG_GRID` | OK (§2). The three are changed together. |
+| `_settle_purchase_gap_derivation`, `_settle_purchase_gap_slice` | CONTRADICTION of §5.1, found and fixed. §5.1 said the derived path attaches no derivations; it does, so every call listed the entry at `rows: 0`. The first settle then removed `food_acquired`'s carried summary too: V5 at `9fac0c811` found `attrs['derivations']` missing on 61 of 189 default and existing-rung calls, in the 13 countries whose `food_acquired` carries keys, with every frame equal. `d2b16b14b` captures the summary before the finalize and restores it. |
+| `food_expenditures_from_acquired`, `Filled_*` | OK (§4.14 and the R9 amendment). Only `food_expenditures` changes, and only on calls that ran the rung. |
+| §5.4 order invariance | CONTRADICTION of the test plan, not of the code. `own_price` against `median_price` is precedence within the non-purchase class, so a row both can value differs by order. The test pins the gap rung's position only. |
+
+**Cache (V1).** The stash-probe covered every country: 547 `_table_cache_hash`, 2,280 `Wave._input_hash`, 44 `build_transforms_fingerprint` and 38 `framework_imports_fingerprint` values; 44 are `None` on both sides. Base `c7ea2da23` against `08fe6743b`, `9fac0c811` and `d2b16b14b`: **0 moved**. That includes the `data_info.yml` columns and the `derivations.yml` entry. Positive control, a no-op statement in `_unit_sentinel_mask`: 3/38, 72/547 and 483/2,280, exactly Ethiopia, GhanaLSS and Uganda. Negative control, a no-op in `food_acquired_valued`: 0. Base and head ran on one warm data root, which is valid because no hash differs.
+
+**V5, parity.** Base `c7ea2da23` against `d2b16b14b`, on one warm root, over 21 countries. The calls are `food_acquired`, `food_prices`, `food_quantities`, and `food_expenditures` by default, with `basis='total'`, `median_price`, `('own_price', 'median_price')`, `period='week'` and `labels='Aggregate'`. **189 call pairs ran on both sides, and 0 differ, in frame or in canonicalised `attrs`.** The calls that raise do so on both sides: `labels='Aggregate'` where no Aggregate column exists, and `period='week'` in Nigeria, Cambodia, GhanaLSS, GhanaSPS and EthiopiaRHS. Coverage at `d2b16b14b` equals coverage at `9fac0c811` in every country.
+
+**V2, the six EHCVM rounds against V0's S_a with the full donor pool.**
+
+| | API gaps | API filled | V0 served | API amount | V0 amount | API bills completed | V0 bills |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BF 2018-19 | 13,852 | 13,595 | 13,544 | 8,936,723 | 8,891,762 | 4,381 | 4,313 |
+| BF 2021-22 | 23,396 | 22,542 | 22,473 | 20,592,388 | 20,407,557 | 6,463 | 6,345 |
+| ML 2018-19 | 22,216 | 21,862 | 21,572 | 22,467,251 | 21,501,775 | 4,680 | 4,359 |
+| ML 2021-22 | 13,280 | 13,019 | 12,944 | 14,361,141 | 14,439,353 | 3,883 | 3,763 |
+| NE 2018-19 | 25,908 | 23,039 | 22,765 | 24,678,122 | 23,777,813 | 3,371 | 3,244 |
+| NE 2021-22 | 18,383 | 18,191 | 18,054 | 20,330,972 | 19,678,372 | 5,045 | 4,913 |
+| total | 117,035 | 112,248 | 111,352 | 111,366,597 | 108,696,633 | 27,823 | 26,937 |
+
+- The API fills 896 more lines (+0.8%) and 2.67M FCFA more (+2.5%), and completes 886 more bills (+3.3%).
+- V0's served count covers only gaps with a research package, and `package()` drops units 103/104/122/140/141 and sized kg/L. Across the six rounds, 2,527 served gaps have no research package (V0 `gap_lines − candidates`), and the API both fills and prices from that excluded set. The difference was not attributed row by row.
+- Fills by rung, API against V0's candidate lines: `v` 26,433 / 25,350; District 38,275 / 37,634; Region 32,645 / 31,582; national 14,895 / 14,474.
+- Niger 2018-19, R6(ii): 2,451 of the 2,787 never-revalued rows are filled (V0: 2,330). 2,165 of the 2,872 failed-local-median rows are filled, all at the national rung (V0: 2,107). 9,355 rows carrying the local-median key are kept out of the donors.
+- BF #2054, R6(iii): both 9,999 bills are filled at District: 519008 Riz local at 4,050 and 5200198 Riz importé at 2,640.
+- The older rounds are filled too, with no V0 to compare: BF 2014 242 of 281 gaps; ML 2014-15 1,518 of 1,548; NE 2011-12 80 of 88; NE 2014-15 50 of 51.
+
+**V4, the other countries** (`basis='purchased'`; gaps / filled / national; amount in local currency):
+
+| country | gaps | filled | national | amount |
+|---|---:|---:|---:|---:|
+| Senegal | 75,275 | 65,927 | 9,215 | 83,352,316 |
+| CotedIvoire | 73,478 | 71,520 | 17,811 | 49,418,983 |
+| Benin | 30,815 | 29,930 | 3,837 | 18,623,341 |
+| Togo | 29,405 | 28,421 | 2,217 | 14,769,977 |
+| Guinea-Bissau | 27,673 | 26,707 | 3,442 | 31,253,905 |
+| Panama | 3,129 | 3,105 | 1,085 | 14,890 |
+| GhanaSPS | 1,836 | 1,686 | 843 | 118,011 |
+| Nigeria | 1,334 | 1,277 | 56 | 1,538,615 |
+| Malawi | 993 | 930 | 26 | 26,928,932 |
+| Ethiopia | 879 | 796 | 22 | 51,283 |
+| Tanzania | 134 | 131 | 12 | 395,796 |
+| EthiopiaRHS | 53 | 30 | 8 | 198 |
+| Uganda | 17 | 13 | 1 | 107,087,325 |
+| GhanaLSS | 4 | 3 | 0 | 32 |
+
+Cambodia, Guatemala and Serbia have no purchased gaps. Peru raises "no configured wave source" on every call, at base too. GhanaSPS and Panama have no District or Region, so their ladder is `v` → national. On every country the `Filled_*` columns plus the unfilled part reconcile to `Expenditure` within 4.5e-13, no base row is missing, and dropping `Filled_national` equals a Region-stopped run exactly. `Feature` (Burkina Faso, Mali, Niger) reconciles within 2.3e-13 under the default period and `period='week'`. It keeps `after_valuation` per country and lists the entry with the rows filled.
+
+**Finding: the rung prices the quantity as recorded.** Site Q flags a fill's quantity in seven countries. Overlap of the fills with Site Q's `food_acquired` `Quantity` offenders, keyed on `(t, i, j, u)`:
+
+| country | fills flagged | amount flagged |
+|---|---:|---:|
+| Uganda | 2 of 13 | 107.0M of 107.1M UGX (99.9%): 10,000 kg of pork (100M) and 7,000 soda bottles (7M) |
+| Malawi | 7 of 930 | 26.07M of 26.93M MWK (96.8%): 6,000 kg of rice (12M) |
+| Nigeria | 6 of 1,277 | 0.84M of 1.54M NGN (54.7%) |
+| Mali | 8 of 36,399 | 6.25M of 50.5M FCFA (12.4%), all in 2014-15 |
+| GhanaSPS | 1 of 1,686 | 6,993 of 118,011 (5.9%) |
+| Ethiopia | 2 of 796 | 1,003 of 51,283 (2.0%) |
+| Burkina Faso | 2 of 36,379 | 227,500 of 30.0M FCFA (0.8%) |
+
+No fill in the six EHCVM rounds of V2 is flagged (Burkina's two are in 2014, Mali's eight in 2014-15). Niger, Senegal, Tanzania, Togo, Benin, CotedIvoire, Guinea-Bissau and EthiopiaRHS have none; Panama and GhanaLSS were not checked. No filter was added. Whether a gap whose quantity Site Q flags should be left NA needs a ruling (R11, proposed below); the docs show how to inspect the largest fills.
+
+**Not run.** V3, the API holdout accuracy, was not run. The accuracy the docs state is V0's, from the research harness on the EHCVM rounds.
+
+**Tests.** Synthetic: `tests/test_purchase_gap_valuation.py`, 57 passed, 2 skipped, 1 strict xfail (#2038 `''`). The neighbouring suites are `test_own_production_valuation`, `test_median_price_valuation`, `test_food_expenditure_coverage`, `test_gh1911`, `test_gh1906`, `test_derivations`, `test_currency`, `test_feature_attrs_carriers` and `test_feature`. Cache-gated on the node at `d2b16b14b`: 9 passed, covering the six rounds, Niger's donor exclusion and categories, and BF #2054.
+
+**Proposed R11 (for the maintainer).** A gap whose quantity Site Q flags:
+- (a) is filled as now, and disclosed only through the docs;
+- (b) is left NA and counted, beside the unit rule's `purchase_gaps_without_unit`. Site Q still never changes a served value; the rung declines to price an impossible quantity;
+- (c) is filled, but its amount goes to a separate column.
+
+I recommend (b). It removes 99.9% of Uganda's filled amount and 96.8% of Malawi's, and no fill in the six EHCVM rounds. The cost is that the rung then depends on Site Q's tolerance (100 times the cell's p90), which `quantity_audit.py` states is a chosen tolerance, not a discovered boundary.
 
 Sue

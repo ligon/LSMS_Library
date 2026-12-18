@@ -1,0 +1,16 @@
+# fills_siteq.py at 9fac0c811: purchase-gap fills whose (t,i,j,u) is a Site Q food_acquired Quantity offender (direction high)
+Benin	fills 29930	amount 18623341	siteq_offenders 0	fills_flagged 0	amount_flagged 0
+Burkina_Faso	fills 36379	amount 30010481	siteq_offenders 3	fills_flagged 2	amount_flagged 227500
+CotedIvoire	fills 71520	amount 49418983	siteq_offenders 0	fills_flagged 0	amount_flagged 0
+Ethiopia	fills 796	amount 51283	siteq_offenders 124	fills_flagged 2	amount_flagged 1003
+EthiopiaRHS	fills 30	amount 198	siteq_offenders 0	fills_flagged 0	amount_flagged 0
+GhanaSPS	fills 1686	amount 118011	siteq_offenders 18	fills_flagged 1	amount_flagged 6993
+Guinea-Bissau	fills 26707	amount 31253905	siteq_offenders 0	fills_flagged 0	amount_flagged 0
+Malawi	fills 930	amount 26928932	siteq_offenders 307	fills_flagged 7	amount_flagged 26067083
+Mali	fills 36399	amount 50514645	siteq_offenders 64	fills_flagged 8	amount_flagged 6253052
+Niger	fills 41360	amount 45752139	siteq_offenders 119	fills_flagged 0	amount_flagged 0
+Nigeria	fills 1277	amount 1538615	siteq_offenders 94	fills_flagged 6	amount_flagged 842285
+Senegal	fills 65927	amount 83352316	siteq_offenders 0	fills_flagged 0	amount_flagged 0
+Tanzania	fills 131	amount 395796	siteq_offenders 106	fills_flagged 0	amount_flagged 0
+Togo	fills 28421	amount 14769977	siteq_offenders 1	fills_flagged 0	amount_flagged 0
+Uganda	fills 13	amount 107087325	siteq_offenders 12	fills_flagged 2	amount_flagged 107000000

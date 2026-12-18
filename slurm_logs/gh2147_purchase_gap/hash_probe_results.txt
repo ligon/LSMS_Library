@@ -1,0 +1,21 @@
+# head = 08fe6743b, head2 = 9fac0c811, head3 = d2b16b14b; pos = base + no-op in _unit_sentinel_mask; neg = base + no-op in food_acquired_valued
+== base c7ea2da23 vs head
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head2
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head3
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs pos
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== base c7ea2da23 vs neg
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
