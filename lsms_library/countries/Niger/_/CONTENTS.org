@@ -5489,6 +5489,9 @@ and, for P2 =99,999= =non déclaré=, the generated tier-A table, and
 keeps its unit-99 condition (=when:= on the raw unit).  The hook's line
 selection (a positive Q or V) now runs on decoded values, so a line whose
 only positive fields were codes is no longer selected; it was dropped
-later as an empty line before.  A cold build of 2011-12 files 194 tier-A
-and 71 tier-B cells, matching the counts above (92/54/48 and 70/0/1).
+later as an empty line before.  A cold build (bc50d7fd2) files, for
+2011-12, 194 tier-A cells (99,999: 92/54/48) and 256 tier-B cells: the 41
+quantities of 9,999 (26/7/1 in P1, 7 in P2), the 999s with unit 99
+(70/0/1) and the amounts (6/5/1 in P1, 46/43/43 in P2); for 2014-15, 4
+(03C 2, 04C 1, 05A 1).  All match the counts above.
 Native reads: =get_dataframe(..., missing_codes=False)=.
