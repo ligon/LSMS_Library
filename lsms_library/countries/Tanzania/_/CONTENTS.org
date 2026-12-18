@@ -4662,3 +4662,8 @@ case.  =food_expenditures(valuation='purchase_gap_median')= keys its
 District step on =(Region, District)= for this reason
 (=transformations.PURCHASE_GAP_QUALIFIED_GEO=); =median_price= still keys
 on the bare label.
+
+Measured at =69648c7b0= (counts only): =Mbozi= clusters number 3, 3, 3
+and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
+2020-21.  No purchase gap is filled in any of them, so the qualified key
+moves no Tanzania fill today (131 fills either way).
