@@ -301,8 +301,9 @@ def _purchase_counts(original, valued=None):
         gap_amount = pd.to_numeric(valued["Expenditure"], errors="coerce").to_numpy(
             dtype=float, na_value=np.nan)
         gap_levels = list(valued.attrs["valuation_purchase_gaps"]["levels"])
-        # Ruling R11: gaps left blank because Site Q's upper rule names
-        # their quantity.  Counted here as well, so Feature keeps them.
+        # Ruling R11: gaps left blank because Site Q flags their quantity,
+        # in either tail.  Counted here as well, per tail, so Feature keeps
+        # them.
         from .transformations import PURCHASE_GAP_WITHHELD
         reasons = (valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
                    if "valuation_withheld" in valued.columns

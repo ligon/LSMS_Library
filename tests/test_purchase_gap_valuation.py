@@ -918,9 +918,10 @@ class TestFeaturePeriodDegrade:
 
 # Rows filled and amount, per round, at the merge of development 256224438
 # (ledger Phase 3, "R11 in both tails"): V2's figures except Burkina Faso
-# 2021-22.  There R11's lower tail leaves 2 gaps blank (FCFA 7), and issue
-# 1965 values 7 more purchases, which as donors let 15 more gaps be served at
-# the national rung.  The flagged-donor exclusion moves none of the six.
+# 2021-22.  There R11's lower tail leaves 2 gaps blank (FCFA 7); and since
+# issue 1965 (#2148), 7 fewer rows are gaps and 15 more gaps are served at
+# the national rung (measured in aggregate only).  The flagged-donor
+# exclusion moves none of the six.
 EHCVM_FILLS = {
     ('Burkina_Faso', '2018-19'): (13_595, 8_936_723),
     ('Burkina_Faso', '2021-22'): (22_555, 20_704_006),
