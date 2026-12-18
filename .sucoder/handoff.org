@@ -188,7 +188,12 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
     - Senegal 2021-22: =units="iu"= serves every =Paquet (250 g)= as exact 0.25 kg (5,954 rows, 5,401 of them =metric_vs_survey_kg=).
     - Elsewhere a paquet depends on good and size (milk powder Petit about 40 g in CIV; pasta about 0.25 kg in BF, 0.55 in BJ and NE).
-    - I recommended a formatter treating Senegal code 129 as plain =paquet= in both waves. AWAITING the maintainer's go.
+    - I recommended a formatter treating Senegal code 129 as plain =paquet= in both waves.
+    - RULED 12-18 (maintainer): code 129 is one unit, plain =paquet=, in both waves; "(250 g)" is a label defect.
+      - Evidence: the survey's own =ehcvm_nsu_sen2021_nat= table names it =paquet= and weighs it by good and size. 250 g is the Petit only for pasta.
+      - Issue #2163 opened.
+      - Fix agent =a55e9a9bcc9acb945= is working in =/local/job43405246/wt/paquet= (branch =fix/2163-senegal-paquet=, base =256224438=). It uses at most 8 CPUs on node 43407955.
+      - Scope is Senegal only, code 129 only. The bottle pair (550 rows) and =paquet (1 kg)= (12 rows) are NOT decided.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
   - #1983 Mali #2020 RULED: KEEP the 21 rows (issuecomment-7846290664).
   - Shared cache: the 24 branch-built parquets (Mali, Niger) in =/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library= were deleted with the maintainer's approval; noted in the bulletin.
