@@ -118,7 +118,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - The agent resumed on the loader, hashing, carrier, generator and scanner. Before any decode code it must report: (b) against the 85 YAML-numeric rows, a stash-probe of =data_scheme.yml= hashing, Age movement, the skip count, and the Niger 2011-12 =when:= migration.
     - Node budget now 16 CPUs / 64G. The 2d corpus run needs my go, staggered against lanes A and B (8 CPUs / 48G each).
   - PR #2148: the review APPROVEd =a5012cb91= with low findings F1-F6 (factual errors in CONTENTS.org and docstrings).
-    - The Lane B agent is fixing them; the new head needs re-review before merge. PR body corrected (F2).
+    - Lane B fixed F1-F6 (=07c21dfd6=). I merged GitHub development (=4cc9d1a8c=) in as =c09c5ea38=, because the ruleset requires an up-to-date branch.
+      - That merge message wrongly says "No file overlaps": =docs/guide/country.md= auto-merged. The reviewer was told to check it.
+      - Pushed to GitHub and the mirror; PR body updated.
+    - Re-review dispatched: ID =0da29e46d809489c869b5026b4d7799e=, Slurm 43434983, waiter writing =review-2148-r2.wait.json=.
+    - Merge only on APPROVE of =c09c5ea38= plus green CI, with =--match-head-commit=.
 - Peer :: The AgWelfare session (job 43351411, n0235.savio3) is a downstream user filing issues signed "Sue".
   #2138–#2144 (12-17) are its; there is nothing to reconcile with it.
 
