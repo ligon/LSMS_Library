@@ -302,7 +302,7 @@ def load_tier_a(path: str | os.PathLike) -> dict[tuple[str, str], TierAEntry]:
     """Read and validate a generated ``missing_codes_tier_a.yml``."""
     import yaml
     path = Path(path)
-    raw = yaml.safe_load(path.read_text()) or {}
+    raw = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
     if raw.get('schema') != SCHEMA:
         raise MissingCodeConfigError(f'{path}: schema {raw.get("schema")!r}, expected {SCHEMA}')
     out: dict[tuple[str, str], TierAEntry] = {}
@@ -387,7 +387,7 @@ def load_decisions(path: str | os.PathLike) -> tuple[Decision, ...]:
     """
     import yaml
     path = Path(path)
-    raw = yaml.safe_load(path.read_text()) or {}
+    raw = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
     if set(raw) - {'decisions'}:
         raise MissingCodeConfigError(f'{path}: unknown top-level keys {sorted(set(raw) - {"decisions"})}')
     out = []
@@ -525,6 +525,11 @@ def missing_code_reports(country: str | None = None,
     return out
 
 
+def has_reports(country: str, table: str) -> bool:
+    """Whether any report is filed for ``(country, table)`` in this process."""
+    return bool(_MISSING_CODE_LEDGER.get((country, table)))
+
+
 def _clear_missing_code_reports() -> None:
     """Drop every filed report.  For tests only."""
     _MISSING_CODE_LEDGER.clear()
@@ -553,8 +558,8 @@ def wave_folders(country) -> dict[str, str]:
     of the replay and summary functions, so a report labelled with a folder
     (Nigeria's ``2010-11`` holds rounds ``2010Q3``/``2011Q1``; Tanzania's
     ``2008-15`` four waves) is kept exactly when a requested wave reads it."""
-    folders = country.wave_folder_map or {}
-    return {str(w): str(folders.get(w, w)) for w in country.waves}
+    folders = getattr(country, 'wave_folder_map', None) or {}
+    return {str(w): str(folders.get(w, w)) for w in getattr(country, 'waves', None) or ()}
 
 
 def _outside(r: dict, keep, all_waves) -> bool:

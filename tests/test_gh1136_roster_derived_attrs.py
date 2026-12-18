@@ -27,6 +27,7 @@ import lsms_library as ll
 
 C = sys.modules["lsms_library.country"]
 S = sys.modules["lsms_library.sampling"]
+M = sys.modules["lsms_library.missing_codes"]
 
 COUNTRY = "Niger"
 WAVES = ["2014-15", "2018-19"]
@@ -108,8 +109,10 @@ def served(monkeypatch):
     monkeypatch.setattr(C.Country, "_market_lookup",
                         lambda self, column="Region": state["src"]["_market"].copy())
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
     yield state
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
 
 
 def _call(fn):
@@ -127,6 +130,11 @@ def test_two_waves_carry_what_the_roster_carries(served):
     """Every carried key, and every key the finalized roster carries."""
     from lsms_library.feature import _CARRIED_ATTRS_KEYS
     served["src"] = _sources(derivation=True)
+    # GH #1983: an invented decode filed by the roster's (absent) source read.
+    M.file_report({"country": COUNTRY, "table": "household_roster", "wave": WAVES[0],
+                   "file": f"{WAVES[0]}/Data/invented.dta", "variable": "age",
+                   "code": 99, "meanings": ["missing"], "tier": "A", "cells": 3,
+                   "site": "decode"}, emit=False)
     roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
     # Non-vacuity: the roster really carries a curated sampling record and the

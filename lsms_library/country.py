@@ -2756,11 +2756,12 @@ class Wave:
                     _replay_wave_stamp(cache_path, self.country.name, request, self.year)
                     # GH #675: carry the drop record to the country stamp.
                     _replay_build_drops(wave_drops, self.country.name, request)
-                    # stacklevel=4 (_warn_degraded_serve -> this method ->
-                    # grab_data -> its caller) names the frame the pre-#1040
-                    # stacklevel=3 named from inside grab_data.
+                    # stacklevel=5 (_warn_degraded_serve -> this method ->
+                    # grab_data -> its GH #1983 wave_scope wrapper -> its
+                    # caller) names the frame the pre-#1040 stacklevel=3
+                    # named from inside grab_data.
                     _warn_degraded_serve(self.country.name, request, wave_drops,
-                                         cache_path, wave=self.year, stacklevel=4)
+                                         cache_path, wave=self.year, stacklevel=5)
                     return df_cached
         return None
 
@@ -6000,7 +6001,12 @@ class Country:
             # GH #1983: the cells decoded as missing-value codes in the source
             # files read for this table, by tier and meaning, for the waves
             # requested.  Metadata only, like the records above.
-            if isinstance(df, pd.DataFrame):
+            # A derived food table reports the reads of the food_acquired it
+            # is built from (the roster-derived table copies the roster's).
+            _codes_table = 'food_acquired' if method_name in Country._FOOD_DERIVED else method_name
+            if (isinstance(df, pd.DataFrame)
+                    and _missing_codes.has_reports(self.name, _codes_table)):
+                _waves = set(map(str, getattr(self, 'waves', None) or ()))
                 if audit_scope is not None and audit_scope[0] == method_name:
                     _served = audit_scope[1]
                 else:
@@ -6008,8 +6014,8 @@ class Country:
                     # labels (not Nigeria's rounds); an empty frame filters all.
                     _t = (set(map(str, df.index.unique('t'))) if 't' in (df.index.names or ())
                           else None)
-                    _served = _t if _t is not None and _t <= set(map(str, self.waves)) else None
-                _codes = _missing_codes.summary(self.name, method_name, waves=_served,
+                    _served = _t if _t is not None and _t <= _waves else None
+                _codes = _missing_codes.summary(self.name, _codes_table, waves=_served,
                                                 all_waves=_missing_codes.wave_folders(self))
                 if _codes:
                     df.attrs[_missing_codes.ATTRS_KEY] = _codes
@@ -11648,6 +11654,11 @@ class Country:
                         carried = _merge_derivations([roster])
                         if carried:
                             derived.attrs['derivations'] = carried
+                        # GH #1983: so is the missing-code summary (the
+                        # source files read are the roster's).
+                        if roster.attrs.get(_missing_codes.ATTRS_KEY):
+                            derived.attrs[_missing_codes.ATTRS_KEY] = \
+                                roster.attrs[_missing_codes.ATTRS_KEY]
                         # _add_market_index lives OUTSIDE the except so a
                         # user-facing KeyError (a market= column this country
                         # lacks) propagates, instead of being misread as a
@@ -14344,7 +14355,7 @@ def _warn_degraded_serve(country: str, table: str, drops: Any,
 
     *stacklevel* counts from this function: the default names the caller of
     the read gate that called it (``Country._read_l2_country_cache`` ->
-    ``load_dataframe_with_dvc``); ``Wave._read_l2_wave_cache`` passes 4 so its
+    ``load_dataframe_with_dvc``); ``Wave._read_l2_wave_cache`` passes 5 so its
     warning still names ``grab_data``'s caller (GH #1040)."""
     degraded = _degraded_drops(drops)
     if not degraded:

@@ -176,12 +176,6 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         (_UNIT_KG_ATTRS_KEY,),
         _merge_into(_UNIT_KG_ATTRS_KEY, _unit_kg_merge_attrs),
     ),
-    # GH #1983: cells decoded as missing-value codes, keyed {country: summary}.
-    _AttrsCarrier(
-        "missing_codes",
-        ("missing_codes",),
-        _merge_into("missing_codes", _missing_codes_merge_attrs),
-    ),
     # GH #793: how each wave's sample was DRAWN -- the sibling of population,
     # keyed `{country: {wave: record}}` like it, and re-attached through the
     # sampling module's own merge_attrs.  Registered in the same change that
@@ -221,6 +215,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
     _AttrsCarrier(
         "iu_coverage", ("iu_coverage",),
         _merge_into("iu_coverage", _merge_iu_coverage), per_country=True,
+    ),
+    # GH #1983: cells decoded as missing-value codes, keyed {country: summary}.
+    _AttrsCarrier(
+        "missing_codes",
+        ("missing_codes",),
+        _merge_into("missing_codes", _missing_codes_merge_attrs),
     ),
 )
 
