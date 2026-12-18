@@ -142,6 +142,16 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - V3 holdout through the API (share within x1.25): v 75.7, District 64.4, Region 58.3, national 45.0; 63.5 weighted by actual fills. Cache 0.
     - My decisions on top, applying R11 as written: both tails of Site Q, counted separately; Site-Q-flagged rows do not donate.
     - Then: merge development, write the PR body draft in ledger §7. Next step for me: open the PR and dispatch a reviewer.
+  - PR #2154 OPENED (#2147 opt-in rung), head =2dd043490=, base =256224438=. The body comes from ledger §7 and discloses the =ddf739c23= and =5a62a0f9d= message errors.
+    - Reviewer dispatched: ID =a2a28623379648c6a0a06ed9fb805a8d=, Slurm 43479499 (co_carleton, 8 CPUs / 64G / 8h), waiter writing =review-2154.wait.json=.
+    - Merge on APPROVE of =2dd043490= plus green CI, or by the amended rule if only development moved.
+  - Senegal paquet question (maintainer asked what Metrology says):
+    - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
+    - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
+    - Senegal 2021-22: =units="iu"= serves every =Paquet (250 g)= as exact 0.25 kg (5,954 rows, 5,401 of them =metric_vs_survey_kg=).
+    - Elsewhere a paquet depends on good and size (milk powder Petit about 40 g in CIV; pasta about 0.25 kg in BF, 0.55 in BJ and NE).
+    - I recommended a formatter treating Senegal code 129 as plain =paquet= in both waves. AWAITING the maintainer's go.
+    - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
   - #1983 Mali #2020 RULED: KEEP the 21 rows (issuecomment-7846290664).
   - Shared cache: the 24 branch-built parquets (Mali, Niger) in =/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library= were deleted with the maintainer's approval; noted in the bulletin.
   - Sentinel lane decisions (mine): scope =attrs['missing_codes']= to the call; move the Make replay into an excluded helper; check the Uganda 12-worker errors at base; merge development; draft the PR body in ledger §11.
