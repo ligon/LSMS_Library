@@ -750,7 +750,8 @@ blank quantity all lack a unit).  Not implemented.
 Base `c7ea2da23` (development) and head `0601d8f5c` (the decode, the 31
 tier-A tables, the migrations and the stamp fixes; `4f8da0fda`, after it,
 changes attrs, one warning's stacklevel, file encodings and tests, and is
-checked on six countries in 10.2), each built cold in its
+checked on six countries in 10.2; `df0963704` changes only
+`tests/conftest.py` and documents), each built cold in its
 own private data root on one Savio node, serial builds
 (`LSMS_BUILD_WORKERS=1`), sharing one L1 blob cache.  Every table every
 country declares, including the derived ones: 38 countries, 547
@@ -975,10 +976,17 @@ BLAS pinned), each on a private root:
 | base `c7ea2da23` | 1 | 25,597 | 274 | 8 | 1 |
 | head `0601d8f5c` | 28 | 25,655 | 274 | 8 | 1 |
 | head `4f8da0fda` | 1 | 25,682 | 274 | 8 | 1 |
-| head `NEXTSHA` | SUITE_NEXT |
+| `df0963704`, six-country root | 0 | 23,778 | 2,179 | 8 | 1 |
+| `df0963704`, full root | SUITE_FULL |
 
-Base's one failure is `test_gh1288...[Alpha-mtime-target]`, a timing
-test; it did not recur at either head.  The 28 at `0601d8f5c` were all
+The first `df0963704` run used the six-country root of 10.2 by mistake,
+so tests gated on a warm cache of the other 32 countries skipped (2,179
+against 274).  It is not comparable with the rows above it.  The second
+run uses the full root that the earlier head runs used, and `-rs` records
+skip reasons.
+
+Base's one failure is `test_gh1288...[Alpha-mtime-target]`; it was not
+reproduced at any head run.  The 28 at `0601d8f5c` were all
 caused by this branch, and `4f8da0fda` fixes them:
 
 * 17 `_finalize_result` tests drive it with a stub Country (a
@@ -1026,7 +1034,9 @@ summary describes every read of `(country, table)` this process has
 filed for the waves served, not only this call's.  In one process with
 one config tree the two coincide.  A process that repoints
 `LSMS_COUNTRIES_ROOT` and rebuilds the same table would carry the first
-tree's reports.
+tree's reports.  The alternative is to scope the summary to the reports
+filed during the outermost call, as `outermost_call` already tracks
+nesting for Site C.  It is not implemented and is left for a decision.
 
 ### 10.7a Incident: writes into the shared cache (not undone)
 
@@ -1168,8 +1178,8 @@ decided):
   (`GSEC2.dta` `h2q8`, read with the decode off): the same 116, and 67 of
   them carry birth year `h2q9c` = 9999 (112 cells of 9999 in that
   variable, a code the age reduction already treats as unknown), 41 carry
-  no year and 4 a real one (1905, 1912, 1994, 2007; the last two cannot
-  be 99 years old).  `h2q8` has no value labels, so (b) has nothing to
+  no year and 8 a real one: 1912 fits an age of 99, 1905 does not, and
+  six (1979, 1988, 1994, 1995, 2007, 2008) cannot.  `h2q8` has no value labels, so (b) has nothing to
   decode.  `Uganda/_/CONTENTS.org` ("UNPS 99 in education and birth
   months") already says 99 in `h2q8` "needs its own evidence"; this is
   that evidence, not a ruling.  `age_ev.txt`'s native rows begin at
