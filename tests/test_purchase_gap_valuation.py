@@ -35,10 +35,13 @@ import yaml
 
 import lsms_library.country  # noqa: F401  (bind the submodule)
 from lsms_library.paths import countries_root
+from lsms_library.quantity_audit import audit_quantities, implausible_quantities
 from lsms_library.transformations import (
     ALL_VALUATION_SOURCES,
     PURCHASE_GAP_DONOR_CLASSES,
     PURCHASE_GAP_MIN_HOUSEHOLDS,
+    PURCHASE_GAP_WITHHELD_QUANTITY,
+    PURCHASE_GAP_WITHHELD_QUANTITY_COUNT,
     VALUATION_SOURCES,
     ValuationLadderWarning,
     _purchase_gap_donor_class,
@@ -227,6 +230,109 @@ class TestWaves:
             mask = df.index.get_level_values('t') == w
             part = food_acquired_valued(df[mask], GAP)
             pd.testing.assert_frame_equal(part, full[mask])
+
+
+# ---------------------------------------------------------------------------
+# Ruling R11: a gap whose quantity Site Q names is left blank, counted
+# ---------------------------------------------------------------------------
+
+def _site_q_cell(t='20', n=40):
+    """*n* paid rice purchases in one (t, u, j) cell, at 10 a kg: Site Q
+    judges the cell (at least 30 positive rows), its p90 is 3 kg, so a
+    quantity above 300 kg is named."""
+    return [(t, f'v{k % 4}', f'h{k}', 'rice', 'kg', 'purchased',
+             float(1 + k % 3), float(10 * (1 + k % 3))) for k in range(n)]
+
+
+BIG = ('20', 'v0', 'big', 'rice', 'kg', 'purchased', 10_000.0, np.nan)
+SMALL = ('20', 'v0', 'small', 'rice', 'kg', 'purchased', 2.0, np.nan)
+
+
+class TestQuantityRule:
+    def _out(self, rows):
+        df = _fa(rows)
+        return df, food_acquired_valued(df, GAP)
+
+    def test_the_verdict_is_site_qs_own(self):
+        df = _fa(_site_q_cell() + [BIG, SMALL])
+        named = [o['i'] for r in audit_quantities(df, 'Quantity', country='X',
+                                                  table='food_acquired')
+                 for o in r['offenders']]
+        mask = implausible_quantities(df, 'Quantity', table='food_acquired')
+        assert named == ['big']
+        assert list(df.index.get_level_values('i')[mask]) == named
+
+    def test_an_offender_is_left_blank_and_counted(self):
+        df, out = self._out(_site_q_cell() + [BIG, SMALL])
+        big = _row(out, 'big', j='rice')
+        assert big['ValuationSource'] == 'none' and pd.isna(big['Expenditure'])
+        assert big['valuation_withheld'] == PURCHASE_GAP_WITHHELD_QUANTITY
+        assert pd.isna(big['valuation_level'])
+        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 1
+        detail = out.attrs['valuation_purchase_gaps'][PURCHASE_GAP_WITHHELD_QUANTITY]
+        # The ladder would have priced it at the cluster's 10 a kg.
+        assert detail['rows'] == detail['priceable'] == 1
+        assert detail['amount'] == pytest.approx(100_000.0)
+        assert detail['levels']['v'] == 1
+
+    def test_a_non_offender_in_the_same_cell_is_filled(self):
+        df, out = self._out(_site_q_cell() + [BIG, SMALL])
+        small = _row(out, 'small', j='rice')
+        assert small['ValuationSource'] == GAP and small['Expenditure'] == pytest.approx(20.0)
+        assert pd.isna(small['valuation_withheld'])
+        assert out.attrs['valuation_sources'][GAP] == 1
+
+    def test_an_offender_still_donates_when_it_carries_an_amount(self):
+        paid_big = ('20', 'v0', 'paidbig', 'rice', 'kg', 'purchased', 10_000.0, 1_000.0)
+        df = _fa(_site_q_cell() + [paid_big, SMALL])
+        assert implausible_quantities(df, 'Quantity', table='food_acquired').sum() == 1
+        out = food_acquired_valued(df, GAP)
+        assert out.attrs['valuation_purchase_gaps']['donors'] == 41
+        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+
+    def test_a_cell_site_q_cannot_judge_is_filled(self):
+        """No threshold of the rung's own: fewer than 30 positive rows, no verdict."""
+        df, out = self._out(_site_q_cell(n=20) + [BIG])
+        assert _row(out, 'big', j='rice')['ValuationSource'] == GAP
+        assert out.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+
+    def test_the_unit_rule_comes_first(self):
+        no_unit = ('20', 'v0', 'nounit', 'rice', '', 'purchased', 10_000.0, np.nan)
+        df, out = self._out(_site_q_cell() + [no_unit])
+        counts = out.attrs['valuation_sources']
+        assert counts['purchase_gaps_without_unit'] == 1
+        assert counts[PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 0
+
+    def test_food_expenditures_leaves_it_out(self):
+        df = _fa(_site_q_cell() + [BIG, SMALL])
+        out = food_expenditures_from_acquired(df, valuation=GAP)
+        assert 'big' not in out.index.get_level_values('i')
+        small = out.xs('small', level='i')
+        assert small['Expenditure'].sum() == pytest.approx(20.0)
+        assert small.filter(like='Filled_').sum(axis=1).sum() == pytest.approx(20.0)
+
+    def test_a_wave_subset_is_a_slice_with_an_offender(self):
+        rows = (_site_q_cell(t='19') + _site_q_cell(t='20') + [BIG, SMALL]
+                + [('19', 'v1', 'big19', 'rice', 'kg', 'purchased', 5_000.0, 0.0)])
+        df = _fa(rows)
+        full = food_acquired_valued(df, GAP)
+        assert full.attrs['valuation_sources'][PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] == 2
+        for w in ('19', '20'):
+            mask = df.index.get_level_values('t') == w
+            pd.testing.assert_frame_equal(food_acquired_valued(df[mask], GAP), full[mask])
+
+    def test_after_valuation_counts_it_per_wave(self):
+        df = _fa(_site_q_cell() + [BIG, SMALL])
+        out = food_acquired_valued(df, GAP)
+        block = FC._purchase_counts(df, out)['20']['after_valuation']
+        assert block['withheld_quantity_implausibly_high'] == 1
+        assert block['filled'] == 1 and block['remaining_gaps'] == 1
+
+    def test_existing_rungs_carry_no_withheld_column(self):
+        df = _fa(_site_q_cell() + [BIG])
+        out = food_acquired_valued(df, ('own_price', 'median_price'))
+        assert 'valuation_withheld' not in out.columns
+        assert PURCHASE_GAP_WITHHELD_QUANTITY_COUNT not in out.attrs['valuation_sources']
 
 
 # ---------------------------------------------------------------------------

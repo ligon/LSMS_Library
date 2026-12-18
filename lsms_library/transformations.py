@@ -3486,6 +3486,15 @@ ALL_VALUATION_SOURCES = ('reported', 'own_price', 'median_price',
 #: "Derived Values"); another floor is a re-derivation from the inputs.
 PURCHASE_GAP_MIN_HOUSEHOLDS = 3
 
+#: Ruling R11 (GH #2147, maintainer 2026-12-17): the reason a purchase gap
+#: whose quantity Site Q's upper rule names is left blank, as it appears in
+#: ``food_acquired_valued``'s ``valuation_withheld`` column and as the key of
+#: its detail in ``attrs['valuation_purchase_gaps']``.
+PURCHASE_GAP_WITHHELD_QUANTITY = 'quantity_implausibly_high'
+#: ... and the row count's name in ``attrs['valuation_sources']``, beside
+#: ``purchase_gaps_without_unit``.
+PURCHASE_GAP_WITHHELD_QUANTITY_COUNT = 'purchase_gaps_quantity_implausibly_high'
+
 #: How a ``food_acquired`` ``Derivation`` key bears on whether a PURCHASED
 #: row's amount may price another household's gap (GH #2147, ruling R7).  The
 #: test is whether another household's data enters the amount, or whether the
@@ -3891,8 +3900,21 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     run_gap = any(r in PURCHASE_GAP_RUNGS for r in rungs)
     if run_gap:
         gap = purchased & (~reported)
-        gap_eligible = gap & measurable
+        # Ruling R11 (maintainer, 2026-12-17, "Leave it blank, counted"): a
+        # gap whose quantity Site Q's upper rule names is not priced.  The
+        # rung would turn a misrecorded quantity into a large amount (Uganda
+        # 2019-20: 10,000 kg of pork, UGX 100M).  The verdict is Site Q's own
+        # (quantity_audit.implausible_quantities), on the whole frame, every
+        # source included, as the read-time audit sees it.  Recipients only:
+        # a flagged purchase that carries an amount still donates.
+        from .quantity_audit import implausible_quantities
+        high = implausible_quantities(df, quantity_col, table='food_acquired')
+        gap_measurable = gap & measurable
+        gap_withheld = gap_measurable & high
+        gap_eligible = gap_measurable & ~high
         donor, donor_detail = _purchase_gap_donors(df, pool)
+        withheld_offer = np.full(n, np.nan)
+        withheld_level = np.full(n, None, dtype=object)
         gap_level = np.full(n, None, dtype=object)
         gap_households = np.zeros(n, dtype='int64')
         gap_self = np.zeros(n, dtype=bool)
@@ -3911,10 +3933,15 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # nothing.
     for rung in rungs:
         if rung in PURCHASE_GAP_RUNGS:
+            # Offers go to the withheld gaps too, so the amount R11 leaves
+            # blank is stated; no recipient changes another's offer.
             (offered, lvl, households, own,
              gap_levels) = _purchase_gap_rung(
-                df, t, u, value, qty, donor, gap_eligible, geo=geo,
+                df, t, u, value, qty, donor, gap_measurable, geo=geo,
                 warn='median_price' not in rungs)
+            offer_held = gap_withheld & (~np.isnan(offered))
+            withheld_offer = np.where(offer_held, offered, withheld_offer)
+            withheld_level = np.where(offer_held, lvl, withheld_level)
             take = gap_eligible & np.isnan(price) & (~np.isnan(offered))
             gap_level = np.where(take, lvl, gap_level)
             gap_households = np.where(take, households, gap_households)
@@ -3945,6 +3972,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             np.where(filled, gap_level, None), dtype='string')
         columns['valuation_households'] = pd.arrays.IntegerArray(
             np.where(filled, gap_households, 0).astype('int64'), ~filled)
+        # Why a gap was left blank where a rule, not the ladder, refused it.
+        columns['valuation_withheld'] = pd.array(
+            np.where(gap_withheld, PURCHASE_GAP_WITHHELD_QUANTITY, None),
+            dtype='string')
     out = pd.DataFrame(columns, index=df.index)
     sources = ALL_VALUATION_SOURCES if run_gap else VALUATION_SOURCES
     counts = {src: int((out['ValuationSource'].to_numpy() == src).sum())
@@ -3963,6 +3994,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         counts['purchase_gaps'] = int(gaps.sum())
         counts['purchase_gaps_without_unit'] = int((gaps & ~has_unit).sum())
         counts['purchase_gaps_from_zero'] = int((gaps & zero_in).sum())
+        # R11: disjoint from purchase_gaps_without_unit (the unit rule is
+        # applied first), and never filled.
+        counts[PURCHASE_GAP_WITHHELD_QUANTITY_COUNT] = int(gap_withheld.sum())
+        withheld_amount = withheld_offer * qty
+        offer_held_all = gap_withheld & np.isfinite(withheld_offer)
         gap_detail = {
             'min_households': PURCHASE_GAP_MIN_HOUSEHOLDS,
             'levels': {lvl: int((filled & (gap_level == lvl)).sum())
@@ -3974,6 +4010,16 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                                               valued, np.nan)))
                 for lvl in gap_levels},
             'self_excluded': int((filled & gap_self).sum()),
+            PURCHASE_GAP_WITHHELD_QUANTITY: {
+                'rule': 'quantity_audit.implausible_quantities, tail high',
+                'rows': int(gap_withheld.sum()),
+                'priceable': int(offer_held_all.sum()),
+                'amount': float(np.nansum(np.where(offer_held_all, withheld_amount,
+                                                   np.nan))),
+                'levels': {lvl: int((offer_held_all & (withheld_level == lvl)).sum())
+                           for lvl in gap_levels},
+                'by_key': _derivation_key_counts(df, gap_withheld),
+            },
             **donor_detail,
             'gaps_by_key': _derivation_key_counts(df, gaps),
             'filled_by_key': _derivation_key_counts(df, filled),
