@@ -52,6 +52,50 @@ def _key(code):
     return ('s:' if isinstance(code, str) else 'n:') + repr(code)
 
 
+# Off by default, like LABEL_TEXT. The scan's --value-stats option turns it
+# on (#1983 phase 2c): each numeric field's maximum, minimum, sum and its most
+# frequent values ("mass points"). These are respondent values, so they go to
+# a separate private values.jsonl, never into fields.jsonl.
+VALUE_STATS = False
+MASS_POINTS = 5
+_MASS_KEEP = 50  # kept per chunk, so a merge across chunks is usually exact
+
+
+def _value_stats(values, freq):
+    """Statistics of the finite values, from the sorted unique values and counts."""
+    finite = np.isfinite(values)
+    v, f = values[finite].astype(float), freq[finite]
+    if not len(v):
+        return None
+    order = np.lexsort((v, -f))[:_MASS_KEEP]
+    return {'n': int(f.sum()), 'max': float(v.max()), 'min': float(v.min()),
+            'sum': float(np.dot(v, f)), 'chunks': 1, 'truncated': bool(len(v) > _MASS_KEEP),
+            'mass': [[float(v[i]), int(f[i])] for i in order]}
+
+
+def merge_value_stats(a, b):
+    """Combine two chunks' statistics. Mass points stay exact unless a chunk
+    had more than ``_MASS_KEEP`` distinct values (then ``mass_exact`` is False)."""
+    if a is None or b is None:
+        return a or b
+    mass = Counter({v: n for v, n in a['mass']})
+    mass.update({v: n for v, n in b['mass']})
+    kept = sorted(mass.items(), key=lambda kv: (-kv[1], kv[0]))[:_MASS_KEEP]
+    return {'n': a['n'] + b['n'], 'max': max(a['max'], b['max']), 'min': min(a['min'], b['min']),
+            'sum': a['sum'] + b['sum'], 'chunks': a['chunks'] + b['chunks'],
+            'truncated': a['truncated'] or b['truncated'] or len(mass) > _MASS_KEEP,
+            'mass': [[v, n] for v, n in kept]}
+
+
+def final_value_stats(stats):
+    """The private record: top ``MASS_POINTS`` with shares, and whether exact."""
+    out = {k: stats[k] for k in ('n', 'max', 'min', 'sum', 'chunks')}
+    out['mass_exact'] = stats['chunks'] == 1 or not stats['truncated']
+    out['mass_points'] = [dict(value=v, n=n, share=round(n / stats['n'], 6))
+                          for v, n in stats['mass'][:MASS_POINTS]]
+    return out
+
+
 def _label_record(code, token, label, hint, n):
     finite = isinstance(code, str) or math.isfinite(code)
     return {'code': code if finite else repr(code), 'token': token,
@@ -193,6 +237,9 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
         if release in (104, 105) and storage == 'double':
             counts['stata:legacy-system-missing'] = np.count_nonzero(numeric == 2.0**333)
         counts['numeric:nonfinite'] = np.count_nonzero(~np.isfinite(numeric))
+        stats = _value_stats(values, freq) if VALUE_STATS else None
+    else:
+        stats = None
 
     # Match against the original typed values. Never count strings as
     # labelled numbers, nor expose the free text of a label in the inventory.
@@ -264,4 +311,6 @@ def profile(column: pd.Series, meta: Any = None, *, release=None):
             record['round_number_aliases'] = matches
     if private:
         record['label_text'] = private
+    if stats:
+        record['value_stats'] = stats
     return record

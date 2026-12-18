@@ -1257,6 +1257,43 @@ def test_zip_allows_different_payloads_under_one_name(tmp_path, monkeypatch):
     assert first['file'].endswith('!1') and second['file'].endswith('!2')
 
 
+def test_value_stats_are_private_and_opt_in(monkeypatch):
+    """#1983 phase 2c: max, min, sum and mass points, exact across chunks."""
+    from bench.sentinel_audit import signals
+    from bench.sentinel_audit.readers import _inspect_chunks
+
+    q = pd.Series([3, 99999, 3, 7, 99999, 99999, np.nan, 2.5], name='q')
+    assert 'value_stats' not in profile(q)
+    monkeypatch.setattr(signals, 'VALUE_STATS', True)
+    stats = profile(q)['value_stats']
+    assert (stats['n'], stats['max'], stats['min'], stats['sum']) == (7, 99999.0, 2.5, 300012.5)
+    whole = signals.final_value_stats(stats)
+    assert whole['mass_points'][:2] == [dict(value=99999.0, n=3, share=round(3 / 7, 6)),
+                                        dict(value=3.0, n=2, share=round(2 / 7, 6))]
+    assert whole['mass_exact']
+    frame = pd.DataFrame({'q': q})
+    chunks = [(0, frame.iloc[i:i + 3], None, None) for i in range(0, len(q), 3)]
+    field, = _inspect_chunks(chunks)
+    merged = signals.final_value_stats(field['value_stats'])
+    assert merged['chunks'] == 3 and merged['mass_exact']
+    assert {k: merged[k] for k in ('n', 'max', 'min', 'sum', 'mass_points')} == \
+        {k: whole[k] for k in ('n', 'max', 'min', 'sum', 'mass_points')}
+    # A chunk with more distinct values than are kept makes the merge inexact.
+    wide = pd.Series(np.arange(200, dtype=float), name='w')
+    field, = _inspect_chunks([(0, wide.iloc[:100].to_frame(), None, None),
+                              (0, wide.iloc[100:].to_frame(), None, None)])
+    assert not signals.final_value_stats(field['value_stats'])['mass_exact']
+    # Never into the public field record.
+    import io
+    cols, values = io.StringIO(), io.StringIO()
+    scan._write_field(cols, None, 'A/w/Data/x.dta', dict(field), values)
+    assert 'value_stats' not in json.loads(cols.getvalue())
+    assert json.loads(values.getvalue())['max'] == 199.0
+    cols = io.StringIO()
+    scan._write_field(cols, None, 'A/w/Data/x.dta', dict(field))
+    assert 'value_stats' not in json.loads(cols.getvalue())
+
+
 def test_shards_merge_to_the_unsharded_inventory(tmp_path, monkeypatch):
     from bench.sentinel_audit import signals
 
@@ -1284,15 +1321,17 @@ def test_shards_merge_to_the_unsharded_inventory(tmp_path, monkeypatch):
     monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: ['A'],
                                                     Country=lambda name: country))
     monkeypatch.setattr(signals, 'LABEL_TEXT', True)
-    whole = scan.scan(root, cache, tmp_path / 'whole', containers=True, label_text=True)
+    monkeypatch.setattr(signals, 'VALUE_STATS', True)
+    whole = scan.scan(root, cache, tmp_path / 'whole', containers=True, label_text=True,
+                      value_stats=True)
     parts = [tmp_path / f'part{k}' for k in range(3)]
     for k, part in enumerate(parts):
-        scan.scan(root, cache, part, shard=(k, 3), label_text=True)
+        scan.scan(root, cache, part, shard=(k, 3), label_text=True, value_stats=True)
     with pytest.raises(ValueError, match='every shard'):
         scan.merge(root, cache, parts[:2], tmp_path / 'short')
     merged = scan.merge(root, cache, parts[::-1], tmp_path / 'merged', containers=True)
     assert merged == whole
-    for name in ('files', 'fields', 'labels', 'coverage', 'members', 'member_fields',
+    for name in ('files', 'fields', 'labels', 'values', 'coverage', 'members', 'member_fields',
                  'member_labels'):
         assert ((tmp_path / 'merged' / f'{name}.jsonl').read_text()
                 == (tmp_path / 'whole' / f'{name}.jsonl').read_text()), name
@@ -1301,6 +1340,10 @@ def test_shards_merge_to_the_unsharded_inventory(tmp_path, monkeypatch):
     assert {(x['variable'], x['code'], x['hint'], x['exact'], x['n']) for x in labels} == {
         ('q', 98, 'unknown', 'unknown', 2), ('q', 9999, 'missing', None, 1)}
     assert all('label_text' not in f for f in _load(tmp_path / 'whole' / 'fields.jsonl'))
+    assert all('value_stats' not in f for name in ('fields', 'member_fields')
+               for f in _load(tmp_path / 'whole' / f'{name}.jsonl'))
+    maxima = {(x['file'], x['variable']): x['max'] for x in _load(tmp_path / 'whole' / 'values.jsonl')}
+    assert maxima[('A/w1/Data/labelled.dta', 'q')] == 9999.0
     signals_seen = Counter()
     for f in _load(tmp_path / 'whole' / 'fields.jsonl'):
         signals_seen.update(f['signals'])
