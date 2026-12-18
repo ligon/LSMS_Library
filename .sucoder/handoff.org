@@ -108,6 +108,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Other choices take the ledger's recommendations: D1 donors, ladder (a), no pass key, generic, framework entry, =purchase_gap_median=.
     - V0 baseline reproduced byte for byte; the recommended variant completes 25,234 bills at 65.5%.
     - Recorded on #2147 (issuecomment-7826672492). The Lane A agent is implementing in =wt/valuation=.
+    - AMENDMENT (same day): with =purchase_gap_median=, =food_expenditures= also carries the filled amount per rung, so national fills can be dropped from the summed table. Default calls gain no columns. #2147 issuecomment-7826884880.
   - #1983 phase 1 done (=wt/sentinel=, head =2b6c0613c=): the rescan matches RESULTS.md exactly; ledger =.coder/ledger/1983-missing-codes.md=.
     - Rulings: tier A covers ANY labelled code; NUMBERS ONLY (categorical labels kept); "Manquant" becomes missing, "Non-concerne" keeps serving False.
     - Recorded on #1983 (issuecomment-7826866034). The agent is doing phase 2a-2d (mechanism, migration, acquisition hook, corpus measurement).
