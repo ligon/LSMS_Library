@@ -147,6 +147,16 @@ Repo-wide: `STANDING.md` §4. Task-specific:
 
 **Scope.** The rung is generic: any country whose `food_acquired` has purchased gaps (Malawi has 170 null and 643 zero [ledger:585]). The **accuracy claim** is EHCVM-only and must say so (R5).
 
+### §5.1a As built (Phase 3), where it departs from §5.1
+
+- **`VALUATION_SOURCES` is unchanged** (four values). `ALL_VALUATION_SOURCES` adds `purchase_gap_median`, and the extra counts (`purchase_gap_median`, `purchase_gaps`, `purchase_gaps_without_unit`, `purchase_gaps_from_zero`) appear only when the gap rung ran. Existing tests index counts over `VALUATION_SOURCES`, and §4.1 requires existing-rung attrs to stay as they were.
+- **The gap detail rides in its own attr, `valuation_purchase_gaps`**: `min_households`, `levels`, `level_amounts`, `filled_from_zero`, `filled_amount`, `self_excluded`, `donors`, `donors_excluded`, `donors_unclassified`, `gaps_by_key`, `filled_by_key`. `valuation_sources` stays a flat map of row counts.
+- **The geo join was not extracted.** `_purchase_gap_ladder` mirrors `_median_price_rung`'s `(t, v)` join and its checks, and warns with a gap-specific `ValuationLadderWarning` text. `_median_price_rung` and `_valuation_geo` are untouched, so the tested median path cannot move. `_valuation_geo`'s warning says "every row is still priced", which is false for the gap rung. The text is left alone because `bench/feature_audit/scan.py:320` parses it, and the docs say so instead.
+- **The derived path does run `attach_derivations`.** §5.1 said it did not. `_finalize_result` finishes the derived `food_expenditures` too, so every derived call would list the framework entry at `rows: 0`. `_settle_purchase_gap_derivation` removes that listing unless the rung ran, and states `rows` (acquisition rows filled) when it did. `Feature`'s `period=` degrade re-attaches the summary on a slice, so `_settle_purchase_gap_slice` repeats the settle there. It also scales the `Filled_*` columns, because `recall.to_period` scales `Expenditure` alone.
+- **Four donor classes, not two**: own-evidence, estimated-from-others, suspect-lot (Niger `computed-last-purchase-quantity`) and withheld (the `*-withheld` keys of CotedIvoire, Guinea-Bissau, Senegal and Togo).
+- **`Filled_*` columns cover every rung of the country's ladder, in order**, whether or not it served a row. The amendment allowed "one column per rung that served any row". A fixed set per country keeps the schema stable across waves and calls.
+- **The BF #2054 rows carry only the #876 key**, so no attr can separate them from other gaps. They are counted in V2 instead.
+
 ### §5.2 Cache cost
 
 **[probe]** (`closure_probe.py`, `closure_probe2.py`, run with `PYTHONPATH` set to this worktree, `LSMS_SKIP_AUTH=1` and the import identity asserted).
@@ -397,6 +407,14 @@ So §5.3's "V2 should match V0 to the row" is withdrawn. V2 is compared with S_a
 ## §6 Open questions for the human (rulings)
 
 Each item gives the options, a recommendation, and what it blocks.
+
+**Rulings, 2026-12-17** (recorded at the start of Phase 3):
+- **R2, maintainer: "Keep national, disclosed".** Option (b): at least 3 distinct other households at every rung, the national one included. No unconditional fallback: a row no rung reaches stays NA. Every filled row carries the rung that served it.
+- **R6(ii), maintainer: "Okay to revisit Niger ruling"** (detail under R6 below).
+- **R1, R3-R10, scrum master, taking this ledger's recommendations:** R1 D1; R3 (a); R4 (a); R5 generic, with accuracy stated as EHCVM-only; R6 fill (i)-(iii), counted separately; R7 a classification map with a drift test; R8 existing rungs unchanged, the inconsistency documented under #2084; R9 (a) plus (d1), accepting `rows: 0` on legacy-served frames; R10 `valuation='purchase_gap_median'` under `basis='purchased'` and `'total'`.
+- **R9 amendment. Sue (scrum master), 2026-12-17: implementing the disclosure condition of the maintainer's 'Keep national, disclosed' ruling.** Disclosure at the acquisition grain alone (d1) does not let a user drop national fills from `food_expenditures`, where a summed row hides its fills. So, on calls with `valuation='purchase_gap_median'` only, `food_expenditures` carries the filled amount by rung, and "Expenditure excluding national fills" needs no item-level work. The unfilled part stays implicit (`Expenditure` minus the fills). Default and existing-rung calls gain no column. `attrs` summarise rows and amount per rung. (d1) stays.
+  - As built: `Filled_v`, `Filled_District`, `Filled_Region`, `Filled_national` (those of the country's ladder), declared `optional: true, monetary: true` under `Columns: food_expenditures` in `lsms_library/data_info.yml`.
+  - The message of commit `ddf739c23` calls this amendment the maintainer's. That is wrong; `9fac0c811` corrects the attribution in the code, and the published message cannot be rewritten.
 
 - **R1. Donor pool (the master fork).** It decides coverage, whether recency is visible, the pass key, the cache cost and the accuracy claim.
   - **D1**: the served frame only, read-time, generic, 0 hashes. Donors are the matched lots; recency is invisible.
