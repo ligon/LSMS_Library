@@ -1,0 +1,159 @@
+# Missing-value codes
+
+Surveys often store "don't know", "refused", "not applicable" and "missing"
+as numbers next to the real answers: 98, 9999, 99999999 and so on. If such a
+code is summed or divided, it contaminates every total and price built from
+it. The library decodes these codes to NA when it reads a source file, before
+any table sees the data, and reports what it decoded (GH #1983).
+
+## Which codes are decoded
+
+There are three tiers.
+
+| tier | what makes a code a code | where it is recorded | what happens |
+|---|---|---|---|
+| A | the code's own value label is nonresponse ("Don't know", "NSP", "Refused", "Missing" ...) | `countries/{C}/_/missing_codes_tier_a.yml`, generated | decoded |
+| B | a person decided, with evidence (questionnaire, documentation, field maximum, storage width, mass point, an impossible value, an issue) | `countries/{C}/_/missing_codes.yml`, curated | decoded |
+| C | suspect, not decided | the same curated file, `tier: C` | counted and warned, never decoded |
+
+The tier-A table is written by `scripts/generate_missing_codes.py`. Do not
+edit it by hand. A variable is decoded (`role: decode`) only when **every**
+value label it carries is nonresponse. Such a variable holds numbers, and its
+labels mark only the codes. A categorical variable with a "Don't know"
+category is `role: keep`: that category stays a label, because it reaches a
+table as text, not as a number.
+
+### Precision
+
+A code is matched as a number in the precision the column stores. A float32
+column cannot hold 99889988, so it stores 99889984; that value is decoded as
+the code. Ruling 1 on #1983 counts a single-precision representation as the
+code. The same rule applies to float16, nullable `Float32`, float32 categories
+and float32 scalars in an object column.
+
+Two exceptions:
+
+- A float64 or integer column holding 99889984 is left alone. Such a column
+  can hold the code exactly, so 99889984 there is a number.
+- A value that two listed codes share is left alone. 99999998 and 99999999
+  are both 1e8 in float32, and 1e8 is also an ordinary number.
+
+A curated entry may list the float32 value itself. Mali lists
+`9999.900390625` beside `9999.9`, because its columns are float64 but hold the
+float32 value. Those cells are then reported under the value listed.
+
+## Reading the stored values
+
+```python
+from lsms_library.local_tools import get_dataframe
+from lsms_library import missing_codes
+
+raw = get_dataframe('Mali/2014-15/Data/EACIALI_p1.dta', missing_codes=False)
+with missing_codes.native():          # every read in the block is native
+    ...
+```
+
+`Country(c).derivation_inputs(...)` and the `food_audit` screens read natively,
+because they exist to show what the survey recorded.
+
+## What was decoded
+
+```python
+import lsms_library as ll
+from lsms_library.missing_codes import missing_code_reports
+
+df = ll.Country('Mali').food_acquired()
+df.attrs['missing_codes']
+# {'Mali': {'scope': 'source files read', 'cells': ..., 'by_tier': {...},
+#           'by_meaning': {...}, 'variables': ...}}
+missing_code_reports(country='Mali', table='food_acquired')   # one row per (file, variable, code)
+```
+
+- `attrs['missing_codes']` describes the call that served the frame. It counts
+  the cells decoded in every variable of the **source files read**, not only in
+  the columns the table serves, so it can be large where no served value
+  changed. Each `(file, variable, code)` counts once, including when one file
+  is read for two rounds, or once with value labels and once as codes.
+  `Feature()` carries it per country.
+- `missing_code_reports()` is the process ledger: the twin of
+  `null_read_reports()` and `datetime_reports()`. A report replayed from a
+  cached parquet has `from_cache=True`.
+- Every parquet the library writes carries the reports in its schema
+  metadata (`lsms_missing_code_audit`). A warm read replays them, so the
+  report survives the cache.
+
+## The strict lever
+
+`LSMS_CODES_STRICT=1` (also `true` or `yes`) turns a tier-C code that reaches
+a read into `MissingCodeError`. Without it, the read warns
+`SuspectCodeWarning` and serves the value. It is its own lever, separate from
+`LSMS_READ_STRICT`, `LSMS_GRAIN_STRICT` and `LSMS_QUANTITY_STRICT`.
+
+## Writing a curated decision
+
+```yaml
+decisions:
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q03a
+    codes: [999]
+    meaning: missing            # unknown | refusal | skip | missing, or a list
+    tier: B
+    when: {variable: ms13q03b, equals: 99}    # optional: only where the unit is 99
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
+```
+
+Optional keys:
+
+- `pair: {variable: ..., policy: keep | separate-amount}`: what happens to a
+  paired amount.
+- `served:`: a value served in place of NA.
+- `value_labels: {code: label | null}`: see below.
+- `note:`: free text.
+
+`load_decisions` and the decode refuse, with `MissingCodeConfigError`:
+
+- an entry without evidence;
+- a labelled code (that is tier A, and belongs in the generated table);
+- a code that is not a finite number (`true`, a string, NaN, a Stata tag);
+- a top level that is not a mapping, or a `decisions:` value that is not a list;
+- a `variable:` that is not in the file. A decision that can find nothing would
+  otherwise do nothing, silently.
+
+A test checks that every curated `file:` exists or has its `.dvc` sidecar, at
+that exact spelling.
+
+**A code that may be label text.** A read that converts value labels (the
+default) replaces a labelled code with its label. If the decision's variable
+carries a label that is not tier A, for example 97 = "NR", the code can be
+label text on one read and a number on the other.
+
+- When that variable holds such text and the code appears nowhere as a number,
+  the decode refuses rather than serve "NR" on one read and NA on the other.
+- `value_labels: {97: NR}` states the label. The text is then decoded too, so
+  both reads agree.
+- `value_labels: {97: null}` states that the code has no label.
+
+A variable whose only label text is tier A needs no declaration. Niger
+2011-12's quantity is an example: its one label is 99999 "non déclaré".
+
+## Cache cost
+
+Both files are hashed by name into `Wave._input_hash`, and only where they
+exist.
+
+- `decode`, `load_tier_a` and `load_decisions` are reached from
+  `get_dataframe`, so they are in every table's build fingerprint. An edit to
+  them rebuilds the whole corpus cold.
+- The reporting and replay code is excluded from the fingerprint, so an edit
+  there moves no hash.
+
+## Not done
+
+- A decoded **index** key becomes NaN, not `Unknown`. A ruling (comment
+  7826866034) asks for `Unknown`, but it is not implemented. Mali 2018-19 has
+  24 YAML index uses of variables whose only labels are nonresponse (`grappe`,
+  `s01q00a`, `numind`, code -999999999). None changes a served table today.
+- The tier-B queue (candidate codes awaiting a decision) is in
+  `.coder/ledger/1983-missing-codes-census/tierb_queue.json`.

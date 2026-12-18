@@ -300,6 +300,7 @@ def test_an_unlabelled_code_on_a_labelled_variable_is_matched_as_a_number(root):
 
 @pytest.mark.parametrize('body', [
     '- not a mapping\n',
+    '- file: f.dta\n  variable: q\n  codes: [97]\n',     # decisions: forgotten
     'decisions: {file: f}\n',
     _curated().replace('codes: [97]', 'codes: [true]'),
     _curated().replace('codes: [97]', 'codes: [NR]'),
