@@ -679,6 +679,68 @@ I recommend (b). It removes 99.9% of Uganda's filled amount and 96.8% of Malawi'
 
 Sue
 
+### Phase 4 — review round 1 (2026-12-18)
+
+The independent review of PR #2154 (head `2dd043490`) asked for changes; the coordinator's rulings are in §6. Commits: `3d814ad7b` (the fixes), `6af6ee491` (the District citations; a Tanzania `CONTENTS.org` entry), `69648c7b0` (a test fix; its `lsms_library/` is byte-identical to `6af6ee491`, and it is the measured SHA), `3ce399dd5` (two development tests stubbed `_valuation_geo` with the old signature), `77bcf6d3d` (this ledger and the docs, part 1), `5f921718e` (the median_price key test made to discriminate, below), then this block. Scripts and summaries: `slurm_logs/gh2147_purchase_gap/review1/`; raw outputs under `/global/scratch/users/ligon/tmp/sue-compute/out/sue2147-r1*/`.
+
+**What changed, by finding.**
+
+| finding | as built | pinned by |
+|---|---|---|
+| 1, Ethiopia `District` | `transformations.PURCHASE_GAP_QUALIFIED_GEO = {'District': 'Region'}`; `_purchase_gap_ladder` keys the District step on `(Region, District)` where the frame has both columns (`_qualified_geo_tokens`); a cluster with a District and a null Region gets a unique token, so it falls through, and the ladder's missing-label warning counts it ("or a null 'Region', which qualifies it"). `median_price` is untouched. | `TestLadder::test_a_district_label_shared_across_regions_does_not_pool`, `…_null_region_leaves_the_district_step_to_fall_through`, `…_without_a_region_column_the_district_label_is_the_key`, `…_median_price_keeps_its_own_district_key` |
+| 2, pooling | ledger §7 and the guide state R4 and its cost | – |
+| 3, 0-row frames | `_finalize_result`'s derivations step is `country._attach_table_derivations`: it runs `derivations.attach`, then `_food_expenditure_coverage._unlist_purchase_gap_entry`, which takes the framework entry back out (restoring the record the frame carried before, or removing the key). Every route reaches it, the proven-empty one included; `_settle_purchase_gap_derivation` adds the entry back on calls that ran the rung. `derivations.py` is not edited for this. | `TestUnlisting` (4), `TestCountryPath::test_a_call_without_the_rung_does_not_list_the_entry`, `…::test_finalize_result_uses_the_derivations_step`, cache-gated `test_a_wave_with_no_rows_does_not_list_the_entry[Mali-2017-18, EthiopiaRHS-2009]` (default, `basis='total'`, an `assume_cache_fresh=True` Country) |
+| 4, warning | `_valuation_geo(waves, rungs=None)`; the derived path passes the call's `valuation`. A call naming `purchase_gap_median` is told the rung has no unconditional fallback (and, if `median_price` is named too, that `median_price` keeps one); other calls get the old text byte for byte. The broad `except` stays (coordinator). | `TestDegradedLadder::test_the_wording_is_unchanged_without_the_gap_rung[None, own_price, median_price, both]` (the exact old strings), `…::test_a_gap_call_is_not_promised_an_unconditional_fallback` |
+| 5, guide totals | updated to the figures below | – |
+| 6, tests | `TestCellKeys` (only purchases donate; the cell is keyed on `u`; a null `v`, a null `j` never pools), `TestComposition::test_a_filled_amount_never_donates` rewritten (a fill at `v` would move a District median from 14 to 13), `TestCountryPath::test_period_rescales_the_fills_with_expenditure` | the mutation run below |
+| 7, minor | `purchase_gap_inputs(wave=None)` **filters** by wave (chosen over refusing; `derivations.call_inputs` now calls an all-waves entry's callable bare when its `wave` has a default — the only such entry in the registry is this one: 165 entries have inputs, 5 are all-waves, and in the other four `wave` has no default); the three skip-on-any-exception handlers now skip only `FileNotFoundError`, and the rung runs outside every `try`; the floor comment no longer says the inputs allow re-deriving the floor | `TestRegistry::test_inputs_filter_by_wave` |
+
+**Mutation run** (`review1/mutate.py`, one mutant at a time on an archive of `69648c7b0`, synthetic tests only): 14 mutants, each killed by the test named for its rule, and a no-op control, which survives. A 15th, run at `5f921718e` after the advisor asked for it, applies the qualified key inside `_median_price_rung`: `test_median_price_keeps_its_own_district_key` did NOT kill it at `69648c7b0` (median_price's unconditional national fallback gave the same price), and kills it once a Region-local donor at another price is added.
+
+| mutant | killed by |
+|---|---|
+| any valued row donates (not only purchases) | `test_only_purchases_donate` |
+| `u` dropped from the cell key | `test_the_cell_is_keyed_on_the_unit` |
+| a null `v` / a null `j` pools as a label | `test_a_null_cluster_never_pools` / `test_a_null_item_never_pools` |
+| a fill donates at the next step | `test_a_filled_amount_never_donates` |
+| District keyed on the bare label | the two District `TestLadder` tests |
+| a null Region still keys the District | `test_a_null_region_leaves_the_district_step_to_fall_through` |
+| `period=` does not rescale `Filled_*` | `test_period_rescales_the_fills_with_expenditure` |
+| the unlisting removed | `test_a_call_without_the_rung_does_not_list_the_entry` (and, cache-gated on the node, both `test_a_wave_with_no_rows_does_not_list_the_entry` cases) |
+| the unlisting never restores a prior record | `TestUnlisting::test_an_entry_alone_restores_the_prior_record` |
+| `wave=` ignored by the inputs / `call_inputs` never calls bare | `test_inputs_filter_by_wave` |
+| the gap wording reverted / used for every call | 3 / 4 `TestDegradedLadder` tests |
+| `median_price` keyed on `(Region, District)` | `test_median_price_keeps_its_own_district_key` (from `5f921718e`) |
+
+**District, measured** (`review1/district_arms.py` at `69648c7b0`: the as-built ladder against `PURCHASE_GAP_QUALIFIED_GEO = {}` on the same served frame, per country; counts only, `district_arms_69648c7b0.json`):
+
+| country | `(t, District)` labels | in more than one Region | fills that differ | v / District / Region / national, qualified | bare label |
+|---|---:|---:|---:|---|---|
+| Ethiopia | 119 | 95 | 235 (all in a multi-Region label's cell) | 416 / 211 / 122 / 45 | 416 / 308 / 48 / 22 |
+| Tanzania | 796 | 1 (2020-21 `Mbozi`) | 0 | 65 / 30 / 24 / 12 | the same |
+| Malawi, Nigeria, Uganda, Niger, Burkina Faso | 184, 370, 785, 183, 134 | 0 | 0 | unchanged | |
+| Mali | no District | | 0 | | |
+
+- Ethiopia: the 235 fills split 138 District → District (another cell), 74 District → Region, 23 District → national. Their amount goes from 20,629 to 15,504 birr; Ethiopia's filled amount from 50,447 to 45,322. The fill count (794) does not change. By wave (qualified / bare, District step): 2011-12 79 / 119, 2013-14 79 / 110, 2015-16 36 / 50, 2018-19 8 / 18, 2021-22 9 / 11. These are the review's 416 / 211 / 122 / 45 exactly.
+- Tanzania does not move. The coordinator expected it to move by its one label; no fill differs between the two arms. Why is PENDING (`review1/tz_mbozi.py`).
+- The null-Region reading: only Uganda has clusters with a District and no Region (4), and no fill moves. It costs nothing measured today.
+
+**Coverage at `69648c7b0`** (`validate.py --tag head10`, step `sue2147-r1val`, private root; `review1/coverage_69648c7b0.txt`, `summary_69648c7b0_vs_base2.txt`):
+- All countries: 344,590 of 364,021 gaps filled, as at `2dd043490`. Only Ethiopia's rows change (levels and amount, above).
+- The six EHCVM rounds: 112,261 of 117,028 gaps, FCFA 111,478,215, 27,842 of 31,532 partial bills completed, 14,910 national fills — identical to `2dd043490`, round by round (`ehcvm_totals.py`). No EHCVM number moves, so V3 is not re-run (75.7 / 64.4 / 58.3 / 45.0% stands).
+- V5, common calls against development `256224438` (`base2`): 189 call pairs, 0 differ.
+
+**Default parity** (the review's `parity_calls.py` and `empties.py`, cold private roots per arm with L1 linked, base `256224438` against `69648c7b0`; `review1/par.sh`, `compare.py`, `empties_cmp.py`): PENDING: running on the node; figures to follow.
+
+**Cache** (stash-probe, config-only, local; `review1/mktree.sh`, `diff.py`): development `256224438` → `69648c7b0` moves 0 of 547 `_table_cache_hash`, 0 of 2,280 `Wave._input_hash`, 0 of 44 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint` (44 `None` on both sides). Positive control, a no-op in `df_data_grabber`: 547 / 2,250 / 44 / 11. A no-op in each of `_attach_table_derivations`, `_unlist_purchase_gap_entry`, `purchase_gap_inputs`, `derivations.call_inputs`, `_qualified_geo_tokens`, `_purchase_gap_ladder`, `_valuation_geo`, `_settle_purchase_gap_derivation` and `_purchase_gap_rung`: 0 / 0 / 0 / 0. `3ce399dd5` changes tests only.
+
+**Tests.**
+- Local, the 1,055 command (its globs match 23 files; "21 files" above was a miscount), at `3ce399dd5`: 1,078 passed, 2 skipped, 1 xfailed. At `69648c7b0` it found `test_gh1911_feature_gated_kwargs` stubbing `_valuation_geo` without `rungs=`; `3ce399dd5` fixes that stub and one in `test_gh1210_invalid_food_waves`.
+- Node, synthetic, every test file that names the changed surface (232 files, `review1/suite.sh`, step `sue2147-r1sui`, at `3ce399dd5`): 7,846 passed, 9 skipped, 5 xfailed.
+- Node, cache-gated, the whole purchase-gap file on a private copy of the warm root (`review1/tests.sh`, step `sue2147-r1tst`, at `3ce399dd5`): 29 passed, none skipped. With the unlisting removed (`_unlist_purchase_gap_entry` not called), the two 0-row tests fail (Mali 2017-18, EthiopiaRHS 2009).
+
+Sue
+
 ## §7 PR body draft
 
 Sue, 2026-12-18. For the coordinator to post. The figures were measured against GitHub development (`256224438`), at the merge and again after the first review (`69648c7b0`); the measurement trail is Phases 3 and 4 above and `slurm_logs/gh2147_purchase_gap/`.
@@ -797,3 +859,15 @@ The default call leaves all of them NA, as before. No row carrying `flagged-purc
 - It does not change Site Q: Site Q still changes no served value.
 - It does not claim accuracy outside the six EHCVM rounds of Burkina Faso, Mali and Niger.
 - It does not touch non-purchased rows; `own_price` and `median_price` do that, unchanged.
+
+### Changes after the first review
+
+The review's arithmetic stood (an independent reimplementation matched all 114,946 fills). Its findings, as fixed at `69648c7b0` (tests at `3ce399dd5`):
+
+- **Ethiopia's `District`** is a bare code that 95 of its 119 `(t, District)` labels repeat across Regions. This rung now keys the District step on `(Region, District)` wherever both exist. Ethiopia's fills by rung go from 416 / 308 / 48 / 22 to 416 / 211 / 122 / 45 and its filled amount from 50,447 to 45,322 birr; the fill count (794) does not change. Tanzania has one such label (`Mbozi`, 2020-21) and no fill moves; no other country has one, and the six EHCVM rounds are unchanged. A cluster with a District and no Region gets no District step (the lane's reading; only Uganda has such clusters, 4, and no fill moves). `median_price` keeps its bare-label key; its same defect is a separate issue.
+- **Passes and components are pooled** above the cluster (R4), and this body now says so, with the shares and the measured cost ("What it does").
+- **A wave with no food rows** listed the framework entry on a default call. The derivations step of `_finalize_result` now takes the entry back out on every route; only a call that ran the rung lists it. Tested on Mali 2017-18 and EthiopiaRHS 2009 (default, `basis='total'`, `assume_cache_fresh=True`). PENDING: the per-wave parity figures.
+- **The ladder warning** no longer tells a `purchase_gap_median` call that "the national rung is an unconditional fallback". Other calls get the old text unchanged. If `cluster_features` fails, the rung still degrades to the cluster and national steps, with a warning; narrowing that `except` would change `median_price` and is left for a follow-up.
+- **The user guide's EHCVM totals** were from before the merge; it now gives 112,261 of 117,028 gaps, 27,842 of 31,532 bills and 14,910 national fills.
+- **Tests** now pin, without survey data, that only purchases donate, that the cell is keyed on `u`, that a fill never donates at a later step, that a null `v` or `j` never pools, and that `period=` rescales `Filled_*`. Each was run against a mutant of its rule and failed.
+- **`derivation_inputs(KEY, wave=...)`** now returns that wave's rows. The cache-gated tests skip only on a missing source file, and none runs the rung inside a `try`. The floor's comment no longer says the inputs let a user redo it.
