@@ -7452,7 +7452,8 @@ Idiosyncrasies:
   repeats =Data/Agric/='s =agsec3a= / =agsec3b= with identical md5s, so the
   main files stay read from =Data/=.
 - Roster keys are unique and never null in either visit (28,566 and 31,147
-  rows). No "Yes" carries 0 days.
+  rows). No "Yes" carries 0 days, and one B "Yes" carries no day count (see
+  the correction below the table).
 - Some roster plots have no row in that visit's AGSEC3A / 3B: 16 in A (all 16
   in 3 households with no AGSEC3A row, and in no AGSEC4A / 5A / 2A / 2B row
   either) and 67 in B (55 of them are AGSEC3A plots, 22 are AGSEC4B / 5B
@@ -7476,10 +7477,23 @@ script reads the rosters with a direct =get_dataframe=, not the swallowing
 Measured on the held files (builder, 2019-20): hired rows unchanged (12,118);
 family rows added:
 
-| visit | plots served | person-days | reported zeros | not in that visit's 3A / 3B |
-|-------+--------------+-------------+----------------+-----------------------------|
-| A     |        5,819 |     207,877 |            160 |                          16 |
-| B     |        6,383 |     223,396 |            205 |                          13 |
+| visit | plots served | person-days | reported zeros | served NA | not in that visit's 3A / 3B |
+|-------+--------------+-------------+----------------+-----------+-----------------------------|
+| A     |        5,819 |     207,877 |            160 |         0 |                          16 |
+| B     |        6,383 |     223,396 |            204 |         1 |                          13 |
+
+/Correction, 2026-12-18 (review of PR #2170):/ this table first counted 205
+reported zeros in B, and one of them was not a zero. Visit-B plot 2-1 of
+household =66791e53847547b8be21995e63de09b5= has six roster members: one
+answers "Yes, worked" with no day count, one "No", four nothing. The member sum
+was the "No"'s 0, so a plot where a member said they worked was served as
+having no family labor, while a hired "Yes" without days is never served as 0.
+A plot with a "Yes" member who has no day count, and no member reporting a day
+count, is now served with =PersonDays= NA (=_family_roster_days=). Where
+another member does report days, the plot would serve their total as a lower
+bound; no held plot does that (0 in A, 0 in B). This is the only "Yes" without
+days in either roster (0 in A, 1 in B); no "No" carries a day count. Served row
+counts and person-day totals are unchanged.
 
 Open question, not decided here: the member sum is unregistered, like the
 2013-14 / 2015-16 cell sum it mirrors. Registering either needs a canonical

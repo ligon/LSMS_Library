@@ -293,6 +293,21 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    harvest-end-month check, and a planting-month check. Mutants: 2011-12
    mapped to (2011, 2) / (2012, 1) fails 2 held tests; 2018-19 moved back a
    year now fails the data-free pin.
+2. A "Yes" without days (#2142). `_family_roster_days` now serves a plot
+   NA when a member answers Yes (1) with no day count and no member reports
+   a day count (a "No" member's 0 is not a reported day count); where another
+   member does report days the plot serves their total as a lower bound. On
+   the held rosters (builder, 2019-20): Yes-without-days rows A 0, B 1; plots
+   with that and another member reporting days A 0, B 0; "No" with days 0;
+   "Yes" with 0 days 0. Served: A (5,819 plots, 207,877 days, 160 zeros, 0
+   NA), B (6,383, 223,396, 204 zeros, 1 NA, plot
+   `66791e53847547b8be21995e63de09b5-2-1`). Synthetic plots 6 (Yes + No -> NA),
+   7 (Yes + 4 days -> 4) and 8 (Yes alone -> NA). Mutants: no mask (0
+   served), dropping the NA plot, and ignoring other members' days each fail
+   the test file. `tests/test_uganda_plot_labor_flag.py` fails locally only
+   because this worktree's directory is itself named `uganda` (pytest's
+   rootdir insertion makes `import uganda` find the repo package); it passes
+   in the node suite.
 
 ### Draft PR
 
@@ -318,8 +333,9 @@ code and test items. One commit per issue; all edits are under
   blank units Kg -> Unknown). Open: purchase-unit provenance; `nitrogen_kg`'s
   `volume_as_mass=True` default still counts a litre as a kg.
 - Addresses #2142: 2019-20 family labor from the member rosters (+12,202
-  `plot_labor` rows; hired unchanged). Open: treatment of roster plots absent
-  from the plot file. 3 households outside `sample()` are served with `v`
+  `plot_labor` rows; hired unchanged). A plot whose only answer of work is a
+  "Yes" without a day count is served NA, not 0 (one B plot). Open: treatment
+  of roster plots absent from the plot file. 3 households outside `sample()` are served with `v`
   missing (22 rows), which adds a `NullIndexKeyWarning` and makes
   `LSMS_READ_STRICT=1` raise for Uganda `plot_labor`. Also open: derivation
   registration.

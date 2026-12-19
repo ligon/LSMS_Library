@@ -4216,6 +4216,12 @@ def _family_roster_days(t, season, roster, rc):
     members are all missing is not served; a plot mixing answered and
     missing members serves the answered members' total.
 
+    A member who answers "Yes, worked" with no day count is not a zero.  Where
+    such a member's plot has no member reporting a day count, the plot is
+    served with ``PersonDays`` NA, never with the 0 its "No" members would
+    sum to (PR #2170 review).  Where another member does report days, the
+    plot serves that total, which is then a lower bound.
+
     Every roster plot is served on its own key, including plots with no row in
     that visit's AGSEC3A / 3B.  Refuses (``ValueError``) a roster row with a
     missing plot or member key, or two rows for one (plot, member): either
@@ -4241,12 +4247,19 @@ def _family_roster_days(t, season, roster, rc):
         raise ValueError(f'Uganda {t} family roster {season}: a row has no '
                          f'plot key (GH #2142)')
     member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
-    days = (pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
-                          'PersonDays': member.to_numpy(dtype=float)})
-              .groupby(['i', 'plot_id'], sort=True)['PersonDays']
-              .sum(min_count=1)
-              .dropna()
-              .reset_index())
+    flag = _to_int_code(roster[rc['flag']])
+    said_no = (flag == 2).fillna(False).to_numpy(dtype=bool)
+    has_days = pd.to_numeric(roster[rc['days']], errors='coerce').notna().to_numpy() & ~said_no
+    # 1 = "Yes, worked": a worker whose days were not recorded.
+    yes_no_days = (flag == 1).fillna(False).to_numpy(dtype=bool) & ~has_days
+    grouped = pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
+                            'PersonDays': member.to_numpy(dtype=float),
+                            'has_days': has_days, 'yes_no_days': yes_no_days}
+                           ).groupby(['i', 'plot_id'], sort=True)
+    total = grouped['PersonDays'].sum(min_count=1)
+    unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
+    days = (total.mask(unknown)[total.notna() | unknown]
+            .rename('PersonDays').reset_index())
     return pd.DataFrame({
         't': t,
         'i': days['i'].to_numpy(),

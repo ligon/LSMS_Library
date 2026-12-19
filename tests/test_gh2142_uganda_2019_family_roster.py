@@ -87,7 +87,9 @@ MEMBERS = {
     3: [(np.nan, np.nan), (1, 4.0)],               # one member unanswered -> 4
     4: [(np.nan, np.nan), (np.nan, np.nan)],       # nothing answered -> not served
     5: [(1, 7.0)],                                 # no AGSEC3A row: served on its key
-    6: [(1, np.nan), (2, np.nan)],                 # a Yes without days, a No -> 0
+    6: [(1, np.nan), (2, np.nan)],                 # a Yes without days, a No -> NA
+    7: [(1, np.nan), (1, 4.0)],                    # a Yes without days beside 4 -> 4
+    8: [(1, np.nan)],                              # a Yes without days alone -> NA
 }
 
 
@@ -108,8 +110,11 @@ def _build(rosters):
 def test_members_are_summed_per_plot():
     out = _build({'A': _roster('s3aq', 'fam_labour__id')})
     fam = out.xs('family', level='source').reset_index().set_index('plot_id')['PersonDays']
-    assert fam.to_dict() == {'h1-1-1': 15.0, 'h1-1-2': 0.0, 'h1-1-3': 4.0,
-                             'h1-1-5': 7.0, 'h1-1-6': 0.0}
+    assert fam.dropna().to_dict() == {'h1-1-1': 15.0, 'h1-1-2': 0.0, 'h1-1-3': 4.0,
+                                      'h1-1-5': 7.0, 'h1-1-7': 4.0}
+    # A reported "Yes, worked" with no day count, and no member reporting days:
+    # served, but unknown, never the 0 that its "No" member sums to.
+    assert sorted(fam[fam.isna()].index) == ['h1-1-6', 'h1-1-8']
     assert str(fam.dtype) == 'Float64'
     assert set(out.xs('family', level='source').index.get_level_values('season')) == {'A'}
     assert set(out.xs('family', level='source').index.get_level_values('labor_obs')) \
@@ -170,10 +175,12 @@ def test_held_rosters():
     old = ug.plot_labor_for_wave(T, a, b, ug.LABOR_COLMAPS[T], source_refs=refs)
     pd.testing.assert_frame_equal(new.xs('hired', level='source', drop_level=False), old)
     fam = new.xs('family', level='source').reset_index()
-    got = {s: (len(g), float(g['PersonDays'].sum()), int((g['PersonDays'] == 0).sum()))
+    got = {s: (len(g), float(g['PersonDays'].sum()), int((g['PersonDays'] == 0).sum()),
+               int(g['PersonDays'].isna().sum()))
            for s, g in fam.groupby('season')}
-    # Measured 2026-12-18: plots served, family person-days, reported zeros.
-    assert got == {'A': (5819, 207877.0, 160), 'B': (6383, 223396.0, 205)}
+    # Measured 2026-12-18: plots served, family person-days, reported zeros, and
+    # plots served NA (one B plot: a "Yes" without days, a "No", four blank).
+    assert got == {'A': (5819, 207877.0, 160, 0), 'B': (6383, 223396.0, 204, 1)}
     # Roster plots with no row in that visit's AGSEC3A / 3B, served on their keys.
     for season, main, n in (('A', a, 16), ('B', b, 13)):
         keys = set(ug._plot_key(ug._format_agsec_hhid(main['hhid'], T),
