@@ -81,3 +81,33 @@ def test_held_harvest_end_months_agree(wave, visit):
     assert len(month) > 1000
     window = {1: [5, 6, 7, 8], 2: [10, 11, 12, 1]}[ug.crop_visit_reference(wave, visit)[1]]
     assert month.isin(window).mean() > 0.5
+
+
+# Harvest START year recorded in AGSEC5A / 5B, where the release carries one.
+HARVEST_START_YEAR = {
+    '2013-14': {'A': ('AGSEC5A', 'a5aq6e_1'), 'B': ('AGSEC5B', 'a5bq6e_1')},
+    '2015-16': {'A': ('AGSEC5A', 'a5aq6e_1'), 'B': ('AGSEC5B', 'a5bq6e_1')},
+    '2018-19': {'A': ('AGSEC5A', 's5aq06e_1_1'), 'B': ('AGSEC5B', 's5bq06e_1_1')},
+    '2019-20': {'A': ('Agric/agsec5a', 's5aq06e_1_1'), 'B': ('Agric/agsec5b', 's5bq06e_1_1')},
+}
+
+
+@pytest.mark.requires_s3
+@needs_data
+@pytest.mark.parametrize('wave', sorted(HARVEST_START_YEAR))
+@pytest.mark.parametrize('visit', ['A', 'B'])
+def test_held_harvest_start_year_is_the_reference_year(wave, visit):
+    """The modal recorded harvest-start year is the mapped reference year.
+
+    This is what settles 2018-19, whose AGSEC3A labels name 2016 while AGSEC5A
+    names 2017: the harvests themselves start in 2017.
+    """
+    from lsms_library.local_tools import get_dataframe
+    name, col = HARVEST_START_YEAR[wave][visit]
+    path = countries_root() / 'Uganda' / wave / 'Data' / f'{name}.dta'
+    year = pd.to_numeric(get_dataframe(str(path), convert_categoricals=False)[col],
+                         errors='coerce')
+    year = year[year.between(1990, 2030)]
+    want = ug.crop_visit_reference(wave, visit)[0]
+    assert len(year) > 1000
+    assert (year == want).mean() > 0.8

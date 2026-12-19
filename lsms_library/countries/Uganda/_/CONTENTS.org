@@ -3193,6 +3193,12 @@ AGSEC4B also covers the AGSEC5B harvest rows far better than AGSEC4A does
 (86.6–99.95% vs 54.8–88.1%), because 4A rosters plots that were cropped in
 season A and 5B records harvests from season B.
 
+/Correction, 2026-12-18 (GH #2151):/ "first season" and "second season" in this
+passage mean visit A and visit B. AGSEC4A is the visit-A roster, which covers
+the first cropping season only in 2010-11 and 2013-14; from 2015-16 on it covers
+the second season of the previous year. See "Crop visits and reference cropping
+seasons" below and =uganda.CROP_VISIT_REFERENCE=.
+
 Every wave therefore declares =intercrop_B= alongside =intercrop=, and
 =inter_lookup= is keyed by season.  *A season with no roster serves NA and
 never borrows the other season's answer.*
@@ -7533,10 +7539,17 @@ months (share ending May-Aug / Oct-Jan): 2010-11 A 0.73 / 0.15, B 0.09 / 0.70;
 2013-14 A 0.83 / 0.09, B 0.01 / 0.89; 2018-19 A 0.06 / 0.83, B 0.82 / 0.11;
 2019-20 A 0.06 / 0.82, B 0.75 / 0.15. (2015-16's month is a running index.)
 
+The harvest START year recorded in AGSEC5A / 5B confirms the reference years
+where the release carries it (modal year, share of rows with a year):
+2013-14 A 2013 (0.99), B 2013 (0.90); 2015-16 A 2014 (0.86), B 2015 (1.00);
+2018-19 A 2017 (0.87), B 2018 (0.99); 2019-20 A 2018 (0.87), B 2019 (0.99)
+(=a5aq6e_1= / =a5bq6e_1=, =s5aq06e_1_1= / =s5bq06e_1_1=). 2010-11 and 2011-12
+record no year, so 2010-11 rests on the labels and the months.
+
 Recorded, not resolved:
 - 2018-19 AGSEC3A =s3aq34= asks about "the 2nd season of 2016", against AGSEC5A's
-  "second season of 2017". The crop mapping follows AGSEC5 and the harvest
-  months; the 2018-19 labor files are GH #2143.
+  "second season of 2017". The crop mapping follows AGSEC5, whose own harvest
+  years are 2017; the 2018-19 labor files are GH #2143.
 - 2011-12's harvest months behave like 2010-11 / 2013-14 (A 0.78 May-Aug, B 0.76
   Oct-Jan, on 2,623 B rows), which suggests B is the second season despite its
   "first season of 2011" labels. Not recorded until a questionnaire says so.

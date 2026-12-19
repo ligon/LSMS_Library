@@ -2214,12 +2214,13 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     condition_map = _harvest_condition_map()
 
     # --- intercropped / perennial / planting from AGSEC4A / AGSEC4B ---
-    # ONE LOOKUP PER SEASON (GH #872 follow-up).  AGSEC4A rosters the FIRST
-    # season's plot-crops and AGSEC4B the SECOND; the crop stand is asked
-    # separately in each.  Reading the 4A answer for season-B harvest rows
-    # -- which is what this did until the season key was added -- contradicts
-    # AGSEC4B on 23.3-31.2% of the rows where both are available, because a
-    # plot really is planted differently in the two seasons.  Measured
+    # ONE LOOKUP PER VISIT (GH #872 follow-up).  AGSEC4A rosters visit A's
+    # plot-crops and AGSEC4B visit B's (which cropping season each visit
+    # covers depends on the wave: CROP_VISIT_REFERENCE, GH #2151); the crop
+    # stand is asked separately in each.  Reading the 4A answer for season-B
+    # harvest rows -- which is what this did until the season key was added --
+    # contradicts AGSEC4B on 23.3-31.2% of the rows where both are available,
+    # because a plot really is planted differently in the two visits' seasons.  Measured
     # plot-level A-vs-B disagreement: 29.5 / 26.7 / 31.0 / 24.8 / 26.3 /
     # 27.9 / 23.3% by wave.  AGSEC4B also covers the AGSEC5B harvest rows far
     # better than AGSEC4A does (86.6-99.95% vs 54.8-88.1%).
