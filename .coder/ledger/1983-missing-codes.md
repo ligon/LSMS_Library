@@ -1579,7 +1579,18 @@ overlap.
 
 ### Tests
 
-**Pending**: the suite the Makefile way at the final head.
+The suite the Makefile way (`--dist=loadfile`, `LSMS_BUILD_WORKERS=1`,
+BLAS pinned, `-rs`), on the 38-country head root (warm; Senegal re-warmed
+at `f4d9904fc` first), one run at a time:
+
+| head | `-n` | result |
+|---|---|---|
+| `f4d9904fc` | 12 | 25,937 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (36 min) |
+| `f4d9904fc` | 8 | running |
+| `7c688dee3` | 8 | 25,926 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (42 min) |
+
+The 11 more tests at `f4d9904fc` are #2164's.  (A first `-n 8` run at
+`ae2db5ed9` used an empty root by mistake, as in §10.7; not counted.)
 
 New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
 exceptions, end to end through a Stata file; the absent-variable refusal
