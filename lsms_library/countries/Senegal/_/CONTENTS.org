@@ -1658,3 +1658,51 @@ example of a label that states a quantity.
 *Tests.*  =tests/test_issue2163_senegal_paquet.py=; re-pinned with dated comments:
 =tests/test_food_audit_last_purchase.py= (Senegal 2018-19's screen row and =valued_876=) and
 =tests/test_ehcvm_7day.py= (2018-19's purchased =Expenditure=).
+
+* 2026-12-18 -- =Quart de litre= and =Demi-litre= read as stated litres under =units='iu'= (issue 2035)
+
+*What changed.*  The read-time IU annotation (=lsms_library/_food_iu.py=, behind =units='iu'= and
+=ll.Metrology=) reads two of this country's unit labels as stated sizes: =Quart de litre= (code
+565, =565. Quart de litre=) as 0.25 L and =Demi-litre= (code 566, =566. Démi litre=) as 0.5 L.
+The change was made for Burkina Faso's EMC 2014 spellings (=Quart-Litre=, =Demi-Litre=).  Its
+lookup has no country scope, and the review of PR 2171 found that Senegal serves two of the
+spellings.  Before, each label carried =litre= beside a fraction word and was flagged ambiguous:
+=units='iu'= served it nothing (=unsupported=), and a Capéau-Dercon fit masked its =u=.  The
+reading was kept after that review.  In 2018-19 households pay a median 225, 450 and 900 FCFA
+for soya oil by the quarter litre, half litre and litre (554, 54 and 1,496 purchases), and 300,
+600 and 1,200 for red palm oil.  No default mode reads =_food_iu=.
+
+*Size-free rows only (GH #1224).*  The lookup matches a whole label, so a sized label
+(=<unit> (<Size>)=) is not read as a stated size.  No sized form of either label is served, so
+every row that moves is size-free: 2018-19 =Quart de litre= 2,236 and =Demi-litre= 388, 2021-22
+1,593 and 433; 4,650 rows, all with a positive quantity.
+
+*Beside the unit-weight table (GH #1452).*  4,649 of the 4,650 rows already carry a survey
+=Quantity_kg= from =ehcvm_nsu_sen2021_nat=, which the kg ladder reads first (=survey_kg=): a
+median 0.25 kg per quarter litre (0.2375 for red palm oil) and 0.43 kg per half litre.  That
+stays as it was, and so does every kilogram a default mode serves.  =ehcvm._stated_kg= reads a
+quantity only from a label with a digit, so neither label states one to the build, and the
+#1452 check of a stated label against the table does not see them.  Under =units='iu'= a stated
+volume is served in litres with the survey mass left beside it, as =Bouteille de 1 L= already
+was (917 of its 930 rows carry a =Quantity_kg=): =iu= is =L= and =iu_source= =exact=.
+
+*Measured, cold* (private roots on one node, base =5f4dfd09b= against =c2d00eac1=; PR 2171's
+later commits change no reading).
+- =food_acquired(units='iu')=, and the same through =Metrology.ladder()=: resolved reports
+  431,809 -> 436,459 (+4,650), every one on the two labels, =unsupported= -> =exact=.  No row on
+  any other label moves; the index and the native columns are identical.
+- =food_quantities(units='iu')=: 431,596 -> 436,245 rows; litres 56,235.1 -> 63,640.5
+  (+7,405.4, which is =Quantity= times the stated size); kilograms unchanged.  With
+  =allow_inferred=False=: 430,360 -> 435,009 rows.
+- 25 of 25 default-mode tables are frame-equal, =attrs= included.
+- Capéau-Dercon (=market='v'=, =unit=None=, one fit per wave, against =6c846a6cc=): in-fit
+  reports 2018-19 130,313 -> 131,997 and 2021-22 147,386 -> 148,844.  The two labels' rows
+  enter (1,684 and 1,458); no other row enters or leaves.  On the other rows the re-solved
+  =reference_price= moves (relative change above 1e-9) on 1,987 and 2,374 rows, median ratio
+  0.999 and 1.006, 11 and 0 beyond 2x, and 302 and 309 rows gain one.  No value is lost.
+- A fit saved before the change opens after it with the same fit ID and serves the new
+  reading: 2018-19 IU-resolved reports 212,092 -> 214,716.  A fit saved after it does not open
+  before it (=Supply exactly one of each field=, from its anchor counts, issue 2136).
+
+*Cost.*  No hash moves: this file is documentation, and =_food_iu.py= is read path only
+(PR 2171's hash probe, in its ledger =.coder/ledger/sweep-metrology-20261218.md=).
