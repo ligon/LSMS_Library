@@ -330,6 +330,15 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
       - Round-2 review dispatch =9eb162c2d27c411786cc4f33353c1514= (Slurm 43510938, 16 CPU, 12 h).
+      - Round-2 review: APPROVE of =c217d35b2=. Full suite 25,937 passed; 591 of 592 default calls equal, the one difference being the described Serbia and Montenegro roster change. Copy at =tasks/review-2155-r2-findings.md=.
+      - Pre-merge round sent to the sentinel agent =a46534c35ad77da57=, since the PR is BEHIND =c0eaf47da= and needs a re-review anyway:
+        - merge dev;
+        - F1: a decoded =skip= must not mark residence (code to match the doc; no live instance);
+        - F2: fresh-process warm attr test;
+        - F3: say in the guide that =pair.policy= is documentation, plus a hook test;
+        - F4: =value_labels= mismatch warning;
+        - F5 and nit: guide sentences.
+      - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
       - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
