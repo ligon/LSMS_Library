@@ -5851,3 +5851,32 @@ the held ESS4 household questionnaire PDF, so only the release labels of
 production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
+
+* 2026-12-18 -- ESS1-3 household cover: the Section 5 "missing / incomplete" marks are not interview completion (GH #2141)
+
+The cover of each held household questionnaire (W1 =2_HH_Questionnaire_English.pdf=, W2 =Household_Questionnaire_English_wave2.pdf=, W3 =ESS3 HH Questionnaire_English.pdf=, PDF p. 2 in each) asks, after each of up to three contacts, Q16 / Q20 / Q24 "SECTIONS MISSING/INCOMPLETE AFTER 1ST / 2ND / 3RD INTERVIEW".
+Each has one box per section, and Section 5 has two: =Sec 5A= ("FOOD LAST 7 DAYS", W1 PDF p. 22, W2 p. 18, W3 p. 25) and =Sec 5B= ("FOOD AGGREGATE", W1 p. 24, W2 p. 20, W3 p. 29).
+The releases (=sect_cover_hh_w1.dta=, =_w2=, =_w3=) carry 16 letters per contact.
+=hh_saq16_a= is labelled "(Section A)", =hh_saq16_f= "Missing / Incomplete Sections 1st Interview (Section 5)", and =hh_saq16_g= "(Section 6)"; =hh_saq20_*= and =hh_saq24_*= follow for the 2nd and 3rd contacts.
+So the release has one Section 5 flag where the form has two boxes.
+A mark on =_f= may concern 5A, 5B or both, and the files do not say which.
+The flags have no value labels.
+Their values are =X= or blank, apart from one =6= (W1) and one =1= (W2) on =hh_saq16_f=.
+
+Field completion is a different question: =hh_saq33_a= "Status of Questionnaire" (1 Complete, 2 Partially complete, 3 Not at home, 4 Refused, 5 Household not located, 6 Moved away, 7 Other).
+Measured 2026-12-18 on the held files (md5 =235cf3234c39c4a3d6d27ceb48614c53=, =e0372cdca583e8fe8b4421af3dc607b3=, =46c9ce798267ce1d169ea2bbb8893776=):
+
+| wave    | covers | =hh_saq33_a= = 1 | =16_f= marked | =20_f= marked | =24_f= marked | complete, marked at last contact (1 / 2 / 3 contacts) |
+|---------+--------+------------------+---------------+---------------+---------------+-------------------------------------------------------|
+| 2011-12 |  3,969 |            3,762 |            67 |             8 |             0 | 25 (18 / 7 / 0)                                       |
+| 2013-14 |  5,262 |            5,123 |           260 |            36 |             3 | 56 (37 / 18 / 1)                                      |
+| 2015-16 |  4,954 |            4,703 |           465 |            43 |             4 | 42 (20 / 18 / 4)                                      |
+
+The last column is GH #2141's count, by its rule, and reproduces it exactly.
+That rule requires complete valid Ethiopian dates (=hh_saq13=, =17=, =21=), nondecreasing in recorded order, in the wave's two calendar years (W2: 1 February to 30 April 2014), and it excludes a third contact recorded without a second (three W3 covers record one).
+So a questionnaire recorded as complete can still carry a Section 5 mark at its last contact.
+A later correction, or a mark that concerns 5B alone, would each produce that.
+Conversely, a blank flag does not show that Section 5 was answered on that contact's date.
+Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
+If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
+No served value changes.
