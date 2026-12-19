@@ -1336,7 +1336,8 @@ A no-op in `roster_to_characteristics` alone moves 0 of 456 tables, 0 of
 **issue 1983: decode missing-value codes at the source read**
 
 Branch `feature/1983-missing-codes`.  Code head `ba58bdbd8` (the second
-review's findings; after it a guide commit and a merge).  Merged with
+review's findings); after it only guide, test and ledger commits and a
+merge, none of which is a build input.  Merged with
 GitHub `development` at `25622443850` (PR #2148), `af21638a8` (PR #2154;
 merge commit `7ded8af11`), `5f4dfd09b` (PR #2164; merge commit
 `f4d9904fc`), `c0eaf47da` (PR #2169; merge commit `b49228e29`) and
@@ -1387,8 +1388,10 @@ first commit staged the link.
   a code that is not a finite number (`true`, a string, NaN, a Stata tag);
   a top level that is not a mapping, or a `decisions:` that is not a list.
   A stated label text that matches no cell on a label read, beside label
-  text that nothing explains, warns `ValueLabelWarning` naming that text
-  (a `null` cannot be checked there).  None of the 29 shipped decisions
+  text that nothing explains, warns `ValueLabelWarning` naming that text.
+  It also fires when the text is right and the file holds no cell of the
+  code, which a label read cannot tell apart; a `null` cannot be checked
+  there at all.  None of the 29 shipped decisions
   declares `value_labels`.
 * **Native reads**: `get_dataframe(..., missing_codes=False)` or a read
   inside `missing_codes.native()` returns the stored values.
@@ -1667,7 +1670,13 @@ the ten files closest to this code (`test_gh1983_*` (five),
 (3 min 34 s), the live Mali and Serbia and Montenegro tests included.
 Serbia and Montenegro cold and then warm in a fresh process: 99 marked,
 8,934 households, 27,733 people, and 99 marked through the Wave API, as
-before.  (A first `-n 8` run at
+before.  The 15 test files development changed between `5f4dfd09b` and
+`cefc5faa7` (Uganda's 11, `test_capeau_dercon.py`,
+`test_food_iu_ladder.py`, `test_metrology_reader.py`,
+`test_population.py`), run on the merged code: **461 passed, 0 skipped,
+0 failed**.  Nothing those PRs read is decoded: Uganda has no missing-code
+entry of any kind, Niger's change is `population.yml`, and the new
+`metrology` and `_food_iu` modules read no source file.  (A first `-n 8` run at
 `ae2db5ed9` used an empty root by mistake, as in §10.7; not counted.)
 
 New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
@@ -1864,12 +1873,18 @@ review's.  One commit each; no served value moves.
 1. **A code meaning only "not applicable" is not marked** (`9d53667a4`).
    `decode` records, in its mask's `attrs` (`SKIP_ONLY_ATTR`), the cells
    decoded only as `skip`; `residence_mark` leaves them out.  A code with
-   `skip` and another meaning is still marked.  No live instance: of the
-   73 YAML residence sources (26 countries) only Serbia and Montenegro's
-   2002 `mesecpri` and 2003 `mes` have a decode entry, both `refusal`; none
-   of the corpus's 34 skip-only decode entries (Albania 2003, GhanaLSS,
-   Malawi, Niger 2018-19, Panama 2003) is read by the 12 scripts that build
-   a residence column.  Serbia and Montenegro stays 99 / 8,934 / 27,733.
+   `skip` and another meaning is still marked.  No live instance, and the
+   change can only remove marks.  In the head root built at `7c688dee3`,
+   only Serbia and Montenegro's two `household_roster` parquets (2002 and
+   `var/`) carry `ResidenceMissingCode`, with 99 marked, of 135 roster
+   parquets in 35 countries; those 99 are refusals, and at `5a7c7a9fc`
+   Serbia and Montenegro stays 99 / 8,934 / 27,733.  By config: of the 73
+   YAML residence sources (26 countries), only Serbia and Montenegro's 2002
+   `mesecpri` and 2003 `mes` have a decode entry, both `refusal` (23
+   sources are in countries with no entry at all, and 32 name files with
+   no entry); none of the corpus's 34 skip-only decode entries (Albania
+   2003, GhanaLSS, Malawi, Niger 2018-19, Panama 2003) is named by the 12
+   scripts that build a residence column (a name search).
 2. **The report survives the cache, tested** (`12f74e4ca`):
    `tests/test_gh1983_warm_replay.py` builds a synthetic country cold and
    reads it in fresh processes through the L2-country read, the
@@ -1882,8 +1897,12 @@ review's.  One commit each; no served value moves.
 4. **A wrong stated `value_labels` text warns** (`ba58bdbd8`):
    `ValueLabelWarning` names the label text nothing explains.  Chosen over
    documenting the gap because it runs only for a decision with
-   `value_labels` (none shipped), so it fires nowhere today.  The `null`
-   case is documented as unchecked.
+   `value_labels` (none shipped), so it fires nowhere today.  It also
+   fires when the stated text is right and the file holds no cell of the
+   code (a label read cannot tell the two apart); a test pins that and the
+   guide says it (`48715a9ab`).  The `null` case is documented as
+   unchecked.  The guide also says to pass `residence_mark` the mask as
+   collected, since `SKIP_ONLY_ATTR` holds row positions.
 5. **Guide** (`43aa39888`): a code listed alone keeps a round float32
    value (99999999 alone decodes an ordinary 100,000,000 in a float32
    column); and a decision with several codes is refused on a label read
