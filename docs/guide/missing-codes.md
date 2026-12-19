@@ -82,6 +82,34 @@ missing_code_reports(country='Mali', table='food_acquired')   # one row per (fil
   metadata (`lsms_missing_code_audit`). A warm read replays them, so the
   report survives the cache.
 
+## A decoded residence answer counts as present
+
+A decoded code is served as NA, and in `household_roster`'s residence columns
+(`MonthsSpent`, `MonthsAway`, `WeeksAway`) an NA used to mean "the question was
+not put": the person had left, and `household_characteristics` did not count
+them. A refusal is not a move-out (maintainer ruling, 2026-12-18), so the read
+marks a person whose residence answer was a decoded code:
+
+- `ResidenceMissingCode` is True for that person, False for the other people
+  of the same read, and NA (or the column is absent) everywhere else. Test it
+  with `.eq(True)`.
+- `household_characteristics` counts a marked person as present. An NA without
+  the mark is still excluded, as before.
+- The residence value itself stays NA (numbers only).
+
+`df_data_grabber` writes the mark for every YAML-path table, and for a script
+that calls it. A script that reads its residence variable with `get_dataframe`
+and builds the column itself gets no mark. It can wrap the read in
+`missing_codes.collect_masks()` and call `missing_codes.residence_mark()`.
+No such script reads a decoded residence code today.
+
+Serbia and Montenegro 2002 is the one instance: 99 people refused
+`mesecpri`, stored as 99889984 (see Precision above). Mali 2014-15
+(`s01q11` 'Manquant', 350 people) and Peru 1994 (`b08` 99, 3 people) also
+record a missing residence answer. The read does not decode those, and a
+country function maps them to NA, so they are not marked and are still
+excluded. Changing that needs its own ruling.
+
 ## The strict lever
 
 `LSMS_CODES_STRICT=1` (also `true` or `yes`) turns a tier-C code that reaches

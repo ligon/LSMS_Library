@@ -429,15 +429,18 @@ these, so =MonthsSpent= 2002 was served as 99,889,984 months for 99
 people (wave mean 501,361; base and the first PR head alike).  The decode
 now matches a code's value in the column's own precision (ruling 1 counts
 a single-precision representation as the code), and those 99 cells are
-NA.  Measured cold, base =256224438= against =23afd2fc9=:
+NA.  Measured cold, base =af21638a8= against the PR head:
 
 - =household_roster=: same rows (27,752); =MonthsSpent= changes in 99
   rows, all 2002, in 67 households and 48 clusters; the 2002 mean is
-  11.62, the same as 2003's.  7 of the 99 are infants.
-- =household_characteristics=: 8,934 -> 8,923 households.  The roster
-  filter counts a member only where residence is recorded (an infant
-  excepted), so a refusal is now treated as an unrecorded residence.  11
-  households lose every member that way (30 people in all, 1 to 5 per
-  household) and leave the table; 56 more keep fewer counted members (69
-  people).  People counted fall 27,733 -> 27,634.
+  11.62, the same as 2003's.  7 of the 99 are infants.  Those 99 people
+  carry =ResidenceMissingCode= True (the rest of 2002 False, 2003 NA).
+- =household_characteristics=: unchanged, 8,934 households and 27,733
+  people counted.  A refused residence answer counts the person as
+  PRESENT (maintainer ruling, 2026-12-18: "a refusal is not a
+  move-out"); the read marks them, and =roster_to_characteristics= keeps
+  a marked NA while it still drops an unmarked one (a question not put).
+  Without the mark, 11 households whose every member refused (30 people,
+  1 to 5 each) left the table and 56 more lost 69 counted members
+  (8,934 -> 8,923; measured at =23afd2fc9=).
 - =cluster_features=, =sample=, =life_satisfaction=: unchanged.

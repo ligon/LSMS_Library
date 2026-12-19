@@ -2903,9 +2903,20 @@ def df_data_grabber(fn: str | Path, idxvars: dict[str, Any] | str, convert_categ
 
         raise ValueError(df_data_grabber.__doc__)
 
+    # GH #1983 (ruling 2026-12-18): a residence answer decoded from a
+    # missing-value code counts the person as present, a skipped question does
+    # not, and after the decode both are NA.  So a read that feeds a residence
+    # column keeps the decode's mask, and the frame gets a per-person mark
+    # (``missing_codes.RESIDENCE_MARK``) -- only where such a cell exists.
+    from .missing_codes import RESIDENCE_COLUMNS, collect_masks, residence_mark
+    residence = any(k in RESIDENCE_COLUMNS for k in kwargs)
+    decode_mask = None
     if orgtbl is None:
         options = {} if stata_missing_map is None else {'stata_missing_map': stata_missing_map}
-        df = get_dataframe(fn,convert_categoricals=convert_categoricals,encoding=encoding, **options)
+        with collect_masks() as masks:
+            df = get_dataframe(fn,convert_categoricals=convert_categoricals,encoding=encoding, **options)
+        if residence and masks:
+            decode_mask = masks[-1]     # the outermost read completes last
     else:
         if _validate_stata_missing_map(stata_missing_map):
             raise ValueError('stata_missing_map is not supported for Org tables')
@@ -2956,6 +2967,11 @@ def df_data_grabber(fn: str | Path, idxvars: dict[str, Any] | str, convert_categ
     # ``KeyError: "None of ['i','v'] are in the columns"``.  Two
     # countries hit this: Azerbaijan 1995 and Timor-Leste 2001 sample
     # df_cover (both declare a deliberately-empty ``myvars: {}``).
+
+    coded = residence_mark(kwargs, decode_mask) if residence else None
+    if coded is not None:
+        from .missing_codes import RESIDENCE_MARK
+        out[RESIDENCE_MARK] = pd.array(coded, dtype='boolean')
 
     out = out.set_index(list(idxvars.keys()))
 

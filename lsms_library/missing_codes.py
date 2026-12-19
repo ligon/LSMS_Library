@@ -64,6 +64,15 @@ CURATED_FILE = 'missing_codes.yml'
 GENERATED_FILE = 'missing_codes_tier_a.yml'
 #: Parquet schema-metadata key of the decode report.
 AUDIT_KEY = b'lsms_missing_code_audit'
+
+#: The residence-duration columns of ``household_roster`` (CLAUDE.md
+#: "MonthsSpent / MonthsAway / WeeksAway").
+RESIDENCE_COLUMNS = ('MonthsSpent', 'MonthsAway', 'WeeksAway')
+#: The per-person mark: True where the person's residence answer was a
+#: missing-value code decoded to NA.  Such a person counts as PRESENT in
+#: ``household_characteristics``; a skipped question (a structural NA) does
+#: not (maintainer ruling, 2026-12-18: a refusal is not a move-out).
+RESIDENCE_MARK = 'ResidenceMissingCode'
 SCHEMA = 1
 
 _STRICT_ENV = 'LSMS_CODES_STRICT'
@@ -1016,6 +1025,66 @@ def native():
         yield
     finally:
         _NATIVE.reset(token)
+#: Set inside :func:`collect_masks`: the decode masks of the reads made there.
+_MASKS: ContextVar = ContextVar('lsms_missing_code_masks', default=None)
+
+
+@contextmanager
+def collect_masks():
+    """Collect the decode masks of the reads in this block.
+
+    Yields a list; each read that decodes a cell appends its mask (an
+    index-aligned boolean frame over the decoded columns, as :func:`decode`
+    returns it), in the order the reads complete.  For a builder that must
+    tell a decoded NA from one the file stores: ``df_data_grabber``'s
+    residence mark (:func:`residence_mark`).  A script that reads a residence
+    variable with ``get_dataframe`` can use it the same way.
+    """
+    masks: list = []
+    token = _MASKS.set(masks)
+    try:
+        yield masks
+    finally:
+        _MASKS.reset(token)
+
+
+def residence_sources(spec) -> list[str]:
+    """The source variables a ``df_data_grabber`` myvar spec reads."""
+    if isinstance(spec, str):
+        return [spec]
+    if isinstance(spec, (tuple, list)) and spec:
+        src = spec[0]
+        if isinstance(src, str):
+            return [src]
+        if isinstance(src, (list, tuple)):
+            return [v for v in src if isinstance(v, str)]
+    return []
+
+
+def residence_mark(myvars: Mapping, mask):
+    """The :data:`RESIDENCE_MARK` column for a frame built from one read.
+
+    ``myvars`` maps target columns to their specs; ``mask`` is that read's
+    decode mask (rows in the read's order) or ``None``.  Returns a boolean
+    array, True where a residence target's source variable held a decoded
+    code, or ``None`` when no such cell exists -- so the column is added only
+    to a frame that has one, and every other frame is unchanged.
+    """
+    if mask is None:
+        return None
+    coded = None
+    for target, spec in myvars.items():
+        if target not in RESIDENCE_COLUMNS:
+            continue
+        for var in residence_sources(spec):
+            if var in mask.columns:
+                hit = mask[var].to_numpy(dtype=bool)
+                coded = hit if coded is None else (coded | hit)
+    if coded is None or not coded.any():
+        return None
+    return coded
+
+
 #: Reads made by a country or wave script (a ``make`` child): every parquet
 #: the script then writes for that country carries them.
 _PENDING: list[dict] = []
@@ -1113,8 +1182,11 @@ def apply_on_read(df, fn):
     specs = country_specs(where[0])
     if where[1] not in specs:
         return df
-    out, _, reports = decode(df, where[0], where[1], specs=specs, copy=False)
+    out, mask, reports = decode(df, where[0], where[1], specs=specs, copy=False)
     record(reports)
+    sink = _MASKS.get()
+    if sink is not None and mask is not None:
+        sink.append(mask)
     return out
 
 
