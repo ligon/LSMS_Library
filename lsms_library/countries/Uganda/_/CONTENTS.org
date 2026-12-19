@@ -7348,6 +7348,31 @@ then merges 24 visit-B rows into duplicates of the same (plot, crop) (3 / 10 /
 rows the #637 entry above documents. Raw AGSEC4B rows with unit code 1 and a
 positive quantity: 3,171 (2011-12), 2,991 (2013-14), 4,011 (2015-16).
 
+/Correction, 2026-12-18 (review of PR #2170):/ "the same shape" was not quite
+true. The reducer adds the quantities of a duplicate group, keeps the first
+unit and takes the maximum of each flag, and its comment said no group had a
+unit conflict. That was measured on visit A only. Rebuilt per wave from the held
+files (=plot_inputs_for_wave=, the frame entering the reducer): groups that sum
+two or more quantities are 8 in visit A (all 2011-12) and 7 in visit B (6 in
+2011-12, 1 in 2015-16); one visit-B group has conflicting units, none in A.
+- 2011-12 household =3103001004=, parcel 6, plot 5, cassava: 5 Kg (improved,
+  purchased) and 2 "Bundle (Unspecified)" (traditional, not purchased). Served
+  as =Quantity = 7, u = Kg, Purchased = True, Improved = True=.
+
+A duplicate group whose quantity-bearing rows carry more than one unit
+(='Unknown'= counted as a unit of its own; no held group has one) is now never
+summed: the row and its flags are kept, and =Quantity= and
+=Quantity_purchased= are served NA with the first row's unit (=Kg= here). That
+one row is the only served change (149,745 rows, all other values identical).
+
+Two visit-B groups also mix a "yes" and a "no" purchase answer, and the maximum
+serves them as purchased: the cassava group above, and 2011-12 household
+=4083000206=, parcel 2, plot 2, maize: 50 Kg purchased and 10 Kg not, served as
+=Quantity = 60, u = Kg, Purchased = True=. One visit-A group does the same with
+no quantity (2010-11 household =3183000304=, plot 1-4, "Other Crop"). They are
+served as before; which answer a merged row should carry is the same missing
+row identifier (GH #637).
+
 What users see: =Feature('plot_inputs')= / =Country('Uganda').plot_inputs()=
 gain 65,394 seed rows with =season = 'B'= (149,745 rows in all). A seed total
 summed over seasons now counts both visits' crops. =seed_kg= and any per-plot

@@ -309,6 +309,21 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    rootdir insertion makes `import uganda` find the repo package); it passes
    in the node suite.
 
+4. Unit conflict in the reducer (#1988). Measured with
+   `measure_f4.py` (scratch; the frame entering the reducer captured from a
+   scratch copy of `uganda.py`, served frames compared with the previous
+   commit's module, all seven waves from the held files): summing groups A 8
+   (2011-12), B 7 (2011-12 6, 2015-16 1); unit conflicts A 0, B 1, the same
+   whether or not 'Unknown' counts as a unit; mixed purchase answers B 2
+   (2011-12 cassava 3103001004 6-5, maize 4083000206 2-2), A 1 (2010-11
+   3183000304 1-4, no quantity). Served change: exactly one row,
+   `('2011-12', '3103001004', '3103001004-6-5', 'Seed', 'Cassava', 'B')`
+   Quantity 7 -> NA, u Kg, flags True / True; 149,745 rows; dtypes unchanged.
+   Chose to count 'Unknown' as a unit (the coordinator's "units differ";
+   no held group differs on it). Tests: conflicting units (and Kg + Unknown)
+   served NA; same-unit groups still summed (50 + 10 -> 60). Mutants: no mask,
+   and excluding 'Unknown', each fail.
+
 ### Draft PR
 
 **Title:** Uganda: read unread plot answers (harvest month, visit-B seed, seed purchase, 2019-20 units and family rosters) and fix visit docs

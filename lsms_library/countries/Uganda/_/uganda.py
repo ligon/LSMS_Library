@@ -3351,14 +3351,28 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     #   2011-12  HH 3183000307  plot -2-2  Seed/Other Crop   0.5 + 0.25 -> 0.75
     #   2011-12  HH 3183000310  plot -3-5  Seed/Other Crop  32.0+0.25+0.25 -> 32.5
     #
-    # No residual group has a unit conflict among rows carrying a real (non-
-    # 'Unknown') unit.  Tracked on GH #637; NOT fixed here, because naming the
-    # missing AGSEC4A row identifier is a grain decision of its own and per
-    # GH #323 D1 the answer is an index level, never a reducer.
+    # That sentence was measured on the visit-A roster only.  Since GH #1988
+    # reads AGSEC4B too, the merged visit-B rows include ONE group whose
+    # quantity-bearing rows carry different real (non-'Unknown') units:
+    # 2011-12 household 3103001004, parcel 6, plot 5, cassava, 5 Kg (improved,
+    # purchased) beside 2 "Bundle (Unspecified)" (traditional, not purchased).
+    # Summing that served "7 Kg" (PR #2170 review).  A group whose quantity-
+    # bearing rows carry more than one unit ('Unknown' counts as a unit of its
+    # own: a quantity of unrecorded unit cannot be added to kilograms either;
+    # no held group has one) is never summed: its row and flags are kept and
+    # its Quantity and Quantity_purchased are served NA, with the first row's
+    # unit.  Tracked on GH #637; the grain itself is NOT
+    # fixed here, because naming the missing AGSEC4A / 4B row identifier is a
+    # grain decision of its own and per GH #323 D1 the answer is an index
+    # level, never a reducer.
     if not df.index.is_unique:
         num = df[['Quantity', 'Quantity_purchased']].groupby(level=df.index.names).sum(min_count=1)
         flags = df[['Purchased', 'Improved']].groupby(level=df.index.names).max()
         us = df[['u']].groupby(level=df.index.names).first()
+        qty_u = df['u'].where(df['Quantity'].notna())
+        unit_conflict = (qty_u.groupby(level=df.index.names).nunique()
+                         .reindex(num.index, fill_value=0).gt(1).to_numpy())
+        num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
         df = num.join(flags).join(us)
         df = df[cols]
     # Relabel only after the legacy membership, reductions and ordering are
