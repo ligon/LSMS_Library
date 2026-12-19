@@ -287,6 +287,13 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - 0 hashes moved; default tables are frame-equal.
       - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
       - Review dispatch =c9c059db0f6543a68e366b68649506b4= (Slurm 43510569).
+      - Review: REQUEST_CHANGES.
+        1. Senegal moves (+4,650 iu reports), undisclosed: keep, disclose, pin.
+        2. "=unit== overrides it" is false for Riz / Cube.
+        3. Partial-holdout test missing.
+        4. Saved-fit disclosure.
+        5. Low items.
+      - Fix list sent to the lane =ae4a814315415a2cb=, which also merges =c0eaf47da=. Then a round-2 review.
     - EHCVM SHOCKS LANE DONE: PR #2172 (=sweep/ehcvm-shocks-20261218=, head =c5dc53465=, base =5f4dfd09b=). Addresses #1958 and #1731 (Cote d'Ivoire residual for both); resolves #1736.
       - Shocks: +4,563 Togo / +6,226 Benin / +8,560 GNB / +5,576 Senegal rows. All 21 other tables per country are frame-equal.
       - Hashes 88/176/4/0, in the four countries.
