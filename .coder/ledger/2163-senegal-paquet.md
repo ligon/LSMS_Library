@@ -115,7 +115,7 @@ Senegal's 22 of 22 `Country._table_cache_hash` and 44 of 44 `Wave._input_hash` m
 
 ### Tests
 
-New `tests/test_issue2163_senegal_paquet.py` (data-free, source-file and served tiers).  Re-pinned with dated comments: `tests/test_food_audit_last_purchase.py`, `tests/test_ehcvm_7day.py`, and the GH #1500 source guards in `tests/test_gh1500_senegal_missing_food_unit.py`.  Mutants caught: widening the formatter to code 113, reverting the `u` cell, and removing the formatter.  TEST_RESULTS_PLACEHOLDER
+New `tests/test_issue2163_senegal_paquet.py` (data-free, source-file and served tiers).  Re-pinned with dated comments: `tests/test_food_audit_last_purchase.py`, `tests/test_ehcvm_7day.py`, and the GH #1500 source guards in `tests/test_gh1500_senegal_missing_food_unit.py`.  Mutants caught: widening the formatter to code 113, reverting the `u` cell, and removing the formatter.  On the node (private roots, `-n 4 --dist=loadfile`, BLAS pinned) at `4afe6d079`: 22 files (the new tests, the three re-pinned, `test_ehcvm_7day`, `test_ehcvm_unit_weights`, `test_derivations`, every Senegal test, `test_food_iu_*`, `test_ehcvm_unit_size`, `test_food_kg_size_pool`, `test_no_c1_controls_in_curated_labels`, ...) 1,283 passed, 4 xfailed (the GH #1454 code-prefix xfails, pre-existing). At `4614abfd4`: 12 more Senegal/EHCVM files, 427 passed; and the Senegal cases of 11 cross-country files (`-k Senegal`), 27 passed, 1 skipped.
 
 ### Docs
 
@@ -129,3 +129,9 @@ New `tests/test_issue2163_senegal_paquet.py` (data-free, source-file and served 
 
 ---
 ### Phase 3 — verification (fill at task end)
+
+- Hash inputs are all in `9ee9091d1`; probe at `4afe6d079` equals it on 3,057 keys; the final ledger commit touches only `.coder/`.
+- Base vs head, cold, private roots: `/global/scratch/users/ligon/tmp/sue-compute/out/s2163-{base-2562244,head-9ee9091}/` (pickles, `log.json`, `cd.log`, `paquet_cd*.csv`); comparison scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts2163/`.
+- Mutants (local, data-free and source tiers): widen the formatter to code 113 -> 3 failures; revert the `u` cell -> 3 failures; remove the formatter -> 4 failures.
+- `git diff --check 256224438...HEAD` clean; no closing keywords in commit messages or this body.
+- Nothing written to `~/.local/share/lsms_library` or the shared fc_jevons cache (checked with `find -newermt`).
