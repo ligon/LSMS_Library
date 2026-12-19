@@ -480,3 +480,26 @@ def test_supplied_anchor_counts_are_served_and_validated():
             Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
     assert Metrology.from_tables(m, prices=unanchored.assign(price_anchor_n=[0, 3]),
                                  conversions=k).prices().price_anchor_n.tolist() == [0, 3]
+
+
+def test_unsupported_is_a_zero_status_and_quotes_and_weighings_take_any_count():
+    # PR 2171 round-2 review, finding 3: nothing pinned these.  An
+    # unsupported estimate, like an unanchored one, has no anchored component,
+    # so its supplied count is zero and a positive one is refused.
+    m, p, k = catalogues()
+    unsupported = p.copy()
+    unsupported.loc[0, ["price", "price_se_log", "price_status"]] = [None, None, "unsupported"]
+    fit = Metrology.from_tables(m, prices=unsupported.assign(price_anchor_n=[0, 3]), conversions=k)
+    assert fit.prices().price_anchor_n.tolist() == [0, 3]
+    with pytest.raises(ValueError, match="is zero"):
+        Metrology.from_tables(m, prices=unsupported.assign(price_anchor_n=[5, 3]), conversions=k)
+    # A quoted price and a weighed factor are not estimates: the count may be
+    # missing or set, and neither is refused.
+    m, p, k = catalogues(weighed=True)
+    assert set(p.price_status) == {"quoted"} and "weighed" in set(k.factor_status)
+    for n_price, n_factor in ((pd.array([None, None], dtype="Int64"),
+                               pd.array([None, None], dtype="Int64")),
+                              ([4, 0], pd.array([2, None], dtype="Int64"))):
+        fit = Metrology.from_tables(m, prices=p.assign(price_anchor_n=n_price),
+                                    conversions=k.assign(factor_anchor_n=n_factor))
+        assert fit.prices().price_anchor_n.tolist() == list(pd.array(n_price, dtype="Int64"))

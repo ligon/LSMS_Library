@@ -145,10 +145,14 @@ computed from the same bill and quantity.
   mixed or absent evidence its target stays missing. Specify `unit="kg"`,
   `unit="L"` or a per-report target Series if you have further information.
   A kilogram target on a stated litre is an error, so a constant `"kg"`
-  raises `Incompatible dimensions` for any good bought in a stated litre
-  size, as Riz and Cube alimentaire are in Burkina Faso 2014. For such a
-  good, pass a Series that gives each stated label its own dimension (`"L"`
-  for `Demi-Litre`) and your chosen dimension to the other reports.
+  raises `Incompatible dimensions` for any good with a report in a stated
+  litre size, bought or not. In Burkina Faso 2014 that is seven goods:
+  Riz, Cube alimentaire, Tomate fraîche, Oeufs, Bières et vins
+  traditionnels, Autres stupéfiants, and Pomme de terre, which was never
+  bought in litres (one own-produced `Quart-Litre` report is enough). For
+  such a good, pass a Series that gives each stated label its own
+  dimension (`"L"` for `Demi-Litre`) and your chosen dimension to the
+  other reports.
 - A package effect is local by default. For example,
   `scopes={"basket": "market"}` shares that package over time within a
   market. `"wave"` shares across places within a period. `"country"` shares
