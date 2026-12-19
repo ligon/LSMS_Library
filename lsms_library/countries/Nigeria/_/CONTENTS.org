@@ -6397,3 +6397,32 @@ from the ownership grid. The #1730 exact-count rule therefore withholds
 =Value= for the whole key. No served 2010Q3 total equals 9,999. The
 2011Q1 declaration contributes no asset rows. This example establishes
 no missing-value convention for the amount itself.
+
+* 2026-12-18 -- W1/W2 A3: harvest and sale reference periods, and sales above the harvest (GH #2139, GH #2112)
+
+Nigeria is post-planting/post-harvest, and Section A3 is the post-harvest visit's file (=secta3_harvestw1.dta=, =secta3_harvestw2.dta=; served =t= 2011Q1 and 2013Q1).
+The questions do not share one reference period.
+Wording from the held PH agriculture forms (W1 =GHS_PANEL_AGRICULTURE_POST_HARVEST_FINAL.pdf= PDF pp. 13-14; W2 =W2_PH_Ag_Questionnaire (1).pdf= PDF pp. 14-16, printed 13-15), matched by the release labels of both files:
+- Q6 (W1 =sa3q6a/b=, W2 =sa3q6a1/a2=): "How much did you harvest since the last interview?", the harvest since the post-planting visit.
+- Q9 (=sa3q9=): "Did you sell any unprocessed crop since the harvest?"  No date bounds "the harvest", and nothing restricts the sale to crop that Q6 counts.
+- Q10-Q12 (=sa3q10=, =sa3q11a/b=, =sa3q12=): the MAIN buyer, its quantity in its own unit, and its Naira value.  Q14-Q17 are the other buyers (GH #824, GH #1552).
+- Q18 (=sa3q18=): "If you had sold all [CROP] harvested since the last visit, what would be the total value?", hypothetical, on Q6's window.
+
+So a sale can exceed the harvest on the same line without either answer being wrong.
+Prior stocks, a difference in the questions' scope and recording error are each possible.
+The files do not say which.
+Measured 2026-12-18 on the raw A3 rows (no stacking, collapse, price or weight conversion; =secta3_harvestw1.dta= md5 =3f2312548e41e792c63c19f735ab62a4=, =secta3_harvestw2.dta= md5 =c7b7c7dd075031ecebc77bce5a21d93d=):
+
+| wave    | Q6 and Q11 positive, same unit code | Q11 > Q6 | Q11 > 2 x Q6 | Q12 > 0 among Q11 > Q6 |
+|---------+-------------------------------------+----------+--------------+------------------------|
+| 2010-11 |                               3,446 |      108 |           72 |                    108 |
+| 2012-13 |                               3,317 |       60 |           32 |                     60 |
+
+By value: on rows with a positive Q6 and both Naira amounts positive, the main buyer's receipt Q12 exceeds the whole-harvest value Q18 on 127 of 3,535 W1 rows (63 above twice) and 83 of 3,457 W2 rows (40).
+Restricted also to the same unit code and 0 < Q11 <= Q6, it still does on 108 of 3,229 and 67 of 3,215.
+The W1 108 here and the W1 108 in the table are disjoint sets of rows: this one requires Q11 <= Q6.
+All of these reproduce GH #2139 and GH #2112 exactly.
+W3-W5 have their own counts above, taken on served attached rows rather than raw lines (sale above harvest 43 / 2 / 0 since GH #1433, 43 / 3 / 0 before; sale value above valuation 210 / 186 / 217).
+The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
+Nothing is flagged, clipped or rescaled.
+A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
