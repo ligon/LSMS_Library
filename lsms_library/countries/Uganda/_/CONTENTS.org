@@ -7462,3 +7462,14 @@ Open question, not decided here: the member sum is unregistered, like the
 outside this country. =transformations.total_labor_days='s docstring still says
 2019-20 records only hired person-days; it is outside this country's tree and
 is left for a follow-up.
+
+* Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
+
+=_map_codes= and =_to_int_code= called =pd.api.types.is_categorical_dtype=,
+which pandas 3 deprecates (=Pandas4Warning= on every call, so on every Uganda
+build that decodes a survey code). Both now test =isinstance(series.dtype,
+pd.CategoricalDtype)=; =_map_codes= keeps its separate object branch, which
+still refuses label strings. Values are unchanged: a coded categorical, a
+numeric code with a missing value and a labelled categorical give the same
+=Int64= codes as before, now with no warning (=tests/test_gh2149_uganda_categorical_dtype.py=
+runs them with every warning an error).

@@ -1604,7 +1604,7 @@ def _map_codes(series, code_map):
         return None
     # Stata categoricals come through as strings if convert_categoricals
     # is True.  We need the underlying integer code for the map lookup.
-    if pd.api.types.is_categorical_dtype(series) or series.dtype == object:
+    if isinstance(series.dtype, pd.CategoricalDtype) or series.dtype == object:
         # Reverse map: build {label: code} from the categorical, then
         # invert.  Easier path: re-read the value labels from the raw
         # data.  But for our purposes, the harmonized tables were
@@ -1988,7 +1988,7 @@ def _to_int_code(series):
     """Coerce a (possibly categorical/float/str) code column to Int64."""
     if series is None:
         return None
-    if pd.api.types.is_categorical_dtype(series):
+    if isinstance(series.dtype, pd.CategoricalDtype):
         # When convert_categoricals=False the categories ARE the codes;
         # otherwise fall back to numeric coercion of the string form.
         try:
