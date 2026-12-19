@@ -338,9 +338,10 @@ Checked on the held files (`r3/verify_r3_facts.txt`, `r3/hh_sec_e_counts.txt`,
   employment", `hh_e38` "(second) job"); `hh_e64` (hours "as an unpaid
   family worker on ...") follows the check `hh_e63` "IS THE ANSWER TO
   QUESTION 8CD 'YES'?" (own non-farm business); `hh_e66` is hours on
-  household agricultural activities. The round-4 questionnaire was
-  fetched but not read (no PDF reader here), so "wage job" and "non-farm
-  business" rest on the labels around the items.
+  household agricultural activities. The round-4 questionnaire was not
+  read, so "wage job" and "non-farm business" rest on the labels around
+  the items. `(y4_hhid, indidy4)` is unique and non-null on all 4,742
+  rows, so "members" is right.
 - `2008-15/Data/NPS-R2..R4/` hold `HH_SEC_A` and `HH_SEC_B` only of the
   household questionnaire; `NPS-R1/` holds the full set.
 - 2019-20 `plotid_nps4`: blank on 331 of the 1,031 plots with a gate or
