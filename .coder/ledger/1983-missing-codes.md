@@ -1332,10 +1332,11 @@ A no-op in `roster_to_characteristics` alone moves 0 of 456 tables, 0 of
 
 **issue 1983: decode missing-value codes at the source read**
 
-Branch `feature/1983-missing-codes`.  Code head `7c688dee3`; the commits
-after it change only this ledger.  Merged with GitHub `development` at
-`25622443850` (PR #2148) and at `af21638a8` (PR #2154; merge commit
-`7ded8af11`).  `ae2db5ed9`'s message describes a `CLAUDE.md` section
+Branch `feature/1983-missing-codes`.  Code head `7c688dee3`; after it
+only this ledger and a merge.  Merged with GitHub `development` at
+`25622443850` (PR #2148), `af21638a8` (PR #2154; merge commit
+`7ded8af11`) and `5f4dfd09b` (PR #2164; merge commit `f4d9904fc`, the
+head measured below).  `ae2db5ed9`'s message describes a `CLAUDE.md` section
 that landed in `cbbccb347`: `CLAUDE.md` is a link to `AGENTS.md`, and the
 first commit staged the link.
 
@@ -1410,7 +1411,16 @@ first commit staged the link.
 ### What is served differently
 
 Cold, private roots, GitHub `development` `af21638a8` against head
-`7c688dee3`.  Country tables over all 38 countries with a config; the
+`7c688dee3`, and for Senegal `5f4dfd09b` against `f4d9904fc`.  Why the
+first pair stands for the final one: PR #2164 moves the cache hashes of
+Senegal's tables only, identically on both sides (`af21638a8` ->
+`5f4dfd09b` and `7c688dee3` -> `f4d9904fc`: 19 of 456 tables and 38 of
+1,927 wave tables, all Senegal; 0 `build_transforms_fingerprint`, 0
+`framework_imports_fingerprint`), and its only library edit outside
+Senegal is prose in `ehcvm.py`.  So every other table is built from the
+same inputs by the same code as measured, and Senegal is re-measured:
+22 of 22 tables frame-equal with equal attrs, and 49 of 49 cached
+parquets frame-equal with equal metadata.  Country tables over all 38 countries with a config; the
 Wave, `Feature` and `derivation_inputs` calls over 17 (the review's 16
 plus Serbia and Montenegro: Albania, Burkina Faso, Cambodia, GhanaAHIES,
 GhanaLSS, GhanaSPS, Iraq, Liberia, Malawi, Mali, Niger, Nigeria, Serbia,
@@ -1474,7 +1484,8 @@ Tables gain `attrs['missing_codes']`.
 
 ### Cache cost
 
-* **One full-corpus cold re-warm.**  Against `af21638a8`: 456 of 456
+* **One full-corpus cold re-warm.**  Against `5f4dfd09b` (head
+  `f4d9904fc`), as against `af21638a8` (head `7c688dee3`): 456 of 456
   `Country._table_cache_hash`, 1,909 of 1,927 `Wave._input_hash` (18 are
   `None` on both sides), 40 of 40 `build_transforms_fingerprint`, and 116
   of 169 per-directory `framework_imports_fingerprint` values (country
@@ -1484,11 +1495,11 @@ Tables gain `attrs['missing_codes']`.
   residence mark), so the PR still costs one re-warm.
 * Positive controls: a no-op statement in `_stored_as` or `_decision_code`
   (at `23afd2fc9`; `_stored_as` again at `745e70598`) or in
-  `residence_mark` (at `7c688dee3`) moves 456 / 1,909 / 40; the
+  `residence_mark` (at `7c688dee3` and `f4d9904fc`) moves 456 / 1,909 / 40; the
   `residence_mark` control also moves 64 of 169
   `framework_imports_fingerprint`.  Negative controls: the same statement
   in `summary` moves 0 / 0 / 0 at each of those heads (and 0
-  `framework_imports_fingerprint` at `7c688dee3`).
+  `framework_imports_fingerprint` at `7c688dee3` and `f4d9904fc`).
 * The edits that are free: the distinct count (`53cb61d90` ->
   `982322024`), the native read in `derivation_inputs` after the merge
   (`7ded8af11` -> `745e70598`), a no-op in `roster_to_characteristics`
@@ -1533,6 +1544,14 @@ Tables gain `attrs['missing_codes']`.
   stays.
 
 ### Merge with `development`
+
+**`5f4dfd09b` (PR #2164, merge commit `f4d9904fc`).**  One file changed
+on both sides since `af21638a8`: `lsms_library/countries/Burkina_Faso/_/CONTENTS.org`.
+No textual conflict; both sides' text kept.  No missing-code decision
+touches a file #2164 reads differently: Senegal has no curated
+`_/missing_codes.yml`, and its tier-A table names no `s07b` file (#2164
+reads `s07bq03b` and `s07bq07b` of `s07b_me_sen2018.dta`) and no
+`ehcvm_nsu` file.
 
 **`af21638a8` (PR #2154, merge commit `7ded8af11`).**  Files changed on
 both sides since `25622443850`: `AGENTS.md`, `lsms_library/country.py`,
@@ -1697,8 +1716,10 @@ After the round, two more changes:
   filter read as "not asked" (8,934 -> 8,923 households).  The read now
   marks them (`ResidenceMissingCode`) and they count as present:
   `household_characteristics` is frame-equal to base again.  §10.9.
-* **Merge of `af21638a8`** (`7ded8af11`) and the native read on its new
-  `derivation_inputs` route (`745e70598`).  Measurements in this body are
-  against `af21638a8`.
+* **Merges of `af21638a8`** (`7ded8af11`, with the native read on its new
+  `derivation_inputs` route in `745e70598`) **and `5f4dfd09b`**
+  (`f4d9904fc`).  Measurements in this body are against `af21638a8`, with
+  Senegal and the hash probe re-taken against `5f4dfd09b` (see "What is
+  served differently" for why the rest carry over).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
