@@ -1555,7 +1555,10 @@ table =ehcvm_nsu_sen2021_nat.dta= names the code plain =paquet= too and weighs i
   6,373 -> 562.  =count_equals_marking= judges 7,984 lines, not 14,425: the 6,441 code-129 lines
   no longer carry a printed "250", and its 25 flagged lines are unchanged.  =high_unit_value=
   still flags 412 lines, but #876 now values 160 of them, not 113: 47 of the newly valued paquet
-  lines sit at 10x or more their cell's median unit value (=multiple=10=).  2021-22 is unchanged.
+  lines sit at 10x or more their cell's median unit value (=multiple=10=): 40 tea, 5 biscuits, 2
+  herbal teas.  Both counts were checked line by line: the 6,441 lines no longer judged are
+  exactly the paid 2018-19 lines in code 129, and the 5,790 newly valued lines are all code 129.
+  2021-22 is unchanged.
 - =units='iu'=, code-129 rows (12,682 both sides).  2021-22: 5,954 rows, 9,070.3 kg -> 3,185.0 kg,
   rungs =metric_vs_survey_kg= 5,401 and =metric= 553 -> =survey_kg= 5,950 and =unit= 4 (rows
   with no table weight that read 0.25 kg from the label).  2018-19: 6,206.9 -> 6,289.2 kg, 33
@@ -1565,10 +1568,15 @@ table =ehcvm_nsu_sen2021_nat.dta= names the code plain =paquet= too and weighs i
 - Default =food_quantities()= (436,266 rows both sides): kg 2018-19 399,822.6 -> 399,883.3,
   2021-22 381,486.9 -> 381,486.0.  =KgFactorSource=: =survey_kg= 337,817 unchanged, =metric=
   97,412 -> 97,408, =item_unit= 726 -> 752, =unit= 474 -> 485, =none= 86 -> 53.  The default
-  ladder already read the table before the label, so it hardly moves: the 33 2018-19 rows above
-  are now in kilograms, and 149 2021-22 rows shift by a total of -0.9 kg because 2018-19's new
-  prices enter the factor estimate, which has no wave axis.  A one-wave request is the slice of
-  the all-waves one, as before.
+  ladder already read the table before the label, so the paquet rows hardly move: the 33 2018-19
+  rows above (79 native units) are now in kilograms.  Other rows move too, because the newly
+  valued paquet rows are the only input that changed and they enter the prices the inferred
+  factors are estimated from, which have no wave axis.  2018-19: 436 rows of the table differ
+  (the 33, and 403 kg rows, 328.1 -> 388.8 kg); in the =units='iu'= annotation 371 non-paquet
+  rows change factor in place (=item_unit= 217 rows, 219.7 -> 202.2 kg;
+  =unit= 154 rows, 126.1 -> 121.1 kg).  2021-22: 149 kg rows, 112.8 -> 111.9 kg; in the
+  annotation 137 =unit= rows change factor and 6 rows fall from =item_unit= to =unit=.  A
+  one-wave request is the slice of the all-waves one, as before.
 - =food_expenditures=: 2018-19 rows 149,432 -> 155,222, total 147,339,570.63 -> 152,185,693.01;
   2021-22 unchanged (170,202 rows, 182,628,296.39).  =food_prices()=: 2018-19 rows 149,432 ->
   155,222 (5,790 new rows, 153 existing ones re-priced by the factor estimate), 2021-22 170,321
@@ -1578,15 +1586,24 @@ table =ehcvm_nsu_sen2021_nat.dta= names the code plain =paquet= too and weighs i
   =food_security=, =household_characteristics=, =household_roster=, =housing=,
   =individual_education=, =interview_date=, =livestock=, =people_last7days=, =plot_features=,
   =plot_inputs=, =plot_labor=, =sample=, =shocks=, =subjective_well_being=.
+- The newly priced 2018-19 rows read the survey table's weights (=survey_kg=), so the table's
+  doubtful paquet cells now price 2018-19 too (=food_prices()=, FCFA per kg, median): pasta
+  =Grand= at 5 kg, 55 rows at 80 (2021-22's 91 rows: 80; the cell is in the table of cells to
+  distrust above); biscuits =Moyen= / =Grand= at 2 / 4.04 kg, 182 rows at 50; tea =Moyen= at
+  250 g, 479 rows at 400 against =Petit='s 4,000, where 2021-22's 70 rows pay 4,000.  The
+  Capeau-Dercon equivalents below put 2018-19's tea =Moyen= near 54 g and 2021-22's near 314 g,
+  so the same size word may name a smaller packet in 2018-19.  Disclosed, not patched.
 - The build's =StatedLabelOverruledWarning= for =Paquet (250 g)= is gone: it was the only label it
   fired on.  The #1452 registry inputs of 2021-22 change in one column: =stated_kg= is NaN, not
   0.25, on the 5,922 code-129 rows; 2018-19's, and the #876 inputs of both waves, are equal.
 
 *Capeau-Dercon, evidence only* (=ll.Metrology.capeau_dercon(food_acquired of one good,
 market='country')=, head).  Before, every 2018-19 paquet conversion was =unsupported= (no
-amounts) and every 2021-22 one =exact= at 0.25 kg, standard error 0.  Now every paquet label is
-estimated: 38 =price_equivalent_only= and 2 =unsupported= by wave, 49 and 2 with
-=scopes={label: 'country'}=.  Country scope, grams (log s.e., n) against the table:
+amounts) and every 2021-22 one =exact= at 0.25 kg, standard error 0.  Now 38 conversions by
+wave, and 49 with =scopes={label: 'country'}=, are =price_equivalent_only=: a kilogram price
+equivalent with its standard error, not a factor (=factor= is NaN).  Two stay =unsupported=
+(maize grain =Petit=, other cereals unsized).  Country scope, grams (log s.e., n) against the
+table:
 | good | size | equivalent | table |
 |------+------+------------+-------|
 | =Pâtes alimentaires= | Petit | 286 (0.016, 824) | 250 |

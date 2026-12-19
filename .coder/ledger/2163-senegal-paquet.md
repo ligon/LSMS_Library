@@ -89,7 +89,43 @@ stated weight.  Code 129 only: `Bouteilles` / `bouteille de moins de 50 cl`
 
 ## Draft PR body
 
-(filled at task end)
+Addresses #2163.
+
+**Ruling** (@ligon, 2026-12-18): in Senegal, unit code 129 is one unit, plain `paquet`, in both waves; the "(250 g)" in its label is a defect.  Code 129 only: `Bouteilles` / `bouteille de moins de 50 cl` (code 113) and `paquet (1 kg)` / unlabelled (code 999) are left as they are.
+
+### Change (Senegal's config only; no shared module edited)
+
+- `lsms_library/countries/Senegal/2018-19/_/mapping.py`: `LastPurchaseUnitCode` reads `s07bq07b`'s `paquet (250 g)` as `s07bq03b`'s `paquet`, and passes every other value through: the Burkina Faso issue 1965 pattern (also Togo and Guinea-Bissau 2021-22).  `ehcvm.unit_match` then matches those purchases and #876 values them.  `data_info.yml` gets a comment at `LastPurchaseUnitCode: s07bq07b`.
+- `lsms_library/countries/Senegal/_/categorical_mapping.org`: one cell of the `u` table, `129. paquet (250 g)` -> `Paquet` (was `Paquet (250 g)`).  `ehcvm.carry_unit_size` composes `Paquet (<size>)`, 2018-19's label.
+
+### Measured, cold (private roots, base `256224438` vs `9ee9091d1`)
+
+- `food_acquired` 436,515 rows both sides; after renaming base's `Paquet (250 g)` the index is identical and `Quantity`, `Quantity_kg`, `Derivation` differ on 0 rows.  `Expenditure`: 5,790 2018-19 purchased paquet rows NA -> value (Petit 4,419, Moyen 1,076, Grand 265, unsized 30), +4,846,122.38 FCFA; no other change.  2021-22: 5,954 rows relabelled 1:1.
+- `last_purchase_screen` 2018-19 `valued_876` 149,434 -> 155,224 against 155,782 by codes: the gap closes 6,348 -> 558 (the 113 and 999 pairs).
+- `units='iu'`, code 129, 2021-22: 5,954 rows, 9,070.3 -> 3,185.0 kg; `metric_vs_survey_kg` 5,401 -> 0 (now `survey_kg` 5,950, `unit` 4).
+- Default `food_quantities()` kg: 2018-19 399,822.6 -> 399,883.3, 2021-22 381,486.9 -> 381,486.0; `KgFactorSource` `survey_kg` 337,817 unchanged, `metric` 97,412 -> 97,408, `item_unit` 726 -> 752, `unit` 474 -> 485, `none` 86 -> 53.  33 2018-19 paquet rows gain a factor; the newly valued rows also enter the wave-free factor estimate, so 371 non-paquet 2018-19 rows and 143 2021-22 rows change factor in place (436 and 149 rows of the default table differ, a few kilograms each way).
+- `food_expenditures` 2018-19 147,339,570.63 -> 152,185,693.01 (149,432 -> 155,222 rows); `food_prices` +5,790 rows in 2018-19 (153 + 134 existing rows re-priced through the wave-free factor estimate); `unitvalue` +5,790 rows, nothing else.  2021-22 totals unchanged.
+- Frame-equal: assets, cluster_features, community_prices, crop_production, food_security, household_characteristics, household_roster, housing, individual_education, interview_date, livestock, people_last7days, plot_features, plot_inputs, plot_labor, sample, shocks, subjective_well_being.
+- The newly priced 2018-19 rows read the survey table's weights, so its doubtful paquet cells now price 2018-19 too: pasta `Grand` at 5 kg (55 rows, 80 FCFA/kg, as in 2021-22), biscuits `Moyen`/`Grand` at 2 / 4.04 kg (182 rows, 50 FCFA/kg), tea `Moyen` at 250 g (479 rows, 400 FCFA/kg against `Petit`'s 4,000).  Disclosed, not patched.
+- Capeau-Dercon (before: 2018-19 `unsupported`, 2021-22 `exact` 0.25 with s.e. 0): now `price_equivalent_only` (a price equivalent with its s.e., not a factor) on 38 conversions by wave and 49 with `scopes={label: 'country'}`; 2 stay `unsupported`, and five goods return none.  Country scope: pasta 286 / 480 / 638 g, tea 45 / 72 g, milk powder 43 / 460 / 637 g.  Evidence only; full table in `Senegal/_/CONTENTS.org`.
+
+### Cache
+
+Senegal's 22 of 22 `Country._table_cache_hash` and 44 of 44 `Wave._input_hash` move; nothing else (22 / 547, 44 / 2,280, `build_transforms_fingerprint` 0 / 44, `framework_imports_fingerprint` 0 / 186).  Positive control (no-op in `df_data_grabber` and `ehcvm.unit_match`): 547 / 547, 2,250 / 2,280, 44 / 44, 72 / 186.  Later commits (tests, docs, ledger) move no hash: the probe at the PR head equals `9ee9091d1`'s on all 3,057 keys.
+
+### Tests
+
+New `tests/test_issue2163_senegal_paquet.py` (data-free, source-file and served tiers).  Re-pinned with dated comments: `tests/test_food_audit_last_purchase.py`, `tests/test_ehcvm_7day.py`, and the GH #1500 source guards in `tests/test_gh1500_senegal_missing_food_unit.py`.  Mutants caught: widening the formatter to code 113, reverting the `u` cell, and removing the formatter.  TEST_RESULTS_PLACEHOLDER
+
+### Docs
+
+`Senegal/_/CONTENTS.org` gets a dated entry with the ruling and these numbers, and dated bracketed notes at the superseded #1452 sentence ("The label stays"), the 2026-12-17 entry and the #876 NA counts; `Senegal/_/derivations.yml` gets two dated notes.  Outside Senegal, `Burkina_Faso/_/CONTENTS.org`'s section 7B screens quote two Senegal figures, which now carry dated notes (documentation only; no hash moves).
+
+### Left stale on purpose
+
+`lsms_library/ehcvm.py` comments around lines 160 and 1003 still name Senegal's `Paquet (250 g)`; editing `ehcvm.py` moves every EHCVM country's hashes.  `transformations.py:2229` uses `Paquet (250 g)` only as an example of a label that states a quantity.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ---
 ### Phase 3 — verification (fill at task end)
