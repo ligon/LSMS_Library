@@ -272,6 +272,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Round 2 APPROVED the exact head =881cc6f27=: 1156 passed; 20 of 23 mutants caught; 0 of 559/2,345/45/38 hashes moved; all 15 frames equal to base. Review at =~/.sucoder/dispatch/e95866fb41e94512ac78fba7b232de4d/evidence/review.md=.
       - MERGED 2026-12-18 as =c0eaf47da= (=--match-head-commit 881cc6f27=). The clone's development merged it (=d69415322=) and published it to the mirror.
       - Merge ORDER: #2169 before #2165. #2165 is exempt from review, so updating it costs only CI. Updating #2169 would void its approval (process question 0a is pending).
+      - 12-19: #2165 at =bdb6268e6= is CLEAN with all checks green. HELD on purpose.
+        - The heads of #2155, #2170, #2171 and #2172 already contain =c0eaf47da= and are under review.
+        - Merging #2165 first would put all four BEHIND again, costing each an update merge, a re-review and 2.5 h of CI.
+        - Merge #2165 after them. Its own refresh costs only CI.
       - FOLLOW-UP owed (doc-only, bundle into a later PR; not blocking):
         1. =Nigeria/_/CONTENTS.org:6425=: "sale value above valuation 194 / 180 / 213 since GH #1433, 210 / 186 / 217 before".
         2. =Ethiopia/_/CONTENTS.org:5252=: source the crop-cut restriction ("fieldwork report section 7.6: crop-cut fields only; see the 2026-11-09 entry"), and say the grams =ph_s9q12_b= are dropped.
