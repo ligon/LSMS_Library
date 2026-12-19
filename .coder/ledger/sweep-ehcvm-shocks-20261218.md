@@ -67,7 +67,7 @@ d'Ivoire is out of scope (its key repair comes first).
 3. **Stale prose in `lsms_library/data_info.yml`** ("Served under THE RULE today (GH1917): ...") omits the four countries; it is outside this lane's file fence (PR #2155), so it is left for after.
 4. Guinea-Bissau 2021-22's hook refuses an unknown coping answer with a bare `ValueError` (pre-existing; no fallback reaches `shocks`).  Senegal's 2021-22 hook does not refuse one at all (pre-existing; an unknown label is dropped from the positions).
 5. ~~Togo's and Senegal's `shocks` gain a `Derivation` column that is NA on every row today.~~  Resolved in review round 1 (`9f2914dbb`): the column is written only where a row is keyed, as Mali does.
-6. **Option 25 beside three ranked strategies** (review round 1, finding 4 / coordinator item 2).  Such a row has no slot for option 25.  Mali's hook does not stamp it, and Mali's registered rule says so ("A fourth choice has no served position and is not stamped").  Togo's and Senegal's registered rule text, like Benin's, Guinea-Bissau's and Niger's (already on development), says the row carries the key wherever option 25 is Oui beside a ranked strategy, and all five hooks stamp it (checked on one invented row each).  So it is left as registered, per the instruction "unless the registered rule text says otherwise; if so, report rather than change".  0 rows in Togo and Senegal today; whether Benin's 13, Guinea-Bissau's 3 or Niger's 17 keyed rows include such a case is not measured.  One convention for the six countries is a maintainer decision.
+6. **Option 25 beside three ranked strategies** (review round 1, finding 4 / coordinator item 2).  Such a row has no slot for option 25.  Mali's hook does not stamp it, and Mali's registered rule says so ("A fourth choice has no served position and is not stamped").  Togo's and Senegal's registered rule text, like Benin's, Guinea-Bissau's and Niger's (already on development), says the row carries the key wherever option 25 is Oui beside a ranked strategy, and all five hooks stamp it (checked on one invented row each).  So it is left as registered, per the instruction "unless the registered rule text says otherwise; if so, report rather than change".  **Note that the Togo and Senegal texts are this PR's own** (modelled on Benin's), so that exception is self-authored.  The shared reader `ehcvm.inputs_coping_autre_rank` returns every row with option 25 beside a ranked strategy, three-ranked included; Togo's and Senegal's `inputs` use it as it stands, as Benin's, Guinea-Bissau's and Niger's do, while Mali's `inputs_shocks_code25_rank` filters the three-ranked rows out (`Mali/2021-22/_/mapping.py:188-200`).  Aligning with Mali would therefore take, per country, the hook's stamp condition, the `inputs` filter and the `derivations.yml` text: 0 served rows, and no extra cache cost, since Togo and Senegal re-warm in this PR already.  0 such rows in Togo and Senegal today; whether Benin's 13, Guinea-Bissau's 3 or Niger's 17 keyed rows include such a case is not measured.  One convention for the six countries is a maintainer decision.
 
 ---
 ### Measurements (cold, private data roots, base `5f4dfd09b` vs. head)
@@ -301,7 +301,7 @@ on an edit to it.
 - `CONTENTS.org` twelve-month notes -- OK: measured, unhashed (`_CATEGORICAL_DOC_FILES`).
 - Shared code: none edited (`git diff --stat 5f4dfd09b...HEAD` touches only `countries/{Togo,Benin,Guinea-Bissau,Senegal}/`, `tests/` and this ledger).
 
-### Review round 1 (PR #2172, review of `c5dc53465`)
+### Review round 1 (PR #2172, review of `c5dc53465`; 2026-12-19)
 
 Development `c0eaf47da` (PR #2169) merged first (`9e3acfef9`; it touches no
 file of this lane).
@@ -356,6 +356,14 @@ file of this lane).
   all in the four countries: unchanged from the first measurement.  Previous
   head `000485b3c` -> `4cb55d37d`: Togo and Senegal 22/22 tables and 22/44
   wave hashes (the 2021-22 wave, whose `mapping.py` changed), 0 fingerprints.
+- After `22ec333a9`, the review notes in both `CONTENTS.org` and the gh1500
+  comment were re-dated 2026-12-19 (written that day); neither file is a build
+  input.  Local, data-free, every test file that reads a `CONTENTS.org` (103)
+  plus gh1500 and gh1562: 2,574 passed, 18 skipped.  Not re-run after the
+  merge: `Feature('shocks')` and the full data-free suite.
+- GitNexus MCP unavailable (connection closed); call sites checked with `rg`
+  (`Derivation` in the shocks tests, `inputs_coping_autre_rank` callers) and
+  scope with `git diff --stat`.
 - `git diff --check 5f4dfd09b...HEAD` clean; no in-tree parquet.
 
 ---
@@ -394,7 +402,7 @@ Addresses #1958 (Côte d'Ivoire remains, after its key repair).  Resolves #1736.
 
 **Tests.**  New: `tests/test_gh1958_ehcvm_shocks_occurrence.py` (rule identity, vocabulary, year counting, every wave through `grab_data` + `_finalize_result` on invented frames, and a `requires_s3` oracle on each release), `tests/test_togo_benin_plot_concatenator_refusal.py`.  Extended: `test_gh1562_coping_build`, `test_gh1556_ehcvm_shocks_2018_layout` / `_2021`, `test_core_shocks_purchases_stock`, `test_shocks_extension_food_effects`, `test_{togo,benin,gnb}_2021_wave`.  Re-pinned with dated notes: `test_gh1500_senegal_missing_food_unit` (source digests of Senegal files whose shocks hunks changed; its `food_acquired` assertions unchanged).  The Senegal shocks commit alone fails those two pins; the next commit re-pins them.  Run at `4cb55d37d`: node, with source data, 243 + 354 passed, 1 skipped, and `test_table_structure` for the four countries' `shocks` on a warm root, 24 passed, 0 skipped; local, data-free, 62 related files, 2,099 passed, 1 skipped (earlier: 59 shocks-related files and every country/EHCVM file).  New in review: `test_no_keyed_row_writes_no_derivation_column` (Togo, Senegal).  Mutants (each restored): Togo 2021-22 hook without the rule (8 fail), Benin 2018-19 YAML without `Experienced` (5), Guinea-Bissau 2018-19 without `_fu_livestock` (2), Togo option 25 unkeyed (1), a one-token drift in a rule body (2), Benin `plot_features.py` with `except Exception: continue` restored (5), Senegal 2018-19 YAML without `Experienced` (5), Senegal 2021-22 hook without the rule (8), Senegal option 25 unkeyed (1), Togo's unconditional `Derivation` write restored (1).
 
-**Not changed.**  `lsms_library/data_info.yml`'s prose list "Served under THE RULE today (GH1917)" omits the four countries (file outside this lane's fence).  `shock_events`' lower year limit (1000).  Guinea-Bissau 2021-22's bare `ValueError` on an unknown coping answer; Senegal 2021-22's silent skip of one.  The option-25 convention for a row with three ranked strategies: Togo and Senegal follow their registered text (stamped), as Benin, Guinea-Bissau and Niger do; Mali does not stamp it (0 such rows in Togo and Senegal; one convention for all six is a maintainer decision).  GitNexus MCP unavailable; scope checked with `rg` / `git diff --stat`.
+**Not changed.**  `lsms_library/data_info.yml`'s prose list "Served under THE RULE today (GH1917)" omits the four countries (file outside this lane's fence).  `shock_events`' lower year limit (1000).  Guinea-Bissau 2021-22's bare `ValueError` on an unknown coping answer; Senegal 2021-22's silent skip of one.  The option-25 convention for a row with three ranked strategies: Togo and Senegal follow their registered text, written in this PR (stamped, and returned by `inputs` through the shared `ehcvm.inputs_coping_autre_rank`), as Benin, Guinea-Bissau and Niger do; Mali does not stamp it and filters it out of its `inputs` (0 such rows in Togo and Senegal; one convention for all six is a maintainer decision).  GitNexus MCP unavailable; scope checked with `rg` / `git diff --stat`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

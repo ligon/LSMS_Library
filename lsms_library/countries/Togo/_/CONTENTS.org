@@ -1325,7 +1325,7 @@ wire").  What changed in the 2021-22 wiring because development moved underneath
   value changes.  The coping hook is unchanged: no row has a non-contiguous rank, and
   =Autre stratégie= (26 rows) never sits beside another strategy, so its first-empty-slot rule
   and the core waves' "rank no other strategy holds" give the same slots.
-  [2026-12-18, GH #1731: the coping hook has since changed.  It now calls the shared
+  [2026-12-19, GH #1731: the coping hook has since changed.  It now calls the shared
   =ehcvm.derive_coping_autre_rank= and registers =Togo::shocks::code25-rank-inferred=; the
   served slots are the same.  See "2026-12-18 -- shocks: every reported shock, and option 25
   registered (GH #1958, #1731)" below.]
@@ -1814,7 +1814,7 @@ ask it.
   registered in =_/derivations.yml= as Benin's, Guinea-Bissau's, Mali's and Niger's.  All 26 of
   this release's option-25 rows are alone, so no row carries the key; the table gains a
   =Derivation= column that is NA on every row.
-  [2026-12-18, PR #2172 review: no longer.  The hook writes =Derivation= only where a row
+  [2026-12-19, PR #2172 review: no longer.  The hook writes =Derivation= only where a row
   carries the key, as Mali's does; a column NA on every row failed =test_no_fully_null_columns=,
   =is_this_feature_sane= and the coverage tier.  So =shocks= has no =Derivation= column here,
   and =attrs['derivations']= still lists the key at 0 rows.]

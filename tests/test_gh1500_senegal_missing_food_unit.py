@@ -325,7 +325,7 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # assignment in both waves. Keep the entire 2021-22 module pinned.
         # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
         # loaders above it changed (the occurrence rule, the shared option-25 rank
-        # and its registered key); no food hook changed.  Re-pinned again the same day
+        # and its registered key); no food hook changed.  Re-pinned 2026-12-19
         # (PR #2172 review): the shocks hook writes Derivation only where a row is keyed.
         '2021-22/_/mapping.py': 'adb663742a4bfb9d646e4abfbe69ef6f50185b31f140ec2c16f3f7882c08cac5',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
