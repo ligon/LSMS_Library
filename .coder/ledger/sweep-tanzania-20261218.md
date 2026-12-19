@@ -279,8 +279,31 @@ files), `test_gh905_vectorised_min_count_sum.py`,
 restore (`tzown-tests4-85010fc`) had 7 failures, all in
 `test_gh1831_tanzania_old_crop_answer.py`.
 
-Site Q (from the review, measured at base and `454d17265`; this round
-changes no served value): Tanzania `plot_labor` has 0 reports at base and
+Wider run at `3a4fefac9` (same code as `9567fdef6`; `tzown-tests6-wide-3a4fefa`,
+list in `r2/wide_tests.txt`): the 48 `tests/*tanzania*.py` files, every
+test file mentioning `plot_labor` or `people_last7days`, every
+`test_gh1831_*` file, the six documentation readers,
+`test_tests_package_not_shadowed.py`, `test_gh905_vectorised_min_count_sum.py`
+and `test_feature_canonical_index.py`, 113 files: 3,039 passed, 30 skipped, 0 failed, in 15 min 52 s. No Tanzania test skipped: 15 need the Uganda replication directory, 5 read Uganda caches absent from this root, 9 are gh866 cells of other countries that are not warm, and 1 is the canonical-index check needing three warm caches.
+
+Other checks this round:
+- The real 2019-20 script at head on the held files
+  (`r2/run_wave_script_head.txt`): passes every guard and serves 1,017
+  family rows (605 households, 61,246 days) and 1,031 hired rows (608
+  households, 8,517 days, 46,491,540 TSH), as before.
+- Pins: no digest that any edited file had at `cefc5faa7` or `454d17265`
+  appears in `lsms_library/`, `tests/` or `.github/`, apart from the two
+  `data_scheme.yml` leaf pins re-pinned here; no test quotes the replaced
+  text. `crop_production.py`'s pin is in `data_scheme.yml`
+  (`old_answer_compiler`), which the first search missed; the commit
+  message of `85010fcea` ("none of these files is pinned") is superseded by
+  `9567fdef6`.
+- "Held but not wired": no `*.py`, `*.yml` or `Makefile` under
+  `Tanzania/` names `NPS-R1..R4` or an agriculture section file of those
+  rounds, by literal or by format string, except the geovariables members.
+
+Site Q (from the review, measured at base and `454d17265`; not re-measured
+here, and this round changes no served value): Tanzania `plot_labor` has 0 reports at base and
 head. The new 2019-20 family cell has p90 130, maximum 743 days (5.7x).
 
 ---
@@ -288,7 +311,8 @@ head. The new 2019-20 family cell has p90 130, maximum 743 days (5.7x).
 - `2019-20/_/plot_labor.py` merge and guards — OK (anchored on §2, §5): reuses
   the helper; no new estimator.
 - Family `PersonDays` for 2019-20 — OK (§3): the 2020-21 rule, on the same
-  instrument labels.
+  variables (`ag3a_72c/g/k_N`, days per member and task); the two waves word
+  the labels differently.
 - `data_scheme.yml` pin and comment — OK (§2 gate); the make digest is unchanged.
 - `tanzania.py` docstring — CONTRADICTION left in place by design (§6),
   recorded in `CONTENTS.org`.
@@ -370,7 +394,12 @@ unverified files: `plot_labor_for_wave`'s docstring and closing comment in
 country `crop_production.py` docstring ("2008-15 has no agriculture source
 on disk"; pinned as `old_answer_compiler`); `livestock.py`'s docstring
 ("no livestock source file on disk"; not pinned, but the livestock
-sections of the four rounds were not verified here).
+sections of the four rounds were not verified here); and the comment in
+`Tanzania/_/categorical_mapping.org` above the livestock table, which says
+the `SEC_10A` (2008-09) and `AG_SEC10A` (2010-11) rosters' `.dta` "is not
+present" -- both are held (`NPS-R1/SEC_10A.dta`, `NPS-R2/AG_SEC10A.dta`).
+That `.org` is a build input of every Tanzania table, so correct it in a
+change that already re-warms Tanzania.
 
 **R-449, narrow the existing issue.** Strike the W3-key bullet; it is
 answered by the #2097 cover check, and `CONTENTS.org` was corrected
