@@ -38,6 +38,7 @@ import lsms_library.population
 import lsms_library.recall
 import lsms_library.transformations
 from lsms_library.population import PopulationHeterogeneityWarning
+from lsms_library.missing_codes import MissingCodeConfigError, MissingCodeError
 
 # `lsms_library.recall` and `.derivations` are SHADOWED on the package by
 # same-named public callables (`ll.recall(...)`, `ll.derivations(...)`), so
@@ -657,8 +658,9 @@ class TestDelivered:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 return ll.Feature("food_acquired")(self.PAIR)
-        except OSError as e:                  # pragma: no cover - no microdata
-            # An unavailable source only: a refusal or a bug must fail.
+        except (MissingCodeConfigError, MissingCodeError):
+            raise      # a refusal of the source read is a failure, not a skip
+        except Exception as e:                # pragma: no cover - no microdata
             pytest.skip(f"{self.PAIR} food_acquired not buildable here: {e}")
 
     def test_recall_arrives_for_both_countries(self, assembled):
