@@ -654,7 +654,7 @@ def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():
     assert 'lsms_library.missing_codes.tier_a_meanings' in names
     for fn in ('record', 'file_report', 'audit_for_write', 'replay_missing_code_audit',
                'summary', 'merge_attrs', '_pick_up_stamp', '_in_country_script',
-               'wave_folders', '_outside', 'has_reports'):
+               'wave_folders', '_outside', 'has_reports', '_warn_unmatched_label'):
         assert f'lsms_library.missing_codes.{fn}' in br._EXCLUDED_CALLABLES
         assert f'lsms_library.missing_codes.{fn}' not in names
     assert {'_MISSING_CODE_LEDGER', '_PENDING', '_SCOPE'} <= br._EXCLUDED_CONSTANTS
