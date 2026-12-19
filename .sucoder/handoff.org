@@ -393,6 +393,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Its two test files at the merge, fresh private root: 20 passed, 0 skipped.
       - Review round 1 dispatched: =7d9a47813abc443bb4fa295b56cbef1b= (Slurm 43518671, 16 CPU, 8 h), brief =tasks/review-2173.md= (asks specifically about the Site Q =plot_labor= screen merged in #2169 after the lane's base). CI waiter =waitci.sh 2173 454d17265=.
       - Residuals drafted in the lane ledger: R-2003 (3B short rains, new), R-449/R-2098/R-2105 narrow, R-2113 split, #2102 narrow. Tracker writes wait for the user.
+      - Round 1 (=7d9a47813abc443bb4fa295b56cbef1b=): APPROVE of exactly =454d17265=, with non-blocking asks. Copy =tasks/review-2173-r1-findings.md=.
+        - Confirmed: plot_labor 8,627 -> 9,644, hired frame-equal, 25/26 tables frame-equal, 27/27 hashes, Site Q 0 reports base and head, no strict lever newly raises; 2,647 passed.
+        - Asks: (1) =people_last7days.py:11-17= repeats the false #2102 note (fixing costs 162 wave hashes, still one re-warm); (2) guard compares 33 of 36 shared columns, body overstates; (3) losing most days passes; (4) three guards untested; (5) =2020-21/_/plot_labor.py:6-8= stale; (6) body: Site Q sentence, unregistered sum; (7) pre-existing "no agriculture source on disk".
+        - DECISION: fix now (the PR needs an update merge and re-review after #2172 anyway, and fixing later would be a second Tanzania re-warm). Lane =a311d968fc01f2967= resumed with items 1-7. Then: update-merge dev, round-2 review of the delta, body update, CI.
     - 12-19: FOLLOW-UP branch =sweep/followups-20261219= (=wt/followups=, base =6a8ec9b66=), mirror-only, no PR yet.
       - =dbd0919ec=: the five #2169 items (Nigeria 194/180/213; Ethiopia crop-cut sourced to the fieldwork report vs the manual, GH #1570 entry; ledger; labor_obs test now kills both mutants; AGENTS.md scope row lists every screened column).
       - =0d4751fba=: the #2171 items (guide "with a report", seven BF 2014 goods; API page: quoted/weighed take any count, re-supply needs the count columns dropped; three pins, each killing its mutant; ledger incl. Senegal 144).
