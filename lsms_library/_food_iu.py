@@ -31,6 +31,19 @@ _SIZE_QUALIFIER = re.compile(
     r"|environ|(?:moins|plus)(?:de)?|jusqu['’]?[aà]|quarts?|tiers|paire|douzaine"
     r"|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze)\b"
 )
+# Whole labels that name a fraction of a metric unit and nothing else
+# (issue 2035). They are matched exactly, never searched for, so a half
+# bottle, a quarter bag or a Demi-Yorouba keeps the qualifier guard above.
+_NAMED_FRACTIONS = {
+    # Burkina Faso EMC 2014 codebook spellings and the labels the country
+    # serves for them (Burkina_Faso/_/categorical_mapping.org, table u).
+    "demi kg": ("kg", .5), "demi-kg": ("kg", .5),
+    "quart de kg": ("kg", .25), "quart-kg": ("kg", .25),
+    "demi litre": ("L", .5), "demi-litre": ("L", .5),
+    "quart de litre": ("L", .25), "quart-litre": ("L", .25),
+    # Malawi other-specify answers that state no container.
+    "half kg": ("kg", .5), "quarter kg": ("kg", .25), "half liter": ("L", .5),
+}
 
 
 def _mass_conflict(coded, total):
@@ -51,6 +64,9 @@ def _read_size(label):
     # Only the qualified spelling establishes that a ton means a tonne.
     text = re.sub(r"(?<![a-z])metric[ -]+ton(?:ne)?s?\b", "tonne", text)
     text = text.replace("milliliter", "millilitre").replace("centiliter", "centilitre")
+    named = _NAMED_FRACTIONS.get(" ".join(text.split()))
+    if named is not None:
+        return named[0], named[1], False
     if text in T.KNOWN_METRIC:
         unit = "L" if text in T._FLUID_UNITS else "kg"
         return unit, float(T.KNOWN_METRIC[text]), False
@@ -89,8 +105,10 @@ def _read_size(label):
 def explicit_unit(label: object) -> tuple[str, float] | None:
     """Return the dimension and scale of a single stated size, if defined.
 
-    Use the ladder's unit and number vocabulary (metrology-iu ledger §2).
-    The parser's volume scales count litres here. No density enters.
+    Use the ladder's unit and number vocabulary (metrology-iu ledger §2),
+    plus the whole-label fractions in _NAMED_FRACTIONS, which the ladder's
+    kg modes do not read. The parser's volume scales count litres here.
+    No density enters.
     """
     unit, scale, ambiguous = _read_size(label)
     return None if unit is None or ambiguous else (unit, scale)
