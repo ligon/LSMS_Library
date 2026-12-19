@@ -162,6 +162,65 @@ def test_a_native_read_marks_nothing(source):
     assert df['MonthsSpent'].tolist()[1] == float(np.float32(99889988))
 
 
+# -- a code meaning only "not applicable" is a skipped question --------------
+# PR #2155 review, round 2, finding 1: the ruling covers refusals and
+# don't-knows.  A decoded "not applicable" is NA like a leaver's, unmarked.
+
+_SKIP_FILE = '2003/Data/demo.dta'
+_SKIP_TIER_A = f"""
+schema: 1
+files:
+  "{_SKIP_FILE}":
+    "mes": {{role: decode, labels: 1, codes: {{99: skip}}}}
+    "mes2": {{role: decode, labels: 1, codes: {{99: [skip, refusal]}}}}
+"""
+
+
+@pytest.fixture
+def skip_source(tmp_path, monkeypatch):
+    root = tmp_path / 'countries'
+    (root / 'Testland' / '_').mkdir(parents=True)
+    (root / 'Testland' / '_' / mc.GENERATED_FILE).write_text(textwrap.dedent(_SKIP_TIER_A))
+    monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(root))
+    monkeypatch.setenv('LSMS_ALLOW_INTREE_SOURCES', '1')
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path / 'data'))
+    mc._load_country.cache_clear()
+    path = root / 'Testland' / _SKIP_FILE
+    path.parent.mkdir(parents=True)
+    # One household of three: two answers and a "not applicable" (a leaver).
+    pd.DataFrame({
+        'hh': np.array([1, 1, 1], dtype='int32'),
+        'clan': np.array([1, 2, 3], dtype='int32'),
+        'pol': ['M', 'F', 'M'],
+        'starost': np.array([40, 38, 17], dtype='int32'),
+        'mes': np.array([12, 6, 99], dtype='int32'),
+        'mes2': np.array([12, 6, 99], dtype='int32'),
+    }).to_stata(path, write_index=False)
+    mc._clear_missing_code_reports()
+    yield path
+    mc._load_country.cache_clear()
+    mc._clear_missing_code_reports()
+
+
+def _skip_household(path, var):
+    df = _grab(path, Sex='pol', Age='starost', MonthsSpent=var)
+    df = df.assign(t='2003', v='v1').set_index(['t', 'v'], append=True)
+    return df.reorder_levels(['t', 'v', 'i', 'pid'])
+
+
+def test_a_code_meaning_only_not_applicable_is_not_marked(skip_source):
+    df = _skip_household(skip_source, 'mes')
+    assert df['MonthsSpent'].isna().tolist() == [False, False, True]   # decoded
+    assert MARK not in df.columns or not df[MARK].eq(True).any()
+    assert _members(roster_to_characteristics(df)) == {('2003', '1'): 2}
+
+
+def test_a_code_that_also_means_refusal_is_marked(skip_source):
+    df = _skip_household(skip_source, 'mes2')
+    assert df[MARK].tolist() == [False, False, True]
+    assert _members(roster_to_characteristics(df)) == {('2003', '1'): 3}
+
+
 def test_residence_sources():
     f = lambda x: x  # noqa: E731
     assert mc.residence_sources('a') == ['a']

@@ -73,6 +73,11 @@ RESIDENCE_COLUMNS = ('MonthsSpent', 'MonthsAway', 'WeeksAway')
 #: ``household_characteristics``; a skipped question (a structural NA) does
 #: not (maintainer ruling, 2026-12-18: a refusal is not a move-out).
 RESIDENCE_MARK = 'ResidenceMissingCode'
+#: Key in a decode mask's ``attrs``: per column, the positions (in the read's
+#: row order) of cells decoded ONLY as ``skip`` ("not applicable").  Such a cell
+#: is a question that was not put, so :func:`residence_mark` leaves it unmarked
+#: (PR #2155 review, round 2, finding 1).
+SKIP_ONLY_ATTR = 'skip_only'
 SCHEMA = 1
 
 _STRICT_ENV = 'LSMS_CODES_STRICT'
@@ -887,17 +892,20 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
     """Decode one source frame.  Returns ``(frame, mask, reports)``.
 
     ``mask`` is an index-aligned boolean frame over the decoded columns
-    (``None`` when nothing was decoded).  ``reports`` are unfiled.  Tier A
+    (``None`` when nothing was decoded); its ``attrs[SKIP_ONLY_ATTR]`` names
+    the cells decoded only as ``skip``.  ``reports`` are unfiled.  Tier A
     (role decode) and tier B cells become NA; tier C cells are counted only.
     A ``when:`` condition is evaluated on the frame as given, before any
     decode, so it reads the companion variable's code.
     """
+    import numpy as np
     import pandas as pd
     spec = (country_specs(country) if specs is None else specs).get(file)
     if spec is None:
         return frame, None, []
     raw = frame
     masks: dict[str, Any] = {}
+    answered: dict[str, Any] = {}  # cells decoded with a meaning other than skip
     served_hits: list = []        # (column, hit, served) for a decision serving a value
     reports = []
 
@@ -907,6 +915,9 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
             return
         if report['tier'] != 'C':
             masks[col] = hit if col not in masks else (masks[col] | hit)
+            meanings = set(report.get('meanings') or ())
+            if not (meanings and meanings <= {'skip'}):
+                answered[col] = hit if col not in answered else (answered[col] | hit)
             if report.get('served') is not None:
                 served_hits.append((col, hit, report['served']))
         reports.append(dict(report, cells=n))
@@ -984,7 +995,16 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
             out[col] = s.where(~hit, float('nan'))
         else:
             out[col] = s.mask(hit)
-    return out, pd.DataFrame(masks, index=frame.index), reports
+    mask = pd.DataFrame(masks, index=frame.index)
+    skip_only = {}
+    for col, hit in masks.items():
+        only = hit if col not in answered else (hit & ~answered[col])
+        where = np.flatnonzero(only.to_numpy(dtype=bool))
+        if where.size:
+            skip_only[col] = tuple(int(p) for p in where)
+    if skip_only:
+        mask.attrs[SKIP_ONLY_ATTR] = skip_only
+    return out, mask, reports
 
 
 def separate_amount(frame, *, quantity: str = 'Quantity', amount: str = 'Expenditure',
@@ -1069,16 +1089,25 @@ def residence_mark(myvars: Mapping, mask):
     array, True where a residence target's source variable held a decoded
     code, or ``None`` when no such cell exists -- so the column is added only
     to a frame that has one, and every other frame is unchanged.
+
+    A cell decoded only as ``skip`` ("not applicable") is not marked: it is a
+    question that was not put, NA like a leaver's, and the person is not
+    counted (the ruling covers refusals and don't-knows; PR #2155 review,
+    round 2, finding 1).  A code whose meanings include anything besides
+    ``skip`` is marked.
     """
     if mask is None:
         return None
+    skip_only = mask.attrs.get(SKIP_ONLY_ATTR) or {}
     coded = None
     for target, spec in myvars.items():
         if target not in RESIDENCE_COLUMNS:
             continue
         for var in residence_sources(spec):
             if var in mask.columns:
-                hit = mask[var].to_numpy(dtype=bool)
+                hit = mask[var].to_numpy(dtype=bool).copy()
+                if skip_only.get(var):
+                    hit[list(skip_only[var])] = False
                 coded = hit if coded is None else (coded | hit)
     if coded is None or not coded.any():
         return None

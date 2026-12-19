@@ -95,6 +95,10 @@ marks a person whose residence answer was a decoded code:
   with `.eq(True)`.
 - `household_characteristics` counts a marked person as present. An NA without
   the mark is still excluded, as before.
+- A code decoded only as `skip` ("not applicable", "sans objet") is not
+  marked: it says the question was not put, as a leaver's NA does, so that
+  person is not counted. A code that also carries another meaning (a refusal,
+  a don't-know, a missing answer) is marked.
 - The residence value itself stays NA (numbers only).
 
 `df_data_grabber` writes the mark for every YAML-path table, and for a script
