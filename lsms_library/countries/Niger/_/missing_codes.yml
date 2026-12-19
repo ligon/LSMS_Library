@@ -1,0 +1,142 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+decisions:
+  # ECVMA 2011-12 passage 2 food grid: a count of 999 is a missing code only
+  # where the same source's unit is 99 (`manquant`).  999 in a known unit is
+  # kept.  Passage 1 has no such decision.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q03a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q03b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997): mask 999 in P2 only when the same source has unit 99 (70/0/1 cases); keep 999 in known units"
+      - kind: issue
+        locator: "GH #1997; niger.py _ecvma_source (2011-12 P2)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q04a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q04b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q05a
+    codes: [999]
+    meaning: missing
+    tier: B
+    when: {variable: ms13q05b, equals: 99}
+    evidence:
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
+
+  # ECVMA 2011-12 food quantities, both passages: 9,999 (GH #1997).
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q03a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: &q9999
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)': 2011 quantities 9,999 occur 41 times, 31 with unit 99 (manquant); the other ten have non-gram units with peer medians of 1-7 and no positive ordinary value above 750 XOF"
+      - kind: issue
+        locator: "GH #1997"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q04a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q05a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q03a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q04a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q05a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999
+  # ECVMA food amounts (GH #1997): 2011-12 P1 999,999; P2 9,999,999;
+  # 2014-15 P1 purchase and own-production 99,999,999.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q03c
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: &amount
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, same section: mask 999,999 XOF in 2011 P1, 9,999,999 in P2 and 99,999,999 in 2014 P1 03C and 04C only; Stata long integers; the 147 exact amounts do not appear on their product, passage and source in the annual P1P2_Conso files"
+      - kind: issue
+        locator: "GH #1997"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q04c
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
+    variable: ms13q05c
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q03c
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q04c
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta
+    variable: ms13q05c
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta
+    variable: MS12Q03C
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta
+    variable: MS12Q04C
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+  # ECVMA 2014-15 P1 in-kind quantity 9,999: the single 2014 P1 05A case
+  # (GH #1997).
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta
+    variable: MS12Q05A
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *q9999

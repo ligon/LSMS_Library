@@ -1,0 +1,52 @@
+{
+ "note": "By-name fold of the missing-code files into Wave._input_hash (commit 1d0d5de0f). Fresh process per arm, worktree restored after each, bench/sentinel_audit/hash_probe.py base arm. 'hashed' counts non-None wave hashes: 1,927 wave cells, 18 of them None on every arm. null: the fold with no file present, against the df88641e6 tree. positive: an empty Nigeria/_/missing_codes_tier_a.yml ('schema: 1, files: {}') against the null arm.",
+ "null": {
+  "tables": {
+   "hashed": 456,
+   "moved": 0,
+   "moved_by_country": {}
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 0,
+   "moved_by_country": {}
+  }
+ },
+ "positive": {
+  "tables": {
+   "hashed": 456,
+   "moved": 21,
+   "moved_by_country": {
+    "Nigeria": 21
+   },
+   "country_total": {
+    "Nigeria": 21
+   }
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 210,
+   "moved_by_country": {
+    "Nigeria": 210
+   },
+   "country_total": {
+    "Nigeria": 210
+   }
+  }
+ },
+ "head": {
+  "note": "Generated tier-A tables committed for 31 countries (97700ba4f) and config_hash_parts on cached_file_hash, against the null arm. Every table and every non-None wave hash of the 31 moves; no other country's moves. Peru's 18 None wave cells are outside the 31.",
+  "tables": {
+   "hashed": 456,
+   "moved": 409,
+   "countries_moved": 31,
+   "exceptions": []
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 1848,
+   "countries_moved": 31,
+   "exceptions": []
+  }
+ }
+}

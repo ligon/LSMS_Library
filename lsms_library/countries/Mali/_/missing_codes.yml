@@ -1,0 +1,69 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+decisions:
+  # EACI 2014-15 food quantities, both passages (GH #2020, maintainer ruling
+  # 2026-12-16).  9999.900390625 is 9999.9 promoted from single precision.
+  # A bill whose quantity is decoded is carried on u='Value' by the wave hook
+  # (pair: separate-amount, missing_codes.separate_amount).
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q03a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    pair: {variable: s13q03c, policy: separate-amount}
+    evidence: &qty
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2014-15 food quantity codes in both passages (GH #1983, 2026-12-16)': maintainer confirmed 9999 and 9999.9 as missing in s13q03a/04a/05a"
+      - kind: issue
+        locator: "GH #2020"
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q03a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    pair: {variable: s13q03c, policy: separate-amount}
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q04a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q04a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q05a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q05a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  # EACI 2014-15 purchased amount, both passages (GH #1594).
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q03c
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: &amount
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2014-15 purchased-food amount code: GH #1594 (2026-11-08)': maintainer interpretation of exact 99,999,999 in s13q03c"
+      - kind: issue
+        locator: "GH #1594; .coder/ledger/1594-mali-s13-raw-sentinel.md"
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q03c
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: *amount

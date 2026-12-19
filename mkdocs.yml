@@ -76,6 +76,7 @@ nav:
       - Population Record: guide/population.md
       - Derived Values: guide/derivations.md
       - Label Selection: guide/label-selection.md
+      - Missing-Value Codes: guide/missing-codes.md
   - API Reference:
       - Country: api/country.md
       - Wave: api/wave.md

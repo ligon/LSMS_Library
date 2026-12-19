@@ -1,0 +1,62 @@
+{
+ "cells_by_kind": {
+  "missing": 189517,
+  "refusal": 2292,
+  "refusal+unknown": 11,
+  "skip": 5728,
+  "unknown": 851107
+ },
+ "proposed_cells": {
+  "no-hint|not-proposed|screened": 3594427,
+  "no-hint|proposed|screened": 3213822,
+  "normalized-exact|not-proposed|other-code": 379,
+  "normalized-exact|not-proposed|screened": 3375,
+  "normalized-exact|proposed|other-code": 81967,
+  "normalized-exact|proposed|screened": 75213,
+  "raw-exact|proposed|other-code": 2787973,
+  "raw-exact|proposed|screened": 970067,
+  "substring-only|not-proposed|other-code": 951820,
+  "substring-only|not-proposed|screened": 39043,
+  "substring-only|proposed|other-code": 34238,
+  "substring-only|proposed|screened": 56070
+ },
+ "proposed_cells_by_kind": {
+  "missing": 189517,
+  "refusal": 6092,
+  "refusal+unknown": 11,
+  "skip": 3213489,
+  "skip+missing": 47774,
+  "unknown": 857958,
+  "unknown+refusal": 331
+ },
+ "proposed_rows": {
+  "no-hint|not-proposed|screened": 8606,
+  "no-hint|proposed|screened": 480,
+  "normalized-exact|not-proposed|other-code": 12,
+  "normalized-exact|not-proposed|screened": 2,
+  "normalized-exact|proposed|other-code": 141,
+  "normalized-exact|proposed|screened": 252,
+  "raw-exact|proposed|other-code": 9469,
+  "raw-exact|proposed|screened": 14631,
+  "substring-only|not-proposed|other-code": 1561,
+  "substring-only|not-proposed|screened": 200,
+  "substring-only|proposed|other-code": 584,
+  "substring-only|proposed|screened": 3244
+ },
+ "rows": {
+  "no-hint|screened|observed": 4568,
+  "no-hint|screened|unobserved": 4518,
+  "normalized-exact|other-code|observed": 106,
+  "normalized-exact|other-code|unobserved": 47,
+  "normalized-exact|screened|observed": 220,
+  "normalized-exact|screened|unobserved": 34,
+  "raw-exact|other-code|observed": 5600,
+  "raw-exact|other-code|unobserved": 3869,
+  "raw-exact|screened|observed": 3565,
+  "raw-exact|screened|unobserved": 11066,
+  "substring-only|other-code|observed": 1448,
+  "substring-only|other-code|unobserved": 697,
+  "substring-only|screened|observed": 389,
+  "substring-only|screened|unobserved": 3055
+ }
+}

@@ -1,0 +1,310 @@
+{
+ "all": {
+  "other-code|normalized-exact|not-proposed": {
+   "cells": 379,
+   "countries": 1,
+   "observed": 11,
+   "other_collections": 0,
+   "rows": 12
+  },
+  "other-code|normalized-exact|proposed": {
+   "cells": 81967,
+   "countries": 7,
+   "observed": 95,
+   "other_collections": 2,
+   "rows": 141
+  },
+  "other-code|raw-exact|proposed": {
+   "cells": 2787973,
+   "countries": 30,
+   "observed": 5600,
+   "other_collections": 8,
+   "rows": 9469
+  },
+  "other-code|substring-only|not-proposed": {
+   "cells": 951820,
+   "countries": 28,
+   "observed": 1054,
+   "other_collections": 7,
+   "rows": 1561
+  },
+  "other-code|substring-only|proposed": {
+   "cells": 34238,
+   "countries": 12,
+   "observed": 394,
+   "other_collections": 3,
+   "rows": 584
+  },
+  "screened|no-hint|not-proposed": {
+   "cells": 3594427,
+   "countries": 29,
+   "observed": 4128,
+   "other_collections": 8,
+   "rows": 8606
+  },
+  "screened|no-hint|proposed": {
+   "cells": 3213822,
+   "countries": 7,
+   "observed": 440,
+   "other_collections": 2,
+   "rows": 480
+  },
+  "screened|normalized-exact|not-proposed": {
+   "cells": 3375,
+   "countries": 1,
+   "observed": 2,
+   "other_collections": 0,
+   "rows": 2
+  },
+  "screened|normalized-exact|proposed": {
+   "cells": 75213,
+   "countries": 4,
+   "observed": 218,
+   "other_collections": 0,
+   "rows": 252
+  },
+  "screened|raw-exact|proposed": {
+   "cells": 970067,
+   "countries": 26,
+   "observed": 3565,
+   "other_collections": 7,
+   "rows": 14631
+  },
+  "screened|substring-only|not-proposed": {
+   "cells": 39043,
+   "countries": 12,
+   "observed": 78,
+   "other_collections": 3,
+   "rows": 200
+  },
+  "screened|substring-only|proposed": {
+   "cells": 56070,
+   "countries": 16,
+   "observed": 311,
+   "other_collections": 4,
+   "rows": 3244
+  }
+ },
+ "countries": {
+  "other-code|normalized-exact|not-proposed": {
+   "cells": 379,
+   "countries": 1,
+   "observed": 11,
+   "other_collections": 0,
+   "rows": 12
+  },
+  "other-code|normalized-exact|proposed": {
+   "cells": 81747,
+   "countries": 7,
+   "observed": 93,
+   "other_collections": 0,
+   "rows": 139
+  },
+  "other-code|raw-exact|proposed": {
+   "cells": 2678062,
+   "countries": 30,
+   "observed": 4563,
+   "other_collections": 0,
+   "rows": 8150
+  },
+  "other-code|substring-only|not-proposed": {
+   "cells": 910709,
+   "countries": 28,
+   "observed": 966,
+   "other_collections": 0,
+   "rows": 1380
+  },
+  "other-code|substring-only|proposed": {
+   "cells": 12834,
+   "countries": 12,
+   "observed": 313,
+   "other_collections": 0,
+   "rows": 483
+  },
+  "screened|no-hint|not-proposed": {
+   "cells": 3256205,
+   "countries": 29,
+   "observed": 2491,
+   "other_collections": 0,
+   "rows": 5592
+  },
+  "screened|no-hint|proposed": {
+   "cells": 15987,
+   "countries": 7,
+   "observed": 9,
+   "other_collections": 0,
+   "rows": 17
+  },
+  "screened|normalized-exact|not-proposed": {
+   "cells": 3375,
+   "countries": 1,
+   "observed": 2,
+   "other_collections": 0,
+   "rows": 2
+  },
+  "screened|normalized-exact|proposed": {
+   "cells": 75213,
+   "countries": 4,
+   "observed": 218,
+   "other_collections": 0,
+   "rows": 252
+  },
+  "screened|raw-exact|proposed": {
+   "cells": 906959,
+   "countries": 26,
+   "observed": 1798,
+   "other_collections": 0,
+   "rows": 10421
+  },
+  "screened|substring-only|not-proposed": {
+   "cells": 36079,
+   "countries": 12,
+   "observed": 33,
+   "other_collections": 0,
+   "rows": 96
+  },
+  "screened|substring-only|proposed": {
+   "cells": 6258,
+   "countries": 16,
+   "observed": 92,
+   "other_collections": 0,
+   "rows": 2158
+  }
+ },
+ "countries_screened_proposed_by_read_site": {
+  "member": {
+   "cells": 2277,
+   "countries": 1,
+   "observed": 68,
+   "other_collections": 0,
+   "rows": 143
+  },
+  "script-file:codes": {
+   "cells": 219098,
+   "countries": 10,
+   "observed": 176,
+   "other_collections": 0,
+   "rows": 236
+  },
+  "script-file:codes+labels": {
+   "cells": 1299,
+   "countries": 3,
+   "observed": 33,
+   "other_collections": 0,
+   "rows": 39
+  },
+  "script-file:codes+labels+unknown": {
+   "cells": 2420,
+   "countries": 2,
+   "observed": 3,
+   "other_collections": 0,
+   "rows": 3
+  },
+  "script-file:codes+unknown": {
+   "cells": 227,
+   "countries": 1,
+   "observed": 2,
+   "other_collections": 0,
+   "rows": 2
+  },
+  "script-file:labels": {
+   "cells": 98456,
+   "countries": 9,
+   "observed": 97,
+   "other_collections": 0,
+   "rows": 260
+  },
+  "script-file:labels+unknown": {
+   "cells": 5477,
+   "countries": 1,
+   "observed": 46,
+   "other_collections": 0,
+   "rows": 53
+  },
+  "script-file:unknown": {
+   "cells": 69997,
+   "countries": 7,
+   "observed": 63,
+   "other_collections": 0,
+   "rows": 79
+  },
+  "script-variable:codes": {
+   "cells": 3411,
+   "countries": 2,
+   "observed": 9,
+   "other_collections": 0,
+   "rows": 16
+  },
+  "script-variable:codes+labels": {
+   "cells": 44,
+   "countries": 2,
+   "observed": 5,
+   "other_collections": 0,
+   "rows": 7
+  },
+  "script-variable:codes+labels+unknown": {
+   "cells": 508,
+   "countries": 1,
+   "observed": 2,
+   "other_collections": 0,
+   "rows": 2
+  },
+  "script-variable:codes+unknown": {
+   "cells": 93,
+   "countries": 1,
+   "observed": 1,
+   "other_collections": 0,
+   "rows": 1
+  },
+  "script-variable:labels": {
+   "cells": 454,
+   "countries": 3,
+   "observed": 17,
+   "other_collections": 0,
+   "rows": 19
+  },
+  "script-variable:labels+unknown": {
+   "cells": 22908,
+   "countries": 1,
+   "observed": 12,
+   "other_collections": 0,
+   "rows": 16
+  },
+  "script-variable:unknown": {
+   "cells": 54033,
+   "countries": 2,
+   "observed": 9,
+   "other_collections": 0,
+   "rows": 13
+  },
+  "unread": {
+   "cells": 255955,
+   "countries": 25,
+   "observed": 1079,
+   "other_collections": 0,
+   "rows": 10858
+  },
+  "yaml-file-only": {
+   "cells": 92077,
+   "countries": 21,
+   "observed": 212,
+   "other_collections": 0,
+   "rows": 714
+  },
+  "yaml:codes": {
+   "cells": 443,
+   "countries": 3,
+   "observed": 9,
+   "other_collections": 0,
+   "rows": 17
+  },
+  "yaml:labels": {
+   "cells": 175240,
+   "countries": 17,
+   "observed": 274,
+   "other_collections": 0,
+   "rows": 370
+  }
+ },
+ "note": "Label rows = (file, variable, stored code) with a label; from the private tierA_candidates.csv under SUE_OUT. match: raw-exact = scanner vocabulary fullmatch; normalized-exact = after removing a code echo and wrapping; substring-only = scanner vocabulary search only; no-hint = neither. proposed = census.proposed_kinds."
+}
