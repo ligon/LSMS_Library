@@ -324,6 +324,21 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    served NA; same-unit groups still summed (50 + 10 -> 60). Mutants: no mask,
    and excluding 'Unknown', each fail.
 
+6. Tests for the review's surviving edits. Added to
+   `test_gh1988_uganda_seed_visit_b.py`: both seed maps pinned literally per
+   wave; visit B's columns are visit A's with the visit letter swapped (2015-16
+   `abaq11a` aside); and an AST check that each wave's `plot_inputs.py` reads
+   3A / 3B / 4A / 4B into `df3a` / `df3b` / `df4a` / `df4b`, passes `df4b`, and
+   binds `source_refs` A / B / seed / seed_B to the same four files. Added to
+   `test_gh2142_uganda_2019_family_roster.py`: the `family_rosters` dict binds A
+   to `AGSEC3A_1` and B to `AGSEC3B_1` (the old check sorted the loads).
+   Replayed the reviewer's edits against the data-free tests only
+   (`-m "not requires_s3"`): 2009-10 and 2015-16 visit-B parcel / plot swaps,
+   visit-B seed type `a4bq14`, the 2019-20 roster swap, 2013-14 `df4b` read
+   from 4A (with and without its source ref), and 2018-19's `df4b=df4b`
+   dropped. Each now fails at least one data-free test; the 2018-19 year shift
+   fails the #2151 pin (finding 1).
+
 ### Draft PR
 
 **Title:** Uganda: read unread plot answers (harvest month, visit-B seed, seed purchase, 2019-20 units and family rosters) and fix visit docs

@@ -66,6 +66,13 @@ def test_the_wave_script_reads_both_rosters_loudly():
     call = next(n for n in ast.walk(tree) if isinstance(n, ast.Call)
                 and isinstance(n.func, ast.Name) and n.func.id == 'plot_labor_for_wave')
     assert any(k.arg == 'family_rosters' for k in call.keywords)
+    # Each visit is bound to its own roster (a sorted list cannot see a swap).
+    [rosters] = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                 and isinstance(n.targets[0], ast.Name)
+                 and n.targets[0].id == 'family_rosters']
+    assert {ast.literal_eval(k): ast.literal_eval(v.args[0])
+            for k, v in zip(rosters.keys, rosters.values)} == {
+        'A': '../Data1/Agric/AGSEC3A_1.dta', 'B': '../Data1/Agric/AGSEC3B_1.dta'}
 
 
 # ---------------------------------------------------------------------------

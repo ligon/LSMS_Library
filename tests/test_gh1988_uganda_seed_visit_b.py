@@ -11,6 +11,7 @@ visit-A rows are unchanged by reading 4B.
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 from pathlib import Path
@@ -57,6 +58,77 @@ def test_every_wave_declares_a_visit_b_seed_map(wave):
         if key in sb:
             assert re.match(r'(a4bq|s4bq|abaq)', sb[key]), (wave, key, sb[key])
             assert sb[key] != sa.get(key), (wave, key)
+
+
+# The seed maps, literally.  A prefix check (above) cannot see two id columns
+# swapped or a neighbouring question read (``a4bq14`` for ``a4bq13``); a
+# literal pin can.  Every name was checked against the held AGSEC4A / 4B
+# (tests below and CONTENTS.org, GH #1988 / #1989).
+_ID = {'2009-10': ('HHID', '{v}q2', '{v}q4', '{v}q6'),
+       '2010-11': ('HHID', 'prcid', 'pltid', 'cropID'),
+       '2011-12': ('HHID', 'parcelID', 'plotID', 'cropID'),
+       '2013-14': ('HHID', 'parcelID', 'plotID', 'cropID'),
+       '2015-16': ('HHID', 'parcelID', 'plotID', 'cropID'),
+       '2018-19': ('hhid', 'parcelID', 'pltid', 'cropID'),
+       '2019-20': ('hhid', 'parcelID', 'pltid', 'cropID')}
+
+
+def _pinned(wave, visit):
+    v = {'2018-19': 's4', '2019-20': 's4'}.get(wave, 'a4') + visit.lower()
+    hhid, parcel, plot, crop = (c.format(v=v) for c in _ID[wave])
+    m = {'hhid': hhid, 'parcel': parcel, 'plot': plot, 'crop': crop,
+         'purchased': f'{v}q10', 'seed_type': f'{v}q13'}
+    if wave not in ('2009-10', '2010-11'):
+        m.update(qty=f'{v}q11a', unit=f'{v}q11b')
+    if (wave, visit) == ('2015-16', 'B'):
+        m['qty'] = 'abaq11a'
+    return m
+
+
+@pytest.mark.parametrize('wave', WAVES)
+def test_seed_maps_are_pinned(wave):
+    assert ug.INPUT_COLMAPS[wave]['seed'] == _pinned(wave, 'A')
+    assert ug.INPUT_COLMAPS[wave]['seed_B'] == _pinned(wave, 'B')
+
+
+@pytest.mark.parametrize('wave', WAVES)
+def test_visit_b_asks_visit_a_questions(wave):
+    """Each visit-B column is its visit-A twin with the visit letter swapped:
+    the same id columns and question numbers (2015-16's ``abaq11a`` aside)."""
+    sa, sb = ug.INPUT_COLMAPS[wave]['seed'], ug.INPUT_COLMAPS[wave]['seed_B']
+    assert set(sa) == set(sb)
+    for key in sa:
+        if (wave, key) == ('2015-16', 'qty'):
+            assert sb[key] == 'abaq11a'
+            continue
+        assert sb[key] == re.sub(r'^([as])4a', r'\g<1>4b', sa[key]), (wave, key)
+
+
+@pytest.mark.parametrize('wave', WAVES)
+def test_wave_script_binds_each_visit_to_its_own_files(wave):
+    """``plot_inputs.py`` reads 4A as visit A and 4B as visit B, and passes
+    each with its own source reference (static: no data needed)."""
+    tree = ast.parse((countries_root() / 'Uganda' / wave / '_' / 'plot_inputs.py').read_text())
+
+    def literal_path(node):
+        assert isinstance(node, ast.Call) and len(node.args) == 1, ast.dump(node)
+        return Path(ast.literal_eval(node.args[0]))
+
+    reads = {n.targets[0].id: literal_path(n.value) for n in ast.walk(tree)
+             if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+             and n.targets[0].id in ('df3a', 'df3b', 'df4a', 'df4b')}
+    stems = {k: p.stem.upper() for k, p in reads.items()}
+    assert stems == {'df3a': 'AGSEC3A', 'df3b': 'AGSEC3B', 'df4a': 'AGSEC4A', 'df4b': 'AGSEC4B'}
+    assert len({p.parent for p in reads.values()}) == 1
+    [call] = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+              and isinstance(n.func, ast.Name) and n.func.id == 'plot_inputs_for_wave']
+    assert [a.id for a in call.args[1:4]] == ['df3a', 'df3b', 'df4a']
+    kw = {k.arg: k.value for k in call.keywords}
+    assert isinstance(kw['df4b'], ast.Name) and kw['df4b'].id == 'df4b'
+    refs = {ast.literal_eval(k): literal_path(v) for k, v in zip(kw['source_refs'].keys,
+                                                                   kw['source_refs'].values)}
+    assert refs == {'A': reads['df3a'], 'B': reads['df3b'],
+                    'seed': reads['df4a'], 'seed_B': reads['df4b']}
 
 
 def test_2015_16_quantity_is_the_sic_spelling():
