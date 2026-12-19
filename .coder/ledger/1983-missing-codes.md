@@ -1258,18 +1258,86 @@ decided):
 * In the other countries 97-99 sit in a tail that continues past 100,
   which reads as reported ages.
 
+### 10.9 Residence answers decoded from a code (maintainer ruling, 2026-12-18)
+
+*Ruling* (relayed by the coordinator): a residence datum decoded from a
+missing-value code counts the person as PRESENT in
+`household_characteristics`.  A refusal is not a move-out.  `MonthsSpent`
+stays NA (numbers only).  The rule is general (`MonthsSpent`,
+`MonthsAway`, `WeeksAway`, any country); a skipped question is still
+excluded.
+
+*Why a mark.*  After the decode a refused answer and a question not put
+are both NA, and `roster_to_characteristics` reads NA as "not asked"
+(`keep = ~isnan(ms) & ((ms > 0) | (age < 1))`).  The report is per
+(file, variable, code), not per person, and `household_characteristics`
+is derived at read time from the cached roster, so the distinction has to
+be a column of the roster.  It is produced where the decode's mask still
+exists, before any myvar transform: `get_dataframe` -> `apply_on_read`
+appends the read's mask to a `missing_codes.collect_masks()` block, and
+`df_data_grabber` turns it into `ResidenceMissingCode` for its residence
+targets (`missing_codes.residence_mark`).  Not carried on `df.attrs`: a
+positional mask goes stale after a filter, and pandas `json.dumps` the
+attrs on `to_parquet`.  The column is written only for a frame that holds
+a decoded residence cell (True there, False for the read's other people),
+so no other frame changes; NA or an absent column reads as "not coded".
+Declared `optional: true` (type bool) under `household_roster` in
+`lsms_library/data_info.yml`, beside `Departed`.  The consumer applies it
+once, after the three-way coalesce, as `keep |= coded & isnan(ms)`, and a
+wave whose only residence data are codes is not a "dead wave".  No other
+code reimplements the residence filter (`rg -i 'monthsspent|monthsaway|weeksaway'`
+over `lsms_library/*.py`).
+
+*Not automatic*: a script that reads its residence variable with
+`get_dataframe` and builds the column itself.  None of the 12 scripts that
+name a residence column reads a decoded code (Tanzania `hb_10`, Cambodia
+`s02q14` via YAML, Iraq a constant, the rest YAML-sourced or no residence
+question).  `collect_masks` / `residence_mark` are public for such a script.
+
+*Census* (the static scan and the two 38-country arms agree): 73 YAML
+residence myvars in 26 countries; a decode entry on the source variable
+only in Serbia and Montenegro (2002 `mesecpri`, 99 cells; 2003 `mes`,
+code 98, 0 cells).  In the head arm only Serbia and Montenegro's roster
+carries the column, and between base `af21638a8` and head `7c688dee3` the
+only served difference in 547 tables is that roster (the 99 cells and the
+column).
+
+*Outside the decode* (reported, not folded in; each needs its own ruling):
+
+| country, wave | source | code | people | households | all members coded | at base |
+|---|---|---|---:|---:|---:|---|
+| Mali 2014-15 | `EACIIND_p1.dta` `s01q11` | 99 'Manquant' (tier A `keep`: the variable also labels '36 mois et plus') | 350 | 112 | 20 (148 people) | `mali.MonthsSpent` maps it to NA; excluded; the 20 households are absent from `household_characteristics` (3,804 roster, 3,781 table) |
+| Peru 1994 | `REG02.DTA` `b08` | 99 (`_null_sentinels`) | 3 | 3 | 0 | NA; excluded |
+| Burkina Faso 2014 | `B3A` | 9 'Valeur manquante' (`keep`) | 0 | | | |
+| Mali 2018-19 | `s01q12` | -999999999 (`keep`) | 0 | | | |
+
+*Tests* (`tests/test_gh1983_residence.py`): a mixed household (an answer,
+a refusal and a leaver: 2 counted), an all-refusal household, an answered
+0; `MonthsAway` and `WeeksAway`; a real answer in another column decides;
+a wave of codes only; the producer on a float32 `.dta` (the decoded code
+marked, a stored NA and a decoded `Age` not); through a transform; no
+column without a coded cell or for a non-residence target; a native read;
+and, against S3, Serbia and Montenegro (8,934 households, 27,733 people,
+99 marked).  Mutants: the producer drops the mark, 3 fail (the Serbia and
+Montenegro test on `8923 == 8934`); the consumer ignores it, 5 fail.
+
+*Cache*: `df_data_grabber` and the mask hook are fingerprinted, inside
+this PR's one re-warm (`745e70598` -> `7c688dee3`: 456 / 1,909 / 40).
+A no-op in `roster_to_characteristics` alone moves 0 of 456 tables, 0 of
+1,927 waves, 0 of 40 `build_transforms_fingerprint` and 0 of 169
+`framework_imports_fingerprint` (no country or wave script imports it).
+`data_info.yml` and the `.org` / guide edits are not build inputs.
+
 ## §11 PR body draft (2026-12-18, revised after the first review)
 
 **issue 1983: decode missing-value codes at the source read**
 
-Branch `feature/1983-missing-codes`.  Code head `23afd2fc9`; the commits
-after it change only documentation, `CONTENTS.org` files, this ledger and
-test files (the hash probe at `cc4486071` equals `23afd2fc9`'s: 0 of 456,
-0 of 1,927, 0 of 40 moved; `1a18e3595` changes tests only).
-`ae2db5ed9`'s message describes a `CLAUDE.md` section that landed in
-`cbbccb347`: `CLAUDE.md` is a link to `AGENTS.md`, and the first commit
-staged the link.  Merged with GitHub `development` at `25622443850` (PR
-#2148).
+Branch `feature/1983-missing-codes`.  Code head `7c688dee3`; the commits
+after it change only this ledger.  Merged with GitHub `development` at
+`25622443850` (PR #2148) and at `af21638a8` (PR #2154; merge commit
+`7ded8af11`).  `ae2db5ed9`'s message describes a `CLAUDE.md` section
+that landed in `cbbccb347`: `CLAUDE.md` is a link to `AGENTS.md`, and the
+first commit staged the link.
 
 ### What changes
 
@@ -1322,43 +1390,55 @@ staged the link.  Merged with GitHub `development` at `25622443850` (PR
   in the files read, not cells served), counting each
   `(file, variable, code)` once.  Derived tables carry their source's
   summary, and `Feature()` carries it (`_ATTRS_CARRIERS`).
+* **A decoded residence answer counts as present** (ruling of
+  2026-12-18).  The read marks a person whose `MonthsSpent`, `MonthsAway`
+  or `WeeksAway` source held a decoded code: `ResidenceMissingCode`
+  (boolean, declared `optional: true` in `lsms_library/data_info.yml`),
+  written by `df_data_grabber` only for a frame that holds such a cell.
+  `roster_to_characteristics` counts a marked NA as present and still
+  drops an unmarked one (a question not put).  A script that reads its
+  residence variable with `get_dataframe` gets no mark; none reads a
+  decoded residence code today (`missing_codes.collect_masks` /
+  `residence_mark` are there for one that does).
 * **Mali 2014-15 hook**: a purchase line with no quantity, a zero amount
   and a recorded unit is selected (ruling of 2026-12-18), so the 21 #2020
   purchases stay served.
 * **Documentation**: a section in `CLAUDE.md` beside the sibling audits,
+  a dated sentence in its "MonthsSpent / MonthsAway / WeeksAway" section,
   and `docs/guide/missing-codes.md`.
 
 ### What is served differently
 
-Cold, private roots, GitHub `development` `25622443850` against head
-`23afd2fc9`, 17 countries (the review's 16 plus Serbia and Montenegro):
-Albania, Burkina Faso, Cambodia, GhanaAHIES, GhanaLSS, GhanaSPS, Iraq,
-Liberia, Malawi, Mali, Niger, Nigeria, Serbia, Serbia and Montenegro,
-Tajikistan, Tanzania, Uganda.
+Cold, private roots, GitHub `development` `af21638a8` against head
+`7c688dee3`.  Country tables over all 38 countries with a config; the
+Wave, `Feature` and `derivation_inputs` calls over 17 (the review's 16
+plus Serbia and Montenegro: Albania, Burkina Faso, Cambodia, GhanaAHIES,
+GhanaLSS, GhanaSPS, Iraq, Liberia, Malawi, Mali, Niger, Nigeria, Serbia,
+Serbia and Montenegro, Tajikistan, Tanzania, Uganda).
 
 | check | result |
 |---|---|
-| Country tables, 17 countries | 284 of 286 frame-equal (index, columns, dtypes, values); the other 2 are Serbia and Montenegro `household_roster` and `household_characteristics` (below).  Attrs other than `missing_codes` equal in 286 of 286 |
-| Cached parquets: every parquet in the two data roots (Wave and Country tiers, including those the calls below wrote) | 1,005 in both, none on one side only; 998 frame-equal.  The 7 others: Mali `2014-15/_/food_acquired`, `var/food_acquired`, `2018-19/_/cluster_features`, `2021-22/_/cluster_features`, `var/cluster_features` (the review's 5) and Serbia and Montenegro `2002/_/household_roster`, `var/household_roster`.  Schema metadata, apart from the cache hash, the missing-code stamp and pyarrow's `pandas` key, equal in 1,003; read-back attrs equal in 1,005 (see the note below) |
+| Country tables, 38 countries | 546 of 547 frame-equal (index, columns, dtypes, values; a table that fails, fails the same way on both sides: Nepal and Armenia have no microdata, Peru's six tables with no wave source).  The other is Serbia and Montenegro `household_roster` (below).  Attrs other than `missing_codes` equal in 528 of 528 frames served |
+| Cached parquets: every parquet in the two data roots (Wave and Country tiers, including those the calls below wrote) | 1,593 in both, none on one side only; 1,586 frame-equal.  The 7 others: Mali `2014-15/_/food_acquired`, `var/food_acquired` (427,368 -> 427,228; the 140 rows hold no quantity or amount, the rows in common are equal), `2018-19/_/cluster_features`, `2021-22/_/cluster_features`, `var/cluster_features`, and Serbia and Montenegro `2002/_/household_roster`, `var/household_roster`.  Schema metadata, apart from the cache hash, the missing-code stamp and pyarrow's `pandas` key, equal in 1,589: Serbia and Montenegro's two roster parquets record the new column in their column lists, and two Malawi parquets store attrs under another key (below).  Read-back attrs other than `missing_codes` equal in 1,593 of 1,593 |
 | Wave API: Mali 2014-15 `food_acquired`, 2018-19 and 2021-22 `cluster_features`, `household_roster` in each Mali wave; Serbia and Montenegro 2002 `household_roster`, `cluster_features` | 4 of 8 equal; the other 4 below |
-| `Feature()` over the 17 countries: `household_roster`, `sample`, `cluster_features`, `household_characteristics`, `food_acquired`, `food_expenditures`, `food_quantities`, `interview_date`, `plot_features` | 7 of 9 equal; `household_roster` (`MonthsSpent`, 99 cells) and `household_characteristics` (512,818 -> 512,807 rows) differ, both Serbia and Montenegro |
+| `Feature()` over the 17 countries: `household_roster`, `sample`, `cluster_features`, `household_characteristics`, `food_acquired`, `food_expenditures`, `food_quantities`, `interview_date`, `plot_features` | 8 of 9 equal, `household_characteristics` included (512,818 rows both sides).  `household_roster` differs only in Serbia and Montenegro's rows: `MonthsSpent` in 99 cells and the new `ResidenceMissingCode` column (True on those 99, False on the other 19,626 rows of 2002, NA elsewhere) |
 | `derivation_inputs`, every country-specific registry key and wave (8 of the 17 countries have one) | 226 of 226 calls frame-equal; 4 Uganda calls (`unlocated-identity`) fail the same way on both sides |
-| Warnings raised by the Wave, `Feature` and `derivation_inputs` calls | the same classes on both sides |
+| Warnings raised by the Wave, `Feature` and `derivation_inputs` calls; their attrs | the same classes on both sides; attrs equal |
 
 **Serbia and Montenegro 2002 (Country API).**  The 2002 files are Stata
 `float` where they hold the refusal code 99889988, so they store
 99889984, which the exact compare of the first head missed.
 * `household_roster`: same 27,752 rows.  `MonthsSpent` was 99,889,984 for
   99 people (all 2002; 67 households, 48 clusters; wave mean 501,361) and
-  is now NA; the 2002 mean is 11.62, as in 2003.
-* `household_characteristics`: 8,934 -> 8,923 households.  The roster
-  filter counts a member only where residence is recorded (an infant
-  excepted), so a refusal now counts as an unrecorded residence.  Eleven
-  households lose every member that way and leave the table (`i`,
-  members): 165-2 (1), 24-5 (2), 440-8 (2), 440-9 (2), 440-10 (2),
-  440-11 (3), 441-11 (3), 448-6 (5), 494-5 (4), 559-8 (2), 572-8 (4); 30
-  people.  Another 56 keep fewer counted members (69 people).  People
-  counted: 27,733 -> 27,634.
+  is now NA; the 2002 mean is 11.62, as in 2003.  Those 99 people carry
+  `ResidenceMissingCode` True; the column is False for the rest of 2002
+  and NA for 2003.  Every other column is equal.
+* `household_characteristics`: frame-equal to base (8,934 households,
+  27,733 people counted).  A refused residence answer counts the person
+  as present (ruling of 2026-12-18).  Without the mark (head `23afd2fc9`),
+  the roster filter read the refusals as "not asked": 11 households whose
+  every member refused (30 people) left the table and 56 more lost 69
+  counted members (8,934 -> 8,923).
 * `cluster_features`, `sample`, `life_satisfaction`: unchanged.  No new
   NaN index key (the decoded variables are a column and two unserved
   birth-date fields).
@@ -1368,14 +1448,13 @@ Tajikistan, Tanzania, Uganda.
   rows.  The 157 rows are the only difference (no row is new); none has a
   quantity or an amount (95 produced, 31 in kind, 31 purchased).  The
   Country finalizer already dropped them, so `Country('Mali').food_acquired()`
-  is frame-equal; the L2-country parquet held 140 of them at base
-  (427,368 -> 427,228 rows; the rows in common are equal).
+  is frame-equal; the L2-country parquet held 140 of them at base.
 * `Country('Mali')['2018-19'].cluster_features()` and `['2021-22']`: the
   labelled coordinate code was served as the text `'missing'` on 1,365
   and 24 rows and is now NA (`Latitude` NA 3,091 -> 4,456 and 0 -> 24).
   The Country table was already NA there and is frame-equal.
 * `Country('Serbia and Montenegro')['2002'].household_roster()`:
-  `MonthsSpent` 99 cells, as above.
+  `MonthsSpent` 99 cells and the mark, as above.
 
 **Where a wave script's attrs are stored.**  Two Malawi 2024-25 wave
 parquets (`crop_production`, `plot_inputs`) store `df.attrs`
@@ -1388,29 +1467,41 @@ which base already used for every write with a cache hash.
 and nothing in `lsms_library`, `tests`, `bench` or `scripts` reads
 `PANDAS_ATTRS`.
 
-**Unchanged**: every other Country table (284 of 286 frame-equal, attrs
-other than `missing_codes` equal in 286 of 286); the 21 Mali purchases
+**Unchanged**: every other Country table (546 of 547 frame-equal); the
+21 Mali purchases
 (served, `u='Value'`, `Expenditure` 0); Mali 2014-15 expenditure.
 Tables gain `attrs['missing_codes']`.
 
 ### Cache cost
 
-* **One full-corpus cold re-warm.**  Against `25622443850`: 456 of 456
+* **One full-corpus cold re-warm.**  Against `af21638a8`: 456 of 456
   `Country._table_cache_hash`, 1,909 of 1,927 `Wave._input_hash` (18 are
-  `None` on both sides), 40 of 40 `build_transforms_fingerprint`.  The
-  review's fixes moved the same 456 / 1,909 / 40 again against the first
-  head (`982322024` -> `23afd2fc9`), so the PR still costs one re-warm.
-* Positive controls: a no-op statement in `_stored_as` or in
-  `_decision_code` (new helpers the decode reaches) moves 456 / 1,909 /
-  40.  Negative control: the same statement in `summary` moves 0 / 0 / 0,
-  and the distinct-count edit alone (`53cb61d90` -> `982322024`) moved 0 /
-  0 / 0.
+  `None` on both sides), 40 of 40 `build_transforms_fingerprint`, and 116
+  of 169 per-directory `framework_imports_fingerprint` values (country
+  and wave `_/`; 53 hold no `.py` or import nothing that moved).  Each
+  later fingerprinted edit of this branch moved the same 456 / 1,909 / 40
+  again (`982322024` -> `23afd2fc9`; `745e70598` -> `7c688dee3`, the
+  residence mark), so the PR still costs one re-warm.
+* Positive controls: a no-op statement in `_stored_as` or `_decision_code`
+  (at `23afd2fc9`; `_stored_as` again at `745e70598`) or in
+  `residence_mark` (at `7c688dee3`) moves 456 / 1,909 / 40; the
+  `residence_mark` control also moves 64 of 169
+  `framework_imports_fingerprint`.  Negative controls: the same statement
+  in `summary` moves 0 / 0 / 0 at each of those heads (and 0
+  `framework_imports_fingerprint` at `7c688dee3`).
+* The edits that are free: the distinct count (`53cb61d90` ->
+  `982322024`), the native read in `derivation_inputs` after the merge
+  (`7ded8af11` -> `745e70598`), a no-op in `roster_to_characteristics`
+  (no country or wave script imports it: 0 / 0 / 0 / 0), and the
+  `ResidenceMissingCode` declaration in `lsms_library/data_info.yml`
+  (0 / 0 / 0 / 0; the canonical schema is not a build input).
 * Afterwards, an edit to a country's two files re-warms that country only.
 * An edit to the report or replay code moves nothing.  The prepared-Make
   replay is in its own helper, `country._replay_prepared_missing_codes`,
   listed in `_EXCLUDED_CALLABLES` (the #908/#1040 read-gate pattern).
 * Not free: `decode`, `load_tier_a`, `load_decisions` and their helpers,
-  which `get_dataframe` reaches.
+  which `get_dataframe` reaches, and `df_data_grabber`'s mark
+  (`collect_masks`, `residence_mark`).
 
 ### Rulings
 
@@ -1431,6 +1522,11 @@ Tables gain `attrs['missing_codes']`.
   served; the 24 branch-built parquets in the shared cache are deleted.
 * 2026-12-18, coordinator: the summary describes the serving call; the
   prepared-Make replay leaves the fingerprinted closure.
+* 2026-12-18, maintainer (relayed): a residence answer decoded from a
+  missing-value code counts the person as present in
+  `household_characteristics`; a refusal is not a move-out.  `MonthsSpent`
+  stays NA.  General: `MonthsSpent`, `MonthsAway`, `WeeksAway`, any
+  country (§10.9).
 * 2026-12-18, maintainer (relayed): household identifiers in the ledger
   and tests are not personal data.  The ledger and the Mali test had
   already been changed to item counts and a digest of the keys; that
@@ -1438,8 +1534,24 @@ Tables gain `attrs['missing_codes']`.
 
 ### Merge with `development`
 
-Conflicts, all appended sections at the end of a `CONTENTS.org` (both
-kept): Burkina Faso, Mali, Niger.  Auto-merged: Burkina 2021-22
+**`af21638a8` (PR #2154, merge commit `7ded8af11`).**  Files changed on
+both sides since `25622443850`: `AGENTS.md`, `lsms_library/country.py`,
+`lsms_library/derivations.py` and `lsms_library/feature.py`.  No textual
+conflict.  One semantic resolution: development's new route in
+`derivations.call_inputs` (an all-waves entry whose inputs callable has a
+default `wave`, called bare) was not inside `missing_codes.native()`;
+`745e70598` wraps it, and a test pins all four routes.  The purchase-gap
+entry still settles (`_attach_table_derivations` in `_finalize_result`,
+before the missing-codes summary; `_settle_purchase_gap_derivation` in
+the derived food path; `tests/test_purchase_gap_valuation.py` passes),
+and `_ATTRS_CARRIERS` still ends with the `missing_codes` carrier.  The
+merged areas' tests: 582 passed, 2 skipped, 1 xfailed.  The 158
+registered inputs callables do not call a Country table directly (Nigeria's
+`inputs_shocks_w1_rank_withheld` builds a Wave for its resources and reads
+through `df_data_grabber`), so `native()` covers every read they make.
+
+**`25622443850` (PR #2148).**  Conflicts, all appended sections at the end
+of a `CONTENTS.org` (both kept): Burkina Faso, Mali, Niger.  Auto-merged: Burkina 2021-22
 `data_info.yml` and `mapping.py`.  `food_audit.py` did not overlap as
 text but did in effect: its screens read the raw 7B files, and the decode
 hid Burkina's two #2054 panel bills of 9,999 from them (three upstream
@@ -1448,12 +1560,7 @@ overlap.
 
 ### Tests
 
-**Pending**: the suite the Makefile way (`--dist=loadfile`,
-`LSMS_BUILD_WORKERS=1`, BLAS pinned, `-rs`) at `-n 8` and `-n 12`, on a
-root warm for the head.  (A first `-n 8` run at `ae2db5ed9` used an empty
-root by mistake, as in §10.7: 1 failed, 23,051 passed, 3,003 skipped; the
-failure is `test_at_least_one_country_has_cached_data`, which needs a warm
-root.  Not comparable, and not counted.)
+**Pending**: the suite the Makefile way at the final head.
 
 New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
 exceptions, end to end through a Stata file; the absent-variable refusal
@@ -1463,6 +1570,11 @@ file is present or has its sidecar, and, against S3, every decision
 variable is in its file).  Two existing fixtures that skipped on any
 exception now re-raise `MissingCodeConfigError` and `MissingCodeError`
 first (`test_gh323_mali_cartesian.py`, `test_feature_attrs_carriers.py`).
+`tests/test_gh1983_residence.py` pins the residence ruling (§10.9): a
+mixed household (an answer, a refusal and a leaver), every residence
+column, the coalesce, the producer on a float32 Stata file, and against
+S3 Serbia and Montenegro's 8,934 households.  `test_gh1983_review_fixes.py`
+also pins that all four `derivation_inputs` routes read natively.
 
 Mutations (each applied alone to a copy of `23afd2fc9`;
 `test_missing_codes.py` + `test_gh1983_review_fixes.py`; unmutated: all
@@ -1489,8 +1601,21 @@ pass):
 | `codes: [true]` accepted | `test_load_decisions_refuses` (`codes: [true]`) |
 | top level not checked for a mapping | **survived** (the existing case, a list of strings, failed later); added a list of mappings to `test_load_decisions_refuses`, now caught |
 
+At `7c688dee3`, on `test_gh1983_residence.py` and
+`test_gh1983_review_fixes.py`: the producer drops the residence mark, 3
+fail (the Serbia and Montenegro test on `8923 == 8934`); the consumer
+ignores it, 5 fail; `derivations.call_inputs`' bare route left unwrapped,
+1 fails.
+
 ### What remains
 
+* **Missing residence answers outside the decode** (§10.9): Mali 2014-15
+  `s01q11` 'Manquant' (350 people in 112 households; 20 households, 148
+  people, have no other answer and are absent from
+  `household_characteristics`) and Peru 1994 `b08` 99 (3 people).  A
+  country function maps them to NA, so they are not marked and are still
+  excluded, as at base.  They fall under the 2026-12-18 ruling's words;
+  folding them in needs its own decision.
 * **A decoded index key becomes NaN, not `Unknown`** (ruling of
   2026-12-17, not implemented; see Rulings).
 * **Tier-B queue**: 230 candidates in served frames, headed by Niger
@@ -1564,5 +1689,16 @@ Review of `53cb61d90` (REQUEST_CHANGES).  Item numbers are the review's.
 7. **Index key**: stated under Rulings and What remains.
 8. `load_decisions` refusals; documentation; `legacy_probe.py` reads with
    `missing_codes=False`.
+
+After the round, two more changes:
+
+* **Residence ruling** (maintainer, 2026-12-18; `7c688dee3`).  Item 1's
+  fix turned Serbia and Montenegro's 99 refusals into NA, which the roster
+  filter read as "not asked" (8,934 -> 8,923 households).  The read now
+  marks them (`ResidenceMissingCode`) and they count as present:
+  `household_characteristics` is frame-equal to base again.  §10.9.
+* **Merge of `af21638a8`** (`7ded8af11`) and the native read on its new
+  `derivation_inputs` route (`745e70598`).  Measurements in this body are
+  against `af21638a8`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
