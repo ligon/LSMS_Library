@@ -302,6 +302,23 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Repeated plantings are disclosed: 470 pairs, 68,357 kg by the lane's count.
         - Data-free tests added.
       - Round-2 review dispatch =026cf719d1ac46da844e552f6bf714a3= (Slurm 43513751).
+      - Round 2: APPROVE of exactly =8abeb5117=. Copy at =tasks/review-2170-r2-findings.md=.
+        - The finding-2 deviation was accepted: the plot is absent, not zero.
+        - Lane counts confirmed: 470 pairs and 68,357 kg; 467 have a full date.
+        - No unit-conflict sum remains.
+        - Surviving mutants now fail.
+        - Six nits, none touching a served value.
+      - PR body edited (head unchanged):
+        - N1: a residual for =seed_kg= over both visits;
+        - N2: the 467/3 qualifier;
+        - N6: the parallel-error residual recurs at base and head.
+      - Follow-up doc PR owes:
+        - N2/N5 =CONTENTS.org:7337,7387-7400=, 470 -> 467 qualifier, 5,056/3,168 -> 5,055/3,167;
+        - N3 dangling comment =uganda.py:3369=;
+        - N4 test comment =test_gh2142_uganda_2019_family_roster.py:122=;
+        - point CONTENTS at the new =seed_kg= issue.
+      - Pre-existing: =uganda.py:3386= takes =u= from a row with no quantity (2 coffee rows) -> belongs with #637.
+      - Waiting on CI (waiter =bh...=). #2171 is also approved and in CI. Whichever goes green first merges; the other then needs an update merge plus a merge-only re-review (0a pending).
     - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
       - 0 hashes moved; default tables are frame-equal.
       - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
