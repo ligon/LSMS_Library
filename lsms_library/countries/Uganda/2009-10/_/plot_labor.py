@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """plot_labor for Uganda UNPS 2009-10 (GAP 3 item-level build).
 
-Reads AGSEC3A (season 1) + AGSEC3B (season 2) plot-input modules via
+Reads AGSEC3A (visit A) + AGSEC3B (visit B) plot-input modules via
 get_dataframe and emits a canonical (t,i,plot_id,source,season,labor_obs) parquet of
 REPORTED plot-labor person-days (PersonDays) and the reported hired wage
 (Wage).  Source axis in {family, hired, other}.  See uganda.LABOR_COLMAPS
