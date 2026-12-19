@@ -233,7 +233,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Snapshot done: 281 issues, with every comment and cross-reference, in =issues/<N>.json=. Lanes are in =groups.json=: Uganda 29, Tanzania 20, Malawi 14, Ethiopia 7, Nigeria-Niger 21, EHCVM 51, GhanaSPS 4, cross-ISA 63, framework-other 8, non-ISA 64 (out of scope).
     - Triage brief: =TRIAGE_BRIEF.md=; output goes to =triage/<group>.{jsonl,md}=.
       - Running (12-18, two at a time): Uganda (agent =aa9f4f563d46b8964=) and Tanzania (agent =a579f9d2c83dd7aac=).
-      - Next: Malawi with Ethiopia, Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
+      - Uganda triage done (=triage/Uganda.{jsonl,md}=). Of 29: A 4, B 8, C 11, D 6; open-valid 28, partial 1; nothing resolved.
+        - Collisions: #1931, #2089 and #2095 touch =country.py= (#2155). #2068 is the age-99 question that #2155 queues.
+      - Malawi-Ethiopia triage running (agent =aa162b3ffac6dacf6=).
+      - Next: Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
+    - Uganda lane (agent =a663ab1366387ecd1=): worktree =wt/uganda=, branch =sweep/uganda-20261218=, base =af21638a8=. Up to 8 CPUs on the node.
+      - Queue: #1987, #1988, #1989, #2122, #2142, #2149, #2151 and #2103 (docs), #2092 (optional), plus two CONTENTS corrections (2019-20 family labour IS in-repo; 2005-06 is not barren).
+      - It avoids #2155's Uganda CONTENTS region (~line 1246).
+      - Uganda Tier C/D (rulings, UBOS letter) are queued for the maintainer.
     - Merge rule CONFIRMED for sweep PRs (12-18): independent APPROVE of the exact head plus green CI, then =--merge --match-head-commit=.
     - Compute node 43407955 is kept on (maintainer). About 1.5 days were left at 12-18 19:00. The maintainer authorized requisitioning a new compute node whenever necessary (12-18).
   - Sync (12-18):
