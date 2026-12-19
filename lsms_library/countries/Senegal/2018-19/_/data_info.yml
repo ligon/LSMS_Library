@@ -238,6 +238,8 @@ food_acquired:
         ConsumptionUnitCode: s07bq03b
         ConsumptionUnitSize: s07bq03c
         LastPurchaseQuantity: s07bq07a
+        # Read through mapping.LastPurchaseUnitCode (issue 2163): s07bq07b labels code
+        # 129 `paquet (250 g)` and s07bq03b `paquet`, and unit_match reads labels.
         LastPurchaseUnitCode: s07bq07b
         LastPurchaseUnitSize: s07bq07c
         LastPurchaseValue: s07bq08

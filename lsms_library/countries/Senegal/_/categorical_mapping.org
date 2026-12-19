@@ -349,7 +349,7 @@
 | 126. Morceau                         | Morceau                |
 | 127. Brique carton                   | Brique carton          |
 | 128. Panier                          | Panier                 |
-| 129. paquet (250 g)                  | Paquet (250 g)         |
+| 129. paquet (250 g)                  | Paquet                 |
 | 131. pot                             | Pot                    |
 | 132. Régime                          | Régime                 |
 | 133. Sac                             | Sac                    |
