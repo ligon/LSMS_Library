@@ -374,6 +374,10 @@ Data Scheme:
     # row" identifier — the same defect one level down.  8 of them (all
     # 2011-12) sum two or three reported quantities.  Measured cold
     # 2026-07-21; tracked on GH #637, deliberately not fixed in that PR.
+    # GH #1988 (2026-12-18) adds the AGSEC4B visit-B seed rows: the builder
+    # now returns 149,745 rows, and the same de-dup step merges 24 visit-B
+    # seed rows (3 / 10 / 3 / 5 / 0 / 3 over 2010-11 ... 2019-20) -- the same
+    # missing "which roster row" identifier, in AGSEC4B.
     #
     # Columns are REPORTED values only — NO seed_kg / nitrogen_kg / any-use
     # flags / fertilizer totals (those are transformations).  Missing in a
