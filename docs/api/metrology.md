@@ -74,8 +74,9 @@ metric size that tie the estimate's connected component to the standard
 unit. Supply them only when your method has such components. An
 `estimated` price or a `price_equivalent_only` row then needs at least
 one, an `unanchored` or `unsupported` row has zero and an `exact` row
-leaves the count missing. Omitted counts are stored as absent and read
-as missing.
+leaves the count missing. A supplied column with a missing count on any
+of the other four statuses is refused: omit the whole column instead.
+Omitted counts are stored as absent and read as missing.
 
 Counts are nonnegative integers. A quoted price or weighing requires at
 least one observation. A shared estimate can have zero observations in

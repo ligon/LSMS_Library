@@ -471,5 +471,12 @@ def test_supplied_anchor_counts_are_served_and_validated():
             (p, k.assign(factor_anchor_n=pd.array([0, None], dtype="Int64")))):
         with pytest.raises(ValueError):
             Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
+    # A supplied column counts every estimate: omit the column, not a cell.
+    for bad_p, bad_k in (
+            (p.assign(price_anchor_n=pd.array([2, None], dtype="Int64")), k),
+            (unanchored.assign(price_anchor_n=pd.array([None, 3], dtype="Int64")), k),
+            (p, k.assign(factor_anchor_n=pd.array([None, None], dtype="Int64")))):
+        with pytest.raises(ValueError, match="omit the column"):
+            Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
     assert Metrology.from_tables(m, prices=unanchored.assign(price_anchor_n=[0, 3]),
                                  conversions=k).prices().price_anchor_n.tolist() == [0, 3]

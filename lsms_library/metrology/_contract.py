@@ -154,6 +154,9 @@ def _anchors(df, col, status, *, positive, zero, absent=()):
     count = df[col]
     if (count.notna() & status.isin(absent)).any():
         raise ValueError(f"Definitions omit {col}")
+    # A supplied column counts every estimate. Omit the column, not a cell.
+    if (count.isna() & status.isin(list(positive) + list(zero))).any():
+        raise ValueError(f"Supply {col} for every estimate, or omit the column")
     if (count.lt(1).fillna(False) & status.isin(positive)).any():
         raise ValueError(f"An anchored estimate needs a positive {col}")
     if (count.gt(0).fillna(False) & status.isin(zero)).any():

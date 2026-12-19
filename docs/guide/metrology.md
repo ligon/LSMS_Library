@@ -176,8 +176,9 @@ Inspect `price_status` and `factor_status`. A component without any
 connection to a standard unit is `unanchored`. It may still identify a
 native price. The conversion table separates a physical `factor` from a
 `price_equivalent`. A local example can have very little evidence even
-when a shared factor is precisely estimated. Fields ending in `_n` count
-immediate support, and `_places` and `_periods` describe its reach.
+when a shared factor is precisely estimated. `price_n`, `factor_n` and
+`native_n` count immediate support, and `_places` and `_periods` describe
+its reach.
 
 Only purchases in a stated metric size, such as kg, g or a 500 g packet,
 tie a connected component to the standard unit. `price_anchor_n` counts
@@ -189,7 +190,9 @@ The counts exclude held-out and other ineligible reports, and they count
 reports in the fit's standard unit only. The two differ when a shared
 package effect is paired with a price from another component. A stated
 size has no anchor count, and an `unanchored` or `unsupported` estimate
-has zero. Results supplied without these counts show them as missing.
+has zero. Results supplied without these counts show them as missing,
+except for a request that matches no catalogue cell: like every count, that
+reads 0.
 
 ### Uncertainty and validation
 
