@@ -1466,11 +1466,17 @@ Serbia and Montenegro, Tajikistan, Tanzania, Uganda).
   the roster filter read the refusals as "not asked": 11 households whose
   every member refused (30 people) left the table and 56 more lost 69
   counted members (8,934 -> 8,923).
-* The other build route gives the same: under `LSMS_BUILD_BACKEND=make`
-  on a private root at `456d364b5` (code-identical to `f4d9904fc`), a
-  cold and then a warm fresh-process read, and a default-backend read of
-  that make-built root, each serve 99 marked people (99 in the 2002 Wave
-  call too), 8,934 households and 27,733 people.
+* Under `LSMS_BUILD_BACKEND=make`, on a private root at `456d364b5`
+  (code-identical to `f4d9904fc`): `household_roster` is not
+  `materialize: make` here, so that backend builds it with the same
+  `load_from_waves` and writes no country parquet.  A cold read, a warm
+  fresh-process read (served from the wave parquets), and a
+  default-backend read of that root each serve 99 marked people (99 in
+  the 2002 Wave call too), 8,934 households and 27,733 people.
+* `waves=` subsets on that root: `['2002']` serves 19,725 roster rows, 99
+  marked, and 6,386 households; `['2003']` serves 8,027 rows without the
+  column (that wave produces none) and 2,548 households; together 8,934,
+  the all-wave count.
 * `cluster_features`, `sample`, `life_satisfaction`: unchanged.  No new
   NaN index key (the decoded variables are a column and two unserved
   birth-date fields).
