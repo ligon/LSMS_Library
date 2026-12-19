@@ -62,6 +62,13 @@ measurements):
   `TZY2.HH.Geovariables.dta` and `TZY2.PlotGeovaribales.dta` have no file
   descriptions in this export. The code names the first pair; neither fact
   selects it over the second pair or explains the seven-household difference.
+  2026-12-18 (#2098): the two household members also date one rainfall
+  series differently. `crops04`–`crops06` start July 2011 in
+  `HH.Geovariables_Y2`; `hh_clim04` and `hh_clim06` start July 2009 in
+  `TZY2.HH.Geovariables`. Yet all nine `crops0N` / `hh_clim0N` pairs are
+  equal on the 3,917 shared households, and the seven extra households are
+  blank on all nine. Neither field is served; see `CONTENTS.org`, "W2
+  geovariables: one rainfall series under two dates".
 - [WB2252 DDI](https://microdata.worldbank.org/index.php/metadata/export/2252/ddi):
   F77 household file, V2075 `y3_hhid`, 4,988 / 50; F79 plot file,
   V2132 `y3_hhid` and V2133 `plotnum`, 5,453 / 6. F34's cover key is V1067

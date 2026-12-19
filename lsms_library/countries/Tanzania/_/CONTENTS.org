@@ -1395,6 +1395,35 @@ Within separately approved access, compare distinct =(hhid, plotnum)= across bot
 Report aggregate overlaps and unmatched counts only.
 This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
 
+*** W2 geovariables: one rainfall series under two dates (2026-12-18, GH #2098)
+
+The two held R2 household geovariables members give different years to
+the same measurements.  The served member, =HH.Geovariables_Y2.dta=
+(sidecar md5 =272ee4ce45e77c5e4786da59307af0b2=, WB1050 F189), labels
+=crops04=--=crops06= as starting July 2011.  The unserved
+=TZY2.HH.Geovariables.dta= (=fcfd800d9ebdc661988355d2813020b9=) labels
+=hh_clim04= and =hh_clim06= as starting July 2009.  The year in the
+=hh_clim05= label is cut off at "200".  Both files label 07--09 as
+starting July 2010, though =hh_clim08='s year is cut off at "201".
+
+Re-checked on the held members (counts only).  =y2_hhid= is unique in
+both, with 3,917 and 3,924 households.  On the 3,917 shared households
+all nine pairs =crops0N= / =hh_clim0N= are exactly equal.  The seven extra
+=TZY2= households have no value in any of the nine.  So one series
+carries two dates for its first block, July 2011 or July 2009.  The WB1050
+agricultural questionnaire (pp. 4 and 6) asks about the 2010 long rains.
+They fall in the July 2009 to June 2010 window, which is the =TZY2=
+reading; under the WB1050 labels, block 04--06 (2011) would postdate
+block 07--09 (2010).  That is an observation, not a verification of the
+intended period.
+
+Neither table serves these fields (=household_geovariables= serves
+distances, elevation and slope; see above), so no served value depends
+on the answer.  Before assigning a survey year to =crops04=--=crops09= or
+serving a dated weather feature, verify the reference period from the
+producer's construction notes.  Keep both labels, and do not extend the
+sample to the seven extra keys on this evidence.
+
 *** Historical catalogue inventory (2026-06-14)
 
 The inventory below describes the pre-acquisition state.
