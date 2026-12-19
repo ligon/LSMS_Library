@@ -282,6 +282,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Hashes: Uganda only, 28/224.
       - Five open rulings are in =DECISIONS.org= F1. #2142's out-of-sample rows make Uganda =plot_labor= raise under =LSMS_READ_STRICT=.
       - Review dispatch =f7689916fe494f2887c3782698334741= (Slurm 43509994).
+    - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
+      - 0 hashes moved; default tables are frame-equal.
+      - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
+      - Review dispatch =c9c059db0f6543a68e366b68649506b4= (Slurm 43510569).
       - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
