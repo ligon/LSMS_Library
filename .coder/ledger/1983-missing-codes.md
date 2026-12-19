@@ -1258,14 +1258,18 @@ decided):
 * In the other countries 97-99 sit in a tail that continues past 100,
   which reads as reported ages.
 
-## §11 PR body draft (2026-12-18)
+## §11 PR body draft (2026-12-18, revised after the first review)
 
 **issue 1983: decode missing-value codes at the source read**
 
-Branch `feature/1983-missing-codes`.  Code head `2e3d378f7`; after it,
-`f2fd10a3a` adds one test and the ledger commits only touch this file.
-Merged with GitHub
-`development` at `25622443850` (PR #2148).
+Branch `feature/1983-missing-codes`.  Code head `23afd2fc9`; the commits
+after it change only documentation, `CONTENTS.org` files, this ledger and
+test files (the hash probe at `cc4486071` equals `23afd2fc9`'s: 0 of 456,
+0 of 1,927, 0 of 40 moved; `1a18e3595` changes tests only).
+`ae2db5ed9`'s message describes a `CLAUDE.md` section that landed in
+`cbbccb347`: `CLAUDE.md` is a link to `AGENTS.md`, and the first commit
+staged the link.  Merged with GitHub `development` at `25622443850` (PR
+#2148).
 
 ### What changes
 
@@ -1279,13 +1283,34 @@ Merged with GitHub
     whose own value label is nonresponse (tier A).  A variable is decoded
     only when every label it carries is nonresponse (option (b)); the rest
     are listed as `keep` and served as before.
-  * `_/missing_codes.yml` (Burkina Faso, Mali, Niger): tier-B decisions,
-    each with a meaning and evidence.  They replace the country-local masks
-    of #2020 and #1594 (Mali 2014-15), #2054 and #2058 (Burkina 2021-22)
-    and #1997 (Niger 2011-12, 2014-15), which are removed.  Mali's
-    bill-only relabel to `u='Value'` is the `pair: separate-amount` policy.
+  * `_/missing_codes.yml` (Burkina Faso, Mali, Niger): 29 tier-B
+    decisions, each with a meaning and evidence.  They replace the
+    country-local masks of #2020 and #1594 (Mali 2014-15), #2054 and #2058
+    (Burkina 2021-22) and #1997 (Niger 2011-12, 2014-15), which are
+    removed.  Mali's bill-only relabel to `u='Value'` is the
+    `pair: separate-amount` policy.
   * Tier C (suspect) is counted and warned (`SuspectCodeWarning`), never
     decoded.  `LSMS_CODES_STRICT=1` makes it a `MissingCodeError`.
+* **A code matches in the column's own precision.**  A float32 column
+  cannot hold 99889988 and stores 99889984; that value is decoded as the
+  code (ruling 1 covers single-precision representations).  The same holds
+  for float16, nullable `Float32`, float32 categories and float32 scalars
+  in an object column.  A float64 or integer column holding 99889984 is
+  left alone, as is a value two listed codes share (99999998 and 99999999
+  are both 1e8 in float32) or one that is itself a listed code (Mali lists
+  `9999.900390625` beside `9999.9`).  Stata has no half-precision
+  storage type and the SPSS and CSV readers return float64; a parquet
+  source could hold float16, which is handled, but no source was scanned
+  for one.
+* **Refusals** (`MissingCodeConfigError`): a curated decision whose
+  variable is not in its file; a decision on a variable read as value
+  labels, holding label text that is not tier A, whose code appears
+  nowhere as a number, unless the decision states the code's label
+  (`value_labels: {97: NR}`, which then decodes the text too, so the
+  label-converting and code-preserving reads agree; or `null`, no label);
+  a code that is not a finite number (`true`, a string, NaN, a Stata tag);
+  a top level that is not a mapping, or a `decisions:` that is not a list.
+  None of the 29 shipped decisions declares `value_labels`.
 * **Native reads**: `get_dataframe(..., missing_codes=False)` or a read
   inside `missing_codes.native()` returns the stored values.
   `derivation_inputs`, `source_access` and `food_audit` read this way.
@@ -1294,53 +1319,98 @@ Merged with GitHub
   (`lsms_missing_code_audit`) and replayed on warm reads, filtered to the
   waves served.  `df.attrs['missing_codes']` summarises the reports of the
   Country call that served the frame (`scope: 'source files read'`: cells
-  in the files read, not cells served).  Derived tables carry their
-  source's summary, and `Feature()` carries it (`_ATTRS_CARRIERS`).
+  in the files read, not cells served), counting each
+  `(file, variable, code)` once.  Derived tables carry their source's
+  summary, and `Feature()` carries it (`_ATTRS_CARRIERS`).
 * **Mali 2014-15 hook**: a purchase line with no quantity, a zero amount
   and a recorded unit is selected (ruling of 2026-12-18), so the 21 #2020
   purchases stay served.
+* **Documentation**: a section in `CLAUDE.md` beside the sibling audits,
+  and `docs/guide/missing-codes.md`.
 
-### What is served differently: nothing
+### What is served differently
 
-* Cold, private roots, GitHub `development` `25622443850` against head
-  `2e3d378f7`, Mali, Niger and Burkina Faso: **71 of 71 tables
-  frame-equal** (index, columns, dtypes, values).  `food_acquired` rows:
-  Mali 427,228, Niger 558,385, Burkina Faso 1,032,628, both sides.
-* Cold, all 38 countries (547 tables), `c7ea2da23` against `0601d8f5c`:
-  527 identical, 19 failing identically on both sides (Armenia, Nepal,
-  Peru, no microdata), 1 changed: the 21 Mali rows the ruling restored.
-  At `a742d3df8` Mali is **23 of 23 tables frame-equal** to `c7ea2da23`
-  (§10.2, §10.3).  The other 35 countries were compared against
-  `c7ea2da23` only, not rebuilt against `25622443850`.
-* Only attrs change: tables gain `attrs['missing_codes']` (35 of the 71
-  above).
-* Cells reported as decoded match the census: 301,894 (§10.4).
-* Wave, Country and Feature agree, warm and cold (§10.5).
-* The call-scoped summary, on real data (Mali `food_acquired`,
-  `household_roster`, `food_expenditures` at `2e3d378f7`, private roots):
-  attrs and the `var/` stamp are identical across a cold call, a warm call
-  in the same process, a fresh process, two `LSMS_NO_CACHE=1` calls in one
-  process, and a cold build with `LSMS_BUILD_WORKERS=4` (`food_acquired`
-  went through the worker pool: 4 relays, the 2014-15 one carrying the 12
-  reports); and equal to the
-  `LSMS_BUILD_WORKERS=1` corpus arm (food_acquired 1,238 tier-B cells,
-  roster 158,797 tier-A cells).  At `a742d3df8` all 23 Mali summaries
-  equal the process-wide ledger's of `4f8da0fda` on a cold build.
+Cold, private roots, GitHub `development` `25622443850` against head
+`23afd2fc9`, 17 countries (the review's 16 plus Serbia and Montenegro):
+Albania, Burkina Faso, Cambodia, GhanaAHIES, GhanaLSS, GhanaSPS, Iraq,
+Liberia, Malawi, Mali, Niger, Nigeria, Serbia, Serbia and Montenegro,
+Tajikistan, Tanzania, Uganda.
+
+| check | result |
+|---|---|
+| Country tables, 17 countries | 284 of 286 frame-equal (index, columns, dtypes, values); the other 2 are Serbia and Montenegro `household_roster` and `household_characteristics` (below).  Attrs other than `missing_codes` equal in 286 of 286 |
+| Cached parquets: every parquet in the two data roots (Wave and Country tiers, including those the calls below wrote) | 1,005 in both, none on one side only; 998 frame-equal.  The 7 others: Mali `2014-15/_/food_acquired`, `var/food_acquired`, `2018-19/_/cluster_features`, `2021-22/_/cluster_features`, `var/cluster_features` (the review's 5) and Serbia and Montenegro `2002/_/household_roster`, `var/household_roster`.  Schema metadata, apart from the cache hash, the missing-code stamp and pyarrow's `pandas` key, equal in 1,003; read-back attrs equal in 1,005 (see the note below) |
+| Wave API: Mali 2014-15 `food_acquired`, 2018-19 and 2021-22 `cluster_features`, `household_roster` in each Mali wave; Serbia and Montenegro 2002 `household_roster`, `cluster_features` | 4 of 8 equal; the other 4 below |
+| `Feature()` over the 17 countries: `household_roster`, `sample`, `cluster_features`, `household_characteristics`, `food_acquired`, `food_expenditures`, `food_quantities`, `interview_date`, `plot_features` | 7 of 9 equal; `household_roster` (`MonthsSpent`, 99 cells) and `household_characteristics` (512,818 -> 512,807 rows) differ, both Serbia and Montenegro |
+| `derivation_inputs`, every country-specific registry key and wave (8 of the 17 countries have one) | 226 of 226 calls frame-equal; 4 Uganda calls (`unlocated-identity`) fail the same way on both sides |
+| Warnings raised by the Wave, `Feature` and `derivation_inputs` calls | the same classes on both sides |
+
+**Serbia and Montenegro 2002 (Country API).**  The 2002 files are Stata
+`float` where they hold the refusal code 99889988, so they store
+99889984, which the exact compare of the first head missed.
+* `household_roster`: same 27,752 rows.  `MonthsSpent` was 99,889,984 for
+  99 people (all 2002; 67 households, 48 clusters; wave mean 501,361) and
+  is now NA; the 2002 mean is 11.62, as in 2003.
+* `household_characteristics`: 8,934 -> 8,923 households.  The roster
+  filter counts a member only where residence is recorded (an infant
+  excepted), so a refusal now counts as an unrecorded residence.  Eleven
+  households lose every member that way and leave the table (`i`,
+  members): 165-2 (1), 24-5 (2), 440-8 (2), 440-9 (2), 440-10 (2),
+  440-11 (3), 441-11 (3), 448-6 (5), 494-5 (4), 559-8 (2), 572-8 (4); 30
+  people.  Another 56 keep fewer counted members (69 people).  People
+  counted: 27,733 -> 27,634.
+* `cluster_features`, `sample`, `life_satisfaction`: unchanged.  No new
+  NaN index key (the decoded variables are a column and two unserved
+  birth-date fields).
+
+**Wave API (Mali).**
+* `Country('Mali')['2014-15'].food_acquired()`: 156,676 -> 156,519
+  rows.  The 157 rows are the only difference (no row is new); none has a
+  quantity or an amount (95 produced, 31 in kind, 31 purchased).  The
+  Country finalizer already dropped them, so `Country('Mali').food_acquired()`
+  is frame-equal; the L2-country parquet held 140 of them at base
+  (427,368 -> 427,228 rows; the rows in common are equal).
+* `Country('Mali')['2018-19'].cluster_features()` and `['2021-22']`: the
+  labelled coordinate code was served as the text `'missing'` on 1,365
+  and 24 rows and is now NA (`Latitude` NA 3,091 -> 4,456 and 0 -> 24).
+  The Country table was already NA there and is frame-equal.
+* `Country('Serbia and Montenegro')['2002'].household_roster()`:
+  `MonthsSpent` 99 cells, as above.
+
+**Where a wave script's attrs are stored.**  Two Malawi 2024-25 wave
+parquets (`crop_production`, `plot_inputs`) store `df.attrs`
+(`perennial_crop_production`, `seed_purchase_mixed_units`) under pyarrow's
+`pandas` metadata (`attributes`) at head, and under pandas' own
+`PANDAS_ATTRS` key at base.  A script write that carries a missing-code
+stamp goes through `to_parquet`'s stamped branch (`pa.Table.from_pandas`),
+which base already used for every write with a cache hash.
+`pd.read_parquet` restores the attrs from either key (read back equal),
+and nothing in `lsms_library`, `tests`, `bench` or `scripts` reads
+`PANDAS_ATTRS`.
+
+**Unchanged**: every other Country table (284 of 286 frame-equal, attrs
+other than `missing_codes` equal in 286 of 286); the 21 Mali purchases
+(served, `u='Value'`, `Expenditure` 0); Mali 2014-15 expenditure.
+Tables gain `attrs['missing_codes']`.
 
 ### Cache cost
 
 * **One full-corpus cold re-warm.**  Against `25622443850`: 456 of 456
   `Country._table_cache_hash`, 1,909 of 1,927 `Wave._input_hash` (18 are
-  `None` on both sides), 40 of 40 `build_transforms_fingerprint`.  Any
-  edit to `get_dataframe` costs this.
+  `None` on both sides), 40 of 40 `build_transforms_fingerprint`.  The
+  review's fixes moved the same 456 / 1,909 / 40 again against the first
+  head (`982322024` -> `23afd2fc9`), so the PR still costs one re-warm.
+* Positive controls: a no-op statement in `_stored_as` or in
+  `_decision_code` (new helpers the decode reaches) moves 456 / 1,909 /
+  40.  Negative control: the same statement in `summary` moves 0 / 0 / 0,
+  and the distinct-count edit alone (`53cb61d90` -> `982322024`) moved 0 /
+  0 / 0.
 * Afterwards, an edit to a country's two files re-warms that country only.
 * An edit to the report or replay code moves nothing.  The prepared-Make
   replay is in its own helper, `country._replay_prepared_missing_codes`,
-  listed in `_EXCLUDED_CALLABLES` (the #908/#1040 read-gate pattern).  A
-  no-op statement there moved 0 of 456, 0 of 1,927 and 0 of 40; the same
-  statement in `_aggregate_wave_data` moved 456, 1,909 and 40.  None of the
-  call-scoping callables is in any fingerprint closure.
-* Not free: the tier-A and decision loaders, which `get_dataframe` reaches.
+  listed in `_EXCLUDED_CALLABLES` (the #908/#1040 read-gate pattern).
+* Not free: `decode`, `load_tier_a`, `load_decisions` and their helpers,
+  which `get_dataframe` reaches.
 
 ### Rulings
 
@@ -1351,12 +1421,20 @@ Merged with GitHub
   own label is nonresponse; decode numbers only; `Manquant` becomes missing
   where a mapping serves it, `Non-concerné` stays `False` as a tier-B
   decision; a decoded index key becomes `Unknown`; `LSMS_CODES_STRICT`.
+  **Not implemented: a decoded index key becomes NaN, not `Unknown`.**
+  Mali 2018-19 has 24 YAML index uses of variables whose only labels are
+  nonresponse (`grappe`, `s01q00a`, `numind`, code -999999999); no served
+  table changes today.
 * 2026-12-17, coordinator: option (b), a variable is decoded only when
   every label is tier A.
 * 2026-12-18, maintainer (comment 7846290664): the 21 Mali rows stay
   served; the 24 branch-built parquets in the shared cache are deleted.
 * 2026-12-18, coordinator: the summary describes the serving call; the
   prepared-Make replay leaves the fingerprinted closure.
+* 2026-12-18, maintainer (relayed): household identifiers in the ledger
+  and tests are not personal data.  The ledger and the Mali test had
+  already been changed to item counts and a digest of the keys; that
+  stays.
 
 ### Merge with `development`
 
@@ -1370,57 +1448,121 @@ overlap.
 
 ### Tests
 
-The suite the Makefile way (`--dist=loadfile`, `LSMS_BUILD_WORKERS=1`,
-BLAS pinned, `-rs`), private roots:
+**Pending**: the suite the Makefile way (`--dist=loadfile`,
+`LSMS_BUILD_WORKERS=1`, BLAS pinned, `-rs`) at `-n 8` and `-n 12`, on a
+root warm for the head.  (A first `-n 8` run at `ae2db5ed9` used an empty
+root by mistake, as in §10.7: 1 failed, 23,051 passed, 3,003 skipped; the
+failure is `test_at_least_one_country_has_cached_data`, which needs a warm
+root.  Not comparable, and not counted.)
 
-| run | failed | errors | passed | skipped | xfailed | xpassed |
-|---|---:|---:|---:|---:|---:|---:|
-| base `c7ea2da23`, `-n 8` | 1 | 0 | 25,597 | 274 | 8 | 1 |
-| base `c7ea2da23`, `-n 12` | 1 | 0 | 25,597 | 274 | 8 | 1 |
-| head `2e3d378f7`, `-n 8` | 0 | 0 | 25,747 | 274 | 8 | 1 |
-| head `2e3d378f7`, `-n 12` | 0 | 0 | 25,747 | 274 | 8 | 1 |
+New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
+exceptions, end to end through a Stata file; the absent-variable refusal
+through a real `Country` on a synthetic country; the label-text refusal
+and `value_labels`; `load_decisions` refusals; every shipped decision's
+file is present or has its sidecar, and, against S3, every decision
+variable is in its file).  Two existing fixtures that skipped on any
+exception now re-raise `MissingCodeConfigError` and `MissingCodeError`
+first (`test_gh323_mali_cartesian.py`, `test_feature_attrs_carriers.py`).
 
-Base fails a different single test in each run:
-`test_gh1288...[Alpha-mtime-target]` at `-n 8` (not reproduced at any
-head run), and a subprocess timeout in `test_gh1288_uganda_income_inputs`
-at `-n 12`.  The head runs include
-`development`'s tests.  `f2fd10a3a` adds one test to
-`tests/test_missing_codes.py` (81 passed at that head).  Locally: the
-Mali live tests (`test_gh1983_mali_food_live.py`) 2 passed, and
-`food_audit`'s tests 33 passed after the native-read fix.
+Mutations (each applied alone to a copy of `23afd2fc9`;
+`test_missing_codes.py` + `test_gh1983_review_fixes.py`; unmutated: all
+pass):
+
+| rule mutated | caught by |
+|---|---|
+| float32 alternate, numeric columns, removed | `test_a_float32_column_decodes_the_codes_float32_value` |
+| float32 alternate, object columns, removed | `test_other_float32_carriers` (object carrier) |
+| alternate decoded although two codes share it | `test_two_codes_sharing_a_float32_value_decode_neither` |
+| alternate decoded although it is itself a listed code | `test_a_listed_float32_value_keeps_its_own_report` |
+| alternates applied to every numeric width | `test_a_float32_column_decodes_the_codes_float32_value` |
+| absent decision variable skipped instead of refused | `test_a_decision_whose_variable_is_absent_is_refused` |
+| label-text refusal removed | `test_a_labelled_code_without_its_label_is_refused_on_a_label_read` |
+| label-text refusal fired on tier-A-only text | `test_an_unlabelled_code_on_a_labelled_variable_is_matched_as_a_number` |
+| declared label not decoded | `test_a_declared_label_makes_the_two_reads_agree[False]` |
+| `when:` ignored on the declared label | `test_a_declared_label_makes_the_two_reads_agree[True]` |
+| `when:` ignored on the number | `test_decode_tiers` |
+| summary sums every report | `test_a_cell_counts_once_in_the_summary` |
+| ambiguous label keyed by meaning only | `test_a_cell_counts_once_in_the_summary` |
+| `keep` variables decoded (numbers only off) | `test_decode_tiers` |
+| labelled code accepted in the curated file | `test_a_labelled_code_in_the_curated_file_is_refused` |
+| a decision's `served` value loses to the generated decode | `test_served_value` |
+| `codes: [true]` accepted | `test_load_decisions_refuses` (`codes: [true]`) |
+| top level not checked for a mapping | **survived** (the existing case, a list of strings, failed later); added a list of mappings to `test_load_decisions_refuses`, now caught |
 
 ### What remains
 
+* **A decoded index key becomes NaN, not `Unknown`** (ruling of
+  2026-12-17, not implemented; see Rulings).
 * **Tier-B queue**: 230 candidates in served frames, headed by Niger
   `assets` `Value` 2014-15 (9,999,999,999 is 96% of the column's mass)
   (§10.8, `1983-missing-codes-census/tierb_queue.json`).
 * **Ages 97-99**: served in 30 countries and 100 country-waves.  GhanaLSS
   99 reads as a top code, Uganda 2011-12 as a sentinel; nothing decided
   (§10.8, `tierb_age_candidates.json`).
-* **Tanzania's tier-A table predates #2127**, which added NPS agriculture
-  files.  Regenerated off-tree at `2e3d378f7`: 379 files with a dictionary
-  against 275, adding 22 files and 178 variables (123 `decode`, 55
-  `keep`).  Not regenerated here, because it can change served Tanzania
-  tables; a decision.
+* **Tanzania's tier-A table predates #2127** (#2158).  Regenerated
+  off-tree: 379 files with a dictionary against 275, adding 22 files and
+  178 variables (123 `decode`, 55 `keep`).  Not regenerated here, because
+  it can change served Tanzania tables; a decision.
 * **Ruling 3 is not implemented**: the 14 YAML mapping keys that serve
-  `Manquant` as `False` (10) or `Other` (4), as the ruling and §2 count them
-  (`yaml_mappings.json`), and the `Non-concerné` tier-B record.
+  `Manquant` as `False` (10) or `Other` (4) (`yaml_mappings.json`), and the
+  `Non-concerné` tier-B record.
 * **Ruling 5 (acquisition scan) is not built** (§5.6).
 * **Queued migrations** (§9.3): Niger community prices (#1088), Niger
   2011-12 `crop_production` (#865), Mali `people_last7days` hours,
   CotedIvoire `stata_missing_map`.
+* **Two counting residuals**, neither of which changes a served value:
+  a label shared by two codes (GhanaSPS 2009-10 `S1D` `sid_3i`,
+  `s1d_3ii`: -9 and 99 are both "DK") is reported with `code: None`, so a
+  table that reads that file both ways counts its cells twice in
+  `attrs['missing_codes']`; and in an object column left by a partial
+  label conversion, a float32 code stored as a Python float is not
+  matched (no `decode` variable in the corpus is in that state).
 * **The one-off Uganda setup errors** (8 errors, one module fixture,
-  `df0963704` at `-n 12`; §10.7) were not reproduced: base `-n 12` on a
-  root warm for base, and head `2e3d378f7` `-n 12` on a root warm for
-  head, both had 0 errors; the 16 Uganda `crop_production` test files at
-  `-n 12` on empty private roots passed 3 of 3 times at base and 3 of 3 at
-  head, and on roots holding the other commit's (stale) Uganda parquets 2
-  of 2 at base and 2 of 2 at head (492 passed each).  The error is raised by the post-Make proof read
-  of the shared Wave parquet, which the file passes alone; the evidence is
-  consistent with a transient concurrent rewrite, and no branch mechanism
-  was found: the branch's hash part (`config_hash_parts`) hashes file
-  content, and its stamp joins the cache hash in the one schema-metadata
-  dict that `to_parquet` writes with one `_atomic_write_table` call (read,
-  not measured).  Cause not established.
+  `df0963704` at `-n 12`; §10.7) were not reproduced; cause not
+  established (§10.7).
+
+### Changes after the first review
+
+Review of `53cb61d90` (REQUEST_CHANGES).  Item numbers are the review's.
+
+1. **Float32 codes** (`missing_codes.py`: `_stored_as`, `_narrow_float`,
+   `_numeric_hits`).  Corpus: 2,685 labelled or curated codes that float32
+   cannot hold, in 123 files (Serbia and Montenegro 1,972, Mali 590,
+   Albania 86, Niger 35, Nigeria 2).  Cells found only in Serbia and
+   Montenegro 2002: `2002 1 demography.dta` `mesecpri` 99, `roddan`
+   3,898, `rodmes` 3,669 (read by `household_roster` and
+   `cluster_features`) and `2002 6 education.dta` `s3` 212, `s12` 20, `s2`
+   14 (read by no table); 42 `keep` variables in four 2002 files also hold
+   the value (2,570 cells) and stay, as categoricals; none feeds a served
+   column (the 12 in the demography file are not among `starost`, `a1`,
+   `a2`, `mesecpri`, `mesto`, `rbd`, `clan`, `stratum`, `tip`).  Mali's 659 float32 9999.9 cells
+   sit in float64 columns and were already covered by the listed
+   `9999.900390625`.  Served change: above.  Ledger §10.4's claim that
+   the five zero-report countries hold their codes "only in files no table
+   reads" is corrected there.
+2. **(a)** A decision whose variable is absent raises; a test reads every
+   shipped decision's file name (present or sidecar) and, against S3, its
+   variable.  **(b)** The label-text refusal and `value_labels`.  The 29
+   shipped decisions: the 13 files that carry them decode the same cells,
+   with the same reports and frames, in both read modes (`53cb61d90`
+   against `23afd2fc9`).
+3. **Household identifiers**: removed from the ledger (§10.3) and the
+   Mali live test (count, items and a SHA-256 of the keys) in
+   `982322024`, before the maintainer ruled them not personal data; the
+   change stays.
+4. **Wording**: Mali `CONTENTS.org` now states the Wave-API changes; this
+   body gains "What is served differently".
+5. **Distinct counting** (`summary`).  Nigeria `sample` 36,362 -> 18,181,
+   `cluster_features` 36,362 -> 18,181, `individual_education` 8,238 ->
+   4,119, `plot_inputs` 574 (was 1,148 summed); Niger `plot_inputs` 18 ->
+   9, `crop_production` 16 -> 8.  Hash probe for this edit alone: 0 / 0 / 0.
+6. **Mutations**: above; one survived (a top-level list of mappings) and
+   gained a test.  Three try/except skips in two existing fixtures now
+   re-raise a missing-code refusal instead of skipping on it
+   (`23afd2fc9` narrowed them to `OSError`; `1a18e3595` restored the
+   environmental skips, which a credential-less `RuntimeError` needs).
+7. **Index key**: stated under Rulings and What remains.
+8. `load_decisions` refusals; documentation; `legacy_probe.py` reads with
+   `missing_codes=False`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
