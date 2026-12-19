@@ -215,6 +215,19 @@ Uganda suite (`tests/*uganda*.py`, `-n 4 --dist=loadfile`, BLAS pinned,
   208 s and 167 s (their own child deadlines are per subprocess).
   `829dd392e` changes a comment in `uganda.py`, the #2151 test and
   `CONTENTS.org`; its tests were run locally (33 passed).
+- Non-Uganda-named tests that touch Uganda's plot tables or their transforms
+  (21 files: `test_gh1460_unknown_plot`, `test_feature_canonical_index`,
+  `test_crop_kg_factor`, `test_863_transforms`, `test_gh868_*`,
+  `test_quantity_screen`, `test_962_unit_sentinel`, `test_id_format_id_canonical`,
+  `test_build_transform_hash`, `test_gh1110_*`, `test_gh1475_*`, `test_gh1696_*`,
+  `test_867_nitrogen_content`, `test_ghanasps_plot_labor`, `test_label_selection`,
+  `test_gh1045_parse_datetime`, `test_shipped_factors`, `test_gh1906_*`,
+  `test_gh1146_*`, `test_gh866_*`, `test_coverage_matrix`): base and head both
+  998 passed, 31 skipped, 1 failed. The failure is the same at both:
+  `test_gh1906_feature_audit_harness::test_cli_timeout_marks_country_incomplete_and_keeps_scanning`
+  reads `ITIMER_REAL` and sees pytest-timeout's own signal timer, because the
+  runs passed `--timeout=3000` without `--timeout-method=thread` (CI passes
+  it); with the thread method it passes.
 - `0990a2ec8` once raised 4 fixture errors in `test_gh842_uganda_harvest_unit.py`
   (`_UnprovedUgandaCropWave` for 2009-10); not reproduced at any later commit.
 
