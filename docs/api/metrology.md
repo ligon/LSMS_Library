@@ -68,6 +68,15 @@ Supply the covariance of log reference price and log equivalent in
 `price_equivalent_cov_log` when known. A missing covariance is distinct
 from zero.
 
+Two support counts are optional: `price_anchor_n` on prices and
+`factor_anchor_n` on conversions. Each counts the reports in a stated
+metric size that tie the estimate's connected component to the standard
+unit. Supply them only when your method has such components. An
+`estimated` price or a `price_equivalent_only` row then needs at least
+one, an `unanchored` or `unsupported` row has zero and an `exact` row
+leaves the count missing. Omitted counts are stored as absent and read
+as missing.
+
 Counts are nonnegative integers. A quoted price or weighing requires at
 least one observation. A shared estimate can have zero observations in
 the requested cell. Give distinct place and period labels as tuples or

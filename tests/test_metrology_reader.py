@@ -431,3 +431,45 @@ def test_suppliers_cannot_change_defined_sizes_into_fitted_or_weighed_factors(sp
     conversions.loc[0, "u"] = spelling
     with pytest.raises(ValueError, match="dimensions|Defined units"):
         Metrology.from_tables(manifest, prices=prices, conversions=conversions)
+
+
+def test_anchor_counts_are_optional_and_a_result_without_them_keeps_its_id(tmp_path):
+    # Issue 2136. A supplier that omits the counts stores nothing new, so a
+    # result saved before they existed reopens with the same fit ID.
+    m, p, k = catalogues()
+    fit = Metrology.from_tables(m, prices=p, conversions=k, reports={ROLE: report()})
+    body = json.loads(fit._payload)
+    assert "price_anchor_n" not in body["prices"]["columns"]
+    assert "factor_anchor_n" not in body["conversions"]["columns"]
+    path = tmp_path / "fit.json"
+    fit.save(path)
+    restored = Metrology.open(path, expected_id=fit.fit_id)
+    assert restored.prices().price_anchor_n.isna().all()
+    assert restored.conversions().factor_anchor_n.isna().all()
+    checks = restored.measurements(ROLE[0], role=ROLE[1])
+    assert checks[["price_anchor_n", "factor_anchor_n"]].isna().all().all()
+    missing = restored.prices(pd.DataFrame([dict(CELL, lot=1, market="elsewhere")]))
+    assert missing.price_anchor_n.item() == 0
+
+
+def test_supplied_anchor_counts_are_served_and_validated():
+    m, p, k = catalogues()
+    p = p.assign(price_anchor_n=[2, 3])
+    k = k.assign(factor_anchor_n=pd.array([3, None], dtype="Int64"))
+    fit = Metrology.from_tables(m, prices=p, conversions=k)
+    assert fit.prices().price_anchor_n.tolist() == [2, 3]
+    assert fit.conversions().factor_anchor_n.iloc[0] == 3
+    assert pd.isna(fit.conversions().factor_anchor_n.iloc[1])
+    unanchored = p.copy()
+    unanchored.loc[0, ["price", "price_se_log", "price_status"]] = [None, None, "unanchored"]
+    for bad_p, bad_k in (
+            (p.assign(price_anchor_n=[2, 0]), k),       # an estimated price needs one
+            (unanchored, k),                            # an unanchored price has none
+            (p.assign(price_anchor_n=[2, -1]), k),
+            (p.assign(price_anchor_n=[2, .5]), k),
+            (p, k.assign(factor_anchor_n=[3, 1])),      # a definition has no anchor
+            (p, k.assign(factor_anchor_n=pd.array([0, None], dtype="Int64")))):
+        with pytest.raises(ValueError):
+            Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
+    assert Metrology.from_tables(m, prices=unanchored.assign(price_anchor_n=[0, 3]),
+                                 conversions=k).prices().price_anchor_n.tolist() == [0, 3]

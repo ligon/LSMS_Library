@@ -171,7 +171,8 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
         options=dict(scopes=dict(scopes or {}), observations=int(admitted.sum()),
                      dimensions="unique purchase dimension" if unit is None else "supplied",
                      solver="Equation (8), least squares, exponentiated log levels",
-                     support="Immediate counts and connected places and periods"),
+                     support=("Immediate counts, connected places and periods, and the "
+                              "metric reports in each connected component")),
         uncertainty="Classical log standard errors conditional on independent report errors",
         validation="Entire dependency groups held out. Only purchase bills used for checks.",
     )
