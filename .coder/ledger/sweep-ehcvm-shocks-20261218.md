@@ -129,10 +129,12 @@ individual_education, interview_date, livestock, nonfood_expenditures
 subjective_well_being.  No table failed to build on either side.
 
 **plot_features (GH #1736): which route each measurement covers.**
-`Country(C).plot_features()` builds from the waves (`load_from_waves`) and
-never runs the country concatenator, so the API frame-equality above (Togo
-18,735 rows, Benin 15,142, both arms) says only that the wave parquets did not
-move.  The edited scripts were exercised directly, on the same inputs:
+On the default backend `Country(C).plot_features()` builds from the waves
+(`load_from_waves`) and does not run the country concatenator, so the API
+frame-equality above (Togo 18,735 rows, Benin 15,142, both arms) says only that
+the wave parquets did not move.  Under `LSMS_BUILD_BACKEND=make` the API does
+run the script (the PR #2172 reviewer's marker line fired), and there too base
+and head served identical frames (review, not measured here).  The edited scripts were exercised directly, on the same inputs:
 
 - *Healthy* (`out/ehs-pfhealthy-000485b/`, `scripts-ehcvmshocks/pf_healthy.sh`):
   the head's wave parquets copied into two scratch roots; base's and head's
@@ -173,8 +175,19 @@ months (an impossible year such as 1000), so out-of-range years can fall in
 it or, if near, in "later".  Each row sums to the wave's reported shocks and
 its followed-up count to the base's served rows (rows that carry a
 follow-up of any kind; in Senegal 4,181 of the 4,182 carry `AffectedIncome`).  So the 2021-22 rows the rule adds are the reported shocks
-older than twelve months (at month grain), as the module docstrings say by
-analogy with Niger and Mali; the four `CONTENTS.org` sections now carry this
+with no follow-up, which by months before the first visit are:
+
+| country | 0-11 | 12 | 13 | 14-10,000 | no usable date | added |
+|---|---|---|---|---|---|---|
+| Togo | 0 | 139 | 274 | 4,140 | 10 | 4,563 |
+| Benin | 0 | 275 | 411 | 4,062 | 1,478 | 6,226 |
+| Guinea-Bissau | 9 | 197 | 328 | 5,884 | 7 | 6,425 |
+| Senegal | 4 | 158 | 210 | 4,163 | 0 | 4,535 |
+
+That is, the follow-ups are asked of a shock of the last twelve months at
+month grain, with the exactly-12-month month split, 13 shocks inside the
+window unfollowed, and Benin's 1,478 undated ones; the module docstrings say
+the same by analogy with Niger and Mali; the four `CONTENTS.org` sections now carry this
 table's row (commits `1d2e16c76`, `770c9503b`, `d9ebdffdc`, `a1c581924`).
 
 **Cache hashes** (`scripts-ehcvmshocks/hashprobe.py`, every country,
@@ -313,10 +326,10 @@ Addresses #1958 (Côte d'Ivoire remains, after its key repair).  Resolves #1736.
 
 - Every base row is served again, equal on every base column; every added row carries `Experienced` True and nothing else of the base columns.  Each added count equals the release's Oui rows minus its followed-up rows, read independently from the files.
 - Guinea-Bissau and Senegal 2018-19 gain rows: the 2018-19 instrument follows up only ranked shocks (at most three), and some reported shocks are unranked.  #1958's text named only 2021-22 for these two.
-- The 2021-22 rows added are the reported shocks more than twelve months before the first visit, measured from the files: in each country 98-100% of shocks 0-11 months back carry a follow-up, 0 at 13 months, and at most 2 older ones (Senegal).
+- The 2021-22 rows added are the reported shocks with no follow-up.  By months before the first visit (measured from the files): 13 or more months back, all but 2 (Senegal); at exactly 12 months, 139 to 275 per country (the month is the grain, so the window's edge splits it); 0-11 months, 9 in Guinea-Bissau and 4 in Senegal; and Benin's 1,478 with no year (plus 10 in Togo and 7 in Guinea-Bissau with no usable date).
 - Years: Togo 12 served NA, 29 before 2018 kept; Guinea-Bissau 14 NA, 84 kept (one of them **the year 1000**, inside `shock_events`' limits and so served); Senegal 0 NA, 75 kept; Benin none either way, but 1,482 reported shocks with a month and no year.
 - All 21 other tables of each country are frame-equal (`check_exact=True`).
-- `plot_features`: the API builds from the waves and never runs the country script, so its frame-equality covers only the wave parquets.  The scripts themselves: on the same healthy wave parquets, base's and head's `var/plot_features.parquet` are frame-equal (Togo 18,739 rows, Benin 15,142); with the 2021-22 wave parquet removed, base exits 0 and writes the other wave alone, head raises and writes nothing.
+- `plot_features`: on the default backend the API builds from the waves and does not run the country script, so its frame-equality covers only the wave parquets; under `LSMS_BUILD_BACKEND=make` it runs the script, and the reviewer found base and head identical there too.  The scripts themselves: on the same healthy wave parquets, base's and head's `var/plot_features.parquet` are frame-equal (Togo 18,739 rows, Benin 15,142); with the 2021-22 wave parquet removed, base exits 0 and writes the other wave alone, head raises and writes nothing.
 - Cache: 88 of 547 `Country._table_cache_hash`, 176 of 2,280 `Wave._input_hash`, 4 of 38 `framework_imports_fingerprint`, 0 of 44 `build_transforms_fingerprint`; all moves in the four countries (one re-warm each).  Positive control moves 547 / 2,250 (30 Peru `None`) / 21 / 44.  Later cost: an edit to `shock_events.py` now re-warms these four too, and one to `ehcvm.derive_coping_autre_rank` re-warms Togo and Senegal too.
 
 **Tests.**  New: `tests/test_gh1958_ehcvm_shocks_occurrence.py` (rule identity, vocabulary, year counting, every wave through `grab_data` + `_finalize_result` on invented frames, and a `requires_s3` oracle on each release), `tests/test_togo_benin_plot_concatenator_refusal.py`.  Extended: `test_gh1562_coping_build`, `test_gh1556_ehcvm_shocks_2018_layout` / `_2021`, `test_core_shocks_purchases_stock`, `test_shocks_extension_food_effects`, `test_{togo,benin,gnb}_2021_wave`.  Re-pinned with dated notes: `test_gh1500_senegal_missing_food_unit` (source digests of Senegal files whose shocks hunks changed; its `food_acquired` assertions unchanged).  The Senegal shocks commit alone fails those two pins; the next commit re-pins them.  Run: node, with source data, 243 + 352 passed, 1 skipped; local, data-free, 59 shocks-related files and every country/EHCVM file.  Mutants (each restored): Togo 2021-22 hook without the rule (8 fail), Benin 2018-19 YAML without `Experienced` (5), Guinea-Bissau 2018-19 without `_fu_livestock` (2), Togo option 25 unkeyed (1), a one-token drift in a rule body (2), Benin `plot_features.py` with `except Exception: continue` restored (5), Senegal 2018-19 YAML without `Experienced` (5), Senegal 2021-22 hook without the rule (8), Senegal option 25 unkeyed (1).

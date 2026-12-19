@@ -1325,6 +1325,10 @@ wire").  What changed in the 2021-22 wiring because development moved underneath
   value changes.  The coping hook is unchanged: no row has a non-contiguous rank, and
   =Autre stratégie= (26 rows) never sits beside another strategy, so its first-empty-slot rule
   and the core waves' "rank no other strategy holds" give the same slots.
+  [2026-12-18, GH #1731: the coping hook has since changed.  It now calls the shared
+  =ehcvm.derive_coping_autre_rank= and registers =Togo::shocks::code25-rank-inferred=; the
+  served slots are the same.  See "2026-12-18 -- shocks: every reported shock, and option 25
+  registered (GH #1958, #1731)" below.]
 - [Superseded the same day: ruled "Same rule as #1575", and 2021-22 now has 2018's construction;
   see the next section.]  *Strata are NOT aligned with 2018, and this is a question for the maintainer.*  GH #1575
   rewired 2018's =strata= to the documented region x milieu label and scoped the registry
