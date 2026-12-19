@@ -1358,6 +1358,24 @@ Seek the input member and release manifest or other attributable construction re
 The World Bank and Tanzanian catalogue copies of the W2 guide are byte-identical, not independent witnesses to the alternate pair's revision relationship.
 Keep the accepted grain, W2 member and coordinate exclusion unchanged.
 
+[2026-12-18, GH #449: two sentences above are superseded, namely that
+the guide does not "show that either correction caused one of our two
+unmatched W3 geovariable keys" and that "the equal counts alone do not
+give that link".  The guide still names no archive or Section A member,
+but the link no longer rests on counts.  The same-release WB2252 cover
+check in "Interview keys and GPS area" at the top of this file (#2097)
+compares keys.  The two keys in the original W3 =HH_SEC_A= and not in the
+UPD round-3 cover are exactly the two household geovariables keys with no
+UPD match, and that check identifies them as the old sides of both p. 14
+corrections.  The two UPD-only keys are the new sides, and they appear in
+neither the original cover nor the geovariables.  Re-checked on the held
+members (counts only): the covers hold 5,010 households each, 5,008 of
+them shared.  The original-only pair equals the unmatched geovariables
+pair (2 of 4,988), and neither key recurs in another UPD round.  The
+UPD-only pair has four =UPHI= lines.  The UPD input and release manifest
+is still unverified (residuals above), so #449 stays open for
+provenance.]
+
 *** W1 public plot margins and the revised2 release (2026-12-08)
 
 The W1 v03 English-label long-rainy plot roster lists 5,128 rows and 856 valid GPS area values.
