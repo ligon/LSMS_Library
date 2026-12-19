@@ -244,8 +244,15 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - EHCVM-A triage done (Burkina, Mali, Côte d'Ivoire; 23). A 4, B 3, C 11, D 5; partial 7, resolved 1 (#2147 by #2154).
         - Free now: #1904 (dead CIV 1985-89 scripts), #2035 (Metrology units in =_food_iu.py=).
         - A Mali re-warm batch (#1956, #2007, #2081, #2009) and the purchase-screen ruling (#2135, #2130, #2131) come after #2155.
-      - Running: EHCVM-B triage (=ae5328022a9a7d89c=) and cross-ISA-food triage (=a2492e08ec08fc877=, 30 issues incl. GhanaSPS).
-      - Still to triage: cross-ISA framework and calendar (about 45 issues, including framework-other).
+      - EHCVM-B triage done (Togo, Benin, Senegal, Guinea-Bissau, cross-EHCVM; 28). A 6, B 6, C 13, D 3; partial 6.
+        - Close as documented: #2066, #1566, #2087, probably #2086.
+        - Split #1697 into four issues. Narrow #1119 and #1287 to GhanaLSS.
+        - After #2155: unit weights #1727 and #1598 (EHCVM re-warm, with #1965 and #1454); #1725 and #1726 =transformations.py=; #2159.
+      - Running: cross-ISA-food triage (=a2492e08ec08fc877=, 30 issues incl. GhanaSPS) and cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+    - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
+      - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
+      - #1731 (Togo) and #1736 (Togo/Benin =plot_features= refusal).
+      - Senegal and Côte d'Ivoire shocks are deferred until #2155 merges and the CIV key repair is done.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
       - All are expected to cost 0 hashes.
