@@ -6,7 +6,8 @@ u, Purchased, Quantity_purchased, Improved).  This script concatenates them
 across waves and applies cross-wave id_walk so the household index uses the
 panel canonical id scheme.
 
-Source: AGSEC3A/3B (fertilizer / pesticide) + AGSEC4A (seed).  2005-06 is
+Source: AGSEC3A/3B (fertilizer / pesticide) + AGSEC4A/4B (seed, visits A and
+B; GH #1988).  2005-06 is
 intentionally absent: it has no plot-input module (the UNPS agriculture
 panel starts at wave 1 = 2009-10).
 """

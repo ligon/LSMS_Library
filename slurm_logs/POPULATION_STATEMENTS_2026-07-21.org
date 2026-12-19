@@ -108,6 +108,16 @@ Each wave entry in section 3 carries:
 - Extractor's notes :: editorial prose about the strength and provenance of the
      evidence.  This is where "do not over-read this quote" lives, and it is
      often the most decision-relevant text in the entry.
+- Record source :: optional, added 2026-12-18 (issue 1969).  Only an entry
+     revised after the sweep carries it.  =scripts/promote_population_records.py=
+     writes it as the record's =record_source= in place of the default citation
+     of this section.  Its first use is Niger 2021-22 (GH #1134), whose entry
+     also says which of its blocks are not verbatim.
+
+Revise an entry here, never in a =population.yml=: the promote script rewrites
+every country's file, so a record edited only in its config file is reverted by
+the next run for any country.  =tests/test_population.py::TestPromotionRoundTrip=
+fails when a committed file and this document disagree.
 
 * 2. Summary table
 
@@ -3217,28 +3227,83 @@ This is the only Niger wave with an explicit DDI 'UNIVERSE' field, and it is cor
 - Confidence (as recorded by the extractor) :: low
 - Universe tag (EDITORIAL, not a quote) :: national-claimed
 - Language of the quoted source :: en
-- Source file :: lsms_library/countries/Niger/2021-22/Documentation/SOURCE.org (contains only the URL https://microdata.worldbank.org/index.php/catalog/6276); quoted text from https://microdata.worldbank.org/index.php/catalog/6276/study-description
-- Locator :: WB Microdata catalog 6276, study-description page: sections 'Coverage > Geographic Coverage', 'Identification > Series Information', and 'Abstract'. Also checked: catalog 6276 'Documentation' tab -> 'Basic Information Document' (download id 100374, EN, section '4. Sampling', pp. 9-10) and 'Basic Information Document - French version' (download id 100375, section 'Base de sondage' / 'Stratégie d'échantillonnage').
+- Source file :: lsms_library/countries/Niger/2021-22/Documentation/SOURCE.org (historical v01 catalog pointer); the coverage claim comes from the WB6276 study description
+- Locator :: World Bank catalog 6276, study description, Geographic Coverage, Series Information and Abstract. Separate field evidence: Niger INS, Profil de pauvreté 2021/2022 (September 2023), §1.3.3, PDF pp. 14–15, https://stat-niger.org/wp-content/uploads/rapport_enquete/EHCVM/rapport_profil_pauvrete.pdf#page=14.
+- Record source :: July 2026 population sweep (slurm_logs/POPULATION_STATEMENTS_2026-07-21.org, Niger 2021-22); geographic source reconciliation in GH #1134
 
 Population statement, verbatim as recorded:
 
 #+begin_quote
-NOT FOUND — no universe/target-population statement exists for this wave. The strongest coverage claims available, quoted verbatim from the WB catalog study description (there is no local documentation beyond SOURCE.org):  [Coverage > Geographic Coverage:] National coverage  [Series Information:] The Niger EHCVM 2021/22 is the second edition of a nationally representative household survey conducted within the West Africa Economic Monetary Union (WAEMU) Household Survey harmonization Project (P153702) a joint program by the World Bank and the WAEMU Commision that aims at producing household survey data in member countries (Benin, Burkina Faso, Chad, Cote d'Ivoire, Guinea Bissau, Mali, Niger, Senegal and Togo). The survey covers all regions and includes approximately 6,000 households.  [Abstract:] The EHCVM is a nationally representative survey of 6,000 households, which are also representative of the geopolitical zones (at both the urban and rural level).
+No formal household universe or institutional target population was identified in the sources reviewed.
+WB6276 claims national coverage and representativeness. Coverage of all regions does not mean coverage of every department.
 #+end_quote
 
 Translation (supplied by the extractor; NOT source text):
 
 #+begin_quote
-n/a — the quoted catalog text is in English. The French-language Basic Information Document ('Document d'Information de Base', catalog 6276 download id 100375) was also checked and likewise contains no universe statement; its closest text is 'Base de sondage — La base de sondage de l'enquête de 2018/19 était le recensement général de la population et de l'habitat (RGPH) de [PRECISER L'ANNÉE]. En 2021/22, il a été procédé à un dénombrement dans les mêmes grappes.' (note the unfilled placeholder, verbatim in the source).
+The catalog claim is in English. The geographic exclusions above paraphrase the French producer report.
 #+end_quote
 
 Exclusions, verbatim as recorded:
 
 #+begin_quote
-NOT FOUND — no exclusion statement (no institutional-population exclusion, no dropped region, no security-related exclusion) appears in the catalog metadata, the DDI/XML, or either language version of the Basic Information Document.
+The Niger INS poverty report states that the survey field excluded the departments of Bosso (Diffa)
+and Banibangou (Tillabéri). This is a geographic scope statement. The institutional universe is not established.
 #+end_quote
 
 Extractor's notes (editorial prose about the evidence, not survey text):
+
+#+begin_quote
+The INS report separately reports 25 selected enumeration areas not interviewed (555 interviewed of 580 selected).
+A named field exclusion is not the same as non-interview of a selected area. The report does not make them equivalent.
+The 2021–22 BIDs describe revisits and household top-ups as the follow-up strategy, not proof that every cluster
+or the 2018–19 institutional-universe statement carried forward. The BIDs' region-by-milieu sentence describes
+the earlier 2018–19 draw. No survey-design or weighting inference follows from this record.
+WB6276 currently displays v02 and its public DDI has no Universe element. The historical v01 source declaration
+above is retained. This metadata check does not authenticate or replace any held release.
+#+end_quote
+
+Revision of this entry (GH #1134, commit ea2deddc8, 2026-11-28; folded back
+here 2026-12-18, issue 1969).  The four blocks above are the reconciled record
+that =lsms_library/countries/Niger/_/population.yml= has carried since
+ea2deddc8.  *They are not verbatim survey text*, and they are the one
+exception in this file to the rule that a quote block is verbatim: the
+statement and the exclusions paraphrase the WB6276 study description and the
+Niger INS poverty report ("Profil de pauvreté 2021/2022", section 1.3.3, PDF
+pp. 14-15), and say so.  The reconciliation was made in the config file only,
+so the next run of =scripts/promote_population_records.py= reverted it (issue
+1969).  It is recorded here so that a re-run reproduces it, and the =Record
+source= line carries the GH #1134 pointer into =record_source=.  Tag, source
+type and confidence are unchanged, so section 2 is unchanged.  Section 4's
+search record for this wave is still the 2026-07-21 one, and it is not
+contradicted: it reports no exclusion statement in the sources it searched
+(the wave's SOURCE.org, the WB6276 study description, DDI/XML and both BIDs),
+and the INS report that names Bosso and Banibangou was not among them.  The
+sweep's own text for this entry follows, unchanged; the promote script does
+not read it.
+
+- Superseded 2026-07-21 source file :: lsms_library/countries/Niger/2021-22/Documentation/SOURCE.org (contains only the URL https://microdata.worldbank.org/index.php/catalog/6276); quoted text from https://microdata.worldbank.org/index.php/catalog/6276/study-description
+- Superseded 2026-07-21 locator :: WB Microdata catalog 6276, study-description page: sections 'Coverage > Geographic Coverage', 'Identification > Series Information', and 'Abstract'. Also checked: catalog 6276 'Documentation' tab -> 'Basic Information Document' (download id 100374, EN, section '4. Sampling', pp. 9-10) and 'Basic Information Document - French version' (download id 100375, section 'Base de sondage' / 'Stratégie d'échantillonnage').
+
+Superseded 2026-07-21 population statement (verbatim as recorded then):
+
+#+begin_quote
+NOT FOUND — no universe/target-population statement exists for this wave. The strongest coverage claims available, quoted verbatim from the WB catalog study description (there is no local documentation beyond SOURCE.org):  [Coverage > Geographic Coverage:] National coverage  [Series Information:] The Niger EHCVM 2021/22 is the second edition of a nationally representative household survey conducted within the West Africa Economic Monetary Union (WAEMU) Household Survey harmonization Project (P153702) a joint program by the World Bank and the WAEMU Commision that aims at producing household survey data in member countries (Benin, Burkina Faso, Chad, Cote d'Ivoire, Guinea Bissau, Mali, Niger, Senegal and Togo). The survey covers all regions and includes approximately 6,000 households.  [Abstract:] The EHCVM is a nationally representative survey of 6,000 households, which are also representative of the geopolitical zones (at both the urban and rural level).
+#+end_quote
+
+Superseded 2026-07-21 translation (supplied by the extractor; NOT source text):
+
+#+begin_quote
+n/a — the quoted catalog text is in English. The French-language Basic Information Document ('Document d'Information de Base', catalog 6276 download id 100375) was also checked and likewise contains no universe statement; its closest text is 'Base de sondage — La base de sondage de l'enquête de 2018/19 était le recensement général de la population et de l'habitat (RGPH) de [PRECISER L'ANNÉE]. En 2021/22, il a été procédé à un dénombrement dans les mêmes grappes.' (note the unfilled placeholder, verbatim in the source).
+#+end_quote
+
+Superseded 2026-07-21 exclusions (verbatim as recorded then):
+
+#+begin_quote
+NOT FOUND — no exclusion statement (no institutional-population exclusion, no dropped region, no security-related exclusion) appears in the catalog metadata, the DDI/XML, or either language version of the Basic Information Document.
+#+end_quote
+
+Superseded 2026-07-21 extractor's notes:
 
 #+begin_quote
 IMPORTANT — the quoted text is a geographic-coverage / representativeness claim, NOT a universe declaration; it should not be recorded as one. Unlike 2018-19 (catalog 4296), the 2021-22 catalog entry has no DDI 'Universe' field. The 2021-22 BID is visibly an incomplete template: it contains unfilled placeholders in the sampling chapter, verbatim 'For a sample size of [xxxxx households], the precision was [...] at the national level and varied from [...] to [...] for the regions.' and 'the general population and housing census (RGPH) of [SPECIFY THE YEAR]'. SAMPLE DESIGN context (BID '4. Sampling' and catalog 'Sampling Procedure'): a cluster PANEL of the 2018/19 survey — the same clusters are revisited, the 2018/19 12 households per cluster re-interviewed where found and topped back up to 12 where fewer are found; stratum = region x milieu (urban/rural); stage 1 PPS by number of households, stage 2 12 households with equal probability; final sample 6,622 households (2,511 urban, 4,111 rural), wave 1 = 3,303 HH (Nov 17 2021 - Feb 13 2022), wave 2 = 3,319 HH (Jun 3 - Aug 31 2022). Because 2021-22 is a panel on the 2018/19 frame, the 2018-19 universe statement ('all de jure households excluding prisons, hospitals, military barracks, and school dormitories') is the natural candidate to inherit — but NO document says so, and that inference is explicitly NOT made here.
