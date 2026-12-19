@@ -3283,8 +3283,9 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
 #     organic   used .4  qty .5  purch .6  pqty .7
 #     inorganic used .13 type .14 qty .15 purch .16 pqty .17
 #     pesticide used .22 type .23 unit .24a qty .24b purch .25 pqty .26
-#     seed (AGSEC4A): qty .11a unit .11b seed_type .13  (purch via value .15;
-#                     no explicit purchased y/n -> Purchased NA)
+#     seed (AGSEC4A): qty .11a unit .11b seed_type .13 purch .10 (1 Yes / 2 No;
+#                     read since GH #1989 -- until then this comment said there
+#                     was no purchase y/n and Purchased was served NA)
 #     seed_B (AGSEC4B, GH #1988): qty .11a (2015-16: abaq11a) unit .11b
 #                     seed_type .13 purch .10 (1 Yes / 2 No)
 INPUT_COLMAPS = {
@@ -3349,7 +3350,8 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
                    'purchased': 'a4bq10'},
@@ -3370,7 +3372,8 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
                    'purchased': 'a4bq10'},
@@ -3391,7 +3394,8 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
         # 2015-16 spells the 4B seed quantity `abaq11a` (sic; its label reads
         # "A4ba11a"), beside `a4bq11b` for its unit (GH #1988).
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
@@ -3414,7 +3418,8 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
                    'purchased': 's4bq10'},
@@ -3435,7 +3440,8 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
                    'purchased': 's4bq10'},
