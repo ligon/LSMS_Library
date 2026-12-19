@@ -8,8 +8,9 @@ cross-wave id_walk so the household index uses the panel canonical id
 scheme.
 
 Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh
-Panel) are buildable: the 2008-15 multi-round folder has no agriculture
-source file on disk, so those four rounds are deferred.
+Panel) are built.  The four 2008-15 rounds are deferred: their agriculture
+sections are held under 2008-15/Data/NPS-R1..R4/ but no wave script reads
+them.
 """
 import json
 

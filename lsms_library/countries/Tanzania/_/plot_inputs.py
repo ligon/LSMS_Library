@@ -10,10 +10,9 @@ parquets and applies cross-wave id_walk so the household index uses the
 panel canonical id scheme.
 
 Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel)
-are buildable: the 2008-15 multi-round folder has no agriculture source
-file on disk (only the household upd4_hh_* modules), so those four NPS
-rounds are deferred -- exactly as for plot_features / crop_production
-(GH #167).
+are built.  The four 2008-15 NPS rounds are deferred, as for plot_features /
+crop_production (GH #167): their agriculture sections are held under
+2008-15/Data/NPS-R1..R4/ but no wave script reads them.
 """
 import json
 

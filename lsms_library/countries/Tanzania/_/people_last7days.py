@@ -9,12 +9,17 @@ applies cross-wave id_walk so the household index uses the panel canonical id
 scheme.
 
 Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel) are
-buildable: the 2008-15 multi-round folder carries the HARMONISED panel labor
-module (upd4_hh_e), which is a "last 12 months" employment screen with NO 7-day
-HOURS items -- it cannot populate the farm_hrs / SB_hrs / wage_hrs columns this
-feature requires, so those four NPS rounds are deferred (the WB cleaning code
-reads the per-round raw SEC_B_C_D_E1_F_G1_U.dta with its 7-day `seq*` block,
-which is not the file present in our 2008-15 panel folder).
+built; the four 2008-15 rounds are deferred.  This docstring used to say that
+the harmonised panel labor module there (upd4_hh_e) is a "last 12 months"
+screen with no 7-day hours items; that was wrong (GH #2102).  By the Stata
+variable labels it carries 7-day activity questions (he_17-he_24) and 7-day
+hours for, among others, a wage job (he_55, he_76), unpaid family business
+work (he_117) and household agriculture (he_125).  Whether they can populate
+this table (eligibility, skips, round coverage, roster keys) is not assessed.
+The per-round raw file the WB cleaning code reads, SEC_B_C_D_E1_F_G1_U.dta
+with its 7-day `seq*` block (seq3, seq9, seq19, seq45, seq46_hr, ...), is held
+for round 1 only, under 2008-15/Data/NPS-R1/; rounds 2-4 hold Sections A and B
+of the household questionnaire but no labor section.
 """
 import json
 

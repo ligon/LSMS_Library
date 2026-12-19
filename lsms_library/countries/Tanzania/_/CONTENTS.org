@@ -95,6 +95,15 @@ Refresh (2862) and Extended (3455).
 - Original files can already have off-roster households, e.g. 25 W1
   short-season sales records whose 12 households are absent from both
   covers (#2113). Keep the rows when attaching household covariates.
+- Agriculture Section 1 also has off-roster people (#2113, 2026-12-18).
+  Exact person keys leave 10 of 12,922 complete keys unmatched in W1
+  (=SEC_1_ALL= =hhid=, =rosterid= against =sbmemno= in
+  =SEC_B_C_D_E1_F_G1_U=).  They leave 2 of 15,666 in W2 and 7 of 18,653
+  in W3 (=indidy2= / =indidy3= against =HH_SEC_B=).  Re-checked on the
+  held members (counts only).  Every unmatched row has further answers,
+  its person code lies between 3 and 12, and its household is on the
+  roster; only the person is missing.  Keep these rows, and leave roster
+  characteristics missing rather than dropping the person.
 
 ** Season wording varies within a release (GH #2097)
 Section B fields in the English Stata dictionaries can reuse the long-season
@@ -578,6 +587,44 @@ contradicted either.)
 The pooled sample's served =strata= comes from the UPD cover's numeric =strataid=, not the separately labelled =strataid2= (#1577).
 At household-round grain, all 3,352 records the loader identifies as Refresh (=ha_07_1= is =NO=) have no =strataid=, and all 989 other records have a code.
 The library preserves those blanks. This describes the served field, not the absence of a Refresh sampling design.
+
+**** Extended weights: the UPD and the Extended release differ (2026-12-18, GH #2105)
+
+The served 2014-15 =weight= comes from the UPD cover (=upd4_hh_a.dta=,
+round 4; =2008-15/_/sample.py=).  For the 989 Extended households it can
+be checked against the held Extended release (WB3455, =2014-15-EXT/=):
+the cover's =y4_weights= and =hhweight= in
+=consumptionnps4_extended_panel.dta=.  In round 4 the UPD has 1,609 rows on
+those 989 keys, because 488 keys repeat on several =UPHI= lines.  The
+repeats never disagree on =weight=, so one value per household is
+compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
+
+| comparison                                   | paired | agree | differ |
+|----------------------------------------------+--------+-------+--------|
+| UPD =weight= vs Extended =y4_weights=        |    987 |   945 |     42 |
+| UPD =weight= vs consumption =hhweight=       |    986 |   944 |     42 |
+| Extended =y4_weights= vs consumption =hhweight= |    988 |   988 |      0 |
+
+- All 989 Extended cover weights are positive.  The UPD has no weight for
+  two of these households.  Both have a positive Extended cover and
+  consumption weight, and at least one row with a plot number in the
+  Extended 2A roster.  These two are exactly the households served with
+  =weight= NaN in 2014-15 =sample()=, 2 of 4,341 (cold build at
+  =ad452faa9=, after the ID walk; the same at base =af21638a8=).
+- The 42 differences take two constant ratios, UPD over Extended: 1.0412
+  on 31 households and 1.1342 on 11.  Neither follows stratum or cluster.
+  The 31 sit in 5 strata and 9 clusters that also hold 109 agreeing
+  households; the 11 sit in 2 strata and 2 clusters that hold 13.
+- Control: for all 3,352 Refresh households the UPD =weight= equals
+  =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
+
+The two Extended releases agree with each other.  The UPD departs from
+both on 44 households.  Nothing here says what each release intends: a
+UPD-specific adjustment, a revision, or an error.  So the library makes
+no substitution.  The served value stays the UPD's, NaN included, and
+=weight= stays distinct from =panel_weight=.  A rule that fills or
+replaces these values needs a ruling, and must be tested against the
+3,352 Refresh controls.
 
 *** 2019-20: the Extended Panel sub-cohort only
 
@@ -1358,6 +1405,24 @@ Seek the input member and release manifest or other attributable construction re
 The World Bank and Tanzanian catalogue copies of the W2 guide are byte-identical, not independent witnesses to the alternate pair's revision relationship.
 Keep the accepted grain, W2 member and coordinate exclusion unchanged.
 
+[2026-12-18, GH #449: two sentences above are superseded, namely that
+the guide does not "show that either correction caused one of our two
+unmatched W3 geovariable keys" and that "the equal counts alone do not
+give that link".  The guide still names no archive or Section A member,
+but the link no longer rests on counts.  The same-release WB2252 cover
+check in "Interview keys and GPS area" at the top of this file (#2097)
+compares keys.  The two keys in the original W3 =HH_SEC_A= and not in the
+UPD round-3 cover are exactly the two household geovariables keys with no
+UPD match, and that check identifies them as the old sides of both p. 14
+corrections.  The two UPD-only keys are the new sides, and they appear in
+neither the original cover nor the geovariables.  Re-checked on the held
+members (counts only): the covers hold 5,010 households each, 5,008 of
+them shared.  The original-only pair equals the unmatched geovariables
+pair (2 of 4,988), and neither key recurs in another UPD round.  The
+UPD-only pair has four =UPHI= lines.  The UPD input and release manifest
+is still unverified (residuals above), so #449 stays open for
+provenance.]
+
 *** W1 public plot margins and the revised2 release (2026-12-08)
 
 The W1 v03 English-label long-rainy plot roster lists 5,128 rows and 856 valid GPS area values.
@@ -1376,6 +1441,35 @@ The next check needs the exact English-label members or the producer's release m
 Within separately approved access, compare distinct =(hhid, plotnum)= across both rosters and revised2, and distinguish reported area, missing GPS area, zero GPS area and positive GPS area.
 Report aggregate overlaps and unmatched counts only.
 This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
+
+*** W2 geovariables: one rainfall series under two dates (2026-12-18, GH #2098)
+
+The two held R2 household geovariables members give different years to
+the same measurements.  The served member, =HH.Geovariables_Y2.dta=
+(sidecar md5 =272ee4ce45e77c5e4786da59307af0b2=, WB1050 F189), labels
+=crops04=--=crops06= as starting July 2011.  The unserved
+=TZY2.HH.Geovariables.dta= (=fcfd800d9ebdc661988355d2813020b9=) labels
+=hh_clim04= and =hh_clim06= as starting July 2009.  The year in the
+=hh_clim05= label is cut off at "200".  Both files label 07--09 as
+starting July 2010, though =hh_clim08='s year is cut off at "201".
+
+Re-checked on the held members (counts only).  =y2_hhid= is unique in
+both, with 3,917 and 3,924 households.  On the 3,917 shared households
+all nine pairs =crops0N= / =hh_clim0N= are exactly equal.  The seven extra
+=TZY2= households have no value in any of the nine.  So one series
+carries two dates for its first block, July 2011 or July 2009.  The WB1050
+agricultural questionnaire (pp. 4 and 6) asks about the 2010 long rains.
+They fall in the July 2009 to June 2010 window, which is the =TZY2=
+reading; under the WB1050 labels, block 04--06 (2011) would postdate
+block 07--09 (2010).  That is an observation, not a verification of the
+intended period.
+
+Neither table serves these fields (=household_geovariables= serves
+distances, elevation and slope; see above), so no served value depends
+on the answer.  Before assigning a survey year to =crops04=--=crops09= or
+serving a dated weather feature, verify the reference period from the
+producer's construction notes.  Keep both labels, and do not extend the
+sample to the seven extra keys on this evidence.
 
 *** Historical catalogue inventory (2026-06-14)
 
@@ -3176,6 +3270,11 @@ geography and weights. This first checkpoint covered positive modern
 ordinary publication only, not native validation or a new Country Make or
 configured-stage contract.
 
+[2026-12-18, GH #2003: SDD's roster IDs are still never summed as days,
+but SDD does record family days, in the companion =AG_SEC_3A_time.dta=.
+The 2019-20 wave script now merges them; see the entry of that date at
+the end of this file.]
+
 The later mixed ordinary checks cover =plot_inputs=, =plot_labor= and
 =plot_features=. They retain the wider current file after a narrower mixed
 call if the completed build includes a reviewed modern producer and the
@@ -3653,6 +3752,12 @@ In particular, the source-documented 2019 worker-roster-ID block is not a day
 measure and still yields no family rows; the candidate makes no new instrument
 or fielding claim. Empty/wholly gated-out sources still reach =pd.concat([])=
 and refuse; no healthy-empty behavior is introduced.
+
+[2026-12-18, GH #2003: "still yields no family rows" no longer holds.
+The roster-ID block is still not a day measure and is still not summed,
+but the 2019-20 wave script now merges the day slots from the companion
+=AG_SEC_3A_time.dta=, so 2019-20 serves family rows.  See the entry of
+that date at the end of this file.]
 
 =tests/test_tanzania_labor_singletons_20261109.py= is prepared but UNRUN under
 the dispatch's source-only restriction. It binds the exact dispatch-base module
@@ -4672,3 +4777,73 @@ and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
 2020-21.  No purchase gap is filled in any of them, so the split moves no
 Tanzania fill today (131 fills either way).  The Region labels' own source
 (cluster code prefix or a reported region) was not checked.
+
+* 2026-12-18 -- 2019-20 plot_labor: family days from =AG_SEC_3A_time.dta= (GH #2003)
+
+The NPS-SDD release splits the long-rains family-labor block over two
+files.  =AG_SEC_3A= holds the three task gates (=ag3a_72a/e/i=) and the
+worker roster IDs per task (=ag3a_72b/f/j_1..10=).  The companion
+=AG_SEC_3A_time.dta= repeats those columns and adds, for each listed
+member, the days (=ag3a_72c/g/k_N=, labelled "How many days did [NAME]
+spend on ...") and the hours per day (=ag3a_72d/h/l_N=).  The 2019-20
+wave script read =AG_SEC_3A= alone, so 2019-20 served hired rows only.
+The statements above that SDD roster IDs are not family days, and that
+the 2019 block "still yields no family rows", were true of =AG_SEC_3A=
+alone; the conclusion in the wave script and in =plot_labor_for_wave='s
+docstring, that family days are not reported this wave, was wrong.
+
+Checked on the held blobs (counts only):
+- Both files have 2,305 rows, each unique on =(sdd_hhid, plotnum)=, with
+  the same 2,305 keys once both keys pass through =format_id= (=plotnum=
+  is float64 in =AG_SEC_3A= and int8 in the time file).
+- Every column the two files share (interview key, plot name, 2014/15
+  plot number, the three gates and the 30 roster-ID slots) agrees on all
+  2,305 rows.
+- 7,118 day slots are observed.  Each has a roster ID in the same slot,
+  and every one of those IDs is a member of =HH_SEC_B= on
+  =(sdd_hhid, sdd_indid)=; no roster ID lacks its days.  Days appear only
+  on plots whose task gate is Yes, and every Yes has days.
+- The days are integers from 0 to 70 (13 zeros); none reaches the 730
+  clamp and no 98/99/999 code appears.  Hours per day run 0 to 21.
+
+The wave script now merges only the 30 day slots onto =AG_SEC_3A=,
+one-to-one on the formatted keys.  It refuses the build if a plot key is
+null, the key sets differ, a plot repeats, any of the 36 non-key columns
+the files share disagrees (the three gates, the 30 roster-ID slots, the
+interview key, the plot name and the 2014/15 plot number; the last tells
+apart plots of one household whose gates and IDs match), either file lacks
+the three gates and 30 roster-ID slots, there are not exactly 30 day slots
+or one is already in =AG_SEC_3A=, a listed worker has no days in that
+slot, or no family row results.  On review of PR #2173 (2026-12-19) the
+comparison was widened from the gates and IDs to every shared column, and
+the gate-and-ID requirement and the listed-worker refusal were added; none
+fires on the held files.  Family =PersonDays= is the sum
+over members and tasks of the reported days, the rule 2020-21 already
+uses; hours are read in neither wave.  Served 2019-20 =plot_labor=:
+
+| source | rows before | rows after | households after | PersonDays after |
+|--------+-------------+------------+------------------+------------------|
+| hired  |       1,031 |      1,031 |              608 |            8,517 |
+| family |           0 |      1,017 |              605 |           61,246 |
+
+The hired rows are unchanged (frame-equal, 46,491,540 TSH in wages).
+Households with any positive labor go from 219 to 608.  Every family row
+is positive.  The counts are the same before and after the 2019-20
+=id_walk=.  Fourteen plots answer No to all three family gates and get no
+family row, where a hired No gets a zero row; that is the existing
+helper's rule for both waves (a family row needs a reported day).
+
+Not done here:
+- =AG_SEC_3B_time.dta= (short rains) is not read: 20 of its observed day
+  slots have no roster ID, and 2020-21 serves long rains only.  That needs
+  its own decision.
+- =plot_labor_for_wave='s docstring and its closing comment still say
+  2019-20 records no days.  =tanzania.py= is digest-pinned by the #905
+  tests (=tests/tanzania_crop_marker_oracle.py=), so the correction is
+  left for a change that already re-pins it.
+- The family-day sum is the same unregistered reducer that 2020-21 and the
+  hired rows use; registering it is a separate decision.
+
+Cost: a full Tanzania re-warm, since both =data_scheme.yml= (the
+re-pinned leaf digest) and a 2019-20 wave script changed.  The measured
+hashes are in =.coder/ledger/sweep-tanzania-20261218.md=.
