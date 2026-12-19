@@ -99,7 +99,9 @@ One code fix and four documentation notes, all on Tanzania.
   (`454d17265`, `data_scheme.yml`), and this lane corrected the same false
   statement in `people_last7days.py`'s docstring (`b79b75723`). Whether the
   2008-15 labor items can populate `people_last7days` is not assessed (the
-  #2102 residual).
+  #2102 residual). The original-round labor files held are round 1's
+  `NPS-R1/SEC_B_C_D_E1_F_G1_U.dta` and, for the Extended Panel's 989
+  round-4 households, `2014-15-EXT/.../hh_sec_e.DTA` (`967fa8b4c`).
 
 ---
 ## Measurements
@@ -243,7 +245,7 @@ non-blocking findings; this lane fixed them:
 | finding | commit | change |
 |---|---|---|
 | 2, 3, 4 | `efa01d10c` | 2019-20 wave script: compare all 36 shared non-key columns (was gates and IDs only); require the 3 gates and 30 ID slots in both files (was `assert shared`); refuse a listed worker without days in that slot. Tests for each, and `requires_s3` as the registered marker (the unit-tests failure on `454d17265`). gh1831 fixture: plot 17's listed members report zero days (served as a 0 family row), and the invented SDD files carry the 3 gates and 30 ID slots as released. Re-pinned. |
-| 1 | `b79b75723` | `people_last7days.py` docstring matches the #2102 note; the per-round labor file is held for round 1 only |
+| 1 | `b79b75723` | `people_last7days.py` docstring matches the #2102 note; the per-round labor file is held for round 1 only among `2008-15/Data/NPS-R1..R4/` (round 2 of the review found round 4's held for the Extended Panel: `967fa8b4c`, below) |
 | 5 | `80398936e` | 2020-21 `plot_labor.py` docstring; re-pinned |
 | 7 | `85010fcea`, `9567fdef6` | "no agriculture source on disk" corrected in 3 `data_scheme.yml` comments and the `plot_labor`, `plot_inputs`, `plot_features`, `_hh_crop_sales` docstrings. The `crop_production.py` edit broke its `old_answer_compiler` digest (7 failures in `test_gh1831_tanzania_old_crop_answer.py`) and was restored byte for byte in `9567fdef6` |
 | 6 | this commit | ledger |
@@ -253,8 +255,10 @@ Checked on the held files (`r2/verify_r2_facts.txt`, `r2/r1_seq_labels.txt`):
 - 7,118 listed worker IDs, every one with days in the same slot.
 - `2008-15/Data/NPS-R1/SEC_B_C_D_E1_F_G1_U.dta`: 16,709 rows, 66 `seq*`
   columns, among them 7-day work and hours items by their labels
-  (`seq3`, `seq9`, `seq19`, `seq45`, `seq46_hr`). Rounds 2-4 hold
+  (`seq3`, `seq9`, `seq19`, `seq45`, `seq46_hr`). `NPS-R2..R4/` hold
   Sections A and B of the household questionnaire but no labor section.
+  (Corrected in review round 2: round 4's labor section IS held, for the
+  Extended Panel, in `2014-15-EXT/`; see that section.)
 - All four rounds hold agriculture Sections 2A-7B under
   `2008-15/Data/NPS-R1..R4/`.
 
@@ -305,6 +309,105 @@ Other checks this round:
 Site Q (from the review, measured at base and `454d17265`; not re-measured
 here, and this round changes no served value): Tanzania `plot_labor` has 0 reports at base and
 head. The new 2019-20 family cell has p90 130, maximum 743 days (5.7x).
+
+### Review round 2 on PR #2173 (2026-12-19): follow-up branch
+The review approved `1a8a681d2` (the coordinator's merge of development
+`422b30193` into the PR) with five non-blocking findings. They are fixed
+on a new branch, `sweep/tanzania-followups-20261219`, cut from
+`1a8a681d2`; the PR branch is untouched and nothing was merged.
+
+| finding | commit | change |
+|---|---|---|
+| 4 | `903b08c90` | 2019-20 script comment and `CONTENTS.org`: `plotid_nps4` tells apart MOST plots whose gates and IDs match, not all; re-pinned the 2019-20 leaf (`113dae62…` -> `5df7bf1d…`) |
+| 5 | `b61329a38` | four new refusal cases: `listed-weeder-without-days` (`ag3a_72g_1` blanked), `listed-harvester-without-days` (`ag3a_72j_1` listed in both files, no days), `id-blank-in-time-file`, `plot-label-blank-in-3a` |
+| 1 | `967fa8b4c` | `people_last7days.py` docstring: the "no labor section" sentence is scoped to `2008-15/Data/NPS-R2..R4/`, and the Extended Panel's round-4 `hh_sec_e.DTA` is named with its items; one sentence under `CONTENTS.org`'s WB 3455 entry |
+| 2 | `20d9d3102` | `data_scheme.yml` `plot_features` comment: held but not wired (was "lacks an ag source on disk") |
+| 3 | `a87983cc4` | `CONTENTS.org` #2003 entry: records the stale 2008-15 sentence in the pinned country `crop_production.py`; the Cost sentence names every changed build input |
+| ledger | this commit | this section; lines on the round-1 labor-file claim corrected |
+
+Checked on the held files (`r3/verify_r3_facts.txt`, `r3/hh_sec_e_counts.txt`,
+`r3/hh_sec_e_labels.txt`):
+- `2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_e.DTA`:
+  4,742 rows, 74 columns, 989 households (`y4_hhid`), all 989 a round-4
+  `r_hhid` of `upd4_hh_a`. Non-missing: `hh_e08ab`, `hh_e08cd`, `hh_e08e`
+  3,961 each; `hh_e32` 922; `hh_e50` 59; `hh_e64` 467; `hh_e66` 1,883.
+  By the Stata labels (cut at 80 characters): `hh_e08*` are the 7-day
+  activity questions; `hh_e32` and `hh_e50` are 7-day hours "in this job",
+  the job being named by the items around them (`hh_e18` "the same wage
+  job", `hh_e36` "other than the job just listed ... other wage
+  employment", `hh_e38` "(second) job"); `hh_e64` (hours "as an unpaid
+  family worker on ...") follows the check `hh_e63` "IS THE ANSWER TO
+  QUESTION 8CD 'YES'?" (own non-farm business); `hh_e66` is hours on
+  household agricultural activities. The round-4 questionnaire was not
+  read, so "wage job" and "non-farm business" rest on the labels around
+  the items. `(y4_hhid, indidy4)` is unique and non-null on all 4,742
+  rows, so "members" is right.
+- `2008-15/Data/NPS-R2..R4/` hold `HH_SEC_A` and `HH_SEC_B` only of the
+  household questionnaire; `NPS-R1/` holds the full set.
+- 2019-20 `plotid_nps4`: blank on 331 of the 1,031 plots with a gate or
+  worker ID recorded (the other 1,274 of 2,305 have none); 279 of the
+  1,031 share gates and IDs with another plot of their household; 59 plots
+  in 27 households match on all 36 shared columns, `plotid_nps4` blank on
+  all 59.
+- For R-docs: a Section 10 (livestock) file is held in each round
+  directory (R1 `SEC_10A`/`SEC_10B`, R2 `AG_SEC10A`/`B`/`C`, R3
+  `AG_SEC_10`, R4 `ag_sec_10`; names only, contents not read). No
+  community-questionnaire file is held in any of them, so the
+  `data_scheme.yml` community note ("2008-15 has no community
+  questionnaire source on disk") stands.
+
+Mutants (`mutants_r3.py`, each re-pinned; `r3/mutants/`), against the
+gh2003 data-free tier at this head and at `1a8a681d2`:
+
+| mutant | tests at head | tests at `1a8a681d2` |
+|---|---|---|
+| listed-worker guard on land preparation only | killed (weeder, harvester) | survives |
+| guard on land preparation and weeding only | killed (harvester) | survives |
+| a blank against a value counted as agreement | killed (both blank cases) | survives |
+| the same, blank in `AG_SEC_3A` only | killed (`plot-label-blank-in-3a`) | survives |
+| the same, blank in the time file only | killed (`id-blank-in-time-file`) | survives |
+
+The script was restored to `5df7bf1d…` afterwards.
+
+Hash probe (`r3/summary_r3.txt`; `git archive` trees, every country),
+`1a8a681d2` against `a87983cc4`: 27/559 `_table_cache_hash` and 162/2,345
+`_input_hash` (30 `None` on both sides), all Tanzania; 0/45 btf; 0/169 fif.
+Positive control (no-op in `format_id`): 559 / 2,315 / 45 / 100. A second
+Tanzania re-warm on top of #2173's; it would be one if both merged before
+any re-warm.
+
+Served values, cold (`r3/cold_compare.txt`): `plot_labor` and
+`people_last7days` built in two fresh roots (L1 blobs hard-linked in, no
+L2), base `git archive 1a8a681d2`, head `git archive a87983cc4`. Both are
+frame-equal with equal `attrs`: `plot_labor` 9,644 rows (2019-20 2,048,
+1,017 of them family; 2020-21 7,596), `people_last7days` 29,179 (5,587 /
+23,592). The archived trees have no `.git`, so both builds took the
+DVC-fallback aggregation route ("not a git repository"), the same on both
+sides. No `*.parquet` was left in either tree.
+
+Tests at `a87983cc4` (`r3/pytest.txt`, file list `r3/test_files.txt`):
+72 files, namely the 48 `tests/*tanzania*.py`, every `test_gh1831_*`,
+`test_gh905_*` (4) and `test_gh1960_*`, `test_tests_package_not_shadowed`,
+`test_build_transform_hash` and the six documentation readers.
+`-n 6 --dist=loadfile`, `LSMS_BUILD_WORKERS=1`, BLAS pinned, a fresh
+private root under `/local/job43405246`: **1,133 passed, 0 skipped, 0
+failed** in 7 min 18 s, both gh2003 served-tier tests included. Run from
+a clone of the mirror at `a87983cc4` named `tzfu-clone-a87983c`.
+
+The same list run in the worktree itself gave 1,097 passed, 13 failed, 23
+errors (`r3/pytest_in_wt_tanzania_dir.txt`), and the failures are an
+artefact of the worktree's directory name. All 36 are in four files
+(`test_gh1045_tanzania_xwalk_household_clock`,
+`test_gh1441_tanzania_district_code`, `test_gh1457_tanzania_multi_plot_sales`,
+`test_gh1497_tanzania_original_fallback`), and every one is `import
+tanzania` resolving to `/local/job43405246/wt/tanzania/__init__.py`. The
+repo root and `tests/` both carry an `__init__.py`, so pytest's prepend
+import mode puts the checkout's PARENT on `sys.path`, and a checkout
+directory named `tanzania` is then a package that shadows the country
+module. The four files run alone in the worktree give the same 36, with
+36 error lines all naming the worktree's `tanzania` (`r3/wt_four_files.txt`),
+and `test_gh1441` fails alone too (`r3/wt_gh1441_alone.txt`). Not fixed
+here; noted for the coordinator.
 
 ---
 ### Phase 3 — verification
@@ -370,6 +473,58 @@ Cost: one Tanzania re-warm.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
+## Draft PR body, follow-up branch `sweep/tanzania-followups-20261219`
+
+**Title:** Tanzania: review round 2 follow-ups to PR #2173 (comments, docstrings, tests)
+
+Follows PR #2173, whose round-2 review approved `1a8a681d2` with five
+non-blocking findings. This branch starts at `1a8a681d2`, so open it after
+#2173 merges. It closes nothing.
+
+- Refs #2102. `people_last7days.py` now names the round-4 labour file
+  held for the Extended Panel,
+  `2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_e.DTA`:
+  4,742 members of 989 households, all of them round-4 households of the
+  UPD; the 7-day activity items have 3,961 answers each, and the 7-day hours
+  items 922 (wage job), 59 (second wage job), 467 (unpaid family worker)
+  and 1,883 (household agriculture). "No labor section" now applies to
+  `2008-15/Data/NPS-R2..R4/` only. `CONTENTS.org`'s WB 3455 entry names the
+  file as well. Whether it can check or fill round 4 is not assessed.
+- Refs #2003:
+  - The 2019-20 `plot_labor.py` comment and `CONTENTS.org` now say
+    `plotid_nps4` tells apart most plots whose gates and IDs match, not
+    all. It is blank on 331 of the 1,031 plots with a gate or ID, and 59
+    plots in 27 households match on all 36 shared columns. The script's
+    leaf digest is re-pinned.
+  - Four new refusal cases: a listed weeder without days, a listed
+    harvester without days, and a blank against a value in a shared
+    column, once in each file. Each kills a mutant that survives the tests
+    at `1a8a681d2`.
+  - The `data_scheme.yml` `plot_features` comment now says 2008-15's
+    agriculture sections are held but not wired.
+  - The `CONTENTS.org` #2003 entry records the stale 2008-15 sentence in
+    the pinned country `crop_production.py`, and its Cost sentence names
+    every changed build input.
+- Still stale and listed in the ledger (R-docs):
+  - `plot_labor_for_wave` in `tanzania.py` and the 2008-15 sentence in
+    `crop_production.py`, both digest-pinned;
+  - `livestock.py`'s docstring and the livestock comment in
+    `categorical_mapping.org`. Each 2008-15 round directory holds a
+    Section 10 file.
+
+Measured, `1a8a681d2` against head:
+- `plot_labor` and `people_last7days` are frame-equal cold, `attrs`
+  included (9,644 and 29,179 rows).
+- Hashes: 27/559 `_table_cache_hash` and 162/2,345 `_input_hash`, all
+  Tanzania; 0 btf, 0 fif. The positive control gives 559 / 2,315 / 45 /
+  100.
+- Tests: 72 files, 1,133 passed, none skipped or failed.
+
+Cost: one Tanzania re-warm. If this merges before #2173's re-warm, it
+adds nothing.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
 ## Draft residuals
 
 **R-2003, new, narrow.** Title: "Tanzania 2019-20: short-rains family days in
@@ -393,13 +548,15 @@ unverified files: `plot_labor_for_wave`'s docstring and closing comment in
 `tanzania.py` (2019-20 "records no days"; pinned by the #905 tests); the
 country `crop_production.py` docstring ("2008-15 has no agriculture source
 on disk"; pinned as `old_answer_compiler`); `livestock.py`'s docstring
-("no livestock source file on disk"; not pinned, but the livestock
-sections of the four rounds were not verified here); and the comment in
+("no livestock source file on disk"; not pinned; a Section 10 file is held
+in each round directory, by name, but its contents were not read); and the comment in
 `Tanzania/_/categorical_mapping.org` above the livestock table, which says
 the `SEC_10A` (2008-09) and `AG_SEC10A` (2010-11) rosters' `.dta` "is not
 present" -- both are held (`NPS-R1/SEC_10A.dta`, `NPS-R2/AG_SEC10A.dta`).
 That `.org` is a build input of every Tanzania table, so correct it in a
-change that already re-warms Tanzania.
+change that already re-warms Tanzania. (The `data_scheme.yml`
+`plot_features` comment the review's round 2 found is fixed, `20d9d3102`;
+the `data_scheme.yml` community note is true and stays.)
 
 **R-449, narrow the existing issue.** Strike the W3-key bullet; it is
 answered by the #2097 cover check, and `CONTENTS.org` was corrected
@@ -450,4 +607,7 @@ characteristics missing. The cause needs NBS construction records.
 - **3B short rains** not served (R-2003).
 - **Derivation registration** of the person-day sums (R-2003b).
 - **#2102**: bundled by the coordinator (`454d17265`); wiring the 2008-15
-  rounds is not assessed.
+  rounds is not assessed, nor whether the Extended Panel's round-4
+  `hh_sec_e.DTA` can check or fill round 4.
+- **The worktree-name shadowing** of `import tanzania` under pytest
+  (review round 2 section) is reported, not fixed.
