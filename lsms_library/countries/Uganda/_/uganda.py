@@ -2644,16 +2644,21 @@ CROP_COLMAPS = {
                         'flag': 'a4bq7', 'crop': 'a4bq6'},
     },
     '2010-11': {
+        # `month` -- GH #1987.  a5aq6f / a5bq6f, "In what month did the harvest
+        # end?", value-labelled Jan..Dec (a month of the year, not the running
+        # index 2015-16 uses).  Read as the other waves are: the existing 1-12
+        # mask leaves the one recorded 20 (a5aq6f) unresolved.  A month alone
+        # names no harvest year.  2009-10 records no harvest month (None above).
         'A': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
-                              'month': None, 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
-                              'month': None, 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
         # 2010-11 AGSEC4A ships ['HHID','prcid','pltid','cropID',
         # 'a4aq7'..'a4aq14'] and has NO `a4aq3` -- the seed-use column this
         # entry named until 2026-07 does not exist here, so the flag silently

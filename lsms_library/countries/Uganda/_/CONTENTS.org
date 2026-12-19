@@ -7260,3 +7260,22 @@ Using the unit median raised support from 8 to 59 reports and the factor
 from 8 to 20 kg per unit. Of the 705 quantities, 696 were zero. The nine
 positive quantities totalled 251 units and added 3,012 kg across the same
 13,888 plot-crops. The 250 kg ceiling stayed in force.
+
+* 2010-11 -- Harvest end month (GH #1987, 2026-12-18)
+
+=CROP_COLMAPS['2010-11']= declared =month: None= for both visits, so every
+2010-11 =crop_production= row served =harvest_month= NA. AGSEC5A and AGSEC5B
+carry =a5aq6f= / =a5bq6f=, "In what month did the harvest end?", value-labelled
+Jan..Dec: a month of the year, as in 2011-12, 2013-14, 2018-19 and 2019-20, and
+not the running index 2015-16 uses (that wave's problem is #1955). Both are now
+wired. The builder's existing 1-12 mask leaves the one recorded =20= in
+=a5aq6f= unresolved. 2009-10 records no harvest month and keeps =None=.
+
+Measured on the held files through =crop_production_for_wave=, base map against
+the wired map: visit A 10,902 of 11,638 rows gain a month, visit B 9,393 of
+9,413; the row count and every other index level and column are identical
+(=tests/test_gh1987_uganda_2010_harvest_month.py=). Served, cold, private data
+roots, =Country('Uganda').crop_production()= at =af21638a8= against the fix:
+134,164 rows on both sides (2010-11: 21,051), the same index, and one changed
+column, =harvest_month=, on 20,295 rows, all of them 2010-11. A recorded month
+alone does not name the harvest year; see the visit mapping below (GH #2151).
