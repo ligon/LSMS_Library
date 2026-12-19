@@ -6422,7 +6422,7 @@ By value: on rows with a positive Q6 and both Naira amounts positive, the main b
 Restricted also to the same unit code and 0 < Q11 <= Q6, it still does on 108 of 3,229 and 67 of 3,215.
 The W1 108 here and the W1 108 in the table are disjoint sets of rows: this one requires Q11 <= Q6.
 All of these reproduce GH #2139 and GH #2112 exactly.
-W3-W5 have their own counts above, taken on served attached rows rather than raw lines (sale above harvest 43 / 3 / 0; sale value above valuation 210 / 186 / 217).
+W3-W5 have their own counts above, taken on served attached rows rather than raw lines (sale above harvest 43 / 2 / 0 since GH #1433, 43 / 3 / 0 before; sale value above valuation 210 / 186 / 217).
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
