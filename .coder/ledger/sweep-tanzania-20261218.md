@@ -1,0 +1,294 @@
+# Prior-Art Ledger — sweep-tanzania-20261218 (#2003, #449, #2098, #2105, #2113)
+
+> Per-task ledger for the Tanzania lane of the 2026-12-18 ISA backlog sweep.
+> Branch `sweep/tanzania-20261218`, base `af21638a8`. Inherits `STANDING.md`;
+> cites `CLAUDE.md` and `lsms_library/data_info.yml` rather than copying them.
+
+**Search tier used:** ripgrep+git floor. The GitNexus MCP server did not
+connect (CONNECTION_CLOSED), so call sites were swept with `rg`, as
+`CLAUDE.md` § "Code intelligence" allows.
+
+## §1 Task, restated
+One code fix and four documentation notes, all on Tanzania.
+- **#2003.** The script-path wave table `plot_labor` for 2019-20 (NPS-SDD,
+  Extended Panel) read `AG_SEC_3A.dta` alone. That file has the family-labor
+  gates and roster IDs but not the days, so the wave served hired rows only.
+  The days are in the companion `AG_SEC_3A_time.dta`. Merge them in the wave
+  script, re-pin the Independent Wave Leaves digest in `_/data_scheme.yml`,
+  and correct the prose.
+- **#449, #2098, #2105, #2113.** Dated `CONTENTS.org` notes (one also in
+  `_/449_OFFICIAL_BRIDGE.md`). No served value changes and no hash moves.
+
+## §2 Existing machinery (this task's area)
+
+| symbol | path:line | what it does | tested? | reuse / extend / new |
+|--------|-----------|--------------|---------|----------------------|
+| `plot_labor_for_wave` | `Tanzania/_/tanzania.py:1938-2043` | hired rows from `ag3a_73`/`ag3a_74_*`; family rows from any column with prefix `ag3a_72c_`/`g_`/`k_` + digits, clamped and summed `min_count=1`; family row kept where the total is not NA | #905 suites, gh1831 fixtures | reuse unchanged |
+| `_clamp_days` | `tanzania.py:1931`, ceiling `_PLOT_LABOR_DAY_CEILING = 730` (`:1928`) | per-cell clamp | yes | reuse |
+| `format_id` | `local_tools.py:4541` | canonical id string (`7.0` -> `'7'`) | yes | reuse for the merge key |
+| Independent Wave Leaves gate | `country.py:527-533` (`_OwnedWaveScope.admits`), `:7813-7849` | admits a wave leaf only if `cached_file_hash(script)` equals the pin and the Makefile digest matches | gh1831 suites | re-pin 2019-20 only |
+| `Tanzania/_/plot_labor.py` | country concatenator | concatenates 2019-20 + 2020-21, `id_walk` | gh1287 | unchanged |
+| `2020-21/_/plot_labor.py` | wave script | family days come from `ag_sec_3a.dta` itself | yes | the model for 2019-20 |
+| `examples/tanzania_nps_agriculture.py` | `:300-350` | R1-R4 original family-work reader with roster join | gh2097 | not used (2008-15 is not wired) |
+
+## §3 Definitions & conventions in force
+- `plot_labor` grain `(t, i, plot_id, source)`; `PersonDays` = reported
+  person-days; family = sum over members and tasks of the day cells:
+  `Tanzania/_/data_scheme.yml`, `plot_labor` entry (comment), and
+  `tanzania.py:1938-2043`.
+- `materialize: make`. The rule `../%/_/plot_labor.parquet:` has no
+  prerequisites (`Tanzania/_/Makefile:153`), and the make digest `8f1de8bc…`
+  is pinned for five tables, so the Makefile is not touched.
+- Build-time source dependencies are tracked by string-literal
+  `get_dataframe('../Data/…')` reads (sidecar md5 in the content hash):
+  `CLAUDE.md` § "Cache Behavior", limitation (a).
+- "Derived Values" (`CLAUDE.md`): a sum over members and tasks is an operation.
+  2020-21 family rows and the hired rows already use this sum without a
+  registration (`Tanzania/_/derivations.yml` has no `plot_labor` key). 2019-20
+  now uses the same operation, so no new kind of construction is introduced.
+  The registration gap is listed in §6.
+- `CONTENTS.org` is excluded from every hash (`_ORG_HASH_SKIP`), and `_/*.md`
+  is not a build-input suffix. Both are measured below.
+
+## §4 Invariants & assumptions
+- **Idiosyncrasies named (from `CONTENTS.org`, read in full):**
+  - 2019-20 is the Extended Panel only, 1,184 households keyed `sdd_hhid`
+    `NNNN-NNN-NNN` (`tanzania-panel-design.md`).
+  - The `2008-15/` folder backs four logical waves via `wave_folder_map`
+    (`multi-round-waves.md`) and has no plot-labor producer (the
+    `absent_alias_groups` in `data_scheme.yml:11-49`).
+  - `r_hhid`/`UPHI` are many-to-many, so 488 Extended keys repeat in round 4.
+  - 2014-15 pools two disjoint sub-panels (Extended 989, Refresh 3,352), and
+    Refresh has no `strataid`.
+  - `tanzania.py` is digest-pinned by the #905 tests
+    (`tests/test_tanzania_labor_singletons_20261109.py:66-85`,
+    `tests/test_gh905_tanzania_signed_sums.py:36-51`).
+  - `CONTENTS.org:3172-3173` ("SDD roster IDs are not family days") and
+    `:3652-3654` ("still yields no family rows") were true of `AG_SEC_3A` alone.
+- **Contradiction found and reported:** the wave-script docstring and
+  `tanzania.py:1954-1958` say 2019-20 family days are "not reported". They
+  are reported, in the companion file. The two `CONTENTS.org` passages now
+  carry dated pointers to the new entry. `tanzania.py` is left stale (§6).
+- `plotnum` is float64 in `AG_SEC_3A` and int8 in `AG_SEC_3A_time`, so the
+  merge uses `format_id` keys.
+- **#2105:** the served 2014-15 `weight` is the UPD's (`2008-15/_/sample.py:19`),
+  NaN included. No substitution without a ruling.
+
+## §5 Reuse decision
+
+| quantity | decision | reason |
+|----------|----------|--------|
+| 2019-20 family `PersonDays` | reuse `plot_labor_for_wave` | its prefix selection already finds `ag3a_72[cgk]_N` once they are merged onto 3A; no `tanzania.py` edit, so no #905 re-pin |
+| merge key | extend: `format_id` on `(sdd_hhid, plotnum)`, `validate='one_to_one'` | dtype differs between the files |
+| merge guard | new, in the wave script | refuse unequal key sets, a disagreeing shared gate or roster-ID column, ≠30 day slots, a slot already in 3A, or zero family rows; a silent fall-back to hired-only is the defect itself |
+
+## §6 Open questions for the human
+- **3B short rains** (`AG_SEC_3B_time.dta`): it has 30 day slots, 1,106 of
+  them with a roster ID and 20 without, plus 105 roster IDs without days.
+  2020-21 serves long rains only. Serving 3B is a separate decision (residual
+  R-2003 below).
+- **`tanzania.py:1954-1958, 2017`** still say 2019-20 records no days. The
+  fix needs an inverse in `tests/tanzania_crop_marker_oracle.py`; bundle it
+  with the next change that re-pins `tanzania.py`.
+- **Registration of the plot-labor sums** (family and hired, both waves)
+  under "Derived Values": a corpus-style decision, not taken here.
+- **#2105 ruling**, options a/b/c from triage; triage recommends (a), keep
+  the UPD weights.
+- **#2102** (not in this queue): triage suggested bundling its scope note with
+  #2003 because a `data_scheme.yml` edit re-warms Tanzania once. A
+  `data_scheme.yml` comment added in a later PR would cost a second re-warm.
+
+---
+## Measurements
+
+All counts are aggregate; no identifier was printed. The scripts are in
+`/global/scratch/users/ligon/tmp/sue-compute/tz-owner/scripts/`, and the
+outputs in `/global/scratch/users/ligon/tmp/sue-compute/out/` under
+`tz-owner-local/`, `tzown-base-af21638/`, `tzown-head-ad452fa/` and
+`tzown-tests2-f499f1b/`.
+
+### #2003 plan verification (held blobs, `verify_2003_*.py`)
+- Both files have 2,305 rows, unique on `(sdd_hhid, plotnum)`, with the same
+  2,305 keys after `format_id`. Every shared column agrees on all 2,305:
+  `interview__key`, `plotname`, `plotid_nps4`, gates `ag3a_72a/e/i`, and the
+  30 roster-ID slots `ag3a_72b/f/j_N`.
+- The time file adds `ag3a_72c/g/k_1..10`, labelled "How many days did
+  [NAME] spend on …", and `ag3a_72d/h/l_1..10`, "How many hours per day …".
+  2020-21 uses the same labels.
+- 7,118 day slots are observed; all are integers from 0 to 70, 13 are zeros,
+  and there is no 98/99/999 and nothing over 730. Each day slot has a roster
+  ID in the same slot, and all 7,118 IDs resolve to `HH_SEC_B` on
+  `(sdd_hhid, sdd_indid)`; no ID lacks its days. Days appear only on Yes
+  gates, and every Yes has days. 1,031 plots answer the gates; 1,017 have
+  at least one Yes and 14 answer No to all three. The same 1,031 plots
+  answer `ag3a_73`.
+- The helper on 3A plus the merged days: hired 1,031 rows, 608 households,
+  8,517 days, 46,491,540 TSH, frame-equal to 3A alone. Family 1,017 rows,
+  605 households, 61,246 days, all positive. Households with any positive
+  labor go from 219 to 608. The counts are identical after the 2019-20
+  `id_walk`.
+
+### Cold build, base `af21638a8` vs `ad452faa9` (private roots on n0041, `measure_tz.py`, `compare_tz.py`)
+`Country('Tanzania')` with all waves, every table in `data_scheme`, compared
+with `assert_frame_equal(check_exact=True)`:
+- **Frame-equal (25 tables + 1 dict):** `sample`,
+  `household_geovariables`, `plot_geovariables`, `cluster_features`,
+  `shocks`, `household_roster`, `individual_education`, `anthropometry`,
+  `life_satisfaction`, `food_coping`, `interview_date`, `food_acquired`,
+  `assets`, `housing`, `plot_features`, `crop_production`, `plot_inputs`,
+  `people_last7days`, `livestock`, `community_prices`,
+  `community_cluster_xwalk`, `food_expenditures`, `food_prices`,
+  `food_quantities`, `household_characteristics`; `panel_ids` (dict) equal.
+  Warning categories are identical for every table.
+- `nutrition`: Tanzania has none (`AttributeError` on both sides).
+- `plot_labor`, 8,627 -> 9,644 rows:
+
+| wave | source | base rows / hh / PersonDays / Wage | head rows / hh / PersonDays / Wage | slice |
+|---|---|---|---|---|
+| 2019-20 | hired | 1,031 / 608 / 8,517 / 46,491,540 | same | frame-equal |
+| 2019-20 | family | 0 | 1,017 / 605 / 61,246 / 0 | new |
+| 2020-21 | hired | 3,838 / 2,257 / 17,301 / 128,772,879 | same | frame-equal |
+| 2020-21 | family | 3,758 / 2,217 / 245,456 / 0 | same | frame-equal |
+
+Households with positive labor: 2019-20 219 -> 608; 2020-21 2,257 -> 2,257.
+The data was built at `ad452faa9`. The later commits are documentation, and
+their hashes are byte-identical to it (next section), so head serves these
+frames.
+
+### Hash probe (`hash_probe.py`, `hash_compare.py`; every country)
+559 `Country._table_cache_hash`, 2,345 `Wave._input_hash` (30 are `None`
+on both sides), 45 `build_transforms_fingerprint`, 169
+`framework_imports_fingerprint`.
+
+| comparison | `_table_cache_hash` | `_input_hash` | btf | fif |
+|---|---|---|---|---|
+| base -> #2003 `ad452faa9` | 27/559, all Tanzania | 27/2,345, Tanzania 2019-20 only | 0/45 | 0/169 |
+| #2003 -> head `f499f1b54` (4 doc commits) | 0 | 0 | 0 | 0 |
+| base -> head | 27 (Tanzania) | 27 | 0 | 0 |
+| control: no-op line in `local_tools.format_id` | 559/559 | 2,315/2,345 | 45/45 | 100/169 |
+| control: comment added to Tanzania `_/categorical_mapping.org` | 27 (Tanzania) | 162/162 Tanzania | 0 | 0 |
+| control: section added to Tanzania `_/CONTENTS.org` | 0 | 0 | 0 | 0 |
+
+`data_scheme.yml` is a country-hash input, not a wave-hash input, which is why
+only the 2019-20 wave hashes move.
+
+### #2105 / #2098 / #449 / #2113 re-checks (`doc_recheck*.py`)
+See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
+- **#2105:** the Refresh control agrees on all 3,352; the 42 differences are
+  ratios of 1.0412 (31) and 1.1342 (11), not aligned with stratum or cluster;
+  the two missing UPD weights are exactly the two served NaN `weight` rows
+  in 2014-15 `sample()`.
+- **#2113:** every unmatched person's household is on the roster.
+
+### Tests
+- **New:** `tests/test_gh2003_tanzania_sdd_family_days.py`. The data-free tier
+  runs the real wave script on invented frames read by file name: family days
+  from the time file, hired rows equal to the helper on 3A alone, six
+  refusals, literal-path reads, and the live pin. The `requires_s3` tier
+  checks the served 2019-20 counts.
+- **Changed:** `tests/test_gh1831_tanzania_plot_publication.py` stock fixture
+  gains an invented `AG_SEC_3A_time.dta`, with rows reversed, a float plot
+  key, hours slots and one plot without days. The oracle expects the 2019-20
+  family row (11 days).
+- **Local:** gh2003 data-free 10 passed; gh1831 plot + mixed-UPD publication
+  12 passed.
+- **Node:** all 48 `tests/*tanzania*` files plus
+  `tests/test_feature_canonical_index.py`, `-n 6 --dist=loadfile`, pinned
+  BLAS, warm private head root (`tzown-tests2-f499f1b/pytest.txt`): 906
+  items, 903 passed, 3 skipped, 0 failed (8 min 32 s). The new file rerun
+  with `-v -rs` on the node (`tzown-tests3-f499f1b`): 12 passed, both
+  served-tier tests included, so neither is among the 3 skips.
+- **Mutants** (`mutants.sh`; files restored to the committed digest afterwards):
+  - **M1, drop the merge** (helper gets `AG_SEC_3A`; family assert removed;
+    re-pinned so the pin is not what fails): 7 failed, among them
+    `test_family_days_come_from_the_time_file` and all four 2019-20/2020-21
+    `plot_labor` cells of the gh1831 publication test plus the mixed-UPD
+    labor cell.
+  - **M3, the base script:** 9 of 10 data-free tests fail.
+  - **M2, the merge widened to the hours slots:** only the slot-count guard
+    fails. The helper reads only `c/g/k` prefixes, so hours cannot reach
+    `PersonDays`.
+- `git diff --check af21638a8...HEAD`: clean.
+
+---
+### Phase 3 — verification
+- `2019-20/_/plot_labor.py` merge and guards — OK (anchored on §2, §5): reuses
+  the helper; no new estimator.
+- Family `PersonDays` for 2019-20 — OK (§3): the 2020-21 rule, on the same
+  instrument labels.
+- `data_scheme.yml` pin and comment — OK (§2 gate); the make digest is unchanged.
+- `tanzania.py` docstring — CONTRADICTION left in place by design (§6),
+  recorded in `CONTENTS.org`.
+- Documentation notes — OK (§4); no hash moved (measured).
+
+---
+## Draft PR body
+
+**Title:** Tanzania: 2019-20 family plot labor from AG_SEC_3A_time; four documentation notes
+
+- Resolves #2003. 2019-20 `plot_labor` merges the family day slots from
+  `AG_SEC_3A_time.dta` (one-to-one on `(sdd_hhid, plotnum)`, guarded):
+  +1,017 family rows (605 households, 61,246 person-days), hired rows
+  frame-equal, households with labor 219 -> 608. Short-rains 3B is left out,
+  with a residual.
+- Addresses #449. Corrects the stale 2026-12-08 note: the #2097 key check, not
+  equal counts, links the two unmatched W3 geovariables keys to the guide's
+  corrections. The issue stays open for the W1 GPS universe and the UPD/W2
+  provenance.
+- Resolves #2098. Records the R2 geovariables year conflict (July 2011 vs July
+  2009 on identical values, 3,917 households). The fields are not served.
+- Addresses #2105. Records the Extended weight comparison (42 differ, 2
+  missing, Refresh control exact). It awaits the ruling on which weight
+  `sample()` serves.
+- Addresses #2113. Records the Section 1 person-key counts (10/2/7). The rest
+  folds into the 2008-15 wiring decision.
+
+Measured cold in private roots, base `af21638a8` against the #2003 commit:
+- Every other Tanzania table is frame-equal, `food_*` and
+  `household_characteristics` included; Tanzania has no `nutrition`.
+- Hashes: the #2003 commit moves 27/559 `_table_cache_hash` (all Tanzania)
+  and 27/2,345 `_input_hash` (Tanzania 2019-20), with 0 btf and 0 fif. The
+  four documentation commits move nothing. Positive and negative controls
+  are in the ledger.
+
+Cost: one Tanzania re-warm.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## Draft residuals
+
+**R-2003, new, narrow.** Title: "Tanzania 2019-20: short-rains family days in
+AG_SEC_3B_time.dta". Body: the SDD release also holds `AG_SEC_3B_time.dta`,
+with 30 day slots. 1,106 of them have a roster ID in the same slot and 20 do
+not, and 105 roster IDs have no days. Gates `ag3b_72a/e/i` are answered on
+212 plots. `plot_labor` serves long rains only in both modern waves (#2003),
+and serving a second season needs a season level or a ruling to sum.
+Adjudicate the 20 ID-less days first.
+
+**R-449, narrow the existing issue.** Strike the W3-key bullet; it is
+answered by the #2097 cover check, and `CONTENTS.org` was corrected
+2026-12-18. Keep:
+1. the W1 GPS-visited plot universe behind `Plot.Geovariables_Y1_revised2`;
+2. the UPD input manifest and `r_hhid` construction;
+3. the release relationship of the `TZY2.*` W2 pair;
+4. the maintainer question of whether the bridge should apply the two
+   documented W3 corrections (triage recommends no).
+
+**R-2105, narrow the existing issue to the ruling.** "For the 989 Extended
+households in 2014-15, which weight does `sample()` serve?" The options are
+(a) keep the UPD weights, (b) fill the 2 gaps from `y4_weights`, or (c) replace
+all 989 with the Extended release's. Triage recommends (a). Any (b) or (c)
+rule must be a registered derivation tested against the 3,352 Refresh
+controls, and a `sample.py` edit re-warms every Tanzania hash.
+
+**R-2113, split.** Title: "(fold into the 2008-15 wiring decision) preserve
+off-roster agriculture rows; producer explanation optional". Body as in
+triage. The unexplained cases:
+- R1: 12 off-cover households (25 5B rows, 2 with positive quantity and
+  value);
+- R3: 6 FILTERS households absent from both covers;
+- Section 1 person keys unmatched 10/2/7 (R1/R2/R3);
+- R1: one 3B plot outside both rosters, and 3 4B crop plots without 3B.
+
+A served table must keep these rows and leave household or worker
+characteristics missing. The cause needs NBS construction records.
