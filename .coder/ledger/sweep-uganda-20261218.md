@@ -261,6 +261,18 @@ Uganda suite (`tests/*uganda*.py`, `-n 4 --dist=loadfile`, BLAS pinned,
 docstring (outside `countries/Uganda/`); 2015-16 `AGSEC3A_1` (held, not
 examined); serving 2005-06 AGSEC7A / 7B (#2152).
 
+### Before the PR (coordinator requests, 2026-12-18)
+- Background work: nothing was still running. The last item was my own
+  10-minute progress peek at the two cross-country runs, which no longer
+  mattered (both runs had finished and are recorded above); it was stopped.
+  Every node step had finished.
+- Merged `refs/remotes/github/development` (`5f4dfd09b`, the #2164 merge,
+  Senegal only) into the branch: merge `bbad73fc3`, no conflicts.
+  `git diff 5f4dfd09b...HEAD --stat` lists only this branch's 37 files.
+- Uganda hashes at `bbad73fc3` equal those at `829dd392e`:
+  `_table_cache_hash` 28 of 28, `Wave._input_hash` 224 of 224
+  (`ugahash.py`, node step `uga-hp-merged2`).
+
 ### Draft PR
 
 **Title:** Uganda: read unread plot answers (harvest month, visit-B seed, seed purchase, 2019-20 units and family rosters) and fix visit docs
@@ -306,6 +318,48 @@ Measured cold in private roots against `af21638a8`: only `crop_production`,
 `food_*` and `nutrition`, are frame-equal. Hashes: every Uganda table and
 wave-table moves (28 / 224); nothing outside Uganda; `build_transforms_fingerprint`
 and `framework_imports_fingerprint` unmoved. Budget one Uganda re-warm.
+
+Open questions for the maintainer (each is shipped as described, pending a
+ruling):
+
+1. **#2142: roster plots absent from the visit's plot file.** Served on their
+   own keys: 16 in A and 13 in B. Three of these households are in no
+   `sample()` wave, so their 22 rows (332 person-days) are served with `v`
+   missing. A `NullIndexKeyWarning` names and counts them. Cost: under
+   `LSMS_READ_STRICT=1`, Uganda `plot_labor` now raises `NullIndexKeyError`;
+   it served at base. Options are to serve (as now), drop with a count, or
+   mark. Recommendation: drop the 3 out-of-sample households with a recorded
+   count and keep the 7 in-sample roster-only plots. Dropping costs 22
+   reported rows (29 if every plot absent from the plot file goes). Marking
+   needs a canonical schema edit.
+2. **#2142: register the 2019-20 per-member sum as a derivation?** The same
+   question applies to the 2013-14 / 2015-16 per-cell sum it mirrors.
+   Registering needs `Columns: plot_labor: Derivation` in
+   `lsms_library/data_info.yml`. Recommendation: no, because the members are
+   the reported cells of one question. Cost of yes: that schema line and one
+   Uganda re-warm.
+3. **#2122: units.**
+   - The purchase quantities Q7 / Q17 are printed in kg but carry the row's
+     use unit. On litre rows that is ambiguous: 72 of 74 litre rows with a
+     purchase quantity report exactly the use quantity.
+   - `nitrogen_kg` / `fertilizer_rate` default to `volume_as_mass=True`, so
+     litres still enter kg totals. Under `False`, 2019-20 nitrogen goes from
+     269 plots / 2,500.20 kg N to 206 / 2,407.24.
+   - Recommendation: a separate purchase-unit column, and a cross-country
+     decision on the default. Cost: a schema column; a default change moves
+     every country's nitrogen and fertilizer-rate figures.
+4. **#1988: `seed_kg` adds a plot's seed over both visits.** It rises 78%
+   overall (1.50M -> 2.67M kg) and 185% in 2019-20, partly through a
+   year-for-quantity slip of 242,280 kg. Recommendation: keep a `season` level
+   in `seed_kg`. Cost: a shape change to a cross-country transform.
+5. **#2151: 2009-10 and 2011-12 visits are unmapped.** Both visits' labels
+   say "first season", and neither release records a harvest year.
+   - 2011-12's harvest-end months behave like 2010-11 / 2013-14 (A 0.78
+     May-Aug, B 0.76 Oct-Jan). That suggests B is the second season.
+   - Recommendation: map them only once a questionnaire confirms it. Cost of
+     leaving them: `crop_visit_reference` raises for those waves.
+   - 2018-19 is settled by its AGSEC5A harvest start years (2017 on 87% of
+     rows), overriding AGSEC3A's "2016" label.
 
 Details, numbers and open questions:
 `.coder/ledger/sweep-uganda-20261218.md` and the dated entries at the end of
