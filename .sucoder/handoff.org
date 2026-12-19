@@ -302,6 +302,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         4. Saved-fit disclosure.
         5. Low items.
       - Fix list sent to the lane =ae4a814315415a2cb=, which also merges =c0eaf47da=. Then a round-2 review.
+      - Fixes done: head =81cbbfb08= (merged =c0eaf47da= as =fcdb19bf0=), pushed to GitHub, PR body updated.
+        - Senegal is disclosed and pinned.
+        - =_anchors= now refuses a missing supplied count.
+        - 0 hashes moved; 529 tests passed; 9 of 9 mutants killed.
+      - Round-2 review dispatch =5c3491954f364479bbc5d2f2aed41d49= (Slurm 43513268).
     - EHCVM SHOCKS LANE DONE: PR #2172 (=sweep/ehcvm-shocks-20261218=, head =c5dc53465=, base =5f4dfd09b=). Addresses #1958 and #1731 (Cote d'Ivoire residual for both); resolves #1736.
       - Shocks: +4,563 Togo / +6,226 Benin / +8,560 GNB / +5,576 Senegal rows. All 21 other tables per country are frame-equal.
       - Hashes 88/176/4/0, in the four countries.
