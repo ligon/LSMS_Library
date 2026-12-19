@@ -237,7 +237,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Collisions: #1931, #2089 and #2095 touch =country.py= (#2155). #2068 is the age-99 question that #2155 queues.
       - Tanzania triage done. A 1, B 1, C 5, D 13. Six are resolved, recorded by #2127 with close comments drafted (#2107, #2111, #2117, #2119, #2120, #2121). The key ruling is #2097 (serve the 2008-15 plot tables?), to be split as its own issue.
       - Malawi-Ethiopia triage done. A 3, B 1, C 11, D 6; none resolved. Malawi's batch waits for #2155 (=malawi.py=). Ethiopia's batch needs rulings on #1959, #2124 and #2133. A docs-only set: #2141, #2124 doc half, #1962, #2034.
-      - Running: Nigeria-Niger triage (=a19b92d3ebc0b1b90=) and EHCVM-A, i.e. Burkina, Mali and Côte d'Ivoire, 23 issues (=afba354b5561e83ea=).
+      - Nigeria-Niger triage done. A 4, B 1, C 7, D 9; partial 2 (#2022, #2028); nothing resolved.
+        - Six collide with #2155: #1944, #2013, #2025, #2026, #2037, #2060.
+        - Leverage: #2037 (Nigeria W5 date check in every closure; land it with the #2155 re-warm); #2013 (Niger 2014-15 hired/mutual aid, after #2155); #1969 (population promotion script reverts Niger 2021-22, no cache cost).
+      - Running: EHCVM-A triage (=afba354b5561e83ea=) and EHCVM-B triage (=ae5328022a9a7d89c=).
       - Next: EHCVM-B (Togo, Benin, Senegal, Guinea-Bissau, cross-EHCVM), then cross-ISA with GhanaSPS and framework-other.
     - Tanzania lane (agent =a311d968fc01f2967=): =wt/tanzania=, branch =sweep/tanzania-20261218=, base =af21638a8=. #2003 (2019-20 family days) plus docs #449, #2098, #2105, #2113.
       - Next: Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
