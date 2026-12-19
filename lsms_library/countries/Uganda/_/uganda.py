@@ -4246,10 +4246,13 @@ def _family_roster_days(t, season, roster, rc):
     missing members serves the answered members' total.
 
     A member who answers "Yes, worked" with no day count is not a zero.  Where
-    such a member's plot has no member reporting a day count, the plot is
-    served with ``PersonDays`` NA, never with the 0 its "No" members would
-    sum to (PR #2170 review).  Where another member does report days, the
-    plot serves that total, which is then a lower bound.
+    such a member's plot has no member reporting a day count, this function
+    returns the plot with ``PersonDays`` NA, never with the 0 its "No" members
+    would sum to (PR #2170 review).  The API does not serve that row: a
+    family row has no ``Wage``, so ``Country._finalize_result``'s
+    ``dropna(how='all')`` removes it, and the plot is absent, as an all-blank
+    plot is.  Where another member does report days, the plot serves that
+    total, which is then a lower bound.
 
     Every roster plot is served on its own key, including plots with no row in
     that visit's AGSEC3A / 3B.  Refuses (``ValueError``) a roster row with a

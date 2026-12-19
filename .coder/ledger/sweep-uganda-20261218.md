@@ -306,7 +306,14 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    with that and another member reporting days A 0, B 0; "No" with days 0;
    "Yes" with 0 days 0. Served: A (5,819 plots, 207,877 days, 160 zeros, 0
    NA), B (6,383, 223,396, 204 zeros, 1 NA, plot
-   `66791e53847547b8be21995e63de09b5-2-1`). Synthetic plots 6 (Yes + No -> NA),
+   `66791e53847547b8be21995e63de09b5-2-1`). Correction after the cold build
+   at `2509ecd99`: those are the builder's counts. The API serves B 6,382:
+   the NA row has no `Wage` either, so `_finalize_result`'s
+   `dropna(how='all')` removes it, and the plot is absent like an all-blank
+   plot. The coordinator asked to "serve NA"; serving it would need a change
+   outside Uganda (`country.py`) or a new column, so it is reported, not
+   done. Docstring, CONTENTS and test comment corrected in a follow-up
+   commit. Synthetic plots 6 (Yes + No -> NA),
    7 (Yes + 4 days -> 4) and 8 (Yes alone -> NA). Mutants: no mask (0
    served), dropping the NA plot, and ignoring other members' days each fail
    the test file. `tests/test_uganda_plot_labor_flag.py` fails locally only
@@ -397,7 +404,10 @@ code and test items. One commit per issue; all edits are under
   `volume_as_mass=True` default still counts a litre as a kg.
 - Addresses #2142: 2019-20 family labor from the member rosters (+12,202
   `plot_labor` rows; hired unchanged). A plot whose only answer of work is a
-  "Yes" without a day count is served NA, not 0 (one B plot). Open: treatment
+  "Yes" without a day count is no longer served as 0 (one B plot): it is built
+  NA, and the API drops it as it drops an all-blank plot, because the row then
+  holds no data. Plots where one member reports days and another says "Yes"
+  without them would serve a lower bound; there are none (0 A, 0 B). Open: treatment
   of roster plots absent from the plot file. 3 households outside `sample()` are served with `v`
   missing (22 rows), which adds a `NullIndexKeyWarning` and makes
   `LSMS_READ_STRICT=1` raise for Uganda `plot_labor`. Also open: derivation

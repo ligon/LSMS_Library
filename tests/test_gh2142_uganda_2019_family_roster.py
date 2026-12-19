@@ -185,8 +185,10 @@ def test_held_rosters():
     got = {s: (len(g), float(g['PersonDays'].sum()), int((g['PersonDays'] == 0).sum()),
                int(g['PersonDays'].isna().sum()))
            for s, g in fam.groupby('season')}
-    # Measured 2026-12-18: plots served, family person-days, reported zeros, and
-    # plots served NA (one B plot: a "Yes" without days, a "No", four blank).
+    # Measured 2026-12-18: plots built, family person-days, reported zeros, and
+    # plots built NA (one B plot: a "Yes" without days, a "No", four blank).
+    # The API drops that NA row (a family row has no Wage, and
+    # _finalize_result drops rows with no data), so it serves 6,382 B plots.
     assert got == {'A': (5819, 207877.0, 160, 0), 'B': (6383, 223396.0, 204, 1)}
     # Roster plots with no row in that visit's AGSEC3A / 3B, served on their keys.
     for season, main, n in (('A', a, 16), ('B', b, 13)):

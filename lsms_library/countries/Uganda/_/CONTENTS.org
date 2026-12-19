@@ -7502,10 +7502,12 @@ script reads the rosters with a direct =get_dataframe=, not the swallowing
 Measured on the held files (builder, 2019-20): hired rows unchanged (12,118);
 family rows added:
 
-| visit | plots served | person-days | reported zeros | served NA | not in that visit's 3A / 3B |
-|-------+--------------+-------------+----------------+-----------+-----------------------------|
-| A     |        5,819 |     207,877 |            160 |         0 |                          16 |
-| B     |        6,383 |     223,396 |            204 |         1 |                          13 |
+| visit | plots built | person-days | reported zeros | built NA | not in that visit's 3A / 3B |
+|-------+-------------+-------------+----------------+----------+-----------------------------|
+| A     |       5,819 |     207,877 |            160 |        0 |                          16 |
+| B     |       6,383 |     223,396 |            204 |        1 |                          13 |
+
+The API serves 5,819 A and 6,382 B plots: it drops the NA plot (below).
 
 /Correction, 2026-12-18 (review of PR #2170):/ this table first counted 205
 reported zeros in B, and one of them was not a zero. Visit-B plot 2-1 of
@@ -7514,11 +7516,16 @@ answers "Yes, worked" with no day count, one "No", four nothing. The member sum
 was the "No"'s 0, so a plot where a member said they worked was served as
 having no family labor, while a hired "Yes" without days is never served as 0.
 A plot with a "Yes" member who has no day count, and no member reporting a day
-count, is now served with =PersonDays= NA (=_family_roster_days=). Where
-another member does report days, the plot would serve their total as a lower
-bound; no held plot does that (0 in A, 0 in B). This is the only "Yes" without
-days in either roster (0 in A, 1 in B); no "No" carries a day count. Served row
-counts and person-day totals are unchanged.
+count, is now built with =PersonDays= NA (=_family_roster_days=). The API does
+not serve that row: a family row has no =Wage=, so every column is NA and
+=Country._finalize_result='s =dropna(how='all')= removes it. The plot is
+therefore absent, as an all-blank plot is, and "worked, days unknown" is not
+told apart from "nothing recorded" in the served table (it is in the wave
+parquet). Where another member does report days, the plot would serve their
+total as a lower bound; no held plot does that (0 in A, 0 in B). This is the
+only "Yes" without days in either roster (0 in A, 1 in B); no "No" carries a
+day count. Served: B 6,383 -> 6,382 plots, person-days unchanged, B zeros 205
+-> 204.
 
 Open question, not decided here: the member sum is unregistered, like the
 2013-14 / 2015-16 cell sum it mirrors. Registering either needs a canonical
@@ -7529,7 +7536,8 @@ is left for a follow-up.
 
 Served, cold, base =af21638a8= against this branch: =plot_labor= 164,823 ->
 177,025 rows (+12,202, all 2019-20 family); 2019-20 hired rows and every other
-wave frame-equal. =total_hired_labor_days= for 2019-20 is unchanged (2,470
+wave frame-equal. Since the correction above, 177,024 (+12,201), measured cold
+against =c0eaf47da=. =total_hired_labor_days= for 2019-20 is unchanged (2,470
 households, 35,636 days); =total_family_labor_days= now serves 2,477 households,
 431,273 days. The 3 households whose 16 visit-A roster plots have no AGSEC3A row
 are in no =sample()= wave, so their 22 family rows (332 person-days) are served
