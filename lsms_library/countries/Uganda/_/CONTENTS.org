@@ -7279,3 +7279,55 @@ roots, =Country('Uganda').crop_production()= at =af21638a8= against the fix:
 134,164 rows on both sides (2010-11: 21,051), the same index, and one changed
 column, =harvest_month=, on 20,295 rows, all of them 2010-11. A recorded month
 alone does not name the harvest year; see the visit mapping below (GH #2151).
+
+* plot_inputs -- Visit-B seed from AGSEC4B (GH #1988, 2026-12-18)
+
+=plot_inputs_for_wave= read seed only from AGSEC4A and stamped every seed row
+=season = 'A'=. AGSEC4B, the visit-B plot-crop roster, is held in every wave and
+asks the same seed questions, so it is now read through a per-wave
+=INPUT_COLMAPS[t]['seed_B']= map with its own source identity (='seed_B'=, the
+AGSEC4B fingerprint). Each visit reads its own roster; B is never filled from A.
+
+| wave             | id columns                       | quantity / unit       | seed type | purchased |
+|------------------+----------------------------------+-----------------------+-----------+-----------|
+| 2009-10          | =a4bq2= / =a4bq4= / =a4bq6=       | none                  | =a4bq13=  | =a4bq10=  |
+| 2010-11          | =prcid= / =pltid= / =cropID=      | none                  | =a4bq13=  | =a4bq10=  |
+| 2011-12, 2013-14 | =parcelID= / =plotID= / =cropID=  | =a4bq11a= / =a4bq11b= | =a4bq13=  | =a4bq10=  |
+| 2015-16          | =parcelID= / =plotID= / =cropID=  | =abaq11a= / =a4bq11b= | =a4bq13=  | =a4bq10=  |
+| 2018-19, 2019-20 | =parcelID= / =pltid= / =cropID=   | =s4bq11a= / =s4bq11b= | =s4bq13=  | =s4bq10=  |
+
+Idiosyncrasies, measured on the held files:
+- 2015-16 spells the 4B quantity =abaq11a= (its label reads "A4ba11a").
+- 2009-10 and 2010-11 =a4bq13= ("What type of seed did you purchase?") ship no
+  value labels. Their codes are 1 and 2 only (1,685 / 406 and 1,217 / 247) and
+  are read with the 4A twin's ={1 Traditional, 2 Improved}=. Later waves label
+  both the same way.
+- 2009-10 =a4bq10= has one recorded 60; =_recode_yes= serves it NA.
+- The 4B unit labels equal 4A's in every wave with a quantity.
+
+Measured cold, =Country('Uganda').plot_inputs()=, =af21638a8= + #1987 against
+this change: every row that is not a visit-B seed row is identical (84,351), and
+the visit-B seed rows are new:
+
+| wave    | 4B rows | served | with quantity | kg, quantity > 0 | Purchased T / F | unknown_plot |
+|---------+---------+--------+---------------+------------------+-----------------+--------------|
+| 2009-10 |  13,422 | 11,226 |             0 |                0 |   2,126 / 8,859 |          266 |
+| 2010-11 |   9,878 |  9,875 |             0 |                0 |   1,475 / 8,324 |            0 |
+| 2011-12 |   9,060 |  9,050 |         5,056 |            3,168 |   1,529 / 3,524 |            0 |
+| 2013-14 |   9,146 |  9,141 |         4,761 |            2,991 |   1,290 / 3,454 |            3 |
+| 2015-16 |   9,691 |  9,686 |         5,807 |            4,010 |   1,543 / 4,247 |            5 |
+| 2018-19 |   7,063 |  7,063 |         4,901 |            3,406 |   1,250 / 3,650 |            0 |
+| 2019-20 |   9,356 |  9,353 |         6,544 |            3,481 |   1,641 / 4,903 |            0 |
+
+The eligibility rule is 4A's, unchanged: a row is kept when it reports a
+quantity, a seed type, a purchase answer or a mapped crop. That drops 2,196
+2009-10 rows with none of them, and 2 in 2013-14. The existing de-dup reducer
+then merges 24 visit-B rows into duplicates of the same (plot, crop) (3 / 10 /
+3 / 5 / 0 / 3 over 2010-11 ... 2019-20), the same shape as the 138 visit-A
+rows the #637 entry above documents. Raw AGSEC4B rows with unit code 1 and a
+positive quantity: 3,171 (2011-12), 2,991 (2013-14), 4,011 (2015-16).
+
+What users see: =Feature('plot_inputs')= / =Country('Uganda').plot_inputs()=
+gain 65,394 seed rows with =season = 'B'= (149,745 rows in all). A seed total
+summed over seasons now counts both visits' crops. =seed_kg= and any per-plot
+seed rate change for plots planted in visit B.

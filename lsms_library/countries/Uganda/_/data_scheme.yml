@@ -321,7 +321,8 @@ Data Scheme:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
     # per REPORTED input applied to a plot.  Source: AGSEC3A (season 1) +
     # AGSEC3B (season 2) plot-input modules for the fertilizer / pesticide
-    # blocks, and AGSEC4A (plot-crop roster) for the seed block.
+    # blocks, and the plot-crop rosters AGSEC4A (visit A) and AGSEC4B
+    # (visit B, read since GH #1988) for the seed block.
     #
     # Grain (t, i, plot_id, input, j, season):
     #   plot   — hhid-parcel-plot, mirroring the WB harmonised plot_id and
@@ -357,10 +358,9 @@ Data Scheme:
     #            2009-10 … 2019-20 — NOT "6 per wave", and none at all in
     #            2011-12.  crop_production and plot_labor
     #            already carried season; plot_inputs was the outlier.
-    #            Seed rows are season 'A': they come from AGSEC4A, the first-
-    #            season plot-crop roster.  AGSEC4B (second season) is not read,
-    #            so there are no season-B seed rows — a pre-existing coverage
-    #            gap that the level now makes visible rather than hiding.
+    #            Seed rows carry the visit of the roster they come from:
+    #            AGSEC4A -> 'A', AGSEC4B -> 'B'.  Until GH #1988 AGSEC4B was
+    #            not read and every seed row was 'A'.
     #
     # This grain is still NOT complete, and saying so here is the point of the
     # comment.  With `season` the builder returns 84,351 of the 84,489 rows it
