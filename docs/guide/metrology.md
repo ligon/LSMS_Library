@@ -99,7 +99,7 @@ beans = native[native.index.get_level_values("j") == "Beans (dry)"]
 cd = ll.Metrology.capeau_dercon(beans, market="country")
 prices = cd.prices()
 conversions = cd.conversions()
-print(prices[["t", "unit", "price", "price_se_log", "price_n"]].head())
+print(prices[["t", "unit", "price", "price_se_log", "price_n", "price_anchor_n"]].head())
 
 lines = uga.food_acquired(units="iu", metrology=cd)
 totals = uga.food_quantities(units="iu", metrology=cd)
@@ -144,7 +144,11 @@ computed from the same bill and quantity.
   of that good, form and stage in its country only when they agree. With
   mixed or absent evidence its target stays missing. Specify `unit="kg"`,
   `unit="L"` or a per-report target Series if you have further information.
-  A kilogram target on a stated litre is an error.
+  A kilogram target on a stated litre is an error, so a constant `"kg"`
+  raises `Incompatible dimensions` for any good bought in a stated litre
+  size, as Riz and Cube alimentaire are in Burkina Faso 2014. For such a
+  good, pass a Series that gives each stated label its own dimension (`"L"`
+  for `Demi-Litre`) and your chosen dimension to the other reports.
 - A package effect is local by default. For example,
   `scopes={"basket": "market"}` shares that package over time within a
   market. `"wave"` shares across places within a period. `"country"` shares
@@ -172,8 +176,23 @@ Inspect `price_status` and `factor_status`. A component without any
 connection to a standard unit is `unanchored`. It may still identify a
 native price. The conversion table separates a physical `factor` from a
 `price_equivalent`. A local example can have very little evidence even
-when a shared factor is precisely estimated. Fields ending in `_n` count
-immediate support, and `_places` and `_periods` describe its reach.
+when a shared factor is precisely estimated. `price_n`, `factor_n` and
+`native_n` count immediate support, and `_places` and `_periods` describe
+its reach.
+
+Only purchases in a stated metric size, such as kg, g or a 500 g packet,
+tie a connected component to the standard unit. `price_anchor_n` counts
+them for the component behind a price, and `factor_anchor_n` for the
+component behind a price equivalent. An equivalent with
+`factor_anchor_n` of 1 rests on a single metric purchase, however many
+reports of the package there are and however small its standard error.
+The counts exclude held-out and other ineligible reports, and they count
+reports in the fit's standard unit only. The two differ when a shared
+package effect is paired with a price from another component. A stated
+size has no anchor count, and an `unanchored` or `unsupported` estimate
+has zero. Results supplied without these counts show them as missing,
+except for a request that matches no catalogue cell: like every count, that
+reads 0.
 
 ### Uncertainty and validation
 
@@ -182,7 +201,9 @@ immediate support, and `_places` and `_periods` describe its reach.
 they assume independent errors with constant variance within a connected
 component. They are missing without residual degrees of freedom. They
 condition on the reported codes and model assumptions. They do not
-measure the probability of a coding error.
+measure the probability of a coding error. Nor do they show how many
+metric purchases fix the scale, so read `factor_anchor_n` beside
+`equivalent_se_log`.
 
 `Quantity_iu_se` is in kg or L. With a fixed reported count, the delta
 method multiplies the converted amount by the relevant log standard
