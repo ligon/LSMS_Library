@@ -312,14 +312,21 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     protected = {
         # Re-pinned 2026-12-18 (issue 2163): a comment above LastPurchaseUnitCode names the
         # new 2018-19 formatter; no binding changed (asserted below).
-        '2018-19/_/data_info.yml': 'a1e8475fb75714f03853fb6ddd344ba0ae32653a556235486e13b7f24633d413',
+        # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14q02 / s14q03 as
+        # Experienced / Rank; no food_acquired line changed (asserted below).
+        '2018-19/_/data_info.yml': 'fed5bb73b42e1f64ab33095e83626176100cf342e96e38ba5ae81ee86cfe2dd4',
         # Re-pinned 2026-11-12: the salt-per-capita rule (ruling @ligon 2026-11-12)
         # adds its hook to the 2021-22 wave.  Its selector reads s07b alone (red team
         # F1), so 2021-22's data_info.yml is development's again, byte for byte.
-        '2021-22/_/data_info.yml': '2522506789ff4584a08c37454eb774cb99189ade93a9e7fdd38351913f913ebc',
+        # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14bq02, s14bq03a/b
+        # and two membership-only columns; no food_acquired line changed.
+        '2021-22/_/data_info.yml': '666ffec4058f858c8b613f723111a1a1d83e029b469693ee59c6ab6f75fd3199',
         # GH #2074 changes only food_security's docstring and nullable item
         # assignment in both waves. Keep the entire 2021-22 module pinned.
-        '2021-22/_/mapping.py': 'f0c675a2d8890ec87162e87a6ff9f67b14c27dc3187482c662138a4df272f570',
+        # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
+        # loaders above it changed (the occurrence rule, the shared option-25 rank
+        # and its registered key); no food hook changed.
+        '2021-22/_/mapping.py': '925be50f46245b6e8bfdb89203cb742b11ee23d44068d6dba64d0703766c6ce1',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -327,7 +334,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # The scheme digest moved again (comments only) when the plot_inputs
         # comment stopped calling the 2018-19 gift answers a purchase, and when
         # 2018-19 began reading the purchase (ruling "Extend to all four now").
-        '_/data_scheme.yml': '45e9a5fe58ea0d3d4ce91b3873546ef2bf7fc6233b29495fc09ab3f5ef14718c',
+        # Re-pinned 2026-12-18 (issue 1958): shocks declares Experienced, Rank, Year
+        # and Month; food_acquired's entry is unchanged.
+        '_/data_scheme.yml': '87e48a6ef1dac80fb4e59adb9983725199cc0671b4916f3e1954b945d2f88429',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
@@ -376,4 +385,6 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     # still includes that hook, all imports and the near-zero helpers.
     # Re-pinned 2026-12-18 for issue 2163: `LastPurchaseUnitCode` and its one-entry
     # map read s07bq07b's `paquet (250 g)` as `paquet`; `food_acquired` is unchanged.
-    assert hashlib.sha256(protected).hexdigest() == '15433069edf0be2a9789c17ab86aae9677d2fdad76b5c71ae1b3e2e95839ff2b'
+    # Re-pinned 2026-12-18 for issue 1958: the `shocks` hook applies the occurrence
+    # rule (`_/senegal_shocks.py`, loaded by path); no food hook changed.
+    assert hashlib.sha256(protected).hexdigest() == 'cd3206402208eccb07fef39036ed16eaf71fabb9493d7b46721414becf85c85c'
