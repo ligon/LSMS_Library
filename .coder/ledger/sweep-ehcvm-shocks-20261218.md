@@ -47,7 +47,7 @@ d'Ivoire is out of scope (its key repair comes first).
 - EHCVM: `v: grappe`, `i: [grappe, menage]` (CLAUDE.md "Gotchas").
 - 2018 Togo / 2018-19 Benin / 2018-19 Senegal: vague 2 asks the cheptel at `s14q04d`; the GH #1556 layout guard refuses a vague-2 row with it and no `s14q04f`.  So vague-2 `d` is never a row's only follow-up and is not read as evidence.  Guinea-Bissau 2018-19 has no per-vague layout, so its `s14q04d` is read as `_fu_livestock`.
 - Guinea-Bissau 2021-22 months are Portuguese (`Janeiro`..`Dezembro`); occurrence and rank labels are French everywhere; Togo, Benin and Senegal months are lowercase French.
-- Senegal `CONTENTS.org`, read in full (all 1,712 lines at base, the TODO list and everything below it).  What bears on this work: the `u` / `j` crosswalks keyed on mojibake (untouched: `s14` labels arrive clean through the GH #805 reader re-decode; the probe read `Le plus sévère`, `février`, `août`); the 2018-19 14.04 vague split and its `ShockLayoutError` (GH #1556); the 2018-19 grid's {0,1,2,3} values and `CopingGridError`; option 25 alone on all 65 rows and `s14bq05_autre` filled exactly on those 65 (GH #1562); 4,182 of 8,717 shocks served (triage note).  Read and not touched by this work: the DDI's "each EA split between vagues" is wrong for the file (0 of 598 grappes in both vagues, GH #812), so `v: grappe` holds; 2021-22 is a panel wave with a top-up (`PanelHH`), the roster carries CAPI preload ghost rows (GH #813), and the 2021-22 universe is undocumented.
+- Senegal `CONTENTS.org`, read in full (the TODO list and everything below it; 1,712 lines at `000485b3c`, this work's section included).  What bears on this work: the `u` / `j` crosswalks keyed on mojibake (untouched: `s14` labels arrive clean through the GH #805 reader re-decode; the probe read `Le plus sévère`, `février`, `août`); the 2018-19 14.04 vague split and its `ShockLayoutError` (GH #1556); the 2018-19 grid's {0,1,2,3} values and `CopingGridError`; option 25 alone on all 65 rows and `s14bq05_autre` filled exactly on those 65 (GH #1562); 4,182 of 8,717 shocks served (triage note).  Read and not touched by this work: the DDI's "each EA split between vagues" is wrong for the file (0 of 598 grappes in both vagues, GH #812), so `v: grappe` holds; 2021-22 is a panel wave with a top-up (`PanelHH`), the roster carries CAPI preload ghost rows (GH #813), and the 2021-22 universe is undocumented.
 - Cache: a country `_/*.py` is hashed whole into every table of the country (`Wave._input_hash` `binp:`), and `_/data_scheme.yml` into `_table_cache_hash`; `CONTENTS.org` and `derivations.yml` are not hashed.  So each country re-warms whole; no other country may move.
 - File fence: no edit to `missing_codes*.yml`, `country.py`, `transformations.py`, `local_tools.py`, `data_info.yml`, `food_audit.py`, `feature.py`; `ehcvm.py` and `shock_events.py` are called, not edited.
 
@@ -149,8 +149,10 @@ move.  The edited scripts were exercised directly, on the same inputs:
   built ...` and write nothing.
 
 Seen, not changed: the script writes 9,557 Togo 2018 rows where the API serves
-9,553 (base and head alike; the API finalizes the wave frames, the script
-concatenates the raw wave parquets).
+9,553, base and head alike.  Measured (`out/ehs-togogap/`): the 2018 wave
+parquet holds 4 rows with every column NA (households 401012 and 169011, two
+plots each) and no duplicate key; `_finalize_result`'s all-null drop removes
+them from the API, and the concatenator writes them.
 
 **The twelve-month follow-up window, 2021-22** (`out/ehs-probe-window3/window.json`,
 `scripts-ehcvmshocks/probe_window.py`; read from the released files, not the
@@ -158,15 +160,19 @@ questionnaire).  Reported shocks with a follow-up / reported, by months from
 the shock's recorded month to the month the first visit began (cover
 `s00q23a`):
 
-| country | 0-11 | 12 | 13 | older | later month | no usable date |
+| country | 0-11 | 12 | 13 | 14-10,000 | 1-1,000 later | no usable date |
 |---|---|---|---|---|---|---|
 | Togo | 2,497 / 2,497 | 145 / 284 | 0 / 274 | 0 / 4,140 | 24 / 24 | 0 / 10 |
 | Benin | 4,551 / 4,551 | 177 / 452 | 0 / 411 | 0 / 4,062 | 24 / 24 | 4 / 1,482 |
 | Guinea-Bissau | 4,264 / 4,273 | 106 / 303 | 0 / 328 | 0 / 5,884 | 45 / 45 | 2 / 9 |
 | Senegal | 4,028 / 4,032 | 100 / 258 | 0 / 210 | 2 / 4,165 | 52 / 52 | 0 / 0 |
 
-Each row sums to the wave's reported shocks and its followed-up count to the
-base's served rows.  So the 2021-22 rows the rule adds are the reported shocks
+Bins are months before the visit's month; "later" is a shock month after it;
+"no usable date" is a missing year or month, or a lag outside -1,000..10,000
+months (an impossible year such as 1000), so out-of-range years can fall in
+it or, if near, in "later".  Each row sums to the wave's reported shocks and
+its followed-up count to the base's served rows (rows that carry a
+follow-up of any kind; in Senegal 4,181 of the 4,182 carry `AffectedIncome`).  So the 2021-22 rows the rule adds are the reported shocks
 older than twelve months (at month grain), as the module docstrings say by
 analogy with Niger and Mali; the four `CONTENTS.org` sections now carry this
 table's row (commits `1d2e16c76`, `770c9503b`, `d9ebdffdc`, `a1c581924`).
@@ -189,11 +195,13 @@ of 38.  So the probe sees all four kinds of move, and the change moves only
 the four edited countries: one re-warm each.
 
 **Each country was measured at its own last commit, and nothing measured has
-moved since:** `git diff --stat <sha> HEAD -- lsms_library/countries/<C>` is
-empty for Togo `a6acc0933`, Benin `2d329a6ad`, Guinea-Bissau `d930b2f94` and
-Senegal `000485b3c` apart from the `CONTENTS.org` notes above, which are not
-build inputs (`local_tools._CATEGORICAL_DOC_FILES`); the later commits touch
-only `tests/`, those notes and this ledger.
+moved since:** `git diff --name-only <sha> HEAD -- lsms_library/countries/<C>`
+lists only `<C>/_/CONTENTS.org` for Togo `a6acc0933`, Benin `2d329a6ad`,
+Guinea-Bissau `d930b2f94` and Senegal `000485b3c` (the twelve-month notes; not
+build inputs, `local_tools._CATEGORICAL_DOC_FILES`); the later commits touch
+only `tests/`, those notes and this ledger.  Probed, not only by rule: the hash
+probe at `838d22c03` against `000485b3c` moves 0 of 547, 0 of 2,280, 0 of 44
+and 0 of 38 (`out/ehs-hash-head-838d22c/`).
 
 **A cost this adds, beyond the one re-warm.**  The four countries now fold
 `lsms_library.shock_events` into their `framework_imports_fingerprint`, so an
@@ -221,6 +229,13 @@ on an edit to it.
   Senegal 2018-layout tests, `test_source_columns_match_served_rows_and_reject_wrong_columns`
   for Togo, Benin and Guinea-Bissau (parametrized by country, 2018-19 only),
   and all 47 gh1500 tests.
+- Node, source tier of `test_coping`, `test_derivations`, `test_gh1834_unranked_shocks`
+  and `test_feature_attrs_carriers` at `838d22c03`, `-k` on the four countries
+  (`out/ehs-tests-extra-838d22c/`): 8 passed, 4 skipped (`test_coping`'s filler
+  test: "<C> declares no filler").  The `-k` selects nothing else, because the
+  source-gated tests of the other three files build GhanaLSS, Tanzania, Malawi
+  and the GhanaLSS pair, not these countries; with no shared code edited and 0
+  hashes moved outside the four, they were not run.
 - Local, data-free (`-m "not requires_s3"`): 59 files (every
   `test_*shocks*.py`, `test_gh1917_*`, `test_gh1957_*`, `test_gh1834_*`,
   `test_gh1288_*`, `test_gh1039_*`, `test_gh1500_*`, `test_feature_attrs_carriers`,
@@ -228,12 +243,19 @@ on an edit to it.
   `test_*2021_wave`, the refusal tests) 2,722 passed and 2 failed: both
   `test_gh1500_senegal_missing_food_unit` source-digest pins of Senegal files
   this branch edits (shocks hunks only).  Re-pinned with dated notes in
-  `5d8a124cb`; that file then 47 passed.  Every country and EHCVM test file
+  `5d8a124cb`; that file then 47 passed.  **Bisect hazard:** `000485b3c`
+  alone fails those two data-free pins; `5d8a124cb` fixes them.  Every country and EHCVM test file
   (`test_*{senegal,togo,benin,gnb,guinea}*`, `test_ehcvm*`,
   `test_ehcvm_condition_helpers`, `test_native_sentinel_audit`,
   `test_sampling`) 1,406 passed.  The tests reading `CONTENTS.org`
   (32 files, plus `test_derivations` and gh1958) after the notes:
   1,377 passed, 7 skipped.
+- Local, the whole data-free suite at `838d22c03` (`pytest tests -m "not requires_s3" -n 4 --dist=loadfile`):
+  20,056 passed, 40 skipped, 5 xfailed, 1 failed.  The failure,
+  `test_gh1045_nigeria_w5_clock.py::test_country_make_reuses_prepared_w5_output`,
+  was the environment (`make: python: Command not found`: the venv's
+  interpreter was called by path, not on `PATH`); with the venv on `PATH` that
+  file passes (2 of 2).
 - Mutants, each restored with `git checkout` (data-free):
 
   | mutant | failed |
@@ -297,7 +319,7 @@ Addresses #1958 (Côte d'Ivoire remains, after its key repair).  Resolves #1736.
 - `plot_features`: the API builds from the waves and never runs the country script, so its frame-equality covers only the wave parquets.  The scripts themselves: on the same healthy wave parquets, base's and head's `var/plot_features.parquet` are frame-equal (Togo 18,739 rows, Benin 15,142); with the 2021-22 wave parquet removed, base exits 0 and writes the other wave alone, head raises and writes nothing.
 - Cache: 88 of 547 `Country._table_cache_hash`, 176 of 2,280 `Wave._input_hash`, 4 of 38 `framework_imports_fingerprint`, 0 of 44 `build_transforms_fingerprint`; all moves in the four countries (one re-warm each).  Positive control moves 547 / 2,250 (30 Peru `None`) / 21 / 44.  Later cost: an edit to `shock_events.py` now re-warms these four too, and one to `ehcvm.derive_coping_autre_rank` re-warms Togo and Senegal too.
 
-**Tests.**  New: `tests/test_gh1958_ehcvm_shocks_occurrence.py` (rule identity, vocabulary, year counting, every wave through `grab_data` + `_finalize_result` on invented frames, and a `requires_s3` oracle on each release), `tests/test_togo_benin_plot_concatenator_refusal.py`.  Extended: `test_gh1562_coping_build`, `test_gh1556_ehcvm_shocks_2018_layout` / `_2021`, `test_core_shocks_purchases_stock`, `test_shocks_extension_food_effects`, `test_{togo,benin,gnb}_2021_wave`.  Re-pinned with dated notes: `test_gh1500_senegal_missing_food_unit` (source digests of Senegal files whose shocks hunks changed; its `food_acquired` assertions unchanged).  Run: node, with source data, 243 + 352 passed, 1 skipped; local, data-free, 59 shocks-related files and every country/EHCVM file.  Mutants (each restored): Togo 2021-22 hook without the rule (8 fail), Benin 2018-19 YAML without `Experienced` (5), Guinea-Bissau 2018-19 without `_fu_livestock` (2), Togo option 25 unkeyed (1), a one-token drift in a rule body (2), Benin `plot_features.py` with `except Exception: continue` restored (5), Senegal 2018-19 YAML without `Experienced` (5), Senegal 2021-22 hook without the rule (8), Senegal option 25 unkeyed (1).
+**Tests.**  New: `tests/test_gh1958_ehcvm_shocks_occurrence.py` (rule identity, vocabulary, year counting, every wave through `grab_data` + `_finalize_result` on invented frames, and a `requires_s3` oracle on each release), `tests/test_togo_benin_plot_concatenator_refusal.py`.  Extended: `test_gh1562_coping_build`, `test_gh1556_ehcvm_shocks_2018_layout` / `_2021`, `test_core_shocks_purchases_stock`, `test_shocks_extension_food_effects`, `test_{togo,benin,gnb}_2021_wave`.  Re-pinned with dated notes: `test_gh1500_senegal_missing_food_unit` (source digests of Senegal files whose shocks hunks changed; its `food_acquired` assertions unchanged).  The Senegal shocks commit alone fails those two pins; the next commit re-pins them.  Run: node, with source data, 243 + 352 passed, 1 skipped; local, data-free, 59 shocks-related files and every country/EHCVM file.  Mutants (each restored): Togo 2021-22 hook without the rule (8 fail), Benin 2018-19 YAML without `Experienced` (5), Guinea-Bissau 2018-19 without `_fu_livestock` (2), Togo option 25 unkeyed (1), a one-token drift in a rule body (2), Benin `plot_features.py` with `except Exception: continue` restored (5), Senegal 2018-19 YAML without `Experienced` (5), Senegal 2021-22 hook without the rule (8), Senegal option 25 unkeyed (1).
 
 **Not changed.**  `lsms_library/data_info.yml`'s prose list "Served under THE RULE today (GH1917)" omits the four countries (file outside this lane's fence).  `shock_events`' lower year limit (1000).  Guinea-Bissau 2021-22's bare `ValueError` on an unknown coping answer; Senegal 2021-22's silent skip of one.  GitNexus MCP unavailable; scope checked with `rg` / `git diff --stat`.
 
