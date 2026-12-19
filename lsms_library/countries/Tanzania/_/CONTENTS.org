@@ -3176,6 +3176,11 @@ geography and weights. This first checkpoint covered positive modern
 ordinary publication only, not native validation or a new Country Make or
 configured-stage contract.
 
+[2026-12-18, GH #2003: SDD's roster IDs are still never summed as days,
+but SDD does record family days, in the companion =AG_SEC_3A_time.dta=.
+The 2019-20 wave script now merges them; see the entry of that date at
+the end of this file.]
+
 The later mixed ordinary checks cover =plot_inputs=, =plot_labor= and
 =plot_features=. They retain the wider current file after a narrower mixed
 call if the completed build includes a reviewed modern producer and the
@@ -3653,6 +3658,12 @@ In particular, the source-documented 2019 worker-roster-ID block is not a day
 measure and still yields no family rows; the candidate makes no new instrument
 or fielding claim. Empty/wholly gated-out sources still reach =pd.concat([])=
 and refuse; no healthy-empty behavior is introduced.
+
+[2026-12-18, GH #2003: "still yields no family rows" no longer holds.
+The roster-ID block is still not a day measure and is still not summed,
+but the 2019-20 wave script now merges the day slots from the companion
+=AG_SEC_3A_time.dta=, so 2019-20 serves family rows.  See the entry of
+that date at the end of this file.]
 
 =tests/test_tanzania_labor_singletons_20261109.py= is prepared but UNRUN under
 the dispatch's source-only restriction. It binds the exact dispatch-base module
@@ -4672,3 +4683,65 @@ and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
 2020-21.  No purchase gap is filled in any of them, so the split moves no
 Tanzania fill today (131 fills either way).  The Region labels' own source
 (cluster code prefix or a reported region) was not checked.
+
+* 2026-12-18 -- 2019-20 plot_labor: family days from =AG_SEC_3A_time.dta= (GH #2003)
+
+The NPS-SDD release splits the long-rains family-labor block over two
+files.  =AG_SEC_3A= holds the three task gates (=ag3a_72a/e/i=) and the
+worker roster IDs per task (=ag3a_72b/f/j_1..10=).  The companion
+=AG_SEC_3A_time.dta= repeats those columns and adds, for each listed
+member, the days (=ag3a_72c/g/k_N=, labelled "How many days did [NAME]
+spend on ...") and the hours per day (=ag3a_72d/h/l_N=).  The 2019-20
+wave script read =AG_SEC_3A= alone, so 2019-20 served hired rows only.
+The statements above that SDD roster IDs are not family days, and that
+the 2019 block "still yields no family rows", were true of =AG_SEC_3A=
+alone; the conclusion in the wave script and in =plot_labor_for_wave='s
+docstring, that family days are not reported this wave, was wrong.
+
+Checked on the held blobs (counts only):
+- Both files have 2,305 rows, each unique on =(sdd_hhid, plotnum)=, with
+  the same 2,305 keys once both keys pass through =format_id= (=plotnum=
+  is float64 in =AG_SEC_3A= and int8 in the time file).
+- Every column the two files share (interview key, plot name, 2014/15
+  plot number, the three gates and the 30 roster-ID slots) agrees on all
+  2,305 rows.
+- 7,118 day slots are observed.  Each has a roster ID in the same slot,
+  and every one of those IDs is a member of =HH_SEC_B= on
+  =(sdd_hhid, sdd_indid)=; no roster ID lacks its days.  Days appear only
+  on plots whose task gate is Yes, and every Yes has days.
+- The days are integers from 0 to 70 (13 zeros); none reaches the 730
+  clamp and no 98/99/999 code appears.  Hours per day run 0 to 21.
+
+The wave script now merges only the 30 day slots onto =AG_SEC_3A=,
+one-to-one on the formatted keys, and refuses the build if the key sets
+differ, a shared column disagrees, a day slot is missing or already in
+=AG_SEC_3A=, or no family row results.  Family =PersonDays= is the sum
+over members and tasks of the reported days, the rule 2020-21 already
+uses; hours are read in neither wave.  Served 2019-20 =plot_labor=:
+
+| source | rows before | rows after | households after | PersonDays after |
+|--------+-------------+------------+------------------+------------------|
+| hired  |       1,031 |      1,031 |              608 |            8,517 |
+| family |           0 |      1,017 |              605 |           61,246 |
+
+The hired rows are unchanged (frame-equal, 46,491,540 TSH in wages).
+Households with any positive labor go from 219 to 608.  Every family row
+is positive.  The counts are the same before and after the 2019-20
+=id_walk=.  Fourteen plots answer No to all three family gates and get no
+family row, where a hired No gets a zero row; that is the existing
+helper's rule for both waves (a family row needs a reported day).
+
+Not done here:
+- =AG_SEC_3B_time.dta= (short rains) is not read: 20 of its observed day
+  slots have no roster ID, and 2020-21 serves long rains only.  That needs
+  its own decision.
+- =plot_labor_for_wave='s docstring and its closing comment still say
+  2019-20 records no days.  =tanzania.py= is digest-pinned by the #905
+  tests (=tests/tanzania_crop_marker_oracle.py=), so the correction is
+  left for a change that already re-pins it.
+- The family-day sum is the same unregistered reducer that 2020-21 and the
+  hired rows use; registering it is a separate decision.
+
+Cost: a full Tanzania re-warm, since both =data_scheme.yml= (the
+re-pinned leaf digest) and a 2019-20 wave script changed.  The measured
+hashes are in =.coder/ledger/sweep-tanzania-20261218.md=.

@@ -39,7 +39,7 @@ Independent Wave Leaves:
       "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "67d7630500946d7f6982c7348da541950b481297180554f6246a22c4bc6c2db4"
+      "2019-20": "0b70f1c8dcb5688ce0fb836e1c5acbe46cd1b3ffd3be51175515932a02905aa1"
       "2020-21": "a1bfff56deafc086c3cf77b3f7ba744efd243ad14866ed98d9e104b5ea9a6839"
   plot_features:
     absent_alias_groups:
@@ -395,7 +395,9 @@ Data Scheme:
     #                hired = Sum over the three farm tasks (Land Prep / Weeding /
     #                Harvest) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c};
     #                family = Sum over members and tasks of the reported day
-    #                cells (2020-21: ag3a_72c_*/72g_*/72k_*).
+    #                cells ag3a_72c_*/72g_*/72k_* (2020-21: ag_sec_3a.dta;
+    #                2019-20: AG_SEC_3A_time.dta, merged onto AG_SEC_3A,
+    #                GH #2003).
     #   Wage       : REPORTED cash wage PAID to hired labor (TSH), Sum over tasks
     #                of ag3a_74_{1,2,3}d.  NaN for family rows (no cash wage).
     # STORES REPORTED PERSON-DAYS / WAGE ONLY -- the WB aggregates
@@ -410,10 +412,13 @@ Data Scheme:
     # Refresh Panel) are buildable; the 2008-15 multi-round folder has no
     # agriculture source on disk (same deferral as plot_features /
     # crop_production / plot_inputs, GH #167).  FAMILY rows are emitted for
-    # 2020-21 only: the 2019-20 family-labor block records worker ROSTER IDs but
-    # NO days (ag3a_72b/f/j_*), so 2019-20 carries HIRED rows only -- we do not
-    # fabricate family person-days from the ID columns (which the WB NPS5.do
-    # erroneously rowtotals).  v (cluster) joins from sample() at API time --
+    # both waves.  In 2019-20 AG_SEC_3A holds only the worker ROSTER IDs
+    # (ag3a_72b/f/j_*), never summed as days (the WB NPS5.do erroneously
+    # rowtotals them); the day slots are in the companion AG_SEC_3A_time.dta,
+    # which the wave script merges one-to-one on (sdd_hhid, plotnum)
+    # (GH #2003, 2026-12-18; before that 2019-20 carried HIRED rows only).
+    # Hours per day (ag3a_72d/h/l_*) are not read in either wave.
+    # v (cluster) joins from sample() at API time --
     # plot_labor is NOT in the framework _no_v_join set.
     index: (t, i, plot_id, source)
     PersonDays: float

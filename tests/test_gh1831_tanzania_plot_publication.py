@@ -100,6 +100,19 @@ def stock(tmp_path, monkeypatch):
                       "ag3a_72g_2": [2., float("nan")],
                       "ag3a_72k_1": [3., float("nan")]})
         _stata(tz, wave, stem + ("3A.dta" if k == 0 else "3a.dta"), a)
+        if k == 0:
+            # GH #2003: SDD's family DAYS are in the companion time file, in
+            # another row order and plot-key dtype, beside hours-per-day slots
+            # that are never summed. Plot 17 lists members but reports no days.
+            t = {native_i: [raw_i, raw_i], native_plot: [plot + 10.0, float(plot)],
+                 "ag3a_72b_1": [52, 51], "ag3a_72f_1": [54, 53], "ag3a_72j_1": [56, 55]}
+            for task in "cgkdhl":
+                for slot in range(1, 11):
+                    t[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
+            t.update({"ag3a_72c_1": [float("nan"), 5.], "ag3a_72g_1": [float("nan"), 2.],
+                      "ag3a_72k_1": [float("nan"), 4.], "ag3a_72d_1": [float("nan"), 600.],
+                      "ag3a_72h_1": [float("nan"), 600.], "ag3a_72l_1": [float("nan"), 600.]})
+            _stata(tz, wave, "AG_SEC_3A_time.dta", t)
         _stata(tz, wave, stem + ("4A.dta" if k == 0 else "4a.dta"), {
             native_i: [raw_i, raw_i], native_plot: [plot, plot], "cropid": [31, 32],
             "ag4a_10_1": [7 + k, 13 + k], "ag4a_10_2": [2, 5],
@@ -178,8 +191,8 @@ def _answer(frame, table, waves):
             names_tail = ["source"]
             rows = [((plot, "hired"), (5. + k, 114. + k)),
                     ((other, "hired"), (0., 0.))]
-            if k:
-                rows.append(((plot, "family"), (9., None)))
+            # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
+            rows.append(((plot, "family"), ((11., 9.)[k], None)))
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns
