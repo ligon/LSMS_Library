@@ -23,14 +23,21 @@ UNIT = [
     "price_equivalent_cov_log",
 ]
 VALUES = {"prices": PRICE, "conversions": UNIT}
+# Optional support counts (issue 2136): the admitted reports in a stated metric
+# size in the connected component that identifies the standard price, or the
+# package effect. A supplier may omit them. A reader then serves them missing,
+# so results saved without them keep their content and fit ID.
+OPTIONAL = {"prices": ["price_anchor_n"], "conversions": ["factor_anchor_n"]}
 ANCHOR = ["anchor_price", "anchor_price_se_log"]
-OUTPUT = {"prices": PRICE, "conversions": UNIT + ANCHOR}
+OUTPUT = {"prices": PRICE + OPTIONAL["prices"],
+          "conversions": UNIT + OPTIONAL["conversions"] + ANCHOR}
 IDS = ["fit_id", "method", "version"]
 MAP = BASE[2:] + ["lot", "u", "evaluation", "group"]
 MEASURES = (["table", "role", "source_id", "native_quantity", "native_value",
              "native_unit", "reference_price"] + [c for c in MAP if c != "u"]
-            + PRICE[1:] + UNIT + ANCHOR + ["quantity_as_coded", "physical_quantity",
-                                    "equivalent_quantity", "check_ratio", "check_status"] + IDS)
+            + PRICE[1:] + OPTIONAL["prices"] + OUTPUT["conversions"]
+            + ["quantity_as_coded", "physical_quantity", "equivalent_quantity",
+               "check_ratio", "check_status"] + IDS)
 META = {"method", "version", "evidence_id", "domain", "domain_id", "options", "lot_rule",
         "native_rule", "uncertainty", "validation"}
 MISSING = {"unanchored", "unsupported"}
@@ -142,9 +149,34 @@ def _scope(df, prefix, need):
             raise ValueError(f"Inconsistent {prefix} support")
 
 
+def _anchors(df, col, status, *, positive, zero, absent=()):
+    """An anchor count describes the component behind each reported status."""
+    count = df[col]
+    if (count.notna() & status.isin(absent)).any():
+        raise ValueError(f"Definitions omit {col}")
+    # A supplied column counts every estimate. Omit the column, not a cell.
+    if (count.isna() & status.isin(list(positive) + list(zero))).any():
+        raise ValueError(f"Supply {col} for every estimate, or omit the column")
+    if (count.lt(1).fillna(False) & status.isin(positive)).any():
+        raise ValueError(f"An anchored estimate needs a positive {col}")
+    if (count.gt(0).fillna(False) & status.isin(zero)).any():
+        raise ValueError(f"Without an anchored estimate {col} is zero")
+
+
+def with_optional(df, name):
+    """Serve each optional support count, missing where a supplier omitted it."""
+    for col in OPTIONAL[name]:
+        if col not in df:
+            df[col] = pd.Series(pd.NA, index=df.index, dtype="Int64")
+    return df
+
+
 def reference(df, name, manifest):
     """Normalize value dtypes, retaining null numbers even on wholly unsupported cells."""
     key, values = KEY[name], VALUES[name]
+    # Keep an optional count only where supplied: the stored content, and
+    # with it the fit ID of a result saved before the count existed, stays put.
+    values = values + [c for c in OPTIONAL[name] if isinstance(df, pd.DataFrame) and c in df]
     fields(df, key + values)
     df = df[key + values].reset_index(drop=True).copy()
     if name == "prices":
@@ -173,6 +205,9 @@ def reference(df, name, manifest):
         known = ~df.price_status.isin(MISSING)
         _supported(df, "price", known, "price_se_log")
         _scope(df, "price", known)
+        if "price_anchor_n" in df:
+            _anchors(df, "price_anchor_n", df.price_status,
+                     positive=["estimated"], zero=list(MISSING))
     else:
         if not set(df.factor_status) <= MISSING | {"exact", "weighed", "price_equivalent_only"}:
             raise ValueError("Unknown factor status")
@@ -189,6 +224,9 @@ def reference(df, name, manifest):
         _scope(df, "native", native)
         if (df.price_equivalent_cov_log.notna() & ~(equiv & native)).any():
             raise ValueError("Covariance needs the joint estimates")
+        if "factor_anchor_n" in df:
+            _anchors(df, "factor_anchor_n", df.factor_status, positive=["price_equivalent_only"],
+                     zero=list(MISSING), absent=["exact"])
         if (df.u.isin(definitions(df.u)) & ~exact).any():
             raise ValueError("Defined units require exact factors")
         for row in df[exact].itertuples():

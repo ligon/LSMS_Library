@@ -269,3 +269,85 @@ def test_dense_limit_counts_design_rows_instead_of_reports(bills, monkeypatch):
     monkeypatch.setattr(cd, "_MAX_DESIGN_ELEMENTS", 15)
     with pytest.raises(ValueError, match="pooling"):
         cd.estimate(many, scopes={"tin": "wave"})
+
+
+# Issue 2136: twelve sachet buyers, and a kg scale tied down by `n_kg` reports.
+def _sachets(n_kg, kg_price, *, hold=0):
+    data = pd.DataFrame(dict(
+        country="Niger", t="2018-19", i=range(24), j="Example food", s="purchased", v="A",
+        Quantity=1., u=["kg"] * n_kg + ["tin"] * (12 - n_kg) + ["sachet"] * 12,
+        Expenditure=[kg_price] * n_kg + [500.] * (12 - n_kg) + [100.] * 12,
+    )).set_index(["country", "t", "i", "j", "u", "s", "v"])
+    # The first `hold` buyers (all buying in kg) are held out.
+    holdout = pd.Series(np.arange(len(data)) < hold, index=data.index)
+    fit = Metrology.capeau_dercon(data, currency="XOF", market="v", unit="kg",
+                                  holdout=holdout if hold else None)
+    rows = fit.measurements("food_acquired", role="acquisition")
+    return fit, rows.xs("sachet", level="u").iloc[0]
+
+
+@pytest.mark.parametrize("n_kg,kg_price,equivalent", [
+    (12, 1000., .1), (1, 1000., .1), (1, 10., 10.),
+])
+def test_anchor_counts_separate_fits_that_immediate_support_cannot(n_kg, kg_price, equivalent):
+    fit, sachet = _sachets(n_kg, kg_price)
+    # Identical immediate support, native price and fitted SE in all three fits.
+    assert (sachet.price_n, sachet.factor_n, sachet.native_n) == (24, 12, 12)
+    assert sachet.native_price == pytest.approx(100)
+    assert sachet.equivalent_se_log < 1e-9
+    assert sachet.factor_status == "price_equivalent_only" and pd.isna(sachet.factor)
+    assert sachet.price_equivalent == pytest.approx(equivalent)
+    # Only the metric reports behind the scale differ. One kg purchase is a
+    # single grouped row whether it stands alone or with eleven others.
+    assert sachet.factor_anchor_n == sachet.price_anchor_n == n_kg
+    k = fit.conversions().set_index("u")
+    assert pd.isna(k.loc["kg", "factor_anchor_n"])
+    assert fit.prices().price_anchor_n.tolist() == [n_kg]
+
+
+@pytest.mark.parametrize("data", ["absent", "held_out"])
+def test_without_a_metric_report_the_native_price_survives_and_the_kg_scale_does_not(data):
+    fit, sachet = (_sachets(0, 100.) if data == "absent"
+                   else _sachets(1, 1000., hold=1))
+    assert sachet.factor_status == "unanchored" and sachet.factor_anchor_n == 0
+    assert sachet.price_status == "unanchored" and sachet.price_anchor_n == 0
+    assert pd.isna(sachet.price_equivalent) and pd.isna(sachet.equivalent_quantity)
+    assert sachet.native_status == "estimated"
+    assert sachet.native_price == pytest.approx(100)
+    if data == "held_out":
+        # Counted after the holdout: the held-out kg bill trains nothing.
+        assert sachet.price_n == 23 and fit.prices().price_anchor_n.item() == 0
+
+
+def test_held_out_metric_reports_leave_the_count_while_the_component_stays_anchored():
+    # 5 of 12 kg households held out: the scale rests on the other 7, not 12.
+    fit, sachet = _sachets(12, 1000., hold=5)
+    assert sachet.factor_status == "price_equivalent_only"
+    assert sachet.price_equivalent == pytest.approx(.1)
+    assert sachet.factor_anchor_n == sachet.price_anchor_n == 7
+    assert fit.prices().price_anchor_n.tolist() == [7]
+    assert sachet.price_n == 19
+
+
+@pytest.mark.parametrize("n", [1, 2])
+def test_anchor_counts_follow_the_price_and_package_components_separately(bills, n):
+    # B's price rests on its own n kg bills. Its tin equivalent comes from
+    # the shared tin effect, identified by A's two kg bills.
+    other = bills.iloc[:n].assign(market="B", Expenditure=[100, 400][:n])
+    fit = _fit(pd.concat([bills.iloc[:4], other], ignore_index=True), {"tin": "wave"})
+    p = fit.prices().set_index("market")
+    assert p.price_anchor_n.to_dict() == {"A": 2, "B": n}
+    k = fit.conversions().set_index(["market", "u"])
+    assert k.loc[("B", "tin"), "factor_anchor_n"] == 2
+    assert k.loc[("A", "tin"), "factor_anchor_n"] == 2
+    assert k.loc[[("A", "kg"), ("B", "kg")], "factor_anchor_n"].isna().all()
+
+
+def test_anchor_counts_cover_the_whole_shared_component(bills):
+    fit = _fit(bills, {"tin": "wave"})
+    assert fit.prices().set_index("market").price_anchor_n.to_dict() == {"A": 2, "B": 2}
+    k = fit.conversions().set_index(["market", "u"])
+    assert k.loc[("B", "basket"), "factor_anchor_n"] == 2
+    local = _fit(bills).conversions().set_index(["market", "u"])
+    assert local.loc[("B", "tin"), "factor_status"] == "unanchored"
+    assert local.loc[("B", "tin"), "factor_anchor_n"] == 0

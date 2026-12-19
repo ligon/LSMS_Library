@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .._food_iu import explicit_unit
-from ._contract import BASE, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
+from ._contract import BASE, OPTIONAL, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
 from ._frames import EXACT, _numeric
 
 _BLOCK = ["country", "good", "form", "stage", "unit", "currency"]
@@ -86,6 +86,9 @@ class _Solution:
     beta: np.ndarray
     covariance: np.ndarray
     extent: tuple
+    # Admitted reports in a stated size of the standard unit (issue 2136).
+    # These alone tie the component's log prices to kg or L.
+    anchors: int = 0
 
     def contrast(self, *nodes):
         ix = [self.pos[node] for node in nodes]
@@ -102,6 +105,9 @@ class _Solution:
 def _solve(edges):
     pos = {}
     anchored = any(k is None for p, k, reports in edges)
+    # Count reports, not grouped rows: one market's twelve kg purchases are
+    # a single row of the grouped design.
+    anchors = sum(reports.n for p, k, reports in edges if k is None)
     for p, k, reports in edges:
         pos.setdefault(p, len(pos))
         if k is not None:
@@ -143,7 +149,7 @@ def _solve(edges):
         cov.fill(math.nan)
     places = tuple(sorted({p[3] for p, k, reports in edges}))
     periods = tuple(sorted({p[2] for p, k, reports in edges}))
-    return _Solution(pos, anchored, beta, cov, (places, periods))
+    return _Solution(pos, anchored, beta, cov, (places, periods), anchors)
 
 
 def _support(prefix, n, extent):
@@ -154,10 +160,11 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
     a, b = fits.get(p), fits.get(k)
     factor = factor_se = equivalent = equivalent_se = native = native_se = cov = math.nan
     status = "unsupported"
-    factor_n = 0
+    factor_n = anchor_n = 0
     factor_extent = native_extent = _EMPTY
     if k is None:
         factor, factor_se, status, factor_n = explicit_unit(u)[1], 0., "exact", None
+        anchor_n = None
         if a and a.anchored:
             native, native_se = price * factor, price_se
             native_extent = a.extent
@@ -166,8 +173,10 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
             status, factor_n, factor_extent = "unanchored", counts[k], b.extent
         elif a and a.anchored:
             # The v1 ratio requires both a local anchor and a native price.
+            # The equivalent is identified within the package's component b.
             equivalent, equivalent_se = b.contrast(k)
             status, factor_n, factor_extent = "price_equivalent_only", counts[k], b.extent
+            anchor_n = b.anchors
         if a is b:
             native, native_se = a.contrast(p, k)
             native_extent = a.extent
@@ -185,6 +194,7 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
         u=u, factor=factor, factor_status=status, factor_se_log=factor_se,
         price_equivalent=equivalent, equivalent_se_log=equivalent_se,
         price_equivalent_cov_log=cov, **_support("factor", factor_n, factor_extent),
+        factor_anchor_n=anchor_n,
         native_price=native, native_status="unsupported" if math.isnan(native) else "estimated",
         native_price_se_log=native_se, **_support("native", pairs[p, u], native_extent),
     )
@@ -228,6 +238,7 @@ def _estimate_block(rows, scopes, prices, conversions):
         prices.append(dict(
             **key, lot=1., price=price, price_status=status, price_se_log=price_se,
             **_support("price", counts[p], a.extent if a else _EMPTY),
+            price_anchor_n=a.anchors if a else 0,
         ))
 
         # Include defined and shared units even when no one in the local
@@ -297,5 +308,6 @@ def estimate(records, *, scopes=None):
     prices, conversions = [], []
     for _, group in rows.dropna(subset=BASE).groupby(_BLOCK, observed=True, sort=True):
         _estimate_block(group, scopes, prices, conversions)
-    return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE),
-            pd.DataFrame(conversions, columns=UNIT_KEY + UNIT), admitted)
+    return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE + OPTIONAL["prices"]),
+            pd.DataFrame(conversions, columns=UNIT_KEY + UNIT + OPTIONAL["conversions"]),
+            admitted)

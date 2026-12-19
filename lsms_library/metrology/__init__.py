@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 
 from ._contract import (
-    IDS, KEY, MEASURES, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
+    IDS, KEY, MEASURES, OPTIONAL, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
     definitions, label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
-    unpack, with_anchors,
+    unpack, with_anchors, with_optional,
 )
 from ._frames import _canonical, _numeric, _subset, _table
 
@@ -69,7 +69,8 @@ def _record_claims(view, evidence, training, independent):
 def _catalogues(doc, *, conversions):
     """Validate each requested catalogue once, sharing the anchor prices."""
     def read(name):
-        return reference(unpack(doc[name], catalog=True), name, doc["manifest"])
+        return with_optional(reference(unpack(doc[name], catalog=True), name, doc["manifest"]),
+                             name)
 
     prices = read("prices")
     tables = {"prices": prices}
@@ -319,7 +320,8 @@ class Metrology:
             if extreme.any():
                 ratio.loc[extreme] = v[extreme] / (q[extreme] * k.native_price[extreme])
         out = pd.concat([rows, mapping.rename(columns={"u": "native_unit"}),
-                         p[PRICE].rename(columns={"price": "reference_price"}),
+                         p[PRICE + OPTIONAL["prices"]].rename(
+                             columns={"price": "reference_price"}),
                          k[OUTPUT["conversions"]]], axis=1)
         out = out.assign(
             table=table, role=role, source_id=spec["source_id"],
