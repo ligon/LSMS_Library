@@ -248,11 +248,14 @@ Uganda suite (`tests/*uganda*.py`, `-n 4 --dist=loadfile`, BLAS pinned,
 3. #2122: purchase quantity unit on litre rows (Q7 / Q17 printed in kg); and
    whether `nitrogen_kg` / `fertilizer_rate` should default to
    `volume_as_mass=False` so litres never enter kg totals (cross-country).
-4. #2151: 2009-10 and 2011-12 visits left unmapped (labels say "first
-   season" for both; neither release records a harvest year); 2011-12 harvest
-   months suggest B is the second season. 2018-19 AGSEC3A's "2nd season of
-   2016" is contradicted by AGSEC5A's own harvest start years (2017 on 87% of
-   rows), so the mapping follows AGSEC5; the labor files remain #2143.
+4. #2151: 2009-10 visits left unmapped (labels say "first season of 2009"
+   for both; the DDI says first / second season of 2010; nothing recorded
+   settles the year). 2011-12 was first left unmapped too, on its "first
+   season" labels; the review of PR #2170 found the held questionnaire and
+   manual, and it is now mapped (see "Review of PR #2170" below). 2018-19
+   AGSEC3A's "2nd season of 2016" is contradicted by the held questionnaire
+   (pp. 8-9) and AGSEC5A's own harvest start years (2017 on 87% of rows), so
+   the mapping follows AGSEC5; the labor files remain #2143.
 5. #1988: `seed_kg` sums a plot's seed across visits, so adding visit B
    raises it 78% overall (2019-20 +185%). Whether `seed_kg` should keep a
    `season` level is a cross-country transform question.
@@ -272,6 +275,24 @@ examined); serving 2005-06 AGSEC7A / 7B (#2152).
 - Uganda hashes at `bbad73fc3` equal those at `829dd392e`:
   `_table_cache_hash` 28 of 28, `Wave._input_hash` 224 of 224
   (`ugahash.py`, node step `uga-hp-merged2`).
+
+### Review of PR #2170 (REQUEST_CHANGES on `3e7ef6b68`), 2026-12-18
+Merged `refs/remotes/github/development` (`c0eaf47da`, the #2169 merge) first:
+merge `a8d4a1d6b`, no conflicts, no Uganda file touched. #2169 adds a Site Q
+screen on `plot_labor.PersonDays` (GH #1960), so the warnings below are
+re-measured against `c0eaf47da`, not `af21638a8`.
+
+1. 2011-12 visits (#2151). Read the held questionnaire (pp. 12, 18, 20),
+   manual (pp. 2, 22), 2018-19 questionnaire (pp. 8-9) and the 2009-10 DDI
+   (pp. 103-110) with pypdf. Measured AGSEC4A / 4B planting months: of 2011
+   plantings, A 7,736 of 8,165 in Jan-May (0.947), B 5,334 of 6,928 in Jul-Sep
+   (0.770). 2009-10's AGSEC3-5 carry no month, year or planting-date column.
+   Mapped 2011-12 (2011, 1) / (2011, 2); 2009-10 stays in
+   `CROP_VISIT_UNVERIFIED` with the year conflict as its reason. Tests: the
+   whole mapping pinned literally (data-free), 2011-12 added to the
+   harvest-end-month check, and a planting-month check. Mutants: 2011-12
+   mapped to (2011, 2) / (2012, 1) fails 2 held tests; 2018-19 moved back a
+   year now fails the data-free pin.
 
 ### Draft PR
 
@@ -303,10 +324,14 @@ code and test items. One commit per issue; all edits are under
   `LSMS_READ_STRICT=1` raise for Uganda `plot_labor`. Also open: derivation
   registration.
 - Resolves #2149: no deprecated `is_categorical_dtype`.
-- Resolves #2151: A/B documented as visits; `uganda.CROP_VISIT_REFERENCE`
-  maps wave x visit to reference year and season where verified; tests
-  compare 2013-14 with 2015-16 and check each mapping against the recorded
-  harvest months and start years.
+- Addresses #2151: A/B documented as visits; `uganda.CROP_VISIT_REFERENCE`
+  maps wave x visit to reference year and season for six of the seven crop
+  waves. 2011-12 is mapped from the held questionnaire (pp. 12, 18, 20), the
+  interviewer manual (pp. 2, 22) and the recorded planting months, against
+  its own "first season" labels. 2009-10 stays unmapped: its labels and DDI
+  disagree on the year. Tests pin the mapping literally and check it against
+  the recorded harvest months, harvest start years and 2011-12's planting
+  months.
 - Resolves #2103: 2013-14 `hh` comment corrected; sha256 leaf pin moved; a
   test checks every pin.
 - Addresses #2152: dated CONTENTS correction only (AGSEC7A / 7B hold
@@ -352,14 +377,22 @@ ruling):
    overall (1.50M -> 2.67M kg) and 185% in 2019-20, partly through a
    year-for-quantity slip of 242,280 kg. Recommendation: keep a `season` level
    in `seed_kg`. Cost: a shape change to a cross-country transform.
-5. **#2151: 2009-10 and 2011-12 visits are unmapped.** Both visits' labels
-   say "first season", and neither release records a harvest year.
-   - 2011-12's harvest-end months behave like 2010-11 / 2013-14 (A 0.78
-     May-Aug, B 0.76 Oct-Jan). That suggests B is the second season.
-   - Recommendation: map them only once a questionnaire confirms it. Cost of
-     leaving them: `crop_visit_reference` raises for those waves.
-   - 2018-19 is settled by its AGSEC5A harvest start years (2017 on 87% of
-     rows), overriding AGSEC3A's "2016" label.
+5. **#2151: the 2009-10 visits are unmapped.** The AGSEC5A and 5B labels
+   both say "the first season of 2009"; the held DDI (pp. 103-110) labels 3A /
+   5A "the first season of 2010" and 3B / 5B "the second season of 2010". The
+   release records no harvest month, harvest year or planting date.
+   - Recommendation: leave it unmapped until a document settles the year.
+     Mapping it as (2010, 1) / (2010, 2) on the DDI alone is the alternative.
+     Cost of leaving it: `crop_visit_reference('2009-10', ...)` raises. No
+     served value depends on the mapping either way.
+   - 2011-12 is now mapped (A 2011 first season, B 2011 second) from the held
+     questionnaire and manual and the planting dates: 95% of visit A's 2011
+     plantings are in January to May, 77% of visit B's in July to September.
+     Its `.dta` labels say "first season of 2011" in 5B, as does the printed
+     5B harvest question; the section headings say second.
+   - 2018-19 is settled by the held questionnaire (module 3A covers the
+     "second cropping season of 2017", pp. 8-9) and the AGSEC5A harvest start
+     years (2017 on 87% of rows); AGSEC3A's "2016" label is the error.
 
 Details, numbers and open questions:
 `.coder/ledger/sweep-uganda-20261218.md` and the dated entries at the end of
@@ -379,5 +412,10 @@ Residuals to open or narrow:
   sibling plot-leaf tests (75 s and 125 s child deadlines) time out the same
   way under load.
 - #2152 -> unchanged except the coverage-note correction is done.
+- #2151 -> narrow to: "Uganda 2009-10 crop visits: which year do they cover?"
+  Body: AGSEC5A / 5B labels say "the first season of 2009" for both visits;
+  the DDI says first / second season of 2010; no month, year or planting date
+  is recorded. `crop_visit_reference('2009-10', ...)` raises until a document
+  settles it.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

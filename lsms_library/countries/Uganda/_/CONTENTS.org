@@ -3195,8 +3195,8 @@ season A and 5B records harvests from season B.
 
 /Correction, 2026-12-18 (GH #2151):/ "first season" and "second season" in this
 passage mean visit A and visit B. AGSEC4A is the visit-A roster, which covers
-the first cropping season only in 2010-11 and 2013-14; from 2015-16 on it covers
-the second season of the previous year. See "Crop visits and reference cropping
+the first cropping season only in 2010-11, 2011-12 and 2013-14; from 2015-16 on
+it covers the second season of the previous year. See "Crop visits and reference cropping
 seasons" below and =uganda.CROP_VISIT_REFERENCE=.
 
 Every wave therefore declares =intercrop_B= alongside =intercrop=, and
@@ -7527,12 +7527,12 @@ returns it or raises =KeyError= naming why:
 | wave    | visit A            | visit B            | evidence                                              |
 |---------+--------------------+--------------------+-------------------------------------------------------|
 | 2010-11 | 2010, first        | 2010, second       | a5aq6a / a5bq6a, a3aq41 / a3bq41 labels               |
+| 2011-12 | 2011, first        | 2011, second       | questionnaire pp. 12, 18, 20; manual pp. 2, 22; 4A / 4B planting months (below) |
 | 2013-14 | 2013, first        | 2013, second       | a5aq12 / a5bq12, a3aq34 / a3bq34; questionnaire 2663  |
 | 2015-16 | 2014, second       | 2015, first        | a5aq6a / a5bq6a, a3aq34 / a3bq34; questionnaire 3460  |
-| 2018-19 | 2017, second       | 2018, first        | s5aq06a_1 / s5bq06a_1 (3A conflicts, below)           |
+| 2018-19 | 2017, second       | 2018, first        | s5aq06a_1 / s5bq06a_1; questionnaire pp. 8-9 (below)  |
 | 2019-20 | 2018, second       | 2019, first        | agsec5a / 5b, 4a / 4b, 3a / 3b; questionnaire 3902    |
-| 2009-10 | not recorded       | not recorded       | 5A and 5B both say "the first season"                 |
-| 2011-12 | not recorded       | not recorded       | 5A / 5B and 3A / 3B all say "the first season of 2011" |
+| 2009-10 | not recorded       | not recorded       | the year is in conflict (below)                       |
 
 Harvest-end months on the held AGSEC5A / 5B agree wherever they are calendar
 months (share ending May-Aug / Oct-Jan): 2010-11 A 0.73 / 0.15, B 0.09 / 0.70;
@@ -7544,15 +7544,43 @@ where the release carries it (modal year, share of rows with a year):
 2013-14 A 2013 (0.99), B 2013 (0.90); 2015-16 A 2014 (0.86), B 2015 (1.00);
 2018-19 A 2017 (0.87), B 2018 (0.99); 2019-20 A 2018 (0.87), B 2019 (0.99)
 (=a5aq6e_1= / =a5bq6e_1=, =s5aq06e_1_1= / =s5bq06e_1_1=). 2010-11 and 2011-12
-record no year, so 2010-11 rests on the labels and the months.
+record no harvest year, so 2010-11 rests on the labels and the months, and
+2011-12 on the questionnaire, the manual and the planting dates (below).
+
+/Correction, 2026-12-18 (review of PR #2170):/ this entry first said that
+2011-12's AGSEC5A / 5B and 3A / 3B labels "all say 'the first season of 2011'",
+and left the wave unmapped "until a questionnaire says so". The questionnaire
+was already held, and 2011-12 is now mapped:
+- =2011-12/Documentation/Uganda2011-12AgricultureQuestionnaire.pdf= heads module
+  5A "FIRST VISIT ... First Crop Season of 2011" (PDF p. 12), 3B "SECOND VISIT
+  ... second cropping season of 2011" (p. 18) and 5B "SECOND VISIT ... Second
+  Crop Season of 2011" (p. 20).
+- =UNPS2011-12_AgricultureQx_Manual.pdf= (pp. 2 and 22): "SECTION 4B - 5B:
+  SECOND CROPPING SEASON OF 2011 (JULY - DECEMBER 2011)".
+- AGSEC4A / 4B record the planting month and year (=Crop_Planted_Month= /
+  =Crop_Planted_Year=, =..2= in 4B). Of the crops planted in 2011, 95% of visit
+  A's (7,736 of 8,165) were planted in January to May and 77% of visit B's
+  (5,334 of 6,928) in July to September.
+- The harvest-end months agree (A 0.78 May-Aug, B 0.76 Oct-Jan, on 2,623 B rows).
+- What misled the first reading: every AGSEC5B harvest label, and all but one
+  AGSEC3B label, says "first season of 2011". So does the 5B harvest question
+  printed under the p. 20 heading itself, which is presumably where the labels
+  came from. Only 3B's =a3bq46= says "second season of 2011".
+
+/Correction, same date:/ 2018-19 is not an unresolved conflict. AGSEC3A's
+=s3aq34= label asks about "the 2nd season of 2016", but the held
+=2018-19/Documentation/agriculture_qx.pdf= heads module 3A "second cropping
+season of 2017 (JUL TO DEC 2017)" (pp. 8-9), and the harvests' own start years
+are 2017. The label is the error; the mapping was already right. (The 2018-19
+labor files are GH #2143.)
 
 Recorded, not resolved:
-- 2018-19 AGSEC3A =s3aq34= asks about "the 2nd season of 2016", against AGSEC5A's
-  "second season of 2017". The crop mapping follows AGSEC5, whose own harvest
-  years are 2017; the 2018-19 labor files are GH #2143.
-- 2011-12's harvest months behave like 2010-11 / 2013-14 (A 0.78 May-Aug, B 0.76
-  Oct-Jan, on 2,623 B rows), which suggests B is the second season despite its
-  "first season of 2011" labels. Not recorded until a questionnaire says so.
+- 2009-10. The AGSEC5A and 5B labels both say "the first season of 2009"; the
+  held DDI (=2009-10/Documentation/ddi-documentation-english_microdata-1001.pdf=,
+  pp. 103-110) labels 3A / 5A "the first season of 2010" and 3B / 5B "the second
+  season of 2010". That supports B being the second season, but the year is in
+  conflict and the release records no harvest month or year to settle it, so
+  =crop_visit_reference('2009-10', ...)= still raises.
 
 * plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
 

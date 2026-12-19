@@ -1900,32 +1900,50 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the
 # second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
 # Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
-# which one each visit asks about changes across waves: in 2010-11 and 2013-14
-# visit A is the first season of the year, from 2015-16 on it is the SECOND
-# season of the previous year.  Reading A as "first season" therefore swaps the
+# which one each visit asks about changes across waves: in 2010-11, 2011-12 and
+# 2013-14 visit A is the first season of the year, from 2015-16 on it is the
+# SECOND season of the previous year.  Reading A as "first season" therefore swaps the
 # two seasons (and their weather) from 2015-16 on.
 #
 # Value: (reference year, cropping season 1 | 2), only where verified.
-# Evidence, all from the release's own variable labels (and, where cited, the
-# questionnaire):
+# Evidence, from the release's own variable labels unless a questionnaire,
+# manual or recorded date is cited:
 #   2010-11  a5aq6a / a5bq6a "harvest during the first / second seaon of 2010";
 #            a3aq41 / a3bq41 agree.
+#   2011-12  The questionnaire (2011-12/Documentation/
+#            Uganda2011-12AgricultureQuestionnaire.pdf) heads 5A "FIRST VISIT
+#            ... First Crop Season of 2011" (p. 12), 3B "SECOND VISIT ... second
+#            cropping season of 2011" (p. 18) and 5B "SECOND VISIT ... Second
+#            Crop Season of 2011" (p. 20); the interviewer manual
+#            (UNPS2011-12_AgricultureQx_Manual.pdf, pp. 2 and 22) gives
+#            "SECOND CROPPING SEASON OF 2011 (JULY - DECEMBER 2011)".  AGSEC4A /
+#            4B record planting dates: of crops planted in 2011, 95% of visit
+#            A's (7,736 of 8,165) were planted in Jan-May and 77% of visit B's
+#            (5,334 of 6,928) in Jul-Sep.  The .dta labels mislead: every 5B
+#            harvest label and most 3B labels say "first season of 2011", as
+#            does the 5B harvest question printed under the p. 20 heading
+#            itself; only 3B's a3bq46 says "second season of 2011".
 #   2013-14  a5aq12 / a5bq12 "first / second season of 2013"; a3aq34 / a3bq34
 #            agree (questionnaire, catalogue 2663).
 #   2015-16  a5aq6a "second season of 2014", a5bq6a "first season of 2015";
 #            a3aq34 / a3bq34 agree (questionnaire, catalogue 3460).
 #   2018-19  s5aq06a_1 "second season of 2017", s5bq06a_1 "first season of
-#            2018".  CONFLICT, recorded not resolved: AGSEC3A s3aq34 says "the
-#            2nd season of 2016" (the 2018-19 labor files are GH #2143).
+#            2018".  AGSEC3A's s3aq34 label says "the 2nd season of 2016"; the
+#            label is the error: the questionnaire (2018-19/Documentation/
+#            agriculture_qx.pdf, pp. 8-9) heads module 3A "second cropping
+#            season of 2017 (JUL TO DEC 2017)", and the recorded harvest start
+#            years are 2017 (the 2018-19 labor files are GH #2143).
 #   2019-20  agsec5a / 5b "(2018 ...)" / "(2019 ...)"; agsec4a s4aq01 "second
 #            cropping season of 2018", agsec4b s4bq01 "First cropping season
 #            (Jan - Jun 2019)"; 3A / 3B agree (questionnaire, catalogue 3902).
 # Where harvest-end months are calendar months (2010-11, 2013-14, 2018-19,
 # 2019-20), a first-season visit's harvests end mostly in Jun-Aug and a
 # second-season visit's in Nov-Jan; tests/test_gh2151_uganda_crop_visits.py
-# checks that on the held files.
+# checks that on the held files, together with the recorded harvest start
+# years and 2011-12's planting months.
 CROP_VISIT_REFERENCE = {
     '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
+    '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
     '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
     '2015-16': {'A': (2014, 2), 'B': (2015, 1)},
     '2018-19': {'A': (2017, 2), 'B': (2018, 1)},
@@ -1934,8 +1952,11 @@ CROP_VISIT_REFERENCE = {
 
 # Waves with crop visits whose reference season is NOT recorded, and why.
 CROP_VISIT_UNVERIFIED = {
-    '2009-10': 'AGSEC5A and AGSEC5B both label the harvest "the first season"',
-    '2011-12': 'AGSEC5A / 5B and 3A / 3B all say "the first season of 2011"',
+    '2009-10': ('the year is in conflict: AGSEC5A and AGSEC5B both label the '
+                'harvest "the first season of 2009", while the DDI '
+                '(2009-10/Documentation/ddi-documentation-english_microdata-'
+                '1001.pdf, pp. 103-110) labels 3A / 5A "the first season of '
+                '2010" and 3B / 5B "the second season of 2010"'),
 }
 
 
