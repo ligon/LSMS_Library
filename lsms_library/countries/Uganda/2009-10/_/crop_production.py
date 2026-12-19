@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """crop_production for Uganda UNPS 2009-10 (GAP 1 item-level build).
 
-Reads AGSEC5A (season 1), AGSEC5B (season 2) and the two plot-crop
+Reads AGSEC5A (visit A), AGSEC5B (visit B) and the two plot-crop
 rosters AGSEC4A / AGSEC4B (the crop-stand flag, ONE PER SEASON -- GH #872;
 season B's flag comes from AGSEC4B and is never borrowed from AGSEC4A)
 via get_dataframe and emits a canonical (t,i,plot_id,j,u,condition,season,production_obs)

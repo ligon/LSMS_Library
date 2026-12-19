@@ -14,7 +14,7 @@ Independent Wave Leaves:
       '2009-10': '1b3a38bbd7263ff82bbd9ad358d9406d89b8c9bc651792ed2ccbf859fb4bbc2a'
       '2010-11': '8420266a15ad7d497bcdd868cc38f91534d337015368d905343262c2b9d426f8'
       '2011-12': 'd9d606863dc2929f50b44bc8a6155faba5c9707ef9b117244aa34cf5451f1322'
-      '2013-14': '1f522d2a1e3a4917419f6f0ae26127b3a526871714c6311ae21bbfc423c74548'
+      '2013-14': 'e98b1e69dc0abae9e2fc10378521927e49f616810b5a15970d743b047b892b63'
       '2015-16': 'a294b82058ea323277a149ed866396059ab1a9bfe16c3e5c06c05c3d1ad6258e'
       '2018-19': 'b00a119b1a114ef20e8efe8559589171abedd3217602ab0bbfb4f8e9727bcfb1'
       '2019-20': 'a3e28068936f7921573b9b3af68f399d2e10f25925cc64591366bf5c2454dcf0'
@@ -175,7 +175,7 @@ Data Scheme:
   crop_production:
     # Item-level post-harvest crop module (GAP 1 parity build).  One row
     # per REPORTED harvest record for a crop on a plot.  Source: AGSEC5A
-    # (season 1) + AGSEC5B (season 2) of the UNPS post-harvest
+    # (visit A) + AGSEC5B (visit B) of the UNPS post-harvest
     # questionnaire, joined to AGSEC4A for the intercropped flag.
     #
     # Grain (t, i, plot_id, j, u, condition, season, production_obs):
@@ -215,7 +215,9 @@ Data Scheme:
     #            Quantities in different conditions are NOT commensurable;
     #            do not sum across this level without a drying/shelling
     #            conversion.
-    #   season — 'A' (first season) / 'B' (second season).
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).
     #   production_obs -- reported ID, actual condition slot, or explicitly
     #            constructed release-row coordinate (GH1198; CONTENTS.org).
     #            Equal payloads and missing factors remain separate records.
@@ -319,9 +321,10 @@ Data Scheme:
     materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
-    # per REPORTED input applied to a plot.  Source: AGSEC3A (season 1) +
-    # AGSEC3B (season 2) plot-input modules for the fertilizer / pesticide
-    # blocks, and AGSEC4A (plot-crop roster) for the seed block.
+    # per REPORTED input applied to a plot.  Source: AGSEC3A (visit A) +
+    # AGSEC3B (visit B) plot-input modules for the fertilizer / pesticide
+    # blocks, and the plot-crop rosters AGSEC4A (visit A) and AGSEC4B
+    # (visit B, read since GH #1988) for the seed block.
     #
     # Grain (t, i, plot_id, input, j, season):
     #   plot   — hhid-parcel-plot, mirroring the WB harmonised plot_id and
@@ -339,7 +342,9 @@ Data Scheme:
     #            linkage).  In the index so per-crop seed rows on a
     #            multi-crop plot stay distinct (plot-crop seed grain) — ~38%
     #            of seeded plots carry >1 crop.
-    #   season — 'A' (first season) / 'B' (second season).  Carried in the
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).  Carried in the
     #            grain for exactly the reason plot_labor states for the SAME
     #            two source files: AGSEC3A and AGSEC3B are distinct plot-SEASON
     #            questionnaires and the same plot id appears in both, so
@@ -357,10 +362,9 @@ Data Scheme:
     #            2009-10 … 2019-20 — NOT "6 per wave", and none at all in
     #            2011-12.  crop_production and plot_labor
     #            already carried season; plot_inputs was the outlier.
-    #            Seed rows are season 'A': they come from AGSEC4A, the first-
-    #            season plot-crop roster.  AGSEC4B (second season) is not read,
-    #            so there are no season-B seed rows — a pre-existing coverage
-    #            gap that the level now makes visible rather than hiding.
+    #            Seed rows carry the visit of the roster they come from:
+    #            AGSEC4A -> 'A', AGSEC4B -> 'B'.  Until GH #1988 AGSEC4B was
+    #            not read and every seed row was 'A'.
     #
     # This grain is still NOT complete, and saying so here is the point of the
     # comment.  With `season` the builder returns 84,351 of the 84,489 rows it
@@ -374,6 +378,10 @@ Data Scheme:
     # row" identifier — the same defect one level down.  8 of them (all
     # 2011-12) sum two or three reported quantities.  Measured cold
     # 2026-07-21; tracked on GH #637, deliberately not fixed in that PR.
+    # GH #1988 (2026-12-18) adds the AGSEC4B visit-B seed rows: the builder
+    # now returns 149,745 rows, and the same de-dup step merges 24 visit-B
+    # seed rows (3 / 10 / 3 / 5 / 0 / 3 over 2010-11 ... 2019-20) -- the same
+    # missing "which roster row" identifier, in AGSEC4B.
     #
     # Columns are REPORTED values only — NO seed_kg / nitrogen_kg / any-use
     # flags / fertilizer totals (those are transformations).  Missing in a
@@ -479,8 +487,8 @@ Data Scheme:
     materialize: make
   plot_labor:
     # Item-level plot-labor module (GAP 3 parity build).  One row per
-    # REPORTED labor source on a plot-season.  Source: AGSEC3A (season 1) +
-    # AGSEC3B (season 2) plot-input modules -- the SAME files plot_inputs
+    # REPORTED labor source on a plot-season.  Source: AGSEC3A (visit A) +
+    # AGSEC3B (visit B) plot-input modules -- the SAME files plot_inputs
     # reads, whose labor block the WB code (UGA_UNPS1.do:467-509, and the
     # corresponding block in UNPS2..8) reads only to build the per-parcel
     # SUM columns total_labor_days / total_family_labor_days /
@@ -500,7 +508,9 @@ Data Scheme:
     #            communal labor — only recorded in 2011-12).  NOT a
     #            categorical_mapping table: the label is assigned by the
     #            builder, not decoded from a raw survey code.
-    #   season — 'A' (first season) / 'B' (second season).  Carried in the
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).  Carried in the
     #            grain (as in crop_production) because the same plot id
     #            appears in BOTH AGSEC3A and AGSEC3B for ~64% of plots and the
     #            labor question is per plot-season; collapsing the two seasons
@@ -538,8 +548,10 @@ Data Scheme:
     #                     sets family to missing; AGSEC3B labor block absent so
     #                     no season-B rows
     #   2019-20           hired (s3aq35a-c) + wage (s3aq36) for BOTH seasons;
-    #                     NO family rows (family roster is in a separate
-    #                     AGSEC3A_1 file not in-repo) — documented partial
+    #                     family from the per-member rosters Data1/Agric/
+    #                     AGSEC3A_1 / AGSEC3B_1, summed over members per plot
+    #                     (GH #2142; until then this said the roster was not
+    #                     in-repo and served no 2019-20 family rows)
     #
     # No v level baked in: v auto-joins from sample() at API time (plot_labor
     # is NOT in the framework _no_v_join set).  2005-06 is excluded (no

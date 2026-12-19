@@ -132,6 +132,12 @@ assert {table:state(path) for table,path in siblings.items()} == before
            'LSMS_MAKE_JOBS': '1'}
     env.pop('LSMS_NO_CACHE', None)
     env.pop('LSMS_ALLOW_INTREE_SOURCES', None)
+    # GH #2092: the child does nested cold builds of three tables in a fresh
+    # tree.  It takes 90-120 s alone and has run past 150 s under loaded xdist
+    # runs (150.17 s in the report; again on 2026-12-18 at af21638a8, -n 4 on a
+    # shared node), while its [partial] twin passed.  The deadline stays finite
+    # and below the 600 s per-test limit CI passes to pytest-timeout, with
+    # headroom for a loaded runner.
     proc = subprocess.run([sys.executable, '-c', script, live, replacement],
-                          cwd=tmp_path, env=env, text=True, capture_output=True, timeout=150)
+                          cwd=tmp_path, env=env, text=True, capture_output=True, timeout=420)
     assert proc.returncode == 0, proc.stderr[-6000:]
