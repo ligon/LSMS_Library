@@ -226,6 +226,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       2. Per-country read-only triage, two agents at a time.
       3. One PR per country lane. The first wave is config-only. Senegal waits for #2164; framework changes wait behind #2155.
       4. Tier C becomes a ruling queue for the maintainer.
+    - Snapshot done: 281 issues, with every comment and cross-reference, in =issues/<N>.json=. Lanes are in =groups.json=: Uganda 29, Tanzania 20, Malawi 14, Ethiopia 7, Nigeria-Niger 21, EHCVM 51, GhanaSPS 4, cross-ISA 63, framework-other 8, non-ISA 64 (out of scope).
+    - Triage brief: =TRIAGE_BRIEF.md=; output goes to =triage/<group>.{jsonl,md}=.
+      - Running (12-18, two at a time): Uganda (agent =aa9f4f563d46b8964=) and Tanzania (agent =a579f9d2c83dd7aac=).
+      - Next: Malawi with Ethiopia, Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
     - Merge rule CONFIRMED for sweep PRs (12-18): independent APPROVE of the exact head plus green CI, then =--merge --match-head-commit=.
     - Compute node 43407955 is kept on (maintainer). About 1.5 days were left at 12-18 19:00. The maintainer authorized requisitioning a new compute node whenever necessary (12-18).
   - Sync (12-18):
