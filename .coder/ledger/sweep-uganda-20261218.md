@@ -334,8 +334,9 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    Largest: 2019-20 sugarcane `e9bca1b73b4747489c36e6fbbef75df6-1-1`, 24,000 kg
    in each visit. The reviewer's 469 / 185 / 68,457 kg reconcile exactly
    (`reconcile.py`, running the reviewer's `repeats2.py` on the same build):
-   a 2019-20 coffee pair exists on the served label but not on the raw codes
-   (no kg), and the reviewer's (plot, quantity) kg match gives 2013-14 plot
+   a 2019-20 coffee pair exists on the served label but does not pair in the
+   reviewer's raw-code method (no kg); crop counts differ for the same reason
+   (beans 3 of 539 on the served label, 3 of 557 on the raw label), and the reviewer's (plot, quantity) kg match gives 2013-14 plot
    `H24805-04-01-1-1`'s pigeon peas the cassava's 100 kg. Rows left as
    recorded; disclosed in CONTENTS (#1988 entry) and open question 4.
 
@@ -633,6 +634,10 @@ Residuals to open or narrow:
   sibling plot-leaf tests (75 s and 125 s child deadlines) time out the same
   way under load.
 - #2152 -> unchanged except the coverage-note correction is done.
+- New issue (drafted in the ledger, item 7): "Uganda tests:
+  `_UnprovedUgandaCropWave` errors for 2009-10 when the Uganda suite runs in
+  parallel". The reviewer saw it at base and head; not seen in this branch's
+  final suite run.
 - #2151 -> narrow to: "Uganda 2009-10 crop visits: which year do they cover?"
   Body: AGSEC5A / 5B labels say "the first season of 2009" for both visits;
   the DDI says first / second season of 2010; no month, year or planting date

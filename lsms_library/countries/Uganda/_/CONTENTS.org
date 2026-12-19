@@ -7392,8 +7392,9 @@ quantity on the same (wave, household, plot, crop):
 | of those, also the same planting month and year     |   470 |
 
 The same planting date appears in 272 of 345 identical cassava pairs and 7 of 8
-sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize, so these
-are one planting reported twice rather than chance matches. Of the 470, 184
+sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize (crops
+matched on the served label), so these are one planting reported twice rather
+than chance matches. Of the 470, 184
 convert to kilograms: they add 68,357 kg to =seed_kg=, 5.9% of the 1,167,800 kg
 that visit-B rows contribute, and 42,176 kg of it is in 2019-20 (by wave:
 2011-12 3,137; 2013-14 8,047; 2015-16 12,261; 2018-19 2,737). Cassava is 33,495
@@ -7405,10 +7406,11 @@ over visits counts these plantings twice; how =seed_kg= should treat them is
 left open (#1988).
 
 The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
-It paired them on the raw crop code and matched kilograms by (plot, quantity).
-Both differences reconcile exactly. A 2019-20 coffee plot pairs under the
-served label (arabica and robusta share one) but not on the raw codes, and it
-has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
+It paired them on the raw crop code and matched kilograms by (plot, quantity);
+its crop counts match the raw label (beans 3 of 557). Both differences
+reconcile exactly. A 2019-20 coffee plot pairs under the served label (arabica
+and robusta share one) but does not pair in the review's raw-code method, and
+it has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
 quantity also gives the pigeon-pea pair (1 "Others specify") the cassava's
 100 kg.
 
@@ -7554,8 +7556,9 @@ count, is now built with =PersonDays= NA (=_family_roster_days=). The API does
 not serve that row: a family row has no =Wage=, so every column is NA and
 =Country._finalize_result='s =dropna(how='all')= removes it. The plot is
 therefore absent, as an all-blank plot is, and "worked, days unknown" is not
-told apart from "nothing recorded" in the served table (it is in the wave
-parquet). Where another member does report days, the plot would serve their
+told apart from "nothing recorded" in the served table. The row is kept in
+the 2019-20 wave parquet and in =var/plot_labor.parquet= (177,025 rows), and
+the read path drops it (checked in a cold build at =de0ac4e4e=). Where another member does report days, the plot would serve their
 total as a lower bound; no held plot does that (0 in A, 0 in B). This is the
 only "Yes" without days in either roster (0 in A, 1 in B); no "No" carries a
 day count. Served: B 6,383 -> 6,382 plots, person-days unchanged, B zeros 205
