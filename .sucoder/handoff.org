@@ -283,6 +283,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Hashes: Uganda only, 28/224.
       - Five open rulings are in =DECISIONS.org= F1. #2142's out-of-sample rows make Uganda =plot_labor= raise under =LSMS_READ_STRICT=.
       - Review dispatch =f7689916fe494f2887c3782698334741= (Slurm 43509994).
+      - Review: REQUEST_CHANGES.
+        1. The 2011-12 visit evidence is wrong; the held questionnaire says B = second season, so map it.
+        2. A "yes" without days is served as 0.
+        3. 469 repeated plantings are double-counted in =seed_kg=, undisclosed.
+        4. Kg are added to bundles in one row.
+        5. The warning text is overstated.
+        6. Test gaps.
+      - Fix list sent to the lane =a663ab1366387ecd1=, which also merges =c0eaf47da=.
     - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
       - 0 hashes moved; default tables are frame-equal.
       - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
