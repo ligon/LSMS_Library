@@ -38,7 +38,7 @@ EHCVM_2018 = {'Benin': '2018-19', 'Burkina_Faso': '2018-19', 'CotedIvoire': '201
               'Senegal': '2018-19', 'Togo': '2018'}
 #: GH #1917: these countries' hooks also apply the occurrence rule, which reads the
 #: occurrence answer (``Experienced``).
-OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Togo', 'Benin'}
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Togo', 'Benin', 'Guinea-Bissau'}
 
 
 def _module(country, wave, name='mapping.py'):
