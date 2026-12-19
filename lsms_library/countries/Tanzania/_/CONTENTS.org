@@ -579,6 +579,44 @@ The pooled sample's served =strata= comes from the UPD cover's numeric =strataid
 At household-round grain, all 3,352 records the loader identifies as Refresh (=ha_07_1= is =NO=) have no =strataid=, and all 989 other records have a code.
 The library preserves those blanks. This describes the served field, not the absence of a Refresh sampling design.
 
+**** Extended weights: the UPD and the Extended release differ (2026-12-18, GH #2105)
+
+The served 2014-15 =weight= comes from the UPD cover (=upd4_hh_a.dta=,
+round 4; =2008-15/_/sample.py=).  For the 989 Extended households it can
+be checked against the held Extended release (WB3455, =2014-15-EXT/=):
+the cover's =y4_weights= and =hhweight= in
+=consumptionnps4_extended_panel.dta=.  In round 4 the UPD has 1,609 rows on
+those 989 keys, because 488 keys repeat on several =UPHI= lines.  The
+repeats never disagree on =weight=, so one value per household is
+compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
+
+| comparison                                   | paired | agree | differ |
+|----------------------------------------------+--------+-------+--------|
+| UPD =weight= vs Extended =y4_weights=        |    987 |   945 |     42 |
+| UPD =weight= vs consumption =hhweight=       |    986 |   944 |     42 |
+| Extended =y4_weights= vs consumption =hhweight= |    988 |   988 |      0 |
+
+- All 989 Extended cover weights are positive.  The UPD has no weight for
+  two of these households.  Both have a positive Extended cover and
+  consumption weight, and at least one row with a plot number in the
+  Extended 2A roster.  These two are exactly the households served with
+  =weight= NaN in 2014-15 =sample()=, 2 of 4,341 (cold build at
+  =ad452faa9=, after the ID walk; the same at base =af21638a8=).
+- The 42 differences take two constant ratios, UPD over Extended: 1.0412
+  on 31 households and 1.1342 on 11.  Neither follows stratum or cluster.
+  The 31 sit in 5 strata and 9 clusters that also hold 109 agreeing
+  households; the 11 sit in 2 strata and 2 clusters that hold 13.
+- Control: for all 3,352 Refresh households the UPD =weight= equals
+  =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
+
+The two Extended releases agree with each other.  The UPD departs from
+both on 44 households.  Nothing here says what each release intends: a
+UPD-specific adjustment, a revision, or an error.  So the library makes
+no substitution.  The served value stays the UPD's, NaN included, and
+=weight= stays distinct from =panel_weight=.  A rule that fills or
+replaces these values needs a ruling, and must be tested against the
+3,352 Refresh controls.
+
 *** 2019-20: the Extended Panel sub-cohort only
 
 Sample design, =2019-20/Documentation/tznps_sdd_2019_20_basic_information_document_updated_november_2022.pdf=,
