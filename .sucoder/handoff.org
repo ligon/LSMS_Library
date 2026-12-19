@@ -249,13 +249,54 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Split #1697 into four issues. Narrow #1119 and #1287 to GhanaLSS.
         - After #2155: unit weights #1727 and #1598 (EHCVM re-warm, with #1965 and #1454); #1725 and #1726 =transformations.py=; #2159.
       - Cross-ISA-food triage done (30). A 10, B 5, C 9, D 6; partial 5; none resolved. Its serialized framework lane (table in =triage/cross-ISA-food.md= §4) is mostly held for #2155 (=transformations.py=, =country.py=, =feature.py=, =food_audit.py=).
-      - Running: cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+      - Cross-ISA-framework triage done (45). A 17, B 7, C 15, D 6; partial 10, resolved 2 (#1971, #2114).
+        - Leverage: #1069 + #1288 bundled with #2155's re-warm; #2057 fractional ages; #2079 stale =working_age=; #1955; #1950/#2036.
+      - ALL TRIAGE DONE: 217 issues; 87 carry rulings.
+        - Curated decisions: =backlog-20261218/packet/DECISIONS.org=. Full detail: =PACKET.org=.
+        - Waiting on the user's rulings and tracker go-ahead. No GitHub tracker writes yet.
+        - DECISIONS.org was rewritten after the advisor review: full options read for every A/B item, a process section 0 (approval after update merges; re-warm bundling), and the Q5 conflict surfaced (A9).
+      - CORRECTION: the #2155 file list I gave the lanes and triage agents was inflated by #2164's files, because it was taken after sentinel merged =5f4dfd09b=. Compute it as =git -C wt/sentinel diff --name-only refs/remotes/github/development...HEAD=. #2155 does NOT touch =ehcvm.py= or any Senegal file except =missing_codes_tier_a.yml=.
+        - Senegal shocks and #1731 were added to the EHCVM lane by message.
+        - Triage "hold for #2155" flags resting on =ehcvm.py= are void: #1727/#1598, #1965/#1454, #2075.
+      - =CLAUDE.md= is a symlink to =AGENTS.md=, which #2155 edits. The notes lane's Site Q row lands in AGENTS.md; expect a merge on distant hunks.
       - Packet compiler: =backlog-20261218/packet/compile.py= -> =PACKET.org=. At 172 issues it lists 8 closes, 36 narrow/split and 69 rulings. Re-run it after the framework triage, then do my own pass before showing the user.
     - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
       - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
       - #1731 (Togo) and #1736 (Togo/Benin =plot_features= refusal).
       - Senegal and Côte d'Ivoire shocks are deferred until #2155 merges and the CIV key repair is done.
     - Metrology lane (agent =ae4a814315415a2cb=): =wt/metrology=, branch =sweep/metrology-20261218=. Covers #2035 (Burkina EMC 2014 demi/quart units in =_food_iu.py=) and #2136 (=anchor_n=).
+    - NOTES LANE DONE: PR #2169 (=sweep/notes-20261218=, head =4c46ff0f1=). It resolves #1960 and #1969, and addresses #2139, #2112, #2141, #2124, #2034 and #1962.
+      - 0 hashes moved; every frame is equal to base. 13 waves newly raise under =LSMS_QUANTITY_STRICT=.
+      - Round-1 review (=0f67679a3=) died after 24 min: "OAuth session expired and could not be refreshed". Its interim notes confirmed every measured claim and found two low doc errors, both fixed in =881cc6f27=. Its notes are copied to =tasks/review-2169-partial-r1.md=.
+      - Round-2 review dispatch =e95866fb41e94512ac78fba7b232de4d= (Slurm 43508563, n0055), on head =881cc6f27=. Waiter =b6smcfep3=.
+      - Round 2 APPROVED the exact head =881cc6f27=: 1156 passed; 20 of 23 mutants caught; 0 of 559/2,345/45/38 hashes moved; all 15 frames equal to base. Review at =~/.sucoder/dispatch/e95866fb41e94512ac78fba7b232de4d/evidence/review.md=.
+      - MERGED 2026-12-18 as =c0eaf47da= (=--match-head-commit 881cc6f27=). The clone's development merged it (=d69415322=) and published it to the mirror.
+      - Merge ORDER: #2169 before #2165. #2165 is exempt from review, so updating it costs only CI. Updating #2169 would void its approval (process question 0a is pending).
+      - FOLLOW-UP owed (doc-only, bundle into a later PR; not blocking):
+        1. =Nigeria/_/CONTENTS.org:6425=: "sale value above valuation 194 / 180 / 213 since GH #1433, 210 / 186 / 217 before".
+        2. =Ethiopia/_/CONTENTS.org:5252=: source the crop-cut restriction ("fieldwork report section 7.6: crop-cut fields only; see the 2026-11-09 entry"), and say the grams =ph_s9q12_b= are dropped.
+        3. The ledger =sweep-notes-20261218.md:72= still carries the withdrawn crop-cut wording.
+        4. =tests/test_gh1960_plot_labor_site_q.py:110=: give each =labor_obs= value 30+ positive hired rows, so that =labor_obs= in the finer rung fails.
+        5. Add =plot_labor.PersonDays= to the =AGENTS.md:597= scope row.
+    - UGANDA LANE DONE: PR #2170 (=sweep/uganda-20261218=, head =3e7ef6b68=). Merged dev =5f4dfd09b= as =bbad73fc3=; Uganda hashes are unchanged by that merge.
+      - Changes =crop_production=, =plot_inputs= (+65,394 visit-B seed rows) and =plot_labor= (+12,202 family rows); 24 other Uganda tables are frame-equal.
+      - Hashes: Uganda only, 28/224.
+      - Five open rulings are in =DECISIONS.org= F1. #2142's out-of-sample rows make Uganda =plot_labor= raise under =LSMS_READ_STRICT=.
+      - Review dispatch =f7689916fe494f2887c3782698334741= (Slurm 43509994).
+    - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
+      - 0 hashes moved; default tables are frame-equal.
+      - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
+      - Review dispatch =c9c059db0f6543a68e366b68649506b4= (Slurm 43510569).
+    - EHCVM SHOCKS LANE DONE: PR #2172 (=sweep/ehcvm-shocks-20261218=, head =c5dc53465=, base =5f4dfd09b=). Addresses #1958 and #1731 (Cote d'Ivoire residual for both); resolves #1736.
+      - Shocks: +4,563 Togo / +6,226 Benin / +8,560 GNB / +5,576 Senegal rows. All 21 other tables per country are frame-equal.
+      - Hashes 88/176/4/0, in the four countries.
+      - Review dispatch =ffe35505fd844158ab8c315037bec532= (Slurm 43510689).
+      - Bisect hazard: =000485b3c= alone fails two =test_gh1500= pins; =5d8a124cb= re-pins them.
+    - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
+      - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
+      - Round-2 review dispatch =9eb162c2d27c411786cc4f33353c1514= (Slurm 43510938, 16 CPU, 12 h).
+      - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
+      - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
       - All are expected to cost 0 hashes.
