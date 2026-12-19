@@ -87,6 +87,23 @@ def test_named_fractions_keep_the_reports_and_stay_out_of_the_kg_modes():
         assert T._parse_explicit_metric(label) is None
 
 
+def test_senegal_quarter_and_half_litre_read_as_stated_litres():
+    # The lookup has no country scope. Senegal's EHCVM codes 565 and 566 serve
+    # these spellings, size-free (2026-12-18: +4,650 reports under units='iu').
+    from lsms_library.local_tools import df_from_orgfile
+    from lsms_library.paths import countries_root
+
+    u = df_from_orgfile(countries_root() / "Senegal" / "_" / "categorical_mapping.org",
+                        name="u").set_index("Original Label")["Preferred Label"]
+    assert u["565. Quart de litre"] == "Quart de litre"
+    assert u["566. Démi litre"] == "Demi-litre"
+    assert explicit_unit("Quart de litre") == ("L", .25)
+    assert explicit_unit("Demi-litre") == ("L", .5)
+    # A sized container (GH #1224's "<unit> (<Size>)") is not a stated size.
+    for sized in ("Quart de litre (Petit)", "Demi-litre (Grand)"):
+        assert explicit_unit(sized) is None
+
+
 def test_a_named_fraction_anchors_a_capeau_dercon_fit():
     from lsms_library.metrology import Metrology
 

@@ -34,9 +34,17 @@ _SIZE_QUALIFIER = re.compile(
 # Whole labels that name a fraction of a metric unit and nothing else
 # (issue 2035). They are matched exactly, never searched for, so a half
 # bottle, a quarter bag or a Demi-Yorouba keeps the qualifier guard above.
+# The table has no country scope: every country serving one of these
+# spellings reads it. Of the 20 food_acquired countries that build, three
+# do: Burkina Faso, Malawi and Senegal (review of PR 2171, 2026-12-18).
 _NAMED_FRACTIONS = {
     # Burkina Faso EMC 2014 codebook spellings and the labels the country
     # serves for them (Burkina_Faso/_/categorical_mapping.org, table u).
+    # Senegal's EHCVM codes 565 and 566 serve "Quart de litre" and
+    # "Demi-litre" (Senegal/_/categorical_mapping.org, table u) on
+    # size-free rows. Its 2018-19 soya oil medians (225, 450 and 900 FCFA
+    # per quarter litre, half litre and litre) fit the reading; its unit
+    # weights give 0.25 kg and 0.43 kg (Senegal/_/CONTENTS.org, 2026-12-18).
     "demi kg": ("kg", .5), "demi-kg": ("kg", .5),
     "quart de kg": ("kg", .25), "quart-kg": ("kg", .25),
     "demi litre": ("L", .5), "demi-litre": ("L", .5),
