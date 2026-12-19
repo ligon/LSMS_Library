@@ -5235,6 +5235,42 @@ local conversion; the form's =J4= explicitly conditions estimatedKG on a
 nonstandard Q5 unit. Neither difference authorizes an eligibility or conversion
 change. The delivered source check already binds native harvest to
 =s9q05a/b=; the actual released estimatedKG field remains unidentified.
+[Corrected 2026-12-18 (GH #2124): it is identified; see the next paragraph.]
+
+[2026-12-18, GH #2124.]  The released estimatedKG field is =s9q06= in W5
+=sect9_ph_w5.dta= and in W4 =sect9_ph_w4.dta=, labelled "6.RECORD THE
+ESTIMATE OF [CROP] HARVEST GIVEN IN Q4 IN KILOGRAMS." in both, beside the
+native quantity =s9q05a= / =s9q05b=.  The label keeps the W2/W3 numbering:
+in W4/W5 the native quantity is Q5.  W2 and W3 ask it as Q5, =ph_s9q05= in
+=sect9_ph_w2.dta= / =sect9_ph_w3.dta=, beside the native =ph_s9q04_a= /
+=ph_s9q04_b=.  W2 labels it "Record estimate of [CROP] harvest given in Q4
+in kgs".  W3's label omits the unit ("How much [CROP] did you harvest from
+this [FIELD]?").  The held forms print "RECORD THE ESTIMATE OF [CROP]
+HARVEST GIVEN IN Q4 IN KILOGRAMS." (W2 PH PDF p4, W3 PH PDF p6) and, in
+W4, "WHAT IS THE ESTIMATED HARVESTED CROP IN KG (IF THE VALUE GIVEN IN Q5
+IS IN NON STANDARD UNIT)" (PDF p3).  W1's section9 is a crop-cut module
+with no such field.  None of the estimates carries a value label.
+
+Measured on raw rows (no GH #1461 repeat rule), with sidecar md5s
+=4795aa126d75569c77178231a61516ce=, =26292d9b83b8729416a401122daf36d9=,
+=cb5c271ac98455432977713672a8de2a= and =47b0096209502b8dd475bb8102ff625c=:
+
+| wave    | rows   | quantity > 0 | estimate > 0 | both > 0 | unit kg (code 1), both > 0 | estimate = quantity | differ > 2x |
+|---------+--------+--------------+--------------+----------+----------------------------+---------------------+-------------|
+| 2013-14 | 30,180 |       26,752 |       26,739 |   26,735 |                      9,147 |               8,773 |         272 |
+| 2015-16 | 30,322 |       25,924 |       25,747 |   25,747 |                      3,746 |               3,746 |           0 |
+| 2018-19 | 16,205 |       14,102 |       14,016 |   14,016 |                      2,580 |               2,555 |          18 |
+| 2021-22 | 13,772 |       11,622 |       11,580 |   11,576 |                      3,231 |               3,231 |           0 |
+
+The kg-unit and "differ > 2x" columns reproduce GH #2124's kg-pair columns
+exactly.  On quintal rows (W2 code 2 =KUINTAL=, W3/W4 code 3 =Quintal=, W5
+code 3 =Quntal=) at 100kg per quintal, the estimate differs from the
+quantity by more than 2x on 272 of 5,064, 210 of 3,951, 160 of 2,896 and 0
+of 2,058 raw rows: 642 of 13,969.  GH #2124 reports 645 of 13,972 with its
+repeat rule; the three-pair difference is not reconciled.  No Ethiopia
+config reads =s9q06= or =ph_s9q05=.  The =hh_s9q06= in W1-W3
+=data_info.yml= is a =housing= field from =sect9_hh=, not this one.  So the estimate is not served.  Whether to serve it, as
+=Quantity_kg= or as a separate column, awaits a ruling (GH #2124).
 
 Manual PDF p98 (printed97) lists section12 "Crop Disposition: Permanent
 and Root Crops", although the held PH book has no section12-named worksheet.
