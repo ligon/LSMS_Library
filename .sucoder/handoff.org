@@ -185,6 +185,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Merge on APPROVE of =57d56d6be= plus green CI.
     - Re-review: APPROVE of =57d56d6be=. Its findings A-G are non-blocking: A (six two-pass rounds, not five) was fixed in the PR body; the rest went to follow-up #2162.
     - MERGED 12-18 as =af21638a8= (merge commit, =--match-head-commit=). Issue #2147 is left open for the maintainer.
+  - #2155 RULED 12-18 (maintainer): a residence answer decoded from a missing code counts the person as PRESENT in household_characteristics ("Count as present"). MonthsSpent stays served blank.
+    - Case: Serbia 2002 =mesecpri= float32 refusals. 99 people in 67 households, of which 11 households (30 people) are all refusals. Without the rule, rows go 8,934 -> 8,923.
+    - Needs a per-person mark that tells a decoded code from a skipped question. Sent to the sentinel agent, which picks the design; the reviewer checks it.
   - #2155 next: the sentinel agent will merge development =af21638a8= into its branch after the fix round. The overlapping files are AGENTS.md, =country.py=, =derivations.py= and =feature.py=. It re-measures against base =af21638a8=. Then a full re-review of the merged head.
   - Senegal paquet question (maintainer asked what Metrology says):
     - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
