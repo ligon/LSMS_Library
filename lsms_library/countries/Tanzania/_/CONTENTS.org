@@ -95,6 +95,15 @@ Refresh (2862) and Extended (3455).
 - Original files can already have off-roster households, e.g. 25 W1
   short-season sales records whose 12 households are absent from both
   covers (#2113). Keep the rows when attaching household covariates.
+- Agriculture Section 1 also has off-roster people (#2113, 2026-12-18).
+  Exact person keys leave 10 of 12,922 complete keys unmatched in W1
+  (=SEC_1_ALL= =hhid=, =rosterid= against =sbmemno= in
+  =SEC_B_C_D_E1_F_G1_U=).  They leave 2 of 15,666 in W2 and 7 of 18,653
+  in W3 (=indidy2= / =indidy3= against =HH_SEC_B=).  Re-checked on the
+  held members (counts only).  Every unmatched row has further answers,
+  its person code lies between 3 and 12, and its household is on the
+  roster; only the person is missing.  Keep these rows, and leave roster
+  characteristics missing rather than dropping the person.
 
 ** Season wording varies within a release (GH #2097)
 Section B fields in the English Stata dictionaries can reuse the long-season
