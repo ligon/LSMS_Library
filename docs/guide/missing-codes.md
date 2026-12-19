@@ -38,6 +38,10 @@ Two exceptions:
 - A value that two listed codes share is left alone. 99999998 and 99999999
   are both 1e8 in float32, and 1e8 is also an ordinary number.
 
+A code listed alone keeps its float32 value even when that value is round: if
+99999999 is the only code, an ordinary 100,000,000 in a float32 column is
+decoded as it, so list such a code only where that value cannot be an answer.
+
 A curated entry may list the float32 value itself. Mali lists
 `9999.900390625` beside `9999.9`, because its columns are float64 but hold the
 float32 value. Those cells are then reported under the value listed.
@@ -170,7 +174,9 @@ label text on one read and a number on the other.
   the decode refuses rather than serve "NR" on one read and NA on the other.
 - `value_labels: {97: NR}` states the label. The text is then decoded too, so
   both reads agree.
-- `value_labels: {97: null}` states that the code has no label.
+- `value_labels: {97: null}` states that the code has no label. A decision
+  that lists several codes is refused on a label read while any one of them
+  is unlabelled and absent from the file; state that code as `null`.
 - A stated text that matches no cell on a label read, while the variable holds
   label text that is neither tier A nor stated, warns `ValueLabelWarning` and
   names that text. Nothing else changes: that read still serves the text, so
