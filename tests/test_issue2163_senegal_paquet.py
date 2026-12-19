@@ -111,6 +111,11 @@ def test_the_u_table_changes_one_cell_and_no_key():
     assert dict(zip(rows[key], rows['Preferred Label'])) == {
         '129. paquet (250 g)': 'Paquet', '999. Paquet (1 Kg)': 'Paquet (1 kg)',
         'paquet': 'Paquet', 'paquet (1 kg)': 'Paquet (1 kg)'}
+    # And no other code is served a paquet label: only code 129's two spellings serve
+    # `Paquet`, only code 999's serve `Paquet (1 kg)` (review of PR 2164, 2026-12-18).
+    served = u['Preferred Label'].astype(str)
+    paquet = u.loc[served.str.match(r'^Paquet\b'), key].astype(str)
+    assert sorted(paquet) == ['129. paquet (250 g)', '999. Paquet (1 Kg)', 'paquet', 'paquet (1 kg)']
 
 
 # ---------------------------------------------------------------------------
