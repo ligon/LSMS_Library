@@ -542,8 +542,10 @@ Data Scheme:
     #                     sets family to missing; AGSEC3B labor block absent so
     #                     no season-B rows
     #   2019-20           hired (s3aq35a-c) + wage (s3aq36) for BOTH seasons;
-    #                     NO family rows (family roster is in a separate
-    #                     AGSEC3A_1 file not in-repo) — documented partial
+    #                     family from the per-member rosters Data1/Agric/
+    #                     AGSEC3A_1 / AGSEC3B_1, summed over members per plot
+    #                     (GH #2142; until then this said the roster was not
+    #                     in-repo and served no 2019-20 family rows)
     #
     # No v level baked in: v auto-joins from sample() at API time (plot_labor
     # is NOT in the framework _no_v_join set).  2005-06 is excluded (no

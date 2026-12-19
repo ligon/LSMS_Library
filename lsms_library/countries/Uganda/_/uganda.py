@@ -3948,8 +3948,12 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 #     season B: the AGSEC3B labor block is not present (only s3bq35b), so no
 #               season-B labor rows are emitted for this wave.
 #   2019-20 (UNPS8):
-#     family  in a SEPARATE AGSEC3A_1 family-roster file that is NOT in-repo,
-#             so no family rows are emitted (documented partial).
+#     family  a SEPARATE per-member roster per visit, Data1/Agric/AGSEC3A_1 /
+#             AGSEC3B_1 (``family_roster``; GH #2142): one row per (plot,
+#             household member), gate s3aq33 / s3bq33 (1 Yes / 2 No -> 0),
+#             days s3aq33_1 / s3bq33_1, summed over members per plot.  Until
+#             #2142 this comment said the roster was not in-repo and no family
+#             rows were emitted; both rosters had been tracked all along.
 #     hired   s3aq35a/b/c                        gate s3aq34 (==2 -> 0)
 #     wage    s3aq36
 #
@@ -3958,7 +3962,9 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 # .dta.  Each season sub-map names: hhid/parcel/plot id columns, the family
 # day cell(s) (``family`` -> list), the hired day cells (``hired`` -> list) +
 # its used-flag (``hired_flag``), the ``wage`` cell, and the optional ``other``
-# day cells (``other`` -> list).  A missing key means that source is not
+# day cells (``other`` -> list).  ``family_roster`` (2019-20 only) names the
+# columns of a separate per-member family roster instead of ``family``; the
+# two are never declared together.  A missing key means that source is not
 # recorded for that wave/season.
 LABOR_COLMAPS = {
     '2009-10': {
@@ -4020,13 +4026,20 @@ LABOR_COLMAPS = {
               'wage': 's3aq36'},
     },
     '2019-20': {
-        # Family labor lives in a separate AGSEC3A_1 roster not in-repo.
+        # Family labor lives in separate per-member rosters, Data1/Agric/
+        # AGSEC3A_1 and AGSEC3B_1 (GH #2142), passed as ``family_rosters``.
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3aq35a', 's3aq35b', 's3aq35c'], 'hired_flag': 's3aq34',
-              'wage': 's3aq36'},
+              'wage': 's3aq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour__id',
+                                'flag': 's3aq33', 'days': 's3aq33_1'}},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3bq35a', 's3bq35b', 's3bq35c'], 'hired_flag': 's3bq34',
-              'wage': 's3bq36'},
+              'wage': 's3bq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour_3b__id',
+                                'flag': 's3bq33', 'days': 's3bq33_1'}},
     },
 }
 
@@ -4098,7 +4111,66 @@ def _labor_source_reference(source_path, wave):
     return f'{declared}@dvc:{path.name}:{hashlib.sha256(content).hexdigest()}'
 
 
-def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
+def _family_roster_days(t, season, roster, rc):
+    """Family person-days per plot from a per-member roster (GH #2142).
+
+    2019-20 moved the family-labor question out of AGSEC3A / 3B into a roster
+    with one row per (plot, household member): gate ``rc['flag']`` ("did this
+    member work on the plot?", 1 Yes / 2 No) and days ``rc['days']``.  Each
+    member's value is ``_labor_persondays`` on its own row, so a "No" is a
+    reported 0 and a member with neither a gate answer nor days is missing
+    (GH #1250).  The plot's value is the SUM over its members with
+    ``min_count=1``: the members' cells are the disaggregated cells of ONE
+    family-labor question, exactly as the five ``q33a_1 .. q33e_1`` cells of
+    2013-14 / 2015-16 are summed by ``_labor_persondays``.  A plot whose
+    members are all missing is not served; a plot mixing answered and
+    missing members serves the answered members' total.
+
+    Every roster plot is served on its own key, including plots with no row in
+    that visit's AGSEC3A / 3B.  Refuses (``ValueError``) a roster row with a
+    missing plot or member key, or two rows for one (plot, member): either
+    would make the sum ambiguous.
+    """
+    keys = [rc['hhid'], rc['parcel'], rc['plot'], rc['worker']]
+    absent = [c for c in keys + [rc['flag'], rc['days']] if c not in roster.columns]
+    if absent:
+        raise CropColmapError(
+            f"LABOR_COLMAPS[{t!r}][{season!r}]['family_roster'] names {absent}, "
+            f"which the family roster does not carry.")
+    if roster[keys].isna().any().any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no plot '
+                         f'or member key (GH #2142)')
+    if roster.duplicated(keys).any():
+        raise ValueError(f'Uganda {t} family roster {season}: '
+                         f'{int(roster.duplicated(keys).sum())} duplicate '
+                         f'(plot, member) rows (GH #2142)')
+    hh = _format_agsec_hhid(roster[rc['hhid']], t)
+    plot_id = _plot_key(hh, roster[rc['parcel']].apply(format_id),
+                        roster[rc['plot']].apply(format_id))
+    if plot_id.eq('unknown_plot').any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no '
+                         f'plot key (GH #2142)')
+    member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
+    days = (pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
+                          'PersonDays': member.to_numpy(dtype=float)})
+              .groupby(['i', 'plot_id'], sort=True)['PersonDays']
+              .sum(min_count=1)
+              .dropna()
+              .reset_index())
+    return pd.DataFrame({
+        't': t,
+        'i': days['i'].to_numpy(),
+        'plot_id': days['plot_id'].to_numpy(),
+        'source': 'family',
+        'season': season,
+        'labor_obs': 'unresolved_observation',
+        'PersonDays': days['PersonDays'].to_numpy(),
+        'Wage': np.full(len(days), np.nan),
+    })
+
+
+def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
+                        family_rosters=None):
     """Build canonical ``plot_labor`` for one Uganda UNPS wave.
 
     Parameters
@@ -4117,6 +4189,12 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
         Only eligible source-missing-plot records require a unique DVC sidecar.
         Their labor_obs is a release-qualified original zero-based row position;
         known plots keep unresolved_observation and the legacy max reducer.
+    family_rosters : dict, optional
+        Per-member family-labor rosters keyed by season (``'A'`` / ``'B'``),
+        read through ``colmap[season]['family_roster']`` by
+        ``_family_roster_days`` (2019-20's AGSEC3A_1 / AGSEC3B_1, GH #2142).
+        A season whose map declares no ``family_roster`` must not be passed
+        one, and a map may not declare both ``family`` and ``family_roster``.
 
     Returns
     -------
@@ -4199,6 +4277,22 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
             piece = piece[keep]
             if len(piece):
                 pieces.append(piece)
+
+    # Family labor from separate per-member rosters (2019-20, GH #2142).
+    for season, roster in (family_rosters or {}).items():
+        cm = (colmap or {}).get(season) or {}
+        rc = cm.get('family_roster')
+        if not rc:
+            raise ValueError(f'Uganda {t}: a {season!r} family roster was passed '
+                             f'but LABOR_COLMAPS declares no family_roster for it')
+        if cm.get('family'):
+            raise ValueError(f'Uganda {t} {season!r}: family and family_roster '
+                             f'are both declared; family labor would be read twice')
+        if roster is None or len(roster) == 0:
+            continue
+        piece = _family_roster_days(t, season, roster, rc)
+        if len(piece):
+            pieces.append(piece)
 
     if not pieces:
         return pd.DataFrame(

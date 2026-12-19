@@ -4972,6 +4972,11 @@ Survey facts this leans on, measured on the raw AGSEC3A/3B:
 - 2018-19 has no family cells and no season-B labour block, and 2019-20's family
   roster (=AGSEC3A_1=) is not in-repo.  So only =hired= carries a gate there,
   and the fix touches only =hired= rows in those waves.
+  /Correction, 2026-12-18 (GH #2142):/ 2019-20's family rosters are in-repo
+  and always were: =2019-20/Data1/Agric/AGSEC3A_1.dta= and =AGSEC3B_1.dta=
+  are tracked by DVC sidecars.  They were not read, which is a different fact
+  from not being held.  Since #2142 they are; see the entry of that date at the
+  end of this file.
 
 *Measured, cold, private =LSMS_DATA_DIR= per side, development =9a0ed5f3c= vs
 the fix* (=Country('Uganda').plot_labor()=):
@@ -7405,3 +7410,55 @@ What it does not settle, left open on purpose:
   enter any kg total; under the default they enter 1:1, as every =Litre= row in
   the corpus does. Before this change they entered as =Kg= under either
   setting.
+
+* plot_labor -- 2019-20 family labor from the member rosters (GH #2142, 2026-12-18)
+
+2019-20 moved the family-labor question out of AGSEC3A / 3B into a per-member
+roster for each visit: =Data1/Agric/AGSEC3A_1.dta= and =AGSEC3B_1.dta=, one row
+per (plot, household member), keyed =hhid= / =parcelID= / =pltid= / member id
+(=fam_labour__id= in A, =fam_labour_3b__id= in B), with a gate =s3aq33= /
+=s3bq33= ("did this member work on the plot?", 1 Yes / 2 No) and days
+=s3aq33_1= / =s3bq33_1=. The library said the roster was "not in-repo" (here,
+in =LABOR_COLMAPS= and in =data_scheme.yml=) and served 2019-20 hired labor
+only. Both rosters are tracked; they were simply never read.
+
+Idiosyncrasies:
+- The release ships the rosters only under =Data1/Agric/=. =Data1/Agric/=
+  repeats =Data/Agric/='s =agsec3a= / =agsec3b= with identical md5s, so the
+  main files stay read from =Data/=.
+- Roster keys are unique and never null in either visit (28,566 and 31,147
+  rows). No "Yes" carries 0 days.
+- Some roster plots have no row in that visit's AGSEC3A / 3B: 16 in A (all 16
+  in 3 households with no AGSEC3A row, and in no AGSEC4A / 5A / 2A / 2B row
+  either) and 67 in B (55 of them are AGSEC3A plots, 22 are AGSEC4B / 5B
+  plots). They are served on their own keys like any other plot; in B 54 of
+  the 67 have no answered member and are not served.
+
+Construction (=_family_roster_days=): a member's value is =_labor_persondays=
+on its own row, so a "No" is a reported 0 and a member with neither a gate
+answer nor days is missing (GH #1250); the plot's value is the sum over its
+members with =min_count=1=. That is the same operation as the five
+=q33a_1 .. q33e_1= per-worker cells of 2013-14 / 2015-16, which
+=_labor_persondays= has always summed: the members are the disaggregated cells
+of one question. A plot whose members are all unanswered is not served (81 in
+A, 62 in B). A plot mixing answered and unanswered members serves the answered
+members' total (16 in A, 12 in B). The builder refuses a roster row without a
+plot or member key, a duplicate (plot, member), a roster for a visit whose map
+declares none, and a map declaring both =family= and =family_roster=. The wave
+script reads the rosters with a direct =get_dataframe=, not the swallowing
+=_try=, so an unreadable roster fails the build.
+
+Measured on the held files (builder, 2019-20): hired rows unchanged (12,118);
+family rows added:
+
+| visit | plots served | person-days | reported zeros | not in that visit's 3A / 3B |
+|-------+--------------+-------------+----------------+-----------------------------|
+| A     |        5,819 |     207,877 |            160 |                          16 |
+| B     |        6,383 |     223,396 |            205 |                          13 |
+
+Open question, not decided here: the member sum is unregistered, like the
+2013-14 / 2015-16 cell sum it mirrors. Registering either needs a canonical
+=Derivation= declaration for =plot_labor= in =lsms_library/data_info.yml=,
+outside this country. =transformations.total_labor_days='s docstring still says
+2019-20 records only hired person-days; it is outside this country's tree and
+is left for a follow-up.
