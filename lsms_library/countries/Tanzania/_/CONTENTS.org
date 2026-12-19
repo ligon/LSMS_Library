@@ -3504,7 +3504,10 @@ the subtitle, "Wave 4 - Extended Panel".
 It is 989 households, and all 989 =y4_hhid= are =r_hhid= in =upd4_hh_a= round 4 (see the
 Extended / Refresh split in =.claude/skills/tanzania-panel-design.md=).  So it adds no
 households to the UPD.  Its one named addition is =consumptionnps4_extended_panel= (988 rows).
-What else differs from the UPD's round 4 is not measured.
+What else differs from the UPD's round 4 is not measured.  Its labour section, =hh_sec_e.DTA=
+(4,742 members of the 989 households, with 7-day activity and hours items), is the only held
+original-round labour file for round 4: =2008-15/Data/NPS-R4/= holds household Sections A and B
+only (2026-12-19; the items are listed in =_/people_last7days.py=).
 
 Not in =Country.waves=: =tanzania.py= fixes the list and is byte-pinned by
 =tests/test_gh905_tanzania_signed_sums.py=, and registering it would count these households
@@ -4811,10 +4814,13 @@ one-to-one on the formatted keys.  It refuses the build if a plot key is
 null, the key sets differ, a plot repeats, any of the 36 non-key columns
 the files share disagrees (the three gates, the 30 roster-ID slots, the
 interview key, the plot name and the 2014/15 plot number; the last tells
-apart plots of one household whose gates and IDs match), either file lacks
-the three gates and 30 roster-ID slots, there are not exactly 30 day slots
-or one is already in =AG_SEC_3A=, a listed worker has no days in that
-slot, or no family row results.  On review of PR #2173 (2026-12-19) the
+apart most plots of one household whose gates and IDs match, but it is
+blank on 331 of the 1,031 plots with a gate or ID recorded, and 59 plots
+in 27 households match another plot of theirs on all 36 columns, so a
+swap among those in one file cannot be seen: a limit of the data), either
+file lacks the three gates and 30 roster-ID slots, there are not exactly
+30 day slots or one is already in =AG_SEC_3A=, a listed worker has no
+days in that slot, or no family row results.  On review of PR #2173 (2026-12-19) the
 comparison was widened from the gates and IDs to every shared column, and
 the gate-and-ID requirement and the listed-worker refusal were added; none
 fires on the held files.  Family =PersonDays= is the sum
@@ -4841,9 +4847,19 @@ Not done here:
   2019-20 records no days.  =tanzania.py= is digest-pinned by the #905
   tests (=tests/tanzania_crop_marker_oracle.py=), so the correction is
   left for a change that already re-pins it.
+- The country =crop_production.py= docstring still says 2008-15 has no
+  agriculture source on disk.  The agriculture sections of all four rounds
+  are held under =2008-15/Data/NPS-R1..R4/= and no script reads them.  The
+  file is digest-pinned in =data_scheme.yml= (=old_answer_compiler=), so
+  that correction is left for a change that already re-pins it too.
 - The family-day sum is the same unregistered reducer that 2020-21 and the
   hired rows use; registering it is a separate decision.
 
-Cost: a full Tanzania re-warm, since both =data_scheme.yml= (the
-re-pinned leaf digest) and a 2019-20 wave script changed.  The measured
-hashes are in =.coder/ledger/sweep-tanzania-20261218.md=.
+Cost: a full Tanzania re-warm.  The build inputs that changed are
+=data_scheme.yml= (the two re-pinned =plot_labor= leaf digests and
+corrected comments), the 2019-20 and 2020-21 =plot_labor.py= wave scripts,
+and the docstrings of five country scripts under =_/= (=plot_labor.py=,
+=plot_inputs.py=, =plot_features.py=, =_hh_crop_sales.py= and
+=people_last7days.py=).  A country =_/*.py= is an input to every Tanzania
+wave hash.  The measured hashes are in
+=.coder/ledger/sweep-tanzania-20261218.md=.
