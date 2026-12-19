@@ -212,6 +212,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           - Code, values, scope, cache and tests (7,064 passed) were all verified.
           - F2-F5 (low/nit): the second cause of the knock-on moves; the =ehcvm.py= prose, which moves 0 hashes; a new Site Q price row; the opt-in rung from #2154 moving.
           - Fix round sent to agent =a55e9a9bcc9acb945=. Then a scoped re-review.
+        - Fix round done, head =f83cddda2= (code and config at =688b84678=). All of F1-F5 fixed, plus a data-free guard against the code-130 mutant.
+          - Round hash probe: 0 of 3,057 moved.
+          - Pushed to the mirror and GitHub; the PR body is updated.
+          - Re-review dispatched: =08640bb4aadd4e47b220ae11cdd566c0=, Slurm 43504536. The waiter writes =review-2164-r2.wait.json=.
+          - Merge on APPROVE of =f83cddda2= plus green CI.
         - Disclosed: the survey table's doubtful cells (pasta Grand 5 kg, biscuits 2 / 4 kg, tea Moyen 250 g) now price 2018-19 too.
           Capeau–Dercon (country scope) puts tea Moyen at 72 g and pasta Grand at 638 g.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
