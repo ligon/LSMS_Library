@@ -4890,6 +4890,16 @@ the compiler's local walk with the existing framework walk changes no binding.
 
 2005-06 remains genuinely barren: it has crop-area allocation without
 crop-level harvest quantities.
+/Correction, 2026-12-18 (GH #2152):/ "without crop-level harvest
+quantities" is too strong. 2005-06 has no PLOT-level harvest, which is what
+=crop_production='s grain needs, so the wave is still served empty. But it does
+record harvests at household x crop x season grain, held and unwired:
+=2005-06/Data/AGSEC7A.dta= (11,732 rows) and =AGSEC7B.dta= (11,833 rows), with
+crop codes =a7aq2b= / =a7bq2b= and the =a7aq3*= / =a7bq3*= quantity, unit,
+condition and conversion-factor fields. The AGSEC4A / 4B rosters allocate crops
+to plots without quantities, so joining them to 7A / 7B would multiply each
+harvest across the household's plots. Serving 7A / 7B at their own grain is
+#2152's question, not settled here.
 The existing typed-empty path answers that request before a country-cache
 rebuild or write; it preserves any other waves already cached.
 Default supported builds retain the existing coverage manifest and monotone
