@@ -23,7 +23,7 @@ from lsms_library import Country, local_tools, paths
 
 COUNTRIES = Path(__file__).resolve().parents[1] / 'lsms_library/countries'
 #: The waves that declare plot_features, and a fake unwired one sorting first.
-WAVES = {'Togo': ['2018', '2021-22']}
+WAVES = {'Togo': ['2018', '2021-22'], 'Benin': ['2018-19', '2021-22']}
 CASES = [(c, w) for c, ws in WAVES.items() for w in ws]
 
 

@@ -1667,3 +1667,20 @@ does not ask it.
 - *Cost:* =_/benin_shocks.py= is a new country module and =_/data_scheme.yml= changes, so every
   Benin table's =Country._table_cache_hash= and every Benin =Wave._input_hash= move (measured in
   the PR); no other country's.
+
+* 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
+
+=_/plot_features.py= looped over a hardcoded =WAVES = ['2018-19', '2021-22']= with =try: ...
+except Exception: continue=, so since 2021-22 was wired (GH #1697) a wave whose script failed or
+never ran was dropped silently and the other served alone.  It now takes Senegal's form (GH
+#1287, =6d4477c9d=): it loops over =Country('Benin').waves=, skips a wave whose metadata declares
+no =plot_features= before any read, and raises =FileNotFoundError= naming a declared wave whose
+parquet is absent under =data_root()=.  A reader error now propagates instead of being read as
+absence.  Pinned by =tests/test_togo_benin_plot_concatenator_refusal.py= (synthetic: the real
+script run under =runpy= with the reader and writer stubbed).  The served table does not change.
+The =_/Makefile= gives the concatenator no rule (the framework runs it directly), and that is
+unchanged.
+
+*Cost:* =_/plot_features.py= is hashed whole into every Benin table's input hash, so every Benin
+table re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
+Benin already.
