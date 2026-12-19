@@ -108,7 +108,9 @@ marks a person whose residence answer was a decoded code:
 `df_data_grabber` writes the mark for every YAML-path table, and for a script
 that calls it. A script that reads its residence variable with `get_dataframe`
 and builds the column itself gets no mark. It can wrap the read in
-`missing_codes.collect_masks()` and call `missing_codes.residence_mark()`.
+`missing_codes.collect_masks()` and call `missing_codes.residence_mark()`,
+passing the mask as collected: it marks rows by position, so slice the frame
+only after marking.
 No such script reads a decoded residence code today.
 
 Serbia and Montenegro 2002 is the one instance: 99 people refused
@@ -181,7 +183,9 @@ label text on one read and a number on the other.
   label text that is neither tier A nor stated, warns `ValueLabelWarning` and
   names that text. Nothing else changes: that read still serves the text, so
   correct `value_labels`. The warning comes from the read, so it fires on the
-  build that reads the file and not on a warm read of the table.
+  build that reads the file and not on a warm read of the table. It also
+  fires when the stated text is right and the file holds no cell of the
+  code: a label read cannot tell the two apart.
 - A `null` cannot be checked this way. On a label read, a code with no label
   and a code whose label the decision does not state look the same, so check
   the file's value labels before writing `null`.

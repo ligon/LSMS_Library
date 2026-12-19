@@ -305,6 +305,17 @@ def test_a_right_or_unneeded_stated_label_does_not_warn(root):
                                 'u': [1, 1]}), 'Testland', _FILE)
 
 
+def test_a_right_label_whose_code_is_absent_also_warns(root):
+    # The stated text is right ("NR"), but this file holds no 97 at all.  A
+    # label read cannot tell that from a wrong text, so the warning fires
+    # here too (documented in the guide; no shipped decision has the key).
+    _tree(root, _EMPTY_A, _curated('    value_labels: {97: NR}\n'))
+    raw = pd.DataFrame({'q': pd.Series(['Kg', 'Tas', 5], dtype=object), 'u': [1, 1, 1]})
+    with pytest.warns(mc.ValueLabelWarning, match="'Kg', 'Tas'"):
+        out, mask, _ = mc.decode(raw, 'Testland', _FILE)
+    assert mask is None
+
+
 def test_an_unlabelled_code_on_a_labelled_variable_is_matched_as_a_number(root):
     # Niger 2011-12 P2: the quantity carries one label (99999 "non declare",
     # tier A) and the decision's 999 is unlabelled.  No declaration needed.
