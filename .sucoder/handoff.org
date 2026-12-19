@@ -197,6 +197,16 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Issue #2163 opened.
       - Fix agent =a55e9a9bcc9acb945= is working in =/local/job43405246/wt/paquet= (branch =fix/2163-senegal-paquet=, base =256224438=). It uses at most 8 CPUs on node 43407955.
       - Scope is Senegal only, code 129 only. The bottle pair (550 rows) and =paquet (1 kg)= (12 rows) are NOT decided.
+      - Fix done, head =9b327a424=. Development =af21638a8= was merged in at =62c85d9ef= (disjoint files) and pushed.
+        - Opened as PR #2164.
+        - Results:
+          - 2018-19: 5,790 paquet purchases valued, +4.85M FCFA.
+          - 2021-22: 5,954 rows relabelled.
+          - The =iu= view on code 129: 9,070 -> 3,185 kg.
+          - Only Senegal's hashes move: 22 tables, 44 waves.
+        - Reviewer dispatched: =6b1f170b88124a01a94545be8af16adb=, Slurm 43501327. The waiter writes =review-2164.wait.json=.
+        - Disclosed: the survey table's doubtful cells (pasta Grand 5 kg, biscuits 2 / 4 kg, tea Moyen 250 g) now price 2018-19 too.
+          Capeau–Dercon (country scope) puts tea Moyen at 72 g and pasta Grand at 638 g.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
   - #1983 Mali #2020 RULED: KEEP the 21 rows (issuecomment-7846290664).
   - Shared cache: the 24 branch-built parquets (Mali, Niger) in =/global/scratch/fsa/fc_jevons/ligon/cache/lsms_library= were deleted with the maintainer's approval; noted in the bulletin.
