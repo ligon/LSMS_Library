@@ -267,7 +267,8 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Metrology lane (agent =ae4a814315415a2cb=): =wt/metrology=, branch =sweep/metrology-20261218=. Covers #2035 (Burkina EMC 2014 demi/quart units in =_food_iu.py=) and #2136 (=anchor_n=).
     - NOTES LANE DONE: PR #2169 (=sweep/notes-20261218=, head =4c46ff0f1=). It resolves #1960 and #1969, and addresses #2139, #2112, #2141, #2124, #2034 and #1962.
       - 0 hashes moved; every frame is equal to base. 13 waves newly raise under =LSMS_QUANTITY_STRICT=.
-      - Review dispatch =0f67679a3fdd4ca7938a8ca7a309a75a= (Slurm 43507828); waiter running.
+      - Round-1 review (=0f67679a3=) died after 24 min: "OAuth session expired and could not be refreshed". Its interim notes confirmed every measured claim and found two low doc errors, both fixed in =881cc6f27=. Its notes are copied to =tasks/review-2169-partial-r1.md=.
+      - Round-2 review dispatch =e95866fb41e94512ac78fba7b232de4d= (Slurm 43508563, n0055), on head =881cc6f27=. Waiter =b6smcfep3=.
       - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
