@@ -146,9 +146,9 @@ computed from the same bill and quantity.
   `unit="L"` or a per-report target Series if you have further information.
   A kilogram target on a stated litre is an error, so a constant `"kg"`
   raises `Incompatible dimensions` for any good with a report in a stated
-  litre size, bought or not. In Burkina Faso 2014 that is seven goods:
-  Riz, Cube alimentaire, Tomate fraîche, Oeufs, Bières et vins
-  traditionnels, Autres stupéfiants, and Pomme de terre, which was never
+  litre size, bought or not. In Burkina Faso 2014 that is 19 of the 58
+  goods in visit 1: liquids such as Autres huiles and Lait frais, but also
+  Riz, Maïs, Sorgho, Sucre en poudre and Pomme de terre, which was never
   bought in litres (one own-produced `Quart-Litre` report is enough). For
   such a good, pass a Series that gives each stated label its own
   dimension (`"L"` for `Demi-Litre`) and your chosen dimension to the

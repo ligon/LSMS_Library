@@ -76,15 +76,19 @@ unit. Supply them only when your method has such components. An
 one, an `unanchored` or `unsupported` row has zero and an `exact` row
 leaves the count missing. A supplied column with a missing count on any
 of the other four statuses is refused: omit the whole column instead.
-A `quoted` price or a `weighed` factor accepts any count, or none.
+A `quoted` price or a `weighed` factor accepts any anchor count
+(`price_anchor_n`, `factor_anchor_n`), or none.
 Omitted counts are stored as absent and read as missing, so a result
 without counts serves both columns all missing. To pass its served
-tables back to `Metrology.from_tables`, drop the two count columns too:
-an all-missing column counts as supplied, and is refused wherever a row
-holds one of those four statuses.
+tables back to `Metrology.from_tables`, drop the two anchor-count
+columns too: an all-missing column counts as supplied, and is refused
+wherever a row holds one of those four statuses. The served tables also
+carry columns `from_tables` does not take (`fit_id`, `method`, `version`,
+and on conversions `anchor_price` and `anchor_price_se_log`); drop
+those as well.
 
 Counts are nonnegative integers. A quoted price or weighing requires at
-least one observation. A shared estimate can have zero observations in
+least one observation in its own count (`price_n`, `factor_n`). A shared estimate can have zero observations in
 the requested cell. Give distinct place and period labels as tuples or
 lists. Use empty tuples for definitions and absent evidence.
 

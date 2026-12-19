@@ -493,6 +493,18 @@ def test_unsupported_is_a_zero_status_and_quotes_and_weighings_take_any_count():
     assert fit.prices().price_anchor_n.tolist() == [0, 3]
     with pytest.raises(ValueError, match="is zero"):
         Metrology.from_tables(m, prices=unsupported.assign(price_anchor_n=[5, 3]), conversions=k)
+    # The same rule on a conversion (PR 2174 review, finding 4): the
+    # conversions side applies it separately, so it is pinned separately.
+    unsupported_k = k.copy()
+    unsupported_k.loc[0, ["price_equivalent", "equivalent_se_log", "price_equivalent_cov_log",
+                          "factor_status"]] = [None, None, None, "unsupported"]
+    fit = Metrology.from_tables(
+        m, prices=p, conversions=unsupported_k.assign(
+            factor_anchor_n=pd.array([0, None], dtype="Int64")))
+    assert fit.conversions().factor_anchor_n.iloc[0] == 0
+    with pytest.raises(ValueError, match="is zero"):
+        Metrology.from_tables(m, prices=p, conversions=unsupported_k.assign(
+            factor_anchor_n=pd.array([5, None], dtype="Int64")))
     # A quoted price and a weighed factor are not estimates: the count may be
     # missing or set, and neither is refused.
     m, p, k = catalogues(weighed=True)

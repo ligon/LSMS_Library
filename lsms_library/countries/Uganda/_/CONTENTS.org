@@ -7394,8 +7394,8 @@ quantity on the same (wave, household, plot, crop):
 Three more pairs match on month and year only because both visits carry the
 same "Don't know" code: cassava on 2013-14 plot =H40609-04-01-1-1= (the month)
 and matoke on two 2018-19 plots (the year, 9998). They are not counted, and
-none of them converts to kilograms. (Before the PR #2170 review this table gave
-470 and counted them.)
+none of them converts to kilograms. (As merged in PR #2170 this table gave 470
+and counted them.)
 
 The same planting date appears in 271 of 345 identical cassava pairs and 7 of 8
 sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize (crops
@@ -7413,10 +7413,11 @@ left open (#1988).
 
 The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
 It paired them on the raw crop code and matched kilograms by (plot, quantity);
-its crop counts match the raw label (beans 3 of 557). Both differences
-reconcile exactly. A 2019-20 coffee plot pairs under the served label (arabica
-and robusta share one) but does not pair in the review's raw-code method, and
-it has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
+its crop counts match the raw label (beans 3 of 557). The differences
+reconcile exactly: 469 + 1 coffee pair - 3 "Don't know" pairs = 467. A 2019-20
+coffee plot pairs under the served label (arabica and robusta share one) but
+does not pair in the review's raw-code method, and it has no kilogram value;
+the review's 469 counts the three "Don't know" pairs above. On 2013-14 plot =H24805-04-01-1-1=, matching by
 quantity also gives the pigeon-pea pair (1 "Others specify") the cassava's
 100 kg.
 

@@ -336,8 +336,10 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    Largest: 2019-20 sugarcane `e9bca1b73b4747489c36e6fbbef75df6-1-1`, 24,000 kg
    in each visit. The reviewer's 469 / 185 / 68,457 kg reconcile exactly
    (`reconcile.py`, running the reviewer's `repeats2.py` on the same build):
-   a 2019-20 coffee pair exists on the served label but does not pair in the
-   reviewer's raw-code method (no kg); crop counts differ for the same reason
+   469 + 1 coffee pair - 3 "Don't know" pairs = 467. A 2019-20 coffee pair
+   exists on the served label but does not pair in the reviewer's raw-code
+   method (no kg); the 469 counts the three "Don't know" pairs; crop counts
+   differ for the same reason
    (beans 3 of 539 on the served label, 3 of 557 on the raw label), and the reviewer's (plot, quantity) kg match gives 2013-14 plot
    `H24805-04-01-1-1`'s pigeon peas the cassava's 100 kg. Rows left as
    recorded; disclosed in CONTENTS (#1988 entry) and open question 4.
@@ -591,8 +593,9 @@ ruling):
    date in A and B, mostly cassava (271) and sugarcane (7). The sum counts
    them twice: 68,357 kg, of which 42,176 kg is in 2019-20, and one sugarcane
    plot is 24,000 kg in each visit (48,000 summed). The review measured 469
-   pairs and 68,457 kg; the difference is one coffee pair and 100 kg its
-   kilogram matching attached to a pigeon-pea pair (ledger, item 3). The rows
+   pairs and 68,457 kg: 469 + 1 coffee pair - 3 pairs matching only on a
+   "Don't know" code = 467, and 100 kg its kilogram matching attached to a
+   pigeon-pea pair (ledger, item 3). The rows
    are served as recorded. Recommendation: keep a `season` level in
    `seed_kg`; a user who still adds the two visits would double these
    plantings, so the repeat needs its own ruling. Cost: a shape change to a
