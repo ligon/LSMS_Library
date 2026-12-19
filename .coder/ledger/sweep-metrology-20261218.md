@@ -75,7 +75,10 @@ country `_/*.py` or wave script imports `_food_iu` or `metrology`
   `ambiguous=True` for them (`kg`/`litre` lands in `extra`), so they are
   `blocked` from inference and from donor evidence, and `fit_food` masks their
   `u`. After 2035 they become seeds and donors in `annotate_food`, anchors in
-  `capeau_dercon`, and inputs to `_fit_food._dimensions`. Measured below.
+  `capeau_dercon`, and inputs to `_fit_food._dimensions`. Measured: in the
+  served IU modes the unblocking moved nothing outside the named rows (0 other
+  reports in Burkina Faso or Malawi, `price_equivalent` counts unchanged); in a
+  Capéau-Dercon fit it moved a great deal (§6 items 4-5).
 - Metrology v1 snapshots are content-pinned (`fit_id` = SHA-256 of the canonical
   body). A required new catalogue field would make every base-saved snapshot
   fail `fields()` on `Metrology.open`.
@@ -144,7 +147,10 @@ country `_/*.py` or wave script imports `_food_iu` or `metrology`
    (1 Demi-Litre against 5,199), Tomate fraîche (1 Demi-Litre and 1
    Quart-Litre against 176). Those three goods lose the unit target on every
    unstated-unit row: 19,328 measurement rows (Cube 9,939, Tomate 7,578,
-   Riz 1,811), against 14,403 rows that gain one: 12,834 on the named labels
+   Riz 1,811; 17,286 of them training bills, so the three goods' in-fit
+   count falls 21,573 -> 4,800 and total in-fit reports move only 67,510 ->
+   67,734 although 17,039 named-label bills enter), against 14,403 rows that
+   gain one: 12,834 on the named labels
    themselves and 1,569 on unstated units of seven goods that had no metric
    purchase at base (Bières et vins traditionnels 681 rows, L, from 2,532
    Demi-Litre bills; Autres légumes et tubercules 152, kg, from 1,630
@@ -185,8 +191,8 @@ Two framework fixes to the read-time Metrology layer, one commit each, plus the 
 No country config, build input or default-mode table moves (hash probe and frame comparisons below).
 
 - `5fb736505` Resolves #2035 (coordinator: see "Side effects", which may argue for "Addresses").
-- `c2d00eac1` Addresses #2136. The count is delivered; the anchors' geographic reach is a residual.
-- `969a60d89` (+ follow-up) ledger `.coder/ledger/sweep-metrology-20261218.md`.
+- `c2d00eac1` Addresses #2136. The count is delivered; the anchors' geographic reach is a residual. This is the code head.
+- `969a60d89`, then later commits: the ledger `.coder/ledger/sweep-metrology-20261218.md` only (`git diff --name-only c2d00eac1..HEAD` lists that file alone).
 
 No file intersects open PR #2155 (checked against its file list at `53cb61d90`).
 
@@ -205,6 +211,8 @@ No file intersects open PR #2155 (checked against its file list at `53cb61d90`).
 The raw spellings are the `u` codebook at `Burkina_Faso/_/categorical_mapping.org:411-420`; the served ones are what `Country('Burkina_Faso').food_acquired()` serves. It is a lookup, never a search, so the qualifier and multipack guards are untouched.
 
 At base these labels were not merely unknown. `kg` or `litre` landed in the parser's second-unit set, so each was flagged **ambiguous**. That blocked it as ladder evidence and masked its `u` in a Capéau-Dercon fit. `KNOWN_METRIC` and its parser are untouched, so `units='kgs'` is unchanged (residual below).
+
+Malawi idiosyncrasy: these labels are other-specify free text tidied by `malawi._clean_freetext_unit` (title-cased, a leading count of one dropped), which is why the served spelling is `Half Kg`.
 
 Burkina Faso idiosyncrasy (`Burkina_Faso/_/CONTENTS.org:498-523, 1518-1562`): EMC 2014 visits households in four quarterly passages, and only passage 1 fields the quantity grid. C04 `qachat/uachat` maps to `purchased`, C05 `qautocons/uautocons` to `produced`, and C06 `qcadeau/ucadeau` to `inkind`; passages 2-4 carry `u='Unknown'`. So every row this can move is 2014, `visit` 1.
 
@@ -229,7 +237,7 @@ Real strings the guards still refuse (each `None`): `Half Suck 50Kg`, `Half Chig
 | `food_quantities(units='iu')`, and `Feature('food_quantities')(…, units='iu')` | 452,245 → 469,558 rows (17,313 new, 17 re-summed); kg 811,922.0 → 821,487.7 (+9,565.75); L 33,789.1 → 70,604.6 (+36,815.5) | 1,299,614 → 1,299,620 rows; kg +2.06; L +0.5 |
 | `food_quantities(units='iu', allow_inferred=False)` | 350,700 → 368,013 rows | 934,162 → 934,168 rows |
 
-The added kilograms and litres are exactly Σ Quantity × stated size: Burkina Faso Demi-Kg 5,058.5 + Quart-Kg 4,507.25 kg, and Demi-Litre 35,987 + Quart-Litre 828.5 L.
+The added kilograms and litres are exactly Σ Quantity × stated size: Burkina Faso Demi-Kg 5,058.5 + Quart-Kg 4,507.25 kg, and Demi-Litre 35,987 + Quart-Litre 828.5 L. In these modes the labels also become seeds and donors, but that moved no other report in either country.
 
 **Every default-mode table is frame-equal, `attrs` included**, base against commit 1. The same scripts compare them with `assert_frame_equal(check_exact=True)`; `panel_ids` is compared as JSON.
 - Burkina Faso, 27 tables: `assets`, `cluster_features`, `community_prices`, `crop_production`, `food_acquired`, `food_coping`, `food_expenditures`, `food_prices`, `food_prices(units='unitvalue')`, `food_quantities`, `food_quantities(units='kgs')`, `food_security`, `household_characteristics`, `household_roster`, `housing`, `individual_education`, `interview_date`, `livestock`, `months_food_inadequate`, `panel_ids`, `people_last7days`, `plot_features`, `plot_inputs`, `plot_labor`, `sample`, `shocks`, `subjective_well_being`.
@@ -239,7 +247,7 @@ The added kilograms and litres are exactly Σ Quantity × stated size: Burkina F
 
 The test fit is `Metrology.capeau_dercon` on Burkina Faso 2014 passage 1 from the served `food_acquired`, with `market='v'` and `unit=None`: 171,787 reports. Both arms fit the same base frame, base `5f4dfd09b` against `5fb736505`.
 
-- The named labels enter the fit: 17,336 rows gain a native unit, and 17,039 of them are admitted.
+- The named labels enter the fit: 17,336 rows gain a native unit, and 17,039 of them are admitted. **But in-fit reports go only 67,510 → 67,734**, because 17,286 training bills of the three goods below leave the fit; their in-fit count drops 21,573 → 4,800.
   - Estimated prices: 7,751 → 11,340.
   - Exact conversions: 57,515 → 67,898.
   - Price equivalents: 2,400 → 2,803.
@@ -248,10 +256,17 @@ The test fit is `Metrology.capeau_dercon` on Burkina Faso 2014 passage 1 from th
   - Riz: 1 Demi-Litre against 5,199 in kg;
   - Tomate fraîche: 1 Demi-Litre and 1 Quart-Litre against 176 in kg.
 
-  That removes the target from 19,328 rows (Cube 9,939, Tomate 7,578, Riz 1,811). Meanwhile 14,403 rows gain one: 12,834 on the named labels and 1,569 on seven goods with no metric purchase at base (Oeufs gets a litre target on 621 rows from one Demi-Litre bill). Net unit targets: 91,073 → 86,148. The unanimity rule predates this PR, and `unit=` overrides it.
-- Values on the other rows:
+  That removes the target from 19,328 rows (Cube 9,939, Tomate 7,578, Riz 1,811), 17,286 of them training bills. Meanwhile 14,403 rows gain one: 12,834 on the named labels and 1,569 on seven goods with no metric purchase at base (Oeufs gets a litre target on 621 rows from one Demi-Litre bill). Net unit targets: 91,073 → 86,148. The unanimity rule predates this PR, and `unit=` overrides it.
+- Values on the other (non-named) rows:
   - Rows that lost a value are exactly the three goods: `native_price` 18,167, `reference_price` 1,681, `price_equivalent` 1,437.
-  - Values re-solved in place under new anchors: `reference_price` on 10,821 rows (median ratio 1.0005, 244 beyond 2x), `native_price` on 12,860 (1.0000, 109), `price_equivalent` on 1,933 (1.0000, 131).
+  - Rows that gained one: `reference_price` 3,604, `price_equivalent` 2,653, `native_price` 585.
+  - Values re-solved in place under new anchors, ratio new/old:
+
+    | column | rows | median | p10-p90 | beyond 2x |
+    |---|---|---|---|---|
+    | `reference_price` | 10,821 | 1.0005 | 0.89-1.19 | 244 |
+    | `native_price` | 12,860 | 1.0000 | 0.96-1.11 | 109 |
+    | `price_equivalent` | 1,933 | 1.0000 | 0.71-1.41 | 131 |
 - **A Burkina Faso fit saved at base is refused at head.** `Metrology.open` re-checks each acquisition mapping against today's `explicit_unit`. The base fit maps 10 `Demi-Litre`/`Quart-Litre` rows to `kg`, so the head raises `ValueError: Acquisition mapping contradicts a stated unit or package size`. A v1 snapshot records no vocabulary version. A fit saved at `5fb736505` opens at head with its fit ID.
 
 ## #2136: metric anchors per connected component
@@ -298,6 +313,8 @@ Positive control: a no-op statement in `transformations.food_kg_factors` moves 7
 
 ## Tests and mutants
 
+All results here are at code head `c2d00eac1`; the branch head adds ledger commits only.
+
 At head `c2d00eac1`, on the node with a private root, `-n 2 --dist=loadfile`, BLAS pinned and `LSMS_BUILD_WORKERS=1`, **527 passed in 31m39s**. The files run were `test_food_iu_ladder`, `test_food_iu_api`, `test_capeau_dercon`, `test_metrology_reader`, `test_metrology_provider`, `test_feature_attrs_carriers`, `test_gh1983_mali_food_quantities`, `test_issue2163_senegal_paquet`, `test_volume_as_mass_kwarg`, `test_metric_decimal_comma` and `test_api_discoverability`. Also at head: `scripts/api_surface_audit.py --strict` and `examples/metrology.py` exit 0, and `git diff --check 5f4dfd09b...HEAD` is clean.
 
 Mutants, each applied in a step clone and reverted (the clone ends clean). All six are killed:
@@ -337,5 +354,8 @@ Mutants, each applied in a step clone and reverted (the clone ends clean). All s
 
 - `mkdocs build --strict`: mkdocs is not installed in the venv.
 - GitNexus: the MCP server did not connect. `rg` call-site sweeps were used instead (ledger §2).
+- Malawi was measured at commit 1, not re-run at head. The Burkina Faso head run read a warm copy of the commit-1 root, not a cold build. Both are covered by 0 build hashes differing and by commit 2 touching only `metrology/`.
+- The real Malawi guard strings (`Half Suck 50Kg`, `Half Chigoba 5 Liter`, `Halfof250Grams`, `Half Litr`, `Halflitre`) were checked by hand, as listed above. They are not pinned in tests.
+- `tests/test_gh1051a_provider_diagnosis.py` (data providers, not Metrology) ran locally only: 28 passed.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
