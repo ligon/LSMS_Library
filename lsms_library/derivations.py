@@ -725,6 +725,11 @@ def derivations_table(country: str | list[str] | None = None) -> pd.DataFrame:
     return df.set_index("key").sort_index()
 
 
+def _missing_codes_native():
+    from .missing_codes import native
+    return native()
+
+
 def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFrame:
     """Run the entry's ``inputs`` callable and return the raw-input frame.
 
@@ -743,13 +748,17 @@ def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFra
             waves = [str(wave)]
         elif (record.waves == "all"
               and params["wave"].default is not inspect.Parameter.empty):
-            return fn()
+            with _missing_codes_native():      # GH #1983, as below
+                return fn()
         elif record.waves == "all":
             raise ValueError(
                 f"{record.key}: inputs callable takes a wave but the entry is "
                 f"scoped to all waves; pass wave=...")
         else:
             waves = list(record.waves)
-        frames = [fn(w) for w in waves]
+        # GH #1983: inputs are the stored answers, missing-value codes included.
+        with _missing_codes_native():
+            frames = [fn(w) for w in waves]
         return pd.concat(frames) if len(frames) > 1 else frames[0]
-    return fn()
+    with _missing_codes_native():
+        return fn()
