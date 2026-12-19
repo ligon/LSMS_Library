@@ -162,6 +162,9 @@ KWARG_GRID: dict[str, list[dict[str, Any]]] = {
         # rung, the geographic ladder via cluster_features).  Neither ran.
         {"basis": "total"},
         {"basis": "total", "valuation": "median_price"},
+        # GH #2147: the opt-in purchase-gap rung, under the default basis
+        # (it values purchased rows, which basis='purchased' keeps).
+        {"valuation": "purchase_gap_median"},
         # GH #1906: see food_quantities.
         {"period": "week"},
         # GH #1906: currency conversion (conversion.convert via interview

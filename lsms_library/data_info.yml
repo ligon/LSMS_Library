@@ -2100,6 +2100,46 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_expenditures:
+    # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
+    # table any country declares, and `Expenditure` is registered as monetary
+    # in currency._DEFAULT_MONETARY.  Declared here only for the per-rung
+    # filled amounts of the opt-in purchase-gap valuation (GH #2147, R9
+    # amendment 2026-12-17), so that `conversion.convert` scales them with
+    # `Expenditure`.  None is ever present without
+    # valuation='purchase_gap_median'.
+    Filled_v:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        The part of the row's `Expenditure` that the purchase-gap rung
+        filled at the cluster (`v`) rung: purchased acquisitions that
+        recorded a quantity but no amount, valued at the median unit price
+        at least three other households in the cluster paid for the same
+        item in the same unit in the same wave.  0 where that rung filled
+        nothing in the row.  `Expenditure` minus every `Filled_*` column is
+        the amount nothing filled.
+    Filled_District:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the District rung.
+    Filled_Region:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the Region rung.
+    Filled_national:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        As `Filled_v`, for the national rung (still at least three other
+        households, same item, unit and wave).  The least accurate rung:
+        about 45% of held-out EHCVM purchase prices fall within x1.25 of
+        it (GH #2147 ledger, section 5.6).  To drop national fills, use
+        `Expenditure - Filled_national`.
   community_prices:
     # Item-level REPORTED community prices at (t, v, j, u) -- one surveyed
     # price per cluster/item/unit, no household i.  Country-specific unit

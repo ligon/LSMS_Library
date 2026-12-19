@@ -106,7 +106,7 @@ def test_invalid_request_preserves_complete_cache_tree(native_food, monkeypatch,
     if kwargs.pop('_backend', None):
         monkeypatch.setenv('LSMS_BUILD_BACKEND', 'make')
 
-    def valuation_prework(waves):
+    def valuation_prework(waves, rungs=None):
         (root / 'unexpected-valuation-prework').write_text('invalid request')
         return None
 

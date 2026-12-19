@@ -730,14 +730,20 @@ def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFra
 
     A callable with a ``wave`` parameter is called once per wave in the
     entry's scope (or the one ``wave`` given) and the frames concatenated;
-    one without is called bare.  The frame is at whatever grain the inputs
-    have -- nothing requires one row per served row.
+    one without is called bare.  An entry scoped to all waves whose callable's
+    ``wave`` has a default is called bare when no ``wave`` is given, and that
+    call covers every wave (GH #2147 review: the purchase-gap entry).  The
+    frame is at whatever grain the inputs have -- nothing requires one row
+    per served row.
     """
     fn = resolve_callable(record.inputs)
     params = inspect.signature(fn).parameters
     if "wave" in params:
         if wave is not None:
             waves = [str(wave)]
+        elif (record.waves == "all"
+              and params["wave"].default is not inspect.Parameter.empty):
+            return fn()
         elif record.waves == "all":
             raise ValueError(
                 f"{record.key}: inputs callable takes a wave but the entry is "
