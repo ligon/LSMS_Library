@@ -748,7 +748,8 @@ def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFra
             waves = [str(wave)]
         elif (record.waves == "all"
               and params["wave"].default is not inspect.Parameter.empty):
-            return fn()
+            with _missing_codes_native():      # GH #1983, as below
+                return fn()
         elif record.waves == "all":
             raise ValueError(
                 f"{record.key}: inputs callable takes a wave but the entry is "

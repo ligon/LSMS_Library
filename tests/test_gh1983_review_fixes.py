@@ -359,3 +359,35 @@ def test_every_curated_decision_names_a_variable_of_its_file():
                                            missing_codes=False).columns)
         assert mc._column(pd.DataFrame(columns=sorted(seen[path])), d.variable), \
             (country, d.file, d.variable)
+
+
+# -- derivation_inputs reads natively on every route (merge with #2147) ------
+
+@pytest.mark.parametrize('waves, wave, takes_wave', [
+    ('all', None, 'default'),      # GH #2147's bare call of an all-waves entry
+    (['2018-19'], None, 'required'),
+    ('all', '2018-19', 'required'),
+    ('all', None, 'none'),
+])
+def test_derivation_inputs_read_natively_on_every_route(monkeypatch, waves, wave, takes_wave):
+    import importlib
+    from types import SimpleNamespace
+    # `lsms_library.derivations` is shadowed on the package by a function.
+    derivations = importlib.import_module('lsms_library.derivations')
+    seen = []
+
+    if takes_wave == 'default':
+        def fn(wave=None):
+            seen.append(mc._NATIVE.get()); return pd.DataFrame({'x': [1]})
+    elif takes_wave == 'required':
+        def fn(wave):
+            seen.append(mc._NATIVE.get()); return pd.DataFrame({'x': [1]})
+    else:
+        def fn():
+            seen.append(mc._NATIVE.get()); return pd.DataFrame({'x': [1]})
+
+    monkeypatch.setattr(derivations, 'resolve_callable', lambda spec: fn)
+    record = SimpleNamespace(inputs='x:y', waves=waves, key='::t::k')
+    derivations.call_inputs(record, wave=wave)
+    assert seen and all(seen)
+    assert mc._NATIVE.get() is False
