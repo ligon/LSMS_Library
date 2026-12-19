@@ -1,0 +1,5 @@
+Mali calls 17 zero-row 3 errors 2 differ 0
+Niger calls 17 zero-row 0 errors 1 differ 0
+Ethiopia calls 21 zero-row 0 errors 6 differ 0
+Uganda calls 33 zero-row 0 errors 9 differ 0
+EthiopiaRHS calls 33 zero-row 9 errors 4 differ 0

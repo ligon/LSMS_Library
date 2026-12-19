@@ -1,0 +1,108 @@
+# head = 08fe6743b, head2 = 9fac0c811, head3 = d2b16b14b; pos = base + no-op in _unit_sentinel_mask; neg = base + no-op in food_acquired_valued
+== base c7ea2da23 vs head
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head2
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head3
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs pos
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== base c7ea2da23 vs neg
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+
+# R11 (issue 2147): head4 = cf13ccfb5, head5 = 92adc6612; controls built from each head: pos = no-op in _unit_sentinel_mask, neg = no-op in food_acquired_valued, pred = no-op in quantity_audit._tail_verdict (Site Q's predicate)
+== base c7ea2da23 vs head4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head4 vs pos4
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head4 vs neg4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head4 vs pred4
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head5 vs pos5
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head5 vs neg5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head5 vs pred5
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== base c7ea2da23 vs head6 (3c40abcb1, final head; docstring-only change after 92adc6612)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+
+# After the merge of GitHub development: dev7 = 256224438, head7 = c6de07252 (merge); controls built from head7: pos7 no-op in _unit_sentinel_mask, neg7 no-op in food_acquired_valued, pred7 no-op in quantity_audit._tail_verdict
+== dev7 vs head7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head7 vs pos7
+{'btf': '0/44', 'fwimp': '3/38', 'tch': '72/547', 'wih': '483/2280'} none-both 44
+countries moved: {'Ethiopia': 145, 'GhanaLSS': 169, 'Uganda': 244}
+sample: ['fwimp:Ethiopia', 'fwimp:GhanaLSS', 'fwimp:Uganda', 'tch:Ethiopia/anthropometry', 'tch:Ethiopia/assets', 'tch:Ethiopia/cluster_features', 'tch:Ethiopia/community_prices', 'tch:Ethiopia/crop_production']
+== head7 vs neg7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head7 vs pred7
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== dev7 (256224438) vs head8 (5a62a0f9d, after the docs and tests commits)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== dev7 (256224438) vs head9 (b1224ee18, the final head)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== review round 1: dev7 (256224438) vs head10 (69648c7b0)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== positive control pos10 (69648c7b0 + a no-op in df_data_grabber)
+{'btf': '44/44', 'fwimp': '11/38', 'tch': '547/547', 'wih': '2250/2280'} none-both 44
+countries moved: {'Benin': 67, 'Burkina_Faso': 97, 'Guinea-Bissau': 67, 'Malawi': 176, 'Mali': 116, 'Niger': 121, 'Nigeria': 265, 'Senegal': 67, 'Tanzania': 183, 'Togo': 67, 'Uganda': 244, 'Albania': 77, 'Armenia': 38, 'Azerbaijan': 14, 'Cambodia': 24, 'China': 12, 'CotedIvoire': 147, 'Ethiopia': 144, 'EthiopiaRHS': 153, 'GhanaAHIES': 117, 'GhanaLSS': 168, 'GhanaSPS': 52, 'Guatemala': 22, 'Guyana': 16, 'India': 20, 'Iraq': 30, 'Kazakhstan': 16, 'Kosovo': 18, 'Liberia': 40, 'Nepal': 44, 'Pakistan': 12, 'Panama': 20, 'Peru': 20, 'Serbia and Montenegro': 15, 'Serbia': 24, 'South Africa': 18, 'Tajikistan': 50, 'Timor-Leste': 27}
+== sites10 (69648c7b0 + a no-op in each of _attach_table_derivations, _unlist_purchase_gap_entry, purchase_gap_inputs, derivations.call_inputs, _qualified_geo_tokens, _purchase_gap_ladder, _valuation_geo, _settle_purchase_gap_derivation, _purchase_gap_rung)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== review round 1: dev7 (256224438) vs head11 (cbed0921e, Mbozi wording in a comment, derivations.yml and CONTENTS.org)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== head10 (69648c7b0) vs head11 (cbed0921e)
+{'btf': '0/44', 'fwimp': '0/38', 'tch': '0/547', 'wih': '0/2280'} none-both 44
+countries moved: {}
+sample: []
+== positive control pos11 (cbed0921e + a no-op in df_data_grabber)
+{'btf': '44/44', 'fwimp': '11/38', 'tch': '547/547', 'wih': '2250/2280'} none-both 44
+countries moved: {'Benin': 67, 'Burkina_Faso': 97, 'Guinea-Bissau': 67, 'Malawi': 176, 'Mali': 116, 'Niger': 121, 'Nigeria': 265, 'Senegal': 67, 'Tanzania': 183, 'Togo': 67, 'Uganda': 244, 'Albania': 77, 'Armenia': 38, 'Azerbaijan': 14, 'Cambodia': 24, 'China': 12, 'CotedIvoire': 147, 'Ethiopia': 144, 'EthiopiaRHS': 153, 'GhanaAHIES': 117, 'GhanaLSS': 168, 'GhanaSPS': 52, 'Guatemala': 22, 'Guyana': 16, 'India': 20, 'Iraq': 30, 'Kazakhstan': 16, 'Kosovo': 18, 'Liberia': 40, 'Nepal': 44, 'Pakistan': 12, 'Panama': 20, 'Peru': 20, 'Serbia and Montenegro': 15, 'Serbia': 24, 'South Africa': 18, 'Tajikistan': 50, 'Timor-Leste': 27}
+sample: ['btf:None', 'btf:anthropometry', 'btf:assets', 'btf:cluster_features', 'btf:community_cluster_xwalk', 'btf:community_prices', 'btf:consumption', 'btf:crop_production']

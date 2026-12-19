@@ -36,7 +36,7 @@ Use the dictionary form to target other mapped columns or index levels.
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
+| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
 
@@ -434,6 +434,53 @@ known IDs in the wave's acquisitions. They exclude anyone
 absent from those inputs. An accepted wave can have
 ``p['result'] == 'no_expenditure_rows'`` even with evidence
 of purchases. This report changes no payments.
+
+Purchase-gap valuation (GH #2147)
+---------------------------------
+``valuation='purchase_gap_median'`` is opt-in and works under
+either basis. It values a purchased acquisition with a
+positive finite quantity, an identified unit and a blank or
+zero amount at the median unit price that at least three
+other households paid for the same food, unit and wave. It
+tries the cluster ``v``, then ``District`` (keyed with its
+``Region``) and ``Region`` where ``cluster_features``
+carries them, then the country. Above the cluster a cell
+pools the survey's passes and components. If
+``cluster_features`` fails, the rung runs on the steps
+that remain, with a warning.
+Every step needs the three households, the national one
+included; a gap that no step serves stays unvalued. A gap
+whose quantity Site Q flags as implausibly high or low is
+also left unvalued, and counted per tail in
+``attrs['valuation_sources']``
+(``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+A purchase whose quantity Site Q flags, amounts estimated
+from other households, flagged quantities, withheld values
+and filled amounts never serve as prices.
+Accuracy is measured on EHCVM rounds only (Burkina Faso,
+Mali, Niger), through this rung with a fifth of households
+held out: about 76% of cluster prices, 64% of district, 58%
+of region and 45% of national ones fall within x1.25 of the
+held-out purchase's own price.
+
+Such a result carries ``Filled_v``, ``Filled_District``,
+``Filled_Region`` and ``Filled_national``: the part of each
+row's ``Expenditure`` filled at that step, 0 elsewhere.
+``Expenditure - Filled_national`` drops the national fills.
+Subtracting every ``Filled_`` column gives the amount the
+call returns without this rung (0, up to float rounding of
+about 1e-10 under ``period='year'``, for a row that exists
+only because of a fill). The columns follow ``period=``,
+``labels=`` and ``numeraire=``. Without the rung no such
+column appears. ``attrs['valuation_purchase_gaps']`` gives
+rows and amounts per step, and each wave's purchase
+coverage gains an ``after_valuation`` block counting fills,
+the gaps left blank for their quantity, and the households
+whose gaps are all filled.
+``attrs['derivations']`` lists
+``::food_expenditures::purchase-gap-median`` on these calls
+only; ``derivation_inputs`` of that key returns the rows
+filled in this process, or in one wave with ``wave=``.
 
 Total-basis coverage (GH #828)
 ------------------------------

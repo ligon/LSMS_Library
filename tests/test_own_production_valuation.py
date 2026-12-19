@@ -532,6 +532,61 @@ class TestDegradedLadder:
         with pytest.warns(ValuationLadderWarning, match='unavailable'):
             assert _Stub()._valuation_geo() is None
 
+    @staticmethod
+    def _stub(fail=False):
+        from lsms_library.country import Country
+
+        class _Stub(Country):
+            def __init__(self):
+                self.name = 'Nowhere'
+
+            def cluster_features(self, waves=None):
+                if fail:
+                    raise RuntimeError('no such table')
+                idx = pd.MultiIndex.from_tuples([('20', 'v1')], names=['t', 'v'])
+                return pd.DataFrame({'Region': ['R1']}, index=idx)
+        return _Stub()
+
+    @staticmethod
+    def _message(stub, **kwargs):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            stub._valuation_geo(**kwargs)
+        return [str(w.message) for w in caught
+                if issubclass(w.category, ValuationLadderWarning)]
+
+    @pytest.mark.parametrize('rungs', [None, 'own_price', 'median_price',
+                                       ('own_price', 'median_price')])
+    def test_the_wording_is_unchanged_without_the_gap_rung(self, rungs):
+        """GH #2147 changed the wording for purchase-gap calls only."""
+        assert self._message(self._stub(), rungs=rungs) == [
+            "Nowhere/food_expenditures(valuation=...): geographic price ladder "
+            "degraded.  Rungs available: ['v', 'Region', 'national']; not "
+            "available in cluster_features: ['District'].  Every row is still "
+            "priced (the national rung is an unconditional fallback), but the "
+            "imputed price is drawn from a coarser market than the full "
+            "['v', 'District', 'Region', 'national'] ladder would give."]
+        assert self._message(self._stub(fail=True), rungs=rungs) == [
+            "Nowhere/food_expenditures(valuation=...): cluster_features is "
+            "unavailable (RuntimeError('no such table')), so the price ladder "
+            "runs on 'v' and the national rung only; ['District', 'Region'] "
+            "are not available."]
+
+    @pytest.mark.parametrize('rungs', ['purchase_gap_median',
+                                       ('own_price', 'purchase_gap_median'),
+                                       ('median_price', 'purchase_gap_median')])
+    def test_a_gap_call_is_not_promised_an_unconditional_fallback(self, rungs):
+        """PR #2154 review, finding 4: purchase_gap_median has none (R2)."""
+        [degraded] = self._message(self._stub(), rungs=rungs)
+        assert "['District']" in degraded
+        assert 'purchase_gap_median has no unconditional fallback' in degraded
+        assert 'stays blank' in degraded
+        assert ('median_price values are still all priced' in degraded) == (
+            'median_price' in rungs)
+        assert 'Every row is still priced' not in degraded
+        [unavailable] = self._message(self._stub(fail=True), rungs=rungs)
+        assert 'unavailable' in unavailable and 'national step' in unavailable
+
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
