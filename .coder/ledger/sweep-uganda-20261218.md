@@ -354,6 +354,16 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    served NA; same-unit groups still summed (50 + 10 -> 60). Mutants: no mask,
    and excluding 'Unknown', each fail.
 
+5. Warning wording (#2142). The `NullIndexKeyWarning` and
+   `null_index_reports()` give the level (`v`), the wave (2019-20) and the
+   count (22 rows); neither names a household. PR body corrected. Measured
+   warm in the cold builds' roots (`review3.py`): under `LSMS_READ_STRICT=1`,
+   `Feature('plot_labor')(['Uganda'])` serves 164,823 rows at base
+   `c0eaf47da` and 0 at the head (Uganda dropped with a warning naming the
+   `NullIndexKeyError`); `Country('Uganda').plot_labor()` raises. The reviewer
+   counted 177,025 rows lost; after finding 2's correction the head serves
+   177,024. `null_index_audit` unchanged.
+
 6. Tests for the review's surviving edits. Added to
    `test_gh1988_uganda_seed_visit_b.py`: both seed maps pinned literally per
    wave; visit B's columns are visit A's with the visit letter swapped (2015-16
@@ -457,9 +467,11 @@ ruling):
 1. **#2142: roster plots absent from the visit's plot file.** Served on their
    own keys: 16 in A and 13 in B. Three of these households are in no
    `sample()` wave, so their 22 rows (332 person-days) are served with `v`
-   missing. A `NullIndexKeyWarning` names and counts them. Cost: under
+   missing. A `NullIndexKeyWarning` counts them: it gives the level (`v`),
+   the wave (2019-20) and the count (22), but names no household. Cost: under
    `LSMS_READ_STRICT=1`, Uganda `plot_labor` now raises `NullIndexKeyError`;
-   it served at base. Options are to serve (as now), drop with a count, or
+   it served at base. Under the same lever `Feature('plot_labor')(['Uganda'])`
+   goes from 164,823 rows to 0, so these 22 rows remove all 177,024. Options are to serve (as now), drop with a count, or
    mark. Recommendation: drop the 3 out-of-sample households with a recorded
    count and keep the 7 in-sample roster-only plots. Dropping costs 22
    reported rows (29 if every plot absent from the plot file goes). Marking
