@@ -1331,15 +1331,17 @@ A no-op in `roster_to_characteristics` alone moves 0 of 456 tables, 0 of
 `framework_imports_fingerprint` (no country or wave script imports it).
 `data_info.yml` and the `.org` / guide edits are not build inputs.
 
-## §11 PR body draft (2026-12-18, revised after the first review)
+## §11 PR body draft (2026-12-18, revised after the first and second reviews)
 
 **issue 1983: decode missing-value codes at the source read**
 
-Branch `feature/1983-missing-codes`.  Code head `7c688dee3`; after it
-only this ledger and a merge.  Merged with GitHub `development` at
-`25622443850` (PR #2148), `af21638a8` (PR #2154; merge commit
-`7ded8af11`) and `5f4dfd09b` (PR #2164; merge commit `f4d9904fc`, the
-head measured below).  `ae2db5ed9`'s message describes a `CLAUDE.md` section
+Branch `feature/1983-missing-codes`.  Code head `ba58bdbd8` (the second
+review's findings; after it a guide commit and a merge).  Merged with
+GitHub `development` at `25622443850` (PR #2148), `af21638a8` (PR #2154;
+merge commit `7ded8af11`), `5f4dfd09b` (PR #2164; merge commit
+`f4d9904fc`), `c0eaf47da` (PR #2169; merge commit `b49228e29`) and
+`cefc5faa7` (PRs #2171 and #2170; merge commit `5a7c7a9fc`, the head
+measured for the cache cost and the closest tests below).  `ae2db5ed9`'s message describes a `CLAUDE.md` section
 that landed in `cbbccb347`: `CLAUDE.md` is a link to `AGENTS.md`, and the
 first commit staged the link.
 
@@ -1360,7 +1362,9 @@ first commit staged the link.
     country-local masks of #2020 and #1594 (Mali 2014-15), #2054 and #2058
     (Burkina 2021-22) and #1997 (Niger 2011-12, 2014-15), which are
     removed.  Mali's bill-only relabel to `u='Value'` is the
-    `pair: separate-amount` policy.
+    `pair: separate-amount` policy.  `pair:` is documentation: no code
+    reads it, the wave hook calls `missing_codes.separate_amount`, and a
+    config test requires the two to agree in both directions.
   * Tier C (suspect) is counted and warned (`SuspectCodeWarning`), never
     decoded.  `LSMS_CODES_STRICT=1` makes it a `MissingCodeError`.
 * **A code matches in the column's own precision.**  A float32 column
@@ -1382,7 +1386,10 @@ first commit staged the link.
   label-converting and code-preserving reads agree; or `null`, no label);
   a code that is not a finite number (`true`, a string, NaN, a Stata tag);
   a top level that is not a mapping, or a `decisions:` that is not a list.
-  None of the 29 shipped decisions declares `value_labels`.
+  A stated label text that matches no cell on a label read, beside label
+  text that nothing explains, warns `ValueLabelWarning` naming that text
+  (a `null` cannot be checked there).  None of the 29 shipped decisions
+  declares `value_labels`.
 * **Native reads**: `get_dataframe(..., missing_codes=False)` or a read
   inside `missing_codes.native()` returns the stored values.
   `derivation_inputs`, `source_access` and `food_audit` read this way.
@@ -1400,7 +1407,9 @@ first commit staged the link.
   (boolean, declared `optional: true` in `lsms_library/data_info.yml`),
   written by `df_data_grabber` only for a frame that holds such a cell.
   `roster_to_characteristics` counts a marked NA as present and still
-  drops an unmarked one (a question not put).  A script that reads its
+  drops an unmarked one (a question not put).  A code that means only
+  "not applicable" (`skip`) is not marked: it is a question not put too.
+  A script that reads its
   residence variable with `get_dataframe` gets no mark; none reads a
   decoded residence code today (`missing_codes.collect_masks` /
   `residence_mark` are there for one that does).
@@ -1512,8 +1521,9 @@ Tables gain `attrs['missing_codes']`.
 
 ### Cache cost
 
-* **One full-corpus cold re-warm.**  Against `5f4dfd09b` (head
-  `f4d9904fc`), as against `af21638a8` (head `7c688dee3`): 456 of 456
+* **One full-corpus cold re-warm.**  Against `cefc5faa7` (head
+  `5a7c7a9fc`), as against `5f4dfd09b` (head `f4d9904fc`) and `af21638a8`
+  (head `7c688dee3`): 456 of 456
   `Country._table_cache_hash`, 1,909 of 1,927 `Wave._input_hash` (18 are
   `None` on both sides), 40 of 40 `build_transforms_fingerprint`, and 116
   of 169 per-directory `framework_imports_fingerprint` values (country
@@ -1523,11 +1533,17 @@ Tables gain `attrs['missing_codes']`.
   residence mark), so the PR still costs one re-warm.
 * Positive controls: a no-op statement in `_stored_as` or `_decision_code`
   (at `23afd2fc9`; `_stored_as` again at `745e70598`) or in
-  `residence_mark` (at `7c688dee3` and `f4d9904fc`) moves 456 / 1,909 / 40; the
-  `residence_mark` control also moves 64 of 169
+  `residence_mark` (at `7c688dee3`, `f4d9904fc` and `5a7c7a9fc`) moves
+  456 / 1,909 / 40; the `residence_mark` control also moves 64 of 169
   `framework_imports_fingerprint`.  Negative controls: the same statement
   in `summary` moves 0 / 0 / 0 at each of those heads (and 0
-  `framework_imports_fingerprint` at `7c688dee3` and `f4d9904fc`).
+  `framework_imports_fingerprint` at `7c688dee3`, `f4d9904fc` and
+  `5a7c7a9fc`).  The second review's changes to `decode` and
+  `residence_mark` (`9d53667a4`, `ba58bdbd8`) are inside the same
+  re-warm.  The reviewer counts 117 moved `framework_imports_fingerprint`
+  values over 125 directories holding a `.py`, against 116 of 169 here;
+  the difference of one is not traced and changes nothing in the
+  re-warm.
 * The edits that are free: the distinct count (`53cb61d90` ->
   `982322024`), the native read in `derivation_inputs` after the merge
   (`7ded8af11` -> `745e70598`), a no-op in `roster_to_characteristics`
@@ -1572,6 +1588,20 @@ Tables gain `attrs['missing_codes']`.
   stays.
 
 ### Merge with `development`
+
+**`cefc5faa7` (PRs #2171 and #2170, merge commit `5a7c7a9fc`).**  One file
+changed on both sides since `c0eaf47da`:
+`lsms_library/countries/Uganda/_/CONTENTS.org`, on separate hunks; no
+conflict.  Every other file development changed is development's blob in
+the merge, development's Uganda hunk is carried intact (same patch-id),
+and the branch's diff against `cefc5faa7` has the same patch-id as its
+diff against `c0eaf47da`.
+
+**`c0eaf47da` (PR #2169, merge commit `b49228e29`).**  One file changed
+on both sides since `5f4dfd09b`: `AGENTS.md` (#2169 adds the `plot_labor`
+Site Q row); no conflict.  Every other file development changed is
+development's blob in the merge, the merge adds exactly development's
+`AGENTS.md` lines, and the branch's own diff is unchanged.
 
 **`5f4dfd09b` (PR #2164, merge commit `f4d9904fc`).**  One file changed
 on both sides since `af21638a8`: `lsms_library/countries/Burkina_Faso/_/CONTENTS.org`.
@@ -1622,7 +1652,22 @@ Senegal's hashes differ).  The S3-gated tests ran (none of the
 
 The 11 more tests at `f4d9904fc` are #2164's (collected: 22,852 against
 22,841; the only test files that differ between the two heads are
-#2164's four).  (A first `-n 8` run at
+#2164's four).
+
+**At `5a7c7a9fc` the full suite was not re-run.**  Every hash moved
+again (the second review's edits to `decode` and `residence_mark`), so the
+head root is stale, and a cold re-warm of 38 countries before the suite
+is well over the 45-minute budget.  Run instead, on a private root at
+`5a7c7a9fc` (`-n 4 --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`):
+the ten files closest to this code (`test_gh1983_*` (five),
+`test_missing_codes.py`, `test_feature_attrs_carriers.py`,
+`test_household_characteristics_single_member.py`,
+`test_roster_to_characteristics_movers.py`,
+`test_gh323_mali_cartesian.py`): **222 passed, 0 skipped, 0 failed**
+(3 min 34 s), the live Mali and Serbia and Montenegro tests included.
+Serbia and Montenegro cold and then warm in a fresh process: 99 marked,
+8,934 households, 27,733 people, and 99 marked through the Wave API, as
+before.  (A first `-n 8` run at
 `ae2db5ed9` used an empty root by mistake, as in §10.7; not counted.)
 
 New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
@@ -1670,6 +1715,34 @@ fail (the Serbia and Montenegro test on `8923 == 8934`); the consumer
 ignores it, 5 fail; `derivations.call_inputs`' bare route left unwrapped,
 1 fails.
 
+The second review's seven surviving mutants, re-run at `5a7c7a9fc`, each
+alone on a scratch copy, over eight files (`test_gh1983_residence.py`,
+`test_gh1983_review_fixes.py`, `test_gh1983_warm_replay.py`,
+`test_missing_codes.py`, `test_gh1983_mali_food_quantities.py`,
+`test_feature_attrs_carriers.py`,
+`test_roster_to_characteristics_movers.py`,
+`test_household_characteristics_single_member.py`; S3-gated tests left
+out).  The copy holds no `bench/`, so `test_census_uses_the_library_rule`
+fails in every arm, the unmutated one included (it passes in the
+checkout); it is left out of the counts.
+
+| mutant | result |
+|---|---|
+| L2-country replay call removed | caught: `test_the_report_survives_a_warm_read_in_a_fresh_process` (both write routes) |
+| wave-tier replay call removed | caught: the same two |
+| derived food table summarised under its own name | caught: the same two |
+| first decode mask instead of the last | survives (no decoded read is nested in another today) |
+| the smaller of two reports kept | survives (no test has two reports on one cell with different counts) |
+| Malawi Module D decode dropped (`malawi.py:1538`) | survives (changes no served Malawi value) |
+| `_pick_up_stamp` returns early | survives (reports only) |
+
+The new test also fails, checked one at a time in the checkout, when
+`_replay_missing_code_stamp` returns early and when its call at the
+`assume_cache_fresh` read is removed.  The residence `skip` test fails
+(3 counted, not 2) when `residence_mark` ignores the skip-only cells; the
+hook test fails when Mali's hook stops calling `separate_amount` and when
+its two decisions say `policy: keep`.
+
 ### What remains
 
 * **Missing residence answers outside the decode** (§10.9): Mali 2014-15
@@ -1707,6 +1780,12 @@ ignores it, 5 fail; `derivations.call_inputs`' bare route left unwrapped,
 * **Queued migrations** (§9.3): Niger community prices (#1088), Niger
   2011-12 `crop_production` (#865), Mali `people_last7days` hours,
   CotedIvoire `stata_missing_map`.
+* **A `null` in `value_labels` cannot be checked on a label read**
+  (second review, finding 4): there a code with no label and a code whose
+  label is not stated look the same.  Documented; a wrong stated text
+  warns.
+* **Four mutants still survive** (first vs last mask, smaller report,
+  Malawi Module D decode, `_pick_up_stamp`); none changes a served value.
 * **Two counting residuals**, neither of which changes a served value:
   a label shared by two codes (GhanaSPS 2009-10 `S1D` `sid_3i`,
   `s1d_3ii`: -9 and 99 are both "DK") is reported with `code: None`, so a
@@ -1776,3 +1855,40 @@ After the round, two more changes:
   served differently" for why the rest carry over).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Changes after the second review
+
+Review of `c217d35b2` (approved, with findings).  Item numbers are the
+review's.  One commit each; no served value moves.
+
+1. **A code meaning only "not applicable" is not marked** (`9d53667a4`).
+   `decode` records, in its mask's `attrs` (`SKIP_ONLY_ATTR`), the cells
+   decoded only as `skip`; `residence_mark` leaves them out.  A code with
+   `skip` and another meaning is still marked.  No live instance: of the
+   73 YAML residence sources (26 countries) only Serbia and Montenegro's
+   2002 `mesecpri` and 2003 `mes` have a decode entry, both `refusal`; none
+   of the corpus's 34 skip-only decode entries (Albania 2003, GhanaLSS,
+   Malawi, Niger 2018-19, Panama 2003) is read by the 12 scripts that build
+   a residence column.  Serbia and Montenegro stays 99 / 8,934 / 27,733.
+2. **The report survives the cache, tested** (`12f74e4ca`):
+   `tests/test_gh1983_warm_replay.py` builds a synthetic country cold and
+   reads it in fresh processes through the L2-country read, the
+   `assume_cache_fresh` read and the wave tier, over both write routes,
+   asserting `attrs['missing_codes']` on `food_acquired` and
+   `food_quantities`.
+3. **`pair:` is documentation** (`1ccd443ad`): the guide says so, and a
+   config test ties each `separate-amount` decision to a hook that calls
+   `separate_amount`, in both directions (Mali 2014-15 today).
+4. **A wrong stated `value_labels` text warns** (`ba58bdbd8`):
+   `ValueLabelWarning` names the label text nothing explains.  Chosen over
+   documenting the gap because it runs only for a decision with
+   `value_labels` (none shipped), so it fires nowhere today.  The `null`
+   case is documented as unchecked.
+5. **Guide** (`43aa39888`): a code listed alone keeps a round float32
+   value (99999999 alone decodes an ordinary 100,000,000 in a float32
+   column); and a decision with several codes is refused on a label read
+   while one is unlabelled and absent, until it is stated as `null`.
+
+Not in this round: the Mali 2014-15 `s01q11` 'Manquant' and Peru 1994
+`b08` 99 residence answers, which wait on a maintainer ruling (What
+remains).
