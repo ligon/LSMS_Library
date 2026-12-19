@@ -1343,6 +1343,12 @@ Benin's, is refused, not read as missing.
   1980 and *1000*.  The year 1000 is inside =shock_events='s limits (1000 .. the wave's last
   year), so it is served as 1000; it is plainly not a date.  Changing the limit is a change to
   the shared =lsms_library/shock_events.py=, not made here.
+- *Which reported 2021-22 shocks are followed up, measured* (2026-12-18, read from the files,
+  not from the questionnaire).  Counting months from the shock's recorded month to the month
+  the first visit began (cover =s00q23a=): 4,264 of the 4,273 shocks 0-11 months back carry a follow-up,
+  106 of 303 at exactly 12 months, 0 of 328 at 13 and 0 of 5,884 older; 45 of 45 dated in a later month
+  do; 2 of the 9 with no usable date do.  So effects and coping are recorded for a shock of the last twelve months, at
+  month grain.
 - *No row answered Non carries any follow-up or date* in either release, so every served row
   is =Experienced= True.
 - *Option 25* is unchanged: the 3 rows beside a ranked strategy keep
