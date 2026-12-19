@@ -44,7 +44,7 @@ RECORD_FIELDS = {'key', 'assumed_as', 'share', 'rows', 'rows_with_kg',
 
 
 def _plot_inputs(rows, quantity_dtype='float64'):
-    """Invented EHCVM-shaped household rows on ``plot_id='Farm-level'``."""
+    """Invented EHCVM-shaped rows with an explicit land operand."""
     df = pd.DataFrame(
         rows, columns=['t', 'i', 'plot_id', 'input', 'crop', 'u', 'Quantity'])
     df['Quantity'] = df['Quantity'].astype(quantity_dtype)
@@ -65,8 +65,8 @@ def _resolved_key(label, content=None):
     return next((k for k in T._normalise_input_label(label) if k in content), None)
 
 
-def _row(i, label, u, q, t='2018-19'):
-    return (t, i, 'Farm-level', label, '(not crop-specific)', u, q)
+def _row(i, label, u, q, t='2018-19', *, plot='Farm-level'):
+    return (t, i, plot, label, '(not crop-specific)', u, q)
 
 
 # ---------------------------------------------------------------------------
@@ -207,10 +207,11 @@ def _areas(*rows):
 
 
 def test_fertilizer_rate_counts_the_literal_label_on_both_bases():
-    pi = _plot_inputs([_row('h1', LITERAL, 'Kilogramme', 100.0),
-                       _row('h2', 'DAP', 'Kilogramme', 100.0)])
-    pf = _areas(('2018-19', 'h1', 'Farm-level', 2.0),
-                ('2018-19', 'h2', 'Farm-level', 2.0))
+    # Test the nutrient basis on actual plot keys, not the household sentinel.
+    pi = _plot_inputs([_row('h1', LITERAL, 'Kilogramme', 100.0, plot='1_1'),
+                       _row('h2', 'DAP', 'Kilogramme', 100.0, plot='2_1')])
+    pf = _areas(('2018-19', 'h1', '1_1', 2.0),
+                ('2018-19', 'h2', '2_1', 2.0))
     with warnings.catch_warnings():
         warnings.simplefilter('error', NutrientCoverageWarning)
         n = fertilizer_rate(pi, pf, nutrient='N', on='plot')
@@ -225,10 +226,20 @@ def test_fertilizer_rate_counts_the_literal_label_on_both_bases():
 
 
 def test_fertilizer_rate_without_the_literal_label_keeps_empty_attrs():
-    pi = _plot_inputs([_row('h2', 'DAP', 'Kilogramme', 100.0)])
-    pf = _areas(('2018-19', 'h2', 'Farm-level', 2.0))
+    pi = _plot_inputs([_row('h2', 'DAP', 'Kilogramme', 100.0, plot='2_1')])
+    pf = _areas(('2018-19', 'h2', '2_1', 2.0))
     for nutrient in ('N', 'product'):
-        assert fertilizer_rate(pi, pf, nutrient=nutrient, on='plot').attrs == {}
+        out = fertilizer_rate(pi, pf, nutrient=nutrient, on='plot')
+        assert len(out) == 1 and out.attrs == {}
+
+
+def test_farm_level_nitrogen_assumption_stays_pre_land_without_a_rate():
+    pi = _plot_inputs([_row('h1', LITERAL, 'Kilogramme', 100.0)])
+    pf = _areas(('2018-19', 'h1', 'Farm-level', 2.0))
+    n = fertilizer_rate(pi, pf, on='plot')
+    assert n.empty and list(n.columns) == ['Nitrogen_kg_per_ha']
+    rec = n.attrs['nitrogen_assumed_share'][LITERAL]
+    assert (rec['rows'], rec['nitrogen_kg']) == (1, pytest.approx(18.0))
 
 
 # ---------------------------------------------------------------------------

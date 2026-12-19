@@ -28,3 +28,13 @@ did_nothing:
   - label: 21. DID NOTHING
     evidence: >-
       s15aq5a/b/c (2015-16) and s15aq7_1..4 (2018-19) value label.
+  - label: 22. DID NOTHING
+    waves: ['2024Q1']
+    evidence: >-
+      s12q5_1..4 value label s15aq5 of sect12_harvestw5.dta (W5 post-harvest
+      Section 12, code 22; GH #1917).  W5 renumbered the actions: 21 is
+      "21. WAS COVERED BY INSURANCE POLICY" and 96 "96. OTHER (SPECIFY)", both
+      real answers.  The attached label set has 28 labels (1-27, 96), every
+      recorded code is labelled, and none is a slot filler, terminator or
+      missing code, so W5 adds no filler entry.  Held file: 1,849 code-22
+      answers, all in the first slot and all alone.

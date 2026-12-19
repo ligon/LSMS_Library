@@ -1,0 +1,148 @@
+{
+ "columns": [
+  "Expenditure",
+  "Filled_v",
+  "Filled_District",
+  "Filled_Region",
+  "Filled_national"
+ ],
+ "base_columns": [
+  "Expenditure"
+ ],
+ "index": [
+  "country",
+  "i",
+  "t",
+  "v",
+  "j",
+  "s",
+  "currency"
+ ],
+ "recon_max_abs": 2.2737367544323206e-13,
+ "base_rows_missing": 0,
+ "fills_by_country": {
+  "Burkina_Faso": {
+   "Filled_v": 6147198.02283828,
+   "Filled_District": 16285474.116295315,
+   "Filled_Region": 3347589.692365478,
+   "Filled_national": 4230219.446290284
+  },
+  "Mali": {
+   "Filled_v": 11624678.409647841,
+   "Filled_District": 0.0,
+   "Filled_Region": 31474339.18583034,
+   "Filled_national": 7415627.142046235
+  },
+  "Niger": {
+   "Filled_v": 12201685.238193788,
+   "Filled_District": 18502695.881710317,
+   "Filled_Region": 6722596.371611956,
+   "Filled_national": 8325161.90337835
+  }
+ },
+ "fills_nan_by_country": {
+  "Burkina_Faso": {
+   "Filled_v": 0,
+   "Filled_District": 0,
+   "Filled_Region": 0,
+   "Filled_national": 0
+  },
+  "Mali": {
+   "Filled_v": 0,
+   "Filled_District": 332882,
+   "Filled_Region": 0,
+   "Filled_national": 0
+  },
+  "Niger": {
+   "Filled_v": 0,
+   "Filled_District": 0,
+   "Filled_Region": 0,
+   "Filled_national": 0
+  }
+ },
+ "after_valuation": {
+  "Burkina_Faso": {
+   "2014": 221,
+   "2018-19": 4381,
+   "2021-22": 6463
+  },
+  "Mali": {
+   "2014-15": 664,
+   "2018-19": 4680,
+   "2021-22": 3883
+  },
+  "Niger": {
+   "2011-12": 60,
+   "2014-15": 45,
+   "2018-19": 3371,
+   "2021-22": 5045
+  }
+ },
+ "derivations": {
+  "Burkina_Faso": {
+   "rows": 36379,
+   "columns": [
+    "Expenditure",
+    "Filled_v",
+    "Filled_District",
+    "Filled_Region",
+    "Filled_national"
+   ],
+   "in": "food_expenditures"
+  },
+  "Mali": {
+   "rows": 36399,
+   "columns": [
+    "Expenditure",
+    "Filled_v",
+    "Filled_District",
+    "Filled_Region",
+    "Filled_national"
+   ],
+   "in": "food_expenditures"
+  },
+  "Niger": {
+   "rows": 41360,
+   "columns": [
+    "Expenditure",
+    "Filled_v",
+    "Filled_District",
+    "Filled_Region",
+    "Filled_national"
+   ],
+   "in": "food_expenditures"
+  }
+ },
+ "base_derivations": {},
+ "attrs_keys": [
+  "derivations",
+  "food_purchase_coverage",
+  "population",
+  "population_resolution",
+  "recall",
+  "sampling",
+  "sampling_resolution"
+ ],
+ "warnings": [
+  "ClusterIdentityWarning: Burkina_Faso/food_acquired: `v` is not a comparable cluster id across 1 wave boundary(ies) in this frame (waves 2014 .. 2021-22). Size by boundary -- 2014 -> 20",
+  "ClusterIdentityWarning: Mali/food_acquired: `v` is not a comparable cluster id across 1 wave boundary(ies) in this frame (waves 2014-15 .. 2021-22). Size by boundary -- 2017-18 -> 2018",
+  "ClusterIdentityWarning: Niger/food_acquired: `v` is not a comparable cluster id across 1 wave boundary(ies) in this frame (waves 2011-12 .. 2021-22). Size by boundary -- 2014-15 -> 201",
+  "GrainCollapseWarning: Burkina_Faso/cluster_features/2014: declared index (t, v) is NOT UNIQUE. Collapsing it DESTROYED 22 of 10,800 rows whose values DISAGREE (2 conflicting index tu",
+  "GrainCollapseWarning: Niger/cluster_features/2014-15: cluster_features was projected from HOUSEHOLD grain onto the cluster grain (t, v), and the households in a cluster DISAGREE. Col",
+  "NullReadWarning: Mali/sample: required declared column 'strata' is 100% NULL in wave(s) [2014-15] while other waves carry it. The column is PRESENT, so the shape guards (Country",
+  "NullReadWarning: Niger/cluster_features: required declared column 'Latitude' is 100% NULL in wave(s) [2014-15] while other waves carry it. The column is PRESENT, so the shape gu",
+  "NullReadWarning: Niger/cluster_features: required declared column 'Longitude' is 100% NULL in wave(s) [2014-15] while other waves carry it. The column is PRESENT, so the shape g",
+  "PopulationHeterogeneityWarning: food_expenditures: this result pools 3 materially different population universes, plus 1 wave(s) whose universe is not documented at all. Nothing was dropped --",
+  "QuantityImplausibleWarning: Burkina_Faso/food_acquired 2014: 3 of 672,718 row(s) report a 'Quantity' more than 100x the 90th percentile of comparable rows with a positive value (same wave,",
+  "QuantityImplausibleWarning: Burkina_Faso/food_acquired 2021-22: 2 of 221,481 row(s) report a 'Quantity' more than 100x below the 10th percentile of comparable rows with a positive value (s",
+  "QuantityImplausibleWarning: Mali/food_acquired 2014-15: 63 of 122,180 row(s) report a 'Quantity' more than 100x the 90th percentile of comparable rows with a positive value (same wave, uni",
+  "QuantityImplausibleWarning: Mali/food_acquired 2018-19: 1 of 157,856 row(s) report a 'Quantity' more than 100x the 90th percentile of comparable rows with a positive value (same wave, unit",
+  "QuantityImplausibleWarning: Niger/food_acquired 2011-12: 74 of 174,111 row(s) report a 'Quantity' more than 100x below the 10th percentile of comparable rows with a positive value (same wa",
+  "QuantityImplausibleWarning: Niger/food_acquired 2011-12: 79 of 174,111 row(s) report a 'Quantity' more than 100x the 90th percentile of comparable rows with a positive value (same wave, un",
+  "QuantityImplausibleWarning: Niger/food_acquired 2014-15: 36 of 144,396 row(s) report a 'Quantity' more than 100x below the 10th percentile of comparable rows with a positive value (same wa",
+  "QuantityImplausibleWarning: Niger/food_acquired 2014-15: 40 of 144,396 row(s) report a 'Quantity' more than 100x the 90th percentile of comparable rows with a positive value (same wave, un",
+  "ValuationLadderWarning: Mali/food_expenditures(valuation=...): geographic price ladder degraded.  Rungs available: ['v', 'Region', 'national']; not available in cluster_features: ['Dis"
+ ],
+ "week_recon_max_abs": 2.2737367544323206e-13,
+ "week_unavailable": null
+}

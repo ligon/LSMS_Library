@@ -188,7 +188,7 @@ def _refuse_source_links(root, path):
             raise ValueError(f'Refusing a workspace symlink for {parent.name!r}')
 
 
-def _sidecar_record(sidecar, authority):
+def _sidecar_record(sidecar, authority, *, directory=False):
     """Validate the bytes and the single declared output, before transport."""
     content = sidecar.read_bytes()
     origin, expected = authority
@@ -211,7 +211,10 @@ def _sidecar_record(sidecar, authority):
         raise ValueError(f'No DVC file checksum in {sidecar.name!r}') from exc
     if output.get('path') != sidecar.stem:
         raise ValueError(f'DVC output does not match source name for {sidecar.name!r}')
-    if not isinstance(checksum, str) or not re.fullmatch('[0-9a-f]{32}', checksum):
+    # Wave files and directory manifests have different checksum syntax.
+    # Only the offline field inventory requests a directory manifest.
+    pattern = r'[0-9a-f]{32}\.dir' if directory else '[0-9a-f]{32}'
+    if not isinstance(checksum, str) or not re.fullmatch(pattern, checksum):
         raise ValueError(f'Invalid DVC file checksum in {sidecar.name!r}')
     convention = output.get('hash', 'md5-dos2unix')
     if convention not in ('md5', 'md5-dos2unix'):

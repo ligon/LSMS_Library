@@ -11,11 +11,14 @@ reported head counts:
 Emits raw sdd_hhid as ``i``; the country-level concatenator applies id_walk.
 'livestock' is in the framework _no_v_join set, so NO v level is joined.
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from tanzania import livestock_for_wave
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
+
+# This configured helper is already included in the Wave and Country keys.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'tanzania.py'
+livestock_for_wave = get_formatting_functions(
+    _COUNTRY_SOURCE, '_tanzania_2019_livestock_country')['livestock_for_wave']
 
 
 lf = get_dataframe('../Data/LF_SEC_02.dta', convert_categoricals=False)

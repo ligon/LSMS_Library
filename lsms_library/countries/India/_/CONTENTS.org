@@ -332,3 +332,25 @@ is an ISA/EHCVM-specific module.  the UP & Bihar Survey of Living Conditions 199
 this round by full variable-label inspection of the source =.dta= files:
 §8 "Vulnerability" decomposes into food-adequacy (=SECT08A=, already wired as =months_food_inadequate=), IRDP credit (=SECT08B=), and government transfers/pensions (=SECT08C=) — none a drought/flood/illness/death/theft event roster; a keyword sweep of all SECT files was otherwise clean.  Not implementable from current data; revisit only if a coping roster
 is later identified.  Tracked in GitHub issue #352.
+
+* 1997-98 village numbering and a possible substitution (GH #1983, 2026-12-16)
+
+The earlier list of gaps says “No response rate, no sampling deviations,
+no non-response treatment.” The release also contains a note outside
+the DDI and questionnaire search, =1997-98/Data/Read_Village_Files.TXT=.
+It qualifies the statement about sampling deviations. The file contains
+instructions in prose, which explains =unknown_delimiter= in the
+missing-code inventory.
+
+The note describes reserve villages and a likely substitution by one
+field team. It says some files use the originally selected village number
+for the replacement and recommends a recode to match files. The authors
+express uncertainty about the substitution. This does not establish which
+distributed files still use either number or explain why a substitution
+occurred.
+
+The wave's =data_info.yml= reads =village= from =HHLIST.DTA= for =sample=,
+=PSULIST.DTA= for =cluster_features= and =SECT01A.DTA= for
+=individual_education=. Check their agreement and the village modules
+before applying any recode. This document review establishes no lost
+join and changes no key, sampling weight or stratum.

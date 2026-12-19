@@ -47,7 +47,7 @@ def clean_age(x):
         return None
     try:
         v = int(float(x))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return v if 0 <= v <= 130 else None
 
@@ -58,7 +58,7 @@ def clean_day(x):
         return None
     try:
         v = int(float(x))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if v == 99 or v < 1 or v > 31:
         return None
@@ -77,12 +77,12 @@ def clean_month(x):
             return _MONTH_NAME_TO_INT[s]
         try:
             v = int(float(s))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
     else:
         try:
             v = int(float(x))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
     if v == 99 or v < 1 or v > 12:
         return None
@@ -95,7 +95,7 @@ def clean_year(x):
         return None
     try:
         v = int(float(x))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if v == 9999 or v < 1900 or v > 2100:
         return None

@@ -6,12 +6,17 @@ broadcast from sect2_pp_w5 via (holder_id, household_id, parcel_id).
 Same s{N}q* variable scheme as W4.  i = household_id (matches
 sample().i for W5).  GPS 100% '**CONFIDENTIAL**' -> not emitted.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
-sys.path.append('../../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import plot_features_for_wave
+from lsms_library.local_tools import _exec_declared_source_module, get_dataframe, to_parquet
+
+# Read the configured helper named by this Wave's key, not named-import bytecode.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'ethiopia.py'
+_spec = importlib.util.spec_from_file_location('_ethiopia_w5_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
 
 
 sect2 = get_dataframe('../Data/sect2_pp_w5.dta', convert_categoricals=False)

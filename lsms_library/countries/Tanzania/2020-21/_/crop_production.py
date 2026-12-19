@@ -8,6 +8,7 @@ ag4a_04 / ag6a_09 / ag6a_06a / ag6a_07_4 / ag6a_05 / ag5a_02 / ag5a_03 /
 ag7a_03 ...) are identical to 2019-20.  See ``crop_production_for_wave`` in tanzania.py.
 """
 import sys
+from lsms_library.datetime_parse import datetime_reports
 
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
@@ -46,4 +47,5 @@ df = crop_production_for_wave('2020-21', seas, fruit, peren, sales=sales, colmap
 df = _hh_crop_sales.derive_hh_crop_sale_attachment(df, '2020-21', sales, colmaps)
 assert df.index.is_unique, "crop_production 2020-21: (t,i,plot_id,j,production_obs) not unique"
 assert len(df) > 0
-to_parquet(df, 'crop_production.parquet')
+to_parquet(df, 'crop_production.parquet',
+           datetime_audit=datetime_reports('Tanzania', 'crop_production'))

@@ -527,6 +527,15 @@ Same defect and same fix in Niger 2018-19, Senegal 2018-19 and Togo 2018 (all fo
 roster files).  See GH #801 and the #797 vocabulary sweep
 (=slurm_logs/gh797/vocab_sweep/REPORT.org= section 2.4).
 
+* EHCVM section 8A — partial food-security scores (GH #1983, #2074, #2075)
+
+In 2018-19 and 2021-22 the eight questions distinguish =Non= (2), =Ne sait pas=
+(98) and =Refus= (99). The latter two are missing in the public Boolean items.
+There are 68 and 64 refusals respectively. Of the 16,044 keyed forms, 16 have
+no yes/no response and drop out at country level. The other 16,028 match
+the documented row count after re-keying and keep all 57,742 negative answers.
+Of the 2,616 zero =FIES_score= values, 142 come from incomplete forms.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
@@ -745,6 +754,8 @@ Benin wave at read time (GH #1487).
 *Recorded, not repaired.*  Prices are served as recorded, including the non-integer ones.  =j= is the household's label by code, so products named more narrowly by the form take the household's label and keep theirs in =Description= (code 37 is =Marquereau congelé= on the form and =Marquereau frais (Saloumon)= in the household file).
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Benin hash: one Benin re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
+
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety= (the rule above, ruled 2026-11-04 and confirmed as R4; Mali 2018-19 calls it too) instead of its own =lumped= count, and refuses a priced code with no served =j=, where the count raised =KeyError=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 222,296 rows frame-equal, the ten lumped codes still their own =variety= on 21,478 rows.  Cost: one Benin re-warm.
 
 * 2026-11-04 -- =crop_production= serves =condition= and the recorded answer (GH #1436)
 
@@ -1567,3 +1578,54 @@ team F10; =tests/test_gh1562_coping_build.py::test_option_25_key_sits_on_its_row
 =shocks= at the integrated tree equals the coping head once that head's ids are mapped through the
 committed =_/updated_ids.json=; against the benin head it differs only in coping's 2018-19 positions
 (12,305 =HowCoped0= and 2,504 =HowCoped1= cells now NA) and the new =HowCopedSet= / =Derivation=.
+
+* 2026-12-16 — section 7B runs of nines (GH #1983, #2066)
+The 2018-19 bill field =s07bq08= has one 9,999 among 152,499
+positive entries. The Stata variable has no value label for it. The
+implied price exceeds ten times the median of fewer than ten other
+positive prices for this product, last-purchase unit and size (#2066).
+The last purchase differs from consumption in both unit and size.
+The seven-day rule (#876) retains the purchased quantity and already
+returns a missing amount. The bill remains in =derivation_inputs=.
+Country and Feature both omit this purchase from cash expenditures
+and unit values. Median pricing leaves it unpriced. An exact IU for
+the consumed quantity cannot resolve the different purchase unit.
+
+The older warning “its conso =codpr= does not share a keyspace with
+=s07bq01=” applies to a full join. Of 138 section 7B labels,
+102 match a unique normalized =ehcvm_conso= label at the same code,
+including the product with this bill. Only compare those products.
+Join on household and native product code to =modep= 1. All 93,014
+positive computations at compatible units and sizes have a purchase
+in the annual file. The unmatched-unit case has an annual entry too.
+It cannot establish a conversion or validate the reported bill.
+
+In 2021-22 the double 9.999 occurs once in =s07bq04= (20,480
+positive own-production quantities) and once in =s07bq05= (27,588
+positive gift quantities). Both have at least 20 peers of the same
+product, unit and size, and are within a factor of two of the
+respective positive medians. Neither field has a value label for
+9.999. Keep each answer.
+
+The two products have matching purchase and consumption units and
+sizes. For each household and product, multiply the reported component
+and its complementary purchased quantity by the last purchase unit
+value and 365/7. Match =ehcvm_conso= on =grappe=, =menage=, =vague=
+and =codpr=, with =modep= 1 for purchases, 2 for own production and
+3 for gifts. All four results agree with the released =depan= entries
+to relative tolerance 1e-6. Rounding 9.999 to 10 makes each fit worse.
+This verifies the annual calculation. It cannot establish the respondent's
+intent. Country and Feature expose two purchases, one own-production
+quantity and one gift. Their four IU annotations are price equivalents,
+so they supply no independent check on either 9.999.
+
+* 2026-12-16 -- Section 12 asset amounts (GH #1983)
+
+Clarification to the #1566 check above. In the 2021-22 source, one
+distinct amount, 9,999, occurs on *23* of the 25 positive =s12q09=
+answers off the 25-franc grid (40,220 positive answers). Acquisition
+=s12q08= has 65 occurrences. Eighteen native item lines carry both.
+These are the only positive amounts off the five-franc grid in either
+field. Neither has a matching value label. The amount 10,000 is common
+in both. Count pairs before the item relabelling, which produces 1,871
+repeated index entries in this wave. Neither 2018-19 field has 9,999.

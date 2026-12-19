@@ -69,14 +69,12 @@ A wave directory is **not** in 1:1 correspondence with a catalog entry (GH
     ``discover_waves()`` report a study we hold as missing.
 
 ``#+CATALOG_COVERS: 76, 1050, 2252, 2862``
-    The entry we hold **subsumes** the content of other entries whose files we
-    do *not* hold.  ``Tanzania/2008-15/`` holds the Uniform Panel Dataset
-    (3814) and nothing else — but the UPD's ``round`` column carries rounds
-    1-4, i.e. the content of the four individual NPS rounds, which is why
-    ``Country('Tanzania').waves`` exposes four waves out of one directory.
-    Those four entries are *covered*, not *held*: listing them under
-    ``CATALOG_ID`` would claim we hold five entries when we hold one — the same
-    species of false claim, pointed the other way.
+    An entry can cover rounds of other surveys. For example, the Uniform
+    Panel Dataset (3814) in ``Tanzania/2008-15/`` identifies the original
+    four NPS rounds in its ``round`` column. They share a physical directory.
+    The round subdirectories hold selected native files too (GH #449,
+    #2097). The notes in ``SOURCE.org`` identify those subsets. Listing all
+    five studies in ``CATALOG_ID`` would overstate these partial holdings.
 
 Relations *between catalog entries* (a study re-catalogued in a second WB
 repository under a second id; a derived re-release built out of studies we

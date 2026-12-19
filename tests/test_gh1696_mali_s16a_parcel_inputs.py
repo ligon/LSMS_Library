@@ -262,9 +262,14 @@ class TestServed:
     def wave(self, built):
         return built.xs('2018-19', level='t').reset_index()
 
-    def test_counts_match_the_decision_packet(self, wave, raw):
-        a, b = raw
-        parcels = wave[wave['plot_id'] != FARM]
+    @pytest.fixture
+    def inorganic(self, wave):
+        labels = {USE, *(public for public, _ in SLOTS.values())}
+        return wave[wave['plot_id'].ne(FARM) & wave['input'].isin(labels)]
+
+    def test_counts_match_the_decision_packet(self, wave, raw, inorganic):
+        _, b = raw
+        parcels = inorganic
         answers = parcels[parcels['input'] == USE]
         assert len(wave[wave['plot_id'] == FARM]) == len(b) == 12507
         assert len(answers) == answers[['i', 'plot_id']].drop_duplicates().shape[0] == 7323
@@ -274,7 +279,7 @@ class TestServed:
         assert positive[['i', 'plot_id']].drop_duplicates().shape[0] == 3216
         assert len(parcels) == 7323 + 12859
 
-    def test_every_parcel_row_matches_the_oracle(self, wave, raw):
+    def test_every_inorganic_parcel_row_matches_the_oracle(self, inorganic, raw):
         a, _ = raw
         hh, plot = _hh(a), a['s16aq02'].astype(int).astype(str) + '_' + a['s16aq03'].astype(int).astype(str)
         rows = []
@@ -288,7 +293,7 @@ class TestServed:
                     rows.append((hh.iloc[k], plot.iloc[k], public, float(q),
                                  UNIT_BY_CODE[int(c)] if pd.notna(c) else 'Unknown', pd.NA))
         expected = pd.DataFrame(rows, columns=['i', 'plot_id', 'input', 'Quantity', 'u', 'Applied'])
-        got = wave[wave['plot_id'] != FARM][expected.columns.tolist() + ['crop']]
+        got = inorganic[expected.columns.tolist() + ['crop']]
         assert set(got['crop']) == {CROP_NA}
         key = ['i', 'plot_id', 'input']
         merged = expected.merge(got, on=key, how='outer', suffixes=('_x', '_y'), indicator=True)

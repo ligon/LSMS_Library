@@ -23,48 +23,23 @@ slurm_logs/2026-06-03_session/RECON_Malawi.md):
 
 Plot key in IHS4 is (gardenid, plotid) -> 'gardenid_plotid'.
 """
-import os
-import sys
-import tempfile
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
-import pyreadstat
+from lsms_library.local_tools import (_exec_declared_source_module, format_id,
+                                      get_dataframe, to_parquet)
 
-from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
-                                       DVCFS, _ensure_dvc_pulled,
-                                       _dvc_working_directory, _COUNTRIES_DIR,
-                                       _dvc_cache_path)
-from malawi import plot_features_for_wave
+# The Wave key owns the configured country source, not a named module or pyc.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'malawi.py'
+_spec = importlib.util.spec_from_file_location('_malawi_plot_features_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+plot_features_for_wave = _country.plot_features_for_wave
+read_module_d_columns = _country.read_module_d_columns
 
 
 WAVE = '2016-17'
-
-
-def _read_usecols(countries_rel, usecols):
-    """Read only ``usecols`` from a DVC-tracked .dta that a full read
-    cannot decode (latin-1 bad byte in an unused column).  Goes through
-    the DVC cache like get_dataframe, but restricts the column set so
-    pyreadstat never touches the offending free-text column."""
-    _ensure_dvc_pulled(countries_rel)
-    # Reuse the established get_dataframe/plot_inputs held-byte fast path.
-    # DVCFS.open builds a repository-wide index even for an already-held blob.
-    cache_path = _dvc_cache_path(countries_rel)
-    if cache_path is not None:
-        with open(cache_path, 'rb') as f:
-            data = f.read()
-    else:
-        with _dvc_working_directory(_COUNTRIES_DIR):
-            with DVCFS.open(countries_rel) as f:
-                data = f.read()
-    with tempfile.NamedTemporaryFile(suffix='.dta', delete=False) as tmp:
-        tmp.write(data)
-        tmp_path = tmp.name
-    try:
-        df, _ = pyreadstat.read_dta(tmp_path, usecols=usecols,
-                                    apply_value_formats=False)
-        return df
-    finally:
-        os.unlink(tmp_path)
+D_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_d.dta'
 
 
 def _plotkey(df):
@@ -90,8 +65,8 @@ pieces = []
 # --- Cross-sectional half (cs-17 prefix) ---
 c_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_c.dta',
                      convert_categoricals=False)
-d_xs = _read_usecols(
-    'Malawi/2016-17/Data/Cross_Sectional/ag_mod_d.dta',
+d_xs = read_module_d_columns(
+    Path(__file__).resolve().parent / D_XS_SOURCE,
     usecols=['case_id', 'hhid', 'gardenid', 'plotid',
              'ag_d02', 'ag_d21', 'ag_d28a', 'ag_d14', 'ag_d25a'])
 

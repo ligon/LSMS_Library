@@ -52,6 +52,8 @@ recent = uga.food_expenditures(waves=['2018-19', '2019-20'])
 
 In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units='kgprice')`) `waves=` selects what is served, not what the kg factors are estimated from: they read every wave, so the result is the all-waves result restricted to those waves. That read costs what an all-waves read costs, and on a cold cache it builds every wave of `food_acquired`.
 
+The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:
@@ -81,6 +83,12 @@ wave.sources.uses(file='GSEC1.DTA', variable='REGION')
 wave.sources.files()
 native = wave.sources.read('Data/HH/gsec1.dta', columns=['REGION'])
 ```
+
+For a worked example with a shared wave folder, see the
+[Tanzania agriculture guide](https://github.com/ligon/LSMS_Library/tree/development/examples/tanzania_nps).
+It selects the original 2008–15 NPS questionnaires by path and checksum,
+compares household keys with the Uniform Panel Dataset and keeps the 2014–15
+Refresh and Extended samples separate.
 
 The Uganda 2019-20 lookup above finds both `sample` and `cluster_features`.
 Lookup preserves the recorded names and reports the requested Wave as
@@ -169,6 +177,34 @@ transparently before returning the DataFrame:
    `data_scheme.yml` is applied first, then the canonical
    `lsms_library/data_info.yml`, which **wins** on conflict (e.g. `Age: float`
    in Albania's `data_scheme.yml` is overridden to `Int64`).
+5. **An exact `(0, 0)` coordinate pair is missing** (GH #1943). Where a row
+   carries `Latitude == 0` **and** `Longitude == 0` (in `cluster_features` and
+   `plot_features`, in any country), both coordinates are served `NA`. The
+   point `(0, 0)` is in the Gulf of Guinea, so no survey location is there. A
+   lone zero is kept, because the prime meridian crosses Ghana and the equator
+   crosses Uganda. Nothing warns. The withheld rows are counted per wave in
+   `df.attrs['coordinates_withheld']` (`{country: {'table', 'columns', 'rows',
+   'waves'}}`, kept by `Feature()`) and in
+   `lsms_library.coordinates.zero_pair_reports()`. Like the steps above, this
+   is a read-path step, so the cached parquet and `Country[wave].<table>()`
+   keep the released pair. Malawi 2019-20 is the only live instance: 9 IHS5
+   enumeration areas.
+
+!!! note "Where several source rows share one key, one observed row is served"
+    Some tables are built from finer rows than their index. `cluster_features`
+    is read household by household and served one row per cluster `(t, v)`.
+    Where those rows disagree, the library serves one observed row: the most
+    complete one, with ties broken by the order the rows arrive in (GH #871).
+    It reports the loss as a `GrainCollapseWarning`, also available from
+    `lsms_library.country.grain_reports()`. It does not vote, average or blank.
+
+    Because of the tie-break, the value served for a contested key can depend
+    on row order. Reversing the order changes Tanzania's cluster `Rural` in 76
+    of 264 contested clusters (16 of 36 in 2019-20). It changes Ethiopia's EA
+    coordinates in 53 of the 183 EAs whose households carry different fixes.
+    For a cluster-level classification, compute one from the household rows
+    (for example `sample()`'s `Rural`) with a rule you state. See the country's
+    `CONTENTS.org` (GH #837).
 
 ## Derived Tables
 
@@ -186,8 +222,9 @@ You call them the same way -- the derivation is transparent.
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
-any requested valuation. With no remaining gap, neither the coverage attr nor
-its warning is added. The same rule applies to `Feature('food_expenditures')`.
+any requested valuation. With no remaining gap, the
+`food_expenditure_coverage` attribute and its warning are absent. The same
+rule applies to `Feature('food_expenditures')`.
 See [total-basis coverage](data-methods.md#food_expenditures) for the report
 and its scope.
 
@@ -199,6 +236,254 @@ construction -- see the [Derived Values guide](derivations.md). A derived table
 does not relabel the rows it inherits; it carries only the
 `df.attrs['derivations']` summary, pointing at the table where the derivation
 was made.
+
+### How complete is a food bill?
+
+A household may have paid for rice and also reported a quantity of fish
+with no payment amount. Its bill includes the rice. To count such partial
+bills, read the purchase disclosure on the result, before any further
+pandas operations.
+
+```python
+import lsms_library as ll
+
+bills = ll.Feature("food_expenditures")(["Niger"])
+wave = bills.attrs["food_purchase_coverage"]["Niger"]["2018-19"]
+purchases = wave["roles"]["purchased"]
+buyers = purchases["households_with_payment"]
+partial = purchases["households_with_payment_and_gap"]
+print(partial, buyers, partial / buyers if buyers else None)
+```
+
+Counts use households visible in the acquisitions. A gap is a positive
+quantity paired with a blank or zero payment. The two amounts have
+separate counts. A money-only row can still contribute to spending.
+Use the sample table to check for households missing from the acquisitions.
+
+**What can a gap mean?** In the 2018–19 and 2021–22 EHCVM surveys
+in Burkina Faso, Mali and Niger, the library values purchased food
+consumed over seven days using the unit price of the last purchase.
+A respondent may report that transaction in full but use a different
+package size for consumption. Of 31,532 partial bills across these six
+rounds, 21,770 include at least one such unit or size difference.
+
+The counts refer to `food_acquired`. A survey reader can already have
+combined two food codes into one acquisition. When only one of the
+two quantities has a value, the combined record can appear complete.
+Trace the source lines before using the ratio of the combined amount
+and quantity to validate a price.
+
+**Which amounts are independent observations?** The counts describe the
+amounts supplied by `food_acquired`. Some were estimated earlier. In
+Niger 2018–19, 9,355 of the 63,911 positive purchase amounts already use
+other households’ prices. They contribute XOF 7,175,167 of XOF 46,636,756.
+An earlier valuation attempt can also leave a blank. Check both the
+amount and its recorded derivation.
+
+```python
+food = ll.Country("Niger").food_acquired(waves=["2018-19"])
+attempt = food["Derivation"].astype("string").str.contains(
+    "flagged-purchase-local-median", regex=False, na=False
+)
+valued = attempt & food["Expenditure"].gt(0)
+print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
+```
+
+This distinction carries through to `valuation="own_price"`. The lookup
+uses only the household’s own rows. A price derived from those rows can
+still depend on other households through an earlier estimate.
+
+### Filling purchase gaps (opt-in)
+
+`valuation="purchase_gap_median"` fills a gap: a purchase with a positive
+quantity and an identified unit but a blank or zero amount. The price is
+the median unit price that at least three other households paid for the
+same food, in the same unit and wave. The rung tries the household’s
+cluster first, then its district and region where `cluster_features`
+records them, then the whole country. A district is matched together with
+its region, because a district code can repeat across regions (Ethiopia’s
+do). Each step needs three other households. A gap that no step can price
+stays blank. The rung works with either `basis`.
+
+Above the cluster, a step pools the survey’s passes and, in Burkina Faso
+2021–22, its panel and cross-section. In the five EHCVM rounds with two
+passes, 62% of the fills use prices from both; in Burkina Faso 2021–22,
+75% mix panel and cross-section. Before the rung was built, pooling the
+passes was measured to cost 0.9 points of accuracy and to complete 2,160
+more bills. If `cluster_features` cannot be read, the rung warns and uses
+the cluster and national steps only.
+
+```python
+niger = ll.Country("Niger")
+bills = niger.food_expenditures(valuation="purchase_gap_median")
+fills = bills.filter(like="Filled_")
+print(fills.sum())
+
+# Drop the national fills, the least accurate step:
+local = bills["Expenditure"] - bills["Filled_national"]
+
+# The amounts as reported, without any fill (to float rounding, about
+# 1e-10 under period="year" on a row that exists only through a fill):
+reported = bills["Expenditure"] - fills.sum(axis=1)
+```
+
+Each `Filled_` column holds the part of a row’s `Expenditure` filled at
+that step, and 0 elsewhere. The columns are rescaled by `period=`, summed
+by `labels=` and converted by `numeraire=`, like `Expenditure`. A call
+without the rung has no such column. `bills.attrs["valuation_purchase_gaps"]`
+counts the rows and amounts filled at each step. Each wave’s purchase
+coverage gains an `after_valuation` block:
+
+```python
+wave = bills.attrs["food_purchase_coverage"]["Niger"]["2018-19"]
+after = wave["roles"]["purchased"]["after_valuation"]
+print(after["filled"], after["households_completed"], after["remaining_gaps"])
+```
+
+Only amounts the household itself reported serve as prices. Amounts
+estimated from other households, such as Niger 2018–19’s
+`flagged-purchase-local-median` rows, do not, and filled amounts never
+do. The rung can fill the Niger purchases an earlier valuation left
+blank; `valuation_purchase_gaps["filled_by_key"]` counts the fills by the
+derivation keys the rows carry.
+
+In a `Feature()` result, a country whose ladder lacks a step (Mali has no
+district) carries NA in that step’s column.
+
+Accuracy is measured only on the EHCVM rounds of Burkina Faso, Mali and
+Niger. There, the rung was run on the served purchases with a fifth of
+the households held out at a time. About 76% of the cluster prices it
+gave a held-out purchase fall within ×1.25 of that purchase’s own price,
+as do 64% of district, 58% of region and 45% of national ones. In the
+2018–19 and 2021–22 rounds of
+these three countries, the rung fills 112,261 of 117,028 gaps and
+completes 27,842 of the 31,532 partial bills; 14,910 of the fills come
+from the national step. The rung runs on other countries too, with
+unknown accuracy.
+
+The rung prices the quantity as reported, so a misrecorded quantity
+would become a wrong filled amount. A gap whose quantity Site Q flags is
+therefore left blank and counted. Site Q flags a quantity more than 100
+times the 90th percentile of the positive quantities in its food, unit
+and wave (or in a coarser cell of the same wave where that one is too
+small), and one below a hundredth of their 10th percentile. A purchase
+whose quantity Site Q flags does not serve as a price either, since its
+price per unit is wrong by the same factor. Uganda 2019–20 records a gap
+of 10,000 kg of pork, which would otherwise be filled at UGX 100 million:
+
+```python
+uganda = ll.Country("Uganda")
+bills = uganda.food_expenditures(valuation="purchase_gap_median")
+counts = bills.attrs["valuation_sources"]
+print(counts["purchase_gaps_quantity_implausibly_high"],
+      counts["purchase_gaps_quantity_implausibly_low"])
+held = bills.attrs["valuation_purchase_gaps"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"])  # the amount the rung would have filled
+print(bills.attrs["valuation_purchase_gaps"]["donors_excluded_implausible_quantity"])
+```
+
+In a `Feature()` result, each wave’s `after_valuation` block carries the
+same counts as `withheld_quantity_implausibly_high` and
+`withheld_quantity_implausibly_low`. A quantity just inside Site Q’s
+thresholds is still priced as reported, so check the largest fills before
+relying on a total:
+
+```python
+from lsms_library._food_expenditure_coverage import PURCHASE_GAP_KEY
+
+fills = niger.derivation_inputs(PURCHASE_GAP_KEY)
+fills = fills[fills["country"] == "Niger"]
+print(fills.nlargest(10, "Expenditure")[["t", "i", "j", "u", "Quantity", "Expenditure"]])
+```
+
+`derivation_inputs` lists the rows filled by the calls made earlier in
+the same Python session, for every country, so filter on `country`.
+
+### Which payments and inferred prices matter most?
+
+Use one country at a time and the original acquisition units. The checks
+below preserve reported amounts and leave the valuation defaults in place.
+
+```python
+from lsms_library.food_audit import purchase_influence, valuation_support
+
+country = ll.Country("Nigeria")
+screen = purchase_influence(country, waves=["2018Q3"])
+print(screen.by_wave)
+print(screen.by_food.nlargest(5, "flagged_share_of_wave"))
+
+support = valuation_support(country, waves=["2011Q1"], national_minima=(1, 5, 10))
+print(support.by_support)
+print(support.sensitivity)
+```
+
+The purchase screen looks for a payment, quantity or implied unit value
+at least 100 times its corresponding median among at least 20 matched
+pairs, including the purchase itself. The comparison matches food,
+wave and native unit, and uses the currency, period, recall days, visit
+and package size when recorded separately. Adjust `multiple` and `min_pairs` to
+check sensitivity. A purchase counts once even if it exceeds several
+thresholds. Insufficient evidence leaves the flag missing. Always check
+the unassessed count and the share of money assessed.
+
+The support check follows the optional median valuation. Each national
+minimum withholds estimates backed by fewer prices at the **national**
+step. Compare `total` with `unvalued`, the number of nonpurchase
+acquisitions still lacking a value. A smaller total can reflect fewer
+priced acquisitions. The `rows` results of both checks
+are for private inspection. In `support.rows`, compare `donor_prices` with
+`donor_households` and `donor_clusters` because several prices can come
+from one household or cluster. These counts describe the current
+valuation step. A donor price is one eligible purchase amount divided by
+its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
+acquisitions use a price group that includes an earlier estimate. For 41,
+every donor amount in the selected group came from an earlier estimate.
+For four acquisitions, 54 purchases from 54 households in one district
+all repeat the same regional price. Its seven source reports come from
+four other districts (GH #2084). Check the original price sources before
+using a count as evidence of local coverage or precision.
+
+A cluster can identify the original sampling area even after households
+move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
+have no purchase donor in the recipient’s current district (GH #2085).
+For local price comparisons, check what `v` measures in that survey.
+
+### EHCVM last purchases before harmonization
+
+The EHCVM purchase value multiplies the seven-day purchased quantity by
+the last bill over the last count, and only where the last purchase is in
+the consumption's own unit and size labels. Two checks read the raw
+section 7B answers and the survey's unit-weight table. The section 7B
+check reads each file twice, in its codes and with its labels after the
+wave's own spelling fixes, so `valued_876` marks the lines that rule
+values. Neither check changes a value; each flag is missing where its
+comparison cannot be made.
+
+```python
+from lsms_library.food_audit import ehcvm_unit_weight_spread, last_purchase_screen
+
+screen = last_purchase_screen("Burkina_Faso", waves=["2021-22"])
+print(screen.summary)        # one row per flag, file (panel, cross-section) and wave:
+                             # lines judged, lines flagged, and how many the rule values
+
+cells = ehcvm_unit_weight_spread("Burkina_Faso")
+print(cells[cells.several_scales])
+```
+
+`count_equals_marking` marks a count equal to the number printed on the
+last unit, such as 25 `Sac (25 Kg)`. Beside it are the bill per unit of
+measure read both ways and the median price of other households in the
+cluster. `package_dimension` says whether the label states a mass or a
+volume, and the measures are in kilograms or litres to match
+(`Bouteille de 5L` is 5 litres).
+`low_unit_value` marks a bill of at most XOF 1 per unit, and
+`high_unit_value` one at least ten times the median of its product and
+package. `cut_switch` marks bone-in meat units against boneless ones.
+In the unit-weight table, `several_scales` marks a cell whose weighings
+differ at least tenfold, and `served_kg` gives the weight the library
+serves. A summary count of 0 means nothing was found only where
+`judged` is positive. Each count is a lead to check against the
+questionnaire, not a finding of error.
 
 ## Supported Countries
 

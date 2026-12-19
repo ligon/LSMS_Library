@@ -28,6 +28,7 @@ from .currency import CURRENCY_LEVEL, is_monetary_table
 from .paths import countries_root
 from .catalog import _is_registered
 from .errors import LabelUnavailableError, UnitsUnavailableError, PeriodUnavailableError
+from . import _parcel_operand
 from . import population as _population
 from . import sampling as _sampling
 # NOT `from . import recall` / `from . import derivations`: the package binds
@@ -40,23 +41,32 @@ from . import sampling as _sampling
 from .recall import ATTRS_KEY as _RECALL_ATTRS_KEY
 from .recall import merge_attrs as _recall_merge_attrs
 from .recall import PERIOD_ATTRS_KEY as _PERIOD_ATTRS_KEY
-from .recall import PERIOD_TABLES as _PERIOD_TABLES
 from .recall import merge_period_attrs as _period_merge_attrs
-from .recall import period_days as _period_days
-from .recall import period_refusal as _period_refusal
 from .recall import to_period as _to_period
 from .recall import attach as _recall_attach
 from .recall import _period_handoff, _take_period_continuation
 from .derivations import attach as _derivations_attach
 from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
+from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
+from .coordinates import merge_attrs as _coordinates_merge_attrs
+from .metrology._food import merge_iu_coverage as _merge_iu_coverage
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
+from .country import merge_label_ambiguity_reports as _labels_ambiguity_merge_reports
+# The generated Country method's table-gated / value refusals (GH #1911).  Read
+# from the module, never through `ll.Country`, which tests replace with fakes.
+from .country import _check_table_kwargs
+from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
 from ._food_expenditure_coverage import (
     _attach_coverage, _coverage_handoff, _result_coverage,
 )
+
+#: The kwargs Feature refuses up front: exactly the gate's own parameters, so
+#: this module holds no second list of names, tables or values (GH #1911).
+_TABLE_GATED_KWARGS = frozenset(_method_parameters(_check_table_kwargs)) - {"name"}
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +131,14 @@ def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
     return _attach
 
 
+def _attach_market_fallbacks(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
+    fallbacks = {country: record for attrs in sources
+                 for country, record in attrs.get("market_fallback", {}).items()}
+    if fallbacks:
+        result.attrs["market_fallback"] = fallbacks
+
+
+
 _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
     _AttrsCarrier(
         "population",
@@ -171,11 +189,35 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         (_PERIOD_ATTRS_KEY,),
         _merge_into(_PERIOD_ATTRS_KEY, _period_merge_attrs),
     ),
+    _AttrsCarrier(
+        "market_fallback", ("market_fallback",), _attach_market_fallbacks,
+        per_country=True,
+    ),
+    # GH #1943: exact (0, 0) coordinate pairs served NA, counted per wave,
+    # already keyed `{country: record}` on the Country frame.
+    _AttrsCarrier(
+        "coordinates_withheld",
+        (_COORDINATES_ATTRS_KEY,),
+        _merge_into(_COORDINATES_ATTRS_KEY, _coordinates_merge_attrs),
+    ),
+    # GH #787 item 1 / #926 (ruling R15 (a)): the `labels=X` ambiguity
+    # report, the pass-through report's twin -- flat on the Country frame
+    # (`country._audit_label_ambiguity`), keyed by country at capture.
+    _AttrsCarrier(
+        "labels_ambiguous",
+        ("labels_ambiguous",),
+        _merge_into("labels_ambiguous", _labels_ambiguity_merge_reports),
+        per_country=True,
+    ),
+    _AttrsCarrier(
+        "iu_coverage", ("iu_coverage",),
+        _merge_into("iu_coverage", _merge_iu_coverage), per_country=True,
+    ),
 )
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
                                period: str, convertible, *,
-                               known_waves=None) -> pd.DataFrame:
+                               known_waves=None, unavailable=()) -> pd.DataFrame:
     """The ``period=`` wave-grain degrade (GH #851): convert a SLICE.
 
     *df* is the same invocation's full unconverted, normally postprocessed
@@ -208,7 +250,8 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     recounted from the slice's ``Derivation`` column.
 
     NOT recomputed, and still describing the WHOLE unconverted read rather
-    than the slice: ``labels_unmatched`` (GH #787), and the ``kg_factor_*``
+    than the slice: ``labels_unmatched`` and ``labels_ambiguous`` (GH #787),
+    and the ``kg_factor_*``
     records ``food_quantities(units='kgs')`` / ``food_prices`` write
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
     ``kg_factor_wave_spread``, ``kg_factor_declared_none``; GH #850 / #1042;
@@ -231,13 +274,29 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     for the same waves carries the numbers.
     """
     t = df.index.get_level_values("t").astype("string")
-    sliced = df.loc[t.isin([str(w) for w in convertible])]
+    waves = [str(w) for w in convertible]
+    sliced = df.loc[t.isin(waves)]
     sliced.attrs = dict(df.attrs)
+    if "iu_coverage" in sliced.attrs:
+        from .metrology._food import coverage_summary
+        counts = df.attrs["iu_coverage"]["by_wave"]
+        # A money-only wave supplies no totals for the period converter
+        # to inspect. Its unresolved reports still count towards coverage.
+        dropped = {str(w) for w in unavailable}
+        sliced.attrs["iu_coverage"] = coverage_summary(
+            {wave: sources for wave, sources in counts.items() if wave not in dropped})
     _population.attach(sliced, country)
     _recall_attach(sliced, country)
     _derivations_attach(sliced, country, table)
     _sampling.attach(sliced, country, known_waves=known_waves)
-    return _to_period(sliced, country, period, table=table)
+    out = _to_period(sliced, country, period, table=table)
+    if table == "food_expenditures":
+        # GH #2147: scale the Filled_* parts of Expenditure by the same
+        # factor, and restate the purchase-gap record for the slice (the
+        # re-attach above lists it at rows 0 on every call).
+        from ._food_expenditure_coverage import _settle_purchase_gap_slice
+        out = _settle_purchase_gap_slice(out, df.attrs, country, waves)
+    return out
 
 
 #: Every ``attrs`` key any carrier owns -- what the per-country capture keeps.
@@ -323,6 +382,44 @@ def _required_index_levels(table_name: str) -> list[str]:
     """
     spec = (_index_info_section().get("required_index_levels") or {}).get(table_name)
     return list(spec) if isinstance(spec, list) else []
+
+
+def _with_market_level(levels: list[str], after_v: bool) -> list[str]:
+    """*levels* with ``m`` added where ``Country._add_market_index`` puts it.
+
+    On a cluster-grain table (``after_v``) that is right after ``v``:
+    ``(t, v, m, ...)`` (GH #1909).  Otherwise ``m`` is appended, the order
+    household tables have always had in a ``Feature`` assembly.
+    """
+    if after_v and "v" in levels:
+        at = levels.index("v") + 1
+        return levels[:at] + ["m"] + levels[at:]
+    return levels + ["m"]
+
+
+def _check_market_grain(df: pd.DataFrame, declared: str, country: str,
+                        table_name: str) -> None:
+    """Refuse a ``market=`` frame whose grain disagrees with the declared one.
+
+    ``Feature`` reads the grain once, from the canonical index (``v`` and no
+    ``i`` is a cluster table); ``Country._add_market_index`` decides per
+    frame.  On a served frame ``i`` means household (``v`` was replaced by
+    ``m``) and ``v`` without ``i`` means cluster (``v`` was kept).  If the two
+    disagree, the frame cannot take the declared shape: it would be dropped
+    by the kept-shape vote under a generic "divergent index" warning, or, with
+    no canonical frame present, win it.  Raising here drops the country with
+    a warning that says why (the per-country catch in ``Feature.__call__``).
+    """
+    names = list(df.index.names)
+    served = ("household" if "i" in names else
+              "cluster" if "v" in names else None)
+    if served is not None and served != declared:
+        raise ValueError(
+            f"market= served {country}'s {table_name} at {served} grain "
+            f"(index {names}), but data_info.yml declares {table_name} "
+            f"{declared}-grain, so it cannot take the declared index "
+            f"(GH #1909). Access it via Country({country!r}).{table_name}"
+            f"(market=...).")
 
 
 def _missing_level_sentinels(table_name: str) -> dict[str, str]:
@@ -831,6 +928,7 @@ def _harmonize_country_frame(
     aliases: dict[str, str] | None = None,
     sentinels: dict[str, Any] | None = None,
     alignment_report: dict[str, Any] | None = None,
+    preserve_reports: bool = False,
 ) -> pd.DataFrame:
     """Coerce a single country's frame toward the canonical shape before concat.
 
@@ -871,7 +969,9 @@ def _harmonize_country_frame(
     # Drop columns that are entirely missing (e.g. a `date`/`v` column left
     # populated only on other countries).  Concat re-introduces them as NaN
     # where another country supplies values, so no information is lost.
-    all_nan = [c for c in df.columns if df[c].isna().all()]
+    # Even a wholly unknown conversion or standard error is part of the
+    # acquisition view's contract. The native columns travel with it.
+    all_nan = [] if preserve_reports else [c for c in df.columns if df[c].isna().all()]
     if all_nan:
         warnings.warn(
             f"{table_name}: dropping all-NaN column(s) {all_nan} from {country} "
@@ -896,7 +996,7 @@ def _harmonize_country_frame(
             df = flat.set_index(names + missing)
             names = list(df.index.names)
         have_all_canonical = all(lvl in names for lvl in canonical_levels)
-        if have_all_canonical:
+        if have_all_canonical or preserve_reports:
             # Put the canonical levels in canonical ORDER (then any extras).  Do
             # this even when there is no extra level to drop, so that the
             # positional set_names in __call__ aligns levels by MEANING, not
@@ -915,6 +1015,10 @@ def _harmonize_country_frame(
             # same MultiIndex names (keeps single-country reductions intact).
             extra = [n for n in names if n not in canonical_levels]
             if extra and len(names) > len(extra):
+                if preserve_reports:
+                    # Keep e.g. visit as a column. Two visits can use
+                    # different evidence and their SEs cannot be summed.
+                    return df.reset_index(level=extra)
                 warnings.warn(
                     f"{table_name}: dropping extra index level(s) {extra} from "
                     f"{country} before cross-country concat"
@@ -972,6 +1076,13 @@ class Feature:
     trust_cache : bool, optional
         If *True*, read existing cached parquets without validation (fast).
         Can be overridden per-call. Default ``False``.
+    provider : optional, keyword-only
+        A source whose ``bind(table_name)`` returns a table with
+        ``fit_id``, ``description``, ``countries``, ``columns`` and a ``read``
+        method. Binding happens once. That table owns the entire query,
+        including the country index, currency and any additional options.
+        Saved fits read their own evidence. The live food ladder uses
+        country assembly. Neither accepts cache overrides or a numeraire.
 
     Examples
     --------
@@ -983,12 +1094,24 @@ class Feature:
     >>> df = roster(trust_cache=True)    # fast read from cache
     """
 
-    def __init__(self, table_name: str, trust_cache: bool = False) -> None:
+    def __init__(self, table_name: str, trust_cache: bool = False,
+                 *, provider: Any = None) -> None:
         self.table_name = table_name
         self.trust_cache = trust_cache
         self._countries: list[str] | None = None
+        self._bound = None
+        if provider is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            self._bound = provider.bind(table_name)
+            if self._bound is None:
+                raise ValueError(f"Provider did not bind feature {table_name!r}")
 
     def __repr__(self) -> str:
+        if self._bound is not None:
+            if self._bound.fit_id is None:
+                return f"Feature({self.table_name!r}, provider=<live>)"
+            return f"Feature({self.table_name!r}, provider=<fit_id={self._bound.fit_id!r}>)"
         return f"Feature({self.table_name!r})"
 
     def __getattribute__(self, name: str) -> Any:
@@ -1008,6 +1131,8 @@ class Feature:
     def _build_proxied_doc(self) -> str | None:
         """The underlying ``Country(...).<table>`` docstring, prefixed with the
         cross-country contract.  Falls back to the class docstring on any error."""
+        if self._bound is not None:
+            return self._bound.description
         try:
             from . import Country
             ctries = self.countries
@@ -1025,14 +1150,18 @@ class Feature:
 
     @property
     def countries(self) -> list[str]:
-        """Countries that declare this table in their data_scheme.yml."""
+        """Countries available from the bound table or country data schemes."""
+        if self._bound is not None:
+            return list(self._bound.countries)
         if self._countries is None:
             self._countries = _discover_countries_for_table(self.table_name)
         return self._countries
 
     @property
     def columns(self) -> list[str]:
-        """Required columns from the global data_info.yml for this table."""
+        """Guaranteed columns from the bound table or global data_info.yml."""
+        if self._bound is not None:
+            return list(self._bound.columns)
         all_columns = _load_global_columns()
         table_cols = all_columns.get(self.table_name, {})
         return [
@@ -1062,8 +1191,9 @@ class Feature:
         indistinguishable from a homogeneous pool, which is the one thing this
         must not look like.
 
-        Only population reports at pooling time.  A warning for the other two
-        was considered and declined on 2026-09-11 (``derived_values.org``
+        Population comparability is reported here. Market fallback is reported
+        by the caller once its record has been attached. Warnings for recall
+        and derivations were considered and declined on 2026-09-11 (``derived_values.org``
         §"No warning at pooling time"): at that level the ``attrs`` summary is
         itself the signal, and a warning would repeat it as noise.
         """
@@ -1147,8 +1277,15 @@ class Feature:
             ``labels``, ``units``, ``age_cuts``) is forwarded to each country
             (GH #508 -- ``Feature`` mirrors the ``Country`` method interface,
             swapping *waves* -> *countries*).  ``market`` adds an ``m`` index
-            level across countries.  A kwarg a country's method does not accept
-            is ignored with a warning.
+            level across countries, in place of ``v`` on a household table and
+            beside ``v`` on a cluster-grain table (``cluster_features``,
+            ``community_prices``; GH #1909).  A table-gated option the table
+            does not take (``units=`` on ``shocks``, ``basis=`` off
+            ``food_expenditures``, ...) or an invalid value of one
+            (``basis='bogus'``, ``labels=5``) is refused before any country is
+            built, with the exception ``Country(...).<table>`` raises (GH
+            #1911).  A name no country's method accepts at all (``foo=1``) is
+            ignored with a warning.
 
         Returns
         -------
@@ -1158,8 +1295,48 @@ class Feature:
             index (GH #1456), so ``groupby('country')`` still works; ``attrs``
             names the countries a ``labels=`` or ``units=`` request dropped.
         """
+        if "provider" in kwargs:
+            raise TypeError("Pass provider= when constructing Feature")
+        if self._bound is not None:
+            if trust_cache:
+                raise TypeError("trust_cache=True is unavailable with a provider")
+            if numeraire is not None:
+                raise TypeError("numeraire is unavailable with a provider")
+            return self._bound.read(countries=countries, currency=currency, **kwargs)
+
         from . import Country
 
+        # Reject an unknown / mistyped table name with a helpful error instead of
+        # silently returning an empty DataFrame (e.g. Feature('food_expenditure')).
+        # First, so a typo is named before anything about its kwargs.
+        if not self.countries:
+            import difflib
+            sugg = difflib.get_close_matches(
+                self.table_name, sorted(_all_known_features()), n=1
+            )
+            hint = f" Did you mean {sugg[0]!r}?" if sugg else ""
+            raise ValueError(
+                f"Unknown feature {self.table_name!r}: no country declares it and "
+                f"it is not a runtime-derived table.{hint}"
+            )
+        # A table-gated kwarg the table does not take, or an invalid value,
+        # is refused UP FRONT (GH #1911; GH #851 did this for period= alone).
+        # Forwarding-by-signature would otherwise hand it to every country's
+        # generated method, each would raise, and the broad per-country catch
+        # below would turn one refusal into N "Failed to load" warnings and an
+        # empty frame -- a caller error read as absence (GH #1546).  The rule
+        # is the one the generated method applies, so the exception and
+        # message are Country's.  Every Feature table is served by that method
+        # (panel_ids / updated_ids are properties, not callable here).  It
+        # runs before the currency= / numeraire= checks, as in the method, so
+        # a request wrong on both counts names the same error either way.
+        # Forward the values it RETURNS: it materializes a one-shot
+        # valuation= / age_cuts= iterator, which every country then reads.
+        gated = {k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS}
+        checked = _check_table_kwargs(self.table_name, **gated)
+        kwargs.update({k: checked[k] for k in gated})
+        if checked["metrology"] is not None:
+            raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
         if currency is not None and currency not in {'index', 'column'}:
             raise ValueError(
                 f"currency must be 'index', 'column', or None; got {currency!r}"
@@ -1172,30 +1349,16 @@ class Feature:
                     f"Unknown numeraire {numeraire!r}; available: {conversion_targets()}"
                 )
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
-        # period= (GH #851 Phase II) is refused UP FRONT on a table that does
-        # not take it.  Forwarding-by-signature would otherwise hand it to
-        # every country's generated method, each would raise TypeError, and
-        # the broad per-country catch below would turn one refusal into N
-        # "Failed to load" warnings and an empty frame -- which is not a
-        # refusal.  Same message as Country's, from recall.period_refusal.
         period = kwargs.get("period")
-        if period is not None:
-            if self.table_name not in _PERIOD_TABLES:
-                raise TypeError(_period_refusal(self.table_name))
-            _period_days(period)
-        # Reject an unknown / mistyped table name with a helpful error instead of
-        # silently returning an empty DataFrame (e.g. Feature('food_expenditure')).
-        if not self.countries:
-            import difflib
-            sugg = difflib.get_close_matches(
-                self.table_name, sorted(_all_known_features()), n=1
-            )
-            hint = f" Did you mean {sugg[0]!r}?" if sugg else ""
-            raise ValueError(
-                f"Unknown feature {self.table_name!r}: no country declares it and "
-                f"it is not a runtime-derived table.{hint}"
-            )
         targets = countries if countries is not None else self.countries
+        if checked["units"] == "iu":
+            # These are selections. Repeated country labels must not double
+            # the totals, and all countries must see the same wave iterator.
+            if isinstance(targets, (str, bytes)) or isinstance(kwargs.get("waves"), (str, bytes)):
+                raise TypeError("Pass sequences of country and wave labels")
+            targets = list(dict.fromkeys(targets))
+            if kwargs.get("waves") is not None:
+                kwargs["waves"] = list(kwargs["waves"])
         frames: list[pd.DataFrame] = []
         canonical_levels = _canonical_index_levels(self.table_name)
         required_levels = _required_index_levels(self.table_name)
@@ -1221,10 +1384,27 @@ class Feature:
         # and (b) `expected_names` matches the real per-country nlevels, letting the
         # GH#326 set_names restoration fire instead of leaving a trailing unnamed
         # level (issue #511: food_prices(market='Region') -> [..., 's', None]).
+        # EXCEPT on a cluster-grain table (canonical `v` and no `i`:
+        # cluster_features, community_prices), where `v` is the unit and
+        # _add_market_index keeps it (GH #1909).  Dropping it here would make
+        # `v` an undeclared extra level, removed and collapsed to one row per
+        # (t, m) by _harmonize_country_frame.
+        # There `m` goes right after `v`, where Country puts it.  Household
+        # tables keep the order they have always had here (`m` appended).
+        keep_v = "v" in canonical_levels and "i" not in canonical_levels
         if kwargs.get("market") is not None and canonical_levels:
-            canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
+            if not keep_v:
+                canonical_levels = [lvl for lvl in canonical_levels if lvl != "v"]
             if "m" not in canonical_levels:
-                canonical_levels = canonical_levels + ["m"]
+                canonical_levels = _with_market_level(canonical_levels, keep_v)
+        # This decides the table's grain once, from the declared index;
+        # Country decides it per frame ('v' and no 'i').  A served frame whose
+        # grain disagrees is refused by name in the loop below rather than left
+        # to the kept-shape vote (see _check_market_grain).
+        market_grain = None
+        if kwargs.get("market") is not None and canonical_levels:
+            market_grain = ("cluster" if keep_v else
+                            "household" if "i" in canonical_levels else None)
 
         # Required identity is an opt-in contract, not a new canonical shape.
         # Keep the existing harmonizer and healthy-provider vote unchanged,
@@ -1234,9 +1414,11 @@ class Feature:
                 if CURRENCY_LEVEL not in required_levels:
                     required_levels.append(CURRENCY_LEVEL)
             if kwargs.get("market") is not None:
-                required_levels = [lvl for lvl in required_levels if lvl != "v"]
+                if not keep_v:
+                    required_levels = [lvl for lvl in required_levels if lvl != "v"]
                 if "m" not in required_levels:
-                    required_levels.append("m")
+                    required_levels = _with_market_level(
+                        required_levels, keep_v and "v" in required_levels)
         index_unavailable: dict[str, dict[str, Any]] = {}
 
         def _reject_missing_index(name: str, df: pd.DataFrame,
@@ -1274,12 +1456,14 @@ class Feature:
         # re-attached after assembly for the KEPT frames only -- so `attrs`
         # describes what the caller actually receives.
         captured_attrs: dict[str, dict[str, Any]] = {}
+        parcel_receipts = {}
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
         # Keep it off concat operands so it cannot disrupt ordinary attrs.
-        disclose = self.table_name == "food_expenditures" and kwargs.get("basis") == "total"
+        disclose = self.table_name == "food_expenditures"
         food_coverage: dict[str, dict] = {}
         empty_food_coverage: dict[str, dict] = {}
+        empty_iu_coverage = {}
 
         for name in targets:
             try:
@@ -1303,7 +1487,8 @@ class Feature:
                             f"{self.table_name}: {name}'s method does not accept "
                             f"{key!r}; ignored for this country"
                         )
-                with _coverage_handoff(c if disclose else None) as coverage_slot:
+                with (_coverage_handoff(c if disclose else None) as coverage_slot,
+                      _defer_market_fallback_warning()):
                     if period is None:
                         df = method(**call_kwargs)
                     else:
@@ -1330,9 +1515,13 @@ class Feature:
                                     del continuation
                                 df = _convert_convertible_waves(
                                     df, name, self.table_name, period, e.convertible,
-                                    known_waves=c.waves)
+                                    known_waves=c.waves, unavailable=e.unavailable)
                 counts = coverage_slot.get("counts") if coverage_slot is not None else None
                 if not isinstance(df, pd.DataFrame) or df.empty:
+                    if (isinstance(df, pd.DataFrame) and "iu_coverage" in df.attrs
+                            and self.table_name == "food_quantities" and checked["units"] == "iu"):
+                        empty_iu_coverage[name] = df.attrs["iu_coverage"]
+                        continue
                     warnings.warn(
                         f"No data for {self.table_name} in {name}"
                     )
@@ -1341,6 +1530,8 @@ class Feature:
                         if covered:
                             empty_food_coverage[name] = covered
                     continue
+                if market_grain is not None:
+                    _check_market_grain(df, market_grain, name, self.table_name)
                 if required_levels:
                     # Check before harmonization can project/collapse detail or
                     # fabricate missing levels (ledger1588 §§2–5). Existing
@@ -1354,6 +1545,9 @@ class Feature:
                     for carrier in _ATTRS_CARRIERS for k in carrier.keys
                     if k in df.attrs
                 }
+                parcel_piece = _parcel_operand.is_pilot(name, self.table_name)
+                parcel_receipt = (_parcel_operand.capture_feature_piece(
+                    df, country=name, table=self.table_name) if parcel_piece else None)
                 # Coerce toward the canonical shape so one country's stray
                 # column / extra index level can't collapse the whole
                 # concatenated index to object tuples (GH #325).
@@ -1361,11 +1555,15 @@ class Feature:
                     df, canonical_levels, name, self.table_name, fabricate_missing,
                     aliases=aliases, sentinels=sentinels,
                     alignment_report=alignment_report,
+                    preserve_reports=(self.table_name == "food_acquired"
+                                      and checked["units"] == "iu"),
                 )
                 if required_levels and _reject_missing_index(name, df, {}):
                     continue
                 # Prepend country as an index level
                 df = pd.concat({name: df}, names=["country"])
+                if parcel_piece:
+                    parcel_receipts[id(df)] = parcel_receipt
                 if counts:
                     covered = _result_coverage(df, counts, excluded=period_unavailable.get(name, ()))
                     if covered:
@@ -1461,6 +1659,13 @@ class Feature:
             return result
 
         def _mark_unavailable(result: pd.DataFrame, n_kept: int) -> pd.DataFrame:
+            if empty_iu_coverage:
+                # A money-only survey has valid reports and no metric totals.
+                # Its denominator still belongs in the coverage record.
+                result.attrs["iu_coverage"] = {
+                    **empty_iu_coverage, **result.attrs.get("iu_coverage", {})}
+                if result.empty and "Quantity" not in result:
+                    result["Quantity"] = pd.Series(index=result.index, dtype="Float64")
             if index_unavailable:
                 warnings.warn(
                     f"{self.table_name}: missing required index level(s) for "
@@ -1565,6 +1770,14 @@ class Feature:
         # the same hook carries `recall` and `derivations`, which have no
         # warning of their own by decision.
         self._attach_carried_attrs(result, captured_attrs)
+        _parcel_operand.attach_feature(result, frames, parcel_receipts, table=self.table_name)
+        fallbacks = result.attrs.get("market_fallback")
+        if fallbacks:
+            warnings.warn(
+                f"Market geography is absent for {', '.join(fallbacks)}. Each survey "
+                "uses its own country name as its market. See df.attrs['market_fallback'].",
+                MarketFallbackWarning, stacklevel=2,
+            )
 
         # GH #326: pd.concat can leave the (structurally-consistent) index
         # levels UNNAMED, forcing callers to index positionally instead of

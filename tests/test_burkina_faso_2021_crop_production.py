@@ -430,7 +430,9 @@ def test_units_share_one_vocabulary(served):
     harvest = set(flat["u"].dropna())
     assert "Kilogramme" not in sold | harvest, "the read path serves 'Kg'"
     assert "Yorouba" not in sold, "code 3 is spelled once across the fields"
-    assert {"Kg", "Plat Yoruba"} <= sold
+    # GH #1723 (ruling 2026-12-01): the u table serves code 3 in 2018-19's spelling.
+    assert "Plat Yoruba" not in sold | harvest
+    assert {"Kg", "Plat yorouba"} <= sold
 
 
 @requires_s3
@@ -491,10 +493,15 @@ def test_inputs_join_to_the_keyed_served_rows(served, key):
 
 
 @requires_s3
-def test_2018_19_is_untouched_by_the_new_wave():
+def test_2018_19_has_only_its_own_plate_estimates():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         df = ll.Country(COUNTRY).crop_production(waves=["2018-19"])
     assert len(df) == 15_587
     assert set(df.index.get_level_values("production_obs")) == {OBS_NA}
-    assert "Derivation" not in df.columns or df["Derivation"].isna().all()
+    plate = ((df.index.get_level_values("u") == "Plat yorouba")
+             | df["Unit_sold"].eq("Plat yorouba").fillna(False))
+    assert int(plate.sum()) == 2178
+    assert df.loc[plate, "Derivation"].dropna().tolist() == [
+        "Burkina_Faso::crop_production::emc-plate-kg"] * 2178
+    assert df.loc[~plate, "Derivation"].isna().all()

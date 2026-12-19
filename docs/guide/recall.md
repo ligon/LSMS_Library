@@ -23,7 +23,7 @@ daily = ll.Country('Mali').food_expenditures(period='day')
 ```
 
 Inspect the recall record before choosing a period. The packaged records
-currently establish a single declared exposure for **60 of 72** food cells.
+currently establish a single declared exposure for **62 of 76** food cells.
 The remaining cells have no established window or vary within the wave.
 Questionnaire, variable-label and config-comment rungs remain distinct; a
 config-comment assertion converts but stays visibly weaker than a quoted
@@ -36,6 +36,13 @@ for four seven-day passages (28 days), but quantities only for the first
 covers two seven-day asks (14 days). Its existing public series remains
 collapsed: this metadata correction adds no visit axis and changes no default
 quantity, expenditure, identifier or missing-value treatment.
+
+Niger 2011-12 and 2014-15 each cover two seven-day asks. Both retain
+`visit`, so a weekly request divides each observed amount by two even if
+the household answered only once. In Nigeria's 2023Q3 and 2024Q1 interviews,
+purchases describe the most recent transaction in the previous 30 days.
+Own production and in-kind food refer to seven days. There is no common
+duration for conversion, and the last purchase does not measure a 30-day sum.
 
 ## Unavailable waves
 
@@ -63,11 +70,19 @@ population, recall, sampling and derivation records describe the served slice.
 `attrs['period'][country]` records the target, days, column and each wave's
 exposure, factor, ask-count source and evidence rung. The exposure is one
 declared constant per wave. If a served food table carries visits, the record
-can disclose a food-row shortfall proxy. A zero-acquisition visit has no food
-rows, so this is an upper bound on missing asks, not household cover status.
-It never changes the denominator or household weights. The historical Burkina
-food-row 9.3% / -3.94% result has that qualification; it is not a fresh measure
-or a household missing-interview correction.
+can disclose a food-row shortfall proxy. For each household with at least one
+finite, nonzero value of the flow column, it counts distinct visits carrying
+such a value. Country uses **all acquisition sources** for the visit count
+and the proxy total, even when the expenditure result shows purchases alone.
+A visit with only a gift or own-production value counts for expenditure.
+
+For Burkina Faso 2014 the full frame gives 985 of 10,789 households below
+four visits and a −3.17% proxy. Filtering the acquisition rows to purchases
+before calling `ask_shortfall` gives the historical 1,007 of 10,789 (9.3%)
+and −3.94%. A visit with no qualifying values can look missed, so these
+figures bound the possible shortfall among households represented. Food rows
+alone cannot establish interview status. The proxy never changes the
+denominator or household weights.
 
 For collapsed Mali the record says `shortfall_source='no-visit-level'` and
 `shortfall=None`. Where no visit frame is read, including a degraded Feature

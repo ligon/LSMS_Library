@@ -57,12 +57,12 @@ def test_strict_site_q_report_never_serializes_local_rows(invented_site_q, phase
         failure, = [f for f in findings if f.check == "build"]
         assert failure.status == "error" and failure.severity == "A"
     elif phase == "1b":
-        findings, result = scan.phase1b_assembly("plot_inputs", ["Niger"], {"Niger": 40})
+        findings, result = scan.phase1b_assembly("plot_inputs", ["Niger"], {"Niger": scan._CountryRows(40, 40)})
         assert result.empty
         failure, = [f for f in findings if f.check == "runtime_warning"]
         assert failure.status == "warn"
     else:
-        findings = scan._scan_one_kwarg("plot_inputs", ["Niger"], {}, {}, {}, None, {"Niger": 40})
+        findings = scan._scan_one_kwarg("plot_inputs", ["Niger"], {}, {}, {}, None, {"Niger": scan._CountryRows(40, 40)})
         failure, = [f for f in findings if f.check == "runtime_warning"]
         assert failure.status == "warn"
     assert "QuantityImplausibleError" in failure.detail
@@ -90,6 +90,16 @@ def test_nested_audit_does_not_unwind_an_outer_call(invented_site_q):
     assert "QuantityImplausibleError" in outer and _HOUSEHOLD not in outer
     with pytest.raises(q.QuantityImplausibleError, match=_HOUSEHOLD):
         invented_site_q()
+
+
+def test_strict_build_failure_keeps_only_a_safe_quantity_summary(invented_site_q):
+    findings, _, rows = scan._scan_one_country("plot_inputs", "Niger")
+    assert rows is None
+    report, = [f for f in findings if f.check == "quantity_report"]
+    assert report.metrics["n_implausible"] == 1 and report.metrics["rows"] == 40
+    assert report.country == "Niger"
+    packed = json.dumps(report.to_record(), allow_nan=False)
+    assert not any(mark in packed for mark in (_HOUSEHOLD, _PLOT, "9000", "offenders"))
 
 
 def test_normal_local_warning_and_unrelated_exception_unchanged(invented_site_q, monkeypatch):

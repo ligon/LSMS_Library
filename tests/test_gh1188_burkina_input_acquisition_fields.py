@@ -46,10 +46,21 @@ def _run(monkeypatch, *, missing=False, unit_map=None):
             if name in {'harmonize_input', 'harmonize_seed_crop', 'u'}}
     if unit_map is not None:
         maps['u'] = unit_map
-    written = []
+    written, reads = [], []
+    # This test isolates the household acquisition block. Exercise the real
+    # combined writer with an empty, numeric parcel source on its own path.
+    parcel_fields = ['grappe', 'menage', 's16aq02', 's16aq03', 's16aq22',
+                     's16aq27', 's16aq30', 's16aq24a', 's16aq24b']
+    parcel_fields += [f's16aq{question}{part}{field}'
+                      for question in (29, 31) for part in 'abcd' for field in (1, 2)]
+    parcel_source = pd.DataFrame(columns=parcel_fields, dtype='float64')
 
     def source(filename, convert_categoricals=True, **kwargs):
-        assert Path(filename).name == 's16b_me_bfa2018.dta'
+        role = (Path(filename).name, convert_categoricals)
+        reads.append(role)
+        if role == ('s16a_me_bfa2018.dta', False):
+            return parcel_source.copy()
+        assert role[0] == 's16b_me_bfa2018.dta'
         return (labelled if convert_categoricals else numeric).copy()
 
     monkeypatch.setattr(local_tools, 'get_dataframe', source)
@@ -62,8 +73,14 @@ def _run(monkeypatch, *, missing=False, unit_map=None):
     monkeypatch.delitem(sys.modules, 'burkina_faso', raising=False)
     runpy.run_path(str(root / '2018-19' / '_' / 'plot_inputs.py'),
                    run_name='__bf1188_regression__')
+    assert reads == [('s16b_me_bfa2018.dta', True), ('s16b_me_bfa2018.dta', False),
+                     ('s16a_me_bfa2018.dta', False)]
     assert len(written) == 1
-    return written[0]
+    result = written[0]
+    assert result.index.names == ['t', 'i', 'plot_id', 'input', 'crop', 'u']
+    assert result.index.get_level_values('plot_id').tolist() == ['Farm-level'] * 3
+    assert result[['Applied', 's16aq23']].isna().all(axis=None)
+    return result.drop(columns=['Applied', 's16aq23']).droplevel('plot_id')
 
 
 def test_purchase_and_gift_use_independent_flags_quantities_and_units(monkeypatch):

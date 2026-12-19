@@ -1,0 +1,54 @@
+{
+ "country": "Burkina_Faso",
+ "wave": "2021-22",
+ "donors": 144655,
+ "tests": 144655,
+ "scored": 143905,
+ "hits": 89218,
+ "withheld_tests": 0,
+ "by_level": {
+  "District": [
+   90219,
+   54229
+  ],
+  "Region": [
+   8620,
+   4166
+  ],
+  "national": [
+   6660,
+   2718
+  ],
+  "v": [
+   38406,
+   28105
+  ]
+ },
+ "mix": {
+  "step": [
+   22555,
+   13193.894061558123,
+   22555
+  ],
+  "package": [
+   22321,
+   13965.65506306925,
+   22555
+  ],
+  "step_package": [
+   22093,
+   13519.491531370142,
+   22555
+  ]
+ },
+ "gap_fills_by_level": {
+  "District": 12790,
+  "v": 4197,
+  "national": 3408,
+  "Region": 2160
+ },
+ "donor_detail": {
+  "donors": 144655
+ },
+ "seconds": 64.6
+}

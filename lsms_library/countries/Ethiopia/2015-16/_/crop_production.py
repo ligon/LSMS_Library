@@ -27,6 +27,7 @@ import sys
 
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
+from lsms_library.datetime_parse import wave_datetime_audit
 from lsms_library.local_tools import get_dataframe, to_parquet
 from ethiopia import crop_production_for_wave
 
@@ -55,7 +56,8 @@ colmap = dict(
 
 df = crop_production_for_wave('2015-16', harvest, planting, sale, colmap,
                               unit_labels=hunit, sale_unit_labels=sunit,
-                              sale12=sale12, sale12_unit_labels=sunit12)
+                              sale12=sale12, sale12_unit_labels=sunit12, audit_months=True)
 
 assert len(df) > 0, "crop_production 2015-16 produced no rows"
-to_parquet(df, 'crop_production.parquet')
+to_parquet(df, 'crop_production.parquet',
+           datetime_audit=wave_datetime_audit('Ethiopia', 'crop_production', '2015-16'))

@@ -6,7 +6,7 @@ description: This skill should be used when calling `labels='Aggregate'` (or any
 # The `labels='Aggregate'` contract
 
 `labels='Aggregate'` collapses a country's fine `j` food items onto a coarser
-grouping for demand estimation (Uganda: **175 fine items → 90 groups**; every
+grouping for demand estimation (Uganda: **175 fine items → 93 groups**; every
 `Matoke (bunch)`/`(heap)`/`(cluster)` → `Matoke`). The *design* of those buckets
 — when to add them, the CFE β-spread criterion, carve-outs, the `Aggregate
 (short)` companion — is owned by the parent skill's **"Designing the `Aggregate
@@ -25,6 +25,18 @@ then bare **`'Aggregate'`** (both spellings are in use) — builds a
 (`food_expenditures`, `food_quantities`) → collapsed categories are **summed**;
 `False` elsewhere incl. `food_acquired` → rename only, preserving per-`u`/`s`
 rows. `Price` is never summed. `labels=None`/`'Preferred'` is a no-op.
+
+Two read-path reports, both fatal under `LSMS_LABELS_STRICT=1`. Read
+`docs/guide/label-selection.md` for the fields.
+
+- A `j` the column does not label passes through unrenamed:
+  `LabelPassThroughWarning`, `attrs['labels_unmatched']`.
+- A `j` whose Preferred Label has more than one target in the column is served
+  the last row's target: `LabelAmbiguousWarning`,
+  `attrs['labels_ambiguous']` (GH #787 item 1, ruling R15 (a)). If you are
+  curating an Aggregate column, a Preferred Label shared by two rows (Nigeria's
+  crop rows reuse food Preferred Labels) must carry the same Aggregate on both,
+  or this fires.
 
 ## The contract when a country lacks the column
 

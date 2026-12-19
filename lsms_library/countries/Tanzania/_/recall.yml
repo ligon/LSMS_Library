@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 38 of the corpus's 63 stated windows are questionnaire-grade.  A
+# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -71,5 +71,5 @@ Recall:
     n_asks: 1
     recall_verbatim: 'consumed at home during the last week'
     evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
-    n_items_delivered: 57
+    notes: 'informal aside, never asserted against the instrument; 83 items across two lists, J1 (60 items, 419 households) and the alternate J1A (75 items, 4,290 households), GH #1972'
+    n_items_delivered: 83

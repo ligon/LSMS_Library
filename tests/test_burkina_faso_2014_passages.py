@@ -280,8 +280,11 @@ def test_the_ehcvm_waves_ask_once_and_carry_visit_one(delivered):
     # reduces nothing -- is unchanged; only the level the numbers sit at moved.
     assert delivered.xs('2018-19', level='t')['Expenditure'].sum() == \
         pytest.approx(52_466_280.38, rel=1e-6)
+    # GH #2054 withholds two panel bills worth 4,799.52 in seven-day terms.
+    # Issue 1965 values 7 purchases whose unit labels differ by a space (+75,210):
+    # the panel contributes 27,892,046.84 and the #1276 cross-section 56,987,702.82.
     assert delivered.xs('2021-22', level='t')['Expenditure'].sum() == \
-        pytest.approx(27_888_221.36, rel=1e-6)
+        pytest.approx(84_879_749.66, rel=1e-6)
 
 
 @_data
@@ -458,6 +461,9 @@ def test_food_prices_tallies_the_money_only_passages_by_design(burkina):
     # 41271920: 0.15769 before GH #1442, 0.19950 after.  The rise is the 17,734 passage-1
     # money-only produced / inkind rows whose (t, visit, s) group also carries quantities,
     # so they count as lost rather than money_only (#864's by-design bucket is per group).
-    assert tally['lost_fraction'] == pytest.approx(0.19950, abs=5e-5)
+    # 0.15113 since R34 (GH #1276, 2026-12-11): the 2021-22 cross-section adds 98,884
+    # priced rows and loses none, so the 61,640 lost rows are now of 407,860, not 308,976.
+    assert tally['lost_fraction'] == pytest.approx(0.15113, abs=5e-5)
+    assert tally['nan'] == 61_640
     # The GH #591 class: the clipped zeros were the last of it (GH #864).
     assert tally['inf'] == P1_PURCHASED_ZERO_QUANTITY

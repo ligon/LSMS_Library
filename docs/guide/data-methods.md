@@ -19,23 +19,36 @@ These methods are **created at attribute-access time** from the country's
 up -- which is why they are documented here instead of under
 [API / Country](../api/country.md).
 
-They share one keyword-argument surface. Not every method accepts every
-kwarg: passing one where it does not apply raises `TypeError` naming the
-methods that do accept it, rather than being silently ignored.
+The methods share a signature. Table-specific options such as `units=`
+raise `TypeError` on tables that do not support them. Scalar `labels=` values
+select a variant of the `j` index level and leave tables without `j` as they are.
+Use the dictionary form to target other mapped columns or index levels.
 
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level |
+| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities` | price/quantity basis -- see below |
-| `volume_as_mass=` | `food_prices`, `food_quantities` | treat litres as kg |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
+| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
+| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
+| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+
+`market=` depends on the table's unit. On a **household** table (one with an
+`i` level) `m` replaces `v`, inserted after `t`, and its label comes from
+`sample()` first, then from `cluster_features` on `(t, v)`. On a
+**cluster-grain** table (`v` and no `i`: `cluster_features`,
+`community_prices`) `v` is the unit, so it is kept: `m` is added beside it,
+`(t, v, m, ...)`, labelled from `cluster_features` on `(t, v)` alone. A row
+neither source can label is kept with `m` NA and reported. When no
+geography is available for the request, the country name serves as the
+single market and the fallback is reported in `df.attrs['market_fallback']`.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
@@ -63,7 +76,15 @@ waves : list of str, optional
     ``food_acquired`` (GH #1487).
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -92,7 +113,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -108,7 +133,8 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     dropped and counted in
     ``attrs['price_rows_dropped']`` as ``currency`` and
     ``unknown``, GH #1129 / #1068),
-    ``'kgprice'`` (reported Price × kg_factor),
+    ``'kgprice'`` (reported ``Price / kg_per_unit``, where
+    ``kg_per_unit`` is kilograms per native unit),
     ``'unitprice'`` (reported Price as-is).
     ``food_acquired.Price`` is whatever the source
     recorded; in some countries (Uganda, measured:
@@ -127,7 +153,7 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     :func:`lsms_library.transformations.food_prices_from_acquired`
     and ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
 volume_as_mass : bool, optional
-    When ``True`` (default), treat ``1 litre = 1 kg`` for
+    Outside IU mode, when ``True`` (default), treat ``1 litre = 1 kg`` for
     fluid units (litre, ml, cl) -- a specific-gravity-1
     approximation, roughly right for water-based foods
     and moderately wrong for cooking oil and alcohol.
@@ -154,20 +180,33 @@ numeraire : str, optional
     :func:`lsms_library.conversion.convert`.
 ```
 
-## `food_expenditures()`
+## `food_quantities()`
 
-Documents: basis, valuation, period.
+Documents: units, metrology, allow_inferred.
 
 ```
-Return food_expenditures as a DataFrame, aggregated across *waves*.
+Return food_quantities as a DataFrame, aggregated across *waves*.
 
 Parameters
 ----------
 waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
+    In a kilogram mode, *waves* selects what is served, not
+    what the factors are estimated from: they read every
+    wave, so the result is the all-waves result restricted
+    to *waves*, and a cold call builds every wave of
+    ``food_acquired`` (GH #1487).
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -196,7 +235,126 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
+    when the country cannot honour the request -- it curates no
+    such label column, or the result has no such target at all;
+    ``Feature`` degrades over both.  A plain ``KeyError`` means
+    the mapping table is MALFORMED (no ``Preferred Label``, or
+    no key column left), which stays loud.
+metrology : Metrology, optional
+    With units='iu', use the attached food reports of this fit.
+    By default use the country's food ladder over all waves.
+allow_inferred : bool, optional
+    Set False with units='iu' to exclude economic equivalents.
+    International units always keep litres separate from kg.
+units : {'kgs', 'units', 'iu'}, optional
+    Quantity basis.  Default ``'kgs'`` (kilograms
+    where the unit is convertible; native quantity
+    carried with native u-tag where it isn't).
+    ``'units'`` returns native Quantity per (t,v,i,j,u,s);
+    rows with u='Unknown' are dropped, not summed, and
+    counted in ``attrs['quantity_rows_dropped']``
+    (GH #1068). 'iu' sums converted quantities only,
+    with u='kg' and u='L' kept separate. Check
+    attrs['iu_coverage'] for unresolved reports.
+    See
+    :func:`lsms_library.transformations.food_quantities_from_acquired`
+    and ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
+volume_as_mass : bool, optional
+    Outside IU mode, when ``True`` (default), treat ``1 litre = 1 kg`` for
+    fluid units (litre, ml, cl) -- a specific-gravity-1
+    approximation, roughly right for water-based foods
+    and moderately wrong for cooking oil and alcohol.
+    Pass ``False`` to drop fluid units from the hand-coded
+    factor map and from the explicit-metric label parser;
+    their kg conversion (if any) then comes purely from
+    data-driven price-ratio inference.  See GH #231.
+period : {'day', 'week', 'month', 'year'}, optional
+    Rescale each wave from the window its survey recorded
+    to this one (``month`` = 365.25/12 days, ``year`` =
+    365.25): value x period_days / exposure_days, where
+    exposure is ``recall_days * n_asks`` from
+    ``ll.recall()`` -- or the column's own count where the
+    record has ``n_asks_by_column`` (Burkina Faso 2014
+    quantities: 1 ask of 4).  Default ``None`` returns the recorded
+    window unchanged.  Raises ``PeriodUnavailableError``
+    (a ``ValueError``) naming every wave whose window is
+    not established -- not recorded, a weak rung, or
+    varying within the wave -- and the waves that do
+    convert (pass them as ``waves=``); ``Feature`` drops
+    only the unknown waves, with one warning and
+    ``attrs['period_unavailable']``.  The conversion is
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
+    GH #851; see ``docs/guide/recall.md``.
+    ``food_prices`` refuses it: a price is not a flow.
+```
+
+## `food_expenditures()`
+
+Documents: basis, valuation, period.
+
+```
+Return food_expenditures as a DataFrame, aggregated across *waves*.
+
+Parameters
+----------
+waves : list of str, optional
+    Subset of waves to include.  Defaults to all available.
+market : str, optional
+    Column from cluster_features (e.g. 'Region') to add as
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
+labels : str or dict, optional
+    **Scalar form** -- label column to use for the ``j`` index
+    on derived food tables (food_expenditures,
+    food_quantities, food_prices).  Defaults to
+    ``'Preferred'`` (current behaviour).  Other values (e.g.
+    ``'Aggregate'``) select a same-named column from the
+    country's ``food_items`` / ``harmonize_food`` table;
+    ``food_expenditures`` and ``food_quantities`` are
+    re-aggregated after renaming.  A scalar targets ``j`` and
+    ONLY ``j``, even on a table that also has a mapped column.
+    **Dict form** -- ``{target: variant}``, where *target*
+    names a column or index level (case-insensitive) and
+    *variant* selects the ``'<variant> Label'`` column (falling
+    back to ``'<variant>'``) of the country's same-named
+    ``categorical_mapping`` table.  E.g.
+    ``labels={'Rural': 'Settlement'}`` decodes the raw
+    settlement code to the finer ladder instead of the
+    canonical ``Urban``/``Rural``.  The key ``'j'`` is routed to
+    the scalar behaviour, so ``labels={'j': 'Aggregate'}`` and
+    ``labels='Aggregate'`` are the same request.
+    A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
+    is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
+    Every TEXT column of the food label table is selectable
+    (``'Original'`` on EHCVM countries, per-wave columns); a
+    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    ``j`` the column does not label passes through unrenamed and
+    is reported on ``result.attrs['labels_unmatched']`` with a
+    ``LabelPassThroughWarning`` (fatal under
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -218,14 +376,13 @@ period : {'day', 'week', 'month', 'year'}, optional
     convert (pass them as ``waves=``); ``Feature`` drops
     only the unknown waves, with one warning and
     ``attrs['period_unavailable']``.  The conversion is
-    recorded on ``attrs['period']``, which also discloses,
-    per wave, how many households the served
-    ``food_acquired`` ``visit`` level shows asked FEWER
-    times than declared and the understatement that
-    implies (``shortfall``; the exposure is still one
-    constant per wave, option A, @ligon 2026-10-20) --
-    an upper bound, since a food-row count understates
-    the asks: a visit with no purchases has no rows.
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
     GH #851; see ``docs/guide/recall.md``.
     ``food_prices`` refuses it: a price is not a flow.
 currency : {'index', 'column'}, optional
@@ -246,24 +403,115 @@ numeraire : str, optional
     blank cell, yields ``NA`` with a warning.  See
     :func:`lsms_library.conversion.convert`.
 
+Purchase coverage (GH #1985)
+----------------------------
+For every basis, count purchase evidence on the input
+acquisitions before filtering or grouping. Inspect a
+Country or Feature result with
+``p = df.attrs['food_purchase_coverage'][country][wave]``
+and ``r = p['roles']['purchased']``. For example, divide
+``r['households_with_payment_and_gap']`` by
+``r['households_with_payment']`` when the latter is positive
+to find the share of paying households with partial bills.
+These counts describe the amounts in food_acquired. They
+can include earlier estimates. Check Derivation where
+available before using a payment as independent evidence.
+
+``input_blank`` and ``input_zero`` count all such purchase
+amounts. A gap requires a positive finite quantity with
+one of those amounts, counted by ``positive_quantity_blank``
+or ``positive_quantity_zero``. A missing unit can still
+have a quantity. Money-only ``Value`` rows count separately
+under ``value_only``. A positive payment counts even if
+the quantity is missing. ``gap_derivations`` tallies each
+producer rule recorded on a gap, so counts can overlap.
+
+``households_with_gap_and_no_payment`` counts households
+with a gap and no positive purchase payment. See also
+``households_with_purchases_and_no_payment`` and
+``households_without_purchase_rows``. Household counts use
+known IDs in the wave's acquisitions. They exclude anyone
+absent from those inputs. An accepted wave can have
+``p['result'] == 'no_expenditure_rows'`` even with evidence
+of purchases. This report changes no payments.
+
+Purchase-gap valuation (GH #2147)
+---------------------------------
+``valuation='purchase_gap_median'`` is opt-in and works under
+either basis. It values a purchased acquisition with a
+positive finite quantity, an identified unit and a blank or
+zero amount at the median unit price that at least three
+other households paid for the same food, unit and wave. It
+tries the cluster ``v``, then ``District`` (keyed with its
+``Region``) and ``Region`` where ``cluster_features``
+carries them, then the country. Above the cluster a cell
+pools the survey's passes and components. If
+``cluster_features`` fails, the rung runs on the steps
+that remain, with a warning.
+Every step needs the three households, the national one
+included; a gap that no step serves stays unvalued. A gap
+whose quantity Site Q flags as implausibly high or low is
+also left unvalued, and counted per tail in
+``attrs['valuation_sources']``
+(``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+A purchase whose quantity Site Q flags, amounts estimated
+from other households, flagged quantities, withheld values
+and filled amounts never serve as prices.
+Accuracy is measured on EHCVM rounds only (Burkina Faso,
+Mali, Niger), through this rung with a fifth of households
+held out: about 76% of cluster prices, 64% of district, 58%
+of region and 45% of national ones fall within x1.25 of the
+held-out purchase's own price.
+
+Such a result carries ``Filled_v``, ``Filled_District``,
+``Filled_Region`` and ``Filled_national``: the part of each
+row's ``Expenditure`` filled at that step, 0 elsewhere.
+``Expenditure - Filled_national`` drops the national fills.
+Subtracting every ``Filled_`` column gives the amount the
+call returns without this rung (0, up to float rounding of
+about 1e-10 under ``period='year'``, for a row that exists
+only because of a fill). The columns follow ``period=``,
+``labels=`` and ``numeraire=``. Without the rung no such
+column appears. ``attrs['valuation_purchase_gaps']`` gives
+rows and amounts per step, and each wave's purchase
+coverage gains an ``after_valuation`` block counting fills,
+the gaps left blank for their quantity, and the households
+whose gaps are all filled.
+``attrs['derivations']`` lists
+``::food_expenditures::purchase-gap-median`` on these calls
+only; ``derivation_inputs`` of that key returns the rows
+filled in this process, or in one wave with ``wave=``.
+
 Total-basis coverage (GH #828)
 ------------------------------
-Explicit ``basis='total'`` keeps all available values. For
-the 2018-19 and 2021-22 EHCVM waves of Burkina_Faso, Mali
-and Niger, a gap is a positive physical quantity of own
-production or gifts whose input value was missing and is
-still missing after any requested valuation. If any such
+Explicit ``basis='total'`` keeps all available values. In a
+reviewed wave (the registry in
+``lsms_library/_food_expenditure_coverage.py``), a gap is a
+positive finite quantity of own production or gifts,
+excluding value-only rows, whose input value was missing
+and remains so after any requested valuation. A quantity
+can be positive even when its unit is unknown. If any such
 gap remains in the accepted scopes of a ``Country`` or
 ``Feature`` call, it emits one
 ``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds
 ``attrs['food_expenditure_coverage'][country][wave]``. The
 report includes the accepted, reviewed observations from
 that call, even those with no gap. Without a remaining gap
-the call adds neither the attr nor the warning. Totals and
-pricing are unchanged.
+the call adds neither the attr nor the warning.
+
+Both price rules require a positive finite quantity and
+an identified unit for the purchase and the recipient.
+A blank or missing unit, ``Unknown``, ``Manquant``, ``---``
+and ``Value`` cannot establish a match. Reported payments
+remain available. In a valued Country result,
+``attrs['valuation_sources']`` counts unvalued inputs
+without a usable quantity (``candidates_without_quantity``).
+Among rows with a usable quantity, it counts exclusions
+for unit alone in ``candidates_without_unit`` and
+``purchases_without_unit``.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
-reviewed section 7B source and counts of acquisition rows,
+reviewed source and counts of acquisition rows,
 input values present (including explicit zeros), input zeros,
 observed missing inputs, rows imputed (including a separate
 count from input zeros), and rows still unvalued.
@@ -275,6 +523,15 @@ this does not mean the wave was period-converted. Failed or
 rejected results are not covered, including when period
 degradation drops the whole country. An acquisition input
 with no identifiable rows does not establish a zero gap.
+The source's ``value_question`` is ``'not_asked'`` where the
+wave's questionnaire was read and has no money field for the
+role, and ``'no_released_value_field'`` where only the
+released file was read; the latter does not say whether the
+question was asked.
+A wave built from several released files lists them all in
+``file``; where those files are different forms with their own
+variable names (Tanzania 2020-21, J1 and J1A), ``section`` and
+``quantity_field`` are lists parallel to ``file``.
 
 Default or explicit purchased basis, waves without reviewed
 sources, alternate config trees, unchecked cache mode and
@@ -296,7 +553,15 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -325,7 +590,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -356,7 +625,15 @@ waves : list of str, optional
     Subset of waves to include.  Defaults to all available.
 market : str, optional
     Column from cluster_features (e.g. 'Region') to add as
-    an ``m`` index level for demand estimation.
+    an ``m`` index level for demand estimation.  On a
+    household table ``m`` replaces ``v`` (inserted after
+    ``t``; the label comes from ``sample()`` first).  On a
+    cluster-grain table (``v`` and no ``i``, e.g.
+    cluster_features, community_prices) ``v`` is kept and
+    ``m`` is added beside it, labelled from cluster_features
+    on ``(t, v)``. If there is no market geography, the
+    country name serves as the market. The result records
+    that fallback in ``df.attrs['market_fallback']``.
 labels : str or dict, optional
     **Scalar form** -- label column to use for the ``j`` index
     on derived food tables (food_expenditures,
@@ -385,7 +662,11 @@ labels : str or dict, optional
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
-    ``LSMS_LABELS_STRICT=1``).  GH #787.
+    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
+    Preferred Label has more than one target in the column is
+    served the crosswalk's last row's target and reported on
+    ``result.attrs['labels_ambiguous']`` with a
+    ``LabelAmbiguousWarning`` (fatal under the same lever).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

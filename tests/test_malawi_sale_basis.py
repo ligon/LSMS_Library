@@ -208,7 +208,7 @@ class TestRegistry:
         assert set(r) == set(KEYS) | {DEL}
         for key in KEYS:
             rec = r[key]
-            assert rec.waves == WAVES, key
+            assert rec.waves == (WAVES + ['2024-25'] if key == W else WAVES), key
             assert rec.columns == ['Quantity_sold', 'Value_sold'], key
             assert rec.rows is None, key
             assert rec.function == FUNCTION, key
@@ -524,6 +524,16 @@ class TestAssemble:
                         ('h2', 11, KG, UNK, 4, 2500)])])
         assert (out['Derivation'] == W).all()
         assert out.attrs['sale_basis_ladder'][W]['sales'] == 2
+
+    def test_historical_wildcard_still_matches_two_genuinely_blank_units(self, malawi_mod):
+        out = malawi_mod.assemble_crop_production(
+            '2010-11', [_harv([('h1', 'R1', 'Mango', 1004, None, UNK, 10)])],
+            [_sale([('h1', 1004, None, UNK, 4, 2500)])])
+        assert out['u'].isna().all() and out['Unit_sold'].isna().all()
+        assert out['Derivation'].tolist() == [W]
+        assert out['Quantity_sold'].tolist() == [4]
+        assert out['Value_sold'].tolist() == [2500]
+        assert out.attrs['sale_basis_ladder'][W]['sales'] == 1
 
     def test_an_unsold_zero_line_carries_no_key(self, malawi_mod):
         """`_sale_block` sums an unsold line to 0/0 under unknown_condition."""

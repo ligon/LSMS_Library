@@ -4,9 +4,11 @@ import warnings
 import json
 import re
 import sys
+from datetime import date
 sys.path.append('../../_')
 sys.path.append('../../../_')
 from lsms_library.local_tools import format_id, id_walk, RecursiveDict, get_dataframe, update_id, DVCFS
+from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime
 from lsms_library.transformations import U_UNKNOWN
 from collections import defaultdict
 
@@ -1140,10 +1142,18 @@ def _crop_labels(tablename='harmonize_crop'):
 _CROP_MODULES = {'seasonal': '4A', 'fruit': '6A', 'perennial': '6B'}
 
 
-def _months_to_int(series):
-    """Coerce a survey month column to nullable Int64 in 1..12; 0/blank -> NaN."""
+def _months_to_int(series, *, wave, module, column):
+    """Audit the numeric end month without adding a calendar date."""
+    # Retain the builder's numeric operand contract: names are not answers
+    # and a fractional code still fails the lossless Int64 cast.
     m = pd.to_numeric(series, errors='coerce').astype('Int64')
-    return m.where((m >= 1) & (m <= 12), pd.NA)
+    if module == '4A' and column == 'ag4a_24_2':
+        # 4A alone records an unfinished harvest as 0, not a malformed month.
+        m = m.mask(m.eq(0))
+    return parse_datetime(
+        m, calendar='gregorian', kind='month', country='Tanzania',
+        table='crop_production', wave=wave, column=column,
+    ).values
 
 
 def crop_production_for_wave(t, seas, fruit, peren, sales, colmaps):
@@ -1219,7 +1229,12 @@ def crop_production_for_wave(t, seas, fruit, peren, sales, colmaps):
 
     def _block(df, cm, perennial, module):
         """One harvest module -> tidy (i, plot_id, code, fields) frame."""
-        if df is None or len(df) == 0:
+        if df is None:
+            return None
+        month_column = cm['harvest_month']
+        if len(df) == 0:
+            if month_column in df:
+                _record_empty_tanzania_crop_month(df[month_column], t, month_column)
             return None
         out = pd.DataFrame(index=df.index)
         out['i'] = df[cm['hhid']].apply(format_id)
@@ -1239,7 +1254,9 @@ def crop_production_for_wave(t, seas, fruit, peren, sales, colmaps):
         out['Quantity'] = qty
         out['u'] = pd.Series(['kg'] * len(df), index=df.index, dtype='string')
         out['u'] = out['u'].where(qty.notna(), pd.NA)
-        out['harvest_month'] = _months_to_int(df[cm['harvest_month']]).values
+        out['harvest_month'] = _months_to_int(
+            df[month_column], wave=t, module=module, column=month_column,
+        ).values
         ic = pd.to_numeric(df[cm['intercrop']], errors='coerce').astype('Int64')
         out['intercropped'] = ic.map({1: True, 2: False}).astype('boolean').values
         out['perennial'] = perennial
@@ -2326,11 +2343,49 @@ COMMUNITY_CLUSTER_XWALK_COLUMNS = ['cluster', 'region', 'match', 'n_candidates']
 # in Tanzania/_/CONTENTS.org (#113).
 _XWALK_WINDOW_DAYS = {'2019-20': 14, '2020-21': 7}
 
+_XWALK_START_FORMAT = '%Y-%m-%dT%H:%M:%S'
+# Formatted pandas parsing can carry a second of 60 into the next minute.
+# Require an ordinary civil clock before supplying date evidence.
+_XWALK_COMMUNITY_START_TEXT = re.compile(
+    r'[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]')
+
 
 def _int_code(series):
     """Admin code as a NaN-safe integer (drops the leading-zero / float-string
     ambiguity that makes ``id_01==2`` fail to match ``y5_cluster`` RR ``'02'``)."""
     return pd.to_numeric(series, errors='coerce').astype('Int64')
+
+
+def _parse_xwalk_start(series):
+    return pd.to_datetime(series, format=_XWALK_START_FORMAT, errors='coerce')
+
+
+def _xwalk_household_dates(series):
+    """Admit the own hh_a18 clock without inferring a format from row order."""
+    if pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return series
+    # Same trim and explicit format as both public interview_date YAML specs.
+    # This is optional matching evidence, not a public date parse/report.
+    normalized = series.map(
+        lambda x: x if isinstance(x, (date, np.datetime64)) else str(x).strip(),
+        na_action='ignore',
+    )
+    return _parse_xwalk_start(normalized)
+
+
+def _xwalk_community_dates(series):
+    """Admit the held cm_start text or an already decoded clock."""
+    if pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return series
+
+    def admit(value):
+        if isinstance(value, (date, np.datetime64)):
+            return value
+        if isinstance(value, str) and _XWALK_COMMUNITY_START_TEXT.fullmatch(value):
+            return value
+        return pd.NaT
+
+    return _parse_xwalk_start(series.map(admit, na_action='ignore'))
 
 
 def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
@@ -2435,7 +2490,7 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
         keycols = ['k_region', 'k_ward', 'k_ea', 'k_seq']
         cm_src = {'k_region': 'id_01', 'k_ward': 'id_03',
                   'k_ea': 'id_04', 'k_seq': 'id_05'}
-    h['date'] = pd.to_datetime(h['hh_a18'], errors='coerce')
+    h['date'] = _xwalk_household_dates(h['hh_a18'])
 
     hk = h.dropna(subset=keycols + ['clu']).copy()
     for k in keycols:
@@ -2447,7 +2502,7 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
     cm = cm_a.copy()
     for k, src in cm_src.items():
         cm[k] = _int_code(cm[src])
-    cm['date'] = pd.to_datetime(cm['cm_start'], errors='coerce')
+    cm['date'] = _xwalk_community_dates(cm['cm_start'])
     cm['v'] = cm['interview__key'].astype('string').str.strip()
 
     span = pd.Timedelta(days=window_days)

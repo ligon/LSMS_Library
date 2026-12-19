@@ -152,6 +152,15 @@ dry_df = pd.DataFrame({
     'Quantity_sold_kg': dry_sale['Quantity_sold_kg'].values,
     'Value_sold':    dry_sale['Value_sold'].values,
     'Unit_sold':     _unit_labels(dry['as03eq11b'], unit_map).values,
+    # 3E.8 as03eq08, served AS RECORDED (GH #1529, ruling @ligon 2026-12-11, R37 (a)):
+    # no code is cleared (41 of the 576 records hold a literal 999, which neither the
+    # questionnaire nor the manual defines; 60 hold 0), and it is NEVER multiplied by
+    # the cycle count as03eq06, though Quantity on these rows is.  Its window is
+    # disputed (the French-labelled file says the average area per cycle; the
+    # questionnaire, the English file and the manual say the first cycle, in square
+    # metres), so it is not a parcel area and not a yield denominator.  A decode: the
+    # value as recorded, under a `_native` name that claims no window or unit.
+    'cycle_area_native': dryn['as03eq08'].values,
 })
 masked_sold_kg = set(zip(dry_df.loc[_sold_kg_masked, 'i'],
                          dry_df.loc[_sold_kg_masked, 'production_obs']))

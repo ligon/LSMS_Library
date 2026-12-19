@@ -4,7 +4,7 @@ Source: Data/Modul_17_id_of_agric_household.sav -- the per-plot agriculture
 roster (3977 rows, ~2.39 plots/HH).  Confirmed a plot roster via variable
 labels: ``m17_q00`` = plot code, ``m17_q04`` = area of plot (sq meters),
 ``m17_q05`` = type of land.  The 2008 module records no acquisition / legal
-/ irrigation question, so Tenure / TenureSystem / Irrigated are absent for
+/ irrigation question, so Tenure / LandTitleDocument / Irrigated are absent for
 this wave (only Area / AreaUnit / SoilType).  ``i`` = format_id(psu)-
 format_id(hh), matching Albania/2008/_/sample.py & mapping.py:i().
 """

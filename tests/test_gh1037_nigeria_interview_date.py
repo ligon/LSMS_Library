@@ -94,8 +94,31 @@ def _idxvars_dicts(src):
 def test_household_id_is_the_declared_i_level(script):
     declared = load_yaml(NIGERIA / '_' / 'data_scheme.yml')['Data Scheme']['interview_date']['index']
     assert 'i' in declared and 'j' not in declared, declared
-    dicts = _idxvars_dicts(script.read_text())
-    assert len(dicts) == 2, f'expected one idxvars per round, found {len(dicts)}'
+    src = script.read_text()
+    if script.parent.parent.name == '2023-24':
+        # W5 uses one shared inline index. Check that both actual own covers
+        # call it and that it tags each record with the caller's round.
+        tree = ast.parse(src)
+        reader, = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                   and getattr(node.func, 'id', None) == 'df_data_grabber']
+        index = reader.args[1]
+        assert isinstance(index, ast.Call) and getattr(index.func, 'id', None) == 'dict'
+        dicts = [{kw.arg: kw.value for kw in index.keywords}]
+        wave = dicts[0]['t']
+        assert isinstance(wave, ast.Tuple) and len(wave.elts) == 2
+        assert ast.literal_eval(wave.elts[0]) == 'hhid'
+        assert isinstance(wave.elts[1], ast.Lambda)
+        assert isinstance(wave.elts[1].body, ast.Name) and wave.elts[1].body.id == 'quarter'
+        covers = [tuple(ast.literal_eval(arg) for arg in node.args)
+                  for node in ast.walk(tree) if isinstance(node, ast.Call)
+                  and getattr(node.func, 'id', None) == 'cover']
+        assert covers == [
+            ('../Data/Post Planting Wave 5/Household/secta_plantingw5.dta', '2023Q3'),
+            ('../Data/Post Harvest Wave 5/Household/secta_harvestw5.dta', '2024Q1'),
+        ]
+    else:
+        dicts = _idxvars_dicts(src)
+        assert len(dicts) == 2, f'expected one idxvars per round, found {len(dicts)}'
     for kws in dicts:
         assert set(kws) == {'i', 't'}, sorted(kws)
         assert isinstance(kws['i'], ast.Constant) and kws['i'].value == 'hhid'

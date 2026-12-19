@@ -1498,3 +1498,31 @@ excluded from hashing.
     (not held) become necessary.
   - Also confirm the site -> village key, which this file records as
     unverified.
+
+* 2026-12-16 — 1997 food quantity with terminal nines (GH #1983, #2067)
+In =food4.dta=, =q36_3a= (=q_prod=) holds one double 99.99 among
+4,527 positive own-production quantities. There are four larger
+answers. The format is =%6.2f= and the field has no value label for
+99.99. The value is unusual. Of the positive quantities, 4,503 are
+multiples of 0.25, and this observation exceeds ten times the median
+of fewer than ten other positive reports for its item and unit.
+
+The line survives the double-entry and missing-unit checks. It has
+no bill. Country and Feature expose the quantity, including an
+economic equivalent (=iu_source= of =price_equivalent=), but no
+reported price or cash expenditure. Median pricing supplies a value
+below 0.1% of the round's unweighted total. Neither estimate verifies
+the quantity. Keep it pending evidence for a missing response or
+field limit specific to round 4 (#2067).
+
+* 2026-12-16 — 2004 and 2009 household numbers (GH #1983)
+Keep the long run of nines in =hhid= as part of the association and
+household key. The nine index declarations cover seven Stata files
+with =.tab= names, since =sample= and =consumption= share a file in
+each round. All seven variable labels identify a household number,
+and none assigns a special missing code. Each file contains the same
+flagged pair exactly once and also contains larger household numbers.
+The association and household keys are unique within each file across
+10,155 source rows. The repeated pair links active records across the
+modules. The #323 check for repeated lines within a food module
+addresses a separate pattern.

@@ -9,10 +9,13 @@ https://microdata.worldbank.org/index.php/catalog/2053
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_DOI: https://doi.org/10.48529/80xt-9m68
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/2053
+#+CATALOG_LATEST_IDNO: ETH_2011_ERSS_v03_M
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12
 
+* Notes (preserved from the original SOURCE.org)
 * 2026-11-09 -- Exact W1 enumerator manual restored locally (GH #1570)
 
 =ERSS_Manual_HH_AG_COM_APRIL_30_ENGLISH.pdf= is the public World Bank

@@ -742,16 +742,19 @@ def unavailable_reason(rec: RecallRecord | None) -> str | None:
 
 def ask_shortfall(visits, column: str,
                   records: dict[str, RecallRecord]):
-    """Households the served ``food_acquired`` shows asked FEWER times than
-    the record declares for *column*, per wave, and the understatement a
-    one-constant-per-wave exposure implies (option A, @ligon 2026-10-20).
+    """Estimate the shortfall in visits carrying a value for *column*.
 
     *visits* is a frame with ``t`` and ``i`` (index levels or columns) and
     a ``visit`` level -- the served ``food_acquired`` where the country
-    declares one.  A row CARRIES the column where it is non-null and
-    non-zero (a zero is "not acquired", the rule the delivered-exposure
-    tests apply).  Per ``(t, i)``: the distinct visits carrying a value,
-    ``n_visits``, and the household's total.  A household is **short** where
+    declares one.  Only finite, nonzero values count.  The supplied rows
+    determine both the visit count and the total for each household in
+    each wave.  Country supplies all acquisition sources even when the
+    derived expenditure table shows purchases alone.  A visit carrying
+    only an own-production or gift value therefore counts.  To examine
+    purchases alone, pass the rows with ``s='purchased'`` to this helper.
+
+    Let ``n_visits`` count distinct visits carrying a value for a household
+    in one wave.  A household is **short** where
     ``n_visits < n_asks_for(column)``.  The **understatement** is
     ``declared / delivered - 1`` with ``declared = sum(total) / n_asks`` and
     ``delivered = sum(total / n_visits)`` -- what the wave total loses by
@@ -759,16 +762,15 @@ def ask_shortfall(visits, column: str,
     shows; ``recall_days`` and the target period cancel, so it is the same
     for ``'day'`` and ``'year'``.
 
-    **A food-row count understates the asks.**  A visit at which the
-    household acquired nothing has no rows and is indistinguishable from a
-    visit that did not happen, so ``households_short`` is an UPPER bound on
-    the households that missed an ask and ``understatement`` an upper bound
-    on its size.  Measured 2026-10-20: Burkina Faso 2014 ``Expenditure``
-    1,007 of 10,789 households (9.3%) show fewer than four passages,
-    understatement -3.94%; its ``Quantity`` (one ask) 0; GhanaLSS 1998-99
-    35 of 5,998 (0.6%), -0.07%.  Household ids are counted as the frame
-    spells them (pre-crosswalk at the country site), which is harmless
-    because every count is within one wave.
+    **Food rows alone cannot establish interview status.** A visit with
+    no qualifying values leaves no evidence here.  The estimated shortfall
+    is an upper bound for households represented by a qualifying value.
+    In Burkina Faso 2014, the historical purchase-only example gives 1,007
+    of 10,789 households below four visits and a -3.94% proxy.  The full
+    frame that Country passes gives 985 of 10,789 and -3.17% (GH #1999).
+    The single quantity ask shows no shortfall.  The 2026-10-20 GhanaLSS
+    1998-99 estimate was 35 of 5,998 (0.6%), -0.07%.  Household identifiers
+    are counted as supplied within each wave.
 
     Returns ``(per_wave, source)``: ``per_wave`` maps each wave in *visits*
     whose record is established to ``{households, households_short,
@@ -857,12 +859,10 @@ def to_period(df, country: str, period: str, *, table: str,
     household interviewed at fewer visits than the schedule is divided by
     the full exposure and its flow is understated.  Pass the country's
     served ``food_acquired`` as *visits* and each wave's entry carries a
-    ``shortfall`` from :func:`ask_shortfall` -- how many households the
-    ``visit`` level shows asked fewer times than ``n_asks_for(column)``, and
-    the understatement that implies for the wave total.  **A food-row count
-    understates the asks**: a visit at which a household acquired nothing
-    has no rows, so it looks unasked; the counts are an upper bound on the
-    missed asks and the understatement an upper bound on its size.  The
+    ``shortfall`` from :func:`ask_shortfall`.  Country uses all sources in
+    the supplied acquisition frame for this proxy, even when *df* shows
+    only purchases.  A visit without a finite, nonzero value of the flow
+    column looks unasked, so the proxy can overstate missed asks.  The
     record's ``shortfall_source`` says where the numbers came from
     (``'visit'``) or why there are none (``'no-visit-level'``: the table
     sums its asks before the library sees them; ``'not-measured'``: no

@@ -16,14 +16,14 @@ import numpy as np
 import pandas as pd
 
 sys.path.append('../../../_/')
-from lsms_library.local_tools import df_data_grabber, to_parquet
+from lsms_library.local_tools import _exec_declared_source_module, df_data_grabber, to_parquet
 
 # Load the country-level age helper via spec import (the ``_/`` dir
 # is not a Python package).
 _HELPERS = Path(__file__).resolve().parent.parent.parent / '_' / '_age_helpers.py'
 _spec = importlib.util.spec_from_file_location('_nigeria_age_helpers', _HELPERS)
 _age = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_age)
+_exec_declared_source_module(_spec, _age)
 
 
 def extract_string(x):

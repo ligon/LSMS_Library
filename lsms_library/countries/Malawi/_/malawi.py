@@ -884,6 +884,32 @@ def _map_codes(series, code_map):
     return out.astype('string').where(out.notna(), pd.NA)
 
 
+BLANK_AREA_UNIT_KEY = 'Malawi::plot_features::blank-area-unit-acres'
+
+
+def derive_blank_area_unit_acres(estimate, unit):
+    """Return hectares only for estimates with a genuinely blank unit (GH #1967)."""
+    acres = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    hectares = acres * ACRES_TO_HECTARES
+    return hectares.where(_blank(unit) & hectares.le(1000))
+
+
+def _plot_area_estimate(estimate, raw_unit):
+    """Use the same estimate, source label and assumption in a build and its trace."""
+    est = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    unit = pd.to_numeric(raw_unit, errors='coerce').astype('Float64')
+    # A nullable comparison can redirect an NA to every replacement in
+    # a chain of where() calls. Keep the blank-unit branch explicit.
+    hectares = derive_blank_area_unit_acres(est, raw_unit)
+    assumed = hectares.notna().astype('boolean')
+    hectares = hectares.mask(unit.eq(1).fillna(False), est * ACRES_TO_HECTARES)
+    hectares = hectares.mask(unit.eq(2).fillna(False), est)
+    hectares = hectares.mask(unit.eq(3).fillna(False), est / 10000.0)
+    hectares = hectares.where(hectares.le(1000))
+    label = unit.mask(assumed, 1).map({1: 'acres', 2: 'hectares', 3: 'square meters'})
+    return hectares, label.where(hectares.notna()), assumed
+
+
 def plot_features_for_wave(t, df_c, df_d, colmap):
     """Build canonical ``plot_features`` for one Malawi IHS/IHPS wave.
 
@@ -920,7 +946,7 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     -------
     pd.DataFrame indexed by ``(t, i, plot_id)`` with columns
         ``Area`` (hectares, float — GPS-preferred), ``AreaUnit`` (str,
-        always 'acres'), ``AreaSelfReported`` (hectares, float — the
+        source unit for Area), ``AreaSelfReported`` (hectares, float — the
         farmer-estimate area, NOT GPS-overridden, the WB
         ``area_self_reported``), ``Tenure`` (str), ``TenureSystem`` (str),
         ``PlotOwned`` (nullable bool — the WB ``plot_owned``, acquire codes
@@ -950,7 +976,6 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         df = df.merge(df_d[d_cols].drop_duplicates(['hhid', 'plotkey']),
                       on=['hhid', 'plotkey'], how='left')
 
-    n = len(df)
     idx_i = df['hhid'].astype('string')
     plot_id = df['plotkey'].astype('string')
 
@@ -974,24 +999,14 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     est_ha = pd.Series(pd.NA, index=df.index, dtype='Float64')
     est_col = c.get('area_est')
     unit_col = c.get('area_unit')
-    if est_col and est_col in df.columns:
-        est = pd.to_numeric(df[est_col], errors='coerce').astype('Float64')
-        unit = (pd.to_numeric(df[unit_col], errors='coerce').astype('Int64')
-                if unit_col and unit_col in df.columns
-                else pd.Series(pd.NA, index=df.index, dtype='Int64'))
-        # acre -> ha, hectare -> ha, sq metre -> ha; OTHER (4) / 0 -> NaN
-        est_ha = est_ha.where(unit != 1, est * ACRES_TO_HECTARES)
-        est_ha = est_ha.where(unit != 2, est)
-        est_ha = est_ha.where(unit != 3, est / 10000.0)
-        # Clamp implausible estimates too (>1000 ha)
-        est_ha = est_ha.where((est_ha <= 1000) | est_ha.isna(), pd.NA)
-        # GPS-preferred Area falls back to the self-reported estimate.
-        area_ha = area_ha.where(area_ha.notna(), est_ha)
-
-    area_self_reported = est_ha
-
-    area_unit = pd.Series(['acres'] * n, index=df.index, dtype='string')
-    area_unit = area_unit.where(area_ha.notna(), pd.NA)
+    area_unit = pd.Series('acres', index=df.index, dtype='string').where(area_ha.notna())
+    assumed = pd.Series(False, index=df.index, dtype='boolean')
+    if est_col and unit_col and est_col in df.columns and unit_col in df.columns:
+        est_ha, label, assumed = _plot_area_estimate(df[est_col], df[unit_col])
+        # GPS is always in acres, including a recorded zero. Only the
+        # estimate fallback takes its label from ag_c04b (GH #1967 E).
+        area_unit = area_unit.fillna(label)
+        area_ha = area_ha.fillna(est_ha)
 
     # SoilType
     soil_type = pd.Series(pd.NA, index=df.index, dtype='string')
@@ -1062,7 +1077,7 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         'plot_id':          plot_id.values,
         'Area':             area_ha.values,
         'AreaUnit':         area_unit.values,
-        'AreaSelfReported': area_self_reported.values,
+        'AreaSelfReported': est_ha.values,
         'Tenure':           tenure.values,
         'TenureSystem':     tenure_system.values,
         'PlotOwned':        plot_owned.values,
@@ -1071,6 +1086,8 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
         'Fallow':           fallow.values,
         'ErosionProtection': erosion_protection.values,
     })
+    # Follow the first nonmissing estimate even if GPS supplies Area.
+    out['_assumed'] = assumed.where(est_ha.notna()).values
     # GH #637 -- what this groupby actually does, measured rather than assumed.
     #
     # Audited cold across all six (wave x half) builds by patching
@@ -1109,6 +1126,10 @@ def plot_features_for_wave(t, df_c, df_d, colmap):
     out = out.dropna(subset=['plot_id'])
     out = out.groupby(['t', 'i', 'plot_id'], as_index=False).first()
     out = out.set_index(['t', 'i', 'plot_id'])
+    assumed = out.pop('_assumed')
+    if assumed.any():
+        out['Derivation'] = pd.Series(BLANK_AREA_UNIT_KEY, index=out.index,
+                                      dtype='string').where(assumed)
     return out
 
 
@@ -1311,8 +1332,19 @@ _CROP_OTHER_SPECIFY = 48
 #: Measured spellings (CONTENTS.org, 2026-11-13): 2010-11's own G text and 2016-17's
 #: Module D text write COWPEAS; 2019-20's Module D text writes COW PEAS.  No other
 #: spelling occurs on a single-text plot.  'COWPEAS(NSEULA)' (one 2016-17 line) is
-#: deliberately absent: it carries a local name the ruling leaves unmapped.
+#: deliberately absent: it carries a local name the ruling leaves unmapped.  Every
+#: route reads this table, the Module D one included, so a local name never goes here.
 _CROP_TEXT_RECODE = {'COWPEAS': 'Cowpea (Khobwe)', 'COW PEAS': 'Cowpea (Khobwe)'}
+#: GH #1228, ruling @ligon 2026-12-01: one local name, admitted from ONE text only.
+#: The key is the crop-text COLUMN a block hands `derive_cowpea_from_crop_text`;
+#: `ag_g0d_os` is 2010-11 Full_Sample Module G's own specify text, which no other wave
+#: ships.  The Guide to Agricultural Production (printed p.151, section 3.2.6) names
+#: Nseula as cowpea (CONTENTS.org, 2026-11-27).  Measured (CONTENTS.org, 2026-12-02):
+#: exactly NSEULA on 77 code-48 lines, each alone on its plot, so no served key
+#: is shared with another line.  The Module D route (`D20_TEXT_COL`) reads
+#: `_CROP_TEXT_RECODE` alone, so this is no global alias.  MSEWULA and NKHOBWE stay
+#: unmapped, and an NSEULA on another code keeps that code's label (code 48 only).
+_OWN_G_CROP_TEXT_RECODE = {'ag_g0d_os': {'NSEULA': 'Cowpea (Khobwe)'}}
 
 
 #: GH #1228, ruling @ligon 2026-11-13 ("Register all waves"): the relabel is a
@@ -1335,15 +1367,18 @@ def derive_cowpea_from_crop_text(label, df, cropcode, crop_text):
     specify column in 2010-11 (``ag_g0d_os``), the plot's single Module D
     "Other Crop" text in 2016-17 / 2019-20 (`module_d_other_crop_text`), or
     None for a wave with neither (2013-14, CONTENTS.org, GH #856 / #1228).
+    The text column ``ag_g0d_os`` also admits the spellings in
+    `_OWN_G_CROP_TEXT_RECODE` (NSEULA, ruling 2026-12-01); no other column does.
     """
     if crop_text is None:
         return label, np.zeros(len(df), dtype=bool)
+    recode = {**_CROP_TEXT_RECODE, **_OWN_G_CROP_TEXT_RECODE.get(crop_text, {})}
     text = _normalise_unit_text(df[crop_text])
     code = pd.to_numeric(df[cropcode], errors='coerce')
     named = (code.eq(_CROP_OTHER_SPECIFY).fillna(False).to_numpy(dtype=bool)
-             & text.isin(list(_CROP_TEXT_RECODE)).fillna(False).to_numpy(dtype=bool))
+             & text.isin(list(recode)).fillna(False).to_numpy(dtype=bool))
     out = label.astype('string').copy()
-    out[named] = text[named].map(_CROP_TEXT_RECODE).astype('string').array
+    out[named] = text[named].map(recode).astype('string').array
     return out, named
 
 
@@ -1601,7 +1636,8 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     ``crop_text`` is the row's crop specify-text column: 2010-11 Module G's own
     ``ag_g0d_os``, or in 2016-17 / 2019-20 the plot's single Module D "Other
     Crop" text (`module_d_other_crop_text`).  A code-48 line whose text is in
-    ``_CROP_TEXT_RECODE`` is served that label (GH #1228); its code, variety and
+    ``_CROP_TEXT_RECODE`` (for ``ag_g0d_os`` also ``_OWN_G_CROP_TEXT_RECODE``,
+    `derive_cowpea_from_crop_text`) is served that label (GH #1228); its code, variety and
     ``production_obs`` stay what was recorded.  The count rides on
     ``attrs['crop_text_recovered']``; the code-48 lines left 'Other' are counted
     by reason on ``attrs['crop_text_left_other']`` (``crop_text_reason`` names a
@@ -2127,7 +2163,7 @@ def _one_to_one(pairs, skey):
     return pairs[ok], pairs[~ok]
 
 
-def _attach_sales(t, harv, sale):
+def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
     """Run the sale-basis ladder: attach sales to harvest rows, decide per sale.
 
     ``harv`` is the consolidated harvest frame (one row per
@@ -2223,6 +2259,14 @@ def _attach_sales(t, harv, sale):
                 | (pd.to_numeric(ok['Value_sold'], errors='coerce') > 0))
     ok.loc[no_sale, '_branch'] = ''
     zero_srow = set(ok.loc[no_sale, '_srow'])
+    if preserve_answer_masks:
+        # The chosen one-to-one sale still has its source-group mask. Keep
+        # its explicitly missing amount distinct from a reported zero on
+        # modern P/Q rows (GH #1724; ledger sec. 4).
+        recorded = sale.set_index('_srow')
+        for amount, mask in (('Quantity_sold', '_quantity_recorded'),
+                             ('Value_sold', '_value_recorded')):
+            ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
     ok = ok.drop(columns='_srow')
     harv = harv.merge(ok, on='_hrow', how='left')
     assert len(harv) == n_harv, 'the sale attach must not change rows'
@@ -2589,7 +2633,8 @@ def _farm_level_sales(t, decisions, harv=None):
     return out, tally
 
 
-def assemble_crop_production(t, harvest_pieces, sale_pieces):
+def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_unit_sales=True,
+                             preserve_attached_sale_masks=False):
     """Combine reshaped harvest (_harvest_block) and sale (_sale_block)
     pieces into the canonical crop_production DataFrame for wave ``t``.
 
@@ -2600,6 +2645,11 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
     sale_pieces : list[pd.DataFrame] — outputs of _sale_block (may be []).
         A frame without a ``condition_sold`` column is treated as a sale
         whose shelled/unshelled state is unrecorded (``unknown_condition``).
+    attach_other_unit_sales : bool — also apply the separate GH #1457
+        different-unit rule. Modern P/Q use only the same-unit ladder
+        (GH #1724; ledger sec. 4).
+    preserve_attached_sale_masks : bool — preserve source amount missingness
+        on an attached sale instead of the historical all-blank sum of zero.
 
     Returns
     -------
@@ -2649,7 +2699,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
 
     if sale_pieces:
         sale = pd.concat(sale_pieces, ignore_index=True)
-        harv, _decisions, tallies = _attach_sales(t, harv, sale)
+        harv, _decisions, tallies = _attach_sales(
+            t, harv, sale, preserve_answer_masks=preserve_attached_sale_masks)
         tally, mismatch = tallies['sale_suppressed'], tallies['sale_basis_mismatch']
         # On a harvest row the sale's unit is the row's `u`, by construction.  A 0 is
         # the survey's "did not sell", which has no unit or state.
@@ -2657,12 +2708,13 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces):
         harv['Unit_sold'] = harv['u'].astype('string').where(holds_sale, pd.NA)
         harv['Condition_sold'] = harv['condition_sold'].astype('string').where(holds_sale, pd.NA)
         harv = harv.drop(columns='condition_sold')
-        harv['_other_unit'] = pd.array([pd.NA] * len(harv), dtype='string')
-        harv['_other_state'] = pd.array([pd.NA] * len(harv), dtype='string')
-        harv, _decisions = derive_other_unit_sale(harv, _decisions)
-        harv['Unit_sold'] = harv['_other_unit'].where(harv['_other_unit'].notna(), harv['Unit_sold'])
-        harv['Condition_sold'] = harv['_other_state'].where(harv['_other_state'].notna(), harv['Condition_sold'])
-        harv = harv.drop(columns=['_other_unit', '_other_state'])
+        if attach_other_unit_sales:
+            harv['_other_unit'] = pd.array([pd.NA] * len(harv), dtype='string')
+            harv['_other_state'] = pd.array([pd.NA] * len(harv), dtype='string')
+            harv, _decisions = derive_other_unit_sale(harv, _decisions)
+            harv['Unit_sold'] = harv['_other_unit'].where(harv['_other_unit'].notna(), harv['Unit_sold'])
+            harv['Condition_sold'] = harv['_other_state'].where(harv['_other_state'].notna(), harv['Condition_sold'])
+            harv = harv.drop(columns=['_other_unit', '_other_state'])
         farm, farm_tally = _farm_level_sales(t, _decisions, harv)
         # "Attach nothing and COUNT IT" -- and the counting has to be code,
         # not a number frozen in CONTENTS.org that will not move when the
@@ -2861,6 +2913,140 @@ _SALE_RAW_VARS = {'I': ['ag_i01', 'ag_i02a', 'ag_i02b', 'ag_i02c', 'ag_i03'],
                   'Q': ['ag_q01', 'ag_q02a', 'ag_q02b', 'ag_q02c', 'ag_q03']}
 
 
+# 2024-25 G/I and G/H agree on these held codes. Code 50 is not a text recode.
+_CROPS_2024 = {48: 'Other (Specify) 1', 49: 'Other (Specify) 2', 50: 'Cowpea (Khobwe)'}
+
+
+def _crop_2024_ids(frame, field):
+    return frame[field].map(format_id).astype('string')
+
+
+def _crop_2024_covers(xs_cover, pn_cover, *, table='crop_production'):
+    """Validate the modern cover bridge before selecting a module's records.
+
+    ``table`` names the caller's table in the refusal (GH #1275): the
+    livestock, plot and people drivers share this bridge."""
+    xs_ids = _crop_2024_ids(xs_cover, 'case_id')
+    pn_ids = _crop_2024_ids(pn_cover, 'y5_hhid')
+    if (xs_ids.isna().any() or not xs_ids.is_unique
+            or pn_ids.isna().any() or not pn_ids.is_unique):
+        raise ValueError(f'Malawi 2024-25 {table} has a missing or repeated cover key')
+    refresh = ihps24_refreshed()
+    blank_previous = _crop_2024_ids(pn_cover, 'y4_hhid').isna()
+    shared = _crop_2024_ids(pn_cover.loc[blank_previous], 'case_id')
+    if (shared.isna().any() or not shared.is_unique or not shared.isin(xs_ids).all()
+            or refresh != dict(zip(pn_ids.loc[blank_previous], shared))
+            or (CS_24 + xs_ids).isin(pn_ids).any()):
+        raise ValueError(f'Malawi 2024-25 {table} has an invalid refreshment cover bridge')
+    return xs_ids, pn_ids, refresh
+
+
+def _crop_2024_select(frame, field, own_cover, *, omit=(), prefix='', table='crop_production'):
+    ids = _crop_2024_ids(frame, field)
+    if ids.isna().any() or not ids.isin(own_cover).all():
+        raise ValueError(f'Malawi 2024-25 {table} has a record outside its own cover')
+    keep = ~ids.isin(omit)
+    # Omit the full IHPS copy, including answers absent on the IHS6 copy.
+    return frame.loc[keep].assign(hhid=prefix + ids.loc[keep])
+
+
+def _crop_2024_require_columns(frame, columns, source):
+    missing = [column for column in columns if column not in frame.columns]
+    if missing:
+        raise ValueError(f'{source} is missing required source columns: {", ".join(missing)}')
+
+
+def _crop_2024_reported_units(frame, unit, text, source):
+    """Distinguish an unadmitted reported unit from a genuinely blank answer."""
+    try:
+        codes, _ = _unit_codes(frame, unit, text)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{source} needs integer unit codes in {unit}; check the held release') from exc
+    labels = codes.map(_malawi_code_map('harmonize_crop_unit'))
+    unadmitted = frame[unit].notna() & labels.isna()
+    if unadmitted.any():
+        raise ValueError(
+            f'{source} has {int(unadmitted.sum())} unadmitted reported unit code(s) in {unit}; '
+            'check the held release and harmonize_crop_unit')
+    return labels
+
+
+def _crop_2024_perennial_harvest(frame, cropcol, half):
+    """Reshape admitted P records without inferring an item or plot key."""
+    source = f'Malawi 2024-25 Module P ({half})'
+    unit, text = 'ag_p09b', 'ag_p09b_oth'
+    _crop_2024_require_columns(frame, (unit, text), source)
+    quantity = pd.to_numeric(frame['ag_p09a'], errors='raise')
+    crop = _crop_2024_ids(frame, cropcol)
+    missing_crop = crop.isna()
+    if (missing_crop & quantity.notna()).any():
+        raise ValueError(f'Malawi 2024-25 Module P ({half}) has a harvest amount without a crop code')
+    if missing_crop.any():
+        warnings.warn(
+            f'Malawi 2024-25 Module P ({half}): {int(missing_crop.sum())} '
+            'record(s) without a crop code or harvest amount are not crop observations',
+            stacklevel=2)
+    frame = frame.loc[~missing_crop]
+    plotkey = _crop_2024_ids(frame, 'gardenid') + '_' + _crop_2024_ids(frame, 'plotid')
+    # Keep every admitted P line. The established reported-line consolidation
+    # uses the full served key after unit recovery (GH #637 A; #1724 ledger
+    # sec. 4), not this raw plot-crop coordinate or an inferred line id.
+    _crop_2024_reported_units(frame, unit, text, source)
+    harvest = _harvest_block(
+        frame.assign(plotkey=plotkey), hhid='hhid', plotkey='plotkey',
+        cropcode=cropcol, qty='ag_p09a', unit=unit, unit_text=text,
+        plant_y='ag_p04', harv_m='ag_p06c', perennial=True, t='2024-25')
+    if len(harvest) != len(frame) or harvest['crop'].isna().any():
+        raise ValueError(f'Malawi 2024-25 Module P ({half}) has an unlabelled harvest record')
+    return harvest
+
+
+def _crop_2024_perennial_sales(frame, id_field, half):
+    """Return Q sale groups and the same admitted lines at their native grain."""
+    source = f'Malawi 2024-25 Module Q ({half})'
+    flag, qty, unit, cond, value = _SALE_RAW_VARS['Q']
+    text = 'ag_q02b_oth'
+    names = [*_SALE_RAW_VARS['Q'], text]
+    _crop_2024_require_columns(frame, ('crop_code', *names), source)
+    positive = (pd.to_numeric(frame[qty], errors='raise').gt(0)
+                | pd.to_numeric(frame[value], errors='raise').gt(0)).fillna(False)
+    frame = frame.loc[positive]
+    if not pd.to_numeric(frame[flag], errors='raise').eq(1).fillna(False).all():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a positive record without Sale Yes')
+    native = _crop_2024_ids(frame, 'crop_code')
+    if native.isna().any() or frame.assign(_native_crop=native).duplicated(['hhid', '_native_crop']).any():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated positive sale key')
+    crop, code = _crop_codes(frame['crop_code'], perennial=True)
+    if crop.isna().any() or frame.assign(_normalized_crop=code).duplicated(['hhid', '_normalized_crop']).any():
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has an unlabelled or nonunique normalized crop')
+    units = _crop_2024_reported_units(frame, unit, text, source)
+    sale = _sale_block(
+        frame, hhid='hhid', cropcode='crop_code', sold_flag=flag, qty_sold=qty,
+        unit_sold=unit, condition=cond, value_sold=value, perennial=True,
+        unit_sold_text=text)
+    raw = frame[[id_field, 'crop_code', *names]].assign(
+        t='2024-25', i=frame['hhid'], crop=crop,
+        u=units, condition_sold=_crop_conditions(frame[cond]), _crop_code=code,
+        module='Q', half=half)
+    return sale, raw
+
+
+def _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers):
+    """Common P/Q selection and operands for the builder and wildcard replay."""
+    xs_ids, pn_ids, refresh = covers
+    harvest, sale, raw = [], [], []
+    for p, q, field, cropcol, ids, omit, prefix, half in (
+            (xs_p, xs_q, 'case_id', 'ag_p0c', xs_ids, (), CS_24, 'xs'),
+            (pn_p, pn_q, 'y5_hhid', 'crop_code', pn_ids, refresh, '', 'panel')):
+        harvest.append(_crop_2024_perennial_harvest(
+            _crop_2024_select(p, field, ids, omit=omit, prefix=prefix), cropcol, half))
+        sold, lines = _crop_2024_perennial_sales(
+            _crop_2024_select(q, field, ids, omit=omit, prefix=prefix), field, half)
+        sale.append(sold)
+        raw.append(lines)
+    return harvest, sale, pd.concat(raw, ignore_index=True)
+
+
 def _crop_pieces(wave):
     """Read one wave's Modules G/P/I/Q as the wave script does.
 
@@ -3025,9 +3211,9 @@ def inputs_cowpea_from_crop_text(wave):
     return pd.concat(out, ignore_index=True).set_index(['t', 'i', 'crop'])
 
 
-def _inputs_sale_basis(wave, outcome):
+def _inputs_sale_basis(wave, outcome, *, pieces=None):
     """Raw Module I / Q lines whose sale reached a harvest row via ``outcome``."""
-    harvest, sale, raw = _crop_pieces(wave)
+    harvest, sale, raw = _crop_pieces(wave) if pieces is None else pieces
     harv = _consolidate_harvest(harvest)
     _, dec, _ = _attach_sales(wave, harv, pd.concat(sale, ignore_index=True))
     key = ['i', '_crop_code', 'u', 'condition_sold']
@@ -3068,6 +3254,22 @@ def inputs_sale_other_unit_single_row(wave):
 
 
 def inputs_sale_basis_wildcard(wave):
+    if wave == '2024-25':
+        from lsms_library.local_tools import get_dataframe
+        from lsms_library.paths import countries_root
+
+        d = countries_root() / 'Malawi' / wave / 'Data'
+
+        def read(path):
+            return get_dataframe(str(d / path), convert_categoricals=False)
+
+        covers = _crop_2024_covers(read('Cross_Sectional/hh_mod_a_filt.dta'),
+                                  read('Panel/hh_mod_a_filt_24.dta'))
+        pieces = _crop_2024_perennial_pieces(
+            read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
+            read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
+            covers)
+        return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD)
 
 
@@ -4048,6 +4250,12 @@ def _seed_crop_identity(series):
     return label, native
 
 
+def _crop_2024_seed_labels(label, native):
+    """Share the modern crop display names without changing native seed join keys."""
+    modern = native.map({str(code): name for code, name in _CROPS_2024.items()})
+    return modern.astype('string').fillna(label)
+
+
 def _seed_source_reference(data_path, *, script_path=None):
     """Bind release identity to the same literal source the driver reads.
 
@@ -4299,6 +4507,8 @@ SEED_LINE_NO_PAYLOAD = 'Malawi::plot_inputs::seed-line-no-payload'
 
 _H_SLOTS_PANEL = dict(q=['ag_h16a', 'ag_h26a'], u=['ag_h16b', 'ag_h26b'], v=['ag_h19', 'ag_h29'])
 _H_SLOTS_XS = dict(q=['ag_h07a'], u=['ag_h07b'], v=['ag_h10'])
+_H_2024_FIELDS = ('crop_code', 'ag_h07a', 'ag_h07b', 'ag_h10',
+                  'ag_h37', 'ag_h38a', 'ag_h38b')
 
 #: Modules G and H as the four plot_inputs wave scripts read them; those scripts
 #: stay the build's source of truth, and a test checks every name here is in them.
@@ -4351,8 +4561,9 @@ def _blank(series):
 def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
     """Literal quantity-bearing H components, without a plot/application claim.
 
-    Reuse the six existing source/field bindings (ledger 1190-selected-farm-carrier
-    §§2–5). First/second purchases retain their own nonzero recorded-value gate;
+    Reuse the historical bindings and the closed 2024-25 H07/H38 binding
+    (ledgers 1190-selected-farm-carrier and 1275-malawi-plot-inputs, §§2–5).
+    First/second purchases retain their own nonzero recorded-value gate;
     gift and third quantities retain contradictory/missing flags. No reduction.
     Raw H scalars stay under their native names, including source answers whose
     semantic binding is unresolved. H36_1 payers and transport are never values.
@@ -4360,7 +4571,16 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
     from lsms_library.paths import countries_root
     from lsms_library.transformations import U_UNKNOWN
 
-    bindings = [s for s in _SEED_LINE_SOURCES.get(t, []) if s['half'] == source_half]
+    modern = t == '2024-25'
+    if modern:
+        modern_paths = {
+            'Cross_Sectional': 'Data/Cross_Sectional/ag_mod_h.dta',
+            'Panel': 'Data/Panel/ag_mod_h_24.dta',
+        }
+        bindings = ([dict(h=modern_paths[source_half], hcrop='crop_code', **_H_SLOTS_XS)]
+                    if source_half in modern_paths else [])
+    else:
+        bindings = [s for s in _SEED_LINE_SOURCES.get(t, []) if s['half'] == source_half]
     if len(bindings) != 1:
         raise ValueError('Malawi H component requires a declared wave/source half')
     binding = bindings[0]
@@ -4379,6 +4599,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         raise ValueError('Malawi H component has duplicate native fields')
     raw = df.reset_index(drop=True)
     crop, native = _seed_crop_identity(raw[binding['hcrop']])
+    if modern:
+        crop = _crop_2024_seed_labels(crop, native)
     ident = raw['hhid'].astype('string')
     if ident.isna().any() or ident.str.strip().eq('').any():
         raise ValueError('Malawi H component lacks household identity')
@@ -4386,7 +4608,7 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
               'purchase:second' if q == 'ag_h26a' else 'purchase:first')
              for q, u, v in zip(binding['q'], binding['u'], binding['v'])]
     # The later XS releases do not declare this block. Do not invent one.
-    if source_half != 'Cross_Sectional':
+    if not modern and source_half != 'Cross_Sectional':
         source = 'ag_h35__0' if source_half == 'Panel' else 'ag_h35'
         slots.append(('ag_h36a', 'ag_h36b', None, 'ag_h34', source, 'purchase:third'))
     slots.append(('ag_h38a', 'ag_h38b', None, 'ag_h37', None, 'gift'))
@@ -4405,7 +4627,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
                  else pd.Series(pd.NA, index=raw.index, dtype='Int64'))
         unit = codes.map(_MWI_PURCH_UNIT_LABELS).astype('string')
         unit = unit.fillna('Seed unit code ' + codes.astype('string')).fillna(U_UNKNOWN)
-        status = 'existing_field_binding;raw_source_answers_uninterpreted'
+        status = ('held_v01_field_binding' if modern
+                  else 'existing_field_binding;raw_source_answers_uninterpreted')
         if t == '2013-14':
             status += ';own_paired_question_labels_truncated'
         if t == '2016-17' and qcol == 'ag_h38a':
@@ -4433,7 +4656,11 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         # No cross-wave source-name inference: only H35's closed binding above
         # supplies Acquisition_source; other source/payer/text answers remain raw.
         for name in raw:
-            if (name.startswith('ag_h') or name == binding['hcrop']) and name not in empty:
+            if modern:
+                admit = name in _H_2024_FIELDS
+            else:
+                admit = (name.startswith('ag_h') or name == binding['hcrop']) and name not in empty
+            if admit:
                 piece[name] = raw[name]
         pieces.append(piece.loc[keep])
     keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
@@ -4499,6 +4726,10 @@ def inputs_seed_line_no_payload(wave):
     Every column of the source line under its original name, plus ``source``.
     Re-reads the files through ``get_dataframe``; nothing is cached.
     """
+    if wave == '2024-25':
+        from lsms_library.derivations import resolve_callable
+        return resolve_callable(
+            'lsms_library.countries.Malawi.2024-25._.plot_inputs:inputs_seed_deletions')()
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     if wave not in _SEED_LINE_SOURCES:
@@ -4794,9 +5025,9 @@ def assemble_plot_inputs(t, input_pieces, seed_purchase_pieces=None,
 # `collapse (max) livestock, by(<hhid>)`).  We keep the PRE-collapse roster
 # at its natural grain, which is strictly richer than their binary.  That
 # binary is only APPROXIMATELY `livestock().groupby(['t','i']).size() > 0`:
-# 38 / 2 / 33 / 31 households by wave answer ag_r00 Yes with no served row, and
-# 2 / 0 / 1 / 0 served households do not answer Yes.  Read ag_r00 for the exact
-# binary; see CONTENTS.org.
+# With code 318 included (GH #1967), 0 / 0 / 6 / 5 households in the first
+# four waves answer ag_r00 Yes with no served row. Another 2 / 0 / 1 / 0
+# served households do not answer Yes. Read ag_r00 for the exact binary.
 #
 # One row per (household, species).  Reported item columns (only those the
 # survey records; missing-in-wave -> NaN):
@@ -4830,9 +5061,8 @@ def assemble_plot_inputs(t, input_pieces, seed_purchase_pieces=None,
 # household's livestock holding.  Rows for species the HH was simply asked
 # about and does not own (ag_r01 == No, all counts 0/NaN) are dropped, so
 # the roster is the household's actual herd, not the full species checklist.
-# `animal` is the harmonize_species Preferred Label (code 318 "Other
-# (Specify)" -> NaN -> dropped from the index, like crop_production's
-# "Other" crop).
+# `animal` is the harmonize_species Preferred Label, including Other
+# for code 318 (GH #1967 C).
 
 # Module R columns are stable across all four waves EXCEPT the gifts-received
 # count, which is ag_r09 in 2010-11 and ag_r09_1 from 2013-14 on.  The
@@ -4935,9 +5165,7 @@ def assemble_livestock(t, pieces):
     """
     cat = pd.concat(pieces, ignore_index=True)
 
-    # Drop rows whose code did not resolve to a canonical species (code 318
-    # "Other (Specify)" and any unmapped) -- they have no place on the
-    # `animal` index axis, exactly like crop_production's "Other" crop.
+    # A missing or unmapped code cannot be an animal index label.
     cat = cat[cat['animal'].notna()]
 
     # Collapse any duplicate (i, animal) rows.  A canonical species is
@@ -5156,13 +5384,21 @@ def assemble_anthropometry(t, pieces):
 #     hired man  = ag_d47a1 + ag_d48a1 wage man  = ag_d47b1, ag_d48b1
 #     hired woman= ag_d47a2 + ag_d48a2 wage woman= ag_d47b2, ag_d48b2
 #     hired child= ag_d47a3 + ag_d48a3 wage child= ag_d47b3, ag_d48b3
-# Other (free / exchange) labor is the same in every wave:
+# Cross-sectional households were also asked the all-activity hired block
+# D46 (IHS3 ag_d46a-f; IHS4/IHS5 ag_d46a1-3 days, ag_d46b1-3 wages).  This
+# helper reads only the split slots above; the wave DRIVERS admit D46 into
+# them where no split report exists (split first, D46 fallback): IHS3 by its
+# own D45 switch, the IHS4/IHS5 Cross_Sectional halves by construction,
+# since no D45 is exported and every row there is a cross-section household
+# (GH #1934).
+# Other (free / exchange) labor:
 #     other man  = ag_d52a + ag_d54a
 #     other woman= ag_d52b + ag_d54b
 #     other child= ag_d52c + ag_d54c
-# NOTE: the IHS4/IHS5 Cross_Sectional halves drop the Module D "other"
-# labor columns (ag_d52*/ag_d54* absent), so those halves emit no `other`
-# rows -- reported, not faked.
+# for the panel halves and IHS3 (whose D50 report the driver admits by its
+# D49 switch).  The IHS4/IHS5 Cross_Sectional halves export no ag_d52*/
+# ag_d54* day fields; their drivers pass the halves' own D50a/b/c exchange/
+# free days as `other_day_cols` instead (GH #1934, PR #1936).
 
 def _labor_source_code_map():
     """{Preferred Label: synthetic code} for harmonize_labor_source (for
@@ -5254,15 +5490,17 @@ def _labor_source_reference(data_path, *, script_path=None):
 
 
 def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
-                      include_other=True, source_ref=None, row_positions=None):
+                      include_other=True, source_ref=None, row_positions=None,
+                      other_day_cols=None):
     """Build one wave-half's reported (i, plot, source) plot-labor block.
 
     ``df`` is a raw Module D frame that already carries an ``hhid`` string
     column and a ``plotkey`` string column.  ``hired_suffix`` selects the
     hired-labor column naming: '' for the IHS3/IHPS-2013 a/c/e + b/d/f
     layout, '1/2/3' for the IHS4/IHS5 a1/a2/a3 + b1/b2/b3 layout.
-    ``include_other`` is False for the IHS4/IHS5 Cross_Sectional halves that
-    drop the ag_d52*/ag_d54* "other" columns.
+    ``include_other`` can suppress other labor entirely. Otherwise the default
+    reads split D52/D54 days. A driver can explicitly name its owned alternate
+    source fields through ``other_day_cols`` (the IHS4/IHS5 XS D50 blocks).
 
     Returns reported PersonDays and Wage at (t, i, plot_id, source, labor_obs).
     Missing plots retain source-qualified original positions; known plots use
@@ -5309,8 +5547,8 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
     # --- other (free / exchange): PersonDays = Sum reported man/woman/child
     # day counts across the two visit columns; no wage.
     if include_other:
-        other_cols = ['ag_d52a', 'ag_d54a', 'ag_d52b', 'ag_d54b',
-                      'ag_d52c', 'ag_d54c']
+        other_cols = other_day_cols if other_day_cols is not None else (
+            'ag_d52a', 'ag_d54a', 'ag_d52b', 'ag_d54b', 'ag_d52c', 'ag_d54c')
         if any(c in df.columns for c in other_cols):
             other = work.copy()
             other['source'] = 'other'
@@ -5408,12 +5646,12 @@ def assemble_plot_labor(t, pieces):
 #     SOB   = hh_e08                                  -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)          -> wage_work/wage_hrs
 #     working_age = (hh_e02 != "X")
-#   IHS4 / IHS5 (2016-17, 2019-20):
+#   IHS4 onward (2016-17, 2019-20, 2024-25):
 #     farm  = hh_e07a (+ hh_e07b livestock, hh_e07c fishing) -> farm_work/hrs
 #     SOB   = hh_e08 (+ hh_e09)                        -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)           -> wage_work/wage_hrs
-#     working_age = (roster age hh_b05a >= 5), joined from the roster.
-# Industry hh_e20b (2-digit ISIC) is present in every wave.
+#     working_age = (roster age hh_b05a >= 5), NA for an unknown age.
+# Industry hh_e20b is omitted by the 2024-25 driver (no release dictionary).
 
 # WB hh_e20b industry-range bins (MWI_IHPS{1-4}.do): code -> label.
 def _industry_label(code_series):
@@ -5457,6 +5695,35 @@ def _dummy_from_hours(series):
     return out
 
 
+PARTIAL_SUM_HOURS_KEY = 'Malawi::people_last7days::partial-sum-hours'
+
+
+def _hours_fields(layout):
+    if layout == 'legacy':
+        farm, business = ('hh_e07',), ('hh_e08',)
+    else:
+        farm, business = ('hh_e07a', 'hh_e07b', 'hh_e07c'), ('hh_e08', 'hh_e09')
+    return {'farm_hrs': farm, 'SB_hrs': business, 'wage_hrs': ('hh_e11', 'hh_e10')}
+
+
+def derive_partial_sum_hours(labor, layout):
+    """Sum the answered activities, including zero. All blank stays blank."""
+    groups = _hours_fields(layout)
+    # Each native half must carry the questions needed to replay its sums.
+    # _sum_cols permits absent columns for other tables.
+    missing = [field for fields in groups.values() for field in fields if field not in labor]
+    if missing:
+        raise KeyError(f"Malawi Module E ({layout}) lacks hours fields {missing}")
+    return pd.DataFrame({name: _sum_cols(labor, fields).astype('Float64')
+                         for name, fields in groups.items()})
+
+
+def _summed_hours_rows(hours, layout):
+    """Both partial and complete sums qualify. A direct answer alone does not."""
+    totals = [name for name, fields in _hours_fields(layout).items() if len(fields) > 1]
+    return hours[totals].notna().any(axis=1)
+
+
 def _people_last7days_block(labor, *, t, hhid, pid, layout,
                             i_prefix=None, roster=None,
                             roster_hhid=None, roster_pid=None):
@@ -5471,7 +5738,7 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         to the SAME (i, pid) household_roster emits, after ``i_prefix``).
     layout : 'legacy' | 'modern'
         'legacy' = IHS3/IHPS-2013 (hh_e07 single farm col, hh_e02 working
-        age); 'modern' = IHS4/IHS5 (hh_e07a/b/c, working age from roster
+        age); 'modern' = IHS4 onward (hh_e07a/b/c, working age from roster
         age).
     i_prefix : str | None -- prepended to the formatted HH id (e.g. 'cs-17-'
         for the IHS4 Cross_Sectional half) to match household_roster.
@@ -5488,16 +5755,9 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     out['i'] = d[hhid].apply(format_id).map(pre)
     out['pid'] = d[pid].apply(format_id)
 
-    if layout == 'legacy':
-        farm_hrs = _sum_cols(d, ['hh_e07'])
-        sb_hrs = _sum_cols(d, ['hh_e08'])
-    else:
-        farm_hrs = _sum_cols(d, ['hh_e07a', 'hh_e07b', 'hh_e07c'])
-        sb_hrs = _sum_cols(d, ['hh_e08', 'hh_e09'])
-    wage_hrs = _sum_cols(d, ['hh_e11', 'hh_e10'])  # wage + ganyu, both waves
-
-    out['farm_work'] = _dummy_from_hours(farm_hrs).values
-    out['SOB_work'] = _dummy_from_hours(sb_hrs).values
+    hours = derive_partial_sum_hours(d, layout)
+    out['farm_work'] = _dummy_from_hours(hours['farm_hrs']).values
+    out['SOB_work'] = _dummy_from_hours(hours['SB_hrs']).values
     # wage_work = worked for wage OR ganyu (either hours > 0).
     wage_dummy = _dummy_from_hours(pd.to_numeric(d.get('hh_e11'),
                                                  errors='coerce'))
@@ -5508,9 +5768,7 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     ww[(wage_dummy == True) | (ganyu_dummy == True)] = True
     out['wage_work'] = ww.values
 
-    out['farm_hrs'] = farm_hrs.astype('Float64').values
-    out['SB_hrs'] = sb_hrs.astype('Float64').values
-    out['wage_hrs'] = wage_hrs.astype('Float64').values
+    out[hours.columns] = hours
 
     if 'hh_e20b' in d.columns:
         out['wage_industry'] = _industry_label(d['hh_e20b']).values
@@ -5525,8 +5783,10 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         r = roster.copy()
         r['_i'] = r[roster_hhid].apply(format_id).map(pre)
         r['_pid'] = r[roster_pid].apply(format_id)
-        age = pd.to_numeric(r.get('hh_b05a'), errors='coerce')
-        r['_wa'] = (age >= 5).astype('boolean')
+        # The roster must supply the age field. Within it, a missing age
+        # leaves eligibility unknown instead of recording a known child.
+        age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
+        r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])
         merged = out.merge(key, left_on=['i', 'pid'],
                            right_on=['_i', '_pid'], how='left')
@@ -5557,8 +5817,105 @@ def assemble_people_last7days(t, pieces):
         'working_age':   'first',
     })
     out = cat.set_index(['t', 'i', 'pid'])
+    layout = 'legacy' if t in ('2010-11', '2013-14') else 'modern'
+    summed = _summed_hours_rows(out, layout)
+    if summed.any():
+        out['Derivation'] = pd.Series(PARTIAL_SUM_HOURS_KEY, index=out.index,
+                                      dtype='string').where(summed)
     assert out.index.is_unique, f"Non-unique (t,i,pid) in people_last7days {t}"
     return out
+
+
+# The two modules use the same sample splits, but the person identifier
+# differs across releases. In particular PID is case-sensitive.
+# (household, person, XS prefix, Module C, Module E)
+_PLOT_HOURS_SOURCES = {
+    '2010-11': (
+        ('case_id', 'id_code', '', 'Full_Sample/Agriculture/ag_mod_c.dta',
+         'Full_Sample/Household/hh_mod_e.dta'),
+    ),
+    '2013-14': (
+        ('y2_hhid', 'hh_e01', '', 'AG_MOD_C_13.dta', 'HH_MOD_E_13.dta'),
+    ),
+    '2016-17': (
+        ('case_id', 'pid', 'cs-17-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/hh_mod_e.dta'),
+        ('y3_hhid', 'id_code', '', 'Panel/ag_mod_c_16.dta', 'Panel/hh_mod_e_16.dta'),
+    ),
+    '2019-20': (
+        ('case_id', 'PID', 'cs-19-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/HH_MOD_E.dta'),
+        ('y4_hhid', 'id_code', '', 'Panel/ag_mod_c_19.dta', 'Panel/hh_mod_e_19.dta'),
+    ),
+    '2024-25': (
+        ('case_id', 'PID', 'cs-24-', 'Cross_Sectional/ag_mod_c.dta',
+         'Cross_Sectional/hh_mod_e.dta'),
+        ('y5_hhid', 'id_code', '', 'Panel/ag_mod_c_24.dta', 'Panel/hh_mod_e_24.dta'),
+    ),
+}
+
+
+def _plot_hours_sources(wave, table):
+    """Re-read C or E at native keys. Country applies updated_ids afterwards."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    if wave not in _PLOT_HOURS_SOURCES:
+        raise ValueError(f'{table} is built for {sorted(_PLOT_HOURS_SOURCES)}, not {wave!r}')
+    base = countries_root() / 'Malawi' / wave / 'Data'
+
+    def read(relative):
+        return get_dataframe(str(base / relative), convert_categoricals=False)
+
+    if wave == '2024-25':
+        xs, pn, refresh = _crop_2024_covers(
+            read('Cross_Sectional/hh_mod_a_filt.dta'), read('Panel/hh_mod_a_filt_24.dta'),
+            table=table)
+        owners = {'case_id': (xs, ()), 'y5_hhid': (pn, refresh)}
+    for hhid, person, prefix, c, e in _PLOT_HOURS_SOURCES[wave]:
+        source = c if table == 'plot_features' else e
+        raw = read(source)
+        if wave == '2024-25':
+            cover, omit = owners[hhid]
+            raw = _crop_2024_select(raw, hhid, cover, omit=omit, prefix=prefix, table=table)
+            ids = raw['hhid']
+        else:
+            ids = prefix + raw[hhid].map(format_id)
+        if table == 'plot_features':
+            if wave in ('2010-11', '2013-14'):
+                plot = raw['ag_c00'].map(format_id)
+            else:
+                plot = raw['gardenid'].map(format_id) + '_' + raw['plotid'].map(format_id)
+            raw = raw.assign(t=wave, i=ids, plot_id=plot).dropna(subset=['plot_id'])
+            yield raw.set_index(['t', 'i', 'plot_id']), source
+        else:
+            raw = raw.assign(t=wave, i=ids, pid=raw[person].map(format_id))
+            yield raw.set_index(['t', 'i', 'pid']), source
+
+
+def inputs_blank_area_unit_acres(wave):
+    """Return the raw estimate, unit and GPS on each keyed plot, including GPS wins."""
+    pieces = []
+    fields = ['ag_c04a', 'ag_c04b', 'ag_c04c']
+    for raw, source in _plot_hours_sources(wave, 'plot_features'):
+        hectares, _, assumed = _plot_area_estimate(raw['ag_c04a'], raw['ag_c04b'])
+        # Match the first usable estimate in plot_features_for_wave before
+        # filtering on its assumption. Keep that row's raw fields together.
+        usable = raw[fields].assign(_assumed=assumed).loc[hectares.notna()]
+        first = usable.groupby(level=['t', 'i', 'plot_id'], sort=False).head(1)
+        pieces.append(first.loc[first['_assumed'], fields].assign(source=source))
+    return pd.concat(pieces, verify_integrity=True)
+
+
+def inputs_partial_sum_hours(wave):
+    """Return the native Module E hours fields on each keyed person."""
+    layout = 'legacy' if wave in ('2010-11', '2013-14') else 'modern'
+    fields = [f for group in _hours_fields(layout).values() for f in group]
+    pieces = []
+    for raw, source in _plot_hours_sources(wave, 'people_last7days'):
+        hours = derive_partial_sum_hours(raw, layout)
+        pieces.append(raw.loc[_summed_hours_rows(hours, layout), fields].assign(source=source))
+    return pd.concat(pieces, verify_integrity=True)
 
 
 # ---- community_prices (GAP C): Community/Market Module CK reference prices --
@@ -5651,7 +6008,7 @@ def _strip_ck(series):
 
 
 def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
-                 avail_col, t, strip_ck=False):
+                 avail_col, t, strip_ck=False, v_prefix=''):
     """Reshape one Module CK price file to canonical (t, v, j, u) rows.
 
     All keyword args are RAW column names in ``df`` (loaded
@@ -5673,6 +6030,12 @@ def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
     (the form strikes that cell).  The 1 a priced struck row (CK33
     cigarettes excepted) is served is added later, after the collapse, by
     ``derive_ck_struck_one_unit`` in ``assemble_community_prices``.
+
+    ``v_prefix`` labels a cross-section half's EA as ``sample().v`` does
+    (GH #1136, ruling 2026-12-11: ``v`` follows ``i``): 2019-20's
+    ``Cross_Sectional/com_ck.dta`` is IHS5's community questionnaire, so its
+    EAs are ``cs-19-`` EAs, the prefix that wave's ``cs_i`` gives IHS5
+    households.  The IHPS half (``Panel/com_ck_19.dta``) stays bare.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -5685,6 +6048,8 @@ def _price_block(df, *, ea_col, item_col, price_col, nunits_col, unit_col,
     j = j.astype('string').where(j.notna(), pd.NA)
 
     v = df[ea_col].apply(format_id).astype('string')
+    if v_prefix:
+        v = (v_prefix + v).where(v.notna(), pd.NA)
 
     if unit_col is not None and unit_col in df.columns:
         ucode = pd.to_numeric(df[unit_col], errors='coerce').astype('Int64')
@@ -5871,9 +6236,13 @@ _CK_PRICE_SOURCES = {
                  dict(ea_col='ea_id', item_col='com_ck00a', price_col='com_ck00b1',
                       nunits_col='com_ck00b2', unit_col='com_ck00b3',
                       avail_col='com_ck00c'), True)],
+    # GH #1136: the IHS5 (Cross_Sectional) half's EAs are `cs-19-` EAs, as in
+    # the wave script; the IHPS half stays bare.
     '2019-20': [(rel, dict(ea_col='ea_id', item_col='com_ck00a', price_col='ckb',
-                           nunits_col='ckc', unit_col='ckd', avail_col='cka'), False)
-                for rel in ('Cross_Sectional/com_ck.dta', 'Panel/com_ck_19.dta')],
+                           nunits_col='ckc', unit_col='ckd', avail_col='cka',
+                           v_prefix=v_prefix), False)
+                for rel, v_prefix in (('Cross_Sectional/com_ck.dta', 'cs-19-'),
+                                      ('Panel/com_ck_19.dta', ''))],
 }
 
 
@@ -6037,6 +6406,289 @@ def ihps_panel_cluster_features(df, *, status_source):
     return df.iloc[np.argsort(~is_stayer, kind='stable')]
 
 
+# ---------------------------------------------------------------------------
+# The IHPS design stratum, carried forward by baseline EA (GH #1577 ruling
+# A (a), @ligon 2026-12-12)
+# ---------------------------------------------------------------------------
+# The IHPS sample was drawn in 2010 for six strata, region x urban/rural, and
+# the 2016 and 2019 rounds kept that stratification over the 102 EAs they
+# retained (IHPS 2016 BID, sample design; IHPS 2024 BID, sample design and
+# Table 3.1).  Only two panel covers ship the stratum: 2013-14's `stratum`
+# ('North - Urban' ...) and 2024-25's `strata`.  The 2016-17 and 2019-20
+# covers ship none, so their panel rows take the 2013-14 `stratum` of their
+# own DRAW EA: the first 8 digits of `case_id`, the household's IHS3 (2010)
+# id, which is the baseline EA + household number.  For the IHPS that is the
+# EA `ea_id` names too, movers and split-offs included (IHPS 2016 BID pp.
+# 28-29) -- on 4,000 of 4,000 2013-14 rows, 2,508 of 2,508 2016-17 rows and
+# 3,177 of 3,178 2019-20 rows (pool run mwa-measure5-2).  The one exception
+# is household 312011040112, whose released 2019-20 `ea_id` is 31441389 (a
+# Zomba City EA, 'South - Urban') where its draw EA, its 2013-14 and 2016-17
+# EA and its two split-off siblings' 2019-20 EA are all 31201104
+# ('South - Rural').  By ruling (@ligon 2026-12-12, "Fix v and stratum")
+# that row is served the draw EA as `v`, a registered correction
+# (`IHPS_V_KEY`), and its stratum is the draw EA's.  The rule, not the id:
+# `v` = the draw EA wherever the released `ea_id` differs, and the hook
+# refuses unless the corrected households are exactly the ones named in
+# `IHPS_V_CORRECTIONS[wave]` -- an identity check, not a count, so a
+# re-release that fixed this household and mis-released another is refused.
+#
+# Two registered derivations (`_/derivations.yml`): every panel row carries
+# `IHPS_STRATUM_KEY` in `Derivation`, and a row whose `v` was corrected
+# carries `IHPS_V_KEY` beside it (`derivations.MULTI_SEP`).  Cross-section
+# rows keep the recorded district and carry no key.  The wave hooks are thin callers in
+# 2016-17/_/mapping.py and 2019-20/_/mapping.py (`sample`); each wave's
+# data_info.yml declares the 2013-14 cover in its `sample` block, so the
+# cover's sidecar is in the table's input hash, and adds `case_id` to its
+# Panel-file override as the helper column `IHPS_CASE_ID`, which the hook
+# drops.  `cluster_features` keeps the released `ea_id` (not corrected).
+#
+# FAILS CLOSED.  A panel row whose draw EA has no 2013-14 stratum, or whose
+# EA's 2013-14 households carry two (or a missing one), raises
+# `IhpsStratumError`: there is no fallback (ruling A (a)'s STOP).  So does a
+# panel `case_id` that is not 12 digits, and a set of corrected households
+# other than the one asserted for the wave.  Measured 2026-12-12: no panel row
+# lacks a stratum; all 204 2013-14 EAs carry exactly one stratum and the 102
+# panel EAs of each wave (draw EAs) are among them; every panel `case_id` is
+# 12 digits.
+#
+# The names are deliberately NOT `sample` / `strata`: every callable here is
+# a country-level formatting function (see the GH #1260 note above).
+
+IHPS_STRATUM_KEY = 'Malawi::sample::ihps-stratum-by-baseline-ea'
+IHPS_BASELINE_COVER = '2013-14/Data/HH_MOD_A_FILT_13.dta'
+IHPS_STRATUM_COVERS = {'2016-17': ('Panel/hh_mod_a_filt_16.dta', 'y3_hhid'),
+                       '2019-20': ('Panel/hh_mod_a_filt_19.dta', 'y4_hhid')}
+IHPS_V_KEY = 'Malawi::sample::ihps-v-draw-ea'
+#: The helper column each wave's Panel-file override reads from `case_id`.
+IHPS_CASE_ID = '_ihps_case_id'
+#: The households whose released `ea_id` is not their draw EA, per wave, as
+#: `(case_id, panel id)` pairs (measured 2026-12-12, pool run mwa-measure5-2).
+#: The panel id is the wave's own `y3_hhid` / `y4_hhid`, the `i` the hook
+#: sees (before `id_walk`), and it is what makes the pair unambiguous: a
+#: `case_id` is shared by a household and its split-offs -- 312011040112 is
+#: also 2198-001's and 2198-002's -- so a `case_id` alone cannot say WHICH
+#: household was corrected.  Any other set raises, extra or missing alike.
+IHPS_V_CORRECTIONS = {'2016-17': frozenset(),
+                      '2019-20': frozenset({('312011040112', '2197-001')})}
+
+
+class IhpsStratumError(Exception):
+    """A panel row's draw EA has no single 2013-14 stratum, its ``case_id``
+    names no EA, or the households whose ``v`` is corrected are not the
+    asserted ones (GH #1577).
+
+    An ``Exception`` subclass, not a ``ValueError``, like
+    ``RefreshCoverGenerationError``: the refusal is the result, and nothing
+    may read it as an absent or incomplete table.  Messages carry counts and
+    EA ids; only the correction guard names households, as ``(case_id,
+    panel id)`` pairs, because which household moved is what it checks.
+    """
+
+
+def ihps_baseline_strata(country_dir):
+    """``{ea_id: (stratum, ...)}``: the distinct 2013-14 strata of each EA.
+
+    Read from the IHPS 2013 cover (``IHPS_BASELINE_COVER`` under
+    *country_dir*) through ``get_dataframe``, so a label is the file's value
+    label, exactly as 2013-14's ``sample`` serves it.  A missing label
+    counts as a distinct value, so an EA is usable only when its tuple has
+    one non-missing element.  Ids go through ``format_id``.
+    """
+    from pathlib import Path
+    from lsms_library import local_tools
+
+    cover = local_tools.get_dataframe(str(Path(country_dir) / IHPS_BASELINE_COVER))
+    missing = [c for c in ('ea_id', 'stratum') if c not in cover.columns]
+    if missing:
+        raise IhpsStratumError(
+            f"Malawi sample: the IHPS 2013 cover {IHPS_BASELINE_COVER} has no "
+            f"{missing} (GH #1577).")
+    frame = pd.DataFrame({'ea': cover['ea_id'].map(format_id),
+                          'stratum': cover['stratum'].astype('string')})
+    if frame['ea'].isna().any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(frame['ea'].isna().sum())} households of "
+            f"{IHPS_BASELINE_COVER} have no ea_id (GH #1577).")
+    out = {}
+    for ea, group in frame.groupby('ea', sort=True)['stratum']:
+        labels = set(group.dropna())
+        out[ea] = tuple(sorted(labels)) + ((pd.NA,) if group.isna().any() else ())
+    return out
+
+
+def _single_stratum(labels):
+    return len(labels) == 1 and not pd.isna(labels[0])
+
+
+def derive_ihps_stratum_by_baseline_ea(ea_id, strata_by_ea):
+    """The 2013-14 stratum of one draw EA (``IHPS_STRATUM_KEY``).
+
+    *strata_by_ea* is :func:`ihps_baseline_strata`.  Returns the EA's one
+    label; raises ``IhpsStratumError`` when the EA has none, two, or a
+    missing one.  No options, by design (``SkunkWorks/derived_values.org``).
+    """
+    ea = format_id(ea_id)
+    labels = strata_by_ea.get(ea, ()) if ea is not None else ()
+    if not _single_stratum(labels):
+        raise IhpsStratumError(
+            f"Malawi sample: baseline EA {ea!r} has 2013-14 strata "
+            f"{list(labels)}, not one (GH #1577 ruling A (a)).")
+    return labels[0]
+
+
+def derive_ihps_v_draw_ea(case_id):
+    """The draw EA of one IHPS household: the first 8 digits of ``case_id``.
+
+    ``case_id`` is the household's IHS3 (2010) id, its baseline EA + a 4-digit
+    household number.  Served as ``v`` where the released ``ea_id`` differs
+    (``IHPS_V_KEY``) and used as the stratum key on every panel row.  Raises
+    ``IhpsStratumError`` when ``case_id`` is not 12 digits.  No options.
+    """
+    cid = format_id(case_id)
+    if cid is None or pd.isna(cid) or not (len(str(cid)) == 12 and str(cid).isdigit()):
+        raise IhpsStratumError(
+            "Malawi sample: an IHPS case_id is not a 12-digit IHS3 id "
+            "(GH #1577).")
+    return str(cid)[:8]
+
+
+def carry_ihps_stratum(df, *, country_dir):
+    """The 2016-17 / 2019-20 ``sample`` hook (GH #1577).
+
+    On the rows whose ``SampleComponent`` is ``'IHPS'``: the draw EA is
+    :func:`derive_ihps_v_draw_ea` of the helper column ``IHPS_CASE_ID``;
+    where it differs from the released ``ea_id`` (the YAML's bare ``v``),
+    ``v`` becomes the draw EA and the row gets ``IHPS_V_KEY``, and the
+    ``(case_id, i)`` pairs of those rows must be exactly
+    ``IHPS_V_CORRECTIONS[t]``; ``strata`` becomes
+    :func:`derive_ihps_stratum_by_baseline_ea` of the draw EA and the row gets
+    ``IHPS_STRATUM_KEY``.  Two keys on a row are joined by
+    ``derivations.MULTI_SEP``.  Every other row keeps its values, with
+    ``Derivation`` missing.  The helper column is dropped.  Raises
+    ``IhpsStratumError`` when a column is missing, the frame is not one known
+    wave, a component is unknown, a panel ``v`` is missing or carries a
+    cross-section prefix, a panel ``case_id`` is not 12 digits or a
+    cross-section row carries one, the corrected households differ from the
+    asserted ones (the message names the extra and the missing), or any panel
+    row's draw EA has no single 2013-14 stratum; the message counts every
+    such row and names the EAs.
+    """
+    missing = [c for c in ('SampleComponent', 'v', 'strata', IHPS_CASE_ID)
+               if c not in df.columns]
+    if missing:
+        raise IhpsStratumError(f"Malawi sample: no {missing} column for the "
+                               "IHPS stratum hook (GH #1577).")
+    names = list(df.index.names or [])
+    waves = (sorted(set(df.index.get_level_values('t').astype(str)))
+             if 't' in names and 'i' in names else [])
+    if len(waves) != 1 or waves[0] not in IHPS_V_CORRECTIONS:
+        raise IhpsStratumError(
+            f"Malawi sample: the IHPS stratum hook needs an `i` level and one "
+            f"wave of {sorted(IHPS_V_CORRECTIONS)} in the `t` level, got "
+            f"{waves} (GH #1577).")
+    wave = waves[0]
+    component = df['SampleComponent'].astype('string')
+    unknown = ~component.isin(['IHS', 'IHPS']).fillna(False).to_numpy(dtype=bool)
+    if unknown.any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(unknown.sum())} rows have a SampleComponent "
+            f"other than 'IHS' / 'IHPS' (GH #1577).")
+    panel = component.eq('IHPS').fillna(False).to_numpy(dtype=bool)
+    ea = df['v'].map(format_id).astype('string')
+    bad_v = panel & (ea.isna() | ea.str.startswith('cs-').fillna(False)).to_numpy(dtype=bool)
+    if bad_v.any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(bad_v.sum())} IHPS rows have no bare baseline "
+            "ea_id in `v` (GH #1577).")
+    case = df[IHPS_CASE_ID]
+    stray = ~panel & case.notna().to_numpy(dtype=bool)
+    if stray.any():
+        raise IhpsStratumError(
+            f"Malawi sample: {int(stray.sum())} cross-section rows carry the "
+            f"Panel-only {IHPS_CASE_ID} helper (GH #1577).")
+    draw = pd.Series(pd.NA, index=df.index, dtype='string')
+    draw[panel] = [derive_ihps_v_draw_ea(c) for c in case[panel]]
+    moved = panel & draw.ne(ea).fillna(False).to_numpy(dtype=bool)
+    hhids = df.index.get_level_values('i').map(format_id)
+    got = frozenset((str(format_id(c)), str(h))
+                    for c, h in zip(case[moved], hhids[moved]))
+    want = IHPS_V_CORRECTIONS[wave]
+    if got != want:
+        raise IhpsStratumError(
+            f"Malawi sample: the IHPS rows of {wave} whose ea_id is not their "
+            f"case_id's EA are not the households measured (GH #1577 ruling "
+            f"\"Fix v and stratum\"); (case_id, panel id) pairs not asserted: "
+            f"{sorted(got - want)}, asserted but not found: "
+            f"{sorted(want - got)}.  Re-measure before serving.")
+    strata_by_ea = ihps_baseline_strata(country_dir)
+    panel_ea = draw[panel]
+    unusable = sorted({e for e in panel_ea
+                       if not _single_stratum(strata_by_ea.get(e, ()))})
+    if unusable:
+        rows = int(panel_ea.isin(unusable).sum())
+        detail = {e: list(strata_by_ea.get(e, ())) for e in unusable[:10]}
+        raise IhpsStratumError(
+            f"Malawi sample: {rows} IHPS rows in {len(unusable)} draw EAs "
+            f"have no single 2013-14 stratum: {detail} (GH #1577 ruling A (a): "
+            "no fallback).")
+    out = df.drop(columns=[IHPS_CASE_ID])
+    if moved.any():
+        out.loc[moved, 'v'] = draw[moved].astype(object).to_numpy()
+    if isinstance(out['strata'].dtype, pd.CategoricalDtype):
+        out['strata'] = out['strata'].astype(object)
+    out.loc[panel, 'strata'] = [derive_ihps_stratum_by_baseline_ea(e, strata_by_ea)
+                                for e in panel_ea]
+    derivation = pd.Series(pd.NA, index=out.index, dtype='string')
+    derivation[panel] = IHPS_STRATUM_KEY
+    out['Derivation'] = union_derivation_key(derivation, moved, IHPS_V_KEY)
+    return out
+
+
+def _ihps_panel_cover(wave):
+    """``(country_dir, i, case_id, ea_id, draw EAs)`` of *wave*'s IHPS panel cover."""
+    from lsms_library import local_tools
+    from lsms_library.paths import countries_root
+
+    country_dir = countries_root() / 'Malawi'
+    member, key = IHPS_STRATUM_COVERS[wave]
+    cover = local_tools.get_dataframe(str(country_dir / wave / 'Data' / member))
+    return (country_dir, cover[key].map(format_id), cover['case_id'].map(format_id),
+            cover['ea_id'].map(format_id),
+            [derive_ihps_v_draw_ea(c) for c in cover['case_id']])
+
+
+def inputs_ihps_stratum_by_baseline_ea(wave):
+    """The registry ``inputs`` callable: one row per IHPS household of *wave*.
+
+    Index ``(t, i)``, ``i`` the raw panel id (``y3_hhid`` / ``y4_hhid``
+    through ``format_id``, as ``sample`` builds it);
+    ``Country.derivation_inputs`` re-keys it through ``updated_ids``.
+    Columns, under their source names: ``case_id`` and ``ea_id`` from the
+    wave's panel cover and ``stratum``, the one label
+    ``HH_MOD_A_FILT_13.dta`` gives the households of the draw EA (the first 8
+    digits of ``case_id``).
+    """
+    country_dir, i, case, ea, draw = _ihps_panel_cover(wave)
+    strata_by_ea = ihps_baseline_strata(country_dir)
+    out = pd.DataFrame({'t': wave, 'i': i, 'case_id': case, 'ea_id': ea,
+                        'stratum': [derive_ihps_stratum_by_baseline_ea(e, strata_by_ea)
+                                    for e in draw]})
+    return out.set_index(['t', 'i'])
+
+
+def inputs_ihps_v_draw_ea(wave):
+    """The registry ``inputs`` callable for ``IHPS_V_KEY``: the IHPS rows of
+    *wave* whose released ``ea_id`` is not the EA in their ``case_id``.
+
+    Index ``(t, i)`` as in :func:`inputs_ihps_stratum_by_baseline_ea`;
+    columns ``case_id`` and ``ea_id`` under their source names.
+    """
+    _, i, case, ea, draw = _ihps_panel_cover(wave)
+    out = pd.DataFrame({'t': wave, 'i': i, 'case_id': case, 'ea_id': ea})
+    keep = (pd.Series(draw, index=out.index) != ea).to_numpy(dtype=bool)
+    return out[keep].set_index(['t', 'i'])
+
+
 # 2024 food/sample identity dependencies (GH #1275).
 CS_24 = "cs-24-"
 
@@ -6050,13 +6702,49 @@ def ihps24_refreshed():
     their IHS6 ``case_id`` where it holds the IHS3 baseline id for the retained
     half.  Read from the cover so that the set follows the release.
     """
+    from lsms_library.local_tools import cached_file_hash
     from lsms_library.paths import countries_root
-    return _ihps24_refreshed(str(countries_root()))
+
+    cover = countries_root() / 'Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta'
+    generation = cached_file_hash(cover.with_suffix('.dta.dvc'))
+    # A Wave rebuild can see a new sidecar at the same root. Without a
+    # readable sidecar, just use the normal reader without memoizing it.
+    if generation is None:
+        return _ihps24_refreshed.__wrapped__(str(cover), generation)
+    return _ihps24_refreshed(str(cover), generation)
+
+class RefreshCoverGenerationError(Exception):
+    """The cover was unstable; legacy fallbacks must not serve partial data."""
+
+
+def _refresh_pointer_identity(pointer):
+    try:
+        stat = pointer.stat()
+    except OSError:
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
 
 @functools.lru_cache(maxsize=2)
-def _ihps24_refreshed(root):
-    from lsms_library.local_tools import get_dataframe
-    cover = get_dataframe(f'{root}/Malawi/2024-25/Data/Panel/hh_mod_a_filt_24.dta')
+def _ihps24_refreshed(cover_path, generation):
+    from pathlib import Path
+    from lsms_library.local_tools import cached_file_hash, get_dataframe
+
+    if generation is not None:
+        pointer = Path(cover_path).with_suffix('.dta.dvc')
+        identity = _refresh_pointer_identity(pointer)
+        if identity is None or cached_file_hash(pointer) != generation:
+            raise RefreshCoverGenerationError(
+                'Malawi 2024-25 IHPS cover pointer changed before refresh ownership read')
+
+    cover = get_dataframe(cover_path)
+    # #1288 ledger §§2,4: a changed inode or ctime can expose a replacement
+    # and restore even when the pointer bytes and mtime match again. Raise
+    # on this cache miss before lru_cache can admit the wrong map.
+    if generation is not None and (cached_file_hash(pointer) != generation
+                                   or _refresh_pointer_identity(pointer) != identity):
+        raise RefreshCoverGenerationError(
+            'Malawi 2024-25 IHPS cover pointer changed during refresh ownership read')
     blank = cover['y4_hhid'].map(format_id).isna()
     return dict(zip(cover.loc[blank, 'y5_hhid'].map(format_id),
                     cover.loc[blank, 'case_id'].map(format_id)))

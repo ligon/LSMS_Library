@@ -73,7 +73,10 @@ BEFORE_SUM = {
     ('Niger', '2018-19'): 84_069_921.87,
     ('Niger', '2021-22'): 99_448_402.27,
     ('Burkina_Faso', '2018-19'): 65_315_307.5,
-    ('Burkina_Faso', '2021-22'): 39_905_158.0,
+    # 2021-22 (R34, GH #1276, 2026-12-11): both components of the round, the panel's
+    # 39,905,158 (6224) plus the cross-section's 83,572,255 (6277), each the positive
+    # s07bq08 total of its file.
+    ('Burkina_Faso', '2021-22'): 123_477_413.0,
     ('CotedIvoire', '2018-19'): 119_107_505.0,
     ('CotedIvoire', '2021-22'): 170_793_500.0,
 }
@@ -110,7 +113,12 @@ AFTER = {
     ('Niger', '2018-19'): (46_636_756.04, 8_141),
     ('Niger', '2021-22'): (67_358_383.42, 7_112),
     ('Burkina_Faso', '2018-19'): (52_466_280.38, 9_386),
-    ('Burkina_Faso', '2021-22'): (27_888_221.36, 6_148),
+    # GH #2054 withholds 4,799.52 from two panel bills.  Issue 1965 (2026-12-17)
+    # values 7 purchases whose two unit labels differ by a space: the panel
+    # 27,883,421.84 -> 27,892,046.84 (+8,625), the #1276 cross-section
+    # 56,921,117.82 -> 56,987,702.82 (+66,585); 84,804,539.66 before.
+    # Both groups keep their 6,148 and 13,745 in-kind rows.
+    ('Burkina_Faso', '2021-22'): (84_879_749.66, 19_893),
     ('CotedIvoire', '2018-19'): (105_011_084.65, 35_289),
     # GH #1697 (2026-11-12): 121,393,491.0 before the H rows were withheld.
     ('CotedIvoire', '2021-22'): (118_357_863.94, 29_050),

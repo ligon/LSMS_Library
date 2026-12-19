@@ -46,6 +46,9 @@ Public API
 - :class:`Wave` — single-wave view of a country, used internally by
   :class:`Country` but occasionally handy for debugging.
 - :class:`Feature` — cross-country aggregator for a given table name.
+  Pass ``provider=fit`` to read a table from a pinned result.
+- :class:`Metrology` — saved price and conversion estimates with optional
+  views of the original reports.
 - ``tools`` (alias for :mod:`lsms_library.local_tools`) — ``get_dataframe``
   for reading ``.dta``/``.csv``/``.parquet`` with local → DVC → WB NADA
   fallback, ``to_parquet`` for writing caches under ``data_root()``, and
@@ -139,6 +142,7 @@ from sys import stderr
 from . import country
 from .country import Country, Wave
 from .feature import Feature
+from .metrology import Metrology
 from .catalog import countries, features
 # *** `countries` IS THE THIRD SHADOW, AND IT POINTS THE OTHER WAY.  GH #883. ***
 #

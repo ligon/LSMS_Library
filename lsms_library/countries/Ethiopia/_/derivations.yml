@@ -23,7 +23,9 @@ Ethiopia::crop_production::sect12-sale-period:
     the (holder, crop) is on ONE section-12 line, is not in section 11
     (section 11 wins and the two are never summed) and is on exactly one
     section-9 line (the SALES GRAIN CAVEAT; since GH #1457 a sale on none or
-    several has its own plot_id = 'Farm-level' row, which carries this key too);
+    several has its own plot_id = 'Farm-level' row, which carries this key too;
+    since GH #1570 a W1 section-12 Q3 harvest row carries its own line's Q6-Q8
+    under this key, beside sect12-q3-harvest);
     Quantity_sold only where Q7's unit (KG in W1/W2 by the instrument;
     ph_s12q0b in W3) equals the row's harvest u.  What is derived is the
     WINDOW, not the number: section 12 asks about the crop COLLECTED in the
@@ -109,6 +111,115 @@ Ethiopia::crop_production::sect12-sale-period:
     section 11, unmarked (GH #1256).
   contents: Ethiopia/_/CONTENTS.org, "§12 wired as a second sale source (GH #820)"
   since: '2026-10-23'
+
+# GH #1570, under the ruling @ligon 2026-10-23 on PR #1257, item 1 (W1 tree crops
+# served as new rows, harvest from section-12 Q3, keyed to the crop's unique
+# section-4 field, stamped with the window derivation).  First built for the
+# lines that are not a sale; since R31(iv) (@ligon 2026-12-11) also for the 805
+# sale lines that record a positive Q3, whose sale moves onto the same row.
+Ethiopia::crop_production::sect12-q3-harvest:
+  waves: ['2011-12']
+  columns: [Quantity]
+  rule: >-
+    A W1 section-12 line gets a crop_production row of its own, Quantity = Q3 (the
+    kilograms harvested in the past 12 months, as recorded; a recorded 0 is 0 kg),
+    u = 'Kg', production_obs = 'reported:s12:<holder>:<crop code>', on the plot_id of
+    the ONE section-4 field of its (household, holder, crop), when: it has a holder and
+    a crop code; its (holder, crop) is on no other section-12 line and not in section
+    11; it has exactly one section-4 field; its (holder, crop) has NO section-9 line
+    (the overlap guard); no section-9 line of the holder leaves its crop unidentified
+    and no section-9, section-12 or field section-4 line of another code is served under
+    the same label (conflicting_crop); and Q3 is recorded.  THE IDENTITY on the number.
+    planting_month and intercropped come from the same section-4 / section-3 joins a
+    section-9 row uses; harvest_month is NA.  The sale (ruling @ligon 2026-12-11,
+    R31(iv)), under sect12-sale-period, whose key the row then carries too: on a line
+    that is not a sale, Q6-Q8 read exactly as on a section-9 row section 12 fills --
+    Q6 = No with Q7 and Q8 blank is a sale of 0; a blank Q6, or a Yes with nothing
+    recorded, fills nothing.  A line that IS a sale (a positive Q7 or Q8) had its own
+    GH #1457 Farm-level row; that row is removed and its Quantity_sold, Value_sold and
+    Unit_sold move onto this row unchanged, so the sale is never on two rows.  A sale
+    with Q3 blank has no harvest for a field row and keeps its Farm-level row.
+    What is derived is the WINDOW and the KEY: Q3 is a twelve-month harvest served
+    beside section-9 rows that describe the last completed season, and section 12 has
+    no parcel or field.  Every other line is held, by class, and counted
+    (ethiopia.Sect12HarvestWarning, build time).
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_sect12_q3_harvest
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_sect12_q3_harvest
+  raw_variables:
+    - sect12_ph_w1.household_id / holder_id / crop_code / crop_name
+    - sect12_ph_w1.ph_s12q03 (Q3 harvest in the past 12 months, KG)
+    - sect12_ph_w1.ph_s12q02_a / ph_s12q02_b / ph_s12q02_c / ph_s12q02_d (Q2 production period; not used, returned)
+    - sect12_ph_w1.ph_s12q06 / ph_s12q07 / ph_s12q08 (Q6-Q8; recognise a sale, and the row's sale under sect12-sale-period)
+    - sect4_pp_w1.household_id / holder_id / parcel_id / field_id / crop_code (the field)
+    - sect9_ph_w1.holder_id / crop_code (the overlap guard; crop_code value labels)
+    - sect11_ph_w1.holder_id / crop_code (the section-11 collision)
+  assumptions:
+    - text: >-
+        Q3 asks "What was the total amount of [Fruit/Root Crop] harvested in the
+        past 12 months?", while section 9 asks about the last completed agricultural
+        season, so the row is served under a window it shares with no section-9 row
+        beside it.  The number is served as recorded and labelled -- not rescaled to
+        a season, not dropped
+      basis: variable-label
+      evidence: >-
+        sect12_ph_w1 ph_s12q03 variable label; W1 2b_Post_Harvest_English.pdf
+        section 12 (PDF p.13, as cited by sect12-sale-period).  CLAUDE.md "Derived
+        Values": "a value served under a name implying a different window -- the
+        function is the identity and the registry is the point"
+    - text: >-
+        Q3 is in kilograms (the W1 section-12 Q3 column has no unit selector, and
+        the questionnaire's column is KG); the Stata label ("What was the total
+        amount of [Fruit/Root Crop] harvested in the past 12 months?") states no
+        unit, unlike Q7's ("What was the total quantity sold? (KG)")
+      basis: config-comment
+      evidence: >-
+        Ethiopia/_/CONTENTS.org, "§12 wired as a second sale source (GH #820)",
+        crosswalk row "Q3 harvested, 12 months: ph_s12q03 (KG)" read from the W1
+        post-harvest questionnaire
+    - text: >-
+        section 12 is asked "FOR ALL REPORTED IN SECTION 4" and is keyed (household,
+        holder, crop) with no parcel or field; where the crop is on one section-4
+        field of that holder, the harvest is that field's.  Where it is on several,
+        no row is served: a harvest is not split, as a holder-level sale is not
+      basis: questionnaire
+      evidence: >-
+        W1 post-harvest questionnaire section 12 header (Flap E3); the section-12
+        file's keys; ruling @ligon 2026-10-23, PR #1257 comment 6366560103 ("keyed to
+        the crop's section 4 field where it is unique")
+    - text: >-
+        a (holder, crop) with any section-9 line may have its harvest there already
+        (the W1 section-9 header says EXCLUDE TREE/ROOT CROPS, yet 1,606 released
+        section-9 keys carry section-12 codes), so its Q3 is not served beside it.
+        A section-9 line of the holder whose crop the survey does not identify, or a
+        line of another code served under the same label, is treated the same way
+      basis: modelling-choice
+      evidence: >-
+        GH #1570 triage (the overlap guard; 430 lines in the 2026-12-06 census,
+        431 here); Ethiopia/_/CONTENTS.org, "W1 correction, 2026-11-27 (GH #1570)"
+    - text: >-
+        a section-12 line that is a sale and records Q3 is re-keyed from the Farm-level
+        row GH #1457 gave it to this field row, which carries both its Q3 and the
+        Farm-level row's sale cells, unchanged; the Farm-level row is removed, so no
+        sale is served twice and the wave's sold totals do not move.  A sale whose Q3
+        is blank keeps its Farm-level row: there is no harvest for a field row to carry
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-11 on GH #1570, R31 (a), item (iv): "the 805 W1
+        positive-sale lines on Farm-level carriers are re-keyed to their unique-field
+        rows; the 2,397 recorded Q6=No part-A rows are served as 0 sold.  No sale is
+        ever served on two rows" (the 805 are the sales that record Q3; 12 more have
+        Q3 blank); GH #1457
+  validated_against: >-
+    The window is a stated difference, not a calibrated one, so there is no target.
+    The classes are re-derived from the raw files by
+    tests/test_ethiopia_crop_production_sect12_harvest.py.  Cold Country builds: part
+    A added exactly the non-sale lines and moved no pre-existing row; the 2026-12-11
+    change zeroes the recorded Nos' sale columns, and replaces each moved sale's
+    Farm-level row by its field row with the sale cells equal, line by line
+    (Ethiopia/_/CONTENTS.org, "W1 §12 Q3 harvest rows (GH #1570)" and "W1 §12 sales on
+    their field row (GH #1570, R31)").
+  contents: 'Ethiopia/_/CONTENTS.org, "W1 §12 Q3 harvest rows (GH #1570)"'
+  since: '2026-12-09'
 
 Ethiopia::crop_production::permanent-crop-12-month-window:
   waves: ['2018-19', '2021-22']

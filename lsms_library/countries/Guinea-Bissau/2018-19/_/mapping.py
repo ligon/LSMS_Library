@@ -375,8 +375,9 @@ def shocks(df):
 #
 # The Niger template (rulings D1-D6, 2026-10-22; Niger/_/niger.py _s05_*), with
 # the household's sized unit form and no folding (#1453 ruling, 2026-11-04).
-# One copy per country, so that each country's wiring can be taken alone.  #1226
-# asks for them in lsms_library/ehcvm.py; that move is the residual.
+# The slot expansion (ehcvm.community_price_slots) and the variety rule
+# (ehcvm.s05_preferred_variety) are shared (GH #1226); the rest is one copy per
+# country, so that each country's wiring can be taken alone.
 COMMUNITY_PRICES_DERIVATION = 'Guinea-Bissau::community_prices::one-item-per-price'
 _S05_SOURCE = 's05_co_gnb2018.dta'
 _S05_HOUSEHOLD = 's07b_me_gnb2018.dta'
@@ -456,8 +457,11 @@ def _s05_base(codes, community, household):
     serves its labels.  The form names nothing finer than ``j``, so ``variety``
     is the canonical ``unknown_variety``, unless ``harmonize_food`` lumps two
     priced codes into one ``j`` (none today), where the code is the ``variety``
-    (``data_info.yml``, GH #840).
+    (``data_info.yml``, GH #840).  The rule is ``ehcvm.s05_preferred_variety``,
+    the one s05 convention (Benin's, ruled 2026-11-04 and confirmed as R4;
+    GH #1226).
     """
+    from lsms_library.ehcvm import s05_preferred_variety
     from lsms_library.paths import countries_root
     path = countries_root() / 'Guinea-Bissau'
     item_map = tools.get_categorical_mapping(
@@ -473,15 +477,16 @@ def _s05_base(codes, community, household):
         raw = hh_items.get(_S05_PRODUCT_BRIDGE.get(code, code), s05_items[code])
         return _decode_mojibake(item_map.get(raw, raw)).strip()
     j_by_code = {c: item(c) for c in product.unique()}
-    lumped = pd.Series(j_by_code).value_counts()
     u_by_code = _s05_u_by_code(unit.unique(), community, household)
+    j = product.map(j_by_code).astype('string')
+    if j.isna().any():
+        raise ValueError('Guinea-Bissau s05: a priced product code has no served j')
     return pd.DataFrame({
         't': '2018-19',
         'v': codes['grappe'].map(tools.format_id).astype('string'),
-        'j': product.map(j_by_code).astype('string'),
+        'j': j,
         'u': unit.map(u_by_code).astype('string'),
-        'variety': product.map(lambda c: str(c) if lumped[j_by_code[c]] > 1
-                               else 'unknown_variety').astype('string'),
+        'variety': s05_preferred_variety(j, product.astype('string')),
         'visit': pd.to_numeric(codes['vague'], errors='raise').astype('int64'),
         'Description': product.map(lambda c: _decode_mojibake(s05_items[c])).astype('string'),
     })

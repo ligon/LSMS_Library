@@ -824,15 +824,29 @@ def test_uganda_nonfood_table_is_long_and_draws_since_gh817():
     assert "nonfood_expenditures" in _all_text(ax)
 
 
+def test_nigeria_measure_without_w5_uses_its_own_latest_wave(monkeypatch):
+    """Keep the pre-#2000 case even when all ten visits now supply food."""
+    import lsms_library as ll
+
+    country = ll.Country("Nigeria", preload_panel_ids=False)
+    held = pd.concat([_long(t="2018Q3"), _long(t="2019Q1")])
+    monkeypatch.setattr(country, "food_expenditures", lambda **kw: held)
+    monkeypatch.setattr(country, "sample", lambda: held.groupby(level=["i", "t"]).sum())
+    with pytest.warns(UserWarning, match="drawing the most recent"):
+        ax = lorenz_curve(country, weights=False, per="household")
+    wave = ax.get_title(loc="left").split()[-1]
+    assert wave == "2019Q1"
+    assert wave != "2024Q1" and "2024Q1" in country.waves
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 def test_nigeria_default_wave_is_the_most_recent_the_measure_holds():
-    """Country.waves ends in 2024Q1, which has no food rows; the default must
-    come from the measure's own `t` (as the pyramid reads the roster's).
+    """The default comes from the measure's own `t`, now including 2024Q1.
 
     Runs only against a WARM Nigeria cache.  The credentialed CI data job
     pre-builds Uganda alone before the full suite, so without this gate the
-    test would cold-build eight rounds of Nigeria ``food_acquired`` on every
+    test would cold-build ten rounds of Nigeria ``food_acquired`` on every
     push to master -- a cost nobody asked this test to incur.  The Uganda
     tests above need no such gate for the same reason.
     """
@@ -855,4 +869,59 @@ def test_nigeria_default_wave_is_the_most_recent_the_measure_holds():
     wave = ax.get_title(loc="left").split()[-1]
     assert wave in held, (wave, sorted(held))
     assert wave == max(held)
-    assert wave != "2024Q1" and "2024Q1" in c.waves
+    assert wave == "2024Q1" and "2024Q1" in c.waves
+
+
+# --- coordinate_map's default wave ---------------------------------------
+
+
+def _waves_frame(located):
+    """A cluster_features-shaped frame; ``located`` maps wave -> has coordinates."""
+    rows = []
+    for w, ok in located.items():
+        for v in ("a", "b"):
+            rows.append({"t": w, "v": f"{w}-{v}",
+                         "Latitude": -13.5 if ok else np.nan,
+                         "Longitude": 34.0 if ok else np.nan})
+    return pd.DataFrame(rows).set_index(["t", "v"])
+
+
+def test_default_map_wave_skips_a_most_recent_wave_without_coordinates():
+    """Malawi 2024-25 serves clusters with no coordinates (R23 a); the default map draws 2019-20."""
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2004-05": False, "2016-17": True, "2019-20": True,
+                       "2024-25": False})
+    assert _default_map_wave(cf) == ("2019-20", "most recent wave with coordinates")
+
+
+def test_default_map_wave_is_the_most_recent_when_it_has_coordinates():
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2016-17": True, "2019-20": True})
+    assert _default_map_wave(cf) == ("2019-20", "most recent")
+
+
+def test_default_map_wave_falls_back_when_no_wave_has_coordinates():
+    from lsms_library.visualizations import _default_map_wave
+
+    cf = _waves_frame({"2004-05": False, "2024-25": False})
+    assert _default_map_wave(cf) == ("2024-25", "most recent")
+
+
+def test_coordinate_map_default_wave_is_wired_through_the_country_path():
+    """The Country route uses ``_default_map_wave``, not the latest wave in the frame."""
+    from lsms_library.country import Country
+    from lsms_library.visualizations import _cluster_frame
+
+    class _NoGeoLatest(Country):
+        def __init__(self):  # no config, no data: only what _cluster_frame reads
+            self.name = "Synthetic"
+
+        def cluster_features(self):
+            return _waves_frame({"2016-17": True, "2019-20": True, "2024-25": False})
+
+    with pytest.warns(UserWarning, match="most recent wave with coordinates"):
+        df, title, country, dropped = _cluster_frame(_NoGeoLatest(), None, None)
+    assert set(df["t"]) == {"2019-20"}
+    assert title == "Synthetic 2019-20" and dropped == 0

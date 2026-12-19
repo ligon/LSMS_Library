@@ -2,6 +2,7 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+from lsms_library.build_transforms import add_visit_level as _add_visit_level
 
 # The country module holds the shared `u` sentinel (GH #842).  Wave modules
 # are imported by the framework with the country `_/` on sys.path, so this is
@@ -86,7 +87,8 @@ def food_acquired(df):
     """
     df = _food_acquired_with_unit_weights(
         df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
-    return _fill_missing_u(df)
+    # One food recall. The sample split vague is not a second visit (#1997).
+    return _add_visit_level(_fill_missing_u(df))
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -220,7 +222,23 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Niger', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/niger_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -268,7 +286,7 @@ def shocks(df):
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
     df = df.drop(columns=cope_cols)
-    return df
+    return _experienced_shocks(df)
 
 
 def household_roster(df):

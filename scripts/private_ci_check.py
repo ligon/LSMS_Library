@@ -22,11 +22,17 @@ Linux in any case, never copied from the Windows log.
 Only a decimal row count and a 12-digit hex digest are read from the child,
 and only from a line that matches windows_build_check.py's RESULT format in
 full, exactly once per pinned table.
+
+The separate --private-uganda-windows-pins mode never accepts caller-owned
+child argv or the public EXPECT value. It runs only the reviewed Windows
+child for the fixed Uganda pair and handles only row counts and match flags.
+No private worker output is retained in a file.
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import json
 import os
 from pathlib import Path
 import re
@@ -55,6 +61,21 @@ _PIN_RESULT = re.compile(r"RESULT (?P<spec>\S{1,129}) rows=(?P<rows>[0-9]{1,9}) 
 _MAX_PINS = 16
 _MAX_PIN_LINE = 4096
 _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
+# Later Uganda default-label generation. Existing workflow EXPECT stays
+# public and is only used by the historical --public-pins mode.
+_PRIVATE_WINDOWS_FLAG = "--private-uganda-windows-pins"
+_PRIVATE_ASSET_REFERENCE = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
+_PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14557, "Uganda:assets": 116808}
+# Public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
+# 14547:0be66a3b9f14 (every reported shock, with Experienced), then to
+# 14557:7daa8b5f99c6 (one membership rule, Month, Derivation); the
+# measurements are in ci.yml.
+_SHOCKS_REFERENCE = "7daa8b5f99c6"
+_OLD_ASSETS_REFERENCE = "9202ed542a14"
+_PRIVATE_RESULT = re.compile(
+    rb"PRIVATE_RESULT (?P<spec>Uganda:(?:shocks|assets)) rows=(?P<rows>[0-9]{1,9}) "
+    rb"digest_match=(?P<digest_match>true|false)\r?\n"
+)
 
 
 class _PrivateParser(argparse.ArgumentParser):
@@ -269,36 +290,122 @@ def _pin_results(log: Path, expect: str):
     return results
 
 
+def _private_windows_expect(env):
+    """The later asset reference is mandatory, exact-format and not legacy."""
+    asset = env.get(_PRIVATE_ASSET_REFERENCE, "")
+    if not _PIN_DIGEST.fullmatch(asset) or asset == _OLD_ASSETS_REFERENCE:
+        return None
+    return {
+        spec: (rows, asset if spec == "Uganda:assets" else _SHOCKS_REFERENCE)
+        for spec, rows in _PRIVATE_WINDOWS_ROWS.items()
+    }
+
+
+def _private_windows_results(source):
+    """Keep only the fixed records, reading the anonymous child pipe in bounds."""
+    records = {}
+    valid = True
+    scanned = 0
+    continued = False
+    try:
+        while raw := source.readline(_MAX_PIN_LINE + 1):
+            scanned += len(raw)
+            if scanned > _MAX_PIN_LOG_BYTES:
+                valid = False
+                while source.read(65536):
+                    pass  # drain before waiting, without keeping child payload
+                break
+            if not continued and raw.startswith(b"PRIVATE_RESULT"):
+                match = _PRIVATE_RESULT.fullmatch(raw) if len(raw) <= _MAX_PIN_LINE else None
+                if match is None:
+                    valid = False
+                else:
+                    spec = match["spec"].decode("ascii")
+                    if spec in records:
+                        valid = False
+                    records[spec] = (int(match["rows"]), match["digest_match"] == b"true")
+            continued = not raw.endswith(b"\n")
+    except (OSError, ValueError):
+        valid = False
+    return records if valid else {}
+
+
+def _run_private_windows():
+    env = os.environ.copy()
+    if _private_windows_expect(env) is None:
+        return 125, None  # before the child, its imports, and the native work
+    env.pop("EXPECT", None)
+    script = Path(__file__).resolve().with_name("windows_build_check.py")
+    command = [sys.executable, str(script), _PRIVATE_WINDOWS_FLAG, *_PRIVATE_WINDOWS_ROWS]
+    with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+        with child.stdout as source:
+            results = _private_windows_results(source)
+        status = _exit_status(child.wait())
+    passed = all(results.get(spec) == (rows, True)
+                 for spec, rows in _PRIVATE_WINDOWS_ROWS.items())
+    return status or (0 if passed else 1), results
+
+
 def _exit_status(returncode: int) -> int:
     # subprocess uses negative signal numbers on POSIX; shells use 128+signal.
     return 128 - returncode if os.name == "posix" and returncode < 0 else returncode
+
+
+def _report_private_windows(stage, status, results):
+    print(f"private-ci-check stage={stage} exit={status}")
+    if results is None:
+        print("private pin unavailable")
+    else:
+        for spec, rows in _PRIVATE_WINDOWS_ROWS.items():
+            prefix = f"private pin {spec} expected rows={rows} actual "
+            if (actual := results.get(spec)) is None:
+                print(prefix + "unavailable")
+            else:
+                actual_rows, digest_matches = actual
+                row_flag = "true" if actual_rows == rows else "false"
+                digest_flag = "true" if digest_matches else "false"
+                print(prefix + f"rows={actual_rows} rows_match={row_flag} digest_match={digest_flag}")
+    return status
 
 
 def main(argv: list[str] | None = None) -> int:
     stage = "ci-check"
     counts = None
     wants_junit = False
+    wants_locations = False
     diagnostics = None
     wants_pins = False
     pins = None
+    wants_private_windows = False
+    private_windows = None
     status = 125
     try:
         parser = _PrivateParser(prog="private-ci-check", allow_abbrev=False)
         parser.add_argument("--stage", required=True, choices=_STAGES)
         parser.add_argument("--junit", metavar="FILENAME")
         parser.add_argument("--public-test-failures", action="store_true")
-        parser.add_argument("--public-pins", action="store_true")
+        pin_mode = parser.add_mutually_exclusive_group()
+        pin_mode.add_argument("--public-pins", action="store_true")
+        pin_mode.add_argument(_PRIVATE_WINDOWS_FLAG, action="store_true")
         parser.add_argument("command", nargs=argparse.REMAINDER)
         args = parser.parse_args(argv)
         stage = args.stage
         command = args.command
         if command[:1] == ["--"]:
             command = command[1:]
+        wants_private_windows = args.private_uganda_windows_pins
+        if wants_private_windows:
+            if stage != _PIN_STAGE or command or args.junit is not None or args.public_test_failures:
+                raise ValueError("private Windows mode owns a fixed command and report")
+            status, private_windows = _run_private_windows()
+            return _report_private_windows(stage, status, private_windows)
         if not command:
             raise ValueError("command required")
         wants_junit = args.junit is not None
         if args.public_test_failures and not wants_junit:
             raise ValueError("public test locations require JUnit")
+        wants_locations = args.public_test_failures
         if args.public_pins and stage != _PIN_STAGE:
             raise ValueError("public pins belong to the Windows script build")
         wants_pins = args.public_pins
@@ -309,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
         if not wants_junit and any("{junit}" in arg for arg in command):
             raise ValueError("JUnit placeholder requires --junit")
         source_root = Path(__file__).resolve().parents[1]
-        source_head = _source_head(source_root) if args.public_test_failures else None
+        source_head = _source_head(source_root) if wants_locations else None
         # One private directory contains both streams and optional XML. Never
         # forward child output, even on startup/parse/cleanup failures (§4).
         with tempfile.TemporaryDirectory(prefix="lsms-private-ci-") as private:
@@ -331,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
                 if os.name == "posix" and junit.is_file() and not junit.is_symlink():
                     junit.chmod(0o600)
                 counts = _junit_counts(junit)
-                if args.public_test_failures:
+                if wants_locations:
                     diagnostics = _junit_failure_locations(junit, source_root, source_head)
     except KeyboardInterrupt:
         status = 130
@@ -339,16 +446,25 @@ def main(argv: list[str] | None = None) -> int:
         # Includes startup, XML permissions, invalid arguments and cleanup.
         # If the command finished, its actual status remains authoritative.
         pass
-    print(f"private-ci-check stage={stage} exit={status}")
+    if wants_private_windows:
+        return _report_private_windows(stage, status, private_windows)
+    summary = [f"private-ci-check stage={stage} exit={status}"]
     if counts is not None:
-        print("junit " + " ".join(f"{key}={value}" for key, value in counts.items()))
+        summary.append("junit " + " ".join(f"{key}={value}" for key, value in counts.items()))
     elif wants_junit:
-        print("junit unavailable")
+        summary.append("junit unavailable")
     if diagnostics is not None:
         locations, unmapped = diagnostics
         for (outcome, path, function), count in sorted(locations.items()):
-            print(f"junit {outcome} {path}::{function} count={count}")
-        print("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
+            summary.append(f"junit {outcome} {path}::{function} count={count}")
+        summary.append("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
+    print("\n".join(summary))
+    if (wants_locations and stage == "data-tests" and status != 0
+            and os.environ.get("GITHUB_ACTIONS") == "true"):
+        # The check metadata gets exactly the existing public lines, not child
+        # output or JUnit fields. One line/notice avoids runner annotation caps.
+        print("::notice title=LSMS protected test summary::"
+              + json.dumps(summary, separators=(",", ":")))
     if wants_pins and pins is None:
         print("pin unavailable")
     for spec, (rows, digest), actual in pins or ():

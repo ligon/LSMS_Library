@@ -1,6 +1,6 @@
 """Build plot_inputs for Niger EHCVM 2018-19 (GAP 2, item-level).
 
-Single source file: s16b_me_ner2018.dta — the household agricultural-input
+Household source: s16b_me_ner2018.dta — the household agricultural-input
 roster, one row per input-type the household was asked about.  Columns:
   s16bq01   input type (organic / inorganic fert / phyto / seeds-by-crop)
   s16bq02   USED this input? (Oui / Non) — application gate (all Oui in 2018)
@@ -26,23 +26,33 @@ not-used / not-asked).  The EHCVM roster has NO crop column — the seed's
 crop is embedded in the input-type label ('Semences de petit mil'),
 resolved to the harmonize_food crop label via harmonize_seed_crop.
 Non-seed input rows carry crop NaN.  i is the EHCVM composite id ('E_' +
-grappe + '0' + zero-padded menage) via niger.i.  No plot column; grain is
-(t, i, input, crop, u).
+grappe + '0' + zero-padded menage) via niger.i. These rows have
+plot_id='Farm-level'. The own s16a source contributes separate parcel
+use answers and amounts (GH #1696); no s16b payload is moved to a plot.
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.ehcvm import served_unit_labels
-from lsms_library.local_tools import get_dataframe, to_parquet
-from niger import (i as niger_i, _input_maps, _input_labels,
-                   _seed_crop_labels, _unit_labels, _finish_plot_inputs)
+from lsms_library._parcel_operand import attach_wave, capture_wave
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
+
+# Bind the country helper named by this Wave's cache key (ledger GH #1742).
+_country = get_formatting_functions(
+    Path(__file__).absolute().parents[2] / '_' / 'niger.py', 'niger')
+niger_i = _country['i']
+_input_maps = _country['_input_maps']
+_input_labels = _country['_input_labels']
+_seed_crop_labels = _country['_seed_crop_labels']
+_unit_labels = _country['_unit_labels']
+_finish_plot_inputs = _country['_finish_plot_inputs']
+ehcvm_parcel_plot_inputs = _country['ehcvm_parcel_plot_inputs']
+ehcvm_plot_inputs_with_parcels = _country['ehcvm_plot_inputs_with_parcels']
 
 
 #: The acquisition columns niger._finish_plot_inputs does not keep.  They are
-#: attached here, row for row, so the shared tail in niger.py -- and with it
-#: the hash of every ECVMA wave -- is unchanged.
+#: attached here, row for row, without adding EHCVM payload to ECVMA.
 ACQUISITION = {'Unit_purchased': 'string', 'Received_as_gift': 'boolean',
                'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string'}
 
@@ -87,7 +97,8 @@ def _finish_with_acquisition(df, t):
     for col, dtype in ACQUISITION.items():
         out[col] = acq[col].astype(dtype).array
     return out[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']]
+                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                'Applied']]
 
 
 src = get_dataframe('../Data/s16b_me_ner2018.dta', convert_categoricals=True)
@@ -135,6 +146,13 @@ assert len(df) > 0, 'plot_inputs 2018-19 produced no rows'
 dups = df.index[df.index.duplicated()]
 assert dups.empty, (
     f"Niger plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
-    "(t, i, input, crop, u); distinct reported input identities collide"
+    "the household input key; distinct reported input identities collide"
 )
+with capture_wave('../Data/s16a_me_ner2018.dta', country='Niger',
+                  wave='2018-19', table='plot_inputs') as source_evidence:
+    parcel_source = get_dataframe('../Data/s16a_me_ner2018.dta', convert_categoricals=False)
+parcels = ehcvm_parcel_plot_inputs(parcel_source, '2018-19')
+df = ehcvm_plot_inputs_with_parcels(df, parcels)
+attach_wave(df, source_evidence, country='Niger',
+            wave='2018-19', table='plot_inputs')
 to_parquet(df, 'plot_inputs.parquet')

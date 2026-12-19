@@ -1,0 +1,5 @@
+outs:
+- md5: 3daf271ac8b94744272df43d976a9c5b
+  size: 155357
+  hash: md5
+  path: FILTERS.dta

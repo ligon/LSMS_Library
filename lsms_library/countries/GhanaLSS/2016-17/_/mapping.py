@@ -58,3 +58,12 @@ def FIES_score(value):
     if all(pd.isna(x) for x in items):
         return pd.NA
     return int(sum(1 for x in items if x is True))
+
+
+def food_security(df):
+    """Keep the mapped answers and score nullable through the Wave cache."""
+    return df.astype({
+        'Worried': 'boolean', 'HealthyDiet': 'boolean', 'FewFoods': 'boolean',
+        'SkippedMeal': 'boolean', 'AteLess': 'boolean', 'RanOut': 'boolean',
+        'Hungry': 'boolean', 'WholeDay': 'boolean', 'FIES_score': 'Int64',
+    })

@@ -572,7 +572,7 @@ def _country_measure(country, waves, value, basis):
 
     ``waves=None`` reads every wave (the caller then picks the most recent
     the measure actually holds -- ``Country.waves`` can list a wave with no
-    food rows, as Nigeria's ``2024Q1``); a list reads only those.
+    food rows); a list reads only those.
 
     Returns ``(series, names, sources)`` where ``series`` is ``_x`` indexed
     by ``(i, t)``; ``names`` is a dict of the words the chart uses for the
@@ -864,7 +864,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         if wave is None:
             # No wave named: read the whole measure and pick the most recent
             # wave IT holds.  `Country.waves` is the config's list and can end
-            # in a wave with no food rows (Nigeria's 2024Q1); the pyramid and
+            # in a wave with no food rows. The pyramid and
             # the map read their table's own `t` for the same reason.
             measure, names, sources = _country_measure(country, None, value, basis)
             if "t" not in measure.index.names:
@@ -1310,6 +1310,29 @@ def _apply_where(df, where):
     return out, text
 
 
+def _default_map_wave(cf):
+    """The wave ``coordinate_map`` draws when none is named: ``(wave, phrase)``.
+
+    The most recent wave in which some cluster has both coordinates.  A wave
+    that serves clusters without coordinates (Malawi 2004-05 and 2024-25,
+    whose releases ship no geovariables; Uganda 2019-20, whose served
+    clusters carry none) would otherwise be chosen only to raise "no
+    selected cluster has coordinates".  Where no wave has a
+    coordinate the most recent wave is returned, and the caller raises as
+    before.
+    """
+    t = cf.index.get_level_values("t")
+    waves = sorted(pd.unique(t.dropna()))
+    if {"Latitude", "Longitude"} <= set(cf.columns):
+        located = cf["Latitude"].notna().to_numpy() & cf["Longitude"].notna().to_numpy()
+        with_coords = sorted(pd.unique(t[located].dropna()))
+        if with_coords:
+            if with_coords[-1] == waves[-1]:
+                return waves[-1], "most recent"
+            return with_coords[-1], "most recent wave with coordinates"
+    return waves[-1], "most recent"
+
+
 def _cluster_frame(data, wave, size, where=None):
     """Build ``(frame, label, country, dropped)`` for the cluster leading case.
 
@@ -1327,9 +1350,9 @@ def _cluster_frame(data, wave, size, where=None):
     if "t" in cf.index.names:
         waves = list(pd.unique(cf.index.get_level_values("t").dropna()))
         if wave is None and len(waves) > 1:
-            wave = sorted(waves)[-1]
+            wave, mapped = _default_map_wave(cf)
             warnings.warn(f"{country.name} has {len(waves)} waves; mapping the "
-                          f"most recent ({wave}). Pass wave= to choose another.",
+                          f"{mapped} ({wave}). Pass wave= to choose another.",
                           stacklevel=3)
         elif wave is None:
             wave = waves[0] if waves else None

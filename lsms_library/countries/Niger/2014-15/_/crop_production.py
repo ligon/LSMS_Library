@@ -4,7 +4,8 @@ Two source files, as the instrument splits harvest from sale:
   - ECVMA2_AS2E1P2.dta : plot-crop harvest — qty + unit (AS02EQ07A /
     AS02EQ07B), the survey's own kilograms for the line (AS02EQ07C -> the
     ``Quantity_kg`` column, GH #1436) plus the harvest start/end month
-    (AS02EQ06A / AS02EQ06B).  One row per reported (field, parcel, crop) line.
+    (AS02EQ06A / AS02EQ06B; only the start is read).  One row per reported
+    (field, parcel, crop) line.
   - ECVMA2_AS2E2P2.dta : CROP level (no plot) — sold qty + unit
     (AS02EQ12A / AS02EQ12B -> the ``Unit_sold`` column, GH #824), the sold
     kilograms (AS02EQ12C -> the ``Quantity_sold_kg`` column, a total, GH #1560)
@@ -18,8 +19,14 @@ SERVED harvest line (583), keyed Niger::crop_production::hh-crop-sale-single-row
 otherwise on ONE row with plot_id = 'Farm-level' (498: 479 on two or more served lines,
 19 with no harvest row), its index the sentinels of a row with no harvest (GH
 #1457).  A line with no quantity or month is removed at the API, so it does not count
-unless it is the crop's only line.  No split, no sum, nothing dropped.  ``harvest_month`` = AS02EQ06A (month-of-harvest-start, 1-12);
-``planting_month`` is not in this module (NaN).  The modules' unlabelled
+unless it is the crop's only line.  No split, no sum, nothing dropped.
+
+``harvest_start_month`` = AS02EQ06A, 2E.6a "En quel mois avez-vous commencé la
+récolte de [NOM PRODUIT]?" (Stata label 'Mois de début de la récolte'; 1-12,
+00 = no harvest or not yet begun -> NA).  It is a harvest START, so it is not
+``harvest_month`` (GH #1045, ruling @ligon 2026-12-11, R6), which is NA here as
+in every Niger wave: the end month AS02EQ06B (2E.6b, 99 = not finished) is not
+read.  ``planting_month`` is not in this module.  The modules' unlabelled
 "don't know" codes (9999 on the quantities, 9999999 on the sale value) are
 mapped to NA, exact value only (GH #865).
 
@@ -30,15 +37,22 @@ module asks no product-state question (2E.7a/7b/7c/7d are quantity, unit,
 kilograms, harvest finished), so ``condition`` is the ``unknown_condition``
 sentinel (GH #1436).
 """
+import json
+import os
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
+from lsms_library.country import _NIGER_COLD_MONTH_ERROR
+from lsms_library.datetime_parse import (
+    DatetimeParseError, _record_empty_crop_month, parse_datetime, wave_datetime_audit,
+)
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
                    _finish_crop_production, _na_exact,
-                   derive_hh_crop_sale_attachment, served_harvest_lines, stamp_hh_crop_sale)
+                   derive_hh_crop_sale_attachment,
+                   served_harvest_lines, stamp_hh_crop_sale)
 
 # "Don't know" codes of these modules, unlabelled in the .dta (GH #865) --
 # a DIFFERENT width from 2011-12's 999999.  Exact values only.  Raw counts:
@@ -76,9 +90,33 @@ field = srcn['AS02EQ01'].apply(format_id)
 parcel = srcn['AS02EQ03'].apply(format_id)
 plot = field.astype(str) + '_' + parcel.astype(str)
 
-# harvest start month: integer 1-12; 0 / >12 -> NaN
-hmonth = pd.to_numeric(srcn['AS02EQ06A'], errors='coerce')
-hmonth = hmonth.where((hmonth >= 1) & (hmonth <= 12))
+# The v02 numeric 00 means no harvest or not yet started. Preserve
+# missingness without classifying it as a warn-worthy malformed month.
+month = pd.to_numeric(srcn['AS02EQ06A'], errors='coerce').astype('float64')
+month = month.mask(month.eq(0))
+_record_empty_crop_month(month, '2014-15', 'AS02EQ06A', 'Niger')
+try:
+    hmonth = parse_datetime(
+        month, calendar='gregorian', kind='month', country='Niger',
+        table='crop_production', column='AS02EQ06A', wave='2014-15', wave_folder='2014-15',
+    ).values
+except DatetimeParseError:
+    # A bare strict Wave owns this anonymous result descriptor. Never open a
+    # path or make a rejected crop parquet available to relay the exception.
+    result = os.environ.get(_NIGER_COLD_MONTH_ERROR, "")
+    if 0 < len(result) < 96:
+        try:
+            fd, dev, ino = map(int, result.split(":"))
+            if fd >= 3:
+                st = os.fstat(fd)
+                if (st.st_dev, st.st_ino) == (dev, ino):
+                    reports = wave_datetime_audit('Niger', 'crop_production', '2014-15')
+                    payload = json.dumps(reports).encode("utf-8")
+                    if len(payload) <= 8192:
+                        os.write(fd, payload)
+        except (OSError, ValueError, OverflowError):
+            pass  # A broken handoff never replaces the original exception.
+    raise
 
 df = pd.DataFrame({
     'i':             hh.values,
@@ -88,7 +126,8 @@ df = pd.DataFrame({
     'Quantity':      _na_exact(srcn['AS02EQ07A'], QTY_SENTINELS).values,
     # A total for the line, not a factor per unit (GH #1436).
     'Quantity_kg':   _na_exact(srcn['AS02EQ07C'], KG_SENTINELS).values,
-    'harvest_month': hmonth.values,
+    # The month the harvest STARTED (GH #1045, R6), never harvest_month.
+    'harvest_start_month': hmonth.values,
 })
 
 # --- crop-level sale block (AS2E2), single-plot attribution --------------
@@ -148,4 +187,5 @@ assert df['Quantity_sold'].sum() == records['Quantity_sold'].sum(), 'a sold quan
 assert abs(float(df['Quantity_sold_kg'].sum()) - float(records['Quantity_sold_kg'].sum())) < 1e-6, \
     'a sold kilogram moved'
 assert len(df) > 0, 'crop_production 2014-15 produced no rows'
-to_parquet(df, 'crop_production.parquet')
+to_parquet(df, 'crop_production.parquet',
+           datetime_audit=wave_datetime_audit('Niger', 'crop_production', '2014-15'))

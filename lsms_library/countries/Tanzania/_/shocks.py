@@ -62,8 +62,10 @@ if list(idx_names) != target_idx:
     s = s.reset_index()
     # Drop any extra index columns
     for col in s.columns:
+        # Experienced / Rank: GH #1834.
         if col not in target_idx and col not in ['AffectedIncome', 'AffectedAssets',
-                                                   'HowCoped0', 'HowCoped1', 'HowCoped2']:
+                                                   'HowCoped0', 'HowCoped1', 'HowCoped2',
+                                                   'Experienced', 'Rank']:
             s = s.drop(columns=[col], errors='ignore')
     s = s.set_index(target_idx)
 

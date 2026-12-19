@@ -9,11 +9,18 @@ time, exactly as for food_security / shocks in this wave.
 
 See lsms_library/countries/Malawi/_/malawi.py:food_coping_for_wave.
 """
-import sys
+import importlib.util
+from pathlib import Path
 
-sys.path.append('../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from malawi import food_coping_for_wave
+from lsms_library.local_tools import (_exec_declared_source_module,
+                                      get_dataframe, to_parquet)
+
+# Bind the helper already fingerprinted by this configured Wave.
+_COUNTRY_SOURCE = Path(__file__).absolute().parents[2] / '_' / 'malawi.py'
+_spec = importlib.util.spec_from_file_location('_malawi_2013_food_coping_country', _COUNTRY_SOURCE)
+_country = importlib.util.module_from_spec(_spec)
+_exec_declared_source_module(_spec, _country)
+food_coping_for_wave = _country.food_coping_for_wave
 
 
 WAVE = '2013-14'

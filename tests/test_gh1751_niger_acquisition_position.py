@@ -71,13 +71,16 @@ def test_same_order_is_frame_exact_and_internal_positions_do_not_escape(driver, 
             values = pd.to_numeric(values, errors='coerce')
         expected[col] = values.astype(dtype).array
     expected = expected[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']]
+                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                         'Applied']]
 
     got = namespace['_finish_with_acquisition'](frame, wave)
     assert_frame_equal(got, expected, check_exact=True, check_index_type=True)
     for actual_level, expected_level in zip(got.index.levels, expected.index.levels):
         assert_index_equal(actual_level, expected_level, exact=True)
     assert got.attrs == expected.attrs == frame.attrs
+    assert got.index.get_level_values('plot_id').isin(['Farm-level']).all()
+    assert got.Applied.isna().all()
 
 
 @pytest.mark.parametrize('permutation', [[1, 0], [0, 0]])

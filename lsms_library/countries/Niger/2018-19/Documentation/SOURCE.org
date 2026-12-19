@@ -9,6 +9,9 @@ https://microdata.worldbank.org/index.php/catalog/4296
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_DOI: https://doi.org/10.48529/ggam-ax39
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/4296
+#+CATALOG_LATEST_IDNO: NER_2018_EHCVM_v03_M
+#+CATALOG_LATEST_DOI: https://doi.org/10.48529/vz0m-4f10
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: doi-lookup
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12

@@ -1,10 +1,15 @@
 # Formatting Functions for Nigeria GHS-Panel 2012-13 (W2)
 #
 # Every callable defined or imported here becomes a formatting function for
-# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the hook below.
+# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the two table hooks
+# below (`individual_education`, `shocks`).
+import os
 import re
+import sys
 
 import pandas as pd
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '_'))
 
 #: The W2 post-planting quarter, the only rows the hook below touches.
 _PP_QUARTER = '2012Q3'
@@ -52,3 +57,14 @@ def individual_education(df):
         df = df.copy()
         df[col] = values.where(~hit, 'Unknown')
     return df
+
+
+def shocks(df):
+    """W2 shocks: one row per experienced shock (GH #1917).
+
+    The occurrence rule and the S15Q4 rank map live in
+    ``Nigeria/_/nigeria_shocks.py``; imported here, not at module level, so
+    that they do not become W2 formatting functions.
+    """
+    from nigeria_shocks import experienced_shocks
+    return experienced_shocks(df, '2012-13')

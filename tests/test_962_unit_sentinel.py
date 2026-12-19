@@ -545,15 +545,6 @@ MINTED_UNIT_SPELLINGS = {
         'crop_production: ERHS aggregates harvest to one kilogram Quantity '
         'per (i, j) (crop_production docstring); u is the constant unit of '
         'that column, not a fill for a missing unit.'),
-    ('Tanzania/_/food_quantities.py', 'Kg'): (
-        'Legacy script reached by no Makefile rule (the food_quantities '
-        'target runs food_prices_quantities_and_expenditures.py) and '
-        'derived food tables are computed at runtime.  Kg is set only after '
-        'a successful conversion_to_kgs.json lookup, i.e. a real '
-        'conversion, not a fill.'),
-    ('Tanzania/_/food_unitvalues.py', 'Kg'): (
-        'Legacy script, as food_quantities.py (read only by the equally '
-        'legacy food_expenditures.py; no Makefile rule).'),
     ('Malawi/2024-25/_/food_borrowing.py', 'kg'): (
         'GH #1275 / PR #1604 (red team F1): _served_unit gives a '
         'derivation_inputs row the u the shared metric choke point serves it '

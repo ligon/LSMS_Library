@@ -25,8 +25,13 @@ EA (``dist_to_IHS3location`` on the panel cover) share exactly one coordinate
 per EA -- the EA's fix, identical in every IHPS round and equal to the EA's
 IHS3 2010-11 coordinate.  It is the IHPS fix only: IHS4 and IHS5 displace
 their own households, so an EA that an independent cross-section draws again
-carries that survey's own fix (the EA both halves of 2016-17 sample, and one
-short-term 2013-14 EA that IHS4 draws again -- section 3).
+carries that survey's own fix.  The two cases this paragraph used to call
+"an EA drawn again" are not the same EA at all (GH #1136, 2026-12-11): each is
+an IHS4 EA whose id coincides with an IHS3 one -- an IHPS EA of 2016-17, and
+a short-term 2013-14 EA (section 3).  IHS4's EA serial is its own geographic
+rank, and the first pair's undisplaced geovariables differ.  Since GH #1136 a
+cross-section EA is served as ``cs-17-<ea_id>`` / ``cs-19-<ea_id>`` (``v``
+follows ``i``), so the coinciding ids are separate clusters.
 
 One implementation, ``malawi.ihps_panel_cluster_features``, serves all three
 IHPS waves; each wave's ``mapping.py`` ``cluster_features`` is a thin caller
@@ -82,8 +87,10 @@ from lsms_library.paths import countries_root
 # wave -> (panel geo file, panel key, lat var, lon var, panel households,
 #          panel EAs, all clusters, wave-frame rows)
 PANEL_GEO = {
+    # 881 clusters: 779 IHS4 (`cs-17-`) + 102 IHPS.  880 before GH #1136, when
+    # the IHS4 EA whose id coincides with an IHPS one shared its cluster.
     "2016-17": ("Panel/HouseholdGeovariablesIHPSY3.dta", "y3_hhid",
-                "lat_modified", "lon_modified", 2508, 102, 880, 14955),
+                "lat_modified", "lon_modified", 2508, 102, 881, 14955),
     "2019-20": ("Panel/householdgeovariables_y4.dta", "y4_hhid",
                 "lat_mod", "lon_mod", 3178, 102, 819, 14612),
 }
@@ -97,6 +104,9 @@ COVER = {"2016-17": "Panel/hh_mod_a_filt_16.dta",
 # threshold that finds the fix keeps the same households -- so it moves only
 # if the WB re-releases the data.
 ON_FIX = {"2016-17": 1861, "2019-20": 2165}
+# Clusters served with no GPS: only 2019-20's 9 IHS5 cross-sectional EAs,
+# whose released fix is an exact (0, 0) pair (GH #1943, served NA at read time).
+BARE_ZERO_PAIR = {"2016-17": 0, "2019-20": 9}
 STATUS_COL = "_ihps_baseline_status"
 STAYER_KM = 1.0
 
@@ -326,12 +336,9 @@ def test_hook_refuses_stayers_that_disagree(wave):
 #      the later waves' "panel-file override" wording.)
 # ---------------------------------------------------------------------------
 
-def _shared_module():
-    """The country module the wave hooks import, located via a wave module."""
-    import sys
-    mod = _mapping_module(W13)
-    name = mod._ihps_panel_cluster_features.__module__
-    return sys.modules[name]
+def _shared_module(wave=W13):
+    """The exact country-source module bound by this wave's mapping."""
+    return _mapping_module(wave)._ihps_country
 
 
 def test_shared_implementation_is_the_country_modules():
@@ -355,9 +362,13 @@ def test_wave_hook_is_a_thin_caller_of_the_shared_implementation(wave):
     bound to the country module's function; the wave module defines none of
     the rule's constants or helpers itself, so the three cannot drift."""
     mod = _mapping_module(wave)
-    shared = _shared_module()
+    shared = mod._ihps_country
+    want = countries_root() / "Malawi" / "_" / "malawi.py"
+    assert Path(inspect.getsourcefile(shared)).absolute() == want.absolute()
     assert mod._ihps_panel_cluster_features is shared.ihps_panel_cluster_features
     assert mod.ihps_baseline_status is shared.ihps_baseline_status
+    assert Path(inspect.getsourcefile(mod._ihps_panel_cluster_features)).absolute() == want.absolute()
+    assert Path(inspect.getsourcefile(mod.ihps_baseline_status)).absolute() == want.absolute()
     fn = ast.parse(inspect.getsource(mod.cluster_features)).body[0]
     body = fn.body[1:] if isinstance(fn.body[0], ast.Expr) else fn.body
     assert len(body) == 1 and isinstance(body[0], ast.Return), (
@@ -370,6 +381,7 @@ def test_wave_hook_is_a_thin_caller_of_the_shared_implementation(wave):
     tree = ast.parse(Path(inspect.getsourcefile(mod)).read_text())
     defined = {t.id for n in tree.body if isinstance(n, ast.Assign)
                for t in n.targets if isinstance(t, ast.Name)}
+    defined.discard("ihps_baseline_status")  # the exact country-source alias checked above
     defined |= {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     copies = sorted(defined & {"IHPS_STAYER_KM", "_STATUS", "_PANEL_ID",
                                "IHPS_STATUS", "IHPS_PANEL_ID",
@@ -558,46 +570,65 @@ def test_every_panel_ea_has_exactly_one_coordinate(malawi, wave):
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", sorted(PANEL_GEO))
 def test_every_cluster_has_coordinates(malawi, wave):
-    """101 / 102 panel EAs served no GPS before GH #1260; now none is bare."""
+    """101 / 102 panel EAs served no GPS before GH #1260; now none is bare,
+    except the clusters whose released fix is an exact (0, 0) pair."""
     *_, n_clusters, _ = PANEL_GEO[wave]
     w = _country_cf(malawi)[wave]
     n_w = len(w)
     assert n_w == n_clusters, f"{wave}: {n_w} clusters, expected {n_clusters}"
+    bare = BARE_ZERO_PAIR[wave]
     missing = int(w["Latitude"].isna().sum())
-    assert missing == 0, f"{wave}: {missing} of {n_clusters} clusters have no GPS"
+    assert missing == bare, f"{wave}: {missing} of {n_clusters} clusters have no GPS"
     missing_lon = int(w["Longitude"].isna().sum())
-    assert missing_lon == 0, f"{wave}: {missing_lon} clusters have no Longitude"
-    # No bounding-box check here, deliberately: 9 IHS5 CROSS-SECTIONAL
-    # clusters already served coordinates outside Malawi's box before GH #1260
-    # (unchanged by it), and 5 of 3,178 IHPS-2019 households carry one too.
-    # Neither is this issue's business.
+    assert missing_lon == bare, f"{wave}: {missing_lon} clusters have no Longitude"
+    # No bounding-box check here.  The 9 IHS5 CROSS-SECTIONAL clusters that
+    # served coordinates outside Malawi's box before GH #1260 were exact (0, 0)
+    # pairs, served NA since GH #1943 (the `bare` above;
+    # tests/test_gh1943_zero_coordinates.py checks they are the source's (0, 0)
+    # EAs).  The 5 of 3,178 IHPS-2019 households outside the box are (0, 0)
+    # too, and the stayer-fix hook already keeps them out of the cluster.
 
 
 @pytest.mark.requires_s3
-def test_shared_ea_serves_the_ihps_stayer_fix(malawi):
-    """Exactly one EA is sampled by both halves of 2016-17 (found from the
-    data, not named here).  IHS4 and IHPS displace independently (its two
-    fixes are 4.1 km apart).  The cluster serves the IHPS stayers' fix: it
-    is the EA's coordinate in every IHPS round and in 2010-11, so a panel
-    user sees no 4 km jump in 2016-17."""
+def test_coinciding_ea_id_is_two_clusters(malawi):
+    """Exactly one ea_id is used by both halves of 2016-17 (found from the
+    data, not named here).  It is TWO EAs: IHS4's EA serial is its own
+    geographic rank, and the halves' undisplaced geovariables differ (GH #1136,
+    2026-12-11; this test used to call it "a genuine shared EA").  Since GH
+    #1136 the IHS4 households are served under ``cs-17-<ea_id>`` and the IHPS
+    households under the bare id, so each cluster serves its own survey's fix:
+    the bare one its IHPS stayers' fix (the EA's coordinate in every IHPS round
+    and in 2010-11), the prefixed one IHS4's, 4.1 km away."""
     wf = _wave_frame(malawi, "2016-17")
     v = wf["v"].astype(str)
     panel = _is_panel(wf["i"])
-    shared = sorted(set(v[panel]) & set(v[~panel]))
-    n_shared = len(shared)
-    assert n_shared == 1, f"{n_shared} EAs are sampled by both halves of 2016-17, expected 1"
-    ea = shared[0]
-    cs = wf[(v == ea) & ~panel]
+    n_bare_shared = len(set(v[panel]) & set(v[~panel]))
+    assert n_bare_shared == 0, f"{n_bare_shared} `v` values hold households of both halves"
+    n_cs_bare = int((~v[~panel].str.startswith("cs-17-")).sum())
+    assert n_cs_bare == 0, f"{n_cs_bare} IHS4 households carry an unprefixed `v`"
+    coinciding = sorted(set(v[panel]) & set(v[~panel].str.slice(len("cs-17-"))))
+    n_coinciding = len(coinciding)
+    assert n_coinciding == 1, f"{n_coinciding} ea_ids are used by both halves, expected 1"
+    ea = coinciding[0]
+    cs = wf[v == "cs-17-" + ea]
+    n_cs_hh, n_cs_panel = len(cs), int(_is_panel(cs["i"]).sum())
+    assert (n_cs_hh, n_cs_panel) == (16, 0), (
+        f"the IHS4 cluster holds {n_cs_hh} households, {n_cs_panel} panel")
     cs_fix = cs[["Latitude", "Longitude"]].drop_duplicates()
     n_cs_fix = len(cs_fix)
-    assert n_cs_fix == 1, f"the shared EA's IHS4 households carry {n_cs_fix} coordinates"
+    assert n_cs_fix == 1, f"the IHS4 cluster's households carry {n_cs_fix} coordinates"
     fix = _stayer_fixes("2016-17").loc[ea]
     ihs4_is_ihps = bool(abs(float(cs_fix["Latitude"].iloc[0]) - fix["lat"]) < 1e-9)
-    assert not ihs4_is_ihps, "the shared EA's IHS4 and IHPS fixes no longer differ"
-    row = _country_cf(malawi)["2016-17"].loc[ea]
+    assert not ihs4_is_ihps, "the IHS4 and IHPS fixes no longer differ"
+    cf = _country_cf(malawi)["2016-17"]
+    row = cf.loc[ea]
     same = bool(abs(float(row["Latitude"]) - fix["lat"]) < 1e-9
                 and abs(float(row["Longitude"]) - fix["lon"]) < 1e-9)
-    assert same, "the shared EA does not serve its IHPS stayers' fix"
+    assert same, "the IHPS cluster does not serve its stayers' fix"
+    xrow = cf.loc["cs-17-" + ea]
+    own = bool(abs(float(xrow["Latitude"]) - float(cs_fix["Latitude"].iloc[0])) < 1e-9
+               and abs(float(xrow["Longitude"]) - float(cs_fix["Longitude"].iloc[0])) < 1e-9)
+    assert own, "the IHS4 cluster does not serve IHS4's fix"
 
 
 @pytest.mark.requires_s3
@@ -769,28 +800,39 @@ def test_2013_14_ea_coordinate_is_the_same_in_every_ihps_round(malawi):
 
 
 @pytest.mark.requires_s3
-def test_2013_14_short_term_ea_drawn_again_by_ihs4_keeps_ihs4s_own_fix(malawi):
-    """Why "one coordinate per EA in every round" would be FALSE: of the 102
-    short-term-only 2013-14 EAs, one is drawn again by the IHS4
-    cross-section in 2016-17 (16 households, none of them panel) and none by
-    IHS5.  IHS4 displaces its own households, so that EA's 2016-17 cluster
-    coordinate is IHS4's fix, 17.5 km from its IHS3 / IHPS one.  Measured
-    on the branch build of 2026-10-23; the EA is found, not named."""
+def test_2013_14_short_term_ea_id_reused_by_ihs4_is_its_own_cluster(malawi):
+    """Why "one coordinate per EA in every round" would be FALSE if `v` were
+    the bare ea_id: of the 102 short-term-only 2013-14 EAs, one has an id that
+    an IHS4 cross-section EA in 2016-17 also uses (16 households, none of them
+    panel) and none an IHS5 one.  IHS4 displaces its own households and its
+    serial is its own geographic rank, so that IHS4 cluster's coordinate is
+    17.5 km from the IHS3 / IHPS one: not the same EA.  Since GH #1136 it is
+    served as ``cs-17-<ea_id>``, so no 2013-14 `v` reappears in 2016-17 or
+    2019-20 except the 102 panel EAs.  The EA is found, not named."""
     cf = _country_cf(malawi)
     v13, v16, v19 = (set(cf[w].index) for w in (W13, "2016-17", "2019-20"))
     short = v13 - (v16 & v19)
-    again16, again19 = sorted(short & v16), sorted(short & v19)
-    counts = (len(short), len(again16), len(again19))
-    assert counts == (W13_EAS - W13_CONTINUING, 1, 0), (
-        f"(short-term EAs, drawn again in 2016-17, in 2019-20) = {counts}")
+    counts = (len(short), len(short & v16), len(short & v19))
+    assert counts == (W13_EAS - W13_CONTINUING, 0, 0), (
+        f"(short-term EAs, their `v` again in 2016-17, in 2019-20) = {counts}")
+    strip = lambda vs, p: {x[len(p):] for x in vs if x.startswith(p)}
+    again16 = sorted(short & strip(v16, "cs-17-"))
+    again19 = sorted(short & strip(v19, "cs-19-"))
+    n_again = (len(again16), len(again19))
+    assert n_again == (1, 0), f"(ids reused by IHS4, by IHS5) = {n_again}"
     wf = _wave_frame(malawi, "2016-17")
-    in_ea = wf[wf["v"].astype(str).isin(again16)]
+    in_ea = wf[wf["v"].astype(str).isin(["cs-17-" + again16[0]])]
     n_hh, n_panel_hh = len(in_ea), int(_is_panel(in_ea["i"]).sum())
     assert (n_hh, n_panel_hh) == (16, 0), (
-        f"the re-drawn EA holds {n_hh} 2016-17 households, {n_panel_hh} panel")
-    km = float(_km(cf, W13, "2016-17", again16)[0])
+        f"the IHS4 cluster holds {n_hh} 2016-17 households, {n_panel_hh} panel")
+    la1, lo1 = (float(cf[W13].loc[again16[0], c]) for c in ("Latitude", "Longitude"))
+    la2, lo2 = (float(cf["2016-17"].loc["cs-17-" + again16[0], c])
+                for c in ("Latitude", "Longitude"))
+    la1, lo1, la2, lo2 = map(np.radians, (la1, lo1, la2, lo2))
+    km = 6371.0 * float(np.arccos(np.clip(
+        np.sin(la1) * np.sin(la2) + np.cos(la1) * np.cos(la2) * np.cos(lo2 - lo1), -1.0, 1.0)))
     far = bool(5.0 < km < 30.0)
-    assert far, f"its 2013-14 and 2016-17 coordinates are {km:.1f} km apart"
+    assert far, f"its 2013-14 and IHS4 coordinates are {km:.1f} km apart"
     n_same_as_ihs3 = len(again16) - _n_apart(cf, W13, "2010-11", again16)
     assert n_same_as_ihs3 == 1, "its 2013-14 coordinate is no longer its 2010-11 one"
 

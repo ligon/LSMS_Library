@@ -32,33 +32,6 @@ from lsms_library.diagnostics import (
 )
 
 
-# ---------------------------------------------------------------------------
-# Known-unharmonized (table, column) pairs -- an ENUMERATED list that is meant
-# to be burned down, NOT a permanent exemption.
-#
-# These five countries ship raw, unharmonized survey labels in plot_features
-# `Tenure` / `TenureSystem` (Cambodia's ALL-CAPS questionnaire text; Kosovo's
-# 'Owned'/'Rented'; Timor-Leste's 'Part owner'; Albania's and Tajikistan's
-# post-socialist documentary-title vocabulary -- 'privatised', 'deed',
-# 'usufruct', 'CERTIFICATE', 'ACT (SEALED DOCUMENT)').  They are REAL defects
-# and the check correctly FAILS them: `df[df.Tenure == 'owned']` returns zero
-# rows for Kosovo despite 6,419 owned plots.
-#
-# They are xfailed rather than "fixed" because several values are genuinely
-# ambiguous without the questionnaire codebooks (Cambodia's "GIVEN BY THE
-# GOVERNMENT OR LOCAL AUTHORITY"; Timor-Leste's "Part owner", 81% of its plots),
-# and guessing a mapping would replace a VISIBLY wrong value with an INVISIBLY
-# wrong one -- exactly the class-1 failure GH #602 is about.  The check keeps
-# them loud; it does not paper over them.
-KNOWN_UNHARMONIZED: frozenset[tuple[str, str]] = frozenset({
-    ("Albania", "plot_features"),
-    ("Cambodia", "plot_features"),
-    ("Kosovo", "plot_features"),
-    ("Tajikistan", "plot_features"),
-    ("Timor-Leste", "plot_features"),
-})
-
-
 def _frame(col, values, feature_index=False):
     n = len(values)
     df = pd.DataFrame({col: values, "x": range(n)})

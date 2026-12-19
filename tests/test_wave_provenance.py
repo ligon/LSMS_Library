@@ -1721,6 +1721,60 @@ class TestRecordedValuesSurviveASuccessfulReStamp:
                 "external") in _changed(review)
 
 
+@pytest.mark.parametrize("owner", ["catalog-override", "external-override",
+                                   "country-reason"])
+def test_authoritative_note_edits_are_visible_on_dry_run(
+        owner, bf, countries, monkeypatch, tmp_path):
+    note = "Hand edit in a generated field."
+    if owner == "catalog-override":
+        country, wave = "Nigeria", "2018-19"
+        old_validation = pv.VALIDATION_CATALOG_ONLY
+        record = _record(country, wave, **dict(
+            NGA_W4_HELD_V03, note=note, validation=old_validation))
+        entry = bf._OVERRIDES[country, wave]
+        proposed_note = entry["note"]
+        expected_validation = [
+            (country, wave, "PROVENANCE_VALIDATION",
+             old_validation, entry["validation"])]
+        held = NGA_W4_HELD_V03
+        _catalog(monkeypatch, bf, [
+            dict(row, title=held["title"], doi=held["doi"])
+            if row["id"] == held["catalog_id"] else row for row in NGA_ROWS])
+    else:
+        expected_validation = []
+        if owner == "external-override":
+            country, wave = "GhanaSPS", "2013-14"
+            method, validation = "manual-override", None
+            proposed_note = bf._OVERRIDES[country, wave]["note"]
+            _catalog(monkeypatch, bf, GHA_ROWS)
+        else:
+            country, wave = "KenyaLPS", "2015"
+            method, validation = "not-a-wb-dataset", pv.VALIDATION_CONTENT
+            proposed_note = bf._COUNTRY_CATALOG[country].reason
+
+            def forbidden_catalog(*args, **kwargs):
+                pytest.fail("A not-discoverable country queried the catalog")
+
+            monkeypatch.setattr(bf, "_wb_catalog_search", forbidden_catalog)
+        record = pv.render_source_org(pv.WaveProvenance(
+            country=country, wave=wave, source=pv.SOURCE_EXTERNAL,
+            method=method, note=note, validation=validation,
+            recorded="2026-07-12"))
+
+    _write_source(countries, country, wave, record)
+    before = _snapshot(countries)
+    review = tmp_path / "review.org"
+    bf.main(["--country", country, "--dry-run", "--review-file", str(review)])
+
+    assert _snapshot(countries) == before
+    assert _unresolved(review) == {}
+    # The Org review renders field values on one line with single spaces.
+    assert sorted(_changed(review)) == sorted([
+        (country, wave, "PROVENANCE_NOTE", note, " ".join(proposed_note.split())),
+        *expected_validation,
+    ])
+
+
 class TestReviewArtifactIsWrittenWhateverHappens:
 
     def test_a_run_that_dies_part_way_still_lists_what_it_wrote(

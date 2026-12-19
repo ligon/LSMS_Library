@@ -184,6 +184,25 @@ def _root_caches_do_not_cross_tests():
     _clear_root_caches()
 
 
+@pytest.fixture
+def fresh_process_fingerprints():
+    """Align a worker's framework fingerprint inputs with a fresh child.
+
+    Opt in where the test compares keys against a real subprocess. Another
+    fixture on the same worker may have memoized a temporary framework reader
+    or normalized source. Restoring the mocked callable is not enough to
+    restore its cached fingerprint. Do not clear on every test or in library
+    code: both sides here intend to measure the unmodified framework.
+    """
+    from lsms_library import _build_registry
+
+    _build_registry.clear_caches()
+    try:
+        yield
+    finally:
+        _build_registry.clear_caches()
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",

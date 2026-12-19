@@ -8,10 +8,13 @@ https://microdata.worldbank.org/index.php/catalog/6161
 #+CATALOG_YEARS: 2021-2022
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/6161
+#+CATALOG_LATEST_IDNO: ETH_2021_ESPS-W5_v04_M
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-10-23
+#+PROVENANCE_RECORDED: 2026-12-12
 
+* Notes (preserved from the original SOURCE.org)
 * Targeted public questionnaire holding (2026-11-10, GH #650)
 
 These three English forms were retrieved from the following literal catalog

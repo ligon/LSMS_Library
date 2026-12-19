@@ -69,6 +69,11 @@ print(pd.read_parquet('../var/food_expenditures.parquet').describe())
 #+end_src
 
 ** TODO Food Conversion Table
+The 2013-14 file =Documentation/Food Consumption Unit Codes.xlsx= is
+empty (GH #1983).  The pinned workbook declares a single worksheet and
+its XML contains zero rows and zero cells.  It supplies neither unit
+labels nor conversion factors.
+
 West Africa Food Conversion Table (Inputs into Ghana Food Expenditure Data):
 See  https://docs.google.com/spreadsheets/d/1Ar88nD6jQl4u8iCIsAIkLxOjHpfvi6ZBVJlwf91HOOQ/
 
@@ -1713,13 +1718,57 @@ the test pins the per-wave group counts.
   which [Name] sold one [unit] of [crop type] to ...").  =Value_sold= =
   sum of quantity x price over channels (money adds whatever the units;
   54.3% of rows); =Quantity_sold= = the summed quantity ONLY where every
-  selling channel used one unit equal to the row's harvest =u= (3,062 rows,
-  46.9%); 432 rows sold in a different unit, 7 in two units and the
-  =Other=-unit sales give NaN, as do 12 rows with a channel quantity and no
-  price.  1,237 sale records belong to plot-crops with no harvest row and
-  are not delivered.  One sale computes to *42.8M GHS* (a keying error in
-  quantity x unit price); it is delivered as reported -- core does not edit
-  data -- and flagged here for anyone summing wave-3 sales.
+  selling channel used one known unit equal to the row's harvest =u=.
+  Rechecked for GH #1983 on 2026-12-16, 3,012 rows (46.9%) have a
+  sold quantity. This corrects the earlier 3,062 count also quoted in
+  the wave YAML and hook comments. Of the remaining sales with a
+  quantity, 421 use one different named unit, 7 use two units and 61
+  have an unspecified unit. The delivered =Quantity_sold= is missing
+  for all 489. Another 1,237 records with a sale quantity have no
+  matching delivered harvest.
+
+  Twelve source rows have a channel quantity without a price. Eleven
+  match delivered harvests. All eleven have missing =Value_sold=, and
+  ten retain =Quantity_sold=. One sale computes to *42.8M GHS* and
+  warrants checking against other answers (GH #2071).
+
+*** Single precision and large crop sales in 2017-18 (GH #1983, #2071, 2026-12-16)
+
+In a Stata =float=, the screening candidate 9999.9999 rounds to
+exactly 10,000. All 20 matches in the six declared fields below are
+stored as that round number. None carries a value label identifying
+it as missing. The files also contain distinct Stata missing tags.
+
+- =currentvalue= has 14 reports of 10,000 in the main livestock
+  file, all with multiple animals. The amount covers the herd. All 14
+  remain in =HerdValue=. Of 40 entries tagged =.d=, nine rows have
+  no positive livestock measure and drop under the keep rule. The
+  other 31 have missing =HerdValue=.
+- =harvestquantity= has two reports of 10,000, both with a unit.
+  All 219 entries tagged =.d= have missing =Quantity= in the table.
+- =orgssoldprice=, =othercommsoldquantity=, =traderssoldprice= and
+  =traderssoldquantity= each have one 10,000. The first three enter
+  three distinct =Value_sold= rows and together account for 13.23%
+  of the wave's unweighted sales value. The last has no matching
+  delivered harvest.
+
+The four largest =Value_sold= records account for 70.03% of the
+GHS 157.33 million across 3,490 positive sales. Only one of the four
+has the 10,000 pattern. Each uses one buyer channel and reports
+more sold than harvested in the same unit. Exclude those four from
+the references and take medians across positive quantity-price
+pairs within crop, sold unit and buyer channel. All four have at
+least 30 comparators. Three quantities and one price exceed
+1,000 times their respective medians. The result holds when
+pooling buyer channels or comparing within channel. In each case,
+using all Section 4O sales or restricting the comparison to sales
+matched to a delivered harvest gives the same finding.
+
+These comparisons flag reports for review. They do not establish
+a missing code or a replacement value. The public crop table drops
+the channel units after combining sales. The usual sold-quantity
+and price diagnostics require an explicit =Unit_sold=, so use the
+source channels to check this pattern.
 
 *** Units: the food_acquired vocabulary, and the residual codes
 

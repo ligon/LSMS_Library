@@ -12,6 +12,22 @@ import sys
 
 sys.path.append('../../_/')
 from lsms_library.local_tools import to_parquet
-from nigeria import sample_for_wave
+from nigeria import ROUND_COVERS, sample_for_wave
+
+_SAMPLE_WAVE = '2010-11'
+# Full paths are required by the Wave fingerprint scanner. ROUND_COVERS
+# remains the reader authority, including any round-specific supplement.
+_DECLARED_SAMPLE_SOURCES = {
+    'pp': '../Data/Post Planting Wave 1/Household/secta_plantingw1.dta',
+    'ph': '../Data/Post Harvest Wave 1/Household/secta_harvestw1.dta',
+    'pp_roster': '../Data/Post Planting Wave 1/Household/sect1_plantingw1.dta',
+    'ph_roster': '../Data/Post Harvest Wave 1/Household/sect1_harvestw1.dta',
+}
+_roles = ('pp', 'ph', 'pp_roster', 'ph_roster', 'pp_supplement', 'ph_supplement')
+_cover = ROUND_COVERS.get(_SAMPLE_WAVE, {})
+if _DECLARED_SAMPLE_SOURCES != {
+    role: '../Data/' + _cover[role] for role in _roles if _cover.get(role)
+}:
+    raise RuntimeError(f'Nigeria {_SAMPLE_WAVE}: Sample source declaration differs from ROUND_COVERS')
 
 to_parquet(sample_for_wave('2010-11'), 'sample.parquet')

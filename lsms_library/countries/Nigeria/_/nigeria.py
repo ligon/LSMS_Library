@@ -592,11 +592,8 @@ def cluster_features_for_wave(folder):
 # plot_features (GH #167)
 # ---------------------------------------------------------------------
 
-# Post-planting quarter assigned as the single `t` for each wave's
-# plot_features.  Lasting plot attributes are recorded only in the
-# post-planting round (the post-harvest sect11 files are crop-level), so
-# each wave contributes exactly one t value.  These are a subset of the
-# quarter-based t values used elsewhere for Nigeria (see `waves`).
+# Quarter of each wave's post-planting block of plot_features. W1–W4
+# separately append own post-harvest A1 records (#587, #1899).
 PP_QUARTER = {
     '2010-11': '2010Q3',
     '2012-13': '2012Q3',
@@ -627,8 +624,9 @@ PH_QUARTER = {
 # Natural grain (t, i, plot_id, crop, production_obs): one row per harvest
 # line of the post-harvest crop module (secta3*).  Stores REPORTED item-level
 # fields only -- Quantity (native harvest qty) + u (native unit),
-# Quantity_sold + Value_sold (reported), planting_month + harvest_month
-# (item dates), intercropped + perennial flags.  No yield, no main_crop,
+# Quantity_sold + Value_sold (reported), planting_month, harvest_start_month
+# and harvest_month (item dates, as 'YYYY-MM' text; GH #1045), intercropped +
+# perennial flags.  No yield, no main_crop,
 # no shares -- those are transformations.  The one kg construction is W3's
 # Quantity_kg from the shipped ag_conv_w3 table (GH #1518,
 # `crop_conversion_table`).
@@ -1129,7 +1127,21 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              sa3q18, W3/W4 sa3iq6a, W4
                                              sa3iiiq14, W5 sa3iq10 /
                                              sa3iiiq24).  Not a transaction.
-            plant_m, plant_y                 planting/harvest-start month/yr
+            planting                         a PLANTING month Series aligned to
+                                             df, read in ANOTHER round: W4/W5's
+                                             post-planting sect11f, attached by
+                                             `_align_pp_planting_month` (GH #1045,
+                                             ruling 2026-12-11, A5 "+").  Optional
+            plant_m, plant_y                 PLANTING month/yr columns of df
+                                             (optional).  No post-harvest frame
+                                             asks one; W4/W5's "When did household
+                                             START THE HARVEST" pairs were served
+                                             here until GH #1045 (A5) and are
+                                             harv_start_m/y now
+            harv_start_m, harv_start_y       harvest-START month/yr (optional):
+                                             W3 sa3iq4a1/a2; W4 sa3iq4a1/a2,
+                                             sa3iiiq8a/b; W5 sa3iq5a/b,
+                                             sa3iiiq18a/b
             harv_m, harv_y                   harvest-end month/yr (optional)
             intercropped                     bool Series aligned to df (opt)
             perennial                        bool flag for the whole frame
@@ -1272,9 +1284,21 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                 piece['Unit_sold'] = (dec[fr['unit_sold']].map(_canon_unit)
                                       .astype('string').values)
 
-        piece['planting_month'] = (
-            _month_str(df[fr['plant_m']], df.get(fr.get('plant_y'))).values
-            if fr.get('plant_m') in df.columns
+        if fr.get('planting') is not None:
+            # Asked in the post-planting round and aligned to df's rows by the
+            # caller (GH #1045 A5 "+"; `_align_pp_planting_month`).
+            piece['planting_month'] = (pd.Series(fr['planting']).reindex(df.index)
+                                       .astype('string').values)
+        else:
+            piece['planting_month'] = (
+                _month_str(df[fr['plant_m']], df.get(fr.get('plant_y'))).values
+                if fr.get('plant_m') in df.columns
+                else pd.Series(pd.NA, index=df.index, dtype='string').values)
+        # "When did household START THE HARVEST of [CROP]" (GH #1045): the month
+        # the harvest began, never a planting month.  Same 'YYYY-MM' text.
+        piece['harvest_start_month'] = (
+            _month_str(df[fr['harv_start_m']], df.get(fr.get('harv_start_y'))).values
+            if fr.get('harv_start_m') in df.columns
             else pd.Series(pd.NA, index=df.index, dtype='string').values)
         piece['harvest_month'] = (
             _month_str(df[fr['harv_m']], df.get(fr.get('harv_y'))).values
@@ -1291,8 +1315,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     out['t'] = t
 
     # Ensure all canonical columns exist.
-    for col in ['Quantity', 'u', 'Quantity_sold', 'Value_sold',
-                'planting_month', 'harvest_month', 'intercropped', 'perennial']:
+    for col in ['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'planting_month',
+                'harvest_start_month', 'harvest_month', 'intercropped', 'perennial']:
         if col not in out.columns:
             out[col] = pd.NA
     # Unit_sold is a `string` column, not object: a wave whose frames name
@@ -1337,7 +1361,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     # Float like KgFactor, so a wave with no shipped table concatenates clean.
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-               'planting_month', 'harvest_month', 'intercropped', 'perennial',
+               'planting_month', 'harvest_start_month', 'harvest_month',
+               'intercropped', 'perennial',
                'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
@@ -1355,6 +1380,84 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                 pd.Series(CROP_CONVERSION_KEY, index=out.index, dtype='string'),
                 sep=MULTI_SEP).str.lstrip(MULTI_SEP))
     return out
+
+
+# ---------------------------------------------------------------------
+# crop_production: the PLANTING month, from the post-planting round
+# (GH #1045, ruling @ligon 2026-12-11, A5 "+")
+# ---------------------------------------------------------------------
+#
+# No post-harvest crop file asks when the crop was planted.  The post-planting
+# crop roster (sect11f) does, for field crops: W4 `s11fq3_1` "When was most of
+# the [CROP] seeds palnted [sic] on [PLOT] this agricultural season?" with the
+# year in `s11fq3_2`; W5 `s11fq11_month` / `s11fq11_year`, same wording.  A tree
+# crop is asked only a planting YEAR (W4 `s11fq6`, W5 `s11fq16`), which is not
+# served.  The answer is attached to the post-harvest ANNUAL line of the same
+# household, plot and crop code -- the wave's raw `(hhid, plotid, cropcode)`,
+# which both rounds share, read before any `id_walk`; the key
+# `_align_intercropped` (crop_production.py) uses.  Nothing is selected: a key on
+# several post-planting lines is served only where every line records the same
+# month, and a line with no post-planting partner stays NA.
+
+#: How a post-harvest line stands against the post-planting roster.  They
+#: partition the lines: every line is exactly one.
+_PLANTING_MATCH = ('matched_with_month', 'matched_month_missing', 'ambiguous', 'unmatched')
+
+
+def _pp_planting_months(pp, *, month, year, hhid='hhid', plot='plotid', crop='cropcode'):
+    """One 'YYYY-MM' planting month per `(i, plot_id, crop_code)` of a
+    post-planting crop roster `pp` (as read, `convert_categoricals=False`).
+
+    Returns a frame indexed by that key with `planting_month` (string),
+    `pp_lines` and `ambiguous`.  A key on one line serves its month (NA where
+    the month or year is missing, as `_month_str` reads them).  A key on several
+    lines serves the month only where EVERY line records that same month; lines
+    that disagree, or a month beside a line that records none, are `ambiguous`
+    and serve NA -- a missing answer is not completed from another line.  A row
+    with a missing key component cannot be matched and is left out.
+    """
+    key = pd.DataFrame({
+        'i': pp[hhid].apply(format_id).astype('string').values,
+        'plot_id': pp[plot].apply(format_id).astype('string').values,
+        'crop_code': pd.to_numeric(pp[crop], errors='coerce').astype('Int64').values,
+        'planting_month': _month_str(pp[month], pp[year]).values,
+    }).dropna(subset=['i', 'plot_id', 'crop_code'])
+    g = key.groupby(['i', 'plot_id', 'crop_code'], sort=True)
+    out = pd.DataFrame({
+        'pp_lines': g.size(),
+        'months': g['planting_month'].count(),
+        'distinct': g['planting_month'].nunique(),
+        'planting_month': g['planting_month'].first().astype('string'),
+    })
+    out['ambiguous'] = ((out['pp_lines'] > 1) & (out['months'] > 0)
+                        & ((out['distinct'] > 1) | (out['months'] < out['pp_lines'])))
+    out['planting_month'] = out['planting_month'].mask(out['ambiguous'])
+    return out[['planting_month', 'pp_lines', 'ambiguous']]
+
+
+def _align_pp_planting_month(ph, pp_months, *, hhid='hhid', plot='plotid', crop='cropcode'):
+    """`(planting_month, match)`, two string Series aligned to `ph`'s rows.
+
+    `ph` is a post-harvest crop file as read; `pp_months` is
+    `_pp_planting_months` of the same wave's post-planting roster.  `match` is
+    one of `_PLANTING_MATCH` on every row; `planting_month` is NA unless it is
+    'matched_with_month'.
+    """
+    key = pd.DataFrame({
+        'i': ph[hhid].apply(format_id).astype('string').values,
+        'plot_id': ph[plot].apply(format_id).astype('string').values,
+        'crop_code': pd.to_numeric(ph[crop], errors='coerce').astype('Int64').values,
+    })
+    merged = key.merge(pp_months.reset_index(), on=['i', 'plot_id', 'crop_code'],
+                       how='left', validate='m:1', indicator=True)
+    found = (merged['_merge'] == 'both').to_numpy()
+    ambiguous = merged['ambiguous'].fillna(False).astype(bool).to_numpy()
+    month = merged['planting_month'].astype('string')
+    match = np.select([~found, ambiguous, month.isna().to_numpy()],
+                      list(_PLANTING_MATCH[3:0:-1]), _PLANTING_MATCH[0])
+    month = month.where(match == _PLANTING_MATCH[0])
+    return (pd.Series(month.to_numpy(), index=ph.index, dtype='string'),
+            pd.Series(match, index=ph.index, dtype='string'))
 
 
 # ---------------------------------------------------------------------
@@ -1625,7 +1728,7 @@ def _attach_hh_crop_sales(t, out, records):
     farm['u'] = U_UNKNOWN
     for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg'):
         farm[col] = pd.Series(np.nan, index=farm.index, dtype='float64')
-    for col in ('planting_month', 'harvest_month'):
+    for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
         farm[col] = farm[col].astype('string')
     out['perennial'] = out['perennial'].astype('boolean')
     farm['perennial'] = farm['perennial'].astype('boolean')
@@ -2377,6 +2480,109 @@ _AREA_UNIT_TO_HA = {        # convertible estimate units only
     7: 1.0 / SQM_PER_HECTARE,
 }
 
+GPS_ESTIMATE_KEY = 'Nigeria::plot_features::gps-floor-estimate'
+GPS_WITHHELD_KEY = 'Nigeria::plot_features::gps-floor-withheld'
+
+
+def derive_plot_area(gps_m2, estimate, unit_code):
+    """Nigeria PP and PH plot areas in hectares and the #1518 branch taken.
+
+    The 10 m² tolerance applies only to the device reading, before conversion.
+    An absent reading takes the same fallback without a screening key. A
+    retained plot with no usable fallback still carries the withholding key.
+    """
+    gps = pd.to_numeric(gps_m2, errors='coerce').astype('Float64')
+    est = pd.to_numeric(estimate, errors='coerce').astype('Float64')
+    unit = pd.to_numeric(unit_code, errors='coerce')
+    screened = gps.lt(10).fillna(False)
+    area = gps.mask(screened) / SQM_PER_HECTARE
+    fallback = est * unit.map(_AREA_UNIT_TO_HA).astype('Float64')
+    area = area.fillna(fallback)
+    # The existing upper cap runs after selection. An oversized GPS reading
+    # therefore cannot send the row back to the farmer estimate.
+    area = area.mask(area.gt(1000))
+    key = pd.Series(pd.NA, index=gps.index, dtype='string')
+    key.loc[screened & area.notna()] = GPS_ESTIMATE_KEY
+    key.loc[screened & area.isna()] = GPS_WITHHELD_KEY
+    return pd.DataFrame({'Area': area, 'Derivation': key})
+
+
+# The PP wave scripts own the literal source declarations. Keep these
+# trace bindings in step with their filenames and colmaps (tested).
+# File, GPS m², farmer estimate, estimate unit.
+_PP_PLOT_AREA = {
+    '2010-11': ('Post Planting Wave 1/Agriculture/sect11a1_plantingw1.dta',
+                's11aq4d', 's11aq4a', 's11aq4b'),
+    '2012-13': ('Post Planting Wave 2/Agriculture/sect11a1_plantingw2.dta',
+                's11aq4c', 's11aq4a', 's11aq4b'),
+    '2015-16': ('sect11a1_plantingw3.dta', 's11aq4c', 's11aq4a', 's11aq4b'),
+    '2018-19': ('sect11a1_plantingw4.dta', 's11aq4c', 's11aq4aa', 's11aq4b'),
+    '2023-24': ('Post Planting Wave 5/Agriculture/sect11a1_plantingw5.dta',
+                's11mq3', 's11aq3_number', 's11aq3_unit'),
+}
+
+
+def _plot_area_inputs(wave, key):
+    """Native readings and common operand names for replay across rounds."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    from lsms_library.countries.Nigeria._ import nigeria_ph_plot_features as ph
+
+    folder = wave_folder_map.get(wave, wave)
+    if folder not in PP_QUARTER:
+        raise ValueError(f'{key}: unknown Nigeria wave {wave!r}')
+    if wave == folder:
+        parts = [_plot_area_inputs(PP_QUARTER[folder], key)]
+        if folder in ph._SOURCES:
+            parts.append(_plot_area_inputs(PH_QUARTER[folder], key))
+        return pd.concat(parts)
+
+    if wave == PP_QUARTER[folder]:
+        file, gps, est, unit = _PP_PLOT_AREA[folder]
+        raw = get_dataframe(_data_path(folder, file), convert_categoricals=False)
+        derived = derive_plot_area(raw[gps], raw[est], raw[unit])
+        keep = derived.Derivation.eq(key).fillna(False)
+        trace = raw.loc[keep, ['hhid', 'plotid', gps, est, unit]].copy()
+        trace.index = pd.MultiIndex.from_arrays(
+            [[wave] * len(trace), trace.hhid.map(format_id), trace.plotid.map(format_id)],
+            names=['t', 'i', 'plot_id'])
+    else:
+        if folder not in ph._SOURCES:
+            raise ValueError(f'{key}: no direct PH plot area for {wave!r}')
+        spec = ph.ph_plot_source(folder)
+        file = countries_root() / 'Nigeria' / spec['path']
+        ph.admit_ph_plot_source(folder, file)
+        raw = get_dataframe(file, convert_categoricals=False)
+        # Reuse PH validation and membership, including W4's fresh-only rule.
+        frame = ph.ph_plot_features_for_wave(folder, raw)
+        if 'fresh' in spec:
+            gps, est, unit = spec['fresh']['sqm'], None, None
+            names = ['hhid', 'plotid', spec['fresh']['measured'], gps]
+        else:
+            gps, est, unit = spec['gps'], spec['estimate'], spec['unit']
+            names = ['hhid', 'plotid', gps, est, unit]
+        prefix = f'NativePH_{spec["role"]}_'
+        trace = frame.loc[frame.Derivation.eq(key), [prefix + x for x in names]].copy()
+        trace.columns = names
+
+    trace['gps_m2'] = trace[gps]
+    # Typed missing operands keep W4 PH from turning the pooled numeric
+    # columns into object arrays.
+    missing = pd.Series(pd.NA, index=trace.index, dtype='Float64')
+    trace['estimate'] = trace[est] if est else missing
+    trace['unit_code'] = trace[unit] if unit else missing
+    return trace.sort_index()
+
+
+def inputs_plot_gps_estimate(wave):
+    """Exact operands for screened GPS readings replaced by an estimate."""
+    return _plot_area_inputs(wave, GPS_ESTIMATE_KEY)
+
+
+def inputs_plot_gps_withheld(wave):
+    """Exact operands for screened GPS readings with no usable estimate."""
+    return _plot_area_inputs(wave, GPS_WITHHELD_KEY)
+
 
 def _harmonize_acquire_table():
     """Return {(Wave, Code): Preferred Label} from harmonize_acquire in
@@ -2446,9 +2652,8 @@ def _map_codes(series, code_map):
 def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     """Build canonical ``plot_features`` for one Nigeria GHS-Panel wave.
 
-    Nigeria is a post-planting / post-harvest survey; lasting plot
-    attributes live only in the post-planting round, so each wave maps
-    to a single ``t`` (the PP quarter).  The area question (sect11a1)
+    This builds the PP quarter. The W1–W4 scripts append the separate
+    PH reports after this block. The area question (sect11a1)
     and the plot-detail question (sect11b / sect11b1) are separate
     files joined on (hhid, plotid).
 
@@ -2488,6 +2693,7 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     -------
     pd.DataFrame indexed by ``(t, i, plot_id)`` with columns
         ``Area`` (hectares float), ``AreaUnit`` (native unit label),
+        ``Derivation`` (GPS screen outcome where applicable),
         ``Tenure``, ``TenureSystem``, ``SoilType`` (str),
         ``Irrigated`` (nullable boolean), ``PlotCertificate`` (nullable
         boolean: holds a land-ownership certificate), ``ErosionProtection``
@@ -2515,24 +2721,9 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
                  if c.get('area_unit') in a.columns
                  else pd.Series(pd.NA, index=a.index, dtype='Int64'))
 
-    # GPS measurement (square metres) -> hectares.
-    area_ha = pd.Series(pd.NA, index=a.index, dtype='Float64')
-    if c.get('area_gps') in a.columns:
-        gps = pd.to_numeric(a[c['area_gps']], errors='coerce').astype('Float64')
-        area_ha = gps / SQM_PER_HECTARE
-
-    # Fall back to the farmer estimate ONLY for convertible units
-    # (acres / hectares / square metres).  Non-standard units have no
-    # conversion factor -> leave Area NaN (GPS-only).
-    if c.get('area_est') in a.columns:
-        est = pd.to_numeric(a[c['area_est']], errors='coerce').astype('Float64')
-        factor = unit_code.map(_AREA_UNIT_TO_HA).astype('Float64')
-        est_ha = est * factor                 # NaN where unit non-convertible
-        area_ha = area_ha.where(area_ha.notna(), est_ha)
-
-    # Plausibility clamp: > 1000 ha is a data-entry error for a Nigerian
-    # smallholder plot; drop to NaN.
-    area_ha = area_ha.where((area_ha <= 1000) | area_ha.isna(), pd.NA)
+    missing = pd.Series(pd.NA, index=a.index, dtype='Float64')
+    derived = derive_plot_area(a.get(c.get('area_gps'), missing),
+                               a.get(c.get('area_est'), missing), unit_code)
 
     # AreaUnit: native reported unit label (documents the unit even where
     # Area is NaN for non-standard units / missing GPS).
@@ -2541,7 +2732,8 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     pieces = pd.DataFrame({
         'i': hh.values,
         'plot_id': plot_id.values,
-        'Area': area_ha.values,
+        'Area': derived.Area.array,
+        'Derivation': derived.Derivation.array,
         'AreaUnit': area_unit.values,
     })
 
@@ -2643,7 +2835,7 @@ def plot_features_for_wave(t, area, detail, colmap, geovar=None):
     pieces = pieces[['t', 'i', 'plot_id', 'Area', 'AreaUnit', 'Tenure',
                      'TenureSystem', 'SoilType', 'Irrigated',
                      'PlotCertificate', 'ErosionProtection', 'Fallow',
-                     'PlotSlope']]
+                     'PlotSlope', 'Derivation']]
     pieces = pieces.set_index(['t', 'i', 'plot_id'])
     return pieces
 
@@ -3688,6 +3880,9 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 #                  | q5a from purchases | q6a own production | q7a gift
 #                  | q9a QUANTITY PURCHASED (+q9b unit, +q9_cvn kg factor)
 #                  | q10 spend on that purchase
+#   W5 (2023-24)   q2a total consumed | q3 from purchases | q4 own | q5 gift
+#                  | q7a QUANTITY PURCHASED (+q7b unit, q7c size, q7_cvn)
+#                  | q8 spend on that purchase
 #
 # So: `Produced` is q5a in W1 but q6a in W2-W4, and the survey's own
 # purchase QUANTITY (the denominator the spend actually paid for) is q3a
@@ -3700,7 +3895,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 # inheriting the consumption unit q2b, which differs from the W4 purchase
 # unit q9b in ~13% of rows.
 #
-# Reference-period caveat (W4 only): q9a/q10 describe the household's MOST
+# Reference-period caveat (W4, also W5 q7a/q8): q9a/q10 describe the household's MOST
 # RECENT purchase within the last 30 days, while q6a/q7a are 7-day
 # consumption.  Pairing q10 with q9a is what makes the unit value a real
 # price (validated against the independent community_prices survey: median
@@ -3726,8 +3921,8 @@ def food_unit_labels(t):
     """``{raw code: label}`` for the food-module unit codes of round ``t``.
 
     Read from the ``u`` table in ``categorical_mapping.org``: the column named
-    ``t`` where the rounds of a wave have their own (W4, whose value labels
-    differ on 14, 40, 120, 250, 300 and 340, GH #1033), otherwise the column named
+    ``t`` where the rounds of a wave have their own (W4 and W5). W4's labels
+    differ on 14, 40, 120, 250, 300 and 340 (GH #1033). Otherwise use the column named
     by :func:`round_wave`.  NOT from its Preferred Label column, which records
     only the W3 meaning of a colliding code (GH #607).  Keys are registered as
     int, int-string and float-string (``4``, ``'4'``, ``'4.0'``) because the
@@ -3782,6 +3977,69 @@ def sized_food_unit(unit, size, unit_codes):
     out = base.copy()
     out[take] = prefix[take].astype(str) + ' ' + base[take].astype(str)
     return out
+
+
+# GH #2000. Both W5 visits have the same Q2c and Q7c dictionary. On
+# seasoning packs keep the cube count. Codes 50 and 52 say 100 and 200 g,
+# but the survey kg factors are 0.12 and 0.22. Never replace those factors
+# with a weight parsed from a unit name.
+_W5_PACKAGES = {
+    4: '10 l', 5: '20 l', 6: '25 l', 7: '50 l',
+    10: '25 kg', 11: '50 kg', 12: '100 kg', 13: '75 kg', 14: '125 kg',
+    20: '33 cl', 21: '35 cl', 22: '50 cl', 23: '60 cl', 24: '75 cl',
+    25: '1 l', 26: '1.5 l', 27: '25 cl',
+    30: '20 g', 31: '60 g', 32: '70 g', 33: '200 g', 34: '250 g',
+    35: '400 g', 36: '500 g', 37: '800 g', 38: '1 kg',
+    50: '25 cubes', 51: '45 cubes', 52: '50 cubes', 53: '60 cubes',
+    54: '90 cubes', 55: '100 cubes', 56: '180 cubes',
+}
+
+
+W5_METRIC_CONFLICT_KEY = 'Nigeria::food_acquired::w5-metric-conflict'
+
+
+def w5_metric_check(quantity, unit, factor):
+    """Return checked and conflicting W5 metric answers (GH #2019).
+
+    Both direct metric cards use 1 kg, 2 g, 3 L and 4 cl. Test the
+    released multiplier against its own dimension, before unit decoding.
+    A container's size code is a different question (GH #2021).
+    """
+    from lsms_library.transformations import KNOWN_METRIC
+
+    scale = unit.map({k: KNOWN_METRIC[name]
+                      for k, name in enumerate(('kg', 'g', 'l', 'cl'), 1)})
+    checked = (quantity.gt(0) & factor.gt(0) & scale.notna()).fillna(False)
+    agrees = np.isclose(factor, scale, rtol=1e-5, atol=1e-8)
+    return checked, checked & ~agrees
+
+
+def w5_food_unit(unit, size, other, unit_codes):
+    """Decode W5 package sizes without changing the W4 size policy.
+
+    0 means small and 99 means one size only. A metric unit (1–4)
+    already gives the scale of the quantity. Code 900 carries no unit
+    unless the write-in itself names one on the card.
+    """
+    from lsms_library.transformations import U_UNKNOWN
+
+    code = pd.to_numeric(unit)
+    size = pd.to_numeric(size)
+    base = code.map(unit_codes).astype('string')
+    known = {v.casefold(): v for k, v in unit_codes.items()
+             if isinstance(k, int) and k != 900}
+    specify = code.eq(900)
+    written = other[specify].astype('string').str.strip().str.casefold()
+    base.loc[specify] = written.map(known).fillna(U_UNKNOWN)
+    base = base.mask(code.isna() | code.eq(0), U_UNKNOWN)
+    package = code.gt(4) & base.notna() & base.ne(U_UNKNOWN)
+    ordinal = size.map(_FOOD_UNIT_SIZES)
+    capacity = size.map(_W5_PACKAGES)
+    base = base.mask(package & ordinal.notna(), ordinal + ' ' + base)
+    base = base.mask(package & capacity.notna(), base + ' (' + capacity + ')')
+    if base.isna().any():
+        base = base.where(base.notna(), unit.map(format_id))
+    return base
 
 
 # ---------------------------------------------------------------------
@@ -4069,6 +4327,35 @@ def derive_food_conversion_kg(quantity, kg_per_unit):
     return np.where((q > 0) & (f > 0), q * f, np.nan)
 
 
+# ---------------------------------------------------------------------
+# crop_production -- the W1 / W2 release lookups (GH #1518)
+# ---------------------------------------------------------------------
+#
+# One rule, two waves, each with its own registry key: on a RETAINED A3 line
+# with Q3 Yes, a positive finite Q6 amount in a NAMED unit of the wave's own
+# eligible codes, Quantity_kg = Q6 x the lookup's unique positive rate at the
+# exact native (crop code, unit code) key -- the harvest ladder's survey_kg
+# rung.  Never a KgFactor ("A factor belongs to the quantity block it was
+# asked beside"; W1/W2 ask none).  Rulings (@ligon): W2 2026-11-27, "Serve the
+# labeled W2 estimate"; W1 2026-12-12, R32 (b), "We want (b)" -- the W2 rule on
+# W1's own lookup, disclosed, not tuned.
+#
+# The two lookups are not the same shape, and W1's does not carry its own
+# exclusion:
+#   W2 w2agnsconversion.csv  (cropname, cropcode, nscode, conversion, kg);
+#                            only kg == 1 is identified as kilograms.
+#   W1 w1agnsconversion.csv  (cropname, agcropid, nscode, conversion); NO basis
+#                            column.  Its 33 nscodes are the card's sized codes,
+#                            the jerry cans 91-95 among them at a positive rate
+#                            (10 / 20 / 25 / 50 / 200), and the card labels those
+#                            in LITRES ('small(10 lt.)').  So W1's volume
+#                            exclusion is the eligible CODE set below, never a
+#                            property of the lookup.  On every row whose card
+#                            label states a weight the rate IS that weight
+#                            (1,775 of 1,775); the bundle weights (15 / 25 / 40)
+#                            are legible only here, the labels being cut at 60
+#                            characters.  See _/CONTENTS.org (R32 entries).
+
 # W2 A3/F99 V2941, its own named nonstandard unit codes. The other named
 # codes (1–4) are kg, g, litre and centilitre and keep their existing rungs.
 _W2_A3_NONSTANDARD = frozenset((
@@ -4077,40 +4364,63 @@ _W2_A3_NONSTANDARD = frozenset((
 ))
 W2_CROP_CONVERSION_KEY = 'Nigeria::crop_production::w2-release-kg'
 
+#: W1 A3 `sa3q6b`, the harvest card's 33 sized codes: 11-14 sack/bag, 21-24
+#: basket, 31-34 basin, 41-43 bunch, 51-53 yam tuber, 61-63 bundle, 71-74
+#: wheelbarrow, 81-83 pick-up van, 91-95 jerry can / keg.  The standard codes
+#: 1 kg, 2 g, 3 litres keep their metric rung; raw 0 and 5 carry no label.
+_W1_A3_SIZED = frozenset((
+    *range(11, 15), *range(21, 25), *range(31, 35), *range(41, 44), *range(51, 54),
+    *range(61, 64), *range(71, 75), *range(81, 84), *range(91, 96),
+))
+#: ...of which these state a VOLUME ('jerry can, keg, rubber of palm oil:
+#: small(10 lt.)' ... 'drum (200 lt.)'), and are not converted: as on the food
+#: side (GH #1035), a kilogram built from litres would assert 1 l = 1 kg as a
+#: survey figure.  41 W1 lines, 38 of them palm oil.
+_W1_A3_VOLUME = frozenset(range(91, 96))
+W1_CROP_CONVERSION_KEY = 'Nigeria::crop_production::w1-release-kg'
 
-def _w2_numbers(series):
+
+def _release_numbers(series):
     """Numeric view, retaining nonfinite or missing inputs for explicit checks."""
     if pd.api.types.is_bool_dtype(series):
         return np.full(len(series), np.nan)
     return pd.to_numeric(series, errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
 
 
-def _w2_crop_conversion_table(table):
-    """Validate the declared W2 release CSV without selecting among duplicates."""
-    src = 'Nigeria 2013Q1: w2agnsconversion.csv'
-    fields = {'cropname', 'cropcode', 'nscode', 'conversion', 'kg'}
+def _crop_release_table(table, spec, t):
+    """Validate a declared release CSV without selecting among duplicates.
+
+    Returns the rows a key may be matched to, indexed by the native
+    (crop code, nscode): W2's kg == 1 rows; every W1 row (W1 has no basis
+    column, and its volume codes are excluded by the eligible code set)."""
+    src = f"Nigeria {t}: {spec['lookup']}"
+    crop, basis = spec['crop'], spec['basis']
+    fields = {'cropname', crop, 'nscode', 'conversion'} | ({basis} if basis else set())
     if (not isinstance(table, pd.DataFrame) or table.empty
             or len(table.columns) != len(fields) or set(table.columns) != fields):
         raise ValueError(f'{src}: expected a nonempty table with columns {sorted(fields)}')
-    numbers = {c: _w2_numbers(table[c]) for c in ('cropcode', 'nscode', 'conversion', 'kg')}
-    for c in ('cropcode', 'nscode'):
+    numbers = {c: _release_numbers(table[c]) for c in (crop, 'nscode', 'conversion')}
+    for c in (crop, 'nscode'):
         key = numbers[c]
         if not (np.isfinite(key) & (key > 0) & (key == np.floor(key))).all():
             raise ValueError(f'{src}: invalid native {c} key')
     rate = numbers['conversion']
     if not (np.isfinite(rate) & (rate > 0)).all():
         raise ValueError(f'{src}: conversion rates must be finite and strictly positive')
-    basis = numbers['kg']
-    has_basis = table['kg'].astype('string').str.strip().fillna('').ne('').to_numpy()
-    if (has_basis
-            & ~(np.isfinite(basis) & (basis == np.floor(basis)))).any():
-        raise ValueError(f'{src}: invalid kg basis code')
-    keys = pd.MultiIndex.from_arrays([numbers['cropcode'], numbers['nscode']])
+    if basis is not None:
+        flag = _release_numbers(table[basis])
+        has_basis = table[basis].astype('string').str.strip().fillna('').ne('').to_numpy()
+        if (has_basis
+                & ~(np.isfinite(flag) & (flag == np.floor(flag)))).any():
+            raise ValueError(f'{src}: invalid {basis} basis code')
+    keys = pd.MultiIndex.from_arrays([numbers[crop], numbers['nscode']])
     if not keys.is_unique:
-        raise ValueError(f'{src}: repeated native (cropcode, nscode) key')
+        raise ValueError(f'{src}: repeated native ({crop}, nscode) key')
+    if basis is None:
+        return table.set_axis(keys)
     # Only 1 is documented as kilograms. Code 0 and absent/other integer
     # flags identify no output basis, even when their rate is positive.
-    return table.set_axis(keys).iloc[basis == 1]
+    return table.set_axis(keys).iloc[flag == 1]
 
 
 def derive_w2_crop_release_kg(quantity, conversion):
@@ -4120,68 +4430,136 @@ def derive_w2_crop_release_kg(quantity, conversion):
     return np.where(np.isfinite(total) & (total > 0), total, np.nan)
 
 
-def _w2_crop_release_trace(fr, crop_labels, lookup):
-    """Common native match and served-grain trace for the W2 producer and API."""
-    table = _w2_crop_conversion_table(lookup)
+def derive_w1_crop_release_kg(quantity, conversion):
+    """W1: routed Q6 x its w1agnsconversion.csv rate (the card weight), W2's
+    product rule.  On a container line Q6 is a COUNT (3,138 of 3,148 lines are
+    one or more), so this is a count times a stated container weight, not a
+    weighed mass."""
+    return derive_w2_crop_release_kg(quantity, conversion)
+
+
+#: Per wave: the registry key and product, the release lookup (file, crop-key
+#: column, basis column), the eligible native unit codes, the A3 columns
+#: (raw names) and the lookup columns carried into `derivation_inputs`.
+_CROP_RELEASE = {
+    '2010-11': dict(
+        key=W1_CROP_CONVERSION_KEY, derive=derive_w1_crop_release_kg,
+        harvest='Post Harvest Wave 1/Agriculture/secta3_harvestw1.dta',
+        lookup='w1agnsconversion.csv', crop='agcropid', basis=None,
+        units=_W1_A3_SIZED - _W1_A3_VOLUME,
+        a3=dict(hhid='hhid', plot='plotid', line='cropid', crop='sa3q2',
+                q3='sa3q3', qty='sa3q6a', unit='sa3q6b'),
+        carry=('agcropid', 'nscode', 'conversion', 'cropname'),
+        # W1's cropid is blank on 6 labelled lines, named by row (GH #1433).
+        source_ref=True),
+    '2012-13': dict(
+        key=W2_CROP_CONVERSION_KEY, derive=derive_w2_crop_release_kg,
+        harvest='Post Harvest Wave 2/Agriculture/secta3_harvestw2.dta',
+        lookup='w2agnsconversion.csv', crop='cropcode', basis='kg',
+        units=_W2_A3_NONSTANDARD,
+        a3=dict(hhid='hhid', plot='plotid', line='cropid', crop='cropcode',
+                q3='sa3q3', qty='sa3q6a1', unit='sa3q6a2'),
+        carry=('nscode', 'conversion', 'kg', 'cropname'),
+        source_ref=False),
+}
+
+
+def _crop_release_trace(wave, fr, crop_labels, lookup):
+    """Common native match and served-grain trace for a release producer and its API."""
+    spec = _CROP_RELEASE[wave]
+    t = PH_QUARTER[wave]
+    table = _crop_release_table(lookup, spec, t)
     raw, dec = fr['df'], fr['dec']
     if not raw.index.equals(dec.index):
-        raise ValueError('Nigeria 2013Q1: raw and decoded A3 rows are not aligned')
-    fields = ['hhid', 'plotid', 'cropid', 'cropcode', 'sa3q3', 'sa3q6a1', 'sa3q6a2']
+        raise ValueError(f'Nigeria {t}: raw and decoded A3 rows are not aligned')
+    a3 = spec['a3']
+    for k in ('hhid', 'plot', 'crop', 'line', 'qty', 'unit'):
+        if k in fr and fr[k] != a3[k]:
+            raise ValueError(f'Nigeria {t}: the A3 frame names {k}={fr[k]!r}, '
+                             f'the release rule reads {a3[k]!r}')
+    fields = [a3[k] for k in ('hhid', 'plot', 'line', 'crop', 'q3', 'qty', 'unit')]
     witness = raw.reindex(columns=fields)
-    label = dec.get('sa3q6a2', pd.Series(pd.NA, index=raw.index, dtype='string'))
-    unit = _w2_numbers(witness['sa3q6a2'])
-    crop = _w2_numbers(witness['cropcode'])
-    q = _w2_numbers(witness['sa3q6a1'])
-    q3 = _w2_numbers(witness['sa3q3'])
+    label = dec.get(a3['unit'], pd.Series(pd.NA, index=raw.index, dtype='string'))
+    unit = _release_numbers(witness[a3['unit']])
+    crop = _release_numbers(witness[a3['crop']])
+    q = _release_numbers(witness[a3['qty']])
+    q3 = _release_numbers(witness[a3['q3']])
     # Require the A3 reader's own named label, not a bare code. Some Stata
     # label spellings include their code, which must agree when present.
     label = label.astype('string')
     text = label.str.strip()
-    prefix = _w2_numbers(text.str.extract(r'^(\d+)\.\s*', expand=False))
+    prefix = _release_numbers(text.str.extract(r'^(\d+)\.\s*', expand=False))
     named = (_recorded_label(label).to_numpy()
              & ~text.map(_strip_code_prefix, na_action='ignore').str.lower()
              .isin(['unknown', 'unnamed', 'sysmiss']).to_numpy()
              & (np.isnan(prefix) | (prefix == unit)))
     native = pd.MultiIndex.from_arrays([crop, unit])
     matched = table.reindex(native)
-    total = derive_w2_crop_release_kg(q, matched['conversion'])
+    total = spec['derive'](q, matched['conversion'])
     keys = _crop_line_keys(fr, crop_labels)
     keep = ((q3 == 1) & np.isfinite(q) & (q > 0)
-            & np.isin(unit, tuple(_W2_A3_NONSTANDARD)) & named & np.isfinite(total)
+            & np.isin(unit, tuple(spec['units'])) & named & np.isfinite(total)
             & keys['i'].notna().to_numpy() & keys['crop'].notna().to_numpy())
     inputs = witness.iloc[keep].copy()
     inputs['unit_label'] = label.iloc[keep].array
-    for col in ('nscode', 'conversion', 'kg', 'cropname'):
+    for col in spec['carry']:
         inputs[col] = matched[col].iloc[keep].array
-    picked = keys.iloc[keep].assign(t=PH_QUARTER['2012-13'])
+    picked = keys.iloc[keep].assign(t=t)
     inputs.index = pd.MultiIndex.from_frame(
         picked[['t', 'i', 'plot_id', 'crop', 'production_obs']])
     return inputs, total[keep]
 
 
-def crop_production_w2(fr, crop_labels, lookup):
-    """Build W2 A3 as before, adding only the release estimate on retained lines."""
-    out = crop_production_for_wave(PH_QUARTER['2012-13'], [fr], crop_labels)
-    inputs, kg = _w2_crop_release_trace(fr, crop_labels, lookup)
+def _crop_production_release(wave, fr, crop_labels, lookup):
+    """Build A3 as before, adding only the release estimate on retained lines."""
+    out = crop_production_for_wave(PH_QUARTER[wave], [fr], crop_labels)
+    inputs, kg = _crop_release_trace(wave, fr, crop_labels, lookup)
     out.loc[inputs.index, 'Quantity_kg'] = kg
-    out.loc[inputs.index, 'Derivation'] = W2_CROP_CONVERSION_KEY
+    out.loc[inputs.index, 'Derivation'] = _CROP_RELEASE[wave]['key']
     return out
+
+
+def crop_production_w1(fr, crop_labels, lookup):
+    """W1 (2011Q1) A3 with the R32 (b) release estimate (GH #1518)."""
+    return _crop_production_release('2010-11', fr, crop_labels, lookup)
+
+
+def crop_production_w2(fr, crop_labels, lookup):
+    """W2 (2013Q1) A3 with the labelled release estimate (GH #1518)."""
+    return _crop_production_release('2012-13', fr, crop_labels, lookup)
+
+
+def _inputs_crop_release_kg(wave):
+    """Exact native A3 answers and release rate for each estimate of `wave`."""
+    from lsms_library.local_tools import get_dataframe, source_fingerprint
+    from lsms_library.paths import countries_root
+    spec = _CROP_RELEASE[wave]
+    root = countries_root() / 'Nigeria' / wave / 'Data'
+    harvest = root / spec['harvest']
+    raw = get_dataframe(harvest, convert_categoricals=False)
+    dec = get_dataframe(harvest, convert_categoricals=True)
+    lookup = get_dataframe(root / spec['lookup'], convert_categoricals=False)
+    a3 = spec['a3']
+    fr = dict(df=raw, dec=dec, hhid=a3['hhid'], plot=a3['plot'], crop=a3['crop'],
+              line=a3['line'])
+    if spec['source_ref']:
+        fr['source_ref'] = source_fingerprint(harvest)
+    inputs, _ = _crop_release_trace(wave, fr, _crop_labels_from_anywhere(), lookup)
+    return inputs.sort_index()
+
+
+def inputs_w1_crop_release_kg(wave='2010-11'):
+    """Exact native W1 A3 answers and release rate for each W1 estimate."""
+    if wave not in ('2010-11', '2011Q1'):
+        raise ValueError(f'{W1_CROP_CONVERSION_KEY} applies only to W1 post-harvest, not {wave!r}')
+    return _inputs_crop_release_kg('2010-11')
 
 
 def inputs_w2_crop_release_kg(wave='2012-13'):
     """Exact native A3 answers and release rate for each W2 estimate."""
-    from lsms_library.local_tools import get_dataframe
-    from lsms_library.paths import countries_root
     if wave not in ('2012-13', '2013Q1'):
         raise ValueError(f'{W2_CROP_CONVERSION_KEY} applies only to W2 post-harvest, not {wave!r}')
-    root = countries_root() / 'Nigeria' / '2012-13' / 'Data'
-    harvest = root / 'Post Harvest Wave 2/Agriculture/secta3_harvestw2.dta'
-    raw = get_dataframe(harvest, convert_categoricals=False)
-    dec = get_dataframe(harvest, convert_categoricals=True)
-    lookup = get_dataframe(root / 'w2agnsconversion.csv', convert_categoricals=False)
-    fr = dict(df=raw, dec=dec, hhid='hhid', plot='plotid', crop='cropcode', line='cropid')
-    inputs, _ = _w2_crop_release_trace(fr, _crop_labels_from_anywhere(), lookup)
-    return inputs.sort_index()
+    return _inputs_crop_release_kg('2012-13')
 
 
 # ---------------------------------------------------------------------
@@ -4452,20 +4830,21 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     Parameters
     ----------
     fn : str
-        Path to the round's food module (``../Data/sect10b_harvestwN.csv``
-        or ``../Data/sect7b_plantingwN.csv``), read via ``get_dataframe``.
+        Path to the round's food module (CSV in W1–4 or Stata in W5),
+        read via ``get_dataframe``.
     t : str
         The round's period label (e.g. ``'2013Q1'``).
     sources : dict
         ``{s: {'quantity': var, 'unit': var, 'kg_factor': var|None}}`` for
         each acquisition source ``s`` in ``purchased`` / ``produced`` /
         ``inkind``.  ``kg_factor`` (optional) names a per-row survey-supplied
-        Kg/L conversion factor (W4's ``*_cvn``); when given, the row's exact
+        Kg/L conversion factor (W4 and W5's ``*_cvn``); when given, the row's exact
         ``Quantity_kg`` is carried (GH #378).  ``size`` (optional) names the
         column recording the unit's size (W4's ``*c``), read by
         :func:`sized_food_unit` (GH #1033).  ``other`` (optional) names the
         source's own Other-unit text (W3's ``*b_os``), read only to key a
-        code-900 row in a ``conversion`` table.
+        code-900 row in a ``conversion`` table. W5 decodes ``size`` and
+        ``other`` together via :func:`w5_food_unit`.
     expenditure : str
         The variable holding the cash outlay.  Attached to the
         ``s='purchased'`` row ONLY -- produced / in-kind rows carry no cash
@@ -4495,7 +4874,11 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     from lsms_library.transformations import (
         U_UNKNOWN, _finalize_canonical_food_acquired)
 
-    df = get_dataframe(fn)
+    # W1–4 build from numeric CSVs. W5 uses the two native Stata files.
+    # Retain codes so size 0, unit 900 and the quarter-specific item labels
+    # are interpreted by the same codebook in the build and its inputs.
+    w5 = t in ('2023Q3', '2024Q1')
+    df = get_dataframe(fn, convert_categoricals=False) if w5 else get_dataframe(fn)
     table = None
     if conversion is not None:
         if any(spec.get('kg_factor') for spec in sources.values()):
@@ -4514,6 +4897,7 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     j = df[item].replace(food_labels)
 
     pieces = []
+    held_keys = []
     for s, spec in sources.items():
         q = pd.to_numeric(df[spec['quantity']], errors='coerce')
         # `u` is DECODED HERE, per round, from the `u` table's column for
@@ -4529,9 +4913,18 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         # code is read through `format_id`: the CSV columns are float, so
         # an unlisted 65 would otherwise be served as '65.0' (GH #1047).
         size = spec.get('size')
-        u = (df[spec['unit']].map(unit_codes) if size is None
-             else sized_food_unit(df[spec['unit']], df[size], unit_codes))
-        u = u.where(u.notna(), df[spec['unit']].map(format_id))
+        if w5:
+            u = w5_food_unit(df[spec['unit']], df[size], df[spec['other']],
+                             unit_codes)
+            # A missing Quantity_kg alone would allow the label itself
+            # to price and convert a disputed measurement. Keep its count
+            # and payment. The registry supplies the original operands.
+            _, held = w5_metric_check(q, df[spec['unit']], df[spec['kg_factor']])
+            u = u.mask(held, U_UNKNOWN)
+        else:
+            u = (df[spec['unit']].map(unit_codes) if size is None
+                 else sized_food_unit(df[spec['unit']], df[size], unit_codes))
+            u = u.where(u.notna(), df[spec['unit']].map(format_id))
         piece = pd.DataFrame({
             't': t,
             'i': i.values,
@@ -4546,6 +4939,9 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         if kg_factor is not None:
             piece['Quantity_kg'] = (
                 q.values * pd.to_numeric(df[kg_factor], errors='coerce').values)
+            if w5 and held.any():
+                keys = ['t', 'i', 'j', 'u', 's']
+                held_keys.append(piece.loc[held.to_numpy(), keys])
         if table is not None:
             # GH #1502: the round's own table, on the row's native key.
             match = food_conversion_match(
@@ -4575,7 +4971,15 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     out['u'] = out['u'].fillna(U_UNKNOWN)
 
     if table is None:
-        return _finalize_canonical_food_acquired(out)
+        res = _finalize_canonical_food_acquired(out)
+        if held_keys:
+            # Refuse the whole served key even if it also had an
+            # unflagged contributor. A partial sum is not a conversion.
+            held = res.index.isin(pd.MultiIndex.from_frame(pd.concat(held_keys)))
+            res.loc[held, 'Quantity_kg'] = np.nan
+            res['Derivation'] = pd.Series(pd.NA, index=res.index, dtype='string')
+            res.loc[held, 'Derivation'] = W5_METRIC_CONFLICT_KEY
+        return res
 
     # GH #1502: a served key every active contributor of which is tabled
     # carries the summed Quantity_kg; a key some contributor is not tabled

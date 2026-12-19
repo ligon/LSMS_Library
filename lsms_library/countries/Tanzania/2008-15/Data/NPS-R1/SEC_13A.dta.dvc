@@ -1,0 +1,5 @@
+outs:
+- md5: 2f340b44abf6e25e8dec11372e5fcefd
+  size: 355446
+  hash: md5
+  path: SEC_13A.dta

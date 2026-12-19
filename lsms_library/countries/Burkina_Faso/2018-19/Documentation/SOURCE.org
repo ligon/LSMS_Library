@@ -9,6 +9,9 @@ https://microdata.worldbank.org/index.php/catalog/4290
 #+CATALOG_REPOSITORY: lsms
 #+CATALOG_DOI: https://doi.org/10.48529/wv88-j486
 #+CATALOG_URL: https://microdata.worldbank.org/index.php/catalog/4290
+#+CATALOG_LATEST_IDNO: BFA_2018_EHCVM_v04_M
+#+CATALOG_LATEST_DOI: https://doi.org/10.48529/date-5k50
+#+CATALOG_LATEST_SEEN: 2026-12-12
 #+PROVENANCE_SOURCE: worldbank
 #+PROVENANCE_METHOD: source-url
-#+PROVENANCE_RECORDED: 2026-07-12
+#+PROVENANCE_RECORDED: 2026-12-12

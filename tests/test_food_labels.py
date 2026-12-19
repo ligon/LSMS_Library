@@ -509,3 +509,199 @@ def test_relabel_j_string_typed_code_column_is_still_accepted():
     fake = _fake_country({"food_items": table})
     out = fake._relabel_j(_sample_expenditure_df(), "Code", reaggregate=False)
     assert set(out.index.get_level_values("j")) == {"c1", "c2", "c3", "c4"}
+
+
+# ---------------------------------------------------------------------------
+# GH #787 item 1 / #926 (ruling R15 (a), @ligon 2026-12-11): a Preferred Label
+# with MORE THAN ONE target in the requested column.  Served last-row-wins, as
+# before -- and now reported: LabelAmbiguousWarning + attrs['labels_ambiguous'],
+# fatal under LSMS_LABELS_STRICT.  Pure reporting: the frame is unchanged.
+# ---------------------------------------------------------------------------
+
+from lsms_library.country import (LabelAmbiguousWarning, LabelAmbiguousError,
+                                  merge_label_ambiguity_reports)
+
+
+def _ambiguous_table():
+    """Two crosswalk rows for 'Beans (fresh)' with different Original targets,
+    a third repeating the first (one target, not two), and a blank one that
+    must not count as a target."""
+    return pd.DataFrame(
+        {
+            "Preferred Label": ["Beans (fresh)", "Beans (fresh)", "Beans (fresh)",
+                                "Beans (dry)", "Matoke (bunch)", "Matoke (bunch)",
+                                "Matoke (cluster)", "Unserved food", "Unserved food"],
+            "Original": ["101. Haricot", "haricot", "101. Haricot",
+                         "Haricot sec", "Igname", "",
+                         "Igname (grappe)", "x", "y"],
+        }
+    )
+
+
+def test_relabel_j_ambiguous_target_is_served_last_row_and_reported():
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    df = _sample_expenditure_df()
+    with pytest.warns(LabelAmbiguousWarning,
+                      match="1 of 4 'j' values whose Preferred Label has MORE THAN ONE"):
+        out = fake._relabel_j(df, "Original", reaggregate=False)
+    # The served target is the LAST surviving row's, exactly as before.
+    assert list(out.index.get_level_values("j")) == [
+        "101. Haricot", "Haricot sec", "Igname", "Igname (grappe)"]
+    rep = out.attrs["labels_ambiguous"]
+    assert rep["labels"] == "Original" and rep["column"] == "Original"
+    assert rep["n_ambiguous"] == 1 and rep["n_values"] == 4
+    assert rep["rows"] == 1 and rep["row_share"] == pytest.approx(0.25)
+    # Table-level count includes the unserved conflict; the blank target and
+    # the repeated target do not make a label ambiguous.
+    assert rep["n_table_ambiguous"] == 2
+    assert rep["ambiguous"] == {"Beans (fresh)": {
+        "served": "101. Haricot", "targets": ["101. Haricot", "haricot"],
+        "rows": 1}}
+    # Reporting only.
+    assert len(out) == len(df)
+    assert list(out["Expenditure"]) == list(df["Expenditure"])
+    assert "labels_unmatched" not in out.attrs
+
+
+def test_relabel_j_ambiguity_report_is_json_safe_for_parquet_attrs():
+    import json
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    with pytest.warns(LabelAmbiguousWarning):
+        out = fake._relabel_j(_sample_expenditure_df(), "Original", reaggregate=False)
+    json.dumps(out.attrs["labels_ambiguous"])
+
+
+def test_relabel_j_conflict_only_on_an_unserved_label_is_silent():
+    """A conflict confined to a food the frame does not carry changes nothing
+    served: no warning, no attrs key (the fully-covered-axis rule)."""
+    import warnings as _w
+    table = _ambiguous_table()
+    table = table[table["Preferred Label"] != "Beans (fresh)"]
+    table = pd.concat([table, pd.DataFrame(
+        {"Preferred Label": ["Beans (fresh)"], "Original": ["Haricot"]})])
+    fake = _fake_country({"food_items": table})
+    with _w.catch_warnings():
+        _w.simplefilter("error", LabelAmbiguousWarning)
+        out = fake._relabel_j(_sample_expenditure_df(), "Original", reaggregate=False)
+    assert "labels_ambiguous" not in out.attrs
+
+
+def test_relabel_j_ambiguity_is_fatal_under_strict_lever(monkeypatch):
+    monkeypatch.setenv("LSMS_LABELS_STRICT", "yes")
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    with pytest.raises(LabelAmbiguousError, match="MORE THAN ONE target"):
+        fake._relabel_j(_sample_expenditure_df(), "Original", reaggregate=True)
+
+
+def test_relabel_j_ambiguity_and_pass_through_are_separate_classes():
+    """Sibling classes: a filter on one must not catch the other."""
+    assert not issubclass(LabelAmbiguousWarning, LabelPassThroughWarning)
+    assert not issubclass(LabelPassThroughWarning, LabelAmbiguousWarning)
+    assert not issubclass(LabelAmbiguousError, LabelPassThroughError)
+    # Both strict errors are RuntimeError SUBCLASSES, never the builtin itself,
+    # so a derived-table handler never reads one as a failed build (GH #1532).
+    from lsms_library.country import _GENERIC_BUILD_FAILURES
+    assert issubclass(LabelAmbiguousError, RuntimeError)
+    assert LabelAmbiguousError not in _GENERIC_BUILD_FAILURES
+
+
+def test_relabel_j_ambiguity_report_survives_reaggregate_and_keeps_attrs():
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    df = _sample_expenditure_df()
+    df.attrs["id_converted"] = True
+    with pytest.warns(LabelAmbiguousWarning):
+        out = fake._relabel_j(df, "Original", reaggregate=True)
+    assert out.attrs["id_converted"] is True
+    assert out.attrs["labels_ambiguous"]["ambiguous"]["Beans (fresh)"]["served"] \
+        == "101. Haricot"
+    assert out["Expenditure"].sum() == pytest.approx(df["Expenditure"].sum())
+
+
+def test_relabel_j_ambiguity_with_categorical_j_counts_served_rows_only():
+    """A categorical `j` lists unused categories; they are not served rows."""
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    df = _sample_expenditure_df()
+    lv = df.index.levels[df.index.names.index("j")]
+    df.index = df.index.set_levels(
+        pd.CategoricalIndex(lv, categories=list(lv) + ["Unserved food"]),
+        level="j")
+    with pytest.warns(LabelAmbiguousWarning):
+        out = fake._relabel_j(df, "Original", reaggregate=False)
+    assert set(out.attrs["labels_ambiguous"]["ambiguous"]) == {"Beans (fresh)"}
+
+
+def test_relabel_j_ambiguity_ignores_null_j():
+    fake = _fake_country({"food_items": _ambiguous_table()})
+    idx = pd.MultiIndex.from_tuples(
+        [("T1", "V1", "H1", "Beans (dry)"), ("T1", "V1", "H1", None)],
+        names=["t", "v", "i", "j"])
+    df = pd.DataFrame({"Expenditure": [10.0, 5.0]}, index=idx)
+    import warnings as _w
+    with _w.catch_warnings():
+        _w.simplefilter("error", LabelAmbiguousWarning)
+        out = fake._relabel_j(df, "Original", reaggregate=False)
+    assert "labels_ambiguous" not in out.attrs
+
+
+def test_merge_label_ambiguity_reports_unions_by_country():
+    a = {"labels_ambiguous": {"Niger": {"n_ambiguous": 2}}}
+    frame = pd.DataFrame({"x": [1]})
+    frame.attrs = {"labels_ambiguous": {"Mali": {"n_ambiguous": 1}}}
+    assert merge_label_ambiguity_reports([a, frame, {}]) == {
+        "Niger": {"n_ambiguous": 2}, "Mali": {"n_ambiguous": 1}}
+
+
+# The one collision on a curated bucket column that R15 (a) was measured on:
+# Nigeria `harmonize_food` row 142 (food) gives `Unground Ogbono` the
+# Aggregate `Unground Ogbono`, and row 3190 (crop) reuses that Preferred
+# Label with Aggregate `Ogbono`.  Live config loses the collision when the
+# Nigeria curation (R16) lands, so the case is pinned to the immutable
+# pre-curation artifact GH #1537 already keeps, read by the same route.
+_GH1537_BASELINE = (Path(__file__).resolve().parent
+                    / "fixtures/gh1537/baseline-categorical_mapping.org")
+
+
+def _nigeria_baseline_harmonize_food():
+    import hashlib
+    from lsms_library.local_tools import df_from_orgfile
+    assert hashlib.sha256(_GH1537_BASELINE.read_bytes()).hexdigest() == (
+        "1ec375a0939d1bebc0398935580eba931bb798189a9940d31be1a29f34c41f29")
+    return df_from_orgfile(_GH1537_BASELINE, name="harmonize_food")
+
+
+def _ogbono_frame():
+    idx = pd.MultiIndex.from_tuples(
+        [("2018Q3", "H1", "Unground Ogbono", "kg", "purchased"),
+         ("2018Q3", "H2", "Unground Ogbono", "kg", "purchased"),
+         ("2018Q3", "H1", "Ground Ogbono", "kg", "purchased")],
+        names=["t", "i", "j", "u", "s"])
+    return pd.DataFrame({"Expenditure": [10.0, 20.0, 5.0]}, index=idx)
+
+
+def test_nigeria_pre_curation_aggregate_ogbono_collision_warns():
+    provider = SimpleNamespace(
+        name="Nigeria",
+        categorical_mapping={"harmonize_food": _nigeria_baseline_harmonize_food()})
+    with pytest.warns(LabelAmbiguousWarning, match="MORE THAN ONE target"):
+        out = _CountryCls._relabel_j(provider, _ogbono_frame(), "Aggregate",
+                                     reaggregate=False)
+    rep = out.attrs["labels_ambiguous"]
+    assert rep["column"] == "Aggregate Label"
+    assert rep["n_table_ambiguous"] == 1
+    assert rep["ambiguous"] == {"Unground Ogbono": {
+        "served": "Ogbono", "targets": ["Unground Ogbono", "Ogbono"],
+        "rows": 2}}
+    # Served last-row-wins, unchanged by R15 (a): the crop row's target.
+    assert sorted(out.index.get_level_values("j")) == [
+        "Ground Ogbono", "Ogbono", "Ogbono"]
+
+
+def test_nigeria_pre_curation_aggregate_ogbono_collision_is_fatal_when_strict(
+        monkeypatch):
+    monkeypatch.setenv("LSMS_LABELS_STRICT", "1")
+    provider = SimpleNamespace(
+        name="Nigeria",
+        categorical_mapping={"harmonize_food": _nigeria_baseline_harmonize_food()})
+    with pytest.raises(LabelAmbiguousError, match="Unground Ogbono"):
+        _CountryCls._relabel_j(provider, _ogbono_frame(), "Aggregate",
+                               reaggregate=False)

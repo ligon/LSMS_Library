@@ -1,6 +1,5 @@
 """IHS6 and the retained IHPS interview contribute their own Gregorian day."""
 from pathlib import Path
-import sys
 
 import pandas as pd
 import pytest
@@ -17,7 +16,16 @@ PANEL = 'Panel/hh_mod_a_filt_24.dta'
 @pytest.fixture
 def covers(monkeypatch):
     monkeypatch.setenv('LSMS_NO_CACHE', '1')
-    monkeypatch.delitem(sys.modules, 'malawi', raising=False)
+    file_hash = local_tools.cached_file_hash
+
+    def invented_hash(path):
+        if Path(path).name == 'hh_mod_a_filt_24.dta.dvc':
+            # The per-test cover frames are not the release behind its sidecar.
+            # Do not let a stable release digest key changing invented answers.
+            return None
+        return file_hash(path)
+
+    monkeypatch.setattr(local_tools, 'cached_file_hash', invented_hash)
     frames = {
         XS: pd.DataFrame({
             'case_id': [11, 12],

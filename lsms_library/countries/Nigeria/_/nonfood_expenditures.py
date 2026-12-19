@@ -30,8 +30,13 @@ import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 
+# Country's ordinary structural-absence route reads this literal, which the
+# actual concat below consumes. Update or remove the declaration if the
+# compiler or its Make target gains an input outside these physical folders.
+CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19')
+
 X = []
-for t in ['2010-11', '2012-13', '2015-16', '2018-19']:
+for t in CONCAT_PHYSICAL_FOLDERS:
     # Wave parquet already has canonical index [t, i, j] and the single
     # column [Expenditure]; t is the ROUND label, not the wave directory.
     X.append(get_dataframe('../%s/_/nonfood_expenditures.parquet' % t))

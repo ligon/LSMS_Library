@@ -1,0 +1,9 @@
+step: import ok /local/job43407955/work/sue2147-ng2/lsms_library/__init__.py cf13ccfb5 Purchase-gap rung leaves Site Q-flagged gaps blank, counted (issue 2147, R11)
+step: host=n0041.savio4 cpus=1 data=/local/job43407955/data/sue2147-ng2 out=/global/scratch/users/ligon/tmp/sue-compute/out/sue2147-ng2
+read-time offenders 94 row-mask offenders 94 key-matched rows 102
+fill {'i': '<hh>', 't': '2011Q1', 'v': '2/203/1224', 'j': 'Bread', 'u': 'Kg', 's': 'purchased'} Q 1.5 mask False bykey True amount 360.0 offender {'i': '<hh>', 'plot': None, 'j': 'Bread', 'u': 'Kg', 'value': 360.0, 'reference': 3.0, 'ratio': 120.0, 'rung': 't,u,j'}
+   same key: produced 360.0 True
+   same key: purchased 1.5 False
+fill {'i': '<hh>', 't': '2011Q1', 'v': '8/803/944', 'j': 'Snails', 'u': 'Kg', 's': 'purchased'} Q 1.9 mask False bykey True amount 1425.0 offender {'i': '<hh>', 'plot': None, 'j': 'Snails', 'u': 'Kg', 'value': 500.0, 'reference': 4.0, 'ratio': 125.0, 'rung': 't,u,j'}
+   same key: produced 500.0 True
+   same key: purchased 1.9 False

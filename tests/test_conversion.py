@@ -29,7 +29,7 @@ def _no_real_interview_dates(monkeypatch):
     per-household as-of selection pass an explicit interview_dates map.
     """
     import lsms_library.conversion as _cv
-    monkeypatch.setattr(_cv, "_interview_dates", lambda country: {})
+    monkeypatch.setattr(_cv, "_interview_dates", lambda country, waves, strict: {})
 
 
 # ---------------------------------------------------------------------------

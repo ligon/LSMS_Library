@@ -466,6 +466,57 @@ Niger::crop_production::dry-season-sold-kg-no-sale:
   contents: 'Niger/_/CONTENTS.org, "2026-11-12 -- crop_production: the sold kilograms are served (GH #1560, #1571)"'
   since: '2026-11-12'
 
+Niger::crop_production::tia-grain-nsu:
+  waves: ['2018-19']
+  columns: [Quantity_kg]
+  rule: >-
+    Estimate the harvest line total as s16cq12a times the crop's food NSU
+    Tiya weight in kg. Only positive 2018-19 harvests with native unit Tia
+    (s16cq12b) and state Grain (s16cq12c) qualify. Match the s16cq04 label
+    to produit in 2021-22/Data/ehcvm_nsu_ner2021.dta by nsu_product_crosswalk
+    with Niger's harmonize_food. For unite 512, nsu_unit_weights takes the
+    latest annee per product, unit and size, then the national median of
+    positive mu over strata, in grams divided by 1000. For each product
+    prefer Entier (6), then taille unique (0), then Moyen (2), then the
+    median over available sizes. Take the median across matched products
+    with a weight. Missing otherwise, with no key. The wave total is partial.
+  function: lsms_library.countries.Niger.2018-19._.mapping:derive_tia_grain_kg
+  inputs: lsms_library.countries.Niger.2018-19._.mapping:inputs_tia_grain_kg
+  raw_variables: [s16cq04, s16cq12a, s16cq12b, s16cq12c, produit, unite, taille, annee, strate, mu]
+  assumptions:
+    - text: >-
+        Borrow the food weight for a Tia of harvested Grain. The Grain restriction
+        was chosen after seeing the R38 data (post-selection). The harvest asks
+        no size. The served shelled level also includes Décortiqué, which has
+        no comparable 2021-22 state and stays missing. The producer's exact
+        factor release and section 16C transformation would supersede this rule.
+      basis: modelling-choice
+      evidence: >-
+        GH #1555, ruling @ligon 2026-12-13 (a). The wider R38 population
+        covering both Botte and Tiya failed the median absolute log error criterion.
+    - text: >-
+        The comparison checks agreement between conversions. The 2021-22
+        s16cq16c Estimation assigns 2.5 kg per Tiya on 65.4% of Tiya lines.
+        It supplies no independent weighing. In 2018-19 s16cq16c records the
+        sold state and plays no role. The NSU Entier weights for Mil, Sorgho,
+        Niébé and Sésame come from 2018 weighings over 13 to 15 strata.
+        Among the 16 lines using 2021 weights, the six Maïs and one Fonio
+        lines rely on a single stratum per product.
+      basis: derived-from-data
+      evidence: >-
+        R38 rerun on the held releases. Among 3,959 covered 2021-22
+        Tiya/Grains lines, 97.2% are within 2x and median absolute log
+        error is 0.113. Median NSU kg / s16cq16c over all Tiya states
+        for cells with at least 30 rows was Mil 0.984528, Sorgho 1.267278,
+        Niébé 0.893323, Sésame 0.703511 and Gombo 1.020833.
+  validated_against: >-
+    tests/test_niger_crop_survey_kg.py checks the native harvest and NSU
+    files. Of 2,611 positive Tia/Grain lines, 2,549 have a weight.
+    derivation_inputs includes the 62 lines without a crop match and reports the
+    product codes, match tier and national kg per Tiya where available.
+  contents: 'Niger/_/CONTENTS.org, "2018-19 Tia of Grain (GH #1555)"'
+  since: '2026-12-13'
+
 Niger::crop_production::survey-kg-estimate:
   waves: ['2021-22']
   columns: [Quantity_kg]

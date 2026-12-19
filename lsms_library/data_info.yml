@@ -107,6 +107,10 @@ Index Info:
     food_acquired: (t, v, i, j, u, s)
     interview_date: (t, v, i, visit)
     shocks: (t, i, Shock)
+    # GH #449: GPS-derived covariates keep their interviewed geovar grain.
+    # Survey cluster linkage is a separate explicit join to sample().
+    household_geovariables: (t, i)
+    plot_geovariables: (t, i, plot_id)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -438,6 +442,57 @@ Join v from sample:
 # runtime maps to the canonical form.  The canonical values are simply
 # spellings.keys().
 Columns:
+  household_geovariables:
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name. Identifies a source row even when all covariates are missing.
+    DistanceToMajorRoad:
+      type: float
+      note: Kilometres to the nearest major road.
+    DistanceToPopulationCentreOver20000:
+      type: float
+      note: Kilometres to the nearest population centre over 20,000.
+    DistanceToMarket:
+      type: float
+      optional: true
+      note: Kilometres to the nearest market (Tanzania W1).
+    DistanceToAgriculturalMarket:
+      type: float
+      optional: true
+      note: Kilometres to the nearest agricultural market (Tanzania W2 and W3).
+    DistanceToBorderCrossing:
+      type: float
+      note: Kilometres to the nearest border crossing.
+    DistanceToDistrictHeadquarters:
+      type: float
+      note: Kilometres to the headquarters of the district of residence.
+    HouseholdElevation:
+      type: float
+      note: Source elevation in metres.
+    HouseholdSlope:
+      type: float
+      note: Source slope in percent, not degrees.
+  plot_geovariables:
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name, retained even on observations with missing measurements.
+    PlotDistanceToHousehold:
+      type: float
+      note: Plot-to-household distance in kilometres.
+    PlotSlope:
+      type: float
+      optional: true
+      note: Source plot slope in percent, not degrees.
+    PlotElevation:
+      type: float
+      optional: true
+      note: Source plot elevation in metres.
+    PlotWetnessIndex:
+      type: float
+      optional: true
+      note: Source potential wetness index, dimensionless.
   household_roster:
     # Kinship decomposition (Kroeber 1909; Romney & D'Andrade 1964).
     # Sex x Generation x Distance x Affinity recovers all conventional
@@ -492,6 +547,24 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    Departed:
+      type: bool
+      optional: true
+      note: |
+        True for a person the round's roster lists as having LEFT the household
+        (a panel leaver), served as a flagged row rather than dropped; False for
+        every other person of a round whose roster flags leavers, including
+        those the question was not put to; NA where the round's roster does not
+        flag leavers (some rounds ask and drop their leavers instead).  A
+        leaver's MonthsSpent is NA, so household_characteristics and household
+        size do not count them.  For current members use
+        `df[df['Departed'].ne(True)]`, never `df[~df['Departed']]`, which drops
+        every NA row (whole waves and countries).  Promoted
+        from a Guinea-Bissau country column (GH #1565, ruling @ligon
+        2026-12-01).  Served by Guinea-Bissau 2021-22 (341 leavers, ruling
+        2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
+        departure reason does so in its own optional column (Burkina:
+        `DepartureReason`).
     Derivation:
       type: str
       optional: true
@@ -577,8 +650,18 @@ Columns:
       type: str
     Latitude:
       type: float
+      note: |
+        Decimal degrees.  An exact (0, 0) pair is MISSING, in every country
+        (GH #1943, @ligon 2026-12-10): where Latitude == 0 AND Longitude == 0,
+        both are served NA at read time (`lsms_library/coordinates.py`, called
+        from `Country._finalize_result`) and counted per wave in
+        `attrs['coordinates_withheld']` and `coordinates.zero_pair_reports()`.
+        A lone zero is kept: the prime meridian crosses Ghana and the equator
+        crosses Uganda.  The cached parquet and the Wave API keep the
+        released pair.
     Longitude:
       type: float
+      note: Decimal degrees.  The (0, 0) rule is on the pair; see Latitude.
     Derivation:
       type: str
       optional: true
@@ -628,6 +711,16 @@ Columns:
     AreaUnit:
       type: str
       note: original survey unit before conversion to hectares
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi reads a blank unit beside an area estimate as acres
+        (GH #1967), even where GPS supplies Area. Nigeria treats direct
+        GPS readings below 10 m² as missing in both planting and harvest
+        visits (GH #1518). Its keys distinguish an estimate substituted
+        for that reading from a plot retained with Area missing.
     Tenure:
       type: str
       note: |
@@ -639,9 +732,12 @@ Columns:
         recognized informal arrangement, often non-cash).  `squatted` =
         informal occupation without a recognized transfer (used without
         the owner's agreement, or cleared / walked-in).  Countries may
-        extend this list rather than force-fit a local category.
+        register a local category in spellings when it describes a
+        form of tenure. Albania uses privatised for its land redistribution.
       spellings:
         owned: []
+        part_owned: []
+        privatised: []
         leased: []
         rented_in: []
         rented_out: []
@@ -667,9 +763,43 @@ Columns:
         customary: []
         granted_right_of_occupancy: []
         state: []
+        public_land: []
+        private: []
+        state_public: []
+        state_private: []
+        common_property: []
+        indigenous: []
         community: []
         cooperative: []
         other_tenure_system: []
+    LandAcquisition:
+      type: str
+      optional: true
+      note: Survey response on how a parcel was acquired or access was obtained.
+    LandTitleDocument:
+      type: str
+      optional: true
+      note: Documentary evidence reported for the plot, including an explicit no-document answer.
+      spellings:
+        certificate: []
+        sealed_act: []
+        deed: []
+        sales_receipt: []
+        usufruct: []
+        will: []
+        tribunal_document: []
+        no_document: []
+        other_document: []
+    RentalArrangement:
+      type: str
+      optional: true
+      note: Response about the form of payment for operating a rented or borrowed plot.
+      spellings:
+        rent: []
+        sharecrop: []
+        no_payment: []
+        exchange: []
+        other: []
     SoilType:
       type: str
     Irrigated:
@@ -680,13 +810,23 @@ Columns:
         variation in irrigated use lives in plot_cultivation).
     Latitude:
       type: float
+      note: As `cluster_features.Latitude`; an exact (0, 0) pair is served NA (GH #1943).
     Longitude:
       type: float
+      note: As `cluster_features.Longitude` (GH #1943).
   shocks:
     AffectedIncome:
       type: bool
+      note: |
+        Sources are each wave's own (its data_info.yml or script).  Nigeria
+        2023-24: s12q4a, "Did the most recent [SHOCK] result in a decrease or
+        loss of income?", Yes / No, so True there means a decrease or loss
+        (GH1917).
     AffectedAssets:
       type: bool
+      note: |
+        As AffectedIncome.  Nigeria 2023-24: s12q4b, the same question of
+        assets (GH1917).
     AffectedProduction:
       type: bool
     AffectedConsumption:
@@ -745,7 +885,9 @@ Columns:
       note: |
         The strategy reported FOURTH; the same rule as HowCoped0.  Only where
         the instrument ranks four: Nigeria 2010-11, 2012-13 and 2015-16
-        (s15aq5d, columns headed 1st..4th; ruling 2026-11-13, "Add HowCoped3").
+        (s15aq5d, columns headed 1st..4th; ruling 2026-11-13, "Add HowCoped3")
+        and 2023-24 (s12q5_4, "SELECT UP TO 4 IN ORDER OF IMPORTANCE"; 1,118
+        rows; GH1917).
     HowCopedSet:
       type: str
       optional: true
@@ -776,18 +918,25 @@ Columns:
       note: |
         Registry key for a constructed field (countries/<C>/_/derivations.yml).
         Today: <Country>::shocks::code25-rank-inferred, the EHCVM 2021-22
-        position given to option 25, which the file records without a rank.
+        position given to option 25, which the file records without a rank;
+        Uganda::shocks::year-inferred, the Year (and the Onset computed
+        from it) that Uganda 2009-10 to 2011-12 estimate because those waves
+        ask the month and not the year (see Year); and
+        Nigeria::shocks::w1-rank-withheld, the 2010-11 rows whose recorded
+        rank is withheld (see Rank).
     ForestProduct0:
       type: str
       optional: true
       note: |
-        Liberia 2018-19 only (NHFS S17_5_A): the FIRST forest or wild product,
-        by order of importance, the household used to recover from this shock
-        ("List up to 3 forest/wild products by order of importance", asked only
-        where S17_4 says forest products were used).  A product, not a coping
-        strategy, so it is not a HowCoped position and is not in HowCopedSet
-        (ruling 2026-11-13, "LBR own column").  The filler "no other product"
-        is served NA.  Name flagged for review.
+        Liberia 2018-19 only (NHFS S17_5_A). First forest or wild product
+        listed in order of importance. The form routes S17_5 to households
+        reporting use in S17_4. In the release, 11 of the 1,358 served
+        shocks have an S17_4 No. A product alone cannot establish use.
+        The three product positions are outside HowCoped and HowCopedSet
+        (GH1562). The filler "no other product" is served NA. The wave
+        hook keeps 3,522 Yes answers on severe impact in the past year
+        (S17_1). Of those, 2,164 have no substantive product and drop out
+        as all-null rows at Country level (GH1957). Name flagged for review.
     ForestProduct1:
       type: str
       optional: true
@@ -798,6 +947,256 @@ Columns:
       optional: true
       note: |
         The THIRD product (S17_5_C); the same rule as ForestProduct0.
+    Experienced:
+      type: bool
+      optional: true
+      note: |
+        The answer to the instrument's occurrence question for this shock, as
+        recorded: True (Yes), False (No), NA where the question is unanswered
+        (rulings 2026-12-01, GH1834, and 2026-12-10, GH1917).
+        THE RULE, one for every country (ruling 2026-12-10, GH1917): a row is
+        served when the occurrence answer is Yes, or when ANY follow-up the
+        instrument asks only of experienced shocks is recorded -- timing,
+        duration, effects, coping or rank -- whatever the occurrence answer
+        says.  So a shock answered No yet followed up is a row with this flag
+        False, and an unanswered one followed up is a row with it NA; a No or
+        unanswered shock with no recorded follow-up is not a row.  A Yes is a
+        row whether or not its follow-ups were asked or recorded; on a row
+        with none this flag is the row's content, so _finalize_result's
+        all-null drop (unchanged) keeps it.
+        A follow-up counts whether or not the table serves it (ruling
+        2026-12-11, GH1917, item 4): one the table does not serve is read as
+        membership evidence only and dropped before the frame is served.
+        "Recorded" excludes missing values and blank strings. Zero, False,
+        release fillers, don't-know, "not ranked" and "not concerned" all
+        count as answers before recoding (ruling 2026-12-13, GH1957).
+        This includes Malawi 2004-05 ab03 = 9 on 46 responses with no
+        occurrence answer. After combining duplicate keys and dropping
+        all-null rows, those 46 add no served rows.
+        A write-in naming the shock (Nigeria shock_other / 2010-11
+        s15aq1b, Ethiopia shock_type_os, Malawi hh_u0a_os / hh_u01b /
+        ab02oth) supplies no follow-up. A write-in specifying a coping
+        or effect answer counts. Uganda and the three EHCVM countries
+        raise ShockMembershipError when the only evidence on an unanswered
+        occurrence would disappear from the served row. Experienced stays
+        optional here. A country declaration can require it.
+        Counting unserved follow-ups adds 3 rows in Ethiopia and 6
+        in Malawi (below) and none elsewhere: measured on the held releases,
+        in Niger, Burkina Faso and Mali no row answered No, or left
+        unanswered, carries any follow-up, served or not, and in Uganda none
+        rests on an unserved follow-up alone.
+        Served under THE RULE today (GH1917): Uganda, Nigeria, Ethiopia, Niger,
+        Burkina Faso, Mali, Tanzania and Malawi, each with its rule in
+        countries/<C>/_/<country>_shocks.py (e.g. burkina_faso_shocks.py).
+        Per-wave counts are in each country's CONTENTS.org (GH1917).
+        Uganda: occurrence question 2005-06 h16q3, 2009-10 to 2015-16 h16q01,
+        2018-19 / 2019-20 s16q01; the follow-ups are the year, month, duration,
+        the four Affected* effects and the three HowCoped* answers, and in
+        2005-06 also h16q4 (episode count), h16q8a-c (expected coping if the
+        shock recurs) and h16q9 (expected difficulty), read only as
+        membership evidence and not served; no served row changes.  No shock
+        is ranked there (HowCoped0..2 order the coping answers within one
+        shock), so Uganda has no Rank.  Every Yes is a row; a row the stock
+        build cannot date (no timing field, a household the interview cover
+        lacks, or 2018-19's one year recorded as 1) is served with Onset NA,
+        and with Year NA where the year would be estimated or is that
+        recorded 1.
+        Nigeria: 2010-11 to 2018-19 s15aq1, 2023-24 s12q1; the 2010-11 export
+        holds only the rows answered Yes.  The "specify other shock" write-in
+        (shock_other; 2010-11 s15aq1b) names the shock rather than following
+        it up, so it is not counted as a follow-up: 6 rows of 2015-16 answered
+        No carry only a shock-name write-in and are not served (GH1957).
+        Ethiopia: 2011-12 to 2015-16 hh_s8q01, 2018-19 / 2021-22 s9q01.  The
+        2011-12 to 2015-16 episode count hh_s8q06, which the table does not
+        serve, counts (ruling 2026-12-11, item 4), so the 3 rows answered No
+        that carry only it (2011-12 2, 2013-14 1) are served False.  The
+        2018-19 / 2021-22 s9q04_os is read as evidence only. The release
+        labels this write-in "other consequence" while Q4 on the forms
+        asks about coping. The write-in shock_type_os names the shock
+        and supplies no follow-up. Neither changes a row.
+        Niger (2011-12 ms11q02, 2014-15 MS10Q02, 2018-19 s14q02, 2021-22
+        s14bq02), Burkina Faso (2014 CS1, 2018-19 s14q02, 2021-22 s14bq02) and
+        Mali (2014-15 s11q02, 2017-18 s5q02, 2018-19 s14q02, 2021-22 s14bq02):
+        the follow-ups read as evidence only are the cheptel (livestock)
+        consequence (Niger 2018-19 s14q04d; 2021-22 s14bq04d in all three),
+        the 2021-22 'Autre stratégie' coping write-in s14bq05_autre, a coping
+        grid answered with nothing chosen, and a recorded 'not ranked' or
+        'Ne sait pas' answer.  Burkina Faso and Mali 2018-19 s14q04d is not
+        read: it is the cheptel only in vague 2, where the layout guard
+        refuses a row that carries it without the served s14q04f.  No row of
+        these releases that is answered No, or left unanswered, has a
+        follow-up, served or not, so every served row is True.
+        Tanzania (UPD rounds hr_01; 2019-20 / 2020-21 hh_r01) and Malawi
+        (hh_u01; 2004-05 ab01): the GH1834 rule (a Rank, an Affected* or a
+        HowCoped* answer) extended to every follow-up, served or not, read
+        raw: Tanzania hr_03 before its effect mapping, hr_04 and the event's
+        year and month (rounds 1-3), and hh_r03 in 2019-20 and 2020-21.
+        Malawi uses the effect codes
+        before their mapping, 2004-05 ab05, ab06a/b and the coping specify
+        texts, 2010-11 hh_u04a-c_os, 2019-20 / 2024-25 the U01 count and last
+        date hh_u01_1 / hh_u01_2a-b, and 2024-25 hh_u04_oth.
+        Rows answered No yet followed up, served False: Nigeria 2015-16 2;
+        Ethiopia 2011-12 3 and 2013-14 5; Tanzania 2014-15 1 (household
+        4085-001); Malawi 11 (2010-11 7, of which 6 carry only a coping
+        "specify" text, and 2013-14 4); Uganda's, by wave, in its
+        CONTENTS.org (ruling "Keep with Experienced=False" for Tanzania and
+        Malawi).  Guatemala 2000 serves its RESUMEN flag, plus the
+        detail-module shocks RESUMEN does not flag (True by construction, its
+        own note). Iraq 2012 (q2001) and Liberia 2018-19 (S17_1) keep
+        only Yes answers at the wave hook and omit this flag. Liberia
+        asks about severe negative impact in the past year. A No leaves
+        occurrence uncertain. See ForestProduct0 for the additional
+        all-null drop.
+        Recall differs by wave, so row counts are not comparable across waves:
+        Tanzania five years (R1-R3), two years (R4, 2019-20, 2020-21); Malawi
+        five years (2004-05), twelve months (2010-11, 2013-14, 2016-17),
+        three years (2019-20) and five years (2024-25 IHS6 form, despite
+        the three-year export label). EHCVM 2021-22 asks 14B.02 about
+        three years, with narrower follow-up questions.
+        Uganda five years (2005-06 form) and twelve months (2019-20 form);
+        Ethiopia twelve months (all five waves).
+    Rank:
+      type: int
+      optional: true
+      note: |
+        The household's own severity rank of this shock, 1 = most severe, from
+        the instrument's ranking question (Tanzania hr_02 / hh_r02, Malawi
+        hh_u02 / 2004-05 ab03; ruling 2026-12-01, GH1834; and, under GH1917,
+        Ethiopia, Nigeria, Niger, Burkina Faso and Mali below).  NA where the
+        shock was not ranked.  In Malawi 2019-20 and 2024-25 the ranking covers
+        only the last twelve months of a longer occurrence recall, so an
+        unranked shock may be an older one, not a milder one.  The Tanzania and
+        Malawi instruments ask the effect (Affected*) and coping (HowCoped*)
+        questions only of the ranked shocks, up to three, so on a row with Rank
+        NA those columns are NA because the question was not asked.  The few
+        released rows that break the routing (follow-ups without a rank, a rank
+        without follow-ups, a rank two shocks share) are served as recorded.
+        Ethiopia: 2011-12 to 2015-16 hh_s8q02 ('Most Severe' ...), 2018-19 /
+        2021-22 s9q02 ('1. 1st Severe' ...).
+        Nigeria: 2012-13 to 2018-19 s15aq4 (MOST SEVERE / MORE SEVERE / SEVERE
+        = 1 / 2 / 3), served as recorded although 2012-13 and 2015-16 repeat a
+        rank within 91 and 131 households.  2010-11 asks one ranking question
+        but ships it as three export columns (s15aq4a/b/c; most severe /
+        second most severe / third most severe = 1 / 2 / 3).  Rank is served
+        where they hold exactly one distinct labelled value (1,975 rows).  It
+        is NA where they hold two or more different labelled values (227) or
+        one holds a code the value labels do not define, 4, 6, 7 or 9 (9);
+        those 236 carry Nigeria::shocks::w1-rank-withheld in Derivation.  It
+        is also NA, without the key, where none is recorded (217) (ruling
+        2026-12-11, GH1917, item 3).  An unknown label raises, and so does a
+        bare 1-3 code without its label.  2023-24 asks no rank.
+        Niger (2011-12 ms11q03, 2014-15 MS10Q03, 2018-19 s14q03), Burkina Faso
+        (2014 CS2, 2018-19 s14q03) and Mali (2014-15 s11q03, 2017-18 s5q03,
+        2018-19 s14q03): a recorded answer that is not a rank (Niger and Mali
+        'Pas parmi les trois', Mali 'Non classé' and 'Non concerné') is NA
+        (it still counts as a follow-up; see Experienced).
+        Not asked in EHCVM 2021-22, nor in Uganda.
+    Year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the shock as the household reported it (ruling
+        2026-12-10, GH1917, on Uganda's precedent).  NA where the instrument
+        does not ask it or the answer is not recorded, with one registered
+        exception below. Uganda 2018-19's single s16q02y of 1 is served
+        NA and counted. That script also rewrites a recorded 20018 as
+        2018. In Uganda, Malawi, Tanzania, Niger, Burkina Faso and Mali,
+        impossible reported years, including years beyond the wave's last
+        calendar year, are NA and counted (GH1957). Early calendar years
+        are kept. A year before a recall window stated on the questionnaire
+        is counted as well. Both findings use ShockDateWarning. The
+        country notes identify the windows and the first possible years.
+        Uganda: 2005-06 h16q5, the year of the most serious episode in the
+        five-year recall; 2013-14 / 2015-16 h16q2y and 2018-19 / 2019-20
+        s16q02y, the year the shock first occurred.
+        Nigeria 2023-24: s12q3, the year of the MOST RECENT occurrence since
+        January 2022, decoded from its label ('0. 2022' / '1. 2023' /
+        '2. 2024'; an unknown label raises).  Nigeria 2010-11 to 2018-19
+        record one column per calendar year (s15aq3a..; flags, but counts in
+        2010-11), served as Years, not Year (ruling 2026-12-11, item 2);
+        2010-11's per-year counts are not served (confirmed in GH1957).
+        EHCVM 2021-22: Burkina Faso and Mali s14bq03b; Niger the year part of
+        s14bq03, which the release stores as one YYYY-MM-DD string.
+        Splitting Niger's year and month is a parse. The day is omitted.
+        All three serve 9999 as missing and retain reported years before
+        2018 with a count against the three-year recall window.
+        Malawi 2019-20 and 2024-25: hh_u01_2b, the year the shock LAST
+        occurred, recorded on rows answered Yes, ranked or not, but not on
+        every one: 5,544 of 44,757 (2019-20) and 4,256 of 100,328 (2024-25)
+        served rows have no year.  U01's recall is labelled three years in
+        both exports; the IHS6 form says five.  Malawi 2004-05's ab06a/b is
+        an elapsed time, not a year: not served.  Tanzania 2008-09 to
+        2012-13 (UPD rounds 1-3): hr_05_1, recorded on ranked rows only; the
+        releases of round 4 (2014-15), 2019-20 and 2020-21 hold none.  In
+        these two countries 9999 and don't-know are NA. Tanzania's
+        1904-1906 answers are served as recorded.
+        The exception:
+        Uganda 2009-10 to 2011-12 ask the month and not the year, so there
+        Year is ESTIMATED from the reported month, the reported duration and
+        the cover's interview month, and every row whose Year was estimated
+        carries Uganda::shocks::year-inferred in Derivation (registered in
+        countries/Uganda/_/derivations.yml).  One year per row: a grid of
+        calendar-year flags (Albania's and Nigeria's Years) is a different
+        column.
+    Years:
+      type: str
+      optional: true
+      note: |
+        Where the instrument records one occurrence flag per calendar year
+        (Albania 2012 M6D_2008..M6D_2012; Nigeria 2010-11 to 2018-19 s15aq3a..,
+        whose 2010-11 cells are counts, a year flagged when its count is above
+        0), the flagged years in ascending order joined with a comma and no
+        space ('2009,2011'), NA where no year is flagged (ruling 2026-12-11,
+        GH1917, item 2). Nigeria 2010-11's counts themselves are not served
+        (confirmed 2026-12-13, GH1957).
+    Month:
+      type: int
+      optional: true
+      note: |
+        The calendar month (1-12) of the shock, as reported (ruling
+        2026-12-10, GH1917); in Uganda the month it first occurred, in Malawi
+        the month it last occurred.  No day,
+        never imputed, and served whether or not a year is recorded.  NA where
+        not asked or not recorded.  Uganda: h16q02a (2009-10 to 2015-16),
+        s16q02a (2018-19 / 2019-20). Uganda 2005-06 asks only a year.
+        The 2009-10 parser takes the first three letters of the label.
+        EHCVM 2021-22:
+        Burkina Faso and Mali s14bq03a (French month labels); Niger the month
+        part of s14bq03, whose day is not served.  The don't-know code 9999
+        ('Ne sait pas' in Burkina Faso) is NA. Malawi 2019-20 / 2024-25
+        hh_u01_2a (the month the shock last occurred) and Tanzania UPD
+        rounds 1-3 hr_05_2 use English labels and serve DON'T KNOW as NA.
+        Unrecognised labels still raise in these five countries. In all
+        six countries, impossible numeric months are NA and counted
+        (ShockDateWarning, GH1957). A valid year survives a bad month,
+        and a valid month survives a bad year. Nigeria records no month.
+        Ethiopia serves none.
+    Duration:
+      type: float
+      optional: true
+      note: |
+        How long the shock lasted, as reported, in MONTHS (ruling 2026-12-10,
+        GH1917, on Uganda's precedent).  NA where not asked or not recorded.
+        Uganda: 2005-06 h16q6 (the most serious episode; variable label
+        "... months"), 2009-10 to 2015-16 h16q02b, 2018-19 / 2019-20 s16q02b;
+        the 2010-11 to 2019-20 household forms say "RECORD NUMBER OF MONTHS",
+        with a separate instruction for a shock shorter than one month, and 0
+        is recorded.  The 2009-10 form is not held; its variable label states
+        no unit.  An instrument that records another unit is converted to
+        months explicitly and the conversion disclosed, never served in its
+        own unit under this name.
+    Onset:
+      type: int
+      optional: true
+      note: |
+        Uganda only: signed months from the month the shock first occurred to
+        the interview month, (interview year, month) minus (Year, Month),
+        computed from the household cover; no day enters it.  NA where the
+        year, the month or the interview month is missing (2005-06 asks no
+        month).  In 2009-10 to 2011-12 it is computed from the estimated Year,
+        so those rows carry Uganda::shocks::year-inferred.  Not extended to
+        other countries (ruling 2026-12-10, GH1917): it is computable from
+        interview_date with Year and Month.
   interview_date:
     # Int_t: legacy single interview datetime (most countries).  EHCVM
     # records a start (and end) timestamp per enumerator visit, melted onto
@@ -840,6 +1239,14 @@ Columns:
         filter on the country's own labels.  Nigeria alone serves it (GH #1096);
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
+  people_last7days:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Malawi identifies people with hours summed over the answered
+        activities, including partial and complete sums (GH #1967).
   individual_education:
     Educational Attainment:
       type: str
@@ -1107,7 +1514,11 @@ Columns:
 
         `unknown_condition` is
         the sentinel for a record whose condition code is missing or
-        outside the source's labelled scheme -- it is a real value, never
+        outside the source's labelled scheme, or is a labelled answer a
+        ruling declines to fold (Mali EAC-I 2017-18 `s7fq13b` code 4
+        `Egrener`, 12 lines, in the file's label set but not on the printed
+        state card; ruling R39 (a), @ligon 2026-12-11, GH #1436; the answer
+        is served in `condition_native`) -- it is a real value, never
         NA, because a null index key is silently dropped by the duplicate
         collapse in a country's build script.
       spellings: &crop_condition_vocabulary
@@ -1259,23 +1670,43 @@ Columns:
       type: float
       optional: true
       note: |
-        The harvest of this LINE in kilograms, AS THE SURVEY WROTE IT DOWN --
+        Harvest kilograms for this line. A recorded total takes precedence,
         e.g. Niger 2011-12 `as02eq07c` "quantite en kgs recoltee", or 2021-22
-        `s16cq16c` "Estimation Quantite totale UML en kg" -- OR, where a
-        ruling says so, `Quantity` times the survey's own SHIPPED conversion
-        table at the line's native key. Nigeria 2012-13 (2013Q1) estimates
+        `s16cq16c` "Estimation Quantite totale UML en kg". A registered
+        derivation may supply missing kilograms on the following terms.
+
+        Nigeria uses the survey's own shipped conversion table at the
+        line's native key. Nigeria 2012-13 (2013Q1) estimates
         qualified Q3 Yes lines with a positive finite Q6 amount in a named
         nonstandard unit and a unique positive finite kg-marked
         `w2agnsconversion.csv` rate at the exact native crop and unit codes.
         The key is `Nigeria::crop_production::w2-release-kg`. This does not
-        establish the W2 quantity convention. Nigeria 2015-16 (2016Q1) reads
+        establish the W2 quantity convention. Nigeria 2010-11 (2011Q1) applies
+        the same rule to `w1agnsconversion.csv` on the sized mass codes only
+        (that lookup has no kg flag; its rate is the card weight), as
+        `Nigeria::crop_production::w1-release-kg`; on a container line Q6 is
+        a count. Nigeria 2015-16 (2016Q1) reads
         `ag_conv_w3` on crop code, sized unit code and the household's zone
         (GH #1518), registered as `Nigeria::crop_production::w3-ag-conversion`.
-        Each estimate carries its own `Derivation` key. So `survey_kg` here says the kilograms come
-        from the survey's own material, not that an enumerator wrote them.  A
-        TOTAL, not a factor: within a unit it scales with `Quantity`, where a
-        factor per unit would not move.  NaN where the survey does not record
-        it; optional because most countries never ask.
+
+        Burkina Faso 2018-19 and 2021-22 Panel use
+        `Burkina_Faso::crop_production::emc-plate-kg` on crop unit 3,
+        including harvests reconstructed from single-unit dispositions
+        (GH #1963). The weight is the 2014 EMC median kg per plate for
+        that crop with at least 30 reports, otherwise 3 kg. The rule
+        pools harvest states.
+
+        Niger 2018-19 uses `Niger::crop_production::tia-grain-nsu` for
+        positive Tia harvests recorded as Grain with a matching crop weight
+        in the 2021-22 food NSU Tiya table (GH #1555). The native state
+        matters because the served `shelled` group also includes Décortiqué.
+        The Grain restriction followed inspection of the comparison data.
+        Totals for this wave remain partial.
+
+        Each estimate carries its own `Derivation` key. The `survey_kg`
+        rung includes both recorded and derived totals. A total scales
+        with `Quantity` within a unit at a fixed weight per unit. It is
+        missing where neither source supplies kilograms.
 
         `harvest_kg` reads it first (`KgFactorSource == 'survey_kg'`, ruling
         @ligon 2026-11-04, GH #1436), ahead of a reported `KgFactor`, and serves
@@ -1284,8 +1715,7 @@ Columns:
         `Quantity_kg / Quantity` is what `kg_survey` reports, and it enters no
         median and no sibling row.
 
-        THE SURVEY'S, NOT NECESSARILY WEIGHED.  It says who supplied the number,
-        as `survey_kg` does on the food ladder.  Niger and Mali 2021-22 label it
+        The total can itself be an estimate. Niger and Mali 2021-22 label it
         an estimate, and it is exactly 2.5 per Tiya on 2,881 of Niger's 4,402
         Tiya rows, so a registered key names those rows in `Derivation`.  It has
         junk of its own, and a low or high total is served as recorded and at most
@@ -1319,10 +1749,14 @@ Columns:
       type: float
       optional: true
       note: |
-        The SALE in kilograms, AS THE SURVEY WROTE IT DOWN: the sold-side twin
-        of `Quantity_kg`.  A TOTAL for the sale this row carries, in the window
-        of `Quantity_sold`, not a factor per sold unit; within a sold unit it
-        scales with `Quantity_sold`.  First instances (GH #1560 / #1571, ruling
+        The sale in kilograms, the sold-side twin of `Quantity_kg`. A recorded
+        total takes precedence. For Burkina Faso 2018-19 and 2021-22 Panel,
+        `Burkina_Faso::crop_production::emc-plate-kg` fills missing sold kg
+        for positive sales in crop unit 3 using the same 2014 per-crop
+        weight as above. The sold unit and amount govern the sale even
+        where the harvest uses another unit. The total covers the window
+        of `Quantity_sold`. At a fixed unit weight it scales with
+        `Quantity_sold`. First instances (GH #1560 / #1571, ruling
         @ligon 2026-11-12, "Treat 2021 as totals"): Niger 2011-12 `as02eq12c`
         and `as03eq11c`, 2014-15 `AS02EQ12C`, Niger and Mali 2021-22
         `s16dq05c` ("Estimation Quantite totale UML en kg"), which is served as
@@ -1486,6 +1920,16 @@ Columns:
         textual form; existing strings are preserved verbatim. This does not
         supply a year, parse a date, validate a month or equate calendars.
         Native builders and pre-finalize parquets keep their own types.
+        A harvest start is never served here (GH #1045, ruling @ligon
+        2026-12-11, A5): it is `harvest_start_month`. Nigeria 2019Q1 and
+        2024Q1 serve the post-planting round's answer ("When was most of the
+        [CROP] seeds palnted [sic] on [PLOT] this agricultural season?", W4
+        s11fq3_1 / s11fq3_2; W5 s11fq11_month / s11fq11_year) as 'YYYY-MM' on
+        the post-harvest annual line with the same (hhid, plotid, cropcode),
+        14,127 and 10,057 lines; a line with no post-planting partner, an
+        ambiguous one or one whose partner records no month, a tree-crop line
+        (asked only a planting year) and Nigeria 2010-11 to 2015-16 (whose
+        post-planting rosters ask it, not wired) are NA.
     harvest_month:
       type: str
       optional: true
@@ -1495,9 +1939,39 @@ Columns:
         multi-month answers (GhanaSPS) and year-month strings (Nigeria), and
         stringify numeric scalars without selecting, rounding or parsing a
         month. Missing stays missing. Text is a common carrier, not a common
-        calendar or event: a survey's harvest-start, harvest-end or season-end
-        proxy retains its documented meaning. Native builders and cached
-        pre-finalize values retain their original representations.
+        calendar or event. Where the instrument dates the harvest this is the
+        month it ENDED (Ethiopia, Malawi, Mali, Nigeria, Tanzania, Uganda); a
+        harvest START is never served under this name, and one that is served
+        is `harvest_start_month` (GH #1045, rulings A5 and R6, @ligon
+        2026-12-11). Some held starts are not wired at all (Ethiopia 2018-19 /
+        2021-22 s9q08a, Malawi ag_g12a, Mali 2017-18 s7fq05b, Uganda
+        s5aq06e_1). Documented exceptions keep their meaning: GhanaSPS
+        2009-10 is a season-end proxy (ending month of the plot's
+        dominant-crop season), GhanaSPS 2013-14/2017-18 a set of months
+        harvested, and permanent-crop modules (Malawi ag_p06c, Tanzania
+        ag6a/ag6b_07_4) the end month of the last completed production
+        period. Native builders and cached pre-finalize values retain their
+        original representations.
+    harvest_start_month:
+      type: str
+      optional: true
+      note: |
+        The month the household STARTED harvesting the line, where the
+        instrument asks it apart from the month the harvest was completed.
+        The same text carrier as `harvest_month` (GH #1535): nullable text,
+        year-month strings preserved and numeric scalars stringified without
+        selecting, rounding or parsing a month. Missing stays missing. It does
+        not supply a year, parse a date, validate a month or equate calendars.
+        It is not a planting date and is never pooled with `planting_month`
+        (GH #1045, ruling @ligon 2026-12-11, A5). Instances: Nigeria
+        2019Q1 and 2024Q1 ("When did household start the harvest of [CROP]";
+        'YYYY-MM'), which were served as `planting_month` until that ruling;
+        Nigeria 2016Q1 ("WHEN DID YOU START HARVEST?", sa3iq4a1 / sa3iq4a2,
+        'YYYY-MM'); and Niger 2014-15 (AS02EQ06A, 'Mois de début de la
+        récolte'; Niger's month code as text, e.g. '10.0', no year), served
+        as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
+        held start is served (see `harvest_month`). Native builders and
+        cached pre-finalize values retain their original representations.
     condition_sold_native:
       type: str
       optional: true
@@ -1509,6 +1983,21 @@ Columns:
         grain, in the survey's own words, with no `spellings` block because the
         labels are not a vocabulary.  NA on a row with no sale, and where nothing
         was folded.  First instance: Niger 2018-19 `s16cq16c`.
+    cycle_area_native:
+      type: float
+      optional: true
+      note: |
+        An area the survey recorded for a crop's cultivation cycle, served
+        exactly as recorded, in the survey's own units and codes, at the
+        native grain.  It is not a parcel or plot area, not a yield
+        denominator, and never multiplied by a cycle count (on a multi-cycle
+        row `Quantity` may be, so the two can sit in different windows).
+        Which cycle, and the unit, are instrument-specific and may be
+        disputed; see the country's CONTENTS.  A literal code such as 999 is
+        served as recorded where no document defines it.  NA where the wave
+        records no such area.  No `spellings` block, and no Site Q screen.
+        First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
+        rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
   plot_inputs:
     Derivation:
       type: str
@@ -1611,6 +2100,46 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_expenditures:
+    # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
+    # table any country declares, and `Expenditure` is registered as monetary
+    # in currency._DEFAULT_MONETARY.  Declared here only for the per-rung
+    # filled amounts of the opt-in purchase-gap valuation (GH #2147, R9
+    # amendment 2026-12-17), so that `conversion.convert` scales them with
+    # `Expenditure`.  None is ever present without
+    # valuation='purchase_gap_median'.
+    Filled_v:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        The part of the row's `Expenditure` that the purchase-gap rung
+        filled at the cluster (`v`) rung: purchased acquisitions that
+        recorded a quantity but no amount, valued at the median unit price
+        at least three other households in the cluster paid for the same
+        item in the same unit in the same wave.  0 where that rung filled
+        nothing in the row.  `Expenditure` minus every `Filled_*` column is
+        the amount nothing filled.
+    Filled_District:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the District rung.
+    Filled_Region:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the Region rung.
+    Filled_national:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        As `Filled_v`, for the national rung (still at least three other
+        households, same item, unit and wave).  The least accurate rung:
+        about 45% of held-out EHCVM purchase prices fall within x1.25 of
+        it (GH #2147 ledger, section 5.6).  To drop national fills, use
+        `Expenditure - Filled_national`.
   community_prices:
     # Item-level REPORTED community prices at (t, v, j, u) -- one surveyed
     # price per cluster/item/unit, no household i.  Country-specific unit

@@ -109,7 +109,7 @@ def test_paper_date_scripts_keep_reported_and_mark_only_partial_visits(folder, t
     if folder == '2015-16':
         country = Country('Nigeria')
         country._panel_ids_attempted = True
-        country._sample_v_cache = pd.DataFrame(
+        country.sample = lambda: pd.DataFrame(
             {'v': 'synthetic'}, index=pd.MultiIndex.from_tuples(sample_keys, names=['t', 'i']))
         data_scheme = country.resources['Data Scheme'][TABLE]
         served = country._finalize_result(stored, data_scheme, TABLE)

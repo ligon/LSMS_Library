@@ -3,7 +3,8 @@
 ``Quantity_kg`` is a total for the line, in three waves of four: 2011-12 ``as02eq07c``
 and, for section 3E, ``as03eq09c`` x ``as03eq06``; 2014-15 ``AS02EQ07C``; 2021-22
 ``s16cq16c``, an "Estimation" that carries a registered key.  2018-19's ``s16cq16c`` is the
-sold state.  ``TestRules`` and ``TestDeclared`` need no microdata.  ``TestServed`` does
+sold state. GH #1555 borrows the food NSU Tiya weight for 2018-19 Tia of Grain
+only. ``TestRules`` and ``TestDeclared`` need no microdata.  ``TestServed`` does
 (``requires_s3``); its oracle reads the ``.dta`` files and imports nothing from ``Niger/_/``.
 """
 from __future__ import annotations
@@ -22,10 +23,13 @@ from lsms_library.yaml_utils import load_yaml
 COUNTRY = "Niger"
 TABLE = "crop_production"
 ESTIMATE = "Niger::crop_production::survey-kg-estimate"
+TIA = "Niger::crop_production::tia-grain-nsu"
 TOTAL = "Niger::crop_production::dry-season-cycle-total"
 RAINY_2011 = "NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta"
 DRY_2011 = "NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta"
 FILE_2014 = "NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta"
+FILE_2018 = "s16c_me_ner2018.dta"
+NSU = "ehcvm_nsu_ner2021.dta"
 FILE_2021 = "s16c_me_ner2021.dta"
 ROOT = countries_root() / COUNTRY
 
@@ -39,6 +43,46 @@ def niger():
 
 
 class TestRules:
+    def test_tia_requires_the_native_unit_state_quantity_and_weight(self):
+        derive = records_for(COUNTRY, TABLE)[TIA].resolve()
+        rows = pd.DataFrame({
+            "s16cq12a": [2.] * 6 + [0., -1., None, np.inf, 2., 2.],
+            "s16cq12b_label": ["Tia", "Tia", "Tia", "Tia", "Tiya", "Botte"] + ["Tia"] * 6,
+            "s16cq12c_label": ["Grain", "Décortiqué", "Non-décortiqué", None] + ["Grain"] * 8,
+            "nsu_kg_per_unit": [3.] * 10 + [None, 0.],
+            "condition": "shelled",
+            "s16cq16c": 2,  # sold state, separate from the harvest
+        })
+        got = derive(rows)
+        assert got.iloc[0] == 6 and got.iloc[1:].isna().all()
+
+    def test_tia_size_priority_precedes_the_product_median(self):
+        import sys
+        wave = sys.modules[records_for(COUNTRY, TABLE)[TIA].resolve().__module__]
+        table = pd.DataFrame([
+            (10, 512, 6, 2018, 1000), (10, 512, 6, 2021, 2000),
+            (10, 512, 6, 2021, 4000), (10, 512, 6, 2022, 0),
+            (10, 512, 0, 2021, 9000), (10, 512, 2, 2021, 7000),
+            (20, 512, 0, 2018, 4000), (20, 512, 2, 2021, 1000),
+            (30, 512, 2, 2018, 5000), (30, 512, 1, 2021, 1000),
+            (40, 512, 1, 2018, 1000), (40, 512, 3, 2018, 3000),
+            (41, 512, 6, 2018, 10000),
+            (50, 110, 6, 2018, 11000), (51, 512, 6, 2018, 2500),
+        ], columns=["produit", "unite", "taille", "annee", "mu"])
+        crops = {1: "Mil", 2: "Sorgho", 3: "Fonio", 4: "Gombo", 5: "Maïs", 6: "Absent"}
+        products = {10: "Mil", 20: "Sorgho", 30: "Fonio", 40: "Gombo",
+                    41: "Gombo", 50: "Maïs", 51: "Maïs en grain"}
+        food = pd.DataFrame({"Original Label": ["Maïs"], "Preferred Label": ["Maïs en grain"]})
+        got = wave._tia_weights(table, crops, products, food)
+        assert got.loc[[1, 2, 3, 4], "nsu_kg_per_unit"].tolist() == [3., 4., 5., 6.]
+        assert got.loc[4, "nsu_products"] == (40, 41)
+        # A direct product match without a Tiya weighing stays visible and
+        # cannot fall through to a harmonized product with a weighing.
+        assert got.loc[5, "nsu_join"] == "label" and pd.isna(got.loc[5, "nsu_kg_per_unit"])
+        assert 6 not in got.index
+        other_unit = wave._tia_weights(table[table["unite"] != 512], crops, products, food)
+        assert other_unit["nsu_kg_per_unit"].isna().all()
+
     def test_the_estimate_is_the_identity(self, niger):
         got = niger.derive_survey_kg_estimate(pd.Series([2.5, None, 0.0]))
         assert got.dtype == "float64"
@@ -86,6 +130,32 @@ class TestRules:
 
 
 class TestDeclared:
+    def test_tia_discloses_partial_coverage_and_post_selection(self):
+        record = records_for(COUNTRY, TABLE)[TIA]
+        assert list(record.waves) == ["2018-19"] and list(record.columns) == ["Quantity_kg"]
+        assert {"s16cq04", "s16cq12a", "s16cq12b", "s16cq12c", "mu", "annee"} <= set(record.raw_variables)
+        assert "partial" in record.rule
+        assert "post-selection" in str(record.assumptions)
+        assert "modelling-choice" in record.bases
+        with pytest.raises(ValueError, match="2018-19"):
+            record.resolve("inputs")("2021-22")
+
+    def test_nsu_sidecar_moves_the_2018_harvest_hash_and_its_parent(self, monkeypatch):
+        from lsms_library import country
+        c = country.Country(COUNTRY, preload_panel_ids=False)
+        source = (ROOT / "2021-22" / "Data" / NSU).resolve()
+        fingerprint = country.source_fingerprint
+        assert fingerprint(source).startswith("dvc:")
+        before = {wave: c[wave]._input_hash(TABLE) for wave in c.waves}
+        parent = c._table_cache_hash(TABLE, c.waves)
+
+        def changed(path):
+            return fingerprint(path) + (":changed" if path.resolve() == source else "")
+
+        monkeypatch.setattr(country, "source_fingerprint", changed)
+        assert {wave for wave in c.waves if c[wave]._input_hash(TABLE) != before[wave]} == {"2018-19"}
+        assert c._table_cache_hash(TABLE, c.waves) != parent
+
     def test_the_column_is_optional_and_never_an_index_level(self):
         entry = load_yaml(ROOT / "_" / "data_scheme.yml")["Data Scheme"][TABLE]
         assert entry["Quantity_kg"] == {"type": "float", "optional": True}
@@ -148,6 +218,41 @@ def _totals(served):
     return served.astype({"Quantity_kg": "float64"})
 
 
+def _tia_source():
+    """Read 16C and NSU by code, independent of the build and EHCVM helpers."""
+    raw = _read("2018-19", FILE_2018, convert_categoricals=False)
+    tia = raw[raw["s16cq12a"].gt(0) & raw["s16cq12b"].eq(8)]
+    assert tia["s16cq12c"].value_counts().to_dict() == {1: 62, 2: 2611, 3: 1263, 4: 192, 5: 39}
+    grain = tia[tia["s16cq12c"].eq(2)].copy()
+    assert grain["s16cq12a"].sum() == 81900
+    # The held harvest's crop codes -> served names and NSU produit numbers.
+    names = {1: "Mil", 2: "Sorgho", 3: "Riz Paddy", 4: "Maïs en grain", 5: "Souchet",
+             7: "Fonio", 8: "Niébé/Haricots secs", 9: "Voandzou", 10: "Arachide",
+             11: "Gombo frais", 12: "Oseille", 13: "Sésame", 37: "Haricot vert", 56: "Autre crop"}
+    products = {1: 7, 2: 8, 4: 6, 7: 10, 8: 112, 11: 98, 13: 120, 37: 91}
+    assert set(grain["s16cq04"]) == set(names)
+    grain["i"] = "E_" + _id(grain["grappe"]) + "0" + _id(grain["menage"]).str.zfill(2)
+    grain["plot_id"] = _plot(grain, "s16cq02", "s16cq03")
+    grain["crop"] = grain["s16cq04"].map(names)
+
+    table = _read("2021-22", NSU, convert_categoricals=False)
+    factors = {}
+    for crop, product in products.items():
+        rows = table[table["produit"].eq(product) & table["unite"].eq(512) & table["mu"].gt(0)]
+        weights = {}
+        for size, part in rows.groupby("taille"):
+            weights[size] = part.loc[part["annee"] == part["annee"].max(), "mu"].median() / 1000
+        factors[crop] = next((weights[size] for size in (6, 0, 2) if size in weights),
+                             np.median(list(weights.values())))
+    grain["weight"] = grain["s16cq04"].map(factors)
+    grain["kg"] = grain["s16cq12a"] * grain["weight"]
+    assert grain.loc[grain["kg"].notna(), "s16cq12a"].sum() == 80602
+    assert grain["kg"].count() == 2549 and grain["kg"].isna().sum() == 62
+    result = grain.set_index(["i", "plot_id", "crop"]).sort_index()
+    assert result.index.is_unique
+    return result
+
+
 @pytest.mark.requires_s3
 class TestServed:
     def test_2011_12_rainy_is_as02eq07c_with_its_code_masked(self, built):
@@ -195,8 +300,8 @@ class TestServed:
         assert np.isclose(float(got.sum()), float(want.sum()))
         assert float(got.max()) < 999998
 
-    def test_2018_19_has_no_kilograms(self, built):
-        """Not unwired: the file asks none.  Its s16cq16c is the sold state."""
+    def test_2018_19_asks_no_kg_and_estimates_only_tia_of_grain(self, built):
+        """The file asks no kilograms. Its s16cq16c is the sold state."""
         from lsms_library.data_access import get_data_file
         path = get_data_file(f"{COUNTRY}/2018-19/Data/s16c_me_ner2018.dta")
         with pd.io.stata.StataReader(str(path)) as reader:
@@ -204,7 +309,40 @@ class TestServed:
         assert not [v for v, text in labels.items() if "kg" in text.lower().split()
                     or "kgs" in text.lower().split() or "UML en kg" in text]
         assert "Etat du produit" in labels["s16cq16c"]
-        assert _totals(_wave(built, "2018-19"))["Quantity_kg"].isna().all()
+        expected = _tia_source()
+        served = _totals(_wave(built, "2018-19"))
+        keyed = served["Derivation"].eq(TIA).fillna(False)
+        assert keyed.sum() == 2549
+        assert served.loc[~keyed, ["Quantity_kg", "Derivation"]].isna().all().all()
+        assert served.loc[keyed, "condition_native"].eq("Grain").all()
+        assert served.loc[keyed, "u"].eq("Tiya").all()
+        got = served[keyed].set_index(expected.index.names).sort_index()
+        assert got.index.is_unique
+        pd.testing.assert_series_equal(got["Quantity_kg"], expected["kg"].dropna(),
+                                       check_names=False, check_index_type=False, check_exact=True)
+        # 36 directly reported metric lines retain their own rung. The total
+        # is partial and includes no extrapolation to other Tia or Botte.
+        wave = built[1].xs("2018-19", level="t", drop_level=False)
+        factors = harvest_kg_factors(wave)
+        assert factors["KgFactorSource"].value_counts().to_dict() == {
+            "survey_kg": 2549, "metric": 36, "none": 11132}
+        assert np.isclose(harvest_kg(wave)["Harvest_kg"].sum(), expected["kg"].sum() + 36695)
+        other = built[1].drop(index="2018-19", level="t")
+        assert not other["Derivation"].astype("string").str.contains(TIA, regex=False).any()
+
+    def test_tia_inputs_replay_the_line_totals_and_show_the_unmatched_crops(self, built):
+        country, _ = built
+        source = _tia_source()
+        rows = country.derivation_inputs(TIA).xs("2018-19", level="t").sort_index()
+        fields = ["s16cq04", "s16cq12a", "s16cq12b", "s16cq12c"]
+        pd.testing.assert_frame_equal(rows[fields], source[fields], check_index_type=False)
+        assert rows["nsu_join"].value_counts().to_dict() == {"harmonized": 1544, "label": 1005}
+        assert rows.loc[source["kg"].isna(), ["nsu_join", "nsu_products", "nsu_kg_per_unit"]].isna().all().all()
+        pd.testing.assert_series_equal(rows["nsu_kg_per_unit"], source["weight"],
+                                       check_index_type=False, check_names=False, check_exact=True)
+        replay = country.derivations()[TIA].resolve()(rows)
+        pd.testing.assert_series_equal(replay, source["kg"], check_index_type=False,
+                                       check_names=False, check_exact=True)
 
     def test_no_positive_harvest_is_served_a_zero(self, built):
         _, df = built
@@ -275,7 +413,8 @@ class TestServed:
         assert res.attrs["derivations"]["Niger"][ESTIMATE]["rows"] == int(
             _wave(built, "2021-22")["Quantity_kg"].notna().sum())
         by_wave = res.attrs["survey_kg_rows_by_wave"]
-        assert by_wave["2018-19"] == 0 and by_wave["2021-22"] > 0
+        assert by_wave["2018-19"] == 2549 and by_wave["2021-22"] > 0
+        assert res.attrs["derivations"]["Niger"][TIA]["rows"] == 2549
         assert sum(by_wave.values()) == harvest_kg_factors(df).attrs["kg_factor_sources"]["survey_kg"]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -308,7 +447,7 @@ class TestServed:
         counts = factors.attrs["kg_factor_sources"]
         assert sum(counts[layer] for layer in KG_FACTOR_LAYERS) == len(df)
 
-    @pytest.mark.parametrize("wave", ["2011-12", "2014-15", "2021-22"])
+    @pytest.mark.parametrize("wave", ["2011-12", "2014-15", "2018-19", "2021-22"])
     def test_harvest_kg_is_the_survey_where_it_speaks(self, built, wave):
         _, df = built
         got = df.xs(wave, level="t", drop_level=False)

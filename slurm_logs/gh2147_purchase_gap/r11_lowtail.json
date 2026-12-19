@@ -1,0 +1,138 @@
+{
+ "Benin": {
+  "fills": 29930,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 0,
+  "low_offenders": 0
+ },
+ "Burkina_Faso": {
+  "fills": 36377,
+  "low_fills": 2,
+  "low_amount": 6.9999999999999964,
+  "withheld": 2,
+  "high_offenders": 3,
+  "low_offenders": 2
+ },
+ "CotedIvoire": {
+  "fills": 71520,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 0,
+  "low_offenders": 2
+ },
+ "Ethiopia": {
+  "fills": 794,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 7,
+  "high_offenders": 126,
+  "low_offenders": 42
+ },
+ "EthiopiaRHS": {
+  "fills": 30,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 0,
+  "low_offenders": 0
+ },
+ "GhanaLSS": {
+  "fills": 3,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 294,
+  "low_offenders": 502
+ },
+ "GhanaSPS": {
+  "fills": 1685,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 1,
+  "high_offenders": 18,
+  "low_offenders": 2
+ },
+ "Guinea-Bissau": {
+  "fills": 26707,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 0,
+  "low_offenders": 0
+ },
+ "Malawi": {
+  "fills": 923,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 7,
+  "high_offenders": 307,
+  "low_offenders": 277
+ },
+ "Mali": {
+  "fills": 36391,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 8,
+  "high_offenders": 64,
+  "low_offenders": 0
+ },
+ "Niger": {
+  "fills": 41360,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 119,
+  "low_offenders": 110
+ },
+ "Nigeria": {
+  "fills": 1273,
+  "low_fills": 8,
+  "low_amount": 5.402302319916092,
+  "withheld": 4,
+  "high_offenders": 94,
+  "low_offenders": 226
+ },
+ "Panama": {
+  "fills": 3103,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 2,
+  "high_offenders": 32,
+  "low_offenders": 56
+ },
+ "Senegal": {
+  "fills": 65927,
+  "low_fills": 1,
+  "low_amount": 1.5000000000000013,
+  "withheld": 0,
+  "high_offenders": 0,
+  "low_offenders": 1
+ },
+ "Tanzania": {
+  "fills": 131,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 106,
+  "low_offenders": 157
+ },
+ "Togo": {
+  "fills": 28421,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 0,
+  "high_offenders": 1,
+  "low_offenders": 1
+ },
+ "Uganda": {
+  "fills": 11,
+  "low_fills": 0,
+  "low_amount": 0.0,
+  "withheld": 2,
+  "high_offenders": 12,
+  "low_offenders": 5
+ }
+}

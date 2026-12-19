@@ -14,6 +14,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pandas as pd
 from pandas.testing import assert_frame_equal
@@ -202,6 +203,20 @@ def actor(request, tmp_path, monkeypatch):
 def test_actual_producer_and_driver_distinct_physical_order(actor, mechanism):
     _, _, _, _, _, _, frames, _, events, outputs, install, execute = actor
     install(mechanism=mechanism)
+    execute()
+    assert [event[1] for event in events if event[0] == 'read'] == YEARS
+    assert len(outputs) == 1
+    exact(outputs[0], pd.concat([frames[y] for y in YEARS]))
+
+
+def test_country_drivers_use_their_declared_sibling_source(actor, monkeypatch):
+    _, _, _, _, _, _, frames, _, events, outputs, install, execute = actor
+    install()
+
+    def stale(*args, **kwargs):
+        pytest.fail('the compiler used a preloaded country module instead of its sibling source')
+
+    monkeypatch.setitem(sys.modules, 'niger', SimpleNamespace(concat_wave_parquets=stale))
     execute()
     assert [event[1] for event in events if event[0] == 'read'] == YEARS
     assert len(outputs) == 1

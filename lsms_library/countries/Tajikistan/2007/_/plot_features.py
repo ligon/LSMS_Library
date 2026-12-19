@@ -22,8 +22,7 @@ Per-subsection canonical columns:
   SoilType   q4  (land kind: ANNUAL CROP LAND / TREE CROP LAND / PASTURE ...)
   Irrigated  q6 (a1, a2) / q5 (a3)   Yes/No -> bool
   Tenure         the subsection itself
-  TenureSystem   a1 q9 only (legal title: CERTIFICATE / ACT / ...); a2/a3
-                 have no title question -> NaN there.
+  LandTitleDocument   a1 q9 only (certificate, sealed act, other documentation).
 
 Single round -> single t = 2007.  `i = format_id(hhid)` matches the 2007
 household_roster `i`.
@@ -34,6 +33,13 @@ from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 
 t = '2007'
 AREA_UNIT = 'sotka'  # TLSS land area is recorded in sotka (1/100 ha)
+_TITLE_DOCUMENTS = {
+    'CERTIFICATE': 'certificate',
+    'ACT (SEALED DOCUMENT)': 'sealed_act',
+    'SALES RECEIPT': 'sales_receipt',
+    'NO DOCUMENTS': 'no_document',
+    'OTHER': 'other_document',
+}
 
 
 def _subsection(fn, tenure, area, soil, irrig, title=None):
@@ -51,8 +57,9 @@ def _subsection(fn, tenure, area, soil, irrig, title=None):
     out['Area'] = pd.to_numeric(df[area], errors='coerce').astype(float) / 100.0
     out['AreaUnit'] = AREA_UNIT
     out['Tenure'] = tenure
-    out['TenureSystem'] = (
-        df[title].astype(str).replace('nan', pd.NA) if title else pd.NA
+    out['LandTitleDocument'] = (
+        df[title].astype('string').str.strip().replace(_TITLE_DOCUMENTS)
+        if title else pd.NA
     )
     out['SoilType'] = df[soil].astype(str).replace('nan', pd.NA)
     out['Irrigated'] = df[irrig].astype(str).str.strip().map(

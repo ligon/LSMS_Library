@@ -14,6 +14,7 @@ builds↔sane boundary (``SanityReport.ok``) is the genuine one.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -225,6 +226,51 @@ def test_coverage_reader_rejects_unknown_refresh():
     # A typo'd refresh mode must raise, not silently read a stale snapshot.
     with pytest.raises(ValueError):
         ll.coverage(refresh="readyness")
+
+
+def test_guide_compares_csv_counts_with_live_readiness(tmp_path, monkeypatch):
+    """Run the #2040 example against a mixed CSV and in-memory counts (#2094)."""
+    guide = Path(__file__).resolve().parents[1] / "docs/guide/coverage.md"
+    section = guide.read_text(encoding="utf-8").split("### Checking counts after a coverage change")[1]
+    example = compile(section.split("```python\n")[1].split("```")[0], str(guide), "exec")
+
+    def matrix(counts):
+        rows = [
+            cov._cell("Tanzania", "food_prices", wave, "absent", "absent")
+            if n is None else
+            cov._cell("Tanzania", "food_prices", wave, "sane", "declared", n_rows=n)
+            for wave, n in counts.items()
+        ]
+        frame = pd.DataFrame(rows, columns=cov.COLUMNS)
+        frame["tier"] = pd.Categorical(frame.tier, categories=cov.TIER_ORDER, ordered=True)
+        return frame
+
+    snapshot = tmp_path / "latest.csv"
+    monkeypatch.setenv("LSMS_COVERAGE_SNAPSHOT", str(snapshot))
+    fixed = {"count": 17, "absent": None, "tier": 5, "detail": 6}
+    published = matrix({**fixed, "gain": None, "loss": 0, "change": 2**53, "removed": 1})
+    cov.save_snapshot(published, snapshot, merge=False)
+    built = matrix({**fixed, "gain": 0, "loss": None, "change": 2**53 + 1, "added": 1})
+    built.loc[built.wave.eq("tier"), "tier"] = "builds"
+    built.loc[built.wave.eq("detail"), "detail"] = "new warning"
+
+    def refresh(countries, features, *, readiness):
+        assert readiness and "Tanzania" in countries and "food_prices" in features
+        return built
+
+    monkeypatch.setattr(cov, "build_matrix", refresh)
+    namespace = {}
+    exec(example, namespace)
+    old, new = namespace["old"], namespace["new"]
+    changes = old.compare(new).droplevel(["country", "feature"])
+    assert set(changes.index) == {"gain", "loss", "change", "added", "removed", "tier", "detail"}
+    assert changes.at["gain", ("n_rows", "other")] == 0
+    assert changes.at["loss", ("n_rows", "self")] == 0
+    assert changes.at["change", ("n_rows", "other")] == 2**53 + 1
+
+    cov.save_snapshot(matrix({"count": "invalid", "absent": None}), snapshot, merge=False)
+    with pytest.raises(ValueError):
+        exec(example, {})
 
 
 # ---------------------------------------------------------------------------

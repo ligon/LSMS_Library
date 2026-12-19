@@ -1,0 +1,54 @@
+{
+ "country": "Niger",
+ "wave": "2018-19",
+ "donors": 54556,
+ "tests": 54556,
+ "scored": 54064,
+ "hits": 38863,
+ "withheld_tests": 0,
+ "by_level": {
+  "District": [
+   24365,
+   17012
+  ],
+  "Region": [
+   6526,
+   4121
+  ],
+  "national": [
+   2278,
+   1188
+  ],
+  "v": [
+   20895,
+   16542
+  ]
+ },
+ "mix": {
+  "step": [
+   23039,
+   15132.999829010547,
+   23039
+  ],
+  "package": [
+   22748,
+   17232.687883396076,
+   23039
+  ],
+  "step_package": [
+   22123,
+   16288.578918951303,
+   23039
+  ]
+ },
+ "gap_fills_by_level": {
+  "District": 9764,
+  "national": 5436,
+  "Region": 4527,
+  "v": 3312
+ },
+ "donor_detail": {
+  "donors": 54556
+ },
+ "seconds": 38.6
+}

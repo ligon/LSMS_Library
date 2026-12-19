@@ -164,3 +164,58 @@ class TestRemoteConfig:
     def test_refresh_declines_when_there_is_nothing_to_apply(self, creds_at):
         creds_at(write=False)
         assert local_tools.refresh_s3_credentials() is False
+
+
+@pytest.fixture
+def selected_dvc_root(tmp_path, monkeypatch):
+    root = tmp_path / 'countries'
+    root.mkdir()
+    monkeypatch.setattr(local_tools, '_COUNTRIES_DIR', root)
+    monkeypatch.setattr(local_tools, '_DVC_CACHE_DIR', tmp_path / 'cache')
+    monkeypatch.setattr('dvc.dirs.global_config_dir', lambda: str(tmp_path / 'dvc-global'))
+    monkeypatch.setattr('dvc.dirs.system_config_dir', lambda: str(tmp_path / 'dvc-system'))
+    return root
+
+
+@pytest.mark.parametrize('mode', ['bare', 'local-only', 'other-remote'])
+def test_reader_settings_do_not_invent_a_remote(mode, selected_dvc_root, creds_at, monkeypatch):
+    creds_at()
+    if mode != 'bare':
+        config = selected_dvc_root / '.dvc/config'
+        config.parent.mkdir()
+        body = '[core]\n    no_scm = true\n'
+        if mode == 'other-remote':
+            body += "['remote \"another\"']\n    url = ./objects\n"
+        config.write_text(body)
+    fs = local_tools._build_dvcfs()
+    try:
+        remote = fs.repo.config.get('remote', {})
+        assert 'ligonresearch_s3' not in remote
+        if mode == 'other-remote':
+            assert 'another' in remote
+    finally:
+        fs.close()
+
+    class MustStayLazy:
+        @property
+        def repo(self):
+            pytest.fail('refresh opened a repo without a selected reader remote')
+
+    monkeypatch.setattr(local_tools, 'DVCFS', MustStayLazy())
+    assert local_tools.refresh_s3_credentials() is False
+
+
+def test_reader_uses_the_selected_dvc_config_layers(selected_dvc_root, creds_at):
+    creds_at()
+    config = selected_dvc_root / '.dvc/config'
+    config.parent.mkdir()
+    config.write_text('[core]\n    no_scm = true\n')
+    config.with_name('config.local').write_text(
+        "['remote \"ligonresearch_s3\"']\n    url = s3://invented-local-test\n")
+    fs = local_tools._build_dvcfs()
+    try:
+        remote = fs.repo.config['remote']['ligonresearch_s3']
+        assert remote['access_key_id'] == FAKE
+        assert remote['secret_access_key'] == FAKE_SECRET
+    finally:
+        fs.close()

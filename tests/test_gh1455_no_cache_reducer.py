@@ -118,11 +118,14 @@ def _same(actual, expected):
 def test_documented_hashless_cache_reads(fakeland, monkeypatch):
     """Compare the guide's table with public reads of deliberately altered parquets."""
     monkeypatch.delenv('LSMS_BUILD_BACKEND', raising=False)
+    from lsms_library import _country_publication
+
+    native_guard = _country_publication.supports_cooperative_publication()
     source = fakeland.read()
     wave = fakeland.country()[WAVE]
     observations = []
-    for tier, path, read in [('Country', fakeland.var, fakeland.read),
-                             ('YAML wave', fakeland.wave, wave.food_acquired)]:
+
+    def observe(tier, path, read):
         expected_hash = read_parquet_cache_hash(path)
         assert expected_hash
         cached = pd.read_parquet(path)
@@ -144,10 +147,23 @@ def test_documented_hashless_cache_reads(fakeland, monkeypatch):
         stamp = 'Current' if stored == expected_hash else 'Missing'
         observations.append(f'| {tier} | {rows} | {stamp} |')
 
+    if native_guard:
+        observe('Country (cooperative Linux publisher)', fakeland.var, fakeland.read)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(_country_publication, 'supports_cooperative_publication', lambda: False)
+        # Restore a stamped starting file before testing the other genuine
+        # writer. This read keeps the same data and sources.
+        fakeland.read()
+        observe('Country (ordinary unguarded publisher)', fakeland.var, fakeland.read)
+    observe('YAML wave', fakeland.wave, wave.food_acquired)
+
     guide = Path(__file__).resolve().parents[1] / 'docs/guide/caching.md'
     paragraphs = guide.read_text(encoding='utf-8').split('\n\n')
     [table] = [p for p in paragraphs if p.startswith('| Hashless parquet |')]
-    assert table.splitlines()[2:] == observations
+    documented = table.splitlines()[2:]
+    if not native_guard:
+        documented = [row for row in documented if 'cooperative Linux publisher' not in row]
+    assert documented == observations
 
 
 class TestThePredicate:

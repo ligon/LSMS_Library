@@ -148,6 +148,7 @@ def food_security(df):
     '''FIES_score: the count of True among the 8 items, NA where all 8 are missing.'''
     items = df[FIES_ITEMS]
     score = items.sum(axis=1, skipna=True).where(~items.isna().all(axis=1), other=pd.NA)
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 

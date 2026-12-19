@@ -45,6 +45,13 @@ food_acquired_parquet := $(food_acquired:.py=.parquet)
 
 shocks = $(shell find $(rounds) -name shocks.py)
 shocks_parquet := $(shocks:.py=.parquet)
+# The private Country build has prepared the UPD script and both modern
+# YAML waves. Running the relative recipes here overwrites those inputs.
+ifeq ($(origin LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE):$(LSMS_TANZANIA_SHOCKS_PRIVATE_MAKE),command line:1)
+ifeq ($(sort $(shocks)),../2008-15/_/shocks.py ../2019-20/_/shocks.py ../2020-21/_/shocks.py)
+shocks_parquet := $(patsubst ../%/_/shocks.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/shocks.parquet,$(shocks))
+endif
+endif
 
 $(VAR_DIR)/shocks.parquet: shocks.py $(shocks_parquet)
 	python shocks.py
@@ -80,7 +87,13 @@ $(VAR_DIR)/plot_features.parquet: plot_features.py $(plot_features_parquet)
 	(cd $(@D) && python plot_features.py)
 
 crop_production = $(shell find $(rounds) -name crop_production.py)
+# Only the strict private Country transaction already owns these Wave files.
+# Keep the stock relative Wave recipes, including ordinary Country Make.
+ifeq ($(origin LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE):$(LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE),command line:1)
+crop_production_parquet := $(patsubst ../%/_/crop_production.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/crop_production.parquet,$(crop_production))
+else
 crop_production_parquet := $(crop_production:.py=.parquet)
+endif
 
 $(VAR_DIR)/crop_production.parquet: crop_production.py $(crop_production_parquet)
 	python crop_production.py
@@ -99,6 +112,13 @@ $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py $(plot_inputs_parquet)
 
 livestock = $(shell find $(rounds) -name livestock.py)
 livestock_parquet := $(livestock:.py=.parquet)
+# The private Country runner has already prepared these two Wave outputs.
+# Keep relative prerequisites for direct Make and any additional scripts.
+ifeq ($(origin LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE):$(LSMS_TANZANIA_LIVESTOCK_PRIVATE_MAKE),command line:1)
+ifeq ($(sort $(livestock)),../2019-20/_/livestock.py ../2020-21/_/livestock.py)
+livestock_parquet := $(patsubst ../%/_/livestock.py,$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/livestock.parquet,$(livestock))
+endif
+endif
 
 $(VAR_DIR)/livestock.parquet: livestock.py $(livestock_parquet)
 	python livestock.py
@@ -152,3 +172,10 @@ $(VAR_DIR)/people_last7days.parquet: people_last7days.py $(people_last7days_parq
 clean:
 	-rm $(parquet)
 	-rm $(VAR_DIR)/*.parquet
+
+# GH #449: wave-only wave-folder outputs. Framework handles ID walk and concat.
+../2008-15/_/household_geovariables.parquet:
+	(cd $(@D) && python household_geovariables.py)
+
+../2008-15/_/plot_geovariables.parquet:
+	(cd $(@D) && python plot_geovariables.py)

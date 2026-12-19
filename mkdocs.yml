@@ -69,6 +69,7 @@ nav:
       - Data Methods & Kwargs: guide/data-methods.md
       - Recall Windows & Periods: guide/recall.md
       - Feature: guide/feature.md
+      - Prices and international units: guide/metrology.md
       - Caching: guide/caching.md
       - Panel Data: guide/panel-data.md
       - Coverage Matrix: guide/coverage.md
@@ -79,6 +80,7 @@ nav:
       - Country: api/country.md
       - Wave: api/wave.md
       - Feature: api/feature.md
+      - Metrology: api/metrology.md
       - Transformations: api/transformations.md
       - Coverage: api/coverage.md
       - Visualizations: api/visualizations.md

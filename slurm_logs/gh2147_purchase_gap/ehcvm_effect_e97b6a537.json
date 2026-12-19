@@ -1,0 +1,266 @@
+{
+ "Burkina_Faso 2018-19": {
+  "gaps": 13852,
+  "filled": 13595,
+  "filled_by_level": {
+   "v": 4326,
+   "District": 6368,
+   "Region": 1220,
+   "national": 1681
+  },
+  "filled_amount": 8936722.849582221,
+  "households_completed": 4381,
+  "partial_before": 4618,
+  "remaining_gaps": 257,
+  "withheld_high": 0,
+  "withheld_low": 0,
+  "donors_flagged_high": 0,
+  "donors_flagged_low": 0,
+  "donors": 91957
+ },
+ "Burkina_Faso 2021-22": {
+  "gaps": 23396,
+  "filled": 22540,
+  "filled_by_level": {
+   "v": 4197,
+   "District": 12790,
+   "Region": 2160,
+   "national": 3393
+  },
+  "filled_amount": 20592381.041302375,
+  "households_completed": 6462,
+  "partial_before": 7250,
+  "remaining_gaps": 856,
+  "withheld_high": 0,
+  "withheld_low": 2,
+  "donors_flagged_high": 0,
+  "donors_flagged_low": 0,
+  "donors": 144648
+ },
+ "Burkina_Faso attrs": {
+  "min_households": 3,
+  "levels": {
+   "v": 8631,
+   "District": 19258,
+   "Region": 3398,
+   "national": 5088
+  },
+  "filled_from_zero": 1,
+  "filled_amount": 29782974.277789358,
+  "level_amounts": {
+   "v": 6042198.02283828,
+   "District": 16162967.116295317,
+   "Region": 3347589.6923654783,
+   "national": 4230219.446290283
+  },
+  "self_excluded": 0,
+  "quantity_implausibly_high": {
+   "rule": "quantity_audit.implausible_quantities, tail high",
+   "rows": 2,
+   "priceable": 2,
+   "amount": 227500.0,
+   "levels": {
+    "v": 1,
+    "District": 1,
+    "Region": 0,
+    "national": 0
+   },
+   "by_key": {}
+  },
+  "quantity_implausibly_low": {
+   "rule": "quantity_audit.implausible_quantities, tail low",
+   "rows": 2,
+   "priceable": 2,
+   "amount": 6.9999999999999964,
+   "levels": {
+    "v": 0,
+    "District": 2,
+    "Region": 0,
+    "national": 0
+   },
+   "by_key": {
+    "Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value": 2,
+    "Burkina_Faso::food_acquired::nsu-national-unit-weight": 2
+   }
+  },
+  "donors": 333405,
+  "donors_excluded": {},
+  "donors_unclassified": {
+   "Burkina_Faso::food_acquired::nsu-national-unit-weight": 183659
+  },
+  "donors_excluded_implausible_quantity": 1
+ },
+ "Mali 2018-19": {
+  "gaps": 22216,
+  "filled": 21862,
+  "filled_by_level": {
+   "v": 5245,
+   "Region": 14788,
+   "national": 1829
+  },
+  "filled_amount": 22467251.49913928,
+  "households_completed": 4680,
+  "partial_before": 4973,
+  "remaining_gaps": 354,
+  "withheld_high": 0,
+  "withheld_low": 0,
+  "donors_flagged_high": 1,
+  "donors_flagged_low": 0,
+  "donors": 103513
+ },
+ "Mali 2021-22": {
+  "gaps": 13280,
+  "filled": 13019,
+  "filled_by_level": {
+   "v": 4173,
+   "Region": 7473,
+   "national": 1373
+  },
+  "filled_amount": 14361140.930555556,
+  "households_completed": 3883,
+  "partial_before": 4133,
+  "remaining_gaps": 261,
+  "withheld_high": 0,
+  "withheld_low": 0,
+  "donors_flagged_high": 0,
+  "donors_flagged_low": 0,
+  "donors": 104419
+ },
+ "Mali attrs": {
+  "min_households": 3,
+  "levels": {
+   "v": 9511,
+   "Region": 23563,
+   "national": 3317
+  },
+  "filled_from_zero": 1495,
+  "filled_amount": 44261825.641678974,
+  "level_amounts": {
+   "v": 11624678.409647841,
+   "Region": 27221420.0899849,
+   "national": 5415727.142046235
+  },
+  "self_excluded": 0,
+  "quantity_implausibly_high": {
+   "rule": "quantity_audit.implausible_quantities, tail high",
+   "rows": 8,
+   "priceable": 8,
+   "amount": 6253051.929180439,
+   "levels": {
+    "v": 0,
+    "Region": 7,
+    "national": 1
+   },
+   "by_key": {}
+  },
+  "quantity_implausibly_low": {
+   "rule": "quantity_audit.implausible_quantities, tail low",
+   "rows": 0,
+   "priceable": 0,
+   "amount": 0.0,
+   "levels": {
+    "v": 0,
+    "Region": 0,
+    "national": 0
+   },
+   "by_key": {}
+  },
+  "donors": 307064,
+  "donors_excluded": {},
+  "donors_unclassified": {
+   "Mali::food_acquired::nsu-national-unit-weight": 150248
+  },
+  "donors_excluded_implausible_quantity": 31
+ },
+ "Niger 2018-19": {
+  "gaps": 25908,
+  "filled": 23039,
+  "filled_by_level": {
+   "v": 3312,
+   "District": 9764,
+   "Region": 4527,
+   "national": 5436
+  },
+  "filled_amount": 24678121.78159723,
+  "households_completed": 3371,
+  "partial_before": 5336,
+  "remaining_gaps": 2869,
+  "withheld_high": 0,
+  "withheld_low": 0,
+  "donors_flagged_high": 0,
+  "donors_flagged_low": 0,
+  "donors": 54556
+ },
+ "Niger 2021-22": {
+  "gaps": 18383,
+  "filled": 18191,
+  "filled_by_level": {
+   "v": 5180,
+   "District": 9351,
+   "Region": 2477,
+   "national": 1183
+  },
+  "filled_amount": 20330971.934400078,
+  "households_completed": 5045,
+  "partial_before": 5222,
+  "remaining_gaps": 192,
+  "withheld_high": 0,
+  "withheld_low": 0,
+  "donors_flagged_high": 0,
+  "donors_flagged_low": 0,
+  "donors": 98246
+ },
+ "Niger attrs": {
+  "min_households": 3,
+  "levels": {
+   "v": 8592,
+   "District": 19134,
+   "Region": 7008,
+   "national": 6626
+  },
+  "filled_from_zero": 125,
+  "filled_amount": 45751615.744894415,
+  "level_amounts": {
+   "v": 12201685.238193788,
+   "District": 18502172.231710315,
+   "Region": 6722596.371611956,
+   "national": 8325161.90337835
+  },
+  "self_excluded": 46,
+  "quantity_implausibly_high": {
+   "rule": "quantity_audit.implausible_quantities, tail high",
+   "rows": 0,
+   "priceable": 0,
+   "amount": 0.0,
+   "levels": {
+    "v": 0,
+    "District": 0,
+    "Region": 0,
+    "national": 0
+   },
+   "by_key": {}
+  },
+  "quantity_implausibly_low": {
+   "rule": "quantity_audit.implausible_quantities, tail low",
+   "rows": 0,
+   "priceable": 0,
+   "amount": 0.0,
+   "levels": {
+    "v": 0,
+    "District": 0,
+    "Region": 0,
+    "national": 0
+   },
+   "by_key": {}
+  },
+  "donors": 424448,
+  "donors_excluded": {
+   "Niger::food_acquired::computed-last-purchase-quantity": 9355,
+   "Niger::food_acquired::flagged-purchase-local-median": 9355
+  },
+  "donors_unclassified": {
+   "Niger::food_acquired::nsu-national-unit-weight": 137707
+  },
+  "donors_excluded_implausible_quantity": 203
+ }
+}

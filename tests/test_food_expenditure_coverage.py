@@ -96,12 +96,15 @@ def _assert_old_contract(method, *args, **opts):
     module = importlib.import_module("lsms_library._food_expenditure_coverage")
     got, caught = _invoke(method, *args, **opts)
     counts = got.attrs.pop(KEY, None)
-    with patch.object(module, "_reviewed_sources", return_value={}):
+    purchases = got.attrs.pop(PURCHASE_KEY, None)
+    with patch.object(module, "_observe_expenditure", return_value={}):
         expected, old_warnings = _invoke(method, *args, **opts)
     pd.testing.assert_frame_equal(got, expected, check_exact=True)
     assert got.attrs == expected.attrs
     assert [(w.category, str(w.message)) for w in caught if w not in _coverage_warnings(caught)] == [
         (w.category, str(w.message)) for w in old_warnings]
+    if purchases is not None:
+        got.attrs[PURCHASE_KEY] = purchases
     if counts is not None:
         got.attrs[KEY] = counts
     return got, caught
@@ -109,6 +112,136 @@ def _assert_old_contract(method, *args, **opts):
 
 def _cell(df, country="Niger", wave=NEW):
     return df.attrs[KEY][country][wave]
+
+
+@pytest.mark.parametrize("rule", ["own_price", "median_price", ("own_price", "median_price")])
+def test_unknown_units_stay_in_remaining_coverage(reads, rule):
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(
+        _row(NEW, "purchased", 1, 20, unit="Unknown"),
+        _row(NEW, "produced", 50, None, unit="Unknown"),
+        _row(NEW, "purchased", 1, 7),
+        _row(NEW, "produced", 2, None),
+    )
+    for method, args in [(C("Niger").food_expenditures, ()),
+                         (F("food_expenditures"), (["Niger"],))]:
+        purchases, _ = _invoke(method, *args)
+        assert purchases.Expenditure.sum() == 27
+        got, caught = _invoke(method, *args, basis="total", valuation=rule)
+        assert got.Expenditure.sum() == 41
+        assert len(_coverage_warnings(caught)) == 1
+        counts = _cell(got)["roles"]["produced"]
+        assert counts["observed_missing_input"] == 2
+        assert counts["imputed"] == counts["remaining_unvalued"] == 1
+        assert got.attrs["valuation_sources"]["candidates_without_unit"] == 1
+
+
+PURCHASE_KEY = "food_purchase_coverage"
+
+
+@pytest.mark.parametrize("options", [
+    {}, {"basis": "purchased"}, {"basis": "total"},
+    {"basis": "total", "valuation": "median_price"},
+    {"basis": "total", "valuation": ("own_price", "median_price")},
+])
+def test_purchase_coverage_precedes_aggregation_and_valuation(reads, options):
+    frames, calls, _ = reads
+    # Exactly one positive purchase, a blank and a zero for A's one item.
+    # B has a gap and no bill. C paid cash without a quantity. D has only
+    # a gift. E has a value-only amount copied into both columns.
+    frames["Niger"] = _acquired(
+        _row(NEW, "purchased", 1, 20, hh="A"),
+        _row(NEW, "purchased", 2, None, hh="A", unit="Unknown"),
+        _row(NEW, "purchased", 2, 0, hh="A"),
+        _row(NEW, "purchased", 3, None, hh="B"),
+        _row(NEW, "purchased", None, 17, hh="C"),
+        _row(NEW, "inkind", 2, None, hh="D"),
+        _row(NEW, "purchased", 11, 11, hh="E", unit="Value"),
+        _row(NEW, "purchased", 5, None, hh="E", unit="VALUE"),
+        _row(NEW, "purchased", 0, None, hh="F"),
+    )
+    frames["Niger"]["Derivation"] = [
+        None, "Niger::food_acquired::rule-a+Niger::food_acquired::rule-b",
+        None, "Niger::food_acquired::rule-b", None, None, None, None, None,
+    ]
+    for method, args in [(C("Niger").food_expenditures, ()),
+                         (F("food_expenditures"), (["Niger"],))]:
+        before = calls["Niger", "food_acquired"]
+        result, caught = _invoke(method, *args, **options)
+        assert calls["Niger", "food_acquired"] == before + 1
+        assert result.xs("purchased", level="s").Expenditure.sum() == 48
+        cell = result.attrs[PURCHASE_KEY]["Niger"][NEW]
+        assert cell["result"] == "served"
+        assert cell["roles"]["purchased"] == {
+            "acquisition_rows": 8,
+            "input_blank": 4, "input_zero": 1, "positive_payments": 3,
+            "value_only": 2, "positive_quantity": 4,
+            "positive_quantity_blank": 2, "positive_quantity_zero": 1,
+            "paid_without_positive_quantity": 1,
+            "households_with_purchases": 5,
+            "households_with_purchases_and_no_payment": 2,
+            "households_with_payment": 3, "households_without_purchase_rows": 1,
+            "households_with_payment_and_gap": 1,
+            "households_with_gap_and_no_payment": 1,
+            "unidentified_household_rows": 0,
+            "gap_derivations": {"Niger::food_acquired::rule-a": 1,
+                                "Niger::food_acquired::rule-b": 2},
+        }
+        json.dumps(cell, allow_nan=False)
+        if options.get("basis") != "total":
+            assert KEY not in result.attrs
+            assert not _coverage_warnings(caught)
+        elif not options.get("valuation"):
+            assert set(_cell(result)["roles"]) == {"produced", "inkind"}
+
+
+def test_purchase_counts_no_bill_no_purchases_and_no_read(reads):
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(
+        _row(OLD, "purchased", 2, None),
+        _row(NEW, "produced", 1, None),
+    )
+    frames["Mali"] = _acquired(_row(NEW, "purchased", 1, 7))
+    subset, _ = _invoke(C("Niger").food_expenditures, waves=[OLD])
+    assert subset.empty
+    assert set(subset.attrs[PURCHASE_KEY]["Niger"]) == {OLD}
+    for names in [["Niger"], ["Mali", "Niger"], ["Niger", "Mali"]]:
+        got, _ = _invoke(F("food_expenditures"), names)
+        coverage = got.attrs[PURCHASE_KEY]
+        assert set(coverage) == set(names)
+        assert coverage["Niger"][OLD]["result"] == "no_expenditure_rows"
+        old = coverage["Niger"][OLD]["roles"]["purchased"]
+        assert old["households_with_gap_and_no_payment"] == old["positive_quantity_blank"] == 1
+        new = coverage["Niger"][NEW]["roles"]["purchased"]
+        assert new["acquisition_rows"] == 0
+        assert new["households_without_purchase_rows"] == 1
+        assert KEY not in got.attrs
+
+
+def test_unknown_households_are_not_a_household_and_no_source_is_not_a_purchase():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+
+    data = _acquired(_row(NEW, "purchased", 1, None, hh=None),
+                     _row(NEW, "purchased", 1, 9, hh=None))
+    result = _purchase_counts(data)[NEW]
+    assert result["unidentified_household_rows"] == 2
+    assert result["households_with_purchases"] == 0
+    assert result["positive_quantity_blank"] == 1
+    assert _purchase_counts(data.droplevel("s")) == {}
+
+
+def test_unitless_and_currency_only_purchases_are_distinct():
+    data = _acquired(
+        _row(NEW, "purchased", 1, None, unit=None),
+        _row(NEW, "purchased", 1, None, unit=" value "),
+        _row(NEW, "purchased", 0, 15, unit="Value"),
+    )
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+    counts = _purchase_counts(data)[NEW]
+    assert counts["value_only"] == 2
+    assert counts["positive_quantity_blank"] == counts["positive_payments"] == 1
+    assert counts["paid_without_positive_quantity"] == 0
+    assert _purchase_counts(data.droplevel("u"))[NEW]["positive_quantity_blank"] == 2
 
 
 def test_country_counts_acquisitions_not_aggregate_keys(reads):
@@ -166,6 +299,8 @@ def test_default_and_explicit_purchased_do_not_disclose(reads, kwargs):
                   _row(NEW, "produced", float("inf"), None),
                   _row(NEW, "inkind", 2, None, unit="Value")], id="nonphysical"),
     pytest.param([_row(NEW, "inkind", None, 19, unit="Value")], id="money-only"),
+    pytest.param([_row(NEW, "inkind", 2, None, unit="value"),
+                  _row(NEW, "produced", 1, None, unit=" VALUE ")], id="money-spellings"),
     pytest.param([_row(NEW, "purchased", 3, None, hh="fixture-missing-purchased")],
                  id="missing-purchase"),
 ])
@@ -236,7 +371,9 @@ def test_same_scope_selection_and_unsupported_bypasses(reads):
     got, caught = _invoke(c.food_expenditures, basis="total")
     assert set(got.attrs[KEY]["Burkina_Faso"]) == {NEW}
     source = _cell(got, "Burkina_Faso")["roles"]["produced"]["source"]
-    assert source["file"] == "2021-22/Data/Panel/s07b_me_bfa2021.dta"
+    # Both components of the round (GH #1276), in the binding's order.
+    assert source["file"] == ["2021-22/Data/Panel/s07b_me_bfa2021.dta",
+                              "2021-22/Data/Cross_Section/s07b_me_bfa2021.dta"]
     assert len(_coverage_warnings(caught)) == 1
     # Same shape/labels alone do not establish review on the bare transform
     # or on the unchecked-cache path.
@@ -258,12 +395,61 @@ def test_reviewed_scope_matches_the_shipped_wave_bindings():
         assert set(files) == {OLD, NEW}
         for wave, file in files.items():
             binding = C(country)[wave].resources["food_acquired"]
-            assert binding["file"] == file
+            declared = binding["file"]
+            if not isinstance(declared, str):   # a list, with per-file overrides
+                declared = tuple(next(iter(f)) if isinstance(f, dict) else f for f in declared)
+            assert declared == file
             assert binding["myvars"]["Produced"] == "s07bq04"
             assert binding["myvars"]["GiftQuantity"] == "s07bq05"
             assert "ProducedValue" not in binding["myvars"]
             assert "GiftValue" not in binding["myvars"]
 
+
+
+def test_registry_keeps_the_ehcvm_records_and_their_key_order():
+    """R6 generalised the scope to a registry; the #1891 records are unchanged."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    for country, files in M._SOURCE_FILES.items():
+        assert set(files) <= set(M._REVIEWED_SOURCES[country])
+        for wave, file in files.items():
+            cell = M._REVIEWED_SOURCES[country][wave]
+            assert list(cell) == ["produced", "inkind"]
+            for role, field in M._QUANTITY_FIELDS.items():
+                assert json.dumps(cell[role]) == json.dumps({
+                    "file": (f"{wave}/Data/{file}" if isinstance(file, str)
+                             else [f"{wave}/Data/{f}" for f in file]),
+                    "section": "7B",
+                    "quantity_question": "asked", "quantity_field": field,
+                    "value_question": "not_asked",
+                    "producer": f"{wave}/_/mapping.py::food_acquired",
+                    "producer_value": "unvalued",
+                })
+
+
+def test_value_question_vocabulary_is_closed():
+    from lsms_library import _food_expenditure_coverage as M
+
+    assert M.VALUE_QUESTIONS == ("not_asked", "no_released_value_field")
+    with pytest.raises(ValueError):
+        M._role("file", "S", "q", "producer", "asked_but_unreleased")
+    for cells in M._REVIEWED_SOURCES.values():
+        for roles in cells.values():
+            assert set(roles) <= {"produced", "inkind"}
+            for source in roles.values():
+                assert source["value_question"] in M.VALUE_QUESTIONS
+                assert source["producer_value"] == "unvalued"
+
+
+def test_reported_source_is_a_copy_of_the_registry(reads):
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(*_partition())
+    got, _ = _invoke(C("Niger").food_expenditures, basis="total")
+    _cell(got)["roles"]["produced"]["source"]["file"] = "mutated"
+    assert M._REVIEWED_SOURCES["Niger"][NEW]["produced"]["file"] == (
+        "2021-22/Data/s07b_me_ner2021.dta")
 
 def test_opt_in_valuation_and_explicit_input_zero_with_surviving_gap(reads):
     frames, _, _ = reads
@@ -377,6 +563,7 @@ def test_feature_only_discloses_kept_or_valid_empty_scopes(reads, monkeypatch, r
         assert "Niger" not in str(warning.message)
     else:
         assert KEY not in out.attrs and not _coverage_warnings(w)
+    assert set(out.attrs[PURCHASE_KEY]) == {"Mali", "Burkina_Faso"}
     assert "Niger" not in out.index.get_level_values("country")
     assert any("Niger" in str(x.message) for x in w)
     if rejection == "label":
@@ -411,6 +598,9 @@ def test_period_continuation_prunes_only_rejected_waves(reads, monkeypatch, mode
     assert out["Expenditure"].tolist() == [10]
     assert out.attrs["period_unavailable"] == {"Burkina_Faso": [rejected]}
     assert set(out.attrs["period"]["Burkina_Faso"]["waves"]) == {good}
+    purchase = out.attrs[PURCHASE_KEY]["Burkina_Faso"]
+    assert rejected not in purchase
+    assert purchase[good]["roles"]["purchased"]["positive_payments"] == 1
     if mode == "rejected_gap":
         assert KEY not in out.attrs and not _coverage_warnings(w)
         return
@@ -442,6 +632,7 @@ def test_no_period_survivor_does_not_publish_unfinished_coverage(reads, monkeypa
     got, caught = _invoke(F("food_expenditures"), ["Niger"], basis="total", period="day")
     assert calls["Niger", "food_acquired"] == 1
     assert got.empty and got.attrs["period_unavailable"] == {"Niger": [NEW]}
+    assert PURCHASE_KEY not in got.attrs
     assert KEY not in got.attrs and not _coverage_warnings(caught)
 
 
@@ -489,7 +680,7 @@ def test_real_currency_market_period_relabel_poststeps_are_unchanged(reads, monk
         *_partition(), _row(NEW, "purchased", 1, 17, item="fixture-gift"),
         _row(NEW, "purchased", 1, 5, item="fixture-unlabelled"),
     )
-    monkeypatch.setattr(FX, "_interview_dates", lambda country: {})
+    monkeypatch.setattr(FX, "_interview_dates", lambda country, waves, strict: {})
     monkeypatch.setattr(FX, "_load_factors", lambda: pd.DataFrame({
         "Country": ["Niger"], "_date": [pd.Timestamp("2018-01-01")],
         "PPP-2017": [2.0],
@@ -503,3 +694,215 @@ def test_real_currency_market_period_relabel_poststeps_are_unchanged(reads, monk
     if "numeraire" in kwargs:
         assert got["Expenditure"].sum() == 41.0
         assert got.attrs["conversion"]["to"] == "PPP-2017"
+
+
+# --- GH #828 R6: cells added after the census ---------------------------
+
+def _r6_cells():
+    from lsms_library import _food_expenditure_coverage as M
+
+    return [(country, wave) for country, cells in M._REVIEWED_SOURCES.items()
+            for wave in cells if wave not in M._SOURCE_FILES.get(country, {})]
+
+
+@pytest.mark.parametrize("country,wave", _r6_cells())
+def test_r6_cells_disclose_through_country_and_feature(reads, country, wave):
+    """Each R6 cell reports its registry record, warns once, changes nothing else."""
+    from lsms_library import _food_expenditure_coverage as M
+
+    frames, _, _ = reads
+    frames[country] = _acquired(*_partition(wave))
+    expected = M._REVIEWED_SOURCES[country][wave]
+    got, caught = _assert_old_contract(C(country).food_expenditures, basis="total")
+    assert got["Expenditure"].tolist() == [60]
+    cell = _cell(got, country, wave)
+    assert cell["result"] == "served" and list(cell["roles"]) == list(expected)
+    for role, source in expected.items():
+        reported = cell["roles"][role]
+        assert json.dumps(reported["source"]) == json.dumps(source)
+        assert (reported["acquisition_rows"], reported["remaining_unvalued"]) == (1, 1)
+    warning, = _coverage_warnings(caught)
+    assert f"{country} {wave} produced: 1" in str(warning.message)
+    pooled, caught = _assert_old_contract(F("food_expenditures"), [country], basis="total")
+    assert _cell(pooled, country, wave) == cell
+    assert len(_coverage_warnings(caught)) == 1
+    lone, caught = _assert_old_contract(C(country).food_expenditures, waves=[wave],
+                                        basis="total")
+    assert list(lone.attrs[KEY][country]) == [wave]
+    silent, caught = _invoke(C(country, assume_cache_fresh=True).food_expenditures,
+                             basis="total")
+    assert KEY not in silent.attrs and not _coverage_warnings(caught)
+
+
+def test_ethiopia_cells_match_the_wave_scripts():
+    """Files and fields are the ones each ESS wave script hands the producer."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Ethiopia"
+    cells = M._REVIEWED_SOURCES["Ethiopia"]
+    assert list(cells) == ["2011-12", "2013-14", "2015-16", "2018-19", "2021-22"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        assert re.search(r"from ethiopia import .*\bfood_acquired\b", script)
+        assert "df = food_acquired(fn,myvars)" in script
+        for role, source in roles.items():
+            assert source["producer"] == "_/ethiopia.py::food_acquired"
+            assert source["file"].startswith(f"{wave}/Data/")
+            assert f"fn='../Data/{source['file'].split('/Data/', 1)[1]}'" in script
+            assert re.search(rf"quantity_{role}\s*=\s*'{source['quantity_field']}'", script)
+            assert f"value_{role}" not in script
+    assert {w: r["produced"]["value_question"] for w, r in cells.items()} == {
+        "2011-12": "not_asked", "2013-14": "not_asked", "2015-16": "not_asked",
+        "2018-19": "no_released_value_field", "2021-22": "not_asked"}
+
+def test_malawi_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Malawi wave script reads."""
+    from pathlib import Path
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Malawi"
+    cells = M._REVIEWED_SOURCES["Malawi"]
+    assert list(cells) == ["2004-05", "2010-11", "2013-14", "2016-17", "2019-20", "2024-25"]
+    for wave, roles in cells.items():
+        script = (root / wave / "_" / "food_acquired.py").read_text()
+        if wave == "2024-25":
+            assert "derive_borrowed_food(read_food_wide()" in script
+            script = (root / wave / "_" / "food_borrowing.py").read_text()
+            assert "'produced': 'hh_g06', 'gifted': 'hh_g07'" in script
+            assert "f'{stem}a': f'quantity_{source}'" in script
+        else:
+            stem = "i0" if wave == "2004-05" else "hh_g0"
+            assert f"'{stem}6a': 'quantity_produced'" in script
+            assert f"'{stem}7a': 'quantity_gifted'" in script
+        assert "food_acquired_to_canonical" in script
+        files = roles["produced"]["file"]
+        files = files if isinstance(files, list) else [files]
+        for file in files:
+            assert file.startswith(f"{wave}/Data/")
+            assert file.split("/Data/", 1)[1] in script
+        assert [s["quantity_field"] for s in roles.values()] == (
+            ["i06a", "i07a"] if wave == "2004-05" else ["hh_g06a", "hh_g07a"])
+    assert {w: r["inkind"]["value_question"] for w, r in cells.items()} == {
+        "2004-05": "no_released_value_field", "2010-11": "not_asked",
+        "2013-14": "not_asked", "2016-17": "no_released_value_field",
+        "2019-20": "not_asked", "2024-25": "not_asked"}
+    producer = (root / "_" / "malawi.py").read_text()
+    assert "def food_acquired_to_canonical" in producer
+
+def test_mali_2014_15_cell_matches_the_yaml_binding():
+    from lsms_library import _food_expenditure_coverage as M
+
+    roles = M._REVIEWED_SOURCES["Mali"]["2014-15"]
+    assert list(M._REVIEWED_SOURCES["Mali"]) == ["2014-15", OLD, NEW]
+    binding = C("Mali")["2014-15"].resources["food_acquired"]
+    assert binding["file"] == ["EACIALI_p1.dta", "EACIALI_p2.dta"]
+    assert roles["produced"]["file"] == [f"2014-15/Data/{f}" for f in binding["file"]]
+    assert binding["myvars"]["QuantityProduced"] == roles["produced"]["quantity_field"] == "s13q04a"
+    assert binding["myvars"]["QuantityInkind"] == roles["inkind"]["quantity_field"] == "s13q05a"
+    assert binding["myvars"]["ExpenditurePurchased"] == "s13q03c"
+    assert not {"ExpenditureProduced", "ExpenditureInkind"} & set(binding["myvars"])
+    assert {r["value_question"] for r in roles.values()} == {"not_asked"}
+
+def test_nigeria_cells_match_the_wave_scripts():
+    """Each round's file and fields are the ones its wave script passes on."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Nigeria"
+    cells = M._REVIEWED_SOURCES["Nigeria"]
+    assert list(cells) == ["2010Q3", "2011Q1", "2012Q3", "2013Q1",
+                           "2015Q3", "2016Q1", "2018Q3", "2019Q1",
+                           "2023Q3", "2024Q1"]
+    for t, roles in cells.items():
+        file = roles["produced"]["file"]
+        folder, name = file.split("/Data/", 1)
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        call = re.search(rf"food_acquired_for_wave\(\s*'\.\./Data/{re.escape(name)}', '{t}'"
+                         r"(.*?)expenditure=", script, re.S)
+        assert call, (t, file)
+        for role, source in roles.items():
+            assert source["file"] == file and source["producer"] == (
+                "_/nigeria.py::food_acquired_for_wave")
+            assert re.search(rf"'{role}':\s*\{{'quantity': '{source['quantity_field']}'",
+                             call.group(1)), (t, role)
+            assert source["value_question"] == (
+                "not_asked" if folder in ("2015-16", "2018-19", "2023-24")
+                else "no_released_value_field")
+
+def test_tanzania_cells_match_the_wave_scripts():
+    """Files and fields are the ones each Tanzania wave script reads."""
+    from pathlib import Path
+    import re
+    from lsms_library import _food_expenditure_coverage as M
+
+    root = Path(M.__file__).resolve().parent / "countries" / "Tanzania"
+    cells = M._REVIEWED_SOURCES["Tanzania"]
+    assert list(cells) == ["2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"]
+    for t, roles in cells.items():
+        files = roles["produced"]["file"]
+        many = isinstance(files, list)
+        files = files if many else [files]
+        folder = files[0].split("/Data/", 1)[0]
+        script = (root / folder / "_" / "food_acquired.py").read_text()
+        assert re.search(r"\bfood_acquired_to_canonical\(df\)", script)
+        for n, file in enumerate(files):
+            assert file.split("/Data/", 1)[0] == folder
+            assert f"fn='../Data/{file.split('/Data/', 1)[1]}'" in script
+            for role, key in (("produced", "quant_own"), ("inkind", "quant_inkind")):
+                field = roles[role]["quantity_field"]
+                field = field[n] if many else field
+                assert re.search(rf"{key}\s*=\s*'{field}'", script), (t, role, file)
+                assert roles[role]["file"] == roles["produced"]["file"]
+                section = roles[role]["section"]
+                assert (section[n] if many else section) == ("J1A" if "_ja1" in file else "J1")
+        assert (roles["produced"]["value_question"], roles["inkind"]["value_question"]) == (
+            "not_asked", "no_released_value_field")
+        assert "value_own" not in script and "value_inkind" not in script
+    # GH #1972: 2020-21 is built from both of its forms, J1 and the alternate J1A.
+    assert cells["2020-21"]["produced"]["file"] == [
+        "2020-21/Data/hh_sec_j1.dta", "2020-21/Data/hh_sec_ja1.dta"]
+    assert cells["2020-21"]["inkind"]["quantity_field"] == ["hh_j06_2", "hh_ja06_2"]
+
+
+def test_purchase_disclosure_does_not_merge_large_or_blank_ids():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+
+    def count(ids):
+        rows = pd.DataFrame(dict(i=ids, t='1', j='grain', s='purchased', u='Kg',
+                                 Quantity=1., Expenditure=[1., None, None]))
+        return _purchase_counts(rows.set_index(['i', 't', 'j', 's', 'u']))['1']
+
+    # get_level_values on a plain integer level with a missing code can
+    # lose the low bit. The two input IDs refer to different households.
+    ids = pd.Series([2**53, 2**53 + 1, None], dtype=object)
+    for case in [ids, ids.astype('Int64'), ['a', 'b', '   ']]:
+        p = count(case)
+        assert p['households_with_purchases'] == 2
+        assert p['households_with_payment_and_gap'] == 0
+        assert p['households_with_gap_and_no_payment'] == 1
+        assert p['unidentified_household_rows'] == 1
+        assert p['positive_quantity_blank'] == 2
+
+def test_inherited_coverage_cannot_replace_unavailable_evidence(reads):
+    frames, _, _ = reads
+    src = _acquired(_row(NEW, "purchased", 1, 10)).droplevel("s")
+    src.attrs.update({KEY: {"stale": True}, PURCHASE_KEY: {"stale": True}})
+    frames["Niger"] = src
+    country, _ = _invoke(C("Niger").food_expenditures)
+    feature, _ = _invoke(F("food_expenditures"), ["Niger"])
+    for result in (country, feature):
+        assert KEY not in result.attrs and PURCHASE_KEY not in result.attrs
+        assert result.Expenditure.sum() == 10
+    assert src.attrs[PURCHASE_KEY] == {"stale": True}
+
+
+def test_nonfinite_payment_does_not_cover_a_purchase():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+    data = _acquired(_row(NEW, "purchased", 1, float("inf")))
+    counts = _purchase_counts(data)[NEW]
+    assert counts["positive_payments"] == counts["households_with_payment"] == 0
+    assert counts["households_with_purchases_and_no_payment"] == 1
+    assert data.Expenditure.item() == float("inf")

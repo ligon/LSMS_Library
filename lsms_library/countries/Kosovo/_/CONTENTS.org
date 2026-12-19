@@ -321,3 +321,9 @@ is an ISA/EHCVM-specific module.  Kosovo LSMS 2000 carries no such roster.  Veri
 this round by full variable-label inspection of the source =.dta= files:
 displacement content is community-level only; the household modules (=MISC= social-protection, =NETWORKS= assistance-received, =HEALTH=, =DWELLING=) hold no adverse-events roster with affected-y/n + coping.  Not implementable from current data; revisit only if a coping roster
 is later identified.  Tracked in GitHub issue #352.
+
+* Plot tenure and rental payment (GH #1912)
+
+The =OPLAND.dta= roster separates plot status (=s8a_q09=) from the payment arrangement for rented or borrowed land (=s8a_q12=).
+Section A1 of the household questionnaire lists rent, sharecrop, no payment, plot exchange and other as forms of payment.
+=RentalArrangement= carries these responses separately from =Tenure=, which records whether the household owns, rents or borrows the plot.

@@ -315,7 +315,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # adds its hook to the 2021-22 wave.  Its selector reads s07b alone (red team
         # F1), so 2021-22's data_info.yml is development's again, byte for byte.
         '2021-22/_/data_info.yml': '2522506789ff4584a08c37454eb774cb99189ade93a9e7fdd38351913f913ebc',
-        '2021-22/_/mapping.py': '29f39839d100bfec4164e14d420af0367a2a8f9c95939618ca97dd5a8c9a3a60',
+        # GH #2074 changes only food_security's docstring and nullable item
+        # assignment in both waves. Keep the entire 2021-22 module pinned.
+        '2021-22/_/mapping.py': 'f0c675a2d8890ec87162e87a6ff9f67b14c27dc3187482c662138a4df272f570',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -338,20 +340,24 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     assert '        LastPurchaseUnitSize: s07bq07c\n' in block
 
 
-def test_all_other_mapping_symbols_and_imports_keep_the_base_ast():
+def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     """Protect all non-food hooks, including scalar formatters and community prices."""
-    tree = ast.parse(MAPPING.read_text(encoding='utf-8'))
+    source = MAPPING.read_text(encoding='utf-8')
+    tree = ast.parse(source)
     assert sum(isinstance(n, ast.ImportFrom)
                and n.module == 'lsms_library.transformations'
                and [(a.name, a.asname) for a in n.names] == [('U_UNKNOWN', None)]
                for n in tree.body) == 1
-    body = [n for n in tree.body
-            if not (isinstance(n, ast.FunctionDef) and n.name == 'food_acquired')
-            and not (isinstance(n, ast.ImportFrom)
-                     and n.module == 'lsms_library.transformations'
-                     and [(a.name, a.asname) for a in n.names] == [('U_UNKNOWN', None)])]
-    normal = ast.dump(ast.Module(body=body, type_ignores=[]), include_attributes=False)
-    # Base-source AST identity, not a data fixture or generated output baseline.
+    # GH #1975. Python 3.12 adds type_params to the AST dump of unchanged
+    # functions. Use the AST only to locate the hook and pin all other text,
+    # including the U_UNKNOWN import. read_text normalizes line endings.
+    hooks = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'food_acquired']
+    assert len(hooks) == 1
+    hook = hooks[0]
+    lines = source.split('\n')
+    del lines[hook.lineno - 1:hook.end_lineno]
+    protected = '\n'.join(lines).encode('utf-8')
+
     # Re-pinned 2026-11-12 for GH #1519: the shared hook is imported as
     # `_shared_food_acquired_with_unit_weights` and wrapped by a module-level
     # `_food_acquired_with_unit_weights` plus the near-zero helpers; `food_acquired`
@@ -359,4 +365,9 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_ast():
     # Re-pinned 2026-11-13 for GH #1562: the `shocks` hook now writes HowCopedSet
     # from the s14q05__N grid (`ehcvm.coping_set_from_grid`, imported as
     # `_coping_set_from_grid`) and HowCoped0..2 NA; no food hook changed.
-    assert hashlib.sha256(normal.encode()).hexdigest() == '8e8141f0d5df304fc6ec4797b410d5ee9b7f62495647eeb4bdcd76f3942d54ab'
+    # Re-pinned 2026-12-12 for GH #1226: `_s05_base` (community prices) serves
+    # `variety` through `ehcvm.s05_preferred_variety` instead of an inline
+    # `lumped` count; served rows unchanged (measured); no food hook changed.
+    # GH #2074 changes food_security as in 2021-22. The protected source
+    # still includes that hook, all imports and the near-zero helpers.
+    assert hashlib.sha256(protected).hexdigest() == '4c90649b993e12f98cbb4cf8150770cd943736e585e4257aa4948101523d4c2d'

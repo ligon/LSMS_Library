@@ -599,3 +599,11 @@ project free text, 26 cells): =Musaèa= (Musača), =Roæeviæi= (Roćevići),
 both sides (the #805 fix report and its r1 red team) was identical before
 and after #805.  Completing it needs a per-file =encoding: cp1250= declaration
 (residual #805-a, shared with =Serbia and Montenegro=, which is cp1250 too).
+
+* 2026-12-16 -- Assets on the 2007 YAML path (GH #1983)
+
+The overview lists the three wave scripts present in
+April 2026. The separate =assets= YAML mapping was added on June 4
+(=3a4d2c8ab=). In =m2_durables.dta=, =s30= directly labels 99,999 as
+“don't know”. The label decoder and =to_float= mapping yield missing
+=Value= on those 116 of 48,060 lines. This is a field-specific code.

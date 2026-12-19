@@ -8,13 +8,12 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
-# #1509; maintainer approval 2026-11-12 ("Approve the new baseline", #967
-# precedent).  The approved SkylakeX primary and its exact Haswell OpenBLAS
-# counterpart, both measured on the integrated tree (burst job 41255032,
-# private roots).  The same job's base control reproduced the previous pair,
-# 12d25f6e... and f3d3c34d..., exactly.  See Uganda/_/CONTENTS.org.
-PRIMARY = "e9fb4c67b2463694a2ec7b46ee5e6df1ef424db19753a74c2b82ad6a48a6a600"
-HASWELL = "324429c1e855440cbd87465c3853087fd7a044f9e4473438297a94960acbd07e"
+# #1990, maintainer approval 2026-12-16. Cold builds at 19c9548f9 with
+# #2014 and the restored oil sachets reproduced these exact single-thread
+# OpenBLAS results in separate private roots. They replace the #1509 pair
+# e9fb4c67... and 324429c1... (see Uganda/_/CONTENTS.org).
+PRIMARY = "3ca437e8267090b3da8ed0c3f2e7534f403ed7f9da9f19f04b6c87c2bb2c1296"
+HASWELL = "76f7f704fd15ef3aecee9971b87f59e83f3819942ba4ac59739a5968b13c75d3"
 UNMEASURED = "0" * 64
 
 

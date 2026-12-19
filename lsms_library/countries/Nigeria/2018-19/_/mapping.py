@@ -218,6 +218,13 @@ def shocks(df):
     with '+'; NA where none is filled.  The fourth slot (s15aq7_4, 31 rows) was
     not wired before GH #1562.  The read-time rules (lsms_library/coping.py)
     are applied to this set like any other; this hook only reads the file.
+
+    Then the GH #1917 occurrence rule (``Nigeria/_/nigeria_shocks.py``): a row
+    is kept when the screen s15aq1 (``Experienced``) is Yes or any follow-up
+    is recorded, the screen is served as ``Experienced`` and s15aq4 as
+    ``Rank``.  This wave-level hook shadows nothing country-level; it calls the
+    shared rule itself, imported here so that it is not a W4 formatting
+    function.
     """
     cols = sorted((c for c in df.columns if str(c).startswith('Cope') and str(c)[4:].isdigit()),
                   key=lambda c: int(str(c)[4:]))
@@ -238,4 +245,5 @@ def shocks(df):
     for k in range(3):
         out[f'HowCoped{k}'] = pd.array([pd.NA] * len(out), dtype='string')
     out['HowCopedSet'] = pd.array(sets, dtype='string')
-    return out
+    from nigeria_shocks import experienced_shocks
+    return experienced_shocks(out, '2018-19')

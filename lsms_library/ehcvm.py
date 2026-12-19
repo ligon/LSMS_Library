@@ -201,6 +201,20 @@ import numpy as np
 import pandas as pd
 
 
+def s05_preferred_variety(preferred_item, native_product):
+    """Use a native S05 product code only where Preferred items coalesce.
+
+    Both Series describe the same already admitted source rows. Callers
+    supply annual scope, valid Preferred labels and string native codes;
+    this helper does not choose records, slots or a quantity convention.
+    Repeated quotes or records for one product are still one variety.
+    """
+    if not preferred_item.index.equals(native_product.index):
+        raise ValueError('S05 Preferred items and native products must align')
+    multiple = native_product.groupby(preferred_item, sort=False).transform('nunique').gt(1)
+    return native_product.where(multiple, 'unknown_variety')
+
+
 def community_price_slots(base, codes, columns, rank):
     """Expand named price slots with ``obs = slot + len(columns) * rank``.
 

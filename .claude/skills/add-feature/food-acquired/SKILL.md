@@ -13,8 +13,8 @@ Raw survey data records food quantities in local units (heaps, tins, bunches, cu
 
 1. Harmonizes food item names across waves
 2. Harmonizes unit labels across waves
-3. Converts all quantities to a common metric (kg or liters)
-4. Computes unit values (price per local unit)
+3. Preserves native quantities and any measured kilogram totals
+4. Supplies the inputs for conversion and unit values at read time
 
 The downstream features (`food_expenditures`, `food_prices`, `food_quantities`) all depend on this.
 
@@ -53,15 +53,13 @@ Some goods have no natural physical unit — the survey records only expenditure
 These rows flow correctly through:
 
 - `food_expenditures` (sum across `u`, irrespective of physical-unit conversion).
-- `food_prices(units='unitvalue')` — gives 1 (Kwacha per Kwacha; mathematically tautological, sentinel-clear).
 - `food_quantities(units='kgs')` — carried through with `u='Value'` and the LCU quantity preserved (per the carry rule); consumers wanting purely-kg do `df.xs('kg', level='u')`.
 
-They naturally drop out of:
-
-- `food_prices(units='kgvalue' | 'kgprice')` — no kg factor for `u='Value'`, so NaN.
-- `food_prices(units='unitprice')` — no reported `Price` column for value-only goods.
-
-No special-casing required; the canonical schema accommodates `u='Value'` directly.
+For `u='Value'`, `unitvalue` drops the row. Dividing a positive amount by
+itself would always give 1. See `attrs['price_rows_dropped']['currency']`
+for the count of such inputs with positive expenditure (GH #1129).
+These rows have no kg factor for `kgvalue` or `kgprice`. The `unitprice`
+mode keeps a usable quote even on a `Value` row.
 
 ### Visit / round handling
 
@@ -148,22 +146,28 @@ The `get_categorical_mapping()` function searches for the named org table in `ca
 
 **Alternative for case / encoding handling.** If your wave script applies `df['i'].str.capitalize()` (or hits encoding mojibake -- `\x96`, `�`, `ï¿½` for en-dashes), the dict-key lookup will silently miss anything where the org-column entry differs in case from the post-`.capitalize()` data.  Malawi works around this with `apply_harmonize_food()` and `normalize_food_label()` helpers in `Malawi/_/malawi.py` that read `categorical_mapping.org` directly and case-fold dict keys to match the data path.  Worth copying that pattern when adding a new country whose source `.dta` carries case drift or mojibake.
 
-Reference: `lsms_library/countries/Uganda/_/food_items.org`, `lsms_library/countries/Malawi/_/categorical_mapping.org`
+Reference: `lsms_library/countries/Uganda/_/categorical_mapping.org` (`harmonize_food`), `lsms_library/countries/Malawi/_/categorical_mapping.org`
 
 ### Step 2: Harmonize unit labels
 
-Each country needs a `#+NAME: unit` table in `categorical_mapping.org` (or a standalone `units.org`) mapping numeric unit codes to canonical unit names across waves.
+Map unit codes to native labels across waves. Uganda's
+`_/categorical_mapping.org` stores the codes and preferred labels in the
+`u` table. From a Uganda wave's `_/` directory, the reader uses
 
-Access from code:
 ```python
-unit_labels = get_categorical_mapping(tablename='unit')
+from lsms_library.local_tools import get_categorical_mapping
+
+unit_labels = get_categorical_mapping(
+    tablename="u", idxvars="Code", **{"Preferred Label": "Preferred Label"}
+)
+print(unit_labels["9"])  # Sack (120 kgs)
 ```
 
 The generated `unitlabels.csv` writers were retired (GH #790 / PR #1021).
 Use the curated tables in `categorical_mapping.org`; a separately named
 `unit_labels.csv` reference table is a distinct artifact and should be preserved.
 
-Reference: `lsms_library/countries/Uganda/_/units.org`, `lsms_library/countries/Mali/_/categorical_mapping.org` (has `#+NAME: unit`)
+See `harmonized_unit_labels` in `lsms_library/countries/Uganda/_/uganda.py` for the complete decoder.
 
 **When `u` comes through as numeric codes** (the common case for a fresh
 country/wave), getting it to clean native labels has its own toolkit and a
@@ -180,41 +184,26 @@ diagnostics.food_acquired_u_code_leaks('YourCountry')   # must be [] (or only do
 
 ### Step 3: Convert units to metric (THE CRITICAL STEP)
 
-There are two approaches, depending on what the survey provides:
+The framework (C) uses measured quantities (B) and metric labels first.
+It can estimate some remaining factors from prices (A).
 
-#### Approach A: Price-ratio inference (Uganda pattern)
+#### Approach A: Price-ratio inference within the framework
 
-**This is the clever part.** When some households report in kg and others report in local units, the *ratio of unit values* reveals the conversion factor:
+Dividing a price per local unit by a comparable price per kilogram gives
+an estimate in kg per local unit. The framework uses unit values from
+purchases. For an item and unit without a priced purchase across the
+waves used, it can also use evidence from other acquisition sources.
+Check `KgFactorSource` to distinguish item-specific estimates, estimates
+pooled across items and nonpurchase estimates (GH #1509).
 
-```
-price_per_kg = value / quantity_in_kg        (from kg-reporting households)
-price_per_local = value / quantity_in_local   (from local-unit households)
-kg_per_local = price_per_local / price_per_kg
-```
-
-The key code is in `lsms_library/countries/Uganda/_/kg_per_other_units.py`:
-
-```python
-# Price per kg (from households reporting in known metric units)
-pkg = v[prices].divide(v.Kgs, axis=0)
-pkg = pkg.groupby(['t','m','i']).median().median(axis=1)
-
-# Price per other unit
-po = v[prices].groupby(['t','m','i','u']).median().median(axis=1)
-
-# Ratio = kg per local unit
-kgper = (po/pkg).dropna()
-kgper = kgper.groupby('u').median()
-```
-
-This produces a `kgs_per_other_units.json` that maps every local unit to its kg equivalent, inferred purely from the data.
-
-For units whose names already encode the conversion (e.g., "Sack (120 kgs)" → 120), hand-coded values in `conversion_to_kgs.json` take priority.
-
-**Key files:**
-- `{Country}/_/conversion_to_kgs.json` — hand-coded conversions (from unit label names)
-- `{Country}/_/kg_per_other_units.py` — infers remaining conversions from price ratios
-- `{Country}/_/kgs_per_other_units.json` — output of inference (merged with hand-coded)
+**Uganda's legacy lookup (GH #2099).** In `Uganda/_/`, `uganda.food_acquired`
+joins `conversion_to_kgs.json` by unit into the wide frame as `Kgs`.
+Every wave calls `food_acquired_to_canonical` before writing its parquet,
+so `Kgs` is already gone at that point. The legacy script
+`kg_per_other_units.py` reads that lookup and writes `kgs_per_other_units.json`.
+Neither JSON supplies factors to the derived food tables. See
+`lsms_library/countries/Uganda/_/CONTENTS.org`, “Unit handling for
+`food_acquired`”.
 
 #### Approach B: Survey-provided exact factors → summable `Quantity_kg` (Nigeria / Malawi pattern)
 
@@ -244,7 +233,7 @@ summable **`Quantity_kg`** column (GH #378 / #410 / #413,
    excluded from the per-unit *inference*).
 
 The result: exact kg **and** native labels preserved, with the framework
-filling rows that lack an exact factor via Approach A/C.
+using Approach C for the remaining rows.
 
 **Key files / references:**
 - Nigeria `2018-19/_/food_acquired.py` — maps `s10bq2_cvn`/`s7bq2_cvn` → `kg_factor` (#410).
@@ -254,30 +243,50 @@ filling rows that lack an exact factor via Approach A/C.
 
 #### Approach C: Framework-level conversion (default since GH #231)
 
-As of GH #231, the framework's `food_quantities_from_acquired` and `food_prices_from_acquired` (in `lsms_library/transformations.py`) do *most* of the kg conversion work without per-country setup, given a canonical `food_acquired` table with a `u` index level.  The pipeline `_get_kg_factors()` runs three layers in order:
+The kilogram modes of `food_quantities` and `food_prices` call
+`transformations.food_kg_factors`. A survey's own `Quantity_kg` takes
+priority. Next, `_seeded_kg_factors` uses declared masses (`u_kg`),
+`KNOWN_METRIC` and `_parse_explicit_metric` for labels such as
+`Sack (120 kgs)`. The remaining rows may qualify for Approach A.
+A factor can vary by food even for the same unit label.
 
-1. **Hand-coded `KNOWN_METRIC` lookup** — covers `kg`, `kilogram`, `kilogramme`, `g`, `gram`, `gramm`, `l`, `litre`, `liter`, `ml`, `cl`, `pound`, `lbs`, all case-insensitive.  Most country surveys are case-mojibake of these (`KILOGRAMME`, `Kg`, `LITRE`) and resolve here for free.
-2. **Explicit-metric label parser `_parse_explicit_metric()`** — extracts a kg factor from labels that name their own metric content: `"50 kg Bag"`, `"500 g packet"`, `"1L Carton"`, `"500 ml Bottle"`, `"2 lbs sack"`.  Mass patterns always match; volume patterns (l/ml/cl) are gated on the `volume_as_mass` kwarg.
-3. **Price-ratio inference (Approach A above)** — fills in remaining unit factors from the data.
+To inspect the default Uganda conversion, pass all waves and both
+country rules before selecting a unit. The two private helpers below
+supply the same country settings as the derived methods, including the
+exclusion of inferred weights for whole chickens (GH #1990).
+
+```python
+import lsms_library as ll
+from lsms_library.transformations import food_kg_factors
+
+uga = ll.Country("Uganda")
+factors = food_kg_factors(
+    uga.food_acquired(),
+    unit_kg=uga._unit_kg_factors(),
+    no_kg=uga._no_kg_factor_cells(),
+)
+sacks = factors.index.get_level_values("u") == "Sack (120 kgs)"
+print(factors.loc[sacks, ["kg_per_unit", "KgFactorSource"]].value_counts(dropna=False))
+```
+
+For that label, a factor of 120 with source `metric` comes from the
+stated mass. A source of `none` means the row has no kg factor.
+`uga.food_quantities().attrs["kg_factor_sources"]` counts input rows by
+source before aggregation.
 
 Empirically (see `SkunkWorks/malawi_unit_resolution_diagnostic_2026-05-07.org`): on Malawi, this resolves 99.9% of rows to `u='kg'` with no country-specific code at all — 732 distinct input u-values collapse to 86.  The 0.1% residual is dominated by unmeasured container labels (`Basin/Lichero`, `THUNGWA`, `NKOKO`).
 
 **`volume_as_mass` kwarg.**  By default the framework treats `1 litre = 1 kg` (specific-gravity-1 approximation).  This is roughly right for water-based foods (juice, milk, soup) and moderately wrong for cooking oil (~0.92) and alcohol.  Pass `volume_as_mass=False` to drop fluid units from the hand-coded factor map and from the parser; the inference path then back-fills whatever the data implies.  Note: this is a *disable-the-shortcut* flag, not a *correct-fluid-handling* flag — `volume_as_mass=False` may not improve oil estimates if the inference's median factor across all foods is also water-dragged.
 
-**When you still need country-specific Approaches A or B.**  Approach C handles the easy cases (case-variants, explicit-metric labels, items where kg-and-local-unit observations co-exist).  You'll still want the legacy paths when:
-  - the survey ships authoritative conversion tables item × unit × region (Malawi IHS, Ethiopia ESS) — Approach B remains better than inference for these;
-  - unit labels encode hand-coded factors that the regex parser doesn't catch (e.g. `"Pail (Small)"`, `"No.10 Plate (Heaped)"`, `"Sack of 120 kgs"` with non-standard punctuation) — populate `conversion_to_kgs.json` per Approach A;
-  - per-item specific-gravity matters (cooking oil precision) — neither Approach C nor the existing inference handles per-item factors today; per-item refinement is a noted future option.
-
 ### Which approach to use
 
-- **Default**: Approach C does the work; minimum viable wave script is just the canonical `food_acquired` reshape.  Verify with the diagnostic recipe in `SkunkWorks/malawi_unit_resolution_diagnostic_2026-05-07.org` that >99% of rows resolve to `u='kg'`.
-- If the survey provides conversion factors (`.dta` or `.csv` files with item × unit → kg mappings): **layer Approach B** on top of C — Approach B applies first at the wave script level, leaving Approach C with cleaner residuals.
-- If neither C nor B closes the gap and the long tail is large (>1% of rows or contains nutritionally important items): **add hand-coded factors** via Approach A or via the categorical_mapping `u` table.
+- Start with native quantities and labels. Inspect the sources and unresolved rows using Approach C.
+- If the survey provides row-specific factors, carry `Quantity_kg` as in Approach B.
+- For a documented mass that applies to a unit across foods, map the preferred label to kilograms in the `u_kg` table. The `u` table decodes labels. Preserve the native count if the mass is unknown.
 
 ## Country-specific notes
 
-**16 countries currently declare `food_acquired`:** Benin, Burkina_Faso,
+**The 2026-06-07 inventory of `food_acquired`** covered Benin, Burkina_Faso,
 CotedIvoire, Ethiopia, EthiopiaRHS, GhanaLSS, Guinea-Bissau, Malawi, Mali,
 Nepal, Niger, Nigeria, Senegal, Tanzania, Togo, Uganda.
 
@@ -288,7 +297,7 @@ never reach kg, so 100% is not the target for every country).
 
 | Country | Schema | kg-resolved | Notes |
 |---------|--------|-------------|-------|
-| Uganda | canonical (s-axis) | high | Approach A, `conversion_to_kgs.json` + price-ratio; reference impl |
+| Uganda | canonical (s-axis) | high | Approach C, with exclusions in `_/no_kg_factor.yml` |
 | Tanzania | canonical | ~100% | Approach C default does the work |
 | Malawi | canonical | ~99.9% | Approach C + `#+name: u`; residual = container units (GH #116 closed) |
 | Ethiopia | canonical | ~44% | Approach B (`Food_CF_WaveN.dta`) only partly wired — see GH #115 |
@@ -300,12 +309,11 @@ never reach kg, so 100% is not the target for every country).
 | GhanaLSS | canonical but **`u` is raw codes** | — | unit_label map not applied to codes; build is partial — see GH #348 |
 | EthiopiaRHS | canonical but **`u` holds item names** | — | extraction bug — see GH #347 |
 
-**Reading this table:** "canonical" means the `[t, (v,) i, j, u, s] ×
-[Quantity, Expenditure]` long form (GH #169) — verify with
-`Country(c).food_acquired().columns == ['Quantity','Expenditure']` and an
-`s` index level.  A `Produced` column or a missing `s` level means the
-country is still on the pre-#169 wide shape and needs migration before the
-`_FOOD_DERIVED` kg path works.
+**Reading this table.** In the canonical long form (GH #169),
+acquisition source `s` is an index level. Check the measures against
+`lsms_library/data_info.yml` and the country declaration. Uganda carries
+`Price` alongside `Quantity` and `Expenditure`. A measured `Quantity_kg`
+can also appear in countries using Approach B.
 
 Check the current country `data_scheme.yml`, native `food_acquired` inputs
 and country notes before identifying a coverage gap. Script presence alone is
@@ -331,12 +339,10 @@ These documents may explain *why* certain choices were made (e.g., why a particu
 
 ## Implementation workflow
 
-1. **Examine Uganda's implementation** as the reference:
-   - `Uganda/_/uganda.py` → `food_acquired()` function
-   - `Uganda/_/food_items.org` → food item harmonization
-   - `Uganda/_/units.org` → unit label harmonization
-   - `Uganda/_/conversion_to_kgs.json` → hand-coded metric conversions
-   - `Uganda/_/kg_per_other_units.py` → price-ratio inference
+1. **Trace Uganda's implementation**
+   - `Uganda/_/categorical_mapping.org` supplies the `harmonize_food` and `u` tables.
+   - `Uganda/_/uganda.py` reads the wide frame and converts it to canonical rows.
+   - `transformations.food_kg_factors` resolves the per-row kg factors at read time.
 
 2. **Find the food consumption module** for the target country:
    - Usually Section G/J/K (household consumption)
@@ -347,10 +353,7 @@ These documents may explain *why* certain choices were made (e.g., why a particu
    - Unit labels — inspect unit codes/labels across waves
    - This is the most labor-intensive step
 
-4. **Build or obtain conversion factors**:
-   - Check if the survey provides conversion factor files
-   - If not, bootstrap from the data using price-ratio inference
-   - Hand-code conversions for units with metric amounts in their names
+4. **Check conversion evidence**. Look for survey factors, preserve explicit metric labels and inspect the framework's factors before adding country rules.
 
 5. **Write the extraction code** (`.py` script or `data_info.yml`)
 
@@ -366,17 +369,22 @@ Phase 4 (PR #224) added a `units=` kwarg to the derived food tables.  When imple
 |---------------|-------------------------------------------|---------------------|--------------------------------------------------------------|
 | `'kgvalue'` *(default)* | `Expenditure / Quantity_kg`     | currency / kg       | Cross-country comparisons; demand systems; backward compat.   |
 | `'unitvalue'` | `Expenditure / Quantity` (native)         | currency / native u | Native-unit prices; preserves info `kgvalue` discards.       |
-| `'kgprice'`   | reported `Price` × kg_factor              | currency / kg       | When wave script populates `Price`; gives per-kg prices for produced/inkind rows where Expenditure is NaN. |
+| `'kgprice'`   | reported `Price / kg_per_unit`            | currency / kg       | When wave script populates `Price`; gives per-kg prices for produced/inkind rows where Expenditure is NaN. |
 | `'unitprice'` | reported `Price` (native u)               | currency / native u | Surfaces farmgate / market / imputed prices the survey recorded directly. |
 
-**`food_quantities(units=...)` — two modes:**
+**`food_quantities(units=...)`**
 
 | Mode      | Formula                              | Output                                                |
 |-----------|--------------------------------------|-------------------------------------------------------|
 | `'kgs'` *(default)* | kg where convertible; native `Quantity` carried with native `u` tag where it isn't | mixed-physical-unit; `u` tag distinguishes |
-| `'units'` | sum of native `Quantity` per `(t, v, i, j, u, s)` | preserves native units |
+| `'units'` | sum of native `Quantity` per `(t, v, i, j, u, s)` | preserves native units, omitting unknown units |
+| `'iu'` | sums converted quantities only | keeps kg and litres separate (see `docs/guide/metrology.md`) |
 
-The default for both is the pre-Phase-4 behavior (kg-denominated).  No silent fallback between modes — `unitprice` returns NaN where `Price` is missing, doesn't fall back to `unitvalue`.
+Both `unitprice` and `kgprice` omit rows with a missing quote and never
+substitute a unit value. If the entire `Price` column is absent, the
+transformation raises `UnitsUnavailableError` (GH #828). A reported
+value for a gift can support `unitvalue` or `kgvalue` when the relevant
+quantity is available, even if the survey supplies no quote.
 
 Full design rationale: `slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org`.
 
@@ -528,7 +536,7 @@ greedy clustering.
 - **Regional variation in local units** — a "heap" of tomatoes may be 0.5 kg in one region and 2 kg in another. Survey-provided conversion factors are region-specific for this reason.
 - **Missing conversion factors** — some unit × item combinations may lack conversion factors. The price-ratio method can fill these gaps.
 - **Multiple acquisition sources** — surveys typically ask about purchased, own-produced, received as gift. Each may have different units.
-- **Case-sensitive `u='kg'` lookups in downstream code** — the framework's `_apply_kg_conversion` lowercases unit lookups against `KNOWN_METRIC`, and Phase 4's `food_quantities(units='kgs')` tags converted rows with lowercase `'kg'`.  If a country's source data uses capital `'Kg'`, downstream code that does `df.xs('Kg', level='u')` will silently break against framework-derived input (Uganda nutrition.py / unitvalues.py hit this — fixed in PR #224 with case-insensitive `mask = u.str.lower() == 'kg'`).
+- **Case-sensitive `u='kg'` lookups in downstream code** — `food_quantities(units='kgs')` tags converted rows with lowercase `'kg'`.  If a country's source data uses capital `'Kg'`, downstream code that does `df.xs('Kg', level='u')` will silently break against framework-derived input (Uganda nutrition.py / unitvalues.py hit this — fixed in PR #224 with case-insensitive `mask = u.str.lower() == 'kg'`).
 
 ### Unit-label decode pitfalls (the silent ones)
 

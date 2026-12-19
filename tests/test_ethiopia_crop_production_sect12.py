@@ -414,16 +414,20 @@ def test_the_stamp_rides_to_the_served_table(cp):
     key = "Ethiopia::crop_production::sect12-sale-period"
     d = cp["Derivation"]
     t = cp.index.get_level_values("t")
-    got = {w: int(((d == key).fillna(False) & (t == w)).sum()) for w in sorted(set(t))}
+    # GH #1570: a W1 §12 Q3 harvest row carries this key beside sect12-q3-harvest.
+    on = d.astype("string").str.contains(key, regex=False).fillna(False).to_numpy(dtype=bool)
+    got = {w: int((on & (t == w)).sum()) for w in sorted(set(t))}
     # 4,463 / 4,495 before the 2026-10-23 empty-row-filter ruling: W2's 209 and
     # W3's 62 stamped rows with no unit and no quantity are no longer dropped.
     # 544 / 4,557 before GH #1461: 2 W1 and 6 W3 folded-key lines now attach.
     # GH #1457 re-pin: + 1,811 / 1,049 / 1,206 Farm-level rows holding the sales of
     # classes 4 and 5, and 546 / 5,138 / 5,002 on §9 rows, up from 546 / 4,672 / 4,563
-    # because a line now counts only if it is served.
-    assert got == {"2011-12": 546 + 1811, "2013-14": 5138 + 1049, "2015-16": 5002 + 1206,
-                   "2018-19": 0, "2021-22": 0}, got
-    stamped = (d == key).fillna(False).to_numpy(dtype=bool)
+    # because a line now counts only if it is served.  GH #1570 (ruling @ligon
+    # 2026-12-11, R31(iv)): + 2,397 W1 §12 Q3 harvest rows whose recorded Q6 = No is
+    # served as 0 sold, under this key beside sect12-q3-harvest.
+    assert got == {"2011-12": 546 + 1811 + 2397, "2013-14": 5138 + 1049,
+                   "2015-16": 5002 + 1206, "2018-19": 0, "2021-22": 0}, got
+    stamped = on
     assert (cp.loc[stamped, ["Quantity_sold", "Value_sold"]].notna().any(axis=1)).all()
     # GH #1256 adds a second key, on W4/W5 rows only; no row carries both.
     window = "Ethiopia::crop_production::permanent-crop-12-month-window"
@@ -452,8 +456,10 @@ def test_derivation_inputs_are_the_raw_lines_and_join_to_the_served_rows(cp, wav
     assert len(raw) == len(_raw(wave, f"sect12_ph_w{n}.dta"))
     assert {"holder_id", "crop_code", "ph_s12q02_a", "ph_s12q02_d",
             "ph_s12q06", "ph_s12q07", "ph_s12q08"} <= set(raw.columns)
-    # GH #1457: §11's keys are on W1-W3 rows too; this is §12's own key.
-    served = cp[(cp["Derivation"] == "Ethiopia::crop_production::sect12-sale-period").fillna(False) &
+    # GH #1457: §11's keys are on W1-W3 rows too; this is §12's own key (GH #1570: on a
+    # W1 §12 Q3 harvest row, beside sect12-q3-harvest).
+    served = cp[cp["Derivation"].astype("string").str.contains(
+                    "Ethiopia::crop_production::sect12-sale-period", regex=False).fillna(False) &
                 (cp.index.get_level_values("t") == wave)]
     sk = set(served.reset_index().set_index(["t", "i", "j"]).index)
     missing = sk - set(raw.index)
@@ -476,6 +482,7 @@ def test_positive_sale_rows_per_wave(cp):
     # §9 row has no unit and no quantity; GH #1253 moved no positive value).
     # 1,323 in W5 before GH #1461: a sale no longer sits on two lines of a crop.
     # 2,760 / 2,309 / 1,395 / 1,315 before GH #1457 counted served lines: 146 + 125 +
-    # 99 + 90 sales now on their one served row.
-    assert got == {"2011-12": 854, "2013-14": 2906, "2015-16": 2434,
+    # 99 + 90 sales now on their one served row.  GH #1570 (R31(iv), 2026-12-11): W1
+    # + 802 §12 sales with a positive value, moved off Farm-level onto their field row.
+    assert got == {"2011-12": 854 + 802, "2013-14": 2906, "2015-16": 2434,
                    "2018-19": 1494, "2021-22": 1405}, got

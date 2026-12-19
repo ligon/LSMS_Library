@@ -68,6 +68,14 @@ sample:
         - t
 
 household_roster:
+    # Everyone s01 lists.  The panel s01 lists the 2018-19 roster again and asks of each
+    # person whether they are still a member (s01q00aa): the 4,161 who are not (1,733
+    # households) are SERVED with `Departed` True and their coded reason (s01q00b) in
+    # `DepartureReason` (GH #1565, ruling @ligon 2026-12-01, the Guinea-Bissau form;
+    # mapping.household_roster).  Their other answers, s01q12 included, are blank, so
+    # MonthsSpent is NA and household_characteristics does not count them.  Every other
+    # row has `Departed` False.  The cross-section's s01q00aa is blank and it has no
+    # s01q00b (a multi-file read fills it NA).
     dfs:
         - df_main
         - df_cover
@@ -98,6 +106,8 @@ household_roster:
                 - mapping:
                     Oui: 12
                     Non: 0
+            StillMember: s01q00aa
+            DepartureReason: s01q00b
     df_cover:
         file:
             - Panel/s00_me_bfa2021.dta
@@ -112,7 +122,11 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                calendar: gregorian
+                sentinels: ['##N/A##']
     merge_on:
         - v
         - i
@@ -125,9 +139,19 @@ individual_education:
     # EHCVM 2021-22: highest education attained = educ_hi.  This wave's
     # household_roster keys pid off a SCALAR `pid` column, and the individu
     # file carries the same scalar `pid`, so individual_education uses
-    # `pid: pid` (scalar) to align (verified 22,362/22,362 individu keys
+    # `pid: pid` (scalar) to align (verified 22,362/22,362 panel individu keys
     # overlap the roster after format_id).  i = country i([grappe, menage]).
-    file: Panel/ehcvm_individu_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/ehcvm_individu_bfa2021.dta
+        - Cross_Section/ehcvm_individu_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         v: grappe
         i:
@@ -207,7 +231,17 @@ cluster_features:
         - v
 
 shocks:
-    file: Panel/s14b_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/s14b_me_bfa2021.dta
+        - Cross_Section/s14b_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         i:
             - grappe
@@ -276,9 +310,30 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1917: every shock the household reported is a row.  s14bq02 is the
+        # occurrence answer and s14bq03a/s14bq03b (month, year) the date of the shock; effects and coping
+        # follow only shocks of the last 12 months.  The rule is ../../_/burkina_faso_shocks.py.
+        Experienced: s14bq02
+        Month: s14bq03a
+        Year: s14bq03b
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a shock of the last 12 months and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 assets:
-    file: Panel/s12_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/s12_me_bfa2021.dta
+        - Cross_Section/s12_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         i:
             - grappe
@@ -286,12 +341,28 @@ assets:
         j: s12q01
     myvars:
         Quantity: s12q03
-        Age: s12q07
+        # GH #2058. Years of possession in both components. Keep the
+        # unresolved -1 responses and handle the two amounts independently.
+        Age:
+            - s12q07
+            - mapping: {9999: null}
         Value: s12q09
         Purchase Price: s12q08
 
 food_acquired:
-    file: Panel/s07b_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same section 7B, variables and
+    # value labels.  mapping.py's hook serves the panel rows through the shared
+    # ehcvm hook, which joins the unit-weight table by POSITION against the panel
+    # file, and the cross-section rows through the same steps against their own file.
+    file:
+        - Panel/s07b_me_bfa2021.dta
+        - Cross_Section/s07b_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     # GH #1452.  Read by mapping.py's food_acquired hook, not by the grabber; declared
     # so the table's DVC sidecar is in this table's input hash.
     unit_weights:
@@ -336,12 +407,24 @@ food_acquired:
         ConsumptionUnitCode: s07bq03b
         ConsumptionUnitSize: s07bq03c
         LastPurchaseQuantity: s07bq07a
+        # Read through mapping.LastPurchaseUnitCode (issue 1965): the two unit
+        # variables spell codes 136 and 138 differently, and unit_match reads labels.
         LastPurchaseUnitCode: s07bq07b
         LastPurchaseUnitSize: s07bq07c
         LastPurchaseValue: s07bq08
 
 housing:
-    file: Panel/s11_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/s11_me_bfa2021.dta
+        - Cross_Section/s11_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         i:
             - grappe
@@ -436,7 +519,17 @@ food_security:
     # 'Ne sait pas'/'Refus'->NaN.  Recall: last 12 months.  s08aq07a/08a
     # are frequency follow-ups -- ignored.  FIES_score computed in
     # mapping.py's food_security() post-processor.
-    file: Panel/s08a_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/s08a_me_bfa2021.dta
+        - Cross_Section/s08a_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         i:
             - grappe
@@ -477,7 +570,17 @@ subjective_well_being:
     # poverty, and s20aq05 is the ladder item equivalent to 2018-19's
     # s20q05.  4-point relative-wealth scale, higher = better off
     # (Très pauvre=1 ... Riche=4); Ne sait pas -> NaN.
-    file: Panel/s20a_me_bfa2021.dta
+    # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
+    # Data/Panel/) and the cross-section (WB 6277, Data/Cross_Section/, households
+    # 'CS_'-prefixed by cs_i, the #1244 namespace).  Same questionnaire, same
+    # variables and value labels in both files.
+    file:
+        - Panel/s20a_me_bfa2021.dta
+        - Cross_Section/s20a_me_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
     idxvars:
         i:
             - grappe

@@ -492,6 +492,13 @@ be cited as such rather than as a universe declaration.
      a quote above is ever checked against the final report and differs, the final
      report wins and this section should be corrected.
 
+- 2016-17 Dari household questionnaire (GH #1983) :: In
+     =2016-17/Documentation/Questionnaire2/Dari/=, use
+     =ALCS 2016-17 Household questionnaire - Dari 160403.xlsx=.
+     The matching file prefixed with =~$= has
+     the Office owner-file naming pattern.  Its 165 bytes contain neither
+     a ZIP archive nor an OLE workbook.
+
 - 2020 wave label vs. fieldwork dates :: The wave directory is named =2020=, but
      fieldwork ran from "early October 2019 (Meezan 1398)" to "late September 2020
      (Sunbula 1399)" (printed p. 6 / PDF p. 30).  The wave label is not the

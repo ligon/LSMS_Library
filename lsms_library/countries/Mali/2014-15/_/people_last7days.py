@@ -70,10 +70,10 @@ farm_work = _dummy('s04q01')
 SOB_work = _dummy('s04q02')
 wage_work = _dummy('s04q03')
 
-# working_age = age >= 6
-age = _num('s01q04a')
-working_age = (age >= 6)
-working_age = working_age.astype('boolean').mask(age.isna(), pd.NA)
+# This age question codes NSP as 98 and Manquant as 99. Code 95 (95+)
+# establishes the six-year threshold even without an exact age (GH #2076).
+age = _num('s01q04a').astype('Float64').replace([98, 99], pd.NA)
+working_age = age >= 6
 
 # industry over s04q22 (primary-job occupation/industry code), zeroed for
 # self-employment (s04q23 == 'A son propre compte' coded 4 in the WB recode).

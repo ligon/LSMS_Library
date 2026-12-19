@@ -4,10 +4,23 @@ The weights these hooks carry are served as wired (maintainer ruling
 2026-11-12, "Lift hold, rebase, merge"); that ruling covers this wave's
 content only and does not settle decision 48's joint-inclusion question.
 """
-import sys
 from pathlib import Path
 import pandas as pd
+import lsms_library._formatting_leaf as _leaf
 from lsms_library.local_tools import format_id
+
+
+# The configured wrapper's location owns the sources in the Wave key, even
+# when mapping.py is a symlink (ledger 1288-malawi-modern-formatter-source, §4).
+_COUNTRY_FORMATTERS = Path(__file__).absolute().parents[2] / '_'
+CS_24, ihps24_refreshed, _melt_interview_dates = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / 'malawi.py',
+    strings=('CS_24',), callables=('ihps24_refreshed', 'interview_date'))
+ihs_component, ihps_component = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / 'malawi_sample_component.py',
+    callables=('ihs_component', 'ihps_component'))
+experienced_shocks = _leaf.load_callable(
+    _COUNTRY_FORMATTERS / 'malawi_shocks.py', 'experienced_shocks')
 
 
 def shocks(df):
@@ -23,6 +36,12 @@ def shocks(df):
     matched_cover = df[cover[0]].map(format_id).notna().to_numpy()
     if (matched_cover != panel).any():
         raise ValueError('Malawi 2024-25 shocks and the IHPS cover disagree on household identity')
+    # Two files: a column one export lacks is read as all-missing, which the
+    # U01 rule would turn into an empty or all-unranked component (GH #1834).
+    for name, rows in (('IHS6', ~panel), ('IHPS', panel)):
+        for col in ('Experienced', 'Rank'):
+            if col in df and rows.any() and df.loc[rows, col].isna().all():
+                raise ValueError(f'Malawi 2024-25 shocks: the {name} export has no {col} answers')
 
     # A blank previous-round ID identifies a refresh copy. On the retained
     # rows, the cover case_id is an older baseline key, not an IHS6 key.
@@ -42,14 +61,10 @@ def shocks(df):
         raise ValueError('Malawi 2024-25 refresh and IHS6 disagree on shared shock keys')
 
     # The released coping answers can differ. Keep the whole IHS6 row
-    # without reconciling or replacing any of its ranked responses.
-    return df.loc[~copy].drop(columns=cover)
-
-
-sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
-from malawi import CS_24, ihps24_refreshed
-
-from malawi_sample_component import ihs_component, ihps_component
+    # without reconciling or replacing any of its ranked responses.  Then
+    # keep every shock reported Yes at U01, ranked or not (GH #1834), with the
+    # country rule; the grid checks above run on the full U01 grid.
+    return experienced_shocks(df.loc[~copy].drop(columns=cover))
 
 def cs_i(value):
     # Bare IHS6 case_ids coincide with 3 IHS3, 202 IHS4 and 83 IHS5 case_ids,
@@ -130,8 +145,51 @@ def housing(df):
     return df.loc[~copy].drop(columns=helpers)
 
 
+# GH #1577 (ruling @ligon 2026-12-12, "regularize spellings of strata"): one
+# stratum, one spelling.  The Panel cover labels the six IHPS design strata
+# 'North_Urban' ...; 2013-14's cover, served since GH #1577 ruling A, labels
+# them 'North - Urban' ....  Each of the 51 retained EAs carries one label in
+# each cover, and the two agree one to one (pool run mwa-measure-1,
+# 2026-12-12: 3 / 3 / 6 / 15 / 6 / 18 EAs, every pair on the diagonal).  A
+# wave-local fold, not a country `strata` table, so no district label of any
+# wave can move.
+IHPS_2024_STRATUM_SPELLING = {
+    'North_Urban': 'North - Urban',
+    'North_Rural': 'North - Rural',
+    'Center_Urban': 'Center - Urban',
+    'Center_Rural': 'Center - Rural',
+    'South_Urban': 'South - Urban',
+    'South_Rural': 'South - Rural',
+}
+
+
+class IhpsStratumSpellingError(Exception):
+    """A Panel cover `strata` label outside the six (GH #1577).
+
+    An ``Exception`` subclass, not a ``ValueError``: a refusal must never be
+    read as an absent or failed build (CLAUDE.md, "A Failure Must Not Read
+    as Absence").
+    """
+
+
+def ihps_stratum_spelling(row):
+    """The Panel cover's `strata` label in 2013-14's spelling; refuse any other."""
+    label = row.iloc[0]
+    if pd.isna(label):
+        return pd.NA
+    try:
+        return IHPS_2024_STRATUM_SPELLING[str(label)]
+    except KeyError:
+        raise IhpsStratumSpellingError(
+            f'Malawi 2024-25 sample: Panel cover strata label {label!r} is not '
+            'one of the six IHPS design strata (GH #1577)') from None
+
+
 def sample(df):
-    """Move the 815's IHPS id and weight to their IHS6 rows, drop the copies.
+    """Move the 815's IHPS id, weight and stratum to their IHS6 rows, drop the copies.
+
+    The IHS6 row keeps its own ``strata`` (the IHS6 district, GH #1577 ruling
+    B (c)); the IHPS stratum rides in ``ihps_strata``.
 
     Fails closed: a refreshment household with no IHS6 row in this wave's
     cover would otherwise lose its weight and its link without a trace.
@@ -145,15 +203,15 @@ def sample(df):
     if missing:
         raise ValueError(f'{len(missing)} IHPS 2024 refreshment households '
                          'have no IHS6 row in the cover file')
-    for col in ('ihps_hhid', 'ihps_weight'):
+    for col in ('ihps_hhid', 'ihps_weight', 'ihps_strata'):
         carried = pd.Series(copies[col].to_numpy(), index=target.to_numpy())
         kept[col] = kept[col].where(kept[col].notna(), kept_i.map(carried))
+    # The same string dtype `strata` is served in (GH #1577 ruling B (c)).
+    kept['ihps_strata'] = kept['ihps_strata'].astype('string')
     return kept
 
 def interview_date(df):
     """Verify the IHPS refresh copies before melting the unique interview dates."""
-    from malawi import interview_date as melt_interview_dates
-
     ids = df.index.get_level_values('i')
     if ids.hasnans or not ids.is_unique:
         raise ValueError('Malawi 2024-25 interview_date: missing or duplicate cover IDs')
@@ -169,7 +227,7 @@ def interview_date(df):
             dates.reindex(targets).reset_index(drop=True)):
         raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh dates disagree')
 
-    return melt_interview_dates(df[~ids.isin(refreshed)])
+    return _melt_interview_dates(df[~ids.isin(refreshed)])
 
 
 def panel_ids(df):

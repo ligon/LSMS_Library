@@ -6,15 +6,23 @@ amounts verbatim under2011-12; no cycle scaling, parcel allocation or annual
 comparability is inferred. In3C,05b is the unit and08b is TOTALFCFA, never a
 unit/factor. See ledger1529-niger-native3c §§2–5 and NigerCONTENTS.
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet
-from niger import (i as niger_i, _input_maps, _input_labels, _crop_maps,
-                   _crop_labels, _unit_labels, _finish_plot_inputs,
-                   _ecvma_input_observations)
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
+
+# Bind the country helper named by this Wave's cache key (ledger GH #1742).
+_country = get_formatting_functions(
+    Path(__file__).absolute().parents[2] / '_' / 'niger.py', 'niger')
+niger_i = _country['i']
+_input_maps = _country['_input_maps']
+_input_labels = _country['_input_labels']
+_crop_maps = _country['_crop_maps']
+_crop_labels = _country['_crop_labels']
+_unit_labels = _country['_unit_labels']
+_finish_plot_inputs = _country['_finish_plot_inputs']
+_ecvma_input_observations = _country['_ecvma_input_observations']
 
 
 # Own source names bind the numeric prefix; never borrow another module's

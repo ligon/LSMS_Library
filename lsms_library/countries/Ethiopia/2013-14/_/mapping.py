@@ -33,7 +33,7 @@ from lsms_library.calendars import (
 _HELPERS = Path(__file__).resolve().parent.parent.parent / "_" / "_age_helpers.py"
 _spec = importlib.util.spec_from_file_location("_ethiopia_age_helpers", _HELPERS)
 _mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
+tools._exec_declared_source_module(_spec, _mod)
 
 
 # Eth 2006 ~ Greg 2013/14 (the wave's interview window).
@@ -57,12 +57,19 @@ def Age(value):
     # Best reported-age estimate for the Eth-year disambiguation tiebreaker.
     reported_age = corrected if corrected is not None else age_yrs
 
-    eth_y = disambiguate_two_digit_eth_year(
-        raw_year_eth,
-        interview_eth_year=INTERVIEW_YEAR_ETH,
-        reported_age=reported_age,
-    )
-    eth_m = parse_ethiopian_month(raw_month_amharic)
+    # Unusable scalar DOB components follow the existing age fallbacks.
+    try:
+        eth_y = disambiguate_two_digit_eth_year(
+            raw_year_eth,
+            interview_eth_year=INTERVIEW_YEAR_ETH,
+            reported_age=reported_age,
+        )
+    except OverflowError:
+        eth_y = None
+    try:
+        eth_m = parse_ethiopian_month(raw_month_amharic)
+    except OverflowError:
+        eth_m = None
     if eth_m == 13:
         eth_d = _mod._coerce_int(raw_day, 1, 6)
     elif eth_m is not None:

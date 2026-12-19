@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 from lsms_library.local_tools import to_parquet
 from lsms_library.local_tools import get_dataframe, get_categorical_mapping
+from lsms_library.transformations import U_UNKNOWN
 
 import sys
 sys.path.append('../../_/')
@@ -102,11 +103,18 @@ for src in ('consumed', 'bought', 'produced', 'gifted'):
         df[u_col], df[code_col].astype('string').str.strip()
         .isin(_IHPS13_UNPRINTED_CODES).fillna(False).values)
 
+    # G05 can be reported without G04b. Keep these acquisitions (and
+    # blank G06b/G07b) under the missing-unit sentinel, never a physical
+    # unit or a conversion factor from a null join key (GH #1992).
+    blank = df[code_col].isna()
+    df[u_col] = df[u_col].mask(blank, U_UNKNOWN)
+    df[f'cfactor_{src}'] = df[f'cfactor_{src}'].mask(blank)
+
 df['t'] = wave
 df = df.reset_index()
 out = food_acquired_to_canonical(df.set_index(['j', 't', 'i']), wave=wave)
 # 2013-14 source lacks the _os (other-specify) free-text column that 2010-11
 # uses to disambiguate two rows with i='OTHER (SPECIFY)' for the same HH.
 # Collapse the resulting duplicate canonical-index rows by summing.
-out = out.groupby(level=out.index.names).sum(min_count=1)
+out = out.groupby(level=out.index.names, dropna=False).sum(min_count=1)
 to_parquet(out, 'food_acquired.parquet')

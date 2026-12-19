@@ -7,13 +7,15 @@ import pytest
 
 from lsms_library import Country, local_tools
 from lsms_library.paths import countries_root
+from tests.test_gh1696_burkina_s16a import wide_s16a
 
 
 @pytest.mark.parametrize(('year', 'source_name'), [
     ('2018-19', '../Data/s16b_me_bfa2018.dta'),
     ('2021-22', '../Data/Panel/s16b_me_bfa2021.dta'),
 ], ids=['2018-19', '2021-22'])
-def test_own_role_labels_in_the_served_vocabulary(year, source_name, monkeypatch):
+@pytest.mark.parametrize('with_parcel', [False, True], ids=['household-only', 'two-grains'])
+def test_own_role_labels_in_the_served_vocabulary(year, source_name, with_parcel, monkeypatch):
     root = countries_root() / 'Burkina_Faso'
     wave = root / year / '_'
     numbers = pd.DataFrame({
@@ -40,8 +42,14 @@ def test_own_role_labels_in_the_served_vocabulary(year, source_name, monkeypatch
     reads, writes = [], []
 
     def invented_reader(filename, *, convert_categoricals):
-        assert str(filename) == source_name
-        reads.append(convert_categoricals)
+        reads.append((filename, convert_categoricals))
+        if filename == source_name.replace('s16b', 's16a'):
+            assert not convert_categoricals
+            if with_parcel:
+                return wide_s16a(dict(grappe=3, menage=1, s16aq03=3, s16aq27=1,
+                                      s16aq29a1=7, s16aq29a2=1))
+            return wide_s16a()
+        assert filename == source_name
         return (labels if convert_categoricals else numbers).copy(deep=True)
 
     def writer(frame, filename):
@@ -60,10 +68,24 @@ def test_own_role_labels_in_the_served_vocabulary(year, source_name, monkeypatch
         for name in ('burkina_faso', 's16b_2021'):
             sys.modules.pop(name, None)
 
-    assert reads == ([True, False] if year == '2018-19' else [False])
+    expected_reads = ([True, False] if year == '2018-19' else [False])
+    assert reads == [(source_name, flag) for flag in expected_reads] + [
+        (source_name.replace('s16b', 's16a'), False)]
     assert len(writes) == 1
-    native = writes[0]
-    assert native.index.is_unique
+    combined = writes[0]
+    assert combined.index.is_unique
+    wanted_plots = {'Farm-level', '2_3'} if with_parcel else {'Farm-level'}
+    assert set(combined.index.get_level_values('plot_id')) == wanted_plots
+    native = combined.loc[combined.index.get_level_values('plot_id') == 'Farm-level']
+    if with_parcel:
+        parcel = combined.xs('2_3', level='plot_id')
+        assert len(parcel) == 2
+        assert parcel.index.get_level_values('i').unique().tolist() == ['3001']
+        assert parcel.index.get_level_values('input').tolist() == ['Inorganic Fertilizer?', 'Urea']
+        assert parcel['Applied'].iloc[0] and pd.isna(parcel['Applied'].iloc[1])
+        assert pd.isna(parcel['Quantity'].iloc[0]) and parcel['Quantity'].iloc[1] == 7
+        assert parcel[['Purchased', 'Quantity_purchased', 'Unit_purchased',
+                       'Received_as_gift', 'Unit_received_as_gift']].isna().all(axis=None)
     cart = 'Charrett\u00e9e' if year == '2018-19' else 'Charrette'
     assert native.index.get_level_values('u').tolist() == [cart, 'Kilogramme', cart, 'Unknown']
     served = Country('Burkina_Faso')._apply_categorical_mappings(native)
@@ -82,7 +104,13 @@ def test_own_role_labels_in_the_served_vocabulary(year, source_name, monkeypatch
         pd.testing.assert_frame_equal(frame[expected.columns].reset_index(drop=True),
                                       expected, check_exact=True)
     if year == '2021-22':
-        pd.testing.assert_frame_equal(native[numbers.columns].reset_index(drop=True),
-                                      numbers.iloc[:4], check_exact=True)
+        raw = native[numbers.columns].reset_index(drop=True)
+        if with_parcel:
+            # Household values remain unchanged; parcel NA is represented
+            # without promoting native integer carriers to floating point.
+            ints = [col for col in numbers if numbers[col].dtype.kind in 'iu']
+            assert all(str(raw[col].dtype) == 'Int64' for col in ints)
+            raw = raw.astype(numbers.dtypes)
+        pd.testing.assert_frame_equal(raw, numbers.iloc[:4], check_exact=True)
         assert native.attrs['invented'] is True
         assert native.attrs['s16b_2021_candidate']['excluded_explicit_nonuse'] == 1

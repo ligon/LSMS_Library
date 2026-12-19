@@ -385,6 +385,21 @@ Any other country that serves ``Quantity_kg`` is judged too: with the 2026-11-13
 Nigeria stream, Nigeria 2016Q1 serves 8,507 such rows, 5,520 judged, none named,
 median 1.25 (red team, jobs 41278029 / 41278382).
 
+A REPORTED ``KgFactor`` AGAINST THE SAME PRICES (GH #1755, ruling @ligon 2026-12-11,
+R20 b, "the #1755 screen only; prices stay comparison evidence").  The screen above
+never judges a factor the instrument wrote per unit (Mali 2017-18's ``s7fq13d``,
+21,039 rows on the ``reported`` rung, GH #1749).  :func:`audit_reported_kg_factor_prices`
+judges a positive ``KgFactor`` on a positive ``Quantity``, in a usable unit stating no
+mass, against the same reference (:func:`_sale_price_reference`: sales, rungs, floors,
+spread gate and band, unchanged).  Its own site (``'reported-kg-factor-price'``,
+``column='KgFactor'``) and warning subclass (:class:`ReportedKgFactorPriceWarning`), on
+Site Q's ledger, accessor and lever, so its rows are never counted with the survey
+screen's.  It READS ``transformations._screen_reported_factors`` to say whether each
+judged factor passes the existing reported-factor rules (``accepted``) or is already
+refused by them (``rejected``), and whether the row's served kilograms come from
+``Quantity_kg`` instead; it never applies, changes or refuses a factor, and builds no
+price-implied rung (GH #1559's opt-in rung was not ruled for 0.19).
+
 CACHE.  Like ``null_read_audit`` this is pure reporting -- it provably returns
 its input unchanged -- so its entry points are listed in
 ``_build_registry._EXCLUDED_CALLABLES`` and its ledger in
@@ -412,6 +427,7 @@ __all__ = [
     "QuantityImplausibleError",
     "QuantityImplausibleWarning",
     "SurveyKgPriceWarning",
+    "ReportedKgFactorPriceWarning",
     "QUANTITY_OUTLIER_K",
     "QUANTITY_MIN_CELL",
     "QUANTITY_REFERENCE_QUANTILE",
@@ -423,9 +439,11 @@ __all__ = [
     "SURVEY_KG_PRICE_MAX_SPREAD",
     "audit_near_zero",
     "audit_quantities",
+    "audit_reported_kg_factor_prices",
     "audit_survey_kg_prices",
     "check_quantities",
     "quantity_reports",
+    "reported_kg_factor_price_factors",
     "survey_kg_price_factors",
 ]
 
@@ -510,6 +528,12 @@ SURVEY_KG_PRICE_MAX_SPREAD = 10.0
 _SURVEY_KG_PRICE_SITE = "survey-kg-price"
 _SURVEY_KG_PRICE_COLUMN = "kg_survey"
 
+#: GH #1755 (ruling @ligon 2026-12-11, R20 b): the same price screen on a
+#: REPORTED ``KgFactor``.  Its own site and column, so its rows are never
+#: counted with the survey-kilogram screen's and the two can be read apart.
+_REPORTED_KG_FACTOR_PRICE_SITE = "reported-kg-factor-price"
+_REPORTED_KG_FACTOR_PRICE_COLUMN = "KgFactor"
+
 #: ``{tail: (quantile, floor)}``.  The lower tail has no floor: lifting a small
 #: reference would make the rule fire more often, not less.
 _TAILS: dict[str, tuple[float, float]] = {
@@ -533,11 +557,12 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "livestock": ("HeadCount", "HeadAcquired", "HeadSold",
                   "HeadCount12MonthsAgo", "HeadBornOrReceived", "HeadEaten",
                   "HeadLostOrDied"),
-    # `Quantity_kg` (GH #1436) is the survey's own total, read first by the crop
-    # ladder and served as recorded, so this is the only place an impossible one
-    # is named.  `Quantity_sold_kg` (GH #1560, ruling @ligon 2026-11-12) is its
-    # sold-side twin, a total served as recorded, screened the same way on the
-    # generic (t,u,j) ladder: report-only, as everywhere here.
+    # GH #1967 F. Individual hours, upper tail only. Reference periods
+    # vary across surveys (e.g. Niger, GH #877). A short activity is plausible.
+    "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
+    # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
+    # sale totals can be recorded or derived. Screen each on the generic
+    # (t,u,j) ladder without changing its value or provenance (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
                         "Sale_price"),
     "food_acquired": ("Quantity",),
@@ -561,7 +586,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # 2005-06 plot at 100.05x whose wave cell held 22 zero areas).
     "plot_features": ("Area",),
     # GH #1493: a price is a ratio, so a near-zero quantity puts its error here.
-    # Senegal 2018-19 serves two prices near 1e22.  941 of 5,347,847 rows
+    # Before GH #1519 Senegal 2018-19 served two prices near 1e22.
+    # The historical count was 941 of 5,347,847 rows
     # (0.018%) on 2026-11-04, Site Q's rate on food_acquired, and only the
     # country being read warns.
     "food_prices": ("Price",),
@@ -571,13 +597,16 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: :data:`QUANTITY_OUTLIER_K` times below its cell's
 #: :data:`QUANTITY_LOW_REFERENCE_QUANTILE`.  On 2026-11-04, 1,201 of 11,238,869
 #: positive ``food_acquired`` rows (0.011%) and 24 of 590,407 ``crop_production``
-#: (0.004%).  ``plot_features.Area`` is not here, because a small plot is a plot.
-#: Nor is ``food_prices.Price``: a low price is a high quantity, which the upper
+#: (0.004%).  Small areas also warrant inspection since a yield divides by
+#: area (GH #1518). At 41b106c9f the rule names 1,234 of 534,437 positive
+#: areas across 27 country-waves. The screen retains even the smallest plot.
+#: Skip ``food_prices.Price``. A low price is a high quantity, which the upper
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
     "food_acquired": ("Quantity",),
+    "plot_features": ("Area",),
 }
 
 #: Alternate spellings of the identifying axes, in preference order.  All of
@@ -622,6 +651,15 @@ class SurveyKgPriceWarning(QuantityImplausibleWarning):
     A subclass, so a filter on :class:`QuantityImplausibleWarning` still sees it
     (it is Site Q's concern and Site Q's lever), while a caller who wants only
     this screen, or only the distributional one, can target it.
+    """
+
+
+class ReportedKgFactorPriceWarning(SurveyKgPriceWarning):
+    """A reported ``KgFactor`` far from what the unit's sale prices imply (GH #1755).
+
+    A subclass of :class:`SurveyKgPriceWarning`: the same screen, read on the
+    factor the instrument wrote per unit rather than on the survey's kilogram
+    total, so a filter on either parent still sees it.
     """
 
 
@@ -995,6 +1033,84 @@ def _audit_plot_purchases(df: Any, *, country: str,
     return reports
 
 
+def _screen_cells(df: Any, column: str, *, table: str,
+                  tails: tuple[str, ...]):
+    """The generic ladder's ``(q, named, references, rung)``, or ``None``.
+
+    The part of :func:`audit_quantities` that decides each row's comparison
+    cell and reference; ``None`` where the audit is silent (no frame, no
+    column, no finite value).  Shared with :func:`implausible_quantities`,
+    so a row's verdict has one definition.
+    """
+    if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
+        return None
+    q = _numeric(df[column])
+    if not np.isfinite(q).any():
+        return None
+
+    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    keys = {axis: named[axis] for axis in ("t", "u", "j")
+            if named[axis] is not None}
+    rungs = None
+    if table == "people_last7days" or (table == "plot_features" and column == "Area"):
+        # A direct audit of a stacked Feature must use the same country
+        # and wave boundaries as the individual Country calls.
+        axes = ("country", "t")
+        named["country"] = _axis(df, "country")
+        if table == "people_last7days":
+            # Compare each activity within an occasion. pid identifies the
+            # person in the report, never in the comparison cell.
+            axes += ("period", "season", "visit")
+            for axis in ("period", "season", "visit", "pid"):
+                named[axis] = _axis(df, axis)
+            # Only finite hours qualify for the reference or the high tail.
+            q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in axes if named[axis] is not None}
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
+    elif table in {"livestock", "plot_inputs"}:
+        # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
+        # native unit, country or recall occasion's scale.  No conversion or
+        # inferred period is introduced.  Keep missing labels as groups too.
+        for axis in ("country", "period", "season", "visit", "input", "animal"):
+            named[axis] = _axis(df, axis)
+        if table == "livestock":
+            if named["animal"] is None:
+                return None  # EthiopiaRHS's household totals are not species counts.
+            named["j"] = keys["j"] = named["animal"]
+        keys.update({axis: named[axis]
+                     for axis in ("country", "period", "season", "visit", "input")
+                     if named[axis] is not None})
+        base = [a for a in ("country", "t", "period", "season", "visit", "u")
+                if a in keys]
+        if table == "livestock":
+            columns = [base + ["j"]]
+        else:
+            columns = [base + [a for a in ("input", "j") if a in keys],
+                       base + [a for a in ("input",) if a in keys], base]
+        rungs = []
+        for cols in columns:
+            name = ",".join("animal" if table == "livestock" and a == "j"
+                            else a for a in cols) or "whole-frame"
+            if name not in [seen for seen, _ in rungs]:
+                rungs.append((name, cols))
+    references, rung = _cell_references(q, keys, tuple(_TAILS[t] for t in tails),
+                                        rungs=rungs)
+    return q, named, references, rung
+
+
+def _tail_verdict(q: np.ndarray, reference: np.ndarray, tail: str
+                  ) -> tuple[np.ndarray, np.ndarray]:
+    """``(ratio, flagged)`` for one tail: THE predicate of Site Q."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if tail == "high":
+            ratio = q / reference
+            flagged = ratio > QUANTITY_OUTLIER_K
+        else:
+            ratio = reference / q
+            flagged = np.isfinite(q) & (q > 0) & (ratio > QUANTITY_OUTLIER_K)
+    return ratio, flagged
+
+
 def audit_quantities(df: Any, column: str, *, country: str, table: str,
                      tails: tuple[str, ...] = ("high",),
                      ) -> list[dict[str, Any]]:
@@ -1025,60 +1141,54 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
         return _audit_plot_purchases(df, country=country, tails=tails)
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
         return _audit_crop_sales(df, column, country=country, tails=tails)
-    if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
+    screened = _screen_cells(df, column, table=table, tails=tails)
+    if screened is None:
         return []
-    q = _numeric(df[column])
-    if not np.isfinite(q).any():
-        return []
-
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
-    keys = {axis: named[axis] for axis in ("t", "u", "j")
-            if named[axis] is not None}
-    rungs = None
-    if table in {"livestock", "plot_inputs"}:
-        # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
-        # native unit, country or recall occasion's scale.  No conversion or
-        # inferred period is introduced.  Keep missing labels as groups too.
-        for axis in ("country", "period", "season", "visit", "input", "animal"):
-            named[axis] = _axis(df, axis)
-        if table == "livestock":
-            if named["animal"] is None:
-                return []  # EthiopiaRHS's household totals are not species counts.
-            named["j"] = keys["j"] = named["animal"]
-        keys.update({axis: named[axis]
-                     for axis in ("country", "period", "season", "visit", "input")
-                     if named[axis] is not None})
-        base = [a for a in ("country", "t", "period", "season", "visit", "u")
-                if a in keys]
-        if table == "livestock":
-            columns = [base + ["j"]]
-        else:
-            columns = [base + [a for a in ("input", "j") if a in keys],
-                       base + [a for a in ("input",) if a in keys], base]
-        rungs = []
-        for cols in columns:
-            name = ",".join("animal" if table == "livestock" and a == "j"
-                            else a for a in cols) or "whole-frame"
-            if name not in [seen for seen, _ in rungs]:
-                rungs.append((name, cols))
-    references, rung = _cell_references(q, keys, tuple(_TAILS[t] for t in tails),
-                                        rungs=rungs)
+    q, named, references, rung = screened
 
     reports: list[dict[str, Any]] = []
     for tail, reference in zip(tails, references):
-        with np.errstate(invalid="ignore", divide="ignore"):
-            if tail == "high":
-                ratio = q / reference
-                flagged = ratio > QUANTITY_OUTLIER_K
-            else:
-                ratio = reference / q
-                flagged = np.isfinite(q) & (q > 0) & (ratio > QUANTITY_OUTLIER_K)
+        ratio, flagged = _tail_verdict(q, reference, tail)
         quantile, floor = _TAILS[tail]
         reports.extend(_reports_for(
             df, column, named, flagged, ratio, q, reference, rung,
             country=country, table=table, direction=tail,
             quantile=quantile, floor=floor))
     return reports
+
+
+def implausible_quantities(df: Any, column: str, *, table: str,
+                           tail: str = "high") -> np.ndarray:
+    """Site Q's verdict on each row, as a positional boolean array.
+
+    ``True`` exactly where :func:`audit_quantities` (``tail='high'``) or
+    :func:`audit_near_zero` (``tail='low'``), and so the read-time Site Q,
+    names the row: the same cell ladder, reference and ``QUANTITY_OUTLIER_K``,
+    from the same code.  A column Site Q does not screen in that tail is
+    refused.  ``False`` wherever the audit
+    is silent.  Like the audit it changes nothing; a caller that declines
+    to construct a value from a flagged row does so on its own authority
+    (``transformations.food_acquired_valued``'s purchase-gap rung, GH #2147
+    ruling R11).  The two special-case paths of :func:`audit_quantities`
+    (``plot_inputs.Quantity_purchased``, ``crop_production`` sales) are not
+    served here.
+    """
+    if table == "plot_inputs" and column == "Quantity_purchased":
+        raise ValueError("implausible_quantities: plot_inputs.Quantity_purchased "
+                         "uses its own screen; call audit_quantities")
+    if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
+        raise ValueError(f"implausible_quantities: crop_production.{column} "
+                         "uses its own screen; call audit_quantities")
+    screened_by = {"high": _SCREENED_COLUMNS, "low": _NEAR_ZERO_COLUMNS}[tail]
+    if column not in screened_by.get(table, ()):
+        raise ValueError(f"implausible_quantities: Site Q does not screen "
+                         f"{table}.{column} in the {tail} tail")
+    n = len(df) if isinstance(df, pd.DataFrame) else 0
+    screened = _screen_cells(df, column, table=table, tails=(tail,))
+    if screened is None:
+        return np.zeros(n, dtype=bool)
+    q, _, references, _ = screened
+    return np.asarray(_tail_verdict(q, references[0], tail)[1], dtype=bool)
 
 
 def audit_near_zero(df: Any, column: str, *, country: str, table: str
@@ -1088,12 +1198,10 @@ def audit_near_zero(df: Any, column: str, *, country: str, table: str
     Reports a strictly positive value more than :data:`QUANTITY_OUTLIER_K` times
     below the :data:`QUANTITY_LOW_REFERENCE_QUANTILE` of the positive values in
     its cell, on the same ladder with no floor.  ``ratio`` is reference over
-    value.  Senegal 2018-19 holds three quantities near 1e-19, the residue of a
-    float subtraction, and each puts its error into a price, but those are the
-    rare case: most rows it names sit under a ``Value`` unit or a gram or
-    millilitre unit, and why is not established.  It flags, and does not say a
-    row is wrong: a small amount may be real.  A zero is never judged: it records
-    none, not almost none.
+    value. The Senegal 2018–19 release includes three quantities near
+    1e-19 whose cause is unknown. The library serves these as NA (GH #1519).
+    Most historical flags were under a ``Value``, gram or millilitre unit.
+    A small amount may be real. A zero is never judged.
     """
     return audit_quantities(df, column, country=country, table=table,
                             tails=("low",))
@@ -1120,7 +1228,7 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "ratio": round(float(ratio[pos]), 1),
             "rung": None if rung[pos] is None else str(rung[pos]),
         }
-        for axis in ("animal", "input", "period", "season", "visit"):
+        for axis in ("animal", "input", "period", "season", "visit", "pid"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
         if "Unit_sold" in named:
@@ -1394,12 +1502,50 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
     if any(c not in df.columns
            for c in ("Quantity", "Quantity_kg", "Quantity_sold", "Value_sold")):
         return None
-    n = len(df)
     total = _numeric(df["Quantity_kg"])
     quantity = _numeric(df["Quantity"])
     survey = np.isfinite(total) & (total > 0) & np.isfinite(quantity) & (quantity > 0)
     if not survey.any():
         return None
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        kg_survey = total / quantity
+    ref = _sale_price_reference(df, survey)
+    if ref is None:
+        return None
+    judged = ref["judged"]
+    implied = ref["implied"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = np.where(judged, kg_survey, np.nan) / implied
+    low, high = SURVEY_KG_PRICE_BAND
+    flag = np.full(len(df), None, dtype=object)
+    flag[np.isfinite(ratio) & (ratio < low)] = "low"
+    flag[np.isfinite(ratio) & (ratio > high)] = "high"
+    return pd.DataFrame({
+        "kg_survey": np.where(judged, kg_survey, np.nan),
+        "kg_price_implied": implied,
+        "kg_price_rung": ref["rung"],
+        "kg_price_n_unit": ref["n_unit"],
+        "kg_price_n_kg": ref["n_kg"],
+        "kg_price_unit_price": ref["unit_price"],
+        "kg_price_kg_price": ref["kg_price"],
+        "survey_over_implied": ratio,
+        "kg_price_flag": flag,
+    }, index=df.index)
+
+
+def _sale_price_reference(df: pd.DataFrame, candidate: np.ndarray
+                          ) -> dict[str, np.ndarray] | None:
+    """The PRICE-IMPLIED kilograms per unit of each *candidate* row's harvest unit.
+
+    The reference both GH #1559 screens judge against, factored out of
+    :func:`survey_kg_price_factors` (GH #1755) so that the survey's own
+    kilograms and a reported ``KgFactor`` are judged on ONE footing: the same
+    sales, rungs, support floors, spread gate and band.  A row is ``judged``
+    where it is a *candidate*, its harvest unit is usable and states NO mass.
+    ``None`` when the frame has no ``u`` or no ``Unit_sold`` axis; arrays of
+    ``len(df)`` otherwise (``implied`` NaN where no rung passes its gates).
+    """
+    n = len(df)
     units: dict[str, int] = {}
     harvest_u = _axis_ids(df, "u", units)
     sold_u = _axis_ids(df, "Unit_sold", units)
@@ -1410,7 +1556,6 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
     sold_v = _numeric(df["Value_sold"])
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         price = sold_v / sold_q
-        kg_survey = total / quantity
     mass_sold = _per_row(sold_u, _stated_masses(sold_u[1]), np.nan)
     mass_harvest = _per_row(harvest_u, _stated_masses(harvest_u[1]), np.nan)
     usable_sold = _per_row(sold_u, _usable_units(sold_u[1]), False)
@@ -1419,7 +1564,7 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
             & np.isfinite(price) & (price > 0) & usable_sold)
     by_mass = sale & np.isfinite(mass_sold)
     by_unit = sale & ~np.isfinite(mass_sold)
-    judged = survey & usable_harvest & ~np.isfinite(mass_harvest)
+    judged = candidate & usable_harvest & ~np.isfinite(mass_harvest)
     with np.errstate(divide="ignore", invalid="ignore"):
         price_kg = np.where(by_mass, price / mass_sold, np.nan)
 
@@ -1498,23 +1643,8 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
             unit_price[take] = mu
             kg_price[take] = mk
 
-    with np.errstate(divide="ignore", invalid="ignore"):
-        ratio = np.where(judged, kg_survey, np.nan) / implied
-    low, high = SURVEY_KG_PRICE_BAND
-    flag = np.full(n, None, dtype=object)
-    flag[np.isfinite(ratio) & (ratio < low)] = "low"
-    flag[np.isfinite(ratio) & (ratio > high)] = "high"
-    return pd.DataFrame({
-        "kg_survey": np.where(judged, kg_survey, np.nan),
-        "kg_price_implied": implied,
-        "kg_price_rung": rung,
-        "kg_price_n_unit": n_unit,
-        "kg_price_n_kg": n_kg,
-        "kg_price_unit_price": unit_price,
-        "kg_price_kg_price": kg_price,
-        "survey_over_implied": ratio,
-        "kg_price_flag": flag,
-    }, index=df.index)
+    return {"judged": judged, "implied": implied, "rung": rung, "n_unit": n_unit,
+            "n_kg": n_kg, "unit_price": unit_price, "kg_price": kg_price}
 
 
 def audit_survey_kg_prices(df: Any, *, country: str,
@@ -1618,6 +1748,198 @@ def audit_survey_kg_prices(df: Any, *, country: str,
 
 
 # ---------------------------------------------------------------------------
+# GH #1755 -- a REPORTED KgFactor against the same sale-price reference.
+# ---------------------------------------------------------------------------
+
+def reported_kg_factor_price_factors(df: Any) -> pd.DataFrame | None:
+    """Per-row PRICE-IMPLIED kilograms per unit against a REPORTED ``KgFactor`` (GH #1755).
+
+    The measurement half of :func:`audit_reported_kg_factor_prices`.  The #1559
+    screen judges the survey's own kilograms (``Quantity_kg / Quantity``) and
+    never a factor the instrument wrote per unit; this judges that factor
+    (ruling @ligon 2026-12-11, R20 b, "the #1755 screen only"), against the
+    SAME reference (:func:`_sale_price_reference`: sales, rungs, floors, spread
+    gate and :data:`SURVEY_KG_PRICE_BAND`).  A candidate is a row with a finite
+    positive ``KgFactor`` on a finite positive ``Quantity``; it is judged where
+    its harvest unit is usable and states NO mass, exactly as the survey screen
+    judges.  ``None`` when nothing can be judged (no ``KgFactor``, no sales, no
+    ``u`` or ``Unit_sold``); otherwise a frame on *df*'s index, in its order:
+
+    ``kg_reported``
+        the row's ``KgFactor`` where judged, else NaN.
+    ``kg_price_implied`` ... ``kg_price_kg_price``
+        as :func:`survey_kg_price_factors`.
+    ``reported_over_implied``
+        ``kg_reported / kg_price_implied``.
+    ``kg_price_flag``
+        ``'low'`` / ``'high'`` outside the band, else missing (read with ``notna()``).
+    ``reported_factor_status``
+        on every candidate row, ``'accepted'`` or ``'rejected'`` by the existing
+        reported-factor rules (``transformations._screen_reported_factors``: the
+        kilogram unit at 1, the :data:`~lsms_library.transformations.KG_FACTOR_MAX`
+        ceiling, the year signature), which this screen READS and never applies:
+        an accepted factor may serve ``harvest_kg``'s ``reported`` rung, a
+        rejected one falls through to the rungs below it.
+    ``survey_kg_on_row``
+        the row also carries a positive ``Quantity_kg``, which ``harvest_kg``
+        reads first (``survey_kg``), so its served kilograms do not come from
+        this factor.  The survey screen judges that total on its own site.
+
+    Report only: the factor is never clipped, rescaled or refused here.
+    """
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return None
+    if any(c not in df.columns
+           for c in ("Quantity", "KgFactor", "Quantity_sold", "Value_sold")):
+        return None
+    factor = _numeric(df["KgFactor"])
+    quantity = _numeric(df["Quantity"])
+    candidate = (np.isfinite(factor) & (factor > 0)
+                 & np.isfinite(quantity) & (quantity > 0))
+    if not candidate.any():
+        return None
+    ref = _sale_price_reference(df, candidate)
+    if ref is None:
+        return None
+    judged = ref["judged"]
+    implied = ref["implied"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = np.where(judged, factor, np.nan) / implied
+    low, high = SURVEY_KG_PRICE_BAND
+    flag = np.full(len(df), None, dtype=object)
+    flag[np.isfinite(ratio) & (ratio < low)] = "low"
+    flag[np.isfinite(ratio) & (ratio > high)] = "high"
+    from .transformations import _screen_reported_factors
+
+    _, rejected = _screen_reported_factors(df, df["KgFactor"])
+    rejected = np.asarray(rejected, dtype=bool)
+    status = np.full(len(df), None, dtype=object)
+    status[candidate & ~rejected] = "accepted"
+    status[candidate & rejected] = "rejected"
+    if "Quantity_kg" in df.columns:
+        total = _numeric(df["Quantity_kg"])
+        survey_kg = np.isfinite(total) & (total > 0)
+    else:
+        survey_kg = np.zeros(len(df), dtype=bool)
+    return pd.DataFrame({
+        "kg_reported": np.where(judged, factor, np.nan),
+        "kg_price_implied": implied,
+        "kg_price_rung": ref["rung"],
+        "kg_price_n_unit": ref["n_unit"],
+        "kg_price_n_kg": ref["n_kg"],
+        "kg_price_unit_price": ref["unit_price"],
+        "kg_price_kg_price": ref["kg_price"],
+        "reported_over_implied": ratio,
+        "kg_price_flag": flag,
+        "reported_factor_status": status,
+        "survey_kg_on_row": survey_kg,
+    }, index=df.index)
+
+
+def audit_reported_kg_factor_prices(df: Any, *, country: str,
+                                    table: str = "crop_production") -> list[dict[str, Any]]:
+    """Name every reported ``KgFactor`` outside the band of its price-implied mass (GH #1755).
+
+    REPORT ONLY, by this module's contract: it reads *df* and returns reports;
+    it never touches a value, and it does not change which factor serves.  One
+    report per wave and direction, filed under its own site
+    (``'reported-kg-factor-price'``, column ``'KgFactor'``), so a row is never
+    counted twice in one check.  Each report splits what it judged and named
+    by the factor's existing status, ``accepted`` or ``rejected``
+    (:func:`reported_kg_factor_price_factors`), and each offender carries that
+    status and whether the row's served kilograms come from ``Quantity_kg``
+    instead.  ``[]`` for any table but ``crop_production``, for a frame with
+    nothing to judge, and where nothing fires.  The reference's biases are
+    those of :func:`audit_survey_kg_prices`: a flag, not a verdict.
+    """
+    if str(table) != "crop_production":
+        return []
+    factors = reported_kg_factor_price_factors(df)
+    if factors is None:
+        return []
+    flagged = factors["kg_price_flag"].notna().to_numpy(dtype=bool)
+    if not flagged.any():
+        return []
+
+    named = {a: _axis(df, a) for a in ("country", "t", "i", "plot", "j", "u", "condition")}
+    cols = {c: factors[c].to_numpy() for c in factors.columns}
+    judged = (np.isfinite(cols["kg_price_implied"].astype("float64"))
+              & np.isfinite(cols["kg_reported"].astype("float64")))
+    accepted = cols["reported_factor_status"] == "accepted"
+    rejected = cols["reported_factor_status"] == "rejected"
+    quantity = _numeric(df["Quantity"])
+    n = len(df)
+    country_codes = (named["country"][0] if named["country"] is not None
+                     else np.zeros(n, dtype=np.int64))
+    wave_codes = named["t"][0] if named["t"] is not None else np.zeros(n, dtype=np.int64)
+
+    by_scope: dict[tuple[int, int, str], list[dict[str, Any]]] = {}
+    for pos in np.flatnonzero(flagged):
+        direction = str(cols["kg_price_flag"][pos])
+        value = float(cols["kg_reported"][pos])
+        implied = float(cols["kg_price_implied"][pos])
+        fold = value / implied if direction == "high" else implied / value
+        offender = {
+            "i": _label(named["i"], pos),
+            "plot": _label(named["plot"], pos),
+            "j": _label(named["j"], pos),
+            "u": _label(named["u"], pos),
+            "condition": _label(named["condition"], pos),
+            "value": value,
+            "quantity": float(quantity[pos]),
+            "implied": implied,
+            "reference": implied,
+            "reported_over_implied": float(cols["reported_over_implied"][pos]),
+            "ratio": round(float(fold), 1),
+            "status": str(cols["reported_factor_status"][pos]),
+            "survey_kg_on_row": bool(cols["survey_kg_on_row"][pos]),
+            "rung": (None if pd.isna(cols["kg_price_rung"][pos])
+                     else str(cols["kg_price_rung"][pos])),
+            "n_unit_sales": int(cols["kg_price_n_unit"][pos]),
+            "n_kg_sales": int(cols["kg_price_n_kg"][pos]),
+            "unit_price": float(cols["kg_price_unit_price"][pos]),
+            "kg_price": float(cols["kg_price_kg_price"][pos]),
+            "row_position": int(pos),
+        }
+        key = (int(country_codes[pos]), int(wave_codes[pos]), direction)
+        by_scope.setdefault(key, []).append(offender)
+
+    reports: list[dict[str, Any]] = []
+    scopes = []
+    for key, offenders in by_scope.items():
+        pos = offenders[0]["row_position"]
+        label_c = _label(named["country"], pos) if named["country"] is not None else country
+        scopes.append((str(label_c), str(_label(named["t"], pos)), key[2], key))
+    for label_c, wave, direction, key in sorted(scopes):
+        in_scope = (country_codes == key[0]) & (wave_codes == key[1])
+        offenders = sorted(by_scope[key], key=lambda o: -o["ratio"])
+        reports.append({
+            "site": _REPORTED_KG_FACTOR_PRICE_SITE,
+            "country": label_c,
+            "table": "crop_production",
+            "column": _REPORTED_KG_FACTOR_PRICE_COLUMN,
+            "definition": "KgFactor (kg per one harvest unit, as reported)",
+            "direction": direction,
+            "wave": None if named["t"] is None else wave,
+            "rows": int(in_scope.sum()),
+            "n_judged": int((judged & in_scope).sum()),
+            "n_judged_accepted": int((judged & in_scope & accepted).sum()),
+            "n_judged_rejected": int((judged & in_scope & rejected).sum()),
+            "n_implausible": len(offenders),
+            "n_implausible_accepted": sum(o["status"] == "accepted" for o in offenders),
+            "n_implausible_rejected": sum(o["status"] == "rejected" for o in offenders),
+            "max_ratio": offenders[0]["ratio"],
+            "k": SURVEY_KG_PRICE_BAND[1],
+            "band": list(SURVEY_KG_PRICE_BAND),
+            "min_reports": SURVEY_KG_PRICE_MIN_REPORTS,
+            "min_baseline": SURVEY_KG_PRICE_MIN_BASELINE,
+            "max_spread": SURVEY_KG_PRICE_MAX_SPREAD,
+            "offenders": offenders,
+        })
+    return reports
+
+
+# ---------------------------------------------------------------------------
 # Reporting -- one choke point, mirroring null_read_audit._emit_null_read_report
 # ---------------------------------------------------------------------------
 
@@ -1645,7 +1967,7 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
         parts.append(f"animal={offender['animal']}")
     elif offender["j"] is not None:
         parts.append(offender["j"])
-    for axis in ("input", "period", "season", "visit"):
+    for axis in ("pid", "input", "period", "season", "visit"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
     if "Unit_sold" in offender:
@@ -1718,9 +2040,61 @@ def _format_survey_kg_price_report(report: dict[str, Any]) -> str:
     )
 
 
+def _format_reported_kg_factor_price_report(report: dict[str, Any]) -> str:
+    """The GH #1755 warning: a reported factor against the #1559 price reference."""
+    where = f"{report['country']}/{report['table']}"
+    if report.get("wave"):
+        where = f"{where} {report['wave']}"
+    offenders = report["offenders"]
+    shown = offenders[:_MAX_NAMED]
+    more = len(offenders) - len(shown)
+    low, high = report["band"]
+    side = (f"more than {high:g}x" if report["direction"] == "high"
+            else f"less than {low:g}x")
+
+    def one(o: dict[str, Any]) -> str:
+        parts = [f"i={o['i']}"]
+        if o["plot"] is not None:
+            parts.append(f"plot={o['plot']}")
+        if o["j"] is not None:
+            parts.append(str(o["j"]))
+        if o["u"] is not None:
+            parts.append(f"u={o['u']}")
+        if o.get("condition") is not None:
+            parts.append(f"condition={o['condition']}")
+        parts.append(
+            f"KgFactor {o['value']:,.4g} ({o['status']}"
+            f"{', served kg from Quantity_kg' if o.get('survey_kg_on_row') else ''}) "
+            f"against {o['implied']:,.4g} implied ({o['reported_over_implied']:,.3g}x; "
+            f"{o['n_unit_sales']} sales in the unit, {o['n_kg_sales']} by mass; cell {o['rung']})")
+        return " ".join(parts)
+
+    listed = "; ".join(one(o) for o in shown)
+    return (
+        f"{where}: {report['n_implausible']:,} of the {report['n_judged']:,} reported "
+        f"KgFactor(s) this screen can judge (of {report['rows']:,} rows; "
+        f"{report['n_implausible_accepted']:,} named of {report['n_judged_accepted']:,} judged "
+        f"that pass the reported-factor rules, {report['n_implausible_rejected']:,} of "
+        f"{report['n_judged_rejected']:,} that those rules already reject) are {side} the "
+        f"kilograms per unit the wave's own crop sales imply (the GH #1559 reference: median "
+        f"price per unit sold, over the median price per kilogram of sales in Kg or in a unit "
+        f"stating its mass; same wave and crop, and the same product state where both record "
+        f"one; at least {report['min_reports']} sales on each side, spread at most "
+        f"{report['max_spread']:g}x): {listed}{f' (+{more} more)' if more else ''}. "
+        f"NOTHING HAS BEEN CHANGED -- every KgFactor is returned as recorded, and which "
+        f"factor harvest_kg serves is not affected. A flag, not a verdict: the price-implied "
+        f"mass has biases of its own (sacks are read at their stated mass, a state the sale "
+        f"does not share moves a price per kilogram, and the prices are the sellers'). Use "
+        f"quantity_reports() to get the rows programmatically. Set {_QUANTITY_STRICT_ENV}=1 "
+        f"to make this fatal."
+    )
+
+
 def _format_quantity_report(report: dict[str, Any]) -> str:
     if report.get("site") == _SURVEY_KG_PRICE_SITE:
         return _format_survey_kg_price_report(report)
+    if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
+        return _format_reported_kg_factor_price_report(report)
     where = f"{report['country']}/{report['table']}"
     if report.get("wave"):
         where = f"{where} {report['wave']}"
@@ -1743,13 +2117,23 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         tail = (f"more than {report['k']:,.0f}x below the "
                 f"{report['reference_quantile'] * 100:.0f}th percentile")
         answers = ("most such rows in this corpus sit under a 'Value' unit or a "
-                   "gram or millilitre unit, which reads like another scale or a "
-                   "larger unit keyed under a small one, though that is not "
-                   "established; a few are the residue of a floating-point "
-                   "subtraction, and a small amount may be real")
+                   "gram or millilitre unit. Check the recorded scale. A small "
+                   "amount may be real")
     comparison = ("same wave, unit and crop where at least "
                   f"{report['min_cell']} such rows exist; zeros never set the scale")
-    if report["table"] in {"livestock", "plot_inputs"}:
+    source = "wave's source column and its unit label"
+    if report["table"] == "people_last7days":
+        comparison = (
+            "same activity, country, wave and any period/season/visit "
+            f"with at least {report['min_cell']} positive reports of hours")
+        source = "person's hours for this activity"
+        answers = "check the survey's reference period and which questions were answered"
+    elif report["table"] == "plot_features" and direction == "low":
+        comparison = (f"same wave, at least {report['min_cell']} positive areas "
+                      "in hectares, zeros excluded")
+        answers = ("a small plot may be real. Check the GPS measurement, "
+                   "reported area and unit before dividing by the area for yield")
+    elif report["table"] in {"livestock", "plot_inputs"}:
         comparison = (
             "country, wave, unit and any period/season/visit kept separate; "
             + ("species kept separate at every rung; " if report["table"] == "livestock"
@@ -1782,7 +2166,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         f"NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they "
         f"are stored, because clipping an implausible value would hide the "
         f"defect rather than fix it. Read this as a work queue: check the "
-        f"wave's source column and its unit label ({answers}). "
+        f"{source} ({answers}). "
         f"Use quantity_reports() to "
         f"get the rows programmatically. Set {_QUANTITY_STRICT_ENV}=1 to make "
         f"this fatal."
@@ -1817,8 +2201,9 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
             )
         raise QuantityImplausibleError(_format_quantity_report(report))
     msg = _format_quantity_report(report)
-    category = (SurveyKgPriceWarning if report.get("site") == _SURVEY_KG_PRICE_SITE
-                else QuantityImplausibleWarning)
+    category = {_SURVEY_KG_PRICE_SITE: SurveyKgPriceWarning,
+                _REPORTED_KG_FACTOR_PRICE_SITE: ReportedKgFactorPriceWarning,
+                }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
 
@@ -1911,6 +2296,17 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
             f"but its survey kilograms are NOT known to agree with its sale prices.",
             SurveyKgPriceWarning, stacklevel=2)
+    # GH #1755: a reported KgFactor against the same sale prices.  Last, so the
+    # older screens' reports keep their order, and in its own guard, so a
+    # failure here cannot silence their findings and theirs cannot skip it.
+    try:
+        reports.extend(audit_reported_kg_factor_prices(df, country=country, table=table))
+    except Exception as exc:                                   # noqa: BLE001
+        warnings.warn(
+            f"{country}/{table}: reported-KgFactor price screen could not run "
+            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"but its reported KgFactors are NOT known to agree with its sale prices.",
+            ReportedKgFactorPriceWarning, stacklevel=2)
     for report in reports:
         _record_quantity_report(report)
     return df

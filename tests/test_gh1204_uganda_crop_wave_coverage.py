@@ -88,7 +88,11 @@ def native_crop(tmp_path, monkeypatch):
                   'examples': ['synthetic GH1204 transport fixture']}
         target = data_root('Uganda') / wave / '_' / 'crop_production.parquet'
         target.parent.mkdir(parents=True, exist_ok=True)
-        lt.to_parquet(frame, target, absolute_path=True, grain_audit=[report])
+        # The reviewed native Uganda crop recipes issue their own input key.
+        # Model that producer receipt, not the unsupported legacy incumbent.
+        key = C.Country('Uganda', preload_panel_ids=False)[wave]._input_hash('crop_production')
+        assert key
+        lt.to_parquet(frame, target, absolute_path=True, cache_hash=key, grain_audit=[report])
 
     monkeypatch.setattr(C, '_build_wave_script_target', write_native)
     monkeypatch.setattr(lt, '_warm_dvc_cache_for_feature', lambda *a, **k: None)

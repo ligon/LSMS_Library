@@ -57,6 +57,8 @@ import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 from lsms_library.country import grain_reports
+from lsms_library.datetime_parse import wave_datetime_audit
+from eaci_crop_month import eaci_crop_month
 from mali import (eaci14_i as mali_i, crop_production_finalize, producing_trees,
                   tree_crop_rows, stamp_tree_derivations, FARM_LEVEL)
 
@@ -90,7 +92,7 @@ seasonal = pd.DataFrame({
     # Preserve the baseline recorded field value. Additional value masks
     # are a separate decision, outside this window correction (task ledger).
     'Value_sold': s3a['s3aq24'],
-    'harvest_month': s3a['s3aq07b'],
+    'harvest_month': eaci_crop_month(s3a['s3aq07b'], WAVE, 's3aq07b'),
     'planting_month': pd.NA,
     'intercropped': pd.NA,
     'perennial': False,
@@ -110,7 +112,7 @@ cult = pd.DataFrame({
     'i': s1c['i'],
     'plot_id': _plot(s1c, 's1cq01', 's1cq02'),
     'crop': s1c['s1cq03'],
-    'planting_month': s1c['s1cq11b'],
+    'planting_month': eaci_crop_month(s1c['s1cq11b'], WAVE, 's1cq11b'),
     'intercropped': s1c['s1cq05'].astype('string').str.strip()
                        .map({'Pure': False, 'Association de cultures': True}),
 })
@@ -158,4 +160,5 @@ assert len(df) > 0, "crop_production 2014-15 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2014-15"
 
 to_parquet(df, 'crop_production.parquet',
-           grain_audit=grain_reports('Mali', 'crop_production'))
+           grain_audit=grain_reports('Mali', 'crop_production'),
+           datetime_audit=wave_datetime_audit('Mali', 'crop_production', WAVE))

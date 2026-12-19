@@ -33,7 +33,10 @@ def _legacy(survey, monkeypatch, *, script=True):
 def _writer(path, *, messages=False):
     return ("from pathlib import Path\nimport pandas as pd\n"
             + ("import sys\nprint('healthy-stdout')\nsys.stderr.buffer.write(b'healthy-native-\\xff\\r\\n')\n" if messages else '')
-            + f"p=Path({str(path)!r});p.parent.mkdir(parents=True,exist_ok=True)\n"
+            # Construct the generated destination from its directory and
+            # stem, not an apparent literal parquet input to the build.
+            + f"p=Path({str(path.parent)!r}) / {path.stem!r}; p=p.with_suffix('.parquet')\n"
+            + "p.parent.mkdir(parents=True,exist_ok=True)\n"
             + f"pd.DataFrame({{'t':[{BAD!r}],'i':['synthetic'],'x':[7.0]}}).set_index(['t','i']).to_parquet(p)\n")
 
 

@@ -225,7 +225,7 @@ def test_actual_scan_adapter_explicit_finalized(monkeypatch, canonical):
         return report
     monkeypatch.setattr(scan, "is_this_feature_sane", check_stage)
     findings, name, rows = scan._scan_one_country(FEATURE, "Alpha")
-    assert (name, rows) == ("Alpha", 2)
+    assert (name, rows.raw) == ("Alpha", 2)
     assert calls == ["public", "finalized"]
     assert not any(c.check == "dtype_consistency" for c in findings)
     assert not any(c.status in ("error", "fail") for c in findings)

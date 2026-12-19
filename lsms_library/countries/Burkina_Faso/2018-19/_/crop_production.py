@@ -26,6 +26,10 @@ by code and folded from five answers to three tokens; the column
 ``condition_native`` keeps the answer as recorded. The separate s16cq16c sold
 answer uses that same own-wave fold in ``Condition_sold`` and remains literal in
 ``condition_sold_native`` (GH1528); a blank sold answer stays NA.
+
+GH #1963 adds estimated kilograms on unit code 3, using the 2014 EMC crop
+medians for the harvest and the sale independently. This wave records no
+kilograms for either role. Its s16cq16c remains the sold state.
 """
 import sys
 
@@ -35,7 +39,7 @@ from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels
 
 from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
                                        get_categorical_mapping)
-from burkina_faso import ehcvm_i
+from burkina_faso import add_emc_plate_kg, check_plate_codes, ehcvm_i
 
 
 def _crop_maps():
@@ -171,7 +175,9 @@ df = pd.DataFrame({
     'intercropped':  intercropped.values,
 })
 
-df = _finish_crop_production(df, '2018-19')
+check_plate_codes(src_codes['s16cq12b'], df['u'])
+check_plate_codes(src_codes['s16cq16b'], df['Unit_sold'])
+df = add_emc_plate_kg(_finish_crop_production(df, '2018-19'))
 
 assert len(df) > 0, 'crop_production 2018-19 produced no rows'
 to_parquet(df, 'crop_production.parquet')

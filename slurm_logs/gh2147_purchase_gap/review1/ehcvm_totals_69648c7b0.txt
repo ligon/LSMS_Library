@@ -1,0 +1,7 @@
+Burkina_Faso 2018-19 {'gaps': 13852, 'filled': 13595, 'amount': 8936723, 'partial': 4618, 'completed': 4381, 'national': 1681} levels {'District': 6368, 'Region': 1220, 'national': 1681, 'v': 4326}
+Burkina_Faso 2021-22 {'gaps': 23389, 'filled': 22555, 'amount': 20704006, 'partial': 7250, 'completed': 6482, 'national': 3408} levels {'District': 12790, 'Region': 2160, 'national': 3408, 'v': 4197}
+Mali 2018-19 {'gaps': 22216, 'filled': 21862, 'amount': 22467251, 'partial': 4973, 'completed': 4680, 'national': 1829} levels {'Region': 14788, 'national': 1829, 'v': 5245}
+Mali 2021-22 {'gaps': 13280, 'filled': 13019, 'amount': 14361141, 'partial': 4133, 'completed': 3883, 'national': 1373} levels {'Region': 7473, 'national': 1373, 'v': 4173}
+Niger 2018-19 {'gaps': 25908, 'filled': 23039, 'amount': 24678122, 'partial': 5336, 'completed': 3371, 'national': 5436} levels {'District': 9764, 'Region': 4527, 'national': 5436, 'v': 3312}
+Niger 2021-22 {'gaps': 18383, 'filled': 18191, 'amount': 20330972, 'partial': 5222, 'completed': 5045, 'national': 1183} levels {'District': 9351, 'Region': 2477, 'national': 1183, 'v': 5180}
+six rounds: {'gaps': 117028, 'filled': 112261, 'amount': 111478215, 'partial': 31532, 'completed': 27842, 'national': 14910}

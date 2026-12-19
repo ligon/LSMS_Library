@@ -92,10 +92,10 @@ MALI = {
     "2021-22": Cell("2021-22", "../Data/s16c_me_mli2021.dta", FRENCH, FOLD,
                     state="s16cq16d", quantity="s16cq16a"),
 }
-#: Mali's EAC-I waves carry only the sentinel.  2014-15's harvest files hold no state;
-#: 2017-18 records one (s7fq13b) in a list of its own, unread until ruled, when this
-#: tuple moves.
-MALI_SENTINEL_WAVES = ("2014-15", "2017-18")
+#: The Mali EAC-I wave that carries only the sentinel: 2014-15's harvest files hold no
+#: state.  2017-18 records one (s7fq13b) in a list of its own, served since ruling R39 a
+#: (2026-12-11) through its own table: tests/test_gh1436_mali_eaci17_condition.py.
+MALI_SENTINEL_WAVES = ("2014-15",)
 
 
 def _wave_dir(country: str, wave: str | None = None) -> Path:

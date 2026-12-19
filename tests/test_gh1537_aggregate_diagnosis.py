@@ -82,6 +82,18 @@ def gh587_semovita_cell(table):
     return out
 
 
+def r16_ogbono_cell(table):
+    """The baseline with GH #787 R16's one changed cell (ruling 2026-12-11, R16 a):
+    crop code 3190 shares food code 142's Preferred Label ``Unground Ogbono``
+    and now shares its Aggregate Label too, so the label has one bucket."""
+    out = table.copy()
+    code3190 = pd.to_numeric(out['Code'], errors='coerce').eq(3190)
+    assert code3190.sum() == 1
+    assert out.loc[code3190, 'Aggregate Label'].tolist() == ['Ogbono']
+    out.loc[code3190, 'Aggregate Label'] = 'Unground Ogbono'
+    return out
+
+
 def gh587_semovita(table):
     """``table`` with all of GH #587's harmonize_food change: the cell and the row."""
     row = pd.DataFrame([GH587_SEMOVITA_ROW]).reindex(columns=table.columns, fill_value='')

@@ -569,3 +569,305 @@ def inputs_cluster_features(wave='2014'):
     out = raw.loc[keep, ['zd', 'menage', 'region', 'province', 'milieu']].assign(
         t=wave, v=v[keep])
     return out.set_index(['t', 'v', 'menage'])
+
+
+# ---------------------------------------------------------------------------
+# crop_production: the EMC crop lines, source only (GH #824, ruling 2026-12-01)
+# ---------------------------------------------------------------------------
+#
+# @ligon on GH #824 (a), 2026-12-01: "Approve the proposed source-only crop table for
+# Burkina Faso 2014 (EMC), as measured on 2026-11-26."  The proposal (the issue body's
+# "Burkina Faso 2014 EMC source-backed preview") reads the one held crop file,
+# emc2014_agri_caracteristiques_cultures.dta, and serves every recorded crop line as
+# recorded.  ``adapt_emc_crops`` below is that adapter: a pure frame function, as
+# ``_/s16b_2021.py`` is, so it is tested without the survey; ``crop_production.py`` in
+# this directory is its thin driver.  Everything here is the file's own answer:
+#
+# * THE LINE.  A row with a crop-line ordinal Y01 is a crop line (31,875 of 35,264 in
+#   the held file).  Every other row is the cover of a household with no crop line,
+#   one each (3,389), carrying no parcel, crop, harvest or sale: not served, and not
+#   a zero producer.  ``production_obs`` is the CONSTRUCTED ``row:<source fingerprint>:
+#   <n>``, n the zero-based row of the held file before that filter (the 2021-22 rule,
+#   GH #1360): Y01/Y02 repeat within one household on six lines, and (household, Y02,
+#   crop) on 366, mostly one crop reported in two units, and every line is kept.
+# * THE PARCEL.  Y02 is the crop file's own parcel ordinal ("Numero d'ordre des
+#   parcelles").  It is NOT the parcel file's field number V00 (Y00 is a crop COUNT),
+#   and nothing here joins the parcel file: ``plot_id`` is ``Y02=<n>``, qualified by its
+#   source so it cannot be read as an EHCVM ``{field}_{parcel}`` id, and no parcel area
+#   or plot_features row is bridged to it (held by the ruling).  Y02 = 99 (48 lines in
+#   13 households) is served as ``Y02=99`` like any ordinal, though it reads as a code:
+#   a count of parcels counts it as one parcel per household.
+# * THE CROP.  Y04B by code, the file's own label through ``harmonize_food`` (the
+#   2018-19 rule).  A code the file leaves bare (50, four lines) keeps its source-
+#   qualified identity ``Unknown [Burkina_Faso 2014 Y04B=50]``; a blank code (26 lines)
+#   is the canonical ``unknown_crop``.
+# * THE AMOUNTS.  Y09A/Y09B/Y09C are the quantity already harvested for the 2014/15
+#   campaign, its unit and the kilograms per ONE such unit: ``Quantity``, ``u`` and
+#   ``KgFactor``.  Y22A/Y22B/Y22C/Y23 are the quantity already sold, ITS OWN unit, the
+#   kilograms per ONE sold unit and the proceeds: ``Quantity_sold``, ``Unit_sold``,
+#   ``KgFactor_sold`` and ``Value_sold``.  The two factors are never borrowed across.
+#   Y09C and Y22C are mostly kg per ONE unit but sometimes the line's TOTAL (399 harvest
+#   and 38 sale answers equal the quantity times the unit's stated mass); nothing in a
+#   line says which, so both are served as recorded and the counts are disclosed in
+#   _/CONTENTS.org (ruling @ligon 2026-12-02, "Serve, disclose the counts").
+#   The sale is to date, not an annual total; nothing is filled (Y21 'Non' leaves the
+#   sale NA, as recorded), masked or summed.  Neither block asks the crop's state, so
+#   ``condition`` is ``unknown_condition`` on every row.
+# * UNITS.  Decoded by code against the file's own label set (Y09B and Y22B carry the
+#   same seven), a bare code keeps ``Unknown [Burkina_Faso 2014 Y09B=<code>]``, and the
+#   label is served as the API serves it (``served_units``: ``Kilogramme`` -> ``Kg``,
+#   ``Plat Yoruba`` -> ``Plat yorouba``), so ``u`` and ``Unit_sold`` share one spelling.
+#   A blank harvest unit is ``Unknown``; a blank sold unit stays NA (the 2018-19 contract).
+# * COMPLETION.  Y07 'Non' ("Avez-vous fini la recolte de cette culture?") with a
+#   recorded Y09A is keyed ``Burkina_Faso::crop_production::harvest-to-date``, the key
+#   2021-22 carries: the quantity is the part harvested so far, not the season.
+# * ``intercropped`` is Y03 (1 'Pure' False, 2 'Association de cultures' True; a code
+#   the file leaves bare is NA).  ``harvest_month`` has no source and is NA.
+# * NATIVE CODES, as ``_/s16b_2021.py`` retains its own: ``Y01``, the crop-line ordinal
+#   (present on every line, by definition of a line), and ``Y07``, the completion code
+#   as recorded (1 Oui, 2 Non, NA unanswered), both Int64.  ``Y01`` is also what keeps a
+#   line whose every other answer is blank (three lines with no crop, harvest or sale)
+#   from the finaliser's all-null drop (``country._finalize_result``,
+#   ``dropna(how='all')``): the ruling approves 31,875 lines, and a blank line is a line
+#   (EMC_235005, EMC_365003, EMC_454001).  2018-19 has no such column and still loses
+#   its six blank lines there.
+EMC_CROP_SOURCE = 'emc2014_agri_caracteristiques_cultures.dta'
+EMC_CROP_WAVE = '2014'
+KEY_HARVEST_TO_DATE = 'Burkina_Faso::crop_production::harvest-to-date'
+EMC_CROP_NA = 'unknown_crop'
+EMC_PLOT_NA = 'unknown_plot'
+EMC_CONDITION_NA = 'unknown_condition'
+EMC_UNIT_NA = 'Unknown'
+EMC_CROP_INDEX = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs']
+# The order of the EHCVM waves' columns as the country table already serves them, then
+# the columns 2014 adds.  The waves are concatenated 2014 first, and pandas orders the
+# union by the first frame, so a 2014 frame in any other order would reorder every
+# served row's columns.  The columns 2014 does not ask (no state is asked, no kg TOTAL)
+# are written NA, in the dtype the EHCVM builders write.
+EMC_CROP_COLUMNS = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold', 'harvest_month',
+                    'intercropped', 'condition_native', 'Condition_sold',
+                    'condition_sold_native', 'Quantity_kg', 'Quantity_sold_kg', 'Derivation',
+                    'KgFactor', 'KgFactor_sold', 'Y01', 'Y07']
+_EMC_NOT_ASKED = {'condition_native': 'string', 'Condition_sold': 'string',
+                  'condition_sold_native': 'string', 'Quantity_kg': 'Float64',
+                  'Quantity_sold_kg': 'Float64'}
+# The crop line's own answers, as the file names them.  The cover-only rows carry none.
+EMC_LINE_FIELDS = ('Y02', 'Y03', 'Y04B', 'Y07', 'Y09A', 'Y09B', 'Y09C',
+                   'Y22A', 'Y22B', 'Y22C', 'Y23')
+_EMC_FLAGS = {'Y03': {1: 'Pure', 2: 'Association de cultures'}, 'Y07': {1: 'Oui', 2: 'Non'}}
+
+
+def _emc_qualified(field, code):
+    return f'Unknown [Burkina_Faso {EMC_CROP_WAVE} {field}={int(code)}]'
+
+
+def _emc_code_labels(labelled, codes, field):
+    """``{code: label or None}`` of one variable from its labelled and numeric reads.
+    A code the file leaves bare (the labelled read returns the number) maps to None.
+    A code read with two different labels is refused."""
+    num = pd.to_numeric(codes, errors='coerce')
+    out = {}
+    for code, label in zip(num, labelled):
+        if pd.isna(code):
+            continue
+        bare = not isinstance(label, str)
+        out.setdefault(int(code), set()).add(None if bare else label.strip())
+    bad = sorted(c for c, labels in out.items() if len(labels) > 1)
+    if bad:
+        raise ValueError(f'{EMC_CROP_SOURCE} {field}: codes read with two labels: {bad}')
+    return {c: next(iter(labels)) for c, labels in sorted(out.items())}
+
+
+def _emc_decode(labelled, codes, field):
+    """Each row's label by code: the file's own label, the source-qualified identity of a
+    bare code, NA for a blank."""
+    table = _emc_code_labels(labelled, codes, field)
+    num = pd.to_numeric(codes, errors='coerce')
+    return pd.Series([pd.NA if pd.isna(c) else (table[int(c)] or _emc_qualified(field, c))
+                      for c in num], index=codes.index, dtype='string')
+
+
+def _emc_served(labels, served_units):
+    """``labels`` (NA-bearing) as the API serves them, through ``served_units``."""
+    known = pd.unique(labels.dropna().to_numpy(dtype=object))
+    table = dict(zip(known, served_units(known)))
+    return labels.map(lambda x: table[x] if pd.notna(x) else pd.NA).astype('string')
+
+
+def _emc_flag(labelled, codes, field):
+    """Codes 1/2 of an Oui/Non-style flag, checked against the file's own labels."""
+    expected = _EMC_FLAGS[field]
+    table = _emc_code_labels(labelled, codes, field)
+    wrong = {c: table[c] for c in expected if table.get(c) not in (None, expected[c])}
+    if wrong:
+        raise ValueError(f'{EMC_CROP_SOURCE} {field}: unexpected labels {wrong}')
+    return pd.to_numeric(codes, errors='coerce').astype('Int64')
+
+
+def emc_crop_observations(n_rows, source_path, *, script_path):
+    """Constructed ``row:<fingerprint>:<n>`` tokens for the crop file (the Burkina
+    2021-22 and Niger 2021-22 rule, GH #1360).  ``n`` is the zero-based row of the file
+    as read, BEFORE any filter, so a token names one physical line of one held release;
+    the fingerprint is ``source_fingerprint`` of the literal path the script reads, and a
+    source without a DVC sidecar is refused."""
+    import numpy as np
+
+    from lsms_library.local_tools import source_fingerprint
+    path = _Path(source_path)
+    if not path.is_absolute():
+        path = _Path(script_path).resolve().parent / path
+    reference = source_fingerprint(path.resolve())
+    if not reference.startswith('dvc:'):
+        raise ValueError('Burkina_Faso 2014 constructed crop observations require a declared sidecar')
+    return 'row:' + reference + ':' + pd.Series(np.arange(n_rows)).astype('string')
+
+
+def emc_crop_lines(codes):
+    """Boolean mask of the crop lines (Y01 present).  Refuses a cover-only row that
+    carries any line answer: such a row would be a line the filter silently drops."""
+    line = pd.to_numeric(codes['Y01'], errors='coerce').notna().to_numpy()
+    stray = codes.loc[~line, list(EMC_LINE_FIELDS)].notna().any(axis=1)
+    if stray.any():
+        raise ValueError(f'{EMC_CROP_SOURCE}: {int(stray.sum())} row(s) without Y01 carry '
+                         'a crop-line answer')
+    return line
+
+
+def emc_crop_labels(labelled, codes, crop_map):
+    """The served crop of each line from Y04B (labelled and numeric reads): the file's
+    label through ``harmonize_food`` (``crop_map``), the source-qualified identity of a
+    bare code, ``unknown_crop`` for a blank.  One rule for the adapter and the registry
+    ``inputs``."""
+    crop = _emc_decode(labelled, codes, 'Y04B')
+    named = crop.notna() & ~crop.str.startswith('Unknown [').fillna(False)
+    crop = crop.where(~named, crop.map(lambda x: crop_map.get(x, x) if pd.notna(x) else x))
+    return crop.fillna(EMC_CROP_NA)
+
+
+def emc_plot_ids(y02):
+    """``Y02=<n>``: the crop file's own parcel ordinal, qualified by its source.  A blank
+    ordinal is the canonical ``unknown_plot``."""
+    num = pd.to_numeric(y02, errors='coerce')
+    return pd.Series([EMC_PLOT_NA if pd.isna(n) else f'Y02={format_id(n)}' for n in num],
+                     index=y02.index, dtype=object)
+
+
+def adapt_emc_crops(labelled, codes, observations, *, crop_map, served_units):
+    """The served 2014 ``crop_production`` frame (see the block comment above).
+
+    ``labelled`` and ``codes`` are the crop file read with and without value labels, row
+    for row; ``observations`` its ``production_obs`` tokens, one per row of the file.
+    ``crop_map`` is ``harmonize_food`` (Original -> Preferred Label); ``served_units``
+    maps an array of unit labels to the labels the API serves.  Pure: no IO.
+    """
+    from lsms_library.ehcvm import stamp_harvest_to_date
+
+    if not (len(labelled) == len(codes) == len(observations)):
+        raise ValueError('adapt_emc_crops: the two reads and the tokens differ in length')
+    if not (labelled.index.equals(codes.index)):
+        raise ValueError('adapt_emc_crops: the two reads are not row for row')
+    line = emc_crop_lines(codes)
+    lab = labelled.loc[line]
+    num = codes.loc[line]
+    obs = pd.Series(pd.array(observations, dtype='string'), index=codes.index).loc[line]
+
+    hh = pd.Series([_emc_i(z, m) for z, m in zip(num['zd'], num['menage'])],
+                   index=num.index, dtype=object)
+    if hh.isna().any():
+        raise ValueError(f'{EMC_CROP_SOURCE}: a crop line with no zd or menage')
+
+    crop = emc_crop_labels(lab['Y04B'], num['Y04B'], crop_map)
+
+    unit = _emc_served(_emc_decode(lab['Y09B'], num['Y09B'], 'Y09B'), served_units)
+    sold_unit = _emc_served(_emc_decode(lab['Y22B'], num['Y22B'], 'Y22B'), served_units)
+    intercrop = _emc_flag(lab['Y03'], num['Y03'], 'Y03').map({1: False, 2: True})
+    status = _emc_flag(lab['Y07'], num['Y07'], 'Y07')
+    finished = status.map({1: 'Oui', 2: 'Non'})
+
+    def amount(field):
+        return pd.to_numeric(num[field], errors='coerce').astype('Float64').array
+
+    df = pd.DataFrame({
+        't': EMC_CROP_WAVE,
+        'i': hh.to_numpy(dtype=object),
+        'plot_id': emc_plot_ids(num['Y02']).to_numpy(dtype=object),
+        'crop': crop.to_numpy(),
+        'u': unit.fillna(EMC_UNIT_NA).to_numpy(),
+        'condition': EMC_CONDITION_NA,
+        'production_obs': obs.to_numpy(),
+        'Quantity': amount('Y09A'),
+        'KgFactor': amount('Y09C'),
+        'Quantity_sold': amount('Y22A'),
+        'KgFactor_sold': amount('Y22C'),
+        'Value_sold': amount('Y23'),
+        'Unit_sold': sold_unit.to_numpy(),
+        'harvest_month': pd.array([pd.NA] * int(line.sum()), dtype='Float64'),
+        'intercropped': pd.array(intercrop.to_numpy(), dtype='boolean'),
+        'finished': finished.astype('string').to_numpy(),
+        'Derivation': pd.array([pd.NA] * int(line.sum()), dtype='string'),
+        'Y01': pd.to_numeric(num['Y01'], errors='coerce').astype('Int64').array,
+        'Y07': status.array,
+    })
+    recorded = df['Quantity'].astype('float64').sum()
+    df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE).drop(columns='finished')
+    if df['Quantity'].astype('float64').sum() != recorded:
+        raise ValueError('adapt_emc_crops: the harvest-to-date key moved a quantity')
+    df['Quantity'] = df['Quantity'].astype('Float64')
+    for col in ('crop', 'u', 'condition', 'production_obs', 'Unit_sold', 'Derivation'):
+        df[col] = df[col].astype('string')
+    # `str`, as the 2018-19 and 2021-22 builders write it: another dtype here would
+    # retype their rows in the concatenated country table.
+    df['plot_id'] = df['plot_id'].astype(str)
+    for col, dtype in _EMC_NOT_ASKED.items():
+        df[col] = pd.array([pd.NA] * len(df), dtype=dtype)
+    df = df.set_index(EMC_CROP_INDEX)[EMC_CROP_COLUMNS]
+    if not df.index.is_unique:
+        raise ValueError('adapt_emc_crops: two lines share a served key')
+    if len(df) != int(line.sum()):
+        raise ValueError('adapt_emc_crops: a crop line was lost or doubled')
+    return df
+
+
+def _emc_crop_reads():
+    """The held crop file, labelled and numeric, from this config tree."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    path = countries_root() / 'Burkina_Faso' / EMC_CROP_WAVE / 'Data' / EMC_CROP_SOURCE
+    return (get_dataframe(path, convert_categoricals=True),
+            get_dataframe(path, convert_categoricals=False))
+
+
+def inputs_harvest_to_date(wave):
+    """Registry `inputs` of ``Burkina_Faso::crop_production::harvest-to-date``.
+
+    2014: the crop lines answering Y07 'Non' with a recorded Y09A, as recorded, at
+    (t, i, plot_id, crop), the served line's grain as in 2021-22, with Y01 and the crop
+    code beside them (unique on the 661 keyed lines; (t, i, plot_id) alone repeats on 52).
+    2021-22: that wave's own callable, unchanged (the key spans both waves, as Mali's
+    spans three)."""
+    if wave == '2021-22':
+        from lsms_library.derivations import resolve_callable
+        return resolve_callable(
+            'lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_harvest_to_date')(wave)
+    if wave != EMC_CROP_WAVE:
+        raise ValueError(f'{KEY_HARVEST_TO_DATE} covers 2014 and 2021-22, not {wave!r}')
+    from lsms_library.local_tools import get_categorical_mapping
+    from lsms_library.paths import countries_root
+    labelled, codes = _emc_crop_reads()
+    crop_map = get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[str(countries_root() / 'Burkina_Faso' / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    line = emc_crop_lines(codes)
+    raw, lab = codes.loc[line], labelled.loc[line]
+    keep = (pd.to_numeric(raw['Y07'], errors='coerce').eq(2)
+            & pd.to_numeric(raw['Y09A'], errors='coerce').notna()).to_numpy()
+    crop = emc_crop_labels(lab['Y04B'], raw['Y04B'], crop_map).loc[keep]
+    raw = raw.loc[keep]
+    out = raw[['zd', 'menage', 'A6', 'Y01', 'Y02', 'Y04B', 'Y07', 'Y08',
+               'Y09A', 'Y09B', 'Y09C']].copy()
+    out['t'] = wave
+    out['i'] = [_emc_i(z, m) for z, m in zip(raw['zd'], raw['menage'])]
+    out['plot_id'] = emc_plot_ids(raw['Y02']).to_numpy(dtype=object)
+    out['crop'] = crop.to_numpy()
+    return out.set_index(['t', 'i', 'plot_id', 'crop'])

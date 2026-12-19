@@ -40,6 +40,15 @@ edit moves every Senegal cache hash (two waves, seven script-path
 tables).  Not paid in the fixing branch; verified with
 =assume_cache_fresh=True=.
 
+* EHCVM section 8A — item refusals within interviewed households (GH #1983, #2074, #2075)
+
+The food-security battery has 47 item refusals in 2018-19 and 114 in
+2021-22 (code 99). These are distinct from the geographic exclusion for
+refusal in the 2021-22 sampling notes. All 7,156 earlier forms have a
+yes/no answer. Of the 7,120 later forms, five are wholly refused, five are
+wholly unknown and one is blank. Those 11 have no score or country row.
+Of the 2,686 later zero scores, 79 come from partial batteries.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -693,10 +702,11 @@ whose =s01q02= is null in =s01_me_sen2021.dta= / =s01_me_sen2018.dta=.
 
 *What the 15,201 are, and why it matters.*  2021-22 is a panel wave, and Survey
 Solutions pre-populates the Section-1 roster grid from the 2018-19 enumeration.
-On all 15,201 rows =s01qpreload_relation= is populated (15,200 of 15,201) while
-every LIVE Section-1 column is null: =s01q01= (sex), =s01q03a= (DOB year),
-=s01q04a= (age), =s01q00=, =s01q12=.  They are CAPI ghost rows -- people the
-preload offered and the interviewer did not enrol.  The wave's own
+On 15,200 of these 15,201 rows =s01qpreload_relation= is populated.
+All 15,201 lack =s01q01= (sex), =s01q03a= (birth day), =s01q03b= (birth month),
+=s01q03c= (birth year), =s01q04a= (age), =s01q00= and =s01q12=.
+These are CAPI ghost rows. The preload offered people whom the
+interviewer did not enrol. The wave's own
 =household_roster= hook already says so and already drops them:
 
 : # Drop CAPI preload ghost rows: Survey Solutions pre-populates a fixed
@@ -724,6 +734,14 @@ warned about above.
 *Latent elsewhere*: =Niger/2018-19/_/mapping.py= carries the identical
 =if value:= formatter.  Niger's =s01q02= has no nulls, so it emits no ='Nan'=
 today; left alone deliberately, so the GH #813 fix stays provably targeted.
+
+* Birth dates in the 2018-19 EHCVM roster (GH #1983, 2026-12-16)
+
+Birth day, month and year (=s01q03a/b/c=) contain 27,769, 26,441
+and 7,284 answers coded 9999. These overlap on 27,905 people. Of
+the 7,284 unknown years, 7,283 have a reported age (=s01q04a=) and
+one leaves =Age= missing. A month is recorded for 1,404 unknown days.
+Blanking just the 9999 birth components changes no Wave age.
 
 * 2026-10-17 -- =food_expenditures= / =food_prices= / =food_quantities= are derived (GH #218)
 
@@ -843,8 +861,9 @@ does not read it.  =s16a_me_sen2018.dta= asks fertilizer per parcel (=s16aq29c1=
 An input defect in the released file, not a factor problem.  =s07b_me_sen2018.dta= holds
 three rows, all product 132 (served =Autres tisanes et infusions=), where =s07bq03a= is 4.2e-19
 or 8.9e-19 and =s07bq07a= is 1.0e-20 or 2.2e-20, with =s07bq08= an ordinary 50 or 100 FCFA.  In
-all three the first is exactly 40 times the second.  No other positive =s07bq03a= or =s07bq07a= in
-the file is below 1e-3, and =s07b= of the other eleven EHCVM country-waves has none.
+all three the first is 40 times the second to the precision of the stored values (see GH #1519
+below).  No other positive =s07bq03a= or =s07bq07a= in the file is below 1e-3, and =s07b= of
+the other eleven EHCVM country-waves has none.
 
 The construction serves them faithfully.  =Expenditure= = =Quantity= x (=s07bq08= / =s07bq07a=)
 is a plausible 2,000 and 4,000 FCFA (the third is NA, its last purchase being in another unit),
@@ -873,8 +892,10 @@ above are 2026-11-04's; the 2026-11-12 build is in the next entry.
 =Senegal::food_acquired::near-zero-quantity-withheld= (=rows: 0=, like Burkina Faso's withheld
 GPS); =derivation_inputs= returns the three records.
 
-- *What the rule catches.*  Exactly the three records above: product 132, =s07bq03a= exactly 40
-  times =s07bq07a=, =s07bq04= and =s07bq05= 0, one per household.  The same rule on the
+- *What the rule catches.*  Exactly the three records above, one per household, all product
+  132 with =s07bq04= and =s07bq05= zero.  In binary64 arithmetic, =s07bq03a / s07bq07a=
+  equals 40 on one record and differs from 40 by one unit in the last place (about 7.1e-15)
+  on the other two.  The selector uses only the quantity bounds above.  The same rule on the
   =s07b= of every other EHCVM country-wave held (Senegal 2021-22, Mali, Niger and Burkina Faso
   both waves, Benin both, Togo 2018, Guinea-Bissau 2018-19, Cote d'Ivoire 2018-19) catches
   nothing, and no positive =s07bq03a= or =s07bq07a= anywhere in them is below 1e-3.
@@ -886,7 +907,7 @@ GPS); =derivation_inputs= returns the three records.
   no measurement.
 - *The Expenditure NA is ruled, not only mechanical.*  The first ruling named the quantity, and
   the red team of 2026-11-12 noted that the 6,000 FCFA it removes, =(s07bq03a / s07bq07a) x
-  s07bq08= = 40 x =s07bq08=, does not depend on the common scale that corrupted the two
+  s07bq08= ≈ 40 x =s07bq08=, does not depend on the common scale that corrupted the two
   quantities.  Ruling @ligon 2026-11-12, "GH1519 Expenditure on the NA rows": "Yes, NA
   Expenditure too".  /A value computed from a withheld quantity is withheld with it./
 - *Precedent.*  GH #1594 (Mali 2014-15 =s13q03c= = 99,999,999 masked in the wave mapper) is the
@@ -935,6 +956,17 @@ sample of markets, and the community files stop at =s04_co=.
 *The join.*  Household (t, j, u) cells with a 2018-19 community price: 614 of 1,263, covering 171,894 of 215,660 =food_acquired= rows.  122,462 of the 126,624 community rows find a household cell.  All 63 =j= occur in the household table.  7 =u= do not.
 
 *Cost.*  =data_scheme.yml= and a new wave script move every Senegal hash: one re-warm.  =.coder/coverage/latest.csv= grades the cell =absent= until the next =make matrix=.
+
+*2026-12-12, GH #1226: the shared rule.*  =_s05_base= serves =variety= through =ehcvm.s05_preferred_variety=, Benin's rule, which Mali 2018-19 calls too, instead of its own =lumped= count.  Still nothing to lump (63 priced codes, 63 =j=), so every row stays =unknown_variety=.  Served rows unchanged, measured cold and warm in private roots against =7d94cf909=: 126,624 rows frame-equal.  Cost: one Senegal re-warm.
+
+If a priced product code has no served =j=, =_s05_base= raises
+=ValueError("Senegal s05: a priced product code has no served j")= before
+calling the shared helper.  The old inline rule raised =KeyError: nan=.
+On a cold, serial =community_prices()= call, the script fails and =make=
+exits nonzero, so the caller gets =CalledProcessError= (GH #1975).
+
+Changing the logic of =ehcvm.s05_preferred_variety= requires a cache
+rebuild in all four callers (Benin, Senegal, Guinea-Bissau and Mali).
 
 * 2026-11-04 -- EHCVM strata are region x milieu labels (GH #812)
 
@@ -1450,3 +1482,22 @@ columns row for row; every =Unit_*= label is a =u= label.  =seed_kg=, =nitrogen_
 *Cost:* Senegal 23 of 23 =Country._table_cache_hash= and the 23 2018-19 =Wave._input_hash= against the previous
 head (already moving against =f138a3d61=); no other country.
 
+* 2026-12-17 -- 2018-19's two purchase-unit label sets disagree on one code (found under issue 1965)
+
+*Recorded, not changed.*  A scan of every EHCVM section 7B file for rows whose consumption
+(=s07bq03b=, =s07bq03c=) and last-purchase (=s07bq07b=, =s07bq07c=) unit and size CODES agree
+while =ehcvm.unit_match= reads their LABELS as different finds 6,374 such source rows in
+Senegal 2018-19 and none in 2021-22.  6,373 have a positive bill and count, and 6,348 of those
+also a positive purchased remainder: the lines #876 would value if it compared codes.  The two
+variables label one code differently, in content rather than spelling: =paquet= against =paquet
+(250 g)= (5,812 rows, sizes Petit / Moyen / Grand / Taille unique), =Bouteilles= against
+=bouteille de moins de 50 cl= (550 rows, 4 of them in its =Grand= size), and 12 rows of =paquet
+(1 kg)= against an unlabelled code.  2018-19's =mapping.py= has no =LastPurchaseUnitCode=
+formatter, so by the build's own rule these purchases are served with =Expenditure= NA.  The
+count was measured on source rows.  A cold build of the wave, measured in the review of PR
+#2148, serves 149,432 purchased rows with an amount, against 149,434 source lines the label rule values
+(=food_audit.last_purchase_screen=, =valued_876=; 155,782 by codes).
+The =paquet (250 g)= label is itself the one this file already calls a defect (the unit-weight
+section above).  Togo and Guinea-Bissau 2021-22 resolve the same kind of disagreement with a
+formatter; Burkina Faso 2021-22 does since issue 1965.  Whether Senegal's code-equal pairs
+are one unit is a maintainer decision, because the labels differ in what they say.

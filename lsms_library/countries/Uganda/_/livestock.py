@@ -17,12 +17,13 @@ import json
 import pandas as pd
 
 from lsms_library import Country
-from lsms_library.local_tools import get_dataframe, to_parquet
-from uganda import id_walk
+from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
 
 
 pieces = []
 country = Country('Uganda')
+# Use the country source included in this compiler's input key.
+id_walk = get_formatting_functions(country.file_path / '_' / 'uganda.py', 'uganda')['id_walk']
 for t in country.waves:
     wave = country[t]
     # GH #1287; ledger §§2–4: absence is declared, not inferred from a read.

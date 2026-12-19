@@ -201,6 +201,11 @@ shocks:
         HowCoped0: s11q05a
         HowCoped1: s11q05b
         HowCoped2: s11q05c
+        # GH #1917: every shock the household reported is a row.  s11q02 is the
+        # occurrence answer, s11q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/mali_shocks.py.
+        Experienced: s11q02
+        Rank: s11q03
 
 individual_education:
     file: EACIIND_p1.dta

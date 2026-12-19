@@ -117,7 +117,9 @@ ruled benign). Eyeballing high-value features by hand still matters.
 `Feature('bar')` is the country-axis analog of `Country('foo').bar` — same options,
 same docstring, swapping *waves → countries* (GH #508). `Feature.__call__` forwards
 `**kwargs` to the per-country method by signature introspection; `market=` widens the
-canonical index by an `m` level (as `currency` does). Asterisks: the prepended
+canonical index by an `m` level (as `currency` does), replacing `v` on a household table
+and sitting beside `v` on a cluster-grain one -- canonical `v` and no `i`, i.e.
+`cluster_features` / `community_prices`, where `v` is the unit (GH #1909). Asterisks: the prepended
 `country` level, Feature-only defaults (`currency='index'`), property-features
 (`panel_ids`/`updated_ids` take no options).
 

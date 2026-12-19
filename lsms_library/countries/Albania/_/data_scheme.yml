@@ -142,7 +142,7 @@ Data Scheme:
   # (psu-hh for 2002/2005/2008; psu*100+hh for 2012); plot_id is the source
   # plot code (2012 has none -> synthesised 1..n per HH).  Area is converted
   # from the source square meters to canonical hectares; AreaUnit records the
-  # source unit.  Tenure (acquisition/origin), TenureSystem (legal title doc),
+  # source unit.  Tenure (acquisition/origin), LandTitleDocument (legal title doc),
   # SoilType (kind of land), and Irrigated are populated where the wave's
   # questionnaire carries them: 2008 has only Area/AreaUnit/SoilType; only
   # 2002 & 2005 carry an irrigation question.  Panel waves 2003 & 2004 have
@@ -153,7 +153,7 @@ Data Scheme:
     Area: float
     AreaUnit: str
     Tenure: str
-    TenureSystem: str
+    LandTitleDocument: str
     SoilType: str
     Irrigated: bool
     materialize: make

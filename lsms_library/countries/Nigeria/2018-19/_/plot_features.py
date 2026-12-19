@@ -1,7 +1,10 @@
 """Build plot_features for Nigeria GHS-Panel wave 4 (2018-19; GH #167).
 
-Post-planting only -> single t = 2018Q3.  Area (sect11a1) joined onto
-plot detail (sect11b1) on (hhid, plotid).
+Post-planting block at t = 2018Q3.  Area (sect11a1) joined onto
+plot detail (sect11b1) on (hhid, plotid).  A post-harvest block at
+t = 2019Q1 follows (issue 1899): unlike W1-W3, which serve every
+post-harvest plot record, it serves only the plots measured by GPS at
+that visit, never the previous-visit preloads.
 
 TRAP (recon): in W4 the AREA NUMBER is s11aq4aa.  s11aq4a is a GPS
 yes/no FLAG (1/2), NOT the area -- do not use it.
@@ -41,5 +44,13 @@ df = plot_features_for_wave(t, area, detail, colmap, geovar=geovar)
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) in plot_features 2018-19"
 assert len(df) > 0, "plot_features 2018-19 produced no rows"
+
+# GH587: own PH A1 records; issue 1899 keeps only those measured at this
+# visit. The preceding PP block remains unchanged.
+from nigeria_ph_plot_features import admit_ph_plot_source, append_ph_plot_features
+
+admit_ph_plot_source('2018-19', '../Data/secta1_harvestw4.dta')
+ph = get_dataframe('../Data/secta1_harvestw4.dta', convert_categoricals=False)
+df = append_ph_plot_features(df, ph, '2018-19')
 
 to_parquet(df, 'plot_features.parquet')

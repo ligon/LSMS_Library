@@ -1,0 +1,20 @@
+# GH #1990. CEB01 1211–1214 × CEB03C 996–998 in UNPS 2018-19 and 2019-20.
+no_kg_factor:
+  - item: Chicken (off-layer)
+    units: &whole_birds
+      - Chicken Whole (Big)
+      - Chicken Whole (Medium)
+      - Chicken Whole (Small)
+    reason: &bird_sizes >
+      These sizes have no reported mass. The pooled price ratio gives
+      3.58 kg per big chicken, 5.00 per medium and 2.50 per small.
+      It reverses the order of big and medium. Keep the reported counts.
+  - item: Chicken (broiler)
+    units: *whole_birds
+    reason: *bird_sizes
+  - item: Chicken (kroiler)
+    units: *whole_birds
+    reason: *bird_sizes
+  - item: Chicken (local)
+    units: *whole_birds
+    reason: *bird_sizes

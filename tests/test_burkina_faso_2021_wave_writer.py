@@ -8,6 +8,7 @@ import pandas as pd
 
 from lsms_library import local_tools
 from lsms_library.paths import countries_root, data_root
+from tests.test_gh1696_burkina_s16a import wide_s16a
 
 
 def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(monkeypatch, tmp_path):
@@ -33,9 +34,11 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
 
     def invented_leaf(filename, *args, **kwargs):
         if Path(filename).suffix == '.dta':
-            assert filename == '../Data/Panel/s16b_me_bfa2021.dta'
             assert kwargs == {'convert_categoricals': False}
             reads.append(filename)
+            if filename == '../Data/Panel/s16a_me_bfa2021.dta':
+                return wide_s16a()
+            assert filename == '../Data/Panel/s16b_me_bfa2021.dta'
             return source.copy(deep=True)
         return original_reader(filename, *args, **kwargs)
 
@@ -66,6 +69,7 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
     expected = pd.DataFrame({
         't': pd.array(['2021-22'], dtype='string'),
         'i': pd.array(['2126'], dtype='string'),
+        'plot_id': pd.array(['Farm-level'], dtype='string'),
         'input': pd.array(['Urea'], dtype='string'),
         'crop': pd.array(['(not crop-specific)'], dtype='string'),
         'u': pd.array(['Kilogramme'], dtype='string'),
@@ -77,7 +81,9 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
         'Quantity_received_as_gift': pd.array([2.5], dtype='Float64'),
         'Unit_received_as_gift': pd.array(['Litre'], dtype='string'),
         **{name: source[name].tolist() for name in source.columns},
-    }).set_index(['t', 'i', 'input', 'crop', 'u'])
+        'Applied': pd.array([pd.NA], dtype='boolean'),
+        's16aq23': pd.array([pd.NA], dtype='string'),
+    }).set_index(['t', 'i', 'plot_id', 'input', 'crop', 'u'])
     expected.attrs = {
         'invented': ('retained', False),
         's16b_2021_candidate': {
@@ -86,7 +92,8 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
             'component': 'panel source only; no Cross_Section coverage claim',
         },
     }
-    assert reads == ['../Data/Panel/s16b_me_bfa2021.dta'] and len(writes) == 1
+    assert reads == ['../Data/Panel/s16b_me_bfa2021.dta', '../Data/Panel/s16a_me_bfa2021.dta']
+    assert len(writes) == 1
     pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
     assert writes[0].attrs == expected.attrs
     assert type(writes[0].attrs['invented']) is tuple

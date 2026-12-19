@@ -126,7 +126,8 @@ def test_committed_json_read_without_any_producer(
 def test_existing_private_candidate_precedence_is_unchanged(toy, monkeypatch, backend, method):
     monkeypatch.setenv('LSMS_BUILD_BACKEND', backend)
     toy.json(method)
-    expected = {'private': 'candidate'}
+    expected = ({'2001': {'private': 'candidate'}} if method == 'updated_ids'
+                else {'private': 'candidate'})
     toy.json(method, expected, private=True)
     toy.no_processes()
     assert toy.instance()._aggregate_wave_data(None, method) == expected

@@ -200,20 +200,34 @@ def test_sample_v_and_cluster_features_v_are_the_same_key(
     )
 
 
+# The cross-section prefix a mixed wave's households and EAs carry (GH #1278 /
+# GH #1136).  Every other wave, and every IHPS panel EA, is bare.
+CS_PREFIX = {"2016-17": "cs-17-", "2019-20": "cs-19-", "2024-25": "cs-24-"}
+
+
 @pytest.mark.requires_s3
 def test_every_wave_uses_the_same_eight_digit_ea_keyspace(sample):
     """One `v` vocabulary across the whole country.
 
     IHS2's frame is a different census vintage from IHS3+ (only 3 codes in
     common), so the SETS differ -- but the FORMAT must not, or `v` stops being
-    comparable and a cross-wave join silently produces nothing.
+    comparable and a cross-wave join silently produces nothing.  Since GH #1136
+    (2026-12-11) a cross-section EA of 2016-17 / 2019-20 / 2024-25 carries its
+    households' `cs-YY-` prefix ahead of the same 8-digit code (`v` follows
+    `i`): the prefix is part of the label, never a different code.
     """
     s = sample.reset_index()
-    for wave in WAVES:
+    for wave in WAVES + ["2024-25"]:
         v = s.loc[s["t"].astype(str) == wave, "v"].dropna().astype(str)
         if v.empty:
             continue
-        n_bad = len(set(v[~v.map(lambda x: bool(EA_CODE.match(x)))]))
+        prefixed = v.str.startswith("cs-")
+        own = (v.str.startswith(CS_PREFIX[wave]) if wave in CS_PREFIX
+               else pd.Series(False, index=v.index))
+        n_foreign = int((prefixed & ~own).sum())
+        assert n_foreign == 0, f"{wave}: {n_foreign} cluster ids carry a prefix not this wave's"
+        code = v.str.replace(r"^cs-\d{2}-", "", regex=True)
+        n_bad = len(set(v[~code.map(lambda x: bool(EA_CODE.match(x)))]))
         assert n_bad == 0, f"{wave}: {n_bad} non-canonical cluster ids"
 
 

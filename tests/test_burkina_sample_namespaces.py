@@ -117,13 +117,19 @@ def test_population_record_discloses_the_two_component_sample():
 
     The survey text names every table that reads the cross-section: since
     2026-11-03 (GH #1276) cluster_features and interview_date read both
-    covers as well as sample and household_roster.
+    covers as well as sample and household_roster, and since 2026-12-11 (R34)
+    seven more tables do; the three agricultural tables still read the panel
+    only.  The panel's held release is v01 (ruling 2026-12-11).
     """
     rec = Country('Burkina_Faso').population['2021-22']
     assert rec.universe_tag == 'mixed-national+panel'
-    assert ('sample, household_roster, cluster_features and interview_date'
+    assert ('sample, household_roster, cluster_features, interview_date, '
+            'individual_education, food_security, subjective_well_being, housing, '
+            'assets, shocks and food_acquired' in rec['survey'])
+    assert ('crop_production, plot_features and plot_inputs still cover the panel only'
             in rec['survey'])
-    assert 'other tables still cover the panel only' in rec['survey']
+    assert 'BFA_2021_EHCVM-P_v01_M' in rec['survey']
+    assert 'v04' not in rec['survey']
 
 
 @pytest.mark.parametrize('consumer', ['sample', 'food_coping', 'months_food_inadequate'])

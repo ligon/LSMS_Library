@@ -2,10 +2,12 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+from lsms_library.build_transforms import add_visit_level as _add_visit_level
 from lsms_library.transformations import food_acquired_to_canonical as _food_acquired_canonical
 
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
+    NSU_TABLES, _label_key, nsu_product_crosswalk, nsu_unit_weights,
     derivation_key as _derivation_key,
     food_acquired_with_unit_weights as _food_acquired_with_unit_weights,
     inputs_last_purchase as _inputs_last_purchase,
@@ -53,6 +55,95 @@ import sys as _sys
 from pathlib import Path as _Path
 _sys.path.append(str(_Path(__file__).resolve().parents[2] / '_'))
 from niger import fill_missing_u as _fill_missing_u  # noqa: E402
+
+
+# GH #1555, ruling 2026-12-13. Section 16C asks for a harvest in Tia
+# without a size. The NSU release calls the unit Tiya (512).
+TIA_GRAIN_KEY = 'Niger::crop_production::tia-grain-nsu'
+
+
+def _tia_weights(table, crop_labels, product_labels, food):
+    """R38's Tiya weight and crosswalk evidence per native 16C crop code."""
+    spec = NSU_TABLES['Niger']
+    weights = nsu_unit_weights(table, **{k: spec[k] for k in
+                                         ('product', 'unit', 'size', 'weight', 'year')})
+    # The first matching tier wins across ALL products. A product with no
+    # Tiya evidence must not give way to a looser match that has a weight.
+    labels = {p: [product_labels.get(p)] for p in weights.index.unique('product')}
+    harmonize = {}
+    for label, preferred in zip(food['Original Label'], food['Preferred Label']):
+        key = _label_key(label)
+        if key and isinstance(preferred, str) and preferred.strip():
+            harmonize.setdefault(key, preferred)
+    walk = nsu_product_crosswalk(crop_labels, labels, harmonize)
+
+    # Choose one weight per product BEFORE taking a median across products.
+    # Entier, taille unique, Moyen, then the median over available sizes.
+    tiya = weights[weights.index.get_level_values('unit') == 512].droplevel('unit')
+    sizes = tiya.unstack('size')
+    selected = sizes.reindex(columns=[6, 0, 2]).bfill(axis=1).iloc[:, 0]
+    walk['kg'] = walk['table_code'].map(selected.fillna(sizes.median(axis=1)))
+    return walk.groupby('wave_code').agg(
+        nsu_join=('tier', 'first'), nsu_products=('table_code', tuple),
+        nsu_kg_per_unit=('kg', 'median'))
+
+
+def tia_grain_rows(raw, harvest_path, nsu_path):
+    """Attach the NSU evidence without expanding or reordering harvest lines."""
+    from lsms_library.country import Country
+    labels = tools.get_categorical_mapping(harvest_path)
+    table = tools.get_dataframe(nsu_path, convert_categoricals=False)
+    products = tools.get_categorical_mapping(nsu_path)['produit']
+    food = Country('Niger').categorical_mapping['harmonize_food']
+    weights = _tia_weights(table, labels['s16cq04'], products, food)
+    rows = raw[['s16cq04', 's16cq12a', 's16cq12b', 's16cq12c']].copy()
+    for field in ('s16cq04', 's16cq12b', 's16cq12c'):
+        rows[field + '_label'] = raw[field].map(labels[field]).astype('string').str.strip()
+    return rows.join(weights, on='s16cq04', validate='many_to_one')
+
+
+def _tia_grain_candidates(rows):
+    # The served "shelled" condition also includes Décortiqué. Only the
+    # native answer Grain has a comparison in the next wave.
+    q = pd.to_numeric(rows['s16cq12a'], errors='coerce')
+    return (rows['s16cq12b_label'].eq('Tia') & rows['s16cq12c_label'].eq('Grain')
+            & q.gt(0) & np.isfinite(q)).fillna(False)
+
+
+def derive_tia_grain_kg(rows):
+    """Partial harvest line totals for Tia of Grain with a Tiya weight."""
+    kg = pd.to_numeric(rows['s16cq12a'], errors='coerce') * rows['nsu_kg_per_unit']
+    return kg.where(_tia_grain_candidates(rows) & kg.gt(0) & np.isfinite(kg))
+
+
+def inputs_tia_grain_kg(wave):
+    """Positive Tia of Grain, including unmatched crops, at the harvest grain.
+
+    nsu_products and nsu_join name the matched products and tier. A match
+    with no Tiya evidence has no nsu_kg_per_unit. The NSU stratum rows
+    remain in the release named in the registry.
+    """
+    from lsms_library.paths import countries_root
+    from niger import _crop_labels, i as niger_i
+    if wave != '2018-19':
+        raise ValueError(f'{TIA_GRAIN_KEY} only applies to 2018-19, got {wave!r}')
+    root = countries_root() / 'Niger'
+    path = str(root / wave / 'Data' / 's16c_me_ner2018.dta')
+    raw = tools.get_dataframe(path, convert_categoricals=False)
+    nsu = str(root / '2021-22' / 'Data' / 'ehcvm_nsu_ner2021.dta')
+    rows = tia_grain_rows(raw, path, nsu)
+    out = rows.loc[_tia_grain_candidates(rows)].copy()
+    line = raw.loc[out.index]
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[f"{root / wave / '_'}/", f"{root / '_'}/"],
+        **{'Preferred Label': 'Preferred Label'})
+    out['t'] = wave
+    out['i'] = line[['grappe', 'menage']].apply(niger_i, axis=1)
+    out['plot_id'] = (line['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + line['s16cq03'].map(tools.format_id).astype(str))
+    out['crop'] = _crop_labels(line['s16cq04'], out['s16cq04_label'], crop_map)
+    return out.set_index(['t', 'i', 'plot_id', 'crop'])
 
 
 # Pre-decode byte fixups.  The export pipeline upstream of pyreadstat
@@ -185,7 +276,8 @@ def food_acquired(df):
     # Fill a missing unit with the `Unknown` sentinel, AFTER the mojibake
     # sweep so the two never fight over the same value.
     out = _fill_missing_u(out)
-    return _stamp_computed_last_purchase(out, df, flagged)
+    # One food recall. The sample split vague is not a second visit (#1997).
+    return _add_visit_level(_stamp_computed_last_purchase(out, df, flagged))
 
 
 # ---------------------------------------------------------------------------
@@ -706,14 +798,32 @@ COPING_LABELS = {
 }
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1917: one row per experienced shock.  The occurrence rule is the
+# country's (``../../_/niger_shocks.py``), which ``../../_/mapping.py``
+# also binds as the hook of the waves that have none of their own.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set or positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'niger_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule: every
+    shock the household reported is a row, with Experienced and Rank (s14q03).
+    The grid is marked first: a grid answered with nothing chosen has no
+    coping set, yet it is a follow-up (ruling 2026-12-11, item 4).
     """
-    return _coping_set_from_grid(df, COPING_LABELS, country="Niger")
+    return _experienced_shocks(_coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Niger"))
 
 
 def v(value):
@@ -809,8 +919,11 @@ def household_roster(df):
 
     def _age_from_row(x):
         age_raw = x['Age'][0]
-        # 9999 is not a valid age (> 130); treat as missing
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        # Treat 9999 and an overflowing numeric stated age as missing.
+        try:
+            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
+        except OverflowError:
+            age_val = None
         result = tools.age_handler(
             age=age_val,
             d=x['Age'][1],

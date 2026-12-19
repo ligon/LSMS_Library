@@ -177,7 +177,13 @@ household_roster:
                 - grappe
                 - menage
         myvars:
-            interview_date: s00q23a
+            # GH #1045: same own cover clock as the public Int_t below.
+            interview_date:
+                datetime: s00q23a
+                format: '%Y-%m-%dT%H:%M:%S'
+                sentinels: [Manquant]
+                resolution: day
+                calendar: gregorian
     merge_on:
         - v
         - i
@@ -354,6 +360,11 @@ shocks:
         Cope24: s14q05__24
         Cope25: s14q05__25
         Cope26: s14q05__26
+        # GH #1917: every shock the household reported is a row.  s14q02 is the
+        # occurrence answer, s14q03 the severity rank; effects and coping follow
+        # the ranked shocks only.  The rule is ../../_/mali_shocks.py.
+        Experienced: s14q02
+        Rank: s14q03
 
 housing:
     file: s11_me_mli2018.dta

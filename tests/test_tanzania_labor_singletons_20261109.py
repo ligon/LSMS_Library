@@ -14,7 +14,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tests.tanzania_crop_marker_oracle import assert_strict, restore_original_function
+from tests.tanzania_crop_marker_oracle import (
+    assert_strict, restore_original_function, restore_pre_month_audit,
+)
 from tests.test_gh905_tanzania_signed_sums import (
     LEGACY_LIVESTOCK, OLD_PUBLIC_SHA256, VECTORIZED_LIVESTOCK,
 )
@@ -50,7 +52,7 @@ def function_text(source):
 
 def source_without_input_reduction():
     """Reverse only the already-reviewed input block for labor source checks."""
-    source = SOURCE.read_text(encoding='utf-8')
+    source = restore_pre_month_audit(SOURCE.read_text(encoding='utf-8'))
     marker = '        # Ledger tanzania-queue-refill-20261109-v2 §5:'
     if marker in source:
         from tests.test_tanzania_queue_refill_20261109 import ORIGINAL_REDUCER as input_reducer

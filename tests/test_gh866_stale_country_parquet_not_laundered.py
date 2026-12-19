@@ -107,17 +107,40 @@ def test_exactly_the_country_tier_call_sites_pass_the_flag():
     replace it with nothing.  (GH #1039's no-builder route passes
     `country_builder=` on an existing line instead: it never asks the
     country fallback at all, so there is nothing to evict.)"""
-    calls = [ln for ln in SOURCE.splitlines() if "load_from_waves(" in ln
-             and "def load_from_waves(" not in ln]
-    passing = [ln for ln in calls if "evict_country_cache=" in ln]
-    # GH1468 routes the non-DVC JSON backend through load_json_cache too.
-    # Its missing-candidate wave fallback is shared, so one duplicate call
-    # disappears; the three country-tier eviction forwarders do not move.
-    assert len(calls) == 5, f"call sites moved: {calls}"
-    assert len(passing) == 3, (
-        f"expected exactly the 3 load_dataframe_with_dvc sites to evict, got "
-        f"{len(passing)}:\n" + "\n".join(passing)
-    )
+    tree = ast.parse(SOURCE)
+    ancestry = {child: parent for parent in ast.walk(tree)
+                for child in ast.iter_child_nodes(parent)}
+
+    def scope(call):
+        names = []
+        while call in ancestry:
+            call = ancestry[call]
+            if isinstance(call, ast.FunctionDef):
+                names.append(call.name)
+        return names
+
+    def calls_to(name):
+        return [node for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == name]
+
+    calls = calls_to("load_from_waves")
+    passing = [call for call in calls
+               if any(k.arg == "evict_country_cache" for k in call.keywords)]
+    assert len(calls) == 4 and len(passing) == 2
+    # Both ordinary routes now share one bridge. The legacy configured-stage
+    # fallback is the only direct forwarder. Neither JSON nor non-DVC
+    # routing can gain eviction authority.
+    assert sorted(scope(call)[0] for call in passing) == [
+        "load_dataframe_with_dvc", "load_ordinary_waves"]
+    assert all("load_dataframe_with_dvc" in scope(call) for call in passing)
+    bridge_calls = calls_to("load_ordinary_waves")
+    assert len(bridge_calls) == 2
+    assert all(scope(call)[0] == "load_dataframe_with_dvc" for call in bridge_calls)
+    bridges = [ancestry[ancestry[call]] for call in bridge_calls]
+    assert all(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+               and call.func.id == "finish_ordinary_waves" for call in bridges)
+    assert sorted(bool(call.keywords) for call in bridges) == [False, True]
     json_backend = SOURCE.split(
         "if not use_dvc and method_name in JSON_CACHE_METHODS:", 1)[1].split("else:", 1)[0]
     assert "df = load_json_cache(method_name)" in json_backend
