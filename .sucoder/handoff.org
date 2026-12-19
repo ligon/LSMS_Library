@@ -249,7 +249,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Split #1697 into four issues. Narrow #1119 and #1287 to GhanaLSS.
         - After #2155: unit weights #1727 and #1598 (EHCVM re-warm, with #1965 and #1454); #1725 and #1726 =transformations.py=; #2159.
       - Cross-ISA-food triage done (30). A 10, B 5, C 9, D 6; partial 5; none resolved. Its serialized framework lane (table in =triage/cross-ISA-food.md= §4) is mostly held for #2155 (=transformations.py=, =country.py=, =feature.py=, =food_audit.py=).
-      - Running: cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+      - Cross-ISA-framework triage done (45). A 17, B 7, C 15, D 6; partial 10, resolved 2 (#1971, #2114).
+        - Leverage: #1069 + #1288 bundled with #2155's re-warm; #2057 fractional ages; #2079 stale =working_age=; #1955; #1950/#2036.
+      - ALL TRIAGE DONE: 217 issues; 87 carry rulings.
+        - Curated decisions: =backlog-20261218/packet/DECISIONS.org=. Full detail: =PACKET.org=.
+        - Waiting on the user's rulings and tracker go-ahead. No GitHub tracker writes yet.
       - Packet compiler: =backlog-20261218/packet/compile.py= -> =PACKET.org=. At 172 issues it lists 8 closes, 36 narrow/split and 69 rulings. Re-run it after the framework triage, then do my own pass before showing the user.
     - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
       - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
