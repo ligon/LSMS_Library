@@ -49,6 +49,17 @@ it (Afghanistan and Albania 1996 have no ``data_scheme.yml`` for that wave;
 Benin ``2018-2019`` is a duplicate staging directory the doc itself says needs
 no record).  Nothing from the sweep is discarded.
 
+A re-run must reproduce every committed file
+--------------------------------------------
+The script writes every country's file, so a record edited by hand in one
+``population.yml`` is silently reverted by the next run for ANY country (issue
+1969: Niger 2021-22's GH #1134 reconciliation, commit ``ea2deddc8``).  Revise
+the entry in the source document instead.  An entry revised after the sweep
+may carry an optional ``- Record source ::`` line, which replaces the default
+section-3 citation in ``record_source`` so the revision's provenance survives.
+``tests/test_population.py::TestPromotionRoundTrip`` renders every country and
+fails unless the result is byte-identical to every committed ``population.yml``.
+
 Usage
 -----
     python scripts/promote_population_records.py            # write
@@ -98,6 +109,13 @@ FIELD_KEYS = {
     "Language of the quoted source": "language",
     "Source file": "source_file",
     "Locator": "locator",
+}
+#: Optional per-entry fields.  ``Record source`` overrides the default
+#: ``record_source`` (the sweep's section-3 citation) for an entry revised
+#: after the sweep, so that the revision's provenance survives a re-run
+#: (issue 1969: Niger 2021-22, reconciled in GH #1134).
+OPTIONAL_FIELD_KEYS = {
+    "Record source": "record_source",
 }
 QUOTE_KEYS = {
     "Population statement, verbatim as recorded": "population_statement",
@@ -175,6 +193,9 @@ def parse_entries(text: str) -> list[dict[str, Any]]:
             if mm is None:
                 raise SystemExit(f"{heading}: missing field {label!r}")
             rec[key] = mm.group(1).strip()
+        for label, key in OPTIONAL_FIELD_KEYS.items():
+            mm = re.search(rf"^- {re.escape(label)} :: (.*)$", body, re.M)
+            rec[key] = mm.group(1).strip() if mm else None
 
         for label, key in QUOTE_KEYS.items():
             mm = re.search(
@@ -277,11 +298,14 @@ def render(country: str, records: list[dict[str, Any]]) -> str:
             if not val:
                 continue
             parts.append(f"    {key}: {_block(val, '      ')}\n")
-        parts.append(
-            "    record_source: "
-            "slurm_logs/POPULATION_STATEMENTS_2026-07-21.org"
-            f" (section 3, '{country} {rec['documented_as'] or rec['wave']}')\n"
-        )
+        if rec.get("record_source"):
+            parts.append(f"    record_source: {_scalar(rec['record_source'])}\n")
+        else:
+            parts.append(
+                "    record_source: "
+                "slurm_logs/POPULATION_STATEMENTS_2026-07-21.org"
+                f" (section 3, '{country} {rec['documented_as'] or rec['wave']}')\n"
+            )
     return "".join(parts)
 
 
