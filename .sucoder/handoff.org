@@ -185,6 +185,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - Merge on APPROVE of =57d56d6be= plus green CI.
     - Re-review: APPROVE of =57d56d6be=. Its findings A-G are non-blocking: A (six two-pass rounds, not five) was fixed in the PR body; the rest went to follow-up #2162.
     - MERGED 12-18 as =af21638a8= (merge commit, =--match-head-commit=). Issue #2147 is left open for the maintainer.
+  - #2164 re-review (=1eaa68a0de574410a1e2952d1444081d=, n0045): APPROVE of =f83cddda2=.
+    - Low finding, non-blocking: the relabel moves other =units='iu'= rows because the label no longer states 250 g (5,058 purchases count as evidence), not because the waves pool. The PR body is corrected.
+    - Follow-up for a later Senegal change: correct =CONTENTS.org:1575= (the cause), =:1586= ("about 2 kg" applies to the 10 rows, not the 514) and =:1536= (=ehcvm.py= prose was edited).
+    - MERGED 12-18 as =5f4dfd09b= (merge commit, =--match-head-commit f83cddda2=). Issue #2163 stays open until the release closes it (no Closes line in the body). The three CONTENTS text fixes are still owed: put them in the next Senegal lane.
+    - #2155 was told to merge =5f4dfd09b=. The one overlapping file is =Burkina_Faso/_/CONTENTS.org=.
   - #2155 RULED 12-18 (maintainer): a residence answer decoded from a missing code counts the person as PRESENT in household_characteristics ("Count as present"). MonthsSpent stays served blank.
     - Case: Serbia 2002 =mesecpri= float32 refusals. 99 people in 67 households, of which 11 households (30 people) are all refusals. Without the rule, rows go 8,934 -> 8,923.
     - Needs a per-person mark that tells a decoded code from a skipped question. Sent to the sentinel agent, which picks the design; the reviewer checks it.
@@ -217,6 +222,57 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           - Pushed to the mirror and GitHub; the PR body is updated.
           - Re-review dispatched: =08640bb4aadd4e47b220ae11cdd566c0=, Slurm 43504536. The waiter writes =review-2164-r2.wait.json=.
           - Merge on APPROVE of =f83cddda2= plus green CI.
+          - The re-reviewer's node n0029 rebooted (NODE_FAIL, 18:23) and wrote no review. Resubmitted as =1eaa68a0de574410a1e2952d1444081d= (Slurm 43505217, n0045). Waiter writes =review-2164-r2b.wait.json=. Bulletin entry added.
+  - ISA backlog sweep (started 12-18, maintainer request; backlog-workflow skill):
+    - Scope: 281 open issues, about 175 ISA by title. The last campaign's build queue (=isa-sweep-20261209/sweep/RULINGS-post019.md=) all landed, as #1979 and #1980.
+    - Snapshot of bodies, comments and cross-references: =/global/scratch/users/ligon/tmp/sue-compute/backlog-20261218/=.
+    - Plan, in order:
+      1. Mechanical reconcile; close, narrow and split lists go to the maintainer before any GitHub write.
+      2. Per-country read-only triage, two agents at a time.
+      3. One PR per country lane. The first wave is config-only. Senegal waits for #2164; framework changes wait behind #2155.
+      4. Tier C becomes a ruling queue for the maintainer.
+    - Snapshot done: 281 issues, with every comment and cross-reference, in =issues/<N>.json=. Lanes are in =groups.json=: Uganda 29, Tanzania 20, Malawi 14, Ethiopia 7, Nigeria-Niger 21, EHCVM 51, GhanaSPS 4, cross-ISA 63, framework-other 8, non-ISA 64 (out of scope).
+    - Triage brief: =TRIAGE_BRIEF.md=; output goes to =triage/<group>.{jsonl,md}=.
+      - Running (12-18, two at a time): Uganda (agent =aa9f4f563d46b8964=) and Tanzania (agent =a579f9d2c83dd7aac=).
+      - Uganda triage done (=triage/Uganda.{jsonl,md}=). Of 29: A 4, B 8, C 11, D 6; open-valid 28, partial 1; nothing resolved.
+        - Collisions: #1931, #2089 and #2095 touch =country.py= (#2155). #2068 is the age-99 question that #2155 queues.
+      - Tanzania triage done. A 1, B 1, C 5, D 13. Six are resolved, recorded by #2127 with close comments drafted (#2107, #2111, #2117, #2119, #2120, #2121). The key ruling is #2097 (serve the 2008-15 plot tables?), to be split as its own issue.
+      - Malawi-Ethiopia triage done. A 3, B 1, C 11, D 6; none resolved. Malawi's batch waits for #2155 (=malawi.py=). Ethiopia's batch needs rulings on #1959, #2124 and #2133. A docs-only set: #2141, #2124 doc half, #1962, #2034.
+      - Nigeria-Niger triage done. A 4, B 1, C 7, D 9; partial 2 (#2022, #2028); nothing resolved.
+        - Six collide with #2155: #1944, #2013, #2025, #2026, #2037, #2060.
+        - Leverage: #2037 (Nigeria W5 date check in every closure; land it with the #2155 re-warm); #2013 (Niger 2014-15 hired/mutual aid, after #2155); #1969 (population promotion script reverts Niger 2021-22, no cache cost).
+      - EHCVM-A triage done (Burkina, Mali, Côte d'Ivoire; 23). A 4, B 3, C 11, D 5; partial 7, resolved 1 (#2147 by #2154).
+        - Free now: #1904 (dead CIV 1985-89 scripts), #2035 (Metrology units in =_food_iu.py=).
+        - A Mali re-warm batch (#1956, #2007, #2081, #2009) and the purchase-screen ruling (#2135, #2130, #2131) come after #2155.
+      - EHCVM-B triage done (Togo, Benin, Senegal, Guinea-Bissau, cross-EHCVM; 28). A 6, B 6, C 13, D 3; partial 6.
+        - Close as documented: #2066, #1566, #2087, probably #2086.
+        - Split #1697 into four issues. Narrow #1119 and #1287 to GhanaLSS.
+        - After #2155: unit weights #1727 and #1598 (EHCVM re-warm, with #1965 and #1454); #1725 and #1726 =transformations.py=; #2159.
+      - Cross-ISA-food triage done (30). A 10, B 5, C 9, D 6; partial 5; none resolved. Its serialized framework lane (table in =triage/cross-ISA-food.md= §4) is mostly held for #2155 (=transformations.py=, =country.py=, =feature.py=, =food_audit.py=).
+      - Running: cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+      - Packet compiler: =backlog-20261218/packet/compile.py= -> =PACKET.org=. At 172 issues it lists 8 closes, 36 narrow/split and 69 rulings. Re-run it after the framework triage, then do my own pass before showing the user.
+    - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
+      - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
+      - #1731 (Togo) and #1736 (Togo/Benin =plot_features= refusal).
+      - Senegal and Côte d'Ivoire shocks are deferred until #2155 merges and the CIV key repair is done.
+    - Metrology lane (agent =ae4a814315415a2cb=): =wt/metrology=, branch =sweep/metrology-20261218=. Covers #2035 (Burkina EMC 2014 demi/quart units in =_food_iu.py=) and #2136 (=anchor_n=).
+    - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
+      - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
+      - All are expected to cost 0 hashes.
+      - Next: EHCVM-B (Togo, Benin, Senegal, Guinea-Bissau, cross-EHCVM), then cross-ISA with GhanaSPS and framework-other.
+    - Tanzania lane (agent =a311d968fc01f2967=): =wt/tanzania=, branch =sweep/tanzania-20261218=, base =af21638a8=. #2003 (2019-20 family days) plus docs #449, #2098, #2105, #2113.
+      - Next: Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
+    - Uganda lane (agent =a663ab1366387ecd1=): worktree =wt/uganda=, branch =sweep/uganda-20261218=, base =af21638a8=. Up to 8 CPUs on the node.
+      - Queue: #1987, #1988, #1989, #2122, #2142, #2149, #2151 and #2103 (docs), #2092 (optional), plus two CONTENTS corrections (2019-20 family labour IS in-repo; 2005-06 is not barren).
+      - It avoids #2155's Uganda CONTENTS region (~line 1246).
+      - Uganda Tier C/D (rulings, UBOS letter) are queued for the maintainer.
+    - Merge rule CONFIRMED for sweep PRs (12-18): independent APPROVE of the exact head plus green CI, then =--merge --match-head-commit=.
+    - Compute node 43407955 is kept on (maintainer). About 1.5 days were left at 12-18 19:00. The maintainer authorized requisitioning a new compute node whenever necessary (12-18).
+  - Sync (12-18):
+    - The mirror's development took GitHub development =af21638a8= (#2154) in at =86bd11d4d=.
+    - PR #2165 carries the current handoff note to GitHub as one commit, =69aa8f69e=, adding 6,548 lines and removing none.
+    - The maintainer approved merging #2165 on green CI with NO independent review; this exception is for the status note only.
+    - After the merge, the mirror's development takes GitHub development in again. Handoff edits made after =69aa8f69e= stay mirror-only until the next sync PR.
         - Disclosed: the survey table's doubtful cells (pasta Grand 5 kg, biscuits 2 / 4 kg, tea Moyen 250 g) now price 2018-19 too.
           Capeau–Dercon (country scope) puts tea Moyen at 72 g and pasta Grand at 638 g.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
