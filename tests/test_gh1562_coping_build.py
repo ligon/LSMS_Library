@@ -38,7 +38,7 @@ EHCVM_2018 = {'Benin': '2018-19', 'Burkina_Faso': '2018-19', 'CotedIvoire': '201
               'Senegal': '2018-19', 'Togo': '2018'}
 #: GH #1917: these countries' hooks also apply the occurrence rule, which reads the
 #: occurrence answer (``Experienced``).
-OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Togo'}
 
 
 def _module(country, wave, name='mapping.py'):
@@ -168,7 +168,7 @@ def test_option_25_takes_the_least_rank_no_other_holds(held, rank):
 FIRST, SECOND, THIRD = 'Première stratégie', 'Deuxième strategie', 'Troisième stratégie'
 
 
-@pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau'])
+@pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau', 'Togo'])
 def test_option_25_beside_a_ranked_strategy_carries_the_key(country):
     module = _module(country, '2021-22')
     rows = [{'Cope1': FIRST, 'Cope25': 'Oui'},    # beside: inferred, keyed
@@ -185,7 +185,7 @@ def test_option_25_beside_a_ranked_strategy_carries_the_key(country):
     assert out['HowCoped0'].tolist() == [lab[1], lab[25], lab[25], lab[1]]
 
 
-@pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau', 'Mali'])
+@pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau', 'Mali', 'Togo'])
 def test_option_25_is_registered(country):
     from lsms_library.derivations import records_for, resolve_callable
     recs = records_for(country, 'shocks')
@@ -444,7 +444,8 @@ def test_uganda_lone_nothing_else_is_served_as_did_nothing():
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country,n', [('Benin', 13), ('Niger', 17), ('Guinea-Bissau', 3)])
+@pytest.mark.parametrize('country,n', [('Benin', 13), ('Niger', 17), ('Guinea-Bissau', 3),
+                                       ('Togo', 0)])  # GH #1731: Togo's 26 are alone
 def test_option_25_key_sits_on_its_rows_and_joins_its_inputs(country, n):
     """2021-22: the option-25 key is on exactly the served rows that choose option 25
     beside a ranked strategy, and ``derivation_inputs`` -- which re-keys ``i``

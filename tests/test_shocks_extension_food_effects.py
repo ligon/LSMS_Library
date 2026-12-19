@@ -71,6 +71,8 @@ def _frame(**overrides):
         'PurchasesVague2': [np.nan, np.nan, 'Diminué', 'Inchangé', np.nan, np.nan],
         'AffectedIncome': [False, True, False, True, np.nan, np.nan],
         'Cope1': [1, 0, 1, 1, np.nan, np.nan],
+        # GH #1917 / #1958: the hooks apply the occurrence rule, which reads it.
+        'Experienced': ['Oui'] * 6,
     }, index=pd.Index([4, 1, 5, 0, 3, 2], name='source_row'))
     for key, value in overrides.items():
         frame[key] = value

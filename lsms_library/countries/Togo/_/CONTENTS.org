@@ -936,6 +936,8 @@ titles are swapped.  Section 7B is on PDF p. 37 of each.
 - =shocks= serves 2,666 of 7,229 reported shocks.  The instrument asks follow-ups only for
   the last 12 months, and the framework drops the rows with none; 2018 serves all 7,230.
   So a cross-wave incidence on this table reads as a false 63% fall.  With the maintainer.
+  [2026-12-18: superseded by GH #1958.  All 7,229 are served; see "2026-12-18 -- shocks:
+  every reported shock, and option 25 registered (GH #1958, #1731)" below.]
 - =s12= ships owned items only (33,619 rows, all =Oui=); 2018 ships the grid (277,695).
 - =s17q01= is the species; 2018's =s17q02= is gone.
 - =s04a= has one row per member, 3,939 of them with no answer, where 2018's =s04= has
@@ -1763,3 +1765,48 @@ Separately, one positive-quantity 2021-22 line has =s12q07= between
 1900 and 2024 despite asking years of possession. It is unrelated
 to the 9,999 amount. Neither a calendar-year interpretation nor a
 specific missing reason is established.
+
+* 2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3) and 2026-12-11 (item 4), as landed for
+Niger, Burkina Faso and Mali by GH #1946 / #1954: a =shocks= row is a shock the household
+reported (occurrence Yes), or one answered otherwise that carries any follow-up asked only of
+experienced shocks, served or not.  The rule is =_/togo_shocks.py=; below its vocabulary it is
+=Niger/_/niger_shocks.py= byte for byte (=tests/test_gh1958_ehcvm_shocks_occurrence.py= pins
+it).  New columns: =Experienced= (the answer as recorded, required), =Rank= (2018 =s14q03=),
+=Year= and =Month= (2021-22 =s14bq03b= / =s14bq03a=), each optional where the wave does not
+ask it.
+
+- *2018* (=Data1/s14_me_tgo2018.dta=, =s14q02=): every one of the 7,230 reported shocks is
+  ranked and followed up, so the rule adds no row; the rows gain =Experienced= and =Rank=.
+  Vague 2's =s14q04d= (the cheptel) is not read: the layout guard refuses a vague-2 row that
+  carries it without =s14q04f=, which is served.  A coping grid answered with nothing chosen
+  counts as a follow-up (=mark_coping_grid=); none is the only follow-up of any row.
+- *2021-22* (=s14b_me_tgo2021.dta=, =s14bq02=): all 7,229 reported shocks are served, where
+  2,666 were.  The 4,563 added carry =Experienced=, =Month= and =Year= only: effects and
+  coping were recorded only for the 2,666 (=s14bq04*= on the same rows in both vagues).  So the
+  false 63% fall against 2018 (the 2026-11-04 note above) is gone.  Every reported shock has a
+  month (the lowercase French labels of =s14bq03a=) and a year.  Read as evidence only and
+  dropped: =s14bq04d= (the cheptel) and the "Autre stratégie" write-in =s14bq05_autre=
+  (=_fu_livestock=, =_fu_coping_other=); in the release neither is any row's only follow-up.
+- *Years* (GH #1957, ruling Q1 (a)): 12 recorded years are outside 1000..2022 and are served NA
+  and counted =out_of_range= in the =ShockDateWarning= report: 20 (3 rows), 202 (2), 2028 (2),
+  15, 201, 22020, 20219 and 2.  Their month is kept.  29 are before 2018, the earliest year the
+  three-year question can reach from a 2021 interview, and are kept and counted
+  =outside_window= (2017 10, 2016 6, 2000 2, 2012 2, one each of 2015, 2014, 2013, 2008, 2007,
+  2006, 2005, 2001 and 1962).
+- *No row answered Non carries any follow-up or date* in either release, so every served row
+  is =Experienced= True.
+- *Option 25 (GH #1731).*  The 2021-22 hook now places "Autre stratégie" with the shared
+  =ehcvm.derive_coping_autre_rank= (the least rank no ranked strategy holds) instead of its own
+  first-empty-slot copy; the two agree on every possible row (a fourth strategy has no slot under
+  either).  Beside a ranked strategy the row carries =Togo::shocks::code25-rank-inferred=,
+  registered in =_/derivations.yml= as Benin's, Guinea-Bissau's, Mali's and Niger's.  All 26 of
+  this release's option-25 rows are alone, so no row carries the key; the table gains a
+  =Derivation= column that is NA on every row.
+- *Not changed here:* the prose list "Served under THE RULE today" in
+  =lsms_library/data_info.yml= (=shocks=, =Experienced=) still names only the countries of GH
+  #1917; PR #2155 edits that file, so it is left for after.
+- *Cost:* =_/togo_shocks.py= is a new country module and =_/data_scheme.yml= changes, so every
+  Togo table's =Country._table_cache_hash= and every Togo =Wave._input_hash= move (measured in
+  the PR); no other country's.
