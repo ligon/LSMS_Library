@@ -3504,7 +3504,10 @@ the subtitle, "Wave 4 - Extended Panel".
 It is 989 households, and all 989 =y4_hhid= are =r_hhid= in =upd4_hh_a= round 4 (see the
 Extended / Refresh split in =.claude/skills/tanzania-panel-design.md=).  So it adds no
 households to the UPD.  Its one named addition is =consumptionnps4_extended_panel= (988 rows).
-What else differs from the UPD's round 4 is not measured.
+What else differs from the UPD's round 4 is not measured.  Its labour section, =hh_sec_e.DTA=
+(4,742 members of the 989 households, with 7-day activity and hours items), is the only held
+original-round labour file for round 4: =2008-15/Data/NPS-R4/= holds household Sections A and B
+only (2026-12-19; the items are listed in =_/people_last7days.py=).
 
 Not in =Country.waves=: =tanzania.py= fixes the list and is byte-pinned by
 =tests/test_gh905_tanzania_signed_sums.py=, and registering it would count these households
