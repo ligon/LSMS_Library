@@ -1072,7 +1072,9 @@
 # a3bq24a / a3bq28a).  This is a tiny 2-code scheme (1=Kg, 2=Litres) distinct
 # from the UNPS harvest/seed unit scheme (which seed rows reuse via
 # harvest_units).  Organic/inorganic fertilizer quantities are implicitly Kg
-# (no unit column) -> u='Kg'.
+# (no unit column) -> u='Kg', except in 2019-20, whose AGSEC3A s3aq04a /
+# s3aq14a and AGSEC3B s3bq04a / s3bq13a use this same 1 Kg / 2 Lts scheme
+# (GH #2122).
 #+name: harmonize_pesticide_unit
 | Code | Preferred Label |
 |------+-----------------|
