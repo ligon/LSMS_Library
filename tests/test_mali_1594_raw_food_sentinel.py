@@ -21,6 +21,20 @@ def mapping():
     spec = importlib.util.spec_from_file_location("_test_mali1594_mapping", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    hook = module.food_acquired
+
+    def read_as_served(wide):
+        """As get_dataframe hands it over: the exact codes of
+        Mali/_/missing_codes.yml decoded at the read (GH #1983)."""
+        from lsms_library import missing_codes
+        names = {"QuantityPurchased": "s13q03a", "ExpenditurePurchased": "s13q03c",
+                 "QuantityProduced": "s13q04a", "QuantityInkind": "s13q05a"}
+        out, _, _ = missing_codes.decode(wide.rename(columns=names), "Mali",
+                                         "2014-15/Data/EACIALI_p2.dta")
+        out = out.rename(columns={v: k for k, v in names.items()})
+        out.attrs = wide.attrs
+        return out
+    module.food_acquired = lambda wide: hook(read_as_served(wide))
     return module
 
 
@@ -67,6 +81,11 @@ def test_paired_legitimate_amount_survives_raw_mask_and_existing_sum(mapping):
 @pytest.mark.parametrize("quantities", [[2., 3.], [np.nan, np.nan]])
 def test_all_sentinel_components_remain_missing_not_zero(mapping, quantities):
     lines = mapping.food_acquired(raw([99_999_999., 99_999_999.], quantities))
+    if all(pd.isna(x) for x in quantities):
+        # GH #1983: the amount is missing at the read, so a line with nothing
+        # else is no longer eligible (it was kept, empty, before).
+        assert lines.empty
+        return
     assert len(lines) == 2 and lines.Expenditure.isna().all()
     out = collapse(lines)
     assert len(out) == 1 and pd.isna(out.Expenditure.iloc[0])
@@ -77,13 +96,11 @@ def test_all_sentinel_components_remain_missing_not_zero(mapping, quantities):
 
 
 @pytest.mark.parametrize("quantity", [np.nan, 0., -1.])
-def test_original_positive_value_only_component_is_retained(mapping, quantity):
-    out = mapping.food_acquired(raw([99_999_999.], [quantity]))
-    assert len(out) == 1 and pd.isna(out.Expenditure.iloc[0])
-    if pd.isna(quantity):
-        assert pd.isna(out.Quantity.iloc[0])
-    else:
-        assert out.Quantity.iloc[0] == quantity
+def test_a_code_only_component_is_no_longer_eligible(mapping, quantity):
+    # GH #1983 changes the #1594 rule here: the amount is decoded at the
+    # read, before the hook's eligibility, so a line whose only positive
+    # field was the code is not retained.
+    assert mapping.food_acquired(raw([99_999_999.], [quantity])).empty
 
 
 def test_only_exact_code_is_masked_healthy_neighbors_and_real_na_preserved(mapping):

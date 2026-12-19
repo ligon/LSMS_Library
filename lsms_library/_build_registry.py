@@ -394,6 +394,32 @@ _EXCLUDED_CALLABLES = frozenset({
     # Wave-tier report replay and same-open read admission. They independently
     # verify producer evidence, without making or stamping a new artifact.
     "lsms_library.country._replay_wave_stamp",  # #1045, #1281
+    # GH #1983: missing-code REPORTING -- filing, the pending/claim log, the
+    # stamp reader, replay and summaries.  The decode itself
+    # (``missing_codes.decode`` and the table loaders) stays fingerprinted.
+    "lsms_library.missing_codes.record",
+    "lsms_library.missing_codes.file_report",
+    "lsms_library.missing_codes.audit_for_write",
+    "lsms_library.missing_codes.replay_missing_code_audit",
+    "lsms_library.missing_codes.missing_code_reports",
+    "lsms_library.missing_codes.summary",
+    "lsms_library.missing_codes.merge_attrs",
+    "lsms_library.missing_codes.decode_audit",
+    "lsms_library.missing_codes.encode_audit",
+    "lsms_library.local_tools.read_parquet_missing_code_audit",
+    "lsms_library.local_tools._missing_code_audit_for",
+    "lsms_library.country._replay_missing_code_stamp",
+    "lsms_library.country._replay_prepared_missing_codes",
+    "lsms_library.missing_codes._pick_up_stamp",
+    "lsms_library.missing_codes._in_country_script",
+    "lsms_library.missing_codes.table_scope",
+    "lsms_library.missing_codes.wave_scope",
+    "lsms_library.missing_codes.native",
+    "lsms_library.missing_codes._outside",
+    "lsms_library.missing_codes.wave_folders",
+    "lsms_library.missing_codes.has_reports",
+    "lsms_library.missing_codes._same_read",
+    "lsms_library.missing_codes._wave_of",
     # (c) STRICT REQUEST transport and validation (#1045). These checks
     #     decide whether completed evidence can be served or promoted, not
     #     which values the parser computes. Explicit parser roots still
@@ -452,7 +478,9 @@ _EXCLUDED_CONSTANTS = frozenset(
      # #1742: these values are identity sentinels. The separately
      # versioned membership set and per-table producer roots describe
      # the guard and its actual build inputs.
-     "_STOCK_EXPLICIT_YAML_WRAPPERS"})
+     "_STOCK_EXPLICIT_YAML_WRAPPERS",
+     # GH #1983: the missing-code log, pending reads and call scope.
+     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE"})
 
 
 def _is_build_callable(obj) -> bool:

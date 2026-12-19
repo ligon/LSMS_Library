@@ -116,9 +116,26 @@ def _wide(wave, visit, block, triples):
                     visit=visit).set_index(["t", "v", "i"])
 
 
+def _read_as_served(df):
+    """The wide grid as get_dataframe hands it to the hook: the exact codes of
+    Niger/_/missing_codes.yml and the tier-A table decoded (GH #1983)."""
+    from lsms_library import missing_codes
+    wave = df.index.get_level_values("t")[0]
+    visit = int(df["visit"].iloc[0])
+    if wave == "2011-12":
+        file = f"2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p{visit}.dta"
+        names = {k + b: f"ms13q{b}{s}" for k, s in zip("QUV", "abc") for b in ("03", "04", "05")}
+    else:
+        file = f"2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P{visit}.dta"
+        names = {k + b: f"MS12Q{b}{s}" for k, s in zip("QUV", "ABC") for b in ("03", "04", "05")}
+    out, _, _ = missing_codes.decode(df.rename(columns=names), "Niger", file)
+    return out.rename(columns={v: k for k, v in names.items()})
+
+
 @pytest.fixture(scope="module")
 def reshape():
-    return ll.Country("Niger").formatting_functions["food_acquired"]
+    hook = ll.Country("Niger").formatting_functions["food_acquired"]
+    return lambda df: hook(_read_as_served(df))
 
 
 @pytest.mark.parametrize("visit", [1, 2])

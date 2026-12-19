@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from lsms_library import Country, local_tools
+from lsms_library import Country, local_tools, missing_codes
 
 
 def _section12():
@@ -30,7 +30,9 @@ def test_burkina_asset_age_before_wave_cache(monkeypatch, tmp_path):
     def source(path, **kwargs):
         assert Path(path).name == "s12_me_bfa2021.dta"
         reads.append(Path(path).parent.name)
-        return raw
+        # As get_dataframe reads it: 9,999 years is decoded at the read
+        # (GH #1983, Burkina_Faso/_/missing_codes.yml).
+        return missing_codes.apply_on_read(raw.copy(), path)
 
     monkeypatch.setattr(local_tools, "get_dataframe", source)
     wave = Country("Burkina_Faso", preload_panel_ids=False)["2021-22"]

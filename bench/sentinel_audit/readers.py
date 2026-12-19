@@ -647,8 +647,17 @@ def _inspect_chunks(chunks):
             if 'dat_realigned_rows' in entry:
                 previous['dat_realigned_rows'] += entry['dat_realigned_rows']
             previous['signals'] = dict(Counter(previous['signals']) + Counter(entry['signals']))
+            if 'value_stats' in entry or 'value_stats' in previous:
+                from .signals import merge_value_stats
+                previous['value_stats'] = merge_value_stats(previous.get('value_stats'),
+                                                            entry.get('value_stats'))
             if 'round_number_aliases' in entry:
                 previous.setdefault('round_number_aliases', {}).update(entry['round_number_aliases'])
+            # Optional private label text (--label-text). The dictionary is
+            # per file; only the occurrence count accumulates over chunks.
+            for key, item in entry.get('label_text', {}).items():
+                kept = previous.setdefault('label_text', {}).setdefault(key, dict(item, n=0))
+                kept['n'] += item['n']
     if not totals:
         raise Unsupported('no_columns')
     return list(totals.values())

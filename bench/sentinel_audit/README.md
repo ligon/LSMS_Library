@@ -116,9 +116,16 @@ a label for 99,999,999 gives no evidence about an observed 100,000,000
 even when both would round to the same single-precision number (#2082).
 A dictionary hint can exist without any observed occurrences.
 
-The screen includes repeated 7, 8 and 9 patterns with signs and decimal
+The screen includes repeated 7, 8 and 9 patterns and, since the ruling of
+17 December 2026 on #1983, the pattern `9+[789]` (97, 98, 997, 998, 9997,
+9998 and longer, up to 12 digits), each with signs and the same decimal
 forms, common small negative codes, selected English, French, Spanish and
 Portuguese hints, Stata extended missings and SPSS user-missing ranges.
+The signal name keeps the final digit, because 7, 8 and 9 often mark
+different kinds of nonresponse. Integers below 2^24 are exact in single
+precision, so 9998 never shares a value with 9999 there. From eight digits
+on they can: 99999997, 99999998 and 99999999 are all 1e8 in single
+precision, and the joined signal name lists every candidate.
 For example, Guinea-Bissau uses `Não sei` and `Não sabe` for code 9999
 on birth month in successive rounds. `Recusa` (refusal) and `Não aplicável`
 (inapplicable) have their own categories. The unknown hint also recognizes
@@ -170,6 +177,49 @@ Old Lotus WK1 books are limited to checked text-only sheets with version
 bytes `04 04` or `06 04` and an apostrophe or backslash label prefix.
 One-row books retain their field evidence as `single_unverified_row`.
 Other record types and uncertain layouts remain coverage gaps.
+
+## Fetching, sharding and label text
+
+The scan reads only blobs already in `data_root()/dvc-cache`. To examine
+every tracked input on a fresh machine, first warm a **private** data root
+through the library's lock-free reader, then scan it in shards and merge:
+
+```sh
+export LSMS_DATA_DIR="$PRIVATE/data"
+python -m bench.sentinel_audit.fetch --out-dir "$PRIVATE/fetch-$K" --shard $K/$N
+python -m bench.sentinel_audit.scan --out-dir "$PRIVATE/part-$K" --shard $K/$N
+python -m bench.sentinel_audit.scan --out-dir "$PRIVATE/all" --containers \
+    --merge "$PRIVATE"/part-*
+```
+
+`fetch` opens only the formats the scan opens and calls
+`local_tools._ensure_dvc_pulled`; it never runs the `dvc` CLI. A member of a
+tracked DVC directory is fetched through the same function from a temporary
+sidecar naming its md5. A shard keeps every N-th sidecar in sorted order.
+`--merge` requires every shard of one run and reproduces the files of an
+unsharded run byte for byte; the containers run once, after the merge.
+
+Check that `xlrd` imports before scanning. Without it every old binary
+workbook is a reader error: on 17 December 2026 a node image without it
+examined 9,862 inputs instead of 9,902 (40 `.xls` under `Documentation/`
+plus 70 container members). `run_scan_only.sh` adds a private
+`pip --target` install to `PYTHONPATH`; with it the rescan reproduced every
+coverage count above.
+
+`--label-text` also writes `labels.jsonl` (and `member_labels.jsonl`): one
+row per field and value-label key that is a screened code or carries a
+hint, with the label text, the substring and full-match hint categories
+and the number of exactly matching stored values. This is the evidence for
+the tier A decoding rule of #1983. It contains codebook text, so keep it
+private with the other detailed results. `fields.jsonl` never contains it.
+
+`census.py` turns a merged scan into the counts behind the #1983 design
+ledger (`.coder/ledger/1983-missing-codes.md`): `sites` maps YAML and
+literal script reads from configuration, `metadata` adds variable labels
+and label-set sizes from the local L1, `report` writes aggregate JSON plus
+a private label CSV, and `mappings` lists existing YAML `mapping:` keys that
+already decide a nonresponse code. `hash_probe.py` measures which cache
+hashes a decision-file placement would move.
 
 ## Additional inputs in ZIPs and DVC directories
 

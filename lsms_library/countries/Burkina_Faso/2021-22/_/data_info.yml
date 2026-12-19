@@ -341,11 +341,10 @@ assets:
         j: s12q01
     myvars:
         Quantity: s12q03
-        # GH #2058. Years of possession in both components. Keep the
+        # GH #2058. Years of possession in both components: 9,999 is decoded
+        # at the read (GH #1983, Burkina_Faso/_/missing_codes.yml).  Keep the
         # unresolved -1 responses and handle the two amounts independently.
-        Age:
-            - s12q07
-            - mapping: {9999: null}
+        Age: s12q07
         Value: s12q09
         Purchase Price: s12q08
 

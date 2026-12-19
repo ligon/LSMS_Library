@@ -15,10 +15,24 @@ from lsms_library.transformations import (
 )
 
 
+_SOURCE = {"QuantityPurchased": "s13q03a", "ExpenditurePurchased": "s13q03c",
+           "QuantityProduced": "s13q04a", "QuantityInkind": "s13q05a"}
+
+
+def read_as_served(wide):
+    """The wide frame as get_dataframe hands it to the hook: the exact codes
+    of Mali/_/missing_codes.yml decoded at the read (GH #1983)."""
+    from lsms_library import missing_codes
+    out, _, _ = missing_codes.decode(wide.rename(columns=_SOURCE), "Mali",
+                                     "2014-15/Data/EACIALI_p1.dta")
+    return out.rename(columns={v: k for k, v in _SOURCE.items()})
+
+
 @pytest.fixture(scope="module")
 def melt():
     path = Path(ll.__file__).parent / "countries/Mali/2014-15/_/mapping.py"
-    return runpy.run_path(str(path))["food_acquired"]
+    hook = runpy.run_path(str(path))["food_acquired"]
+    return lambda raw: hook(read_as_served(raw))
 
 
 def visits(q, cash, own=0., gifts=0., unit="Kg"):
@@ -45,11 +59,13 @@ def test_exact_codes_all_sources_keep_cash_and_raw_input(melt, dtype, unit):
     before = raw.copy(deep=True)
     lines = melt(raw)
     pd.testing.assert_frame_equal(raw, before)
-    assert len(lines) == 6
+    # GH #1983: the codes are missing at the read, so a coded own-production
+    # or gift line with no amount is no longer eligible.  The paid lines stay.
+    assert len(lines) == 2
     assert lines.Quantity.isna().all()
     assert lines.xs("purchased", level="s").Expenditure.tolist() == [9999., 9999.9]
     out = collapse(lines)
-    assert len(out) == 3 and out.Quantity.isna().all()
+    assert len(out) == 1 and out.Quantity.isna().all()
     assert out.Expenditure.dropna().tolist() == [19998.9]
 
 
@@ -65,10 +81,16 @@ def test_no_tolerance_around_decimal_or_storage_codes(melt, dtype):
 
 
 def test_zeros_missing_amounts_and_absent_units(melt):
+    # GH #2020 ruling (2026-12-18): a coded quantity paid 0 on a recorded unit
+    # is kept, as Value with 0, though the code is decoded at the read (GH
+    # #1983).  A coded quantity with a coded bill carries nothing and is no
+    # longer a line (it was kept, empty, as Kg before the decode).
     lines = melt(visits([9999., 9999.900390625], [0., 99_999_999.]))
-    assert len(lines) == 2 and lines.Quantity.isna().all()
-    assert lines.Expenditure.iloc[0] == 0. and pd.isna(lines.Expenditure.iloc[1])
-    assert lines.index.get_level_values("u").tolist() == ["Value", "Kg"]
+    assert len(lines) == 1 and lines.Quantity.isna().all()
+    assert lines.Expenditure.tolist() == [0.]
+    assert lines.index.get_level_values("u").tolist() == ["Value"]
+    # The rule needs the unit: a blank quantity paid 0 with no unit is no line.
+    assert melt(visits([np.nan], [0.], unit=np.nan)).empty
     unknown = melt(visits([np.nan], [750.], unit=np.nan))
     assert unknown.index.get_level_values("u").isna().all()
     assert unknown.Expenditure.tolist() == [750.]

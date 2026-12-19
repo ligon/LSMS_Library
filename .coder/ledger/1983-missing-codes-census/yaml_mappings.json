@@ -1,0 +1,2033 @@
+{
+ "tally": {
+  "proposed-label|non-null": 89,
+  "proposed-label|null": 143,
+  "candidate-code|null": 21
+ },
+ "entries": [
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "StockVague2",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Benin/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "StockVague2",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2018-19/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Age",
+   "key": 9999,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Burkina_Faso/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "CotedIvoire/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Mali/2014-15/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2014-15/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2014-15/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2014-15/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2014-15/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2018-19/_/data_info.yml",
+   "column": "StockVague2",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Mali/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2011-12/_/data_info.yml",
+   "column": "Roof",
+   "key": "manquant",
+   "value": "Other",
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2011-12/_/data_info.yml",
+   "column": "Floor",
+   "key": "manquant",
+   "value": "Other",
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Age",
+   "key": "NSP",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Age",
+   "key": "Manquant",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Age",
+   "key": 98,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Age",
+   "key": 99,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Manquant",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Roof",
+   "key": "Manquant",
+   "value": "Other",
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2014-15/_/data_info.yml",
+   "column": "Floor",
+   "key": "Manquant",
+   "value": "Other",
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Niger/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "StockVague2",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2018-19/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Senegal/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Age",
+   "key": -4,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Age",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Age",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Relationship",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Educational Attainment",
+   "key": -4,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Educational Attainment",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Educational Attainment",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Roof",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Roof",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Walls",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Walls",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Floor",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Floor",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Rooms",
+   "key": -3,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Rooms",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Tenure",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Water",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "South Africa/1993/_/data_info.yml",
+   "column": "Toilet",
+   "key": -1,
+   "value": null,
+   "kind": "candidate-code",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "StockVague2",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2018/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Own Step",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AffectedIncome",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AffectedAssets",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AffectedProduction",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AffectedFoodStock",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AffectedConsumption",
+   "key": "Non-concerné",
+   "value": false,
+   "kind": "proposed-label",
+   "target": "non-null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Worried",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "HealthyDiet",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "FewFoods",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "SkippedMeal",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "AteLess",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "RanOut",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "Hungry",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Ne sait pas",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  },
+  {
+   "file": "Togo/2021-22/_/data_info.yml",
+   "column": "WholeDay",
+   "key": "Refus",
+   "value": null,
+   "kind": "proposed-label",
+   "target": "null"
+  }
+ ]
+}

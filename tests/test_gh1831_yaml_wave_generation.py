@@ -1,6 +1,7 @@
 """Source-free tests of admission at the ordinary YAML Wave write boundary."""
 import os
 from pathlib import Path
+import inspect
 import sys
 from types import SimpleNamespace
 
@@ -221,7 +222,7 @@ def test_yaml_disappearing_after_reread_exists_is_not_unavailable_source(
         value = original_hash(wave, request)
         # Country computes hashes before reaching Wave. Arm only after
         # the cold generation snapshot made by the Wave caller itself.
-        if sys._getframe(1).f_code is country.Wave.grab_data.__code__:
+        if sys._getframe(1).f_code is inspect.unwrap(country.Wave.grab_data).__code__:
             armed = True
         return value
 

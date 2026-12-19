@@ -543,22 +543,12 @@ def _ecvma_source(raw, wave, block):
     file checks and the distinction between 999 (ambiguous on its own),
     9999, 99999 (labelled non déclaré) and the three MONEY codes.
     """
-    unit = raw['U' + block]
+    # The exact codes (2011-12: quantity 9,999, P2 99,999 and P2 999 with
+    # unit 99; amounts P1 999,999 and P2 9,999,999; 2014-15 P1: quantity
+    # 05A 9,999, amounts 03C and 04C 99,999,999) are decoded at the read
+    # (GH #1983, Niger/_/missing_codes.yml), so a coded field arrives NA.
     quantity = raw['Q' + block]
     value = raw['V' + block]
-    p1 = raw['visit'].eq(1)
-    p2 = raw['visit'].eq(2)
-    if wave == '2011-12':
-        quantity = _na_exact(quantity, [9999])
-        # Only an explicit code 99 corroborates the ambiguous count 999.
-        unit_99 = unit.eq(99).fillna(False)
-        quantity = quantity.mask(p2 & (quantity.eq(99999)
-                                       | (quantity.eq(999) & unit_99)))
-        value = value.mask((p1 & value.eq(999999)) | (p2 & value.eq(9999999)))
-    elif block == '05':
-        quantity = quantity.mask(p1 & quantity.eq(9999))
-    else:
-        value = value.mask(p1 & value.eq(99999999))
     return quantity.astype(float), value.astype(float)
 
 

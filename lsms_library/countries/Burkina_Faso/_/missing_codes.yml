@@ -1,0 +1,37 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # EHCVM 2021-22 panel last-purchase bill: an exact 9,999 is unavailable for
+  # pricing (GH #2054).  Panel only; no other amount, wave or component.
+  - file: 2021-22/Data/Panel/s07b_me_bfa2021.dta
+    variable: s07bq08
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-16 — panel last-purchase bills equal to 9,999 (GH #2054, #1983)': the only two of 50,270 positive panel bills off the five-franc grid, and the only two of 45,877 computations without an annual purchase"
+      - kind: issue
+        locator: "GH #2054"
+  # EHCVM 2021-22 years of possession: 9,999 is impossible (GH #2058), both
+  # components.  -1 is unlabelled and unexplained, and kept.
+  - file: 2021-22/Data/Panel/s12_me_bfa2021.dta
+    variable: s12q07
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: &age
+      - kind: impossible
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-16 -- Age in years of possession (GH #2058)': 14 panel and 12 cross-section lines of 9,999 years"
+      - kind: issue
+        locator: "GH #2058"
+  - file: 2021-22/Data/Cross_Section/s12_me_bfa2021.dta
+    variable: s12q07
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *age

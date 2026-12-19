@@ -39,9 +39,13 @@ def test_round_number_aliases_are_evidence_only_at_source_precision(sign):
     original = s.copy()
     meta = SimpleNamespace(variable_value_labels={'amount': {int(x): 'Unknown'}})
     rec = profile(s, meta)
-    key = 'code:' + ('-' if sign < 0 else '') + '9999.9999'
+    minus = '-' if sign < 0 else ''
+    # In single precision 9999.9997, 9999.9998 and 9999.9999 are all 10000.
+    # The joined name keeps every candidate final digit visible.
+    key = 'code:' + '|'.join(minus + '9999.999' + d for d in '789')
     # The neighbor towards zero is the exact float32 hit for 9999.999.
-    assert rec['signals'] == {key: 2, key[:-1]: 1, 'code:9999': 1, 'label:unknown': 2}
+    near = 'code:' + minus + '9999.999'
+    assert rec['signals'] == {key: 2, near: 1, 'code:9999': 1, 'label:unknown': 2}
     assert rec['labelled_codes'] == {key[5:]: 'unknown'}
     assert rec['round_number_aliases'] == {key: sign * 10000}
     pd.testing.assert_series_equal(s, original, check_exact=True)
@@ -52,7 +56,8 @@ def test_round_number_aliases_are_evidence_only_at_source_precision(sign):
     wide = pd.Series([sign * 9999.9999, sign * 10000, 9999], name='amount')
     meta.readstat_variable_types['amount'] = 'double'
     rec = profile(wide, meta)
-    assert rec['signals'] == {key: 1, 'code:9999': 1, 'label:unknown': 1}
+    assert rec['signals'] == {'code:' + minus + '9999.9999': 1, 'code:9999': 1,
+                              'label:unknown': 1}
     assert 'round_number_aliases' not in rec
 
 
@@ -62,6 +67,73 @@ def test_no_round_number_alias_for_distinct_stored_values():
         assert 'round_number_aliases' not in profile(s)
 
 
+@pytest.mark.parametrize('dtype', ['float32', 'float64', 'object'])
+def test_nines_ending_in_seven_or_eight_keep_their_final_digit(dtype):
+    # 9+[789] from the 2026-12-17 ruling on #1983: 97, 98, 997, 9998 ...
+    values = [97, 98, 99, 997, 998, 9997, 9998, -98, 999.8, 9.98,
+              96, 9996, 989, 9899, 979, 99.9]
+    q = pd.Series(values, dtype=dtype, name='q')
+    rec = profile(q)
+    assert rec['signals'] == {f'code:{v}': 1 for v in [
+        97, 98, 99, 997, 998, 9997, 9998, -98, 999.8, 9.98, 99.9]}
+    assert 'round_number_aliases' not in rec
+    assert q.tolist() == pd.Series(values, dtype=dtype).tolist()
+
+
+def test_long_nines_ending_in_seven_or_eight_share_single_precision_values():
+    from bench.sentinel_audit.signals import _round_number_aliases, _screen
+
+    # Integers below 2**24 are exact in single precision. 9998 is never 9999.
+    single = _screen(True)
+    assert single[9998.0] == '9998' and single[9999.0] == '9999'
+    assert single[9997.0] == '9997'
+    # From eight digits on, 99999997, 99999998 and 99999999 are all 1e8.
+    assert single[1e8].split('|')[:3] == ['99999997', '99999998', '99999999']
+    aliases = _round_number_aliases()
+    assert aliases['code:' + single[1e8]] == 100_000_000
+    assert all(int(v) == float(v) and str(abs(v)).strip('0') == '1'
+               for v in aliases.values())
+    # In double precision every token keeps its own value.
+    double = _screen(False)
+    assert double[99999998.0] == '99999998' and double[99999999.0] == '99999999'
+    assert '|' not in ''.join(double.values())
+    # A promoted single is flagged under its own name, as for 9999.9.
+    q = pd.Series([float(np.float32(999.8)), 999.8], name='q')
+    meta = SimpleNamespace(readstat_variable_types={'q': 'double'})
+    assert profile(q, meta)['signals'] == {'code:float32:999.8': 1, 'code:999.8': 1}
+
+
+def test_label_text_is_private_and_opt_in(monkeypatch):
+    from bench.sentinel_audit import signals
+
+    q = pd.Series([98, 98, 99, 1, 8, 8, 8, np.nan], name='q')
+    labels = {98: '98. Ne sait pas', 99: 'Missing', 1: 'Yes', 8: "Don't know",
+              97: 'Refused', 2: 'No'}
+    meta = SimpleNamespace(variable_value_labels={'q': labels})
+    rec = profile(q, meta)
+    assert 'label_text' not in rec
+    assert rec['labelled_codes'] == {'98': 'unknown', '99': 'missing', '97': 'refusal'}
+    monkeypatch.setattr(signals, 'LABEL_TEXT', True)
+    private = profile(q, meta)
+    assert private.pop('label_text') == {
+        'n:98': dict(code=98, token='98', label='98. Ne sait pas', hint='unknown',
+                     exact=None, n=2),
+        'n:99': dict(code=99, token='99', label='Missing', hint='missing',
+                     exact='missing', n=1),
+        'n:8': dict(code=8, token=None, label="Don't know", hint='unknown',
+                    exact='unknown', n=3),
+        'n:97': dict(code=97, token='97', label='Refused', hint='refusal',
+                     exact='refusal', n=0),
+    }
+    assert private == rec
+    # Counts accumulate over chunks. The dictionary itself is per file.
+    from bench.sentinel_audit.readers import _inspect_chunks
+    frame = pd.DataFrame({'q': q})
+    chunks = [(0, frame.iloc[i:i + 3], meta, None) for i in range(0, len(q), 3)]
+    field, = _inspect_chunks(chunks)
+    assert field['label_text']['n:98']['n'] == 2 and field['label_text']['n:8']['n'] == 3
+
+
 def test_round_number_aliases_survive_late_chunks():
     from bench.sentinel_audit.readers import _inspect_chunks
 
@@ -69,7 +141,8 @@ def test_round_number_aliases_survive_late_chunks():
     whole = _inspect_chunks([(0, frame, None, 118)])
     blocks = _inspect_chunks((0, frame.iloc[i:i+2], None, 118) for i in range(0, 5, 2))
     assert whole[0]['round_number_aliases'] == {
-        'code:9999.9999': 10000, 'code:-9999.9999': -10000}
+        'code:9999.9997|9999.9998|9999.9999': 10000,
+        'code:-9999.9997|-9999.9998|-9999.9999': -10000}
     assert blocks == whole
 
 
@@ -1182,3 +1255,142 @@ def test_zip_allows_different_payloads_under_one_name(tmp_path, monkeypatch):
     assert counts['examined'] == counts['examined_signals'] == 2
     first, second, _ = _load(dest / 'members.jsonl')
     assert first['file'].endswith('!1') and second['file'].endswith('!2')
+
+
+def test_value_stats_are_private_and_opt_in(monkeypatch):
+    """#1983 phase 2c: max, min, sum and mass points, exact across chunks."""
+    from bench.sentinel_audit import signals
+    from bench.sentinel_audit.readers import _inspect_chunks
+
+    q = pd.Series([3, 99999, 3, 7, 99999, 99999, np.nan, 2.5], name='q')
+    assert 'value_stats' not in profile(q)
+    monkeypatch.setattr(signals, 'VALUE_STATS', True)
+    stats = profile(q)['value_stats']
+    assert (stats['n'], stats['max'], stats['min'], stats['sum']) == (7, 99999.0, 2.5, 300012.5)
+    whole = signals.final_value_stats(stats)
+    assert whole['mass_points'][:2] == [dict(value=99999.0, n=3, share=round(3 / 7, 6)),
+                                        dict(value=3.0, n=2, share=round(2 / 7, 6))]
+    assert whole['mass_exact']
+    frame = pd.DataFrame({'q': q})
+    chunks = [(0, frame.iloc[i:i + 3], None, None) for i in range(0, len(q), 3)]
+    field, = _inspect_chunks(chunks)
+    merged = signals.final_value_stats(field['value_stats'])
+    assert merged['chunks'] == 3 and merged['mass_exact']
+    assert {k: merged[k] for k in ('n', 'max', 'min', 'sum', 'mass_points')} == \
+        {k: whole[k] for k in ('n', 'max', 'min', 'sum', 'mass_points')}
+    # A chunk with more distinct values than are kept makes the merge inexact.
+    wide = pd.Series(np.arange(200, dtype=float), name='w')
+    field, = _inspect_chunks([(0, wide.iloc[:100].to_frame(), None, None),
+                              (0, wide.iloc[100:].to_frame(), None, None)])
+    assert not signals.final_value_stats(field['value_stats'])['mass_exact']
+    # Never into the public field record.
+    import io
+    cols, values = io.StringIO(), io.StringIO()
+    scan._write_field(cols, None, 'A/w/Data/x.dta', dict(field), values)
+    assert 'value_stats' not in json.loads(cols.getvalue())
+    assert json.loads(values.getvalue())['max'] == 199.0
+    cols = io.StringIO()
+    scan._write_field(cols, None, 'A/w/Data/x.dta', dict(field))
+    assert 'value_stats' not in json.loads(cols.getvalue())
+
+
+def test_shards_merge_to_the_unsharded_inventory(tmp_path, monkeypatch):
+    from bench.sentinel_audit import signals
+
+    root, cache = tmp_path / 'repo', tmp_path / 'cache'
+    labelled = tmp_path / 'labelled.dta'
+    pd.DataFrame({'q': np.array([98, 1, 98, 9999], dtype='int16'),
+                  'r': np.array([0.5, 97, 2, 3], dtype='float64')}).to_stata(
+        labelled, version=118, write_index=False,
+        value_labels={'q': {98: 'Ne sait pas', 1: 'Oui', 9999: '9999. Missing'}})
+    raw = b'who\tvalue\nA\t998\n'
+    h = hashlib.md5(raw, usedforsecurity=False).hexdigest()
+    (cache / h[:2]).mkdir(parents=True)
+    (cache / h[:2] / h[2:]).write_bytes(raw)
+    manifest = dict([
+        _tracked(root, cache, 'A/w1/Data/one.csv', b'id,q\n9998,6\n2,97\n'),
+        _tracked(root, cache, 'A/w1/Data/labelled.dta', labelled.read_bytes()),
+        _tracked(root, cache, 'A/w2/Data/bad.tab', b'a\tb\n0\t1', 'corrupt'),
+        _tracked(root, cache, 'A/w2/Documentation/form.pdf', b'ignore'),
+        _tracked(root, cache, 'B/x/Data/extra.csv', b'q,extra\n3,9\n'),
+        _tracked_directory(root, cache, 'C/archive', [{'relpath': 'm.tab', 'md5': h}]),
+        _tracked(root, cache, 'A/w3/Data/two.csv', b'p,z\n-98,1\n1,2\n'),
+    ])
+    monkeypatch.setattr(scan, '_git_manifest', lambda root: manifest)
+    country = SimpleNamespace(waves=['w1', 'w2', 'w3', 'w4'], wave_folder_map={})
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: ['A'],
+                                                    Country=lambda name: country))
+    monkeypatch.setattr(signals, 'LABEL_TEXT', True)
+    monkeypatch.setattr(signals, 'VALUE_STATS', True)
+    whole = scan.scan(root, cache, tmp_path / 'whole', containers=True, label_text=True,
+                      value_stats=True)
+    parts = [tmp_path / f'part{k}' for k in range(3)]
+    for k, part in enumerate(parts):
+        scan.scan(root, cache, part, shard=(k, 3), label_text=True, value_stats=True)
+    with pytest.raises(ValueError, match='every shard'):
+        scan.merge(root, cache, parts[:2], tmp_path / 'short')
+    merged = scan.merge(root, cache, parts[::-1], tmp_path / 'merged', containers=True)
+    assert merged == whole
+    for name in ('files', 'fields', 'labels', 'values', 'coverage', 'members', 'member_fields',
+                 'member_labels'):
+        assert ((tmp_path / 'merged' / f'{name}.jsonl').read_text()
+                == (tmp_path / 'whole' / f'{name}.jsonl').read_text()), name
+    assert _load(tmp_path / 'merged' / 'summary.json') == [whole]
+    labels = _load(tmp_path / 'whole' / 'labels.jsonl')
+    assert {(x['variable'], x['code'], x['hint'], x['exact'], x['n']) for x in labels} == {
+        ('q', 98, 'unknown', 'unknown', 2), ('q', 9999, 'missing', None, 1)}
+    assert all('label_text' not in f for f in _load(tmp_path / 'whole' / 'fields.jsonl'))
+    assert all('value_stats' not in f for name in ('fields', 'member_fields')
+               for f in _load(tmp_path / 'whole' / f'{name}.jsonl'))
+    maxima = {(x['file'], x['variable']): x['max'] for x in _load(tmp_path / 'whole' / 'values.jsonl')}
+    assert maxima[('A/w1/Data/labelled.dta', 'q')] == 9999.0
+    signals_seen = Counter()
+    for f in _load(tmp_path / 'whole' / 'fields.jsonl'):
+        signals_seen.update(f['signals'])
+    assert {k for k in signals_seen if k.startswith('code:')} == {
+        'code:9998', 'code:97', 'code:98', 'code:9999', 'code:-98'}
+
+
+def test_fetch_warms_only_opened_blobs_through_the_library_reader(tmp_path, monkeypatch):
+    import yaml
+    from bench.sentinel_audit import fetch
+
+    root, remote, cache = tmp_path / 'repo', tmp_path / 'remote', tmp_path / 'cache'
+    member = b'who\tvalue\nA\t9998\n'
+    hm = hashlib.md5(member, usedforsecurity=False).hexdigest()
+    (remote / hm[:2]).mkdir(parents=True)
+    (remote / hm[:2] / hm[2:]).write_bytes(member)
+    manifest = dict([
+        _tracked(root, remote, 'A/w/Data/one.csv', b'q,r\n97,1\n'),
+        _tracked(root, remote, 'A/w/Documentation/form.pdf', b'not opened'),
+        _tracked(root, remote, 'A/w/Data/lost.dta', b'never stored', 'absent'),
+        _tracked_directory(root, remote, 'A/archive', [
+            {'relpath': 'm.tab', 'md5': hm}, {'relpath': 'gone.tab', 'md5': 'e' * 32}]),
+    ])
+    calls = []
+
+    def pull(path):  # stands in for the direct GET of _ensure_dvc_pulled
+        calls.append(Path(path).name)
+        md5 = yaml.safe_load(Path(str(path) + '.dvc').read_text())['outs'][0]['md5']
+        blob = remote / md5[:2] / md5[2:]
+        if blob.is_file():
+            (cache / md5[:2]).mkdir(parents=True, exist_ok=True)
+            (cache / md5[:2] / md5[2:]).write_bytes(blob.read_bytes())
+
+    monkeypatch.setattr(fetch, '_ensure_dvc_pulled', pull)
+    monkeypatch.setattr(fetch, '_DVC_CACHE_DIR', cache)
+    monkeypatch.setattr(fetch, '_git_manifest', lambda root: manifest)
+    monkeypatch.setattr(fetch, 'countries_root', lambda: root)
+    summary = fetch.fetch(tmp_path / 'log')
+    assert summary['counts'] == dict(fetched=2, unavailable=1, member_fetched=1,
+                                     member_unavailable=1)
+    assert 'form.pdf' not in calls
+    again = fetch.fetch(tmp_path / 'again')
+    assert again['counts'] == dict(cached=2, unavailable=1, member_cached=1,
+                                   member_unavailable=1)
+    # The scan reads what was fetched, after its own checksum test.
+    monkeypatch.setattr(scan, '_git_manifest', lambda root: manifest)
+    monkeypatch.setattr(scan, 'll', SimpleNamespace(countries=lambda: [], Country=None))
+    result = scan.scan(root, cache, tmp_path / 'audit', containers=True)
+    assert result['counts']['examined'] == 1 and result['counts']['unavailable'] == 1
+    assert result['containers']['counts']['examined'] == 1

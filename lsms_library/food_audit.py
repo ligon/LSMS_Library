@@ -768,7 +768,8 @@ def section_7b_unit_labels(country, wave, path):
     from .local_tools import get_dataframe
 
     formatters = Country(country)[wave].formatting_functions
-    labels = get_dataframe(path)
+    # As stored (GH #1983): the screen describes the file as recorded.
+    labels = get_dataframe(path, missing_codes=False)
     out = labels[list(UNIT_LABEL_COLUMNS)].copy()
     for col, myvar in UNIT_LABEL_COLUMNS.items():
         fn = formatters.get(myvar)
@@ -783,7 +784,8 @@ def last_purchase_screen(country, waves=None, **kwargs):
     One screen per source file (a round's panel and cross-section are kept
     apart), stacked with ``t`` and ``component`` columns in front.  Reads each
     raw file twice through ``get_dataframe``, in codes and with its labels
-    (:func:`section_7b_unit_labels`).  Keyword arguments go to
+    (:func:`section_7b_unit_labels`), both as stored: no missing-code decode
+    (GH #1983).  Keyword arguments go to
     :func:`screen_last_purchases`.  Row output names households; keep it private.
 
     >>> from lsms_library.food_audit import last_purchase_screen
@@ -803,7 +805,9 @@ def last_purchase_screen(country, waves=None, **kwargs):
         if "food_acquired" not in ((co[wave].resources or {})):
             continue
         for component, path in _section_7b_files(country, wave):
-            raw = get_dataframe(path, convert_categoricals=False)
+            # As stored (GH #1983): no missing-code decode, like the later
+            # country rules this screen does not replay (#2054's 9,999 bills).
+            raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)
             labels = section_7b_unit_labels(country, wave, path)
             got = screen_last_purchases(raw, labels, **kwargs)
             front = {"t": wave, "component": component}
@@ -904,7 +908,7 @@ def ehcvm_unit_weight_spread(country, **kwargs):
         raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {sorted(NSU_TABLES)}")
     spec = NSU_TABLES[country]
     path = countries_root() / country / NSU_TABLE_WAVE / "Data" / spec["table"]
-    table = get_dataframe(path, convert_categoricals=False)
+    table = get_dataframe(path, convert_categoricals=False, missing_codes=False)
     if "strate" in table.columns:
         kwargs.setdefault("stratum", "strate")
     return unit_weight_spread(table, product=spec["product"], unit=spec["unit"],

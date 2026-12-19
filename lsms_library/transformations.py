@@ -843,8 +843,20 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
             ms = np.where(np.isnan(ms), _alt, ms)
     if ms is not None:
         age = _numeric('age')
+        # A residence answer decoded from a missing-value code (a refusal, a
+        # "don't know") is NA like a skipped question, but it is an ANSWER:
+        # the person was asked, so is a member, and counts as present
+        # (ruling 2026-12-18, GH #1983: "a refusal is not a move-out").  The
+        # read marks those people (``ResidenceMissingCode``, True only there);
+        # NA or False is "not coded".  Applied after the coalesce, so a real
+        # answer in another residence column still decides.
+        if 'residencemissingcode' in roster_df.columns:
+            coded = (roster_df['residencemissingcode'].astype('boolean')
+                     .fillna(False).to_numpy(dtype=bool))
+        else:
+            coded = np.zeros(len(roster_df), dtype=bool)
         with np.errstate(invalid='ignore'):
-            keep = ~np.isnan(ms) & ((ms > 0) | (age < 1))
+            keep = (~np.isnan(ms) & ((ms > 0) | (age < 1))) | (coded & np.isnan(ms))
         # A wave can end up with a residence column that is entirely NaN
         # *within that wave* -- either because the survey never asked the
         # question (CotedIvoire 1985-89, Mali 2021-22: the column exists in
@@ -859,7 +871,7 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
         # granularity.  Waves that DO have residence data are filtered
         # exactly as before, so the Uganda drift the filter was introduced
         # to fix stays fixed.
-        has_ms = ~np.isnan(ms)
+        has_ms = ~np.isnan(ms) | coded
         idx_names = roster_df.index.names or []
         if 't' in idx_names:
             t_vals = pd.Index(roster_df.index.get_level_values('t'))

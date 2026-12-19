@@ -240,7 +240,7 @@ def _read_pinned(path, checksum):
                 copy.write(chunk)
         if digest.hexdigest() != checksum:
             raise ValueError(f'Byte checksum mismatch for {path.name!r}')
-        return lt.get_dataframe(snapshot, convert_categoricals=False)
+        return lt.get_dataframe(snapshot, convert_categoricals=False, missing_codes=False)
 
 
 def _read_dat(path, record, companions):
@@ -255,7 +255,7 @@ def _read_dat(path, record, companions):
             with target.open('rb') as stream:
                 if fobj_md5(stream, name=convention) != checksum:
                     raise ValueError(f'DVC checksum mismatch for {source.name!r}')
-        return lt.get_dataframe(Path(directory) / path.name, convert_categoricals=False)
+        return lt.get_dataframe(Path(directory) / path.name, convert_categoricals=False, missing_codes=False)
 
 
 class WaveSources:
@@ -389,7 +389,7 @@ class WaveSources:
                 companions = self._dat_companions(data_dir, manifest, path)
                 frame = _read_dat(path, (expected, convention), companions)
             else:
-                frame = lt.get_dataframe(path, convert_categoricals=False)
+                frame = lt.get_dataframe(path, convert_categoricals=False, missing_codes=False)
         else:
             if path.suffix.lower() not in _PINNED_SUFFIXES:
                 raise ValueError('Checksum-verified reads support .dta and .csv only')
