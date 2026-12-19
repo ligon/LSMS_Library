@@ -400,6 +400,23 @@ refused by them (``rejected``), and whether the row's served kilograms come from
 ``Quantity_kg`` instead; it never applies, changes or refuses a factor, and builds no
 price-implied rung (GH #1559's opt-in rung was not ruled for 0.19).
 
+PLOT LABOUR PERSON-DAYS (GH #1960).  ``plot_labor.PersonDays`` takes the upper
+screen.  Family, hired and other labour are separate questions on separate
+scales, in both directions: Malawi 2019-20's positive p90 is 112 family, 24 hired
+and 14 other days, while Togo 2018's is 107 family and 478 hired.  So a cell never
+pools labour sources, nor seasons.  Stage and worker are kept where the cell holds
+the positive-support floor, and otherwise the cell is country, wave, any season
+and source (:func:`_screen_cells`).  ``labor_obs`` names the row and never enters
+the cell.  Measured cold (2026-12-18, the 15 countries declaring ``plot_labor``,
+development ``5f4dfd09b`` against it with this screen): 907,857 of 912,499 rows
+judged (the rest have no finite ``PersonDays``), 48 named in 13 reports and 8
+countries (Ethiopia 14, Benin 13, Mali 8, Malawi 6, Burkina Faso 2, Cote d'Ivoire 2,
+Uganda 2, GhanaSPS 1).  Every served frame is equal to base.  Malawi 2019-20's
+15,000 hired days on one plot (case 104011740093, GH #1960's example) are named at
+625x a reference of 24.  Cost 41-43 ms of a 1.0-1.1 s warm Ethiopia read, the
+largest frame (272,925 rows).  A flag, not a verdict: whether a large total is
+real is a separate decision.
+
 CACHE.  Like ``null_read_audit`` this is pure reporting -- it provably returns
 its input unchanged -- so its entry points are listed in
 ``_build_registry._EXCLUDED_CALLABLES`` and its ledger in
@@ -560,6 +577,11 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # GH #1967 F. Individual hours, upper tail only. Reference periods
     # vary across surveys (e.g. Niger, GH #877). A short activity is plausible.
     "people_last7days": ("farm_hrs", "SB_hrs", "wage_hrs"),
+    # GH #1960. Person-days on one plot, upper tail only. Family, hired and
+    # other labour are separate questions on separate scales, so a cell never
+    # pools labour sources, nor seasons; stage and worker are kept where the
+    # cell holds enough rows (_screen_cells).
+    "plot_labor": ("PersonDays",),
     # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
     # sale totals can be recorded or derived. Screen each on the generic
     # (t,u,j) ladder without changing its value or provenance (GH #1560).
@@ -1067,6 +1089,26 @@ def _screen_cells(df: Any, column: str, *, table: str,
             q = np.where(np.isfinite(q), q, np.nan)
         keys = {axis: named[axis] for axis in axes if named[axis] is not None}
         rungs = [(",".join(keys) or "whole-frame", list(keys))]
+    elif table == "plot_labor":
+        # GH #1960. A labour source (family, hired, exchange) and a season are
+        # never pooled: each is its own question with its own scale, in either
+        # direction (Malawi's hired days sit far below its family days, Togo's
+        # far above).  Stage and worker are kept where that finer cell holds
+        # QUANTITY_MIN_CELL positive rows, else the row is judged within its
+        # source and season.  labor_obs identifies the row in the report,
+        # never in the comparison cell.
+        for axis in ("country", "season", "stage", "worker", "source", "labor_obs"):
+            named[axis] = _axis(df, axis)
+        q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis]
+                for axis in ("country", "t", "season", "stage", "worker", "source")
+                if named[axis] is not None}
+        rungs = []
+        for cols in (list(keys),
+                     [a for a in ("country", "t", "season", "source") if a in keys]):
+            name = ",".join(cols) or "whole-frame"
+            if name not in [seen for seen, _ in rungs]:
+                rungs.append((name, cols))
     elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
@@ -1231,6 +1273,10 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
         for axis in ("animal", "input", "period", "season", "visit", "pid"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
+        if table == "plot_labor":
+            for axis in ("stage", "worker", "source", "labor_obs"):
+                if named.get(axis) is not None:
+                    offender[axis] = _label(named[axis], pos)
         if "Unit_sold" in named:
             # Retain native row identity, including source/state coordinates;
             # no household/crop collapse is performed by the diagnostic.
@@ -1959,7 +2005,7 @@ _KG_TOTAL_ON_HARVEST_U: dict[tuple[str, str], str] = {
 
 def _format_offender(offender: dict[str, Any], direction: str = "high",
                      quantile: float = QUANTITY_REFERENCE_QUANTILE,
-                     kg_total: str | None = None) -> str:
+                     kg_total: str | None = None, table: str | None = None) -> str:
     parts = [f"i={offender['i']}"]
     if offender["plot"] is not None:
         parts.append(f"plot={offender['plot']}")
@@ -1970,6 +2016,10 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
     for axis in ("pid", "input", "period", "season", "visit"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
+    if table == "plot_labor":
+        for axis in ("stage", "worker", "source", "labor_obs"):
+            if offender.get(axis) is not None:
+                parts.append(f"{axis}={offender[axis]}")
     if "Unit_sold" in offender:
         for axis in ("Unit_sold", "harvest_u", "Condition_sold", "v", "source", "s",
                      "production_obs"):
@@ -2104,7 +2154,8 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
     direction = report.get("direction", "high")
     kg_total = _KG_TOTAL_ON_HARVEST_U.get((report["table"], report["column"]))
     listed = "; ".join(
-        _format_offender(o, direction, report["reference_quantile"], kg_total)
+        _format_offender(o, direction, report["reference_quantile"], kg_total,
+                         table=report["table"])
         for o in shown)
     if direction == "high":
         tail = (f"more than {report['k']:,.0f}x the "
@@ -2128,6 +2179,16 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
             f"with at least {report['min_cell']} positive reports of hours")
         source = "person's hours for this activity"
         answers = "check the survey's reference period and which questions were answered"
+    elif report["table"] == "plot_labor":
+        comparison = (
+            "same country, wave, labour source and any season, split further by "
+            f"stage and worker where that cell holds at least {report['min_cell']} "
+            "positive rows; sources and seasons are never pooled; zeros never set "
+            "the scale")
+        source = "plot's person-days for this labour source"
+        answers = ("check whether the questionnaire asked for days, workers or "
+                   "their product, and its recall period; whether a large total "
+                   "is real is a separate decision")
     elif report["table"] == "plot_features" and direction == "low":
         comparison = (f"same wave, at least {report['min_cell']} positive areas "
                       "in hectares, zeros excluded")

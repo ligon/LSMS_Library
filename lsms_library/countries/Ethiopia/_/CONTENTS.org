@@ -5235,6 +5235,45 @@ local conversion; the form's =J4= explicitly conditions estimatedKG on a
 nonstandard Q5 unit. Neither difference authorizes an eligibility or conversion
 change. The delivered source check already binds native harvest to
 =s9q05a/b=; the actual released estimatedKG field remains unidentified.
+[Corrected 2026-12-18 (GH #2124): it is identified; see the next paragraph.]
+
+[2026-12-18, GH #2124.]  The released estimatedKG field is =s9q06= in W5
+=sect9_ph_w5.dta= and in W4 =sect9_ph_w4.dta=, labelled "6.RECORD THE
+ESTIMATE OF [CROP] HARVEST GIVEN IN Q4 IN KILOGRAMS." in both, beside the
+native quantity =s9q05a= / =s9q05b=.  The label keeps the W2/W3 numbering:
+in W4/W5 the native quantity is Q5.  W2 and W3 ask it as Q5, =ph_s9q05= in
+=sect9_ph_w2.dta= / =sect9_ph_w3.dta=, beside the native =ph_s9q04_a= /
+=ph_s9q04_b=.  W2 labels it "Record estimate of [CROP] harvest given in Q4
+in kgs".  W3's label omits the unit ("How much [CROP] did you harvest from
+this [FIELD]?").  The held forms print "RECORD THE ESTIMATE OF [CROP]
+HARVEST GIVEN IN Q4 IN KILOGRAMS." (W2 PH PDF p4, W3 PH PDF p6) and, in
+W4, "WHAT IS THE ESTIMATED HARVESTED CROP IN KG (IF THE VALUE GIVEN IN Q5
+IS IN NON STANDARD UNIT)" (PDF p3).  W1 has no such field because it asks
+for no native unit: its section 9 (crop-cut fields only) records the
+holder's harvest directly in kilos, =ph_s9q12_a= (grams =ph_s9q12_b=), which
+the library serves as W1's =Quantity=.  None of the estimates carries a
+value label.
+
+Measured on raw rows (no GH #1461 repeat rule), with sidecar md5s
+=4795aa126d75569c77178231a61516ce=, =26292d9b83b8729416a401122daf36d9=,
+=cb5c271ac98455432977713672a8de2a= and =47b0096209502b8dd475bb8102ff625c=:
+
+| wave    | rows   | quantity > 0 | estimate > 0 | both > 0 | unit kg (code 1), both > 0 | estimate = quantity | differ > 2x |
+|---------+--------+--------------+--------------+----------+----------------------------+---------------------+-------------|
+| 2013-14 | 30,180 |       26,752 |       26,739 |   26,735 |                      9,147 |               8,773 |         272 |
+| 2015-16 | 30,322 |       25,924 |       25,747 |   25,747 |                      3,746 |               3,746 |           0 |
+| 2018-19 | 16,205 |       14,102 |       14,016 |   14,016 |                      2,580 |               2,555 |          18 |
+| 2021-22 | 13,772 |       11,622 |       11,580 |   11,576 |                      3,231 |               3,231 |           0 |
+
+The kg-unit and "differ > 2x" columns reproduce GH #2124's kg-pair columns
+exactly.  On quintal rows (W2 code 2 =KUINTAL=, W3/W4 code 3 =Quintal=, W5
+code 3 =Quntal=) at 100kg per quintal, the estimate differs from the
+quantity by more than 2x on 272 of 5,064, 210 of 3,951, 160 of 2,896 and 0
+of 2,058 raw rows: 642 of 13,969.  GH #2124 reports 645 of 13,972 with its
+repeat rule; the three-pair difference is not reconciled.  No Ethiopia
+config reads =s9q06= or =ph_s9q05=.  The =hh_s9q06= in W1-W3
+=data_info.yml= is a =housing= field from =sect9_hh=, not this one.  So the estimate is not served.  Whether to serve it, as
+=Quantity_kg= or as a separate column, awaits a ruling (GH #2124).
 
 Manual PDF p98 (printed97) lists section12 "Crop Disposition: Permanent
 and Root Crops", although the held PH book has no section12-named worksheet.
@@ -5851,3 +5890,32 @@ the held ESS4 household questionnaire PDF, so only the release labels of
 production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
+
+* 2026-12-18 -- ESS1-3 household cover: the Section 5 "missing / incomplete" marks are not interview completion (GH #2141)
+
+The cover of each held household questionnaire (W1 =2_HH_Questionnaire_English.pdf=, W2 =Household_Questionnaire_English_wave2.pdf=, W3 =ESS3 HH Questionnaire_English.pdf=, PDF p. 2 in each) asks, after each of up to three contacts, Q16 / Q20 / Q24 "SECTIONS MISSING/INCOMPLETE AFTER 1ST / 2ND / 3RD INTERVIEW".
+Each has one box per section, and Section 5 has two: =Sec 5A= ("FOOD LAST 7 DAYS", W1 PDF p. 22, W2 p. 18, W3 p. 25) and =Sec 5B= ("FOOD AGGREGATE", W1 p. 24, W2 p. 20, W3 p. 29).
+The releases (=sect_cover_hh_w1.dta=, =_w2=, =_w3=) carry 16 letters per contact.
+=hh_saq16_a= is labelled "(Section A)", =hh_saq16_f= "Missing / Incomplete Sections 1st Interview (Section 5)", and =hh_saq16_g= "(Section 6)"; =hh_saq20_*= and =hh_saq24_*= follow for the 2nd and 3rd contacts.
+So the release has one Section 5 flag where the form has two boxes.
+A mark on =_f= may concern 5A, 5B or both, and the files do not say which.
+The flags have no value labels.
+Their values are =X= or blank, apart from one =6= (W1) and one =1= (W2) on =hh_saq16_f=.
+
+Field completion is a different question: =hh_saq33_a= "Status of Questionnaire" (1 Complete, 2 Partially complete, 3 Not at home, 4 Refused, 5 Household not located, 6 Moved away, 7 Other).
+Measured 2026-12-18 on the held files (md5 =235cf3234c39c4a3d6d27ceb48614c53=, =e0372cdca583e8fe8b4421af3dc607b3=, =46c9ce798267ce1d169ea2bbb8893776=):
+
+| wave    | covers | =hh_saq33_a= = 1 | =16_f= marked | =20_f= marked | =24_f= marked | complete, marked at last contact (1 / 2 / 3 contacts) |
+|---------+--------+------------------+---------------+---------------+---------------+-------------------------------------------------------|
+| 2011-12 |  3,969 |            3,762 |            67 |             8 |             0 | 25 (18 / 7 / 0)                                       |
+| 2013-14 |  5,262 |            5,123 |           260 |            36 |             3 | 56 (37 / 18 / 1)                                      |
+| 2015-16 |  4,954 |            4,703 |           465 |            43 |             4 | 42 (20 / 18 / 4)                                      |
+
+The last column is GH #2141's count, by its rule, and reproduces it exactly.
+That rule requires complete valid Ethiopian dates (=hh_saq13=, =17=, =21=), nondecreasing in recorded order, in the wave's two calendar years (W2: 1 February to 30 April 2014), and it excludes a third contact recorded without a second (three W3 covers record one).
+So a questionnaire recorded as complete can still carry a Section 5 mark at its last contact.
+A later correction, or a mark that concerns 5B alone, would each produce that.
+Conversely, a blank flag does not show that Section 5 was answered on that contact's date.
+Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
+If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
+No served value changes.
