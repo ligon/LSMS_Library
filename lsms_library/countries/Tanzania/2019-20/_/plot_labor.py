@@ -51,7 +51,10 @@ assert len(day_cols) == 30, \
 assert not set(day_cols) & set(sec3a.columns), \
     "plot_labor 2019-20: AG_SEC_3A already carries family day slots"
 # Every non-key column the files share must agree on every plot, not only the
-# gates and worker IDs: plotid_nps4 tells apart plots whose gates and IDs match.
+# gates and worker IDs: plotid_nps4 tells apart most plots whose gates and IDs
+# match.  Not all: it is blank on 331 of the 1,031 plots with a gate or ID
+# recorded, and 59 plots in 27 households match another plot of theirs on all
+# 36 columns, so nothing the two files share can catch a swap among those.
 shared = [c for c in sec3a_time.columns if c in sec3a.columns and c not in KEY]
 gates_and_ids = [c for c in shared if GATE_OR_ID.fullmatch(c)]
 assert len(gates_and_ids) == 33, \
