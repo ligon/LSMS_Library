@@ -4811,10 +4811,13 @@ one-to-one on the formatted keys.  It refuses the build if a plot key is
 null, the key sets differ, a plot repeats, any of the 36 non-key columns
 the files share disagrees (the three gates, the 30 roster-ID slots, the
 interview key, the plot name and the 2014/15 plot number; the last tells
-apart plots of one household whose gates and IDs match), either file lacks
-the three gates and 30 roster-ID slots, there are not exactly 30 day slots
-or one is already in =AG_SEC_3A=, a listed worker has no days in that
-slot, or no family row results.  On review of PR #2173 (2026-12-19) the
+apart most plots of one household whose gates and IDs match, but it is
+blank on 331 of the 1,031 plots with a gate or ID recorded, and 59 plots
+in 27 households match another plot of theirs on all 36 columns, so a
+swap among those in one file cannot be seen: a limit of the data), either
+file lacks the three gates and 30 roster-ID slots, there are not exactly
+30 day slots or one is already in =AG_SEC_3A=, a listed worker has no
+days in that slot, or no family row results.  On review of PR #2173 (2026-12-19) the
 comparison was widened from the gates and IDs to every shared column, and
 the gate-and-ID requirement and the listed-worker refusal were added; none
 fires on the held files.  Family =PersonDays= is the sum
