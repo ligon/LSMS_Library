@@ -3054,9 +3054,19 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
             if not applied.any():
                 continue
 
-            # native unit: pesticide carries a 1=Kg/2=Litre unit column;
-            # organic/inorganic are implicitly kg (no unit column).
-            if b.get('unit') and b['unit'] in df3.columns:
+            # native unit: a 1=Kg/2=Litre unit column where the instrument
+            # asks one (pesticide in every wave; organic / inorganic in
+            # 2019-20, GH #2122).  A missing or unlabelled code is served NA,
+            # never Kg.  Organic / inorganic in the other waves have no unit
+            # question: their quantity is printed in kg, so u='Kg'.
+            if b.get('unit'):
+                if b['unit'] not in df3.columns:
+                    raise CropColmapError(
+                        f"INPUT_COLMAPS[{t!r}][{season!r}]['inputs'][{block!r}] "
+                        f"names {b['unit']!r} as the unit column, but that column "
+                        f"is not in the source file.  Serving the block without "
+                        f"its unit would label every quantity {'Kg' if block != 'pesticide' else 'NA'} "
+                        f"(GH #2122); fix the colmap or remove the unit key.")
                 ucode = _to_int_code(df3[b['unit']])
                 u = ucode.map(lambda c: pest_unit_map.get(int(c), pd.NA)
                               if pd.notna(c) else pd.NA)
@@ -3282,6 +3292,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
 #   for 2018+):
 #     organic   used .4  qty .5  purch .6  pqty .7
 #     inorganic used .13 type .14 qty .15 purch .16 pqty .17
+#     (2019-20 only, GH #2122: organic unit .4a; inorganic unit .14a in 3A and
+#      .13a in 3B; 1 Kg / 2 Lts.  Every other wave prints kg -> u='Kg'.)
 #     pesticide used .22 type .23 unit .24a qty .24b purch .25 pqty .26
 #     seed (AGSEC4A): qty .11a unit .11b seed_type .13 purch .10 (1 Yes / 2 No;
 #                     read since GH #1989 -- until then this comment said there
@@ -3428,15 +3440,20 @@ INPUT_COLMAPS = {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
+                  # GH #2122: 2019-20 asks a use unit for both fertilizers
+                  # (1 Kg / 2 Lts): 4a and 14a in visit A.
+                  'organic':   {'used': 's3aq04', 'unit': 's3aq04a', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'unit': 's3aq14a', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
                   'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
+                  # Visit B's units are 4a and 13a (sic; both labelled "24a. ...
+                  # UNIT"; there is no s3bq14a).  The purchase questions 7 / 17
+                  # are printed in kg and carry no unit of their own.
+                  'organic':   {'used': 's3bq04', 'unit': 's3bq04a', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'unit': 's3bq13a', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
                   'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',

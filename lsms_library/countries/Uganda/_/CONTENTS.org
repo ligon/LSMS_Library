@@ -7362,3 +7362,46 @@ duplicate (plot, crop) records and takes the maximum of =Purchased=.
 The visit-B seed rows of #1988 read =a4bq10= / =s4bq10= from the start.
 =Quantity_purchased= is still not mapped for seed: Q15 records the value paid,
 not a quantity.
+
+* plot_inputs -- 2019-20 fertilizer use unit (GH #2122, 2026-12-18)
+
+2019-20 is the one UNPS wave whose fertilizer questions ask a use unit, coded
+1 Kg / 2 Lts: =s3aq04a= (organic) and =s3aq14a= (inorganic) in AGSEC3A, and
+=s3bq04a= and =s3bq13a= in AGSEC3B. The visit-B inorganic unit really is
+13a: there is no =s3bq14a=, and both B unit variables are labelled "24a. What
+was the quantity used? UNIT". The maps named none of the four, so the builder's
+organic / inorganic fallback labelled every 2019-20 fertilizer quantity =Kg=,
+litres included, and rows with no unit answer too. The maps now read them
+through =harmonize_pesticide_unit= (the same 1 Kg / 2 Litre scheme): a litre is
+served =Litre=, and a missing or unlabelled code =Unknown= (the table's unit
+sentinel), never =Kg=. Every other wave prints these quantities in kg and has no
+unit question (2018-19 labels =s3aq05= / =s3aq15= "KGS"), so they keep =u =
+'Kg'=.
+
+A named unit column that is absent from the source now raises
+=CropColmapError=, the =CROP_COLMAPS= precedent: the fallback label is invisible
+in the output. Every column each =INPUT_COLMAPS= block names exists in the held
+AGSEC3A / 3B of all seven waves.
+
+Measured on the held 2019-20 files, 1,708 non-seed rows, rows whose =u= moves
+from =Kg=; no row is added or removed and no other column moves:
+
+| visit | input     | to Litre (positive quantity) | to Unknown |
+|-------+-----------+------------------------------+------------|
+| A     | organic   | 5 (5)                        |          4 |
+| A     | inorganic | 43 (42)                      |          2 |
+| B     | organic   | 5 (5)                        |          1 |
+| B     | inorganic | 32 (31)                      |          2 |
+
+What it does not settle, left open on purpose:
+- The purchase quantities Q7 and Q17 are printed in kg and carry no unit of
+  their own. On a litre row =Quantity_purchased= is therefore ambiguous; 72 of
+  the 74 litre rows with a purchase quantity report the use quantity exactly
+  and none exceeds it, which suggests litres, but no source says so. The table
+  has one =u= for both quantities. Serving the purchase quantity with its own
+  unit is a schema decision for the maintainer (GH #2122 residual).
+- =nitrogen_kg= and =fertilizer_rate= default to =volume_as_mass=True=, which
+  reads 1 litre as 1 kg. Under =volume_as_mass=False= the litre rows no longer
+  enter any kg total; under the default they enter 1:1, as every =Litre= row in
+  the corpus does. Before this change they entered as =Kg= under either
+  setting.
