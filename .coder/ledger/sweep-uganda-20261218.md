@@ -326,10 +326,12 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    the raw AGSEC4A / 4B through value labels, keyed as the builder keys them;
    kilograms from `seed_kg` of each visit-B row alone). Pairs on (wave,
    household, plot, crop), positive quantity in both visits: 7,028; same
-   quantity and unit 1,883; also the same planting month and year 470; 184
+   quantity and unit 1,883; also the same planting month and year 467 (470
+   as first measured: three more match only on a shared "Don't know" month
+   or year code, and none of them converts to kg; round-2 review); 184
    convert to kg, 68,357 kg (2011-12 3,137; 2013-14 8,047; 2015-16 12,261;
    2018-19 2,737; 2019-20 42,176), 5.9% of visit B's 1,167,800 kg. Cassava
-   272 pairs / 33,495 kg, sugarcane 7 / 33,000; same date in 272 of 345
+   271 pairs / 33,495 kg, sugarcane 7 / 33,000; same date in 271 of 345
    identical cassava pairs, 7 of 8 sugarcane, 3 of 539 beans, 19 of 546 maize.
    Largest: 2019-20 sugarcane `e9bca1b73b4747489c36e6fbbef75df6-1-1`, 24,000 kg
    in each visit. The reviewer's 469 / 185 / 68,457 kg reconcile exactly
@@ -491,7 +493,7 @@ code and test items. One commit per issue; all edits are under
   `plot_inputs` rows, `season='B'`, own source refs and unknown-plot markers;
   2015-16's `abaq11a` spelling handled). `seed_kg`, which sums both visits
   per plot, rises from 1.50M to 2.67M kg; one 2019-20 year-for-quantity slip
-  alone is 242,280 kg (named by Site Q, served as recorded), and 470
+  alone is 242,280 kg (named by Site Q, served as recorded), and 467
   plantings reported in both visits are counted twice (68,357 kg; question
   4). A duplicate seed group whose units conflict is no longer summed: one
   2011-12 cassava row (5 Kg + 2 bundles, served 7 Kg) is now served
@@ -585,8 +587,8 @@ ruling):
 4. **#1988: `seed_kg` adds a plot's seed over both visits.** It rises 78%
    overall (1.50M -> 2.67M kg) and 185% in 2019-20, partly through a
    year-for-quantity slip of 242,280 kg. Some plantings are reported in both
-   visits: 470 plot-crop pairs carry the same quantity, unit and planting
-   date in A and B, mostly cassava (272) and sugarcane (7). The sum counts
+   visits: 467 plot-crop pairs carry the same quantity, unit and planting
+   date in A and B, mostly cassava (271) and sugarcane (7). The sum counts
    them twice: 68,357 kg, of which 42,176 kg is in 2019-20, and one sugarcane
    plot is 24,000 kg in each visit (48,000 summed). The review measured 469
    pairs and 68,457 kg; the difference is one coffee pair and 100 kg its
@@ -636,12 +638,26 @@ Residuals to open or narrow:
 - #2152 -> unchanged except the coverage-note correction is done.
 - New issue (drafted in the ledger, item 7): "Uganda tests:
   `_UnprovedUgandaCropWave` errors for 2009-10 when the Uganda suite runs in
-  parallel". The reviewer saw it at base and head; not seen in this branch's
-  final suite run.
+  parallel". The round-1 reviewer saw it at base and head. It was not seen
+  in this branch's final suite run, but the round-2 reviewer saw it in both
+  full runs at the PR head (4 and 12 errors), so the issue should say it
+  recurs at base and head. Unverified lead from that review: a warm read
+  catches the error and rebuilds (`country.py:2833` at the time), a cold read
+  lets it through (`country.py:3383`).
 - #2151 -> narrow to: "Uganda 2009-10 crop visits: which year do they cover?"
   Body: AGSEC5A / 5B labels say "the first season of 2009" for both visits;
   the DDI says first / second season of 2010; no month, year or planting date
   is recorded. `crop_visit_reference('2009-10', ...)` raises until a document
   settles it.
+- Added after the round-2 review (follow-up PR, 2026-12-19): #1988 needs a
+  residual too. Question 4 above (how `seed_kg` should treat a planting
+  reported in both visits: 467 pairs, 68,357 kg counted twice, and whether to
+  keep a `season` level) is answered nowhere once #1988 closes. Either narrow
+  #1988 to that question or split it into a new issue, and point
+  `Uganda/_/CONTENTS.org`'s "left open (#1988)" at whichever holds it.
+- Deferred on purpose: `uganda.py`'s reducer comment ("That sentence was
+  measured on the visit-A roster only") refers to a sentence the same PR
+  deleted. `uganda.py` is hashed byte for byte into every Uganda table, so a
+  comment fix re-warms all 28 tables; make it with the next Uganda code change.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
