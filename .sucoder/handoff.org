@@ -248,11 +248,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Close as documented: #2066, #1566, #2087, probably #2086.
         - Split #1697 into four issues. Narrow #1119 and #1287 to GhanaLSS.
         - After #2155: unit weights #1727 and #1598 (EHCVM re-warm, with #1965 and #1454); #1725 and #1726 =transformations.py=; #2159.
-      - Running: cross-ISA-food triage (=a2492e08ec08fc877=, 30 issues incl. GhanaSPS) and cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+      - Cross-ISA-food triage done (30). A 10, B 5, C 9, D 6; partial 5; none resolved. Its serialized framework lane (table in =triage/cross-ISA-food.md= §4) is mostly held for #2155 (=transformations.py=, =country.py=, =feature.py=, =food_audit.py=).
+      - Running: cross-ISA-framework triage (=afb55fcd579c020b3=, 45 issues).
+      - Packet compiler: =backlog-20261218/packet/compile.py= -> =PACKET.org=. At 172 issues it lists 8 closes, 36 narrow/split and 69 rulings. Re-run it after the framework triage, then do my own pass before showing the user.
     - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
       - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
       - #1731 (Togo) and #1736 (Togo/Benin =plot_features= refusal).
       - Senegal and Côte d'Ivoire shocks are deferred until #2155 merges and the CIV key repair is done.
+    - Metrology lane (agent =ae4a814315415a2cb=): =wt/metrology=, branch =sweep/metrology-20261218=. Covers #2035 (Burkina EMC 2014 demi/quart units in =_food_iu.py=) and #2136 (=anchor_n=).
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
       - All are expected to cost 0 hashes.
