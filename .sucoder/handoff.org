@@ -205,6 +205,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           - The =iu= view on code 129: 9,070 -> 3,185 kg.
           - Only Senegal's hashes move: 22 tables, 44 waves.
         - Reviewer dispatched: =6b1f170b88124a01a94545be8af16adb=, Slurm 43501327. The waiter writes =review-2164.wait.json=.
+        - Review 1: REQUEST_CHANGES for F1 only. =Senegal/_/derivations.yml='s rule does not say that the function returns NA on its inputs for the 5,790 formatter-valued rows (Burkina's does), and its 2018-19 total is stale.
+          - Code, values, scope, cache and tests (7,064 passed) were all verified.
+          - F2-F5 (low/nit): the second cause of the knock-on moves; the =ehcvm.py= prose, which moves 0 hashes; a new Site Q price row; the opt-in rung from #2154 moving.
+          - Fix round sent to agent =a55e9a9bcc9acb945=. Then a scoped re-review.
         - Disclosed: the survey table's doubtful cells (pasta Grand 5 kg, biscuits 2 / 4 kg, tea Moyen 250 g) now price 2018-19 too.
           Capeau–Dercon (country scope) puts tea Moyen at 72 g and pasta Grand at 638 g.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
