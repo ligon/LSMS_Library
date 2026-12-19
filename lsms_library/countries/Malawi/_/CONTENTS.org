@@ -150,6 +150,17 @@ Searched 2026-12-11 by column name (=/strat/i=) in each panel cover, and for 201
 | 2019-20 | =Panel/hh_mod_a_filt_19.dta=   | none                                                                                                                        | district, unchanged                             |
 | 2024-25 | =Panel/hh_mod_a_filt_24.dta=   | =strata=: six labels ='North_Urban'= ... ='South_Rural'=, constant within each of its 102 EAs; 51 of 51 retained EAs equal 2013-14's =stratum= | =strata= on the 1,948 retained households (was district) |
 
+[2026-12-18, GH #1962: the held documents have now been searched, and none names a released stratum variable or file for the 2016-17 or 2019-20 panel households.
+Search: =/strat/i= over the extracted text of every page, then each hit read.  Hits such as "registration" and "administration" are substrings of other words.
+- IHPS 2016 BID (=2016-17/Documentation/ihps_2016_bid_updated_final.pdf=, the same file under =Panel/=; md5 =c145fa75165130eab385fc8c5e01e5b5=): design text and Table 1 only (PDF pp. 3, 5).  Its identifier section (p. 26) names region, district, urban/rural and =qx_type=, and its weighting section (p. 33) names =panelweight=.  No stratum.
+- DDI 2939 (=2016-17/Documentation/Panel/ddi-documentation-english_microdata-2939.pdf=; =1c0be6d66b9764ebcdb766db56ffad7a=): design text and =panelweight= (p. 7).
+- IHPS 2010-2019 report (=2019-20/Documentation/the_integrated_household_panel_survey_2010_2019_report.pdf=; =e8fc8c4f83e667f06f7a704991b690a6=): design text (pp. 20-21) and Table A1.1, EAs by region and urban/rural (p. 124, listed p. 11).
+- IHPS 2024 BID (=2024-25/Documentation/ihps_bid.pdf=; =2be2a0b314b01f6c3791b7679bff88df=): the 2024 design and weights (pp. 5, 16-20, 23, 25, 28; Table 3.1).
+- IHPS 2024 report (=2024-25/Documentation/integrated_household_panel_survey_report.pdf=; =4d417553f6c15de9b5ac936e864abc8f=): design text (pp. 18-19).
+No IHPS 2019 BID is held.  =2019-20/Documentation/= has the IHS5 BID and DDI 3818, which describe the IHS5 cross-section's strata, the four cities and the rural districts (DDI 3818 p. 13).
+These documents do not list variables exhaustively: none names the =stratum= that 2013-14's cover ships, or the =strata= that 2024-25's ships.  So this absence is weak evidence, and the carried-forward stratum stays a registered construction.
+Still open under GH #1962: comparing the IHPS release 3819 file list with the 197 members held (99 + 98 of 396), and the =_/sampling.yml= header.  Nothing was acquired.]
+
 Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
 IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
 Every other row and column of =sample()= is unchanged; the other tables carry no =strata=.
