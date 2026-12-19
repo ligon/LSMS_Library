@@ -241,7 +241,14 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Nigeria-Niger triage done. A 4, B 1, C 7, D 9; partial 2 (#2022, #2028); nothing resolved.
         - Six collide with #2155: #1944, #2013, #2025, #2026, #2037, #2060.
         - Leverage: #2037 (Nigeria W5 date check in every closure; land it with the #2155 re-warm); #2013 (Niger 2014-15 hired/mutual aid, after #2155); #1969 (population promotion script reverts Niger 2021-22, no cache cost).
-      - Running: EHCVM-A triage (=afba354b5561e83ea=) and EHCVM-B triage (=ae5328022a9a7d89c=).
+      - EHCVM-A triage done (Burkina, Mali, Côte d'Ivoire; 23). A 4, B 3, C 11, D 5; partial 7, resolved 1 (#2147 by #2154).
+        - Free now: #1904 (dead CIV 1985-89 scripts), #2035 (Metrology units in =_food_iu.py=).
+        - A Mali re-warm batch (#1956, #2007, #2081, #2009) and the purchase-screen ruling (#2135, #2130, #2131) come after #2155.
+      - Running: EHCVM-B triage (=ae5328022a9a7d89c=) and cross-ISA-food triage (=a2492e08ec08fc877=, 30 issues incl. GhanaSPS).
+      - Still to triage: cross-ISA framework and calendar (about 45 issues, including framework-other).
+    - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
+      - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
+      - All are expected to cost 0 hashes.
       - Next: EHCVM-B (Togo, Benin, Senegal, Guinea-Bissau, cross-EHCVM), then cross-ISA with GhanaSPS and framework-other.
     - Tanzania lane (agent =a311d968fc01f2967=): =wt/tanzania=, branch =sweep/tanzania-20261218=, base =af21638a8=. #2003 (2019-20 family days) plus docs #449, #2098, #2105, #2113.
       - Next: Nigeria-Niger, EHCVM, then cross-ISA with GhanaSPS and framework-other.
