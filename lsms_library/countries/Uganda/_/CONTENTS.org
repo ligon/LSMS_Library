@@ -7421,6 +7421,15 @@ What it does not settle, left open on purpose:
   the corpus does. Before this change they entered as =Kg= under either
   setting.
 
+Served, cold, base =af21638a8= against this branch, 2019-20 only (no other wave
+moves): fertilizer rows 882, =u= 882 =Kg= -> 788 =Kg=, 85 =Litre=, 9 =Unknown=.
+=nitrogen_kg= under the default: 273 plots, 2,510.40 kg N -> 269 plots,
+2,500.20 kg N; the 4 plots lost (10.20 kg N) carry only blank-unit rows. Under
+=volume_as_mass=False=: 273 plots, 2,510.40 -> 206 plots, 2,407.24 (67 plots
+lost, 92.20 kg N; 8 plots change). =fertilizer_rate= for 2019-20 goes from 3
+plots to none: only 3 of its plots join =plot_features= at all, and all 3 carry
+blank-unit "Mixed Fertilizer" rows.
+
 * plot_labor -- 2019-20 family labor from the member rosters (GH #2142, 2026-12-18)
 
 2019-20 moved the family-labor question out of AGSEC3A / 3B into a per-member
