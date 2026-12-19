@@ -181,3 +181,11 @@ def test_held_rosters():
                                 main['pltid'].apply(ug.format_id)))
         f = fam[fam['season'] == season]
         assert int((~f['plot_id'].isin(keys)).sum()) == n
+    # Incomplete rosters: plots whose members are all unanswered (not served)
+    # and plots mixing answered and unanswered members (served, answered sum).
+    for roster, gate, days, worker, want in (
+            (ra, 's3aq33', 's3aq33_1', 'fam_labour__id', (81, 16)),
+            (rb, 's3bq33', 's3bq33_1', 'fam_labour_3b__id', (62, 12))):
+        answered = roster[gate].notna() | roster[days].notna()
+        per_plot = answered.groupby([roster['hhid'], roster['parcelID'], roster['pltid']])
+        assert (int((~per_plot.any()).sum()), int((per_plot.any() & ~per_plot.all()).sum())) == want

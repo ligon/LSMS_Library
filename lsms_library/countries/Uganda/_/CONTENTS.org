@@ -7473,6 +7473,16 @@ outside this country. =transformations.total_labor_days='s docstring still says
 2019-20 records only hired person-days; it is outside this country's tree and
 is left for a follow-up.
 
+Served, cold, base =af21638a8= against this branch: =plot_labor= 164,823 ->
+177,025 rows (+12,202, all 2019-20 family); 2019-20 hired rows and every other
+wave frame-equal. =total_hired_labor_days= for 2019-20 is unchanged (2,470
+households, 35,636 days); =total_family_labor_days= now serves 2,477 households,
+431,273 days. The 3 households whose 16 visit-A roster plots have no AGSEC3A row
+are in no =sample()= wave, so their 22 family rows (332 person-days) are served
+with =v= missing and drop out of any =v= grouping. Whether roster plots absent
+from the visit's plot file are served (as now), dropped with a count, or marked
+is left open: #2142 asked that they get "separate treatment".
+
 * Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
 
 =_map_codes= and =_to_int_code= called =pd.api.types.is_categorical_dtype=,
