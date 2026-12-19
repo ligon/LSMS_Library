@@ -370,6 +370,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - #2170, #2171 and #2172 are all approved on =c0eaf47da=. First green merges; the others then need update merges.
         - Only file overlap: =Senegal/_/CONTENTS.org= (#2171 vs #2172).
       - Bisect hazard: =000485b3c= alone fails two =test_gh1500= pins; =5d8a124cb= re-pins them.
+    - 12-19: #2171 MERGED as =6a8ec9b66= (green CI on approved head =81cbbfb08=, =--match-head-commit=). Clone and mirror development took it in (=d5bdcb9ec=).
+      - #2170 updated to =26a357fdb= (clean merge; no shared file). #2172 updated to =65c9e126d=: the =Senegal/_/CONTENTS.org= conflict resolved by keeping both appended sections, Metrology first.
+      - Both PR diffs against =6a8ec9b66= are line-for-line identical (sorted +/- lines) to their approved diffs against =c0eaf47da=. Both pushed to GitHub.
+      - Merge-only round-3 reviews dispatched (briefs =tasks/review-{2170,2172}-r3.md=; 16 CPU, 4 h). CI waiters =waitci.sh= on the new heads.
+      - Merge the first that has APPROVE plus green CI; the other then needs one more update merge and a merge-only review (0a still pending). #2165 last.
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
       - Round-2 review dispatch =9eb162c2d27c411786cc4f33353c1514= (Slurm 43510938, 16 CPU, 12 h).
