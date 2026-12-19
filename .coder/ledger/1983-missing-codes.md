@@ -1288,6 +1288,9 @@ wave whose only residence data are codes is not a "dead wave".  No other
 code reimplements the residence filter (`rg -i 'monthsspent|monthsaway|weeksaway'`
 over `lsms_library/*.py`).
 
+*Not covered*: the consumer does not consult `Departed`, so a marked
+leaver would be counted; no country serves both today.
+
 *Not automatic*: a script that reads its residence variable with
 `get_dataframe` and builds the column itself.  None of the 12 scripts that
 name a residence column reads a decoded code (Tanzania `hb_10`, Cambodia
@@ -1306,7 +1309,7 @@ column).
 
 | country, wave | source | code | people | households | all members coded | at base |
 |---|---|---|---:|---:|---:|---|
-| Mali 2014-15 | `EACIIND_p1.dta` `s01q11` | 99 'Manquant' (tier A `keep`: the variable also labels '36 mois et plus') | 350 | 112 | 20 (148 people) | `mali.MonthsSpent` maps it to NA; excluded; the 20 households are absent from `household_characteristics` (3,804 roster, 3,781 table) |
+| Mali 2014-15 | `EACIIND_p1.dta` `s01q11` | 99 'Manquant' (tier A `keep`: the variable also labels '36 mois et plus') | 350 | 112 | 20 (148 people) | `mali.MonthsSpent` maps it to NA; excluded; all 20 are among the 23 households absent from `household_characteristics` (3,804 in the roster, 3,781 in the table) |
 | Peru 1994 | `REG02.DTA` `b08` | 99 (`_null_sentinels`) | 3 | 3 | 0 | NA; excluded |
 | Burkina Faso 2014 | `B3A` | 9 'Valeur manquante' (`keep`) | 0 | | | |
 | Mali 2018-19 | `s01q12` | -999999999 (`keep`) | 0 | | | |
@@ -1420,7 +1423,21 @@ Senegal's tables only, identically on both sides (`af21638a8` ->
 Senegal is prose in `ehcvm.py`.  So every other table is built from the
 same inputs by the same code as measured, and Senegal is re-measured:
 22 of 22 tables frame-equal with equal attrs, and 49 of 49 cached
-parquets frame-equal with equal metadata.  Country tables over all 38 countries with a config; the
+parquets frame-equal with equal metadata.  (No EHCVM country's table or
+framework fingerprint moves, which is the measured side of "prose".)
+
+Which head each number comes from:
+* re-taken at `5f4dfd09b` / `f4d9904fc`: the hash probe and its controls,
+  Senegal's tables and parquets, and the suites;
+* taken at `af21638a8` / `7c688dee3` and carried: the 38-country tables,
+  the cached parquets, the Wave, `Feature` and `derivation_inputs` calls,
+  and the item-5 counts (re-read from that head's attrs: unchanged);
+* taken at `25622443850` / `23afd2fc9` and not re-taken: the split of
+  Mali's 157 rows (95 / 31 / 31), Serbia and Montenegro's 67 households
+  and 48 clusters, the census reconciliation (§10.4), the float32 scan,
+  the 29 decisions in both read modes, and the first 18 mutants.
+
+Country tables over all 38 countries with a config; the
 Wave, `Feature` and `derivation_inputs` calls over 17 (the review's 16
 plus Serbia and Montenegro: Albania, Burkina Faso, Cambodia, GhanaAHIES,
 GhanaLSS, GhanaSPS, Iraq, Liberia, Malawi, Mali, Niger, Nigeria, Serbia,
@@ -1449,6 +1466,11 @@ Serbia and Montenegro, Tajikistan, Tanzania, Uganda).
   the roster filter read the refusals as "not asked": 11 households whose
   every member refused (30 people) left the table and 56 more lost 69
   counted members (8,934 -> 8,923).
+* The other build route gives the same: under `LSMS_BUILD_BACKEND=make`
+  on a private root at `456d364b5` (code-identical to `f4d9904fc`), a
+  cold and then a warm fresh-process read, and a default-backend read of
+  that make-built root, each serve 99 marked people (99 in the 2002 Wave
+  call too), 8,934 households and 27,733 people.
 * `cluster_features`, `sample`, `life_satisfaction`: unchanged.  No new
   NaN index key (the decoded variables are a column and two unserved
   birth-date fields).
@@ -1580,8 +1602,11 @@ overlap.
 ### Tests
 
 The suite the Makefile way (`--dist=loadfile`, `LSMS_BUILD_WORKERS=1`,
-BLAS pinned, `-rs`), on the 38-country head root (warm; Senegal re-warmed
-at `f4d9904fc` first), one run at a time:
+BLAS pinned, `-rs`), on the 38-country head root, one run at a time.
+That root (`sue1983-head38-7c688de`) was built at `7c688dee3`, and its
+Senegal was rebuilt at `f4d9904fc` before the `f4d9904fc` runs (only
+Senegal's hashes differ).  The S3-gated tests ran (none of the
+`gh1983` tests is in the skip list):
 
 | head | `-n` | result |
 |---|---|---|
@@ -1589,7 +1614,9 @@ at `f4d9904fc` first), one run at a time:
 | `f4d9904fc` | 8 | running |
 | `7c688dee3` | 8 | 25,926 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (42 min) |
 
-The 11 more tests at `f4d9904fc` are #2164's.  (A first `-n 8` run at
+The 11 more tests at `f4d9904fc` are #2164's (collected: 22,852 against
+22,841; the only test files that differ between the two heads are
+#2164's four).  (A first `-n 8` run at
 `ae2db5ed9` used an empty root by mistake, as in §10.7; not counted.)
 
 New: `tests/test_gh1983_review_fixes.py` (float32 carriers and their
@@ -1641,13 +1668,18 @@ ignores it, 5 fail; `derivations.call_inputs`' bare route left unwrapped,
 
 * **Missing residence answers outside the decode** (§10.9): Mali 2014-15
   `s01q11` 'Manquant' (350 people in 112 households; 20 households, 148
-  people, have no other answer and are absent from
-  `household_characteristics`) and Peru 1994 `b08` 99 (3 people).  A
+  people, have no other answer, and are 20 of the 23 households absent
+  from `household_characteristics`) and Peru 1994 `b08` 99 (3 people).  A
   country function maps them to NA, so they are not marked and are still
   excluded, as at base.  They fall under the 2026-12-18 ruling's words;
   folding them in needs its own decision.
 * **A decoded index key becomes NaN, not `Unknown`** (ruling of
   2026-12-17, not implemented; see Rulings).
+* **A marked leaver would be counted.**  `roster_to_characteristics`
+  keeps a marked NA without looking at `Departed`, so a person the roster
+  flags as having left whose residence answer was a decoded code would
+  count as present.  No such person exists today (only Serbia and
+  Montenegro carries the mark, and it serves no `Departed`).
 * **Tier-B queue**: 230 candidates in served frames, headed by Niger
   `assets` `Value` 2014-15 (9,999,999,999 is 96% of the column's mass)
   (§10.8, `1983-missing-codes-census/tierb_queue.json`).
@@ -1657,7 +1689,11 @@ ignores it, 5 fail; `derivations.call_inputs`' bare route left unwrapped,
 * **Tanzania's tier-A table predates #2127** (#2158).  Regenerated
   off-tree: 379 files with a dictionary against 275, adding 22 files and
   178 variables (123 `decode`, 55 `keep`).  Not regenerated here, because
-  it can change served Tanzania tables; a decision.
+  it can change served Tanzania tables; a decision.  Neither table has an
+  entry on a residence source (`upd4_hh_b.dta` `hb_10`, read by the
+  `2008-15` script; `hh_b10` in 2019-20 and 2020-21), so regenerating it
+  would not reproduce Serbia and Montenegro's case there; the `2008-15`
+  roster is script-path and would get no mark.
 * **Ruling 3 is not implemented**: the 14 YAML mapping keys that serve
   `Manquant` as `False` (10) or `Other` (4) (`yaml_mappings.json`), and the
   `Non-concerné` tier-B record.
