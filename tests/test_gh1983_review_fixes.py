@@ -361,6 +361,39 @@ def test_every_curated_decision_names_a_variable_of_its_file():
             (country, d.file, d.variable)
 
 
+def _calls_separate_amount(py: Path) -> bool:
+    import ast
+    for node in ast.walk(ast.parse(py.read_text())):
+        if isinstance(node, ast.Call):
+            f = node.func
+            if (isinstance(f, ast.Name) and f.id == 'separate_amount') or \
+                    (isinstance(f, ast.Attribute) and f.attr == 'separate_amount'):
+                return True
+    return False
+
+
+def test_a_separate_amount_pair_has_a_hook_that_separates_it():
+    """PR #2155 review, round 2, finding 3.  ``pair: {policy: ...}`` is
+    documentation: nothing in the library reads it, and the wave hook does the
+    work.  So the two must agree, in both directions: every wave with a
+    ``separate-amount`` decision has a ``_/*.py`` that calls
+    ``separate_amount``, and every wave whose hook calls it declares one (a
+    ``keep`` there would be a silent no-op)."""
+    from lsms_library.paths import countries_root
+    croot = Path(countries_root())
+    declared = {(c, d.file.split('/')[0]) for c, _, d in _shipped()
+                if d.pair and d.pair['policy'] == 'separate-amount'}
+    hooked = {(py.parts[-4], py.parts[-3]) for py in croot.glob('*/*/_/*.py')
+              if _calls_separate_amount(py)}
+    country_hooked = {py.parts[-3] for py in croot.glob('*/_/*.py')
+                      if _calls_separate_amount(py)}
+    assert declared == {('Mali', '2014-15')}
+    assert hooked <= declared, 'a hook separates amounts its wave does not declare'
+    assert country_hooked <= {c for c, _ in declared}, country_hooked
+    assert {(c, w) for c, w in declared if c not in country_hooked} <= hooked, \
+        'a separate-amount decision whose wave has no hook calling separate_amount'
+
+
 # -- derivation_inputs reads natively on every route (merge with #2147) ------
 
 @pytest.mark.parametrize('waves, wave, takes_wave', [

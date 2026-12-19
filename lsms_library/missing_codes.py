@@ -383,7 +383,7 @@ class Decision:
     tier: str
     evidence: tuple
     when: dict | None = None
-    pair: dict | None = None
+    pair: dict | None = None      # documentation: the wave hook acts on it, not this module
     served: Any = None
     #: ``{code: label text, or None}``: what a code reads as on a read that
     #: converts value labels.  Needed only when the decision's variable

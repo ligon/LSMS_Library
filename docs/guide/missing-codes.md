@@ -139,7 +139,12 @@ decisions:
 Optional keys:
 
 - `pair: {variable: ..., policy: keep | separate-amount}`: what happens to a
-  paired amount.
+  paired amount. The key records the decision; the library does not act on
+  it. The wave's hook does the work: under `separate-amount` it calls
+  `missing_codes.separate_amount`, which carries a bill with no quantity on
+  `u='Value'` (Mali 2014-15 `mapping.py`). A test requires the two
+  to agree: every wave with a `separate-amount` decision has a `_/*.py` that
+  calls `separate_amount`, and every wave whose hook calls it declares one.
 - `served:`: a value served in place of NA.
 - `value_labels: {code: label | null}`: see below.
 - `note:`: free text.
