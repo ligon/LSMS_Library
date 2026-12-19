@@ -1611,7 +1611,7 @@ Senegal's hashes differ).  The S3-gated tests ran (none of the
 | head | `-n` | result |
 |---|---|---|
 | `f4d9904fc` | 12 | 25,937 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (36 min) |
-| `f4d9904fc` | 8 | running |
+| `f4d9904fc` | 8 | 25,937 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (44 min) |
 | `7c688dee3` | 8 | 25,926 passed, 276 skipped, 9 xfailed, 1 xpassed; exit 0 (42 min) |
 
 The 11 more tests at `f4d9904fc` are #2164's (collected: 22,852 against
