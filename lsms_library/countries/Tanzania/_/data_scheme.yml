@@ -288,8 +288,9 @@ Data Scheme:
     # food_acquired.j; new labels only for non-food crops (Cotton, Sisal,
     # Coffee & Cocoa via the food label, Tobacco, ...).  u='kg' (every NPS
     # harvest variable is recorded in kilograms).  Only 2019-20 and 2020-21
-    # are buildable; 2008-15 has no agriculture source on disk (same as
-    # plot_features).  STORES REPORTED VALUES ONLY -- harvest_kg sums,
+    # are built.  2008-15 is deferred (same as plot_features): the agriculture
+    # sections of its four rounds are held under 2008-15/Data/NPS-R1..R4/ but
+    # not wired.  STORES REPORTED VALUES ONLY -- harvest_kg sums,
     # yield_kg, main_crop and value-shares are transformations over these
     # rows, NOT columns here.
     # planting_month is part of the GAP-1 schema but is NOT recorded by the
@@ -352,8 +353,9 @@ Data Scheme:
     #           A native crop code is an instrument ID: unlike a constructed
     #           row number it cannot shift between source releases, so it
     #           needs no release qualifier.
-    # Only 2019-20 and 2020-21 are buildable; 2008-15 has no agriculture source
-    # on disk (same as plot_features / crop_production, GH #167).
+    # Only 2019-20 and 2020-21 are built; 2008-15 is deferred (same as
+    # plot_features / crop_production, GH #167): the agriculture sections of
+    # its four rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.
     # SEASON SCOPE: long-rainy-season modules (AG_SEC_3A / AG_SEC_4A) only,
     # matching crop_production's long-rainy + perennial scope; the short-rainy
     # AG_SEC_3B / AG_SEC_4B inputs are not stacked (few short-season plots use
@@ -409,9 +411,10 @@ Data Scheme:
     # (2020-21 ag3a_74_1c reaches 450000) -- same discipline livestock /
     # plot_features use (GH #167).
     # WAVE SCOPE: only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5
-    # Refresh Panel) are buildable; the 2008-15 multi-round folder has no
-    # agriculture source on disk (same deferral as plot_features /
-    # crop_production / plot_inputs, GH #167).  FAMILY rows are emitted for
+    # Refresh Panel) are built.  2008-15 is deferred (same as plot_features /
+    # crop_production / plot_inputs, GH #167): Sections 3A and 3B of all four
+    # rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.  FAMILY
+    # rows are emitted for
     # both waves.  In 2019-20 AG_SEC_3A holds only the worker ROSTER IDs
     # (ag3a_72b/f/j_*), never summed as days (the WB NPS5.do erroneously
     # rowtotals them); the day slots are in the companion AG_SEC_3A_time.dta,
