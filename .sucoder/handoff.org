@@ -380,6 +380,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - 12-19 12:13Z: #2170 MERGED as =cefc5faa7= (all CI green on approved head =26a357fdb=: pr-data-validation 1h56m, unit-tests 53m). Clone and mirror development took it in (=129eccf67=).
       - #2172 updated to =54107d7af= (clean merge of =cefc5faa7=; no shared file; #2170 touched only =countries/Uganda/=, its ledger and Uganda tests). Patch unchanged: 0 difference lines in sorted +/- against the r3 diff. Pushed to mirror and GitHub; the CI run on =65c9e126d= was voided.
       - Merge-only round 4 dispatched: =35ef558a044844089df958d18178acdd= (Slurm 43518414), brief =tasks/review-2172-r4.md=. CI waiter =waitci.sh 2172 54107d7af=. Merge on APPROVE plus green.
+      - Round 4: APPROVE of exactly =54107d7af= (identical diff and blob ids; shocks equal at both heads; 516 + 161 + 24 + 7,468 passed, 0 failed; hashes 88/176/0/4 vs =cefc5faa7=, merge moves only Uganda). Copy at =tasks/review-2172-r4-findings.md=. Only CI (pr-data-validation) remains.
       - Then #2165 (refresh with dev + handoff; CI only), then the follow-up PR.
     - 12-19 ~12:40Z: follow-up branch merged =cefc5faa7= (=7eaaa0909=) and took the #2170 items as =48fe02975=:
       - CONTENTS 5,055 / 3,167; 467 repeated plantings (three more match only on "Don't know"; kg unchanged), cassava 271 of 345; test_gh2142 comment; ledger (parallel-run error recurs; #1988 needs a residual).
