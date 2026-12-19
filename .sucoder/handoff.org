@@ -316,6 +316,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Everything else reproduced.
       - Fix list sent to the lane =a6578cc395dc6f75b=, which also merges =c0eaf47da=.
       - Year 1000 in GNB: the ruling's Q1(a) and Q2(i) are in tension. Maintainer question; added to DECISIONS F4.
+      - Fixes done: head =02a470c98= (merged =c0eaf47da= as =9e3acfef9=). =Derivation= is now written only when a key is stamped, as in Mali. Pushed; PR body updated.
+      - Option-25 three-ranked stamping is NOT aligned with Mali. Togo/Senegal follow Benin/GNB/Niger and their registered texts. Maintainer question (one convention across six), added to DECISIONS F4.
+      - Round-2 review dispatch =b4e884e688d3442292ebd99dc5bfdf3c= (Slurm 43513430).
       - Bisect hazard: =000485b3c= alone fails two =test_gh1500= pins; =5d8a124cb= re-pins them.
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
