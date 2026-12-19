@@ -116,6 +116,9 @@ class _AttrsCarrier(NamedTuple):
     per_country: bool = False
 
 
+from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+
+
 def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
     """Adapt a ``merge_attrs(frames) -> dict`` to the ``attach`` protocol.
 
@@ -212,6 +215,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
     _AttrsCarrier(
         "iu_coverage", ("iu_coverage",),
         _merge_into("iu_coverage", _merge_iu_coverage), per_country=True,
+    ),
+    # GH #1983: cells decoded as missing-value codes, keyed {country: summary}.
+    _AttrsCarrier(
+        "missing_codes",
+        ("missing_codes",),
+        _merge_into("missing_codes", _missing_codes_merge_attrs),
     ),
 )
 

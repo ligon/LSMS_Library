@@ -565,6 +565,20 @@ Columns:
         2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
         departure reason does so in its own optional column (Burkina:
         `DepartureReason`).
+    ResidenceMissingCode:
+      type: bool
+      optional: true
+      note: |
+        True for a person whose residence answer (the source of MonthsSpent,
+        MonthsAway or WeeksAway) was a missing-value code decoded to NA (a
+        refusal, a "don't know"; GH #1983).  The person was asked, so counts
+        as PRESENT in household_characteristics; an NA residence without this
+        mark is a question not put (a leaver) and is not counted (ruling
+        @ligon 2026-12-18: a refusal is not a move-out).  Written by the read
+        (`df_data_grabber`) only for a frame that holds such a cell: False for
+        that frame's other people, NA (or the column absent) everywhere else.
+        Test it with `.eq(True)`.  Served by Serbia and Montenegro 2002 (99
+        people, `mesecpri`).
     Derivation:
       type: str
       optional: true

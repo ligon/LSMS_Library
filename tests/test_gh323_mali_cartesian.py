@@ -31,6 +31,7 @@ import pandas as pd
 import pytest
 
 from lsms_library.country import Country
+from lsms_library.missing_codes import MissingCodeConfigError, MissingCodeError
 
 # Wave-level `cluster_features` row counts.  These are the PRE-collapse frames,
 # so a cartesian shows up here and nowhere else.
@@ -54,6 +55,8 @@ EXPECTED_GRAPPES = {'2014-15': 989, '2017-18': 953, '2018-19': 551, '2021-22': 5
 def mali():
     try:
         return Country('Mali')
+    except (MissingCodeConfigError, MissingCodeError):
+        raise          # a refusal of the source read is a failure, not a skip
     except Exception as exc:                                     # pragma: no cover
         pytest.skip(f'Mali unavailable: {exc}')
 
@@ -61,6 +64,8 @@ def mali():
 def _wave_cluster_features(c, wave):
     try:
         return c[wave].cluster_features()
+    except (MissingCodeConfigError, MissingCodeError):
+        raise          # a refusal of the source read is a failure, not a skip
     except Exception as exc:                                     # pragma: no cover
         pytest.skip(f'Mali/{wave} cluster_features could not be built: '
                     f'{type(exc).__name__}: {exc}')
@@ -155,16 +160,22 @@ def test_cover_page_geography_agrees_with_the_consumption_file():
 
 @pytest.mark.requires_s3
 def test_2021_22_gps_is_a_cluster_fix_not_a_household_fix():
-    """One distinct (lat, lon) per grappe -- so `.first()` cannot pick wrongly.
+    """At most one distinct (lat, lon) per grappe -- so `.first()` cannot
+    pick wrongly.
 
     The published EHCVM GPS is the cluster's displaced fix stamped on every
     household of the cluster (CLAUDE.md, GH #161).  Verified here for Mali
-    2021-22: 513/513 grappes carry exactly one distinct coordinate pair.
+    2021-22: 511 of 513 grappes carry exactly one distinct coordinate pair.
+    The other two (834, 843; 24 households) carry the labelled code
+    -999999999 "missing" for both coordinates, which the GH #1983 decode
+    reads as missing: no fix, not a second one.
     """
     from lsms_library.local_tools import get_dataframe
     s00 = get_dataframe('Mali/2021-22/Data/s00_me_mli2021.dta')
     s00['grappe'] = s00['grappe'].astype(str)
     n = s00.groupby('grappe')[['GPS__Latitude', 'GPS__Longitude']].nunique()
-    assert (n['GPS__Latitude'] == 1).all() and (n['GPS__Longitude'] == 1).all(), (
+    assert (n['GPS__Latitude'] <= 1).all() and (n['GPS__Longitude'] <= 1).all(), (
         'Mali 2021-22 GPS varies WITHIN a grappe; the (t, v) collapse would '
         'then be picking one household\'s coordinates for the whole cluster.')
+    assert sorted(n.index[n['GPS__Latitude'] == 0]) == ['834', '843']
+    assert (n['GPS__Latitude'] == 1).sum() == 511
