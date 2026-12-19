@@ -183,6 +183,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
     - I confirmed: a cluster with no Region gets no District step.
     - Scoped re-review dispatched: =f08cd32c60c949f89dd4904ecf306060=, Slurm 43493613. Its task sets =DVC_SITE_CACHE_DIR=. The waiter writes =review-2154-r2.wait.json=.
     - Merge on APPROVE of =57d56d6be= plus green CI.
+    - Re-review: APPROVE of =57d56d6be=. Its findings A-G are non-blocking: A (six two-pass rounds, not five) was fixed in the PR body; the rest went to follow-up #2162.
+    - MERGED 12-18 as =af21638a8= (merge commit, =--match-head-commit=). Issue #2147 is left open for the maintainer.
+  - #2155 next: the sentinel agent will merge development =af21638a8= into its branch after the fix round. The overlapping files are AGENTS.md, =country.py=, =derivations.py= and =feature.py=. It re-measures against base =af21638a8=. Then a full re-review of the merged head.
   - Senegal paquet question (maintainer asked what Metrology says):
     - Capeau-Dercon fits are in =/global/scratch/users/ligon/tmp/sue-compute/out/sue-paquet/= (=paquet_cd_conversions.csv=), at =c7ea2da23=, =market='country'=, one fit per good.
     - Senegal 2018-19 is unsupported: its paquet purchases are unvalued.
