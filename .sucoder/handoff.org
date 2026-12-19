@@ -188,7 +188,8 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
   - #2164 re-review (=1eaa68a0de574410a1e2952d1444081d=, n0045): APPROVE of =f83cddda2=.
     - Low finding, non-blocking: the relabel moves other =units='iu'= rows because the label no longer states 250 g (5,058 purchases count as evidence), not because the waves pool. The PR body is corrected.
     - Follow-up for a later Senegal change: correct =CONTENTS.org:1575= (the cause), =:1586= ("about 2 kg" applies to the 10 rows, not the 514) and =:1536= (=ehcvm.py= prose was edited).
-    - Merge once pr-data-validation passes (waiter =bh694ydxu=).
+    - MERGED 12-18 as =5f4dfd09b= (merge commit, =--match-head-commit f83cddda2=). Issue #2163 stays open until the release closes it (no Closes line in the body). The three CONTENTS text fixes are still owed: put them in the next Senegal lane.
+    - #2155 was told to merge =5f4dfd09b=. The one overlapping file is =Burkina_Faso/_/CONTENTS.org=.
   - #2155 RULED 12-18 (maintainer): a residence answer decoded from a missing code counts the person as PRESENT in household_characteristics ("Count as present"). MonthsSpent stays served blank.
     - Case: Serbia 2002 =mesecpri= float32 refusals. 99 people in 67 households, of which 11 households (30 people) are all refusals. Without the rule, rows go 8,934 -> 8,923.
     - Needs a per-person mark that tells a decoded code from a skipped question. Sent to the sentinel agent, which picks the design; the reviewer checks it.
