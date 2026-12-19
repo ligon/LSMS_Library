@@ -298,7 +298,14 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     _recall_attach(sliced, country)
     _derivations_attach(sliced, country, table)
     _sampling.attach(sliced, country, known_waves=known_waves)
-    return _to_period(sliced, country, period, table=table)
+    out = _to_period(sliced, country, period, table=table)
+    if table == "food_expenditures":
+        # GH #2147: scale the Filled_* parts of Expenditure by the same
+        # factor, and restate the purchase-gap record for the slice (the
+        # re-attach above lists it at rows 0 on every call).
+        from ._food_expenditure_coverage import _settle_purchase_gap_slice
+        out = _settle_purchase_gap_slice(out, df.attrs, country, waves)
+    return out
 
 
 #: Every ``attrs`` key any carrier owns -- what the per-country capture keeps.

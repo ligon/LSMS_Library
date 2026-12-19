@@ -1,0 +1,44 @@
+Mali base ('Mali', '2017-18', 'make') RuntimeError | Could not materialize Mali/food_expenditures: no wave-level build succeeded and no cached parquet was found at
+Mali base ('Mali', '[]', 'default') RuntimeError | Could not materialize Mali/food_expenditures: no wave-level build succeeded and no cached parquet was found at
+Mali head ('Mali', '2017-18', 'make') RuntimeError | Could not materialize Mali/food_expenditures: no wave-level build succeeded and no cached parquet was found at
+Mali head ('Mali', '[]', 'default') RuntimeError | Could not materialize Mali/food_expenditures: no wave-level build succeeded and no cached parquet was found at
+Niger base ('Niger', '[]', 'default') RuntimeError | Could not materialize Niger/food_expenditures: no wave-level build succeeded and no cached parquet was found a
+Niger head ('Niger', '[]', 'default') RuntimeError | Could not materialize Niger/food_expenditures: no wave-level build succeeded and no cached parquet was found a
+Ethiopia base ('Ethiopia', '2011-12', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia base ('Ethiopia', '2013-14', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia base ('Ethiopia', '2015-16', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia base ('Ethiopia', '2018-19', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia base ('Ethiopia', '2021-22', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia base ('Ethiopia', '[]', 'default') RuntimeError | Could not materialize Ethiopia/food_expenditures: no wave-level build succeeded and no cached parquet was foun
+Ethiopia head ('Ethiopia', '2011-12', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia head ('Ethiopia', '2013-14', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia head ('Ethiopia', '2015-16', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia head ('Ethiopia', '2018-19', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia head ('Ethiopia', '2021-22', 'make') RuntimeError | Ethiopia/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Ethiopia head ('Ethiopia', '[]', 'default') RuntimeError | Could not materialize Ethiopia/food_expenditures: no wave-level build succeeded and no cached parquet was foun
+Uganda base ('Uganda', '2005-06', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2009-10', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2010-11', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2011-12', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2013-14', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2015-16', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2018-19', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '2019-20', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda base ('Uganda', '[]', 'default') RuntimeError | Could not materialize Uganda/food_expenditures: no wave-level build succeeded and no cached parquet was found
+Uganda head ('Uganda', '2005-06', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2009-10', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2010-11', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2011-12', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2013-14', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2015-16', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2018-19', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '2019-20', 'make') RuntimeError | Uganda/food_acquired: unsafe linked Make input <root>/dvc-cache/BLOB
+Uganda head ('Uganda', '[]', 'default') RuntimeError | Could not materialize Uganda/food_expenditures: no wave-level build succeeded and no cached parquet was found
+EthiopiaRHS base ('EthiopiaRHS', '1999', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS base ('EthiopiaRHS', '2004', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS base ('EthiopiaRHS', '2009', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS base ('EthiopiaRHS', '[]', 'default') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS head ('EthiopiaRHS', '1999', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS head ('EthiopiaRHS', '2004', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS head ('EthiopiaRHS', '2009', 'make') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f
+EthiopiaRHS head ('EthiopiaRHS', '[]', 'default') RuntimeError | Could not materialize EthiopiaRHS/food_expenditures: no wave-level build succeeded and no cached parquet was f

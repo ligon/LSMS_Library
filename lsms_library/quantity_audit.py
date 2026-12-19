@@ -1033,6 +1033,84 @@ def _audit_plot_purchases(df: Any, *, country: str,
     return reports
 
 
+def _screen_cells(df: Any, column: str, *, table: str,
+                  tails: tuple[str, ...]):
+    """The generic ladder's ``(q, named, references, rung)``, or ``None``.
+
+    The part of :func:`audit_quantities` that decides each row's comparison
+    cell and reference; ``None`` where the audit is silent (no frame, no
+    column, no finite value).  Shared with :func:`implausible_quantities`,
+    so a row's verdict has one definition.
+    """
+    if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
+        return None
+    q = _numeric(df[column])
+    if not np.isfinite(q).any():
+        return None
+
+    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    keys = {axis: named[axis] for axis in ("t", "u", "j")
+            if named[axis] is not None}
+    rungs = None
+    if table == "people_last7days" or (table == "plot_features" and column == "Area"):
+        # A direct audit of a stacked Feature must use the same country
+        # and wave boundaries as the individual Country calls.
+        axes = ("country", "t")
+        named["country"] = _axis(df, "country")
+        if table == "people_last7days":
+            # Compare each activity within an occasion. pid identifies the
+            # person in the report, never in the comparison cell.
+            axes += ("period", "season", "visit")
+            for axis in ("period", "season", "visit", "pid"):
+                named[axis] = _axis(df, axis)
+            # Only finite hours qualify for the reference or the high tail.
+            q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in axes if named[axis] is not None}
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
+    elif table in {"livestock", "plot_inputs"}:
+        # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
+        # native unit, country or recall occasion's scale.  No conversion or
+        # inferred period is introduced.  Keep missing labels as groups too.
+        for axis in ("country", "period", "season", "visit", "input", "animal"):
+            named[axis] = _axis(df, axis)
+        if table == "livestock":
+            if named["animal"] is None:
+                return None  # EthiopiaRHS's household totals are not species counts.
+            named["j"] = keys["j"] = named["animal"]
+        keys.update({axis: named[axis]
+                     for axis in ("country", "period", "season", "visit", "input")
+                     if named[axis] is not None})
+        base = [a for a in ("country", "t", "period", "season", "visit", "u")
+                if a in keys]
+        if table == "livestock":
+            columns = [base + ["j"]]
+        else:
+            columns = [base + [a for a in ("input", "j") if a in keys],
+                       base + [a for a in ("input",) if a in keys], base]
+        rungs = []
+        for cols in columns:
+            name = ",".join("animal" if table == "livestock" and a == "j"
+                            else a for a in cols) or "whole-frame"
+            if name not in [seen for seen, _ in rungs]:
+                rungs.append((name, cols))
+    references, rung = _cell_references(q, keys, tuple(_TAILS[t] for t in tails),
+                                        rungs=rungs)
+    return q, named, references, rung
+
+
+def _tail_verdict(q: np.ndarray, reference: np.ndarray, tail: str
+                  ) -> tuple[np.ndarray, np.ndarray]:
+    """``(ratio, flagged)`` for one tail: THE predicate of Site Q."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if tail == "high":
+            ratio = q / reference
+            flagged = ratio > QUANTITY_OUTLIER_K
+        else:
+            ratio = reference / q
+            flagged = np.isfinite(q) & (q > 0) & (ratio > QUANTITY_OUTLIER_K)
+    return ratio, flagged
+
+
 def audit_quantities(df: Any, column: str, *, country: str, table: str,
                      tails: tuple[str, ...] = ("high",),
                      ) -> list[dict[str, Any]]:
@@ -1063,75 +1141,54 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
         return _audit_plot_purchases(df, country=country, tails=tails)
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
         return _audit_crop_sales(df, column, country=country, tails=tails)
-    if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
+    screened = _screen_cells(df, column, table=table, tails=tails)
+    if screened is None:
         return []
-    q = _numeric(df[column])
-    if not np.isfinite(q).any():
-        return []
-
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
-    keys = {axis: named[axis] for axis in ("t", "u", "j")
-            if named[axis] is not None}
-    rungs = None
-    if table == "people_last7days" or (table == "plot_features" and column == "Area"):
-        # A direct audit of a stacked Feature must use the same country
-        # and wave boundaries as the individual Country calls.
-        axes = ("country", "t")
-        named["country"] = _axis(df, "country")
-        if table == "people_last7days":
-            # Compare each activity within an occasion. pid identifies the
-            # person in the report, never in the comparison cell.
-            axes += ("period", "season", "visit")
-            for axis in ("period", "season", "visit", "pid"):
-                named[axis] = _axis(df, axis)
-            # Only finite hours qualify for the reference or the high tail.
-            q = np.where(np.isfinite(q), q, np.nan)
-        keys = {axis: named[axis] for axis in axes if named[axis] is not None}
-        rungs = [(",".join(keys) or "whole-frame", list(keys))]
-    elif table in {"livestock", "plot_inputs"}:
-        # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
-        # native unit, country or recall occasion's scale.  No conversion or
-        # inferred period is introduced.  Keep missing labels as groups too.
-        for axis in ("country", "period", "season", "visit", "input", "animal"):
-            named[axis] = _axis(df, axis)
-        if table == "livestock":
-            if named["animal"] is None:
-                return []  # EthiopiaRHS's household totals are not species counts.
-            named["j"] = keys["j"] = named["animal"]
-        keys.update({axis: named[axis]
-                     for axis in ("country", "period", "season", "visit", "input")
-                     if named[axis] is not None})
-        base = [a for a in ("country", "t", "period", "season", "visit", "u")
-                if a in keys]
-        if table == "livestock":
-            columns = [base + ["j"]]
-        else:
-            columns = [base + [a for a in ("input", "j") if a in keys],
-                       base + [a for a in ("input",) if a in keys], base]
-        rungs = []
-        for cols in columns:
-            name = ",".join("animal" if table == "livestock" and a == "j"
-                            else a for a in cols) or "whole-frame"
-            if name not in [seen for seen, _ in rungs]:
-                rungs.append((name, cols))
-    references, rung = _cell_references(q, keys, tuple(_TAILS[t] for t in tails),
-                                        rungs=rungs)
+    q, named, references, rung = screened
 
     reports: list[dict[str, Any]] = []
     for tail, reference in zip(tails, references):
-        with np.errstate(invalid="ignore", divide="ignore"):
-            if tail == "high":
-                ratio = q / reference
-                flagged = ratio > QUANTITY_OUTLIER_K
-            else:
-                ratio = reference / q
-                flagged = np.isfinite(q) & (q > 0) & (ratio > QUANTITY_OUTLIER_K)
+        ratio, flagged = _tail_verdict(q, reference, tail)
         quantile, floor = _TAILS[tail]
         reports.extend(_reports_for(
             df, column, named, flagged, ratio, q, reference, rung,
             country=country, table=table, direction=tail,
             quantile=quantile, floor=floor))
     return reports
+
+
+def implausible_quantities(df: Any, column: str, *, table: str,
+                           tail: str = "high") -> np.ndarray:
+    """Site Q's verdict on each row, as a positional boolean array.
+
+    ``True`` exactly where :func:`audit_quantities` (``tail='high'``) or
+    :func:`audit_near_zero` (``tail='low'``), and so the read-time Site Q,
+    names the row: the same cell ladder, reference and ``QUANTITY_OUTLIER_K``,
+    from the same code.  A column Site Q does not screen in that tail is
+    refused.  ``False`` wherever the audit
+    is silent.  Like the audit it changes nothing; a caller that declines
+    to construct a value from a flagged row does so on its own authority
+    (``transformations.food_acquired_valued``'s purchase-gap rung, GH #2147
+    ruling R11).  The two special-case paths of :func:`audit_quantities`
+    (``plot_inputs.Quantity_purchased``, ``crop_production`` sales) are not
+    served here.
+    """
+    if table == "plot_inputs" and column == "Quantity_purchased":
+        raise ValueError("implausible_quantities: plot_inputs.Quantity_purchased "
+                         "uses its own screen; call audit_quantities")
+    if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
+        raise ValueError(f"implausible_quantities: crop_production.{column} "
+                         "uses its own screen; call audit_quantities")
+    screened_by = {"high": _SCREENED_COLUMNS, "low": _NEAR_ZERO_COLUMNS}[tail]
+    if column not in screened_by.get(table, ()):
+        raise ValueError(f"implausible_quantities: Site Q does not screen "
+                         f"{table}.{column} in the {tail} tail")
+    n = len(df) if isinstance(df, pd.DataFrame) else 0
+    screened = _screen_cells(df, column, table=table, tails=(tail,))
+    if screened is None:
+        return np.zeros(n, dtype=bool)
+    q, _, references, _ = screened
+    return np.asarray(_tail_verdict(q, references[0], tail)[1], dtype=bool)
 
 
 def audit_near_zero(df: Any, column: str, *, country: str, table: str

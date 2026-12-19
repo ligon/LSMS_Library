@@ -1,0 +1,1 @@
+pairs 60 identical 60 (of which same-error 3 ) differ 0

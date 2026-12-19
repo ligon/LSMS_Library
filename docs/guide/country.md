@@ -293,6 +293,112 @@ This distinction carries through to `valuation="own_price"`. The lookup
 uses only the household’s own rows. A price derived from those rows can
 still depend on other households through an earlier estimate.
 
+### Filling purchase gaps (opt-in)
+
+`valuation="purchase_gap_median"` fills a gap: a purchase with a positive
+quantity and an identified unit but a blank or zero amount. The price is
+the median unit price that at least three other households paid for the
+same food, in the same unit and wave. The rung tries the household’s
+cluster first, then its district and region where `cluster_features`
+records them, then the whole country. A district is matched together with
+its region, because a district code can repeat across regions (Ethiopia’s
+do). Each step needs three other households. A gap that no step can price
+stays blank. The rung works with either `basis`.
+
+Above the cluster, a step pools the survey’s passes and, in Burkina Faso
+2021–22, its panel and cross-section. In the five EHCVM rounds with two
+passes, 62% of the fills use prices from both; in Burkina Faso 2021–22,
+75% mix panel and cross-section. Before the rung was built, pooling the
+passes was measured to cost 0.9 points of accuracy and to complete 2,160
+more bills. If `cluster_features` cannot be read, the rung warns and uses
+the cluster and national steps only.
+
+```python
+niger = ll.Country("Niger")
+bills = niger.food_expenditures(valuation="purchase_gap_median")
+fills = bills.filter(like="Filled_")
+print(fills.sum())
+
+# Drop the national fills, the least accurate step:
+local = bills["Expenditure"] - bills["Filled_national"]
+
+# The amounts as reported, without any fill (to float rounding, about
+# 1e-10 under period="year" on a row that exists only through a fill):
+reported = bills["Expenditure"] - fills.sum(axis=1)
+```
+
+Each `Filled_` column holds the part of a row’s `Expenditure` filled at
+that step, and 0 elsewhere. The columns are rescaled by `period=`, summed
+by `labels=` and converted by `numeraire=`, like `Expenditure`. A call
+without the rung has no such column. `bills.attrs["valuation_purchase_gaps"]`
+counts the rows and amounts filled at each step. Each wave’s purchase
+coverage gains an `after_valuation` block:
+
+```python
+wave = bills.attrs["food_purchase_coverage"]["Niger"]["2018-19"]
+after = wave["roles"]["purchased"]["after_valuation"]
+print(after["filled"], after["households_completed"], after["remaining_gaps"])
+```
+
+Only amounts the household itself reported serve as prices. Amounts
+estimated from other households, such as Niger 2018–19’s
+`flagged-purchase-local-median` rows, do not, and filled amounts never
+do. The rung can fill the Niger purchases an earlier valuation left
+blank; `valuation_purchase_gaps["filled_by_key"]` counts the fills by the
+derivation keys the rows carry.
+
+In a `Feature()` result, a country whose ladder lacks a step (Mali has no
+district) carries NA in that step’s column.
+
+Accuracy is measured only on the EHCVM rounds of Burkina Faso, Mali and
+Niger. There, the rung was run on the served purchases with a fifth of
+the households held out at a time. About 76% of the cluster prices it
+gave a held-out purchase fall within ×1.25 of that purchase’s own price,
+as do 64% of district, 58% of region and 45% of national ones. In the
+2018–19 and 2021–22 rounds of
+these three countries, the rung fills 112,261 of 117,028 gaps and
+completes 27,842 of the 31,532 partial bills; 14,910 of the fills come
+from the national step. The rung runs on other countries too, with
+unknown accuracy.
+
+The rung prices the quantity as reported, so a misrecorded quantity
+would become a wrong filled amount. A gap whose quantity Site Q flags is
+therefore left blank and counted. Site Q flags a quantity more than 100
+times the 90th percentile of the positive quantities in its food, unit
+and wave (or in a coarser cell of the same wave where that one is too
+small), and one below a hundredth of their 10th percentile. A purchase
+whose quantity Site Q flags does not serve as a price either, since its
+price per unit is wrong by the same factor. Uganda 2019–20 records a gap
+of 10,000 kg of pork, which would otherwise be filled at UGX 100 million:
+
+```python
+uganda = ll.Country("Uganda")
+bills = uganda.food_expenditures(valuation="purchase_gap_median")
+counts = bills.attrs["valuation_sources"]
+print(counts["purchase_gaps_quantity_implausibly_high"],
+      counts["purchase_gaps_quantity_implausibly_low"])
+held = bills.attrs["valuation_purchase_gaps"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"])  # the amount the rung would have filled
+print(bills.attrs["valuation_purchase_gaps"]["donors_excluded_implausible_quantity"])
+```
+
+In a `Feature()` result, each wave’s `after_valuation` block carries the
+same counts as `withheld_quantity_implausibly_high` and
+`withheld_quantity_implausibly_low`. A quantity just inside Site Q’s
+thresholds is still priced as reported, so check the largest fills before
+relying on a total:
+
+```python
+from lsms_library._food_expenditure_coverage import PURCHASE_GAP_KEY
+
+fills = niger.derivation_inputs(PURCHASE_GAP_KEY)
+fills = fills[fills["country"] == "Niger"]
+print(fills.nlargest(10, "Expenditure")[["t", "i", "j", "u", "Quantity", "Expenditure"]])
+```
+
+`derivation_inputs` lists the rows filled by the calls made earlier in
+the same Python session, for every country, so filter on `country`.
+
 ### Which payments and inferred prices matter most?
 
 Use one country at a time and the original acquisition units. The checks

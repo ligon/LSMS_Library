@@ -1,0 +1,4 @@
+geo ['District', 'Region']
+Mbozi clusters by (t, Region): {('2008-09', 'Mbeya'): 3, ('2010-11', 'Mbeya'): 3, ('2012-13', 'Mbeya'): 3, ('2014-15', 'Mbeya'): 2, ('2020-21', 'Mbeya'): 2, ('2020-21', 'Songwe'): 1}
+qualified fills 131 in Mbozi clusters 0 by level {} by t {}
+bare fills 131 in Mbozi clusters 0 by level {} by t {}
