@@ -80,7 +80,7 @@ One code fix and four documentation notes, all on Tanzania.
 |----------|----------|--------|
 | 2019-20 family `PersonDays` | reuse `plot_labor_for_wave` | its prefix selection already finds `ag3a_72[cgk]_N` once they are merged onto 3A; no `tanzania.py` edit, so no #905 re-pin |
 | merge key | extend: `format_id` on `(sdd_hhid, plotnum)`, `validate='one_to_one'` | dtype differs between the files |
-| merge guard | new, in the wave script | refuse unequal key sets, a disagreeing shared gate or roster-ID column, ≠30 day slots, a slot already in 3A, or zero family rows; a silent fall-back to hired-only is the defect itself |
+| merge guard | new, in the wave script | refuse a null plot key, unequal key sets, a repeated plot, any disagreeing shared non-key column (36: gates, roster IDs, `interview__key`, `plotname`, `plotid_nps4`), a file without the 3 gates and 30 ID slots, ≠30 day slots, a slot already in 3A, a listed worker without days, or zero family rows; a silent fall-back to hired-only is the defect itself (widened on review of PR #2173, 2026-12-19) |
 
 ## §6 Open questions for the human
 - **3B short rains** (`AG_SEC_3B_time.dta`): its 30 day slots hold 1,126
@@ -95,9 +95,11 @@ One code fix and four documentation notes, all on Tanzania.
   under "Derived Values": a corpus-style decision, not taken here.
 - **#2105 ruling**, options a/b/c from triage; triage recommends (a), keep
   the UPD weights.
-- **#2102** (not in this queue): triage suggested bundling its scope note with
-  #2003 because a `data_scheme.yml` edit re-warms Tanzania once. A
-  `data_scheme.yml` comment added in a later PR would cost a second re-warm.
+- **#2102**: the coordinator bundled its scope note into this PR
+  (`454d17265`, `data_scheme.yml`), and this lane corrected the same false
+  statement in `people_last7days.py`'s docstring (`b79b75723`). Whether the
+  2008-15 labor items can populate `people_last7days` is not assessed (the
+  #2102 residual).
 
 ---
 ## Measurements
@@ -115,7 +117,9 @@ outputs in `/global/scratch/users/ligon/tmp/sue-compute/out/` under
   30 roster-ID slots `ag3a_72b/f/j_N`.
 - The time file adds `ag3a_72c/g/k_1..10`, labelled "How many days did
   [NAME] spend on …", and `ag3a_72d/h/l_1..10`, "How many hours per day …".
-  2020-21 uses the same labels.
+  2020-21's `ag_sec_3a.dta` asks the same quantities in other words
+  ("Number of days [NAME] spent on …", "Number of hours per day …"); the
+  variable names are the same.
 - 7,118 day slots are observed; all are integers from 0 to 70, 13 are zeros,
   and there is no 98/99/999 and nothing over 730. Each day slot has a roster
   ID in the same slot, and all 7,118 IDs resolve to `HH_SEC_B` on
@@ -230,6 +234,55 @@ See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
   (`verify/doc_readers_pytest.txt`): 101 passed.
 - The dependency probe in the hash table above.
 
+### Review round 1 on PR #2173 (2026-12-19)
+The branch became PR #2173. The coordinator merged development `cefc5faa7`
+into it (`3d37c21e7`) and added `454d17265` (the #2102 scope note in
+`data_scheme.yml`). The independent review approved `454d17265` with
+non-blocking findings; this lane fixed them:
+
+| finding | commit | change |
+|---|---|---|
+| 2, 3, 4 | `efa01d10c` | 2019-20 wave script: compare all 36 shared non-key columns (was gates and IDs only); require the 3 gates and 30 ID slots in both files (was `assert shared`); refuse a listed worker without days in that slot. Tests for each, and `requires_s3` as the registered marker (the unit-tests failure on `454d17265`). gh1831 fixture: plot 17's listed members report zero days (served as a 0 family row), and the invented SDD files carry the 3 gates and 30 ID slots as released. Re-pinned. |
+| 1 | `b79b75723` | `people_last7days.py` docstring matches the #2102 note; the per-round labor file is held for round 1 only |
+| 5 | `80398936e` | 2020-21 `plot_labor.py` docstring; re-pinned |
+| 7 | `85010fcea`, `9567fdef6` | "no agriculture source on disk" corrected in 3 `data_scheme.yml` comments and the `plot_labor`, `plot_inputs`, `plot_features`, `_hh_crop_sales` docstrings. The `crop_production.py` edit broke its `old_answer_compiler` digest (7 failures in `test_gh1831_tanzania_old_crop_answer.py`) and was restored byte for byte in `9567fdef6` |
+| 6 | this commit | ledger |
+
+Checked on the held files (`r2/verify_r2_facts.txt`, `r2/r1_seq_labels.txt`):
+- The two files share 36 non-key columns; all agree on all 2,305 plots.
+- 7,118 listed worker IDs, every one with days in the same slot.
+- `2008-15/Data/NPS-R1/SEC_B_C_D_E1_F_G1_U.dta`: 16,709 rows, 66 `seq*`
+  columns, among them 7-day work and hours items by their labels
+  (`seq3`, `seq9`, `seq19`, `seq45`, `seq46_hr`). Rounds 2-4 hold
+  Sections A and B of the household questionnaire but no labor section.
+- All four rounds hold agriculture Sections 2A-7B under
+  `2008-15/Data/NPS-R1..R4/`.
+
+Mutants (`mutants_r2.py`, each re-pinned, against the gh2003 data-free
+tier; `r2/mutants/`): gates not compared, null-key check dropped, gate/ID
+requirement dropped, comparison narrowed back to gates and IDs, listed-worker
+guard dropped, and that guard on slot 1 only: all 6 killed, each by the
+case written for it. Files restored to the committed digest.
+
+Hash probe (`r2/summary_r2.txt`), `cefc5faa7` against head `9567fdef6`:
+27/559 `_table_cache_hash` and 162/2,345 `_input_hash`, all Tanzania;
+0/45 btf; 0/169 fif. Positive control (no-op in `format_id`): 559 / 2,315
+/ 45 / 100. The 162 (not 27) is the country `_/*.py` docstring edits,
+which are inputs to every Tanzania wave; it is still one Tanzania re-warm.
+
+Tests at head `9567fdef6` on n0041 (`-n 6 --dist=loadfile`, pinned BLAS,
+private root; `tzown-tests5-9567fde/pytest.txt`): every `tests/*tanzania*.py`
+file (gh2003, all gh1831 Tanzania files, the #905 and labor-singleton
+files), `test_gh905_vectorised_min_count_sum.py`,
+`test_tests_package_not_shadowed.py` and `test_feature_canonical_index.py`:
+920 passed, 3 skipped (the canonical-index checks that need three warm caches of other countries), 0 failed, in 6 min 16 s; both gh2003 served-tier tests ran. The run at `85010fcea` before the
+restore (`tzown-tests4-85010fc`) had 7 failures, all in
+`test_gh1831_tanzania_old_crop_answer.py`.
+
+Site Q (from the review, measured at base and `454d17265`; this round
+changes no served value): Tanzania `plot_labor` has 0 reports at base and
+head. The new 2019-20 family cell has p90 130, maximum 743 days (5.7x).
+
 ---
 ### Phase 3 — verification
 - `2019-20/_/plot_labor.py` merge and guards — OK (anchored on §2, §5): reuses
@@ -246,16 +299,26 @@ See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
 
 **Title:** Tanzania: 2019-20 family plot labor from AG_SEC_3A_time; four documentation notes
 
-- Resolves #2003. 2019-20 `plot_labor` merges the family day slots from
-  `AG_SEC_3A_time.dta` (one-to-one on `(sdd_hhid, plotnum)`, guarded):
-  +1,017 family rows (605 households, 61,246 person-days), hired rows
-  frame-equal, households with labor 219 -> 608. The dependency is tracked:
-  changing the time file's sidecar md5 moves exactly this wave's and
-  Tanzania's `plot_labor` hashes (nothing on base). Short-rains 3B is left
-  out, with a residual. `plot_labor_for_wave`'s docstring in `tanzania.py`
-  still says 2019-20 records no family days; that file is digest-pinned by
-  the #905 tests, so the correction waits for the next change that re-pins it
-  (`CONTENTS.org` records the contradiction).
+- Resolves #2003. 2019-20 `plot_labor` merges the 30 family day slots of
+  `AG_SEC_3A_time.dta` onto `AG_SEC_3A`, one-to-one on
+  `(sdd_hhid, plotnum)`: +1,017 family rows (605 households, 61,246
+  person-days), hired rows frame-equal, households with any labor
+  219 -> 608. The build refuses a null, missing or repeated plot key, any
+  disagreement in the 36 non-key columns the files share, a file without
+  the 3 task gates and 30 worker-ID slots, anything but 30 day slots, a
+  day slot already in `AG_SEC_3A`, a listed worker without days in that
+  slot, and a result with no family row; none fires on the held files.
+  The content hash tracks the new source (its sidecar md5 moves exactly
+  this wave's and Tanzania's `plot_labor` hashes); the Makefile's wave rule
+  lists no prerequisites, as before. Short-rains 3B is left out, and the
+  family-day sum is an unregistered construction like 2020-21's and the
+  hired sums (residuals). Two stale docstrings stay because their files
+  are pinned: `plot_labor_for_wave` in `tanzania.py` (the #905 tests) and
+  the 2008-15 sentence in the country `crop_production.py`
+  (`old_answer_compiler`).
+- Site Q's `plot_labor` screen (#1960), merged after the lane's base,
+  reports nothing for Tanzania at base or head; the 2019-20 family cell has
+  p90 130 and maximum 743 days (5.7x).
 - Addresses #449. Corrects the stale 2026-12-08 note: the #2097 key check, not
   equal counts, links the two unmatched W3 geovariables keys to the guide's
   corrections. The issue stays open for the W1 GPS universe and the UPD/W2
@@ -270,13 +333,14 @@ See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
 - Addresses #2113. Records the Section 1 person-key counts (10/2/7). The rest
   folds into the 2008-15 wiring decision.
 
-Measured cold in private roots, base `af21638a8` against the #2003 commit:
+Measured cold in private roots, base `af21638a8` against the #2003 commit
+(the review re-measured against `cefc5faa7`):
 - Every other Tanzania table is frame-equal, `food_*` and
   `household_characteristics` included; Tanzania has no `nutrition`.
-- Hashes: the #2003 commit moves 27/559 `_table_cache_hash` (all Tanzania)
-  and 27/2,345 `_input_hash` (Tanzania 2019-20), with 0 btf and 0 fif. The
-  four documentation commits move nothing. Positive and negative controls
-  are in the ledger.
+- Hashes, `cefc5faa7` against head: 27/559 `_table_cache_hash` and
+  162/2,345 `_input_hash`, all Tanzania; 0 btf, 0 fif. The 162 come from
+  docstring corrections in country `_/*.py` files; positive control in the
+  ledger.
 
 Cost: one Tanzania re-warm.
 
@@ -291,6 +355,22 @@ in the same slot and 20 do not, and 105 roster IDs have no days. Gates `ag3b_72a
 212 plots. `plot_labor` serves long rains only in both modern waves (#2003),
 and serving a second season needs a season level or a ruling to sum.
 Adjudicate the 20 ID-less days first.
+
+**R-2003b, new (corpus-wide).** Title: "Register the plot_labor
+person-day sums as derivations". The family and hired `PersonDays` of both
+modern Tanzania waves are sums over members, tasks and genders with no
+`Derivation` key; no country registers `plot_labor` sums. Per CLAUDE.md
+("once the mechanism exists an unregistered derivation is a defect"),
+register one framework entry per rule and stamp it in the wave scripts.
+Cost: one re-warm per country that adopts it.
+
+**R-docs, fold into the next re-pin.** Stale sentences left in pinned or
+unverified files: `plot_labor_for_wave`'s docstring and closing comment in
+`tanzania.py` (2019-20 "records no days"; pinned by the #905 tests); the
+country `crop_production.py` docstring ("2008-15 has no agriculture source
+on disk"; pinned as `old_answer_compiler`); `livestock.py`'s docstring
+("no livestock source file on disk"; not pinned, but the livestock
+sections of the four rounds were not verified here).
 
 **R-449, narrow the existing issue.** Strike the W3-key bullet; it is
 answered by the #2097 cover check, and `CONTENTS.org` was corrected
@@ -336,7 +416,9 @@ characteristics missing. The cause needs NBS construction records.
   weight) and #2113 (construction records for the off-roster keys) need
   NBS/WB documents the repo does not hold; nothing here contacted the
   producer.
-- **`tanzania.py` docstring** left stale (pinned; §6).
+- **Pinned or unverified docstrings** left stale: `tanzania.py`,
+  `crop_production.py`, `livestock.py` (R-docs).
 - **3B short rains** not served (R-2003).
-- **#2102 bundling** is the coordinator's call: a `data_scheme.yml` edit in
-  a later PR costs a second Tanzania re-warm.
+- **Derivation registration** of the person-day sums (R-2003b).
+- **#2102**: bundled by the coordinator (`454d17265`); wiring the 2008-15
+  rounds is not assessed.
