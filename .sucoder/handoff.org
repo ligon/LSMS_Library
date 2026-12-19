@@ -291,6 +291,13 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         5. The warning text is overstated.
         6. Test gaps.
       - Fix list sent to the lane =a663ab1366387ecd1=, which also merges =c0eaf47da=.
+      - Fixes done: head =8abeb5117= (merge =a8d4a1d6b=; last code commit =de0ac4e4e=). Pushed to GitHub; PR body updated, now "Addresses #2151".
+        - 2011-12 visits are mapped.
+        - A "yes" without days now leaves the plot unserved: =PersonDays= is NA, and =dropna(how='all')= drops it at read.
+        - Unit-conflicting seed groups get =Quantity= NA.
+        - Repeated plantings are disclosed: 470 pairs, 68,357 kg by the lane's count.
+        - Data-free tests added.
+      - Round-2 review dispatch =026cf719d1ac46da844e552f6bf714a3= (Slurm 43513751).
     - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
       - 0 hashes moved; default tables are frame-equal.
       - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
