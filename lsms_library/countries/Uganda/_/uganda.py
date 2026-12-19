@@ -2692,15 +2692,16 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # seed-use column it replaces, which was crop-level and so had no business
 # being read at plot grain either).
 #
-# ONE ROSTER PER SEASON.  AGSEC4A rosters season A's plot-crops, AGSEC4B
-# season B's, and each asks the crop stand separately -- `a4bq7` (2009-10,
-# 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19, 2019-20), same
-# labels and same id columns as their 4A twins, {1, 2, NA} only.  So every
-# wave declares BOTH `intercrop` and `intercrop_B`, and season B is read
-# from `intercrop_B`.  It used to be read from 4A, which contradicts 4B on
-# 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B harvest
-# rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A season with no block
-# serves NA; it never borrows the other season's answer.
+# ONE ROSTER PER VISIT.  AGSEC4A rosters visit A's plot-crops, AGSEC4B
+# visit B's (which cropping season each visit covers depends on the wave:
+# CROP_VISIT_REFERENCE, GH #2151), and each asks the crop stand separately --
+# `a4bq7` (2009-10, 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19,
+# 2019-20), same labels and same id columns as their 4A twins, {1, 2, NA}
+# only.  So every wave declares BOTH `intercrop` and `intercrop_B`, and visit
+# B is read from `intercrop_B`.  It used to be read from 4A, which contradicts
+# 4B on 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B
+# harvest rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A visit with no
+# block serves NA; it never borrows the other visit's answer.
 CROP_COLMAPS = {
     '2009-10': {
         # `qty_sentinel: 99999` -- GH #861.  a5aq6a/a5bq6a use 99999 as a
@@ -2906,21 +2907,25 @@ CROP_COLMAPS = {
 # plot_inputs  (GAP 2 — item-level agricultural inputs)
 # ---------------------------------------------------------------------------
 #
-# One row per REPORTED input applied to a plot, grain (t, i, plot, input).
-# Source: AGSEC3A (season-1 plot-input module) + AGSEC3B (season-2) for the
-# fertilizer / pesticide blocks, and AGSEC4A (plot-crop roster) for the seed
-# block.  ``plot`` mirrors the crop_production / WB harmonised plot_id =
-# hhid-parcel-plot, so a plot_inputs row joins crop_production on
-# (t, i, plot) and plot_features on the parcel component.
+# One row per REPORTED input applied to a plot, grain (t, i, plot_id, input,
+# j, season, input_obs).  ``season`` is the VISIT (CROP_VISIT_REFERENCE,
+# GH #2151).  Source: AGSEC3A (visit-A plot-input module) + AGSEC3B (visit B)
+# for the fertilizer / pesticide blocks, and the plot-crop rosters AGSEC4A
+# (visit A) and AGSEC4B (visit B, GH #1988) for the seed block.  ``plot_id``
+# mirrors the crop_production / WB harmonised plot_id = hhid-parcel-plot, so
+# a plot_inputs row joins crop_production on (t, i, plot_id) and
+# plot_features on the parcel component.
 #
 # The UNPS plot-input module records four input *blocks* per plot, each a
 # fixed column group:
 #   organic fertilizer   used / qty / purchased? / purchased-qty / purch-value
 #   inorganic fertilizer used / type / qty / purchased? / purch-qty / value
 #   pesticide/herbicide  used / type / unit / qty / purchased? / purch-qty / value
-# and the seed block (AGSEC4A, plot-crop grain):
-#   seed                 qty / unit / seed-type(Trad/Improved) / improved-type
-#                        / purchase-value [/ purchased? in 2009-10/2010-11]
+# and the seed block (AGSEC4A / AGSEC4B, plot-crop grain):
+#   seed                 qty / unit (2011-12 on) / seed-type(Trad/Improved) /
+#                        improved-type / purchased? (Q10, every wave; read for
+#                        visit A from 2011-12 on since GH #1989) /
+#                        purchase-value
 #
 # ``input`` carries the FINEST identity the source records, via the
 # harmonize_input table (Code | Preferred Label).  Fertilizer/pesticide
@@ -3201,6 +3206,16 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
                                      ('B', df4b, colmap.get('seed_B'), 'seed_B')):
         if df4 is None or not len(df4) or not sc:
             continue
+        # A column the map names must exist.  The fallbacks below serve a
+        # field NA, which reads exactly like "this wave does not ask it"; that
+        # claim is made by leaving the key out, not by a typo (as for the
+        # fertilizer unit, GH #2122).
+        absent = {k: v for k, v in sc.items() if v and v not in df4.columns}
+        if absent:
+            raise CropColmapError(
+                f"INPUT_COLMAPS[{t!r}][{ref_key!r}] names {absent}, which the "
+                f"visit-{season} seed roster does not carry.  Fix the colmap, or "
+                f"remove the key to declare that the wave does not record it.")
         hh = _format_agsec_hhid(df4[sc['hhid']], t)
         parcel = df4[sc['parcel']].apply(format_id)
         plot = (df4[sc['plot']].apply(format_id)

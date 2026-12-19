@@ -269,8 +269,13 @@ examined); serving 2005-06 AGSEC7A / 7B (#2152).
   10-minute progress peek at the two cross-country runs, which no longer
   mattered (both runs had finished and are recorded above); it was stopped.
   Every node step had finished.
-- Merged `refs/remotes/github/development` (`5f4dfd09b`, the #2164 merge,
-  Senegal only) into the branch: merge `bbad73fc3`, no conflicts.
+- Merged `refs/remotes/github/development` (`5f4dfd09b`, the #2164 merge)
+  into the branch: merge `bbad73fc3`, no conflicts. (Corrected after the
+  review: this first said "Senegal only". `af21638a8..5f4dfd09b` also changes
+  `lsms_library/ehcvm.py`, Burkina Faso's `CONTENTS.org`, and
+  `tests/test_ehcvm_7day.py`, `test_food_audit_last_purchase.py` and
+  `test_gh1500_senegal_missing_food_unit.py`. None touches Uganda: the Uganda
+  hashes below are unchanged by the merge.)
   `git diff 5f4dfd09b...HEAD --stat` lists only this branch's 37 files.
 - Uganda hashes at `bbad73fc3` equal those at `829dd392e`:
   `_table_cache_hash` 28 of 28, `Wave._input_hash` 224 of 224
@@ -338,6 +343,34 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    from 4A (with and without its source ref), and 2018-19's `df4b=df4b`
    dropped. Each now fails at least one data-free test; the 2018-19 year shift
    fails the #2151 pin (finding 1).
+
+7. Nits. Comments corrected: the `plot_inputs` header in `uganda.py` (grain,
+   visits, seed from 4A and 4B, Q10 in every wave), the crop-stand roster
+   comment ("ONE ROSTER PER VISIT"), and `Uganda/_/plot_inputs.py`'s
+   docstring. The seed block now raises `CropColmapError` when its map names
+   a column the roster lacks, as the 2019-20 fertilizer unit does; before it
+   served the field NA. Checked first on the held files: every column of all
+   14 seed maps (A and B, seven waves) is present, and the held-column test
+   now covers visit A too. All seven waves build with the check, and the
+   served frames equal the previous commit's apart from finding 4's row. A
+   synthetic test drops `a4bq13` and expects the refusal; removing the raise
+   fails it. Ledger: the first development merge was not "Senegal only"
+   (corrected above). New issue drafted below.
+
+   Draft issue -- "Uganda tests: `_UnprovedUgandaCropWave` errors for 2009-10
+   when the Uganda suite runs in parallel". Body: running every
+   `tests/*uganda*.py` under xdist (`--dist=loadfile`) sometimes errors at
+   fixture setup in `test_uganda_crop_condition.py` and
+   `test_gh842_uganda_harvest_unit.py`, all `_UnprovedUgandaCropWave` for
+   `crop_production` 2009-10 ("opened Wave parquet does not prove the current
+   declared harvest and roster inputs", `country.py` `_replay_wave_stamp`).
+   The two files pass alone. The PR #2170 reviewer saw it in 5 of 7 parallel
+   runs, at base `5f4dfd09b` as well as at the branch head (12 errors at base,
+   8 at head, one cold root); this branch saw 4 once, at `0990a2ec8`. Likely
+   cause, not isolated: concurrent cold builds of the same Uganda crop wave in
+   one shared data root, one worker reading a wave parquet another is still
+   writing or re-stamping. To check: run the two files under `-n 2` against
+   one cold root, then with a private `LSMS_DATA_DIR` per worker.
 
 ### Draft PR
 

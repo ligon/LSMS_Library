@@ -242,6 +242,14 @@ def test_same_unit_duplicates_are_still_summed():
     assert _build(None, one_qty)['Quantity'].tolist() == [4.0]
 
 
+def test_a_named_seed_column_that_is_absent_is_refused():
+    """A mis-typed seed column must not serve the field NA as if unasked."""
+    crop, _, (u1, _), _ = _crop_unit()
+    b = _roster('a4b', crop, 3.0, u1, 2, 1).drop(columns='a4bq13')
+    with pytest.raises(ug.CropColmapError, match='a4bq13'):
+        _build(None, b)
+
+
 # ---------------------------------------------------------------------------
 # held source
 # ---------------------------------------------------------------------------
@@ -256,11 +264,12 @@ def _raw(wave, name):
 @pytest.mark.requires_s3
 @needs_data
 @pytest.mark.parametrize('wave', WAVES)
-def test_every_named_visit_b_column_is_in_the_held_roster(wave):
-    df4b = _raw(wave, 'AGSEC4B')
-    named = {v for k, v in ug.INPUT_COLMAPS[wave]['seed_B'].items()}
-    missing = sorted(named - set(df4b.columns))
-    assert not missing, f'{wave}: seed_B names columns AGSEC4B lacks: {missing}'
+@pytest.mark.parametrize('key, roster', [('seed', 'AGSEC4A'), ('seed_B', 'AGSEC4B')])
+def test_every_named_seed_column_is_in_the_held_roster(wave, key, roster):
+    df4 = _raw(wave, roster)
+    named = {v for k, v in ug.INPUT_COLMAPS[wave][key].items()}
+    missing = sorted(named - set(df4.columns))
+    assert not missing, f'{wave}: {key} names columns {roster} lacks: {missing}'
 
 
 @pytest.mark.requires_s3
