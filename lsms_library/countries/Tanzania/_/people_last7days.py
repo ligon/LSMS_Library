@@ -18,8 +18,18 @@ work (he_117) and household agriculture (he_125).  Whether they can populate
 this table (eligibility, skips, round coverage, roster keys) is not assessed.
 The per-round raw file the WB cleaning code reads, SEC_B_C_D_E1_F_G1_U.dta
 with its 7-day `seq*` block (seq3, seq9, seq19, seq45, seq46_hr, ...), is held
-for round 1 only, under 2008-15/Data/NPS-R1/; rounds 2-4 hold Sections A and B
-of the household questionnaire but no labor section.
+for round 1 under 2008-15/Data/NPS-R1/; 2008-15/Data/NPS-R2..R4/ hold Sections
+A and B of the household questionnaire but no labor section.  Round 4's labor
+section is held for the Extended Panel instead (WB 3455, not in Country.waves):
+2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_e.DTA, 4,742
+members of 989 households, all 989 of them round-4 households of the UPD
+(r_hhid in upd4_hh_a).  By its variable labels it holds the 7-day activity
+questions hh_e08ab (wage work or apprenticeship), hh_e08cd (own non-farm
+business) and hh_e08e (household farm or livestock), 3,961 answers each, and
+7-day hours "in this job" for the wage job asked about from hh_e18 (hh_e32,
+922) and the second one from hh_e36 (hh_e50, 59), hours as an unpaid family
+worker after the non-farm business check hh_e63 (hh_e64, 467) and hours on
+household agricultural activities (hh_e66, 1,883).  No script reads it.
 """
 import json
 

@@ -165,6 +165,9 @@ def _no_workers(t):
     (None, _set('ag3a_72a', 2), AssertionError, 'ag3a_72a disagrees'),
     (None, _set('interview__key', 'k-other'), AssertionError, 'interview__key disagrees'),
     (None, _set('plotid_nps4', 'P-H2-9'), AssertionError, 'plotid_nps4 disagrees'),
+    # A blank against a value is a disagreement, from either file (two blanks agree).
+    (None, _set('ag3a_72b_1', NAN), AssertionError, 'ag3a_72b_1 disagrees'),
+    (_set('plotid_nps4', NAN), None, AssertionError, 'plotid_nps4 disagrees'),
     (None, lambda t: t.drop(columns=IDS), AssertionError, 'found 3$'),
     (None, lambda t: t.drop(columns='ag3a_72e'), AssertionError, 'found 32'),
     (None, lambda t: t.drop(columns='ag3a_72k_10'), AssertionError, 'found 29'),
@@ -172,11 +175,18 @@ def _no_workers(t):
     (None, _set('ag3a_72c_2', NAN, hh='H1'), AssertionError,
      '1 worker.s. listed in ag3a_72b_2 have no days in ag3a_72c_2'),
     (None, _drop_days({('H1', 1)}), AssertionError, 'listed in ag3a_72b_1 have no days'),
+    # The listed-worker guard covers every task: weeding, and harvest.
+    (None, _set('ag3a_72g_1', NAN, hh='H1'), AssertionError,
+     '1 worker.s. listed in ag3a_72f_1 have no days in ag3a_72g_1'),
+    (_set('ag3a_72j_1', 1), _set('ag3a_72j_1', 1), AssertionError,
+     '1 worker.s. listed in ag3a_72j_1 have no days in ag3a_72k_1'),
     (_no_workers, _no_workers, AssertionError, 'no family rows'),
 ], ids=['missing-plot', 'duplicate-plot', 'null-plot-key', 'id-disagrees',
         'gate-disagrees', 'interview-key-disagrees', 'plot-label-disagrees',
+        'id-blank-in-time-file', 'plot-label-blank-in-3a',
         'ids-not-in-time-file', 'gate-not-in-time-file', 'missing-slot',
         'slot-in-3a', 'listed-worker-without-days', 'days-lost-on-all-but-one-plot',
+        'listed-weeder-without-days', 'listed-harvester-without-days',
         'no-workers'])
 def test_script_refuses_a_bad_pairing(run_wave, sec3a, time, error, match):
     with pytest.raises(error, match=match):
