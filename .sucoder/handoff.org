@@ -413,6 +413,20 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - F3: say in the guide that =pair.policy= is documentation, plus a hook test;
         - F4: =value_labels= mismatch warning;
         - F5 and nit: guide sentences.
+
+    - 12-19 ~14:10Z: #2172 MERGED as =422b30193= (all CI green on approved head =54107d7af=; pr-data-validation 1h47m). Clone and mirror development took it in.
+    - 12-19: UGANDA RULINGS presented to the user as U1-U17 in =DECISIONS.org= section G (stale F1 text refreshed: #2170 merged, plot_labor 177,024). Checks done there: only Uganda's =plot_inputs= has =season=; =harvest_kg= keeps =plot_id='Farm-level'= rows and =yield_kg= gives them no yield; the 2011-12 questionnaire and manual do not name 99 as an unknown age (so #2068 -> option (c)); Uganda's =_labor_persondays= zeroes reported hired days where the hire flag says No (A1 binds Uganda). Awaiting rulings.
+    - 12-19: #2155 sentinel round done: head =6bfe218e9= (F1 =9d53667a4=, F2 =12f74e4ca=, F3 =1ccd443ad=, F4 =ba58bdbd8=/=48715a9ab=, F5 =43aa39888=; merges =b49228e29=, =5a7c7a9fc=). Coordinator merged =422b30193= as =44b17e80e=, pushed to GitHub, body updated (=tasks/pr_2155_body_r3.md=).
+      - #2172 newly reads the EHCVM s14 files; Benin/Senegal/Togo tier-A tables hold =role: keep= entries for =s14q04a-d=. The round-3 review measures shocks parity across the merge.
+      - Round 3 dispatch =3e24974ef1f849ebba380a10df38637c= (Slurm 43520422, 32 CPU, 10 h; full suite required). Brief =tasks/review-2155-r3.md=.
+    - 12-19: FOLLOW-UP PR #2174 opened (=sweep/followups-pr-20261219=, head =cbdfd2aab=, base =422b30193=; body =tasks/pr_followups_body.md=).
+      - Built with =git commit-tree= from the four follow-up commits so one message no longer quotes a closing keyword (the #2171 follow-up quoted "Resolves #2035"). Trees identical to the mirror-only =sweep/followups-20261219= (=9667ebb97=) and =sweep/review-followups-20261219= (=d1ee0edca=); those two mirror branches are now unused leftovers, not deleted.
+      - Adds the #2172 items: Senegal =derivations.yml= fourth-strategy clause, shocks ledger 0/0/0.
+      - Review dispatch =16ca2822246b43f387c672c2312fd4a9= (Slurm 43520550). Brief =tasks/review-2174.md=.
+    - 12-19: #2173 TANZANIA round-1 fixes done by the lane: head =e8ac907b6= (guards =efa01d10c=, people_last7days =b79b75723=, 2020-21 docstring =80398936e=, "no agriculture source" =85010fcea= + =9567fdef6= (crop_production.py reverted: digest-pinned), ledger). CI fix: registered =requires_s3= marker.
+      - Coordinator merged =422b30193= as =1a8a681d2=; shadowing check + the two test files: 30 passed. Pushed; body updated (=tasks/pr_tanzania_body_r2.md=). Hashes now 27 tables / 162 waves (country =_/= docstrings), still one Tanzania re-warm.
+      - Round 2 dispatch =d5f69f3a1c5b420d9be9add508497617= (Slurm 43520630). Brief =tasks/review-2173-r2.md=.
+    - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
       - Merge on APPROVE of the exact head plus green CI.
