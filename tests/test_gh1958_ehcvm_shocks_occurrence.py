@@ -50,6 +50,8 @@ RANKS = ('Le plus sévère', 'Deuxième', 'Le moins sévère des trois')
 WAVES = {
     ('Togo', '2018'): RANKS,
     ('Togo', '2021-22'): MONTHS_FR,
+    ('Benin', '2018-19'): RANKS,
+    ('Benin', '2021-22'): MONTHS_FR,
 }
 COUNTRIES = sorted({c for c, _ in WAVES})
 RULES = {c: ROOT / c / '_' / f"{c.lower().replace('-', '_')}_shocks.py" for c in COUNTRIES}
@@ -58,10 +60,12 @@ RULES = {c: ROOT / c / '_' / f"{c.lower().replace('-', '_')}_shocks.py" for c in
 EVIDENCE = {
     ('Togo', '2018'): ('grid',),
     ('Togo', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
+    ('Benin', '2018-19'): ('grid',),
+    ('Benin', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
 }
 #: The 2018 / 2018-19 waves whose 14.04 grid changes between vagues (d is the
 #: stock in vague 1 and the cheptel in vague 2; f is asked in vague 2 only).
-SPLIT = {('Togo', '2018')}
+SPLIT = {('Togo', '2018'), ('Benin', '2018-19')}
 
 # Rows: (household, shock, answer, timing, followed up).  timing is a rank 1-3
 # (or the date DATES names, in 2021-22), or None.  'a/Inondation' is the row the
@@ -332,9 +336,10 @@ def test_vague_2_cheptel_alone_is_refused_not_dropped(wave_build, country, wave)
 
 #: Served rows per wave, and the rows the all-null drop deleted before (the
 #: reported shocks with no follow-up), measured on the releases 2026-12-18.
-COUNTS = {('Togo', '2018'): (7230, 0), ('Togo', '2021-22'): (7229, 4563)}
+COUNTS = {('Togo', '2018'): (7230, 0), ('Togo', '2021-22'): (7229, 4563),
+          ('Benin', '2018-19'): (12305, 0), ('Benin', '2021-22'): (10982, 6226)}
 #: 2021-22: the recorded years outside 1000..2022, and those before 2018 (kept).
-YEARS = {('Togo', '2021-22'): (12, 29)}
+YEARS = {('Togo', '2021-22'): (12, 29), ('Benin', '2021-22'): (0, 0)}
 #: (file, shock, occurrence, rank or None, follow-up regex), read without
 #: importing anything from countries/.
 SOURCE = {
@@ -342,6 +347,10 @@ SOURCE = {
                        r's14q04[a-f]|s14q05__\d+'),
     ('Togo', '2021-22'): ('Data/s14b_me_tgo2021.dta', 's14bq01', 's14bq02', None,
                           r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
+    ('Benin', '2018-19'): ('Data/s14_me_ben2018.dta', 's14q01', 's14q02', 's14q03',
+                           r's14q04[a-f]|s14q05__\d+'),
+    ('Benin', '2021-22'): ('Data/s14b_me_ben2021.dta', 's14bq01', 's14bq02', None,
+                           r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
 }
 RANK_ORACLE = {'le plus sévère': 1, 'deuxième': 2, 'le moins sévère des trois': 3}
 
