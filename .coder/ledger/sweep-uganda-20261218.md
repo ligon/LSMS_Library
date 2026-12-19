@@ -407,6 +407,72 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    writing or re-stamping. To check: run the two files under `-n 2` against
    one cold root, then with a private `LSMS_DATA_DIR` per worker.
 
+**Re-verification after the review fixes** (cold, private roots, all 27
+Uganda tables: `uga-r3-baseall` at `c0eaf47da` against `uga-r3-head` at
+`de0ac4e4e`, the last commit touching code or tests; `b19d4676c`,
+`a60de7381` and this commit change only `CONTENTS.org` and this ledger, and
+`git diff --stat de0ac4e4e..HEAD -- lsms_library/` lists only `CONTENTS.org`):
+
+| table | base rows | head rows | what moves |
+|-------|-----------|-----------|------------|
+| crop_production | 134,164 | 134,164 | `harvest_month` only, 20,295 rows, all 2010-11 |
+| plot_inputs | 84,351 | 149,745 | +65,394 (Seed, B) rows, per wave as before; on common rows `Purchased` 30,733 and `u` 94, nothing else |
+| plot_labor | 164,823 | 177,024 | +12,201 2019-20 family rows (A 5,819 / 207,877 days; B 6,382 / 223,396 days; 364 zeros); hired rows and every other wave equal |
+
+The other 24 tables are frame-equal. Against the previous head `3e7ef6b68`:
+`plot_inputs` differs in one row, the 2011-12 cassava seed row, whose
+`Quantity` goes from 7 to NA (finding 4, measured in scratch on all seven
+waves). `plot_labor` serves one plot fewer, the visit-B "Yes, days unknown"
+plot, which was 0 and is now dropped (finding 2). `2509ecd99` and `de0ac4e4e`
+build frame-equal `crop_production`, `plot_inputs`, `plot_labor` and
+`plot_features`.
+
+Downstream, 2019-20, as before: `nitrogen_kg` 273 plots / 2,510.40 kg N ->
+269 / 2,500.20, or 206 / 2,407.24 under `volume_as_mass=False`;
+`fertilizer_rate` 3 plots -> 0; hired days unchanged (2,470 households,
+35,636 days); family 2,477 households, 431,273 days; 22 family rows (3
+households) with `v` missing. `seed_kg`, all waves, 1,500,485 -> 2,668,286 kg
+(2011-12 228,841 -> 340,747, +1,693 plots; 2013-14 349,677 -> 482,578;
+2015-16 151,474 -> 331,869; 2018-19 444,418 -> 583,464; 2019-20 326,076 ->
+929,628). The 7 kg and one plot fewer than before in 2011-12 are the cassava
+row.
+
+Warnings, base `c0eaf47da` against head. Read warm in each build's own root
+with `review.py` and `review3.py`.
+- `plot_labor`: NEW `NullIndexKeyWarning` (`v`, 2019-20, 22 rows). #2169's
+  Site Q screen on `PersonDays` names the same 2 rows at base and head (2009-10
+  hired, visit B: 18,607 and 10,014 days against a reference of 35). The 12,201
+  family rows add none.
+- `crop_production`: the `harvest_month` `NullReadWarning` names only 2009-10
+  (was 2009-10 and 2010-11).
+- `plot_inputs` Site Q, flagged by wave: 1 / 2 / 1 / 2 / 2 / 4 -> 1 / 3 / 1 /
+  4 / 6 / 14 (2009-10, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20). This is
+  unchanged from the first measurement.
+- Strict levers, base -> head:
+  - `LSMS_READ_STRICT`: `plot_labor` served 164,823 -> raises
+    `NullIndexKeyError`; `Feature('plot_labor')(['Uganda'])` 164,823 -> 0.
+    `plot_inputs` serves at both (149,745 at head). `crop_production` raises
+    `NullReadError` at both (2009-10 `harvest_month`).
+  - `LSMS_QUANTITY_STRICT`: raises at both on all three tables, and
+    `Feature('plot_labor')` is 0 at both. At base this comes from #2169's
+    `plot_labor` screen and Site Q on the other two, so the branch adds no new
+    raise.
+  - `LSMS_GRAIN_STRICT`: all three serve at both.
+  - `LSMS_CLUSTER_STRICT`: all three raise at both.
+
+Hashes (`hashprobe.py`, fresh at `c0eaf47da` against `de0ac4e4e`, and against
+`2509ecd99`): `Country._table_cache_hash` 28 of 559 moved, all Uganda;
+`Wave._input_hash` 224 of 2,345, all Uganda (30 None on both sides);
+`build_transforms_fingerprint` 0 of 45; `framework_imports_fingerprint` 0 of
+38.
+
+Uganda suite at `a60de7381` (`tests/*uganda*.py` plus
+`tests/test_gh1960_plot_labor_site_q.py`; `-n 3 --dist=loadfile`, BLAS
+pinned, `LSMS_BUILD_WORKERS=1`, cold private root): 1,366 passed, 69 skipped,
+0 failed, 0 errors, in 734 s. `test_uganda_plot_labor_flag.py` passes there.
+No `_UnprovedUgandaCropWave` error appeared in this run.
+`git diff --check c0eaf47da...HEAD` is clean.
+
 ### Draft PR
 
 **Title:** Uganda: read unread plot answers (harvest month, visit-B seed, seed purchase, 2019-20 units and family rosters) and fix visit docs
@@ -424,13 +490,19 @@ code and test items. One commit per issue; all edits are under
   `plot_inputs` rows, `season='B'`, own source refs and unknown-plot markers;
   2015-16's `abaq11a` spelling handled). `seed_kg`, which sums both visits
   per plot, rises from 1.50M to 2.67M kg; one 2019-20 year-for-quantity slip
-  alone is 242,280 kg (named by Site Q, served as recorded).
+  alone is 242,280 kg (named by Site Q, served as recorded), and 470
+  plantings reported in both visits are counted twice (68,357 kg; question
+  4). A duplicate seed group whose units conflict is no longer summed: one
+  2011-12 cassava row (5 Kg + 2 bundles, served 7 Kg) is now served
+  `Quantity` NA. Two merged visit-B groups mixing a "yes" and a "no" purchase
+  answer are served as purchased, as before, and disclosed. The seed block
+  now raises when its map names a column the roster lacks.
 - Resolves #1989: seed-A `Purchased` from Q10 in 2011-12 .. 2019-20 (30,733
   rows NA -> Yes/No; skipped answers stay NA).
 - Addresses #2122: 2019-20 fertilizer use unit read (85 rows Kg -> Litre, 9
   blank units Kg -> Unknown). Open: purchase-unit provenance; `nitrogen_kg`'s
   `volume_as_mass=True` default still counts a litre as a kg.
-- Addresses #2142: 2019-20 family labor from the member rosters (+12,202
+- Addresses #2142: 2019-20 family labor from the member rosters (+12,201
   `plot_labor` rows; hired unchanged). A plot whose only answer of work is a
   "Yes" without a day count is no longer served as 0 (one B plot): it is built
   NA, and the API drops it as it drops an all-blank plot, because the row then
@@ -455,11 +527,28 @@ code and test items. One commit per issue; all edits are under
   household x crop harvests, unwired).
 - Addresses #2092: child deadline 150 -> 420 s; profiling not done.
 
-Measured cold in private roots against `af21638a8`: only `crop_production`,
-`plot_inputs` and `plot_labor` move; 24 other Uganda tables, including
-`food_*` and `nutrition`, are frame-equal. Hashes: every Uganda table and
-wave-table moves (28 / 224); nothing outside Uganda; `build_transforms_fingerprint`
-and `framework_imports_fingerprint` unmoved. Budget one Uganda re-warm.
+Measured cold in private roots against current development `c0eaf47da`: only
+`crop_production`, `plot_inputs` and `plot_labor` move; 24 other Uganda
+tables, including `food_*` and `nutrition`, are frame-equal. Hashes: every
+Uganda table and wave-table moves (28 / 224); nothing outside Uganda;
+`build_transforms_fingerprint` and `framework_imports_fingerprint` unmoved.
+Budget one Uganda re-warm. The last commit touching code or tests is
+`de0ac4e4e`. The commits after it change only `Uganda/_/CONTENTS.org` and the
+ledger.
+
+Warnings, against `c0eaf47da`:
+- `plot_labor` gains a `NullIndexKeyWarning` for the 22 rows with `v` missing.
+  #2169's Site Q screen on `PersonDays` names the same 2 2009-10 hired rows at
+  base and head; the family rows add none.
+- `crop_production`'s `harvest_month` `NullReadWarning` drops 2010-11.
+- `plot_inputs` Site Q names 29 rows, up from 12. Most are visit-B seed
+  quantities that are a year (2017 to 2019) or a large kg sugarcane report.
+- Strict levers:
+  - `LSMS_READ_STRICT` now raises for `plot_labor` (question 1).
+  - `LSMS_QUANTITY_STRICT` already raised at base on all three tables.
+  - `LSMS_GRAIN_STRICT` and `LSMS_CLUSTER_STRICT` behave as at base.
+
+Uganda suite plus `test_gh1960`: 1,366 passed, 69 skipped, 0 failed.
 
 Open questions for the maintainer (each is shipped as described, pending a
 ruling):
@@ -535,7 +624,11 @@ Residuals to open or narrow:
 - #2142 -> narrow to: "Uganda 2019-20 family roster plots absent from the
   plot file: serve, drop or mark?" Body: 16 A / 13 B served rows; 3
   households (22 rows, 332 days) in no `sample()` wave; plus derivation
-  registration and the stale `total_labor_days` docstring.
+  registration and the stale `total_labor_days` docstring. Also: a plot whose
+  only work answer is a "Yes" without days is built NA, and
+  `_finalize_result`'s `dropna(how='all')` drops it (a family row has no
+  `Wage`), so the served table does not tell "worked, days unknown" from
+  "nothing recorded" (1 visit-B plot); the issue asked to keep them apart.
 - #2092 -> narrow to the profiling and setup reduction; note the two
   sibling plot-leaf tests (75 s and 125 s child deadlines) time out the same
   way under load.
