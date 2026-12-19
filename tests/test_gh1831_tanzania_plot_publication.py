@@ -93,6 +93,12 @@ def stock(tmp_path, monkeypatch):
                   "ag3a_74_2b": [900, 33],  # clamped, not added to the days
                   "ag3a_74_1d": [101 + k, 34], "ag3a_74_3d": [13, 35]})
         if k == 0:
+            # The SDD family block as released: 3 task gates and 30 worker
+            # roster-ID slots, repeated in the time file below.
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfj":
+                for slot in range(2, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72b_1": [51, 52], "ag3a_72f_1": [53, 54],
                       "ag3a_72j_1": [55, 56]})
         else:
@@ -103,14 +109,16 @@ def stock(tmp_path, monkeypatch):
         if k == 0:
             # GH #2003: SDD's family DAYS are in the companion time file, in
             # another row order and plot-key dtype, beside hours-per-day slots
-            # that are never summed. Plot 17 lists members but reports no days.
+            # that are never summed. Plot 17's listed members report zero
+            # days, which is served (a listed member without days is refused).
             t = {native_i: [raw_i, raw_i], native_plot: [plot + 10.0, float(plot)],
+                 "ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1],
                  "ag3a_72b_1": [52, 51], "ag3a_72f_1": [54, 53], "ag3a_72j_1": [56, 55]}
-            for task in "cgkdhl":
-                for slot in range(1, 11):
+            for task in "bfjcgkdhl":
+                for slot in range(2 if task in "bfj" else 1, 11):
                     t[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
-            t.update({"ag3a_72c_1": [float("nan"), 5.], "ag3a_72g_1": [float("nan"), 2.],
-                      "ag3a_72k_1": [float("nan"), 4.], "ag3a_72d_1": [float("nan"), 600.],
+            t.update({"ag3a_72c_1": [0., 5.], "ag3a_72g_1": [0., 2.],
+                      "ag3a_72k_1": [0., 4.], "ag3a_72d_1": [float("nan"), 600.],
                       "ag3a_72h_1": [float("nan"), 600.], "ag3a_72l_1": [float("nan"), 600.]})
             _stata(tz, wave, "AG_SEC_3A_time.dta", t)
         _stata(tz, wave, stem + ("4A.dta" if k == 0 else "4a.dta"), {
@@ -193,6 +201,9 @@ def _answer(frame, table, waves):
                     ((other, "hired"), (0., 0.))]
             # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
             rows.append(((plot, "family"), ((11., 9.)[k], None)))
+            if k == 0:
+                # Plot 17's listed members recorded zero days: served as 0.
+                rows.append(((other, "family"), (0., None)))
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns

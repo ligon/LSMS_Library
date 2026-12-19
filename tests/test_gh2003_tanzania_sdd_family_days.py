@@ -22,7 +22,8 @@ import pytest
 
 from lsms_library import local_tools
 from lsms_library.paths import countries_root
-from tests.conftest import requires_s3
+
+requires_s3 = pytest.mark.requires_s3  # registered marker: -m "not requires_s3" deselects
 
 SOURCE = countries_root() / 'Tanzania'
 WAVE = SOURCE / '2019-20' / '_'
@@ -34,6 +35,7 @@ IDS = [f'ag3a_72{t}_{n}' for t in 'bfj' for n in range(1, 11)]
 DAYS = [f'ag3a_72{t}_{n}' for t in 'cgk' for n in range(1, 11)]
 HOURS = [f'ag3a_72{t}_{n}' for t in 'dhl' for n in range(1, 11)]
 HIRED = ['ag3a_73'] + [f'ag3a_74_{task}{s}' for task in (1, 2, 3) for s in 'abcd']
+LABELS = ['interview__key', 'plotname', 'plotid_nps4']   # shared, non-key, never summed
 
 
 def _sec3a():
@@ -46,7 +48,10 @@ def _sec3a():
                  ag3a_73=2),
             dict(sdd_hhid='H2', plotnum=1.0, ag3a_72a=1, ag3a_72e=2, ag3a_72i=2,
                  ag3a_72b_1=3)]
-    cols = ['sdd_hhid', 'plotnum'] + GATES + IDS + HIRED
+    for r in rows:
+        r.update(interview__key='k-' + r['sdd_hhid'], plotname='invented',
+                 plotid_nps4=f"P-{r['sdd_hhid']}-{int(r['plotnum'])}")
+    cols = ['sdd_hhid', 'plotnum'] + LABELS + GATES + IDS + HIRED
     return pd.DataFrame([{c: r.get(c, NAN) for c in cols} for r in rows])
 
 
@@ -58,9 +63,8 @@ def _time():
     a = _sec3a()
     rows = []
     for _, r in a.iloc[::-1].iterrows():
-        row = dict(interview__key='k-' + r['sdd_hhid'], sdd_hhid=r['sdd_hhid'],
-                   plotnum=np.int8(r['plotnum']), plotname='invented')
-        row.update({c: r[c] for c in GATES + IDS})
+        row = dict(sdd_hhid=r['sdd_hhid'], plotnum=np.int8(r['plotnum']))
+        row.update({c: r[c] for c in LABELS + GATES + IDS})
         row.update({c: NAN for c in DAYS + HOURS})
         row.update(days.get((r['sdd_hhid'], int(r['plotnum'])), {}))
         rows.append(row)
@@ -126,21 +130,54 @@ def _duplicate_plot(t):
     return pd.concat([t, t.iloc[[0]]], ignore_index=True)
 
 
-def _disagree(t):
-    t = t.copy()
-    t.loc[t['sdd_hhid'] == 'H2', 'ag3a_72b_1'] = 9
-    return t
+def _set(column, value, hh='H2'):
+    """Change one column on household ``hh``'s rows (H2 has one plot)."""
+    def edit(t):
+        t = t.copy()
+        t.loc[t['sdd_hhid'] == hh, column] = value
+        return t
+    return edit
+
+
+def _null_plot(t):
+    return t.assign(plotnum=t['plotnum'].astype(float).where(t['sdd_hhid'] != 'H2'))
+
+
+def _drop_days(plots):
+    """Blank every day slot on the given (hh, plot) pairs; IDs stay listed."""
+    def edit(t):
+        t = t.copy()
+        hit = [(h, int(p)) in plots for h, p in zip(t['sdd_hhid'], t['plotnum'])]
+        t.loc[hit, DAYS] = NAN
+        return t
+    return edit
+
+
+def _no_workers(t):
+    return t.assign(**{c: NAN for c in IDS + [c for c in DAYS if c in t]})
 
 
 @pytest.mark.parametrize('sec3a, time, error, match', [
     (None, _drop_plot, AssertionError, 'different plots'),
     (None, _duplicate_plot, pd.errors.MergeError, 'one-to-one'),
-    (None, _disagree, AssertionError, 'ag3a_72b_1 disagrees'),
+    (_null_plot, _null_plot, AssertionError, 'null plot key'),
+    (None, _set('ag3a_72b_1', 9), AssertionError, 'ag3a_72b_1 disagrees'),
+    (None, _set('ag3a_72a', 2), AssertionError, 'ag3a_72a disagrees'),
+    (None, _set('interview__key', 'k-other'), AssertionError, 'interview__key disagrees'),
+    (None, _set('plotid_nps4', 'P-H2-9'), AssertionError, 'plotid_nps4 disagrees'),
+    (None, lambda t: t.drop(columns=IDS), AssertionError, 'found 3$'),
+    (None, lambda t: t.drop(columns='ag3a_72e'), AssertionError, 'found 32'),
     (None, lambda t: t.drop(columns='ag3a_72k_10'), AssertionError, 'found 29'),
     (lambda a: a.assign(ag3a_72c_1=1.0), None, AssertionError, 'already carries'),
-    (None, lambda t: t.assign(**{c: NAN for c in DAYS}), AssertionError, 'no family rows'),
-], ids=['missing-plot', 'duplicate-plot', 'id-disagrees', 'missing-slot',
-        'slot-in-3a', 'no-days'])
+    (None, _set('ag3a_72c_2', NAN, hh='H1'), AssertionError,
+     '1 worker.s. listed in ag3a_72b_2 have no days in ag3a_72c_2'),
+    (None, _drop_days({('H1', 1)}), AssertionError, 'listed in ag3a_72b_1 have no days'),
+    (_no_workers, _no_workers, AssertionError, 'no family rows'),
+], ids=['missing-plot', 'duplicate-plot', 'null-plot-key', 'id-disagrees',
+        'gate-disagrees', 'interview-key-disagrees', 'plot-label-disagrees',
+        'ids-not-in-time-file', 'gate-not-in-time-file', 'missing-slot',
+        'slot-in-3a', 'listed-worker-without-days', 'days-lost-on-all-but-one-plot',
+        'no-workers'])
 def test_script_refuses_a_bad_pairing(run_wave, sec3a, time, error, match):
     with pytest.raises(error, match=match):
         run_wave(sec3a=None if sec3a is None else sec3a(_sec3a()),

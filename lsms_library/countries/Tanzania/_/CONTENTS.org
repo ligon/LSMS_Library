@@ -4807,9 +4807,17 @@ Checked on the held blobs (counts only):
   clamp and no 98/99/999 code appears.  Hours per day run 0 to 21.
 
 The wave script now merges only the 30 day slots onto =AG_SEC_3A=,
-one-to-one on the formatted keys, and refuses the build if the key sets
-differ, a shared column disagrees, a day slot is missing or already in
-=AG_SEC_3A=, or no family row results.  Family =PersonDays= is the sum
+one-to-one on the formatted keys.  It refuses the build if a plot key is
+null, the key sets differ, a plot repeats, any of the 36 non-key columns
+the files share disagrees (the three gates, the 30 roster-ID slots, the
+interview key, the plot name and the 2014/15 plot number; the last tells
+apart plots of one household whose gates and IDs match), either file lacks
+the three gates and 30 roster-ID slots, there are not exactly 30 day slots
+or one is already in =AG_SEC_3A=, a listed worker has no days in that
+slot, or no family row results.  On review of PR #2173 (2026-12-19) the
+comparison was widened from the gates and IDs to every shared column, and
+the gate-and-ID requirement and the listed-worker refusal were added; none
+fires on the held files.  Family =PersonDays= is the sum
 over members and tasks of the reported days, the rule 2020-21 already
 uses; hours are read in neither wave.  Served 2019-20 =plot_labor=:
 

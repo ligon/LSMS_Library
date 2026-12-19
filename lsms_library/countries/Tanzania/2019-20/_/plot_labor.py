@@ -17,6 +17,13 @@ Item-level plot labor at grain (t, i, plot_id, source), long rainy season:
             carries the day slots itself.  The hours and the short-rains
             AG_SEC_3B_time.dta are not read.  Before GH #2003 this script read
             AG_SEC_3A alone and served no 2019-20 family rows.
+The merge refuses: a plot in one file only, a repeated plot, a null plot key,
+any disagreement in a non-key column the files share (the 3 gates, the 30
+worker-ID slots, interview__key, plotname and plotid_nps4: 36 columns, all
+equal on all 2,305 held plots), a time file without the 3 gates and 30 ID
+slots, anything but 30 day slots, a day slot already in AG_SEC_3A, a listed
+worker without days in that slot (none of 7,118 in the held release), and a
+result with no family row.
 Emits raw sdd_hhid as ``i`` and the within-HH plotnum as ``plot_id`` (the same
 plot key as crop_production / plot_inputs, so plot_labor joins them on
 (t, i, plot_id)); the country-level concatenator applies id_walk and the
@@ -34,17 +41,21 @@ sec3a = get_dataframe('../Data/AG_SEC_3A.dta', convert_categoricals=False)
 sec3a_time = get_dataframe('../Data/AG_SEC_3A_time.dta', convert_categoricals=False)
 
 KEY = ['sdd_hhid', 'plotnum']
-DAY_SLOT = re.compile(r'ag3a_72[cgk]_\d+')
-# Gates and worker-ID slots appear in both files and must agree on every plot.
-SHARED = re.compile(r'ag3a_72[aei]|ag3a_72[bfj]_\d+')
+DAY_SLOT = re.compile(r'ag3a_72([cgk])_(\d+)')
+GATE_OR_ID = re.compile(r'ag3a_72[aei]|ag3a_72[bfj]_\d+')
+ID_FOR_DAY = {'c': 'b', 'g': 'f', 'k': 'j'}   # the worker-ID slot of each day slot
 
 day_cols = [c for c in sec3a_time.columns if DAY_SLOT.fullmatch(c)]
 assert len(day_cols) == 30, \
     f"plot_labor 2019-20: expected 30 family day slots in AG_SEC_3A_time, found {len(day_cols)}"
 assert not set(day_cols) & set(sec3a.columns), \
     "plot_labor 2019-20: AG_SEC_3A already carries family day slots"
-shared = [c for c in sec3a_time.columns if SHARED.fullmatch(c) and c in sec3a.columns]
-assert shared, "plot_labor 2019-20: no worker-ID slots shared by AG_SEC_3A and its time file"
+# Every non-key column the files share must agree on every plot, not only the
+# gates and worker IDs: plotid_nps4 tells apart plots whose gates and IDs match.
+shared = [c for c in sec3a_time.columns if c in sec3a.columns and c not in KEY]
+gates_and_ids = [c for c in shared if GATE_OR_ID.fullmatch(c)]
+assert len(gates_and_ids) == 33, \
+    f"plot_labor 2019-20: expected the 3 task gates and 30 worker-ID slots in both files, found {len(gates_and_ids)}"
 
 
 def _keyed(df):
@@ -67,6 +78,14 @@ for col in shared:
     assert ((a == b).fillna(False) | (a.isna() & b.isna())).all(), \
         f"plot_labor 2019-20: {col} disagrees between AG_SEC_3A and its time file"
 merged = merged.drop(columns=['_hh', '_plot', '_merge'] + [c + '_time' for c in shared])
+# A listed worker has days in the same slot (7,118 of 7,118 held).  Days lost
+# in the release or the merge would otherwise shrink the family sum silently.
+for day in day_cols:
+    task, slot = DAY_SLOT.fullmatch(day).groups()
+    worker = f'ag3a_72{ID_FOR_DAY[task]}_{slot}'
+    lost = merged[worker].notna() & merged[day].isna()
+    assert not lost.any(), \
+        f"plot_labor 2019-20: {int(lost.sum())} worker(s) listed in {worker} have no days in {day}"
 
 colmap = dict(hhid='sdd_hhid', plot='plotnum')
 
