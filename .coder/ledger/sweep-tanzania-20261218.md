@@ -83,8 +83,9 @@ One code fix and four documentation notes, all on Tanzania.
 | merge guard | new, in the wave script | refuse unequal key sets, a disagreeing shared gate or roster-ID column, ≠30 day slots, a slot already in 3A, or zero family rows; a silent fall-back to hired-only is the defect itself |
 
 ## §6 Open questions for the human
-- **3B short rains** (`AG_SEC_3B_time.dta`): it has 30 day slots, 1,106 of
-  them with a roster ID and 20 without, plus 105 roster IDs without days.
+- **3B short rains** (`AG_SEC_3B_time.dta`): its 30 day slots hold 1,126
+  observed day values, 1,106 with a roster ID in the same slot and 20
+  without, plus 105 roster IDs without days.
   2020-21 serves long rains only. Serving 3B is a separate decision (residual
   R-2003 below).
 - **`tanzania.py:1954-1958, 2017`** still say 2019-20 records no days. The
@@ -168,9 +169,14 @@ on both sides), 45 `build_transforms_fingerprint`, 169
 | control: no-op line in `local_tools.format_id` | 559/559 | 2,315/2,345 | 45/45 | 100/169 |
 | control: comment added to Tanzania `_/categorical_mapping.org` | 27 (Tanzania) | 162/162 Tanzania | 0 | 0 |
 | control: section added to Tanzania `_/CONTENTS.org` | 0 | 0 | 0 | 0 |
+| dependency: `2019-20/Data/AG_SEC_3A_time.dta.dvc` md5 changed, on the #2003 tree | 1 (`Tanzania/plot_labor`) | 1 (`Tanzania/2019-20/plot_labor`) | 0 | 0 |
+| the same sidecar change, on the base tree | 0 | 0 | 0 | 0 |
 
 `data_scheme.yml` is a country-hash input, not a wave-hash input, which is why
-only the 2019-20 wave hashes move.
+only the 2019-20 wave hashes move. The dependency rows (2026-12-19,
+`hash/summary_dep.txt`) show the new source is tracked: its sidecar md5 moves
+exactly the one wave and one country hash that read it, and nothing on base,
+whose script does not read it.
 
 ### #2105 / #2098 / #449 / #2113 re-checks (`doc_recheck*.py`)
 See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
@@ -210,6 +216,20 @@ See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
     `PersonDays`.
 - `git diff --check af21638a8...HEAD`: clean.
 
+### Re-run at head `c78cf8bd0` (2026-12-19)
+- The eight `verify_2003_*`, `verify_3b`, `walk_counts` and
+  `run_wave_script` scripts, re-run against the worktree with the private
+  local root; outputs in `out/tz-owner-local/verify/*.txt`. Every figure in
+  "#2003 plan verification" reproduces. The non-integer count is now taken
+  over observed values only: 0 of 7,118 (the earlier print counted NaN
+  slots and was not cited).
+- The tests that read the edited documentation:
+  `test_no_build_input_in_contents_org`, `test_pr_docs_lane`, `test_notes`,
+  `test_cache_hash_invalidation`, `test_gh1281_derived_wave_config_error` and
+  `test_docs_coverage_hook`, `-n 6 --dist=loadfile`, pinned BLAS
+  (`verify/doc_readers_pytest.txt`): 101 passed.
+- The dependency probe in the hash table above.
+
 ---
 ### Phase 3 — verification
 - `2019-20/_/plot_labor.py` merge and guards — OK (anchored on §2, §5): reuses
@@ -229,14 +249,21 @@ See the dated `CONTENTS.org` notes. All issue figures reproduced, plus:
 - Resolves #2003. 2019-20 `plot_labor` merges the family day slots from
   `AG_SEC_3A_time.dta` (one-to-one on `(sdd_hhid, plotnum)`, guarded):
   +1,017 family rows (605 households, 61,246 person-days), hired rows
-  frame-equal, households with labor 219 -> 608. Short-rains 3B is left out,
-  with a residual.
+  frame-equal, households with labor 219 -> 608. The dependency is tracked:
+  changing the time file's sidecar md5 moves exactly this wave's and
+  Tanzania's `plot_labor` hashes (nothing on base). Short-rains 3B is left
+  out, with a residual. `plot_labor_for_wave`'s docstring in `tanzania.py`
+  still says 2019-20 records no family days; that file is digest-pinned by
+  the #905 tests, so the correction waits for the next change that re-pins it
+  (`CONTENTS.org` records the contradiction).
 - Addresses #449. Corrects the stale 2026-12-08 note: the #2097 key check, not
   equal counts, links the two unmatched W3 geovariables keys to the guide's
   corrections. The issue stays open for the W1 GPS universe and the UPD/W2
   provenance.
-- Resolves #2098. Records the R2 geovariables year conflict (July 2011 vs July
+- Addresses #2098. Records the R2 geovariables year conflict (July 2011 vs July
   2009 on identical values, 3,917 households). The fields are not served.
+  Verifying the intended reference period from the producer's construction
+  notes remains open.
 - Addresses #2105. Records the Extended weight comparison (42 differ, 2
   missing, Refresh control exact). It awaits the ruling on which weight
   `sample()` serves.
@@ -259,8 +286,8 @@ Cost: one Tanzania re-warm.
 
 **R-2003, new, narrow.** Title: "Tanzania 2019-20: short-rains family days in
 AG_SEC_3B_time.dta". Body: the SDD release also holds `AG_SEC_3B_time.dta`,
-with 30 day slots. 1,106 of them have a roster ID in the same slot and 20 do
-not, and 105 roster IDs have no days. Gates `ag3b_72a/e/i` are answered on
+with 30 day slots holding 1,126 observed day values. 1,106 have a roster ID
+in the same slot and 20 do not, and 105 roster IDs have no days. Gates `ag3b_72a/e/i` are answered on
 212 plots. `plot_labor` serves long rains only in both modern waves (#2003),
 and serving a second season needs a season level or a ruling to sum.
 Adjudicate the 20 ID-less days first.
@@ -273,6 +300,13 @@ answered by the #2097 cover check, and `CONTENTS.org` was corrected
 3. the release relationship of the `TZY2.*` W2 pair;
 4. the maintainer question of whether the bridge should apply the two
    documented W3 corrections (triage recommends no).
+
+**R-2098, narrow the existing issue.** The conflict is recorded
+(`CONTENTS.org`, 2026-12-18) and no served value depends on it. Keep open
+only for: verify the intended reference period of `crops04`-`crops09` /
+`hh_clim04`-`hh_clim09` from the producer's construction notes or a WB/NBS
+answer, before any survey year is assigned or a dated weather feature is
+served.
 
 **R-2105, narrow the existing issue to the ruling.** "For the 989 Extended
 households in 2014-15, which weight does `sample()` serve?" The options are
@@ -292,3 +326,17 @@ triage. The unexplained cases:
 
 A served table must keep these rows and leave household or worker
 characteristics missing. The cause needs NBS construction records.
+
+## Not done by this lane
+- **No GitHub writes.** The #449 issue body still carries the W3-key bullet
+  (R-449 drafts striking it). The verbs, the PR body and every residual
+  above are drafts for the coordinator.
+- **Producer-side asks.** #2098 (construction notes for the reference
+  period), #2105 (release-specific adjustments and the estimand of each
+  weight) and #2113 (construction records for the off-roster keys) need
+  NBS/WB documents the repo does not hold; nothing here contacted the
+  producer.
+- **`tanzania.py` docstring** left stale (pinned; §6).
+- **3B short rains** not served (R-2003).
+- **#2102 bundling** is the coordinator's call: a `data_scheme.yml` edit in
+  a later PR costs a second Tanzania re-warm.
