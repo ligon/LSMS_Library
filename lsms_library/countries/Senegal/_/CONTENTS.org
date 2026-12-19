@@ -1035,7 +1035,9 @@ rows across Niger, Mali, Senegal and Burkina, and no other row).  A source that
 blanked both would not show.
 
 The table serves 4,182 of the 8,717 reported shocks: the rest carry no follow-up, are all-NA
-and are dropped.  That is with the maintainer, and unchanged here.
+and are dropped.  That is with the maintainer, and unchanged here.  [2026-12-18: superseded by
+GH #1958.  All 8,717 are served; see "2026-12-18 -- shocks: every reported shock, and option 25
+registered (GH #1958, #1731)" below.]
 
 * 2026-11-04 -- =shocks= 2018-19: section 14.04 changed between vagues (GH #1556)
 
@@ -1110,7 +1112,7 @@ Every old key and every unrelated column, including coping, is exact-equal.
 no row was added or removed. Independent numeric-source tests verify both
 answers, with wrong-column controls; the prior layout/ownership and coping
 tests retain their assertions. The separate all-follow-up-missing shock-row
-policy is unchanged. These country/wave config edits invalidate this country
+policy is unchanged [2026-12-18: changed by GH #1958, below]. These country/wave config edits invalidate this country
 through the normal hash checks; no shared cache was re-warmed.
 
 * 2026-11-04 -- EHCVM unit-weight table wired (GH #1452)
@@ -1374,7 +1376,9 @@ set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical co
 - *Option 26 beside other options, 37 rows*, as in Mali; the read-time rule drops it from the set
   there and keeps it alone.  1 row marks three options.
 - *2021-22: positions by rank.*  Option 25 (Oui/Non) is chosen on 65 rows, all alone: nothing
-  inferred beside another strategy, nothing stamped.
+  inferred beside another strategy, nothing stamped.  [2026-12-18, GH #1731: the hook now
+  calls the shared =ehcvm.derive_coping_autre_rank= and would stamp
+  =Senegal::shocks::code25-rank-inferred= beside a ranked strategy; 0 rows today.]
 
 * 2026-11-13 -- =plot_inputs=: =Unknown=, the harvest's crop names, and a refusing =plot_features= concatenator (GH #1118, #1119, #1287)
 
@@ -1658,3 +1662,51 @@ example of a label that states a quantity.
 *Tests.*  =tests/test_issue2163_senegal_paquet.py=; re-pinned with dated comments:
 =tests/test_food_audit_last_purchase.py= (Senegal 2018-19's screen row and =valued_876=) and
 =tests/test_ehcvm_7day.py= (2018-19's purchased =Expenditure=).
+
+* 2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3) and 2026-12-11 (item 4), as landed for
+Niger, Burkina Faso and Mali by GH #1946 / #1954: a =shocks= row is a shock the household
+reported (occurrence Yes), or one answered otherwise that carries any follow-up asked only of
+experienced shocks, served or not.  The rule is =_/senegal_shocks.py=; below its vocabulary it
+is =Niger/_/niger_shocks.py= byte for byte (=tests/test_gh1958_ehcvm_shocks_occurrence.py= pins
+it), and the vocabulary is Togo's and Benin's: =Oui= / =Non=, the three French rank labels of
+=s14q03=, lowercase French months in =s14bq03a=.  New columns: =Experienced= (the answer as
+recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14bq03b= /
+=s14bq03a=), each optional where the wave does not ask it.
+
+- *2018-19* (=s14_me_sen2018.dta=, =s14q02=): 7,172 reported shocks, where 6,131 were served.
+  *The 1,041 added are reported shocks the household did not rank.*  14.03 asks for "the three
+  most important problems", and only a ranked shock is followed up (effects, coping), so an
+  unranked one carried nothing and the all-null drop deleted it.  They sit in 455 households:
+  397 ranked three shocks and reported more; 24 ranked one and 34 ranked two (41 of these 58
+  reported three or fewer), so the release leaves some reported shocks unranked below the
+  limit too.  No household ranks more than three, and no row answered Non is ranked.  So
+  2018-19 is not frame-equal to the base: its 6,131 rows are, column for column, and the rows
+  added carry =Experienced= True and nothing else.  The vague split of 14.04 (the 2026-11-04
+  entry above) is untouched; vague 2's =s14q04d= (the cheptel) is not read as evidence, because
+  =ShockLayoutError= already refuses a vague-2 row carrying it without =s14q04f=.
+- *2021-22* (=s14b_me_sen2021.dta=, =s14bq02=): all 8,717 reported shocks are served, where
+  4,182 were (+4,535).  The added rows carry =Experienced=, =Month= and =Year= only: the
+  instrument asks effects and coping only of a shock of the last twelve months.  Every reported
+  shock has a month and a year.  22 rows have no occurrence answer and nothing else; they are not
+  served.  Read as evidence only and dropped: =s14bq04d= (the cheptel) and the "Autre stratégie"
+  write-in =s14bq05_autre= (=_fu_livestock=, =_fu_coping_other=); in the release neither is any
+  row's only follow-up.
+- *Years* (GH #1957, ruling Q1 (a)): no recorded year is outside 1000..2022, so none is served
+  NA.  75 are before 2018 and are kept and counted =outside_window= in the =ShockDateWarning=
+  report: 2017 (44), 2012 (7), 2015 (6), 2016 (6), 2000 (3), 2010 (2), 2014 (2), and one each of
+  1988, 1999, 2006, 2007 and 2008.
+- *No row answered Non carries any follow-up or date* in either release, so every served row
+  is =Experienced= True.
+- *Option 25 (GH #1731).*  The 2021-22 hook calls =ehcvm.derive_coping_autre_rank= instead of
+  its own copy of the rule, and stamps =Senegal::shocks::code25-rank-inferred=
+  (=_/derivations.yml=) where option 25 sits beside a ranked strategy.  All 65 rows that choose
+  it choose nothing else, so the key is on 0 rows and the positions do not move; the table gains
+  a =Derivation= column that is NA on every row.
+- *Not changed here:* the prose list "Served under THE RULE today" in
+  =lsms_library/data_info.yml= still names only the countries of GH #1917 (left for after PR
+  #2155).
+- *Cost:* =_/senegal_shocks.py= is a new country module and =_/data_scheme.yml= changes, so every
+  Senegal table's =Country._table_cache_hash= and every Senegal =Wave._input_hash= move
+  (measured in the PR); no other country's.

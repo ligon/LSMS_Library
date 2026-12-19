@@ -1,4 +1,4 @@
-"""GH #1958: Togo, Benin and Guinea-Bissau ``shocks`` rows are the shocks the household reported.
+"""GH #1958: Togo, Benin, Guinea-Bissau and Senegal ``shocks`` rows are the shocks the household reported.
 
 The rule is GH #1917's (ruling 2026-12-10, A2 (a) and A3; ruling 2026-12-11,
 item 4), landed for Niger, Burkina Faso and Mali by #1946 / #1954 and ported
@@ -43,7 +43,7 @@ MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', '
              'septembre', 'octobre', 'novembre', 'décembre']
 MONTHS_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
              'Setembro', 'Outubro', 'Novembro', 'Dezembro']
-#: The 2018 / 2018-19 rank labels (s14q03), French in all three countries.
+#: The 2018 / 2018-19 rank labels (s14q03), French in all four countries.
 RANKS = ('Le plus sévère', 'Deuxième', 'Le moins sévère des trois')
 
 #: (country, wave): the rank labels the wave asks, or its 2021-22 month labels.
@@ -54,6 +54,8 @@ WAVES = {
     ('Benin', '2021-22'): MONTHS_FR,
     ('Guinea-Bissau', '2018-19'): RANKS,
     ('Guinea-Bissau', '2021-22'): MONTHS_PT,
+    ('Senegal', '2018-19'): RANKS,
+    ('Senegal', '2021-22'): MONTHS_FR,
 }
 COUNTRIES = sorted({c for c, _ in WAVES})
 RULES = {c: ROOT / c / '_' / f"{c.lower().replace('-', '_')}_shocks.py" for c in COUNTRIES}
@@ -66,10 +68,12 @@ EVIDENCE = {
     ('Benin', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
     ('Guinea-Bissau', '2018-19'): ('_fu_livestock', 'grid'),
     ('Guinea-Bissau', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
+    ('Senegal', '2018-19'): ('grid',),
+    ('Senegal', '2021-22'): ('_fu_livestock', '_fu_coping_other', 'grid'),
 }
 #: The 2018 / 2018-19 waves whose 14.04 grid changes between vagues (d is the
 #: stock in vague 1 and the cheptel in vague 2; f is asked in vague 2 only).
-SPLIT = {('Togo', '2018'), ('Benin', '2018-19')}
+SPLIT = {('Togo', '2018'), ('Benin', '2018-19'), ('Senegal', '2018-19')}
 
 # Rows: (household, shock, answer, timing, followed up).  timing is a rank 1-3
 # (or the date DATES names, in 2021-22), or None.  'a/Inondation' is the row the
@@ -343,10 +347,11 @@ def test_vague_2_cheptel_alone_is_refused_not_dropped(wave_build, country, wave)
 COUNTS = {('Togo', '2018'): (7230, 0), ('Togo', '2021-22'): (7229, 4563),
           ('Benin', '2018-19'): (12305, 0), ('Benin', '2021-22'): (10982, 6226),
           ('Guinea-Bissau', '2018-19'): (11622, 2135),
-          ('Guinea-Bissau', '2021-22'): (10842, 6425)}
+          ('Guinea-Bissau', '2021-22'): (10842, 6425),
+          ('Senegal', '2018-19'): (7172, 1041), ('Senegal', '2021-22'): (8717, 4535)}
 #: 2021-22: the recorded years outside 1000..2022, and those before 2018 (kept).
 YEARS = {('Togo', '2021-22'): (12, 29), ('Benin', '2021-22'): (0, 0),
-         ('Guinea-Bissau', '2021-22'): (14, 84)}
+         ('Guinea-Bissau', '2021-22'): (14, 84), ('Senegal', '2021-22'): (0, 75)}
 #: (file, shock, occurrence, rank or None, follow-up regex), read without
 #: importing anything from countries/.
 SOURCE = {
@@ -362,6 +367,10 @@ SOURCE = {
                                    r's14q04[a-f]|s14q05__\d+'),
     ('Guinea-Bissau', '2021-22'): ('Data/s14b_me_gnb2021.dta', 's14bq01', 's14bq02', None,
                                    r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
+    ('Senegal', '2018-19'): ('Data/s14_me_sen2018.dta', 's14q01', 's14q02', 's14q03',
+                             r's14q04[a-f]|s14q05__\d+'),
+    ('Senegal', '2021-22'): ('Data/s14b_me_sen2021.dta', 's14bq01', 's14bq02', None,
+                             r's14bq04[a-f]|s14bq05__\d+|s14bq05_autre'),
 }
 RANK_ORACLE = {'le plus sévère': 1, 'deuxième': 2, 'le moins sévère des trois': 3}
 
