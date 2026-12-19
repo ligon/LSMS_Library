@@ -270,6 +270,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Round-1 review (=0f67679a3=) died after 24 min: "OAuth session expired and could not be refreshed". Its interim notes confirmed every measured claim and found two low doc errors, both fixed in =881cc6f27=. Its notes are copied to =tasks/review-2169-partial-r1.md=.
       - Round-2 review dispatch =e95866fb41e94512ac78fba7b232de4d= (Slurm 43508563, n0055), on head =881cc6f27=. Waiter =b6smcfep3=.
       - Round 2 APPROVED the exact head =881cc6f27=: 1156 passed; 20 of 23 mutants caught; 0 of 559/2,345/45/38 hashes moved; all 15 frames equal to base. Review at =~/.sucoder/dispatch/e95866fb41e94512ac78fba7b232de4d/evidence/review.md=.
+      - MERGED 2026-12-18 as =c0eaf47da= (=--match-head-commit 881cc6f27=). The clone's development merged it (=d69415322=) and published it to the mirror.
       - Merge ORDER: #2169 before #2165. #2165 is exempt from review, so updating it costs only CI. Updating #2169 would void its approval (process question 0a is pending).
       - FOLLOW-UP owed (doc-only, bundle into a later PR; not blocking):
         1. =Nigeria/_/CONTENTS.org:6425=: "sale value above valuation 194 / 180 / 213 since GH #1433, 210 / 186 / 217 before".
