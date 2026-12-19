@@ -1655,6 +1655,12 @@ does not ask it.
   years are 2020, 2021 and 2022 only: none is impossible, none before 2018.  Read as evidence
   only and dropped: =s14bq04d= (the cheptel) and the "Autre stratégie" write-in =s14bq05_autre=
   (=_fu_livestock=, =_fu_coping_other=); in the release neither is any row's only follow-up.
+- *Which reported 2021-22 shocks are followed up, measured* (2026-12-18, read from the files,
+  not from the questionnaire).  Counting months from the shock's recorded month to the month
+  the first visit began (cover =s00q23a=): 4,551 of the 4,551 shocks 0-11 months back carry a follow-up,
+  177 of 452 at exactly 12 months, 0 of 411 at 13 and 0 of 4,062 older; 24 of 24 dated in a later month
+  do; 4 of the 1,482 with no usable date do.  So effects and coping are recorded for a shock of the last twelve months, at
+  month grain.
 - *No row answered Non carries any follow-up or date* in either release, so every served row
   is =Experienced= True.
 - *Panel ids* (GH #1705): the added 2021-22 rows carry the wave's =E2_= ids, walked through
