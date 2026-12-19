@@ -283,6 +283,28 @@ def test_null_states_the_code_has_no_label(root):
     assert mask is None and out['q'].tolist()[0] == 'NR'
 
 
+def test_a_wrong_stated_label_warns_and_names_the_text(root):
+    # PR #2155 review, round 2, finding 4: the file labels 97 "NR" and the
+    # decision says "N.R.".  Nothing is decoded on the label read; it warns.
+    _tree(root, _EMPTY_A, _curated("    value_labels: {97: 'N.R.'}\n"))
+    with pytest.warns(mc.ValueLabelWarning, match=r"'NR'") as caught:
+        out, mask, _ = mc.decode(_labelled('labels'), 'Testland', _FILE)
+    assert "'N.R.'" in str(caught[0].message) and 'code 97' in str(caught[0].message)
+    assert mask is None and out['q'].tolist()[0] == 'NR'       # warns; serves as before
+
+
+def test_a_right_or_unneeded_stated_label_does_not_warn(root):
+    _tree(root, _EMPTY_A, _curated('    value_labels: {97: NR}\n'))
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', mc.ValueLabelWarning)
+        mc.decode(_labelled('labels'), 'Testland', _FILE)          # the label matches
+        mc.decode(_labelled('codes'), 'Testland', _FILE)           # a code read
+        _tree(root, _EMPTY_A, _curated("    value_labels: {97: 'N.R.'}\n"))
+        # Code absent and every text tier A: nothing is unexplained.
+        mc.decode(pd.DataFrame({'q': pd.Series([3, 'non déclaré'], dtype=object),
+                                'u': [1, 1]}), 'Testland', _FILE)
+
+
 def test_an_unlabelled_code_on_a_labelled_variable_is_matched_as_a_number(root):
     # Niger 2011-12 P2: the quantity carries one label (99999 "non declare",
     # tier A) and the decision's 999 is unlabelled.  No declaration needed.

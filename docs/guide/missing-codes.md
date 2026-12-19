@@ -171,6 +171,14 @@ label text on one read and a number on the other.
 - `value_labels: {97: NR}` states the label. The text is then decoded too, so
   both reads agree.
 - `value_labels: {97: null}` states that the code has no label.
+- A stated text that matches no cell on a label read, while the variable holds
+  label text that is neither tier A nor stated, warns `ValueLabelWarning` and
+  names that text. Nothing else changes: that read still serves the text, so
+  correct `value_labels`. The warning comes from the read, so it fires on the
+  build that reads the file and not on a warm read of the table.
+- A `null` cannot be checked this way. On a label read, a code with no label
+  and a code whose label the decision does not state look the same, so check
+  the file's value labels before writing `null`.
 
 A variable whose only label text is tier A needs no declaration. Niger
 2011-12's quantity is an example: its one label is 99999 "non déclaré".

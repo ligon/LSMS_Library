@@ -99,6 +99,13 @@ class SuspectCodeWarning(UserWarning):
     """A suspect (tier C) code reached a read; it was counted, not decoded."""
 
 
+class ValueLabelWarning(UserWarning):
+    """On a read that converts value labels, a decision's stated
+    ``value_labels`` text matched no cell while the column holds label text
+    nothing explains: the stated text is probably wrong, and the two reads
+    then disagree (PR #2155 review, round 2, finding 4)."""
+
+
 # ---------------------------------------------------------------------------
 # Tier A: the closed list
 # ---------------------------------------------------------------------------
@@ -954,6 +961,7 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
         labels = d.value_labels or {}
         for code in d.codes:
             hit = _numeric_hits(s, [code], d.codes)
+            found = bool(hit.any())
             if texts and code not in labels and not hit.any() \
                     and any(tier_a_meanings(t) is None for t in texts):
                 # Read as value labels: a labelled code is now its label text,
@@ -974,9 +982,12 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
             label = labels.get(code)
             if label is not None and texts:
                 lhit = s.eq(label).fillna(False).astype(bool)
+                found = found or bool(lhit.any())
                 if cond is not None:
                     lhit = lhit & cond
                 add(col, lhit, dict(report, site='decode-label', label=label))
+                if not found:
+                    _warn_unmatched_label(country, file, col, spec, code, label, texts)
     if not masks:
         return frame, None, reports
     out = frame.copy() if copy else frame
@@ -1005,6 +1016,23 @@ def decode(frame, country: str, file: str, *, specs=None, copy: bool = True):
     if skip_only:
         mask.attrs[SKIP_ONLY_ATTR] = skip_only
     return out, mask, reports
+
+
+def _warn_unmatched_label(country, file, col, spec, code, label, texts) -> None:
+    """A stated label text that hits no cell, on a column holding label text
+    that is neither tier A nor stated by a decision: name that text."""
+    stated = {v for d in spec.decisions if d.variable.lower() == col.lower()
+              for v in (d.value_labels or {}).values() if v is not None}
+    other = sorted(t for t in texts if t not in stated and tier_a_meanings(t) is None)
+    if not other:
+        return
+    shown = ', '.join(repr(t) for t in other[:10]) + (', ...' if len(other) > 10 else '')
+    warnings.warn(ValueLabelWarning(
+        f'{country}/{file}: {col} was read as value labels and holds code {code} nowhere, '
+        f'as a number or as its stated label {label!r}.  It holds label text that nothing '
+        f'explains: {shown}.  If one of these is the label of {code}, state it in '
+        f'value_labels; until then this read serves it where the code-preserving read '
+        'serves NA'), stacklevel=4)
 
 
 def separate_amount(frame, *, quantity: str = 'Quantity', amount: str = 'Expenditure',
