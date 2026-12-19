@@ -217,6 +217,12 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           - Pushed to the mirror and GitHub; the PR body is updated.
           - Re-review dispatched: =08640bb4aadd4e47b220ae11cdd566c0=, Slurm 43504536. The waiter writes =review-2164-r2.wait.json=.
           - Merge on APPROVE of =f83cddda2= plus green CI.
+          - The re-reviewer's node n0029 rebooted (NODE_FAIL, 18:23) and wrote no review. Resubmitted as =1eaa68a0de574410a1e2952d1444081d= (Slurm 43505217, n0045). Waiter writes =review-2164-r2b.wait.json=. Bulletin entry added.
+  - Sync (12-18):
+    - The mirror's development took GitHub development =af21638a8= (#2154) in at =86bd11d4d=.
+    - PR #2165 carries the current handoff note to GitHub as one commit, =69aa8f69e=, adding 6,548 lines and removing none.
+    - The maintainer approved merging #2165 on green CI with NO independent review; this exception is for the status note only.
+    - After the merge, the mirror's development takes GitHub development in again. Handoff edits made after =69aa8f69e= stay mirror-only until the next sync PR.
         - Disclosed: the survey table's doubtful cells (pasta Grand 5 kg, biscuits 2 / 4 kg, tea Moyen 250 g) now price 2018-19 too.
           Capeau–Dercon (country scope) puts tea Moyen at 72 g and pasta Grand at 638 g.
     - Guinea-Bissau ("Pacote") not run. Togo serves =Paquet (98)=, an unlabelled size code, a #1983 candidate.
