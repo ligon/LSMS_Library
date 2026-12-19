@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """plot_labor for Uganda UNPS 2019-20 (GAP 3 item-level build).
 
-Reads AGSEC3A (season 1) + AGSEC3B (season 2) plot-input modules, and the
+Reads AGSEC3A (visit A) + AGSEC3B (visit B) plot-input modules, and the
 per-member family-labor rosters Data1/Agric/AGSEC3A_1 / AGSEC3B_1 (GH #2142),
 via get_dataframe and emits a canonical (t,i,plot_id,source,season,labor_obs) parquet of
 REPORTED plot-labor person-days (PersonDays) and the reported hired wage

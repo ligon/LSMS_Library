@@ -7473,3 +7473,41 @@ still refuses label strings. Values are unchanged: a coded categorical, a
 numeric code with a missing value and a labelled categorical give the same
 =Int64= codes as before, now with no warning (=tests/test_gh2149_uganda_categorical_dtype.py=
 runs them with every warning an error).
+
+* Crop visits and reference cropping seasons (GH #2151, 2026-12-18)
+
+The =season= level of =crop_production=, =plot_inputs= and =plot_labor= is the
+VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the second (3B /
+4B / 5B). It is not a calendar cropping season, and the "Other AGSEC5 2015-16
+oddities" note above already said so for 2015-16. Several docstrings and
+comments (=uganda.py=, =data_scheme.yml=, the wave scripts) called A "season 1"
+or "the FIRST season's roster"; they now say visit. Native keys and the
+within-visit 4A-5A / 4B-5B joins are unchanged; nothing served moves.
+
+Which cropping season a visit asks about changes across waves, so
+=uganda.CROP_VISIT_REFERENCE= records =(reference year, cropping season)= per
+wave and visit where verified, and =uganda.crop_visit_reference(wave, visit)=
+returns it or raises =KeyError= naming why:
+
+| wave    | visit A            | visit B            | evidence                                              |
+|---------+--------------------+--------------------+-------------------------------------------------------|
+| 2010-11 | 2010, first        | 2010, second       | a5aq6a / a5bq6a, a3aq41 / a3bq41 labels               |
+| 2013-14 | 2013, first        | 2013, second       | a5aq12 / a5bq12, a3aq34 / a3bq34; questionnaire 2663  |
+| 2015-16 | 2014, second       | 2015, first        | a5aq6a / a5bq6a, a3aq34 / a3bq34; questionnaire 3460  |
+| 2018-19 | 2017, second       | 2018, first        | s5aq06a_1 / s5bq06a_1 (3A conflicts, below)           |
+| 2019-20 | 2018, second       | 2019, first        | agsec5a / 5b, 4a / 4b, 3a / 3b; questionnaire 3902    |
+| 2009-10 | not recorded       | not recorded       | 5A and 5B both say "the first season"                 |
+| 2011-12 | not recorded       | not recorded       | 5A / 5B and 3A / 3B all say "the first season of 2011" |
+
+Harvest-end months on the held AGSEC5A / 5B agree wherever they are calendar
+months (share ending May-Aug / Oct-Jan): 2010-11 A 0.73 / 0.15, B 0.09 / 0.70;
+2013-14 A 0.83 / 0.09, B 0.01 / 0.89; 2018-19 A 0.06 / 0.83, B 0.82 / 0.11;
+2019-20 A 0.06 / 0.82, B 0.75 / 0.15. (2015-16's month is a running index.)
+
+Recorded, not resolved:
+- 2018-19 AGSEC3A =s3aq34= asks about "the 2nd season of 2016", against AGSEC5A's
+  "second season of 2017". The crop mapping follows AGSEC5 and the harvest
+  months; the 2018-19 labor files are GH #2143.
+- 2011-12's harvest months behave like 2010-11 / 2013-14 (A 0.78 May-Aug, B 0.76
+  Oct-Jan, on 2,623 B rows), which suggests B is the second season despite its
+  "first season of 2011" labels. Not recorded until a questionnaire says so.

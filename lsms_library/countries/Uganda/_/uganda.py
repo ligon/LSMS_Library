@@ -1893,6 +1893,72 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 
 
 # ----------------------------------------------------------------------
+# Crop visits and their reference cropping seasons (GH #2151)
+# ----------------------------------------------------------------------
+#
+# The ``season`` level of crop_production, plot_inputs and plot_labor is the
+# VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the
+# second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
+# Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
+# which one each visit asks about changes across waves: in 2010-11 and 2013-14
+# visit A is the first season of the year, from 2015-16 on it is the SECOND
+# season of the previous year.  Reading A as "first season" therefore swaps the
+# two seasons (and their weather) from 2015-16 on.
+#
+# Value: (reference year, cropping season 1 | 2), only where verified.
+# Evidence, all from the release's own variable labels (and, where cited, the
+# questionnaire):
+#   2010-11  a5aq6a / a5bq6a "harvest during the first / second seaon of 2010";
+#            a3aq41 / a3bq41 agree.
+#   2013-14  a5aq12 / a5bq12 "first / second season of 2013"; a3aq34 / a3bq34
+#            agree (questionnaire, catalogue 2663).
+#   2015-16  a5aq6a "second season of 2014", a5bq6a "first season of 2015";
+#            a3aq34 / a3bq34 agree (questionnaire, catalogue 3460).
+#   2018-19  s5aq06a_1 "second season of 2017", s5bq06a_1 "first season of
+#            2018".  CONFLICT, recorded not resolved: AGSEC3A s3aq34 says "the
+#            2nd season of 2016" (the 2018-19 labor files are GH #2143).
+#   2019-20  agsec5a / 5b "(2018 ...)" / "(2019 ...)"; agsec4a s4aq01 "second
+#            cropping season of 2018", agsec4b s4bq01 "First cropping season
+#            (Jan - Jun 2019)"; 3A / 3B agree (questionnaire, catalogue 3902).
+# Where harvest-end months are calendar months (2010-11, 2013-14, 2018-19,
+# 2019-20), a first-season visit's harvests end mostly in Jun-Aug and a
+# second-season visit's in Nov-Jan; tests/test_gh2151_uganda_crop_visits.py
+# checks that on the held files.
+CROP_VISIT_REFERENCE = {
+    '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
+    '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
+    '2015-16': {'A': (2014, 2), 'B': (2015, 1)},
+    '2018-19': {'A': (2017, 2), 'B': (2018, 1)},
+    '2019-20': {'A': (2018, 2), 'B': (2019, 1)},
+}
+
+# Waves with crop visits whose reference season is NOT recorded, and why.
+CROP_VISIT_UNVERIFIED = {
+    '2009-10': 'AGSEC5A and AGSEC5B both label the harvest "the first season"',
+    '2011-12': 'AGSEC5A / 5B and 3A / 3B all say "the first season of 2011"',
+}
+
+
+def crop_visit_reference(wave, visit):
+    """Return ``(year, cropping_season)`` that crop visit ``visit`` of ``wave``
+    asks about, where verified (``CROP_VISIT_REFERENCE``, GH #2151).
+
+    ``visit`` is the native ``season`` value, ``'A'`` or ``'B'``.  Raises
+    ``KeyError`` for a wave whose visits are not verified, naming why, and for
+    any other visit label -- never a guess.
+    """
+    if visit not in ('A', 'B'):
+        raise KeyError(f'Uganda crop visit must be A or B, not {visit!r}')
+    if wave in CROP_VISIT_UNVERIFIED:
+        raise KeyError(f'Uganda {wave}: crop visit reference season not verified: '
+                       f'{CROP_VISIT_UNVERIFIED[wave]}')
+    if wave not in CROP_VISIT_REFERENCE:
+        raise KeyError(f'Uganda {wave}: no crop visit reference recorded')
+    return CROP_VISIT_REFERENCE[wave][visit]
+
+
+
+# ----------------------------------------------------------------------
 # crop_production  (GAP 1 — item-level post-harvest crop module)
 # ----------------------------------------------------------------------
 #
@@ -1903,8 +1969,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # harvest_kg / yield / main_crop / value-share — those are transformations
 # over these item rows.
 #
-# Source: AGSEC5A (season 1) + AGSEC5B (season 2), the UNPS post-harvest
-# crop module.  Column names drift across waves, so each wave passes an
+# Source: AGSEC5A (visit A) + AGSEC5B (visit B), the UNPS post-harvest
+# crop module.  ``season`` is the visit, not a calendar cropping season: see
+# CROP_VISIT_REFERENCE above (GH #2151).  Column names drift across waves, so each wave passes an
 # explicit colmap.
 #
 # `condition` (GH #323 / #637) is the harvest CONDITION — UNPS question 6c,
@@ -2037,18 +2104,18 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     t : str
         Wave id (e.g. ``"2013-14"``).
     df5a, df5b : pd.DataFrame | None
-        Raw AGSEC5A (season 1) / AGSEC5B (season 2) post-harvest crop
+        Raw AGSEC5A (visit A) / AGSEC5B (visit B) post-harvest crop
         modules, loaded with ``convert_categoricals=False`` so code
         columns carry integer codes.  ``None`` permitted.
     df4a : pd.DataFrame | None
-        Raw AGSEC4A plot-crop roster -- the FIRST season's -- for season
+        Raw AGSEC4A plot-crop roster -- the first VISIT's -- for season
         A's intercropped flag and, where available, the perennial flag.
         ``None`` permitted; when absent the season-A flags are NaN.
     df4b : pd.DataFrame | None
-        Raw AGSEC4B plot-crop roster -- the SECOND season's -- for season
+        Raw AGSEC4B plot-crop roster -- the second VISIT's -- for season
         B's intercropped flag.  ``None`` permitted; when absent season B's
         flag is NaN.  It is NEVER filled in from ``df4a``: the crop stand
-        is asked separately per season and the two answers differ on
+        is asked separately per visit and the two answers differ on
         23.3-31.2% of plots (GH #872).
     colmap : dict
         Per-(season) column maps keyed by ``'A'`` / ``'B'``.  Each value
@@ -2634,11 +2701,12 @@ CROP_COLMAPS = {
         # parcelID/plotID/cropID.  A comment here used to claim they were
         # "not in the form the join needs"; measured, they are -- 100.00% of
         # AGSEC5A and 74.45% of AGSEC5B rows hit an AGSEC4A key (5B is the
-        # SECOND season; AGSEC4A rosters the first, so the shortfall is a
-        # survey fact, not a key mismatch).  GH #872.
+        # SECOND visit; AGSEC4A rosters the first, so the shortfall is a
+        # survey fact, not a key mismatch).  GH #872.  (Both 2009-10 visits'
+        # harvest labels say "first season"; GH #2151.)
         'intercrop': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4',
                       'flag': 'a4aq7', 'crop': 'a4aq6'},
-        # AGSEC4B, the SECOND-season roster: same question-numbered id
+        # AGSEC4B, the second-visit roster: same question-numbered id
         # layout (`a4bq2`/`a4bq4`/`a4bq6`), same `Cropping system` question.
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4',
                         'flag': 'a4bq7', 'crop': 'a4bq6'},
@@ -2945,7 +3013,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     df4a : pd.DataFrame | None
@@ -3898,8 +3966,8 @@ ANTHRO_FILES = {
 # ---------------------------------------------------------------------------
 #
 # One row per REPORTED labor source on a plot-season, grain
-# (t, i, plot, source, season).  Source: the AGSEC3A (season 1) / AGSEC3B
-# (season 2) plot-input modules -- the SAME files plot_inputs reads -- whose
+# (t, i, plot, source, season).  Source: the AGSEC3A (visit A) / AGSEC3B
+# (visit B) plot-input modules -- the SAME files plot_inputs reads -- whose
 # labor block the WB code (UGA_UNPS1.do:467-509, and the corresponding block
 # in UNPS2..8) reads only to build the per-parcel SUM columns
 # total_labor_days / total_family_labor_days / total_hired_labor_days and the
@@ -4178,7 +4246,7 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     colmap : dict

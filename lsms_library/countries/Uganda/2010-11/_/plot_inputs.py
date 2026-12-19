@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """plot_inputs for Uganda UNPS 2010-11 (GAP 2 item-level build).
 
-Reads AGSEC3A (season 1) + AGSEC3B (season 2) plot-input modules (organic /
+Reads AGSEC3A (visit A) + AGSEC3B (visit B) plot-input modules (organic /
 inorganic fertilizer + pesticide blocks) and the plot-crop rosters AGSEC4A
 (visit A) and AGSEC4B (visit B, GH #1988) for the seed block via get_dataframe,
 and emits a canonical (t,i,plot,input,j,season) parquet of

@@ -175,7 +175,7 @@ Data Scheme:
   crop_production:
     # Item-level post-harvest crop module (GAP 1 parity build).  One row
     # per REPORTED harvest record for a crop on a plot.  Source: AGSEC5A
-    # (season 1) + AGSEC5B (season 2) of the UNPS post-harvest
+    # (visit A) + AGSEC5B (visit B) of the UNPS post-harvest
     # questionnaire, joined to AGSEC4A for the intercropped flag.
     #
     # Grain (t, i, plot_id, j, u, condition, season, production_obs):
@@ -215,7 +215,9 @@ Data Scheme:
     #            Quantities in different conditions are NOT commensurable;
     #            do not sum across this level without a drying/shelling
     #            conversion.
-    #   season — 'A' (first season) / 'B' (second season).
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).
     #   production_obs -- reported ID, actual condition slot, or explicitly
     #            constructed release-row coordinate (GH1198; CONTENTS.org).
     #            Equal payloads and missing factors remain separate records.
@@ -319,8 +321,8 @@ Data Scheme:
     materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
-    # per REPORTED input applied to a plot.  Source: AGSEC3A (season 1) +
-    # AGSEC3B (season 2) plot-input modules for the fertilizer / pesticide
+    # per REPORTED input applied to a plot.  Source: AGSEC3A (visit A) +
+    # AGSEC3B (visit B) plot-input modules for the fertilizer / pesticide
     # blocks, and the plot-crop rosters AGSEC4A (visit A) and AGSEC4B
     # (visit B, read since GH #1988) for the seed block.
     #
@@ -340,7 +342,9 @@ Data Scheme:
     #            linkage).  In the index so per-crop seed rows on a
     #            multi-crop plot stay distinct (plot-crop seed grain) — ~38%
     #            of seeded plots carry >1 crop.
-    #   season — 'A' (first season) / 'B' (second season).  Carried in the
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).  Carried in the
     #            grain for exactly the reason plot_labor states for the SAME
     #            two source files: AGSEC3A and AGSEC3B are distinct plot-SEASON
     #            questionnaires and the same plot id appears in both, so
@@ -483,8 +487,8 @@ Data Scheme:
     materialize: make
   plot_labor:
     # Item-level plot-labor module (GAP 3 parity build).  One row per
-    # REPORTED labor source on a plot-season.  Source: AGSEC3A (season 1) +
-    # AGSEC3B (season 2) plot-input modules -- the SAME files plot_inputs
+    # REPORTED labor source on a plot-season.  Source: AGSEC3A (visit A) +
+    # AGSEC3B (visit B) plot-input modules -- the SAME files plot_inputs
     # reads, whose labor block the WB code (UGA_UNPS1.do:467-509, and the
     # corresponding block in UNPS2..8) reads only to build the per-parcel
     # SUM columns total_labor_days / total_family_labor_days /
@@ -504,7 +508,9 @@ Data Scheme:
     #            communal labor — only recorded in 2011-12).  NOT a
     #            categorical_mapping table: the label is assigned by the
     #            builder, not decoded from a raw survey code.
-    #   season — 'A' (first season) / 'B' (second season).  Carried in the
+    #   season — 'A' (first visit) / 'B' (second visit), NOT the calendar
+    #            cropping season, which varies by wave: see
+    #            uganda.CROP_VISIT_REFERENCE (GH #2151).  Carried in the
     #            grain (as in crop_production) because the same plot id
     #            appears in BOTH AGSEC3A and AGSEC3B for ~64% of plots and the
     #            labor question is per plot-season; collapsing the two seasons
