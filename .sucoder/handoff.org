@@ -387,6 +387,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - #1988's =seed_kg= question needs narrow-or-split (DECISIONS.org F1, numbers corrected there to 467 / 68,357 kg).
       - Still owed: #2172's items (ledger :70, =Senegal/_/derivations.yml:418=), after #2172 merges.
     - 12-19 ~12:35Z: the Tanzania lane (=a311d968fc01f2967=) and the sentinel (=a46534c35ad77da57=) were STALLED: last tool calls (04:56Z, 09:01Z) never ran. Stopped and resumed by message; sentinel told to merge =cefc5faa7= and probe against it.
+    - 12-19 ~13:20Z: TANZANIA lane finished (head =1f2d4e4f2=). Merged =cefc5faa7= (=3d37c21e7=, no shared file); coordinator added =454d17265= (#2102: the =people_last7days= scope note wrongly said =upd4_hh_e= has no 7-day hours items; labels and =he_125= counts checked; comment only, rides the 27 table hashes already moving).
+      - PR #2173 opened (=sweep/tanzania-20261218=, head =454d17265=). Resolves #2003 (2019-20 family plot labour from =AG_SEC_3A_time=); Addresses #449, #2098, #2105, #2113, #2102. Lane: 27/27 hashes, all Tanzania; one Tanzania re-warm.
+      - Its two test files at the merge, fresh private root: 20 passed, 0 skipped.
+      - Review round 1 dispatched: =7d9a47813abc443bb4fa295b56cbef1b= (Slurm 43518671, 16 CPU, 8 h), brief =tasks/review-2173.md= (asks specifically about the Site Q =plot_labor= screen merged in #2169 after the lane's base). CI waiter =waitci.sh 2173 454d17265=.
+      - Residuals drafted in the lane ledger: R-2003 (3B short rains, new), R-449/R-2098/R-2105 narrow, R-2113 split, #2102 narrow. Tracker writes wait for the user.
     - 12-19: FOLLOW-UP branch =sweep/followups-20261219= (=wt/followups=, base =6a8ec9b66=), mirror-only, no PR yet.
       - =dbd0919ec=: the five #2169 items (Nigeria 194/180/213; Ethiopia crop-cut sourced to the fieldwork report vs the manual, GH #1570 entry; ledger; labor_obs test now kills both mutants; AGENTS.md scope row lists every screened column).
       - =0d4751fba=: the #2171 items (guide "with a report", seven BF 2014 goods; API page: quoted/weighed take any count, re-supply needs the count columns dropped; three pins, each killing its mutant; ledger incl. Senegal 144).
