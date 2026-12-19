@@ -8,9 +8,9 @@ has s16bq02 = Oui.
   s16bq08, s16bq09a/b        a purchase, its quantity and unit
 
 THE PURCHASE IS s16bq08 (the Stata labels of both waves; Burkina Faso's GH #1188).
-Togo 2018's script serves s16bq05 and s16bq07a under Purchased and Quantity_purchased,
-which is the gift question.  This wave reads the purchase.  So those two columns do not
-mean the same thing across Togo's waves until 2018 is corrected: see _/CONTENTS.org.
+Both waves read it: Togo 2018's script read s16bq05 and s16bq07a, the gift question, under
+Purchased and Quantity_purchased until 2026-11-13 (GH #1118), and now reads s16bq08 as
+this wave does.  See _/CONTENTS.org.
 
 The seed's crop sits in the input label, through harmonize_seed_crop.  Grain
 (t, i, input, crop, u), and the same uniqueness guard as 2018.

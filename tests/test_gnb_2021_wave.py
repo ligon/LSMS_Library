@@ -226,11 +226,15 @@ class TestServed:
 
     # --- shocks -----------------------------------------------------------------------
 
-    def test_a_shock_row_is_a_shock_with_follow_ups(self):
-        s14 = _raw("s14b_me_gnb2021.dta")
+    def test_a_shock_row_is_a_reported_shock(self):
+        # GH #1958 (GH #1917's rule): every reported shock is a row, followed up or not.
+        s14 = _raw("s14b_me_gnb2021.dta", labels=True)
         followed = s14[s14["s14bq04a"].notna()]
+        reported = s14[s14["s14bq02"].astype(str) == "Oui"]
         sh = _served("shocks")
-        assert len(sh) == len(followed) == 4417
+        assert len(sh) == len(reported) == 10842
+        assert sh["AffectedIncome"].notna().sum() == len(followed) == 4417
+        assert sh["Experienced"].eq(True).all()
         assert sh.index.is_unique
 
     def test_the_food_effects_are_purchases_and_stock_not_the_herd(self):
@@ -278,6 +282,7 @@ class TestCopingHook:
         m = _mapping_module()
         row = {f"Cope{n}": "Non" for n in (1, 2, 3, 25, 26)}
         row.update({k.replace("c", "Cope"): v for k, v in cope.items()})
+        row["Experienced"] = "Oui"  # GH #1958: the occurrence rule reads it
         out = m.shocks(pd.DataFrame([row]))
         assert not [c for c in out.columns if c.startswith("Cope")]
         return [out[f"HowCoped{k}"].iloc[0] for k in range(3)], m.COPING_LABELS

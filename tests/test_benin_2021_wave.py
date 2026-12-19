@@ -158,6 +158,7 @@ class TestCopingHook:
         m = _mapping_module()
         row = {f"Cope{n}": "Non" for n in (1, 2, 3, 25, 26)}
         row.update({k.replace("c", "Cope"): v for k, v in cope.items()})
+        row["Experienced"] = "Oui"  # GH #1958: the occurrence rule reads it
         out = m.shocks(pd.DataFrame([row]))
         assert not [c for c in out.columns if c.startswith("Cope")]
         return [out[f"HowCoped{k}"].iloc[0] for k in range(3)], m.COPING_LABELS
@@ -407,13 +408,17 @@ class TestServed:
         got = a.xs("Bicycle", level="j")["Quantity"].astype(float).sum()
         assert got == pytest.approx(bikes["s12q03"].sum())
 
-    def test_a_shock_row_is_a_shock_with_follow_ups(self):
+    def test_a_shock_row_is_a_reported_shock(self):
+        # GH #1958 (GH #1917's rule): every reported shock is a row, followed up or not.
         s14 = _raw("s14b_me_ben2021.dta")
         followed = s14[s14["s14bq04a"].notna()]
+        reported = s14[s14["s14bq02"] == 1]
         assert ((s14["s14bq02"] == 1) | s14["s14bq04a"].isna()).all()
         got = _served("shocks")
-        assert len(got) == len(followed) < (s14["s14bq02"] == 1).sum()
-        assert set(got.index.get_level_values("i")) == set(_ids(followed))
+        assert len(got) == len(reported) == 10982
+        assert got["AffectedIncome"].notna().sum() == len(followed) == 4756
+        assert got["Experienced"].eq(True).all()
+        assert set(got.index.get_level_values("i")) == set(_ids(reported))
 
     def test_the_food_effects_are_purchases_and_stock_not_the_herd(self):
         s14 = _raw("s14b_me_ben2021.dta")
@@ -423,8 +428,8 @@ class TestServed:
         stock = answered["s14bq04e"].map(effect).astype(bool)
         herd = answered["s14bq04d"].map(effect).astype(bool)
         got = _served("shocks")
-        assert got["AffectedConsumption"].astype(bool).sum() == purchases.sum()
-        assert got["AffectedFoodStock"].astype(bool).sum() == stock.sum()
+        assert got["AffectedConsumption"].astype("boolean").sum() == purchases.sum()
+        assert got["AffectedFoodStock"].astype("boolean").sum() == stock.sum()
         assert len({purchases.sum(), stock.sum(), herd.sum()}) == 3
 
     def test_the_labels_are_what_the_wiring_assumes(self):

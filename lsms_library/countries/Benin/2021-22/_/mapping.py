@@ -171,6 +171,21 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Benin', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/benin_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non.
 
@@ -178,7 +193,13 @@ def shocks(df):
     the file.  It takes the rank no other strategy holds, as Niger's hook after GH #1556:
     ranks are otherwise gapless, and Burkina, which keeps the raw rank, shows 25 always
     filling the next one.  34 rows choose it here, 13 of them beside another strategy.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     '''
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -217,7 +238,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
-    return df.drop(columns=cope_cols)
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

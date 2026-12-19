@@ -39,8 +39,9 @@ AFFECTED = {'AffectedIncome': 'a', 'AffectedAssets': 'b', 'AffectedProduction': 
 KEPT_LABELS = {1: 'Utilisation de son épargne', 25: 'Autre stratégie', 26: 'Aucune stratégie'}
 #: GH #1917: these countries serve every shock the household reported, followed up or
 #: not; their hooks read the occurrence answer (``Experienced``) and the shock's date.
-OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
-DATE = {'Niger': ['s14bq03'], 'Mali': ['s14bq03a', 's14bq03b'], 'Burkina_Faso': ['s14bq03a', 's14bq03b']}
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Senegal'}  # Senegal: GH #1958
+DATE = {'Niger': ['s14bq03'], 'Mali': ['s14bq03a', 's14bq03b'], 'Burkina_Faso': ['s14bq03a', 's14bq03b'],
+        'Senegal': ['s14bq03a', 's14bq03b']}
 
 
 def _wired_waves():

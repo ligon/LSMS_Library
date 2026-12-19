@@ -197,9 +197,9 @@
 # ("Plants/boutures de tubercules" 780 rows, "Autres semences" 591,
 # "Semences d'autres céréales" 370), they co-occur within a household 162
 # times, and 165 reported line-items were destroyed.  e.g. grappe 101 /
-# menage 9 reported "Plants/boutures de tubercules" 16 Charrette (market-
-# purchased) AND "Autres semences" 3 Charrette (own-production); one of the
-# two vanished.  The three are now split — which is also what the source
+# menage 9 reported "Plants/boutures de tubercules" 16 Charrette (a gift
+# from another household) AND "Autres semences" 3 Charrette (bought at a
+# market or shop); one of the two vanished.  The three are now split — which is also what the source
 # MEANS: one is specifically "other cereals", one is specifically tuber
 # cuttings (planting material, not grain seed at all).  The bare code '20' (an
 # unlabelled category that leaked through) keeps 'Autre crop'; it has 0 rows

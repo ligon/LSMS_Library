@@ -95,8 +95,7 @@ def test_split_answers_preserve_independent_missingness(country, stock, purchase
     frame = pd.DataFrame({'vague': [2], 'AffectedFoodStock': [True],
                           'StockVague2': [stock], 'AffectedConsumption': [purchases],
                           'PurchasesVague2': ['unknown labelled answer'], 'Cope1': [0]})
-    if country != 'Senegal':
-        frame['Experienced'] = 'Oui'  # GH #1917: the occurrence rule reads it
+    frame['Experienced'] = 'Oui'  # GH #1917 (Senegal: GH #1958): the occurrence rule reads it
     out = module.shocks(frame)
     for name, value in [('AffectedFoodStock', stock), ('AffectedConsumption', purchases)]:
         actual = out[name].iloc[0]

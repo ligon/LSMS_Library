@@ -34,7 +34,7 @@ OWNERSHIP_MARGIN = 0.10
 NO_LIVESTOCK_QUESTION = 0.15
 #: GH #1917: these countries serve every shock the household reported, so their
 #: hooks read the occurrence answer (``Experienced``) as well.
-OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso'}
+OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Senegal'}  # Senegal: GH #1958
 
 
 def _block(country):
