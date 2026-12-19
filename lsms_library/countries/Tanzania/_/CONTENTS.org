@@ -4847,9 +4847,19 @@ Not done here:
   2019-20 records no days.  =tanzania.py= is digest-pinned by the #905
   tests (=tests/tanzania_crop_marker_oracle.py=), so the correction is
   left for a change that already re-pins it.
+- The country =crop_production.py= docstring still says 2008-15 has no
+  agriculture source on disk.  The agriculture sections of all four rounds
+  are held under =2008-15/Data/NPS-R1..R4/= and no script reads them.  The
+  file is digest-pinned in =data_scheme.yml= (=old_answer_compiler=), so
+  that correction is left for a change that already re-pins it too.
 - The family-day sum is the same unregistered reducer that 2020-21 and the
   hired rows use; registering it is a separate decision.
 
-Cost: a full Tanzania re-warm, since both =data_scheme.yml= (the
-re-pinned leaf digest) and a 2019-20 wave script changed.  The measured
-hashes are in =.coder/ledger/sweep-tanzania-20261218.md=.
+Cost: a full Tanzania re-warm.  The build inputs that changed are
+=data_scheme.yml= (the two re-pinned =plot_labor= leaf digests and
+corrected comments), the 2019-20 and 2020-21 =plot_labor.py= wave scripts,
+and the docstrings of five country scripts under =_/= (=plot_labor.py=,
+=plot_inputs.py=, =plot_features.py=, =_hh_crop_sales.py= and
+=people_last7days.py=).  A country =_/*.py= is an input to every Tanzania
+wave hash.  The measured hashes are in
+=.coder/ledger/sweep-tanzania-20261218.md=.
