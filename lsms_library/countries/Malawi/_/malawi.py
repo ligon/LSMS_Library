@@ -1533,7 +1533,9 @@ def read_module_d_columns(path, usecols):
         _, meta = pyreadstat.read_dta(tmp_path, metadataonly=True)
         cols = [c for c in usecols if c in set(meta.column_names)]
         df, _ = pyreadstat.read_dta(tmp_path, usecols=cols, apply_value_formats=False)
-        return df
+        # GH #1983: the read bypasses get_dataframe, so decode here too.
+        from lsms_library.missing_codes import apply_on_read
+        return apply_on_read(df, p)
     finally:
         os.unlink(tmp_path)
 

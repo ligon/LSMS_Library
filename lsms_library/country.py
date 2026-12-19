@@ -54,7 +54,7 @@ from .local_tools import (
     read_parquet_grain_audit,
     read_parquet_cache_waves,
     read_parquet_make_inputs,
-    read_parquet_datetime_audit,
+    read_parquet_datetime_audit, read_parquet_missing_code_audit,
     read_parquet_build_drops,
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
@@ -117,6 +117,7 @@ from .population import attach as attach_population, population_records
 from .sampling import (attach as attach_sampling, check_cluster_identity,
                        outermost_call, sampling_records)
 from .recall import attach as attach_recall, recall_records
+from . import missing_codes as _missing_codes
 from .derivations import (attach as attach_derivations, records_for as _derivation_records_for,
                           call_inputs as _call_derivation_inputs,
                           COLUMN as _DERIVATION_COLUMN,
@@ -2355,6 +2356,13 @@ class Wave:
         except Exception:
             parts.append("btf=none")
 
+        # GH #1983: the country's missing-code files (curated decisions and
+        # the generated tier-A table), BY NAME and only where present -- a
+        # country without them keeps every hash it had.  ``.yml`` is not in
+        # _BUILD_INPUT_SUFFIXES, and adding it would move every hash.
+        from .missing_codes import config_hash_parts
+        parts.extend(config_hash_parts(self.country.file_path))
+
         return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
     @property
@@ -2763,11 +2771,12 @@ class Wave:
                     _replay_wave_stamp(cache_path, self.country.name, request, self.year)
                     # GH #675: carry the drop record to the country stamp.
                     _replay_build_drops(wave_drops, self.country.name, request)
-                    # stacklevel=4 (_warn_degraded_serve -> this method ->
-                    # grab_data -> its caller) names the frame the pre-#1040
-                    # stacklevel=3 named from inside grab_data.
+                    # stacklevel=5 (_warn_degraded_serve -> this method ->
+                    # grab_data -> its GH #1983 wave_scope wrapper -> its
+                    # caller) names the frame the pre-#1040 stacklevel=3
+                    # named from inside grab_data.
                     _warn_degraded_serve(self.country.name, request, wave_drops,
-                                         cache_path, wave=self.year, stacklevel=4)
+                                         cache_path, wave=self.year, stacklevel=5)
                     return df_cached
         return None
 
@@ -2838,6 +2847,7 @@ class Wave:
         return None, None, force
 
     @build_transform()  # body is build-path: check_adding_t, >1e99 sentinel, dfs merge, map_index (#522)
+    @_missing_codes.wave_scope  # GH #1983: label this wave's source reads
     def grab_data(self, request: str, *, _with_origin: bool = False
                   ) -> pd.DataFrame | tuple[pd.DataFrame, str | _OwnedWaveArtifact]:
         '''
@@ -6050,6 +6060,27 @@ class Country:
 
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
+            # GH #1983: the cells decoded as missing-value codes in the source
+            # files read for this table, by tier and meaning, for the waves
+            # requested.  Metadata only, like the records above.
+            # A derived food table reports the reads of the food_acquired it
+            # is built from (the roster-derived table copies the roster's).
+            _codes_table = 'food_acquired' if method_name in Country._FOOD_DERIVED else method_name
+            if (isinstance(df, pd.DataFrame)
+                    and _missing_codes.has_reports(self.name, _codes_table)):
+                _waves = set(map(str, getattr(self, 'waves', None) or ()))
+                if audit_scope is not None and audit_scope[0] == method_name:
+                    _served = audit_scope[1]
+                else:
+                    # Filter by the frame's `t` only where `t` labels are wave
+                    # labels (not Nigeria's rounds); an empty frame filters all.
+                    _t = (set(map(str, df.index.unique('t'))) if 't' in (df.index.names or ())
+                          else None)
+                    _served = _t if _t is not None and _t <= _waves else None
+                _codes = _missing_codes.summary(self.name, _codes_table, waves=_served,
+                                                all_waves=_missing_codes.wave_folders(self))
+                if _codes:
+                    df.attrs[_missing_codes.ATTRS_KEY] = _codes
             audited = (self._restrict_to_waves(df, audit_scope[1])
                        if audit_scope is not None and audit_scope[0] == method_name
                        else df)
@@ -6817,6 +6848,8 @@ class Country:
                 read_parquet_datetime_audit(cache_path) if footer is None
                 else footer._country_datetime_stamp(), self.name, method_name, waves=waves,
             )
+            _replay_missing_code_stamp(cache_path, self.name, method_name, waves=waves,
+                                       all_waves=_missing_codes.wave_folders(self))
             # GH #675: still degraded and not healable now -- serve, loudly.
             _warn_degraded_serve(self.name, method_name, build_drops, cache_path)
             # GH #809: there is deliberately NO trust-once-and-stamp
@@ -6985,6 +7018,8 @@ class Country:
             )
             replay_datetime_audit(footer._country_datetime_stamp(),
                                   self.name, method_name, waves=waves)
+            _replay_missing_code_stamp(parquet_path, self.name, method_name, waves=waves,
+                                       all_waves=_missing_codes.wave_folders(self))
             return frame
 
     def _evict_hashless_wave_caches(self, method_name: str) -> None:
@@ -10844,6 +10879,8 @@ class Country:
                     _replay_grain_audit(self._grain_reports_for_waves(grain, waves),
                                         self.name, method_name)
                     replay_datetime_audit(dates, self.name, method_name, waves=waves)
+                    _replay_prepared_missing_codes(self, method_name, [*prepared, candidate],
+                                                   waves)
                     _replay_build_drops(drops, self.name, method_name)
                     _warn_degraded_serve(self.name, method_name, drops, candidate)
                     frame = map_index(frame)
@@ -11707,6 +11744,11 @@ class Country:
                         carried = _merge_derivations([roster])
                         if carried:
                             derived.attrs['derivations'] = carried
+                        # GH #1983: so is the missing-code summary (the
+                        # source files read are the roster's).
+                        if roster.attrs.get(_missing_codes.ATTRS_KEY):
+                            derived.attrs[_missing_codes.ATTRS_KEY] = \
+                                roster.attrs[_missing_codes.ATTRS_KEY]
                         # _add_market_index lives OUTSIDE the except so a
                         # user-facing KeyError (a market= column this country
                         # lacks) propagates, instead of being misread as a
@@ -12173,6 +12215,9 @@ class Country:
             # valuation lookups -- do not report on waves the caller did not
             # ask for.  `functools.wraps` carries the name and doc set above.
             method = outermost_call(method)
+            # GH #1983: source reads made while this table is served file their
+            # missing-code reports under it.
+            method = _missing_codes.table_scope(self.name, name)(method)
             # Cache on the instance so repeated lookups return the same object
             # and IPython's pinfo can find it reliably.
             try:
@@ -14051,6 +14096,36 @@ def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | N
         dates = read_parquet_datetime_audit(path) if footer is None else footer._country_datetime_stamp()
     replay_datetime_audit(dates, country, table, wave=wave,
                           waves=None if wave is None else [wave])
+    # A wave parquet's stamp is about that parquet: no wave filter (its
+    # labels may be a round or source folder rather than ``wave``).
+    _replay_missing_code_stamp(path, country, table, wave=wave)
+
+
+def _replay_missing_code_stamp(path, country: str, table: str, *, wave=None, waves=None,
+                               all_waves=None) -> None:
+    """Replay a parquet's ``lsms_missing_code_audit`` stamp (GH #1983)."""
+    reports = read_parquet_missing_code_audit(path)
+    if reports:
+        _missing_codes.replay_missing_code_audit(reports, country, table, wave=wave,
+                                                 waves=waves, all_waves=all_waves)
+
+
+def _replay_prepared_missing_codes(country, table: str, paths, waves) -> None:
+    """Replay the missing-code stamps of a prepared Make transaction's outputs
+    and its published candidate, for the waves served (GH #1983).
+
+    Its own function, not inline in ``Country._aggregate_wave_data``, so that
+    it can sit in ``_build_registry._EXCLUDED_CALLABLES`` with the other
+    read gates (GH #908, #1040): an edit here moves no build fingerprint.
+    """
+    merged: list = []
+    for path in paths:
+        for report in read_parquet_missing_code_audit(path) or []:
+            if report not in merged:
+                merged.append(report)
+    _missing_codes.replay_missing_code_audit(
+        merged, country.name, table, waves=waves,
+        all_waves=_missing_codes.wave_folders(country))
 
 
 # Sites whose report is filed INSIDE a wave's build stage -- i.e. from within
@@ -14434,7 +14509,7 @@ def _warn_degraded_serve(country: str, table: str, drops: Any,
 
     *stacklevel* counts from this function: the default names the caller of
     the read gate that called it (``Country._read_l2_country_cache`` ->
-    ``load_dataframe_with_dvc``); ``Wave._read_l2_wave_cache`` passes 4 so its
+    ``load_dataframe_with_dvc``); ``Wave._read_l2_wave_cache`` passes 5 so its
     warning still names ``grab_data``'s caller (GH #1040)."""
     degraded = _degraded_drops(drops)
     if not degraded:
