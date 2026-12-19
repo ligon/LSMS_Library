@@ -218,6 +218,16 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           - Re-review dispatched: =08640bb4aadd4e47b220ae11cdd566c0=, Slurm 43504536. The waiter writes =review-2164-r2.wait.json=.
           - Merge on APPROVE of =f83cddda2= plus green CI.
           - The re-reviewer's node n0029 rebooted (NODE_FAIL, 18:23) and wrote no review. Resubmitted as =1eaa68a0de574410a1e2952d1444081d= (Slurm 43505217, n0045). Waiter writes =review-2164-r2b.wait.json=. Bulletin entry added.
+  - ISA backlog sweep (started 12-18, maintainer request; backlog-workflow skill):
+    - Scope: 281 open issues, about 175 ISA by title. The last campaign's build queue (=isa-sweep-20261209/sweep/RULINGS-post019.md=) all landed, as #1979 and #1980.
+    - Snapshot of bodies, comments and cross-references: =/global/scratch/users/ligon/tmp/sue-compute/backlog-20261218/=.
+    - Plan, in order:
+      1. Mechanical reconcile; close, narrow and split lists go to the maintainer before any GitHub write.
+      2. Per-country read-only triage, two agents at a time.
+      3. One PR per country lane. The first wave is config-only. Senegal waits for #2164; framework changes wait behind #2155.
+      4. Tier C becomes a ruling queue for the maintainer.
+    - Merge rule CONFIRMED for sweep PRs (12-18): independent APPROVE of the exact head plus green CI, then =--merge --match-head-commit=.
+    - Compute node 43407955 is kept on (maintainer). About 1.5 days were left at 12-18 19:00; re-grab before it expires.
   - Sync (12-18):
     - The mirror's development took GitHub development =af21638a8= (#2154) in at =86bd11d4d=.
     - PR #2165 carries the current handoff note to GitHub as one commit, =69aa8f69e=, adding 6,548 lines and removing none.
