@@ -277,6 +277,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         3. The ledger =sweep-notes-20261218.md:72= still carries the withdrawn crop-cut wording.
         4. =tests/test_gh1960_plot_labor_site_q.py:110=: give each =labor_obs= value 30+ positive hired rows, so that =labor_obs= in the finer rung fails.
         5. Add =plot_labor.PersonDays= to the =AGENTS.md:597= scope row.
+    - UGANDA LANE DONE: PR #2170 (=sweep/uganda-20261218=, head =3e7ef6b68=). Merged dev =5f4dfd09b= as =bbad73fc3=; Uganda hashes are unchanged by that merge.
+      - Changes =crop_production=, =plot_inputs= (+65,394 visit-B seed rows) and =plot_labor= (+12,202 family rows); 24 other Uganda tables are frame-equal.
+      - Hashes: Uganda only, 28/224.
+      - Five open rulings are in =DECISIONS.org= F1. #2142's out-of-sample rows make Uganda =plot_labor= raise under =LSMS_READ_STRICT=.
+      - Review dispatch =f7689916fe494f2887c3782698334741= (Slurm 43509994).
       - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
       - Items: #2141, #2124 (doc half), #2034, #1962, #2112 and #2139 (docs); #1969 (population round trip); #1960 (Site Q =plot_labor=).
