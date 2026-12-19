@@ -100,7 +100,9 @@ AFTER = {
     ('Guinea-Bissau', '2021-22'): (60_522_116.51, 14_027),
     # 2026-11-12: 2018-19 -6,000 FCFA (GH #1519: two near-zero quantities served NA);
     # 2021-22 -17.78 FCFA and 5 gift rows (salt-per-capita-withheld).
-    ('Senegal', '2018-19'): (147_339_570.63, 10_802),
+    # Issue 2163 (2026-12-18): 147,339,570.63 until code 129's two spellings were read as
+    # one unit: 5,790 paquet purchases are valued, +4,846,122.38 FCFA.
+    ('Senegal', '2018-19'): (152_185_693.01, 10_802),
     ('Senegal', '2021-22'): (182_628_296.39, 10_912),
     # 16,459 until GH #1513: its food labels now fold, and 46 gift rows sum into others.
     ('Mali', '2018-19'): (89_614_678.64, 16_413),

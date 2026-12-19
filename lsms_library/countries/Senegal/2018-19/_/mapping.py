@@ -21,6 +21,23 @@ from lsms_library.ehcvm import (
 # and Senegal/_/derivations.yml.
 FOOD_ACQUIRED_DERIVATION = _derivation_key('Senegal')
 
+#: Issue 2163 (ruling @ligon 2026-12-18): unit code 129 is one unit, plain `paquet`.
+#: This wave labels it twice, without code prefixes: `paquet` in s07bq03b and
+#: `paquet (250 g)` in s07bq07b.  ehcvm.unit_match compares the folded labels, so a
+#: purchase in the consumption's own paquet was served Expenditure NA.  Each label
+#: belongs to code 129 alone in its variable.  Put on s07bq03b's spelling, as Burkina
+#: Faso (issue 1965), Togo and Guinea-Bissau 2021-22 do; the registry inputs keep the
+#: file's own spelling.  Code 129 only: 113 (`Bouteilles` against `bouteille de moins
+#: de 50 cl`) and 999 (`paquet (1 kg)` against no label) are left as they are.
+_PURCHASE_UNIT_AS_CONSUMPTION_UNIT = {'paquet (250 g)': 'paquet'}
+
+
+def LastPurchaseUnitCode(value):
+    '''s07bq07b, on s07bq03b's spelling of code 129 (issue 2163).'''
+    if isinstance(value, str):
+        return _PURCHASE_UNIT_AS_CONSUMPTION_UNIT.get(value, value)
+    return value
+
 # GH #812.  `strata` is the documented stratum, region x milieu, as a label.  It
 # is a construction, so `sample` carries its registry key: see
 # lsms_library/ehcvm.py and Senegal/_/derivations.yml.

@@ -157,14 +157,18 @@ Stratum weights would give 1.6-7.3% more kilograms on the rows both rules serve.
 not a density (oils at exactly 1000 g, Niger's ``Lait caille`` at 4371 g).
 Those rows are the check on the join instead: the national table weight of a
 ``Kg`` row is 1000 g at the median in all four countries.  A container that
-states a size (``Sac (25 Kg)``, ``Paquet (250 g)``) does read the table, because
-the table is what such a container held.  It agrees with the label on every
-stated size but one, Senegal's ``Paquet (250 g)``, where it reads a median 25 g.
-The label is the defect: the market file weighs "paquet de 25g" tea at 25 g on 477
+states a size (``Sac (25 Kg)``) does read the table, because
+the table is what such a container held.  It agrees with the label on every stated
+size at the median.  Until issue 2163 (2026-12-18) there was one exception, Senegal
+2021-22's code 129, served ``Paquet (250 g)``, where the table reads a median 25 g.
+The label was the defect: the market file weighs "paquet de 25g" tea at 25 g on 477
 observations, which owes nothing to household prices, and the same unit is sized
 Petit / Moyen / Grand.  Row by row, households put the table within 2x on 75-85% of
-those rows and the label on 12-13% (methods in ``Senegal/_/CONTENTS.org``).
-:class:`StatedLabelOverruledWarning` reports such a disagreement when the wave builds.
+those rows and the label on 12-13% (methods in ``Senegal/_/CONTENTS.org``).  The
+maintainer ruled code 129 one unit, plain ``paquet``, in both waves, and Senegal's
+``u`` table now serves it as ``Paquet`` (``Paquet (<Size>)`` once sized).
+:class:`StatedLabelOverruledWarning` reports such a disagreement when the wave builds;
+since issue 2163, Senegal's build reports none.
 
 *2018-19 reads the same table, by label (ruling @ligon 2026-11-04).*  The factors were
 mostly collected in that round, and one label should not carry two weights across the
@@ -1000,8 +1004,9 @@ class StatedLabelOverruledWarning(UserWarning):
 
 
 #: How far a table weight may sit from a label's stated mass before the build says
-#: so.  Senegal's ``Paquet (250 g)`` sits at 10x; every other stated size in the
-#: four tables sits within 2x at the median.
+#: so.  Senegal's ``Paquet (250 g)`` sat at 10x until issue 2163 (2026-12-18) served
+#: it as plain ``Paquet``; every other stated size in the four tables sits within 2x
+#: at the median.
 STATED_LABEL_TOLERANCE = 2.0
 
 #: The stated masses and volumes in the four countries' unit labels.  A copy of the

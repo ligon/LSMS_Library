@@ -310,7 +310,9 @@ def test_upstream_nonpositive_or_missing_eligibility_is_not_changed(monkeypatch,
 
 def test_live_yaml_and_2021_binding_remain_source_exact():
     protected = {
-        '2018-19/_/data_info.yml': '6699bceaf41a0d213ab5666502f96471714809d089a2e429a6564a431a3b6de7',
+        # Re-pinned 2026-12-18 (issue 2163): a comment above LastPurchaseUnitCode names the
+        # new 2018-19 formatter; no binding changed (asserted below).
+        '2018-19/_/data_info.yml': 'a1e8475fb75714f03853fb6ddd344ba0ae32653a556235486e13b7f24633d413',
         # Re-pinned 2026-11-12: the salt-per-capita rule (ruling @ligon 2026-11-12)
         # adds its hook to the 2021-22 wave.  Its selector reads s07b alone (red team
         # F1), so 2021-22's data_info.yml is development's again, byte for byte.
@@ -326,7 +328,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # comment stopped calling the 2018-19 gift answers a purchase, and when
         # 2018-19 began reading the purchase (ruling "Extend to all four now").
         '_/data_scheme.yml': '45e9a5fe58ea0d3d4ce91b3873546ef2bf7fc6233b29495fc09ab3f5ef14718c',
-        '_/categorical_mapping.org': '24fe7f2d0b79a64578d4dffdc1861ac1b9f1434afca766b2cac26dae53f5c8c7',
+        # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
+        # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
+        '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
     }
     for rel, digest in protected.items():
         assert hashlib.sha256((COUNTRY / rel).read_bytes()).hexdigest() == digest, rel
@@ -370,4 +374,6 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     # `lumped` count; served rows unchanged (measured); no food hook changed.
     # GH #2074 changes food_security as in 2021-22. The protected source
     # still includes that hook, all imports and the near-zero helpers.
-    assert hashlib.sha256(protected).hexdigest() == '4c90649b993e12f98cbb4cf8150770cd943736e585e4257aa4948101523d4c2d'
+    # Re-pinned 2026-12-18 for issue 2163: `LastPurchaseUnitCode` and its one-entry
+    # map read s07bq07b's `paquet (250 g)` as `paquet`; `food_acquired` is unchanged.
+    assert hashlib.sha256(protected).hexdigest() == '15433069edf0be2a9789c17ab86aae9677d2fdad76b5c71ae1b3e2e95839ff2b'

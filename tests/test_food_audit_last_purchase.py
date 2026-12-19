@@ -411,7 +411,10 @@ TABLE = {
     ('Mali', '2021-22', ''): (551, [(1, 1), (0, 0), (14, 9), (23, 0), (2, 0)]),
     ('Niger', '2018-19', ''): (1809, [(7, 0), (0, 0), (182, 95), (0, 0), (0, 0)]),
     ('Niger', '2021-22', ''): (1832, [(0, 0), (0, 0), (1, 1), (2, 0), (1, 0)]),
-    ('Senegal', '2018-19', ''): (14425, [(25, 3), (2, 2), (412, 113), (0, 0), (0, 0)]),
+    # Issue 2163 (2026-12-18): (14425, [..., (412, 113), ...]) until code 129's purchase
+    # label lost its "(250 g)": 6,441 fewer lines carry a printed number, and 47 more
+    # high-unit-value lines are valued now that paquet purchases are.
+    ('Senegal', '2018-19', ''): (7984, [(25, 3), (2, 2), (412, 160), (0, 0), (0, 0)]),
     ('Senegal', '2021-22', ''): (5807, [(11, 9), (0, 0), (234, 119), (0, 0), (0, 0)]),
     ('Togo', '2018', ''): (148, [(2, 1), (15, 14), (219, 171), (1, 0), (1, 0)]),
     ('Togo', '2021-22', ''): (30, [(3, 0), (0, 0), (310, 280), (0, 0), (0, 0)]),
@@ -436,13 +439,21 @@ def test_the_cross_country_table(country):
 
 @pytest.mark.requires_s3
 def test_valued_876_is_the_label_rule_not_the_code_rule():
-    """Senegal 2018-19 labels one code two ways; the build compares the labels."""
+    """Senegal 2018-19 labels one code two ways; the build compares the labels.
+
+    Issue 2163 (2026-12-18): the wave's formatter now puts code 129's purchase label
+    on the consumption label's spelling, so 5,790 more lines are valued (149,434,
+    gap 6,348 and 6,373 paid code-equal lines until then).  The 558 still apart are
+    codes 113 and 999, which the ruling left alone (562 paid lines: 550 and 12).
+    """
     r = _screen('Senegal', '2018-19').rows
     by_code = (r.purchased_remainder > 0) & r.paid & r.same_code
-    assert int(r.valued_876.sum()) == 149_434 and int(by_code.sum()) == 155_782
-    assert int((by_code & ~r.valued_876).sum()) == 6_348
+    assert int(r.valued_876.sum()) == 155_224 and int(by_code.sum()) == 155_782
+    assert int((by_code & ~r.valued_876).sum()) == 558
     assert not (r.valued_876 & ~by_code).any()
-    assert int((r.same_code & ~r.same_unit & r.paid).sum()) == 6_373
+    apart = r.same_code & ~r.same_unit & r.paid
+    assert int(apart.sum()) == 562
+    assert r.loc[apart, 's07bq07b'].astype(int).value_counts().to_dict() == {113: 550, 999: 12}
 
 
 @pytest.mark.requires_s3
