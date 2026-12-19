@@ -306,6 +306,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Shocks: +4,563 Togo / +6,226 Benin / +8,560 GNB / +5,576 Senegal rows. All 21 other tables per country are frame-equal.
       - Hashes 88/176/4/0, in the four countries.
       - Review dispatch =ffe35505fd844158ab8c315037bec532= (Slurm 43510689).
+      - Review: REQUEST_CHANGES on one item. An all-NA =Derivation= on Togo and Senegal shocks fails 4 =test_table_structure= tests (warm) and moves 4 coverage cells sane -> builds. Fix: Mali's form.
+      - Minor items: option-25 stamping with three ranked strategies; =plot_features= wording under the make backend; the window wording; Togo CONTENTS:1325.
+      - Everything else reproduced.
+      - Fix list sent to the lane =a6578cc395dc6f75b=, which also merges =c0eaf47da=.
+      - Year 1000 in GNB: the ruling's Q1(a) and Q2(i) are in tension. Maintainer question; added to DECISIONS F4.
       - Bisect hazard: =000485b3c= alone fails two =test_gh1500= pins; =5d8a124cb= re-pins them.
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
