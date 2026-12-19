@@ -29,10 +29,17 @@ df_2b = get_dataframe('../Data/AGSEC2B.dta', convert_categoricals=False)
 
 # Per-wave column-name map.  All keys are documented in
 # uganda.plot_features_for_wave.
-# `hh` is the panel-form household id (H-prefix string) that updated_ids
-# can id_walk to the canonical 10-digit form to match sample().  The
-# AGSEC2A `HHID` column is an int (internal section index) that does
-# NOT match sample's i.
+# `hh` is the household id in its 2013-14 survey form, the H-prefix string
+# (e.g. `H00110-04-01`) that the GSEC modules, sample() and
+# updated_ids['2013-14'] use.  The AGSEC `HHID` column is NOT a different
+# identifier: it is the same id stored as an integer with the 'H', the leading
+# zeros and the dashes removed (`1100401`), and uganda._format_agsec_hhid
+# decodes it reversibly -- on every AGSEC2A (4,142) and AGSEC2B (1,294) row the
+# decoded HHID equals `hh` (GH #2103).  So reading `hh` here and decoding
+# `HHID`, as the other 2013-14 AGSEC tables do, give the same `i`.  That is
+# WITHIN-wave formatting.  Linking a 2013-14 household to an earlier wave's id
+# is a separate, cross-wave step: updated_ids / id_walk, applied by the
+# framework after the build.
 colmap = dict(
     hhid          = 'hh',
     parcel_id     = 'parcelID',

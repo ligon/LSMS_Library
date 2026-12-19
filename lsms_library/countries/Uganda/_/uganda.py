@@ -1604,7 +1604,7 @@ def _map_codes(series, code_map):
         return None
     # Stata categoricals come through as strings if convert_categoricals
     # is True.  We need the underlying integer code for the map lookup.
-    if pd.api.types.is_categorical_dtype(series) or series.dtype == object:
+    if isinstance(series.dtype, pd.CategoricalDtype) or series.dtype == object:
         # Reverse map: build {label: code} from the categorical, then
         # invert.  Easier path: re-read the value labels from the raw
         # data.  But for our purposes, the harmonized tables were
@@ -1893,6 +1893,93 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 
 
 # ----------------------------------------------------------------------
+# Crop visits and their reference cropping seasons (GH #2151)
+# ----------------------------------------------------------------------
+#
+# The ``season`` level of crop_production, plot_inputs and plot_labor is the
+# VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the
+# second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
+# Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
+# which one each visit asks about changes across waves: in 2010-11, 2011-12 and
+# 2013-14 visit A is the first season of the year, from 2015-16 on it is the
+# SECOND season of the previous year.  Reading A as "first season" therefore swaps the
+# two seasons (and their weather) from 2015-16 on.
+#
+# Value: (reference year, cropping season 1 | 2), only where verified.
+# Evidence, from the release's own variable labels unless a questionnaire,
+# manual or recorded date is cited:
+#   2010-11  a5aq6a / a5bq6a "harvest during the first / second seaon of 2010";
+#            a3aq41 / a3bq41 agree.
+#   2011-12  The questionnaire (2011-12/Documentation/
+#            Uganda2011-12AgricultureQuestionnaire.pdf) heads 5A "FIRST VISIT
+#            ... First Crop Season of 2011" (p. 12), 3B "SECOND VISIT ... second
+#            cropping season of 2011" (p. 18) and 5B "SECOND VISIT ... Second
+#            Crop Season of 2011" (p. 20); the interviewer manual
+#            (UNPS2011-12_AgricultureQx_Manual.pdf, pp. 2 and 22) gives
+#            "SECOND CROPPING SEASON OF 2011 (JULY - DECEMBER 2011)".  AGSEC4A /
+#            4B record planting dates: of crops planted in 2011, 95% of visit
+#            A's (7,736 of 8,165) were planted in Jan-May and 77% of visit B's
+#            (5,334 of 6,928) in Jul-Sep.  The .dta labels mislead: every 5B
+#            harvest label and most 3B labels say "first season of 2011", as
+#            does the 5B harvest question printed under the p. 20 heading
+#            itself; only 3B's a3bq46 says "second season of 2011".
+#   2013-14  a5aq12 / a5bq12 "first / second season of 2013"; a3aq34 / a3bq34
+#            agree (questionnaire, catalogue 2663).
+#   2015-16  a5aq6a "second season of 2014", a5bq6a "first season of 2015";
+#            a3aq34 / a3bq34 agree (questionnaire, catalogue 3460).
+#   2018-19  s5aq06a_1 "second season of 2017", s5bq06a_1 "first season of
+#            2018".  AGSEC3A's s3aq34 label says "the 2nd season of 2016"; the
+#            label is the error: the questionnaire (2018-19/Documentation/
+#            agriculture_qx.pdf, pp. 8-9) heads module 3A "second cropping
+#            season of 2017 (JUL TO DEC 2017)", and the recorded harvest start
+#            years are 2017 (the 2018-19 labor files are GH #2143).
+#   2019-20  agsec5a / 5b "(2018 ...)" / "(2019 ...)"; agsec4a s4aq01 "second
+#            cropping season of 2018", agsec4b s4bq01 "First cropping season
+#            (Jan - Jun 2019)"; 3A / 3B agree (questionnaire, catalogue 3902).
+# Where harvest-end months are calendar months (2010-11, 2013-14, 2018-19,
+# 2019-20), a first-season visit's harvests end mostly in Jun-Aug and a
+# second-season visit's in Nov-Jan; tests/test_gh2151_uganda_crop_visits.py
+# checks that on the held files, together with the recorded harvest start
+# years and 2011-12's planting months.
+CROP_VISIT_REFERENCE = {
+    '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
+    '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
+    '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
+    '2015-16': {'A': (2014, 2), 'B': (2015, 1)},
+    '2018-19': {'A': (2017, 2), 'B': (2018, 1)},
+    '2019-20': {'A': (2018, 2), 'B': (2019, 1)},
+}
+
+# Waves with crop visits whose reference season is NOT recorded, and why.
+CROP_VISIT_UNVERIFIED = {
+    '2009-10': ('the year is in conflict: AGSEC5A and AGSEC5B both label the '
+                'harvest "the first season of 2009", while the DDI '
+                '(2009-10/Documentation/ddi-documentation-english_microdata-'
+                '1001.pdf, pp. 103-110) labels 3A / 5A "the first season of '
+                '2010" and 3B / 5B "the second season of 2010"'),
+}
+
+
+def crop_visit_reference(wave, visit):
+    """Return ``(year, cropping_season)`` that crop visit ``visit`` of ``wave``
+    asks about, where verified (``CROP_VISIT_REFERENCE``, GH #2151).
+
+    ``visit`` is the native ``season`` value, ``'A'`` or ``'B'``.  Raises
+    ``KeyError`` for a wave whose visits are not verified, naming why, and for
+    any other visit label -- never a guess.
+    """
+    if visit not in ('A', 'B'):
+        raise KeyError(f'Uganda crop visit must be A or B, not {visit!r}')
+    if wave in CROP_VISIT_UNVERIFIED:
+        raise KeyError(f'Uganda {wave}: crop visit reference season not verified: '
+                       f'{CROP_VISIT_UNVERIFIED[wave]}')
+    if wave not in CROP_VISIT_REFERENCE:
+        raise KeyError(f'Uganda {wave}: no crop visit reference recorded')
+    return CROP_VISIT_REFERENCE[wave][visit]
+
+
+
+# ----------------------------------------------------------------------
 # crop_production  (GAP 1 — item-level post-harvest crop module)
 # ----------------------------------------------------------------------
 #
@@ -1903,8 +1990,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # harvest_kg / yield / main_crop / value-share — those are transformations
 # over these item rows.
 #
-# Source: AGSEC5A (season 1) + AGSEC5B (season 2), the UNPS post-harvest
-# crop module.  Column names drift across waves, so each wave passes an
+# Source: AGSEC5A (visit A) + AGSEC5B (visit B), the UNPS post-harvest
+# crop module.  ``season`` is the visit, not a calendar cropping season: see
+# CROP_VISIT_REFERENCE above (GH #2151).  Column names drift across waves, so each wave passes an
 # explicit colmap.
 #
 # `condition` (GH #323 / #637) is the harvest CONDITION — UNPS question 6c,
@@ -1988,7 +2076,7 @@ def _to_int_code(series):
     """Coerce a (possibly categorical/float/str) code column to Int64."""
     if series is None:
         return None
-    if pd.api.types.is_categorical_dtype(series):
+    if isinstance(series.dtype, pd.CategoricalDtype):
         # When convert_categoricals=False the categories ARE the codes;
         # otherwise fall back to numeric coercion of the string form.
         try:
@@ -2037,18 +2125,18 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     t : str
         Wave id (e.g. ``"2013-14"``).
     df5a, df5b : pd.DataFrame | None
-        Raw AGSEC5A (season 1) / AGSEC5B (season 2) post-harvest crop
+        Raw AGSEC5A (visit A) / AGSEC5B (visit B) post-harvest crop
         modules, loaded with ``convert_categoricals=False`` so code
         columns carry integer codes.  ``None`` permitted.
     df4a : pd.DataFrame | None
-        Raw AGSEC4A plot-crop roster -- the FIRST season's -- for season
+        Raw AGSEC4A plot-crop roster -- the first VISIT's -- for season
         A's intercropped flag and, where available, the perennial flag.
         ``None`` permitted; when absent the season-A flags are NaN.
     df4b : pd.DataFrame | None
-        Raw AGSEC4B plot-crop roster -- the SECOND season's -- for season
+        Raw AGSEC4B plot-crop roster -- the second VISIT's -- for season
         B's intercropped flag.  ``None`` permitted; when absent season B's
         flag is NaN.  It is NEVER filled in from ``df4a``: the crop stand
-        is asked separately per season and the two answers differ on
+        is asked separately per visit and the two answers differ on
         23.3-31.2% of plots (GH #872).
     colmap : dict
         Per-(season) column maps keyed by ``'A'`` / ``'B'``.  Each value
@@ -2147,12 +2235,13 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     condition_map = _harvest_condition_map()
 
     # --- intercropped / perennial / planting from AGSEC4A / AGSEC4B ---
-    # ONE LOOKUP PER SEASON (GH #872 follow-up).  AGSEC4A rosters the FIRST
-    # season's plot-crops and AGSEC4B the SECOND; the crop stand is asked
-    # separately in each.  Reading the 4A answer for season-B harvest rows
-    # -- which is what this did until the season key was added -- contradicts
-    # AGSEC4B on 23.3-31.2% of the rows where both are available, because a
-    # plot really is planted differently in the two seasons.  Measured
+    # ONE LOOKUP PER VISIT (GH #872 follow-up).  AGSEC4A rosters visit A's
+    # plot-crops and AGSEC4B visit B's (which cropping season each visit
+    # covers depends on the wave: CROP_VISIT_REFERENCE, GH #2151); the crop
+    # stand is asked separately in each.  Reading the 4A answer for season-B
+    # harvest rows -- which is what this did until the season key was added --
+    # contradicts AGSEC4B on 23.3-31.2% of the rows where both are available,
+    # because a plot really is planted differently in the two visits' seasons.  Measured
     # plot-level A-vs-B disagreement: 29.5 / 26.7 / 31.0 / 24.8 / 26.3 /
     # 27.9 / 23.3% by wave.  AGSEC4B also covers the AGSEC5B harvest rows far
     # better than AGSEC4A does (86.6-99.95% vs 54.8-88.1%).
@@ -2603,15 +2692,16 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # seed-use column it replaces, which was crop-level and so had no business
 # being read at plot grain either).
 #
-# ONE ROSTER PER SEASON.  AGSEC4A rosters season A's plot-crops, AGSEC4B
-# season B's, and each asks the crop stand separately -- `a4bq7` (2009-10,
-# 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19, 2019-20), same
-# labels and same id columns as their 4A twins, {1, 2, NA} only.  So every
-# wave declares BOTH `intercrop` and `intercrop_B`, and season B is read
-# from `intercrop_B`.  It used to be read from 4A, which contradicts 4B on
-# 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B harvest
-# rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A season with no block
-# serves NA; it never borrows the other season's answer.
+# ONE ROSTER PER VISIT.  AGSEC4A rosters visit A's plot-crops, AGSEC4B
+# visit B's (which cropping season each visit covers depends on the wave:
+# CROP_VISIT_REFERENCE, GH #2151), and each asks the crop stand separately --
+# `a4bq7` (2009-10, 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19,
+# 2019-20), same labels and same id columns as their 4A twins, {1, 2, NA}
+# only.  So every wave declares BOTH `intercrop` and `intercrop_B`, and visit
+# B is read from `intercrop_B`.  It used to be read from 4A, which contradicts
+# 4B on 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B
+# harvest rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A visit with no
+# block serves NA; it never borrows the other visit's answer.
 CROP_COLMAPS = {
     '2009-10': {
         # `qty_sentinel: 99999` -- GH #861.  a5aq6a/a5bq6a use 99999 as a
@@ -2634,26 +2724,32 @@ CROP_COLMAPS = {
         # parcelID/plotID/cropID.  A comment here used to claim they were
         # "not in the form the join needs"; measured, they are -- 100.00% of
         # AGSEC5A and 74.45% of AGSEC5B rows hit an AGSEC4A key (5B is the
-        # SECOND season; AGSEC4A rosters the first, so the shortfall is a
-        # survey fact, not a key mismatch).  GH #872.
+        # SECOND visit; AGSEC4A rosters the first, so the shortfall is a
+        # survey fact, not a key mismatch).  GH #872.  (Both 2009-10 visits'
+        # harvest labels say "first season"; GH #2151.)
         'intercrop': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4',
                       'flag': 'a4aq7', 'crop': 'a4aq6'},
-        # AGSEC4B, the SECOND-season roster: same question-numbered id
+        # AGSEC4B, the second-visit roster: same question-numbered id
         # layout (`a4bq2`/`a4bq4`/`a4bq6`), same `Cropping system` question.
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4',
                         'flag': 'a4bq7', 'crop': 'a4bq6'},
     },
     '2010-11': {
+        # `month` -- GH #1987.  a5aq6f / a5bq6f, "In what month did the harvest
+        # end?", value-labelled Jan..Dec (a month of the year, not the running
+        # index 2015-16 uses).  Read as the other waves are: the existing 1-12
+        # mask leaves the one recorded 20 (a5aq6f) unresolved.  A month alone
+        # names no harvest year.  2009-10 records no harvest month (None above).
         'A': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
-                              'month': None, 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
-                              'month': None, 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
         # 2010-11 AGSEC4A ships ['HHID','prcid','pltid','cropID',
         # 'a4aq7'..'a4aq14'] and has NO `a4aq3` -- the seed-use column this
         # entry named until 2026-07 does not exist here, so the flag silently
@@ -2811,21 +2907,25 @@ CROP_COLMAPS = {
 # plot_inputs  (GAP 2 — item-level agricultural inputs)
 # ---------------------------------------------------------------------------
 #
-# One row per REPORTED input applied to a plot, grain (t, i, plot, input).
-# Source: AGSEC3A (season-1 plot-input module) + AGSEC3B (season-2) for the
-# fertilizer / pesticide blocks, and AGSEC4A (plot-crop roster) for the seed
-# block.  ``plot`` mirrors the crop_production / WB harmonised plot_id =
-# hhid-parcel-plot, so a plot_inputs row joins crop_production on
-# (t, i, plot) and plot_features on the parcel component.
+# One row per REPORTED input applied to a plot, grain (t, i, plot_id, input,
+# j, season, input_obs).  ``season`` is the VISIT (CROP_VISIT_REFERENCE,
+# GH #2151).  Source: AGSEC3A (visit-A plot-input module) + AGSEC3B (visit B)
+# for the fertilizer / pesticide blocks, and the plot-crop rosters AGSEC4A
+# (visit A) and AGSEC4B (visit B, GH #1988) for the seed block.  ``plot_id``
+# mirrors the crop_production / WB harmonised plot_id = hhid-parcel-plot, so
+# a plot_inputs row joins crop_production on (t, i, plot_id) and
+# plot_features on the parcel component.
 #
 # The UNPS plot-input module records four input *blocks* per plot, each a
 # fixed column group:
 #   organic fertilizer   used / qty / purchased? / purchased-qty / purch-value
 #   inorganic fertilizer used / type / qty / purchased? / purch-qty / value
 #   pesticide/herbicide  used / type / unit / qty / purchased? / purch-qty / value
-# and the seed block (AGSEC4A, plot-crop grain):
-#   seed                 qty / unit / seed-type(Trad/Improved) / improved-type
-#                        / purchase-value [/ purchased? in 2009-10/2010-11]
+# and the seed block (AGSEC4A / AGSEC4B, plot-crop grain):
+#   seed                 qty / unit (2011-12 on) / seed-type(Trad/Improved) /
+#                        improved-type / purchased? (Q10, every wave; read for
+#                        visit A from 2011-12 on since GH #1989) /
+#                        purchase-value
 #
 # ``input`` carries the FINEST identity the source records, via the
 # harmonize_input table (Code | Preferred Label).  Fertilizer/pesticide
@@ -2932,7 +3032,7 @@ def _missing_plot_observations(raw, plot_id, source_ref):
     return out
 
 
-def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
+def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=None):
     """Build canonical ``plot_inputs`` for one Uganda UNPS wave.
 
     Parameters
@@ -2940,14 +3040,23 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     df4a : pd.DataFrame | None
-        Raw AGSEC4A plot-crop roster, for the seed block.  ``None``
-        permitted; when absent no seed rows are emitted.
+        Raw AGSEC4A plot-crop roster (visit A), for the season-A seed block.
+        ``None`` permitted; when absent no season-A seed rows are emitted.
     colmap : dict
         Per-wave column map; see ``INPUT_COLMAPS``.
+    df4b : pd.DataFrame | None
+        Raw AGSEC4B plot-crop roster (visit B), for the season-B seed block
+        read through ``colmap['seed_B']`` (GH #1988).  ``None`` permitted;
+        when absent no season-B seed rows are emitted.  Never filled from
+        ``df4a``: each visit's roster answers for its own crops.
+    source_refs : dict, optional
+        Source identities keyed ``'A'`` / ``'B'`` (AGSEC3A / 3B), ``'seed'``
+        (AGSEC4A) and ``'seed_B'`` (AGSEC4B); required only where a source
+        row has no plot key (``unknown_plot``, GH #1120 D3).
 
     Returns
     -------
@@ -2975,11 +3084,10 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     one of them.  Per wave that is 5 / 6 / 0 / 5 / 4 / 3 / 10 over
     2009-10 ... 2019-20 -- NOT "6 per wave"; 2011-12 has none at all.
 
-    Seed rows come from AGSEC4A, the FIRST-season plot-crop roster, so they
-    carry ``season = 'A'``.  The second-season roster (AGSEC4B) is present in
-    the source but is not read, so no season-B seed rows are emitted -- a
-    pre-existing coverage gap that the ``season`` level now makes visible
-    instead of silently folding into the season-A rows.
+    Seed rows come from the plot-crop rosters: AGSEC4A for ``season = 'A'``
+    and, since GH #1988, AGSEC4B for ``season = 'B'``.  A and B are the two
+    VISITS (modules), not calendar seasons.  Until #1988 AGSEC4B was not
+    read, so no season-B seed row was served.
 
     ONE SIDE EFFECT, stated rather than left silent.  Adding ``season`` makes
     the 2013-14 index unique, so the de-dup collapse at the end of this
@@ -3041,9 +3149,19 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
             if not applied.any():
                 continue
 
-            # native unit: pesticide carries a 1=Kg/2=Litre unit column;
-            # organic/inorganic are implicitly kg (no unit column).
-            if b.get('unit') and b['unit'] in df3.columns:
+            # native unit: a 1=Kg/2=Litre unit column where the instrument
+            # asks one (pesticide in every wave; organic / inorganic in
+            # 2019-20, GH #2122).  A missing or unlabelled code is served NA,
+            # never Kg.  Organic / inorganic in the other waves have no unit
+            # question: their quantity is printed in kg, so u='Kg'.
+            if b.get('unit'):
+                if b['unit'] not in df3.columns:
+                    raise CropColmapError(
+                        f"INPUT_COLMAPS[{t!r}][{season!r}]['inputs'][{block!r}] "
+                        f"names {b['unit']!r} as the unit column, but that column "
+                        f"is not in the source file.  Serving the block without "
+                        f"its unit would label every quantity {'Kg' if block != 'pesticide' else 'NA'} "
+                        f"(GH #2122); fix the colmap or remove the unit key.")
                 ucode = _to_int_code(df3[b['unit']])
                 u = ucode.map(lambda c: pest_unit_map.get(int(c), pd.NA)
                               if pd.notna(c) else pd.NA)
@@ -3081,21 +3199,35 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
             piece = piece[applied.values]
             pieces.append(piece)
 
-    # ---- seed block from AGSEC4A (plot-crop grain) ----
-    sc = colmap.get('seed')
-    if df4a is not None and len(df4a) and sc:
-        hh = _format_agsec_hhid(df4a[sc['hhid']], t)
-        parcel = df4a[sc['parcel']].apply(format_id)
-        plot = (df4a[sc['plot']].apply(format_id)
-                if sc.get('plot') and sc['plot'] in df4a.columns
-                else pd.Series([''] * len(df4a), index=df4a.index))
+    # ---- seed blocks from AGSEC4A (visit A) and AGSEC4B (visit B) ----
+    # Plot-crop grain.  Each visit reads its own roster through its own map
+    # and source identity (GH #1988); the B block is never filled from A.
+    for season, df4, sc, ref_key in (('A', df4a, colmap.get('seed'), 'seed'),
+                                     ('B', df4b, colmap.get('seed_B'), 'seed_B')):
+        if df4 is None or not len(df4) or not sc:
+            continue
+        # A column the map names must exist.  The fallbacks below serve a
+        # field NA, which reads exactly like "this wave does not ask it"; that
+        # claim is made by leaving the key out, not by a typo (as for the
+        # fertilizer unit, GH #2122).
+        absent = {k: v for k, v in sc.items() if v and v not in df4.columns}
+        if absent:
+            raise CropColmapError(
+                f"INPUT_COLMAPS[{t!r}][{ref_key!r}] names {absent}, which the "
+                f"visit-{season} seed roster does not carry.  Fix the colmap, or "
+                f"remove the key to declare that the wave does not record it.")
+        hh = _format_agsec_hhid(df4[sc['hhid']], t)
+        parcel = df4[sc['parcel']].apply(format_id)
+        plot = (df4[sc['plot']].apply(format_id)
+                if sc.get('plot') and sc['plot'] in df4.columns
+                else pd.Series([''] * len(df4), index=df4.index))
         plot_id = _plot_key(hh, parcel, plot)
         observation = _missing_plot_observations(
-            df4a, plot_id, (source_refs or {}).get('seed'))
+            df4, plot_id, (source_refs or {}).get(ref_key))
 
-        raw_crop = (df4a[sc['crop']].copy()
-                    if sc.get('crop') and sc['crop'] in df4a.columns
-                    else pd.Series(pd.NA, index=df4a.index, dtype='object'))
+        raw_crop = (df4[sc['crop']].copy()
+                    if sc.get('crop') and sc['crop'] in df4.columns
+                    else pd.Series(pd.NA, index=df4.index, dtype='object'))
         # Preserve the existing mapped-crop eligibility independently of the
         # new vocabulary. Fractional codes have no integral lookup identity.
         numeric_crop = pd.to_numeric(raw_crop, errors='coerce')
@@ -3103,30 +3235,30 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
         j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA)
                          if pd.notna(c) else pd.NA)
 
-        qty = (pd.to_numeric(df4a[sc['qty']], errors='coerce')
-               if sc.get('qty') and sc['qty'] in df4a.columns
-               else pd.Series([np.nan] * len(df4a), index=df4a.index))
-        if sc.get('unit') and sc['unit'] in df4a.columns:
-            ucode = _to_int_code(df4a[sc['unit']])
+        qty = (pd.to_numeric(df4[sc['qty']], errors='coerce')
+               if sc.get('qty') and sc['qty'] in df4.columns
+               else pd.Series([np.nan] * len(df4), index=df4.index))
+        if sc.get('unit') and sc['unit'] in df4.columns:
+            ucode = _to_int_code(df4[sc['unit']])
             u = ucode.map(lambda c: unit_map.get(int(c), pd.NA)
                           if pd.notna(c) else pd.NA)
         else:
-            u = pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='object')
+            u = pd.Series([pd.NA] * len(df4), index=df4.index, dtype='object')
 
         # Improved: seed-type 1=Traditional, 2=Improved.
-        stype = (_to_int_code(df4a[sc['seed_type']])
-                 if sc.get('seed_type') and sc['seed_type'] in df4a.columns
-                 else pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='Int64'))
-        improved = pd.Series(pd.NA, index=df4a.index, dtype='boolean')
+        stype = (_to_int_code(df4[sc['seed_type']])
+                 if sc.get('seed_type') and sc['seed_type'] in df4.columns
+                 else pd.Series([pd.NA] * len(df4), index=df4.index, dtype='Int64'))
+        improved = pd.Series(pd.NA, index=df4.index, dtype='boolean')
         improved[stype == 2] = True
         improved[stype == 1] = False
 
-        purchased = (_recode_yes(df4a[sc['purchased']])
-                     if sc.get('purchased') and sc['purchased'] in df4a.columns
-                     else pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='boolean'))
-        qpur = (pd.to_numeric(df4a[sc['purchased_qty']], errors='coerce')
-                if sc.get('purchased_qty') and sc['purchased_qty'] in df4a.columns
-                else pd.Series([np.nan] * len(df4a), index=df4a.index))
+        purchased = (_recode_yes(df4[sc['purchased']])
+                     if sc.get('purchased') and sc['purchased'] in df4.columns
+                     else pd.Series([pd.NA] * len(df4), index=df4.index, dtype='boolean'))
+        qpur = (pd.to_numeric(df4[sc['purchased_qty']], errors='coerce')
+                if sc.get('purchased_qty') and sc['purchased_qty'] in df4.columns
+                else pd.Series([np.nan] * len(df4), index=df4.index))
 
         seed_label = input_map.get(_INPUT_BASE['seed'], 'Seed')
         piece = pd.DataFrame({
@@ -3135,9 +3267,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
             'plot_id': plot_id.values,
                 'input_obs': observation.array,
             'input': seed_label,
-            # AGSEC4A is the FIRST-season plot-crop roster (AGSEC4B, the
-            # second-season roster, is not read) -> every seed row is season A.
-            'season': 'A',
+            # The visit whose roster this is: AGSEC4A -> A, AGSEC4B -> B.
+            'season': season,
             'Quantity': qty.values,
             'u': u.values,
             'Purchased': purchased.values,
@@ -3235,14 +3366,28 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     #   2011-12  HH 3183000307  plot -2-2  Seed/Other Crop   0.5 + 0.25 -> 0.75
     #   2011-12  HH 3183000310  plot -3-5  Seed/Other Crop  32.0+0.25+0.25 -> 32.5
     #
-    # No residual group has a unit conflict among rows carrying a real (non-
-    # 'Unknown') unit.  Tracked on GH #637; NOT fixed here, because naming the
-    # missing AGSEC4A row identifier is a grain decision of its own and per
-    # GH #323 D1 the answer is an index level, never a reducer.
+    # That sentence was measured on the visit-A roster only.  Since GH #1988
+    # reads AGSEC4B too, the merged visit-B rows include ONE group whose
+    # quantity-bearing rows carry different real (non-'Unknown') units:
+    # 2011-12 household 3103001004, parcel 6, plot 5, cassava, 5 Kg (improved,
+    # purchased) beside 2 "Bundle (Unspecified)" (traditional, not purchased).
+    # Summing that served "7 Kg" (PR #2170 review).  A group whose quantity-
+    # bearing rows carry more than one unit ('Unknown' counts as a unit of its
+    # own: a quantity of unrecorded unit cannot be added to kilograms either;
+    # no held group has one) is never summed: its row and flags are kept and
+    # its Quantity and Quantity_purchased are served NA, with the first row's
+    # unit.  Tracked on GH #637; the grain itself is NOT
+    # fixed here, because naming the missing AGSEC4A / 4B row identifier is a
+    # grain decision of its own and per GH #323 D1 the answer is an index
+    # level, never a reducer.
     if not df.index.is_unique:
         num = df[['Quantity', 'Quantity_purchased']].groupby(level=df.index.names).sum(min_count=1)
         flags = df[['Purchased', 'Improved']].groupby(level=df.index.names).max()
         us = df[['u']].groupby(level=df.index.names).first()
+        qty_u = df['u'].where(df['Quantity'].notna())
+        unit_conflict = (qty_u.groupby(level=df.index.names).nunique()
+                         .reindex(num.index, fill_value=0).gt(1).to_numpy())
+        num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
         df = num.join(flags).join(us)
         df = df[cols]
     # Relabel only after the legacy membership, reductions and ordering are
@@ -3261,13 +3406,19 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
 #     inorganic used a3aq14 type a3aq15 qty a3aq16 purch a3aq17 pqty a3aq18
 #     pesticide used a3aq26 type a3aq27 unit a3aq28a qty a3aq28b purch a3aq29 pqty a3aq30
 #     seed (AGSEC4A): NO qty/unit; purch a4aq10, seed_type a4aq13  (qty absent)
+#     seed_B (AGSEC4B): purch a4bq10, seed_type a4bq13 (no value labels; 1/2)
 #   2011-12 / 2013-14 / 2015-16 / 2018-19 / 2019-20 (newer numbering, s-prefix
 #   for 2018+):
 #     organic   used .4  qty .5  purch .6  pqty .7
 #     inorganic used .13 type .14 qty .15 purch .16 pqty .17
+#     (2019-20 only, GH #2122: organic unit .4a; inorganic unit .14a in 3A and
+#      .13a in 3B; 1 Kg / 2 Lts.  Every other wave prints kg -> u='Kg'.)
 #     pesticide used .22 type .23 unit .24a qty .24b purch .25 pqty .26
-#     seed (AGSEC4A): qty .11a unit .11b seed_type .13  (purch via value .15;
-#                     no explicit purchased y/n -> Purchased NA)
+#     seed (AGSEC4A): qty .11a unit .11b seed_type .13 purch .10 (1 Yes / 2 No;
+#                     read since GH #1989 -- until then this comment said there
+#                     was no purchase y/n and Purchased was served NA)
+#     seed_B (AGSEC4B, GH #1988): qty .11a (2015-16: abaq11a) unit .11b
+#                     seed_type .13 purch .10 (1 Yes / 2 No)
 INPUT_COLMAPS = {
     '2009-10': {
         'A': {'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
@@ -3286,6 +3437,12 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4', 'crop': 'a4aq6',
                  'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+        # AGSEC4B: the same question-numbered id layout as 4A.  Its seed type
+        # a4bq13 ships no value labels; its codes are 1 / 2 only, read with
+        # the 4A twin's {1 Traditional, 2 Improved} (GH #1988).  a4bq10 is
+        # 1 Yes / 2 No; its one recorded 60 is neither and stays NA.
+        'seed_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4', 'crop': 'a4bq6',
+                   'purchased': 'a4bq10', 'seed_type': 'a4bq13'},
     },
     '2010-11': {
         'A': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
@@ -3304,6 +3461,9 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
                  'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+        # a4bq13 ships no value labels; codes 1 / 2 only, read as 4A's.
+        'seed_B': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
+                   'purchased': 'a4bq10', 'seed_type': 'a4bq13'},
     },
     '2011-12': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -3321,7 +3481,11 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10'},
     },
     '2013-14': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -3339,7 +3503,11 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10'},
     },
     '2015-16': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -3357,7 +3525,13 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10'},
+        # 2015-16 spells the 4B seed quantity `abaq11a` (sic; its label reads
+        # "A4ba11a"), beside `a4bq11b` for its unit (GH #1988).
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'abaq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10'},
     },
     '2018-19': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
@@ -3375,25 +3549,38 @@ INPUT_COLMAPS = {
                   'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10'},
+        'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
+                   'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
+                   'purchased': 's4bq10'},
     },
     '2019-20': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
+                  # GH #2122: 2019-20 asks a use unit for both fertilizers
+                  # (1 Kg / 2 Lts): 4a and 14a in visit A.
+                  'organic':   {'used': 's3aq04', 'unit': 's3aq04a', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'unit': 's3aq14a', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
                   'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
+                  # Visit B's units are 4a and 13a (sic; both labelled "24a. ...
+                  # UNIT"; there is no s3bq14a).  The purchase questions 7 / 17
+                  # are printed in kg and carry no unit of their own.
+                  'organic':   {'used': 's3bq04', 'unit': 's3bq04a', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'unit': 's3bq13a', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
                   'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10'},
+        'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
+                   'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
+                   'purchased': 's4bq10'},
     },
 }
 
@@ -3830,8 +4017,8 @@ ANTHRO_FILES = {
 # ---------------------------------------------------------------------------
 #
 # One row per REPORTED labor source on a plot-season, grain
-# (t, i, plot, source, season).  Source: the AGSEC3A (season 1) / AGSEC3B
-# (season 2) plot-input modules -- the SAME files plot_inputs reads -- whose
+# (t, i, plot, source, season).  Source: the AGSEC3A (visit A) / AGSEC3B
+# (visit B) plot-input modules -- the SAME files plot_inputs reads -- whose
 # labor block the WB code (UGA_UNPS1.do:467-509, and the corresponding block
 # in UNPS2..8) reads only to build the per-parcel SUM columns
 # total_labor_days / total_family_labor_days / total_hired_labor_days and the
@@ -3880,8 +4067,12 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 #     season B: the AGSEC3B labor block is not present (only s3bq35b), so no
 #               season-B labor rows are emitted for this wave.
 #   2019-20 (UNPS8):
-#     family  in a SEPARATE AGSEC3A_1 family-roster file that is NOT in-repo,
-#             so no family rows are emitted (documented partial).
+#     family  a SEPARATE per-member roster per visit, Data1/Agric/AGSEC3A_1 /
+#             AGSEC3B_1 (``family_roster``; GH #2142): one row per (plot,
+#             household member), gate s3aq33 / s3bq33 (1 Yes / 2 No -> 0),
+#             days s3aq33_1 / s3bq33_1, summed over members per plot.  Until
+#             #2142 this comment said the roster was not in-repo and no family
+#             rows were emitted; both rosters had been tracked all along.
 #     hired   s3aq35a/b/c                        gate s3aq34 (==2 -> 0)
 #     wage    s3aq36
 #
@@ -3890,7 +4081,9 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 # .dta.  Each season sub-map names: hhid/parcel/plot id columns, the family
 # day cell(s) (``family`` -> list), the hired day cells (``hired`` -> list) +
 # its used-flag (``hired_flag``), the ``wage`` cell, and the optional ``other``
-# day cells (``other`` -> list).  A missing key means that source is not
+# day cells (``other`` -> list).  ``family_roster`` (2019-20 only) names the
+# columns of a separate per-member family roster instead of ``family``; the
+# two are never declared together.  A missing key means that source is not
 # recorded for that wave/season.
 LABOR_COLMAPS = {
     '2009-10': {
@@ -3952,13 +4145,20 @@ LABOR_COLMAPS = {
               'wage': 's3aq36'},
     },
     '2019-20': {
-        # Family labor lives in a separate AGSEC3A_1 roster not in-repo.
+        # Family labor lives in separate per-member rosters, Data1/Agric/
+        # AGSEC3A_1 and AGSEC3B_1 (GH #2142), passed as ``family_rosters``.
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3aq35a', 's3aq35b', 's3aq35c'], 'hired_flag': 's3aq34',
-              'wage': 's3aq36'},
+              'wage': 's3aq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour__id',
+                                'flag': 's3aq33', 'days': 's3aq33_1'}},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3bq35a', 's3bq35b', 's3bq35c'], 'hired_flag': 's3bq34',
-              'wage': 's3bq36'},
+              'wage': 's3bq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour_3b__id',
+                                'flag': 's3bq33', 'days': 's3bq33_1'}},
     },
 }
 
@@ -4030,7 +4230,82 @@ def _labor_source_reference(source_path, wave):
     return f'{declared}@dvc:{path.name}:{hashlib.sha256(content).hexdigest()}'
 
 
-def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
+def _family_roster_days(t, season, roster, rc):
+    """Family person-days per plot from a per-member roster (GH #2142).
+
+    2019-20 moved the family-labor question out of AGSEC3A / 3B into a roster
+    with one row per (plot, household member): gate ``rc['flag']`` ("did this
+    member work on the plot?", 1 Yes / 2 No) and days ``rc['days']``.  Each
+    member's value is ``_labor_persondays`` on its own row, so a "No" is a
+    reported 0 and a member with neither a gate answer nor days is missing
+    (GH #1250).  The plot's value is the SUM over its members with
+    ``min_count=1``: the members' cells are the disaggregated cells of ONE
+    family-labor question, exactly as the five ``q33a_1 .. q33e_1`` cells of
+    2013-14 / 2015-16 are summed by ``_labor_persondays``.  A plot whose
+    members are all missing is not served; a plot mixing answered and
+    missing members serves the answered members' total.
+
+    A member who answers "Yes, worked" with no day count is not a zero.  Where
+    such a member's plot has no member reporting a day count, this function
+    returns the plot with ``PersonDays`` NA, never with the 0 its "No" members
+    would sum to (PR #2170 review).  The API does not serve that row: a
+    family row has no ``Wage``, so ``Country._finalize_result``'s
+    ``dropna(how='all')`` removes it, and the plot is absent, as an all-blank
+    plot is.  Where another member does report days, the plot serves that
+    total, which is then a lower bound.
+
+    Every roster plot is served on its own key, including plots with no row in
+    that visit's AGSEC3A / 3B.  Refuses (``ValueError``) a roster row with a
+    missing plot or member key, or two rows for one (plot, member): either
+    would make the sum ambiguous.
+    """
+    keys = [rc['hhid'], rc['parcel'], rc['plot'], rc['worker']]
+    absent = [c for c in keys + [rc['flag'], rc['days']] if c not in roster.columns]
+    if absent:
+        raise CropColmapError(
+            f"LABOR_COLMAPS[{t!r}][{season!r}]['family_roster'] names {absent}, "
+            f"which the family roster does not carry.")
+    if roster[keys].isna().any().any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no plot '
+                         f'or member key (GH #2142)')
+    if roster.duplicated(keys).any():
+        raise ValueError(f'Uganda {t} family roster {season}: '
+                         f'{int(roster.duplicated(keys).sum())} duplicate '
+                         f'(plot, member) rows (GH #2142)')
+    hh = _format_agsec_hhid(roster[rc['hhid']], t)
+    plot_id = _plot_key(hh, roster[rc['parcel']].apply(format_id),
+                        roster[rc['plot']].apply(format_id))
+    if plot_id.eq('unknown_plot').any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no '
+                         f'plot key (GH #2142)')
+    member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
+    flag = _to_int_code(roster[rc['flag']])
+    said_no = (flag == 2).fillna(False).to_numpy(dtype=bool)
+    has_days = pd.to_numeric(roster[rc['days']], errors='coerce').notna().to_numpy() & ~said_no
+    # 1 = "Yes, worked": a worker whose days were not recorded.
+    yes_no_days = (flag == 1).fillna(False).to_numpy(dtype=bool) & ~has_days
+    grouped = pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
+                            'PersonDays': member.to_numpy(dtype=float),
+                            'has_days': has_days, 'yes_no_days': yes_no_days}
+                           ).groupby(['i', 'plot_id'], sort=True)
+    total = grouped['PersonDays'].sum(min_count=1)
+    unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
+    days = (total.mask(unknown)[total.notna() | unknown]
+            .rename('PersonDays').reset_index())
+    return pd.DataFrame({
+        't': t,
+        'i': days['i'].to_numpy(),
+        'plot_id': days['plot_id'].to_numpy(),
+        'source': 'family',
+        'season': season,
+        'labor_obs': 'unresolved_observation',
+        'PersonDays': days['PersonDays'].to_numpy(),
+        'Wage': np.full(len(days), np.nan),
+    })
+
+
+def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
+                        family_rosters=None):
     """Build canonical ``plot_labor`` for one Uganda UNPS wave.
 
     Parameters
@@ -4038,7 +4313,7 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     colmap : dict
@@ -4049,6 +4324,12 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
         Only eligible source-missing-plot records require a unique DVC sidecar.
         Their labor_obs is a release-qualified original zero-based row position;
         known plots keep unresolved_observation and the legacy max reducer.
+    family_rosters : dict, optional
+        Per-member family-labor rosters keyed by season (``'A'`` / ``'B'``),
+        read through ``colmap[season]['family_roster']`` by
+        ``_family_roster_days`` (2019-20's AGSEC3A_1 / AGSEC3B_1, GH #2142).
+        A season whose map declares no ``family_roster`` must not be passed
+        one, and a map may not declare both ``family`` and ``family_roster``.
 
     Returns
     -------
@@ -4131,6 +4412,22 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
             piece = piece[keep]
             if len(piece):
                 pieces.append(piece)
+
+    # Family labor from separate per-member rosters (2019-20, GH #2142).
+    for season, roster in (family_rosters or {}).items():
+        cm = (colmap or {}).get(season) or {}
+        rc = cm.get('family_roster')
+        if not rc:
+            raise ValueError(f'Uganda {t}: a {season!r} family roster was passed '
+                             f'but LABOR_COLMAPS declares no family_roster for it')
+        if cm.get('family'):
+            raise ValueError(f'Uganda {t} {season!r}: family and family_roster '
+                             f'are both declared; family labor would be read twice')
+        if roster is None or len(roster) == 0:
+            continue
+        piece = _family_roster_days(t, season, roster, rc)
+        if len(piece):
+            pieces.append(piece)
 
     if not pieces:
         return pd.DataFrame(

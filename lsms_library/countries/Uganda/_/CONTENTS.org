@@ -3193,6 +3193,12 @@ AGSEC4B also covers the AGSEC5B harvest rows far better than AGSEC4A does
 (86.6–99.95% vs 54.8–88.1%), because 4A rosters plots that were cropped in
 season A and 5B records harvests from season B.
 
+/Correction, 2026-12-18 (GH #2151):/ "first season" and "second season" in this
+passage mean visit A and visit B. AGSEC4A is the visit-A roster, which covers
+the first cropping season only in 2010-11, 2011-12 and 2013-14; from 2015-16 on
+it covers the second season of the previous year. See "Crop visits and reference cropping
+seasons" below and =uganda.CROP_VISIT_REFERENCE=.
+
 Every wave therefore declares =intercrop_B= alongside =intercrop=, and
 =inter_lookup= is keyed by season.  *A season with no roster serves NA and
 never borrows the other season's answer.*
@@ -4890,6 +4896,16 @@ the compiler's local walk with the existing framework walk changes no binding.
 
 2005-06 remains genuinely barren: it has crop-area allocation without
 crop-level harvest quantities.
+/Correction, 2026-12-18 (GH #2152):/ "without crop-level harvest
+quantities" is too strong. 2005-06 has no PLOT-level harvest, which is what
+=crop_production='s grain needs, so the wave is still served empty. But it does
+record harvests at household x crop x season grain, held and unwired:
+=2005-06/Data/AGSEC7A.dta= (11,732 rows) and =AGSEC7B.dta= (11,833 rows), with
+crop codes =a7aq2b= / =a7bq2b= and the =a7aq3*= / =a7bq3*= quantity, unit,
+condition and conversion-factor fields. The AGSEC4A / 4B rosters allocate crops
+to plots without quantities, so joining them to 7A / 7B would multiply each
+harvest across the household's plots. Serving 7A / 7B at their own grain is
+#2152's question, not settled here.
 The existing typed-empty path answers that request before a country-cache
 rebuild or write; it preserves any other waves already cached.
 Default supported builds retain the existing coverage manifest and monotone
@@ -4972,6 +4988,11 @@ Survey facts this leans on, measured on the raw AGSEC3A/3B:
 - 2018-19 has no family cells and no season-B labour block, and 2019-20's family
   roster (=AGSEC3A_1=) is not in-repo.  So only =hired= carries a gate there,
   and the fix touches only =hired= rows in those waves.
+  /Correction, 2026-12-18 (GH #2142):/ 2019-20's family rosters are in-repo
+  and always were: =2019-20/Data1/Agric/AGSEC3A_1.dta= and =AGSEC3B_1.dta=
+  are tracked by DVC sidecars.  They were not read, which is a different fact
+  from not being held.  Since #2142 they are; see the entry of that date at the
+  end of this file.
 
 *Measured, cold, private =LSMS_DATA_DIR= per side, development =9a0ed5f3c= vs
 the fix* (=Country('Uganda').plot_labor()=):
@@ -7260,3 +7281,407 @@ Using the unit median raised support from 8 to 59 reports and the factor
 from 8 to 20 kg per unit. Of the 705 quantities, 696 were zero. The nine
 positive quantities totalled 251 units and added 3,012 kg across the same
 13,888 plot-crops. The 250 kg ceiling stayed in force.
+
+* 2010-11 -- Harvest end month (GH #1987, 2026-12-18)
+
+=CROP_COLMAPS['2010-11']= declared =month: None= for both visits, so every
+2010-11 =crop_production= row served =harvest_month= NA. AGSEC5A and AGSEC5B
+carry =a5aq6f= / =a5bq6f=, "In what month did the harvest end?", value-labelled
+Jan..Dec: a month of the year, as in 2011-12, 2013-14, 2018-19 and 2019-20, and
+not the running index 2015-16 uses (that wave's problem is #1955). Both are now
+wired. The builder's existing 1-12 mask leaves the one recorded =20= in
+=a5aq6f= unresolved. 2009-10 records no harvest month and keeps =None=.
+
+Measured on the held files through =crop_production_for_wave=, base map against
+the wired map: visit A 10,902 of 11,638 rows gain a month, visit B 9,393 of
+9,413; the row count and every other index level and column are identical
+(=tests/test_gh1987_uganda_2010_harvest_month.py=). Served, cold, private data
+roots, =Country('Uganda').crop_production()= at =af21638a8= against the fix:
+134,164 rows on both sides (2010-11: 21,051), the same index, and one changed
+column, =harvest_month=, on 20,295 rows, all of them 2010-11. A recorded month
+alone does not name the harvest year; see the visit mapping below (GH #2151).
+
+* plot_inputs -- Visit-B seed from AGSEC4B (GH #1988, 2026-12-18)
+
+=plot_inputs_for_wave= read seed only from AGSEC4A and stamped every seed row
+=season = 'A'=. AGSEC4B, the visit-B plot-crop roster, is held in every wave and
+asks the same seed questions, so it is now read through a per-wave
+=INPUT_COLMAPS[t]['seed_B']= map with its own source identity (='seed_B'=, the
+AGSEC4B fingerprint). Each visit reads its own roster; B is never filled from A.
+
+| wave             | id columns                       | quantity / unit       | seed type | purchased |
+|------------------+----------------------------------+-----------------------+-----------+-----------|
+| 2009-10          | =a4bq2= / =a4bq4= / =a4bq6=       | none                  | =a4bq13=  | =a4bq10=  |
+| 2010-11          | =prcid= / =pltid= / =cropID=      | none                  | =a4bq13=  | =a4bq10=  |
+| 2011-12, 2013-14 | =parcelID= / =plotID= / =cropID=  | =a4bq11a= / =a4bq11b= | =a4bq13=  | =a4bq10=  |
+| 2015-16          | =parcelID= / =plotID= / =cropID=  | =abaq11a= / =a4bq11b= | =a4bq13=  | =a4bq10=  |
+| 2018-19, 2019-20 | =parcelID= / =pltid= / =cropID=   | =s4bq11a= / =s4bq11b= | =s4bq13=  | =s4bq10=  |
+
+Idiosyncrasies, measured on the held files:
+- 2015-16 spells the 4B quantity =abaq11a= (its label reads "A4ba11a").
+- 2009-10 and 2010-11 =a4bq13= ("What type of seed did you purchase?") ship no
+  value labels. Their codes are 1 and 2 only (1,685 / 406 and 1,217 / 247) and
+  are read with the 4A twin's ={1 Traditional, 2 Improved}=. Later waves label
+  both the same way.
+- 2009-10 =a4bq10= has one recorded 60; =_recode_yes= serves it NA.
+- The 4B unit labels equal 4A's in every wave with a quantity.
+
+Measured cold, =Country('Uganda').plot_inputs()=, =af21638a8= + #1987 against
+this change: every row that is not a visit-B seed row is identical (84,351), and
+the visit-B seed rows are new:
+
+| wave    | 4B rows | served | with quantity | kg, quantity > 0 | Purchased T / F | unknown_plot |
+|---------+---------+--------+---------------+------------------+-----------------+--------------|
+| 2009-10 |  13,422 | 11,226 |             0 |                0 |   2,126 / 8,859 |          266 |
+| 2010-11 |   9,878 |  9,875 |             0 |                0 |   1,475 / 8,324 |            0 |
+| 2011-12 |   9,060 |  9,050 |         5,056 |            3,168 |   1,529 / 3,524 |            0 |
+| 2013-14 |   9,146 |  9,141 |         4,761 |            2,991 |   1,290 / 3,454 |            3 |
+| 2015-16 |   9,691 |  9,686 |         5,807 |            4,010 |   1,543 / 4,247 |            5 |
+| 2018-19 |   7,063 |  7,063 |         4,901 |            3,406 |   1,250 / 3,650 |            0 |
+| 2019-20 |   9,356 |  9,353 |         6,544 |            3,481 |   1,641 / 4,903 |            0 |
+
+The eligibility rule is 4A's, unchanged: a row is kept when it reports a
+quantity, a seed type, a purchase answer or a mapped crop. That drops 2,196
+2009-10 rows with none of them, and 2 in 2013-14. The existing de-dup reducer
+then merges 24 visit-B rows into duplicates of the same (plot, crop) (3 / 10 /
+3 / 5 / 0 / 3 over 2010-11 ... 2019-20), the same shape as the 138 visit-A
+rows the #637 entry above documents. Raw AGSEC4B rows with unit code 1 and a
+positive quantity: 3,171 (2011-12), 2,991 (2013-14), 4,011 (2015-16).
+
+/Correction, 2026-12-18 (review of PR #2170):/ "the same shape" was not quite
+true. The reducer adds the quantities of a duplicate group, keeps the first
+unit and takes the maximum of each flag, and its comment said no group had a
+unit conflict. That was measured on visit A only. Rebuilt per wave from the held
+files (=plot_inputs_for_wave=, the frame entering the reducer): groups that sum
+two or more quantities are 8 in visit A (all 2011-12) and 7 in visit B (6 in
+2011-12, 1 in 2015-16); one visit-B group has conflicting units, none in A.
+- 2011-12 household =3103001004=, parcel 6, plot 5, cassava: 5 Kg (improved,
+  purchased) and 2 "Bundle (Unspecified)" (traditional, not purchased). Served
+  as =Quantity = 7, u = Kg, Purchased = True, Improved = True=.
+
+A duplicate group whose quantity-bearing rows carry more than one unit
+(='Unknown'= counted as a unit of its own; no held group has one) is now never
+summed: the row and its flags are kept, and =Quantity= and
+=Quantity_purchased= are served NA with the first row's unit (=Kg= here). That
+one row is the only served change (149,745 rows, all other values identical).
+
+Two visit-B groups also mix a "yes" and a "no" purchase answer, and the maximum
+serves them as purchased: the cassava group above, and 2011-12 household
+=4083000206=, parcel 2, plot 2, maize: 50 Kg purchased and 10 Kg not, served as
+=Quantity = 60, u = Kg, Purchased = True=. One visit-A group does the same with
+no quantity (2010-11 household =3183000304=, plot 1-4, "Other Crop"). They are
+served as before; which answer a merged row should carry is the same missing
+row identifier (GH #637).
+
+What users see: =Feature('plot_inputs')= / =Country('Uganda').plot_inputs()=
+gain 65,394 seed rows with =season = 'B'= (149,745 rows in all). A seed total
+summed over seasons now counts both visits' crops. =seed_kg= and any per-plot
+seed rate change for plots planted in visit B.
+
+/Repeated plantings (review of PR #2170, 2026-12-18):/ AGSEC4B re-lists some
+crops that were already in the ground and listed in AGSEC4A, mostly cassava and
+sugarcane. Both rosters record a planting month and year, so this can be
+tested. Measured on the served rows of the five waves with seed quantities
+(2011-12 to 2019-20), pairing visit-A and visit-B seed rows with a positive
+quantity on the same (wave, household, plot, crop):
+
+| pairs                                               | count |
+|-----------------------------------------------------+-------|
+| same plot and crop, a seed quantity in both visits  | 7,028 |
+| of those, same quantity and unit                    | 1,883 |
+| of those, also the same planting month and year     |   470 |
+
+The same planting date appears in 272 of 345 identical cassava pairs and 7 of 8
+sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize (crops
+matched on the served label), so these are one planting reported twice rather
+than chance matches. Of the 470, 184
+convert to kilograms: they add 68,357 kg to =seed_kg=, 5.9% of the 1,167,800 kg
+that visit-B rows contribute, and 42,176 kg of it is in 2019-20 (by wave:
+2011-12 3,137; 2013-14 8,047; 2015-16 12,261; 2018-19 2,737). Cassava is 33,495
+kg and sugarcane 33,000. One 2019-20 sugarcane plot
+(=e9bca1b73b4747489c36e6fbbef75df6-1-1=, planted May 2018) reports 24,000 kg in
+each visit, so a sum over visits gives it 48,000. The rows are served as
+recorded, because each visit did report them. A seed total or seed rate summed
+over visits counts these plantings twice; how =seed_kg= should treat them is
+left open (#1988).
+
+The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
+It paired them on the raw crop code and matched kilograms by (plot, quantity);
+its crop counts match the raw label (beans 3 of 557). Both differences
+reconcile exactly. A 2019-20 coffee plot pairs under the served label (arabica
+and robusta share one) but does not pair in the review's raw-code method, and
+it has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
+quantity also gives the pigeon-pea pair (1 "Others specify") the cassava's
+100 kg.
+
+* plot_inputs -- Seed purchase answer on visit-A rows (GH #1989, 2026-12-18)
+
+From 2011-12 on, the visit-A seed maps in =INPUT_COLMAPS= named no =purchased=
+field, and the column-map comment said the instrument had no purchase yes/no
+question. It has one: AGSEC4A Q10, "Did you purchase any seeds/seedlings for
+this crop?", coded 1 Yes / 2 No in every wave (=a4aq10= through 2015-16,
+=s4aq10= in 2018-19 and 2019-20). So every visit-A seed row from 2011-12 on
+was served =Purchased = NA=. The maps now read Q10 through =_recode_yes=: 1 ->
+True, 2 -> False, anything else (blank, skipped) -> NA, so a "No" is never
+confused with a missing answer. 2009-10 and 2010-11 already read =a4aq10=.
+
+Measured on the held AGSEC4A, visit-A seed rows served by
+=plot_inputs_for_wave=, with and without the field:
+
+| wave    | raw Q10 1 / 2 | served True / False / NA | before   |
+|---------+---------------+--------------------------+----------|
+| 2011-12 | 2,498 / 4,448 | 2,493 / 4,444 / 3,992    | all NA   |
+| 2013-14 | 2,123 / 4,615 | 2,123 / 4,615 / 3,812    | all NA   |
+| 2015-16 | 1,708 / 4,567 | 1,708 / 4,567 / 4,548    | all NA   |
+| 2018-19 | 1,375 / 3,793 | 1,375 / 3,793 / 3,490    | all NA   |
+| 2019-20 | 1,203 / 4,412 | 1,203 / 4,412 / 2,811    | all NA   |
+
+No row is added or removed, and no other column moves, because every row with a
+Q10 answer was already eligible through its quantity, seed type or crop. The
+2011-12 shortfall (5 True, 4 False) is the existing de-dup reducer, which merges
+duplicate (plot, crop) records and takes the maximum of =Purchased=.
+
+The visit-B seed rows of #1988 read =a4bq10= / =s4bq10= from the start.
+=Quantity_purchased= is still not mapped for seed: Q15 records the value paid,
+not a quantity.
+
+* plot_inputs -- 2019-20 fertilizer use unit (GH #2122, 2026-12-18)
+
+2019-20 is the one UNPS wave whose fertilizer questions ask a use unit, coded
+1 Kg / 2 Lts: =s3aq04a= (organic) and =s3aq14a= (inorganic) in AGSEC3A, and
+=s3bq04a= and =s3bq13a= in AGSEC3B. The visit-B inorganic unit really is
+13a: there is no =s3bq14a=, and both B unit variables are labelled "24a. What
+was the quantity used? UNIT". The maps named none of the four, so the builder's
+organic / inorganic fallback labelled every 2019-20 fertilizer quantity =Kg=,
+litres included, and rows with no unit answer too. The maps now read them
+through =harmonize_pesticide_unit= (the same 1 Kg / 2 Litre scheme): a litre is
+served =Litre=, and a missing or unlabelled code =Unknown= (the table's unit
+sentinel), never =Kg=. Every other wave prints these quantities in kg and has no
+unit question (2018-19 labels =s3aq05= / =s3aq15= "KGS"), so they keep =u =
+'Kg'=.
+
+A named unit column that is absent from the source now raises
+=CropColmapError=, the =CROP_COLMAPS= precedent: the fallback label is invisible
+in the output. Every column each =INPUT_COLMAPS= block names exists in the held
+AGSEC3A / 3B of all seven waves.
+
+Measured on the held 2019-20 files, 1,708 non-seed rows, rows whose =u= moves
+from =Kg=; no row is added or removed and no other column moves:
+
+| visit | input     | to Litre (positive quantity) | to Unknown |
+|-------+-----------+------------------------------+------------|
+| A     | organic   | 5 (5)                        |          4 |
+| A     | inorganic | 43 (42)                      |          2 |
+| B     | organic   | 5 (5)                        |          1 |
+| B     | inorganic | 32 (31)                      |          2 |
+
+What it does not settle, left open on purpose:
+- The purchase quantities Q7 and Q17 are printed in kg and carry no unit of
+  their own. On a litre row =Quantity_purchased= is therefore ambiguous; 72 of
+  the 74 litre rows with a purchase quantity report the use quantity exactly
+  and none exceeds it, which suggests litres, but no source says so. The table
+  has one =u= for both quantities. Serving the purchase quantity with its own
+  unit is a schema decision for the maintainer (GH #2122 residual).
+- =nitrogen_kg= and =fertilizer_rate= default to =volume_as_mass=True=, which
+  reads 1 litre as 1 kg. Under =volume_as_mass=False= the litre rows no longer
+  enter any kg total; under the default they enter 1:1, as every =Litre= row in
+  the corpus does. Before this change they entered as =Kg= under either
+  setting.
+
+Served, cold, base =af21638a8= against this branch, 2019-20 only (no other wave
+moves): fertilizer rows 882, =u= 882 =Kg= -> 788 =Kg=, 85 =Litre=, 9 =Unknown=.
+=nitrogen_kg= under the default: 273 plots, 2,510.40 kg N -> 269 plots,
+2,500.20 kg N; the 4 plots lost (10.20 kg N) carry only blank-unit rows. Under
+=volume_as_mass=False=: 273 plots, 2,510.40 -> 206 plots, 2,407.24 (67 plots
+lost, 92.20 kg N; 8 plots change). =fertilizer_rate= for 2019-20 goes from 3
+plots to none: only 3 of its plots join =plot_features= at all, and all 3 carry
+blank-unit "Mixed Fertilizer" rows.
+
+* plot_labor -- 2019-20 family labor from the member rosters (GH #2142, 2026-12-18)
+
+2019-20 moved the family-labor question out of AGSEC3A / 3B into a per-member
+roster for each visit: =Data1/Agric/AGSEC3A_1.dta= and =AGSEC3B_1.dta=, one row
+per (plot, household member), keyed =hhid= / =parcelID= / =pltid= / member id
+(=fam_labour__id= in A, =fam_labour_3b__id= in B), with a gate =s3aq33= /
+=s3bq33= ("did this member work on the plot?", 1 Yes / 2 No) and days
+=s3aq33_1= / =s3bq33_1=. The library said the roster was "not in-repo" (here,
+in =LABOR_COLMAPS= and in =data_scheme.yml=) and served 2019-20 hired labor
+only. Both rosters are tracked; they were simply never read.
+
+Idiosyncrasies:
+- The release ships the rosters only under =Data1/Agric/=. =Data1/Agric/=
+  repeats =Data/Agric/='s =agsec3a= / =agsec3b= with identical md5s, so the
+  main files stay read from =Data/=.
+- Roster keys are unique and never null in either visit (28,566 and 31,147
+  rows). No "Yes" carries 0 days, and one B "Yes" carries no day count (see
+  the correction below the table).
+- Some roster plots have no row in that visit's AGSEC3A / 3B: 16 in A (all 16
+  in 3 households with no AGSEC3A row, and in no AGSEC4A / 5A / 2A / 2B row
+  either) and 67 in B (55 of them are AGSEC3A plots, 22 are AGSEC4B / 5B
+  plots). They are served on their own keys like any other plot; in B 54 of
+  the 67 have no answered member and are not served.
+
+Construction (=_family_roster_days=): a member's value is =_labor_persondays=
+on its own row, so a "No" is a reported 0 and a member with neither a gate
+answer nor days is missing (GH #1250); the plot's value is the sum over its
+members with =min_count=1=. That is the same operation as the five
+=q33a_1 .. q33e_1= per-worker cells of 2013-14 / 2015-16, which
+=_labor_persondays= has always summed: the members are the disaggregated cells
+of one question. A plot whose members are all unanswered is not served (81 in
+A, 62 in B). A plot mixing answered and unanswered members serves the answered
+members' total (16 in A, 12 in B). The builder refuses a roster row without a
+plot or member key, a duplicate (plot, member), a roster for a visit whose map
+declares none, and a map declaring both =family= and =family_roster=. The wave
+script reads the rosters with a direct =get_dataframe=, not the swallowing
+=_try=, so an unreadable roster fails the build.
+
+Measured on the held files (builder, 2019-20): hired rows unchanged (12,118);
+family rows added:
+
+| visit | plots built | person-days | reported zeros | built NA | not in that visit's 3A / 3B |
+|-------+-------------+-------------+----------------+----------+-----------------------------|
+| A     |       5,819 |     207,877 |            160 |        0 |                          16 |
+| B     |       6,383 |     223,396 |            204 |        1 |                          13 |
+
+The API serves 5,819 A and 6,382 B plots: it drops the NA plot (below).
+
+/Correction, 2026-12-18 (review of PR #2170):/ this table first counted 205
+reported zeros in B, and one of them was not a zero. Visit-B plot 2-1 of
+household =66791e53847547b8be21995e63de09b5= has six roster members: one
+answers "Yes, worked" with no day count, one "No", four nothing. The member sum
+was the "No"'s 0, so a plot where a member said they worked was served as
+having no family labor, while a hired "Yes" without days is never served as 0.
+A plot with a "Yes" member who has no day count, and no member reporting a day
+count, is now built with =PersonDays= NA (=_family_roster_days=). The API does
+not serve that row: a family row has no =Wage=, so every column is NA and
+=Country._finalize_result='s =dropna(how='all')= removes it. The plot is
+therefore absent, as an all-blank plot is, and "worked, days unknown" is not
+told apart from "nothing recorded" in the served table. The row is kept in
+the 2019-20 wave parquet and in =var/plot_labor.parquet= (177,025 rows), and
+the read path drops it (checked in a cold build at =de0ac4e4e=). Where another member does report days, the plot would serve their
+total as a lower bound; no held plot does that (0 in A, 0 in B). This is the
+only "Yes" without days in either roster (0 in A, 1 in B); no "No" carries a
+day count. Served: B 6,383 -> 6,382 plots, person-days unchanged, B zeros 205
+-> 204.
+
+Open question, not decided here: the member sum is unregistered, like the
+2013-14 / 2015-16 cell sum it mirrors. Registering either needs a canonical
+=Derivation= declaration for =plot_labor= in =lsms_library/data_info.yml=,
+outside this country. =transformations.total_labor_days='s docstring still says
+2019-20 records only hired person-days; it is outside this country's tree and
+is left for a follow-up.
+
+Served, cold, base =af21638a8= against this branch: =plot_labor= 164,823 ->
+177,025 rows (+12,202, all 2019-20 family); 2019-20 hired rows and every other
+wave frame-equal. Since the correction above, 177,024 (+12,201), measured cold
+against =c0eaf47da=. =total_hired_labor_days= for 2019-20 is unchanged (2,470
+households, 35,636 days); =total_family_labor_days= now serves 2,477 households,
+431,273 days. The 3 households whose 16 visit-A roster plots have no AGSEC3A row
+are in no =sample()= wave, so their 22 family rows (332 person-days) are served
+with =v= missing and drop out of any =v= grouping. Whether roster plots absent
+from the visit's plot file are served (as now), dropped with a count, or marked
+is left open: #2142 asked that they get "separate treatment".
+
+* Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
+
+=_map_codes= and =_to_int_code= called =pd.api.types.is_categorical_dtype=,
+which pandas 3 deprecates (=Pandas4Warning= on every call, so on every Uganda
+build that decodes a survey code). Both now test =isinstance(series.dtype,
+pd.CategoricalDtype)=; =_map_codes= keeps its separate object branch, which
+still refuses label strings. Values are unchanged: a coded categorical, a
+numeric code with a missing value and a labelled categorical give the same
+=Int64= codes as before, now with no warning (=tests/test_gh2149_uganda_categorical_dtype.py=
+runs them with every warning an error).
+
+* Crop visits and reference cropping seasons (GH #2151, 2026-12-18)
+
+The =season= level of =crop_production=, =plot_inputs= and =plot_labor= is the
+VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the second (3B /
+4B / 5B). It is not a calendar cropping season, and the "Other AGSEC5 2015-16
+oddities" note above already said so for 2015-16. Several docstrings and
+comments (=uganda.py=, =data_scheme.yml=, the wave scripts) called A "season 1"
+or "the FIRST season's roster"; they now say visit. Native keys and the
+within-visit 4A-5A / 4B-5B joins are unchanged; nothing served moves.
+
+Which cropping season a visit asks about changes across waves, so
+=uganda.CROP_VISIT_REFERENCE= records =(reference year, cropping season)= per
+wave and visit where verified, and =uganda.crop_visit_reference(wave, visit)=
+returns it or raises =KeyError= naming why:
+
+| wave    | visit A            | visit B            | evidence                                              |
+|---------+--------------------+--------------------+-------------------------------------------------------|
+| 2010-11 | 2010, first        | 2010, second       | a5aq6a / a5bq6a, a3aq41 / a3bq41 labels               |
+| 2011-12 | 2011, first        | 2011, second       | questionnaire pp. 12, 18, 20; manual pp. 2, 22; 4A / 4B planting months (below) |
+| 2013-14 | 2013, first        | 2013, second       | a5aq12 / a5bq12, a3aq34 / a3bq34; questionnaire 2663  |
+| 2015-16 | 2014, second       | 2015, first        | a5aq6a / a5bq6a, a3aq34 / a3bq34; questionnaire 3460  |
+| 2018-19 | 2017, second       | 2018, first        | s5aq06a_1 / s5bq06a_1; questionnaire pp. 8-9 (below)  |
+| 2019-20 | 2018, second       | 2019, first        | agsec5a / 5b, 4a / 4b, 3a / 3b; questionnaire 3902    |
+| 2009-10 | not recorded       | not recorded       | the year is in conflict (below)                       |
+
+Harvest-end months on the held AGSEC5A / 5B agree wherever they are calendar
+months (share ending May-Aug / Oct-Jan): 2010-11 A 0.73 / 0.15, B 0.09 / 0.70;
+2013-14 A 0.83 / 0.09, B 0.01 / 0.89; 2018-19 A 0.06 / 0.83, B 0.82 / 0.11;
+2019-20 A 0.06 / 0.82, B 0.75 / 0.15. (2015-16's month is a running index.)
+
+The harvest START year recorded in AGSEC5A / 5B confirms the reference years
+where the release carries it (modal year, share of rows with a year):
+2013-14 A 2013 (0.99), B 2013 (0.90); 2015-16 A 2014 (0.86), B 2015 (1.00);
+2018-19 A 2017 (0.87), B 2018 (0.99); 2019-20 A 2018 (0.87), B 2019 (0.99)
+(=a5aq6e_1= / =a5bq6e_1=, =s5aq06e_1_1= / =s5bq06e_1_1=). 2010-11 and 2011-12
+record no harvest year, so 2010-11 rests on the labels and the months, and
+2011-12 on the questionnaire, the manual and the planting dates (below).
+
+/Correction, 2026-12-18 (review of PR #2170):/ this entry first said that
+2011-12's AGSEC5A / 5B and 3A / 3B labels "all say 'the first season of 2011'",
+and left the wave unmapped "until a questionnaire says so". The questionnaire
+was already held, and 2011-12 is now mapped:
+- =2011-12/Documentation/Uganda2011-12AgricultureQuestionnaire.pdf= heads module
+  5A "FIRST VISIT ... First Crop Season of 2011" (PDF p. 12), 3B "SECOND VISIT
+  ... second cropping season of 2011" (p. 18) and 5B "SECOND VISIT ... Second
+  Crop Season of 2011" (p. 20).
+- =UNPS2011-12_AgricultureQx_Manual.pdf= (pp. 2 and 22): "SECTION 4B - 5B:
+  SECOND CROPPING SEASON OF 2011 (JULY - DECEMBER 2011)".
+- AGSEC4A / 4B record the planting month and year (=Crop_Planted_Month= /
+  =Crop_Planted_Year=, =..2= in 4B). Of the crops planted in 2011, 95% of visit
+  A's (7,736 of 8,165) were planted in January to May and 77% of visit B's
+  (5,334 of 6,928) in July to September.
+- The harvest-end months agree (A 0.78 May-Aug, B 0.76 Oct-Jan, on 2,623 B rows).
+- What misled the first reading: every AGSEC5B harvest label, and all but one
+  AGSEC3B label, says "first season of 2011". So does the 5B harvest question
+  printed under the p. 20 heading itself, which is presumably where the labels
+  came from. Only 3B's =a3bq46= says "second season of 2011".
+
+/Correction, same date:/ 2018-19 is not an unresolved conflict. AGSEC3A's
+=s3aq34= label asks about "the 2nd season of 2016", but the held
+=2018-19/Documentation/agriculture_qx.pdf= heads module 3A "second cropping
+season of 2017 (JUL TO DEC 2017)" (pp. 8-9), and the harvests' own start years
+are 2017. The label is the error; the mapping was already right. (The 2018-19
+labor files are GH #2143.)
+
+Recorded, not resolved:
+- 2009-10. The AGSEC5A and 5B labels both say "the first season of 2009"; the
+  held DDI (=2009-10/Documentation/ddi-documentation-english_microdata-1001.pdf=,
+  pp. 103-110) labels 3A / 5A "the first season of 2010" and 3B / 5B "the second
+  season of 2010". That supports B being the second season, but the year is in
+  conflict and the release records no harvest month or year to settle it, so
+  =crop_visit_reference('2009-10', ...)= still raises.
+
+* plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
+
+The 2013-14 =plot_features.py= wrapper reads =hh= (correctly), but its comment
+called AGSEC2A's integer =HHID= "an internal section index that does NOT match
+sample's i". It is the same household id stored as an integer: ='H'=, leading
+zeros and dashes removed (=1100401= is =H00110-04-01=), and
+=uganda._format_agsec_hhid= decodes it reversibly, as its docstring says. On the
+held files the decoded =HHID= equals =hh= on all 4,142 AGSEC2A and 1,294 AGSEC2B
+rows, and the conversion round-trips. The comment now says that, and separates
+this within-wave formatting from cross-wave linkage (=updated_ids= / =id_walk=,
+applied by the framework after the build). The wrapper still reads =hh=; its
+output is unchanged.
+
+Editing the script moves its bytes, and =data_scheme.yml='s =Independent Wave
+Leaves= pins each =plot_features.py= by sha256: a stale pin silently stops that
+wave being admitted to the owned publication path (=_OwnedWaveScope.admits=).
+The 2013-14 pin is moved from =1f522d2a...c74548= to =e98b1e69...892b63=, and
+=tests/test_gh2103_uganda_2013_hhid_and_leaf_pins.py= now checks every pin
+against its script.
