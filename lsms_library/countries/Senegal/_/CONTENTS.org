@@ -1687,8 +1687,8 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
   entry above) is untouched; vague 2's =s14q04d= (the cheptel) is not read as evidence, because
   =ShockLayoutError= already refuses a vague-2 row carrying it without =s14q04f=.
 - *2021-22* (=s14b_me_sen2021.dta=, =s14bq02=): all 8,717 reported shocks are served, where
-  4,182 were (+4,535).  The added rows carry =Experienced=, =Month= and =Year= only: the
-  instrument asks effects and coping only of a shock of the last twelve months.  Every reported
+  4,182 were (+4,535).  The added rows carry =Experienced=, =Month= and =Year= only: effects
+  and coping are recorded only for a shock of the last twelve months (measured below).  Every reported
   shock has a month and a year.  22 rows have no occurrence answer and nothing else; they are not
   served.  Read as evidence only and dropped: =s14bq04d= (the cheptel) and the "Autre stratégie"
   write-in =s14bq05_autre= (=_fu_livestock=, =_fu_coping_other=); in the release neither is any
@@ -1697,6 +1697,12 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
   NA.  75 are before 2018 and are kept and counted =outside_window= in the =ShockDateWarning=
   report: 2017 (44), 2012 (7), 2015 (6), 2016 (6), 2000 (3), 2010 (2), 2014 (2), and one each of
   1988, 1999, 2006, 2007 and 2008.
+- *Which reported 2021-22 shocks are followed up, measured* (2026-12-18, read from the files,
+  not from the questionnaire).  Counting months from the shock's recorded month to the month
+  the first visit began (cover =s00q23a=): 4,028 of the 4,032 shocks 0-11 months back carry a follow-up,
+  100 of 258 at exactly 12 months, 0 of 210 at 13 and 2 of 4,165 older; 52 of 52 dated in a later month
+  do; every reported shock has a usable date.  So effects and coping are recorded for a shock of the last twelve months, at
+  month grain.
 - *No row answered Non carries any follow-up or date* in either release, so every served row
   is =Experienced= True.
 - *Option 25 (GH #1731).*  The 2021-22 hook calls =ehcvm.derive_coping_autre_rank= instead of
