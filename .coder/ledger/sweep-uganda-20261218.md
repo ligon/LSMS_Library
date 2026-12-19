@@ -321,6 +321,24 @@ re-measured against `c0eaf47da`, not `af21638a8`.
    rootdir insertion makes `import uganda` find the repo package); it passes
    in the node suite.
 
+3. Repeated plantings (#1988). Measured with `repeats.py` (scratch, on the
+   served `plot_inputs` of the cold head build; planting month and year from
+   the raw AGSEC4A / 4B through value labels, keyed as the builder keys them;
+   kilograms from `seed_kg` of each visit-B row alone). Pairs on (wave,
+   household, plot, crop), positive quantity in both visits: 7,028; same
+   quantity and unit 1,883; also the same planting month and year 470; 184
+   convert to kg, 68,357 kg (2011-12 3,137; 2013-14 8,047; 2015-16 12,261;
+   2018-19 2,737; 2019-20 42,176), 5.9% of visit B's 1,167,800 kg. Cassava
+   272 pairs / 33,495 kg, sugarcane 7 / 33,000; same date in 272 of 345
+   identical cassava pairs, 7 of 8 sugarcane, 3 of 539 beans, 19 of 546 maize.
+   Largest: 2019-20 sugarcane `e9bca1b73b4747489c36e6fbbef75df6-1-1`, 24,000 kg
+   in each visit. The reviewer's 469 / 185 / 68,457 kg reconcile exactly
+   (`reconcile.py`, running the reviewer's `repeats2.py` on the same build):
+   a 2019-20 coffee pair exists on the served label but not on the raw codes
+   (no kg), and the reviewer's (plot, quantity) kg match gives 2013-14 plot
+   `H24805-04-01-1-1`'s pigeon peas the cassava's 100 kg. Rows left as
+   recorded; disclosed in CONTENTS (#1988 entry) and open question 4.
+
 4. Unit conflict in the reducer (#1988). Measured with
    `measure_f4.py` (scratch; the frame entering the reducer captured from a
    scratch copy of `uganda.py`, served frames compared with the previous
@@ -464,8 +482,17 @@ ruling):
      every country's nitrogen and fertilizer-rate figures.
 4. **#1988: `seed_kg` adds a plot's seed over both visits.** It rises 78%
    overall (1.50M -> 2.67M kg) and 185% in 2019-20, partly through a
-   year-for-quantity slip of 242,280 kg. Recommendation: keep a `season` level
-   in `seed_kg`. Cost: a shape change to a cross-country transform.
+   year-for-quantity slip of 242,280 kg. Some plantings are reported in both
+   visits: 470 plot-crop pairs carry the same quantity, unit and planting
+   date in A and B, mostly cassava (272) and sugarcane (7). The sum counts
+   them twice: 68,357 kg, of which 42,176 kg is in 2019-20, and one sugarcane
+   plot is 24,000 kg in each visit (48,000 summed). The review measured 469
+   pairs and 68,457 kg; the difference is one coffee pair and 100 kg its
+   kilogram matching attached to a pigeon-pea pair (ledger, item 3). The rows
+   are served as recorded. Recommendation: keep a `season` level in
+   `seed_kg`; a user who still adds the two visits would double these
+   plantings, so the repeat needs its own ruling. Cost: a shape change to a
+   cross-country transform.
 5. **#2151: the 2009-10 visits are unmapped.** The AGSEC5A and 5B labels
    both say "the first season of 2009"; the held DDI (pp. 103-110) labels 3A /
    5A "the first season of 2010" and 3B / 5B "the second season of 2010". The

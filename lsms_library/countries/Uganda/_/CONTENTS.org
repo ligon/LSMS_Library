@@ -7378,6 +7378,40 @@ gain 65,394 seed rows with =season = 'B'= (149,745 rows in all). A seed total
 summed over seasons now counts both visits' crops. =seed_kg= and any per-plot
 seed rate change for plots planted in visit B.
 
+/Repeated plantings (review of PR #2170, 2026-12-18):/ AGSEC4B re-lists some
+crops that were already in the ground and listed in AGSEC4A, mostly cassava and
+sugarcane. Both rosters record a planting month and year, so this can be
+tested. Measured on the served rows of the five waves with seed quantities
+(2011-12 to 2019-20), pairing visit-A and visit-B seed rows with a positive
+quantity on the same (wave, household, plot, crop):
+
+| pairs                                               | count |
+|-----------------------------------------------------+-------|
+| same plot and crop, a seed quantity in both visits  | 7,028 |
+| of those, same quantity and unit                    | 1,883 |
+| of those, also the same planting month and year     |   470 |
+
+The same planting date appears in 272 of 345 identical cassava pairs and 7 of 8
+sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize, so these
+are one planting reported twice rather than chance matches. Of the 470, 184
+convert to kilograms: they add 68,357 kg to =seed_kg=, 5.9% of the 1,167,800 kg
+that visit-B rows contribute, and 42,176 kg of it is in 2019-20 (by wave:
+2011-12 3,137; 2013-14 8,047; 2015-16 12,261; 2018-19 2,737). Cassava is 33,495
+kg and sugarcane 33,000. One 2019-20 sugarcane plot
+(=e9bca1b73b4747489c36e6fbbef75df6-1-1=, planted May 2018) reports 24,000 kg in
+each visit, so a sum over visits gives it 48,000. The rows are served as
+recorded, because each visit did report them. A seed total or seed rate summed
+over visits counts these plantings twice; how =seed_kg= should treat them is
+left open (#1988).
+
+The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
+It paired them on the raw crop code and matched kilograms by (plot, quantity).
+Both differences reconcile exactly. A 2019-20 coffee plot pairs under the
+served label (arabica and robusta share one) but not on the raw codes, and it
+has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
+quantity also gives the pigeon-pea pair (1 "Others specify") the cassava's
+100 kg.
+
 * plot_inputs -- Seed purchase answer on visit-A rows (GH #1989, 2026-12-18)
 
 From 2011-12 on, the visit-A seed maps in =INPUT_COLMAPS= named no =purchased=
