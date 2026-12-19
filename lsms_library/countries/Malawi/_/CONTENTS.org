@@ -7666,3 +7666,36 @@ cross-section and six panel ages are at least 1900. Four of the panel
 entries are refresh copies, leaving 20 served under the #1275 ownership
 rule. Only two of the 20 are in the range 1900 through 2024. Treating
 the whole pattern as year of acquisition would be unjustified.
+
+* 2026-12-18 -- Module G =ag_g13_1=: values equal to the count, and the 50 kg maize bags (GH #2034)
+
+=ag_g13_1= is the rainy-season estimated value of a plot-crop's harvest.
+The held forms print G13_1 "What is the estimated value of [CROP] harvested from [PLOT]?" with the unit column "MK" (IHS5 agriculture questionnaire PDF p. 28, md5 =86cc1f419c1320eb969d11a6d24a63e0=; IHS6 PDF p. 24, =f3c38eb7151bc09285a165ce8e7b8512=).
+The release labels are "What is the estimated value of [CROP] harvested?" in both cross-sections and the 2024-25 Panel, and "G13_1. What is the estimated value of %rostertitle% harvested from [PLOT]?" in the 2019-20 Panel.
+The held IHS6 agriculture enumerator manual (=2024-25/Documentation/ihs6_ag_fishery_qx_enumerator_manual.pdf=, =c06c98edc8e847fe00fd57552138d886=) gives no instruction for G13 or G13_1, and has no "estimated value" text at all.
+Its Module G section (PDF pp. 19-21) covers the crop listing, G0B to G0B_2, G01 and G04.
+Its only rule on scale is the general one (§1A, p. 4): "Record monetary amounts in Kwacha with no decimal point. Do NOT include tambala. For any tambala amounts, round to the nearest Kwacha. Do NOT write a K before the value."
+No IHS5 agriculture manual is held.
+
+Measured 2026-12-18 on the raw Module G files, comparing =ag_g13_1= with the count =ag_g13a= before any unit factor.
+2024-25 Panel rows of the 815 refreshment households (2,179 rows) are left out, since their IHS6 rows are in the cross-section.
+Maize is crop codes 1-4 and the bag is unit 2, ='50 KG BAG'=.
+Sidecar md5s: =0a5e3e1313dadd98612887bc410fdffd=, =f4f70121c82d90fc8192932a2edd7e4c=, =2bdfbfb250b1a6ef95cf254459cd1bda=, =5939cab283ee5349114fd106622d0b6d=.
+
+| wave, arm      | count and value > 0 | value = count | maize in 50 kg bags, both > 0 | value = count | value 0, count > 0 | value missing, count > 0 |
+|----------------+---------------------+---------------+-------------------------------+---------------+--------------------+--------------------------|
+| 2019-20 XS     |              30,610 |         1,652 |                         8,890 |           394 |                264 |                        5 |
+| 2019-20 Panel  |               9,053 |           380 |                         2,542 |            71 |                 44 |                        6 |
+| 2024-25 XS     |              28,287 |           144 |                         8,243 |            21 |                 69 |                        0 |
+| 2024-25 Panel  |               4,110 |            17 |                         1,298 |             3 |                  5 |                        0 |
+
+The totals, 2,032 of 39,663 and 465 of 11,432 (2019-20), and 161 of 32,397 and 24 of 9,541 (2024-25), reproduce GH #2034 exactly.
+On the equal maize-bag rows the entered value is small: median 5 MK in three arms and 10 in the 2024-25 Panel (3 rows), maximum 150, 10,000, 25 and 28.
+That is 1 MK per 50 kg bag.
+On the maize-bag rows where the two differ, the median value is 7,500 MK per bag in 2019-20 (p10 1,000, p90 12,500) and 35,000 in 2024-25 (p10 20,000, p90 51,000).
+Below 100 MK per bag there are 981 and 315 such rows, so a value far under the bag's price does not need exact equality.
+GH #2034's farmgate-price check (458 of the 465 priced, every one over 100x the entered value; 24 of 24 in 2024-25) is the issue's and was not repeated here.
+Neither the form nor the manual says the field may be entered in any unit but Kwacha.
+Equality alone does not show a coding error, and the files do not say what the equal rows record.
+No Malawi script reads =ag_g13_1= (=2019-20/_/crop_production.py=, =2024-25/_/crop_production.py=), so nothing is served.
+Serving it (GH #2011) and any flag for these rows await rulings.
