@@ -112,5 +112,165 @@ Build-time consumers of the three tables: none (`rg` over `Uganda/_/*.py`;
   unset there.
 
 ---
-### Phase 3 — verification (fill at task end)
-(pending)
+### Phase 3 — verification (2026-12-18)
+
+**Commits** (base `af21638a8`):
+
+| issue | commits | kind |
+|-------|---------|------|
+| #1987 | `0990a2ec8` | 2010-11 `month: a5aq6f / a5bq6f` |
+| #1988 | `e592615d6`, `073beafbf` | 4B seed rows in all seven waves; scheme note |
+| #1989 | `833835d3b` | seed-A `Purchased` from Q10, 2011-12 .. 2019-20 |
+| #2122 | `ad520c1cd`, `77e3c37fa` | 2019-20 fertilizer use unit; served-effect note |
+| #2142 | `5d9e361de`, `e6438aded` | 2019-20 family rosters; incomplete-roster pin + served note |
+| #2149 | `11bf8b495` | `isinstance(dtype, pd.CategoricalDtype)` |
+| #2151 | `c5f355ff9` | visit wording; `CROP_VISIT_REFERENCE` / `crop_visit_reference` |
+| #2103 | `c85e85b50` | 2013-14 `hh` comment; leaf sha256 repin + pin test |
+| #2152 | `713ca4dc9` | dated CONTENTS correction only (2005-06 is not barren of harvests) |
+| #2092 | `e9dcea91d` | child deadline 150 -> 420 s (test only) |
+
+**Served, cold, private roots, all Uganda tables** (`uga-base-all` at
+`af21638a8` vs `uga-head-all` at `c85e85b50`; later commits touch only tests
+and `CONTENTS.org`):
+
+| table | base rows | head rows | what moves |
+|-------|-----------|-----------|------------|
+| crop_production | 134,164 | 134,164 | `harvest_month` only, 20,295 rows, all 2010-11 (A 10,902, B 9,393 newly valid) |
+| plot_inputs | 84,351 | 149,745 | +65,394 (Seed, B) rows (2009-10 11,226; 2010-11 9,875; 2011-12 9,050; 2013-14 9,141; 2015-16 9,686; 2018-19 7,063; 2019-20 9,353). Outside (Seed, B) the index is equal; `Purchased` NA -> T/F on 30,733 seed-A rows (2011-12 6,937; 2013-14 6,738; 2015-16 6,275; 2018-19 5,168; 2019-20 5,615); `u` on 94 2019-20 fertilizer rows (85 Kg -> Litre, 9 Kg -> Unknown). No other column moves |
+| plot_labor | 164,823 | 177,025 | +12,202 2019-20 family rows (A 5,819 / 207,877 days; B 6,383 / 223,396 days); 2019-20 hired rows and every other wave equal |
+
+Frame-equal (24): anthropometry, assets, cluster_features, earnings,
+enterprise_income, fct, food_acquired, food_expenditures, food_prices,
+food_quantities, household_characteristics, household_roster, housing, income,
+individual_education, interview_date, livestock, months_food_inadequate,
+nonfood_expenditures, nutrition, people_last7days, plot_features, sample,
+shocks.
+
+Downstream, 2019-20:
+- `nitrogen_kg` (default `volume_as_mass=True`): 273 plots / 2,510.40 kg N ->
+  269 / 2,500.20 (4 plots, 10.20 kg N, lost to blank-unit `Unknown` rows);
+  under `volume_as_mass=False` 273 / 2,510.40 -> 206 / 2,407.24.
+  `fertilizer_rate`: 3 plots -> 0 (all 3 joinable plots carry blank-unit Mixed
+  Fertilizer).
+- `total_hired_labor_days` unchanged (2,470 HH, 35,636 days);
+  `total_family_labor_days` 2,477 HH, 431,273 days; `total_labor_days`
+  35,636 -> 466,909. 22 family rows (332 days) belong to 3 households in no
+  `sample()` wave and are served with `v` missing.
+
+**Hashes** (`hashprobe.py`, corpus-wide, `af21638a8` vs `e9dcea91d`):
+`Country._table_cache_hash` 28 of 559 moved, all Uganda (every Uganda table);
+`Wave._input_hash` 224 of 2,345, all Uganda (30 None both sides);
+`build_transforms_fingerprint` 0 of 45; `framework_imports_fingerprint` 0 of
+38. Positive control (one no-op statement in `df_data_grabber` at
+`e9dcea91d`): 559 / 2,315 / 45 / 11. `e6438aded` and `77e3c37fa` touch only
+tests and `CONTENTS.org` (not hashed).
+
+**Tests.** New: `test_gh1987_*`, `test_gh1988_*`, `test_gh1989_*`,
+`test_gh2103_*`, `test_gh2122_*`, `test_gh2142_*`, `test_gh2149_*`,
+`test_gh2151_*`; updated `test_gh637_uganda_plot_inputs_season.py`,
+`test_gh1288_uganda_income_inputs.py`. Mutants, each caught: #1987 B month
+None (3 failures); #1988 season hard-coded 'A' (9), seed-B ref key (1),
+`abaq11a` (2); #1989 `s4aq13` for Q10 (4), `code != 1` (1); #2122 three mutants
+(4, 1, 3); #2142 max for sum, gate ignored, sum without `min_count`, no
+duplicate check (each caught), incomplete-roster count (1); #2149 two (each
+caught); #2151 two visit reversals (1, 2); #2103 stale pin (1). #2092 has no
+meaningful mutant (a deadline). `git diff --check af21638a8...HEAD` clean.
+
+Uganda suite (`tests/*uganda*.py`, `-n 4 --dist=loadfile`, BLAS pinned,
+`LSMS_BUILD_WORKERS=1`, shared node at load ~25):
+- base `af21638a8`: 1 failed (`test_gh1288_uganda_income_inputs[absent]`,
+  child `TimeoutExpired` at 150 s), 1,203 passed, 69 skipped.
+- `e592615d6`: 1,238 passed, 69 skipped.
+- `c85e85b50`: 4 failed, all child `TimeoutExpired` (income `[absent]` and
+  `[partial]` at 150 s; `test_gh1288_uganda_2015_plot_features_named_source` at
+  75 s; `test_gh1288_uganda_seven_plot_wave_sources` at 125 s), 1,305 passed.
+  Reruns: at `e9dcea91d` both income cases pass (131 s, 103 s); the two plot
+  tests, with their child deadlines lifted to 1,200 s, pass at base (545 s,
+  360 s) and at head (560 s, 420 s) side by side. Load-bound deadlines that
+  predate this branch, not a regression.
+- final (`77e3c37fa`): SEE BELOW.
+- `0990a2ec8` once raised 4 fixture errors in `test_gh842_uganda_harvest_unit.py`
+  (`_UnprovedUgandaCropWave` for 2009-10); not reproduced at any later commit.
+
+**Decisions not taken (for the maintainer):**
+1. #2142: roster plots with no row in that visit's AGSEC3A / 3B (16 in A, 13
+   served in B) are served on their own keys; 3 households (22 rows, 332 days)
+   are outside `sample()`, so `v` is missing. Serve (as now), drop with a
+   count, or mark? Recommendation: keep serving and add a provenance marker
+   once `plot_labor` declares `Derivation`. Cost of dropping: 22-29 rows; of
+   marking: a canonical schema edit.
+2. #2142: register the per-member sum (and the 2013-14 / 2015-16 per-cell sum
+   it mirrors) as a derivation? Needs `Columns: plot_labor: Derivation` in
+   `lsms_library/data_info.yml`. Recommendation: no; both are the reported
+   cells of one question. Cost of yes: one country re-warm plus the schema line.
+3. #2122: purchase quantity unit on litre rows (Q7 / Q17 printed in kg); and
+   whether `nitrogen_kg` / `fertilizer_rate` should default to
+   `volume_as_mass=False` so litres never enter kg totals (cross-country).
+4. #2151: 2009-10 and 2011-12 visits left unmapped (labels say "first
+   season" for both); 2011-12 harvest months suggest B is the second season.
+   2018-19 AGSEC3A "2nd season of 2016" conflicts with AGSEC5A (2017).
+
+**Not done:** #2092's profiling / setup reduction; `transformations.total_labor_days`
+docstring (outside `countries/Uganda/`); 2015-16 `AGSEC3A_1` (held, not
+examined); serving 2005-06 AGSEC7A / 7B (#2152).
+
+### Draft PR
+
+**Title:** Uganda: read unread plot answers (harvest month, visit-B seed, seed purchase, 2019-20 units and family rosters) and fix visit docs
+
+**Body:**
+
+Uganda's script-path plot tables left several recorded answers unread. This
+branch reads them, corrects the visit documentation, and fixes three small
+code and test items. One commit per issue; all edits are under
+`lsms_library/countries/Uganda/` plus tests.
+
+- Resolves #1987: 2010-11 `crop_production.harvest_month` from `a5aq6f` /
+  `a5bq6f` (20,295 rows gain a month; invalid codes stay missing).
+- Resolves #1988: visit-B seed rows from AGSEC4B in all seven waves (+65,394
+  `plot_inputs` rows, `season='B'`, own source refs and unknown-plot markers;
+  2015-16's `abaq11a` spelling handled).
+- Resolves #1989: seed-A `Purchased` from Q10 in 2011-12 .. 2019-20 (30,733
+  rows NA -> Yes/No; skipped answers stay NA).
+- Addresses #2122: 2019-20 fertilizer use unit read (85 rows Kg -> Litre, 9
+  blank units Kg -> Unknown). Open: purchase-unit provenance; `nitrogen_kg`'s
+  `volume_as_mass=True` default still counts a litre as a kg.
+- Addresses #2142: 2019-20 family labor from the member rosters (+12,202
+  `plot_labor` rows; hired unchanged). Open: treatment of roster plots absent
+  from the plot file (3 households outside `sample()`); derivation registration.
+- Resolves #2149: no deprecated `is_categorical_dtype`.
+- Resolves #2151: A/B documented as visits; `uganda.CROP_VISIT_REFERENCE`
+  maps wave x visit to reference year and season where verified; test
+  compares 2013-14 with 2015-16.
+- Resolves #2103: 2013-14 `hh` comment corrected; sha256 leaf pin moved; a
+  test checks every pin.
+- Addresses #2152: dated CONTENTS correction only (AGSEC7A / 7B hold
+  household x crop harvests, unwired).
+- Addresses #2092: child deadline 150 -> 420 s; profiling not done.
+
+Measured cold in private roots against `af21638a8`: only `crop_production`,
+`plot_inputs` and `plot_labor` move; 24 other Uganda tables, including
+`food_*` and `nutrition`, are frame-equal. Hashes: every Uganda table and
+wave-table moves (28 / 224); nothing outside Uganda; `build_transforms_fingerprint`
+and `framework_imports_fingerprint` unmoved. Budget one Uganda re-warm.
+
+Details, numbers and open questions:
+`.coder/ledger/sweep-uganda-20261218.md` and the dated entries at the end of
+`Uganda/_/CONTENTS.org`.
+
+Residuals to open or narrow:
+- #2122 -> narrow to: "Uganda 2019-20 fertilizer purchase quantity has no unit
+  of its own; physical-input aggregates count litres as kg by default".
+  Body: Q7 / Q17 are printed in kg; 72 of 74 litre rows with a purchase report
+  the use quantity. Decide a purchase-unit column, and whether
+  `volume_as_mass` should default to False.
+- #2142 -> narrow to: "Uganda 2019-20 family roster plots absent from the
+  plot file: serve, drop or mark?" Body: 16 A / 13 B served rows; 3
+  households (22 rows, 332 days) in no `sample()` wave; plus derivation
+  registration and the stale `total_labor_days` docstring.
+- #2092 -> narrow to the profiling and setup reduction; note the two
+  sibling plot-leaf tests (75 s and 125 s child deadlines) time out the same
+  way under load.
+- #2152 -> unchanged except the coverage-note correction is done.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
