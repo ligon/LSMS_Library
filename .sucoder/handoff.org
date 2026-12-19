@@ -375,6 +375,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Both PR diffs against =6a8ec9b66= are line-for-line identical (sorted +/- lines) to their approved diffs against =c0eaf47da=. Both pushed to GitHub.
       - Merge-only round-3 reviews dispatched (briefs =tasks/review-{2170,2172}-r3.md=; 16 CPU, 4 h). CI waiters =waitci.sh= on the new heads.
       - Merge the first that has APPROVE plus green CI; the other then needs one more update merge and a merge-only review (0a still pending). #2165 last.
+    - 12-19: FOLLOW-UP branch =sweep/followups-20261219= (=wt/followups=, base =6a8ec9b66=), mirror-only, no PR yet.
+      - =dbd0919ec=: the five #2169 items (Nigeria 194/180/213; Ethiopia crop-cut sourced to the fieldwork report vs the manual, GH #1570 entry; ledger; labor_obs test now kills both mutants; AGENTS.md scope row lists every screened column).
+      - =0d4751fba=: the #2171 items (guide "with a report", seven BF 2014 goods; API page: quoted/weighed take any count, re-supply needs the count columns dropped; three pins, each killing its mutant; ledger incl. Senegal 144).
+      - Still to add once #2170 / #2172 merge: their owed items (see their entries). Then open the PR and dispatch a review. 0 hashes expected (docs, ledger, tests only).
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
       - Round-2 review dispatch =9eb162c2d27c411786cc4f33353c1514= (Slurm 43510938, 16 CPU, 12 h).
