@@ -254,6 +254,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - ALL TRIAGE DONE: 217 issues; 87 carry rulings.
         - Curated decisions: =backlog-20261218/packet/DECISIONS.org=. Full detail: =PACKET.org=.
         - Waiting on the user's rulings and tracker go-ahead. No GitHub tracker writes yet.
+        - DECISIONS.org was rewritten after the advisor review: full options read for every A/B item, a process section 0 (approval after update merges; re-warm bundling), and the Q5 conflict surfaced (A9).
+      - CORRECTION: the #2155 file list I gave the lanes and triage agents was inflated by #2164's files, because it was taken after sentinel merged =5f4dfd09b=. Compute it as =git -C wt/sentinel diff --name-only refs/remotes/github/development...HEAD=. #2155 does NOT touch =ehcvm.py= or any Senegal file except =missing_codes_tier_a.yml=.
+        - Senegal shocks and #1731 were added to the EHCVM lane by message.
+        - Triage "hold for #2155" flags resting on =ehcvm.py= are void: #1727/#1598, #1965/#1454, #2075.
+      - =CLAUDE.md= is a symlink to =AGENTS.md=, which #2155 edits. The notes lane's Site Q row lands in AGENTS.md; expect a merge on distant hunks.
       - Packet compiler: =backlog-20261218/packet/compile.py= -> =PACKET.org=. At 172 issues it lists 8 closes, 36 narrow/split and 69 rulings. Re-run it after the framework triage, then do my own pass before showing the user.
     - EHCVM shocks lane (agent =a6578cc395dc6f75b=): =wt/ehcvm=, branch =sweep/ehcvm-shocks-20261218=, base =5f4dfd09b=.
       - #1958 for Togo, Benin and Guinea-Bissau: about 11,000 dropped 2021-22 shocks.
