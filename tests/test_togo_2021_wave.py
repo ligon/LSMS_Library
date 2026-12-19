@@ -352,8 +352,9 @@ class TestServed:
         assert (s["HowCoped0"].astype("string") == "Autre stratégie").sum() == oui
         # Every followed-up shock has a first strategy (GH #1958 adds rows with none).
         assert s["HowCoped0"].notna().sum() == len(answered)
-        # GH #1731: all 26 choose option 25 alone, so none carries the inferred-rank key.
-        assert s["Derivation"].isna().all()
+        # GH #1731: all 26 choose option 25 alone, so none carries the inferred-rank key,
+        # and the hook writes no Derivation column (as Mali; PR #2172 review).
+        assert "Derivation" not in s.columns
 
     def test_only_column_25_of_the_coping_grid_is_not_ranked(self):
         s14 = _raw("s14b_me_tgo2021.dta", labels=True)

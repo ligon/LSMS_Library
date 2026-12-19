@@ -431,7 +431,10 @@ def shocks(df):
     df['HowCoped0'] = how_coped[0]
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
-    df['Derivation'] = pd.array(derivation, dtype='string')
+    # Written only where a row carries the key, as Mali's hook does: a column NA
+    # on every row fails the all-null checks (PR #2172 review).
+    if any(not pd.isna(d) for d in derivation):
+        df['Derivation'] = pd.array(derivation, dtype='string')
     return _experienced_shocks(df.drop(columns=cope_cols))
 
 

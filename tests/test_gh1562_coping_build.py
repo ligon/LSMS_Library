@@ -186,6 +186,21 @@ def test_option_25_beside_a_ranked_strategy_carries_the_key(country):
     assert out['HowCoped0'].tolist() == [lab[1], lab[25], lab[25], lab[1]]
 
 
+@pytest.mark.parametrize('country', ['Togo', 'Senegal'])
+def test_no_keyed_row_writes_no_derivation_column(country):
+    """Togo and Senegal write Derivation only where a row carries the key, as Mali
+    does: a column NA on every row fails the all-null checks (PR #2172 review)."""
+    module = _module(country, '2021-22')
+    rows = [{'Cope25': 'Oui'},                    # alone: not in doubt, no key
+            {'Cope1': FIRST},                     # no option 25
+            {'Cope1': FIRST, 'Cope2': SECOND}]
+    frame = pd.DataFrame([{**{f'Cope{n}': 'Non' for n in (1, 2, 25, 26)}, **r} for r in rows])
+    frame['Experienced'] = 'Oui'
+    out = module.shocks(frame)
+    assert 'Derivation' not in out.columns
+    assert 'Derivation' not in module.shocks(frame.iloc[:0].copy()).columns
+
+
 @pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau', 'Mali', 'Togo',
                                      'Senegal'])
 def test_option_25_is_registered(country):
@@ -467,8 +482,17 @@ def test_option_25_key_sits_on_its_rows_and_joins_its_inputs(country, n):
         flat = frame.index.to_frame(index=False)[['t', 'i', 'Shock']].astype(str)
         return set(map(tuple, flat.to_numpy()))
 
-    has_key = df['Derivation'].astype('string').fillna('').str.split('+').map(lambda ks: key in ks)
-    keyed = df[has_key.to_numpy()]
+    # Togo and Senegal write Derivation only where a row carries the key, as
+    # Mali does (PR #2172 review): with none keyed the column is absent, and the
+    # registry summary still lists the key at 0 rows.
+    if 'Derivation' in df.columns:
+        has_key = df['Derivation'].astype('string').fillna('').str.split('+').map(
+            lambda ks: key in ks)
+        keyed = df[has_key.to_numpy()]
+    else:
+        assert country in ('Togo', 'Senegal') and n == 0, country
+        keyed = df.iloc[:0]
     assert len(keyed) == n, len(keyed)
     assert len(inputs) == n, len(inputs)
     assert rows(keyed) == rows(inputs)
+    assert df.attrs['derivations'][country][key]['rows'] == n

@@ -1710,6 +1710,10 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
   (=_/derivations.yml=) where option 25 sits beside a ranked strategy.  All 65 rows that choose
   it choose nothing else, so the key is on 0 rows and the positions do not move; the table gains
   a =Derivation= column that is NA on every row.
+  [2026-12-18, PR #2172 review: no longer.  The hook writes =Derivation= only where a row
+  carries the key, as Mali's does; a column NA on every row failed =test_no_fully_null_columns=,
+  =is_this_feature_sane= and the coverage tier.  So =shocks= has no =Derivation= column here,
+  and =attrs['derivations']= still lists the key at 0 rows.]
 - *Not changed here:* the prose list "Served under THE RULE today" in
   =lsms_library/data_info.yml= still names only the countries of GH #1917 (left for after PR
   #2155).
