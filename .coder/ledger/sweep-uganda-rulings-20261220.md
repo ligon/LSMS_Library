@@ -715,7 +715,9 @@ left, so the age `dropna` in `roster_to_characteristics` has been working as
 a membership filter.
 - Nigeria (no residence column; every roster line counts): W3 post-planting
   `s1q4` "IS THIS PERSON STILL A MEMBER OF THIS HOUSEHOLD?" is `2. NO` on
-  exactly the 5,268 rows with a blank age, and on no other row; W2
+  exactly the 5,268 rows with a blank age, and on no other row; W3
+  post-harvest `s1q4a` "DOES [NAME] STILL LIVE IN THIS HH?" is `2. NO` on
+  exactly the 6,651 blank ages of 2016Q1, and on no other row; W2
   post-planting `s1q4` is `NO` on 2,168 of the 2,664 blank ages; W2
   post-harvest `s1q14` "DOES NAME STILL LIVE IN THIS HOUSEHOLD?" is `NO` on
   1,054 of 1,073.
@@ -745,8 +747,13 @@ Options (none built):
   exactly the 35, of whom 28 left permanently. Needs an optional roster column
   and the framework edit.
 - (d) Leave `roster_to_characteristics` as it is. U14's side effect stands:
-  35 people out of 28 households' size, 31 of them departed or guests.
+  35 people out of 28 households' size, 33 of them departed or guests
+  (28 left permanently, 3 guests, 2 left six months ago).
   Cross-country, nothing moves.
+Cache cost of any of (a)-(c) in `roster_to_characteristics`: none (step
+`ugr2-hp-rtc`, a no-op statement there against `ugr2-hp-head`: 0 of 559
+tables, 0 of 2,345 waves, 0 btf, 0 fwimp); it runs at read time, so its cost
+is served values only.
 Recommendation: (d), and file a cross-country issue: the residence filter
 admits members who left during the year (Uganda `h2q7` "Left permanently"
 with `h2q5` 1-11), and Nigeria's "still a member" answers (`s1q4` / `s1q14`)
@@ -757,8 +764,9 @@ Not touched, reported: kept rows with Age known and Sex NA are dropped from
 every count too: 24,361 corpus-wide, 23,059 of them Mali 2018-19 (half that
 wave's roster), 1,264 EthiopiaRHS; 177 rows have both NA. Households whose
 every kept member has a blank age (Malawi 2016-17 165, Liberia 2018-19 104,
-Nigeria 2012Q3 61, ...) look like roster or merge defects; reported to those
-countries' owners, not fixed.
+Nigeria 2012Q3 61, ...) look like roster or merge defects; for those
+countries' owners (named in the lane's report, since this lane cannot write
+to GitHub), not fixed.
 
 The branch still serves U14's side effect: 28 households of 2011-12 lose 35
 people from `log HSize` and from the 51+ brackets (cold, `ugr-final`).
@@ -871,8 +879,11 @@ Options:
 - (a') (a), plus `nb_plots` drops `Farm-level` rows (the doctrine already in
   `data_info.yml`) and Site Q leaves `Farm-level` rows out of the
   `plot_features.Area` cells: no other country has such a row, so no other
-  served number moves, but the code is cross-country and its hash cost must be
-  measured.
+  served number moves, but the code is cross-country. Its hash cost, measured
+  (steps `ugr2-hp-nbp`, `ugr2-hp-qa`: a no-op statement in
+  `transformations.nb_plots` and in `quantity_audit._screen_cells`, against
+  `ugr2-hp-head`): 0 of 559 tables, 0 of 2,345 waves, 0 btf, 0 fwimp each.
+  Neither function is in any build fingerprint (both run at read time).
 - (b) A separate household-grain table (e.g. `(t, i)`, carried area plus the
   count of unchanged parcels it covers): no new grain in `plot_features`, but
   a new table, and `farm_size` reaches it only if taught to.
@@ -887,9 +898,17 @@ Recommendation: (a') with gates 1-5, if the maintainer accepts the first
 **Cold build of every Uganda table** (step `ugr2-head-all`, private data
 root, against `ugr2-base-all` at `04325397a`, both on n0150): 22 of 27 tables
 frame-equal (the same 22 as round 1). The five that move are round 1's five
-with the same row counts (crop_production 134,164 -> 156,351; plot_inputs
-149,745 -> 149,278; plot_features, household_roster, household_characteristics
-unchanged in rows); crop_production now also carries `KgFactor_raw`.
+with the same cells (`compare.py`, out/ugr2-cmp.txt): crop_production 134,164
+-> 156,351 (+22,187 rows, all 2005-06; no existing column changed on a common
+row; new `KgFactor_sold`, `KgFactor_raw`, `harvest_status`); plot_inputs
+149,745 -> 149,278 (467 base-only rows; `Purchased` 3 and `u` 2 cells; new
+`Value_purchased`); plot_features (new `MeasuredArea`, no cell changed);
+household_roster (`Age` 108 cells, new `Derivation`); household_characteristics
+(`F 51+` 15, `M 51+` 15, `log HSize` 28). The U8 held test
+(`test_gh2129_uganda_kgfactor_raw.py`, its 10,104 / 9,730 pin included) runs
+10 of 10, none skipped, on the head data root (step `ugr2-u8held`). The
+counter behind the household-size counts matches the served household size in
+all 35 built countries (0 differ).
 
 **U8, part 3** (steps `ugr2-preu8` at `f51e226d0`, the commit before U8, and
 `ugr2-u8cold`): head `crop_production` against the pre-U8 build, both cold:
@@ -938,7 +957,11 @@ the household-size item changed no code, so there is nothing to mutate.
 **Merge with the labour lane** (step `ugr2-mt`, a fresh clone of the mirror):
 `git merge-tree --write-tree sweep/labor-gate-20261220 HEAD` with the labour
 branch at `1a0ba508996792a8518858f98c4fac2525abbac9` (2026-12-20 11:15) and
-this branch at `05a4b53b1`: exit 0, tree `c64f38d72`, **no conflicts**. Both
+this branch at `05a4b53b1`: exit 0, tree `c64f38d72`, **no conflicts**.
+Re-run with a fresh fetch (step `ugr2-mt2`): labour at
+`82231a046c4cc0b3391acb4eef3efa5e623caa28` (2026-12-20 11:37; since
+`1a0ba5089` only its ledger and Tanzania's CONTENTS.org changed) against this
+branch at `838e4ab16`: exit 0, tree `2e2090b13`, no conflicts. Both
 branches touch `Uganda/_/uganda.py`, `Uganda/_/CONTENTS.org` and
 `lsms_library/data_info.yml`, in different hunks. On that merged tree (a local
 commit in the step's clone, not published), the config-tier tests of
@@ -1120,8 +1143,9 @@ been filtering departures. Uganda 2011-12: 1,297 blank-age people pass the
 residence filter (`h2q5` 1-11 months); `h2q7` says 1,165 left permanently and
 81 are guests. 1,439 people WITH an age are also recorded 'Left
 permanently' (how many of them pass the filter is not counted yet). Nigeria (no residence column): W3 `s1q4` 'still a member?' is NO on
-exactly the 5,268 blank ages of 2015Q3; W2 2,168 of 2,664 (PP) and 1,054 of
-1,073 (PH `s1q14`). Corpus: 23,903 kept blank-age members with a sex, 17,291
+exactly the 5,268 blank ages of 2015Q3, and W3 PH `s1q4a` 'still lives in
+this HH?' on exactly the 6,651 of 2016Q1; W2 2,168 of 2,664 (PP) and 1,054
+of 1,073 (PH `s1q14`). Corpus: 23,903 kept blank-age members with a sex, 17,291
 of them in count-everyone waves. Ruled 2026-12-20 (G5) that an age-unknown
 member counts in household size; the count showed that most of them are not
 members, so it was stopped (Uganda rulings PR, ledger). Proposed: read a
