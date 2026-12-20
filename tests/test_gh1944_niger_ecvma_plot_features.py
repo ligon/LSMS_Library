@@ -53,7 +53,7 @@ def test_ecvma_only_request_is_the_declared_empty_frame(configured_niger, monkey
     _no_orchestrator(monkeypatch)
     answer = Country('Niger', preload_panel_ids=False).plot_features(waves=waves)
     assert isinstance(answer, pd.DataFrame) and answer.empty
-    assert list(answer.index.names) == ['t', 'v', 'i', 'plot_id']
+    assert list(answer.index.names) == ['i', 't', 'v', 'plot_id']
     assert list(answer.columns) == DECLARED
     # An answer, never a cache: nothing is written under the data root.
     assert not list(Path(data_root()).rglob('*.parquet'))
