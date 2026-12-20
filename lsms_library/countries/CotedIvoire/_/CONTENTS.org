@@ -285,12 +285,30 @@ No feature is wired to these files and none is proposed here.  A
 candidate, gated on the rural-only caveat above and on identifying the
 variables from the instrument.
 
-** Legacy food_expenditures
+** Legacy food_expenditures (retired 2026-12-20, GH #1904)
 
-Wave-level =_/food_expenditures.py= scripts exist for 1985-86, 1986-87 using the
-=cotedivoire.food_expenditures()= function from =_/cotedivoire.py=. These read =F12A.DAT=
-files as CSV format via =dvc.api.open=. They are legacy scripts and use the retired
-=lsms.tools= package — do not extend them.
+Until 2026-12-20 each of the four 1985-89 waves shipped a =_/food_expenditures.py=
+(1985-86 to 1987-88 read =F12A.DAT= with =HID=; 1988-89 =SEC12A.DAT= with =NH=), all
+unchanged since =9dddd806b= ("Great rearrangement").  The section that stood here said
+two such scripts existed and that they used =cotedivoire.food_expenditures()= and the
+retired =lsms.tools=; in fact there were four, and the function they imported does not
+exist in =_/cotedivoire.py=, so none of them could run.  Their output was also indexed
+=(j, t, m)=, with no household, which is not the =food_expenditures= contract.
+
+They mattered anyway: =Wave.data_scheme= counts every =.py= in a wave's =_/= as a
+declared table, so the four waves declared =food_expenditures= and the coverage matrix
+graded them =dropped= ("declared for wave but absent from built t-index") while
+=food_acquired=, =food_prices= and =food_quantities= were =absent=.  The scripts are
+deleted.  The four cells regrade to =absent= ("source not declared for wave"), and no
+served table changes: all 21 Côte d'Ivoire tables, the derived food and roster tables
+included, are frame-equal and raise the same warnings, cold, base against head (steps
+=ea-base-civ= / =ea-civ-p=; =.coder/ledger/sweep-ehcvm-a-20261220.md=).  The
+1985-89 food recall files are still unwired: =food_acquired= for those waves is the
+open work, and =food_expenditures= would follow from it.
+
+2018-19 still carries its own =_/food_expenditures.py= (its =lsms.tools= call was replaced
+by inline code in =4a59e4189=).  It is not the path the derived table takes, but it keeps
+2018-19 a legacy fallback route (=Country._legacy_can_build=); it is out of #1904's scope.
 
 * Sampling universe, exclusions and sub-samples
 

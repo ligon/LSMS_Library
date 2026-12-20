@@ -374,10 +374,10 @@ CotedIvoire,food_acquired,1988-89,absent,absent,,source not declared for wave
 CotedIvoire,food_acquired,2018-19,sane,declared,296945,all checks pass
 CotedIvoire,food_acquired,2021-22,sane,declared,305482,all checks pass
 CotedIvoire,food_coping,,undeclared,absent,,not declared by this country for any wave
-CotedIvoire,food_expenditures,1985-86,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1986-87,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1987-88,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1988-89,dropped,declared,,declared for wave but absent from built t-index
+CotedIvoire,food_expenditures,1985-86,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1986-87,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1987-88,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1988-89,absent,absent,,source not declared for wave
 CotedIvoire,food_expenditures,2018-19,sane,declared,182891,all checks pass
 CotedIvoire,food_expenditures,2021-22,sane,declared,178975,all checks pass
 CotedIvoire,food_prices,1985-86,absent,absent,,source not declared for wave
