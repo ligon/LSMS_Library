@@ -863,7 +863,7 @@ settle:
   country's `plot_features` (a new grain for that table), and it moves
   `nb_plots` in 892 households and puts household totals into Site Q's parcel
   reference, unless `transformations.nb_plots` and `quantity_audit` learn to
-  drop `Farm-level` rows (cross-country code; fingerprint cost to measure).
+  drop `Farm-level` rows (cross-country code; measured below at 0 hashes).
 - The cross-wave read (2015-16 `AGSEC2A`/`2B` and 2018-19 `GSEC1` inside the
   2018-19 leaf) is covered by `Wave._input_hash` only where the script names
   those files as string literals (`scan_script_data_refs`); a read through
@@ -1122,7 +1122,7 @@ ledger); the Uganda suite, the cross-cutting files and every roster /
   its only carrier is a `plot_id='Farm-level'` row, the first household-grain
   row in any `plot_features`, which `nb_plots` would count and Site Q would
   judge as a parcel. Options (a) row as is, (a') row plus `nb_plots` / Site Q
-  dropping `Farm-level` rows, (b) a household table, (c) a registered
+  dropping `Farm-level` rows (those two edits move no hash, measured), (b) a household table, (c) a registered
   derivation served nowhere, (d) leave NA. Recommendation (a'), else (c).
 
 Not in this PR: U16 (design note); U17 (another lane). Uganda `plot_labor`
