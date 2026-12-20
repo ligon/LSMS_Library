@@ -5268,8 +5268,9 @@ case, 2014-15's =ECVMA2_MS06P1.dta= capitalised), and the ECVMA asks its effects
 both sides; 8 cells =False= -> NA and nothing else (=AffectedIncome= 3, =AffectedAssets= 3, =AffectedProduction= 2;
 =AffectedFoodStock= and =AffectedConsumption= hold no =Manquant=).  With Mali's 789 this is the 797 the #1983 census
 counted.  2014-15 =housing= 3,617 rows both sides; one =Floor= =Other= -> NA, no =Roof= moves, and no row has both
-NA, so the all-null drop removes nothing.  2011-12 =housing= is frame-equal: the release holds no =manquant= roof or
-floor.  Every other wave of both tables is frame-equal, and so is every other table: =assets=, =cluster_features=,
+NA, so the all-null drop removes nothing.  2011-12 =housing= is frame-equal: the file it reads, =ecvmamen_p1.dta=, holds no code 9 in =ms06q11= or
+=ms06q12= (and no blank; nor does =ecvmamen_p1_en.dta=), so the mapping is right and has nothing to move (probe
+=ehb-probe-ner2011-housing=, 2026-12-20).  Every other wave of both tables is frame-equal, and so is every other table: =assets=, =cluster_features=,
 =community_prices=, =crop_production=, =cultivation_records=, =farm_cost_operands=, =food_acquired=,
 =food_expenditures=, =food_prices=, =food_quantities=, =food_security=, =household_characteristics=,
 =household_roster=, =individual_education=, =interview_date=, =livestock=, =people_last7days=, =plot_features=,

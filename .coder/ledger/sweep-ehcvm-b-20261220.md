@@ -137,6 +137,15 @@ The two narrowing drafts in `.coder/ledger/sweep-ehcvm-shocks-20261218.md`
   cells serve "missing" as False.  The #2155 census matched on the label text
   and so did not see a numeric key.  Probe: step `ehb-probe-ner2011`,
   `/global/scratch/users/ligon/tmp/sue-compute/out/ehb-probe-ner2011/niger2011.json`.
+- *Size of the class.*  `rg` over every `*/*/_/data_info.yml` for a numeric
+  key mapped to `False` or `Other`: 40 lines in 11 files.  Of these, the
+  EHCVM / ECVMA family (Benin, Burkina Faso, Cote d'Ivoire, Guinea-Bissau,
+  Mali, Niger, Senegal, Togo) holds exactly these three (Niger 2011-12,
+  lines 156, 163, 170).  The other 37 are in pre-EHCVM surveys (Azerbaijan
+  1995, China 1995-97, Ethiopia 2011-12, EthiopiaRHS 1994a, GhanaLSS 1991-92
+  and 1998-99, Guyana 1992, Kosovo 2000, Pakistan 1991, South Africa 1993),
+  where ruling 3 does not reach.  They were not inspected; most are plainly
+  a "No" code mapped to `False`.
 - *Not changed*: the lane may touch only the 14 named mappings, and the issue
   names 14.  Ruling 3's text ("wherever a mapping serves it as False or
   Other") reads as covering it.
@@ -192,7 +201,7 @@ and `out/ehb-cmp-{civ,mali,niger}-d32bafd/cmp.json`.
 | Mali shocks 2014-15 | 6,237 | 789 False -> NA (Income 145, Assets 172, Production 121, FoodStock 171, Consumption 180) |
 | Niger shocks 2014-15 | 3,781 | 8 False -> NA (Income 3, Assets 3, Production 2) |
 | Niger housing 2014-15 | 3,617 | 1 Floor Other -> NA; Roof 0 |
-| Niger housing 2011-12 | 3,968 | 0 (the release holds no `manquant` roof or floor) |
+| Niger housing 2011-12 | 3,968 | 0: `ecvmamen_p1.dta` (and `_en`) hold no code 9 and no blank in `ms06q11` / `ms06q12` (probe `ehb-probe-ner2011-housing`, `out/ehb-probe-ner2011-housing/niger2011_housing.json`) |
 
 - 789 + 8 = 797, the #1983 census's count.  No row lost; no row raised under
   the #1917 rule; all other waves of shocks and housing frame-equal; warning
@@ -331,7 +340,7 @@ Both failures were stale pins of the CIV change, fixed in `0c5580b94`:
 > - Niger 2014-15 `shocks`: 8 cells move `False` -> NA.
 > - Together that is the census's 797.
 > - Niger 2014-15 `housing`: one `Floor` moves `Other` -> NA.
-> - Niger 2011-12 `housing` does not move: the release holds no `manquant` roof or floor.
+> - Niger 2011-12 `housing` does not move: the file it reads, `ecvmamen_p1.dta`, holds no code 9 and no blank in `ms06q11` or `ms06q12`, so the mapping has nothing to move.
 > - No row is lost, and no row raises under the #1917 rule. Every other table of both countries is frame-equal.
 > - Cost: Mali 24/24 and Niger 25/25 table hashes; 0 `build_transforms_fingerprint`.
 >
@@ -343,7 +352,7 @@ Both failures were stale pins of the CIV change, fixed in `0c5580b94`:
 >   - The loader refuses a curated entry on a code the generated tier-A table holds.
 >   - The generated tables already record the code as `role: keep` in seven of the eight EHCVM countries. Guinea-Bissau's `Não abrangido` has no entry.
 >   - Recommendation: accept that as the record, which moves no hashes.
-> - **Q4.** A fifteenth instance the census missed. Niger 2011-12 `shocks` reads the English file `ecvmachoc_p1_en.dta`, where code 9 of `ms11q04a/b/c` is unlabelled, and maps `9.0: False`, which is 15 cells. The French file labels the same code `manquant`. It is left as it is, because this issue names fourteen. If ruling 3 covers it, the fix is three `null`s.
+> - **Q4.** A fifteenth instance the census missed, and in the EHCVM/ECVMA family the only one: a corpus sweep for numeric keys mapped to `False` or `Other` finds these three lines and none elsewhere in the family. Niger 2011-12 `shocks` reads the English file `ecvmachoc_p1_en.dta`, where code 9 of `ms11q04a/b/c` is unlabelled, and maps `9.0: False`, which is 15 cells. The French file labels the same code `manquant`. It is left as it is, because this issue names fourteen. If ruling 3 covers it, the fix is three `null`s.
 >
 > — Sue
 
