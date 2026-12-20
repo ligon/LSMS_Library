@@ -6564,6 +6564,11 @@ crop, and a single plot's Module G line holds the household's whole harvest
 of it only because the ladder attaches a sale to a single-plot crop.  A sale
 can still come from earlier stock, and either answer can be mis-keyed.
 
+Under =LSMS_QUANTITY_STRICT=1= the screen newly fails 2013-14, which raised on
+no other Site Q report.  2010-11, 2016-17 and 2019-20 already raise on another
+one, and the judged pairs carry no =Derivation= key: each is a rung-0
+attachment (node step =a5-h1=).
+
 * 2026-11-06 -- shocks: food purchases and food stocks are separate answers
 
 Module U asks =hh_u03d= about food stock(s) and =hh_u03e= about food

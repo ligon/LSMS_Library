@@ -4896,6 +4896,12 @@ Above twice is 13 over the four waves, the issue's count.
 A flag is not a verdict.  A sale can come from stock, and either answer can be
 mis-keyed.
 
+Under =LSMS_QUANTITY_STRICT=1= the screen newly fails 2021-22.  2013-14,
+2015-16 and 2018-19 already raise on another Site Q report.  All 236 judged
+pairs carry =Ethiopia::crop_production::hh-crop-sale-single-row=, the
+attachment of a holder-crop sale to its one §9 line; the amounts compared are
+the answers (node step =a5-h1=).
+
 * 2026-11-08 -- W1 key representation and literal storage identity (GH #1570)
 
 The W1 producer formats household, holder, parcel and field through
