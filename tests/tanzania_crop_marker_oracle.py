@@ -141,7 +141,8 @@ def _restore_pre_xwalk_clock(source):
 # below stays unchanged and an unreviewed edit to either fails here.
 LABOR_GATE_FIXTURE = FIXTURE.with_name('tanzania_plot_labor_pre_2115.txt')
 LABOR_GATE_PRE_SHA256 = '1a29864ffad49ece51568ed3d86c32a7db3916f4f53ceef5ed4aba1f4528427e'
-LABOR_GATE_SHA256 = 'abcd3ef9a0a35a209da213f843f4df49a57411769b41859b02adc1d5be4ce64a'
+# Moved once, in the U3 commit (member-day-sum stamped on hired and family rows).
+LABOR_GATE_SHA256 = '5293f314a763faf3502f8392b884ffaa9c1482bbb55827f509cc8a6bf573e047'
 LABOR_INPUTS_SHA256 = '2de166193b50a784158d7964cc8e7de7bf80e63ea4d9613a78a8ca13fd835748'
 LABOR_GATE_IMPORTS = ('from lsms_library.labor_days import derivation_keys, hire_gate_days\n'
                       'from lsms_library.derivations import union_keys\n')

@@ -148,8 +148,12 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     assert df["PersonDays"].notna().all()
     assert df.loc[("2009-10", hh1, f"{hh1}-1-4", "hired", "A"), "Wage"] == 900.0
     keys = {k: v for k, v in df["Derivation"].dropna().items()}
+    # 2009-10's family question has one day cell (q39): never a sum.
+    mds = "::plot_labor::member-day-sum"
     assert keys == {
-        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): "::plot_labor::hire-gate-overruled",
+        ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): mds,
+        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): "::plot_labor::hire-gate-overruled+" + mds,
+        ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): mds,
         ("2009-10", hh2, "unknown_plot", "hired", "A"): "::plot_labor::hire-gate-zero",
     }
 
@@ -204,7 +208,7 @@ def test_wage_only_hired_rows_are_served(uganda_module):
     # would serve it as well).  Since GH #2115 (ruling A1 (c)) the gate fills
     # 0 days only where every day cell is blank (plot 5); plot 4's reported
     # 4 days win over its "No" (served 0 before) and the row is keyed.
-    for plot, days, wage, key in ((4, 4.0, 7000.0, "::plot_labor::hire-gate-overruled"),
+    for plot, days, wage, key in ((4, 4.0, 7000.0, "::plot_labor::hire-gate-overruled+::plot_labor::member-day-sum"),
                                   (5, 0.0, 8000.0, "::plot_labor::hire-gate-zero")):
         r = row(plot, "hired")
         assert r["PersonDays"] == days and r["Wage"] == wage, (plot, r.tolist())

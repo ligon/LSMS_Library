@@ -307,7 +307,7 @@ def test_labor_existing_clamps_coercion_and_family_hired_gates(helpers, wave):
 
     _, new = compare_helpers(helpers, (t, raw, colmap), ruling=ruling_a1c)
     hired = new.xs('hired', level='source')
-    assert hired.xs('boundary', level='i').iloc[0].tolist() == [733.25, -7., pd.NA]
+    assert hired.xs('boundary', level='i').iloc[0].tolist() == [733.25, -7., '::plot_labor::member-day-sum']
     no_hire = hired.xs('no-hire', level='i').iloc[0]
     assert pd.isna(no_hire['PersonDays']) and no_hire['Wage'] == np.inf
     # An NA PersonDays is never keyed, overruled or not.

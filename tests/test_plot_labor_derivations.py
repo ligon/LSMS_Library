@@ -222,9 +222,9 @@ def _tanzania_helper():
 # ag3a_74_1a (clamped to 0..730) and its wage ag3a_74_1d.
 _TZ_CASES = {
     # hh:            (gate, day,  wage)   -> (PersonDays, Wage, Derivation)
-    "yes-days":      ((1,   3.0,  20.0),  (3.0, 20.0, None)),
-    "no-positive":   ((2,   4.0,  100.0), (4.0, 100.0, L.HIRE_GATE_OVERRULED)),
-    "no-zero":       ((2,   0.0,  NAN),   (0.0, NAN, None)),
+    "yes-days":      ((1,   3.0,  20.0),  (3.0, 20.0, L.MEMBER_DAY_SUM)),
+    "no-positive":   ((2,   4.0,  100.0), (4.0, 100.0, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}")),
+    "no-zero":       ((2,   0.0,  NAN),   (0.0, NAN, L.MEMBER_DAY_SUM)),
     "no-blank":      ((2,   NAN,  NAN),   (0.0, 0.0, L.HIRE_GATE_ZERO)),
     "no-blank-wage": ((2,   NAN,  50.0),  (0.0, 50.0, L.HIRE_GATE_ZERO)),
     "no-over-clamp": ((2,   900.0, NAN),  (NAN, NAN, None)),
@@ -264,7 +264,8 @@ def test_tanzania_a_duplicate_plot_unions_its_keys():
     out = helper.plot_labor_for_wave(t, pd.DataFrame(rows, columns=template.columns), colmap)
     got = out.xs(("dup", "hired"), level=("i", "source")).iloc[0]
     assert got["PersonDays"] == 4.0
-    assert got["Derivation"] == D.union_keys([L.HIRE_GATE_ZERO, L.HIRE_GATE_OVERRULED])
+    assert got["Derivation"] == D.union_keys(
+        [L.HIRE_GATE_ZERO, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"])
 
 
 def _uganda():
@@ -300,9 +301,10 @@ def test_uganda_hired_days_win_and_the_family_gate_still_zeroes():
         return df.loc[("2009-10", hh, f"{hh}-1-{plot}", source, "A")]
 
     assert row(1, "family")["PersonDays"] == 0.0 and pd.isna(row(1, "family")["Derivation"])
-    assert row(1, "hired").tolist() == [5.0, 400.0, L.HIRE_GATE_OVERRULED]
+    assert row(1, "hired").tolist() == [5.0, 400.0, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"]
     assert row(2, "hired").tolist() == [0.0, 300.0, L.HIRE_GATE_ZERO]
-    assert row(3, "hired")["PersonDays"] == 0.0 and pd.isna(row(3, "hired")["Derivation"])
+    # A recorded zero over three cells: a member-day sum, not the gate's zero.
+    assert row(3, "hired").tolist()[::2] == [0.0, L.MEMBER_DAY_SUM]
 
 
 def test_uganda_the_reducer_keys_the_served_maximum():
@@ -319,8 +321,51 @@ def test_uganda_the_reducer_keys_the_served_maximum():
     df = u.plot_labor_for_wave("2009-10", pd.DataFrame(rows, columns=cols), None,
                                u.LABOR_COLMAPS["2009-10"]).droplevel("labor_obs")
     a = df.loc[("2009-10", "1013000401", "1013000401-1-1", "hired", "A")]
-    assert a["PersonDays"] == 6.0 and pd.isna(a["Derivation"])
+    assert a["PersonDays"] == 6.0 and a["Derivation"] == L.MEMBER_DAY_SUM
     # A tie at 0 between the gate's zero and a recorded zero: the union of
-    # the tied rows' keys (the recorded zero has none).
+    # the tied rows' keys.
     b = df.loc[("2009-10", "1013000402", "1013000402-1-1", "hired", "A")]
-    assert b["PersonDays"] == 0.0 and b["Derivation"] == L.HIRE_GATE_ZERO
+    assert b["PersonDays"] == 0.0
+    assert b["Derivation"] == D.union_keys([L.HIRE_GATE_ZERO, L.MEMBER_DAY_SUM])
+
+
+# ---------------------------------------------------------------------------
+# U3 (GH #2142): which rows are a member-day sum
+# ---------------------------------------------------------------------------
+
+def test_uganda_a_single_cell_question_is_not_a_sum():
+    """2011-12: family q32 is one cell (not keyed); exchange labour q47-49 and
+    hired man / woman / child are three (keyed wherever a count is served)."""
+    u = _uganda()
+    nan = NAN
+    df = pd.DataFrame({
+        "HHID": ["h"] * 3, "parcelID": [1, 1, 1], "plotID": [1, 2, 3],
+        "a3aq32": [6.0, nan, 0.0],
+        "a3aq34": [1, 2, 1], "a3aq35a": [2.0, nan, nan], "a3aq35b": [nan] * 3,
+        "a3aq35c": [nan] * 3, "a3aq36": [50.0, nan, nan],
+        "A3AQ47": [1.0, nan, nan], "A3AQ48": [nan, 0.0, nan], "A3AQ49": [nan] * 3,
+    })
+    out = u.plot_labor_for_wave("2011-12", df, None, u.LABOR_COLMAPS["2011-12"]) \
+        .droplevel("labor_obs").reset_index()
+    got = {(r.plot_id, r.source): (r.PersonDays, r.Derivation) for r in out.itertuples()}
+    mds = L.MEMBER_DAY_SUM
+    assert got[("h-1-1", "family")][0] == 6.0 and pd.isna(got[("h-1-1", "family")][1])
+    assert got[("h-1-3", "family")][0] == 0.0 and pd.isna(got[("h-1-3", "family")][1])
+    assert got[("h-1-1", "hired")] == (2.0, mds)
+    assert got[("h-1-2", "hired")] == (0.0, L.HIRE_GATE_ZERO)
+    assert got[("h-1-1", "other")] == (1.0, mds)
+    assert got[("h-1-2", "other")] == (0.0, mds)    # a recorded zero, summed
+
+
+def test_uganda_2019_roster_sums_are_keyed_and_an_unknown_total_is_not():
+    from tests.test_gh2142_uganda_2019_family_roster import _build, _roster
+    out = _build({"A": _roster("s3aq", "fam_labour__id")})
+    fam = out.xs("family", level="source").reset_index().set_index("plot_id")
+    served = fam["PersonDays"].notna()
+    assert (fam.loc[served, "Derivation"] == L.MEMBER_DAY_SUM).all()
+    # All members said No: the sum is 0 and is still the member-day sum.
+    assert fam.loc["h1-1-2", "PersonDays"] == 0.0
+    assert fam.loc["h1-1-2", "Derivation"] == L.MEMBER_DAY_SUM
+    # A "Yes, worked" with no day count anywhere on the plot: NA, never keyed.
+    assert fam.loc[~served, "Derivation"].isna().all()
+    assert sorted(fam.index[~served]) == ["h1-1-6", "h1-1-8"]

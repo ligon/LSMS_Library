@@ -1966,7 +1966,9 @@ def plot_labor_for_wave(t, sec3a, colmap):
         for family rows.
 
       ``Derivation`` carries the registry key of each construction (GH #2115,
-      #2142; ``lsms_library/derivations.yml``), NA on a reported row.
+      #2142; ``lsms_library/derivations.yml``): every served hired and family
+      ``PersonDays`` is a sum over day cells (``::plot_labor::member-day-sum``,
+      ruling U3), and a hired row may also carry a hire-gate key.
 
     Parameters
     ----------
@@ -2004,7 +2006,9 @@ def plot_labor_for_wave(t, sec3a, colmap):
     hired = pd.DataFrame({
         'i': hh.values, 'plot_id': plot.values, 'source': 'hired',
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
-        'Derivation': derivation_keys(hired_days.notna(), summed=False,
+        # Nine day cells (3 tasks x woman / man / child): a member-day sum
+        # (GH #2142, ruling U3) wherever a day count is served.
+        'Derivation': derivation_keys(hired_days.notna(), summed=True,
                                       gate_zero=gate_zero,
                                       overruled=overruled).values,
     })
@@ -2025,7 +2029,7 @@ def plot_labor_for_wave(t, sec3a, colmap):
             'i': hh.values, 'plot_id': plot.values, 'source': 'family',
             'PersonDays': fam_days.values,
             'Wage': pd.array([pd.NA] * len(sec3a), dtype='Float64'),
-            'Derivation': pd.array([pd.NA] * len(sec3a), dtype='string'),
+            'Derivation': derivation_keys(fam_days.notna(), summed=True).values,
         })
         # Keep a family row only where a day total is reported (>=0).
         family = family[fam_days.notna().values]

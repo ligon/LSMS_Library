@@ -4212,7 +4212,9 @@ def _hired_persondays(df, cols, flag_col):
     is served at the reported sum and keyed ``::plot_labor::hire-gate-overruled``
     (13 plot-visits, all 2009-10, 144 days, were served 0 before the ruling).
     A missing or off-scheme flag is not No (GH #1250).  The hired Wage is
-    never gated.  Returns ``(days, derivation)`` aligned to *df*.
+    never gated.  Where the question has more than one day cell (man / woman
+    / child) a served day count is also keyed ``::plot_labor::member-day-sum``
+    (GH #2142, ruling U3).  Returns ``(days, derivation)`` aligned to *df*.
     """
     from lsms_library.labor_days import derivation_keys, hire_gate_days
     present = [c for c in cols if c in df.columns]
@@ -4225,9 +4227,18 @@ def _hired_persondays(df, cols, flag_col):
     else:
         said_no = pd.Series(False, index=df.index)
     days, gate_zero, overruled = hire_gate_days(block, said_no)
-    keys = derivation_keys(days.notna(), summed=False,
+    keys = derivation_keys(days.notna(), summed=len(cols) > 1,
                            gate_zero=gate_zero, overruled=overruled)
     return days, keys
+
+
+def _member_day_sum_keys(days, cols):
+    """``::plot_labor::member-day-sum`` where a day count is served and the
+    question has more than one day cell (GH #2142, ruling U3).  A
+    single-cell question (2009-10 / 2010-11 ``q39``, 2011-12 ``q32``) is the
+    reported answer itself, not a sum, and is not keyed."""
+    from lsms_library.labor_days import derivation_keys
+    return derivation_keys(days.notna(), summed=len(cols) > 1)
 
 
 def _labor_source_reference(source_path, wave):
@@ -4312,6 +4323,7 @@ def _family_roster_days(t, season, roster, rc):
     if plot_id.eq('unknown_plot').any():
         raise ValueError(f'Uganda {t} family roster {season}: a row has no '
                          f'plot key (GH #2142)')
+    from lsms_library.labor_days import MEMBER_DAY_SUM
     member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
     flag = _to_int_code(roster[rc['flag']])
     said_no = (flag == 2).fillna(False).to_numpy(dtype=bool)
@@ -4335,6 +4347,10 @@ def _family_roster_days(t, season, roster, rc):
         'labor_obs': 'unresolved_observation',
         'PersonDays': days['PersonDays'].to_numpy(),
         'Wage': np.full(len(days), np.nan),
+        # The sum over the plot's member cells (GH #2142, ruling U3); a
+        # member's "No" counts as 0 in it.
+        'Derivation': pd.array([MEMBER_DAY_SUM if pd.notna(v) else pd.NA
+                                for v in days['PersonDays']], dtype='string'),
     })
 
 
@@ -4403,11 +4419,13 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
             source_days['family'] = _labor_persondays(
                 df3, cm['family'], cm.get('family_flag'),
                 flag_zero_code=0 if cm.get('family_flag') else None)
+            source_keys['family'] = _member_day_sum_keys(source_days['family'], cm['family'])
         if cm.get('hired'):
             source_days['hired'], source_keys['hired'] = _hired_persondays(
                 df3, cm['hired'], cm.get('hired_flag'))
         if cm.get('other'):
             source_days['other'] = _labor_persondays(df3, cm['other'])
+            source_keys['other'] = _member_day_sum_keys(source_days['other'], cm['other'])
 
         # Reported hired wage (cash paid to hired labor).
         wage = (pd.to_numeric(df3[cm['wage']], errors='coerce')

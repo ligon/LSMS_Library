@@ -164,12 +164,14 @@
 # stamps are a residual of #2142.
 
 ::plot_labor::member-day-sum:
-  countries: []
+  countries: [Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum of the day cells of ONE labour question on the plot,
     split by household member (a family-labour roster) or by category (woman,
-    man, child; and in Tanzania by task as well).  A blank cell contributes
+    man, child).  Tanzania asks that question once per task (land
+    preparation, weeding, harvest) and the sum runs over all three tasks'
+    cells, so its PersonDays is the plot's season total.  A blank cell contributes
     nothing; a row whose cells are all blank is not a sum and is left blank.
     A question with a single day cell is not a sum and does not carry the key.
     Where the cells are member rows that answer their own "did this member
